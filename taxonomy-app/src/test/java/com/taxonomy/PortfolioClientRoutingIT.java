@@ -896,20 +896,14 @@ class PortfolioClientRoutingIT {
             assertThat(driver.executeScript("return localStorage.getItem('taxonomy.portfolio.projectId');")).isNull();
             assertThat(requests("GET", prefix + "/api/projects/42/analysis-jobs"))
                     .as("No project has been selected while the real dictionary response is held").isEmpty();
-            Object loading = driver.executeScript("""
-                    const busy = document.getElementById('portfolioBusy');
-                    const rect = busy.getBoundingClientRect();
-                    const style = getComputedStyle(busy);
-                    const submits = [...document.querySelectorAll('button[type="submit"]')];
-                    return {
-                        busyVisible: rect.width > 0 && rect.height > 0
-                            && style.display !== 'none' && style.visibility !== 'hidden',
-                        allSubmitsDisabled: submits.length > 0 && submits.every(button => button.disabled)
-                    };
-                    """);
-            assertThat(loading)
-                    .as("Existing loading feedback and submit protection remain active during a slow dictionary")
-                    .isEqualTo(Map.of("busyVisible", true, "allSubmitsDisabled", true));
+            assertThat(element("portfolioBusy").isDisplayed())
+                    .as("Loading feedback remains visible during a slow dictionary").isTrue();
+            for (String formId : List.of("projectForm", "requirementForm", "solutionForm", "productForm",
+                    "guidedConflictForm", "portfolioDecisionForm")) {
+                assertThat(element(formId).findElements(By.cssSelector("button[type='submit']")))
+                        .as("Submit protection for %s during a slow dictionary", formId)
+                        .isNotEmpty().noneMatch(WebElement::isEnabled);
+            }
             assertThat(driver.getCurrentUrl()).isEqualTo(page.origin() + prefix + "/projects?lang=de");
             assertThat(page.requests()).filteredOn(request ->
                             !request.method().equals("GET") && !request.method().equals("HEAD"))

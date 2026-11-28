@@ -294,7 +294,8 @@ for (const [description, search, usesDefault] of [
 ]) {
 test(`an early portfolio with ${description} enables intake and creation for its confirmed source`, async () => {
   const requests = [], nodes = new Map();
-  const submit = {disabled: false, dataset: {}, closest: () => null};
+  const projectSubmit = {disabled: false, dataset: {}, closest: () => null};
+  const signOutSubmit = {disabled: false, dataset: {}, closest: () => null};
   const stand = {workspaceId: 'ready-workspace', workspaceScopeKey: 'ready-workspace',
     repositoryId: 'ready-repository', branch: 'draft', revision: 1, commit: 'a'.repeat(40)};
   function element() {
@@ -347,7 +348,11 @@ test(`an early portfolio with ${description} enables intake and creation for its
   const query = app.document.querySelector;
   app.document.querySelector = selector => selector === '#requirementForm [name="text"]' ? requirement
     : query(selector) || element();
-  app.document.querySelectorAll = selector => selector.startsWith('button[type') ? [submit] : [];
+  app.document.querySelectorAll = selector => {
+    const selectors = selector.split(',').map(part => part.trim());
+    if (selectors.includes('button[type="submit"]')) return [projectSubmit, signOutSubmit];
+    return selectors.includes('#projectForm button[type="submit"]') ? [projectSubmit] : [];
+  };
   app.document.createElement = element;
   app.load('api/architecture-lifecycle-api.js');
   app.load('shared/architecture-lifecycle.js');
@@ -360,7 +365,8 @@ test(`an early portfolio with ${description} enables intake and creation for its
   const calls = () => requests.map(({path, method}) => `${method} ${path}`);
   if (usesDefault) {
     assert.deepEqual(calls(), ['GET /api/workspace/current'], 'The first overview must wait for a confirmed source');
-    assert.equal(submit.disabled, true);
+    assert.equal(projectSubmit.disabled, true);
+    assert.equal(signOutSubmit.disabled, false, 'Account actions stay available while the project source is pending');
     earlySubmission = nodes.get('projectForm').fire('submit');
     await flush();
     assert.equal(projectCreated, false);
@@ -379,7 +385,7 @@ test(`an early portfolio with ${description} enables intake and creation for its
     ...(usesDefault ? ['POST /api/projects', 'GET /api/projects'] : [])
   ]);
   assert.equal(projectCreated, usesDefault, 'A queued submission completes exactly once after source confirmation');
-  assert.equal(submit.disabled, false);
+  assert.equal(projectSubmit.disabled, false);
   assert.deepEqual(JSON.parse(JSON.stringify(app.window.TaxonomyArchitectureLifecycle.selectedContext())), stand);
   requirement.value = 'The earliest selectable requirement.';
   requirement.fire('input');
