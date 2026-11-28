@@ -37,8 +37,8 @@ function headerMarkup(locale){
     assert.ok(end>afterHeader,'Retain the production operational-status staging area');
     return header+template.slice(afterHeader,end);
 }
-async function fixture(locale='de',width=1366,entry=null){
-    const page=await browser.newPage({viewport:{width,height:768}});page.setDefaultTimeout(2500);
+async function fixture(locale='de',width=1366,entry=null,hasTouch=false){
+    const page=await browser.newPage({viewport:{width,height:768},hasTouch});page.setDefaultTimeout(2500);
     page.uiErrors=[]; page.on('pageerror',error=>page.uiErrors.push(error.message));
     await page.route('http://taxonomy.test/taxonomy/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html></html>'}));
     await page.route('http://taxonomy.test/taxonomy/api/**',route=>route.fulfill({contentType:'application/json',body:'[]'}));
@@ -247,10 +247,22 @@ for(const locale of ['de','en'])for(const width of [320,390,700,768,900,1100,136
         assert.equal(await page.locator('#businessText').inputValue(),'Retained requirement draft');
         for(const category of ['File','Edit','View','Tools','Help']){
             await openCategory(page,category);
+            const open = await page.locator('#applicationMenuGroups > details[open]').evaluateAll(menus => menus.map(menu => menu.id));
+            assert.deepEqual(open,['application'+category],'A single click opens only the selected category');
             const panel=await page.locator('#application'+category+' .application-menu-content').boundingBox();
             assert.ok(panel&&panel.x>=0&&panel.x+panel.width<=width+1,category+': '+JSON.stringify(panel));
         }
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    }finally{await finish(page);}
+});
+test('one tap switches the open category in the compact menu',async()=>{
+    const page=await fixture('de',390,null,true);try{
+        await page.locator('#applicationNavigationMenu > summary').tap();
+        await page.locator('#applicationFile > summary').tap();
+        assert.equal(await page.locator('#applicationFile .application-menu-content').isVisible(),true);
+        await page.locator('#applicationEdit > summary').tap();
+        assert.equal(await page.locator('#applicationEdit .application-menu-content').isVisible(),true);
+        assert.equal(await page.locator('#applicationFile .application-menu-content').isVisible(),false);
     }finally{await finish(page);}
 });
 test('compact menu reports its expanded state and controlled region to assistive technology',async()=>{
