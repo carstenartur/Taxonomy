@@ -1,5 +1,6 @@
 package com.taxonomy.dsl.planning;
 
+import com.taxonomy.dsl.admbw.AdmbwFffmlvProfile;
 import com.taxonomy.dsl.command.ArchitectureCommand.CreateArchitectureRelation;
 import com.taxonomy.dsl.command.ArchitectureCommand.CreateArchitecturePackage;
 import com.taxonomy.dsl.command.ArchitectureCommand.RelationKey;
@@ -66,6 +67,27 @@ class ArchitectureBriefTest {
         assertFalse(ArchitectureBrief.removeReference(first, "decision").contains("x-brief.ref.decision"));
     }
 
+    @Test void admbwDirectionsRequireAnExplicitBindingArchitectureRule() {
+        var brief = ArchitectureBrief.store(MODEL, Map.of("objective", "Plan delivery", "context", "admbw"));
+        var binding = Map.of("identifier", "Architecture commission", "edition", "2026", "section", "4.2",
+                "role", "binding", "scope", "architecture", "rule", AdmbwFffmlvProfile.ID);
+        String constrained = ArchitectureBrief.putReference(brief, "directions", binding);
+        var snapshot = ArchitectureBrief.read(commands.model(constrained));
+        assertNull(snapshot.problem());
+        assertTrue(snapshot.requiresAdmbwRelationDirections());
+        assertTrue(snapshot.excludedRelationTypes().isEmpty());
+        assertFalse(ArchitectureBrief.read(commands.model(brief)).requiresAdmbwRelationDirections());
+
+        for (var invalid : Map.of("role", "guidance", "scope", "background", "relation", "USES", "section", "").entrySet()) {
+            var edited = new java.util.HashMap<>(binding);
+            edited.put(invalid.getKey(), invalid.getValue());
+            assertThrows(IllegalArgumentException.class, () -> ArchitectureBrief.putReference(brief, "directions", edited));
+            assertFalse(ArchitectureBrief.requiresAdmbwRelationDirections(edited));
+        }
+        var reopened = ArchitectureBrief.removeReference(constrained, "directions");
+        assertTrue(ArchitectureBrief.read(commands.model(reopened)).references().isEmpty());
+    }
+
     @Test void unversionedCitationAndUnknownSchemaRemainInspectable() {
         var created = ArchitectureBrief.store(MODEL, Map.of("objective", "Document interfaces", "context", "european"));
         var cited = ArchitectureBrief.putReference(created, "design", Map.of(
@@ -88,6 +110,15 @@ class ArchitectureBriefTest {
         assertEquals("INVALID_ARCHITECTURE_BRIEF", ArchitectureBrief.read(commands.model(packages.dsl())).problem());
         assertEquals(java.util.List.of("package:registry-documents"), packages.changedIds());
         assertEquals(dangling, commands.inverse(packages.dsl(), dangling, packages.dsl()).dsl());
+        var renamed = dangling.replace("Register", "Changed");
+        assertDoesNotThrow(() -> commands.validateReconciledSource(dangling, renamed));
+        var edge = new CreateArchitectureRelation(new RelationKey("a", "DEPENDS_ON", "b"), "proposed", Map.of());
+        var unknown = assertThrows(ArchitectureDslCommands.CommandProblem.class, () -> commands.apply(future, edge));
+        assertEquals("UNSUPPORTED_ARCHITECTURE_BRIEF", unknown.code());
+        var validEdge = commands.apply(MODEL, edge).dsl().substring(MODEL.length());
+        var unresolved = assertThrows(ArchitectureDslCommands.CommandProblem.class,
+                () -> commands.validateReconciledSource(dangling, dangling + validEdge));
+        assertEquals("INVALID_ARCHITECTURE_BRIEF", unresolved.code());
     }
 
     @Test void undoRetainsSourcesThatHaveSinceAcquiredOtherBindings() {

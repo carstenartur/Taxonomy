@@ -1358,3 +1358,56 @@ test('working-copy fallback requires the specific name conflict and fits the API
         assert.ok(attempts.at(-1).length <= 255);
     } finally {await f.close();}
 });
+
+test('architecture brief stages the ADMBw rule only for a binding whole-architecture reference', async t => {
+    const page = await browser.newPage();
+    t.after(() => page.close());
+    await page.route('http://localhost/brief', route => route.fulfill({contentType: 'text/html', body: '<html></html>'}));
+    await page.goto('http://localhost/brief');
+    const template = await readFile(path.join(resources, 'templates/architecture-editor.html'), 'utf8');
+    await page.evaluate(html => {
+        const documentTemplate = new DOMParser().parseFromString(html, 'text/html');
+        document.body.append(documentTemplate.querySelector('#editorBrief'));
+    }, template);
+    await page.addScriptTag({path: path.join(resources, 'static/js/architecture-brief.js')});
+    await page.evaluate(() => {
+        const panel = TaxonomyArchitectureBrief.create({t: key => key, stage: command => { window.staged = command; }});
+        const savedExclusion = {id: 'earlier-rule', values: {role: 'binding', scope: 'architecture',
+            identifier: 'Earlier direction', edition: '2025', section: '3.1', rule: 'exclude-relation-v1', relation: 'USES'}};
+        const savedProfile = {id: 'profile', values: {role: 'binding', scope: 'architecture',
+            identifier: 'ADMBw', edition: '2026.05', section: 'C1-S1', rule: 'admbw-2026.05-fffmlv-2.0-c1-s1-r7'}};
+        panel.render({
+            document: {context: {repositoryId: 'repository', branch: 'main'}, source: 'WORKSPACE_REVISION', projectionState: 'READY'},
+            architectureBrief: {present: true, version: '1', fields: {objective: 'Deliver architecture'}, references: [savedExclusion, savedProfile]},
+            schema: {relationDomains: {FULFILLS: {}, REALIZES: {}}}
+        });
+        panel.setEnabled(true);
+    });
+
+    const field = name => page.locator('#editorBriefReferenceFields-' + name);
+    assert.ok(await field('rule').isDisabled());
+    // Existing exclusions remain editable even if the selected profile hides that catalogue type.
+    await page.locator('#editorBriefReference').selectOption('earlier-rule');
+    assert.equal(await field('relation').inputValue(), 'USES');
+    await page.locator('#editorBriefReferenceReason').fill('Confirm the retained exclusion');
+    await page.locator('#editorBriefReferenceSave').click();
+    assert.equal(await page.evaluate(() => window.staged.properties.relation), 'USES');
+    const rule = 'admbw-2026.05-fffmlv-2.0-c1-s1-r7';
+    await field('rule').selectOption(rule);
+    assert.ok(await field('relation').isDisabled());
+    assert.ok(await field('edition').evaluate(input => input.required));
+    assert.ok(await field('section').evaluate(input => input.required));
+    await field('identifier').fill('Architecture commission');
+    await field('edition').fill('2026');
+    await field('section').fill('4.2');
+    await page.locator('#editorBriefReferenceReason').fill('Apply commissioned relationship profile');
+    await page.locator('#editorBriefReferenceSave').click();
+    const command = await page.evaluate(() => window.staged);
+    assert.equal(command.kind, 'SET_ARCHITECTURE_REFERENCE');
+    assert.deepEqual(command.properties, {
+        role: 'binding', scope: 'architecture', rule, identifier: 'Architecture commission', edition: '2026', section: '4.2'
+    });
+    await field('role').selectOption('guidance');
+    assert.equal(await field('rule').inputValue(), '');
+    assert.ok(await field('rule').isDisabled());
+});

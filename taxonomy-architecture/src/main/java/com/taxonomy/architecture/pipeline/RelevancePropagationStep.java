@@ -2,6 +2,7 @@ package com.taxonomy.architecture.pipeline;
 
 import com.taxonomy.catalog.service.RelevancePropagationService;
 import com.taxonomy.dto.RequirementAnchor;
+import com.taxonomy.relations.service.AdmittedRelationRules;
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
@@ -48,6 +49,9 @@ public class RelevancePropagationStep implements ArchitecturePipelineStep {
             anchorRelevances.put(anchor.getNodeCode(), anchor.getDirectScore() / 100.0);
         }
         ctx.setAnchorRelevances(anchorRelevances);
+        if (AdmittedRelationRules.restrictsArchitecture()) {
+            ctx.getView().getNotes().add("RELATION_PROFILE: relevance propagation follows the binding architecture rules.");
+        }
         ctx.setPropagation(propagationService.propagate(anchorRelevances));
     }
 }

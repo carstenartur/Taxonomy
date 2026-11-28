@@ -76,7 +76,7 @@ public class ElementBuildStep implements ArchitecturePipelineStep {
                 element.setOrigin(NodeOrigin.SEED_CONTEXT);
             }
 
-            Optional<TaxonomyNode> nodeOpt = nodeRepository.findByCode(nodeCode);
+            Optional<TaxonomyNode> nodeOpt = ctx.catalogueNode(nodeCode, nodeRepository);
             if (nodeOpt.isPresent()) {
                 TaxonomyNode node = nodeOpt.get();
                 element.setTitle(node.getNameEn());

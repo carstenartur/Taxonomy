@@ -7,6 +7,7 @@ import com.taxonomy.catalog.service.TaxonomyService;
 import com.taxonomy.dto.NodeOrigin;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.pipeline.PipelineConstants;
+import com.taxonomy.relations.service.AdmittedRelationRules;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -80,15 +81,16 @@ public class LeafEnrichmentStep implements ArchitecturePipelineStep {
 
         // Group leaf-level scores by their taxonomy root
         Map<String, List<Map.Entry<String, Double>>> leafScoresByRoot = new LinkedHashMap<>();
+        boolean restricted = AdmittedRelationRules.restrictsArchitecture();
         for (Map.Entry<String, Double> entry : scores.entrySet()) {
             String code = entry.getKey();
             double score = entry.getValue();
             if (score < LEAF_ENRICHMENT_MIN_SCORE) continue;
             if (includedCodes.contains(code)) continue;
-            if (!code.contains("-")) continue;
-
-            String rootPrefix = code.substring(0, code.indexOf('-'));
-            if (!representedRoots.contains(rootPrefix)) continue;
+            String rootPrefix = restricted
+                    ? ctx.catalogueNode(code, nodeRepository).map(TaxonomyNode::getTaxonomyRoot).orElse(null)
+                    : ImpactRelationStep.rootOf(code);
+            if (code.equals(rootPrefix) || !representedRoots.contains(rootPrefix)) continue;
 
             leafScoresByRoot.computeIfAbsent(rootPrefix, k -> new ArrayList<>()).add(entry);
         }
@@ -99,7 +101,7 @@ public class LeafEnrichmentStep implements ArchitecturePipelineStep {
             String root = rootEntry.getKey();
             boolean hasDeep = rootEntry.getValue().stream()
                     .anyMatch(e -> {
-                        Optional<TaxonomyNode> opt = nodeRepository.findByCode(e.getKey());
+                        Optional<TaxonomyNode> opt = ctx.catalogueNode(e.getKey(), nodeRepository);
                         return opt.isPresent() && opt.get().getLevel() > 1;
                     });
             rootHasDeepLeaf.put(root, hasDeep);
@@ -133,7 +135,7 @@ public class LeafEnrichmentStep implements ArchitecturePipelineStep {
                 element.setOrigin(NodeOrigin.ENRICHED_LEAF);
                 element.setDirectLlmScore(leafScore);
 
-                Optional<TaxonomyNode> nodeOpt = nodeRepository.findByCode(leafCode);
+                Optional<TaxonomyNode> nodeOpt = ctx.catalogueNode(leafCode, nodeRepository);
                 if (nodeOpt.isPresent()) {
                     TaxonomyNode node = nodeOpt.get();
                     if (!layerSelector.shouldInclude(node, rootScore, hasDeepLeaf)) {

@@ -1,6 +1,7 @@
 package com.taxonomy.architecture.pipeline;
 
 import com.taxonomy.catalog.model.TaxonomyNode;
+import com.taxonomy.catalog.repository.TaxonomyNodeRepository;
 import com.taxonomy.catalog.service.PropagationResult;
 import com.taxonomy.catalog.service.TaxonomyService;
 import com.taxonomy.dto.RelationHypothesisDto;
@@ -8,12 +9,14 @@ import com.taxonomy.dto.RequirementAnchor;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.RequirementRelationshipView;
+import com.taxonomy.relations.service.AdmittedRelationRules;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Carries all intermediate state through each step of the
@@ -42,9 +45,11 @@ public class ArchitectureViewContext {
     private Map<String, Double> anchorRelevances = new LinkedHashMap<>();
     private PropagationResult propagation;
     private final Map<String, String> pathCache = new HashMap<>();
+    private final Map<String, Optional<TaxonomyNode>> catalogueNodes = new HashMap<>();
     private List<RequirementElementView> elements = new ArrayList<>();
     private List<RequirementRelationshipView> relationships = new ArrayList<>();
     private boolean usedProvisional = false;
+    private boolean reportedRelationOmission;
 
     // --- Output --------------------------------------------------------
 
@@ -85,6 +90,32 @@ public class ArchitectureViewContext {
             }
             return sb.toString();
         });
+    }
+
+    Optional<TaxonomyNode> catalogueNode(String id, TaxonomyNodeRepository repository) {
+        return catalogueNodes.computeIfAbsent(id, code -> AdmittedRelationRules.catalogueNode(code, repository));
+    }
+
+    Map<String, String> elementRoots() {
+        Map<String, String> roots = new HashMap<>();
+        for (RequirementElementView element : elements) {
+            roots.put(element.getNodeCode(), element.getTaxonomySheet());
+        }
+        return roots;
+    }
+
+    boolean admitsRelation(String sourceId, String sourceRoot, String type, String targetId, String targetRoot) {
+        if (AdmittedRelationRules.allowsArchitectureRelation(sourceId, sourceRoot, type, targetId, targetRoot)) return true;
+        if (!reportedRelationOmission) {
+            view.getNotes().add("RELATION_PROFILE: omitted a relationship outside the binding architecture rules: "
+                    + sourceId + " — " + type + " → " + targetId + ".");
+            reportedRelationOmission = true;
+        }
+        return false;
+    }
+
+    boolean hasOmittedProfileRelation() {
+        return reportedRelationOmission;
     }
 
     // --- Getters / setters ---------------------------------------------

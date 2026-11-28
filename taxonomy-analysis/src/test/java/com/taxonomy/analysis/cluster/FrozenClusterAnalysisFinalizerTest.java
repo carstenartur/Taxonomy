@@ -290,6 +290,57 @@ class FrozenClusterAnalysisFinalizerTest {
     }
 
     @Test
+    void frozenProvisionalHypothesesAreRecheckedAgainstTheAdmittedProfile() {
+        var context = prepareBoundedProjection();
+        var command = store.command(context);
+        var reference = new AnalysisModelBinding.Reference("profile", "commission", "edition", "section",
+                Map.of("rule", com.taxonomy.dsl.admbw.AdmbwFffmlvProfile.ID, "role", "binding", "scope", "architecture",
+                        "edition", "2026.05", "section", "C1-S1"));
+        var binding = new AnalysisModelBinding(AnalysisModelBinding.State.RESOLVED, "repo", "central", "main",
+                "c".repeat(40), null, "GIT_CHECKPOINT", "d".repeat(64), "catalogue", "1", java.util.Set.of("CP", "IP"),
+                command.analysisScope(), "1", Map.of(), List.of(reference), java.util.Set.of(), null);
+        when(store.command(context)).thenReturn(command.withModelBinding(binding));
+        var hypothesis = new RelationHypothesisDto("CP-1023", "Capability", "IP-1136", "Record", "REQUIRES", .44, "Retained proposal");
+        store.snapshot(context).result().setProvisionalRelations(List.of(hypothesis));
+
+        finalizer.accept(context);
+
+        verify(store).finalizeResult(eq(context), argThat(result -> {
+            assertThat(result.getProvisionalRelations()).hasSize(1);
+            var view = result.getArchitectureView();
+            assertThat(view.getIncludedRelationships()).isEmpty();
+            assertThat(view.getTotalRelationships()).isZero();
+            assertThat(view.getNotes()).anyMatch(note -> note.startsWith("ARCHITECTURE_BRIEF_RULE:"));
+            return true;
+        }));
+    }
+
+    @Test
+    void renderingFailureDoesNotRepublishUncheckedEdgesFromAnOlderView() {
+        var context = prepareBoundedProjection();
+        var result = store.snapshot(context).result();
+        var report = new RelationSearchReport(1, "digest", "frozen-test", List.of(),
+                new RelationSearchModel.Result(List.of(), List.of(), List.of(), 0, 0, 1), 0, 2, 1, List.of(), "");
+        result.setRelationSearchReport(report);
+        var staleView = new RequirementArchitectureView();
+        var staleRelation = new RequirementRelationshipView();
+        staleRelation.setSourceCode("IP-1136");
+        staleRelation.setTargetCode("CP-1023");
+        staleRelation.setRelationType("REQUIRES");
+        staleView.getIncludedRelationships().add(staleRelation);
+        result.setArchitectureView(staleView);
+        when(architecture.buildFromEvidence(anyMap(), anyMap(), eq(2), eq(report), anySet()))
+                .thenThrow(new IllegalArgumentException("Unusable historical evidence"));
+        finalizer.accept(context);
+        verify(store).finalizeResult(eq(context), argThat(finalized -> {
+            assertThat(finalized.getStatus()).isEqualTo("PARTIAL");
+            assertThat(finalized.getArchitectureView().getIncludedRelationships()).isEmpty();
+            assertThat(finalized.getRelationSearchReport()).isEqualTo(report);
+            return true;
+        }));
+    }
+
+    @Test
     void deterministicRenderingFailurePublishesExplicitPartialWithoutLosingScores() {
         var context = prepare();
         when(metadata.resolve()).thenThrow(new IllegalStateException("unavailable optional metadata"));

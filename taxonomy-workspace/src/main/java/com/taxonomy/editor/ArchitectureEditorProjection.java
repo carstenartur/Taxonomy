@@ -115,12 +115,14 @@ public class ArchitectureEditorProjection {
                 catalogues.forModel(referenceModel), Map.of(), catalogues.translatedTitles(referenceModel, language));
         DiagramScene scene = layout.layout(diagram, strategy, reference);
         var brief = ArchitectureBrief.read(model);
-        var declared = catalogue.relationDomains().keySet();
+        var relationCatalogue = brief.problem() == null && brief.requiresAdmbwRelationDirections()
+                ? AdmbwFffmlvProfile.restrictCatalogueRelations(catalogue) : catalogue;
+        var declared = relationCatalogue.relationDomains().keySet();
         var excluded = brief.problem() == null ? brief.excludedRelationTypes() : declared;
         var eligibleRelations = declared.stream().filter(type -> !excluded.contains(type)).sorted().toList();
         Schema schema = new Schema(types(catalogue), ArchitectureDslCommands.ELEMENT_PROPERTIES.stream().sorted().toList(),
                 eligibleRelations, DslValidator.relationStatuses().stream().sorted().toList(),
-                catalogue.relationDomains(), catalogue.typeRoots(), properties(catalogue),
+                relationCatalogue.relationDomains(), catalogue.typeRoots(), properties(catalogue),
                 strategy == Strategy.STABLE ? "DERIVED_SERVER_LAYOUT" : "DERIVED_SERVER_LAYOUT_REDUCE_CROSSINGS",
                 strategy.id(), layoutRevision);
         return new View(document, model, scene, schema, editable(document, mayEdit),

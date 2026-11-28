@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import com.taxonomy.relations.service.AdmittedRelationRules;
 import com.taxonomy.relations.service.RelationCompatibilityMatrix;
 
 /**
@@ -72,7 +73,7 @@ public class AnalysisRelationGenerator {
                 continue;
             }
             String code = entry.getKey();
-            Optional<TaxonomyNode> nodeOpt = nodeRepository.findByCode(code);
+            Optional<TaxonomyNode> nodeOpt = AdmittedRelationRules.catalogueNode(code, nodeRepository);
             if (nodeOpt.isEmpty()) {
                 continue;
             }

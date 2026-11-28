@@ -7,6 +7,7 @@ import com.taxonomy.dto.RelationHypothesisDto;
 import com.taxonomy.dto.RelationOrigin;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.RequirementRelationshipView;
+import com.taxonomy.relations.service.AdmittedRelationRules;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -80,18 +81,21 @@ public class ImpactRelationStep implements ArchitecturePipelineStep {
 
     @Override
     public void apply(ArchitectureViewContext ctx) {
-        generateImpactRelations(ctx.getElements(), ctx.getRelationships());
-        emitImpactHypotheses(ctx.getRelationships(), ctx.getProvisionalRelations());
+        generateImpactRelations(ctx);
+        emitImpactHypotheses(ctx);
     }
 
-    private void generateImpactRelations(List<RequirementElementView> elements,
-                                          List<RequirementRelationshipView> relationships) {
+    private void generateImpactRelations(ArchitectureViewContext ctx) {
+        var elements = ctx.getElements();
+        var relationships = ctx.getRelationships();
+        boolean restricted = AdmittedRelationRules.restrictsArchitecture();
+        Map<String, String> roots = restricted ? ctx.elementRoots() : Map.of();
         // Group leaf elements by their taxonomy root
         Map<String, List<RequirementElementView>> leafByRoot = new java.util.LinkedHashMap<>();
         for (RequirementElementView el : elements) {
             String code = el.getNodeCode();
-            if (!code.contains("-")) continue;
-            String root = code.substring(0, code.indexOf('-'));
+            String root = restricted ? el.getTaxonomySheet() : rootOf(code);
+            if (root == null || code.equals(root)) continue;
             leafByRoot.computeIfAbsent(root, k -> new ArrayList<>()).add(el);
         }
 
@@ -100,8 +104,8 @@ public class ImpactRelationStep implements ArchitecturePipelineStep {
         ImpactEndpointSelector endpointSelector = new ImpactEndpointSelector();
 
         for (RequirementRelationshipView trace : relationships) {
-            String srcRoot = rootOf(trace.getSourceCode());
-            String tgtRoot = rootOf(trace.getTargetCode());
+            String srcRoot = restricted ? roots.get(trace.getSourceCode()) : rootOf(trace.getSourceCode());
+            String tgtRoot = restricted ? roots.get(trace.getTargetCode()) : rootOf(trace.getTargetCode());
             if (srcRoot == null || tgtRoot == null) continue;
             if (srcRoot.equals(tgtRoot)) continue;
 
@@ -117,6 +121,8 @@ public class ImpactRelationStep implements ArchitecturePipelineStep {
                     String sig = src.getNodeCode() + "->" + tgt.getNodeCode()
                             + ":" + trace.getRelationType();
                     if (!impactSignatures.add(sig)) continue;
+                    if (!ctx.admitsRelation(src.getNodeCode(), src.getTaxonomySheet(), trace.getRelationType(),
+                            tgt.getNodeCode(), tgt.getTaxonomySheet())) continue;
 
                     RequirementRelationshipView impact = new RequirementRelationshipView();
                     impact.setSourceCode(src.getNodeCode());
@@ -154,8 +160,9 @@ public class ImpactRelationStep implements ArchitecturePipelineStep {
      * <p>Only impact-category relations that don't already exist as confirmed or
      * provisional relations are emitted.
      */
-    private void emitImpactHypotheses(List<RequirementRelationshipView> relationships,
-                                      List<RelationHypothesisDto> provisionalRelations) {
+    private void emitImpactHypotheses(ArchitectureViewContext ctx) {
+        var relationships = ctx.getRelationships();
+        var provisionalRelations = ctx.getProvisionalRelations();
         if (provisionalRelations == null) return;
 
         Set<String> existingSignatures = new LinkedHashSet<>();
@@ -172,9 +179,9 @@ public class ImpactRelationStep implements ArchitecturePipelineStep {
                     + ":" + rel.getRelationType();
             if (!existingSignatures.add(sig)) continue;
 
-            String srcTitle = nodeRepository.findByCode(rel.getSourceCode())
+            String srcTitle = ctx.catalogueNode(rel.getSourceCode(), nodeRepository)
                     .map(TaxonomyNode::getNameEn).orElse(rel.getSourceCode());
-            String tgtTitle = nodeRepository.findByCode(rel.getTargetCode())
+            String tgtTitle = ctx.catalogueNode(rel.getTargetCode(), nodeRepository)
                     .map(TaxonomyNode::getNameEn).orElse(rel.getTargetCode());
 
             RelationHypothesisDto hyp = new RelationHypothesisDto(

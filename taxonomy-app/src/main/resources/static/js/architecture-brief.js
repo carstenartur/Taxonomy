@@ -11,7 +11,7 @@
             context: ['', 'public-services', 'federal', 'european', 'admbw', 'custom'],
             role: ['', 'binding', 'guidance', 'open'],
             scope: ['', 'architecture', 'deliverable', 'background'],
-            rule: ['', 'exclude-relation-v1']
+            rule: ['', 'exclude-relation-v1', 'admbw-2026.05-fffmlv-2.0-c1-s1-r7']
         };
         let snapshot, source, workspace, writable = false, selectedId = '', draftId, briefDirty = false, refDirty = false;
         let relationTypes = [], context, pinReview, pinDirty = false, pinEpoch = 0, pinBusy = false;
@@ -117,6 +117,10 @@
             fieldset.replaceChildren();
             for (const key of keys) {
                 const variants = key === 'relation' ? ['', ...relationTypes] : choices[key];
+                // A tighter profile may hide a type that an existing, separately authored rule still excludes.
+                if (key === 'relation' && values.relation && !relationTypes.includes(values.relation)) {
+                    variants.push(values.relation);
+                }
                 const label = document.createElement('label');
                 const input = document.createElement(variants ? 'select' : 'input');
                 input.name = key;
@@ -135,7 +139,7 @@
             }
         }
         function values(id) {
-            return Object.fromEntries(Array.from(el(id).elements).filter(control => control.name && control.value.trim())
+            return Object.fromEntries(Array.from(el(id).elements).filter(control => control.name && !control.disabled && control.value.trim())
                 .map(control => [control.name, control.value.trim()]));
         }
         function permissions() {
@@ -146,9 +150,21 @@
             el('ReferenceFields').disabled = el('ReferenceSave').disabled = !mayEdit || !snapshot?.present;
             el('ReferenceRemove').disabled = !mayEdit || !selectedId;
         }
+        function referenceRuleControls() {
+            const controls = el('ReferenceFields').elements;
+            const binding = controls.role.value === 'binding' && controls.scope.value === 'architecture';
+            controls.rule.disabled = !binding;
+            if (!binding) controls.rule.value = '';
+            const activeRule = controls.rule.value;
+            controls.edition.required = controls.section.required = !!activeRule;
+            controls.relation.disabled = activeRule !== 'exclude-relation-v1';
+            controls.relation.required = !controls.relation.disabled;
+            if (controls.relation.disabled) controls.relation.value = '';
+        }
         function reference() {
             const found = snapshot?.references?.find(ref => ref.id === selectedId);
             renderFields('ReferenceFields', referenceFields, found?.values || {});
+            referenceRuleControls();
             permissions();
         }
         function offerSources(view) {
@@ -178,6 +194,7 @@
         }
         el('Form').addEventListener('input', () => { briefDirty = true; });
         el('ReferenceForm').addEventListener('input', () => { refDirty = true; });
+        el('ReferenceFields').addEventListener('change', referenceRuleControls);
         el('Reference').addEventListener('change', event => {
             if (refDirty && !window.confirm(t('discard'))) { event.target.value = selectedId; return; }
             selectedId = event.target.value;

@@ -60,6 +60,24 @@ class DistributedRelationSearchTest {
     }
 
     @Test
+    void bindingAdmbwProfileSuppressesUnmappedRoutesBeforeDispatch() {
+        var reference = new com.taxonomy.dto.AnalysisModelBinding.Reference("admbw", "source-admbw", "2026.05", null,
+                Map.of("rule", com.taxonomy.dsl.admbw.AdmbwFffmlvProfile.ID, "role", "binding", "scope", "architecture",
+                        "edition", "2026.05", "section", "C1-S1"));
+        var binding = new com.taxonomy.dto.AnalysisModelBinding(com.taxonomy.dto.AnalysisModelBinding.State.RESOLVED,
+                "repo", "workspace", "draft", "a".repeat(40), 1L, "GIT_CHECKPOINT", "b".repeat(64), "catalogue",
+                CatalogueDefinition.standard().version(), Set.of("BP", "IP"), com.taxonomy.dto.AnalysisScope.full(),
+                "1", Map.of("context", "admbw"), List.of(reference), Set.of(), null);
+        var engine = search(twoTargets(), record(new ArrayList<>()));
+        try (var profile = com.taxonomy.relations.service.AdmittedRelationRules.open(binding)) {
+            var plan = engine.prepare("strict", WRITE, Map.of("process", 90d), List.of("root-result"), OPTIONS, true);
+            assertThat(plan.items()).isEmpty();
+        }
+        var plan = engine.prepare("ordinary", WRITE, Map.of("process", 90d), List.of("root-result"), OPTIONS, true);
+        assertThat(plan.items()).extracting(RelationSearchDistribution.Item::type).contains("PRODUCES");
+    }
+
+    @Test
     void savedMuseumPlanReplaysItsDeclaredDirectionAndLeavesTheDeepBranchOpen() {
         var definition = new CatalogueDefinition("museum-1", true,
                 List.of(new CatalogueDefinition.Root("Museum Collections", "MC", "MuseumCollection")),

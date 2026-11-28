@@ -76,6 +76,12 @@ public final class FrozenCatalogueView {
         return root.embeddings();
     }
 
+    /** The recorded root, or null when the endpoint is outside this calculation's catalogue. */
+    public String rootOf(String code) {
+        var node = nodes.get(code);
+        return node == null ? null : node.taxonomyRoot();
+    }
+
     public RootCatalogueSnapshot.Node requireNode(String code) {
         RootCatalogueSnapshot.Node node = nodes.get(code);
         if (node == null) throw new IllegalStateException("Node is absent from bound catalogue snapshot: " + code);

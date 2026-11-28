@@ -5,6 +5,7 @@ import com.taxonomy.dto.RelationOrigin;
 import com.taxonomy.dto.RequirementRelationshipView;
 import com.taxonomy.dto.TaxonomyRelationDto;
 import com.taxonomy.model.SeedType;
+import com.taxonomy.relations.service.AdmittedRelationRules;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -48,14 +49,12 @@ public class RelationshipBuildStep implements ArchitecturePipelineStep {
      */
     @Override
     public void apply(ArchitectureViewContext ctx) {
-        ctx.setRelationships(build(ctx.getPropagation()));
+        ctx.setRelationships(build(ctx));
     }
 
-    /**
-     * Builds the relationship list from a propagation result.
-     * Package-private for unit testing.
-     */
-    List<RequirementRelationshipView> build(PropagationResult propagation) {
+    private List<RequirementRelationshipView> build(ArchitectureViewContext ctx) {
+        var propagation = ctx.getPropagation();
+        Map<String, String> roots = AdmittedRelationRules.restrictsArchitecture() ? ctx.elementRoots() : Map.of();
         List<RequirementRelationshipView> relationships = new ArrayList<>();
         Set<String> includedNodeCodes = propagation.getRelevanceMap().keySet();
 
@@ -66,6 +65,9 @@ public class RelationshipBuildStep implements ArchitecturePipelineStep {
                     !includedNodeCodes.contains(rel.getTargetCode())) {
                 continue;
             }
+
+            if (!ctx.admitsRelation(rel.getSourceCode(), roots.get(rel.getSourceCode()), rel.getRelationType(),
+                    rel.getTargetCode(), roots.get(rel.getTargetCode()))) continue;
 
             RequirementRelationshipView rv = new RequirementRelationshipView();
             rv.setRelationId(rel.getId());
