@@ -41,6 +41,15 @@ window.ArchitectureEditorApi = (function () {
             method: 'POST', headers: headers, body: JSON.stringify(body)
         }, Object.assign({ retries: 0 }, exactPolicy(context), policy)).then(function (response) { return response.json(); });
     }
+    function catalogueWorkbook(action, context, file, selection, signal) {
+        var parts = new FormData();
+        parts.append('context', new Blob([JSON.stringify(context)], {type: 'application/json'}));
+        parts.append('file', file, file.name);
+        for (var [key, value] of Object.entries(selection)) parts.append(key, String(value));
+        return window.TaxonomyApiClient.requestJson(base + '/catalogue-responsibilities/workbook/' + action + '?' + query(context), {
+            method: 'POST', headers: {'If-Match': '"workspace-revision-' + context.revision + '"'}, body: parts
+        }, Object.assign({retries: 0, timeoutMillis: 120000, signal: signal}, exactPolicy(context)));
+    }
     function prepareAdmbw(action, request, file, signal) {
         var context = request.context, parts = new FormData();
         parts.append('request', new Blob([JSON.stringify(request)], {type:'application/json'}));
@@ -56,6 +65,15 @@ window.ArchitectureEditorApi = (function () {
         },
         catalogueDirectory: function (context, stand) {
             return window.TaxonomyApiClient.getJson(base + '/catalogue-responsibilities?' + query(context, stand), exactPolicy(context));
+        },
+        catalogueWorkbookUrl: function (context, stand) {
+            return window.TaxonomyI18n.resolveUrl(base + '/catalogue-responsibilities.xlsx?' + query(context, stand ?? context.revision));
+        },
+        inspectCatalogueWorkbook: function (context, file, signal) {
+            return catalogueWorkbook('inspect', context, file, {}, signal);
+        },
+        previewCatalogueWorkbook: function (context, file, selection, signal) {
+            return catalogueWorkbook('preview', context, file, selection, signal);
         },
         analysisResponsibilities: function (context, pin) {
             var params = new URLSearchParams(query(context));

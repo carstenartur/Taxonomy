@@ -142,6 +142,7 @@ public final class ArchitectureDslCommands {
             case SetArchitecturePackagePlacements placements -> placePackages(source, blocks, placements);
             case UpsertOrganization organization -> upsertOrganization(source, blocks, organization);
             case DeleteOrganization organization -> deleteOrganization(source, blocks, organization.id());
+            case ImportCatalogueResponsibilities batch -> importCatalogueResponsibilities(source, blocks, batch);
             case SetCatalogueResponsibility assignment -> setCatalogueResponsibility(source, blocks, assignment);
             case DeleteArchitecturePackage delete -> deletePackage(source, blocks, delete.id());
             case UpsertRequirementMapping mapping -> upsertMapping(source, blocks, mapping);
@@ -187,7 +188,8 @@ public final class ArchitectureDslCommands {
         Map<String, BlockAst> blocks = ArchitectureSemanticPatch.index(next);
         // Deletion inverses must not silently strand mappings, views or evidence added later.
         Map<String, BlockAst> currentBlocks = ArchitectureSemanticPatch.index(current);
-        for (var change : ArchitectureSemanticPatch.between(current, next)) {
+        var inverseChanges = ArchitectureSemanticPatch.between(current, next);
+        for (var change : inverseChanges) {
             if (change.after() == null) {
                 BlockAst removed = currentBlocks.get(change.id());
                 List<String> dependencies = dependencies(blocks, removed);
@@ -223,7 +225,7 @@ public final class ArchitectureDslCommands {
             throw problem("INVALID_ARCHITECTURE_BRIEF", ArchitectureBrief.ID, "Undo would strand a cited source");
         if (original.stream().anyMatch(c -> com.taxonomy.dsl.planning.PlanningInformation.planningOnlyChange(before, after, c.id())))
             com.taxonomy.dsl.planning.PlanningInformation.validateReferences(next);
-        return new Change(next, ArchitectureSemanticPatch.between(current, next));
+        return new Change(next, inverseChanges);
     }
 
     private static void validateMappingReferences(Map<String, BlockAst> blocks, BlockAst mapping) {
@@ -237,7 +239,7 @@ public final class ArchitectureDslCommands {
                 (code, message) -> { throw problem(code, "placements", message); });
     }
 
-    private void validateOrganizations(String source) {
+    private CanonicalArchitectureModel validateOrganizations(String source) {
         var ast = new TaxDslParser().parse(source);
         for (BlockAst block : ast.getBlocks()) {
             if ("organization".equals(block.getKind())) {
@@ -250,8 +252,9 @@ public final class ArchitectureDslCommands {
                 requireSingleProperty(block, CatalogueResponsibility.REVISION);
             }
         }
-        ArchitectureOrganization.validate(new AstToModelMapper().map(ast),
-                (code, message) -> { throw problem(code, "organization", message); });
+        var model = new AstToModelMapper().map(ast);
+        ArchitectureOrganization.validate(model, (code, message) -> { throw problem(code, "organization", message); });
+        return model;
     }
 
     private static void requireSingleProperty(BlockAst block, String key) {
@@ -285,15 +288,54 @@ public final class ArchitectureDslCommands {
         String organization = command.organizationId();
         if (organization == null || organization.isEmpty())
             return existing == null ? source : ArchitectureSemanticPatch.replace(source, existing, null);
-        var target = catalogueNodes.apply(command.code());
-        if (!target.known())
-            throw problem("UNKNOWN_CATALOGUE_NODE", "code", "Unknown catalogue element: " + command.code());
         requireOrganization(blocks, organization);
-        var properties = new LinkedHashMap<>(Map.of(CatalogueResponsibility.ORGANIZATION, organization));
-        if (target.catalogueRevision() != null) properties.put(CatalogueResponsibility.REVISION, target.catalogueRevision());
-        var replacement = block(CatalogueResponsibility.KIND, List.of(command.code()), properties, existing);
+        var replacement = catalogueAssignment(command, existing, requireCatalogueNode(command.code()));
         String next = ArchitectureSemanticPatch.replace(source, existing, replacement);
         validateOrganizations(next);
+        return next;
+    }
+
+    private AssignmentTarget requireCatalogueNode(String code) {
+        var target = catalogueNodes.apply(code);
+        if (!target.known()) throw problem("UNKNOWN_CATALOGUE_NODE", "code", "Unknown catalogue element: " + code);
+        return target;
+    }
+
+    private static BlockAst catalogueAssignment(SetCatalogueResponsibility command, BlockAst existing, AssignmentTarget target) {
+        var properties = new LinkedHashMap<>(Map.of(CatalogueResponsibility.ORGANIZATION, command.organizationId()));
+        if (target.catalogueRevision() != null) properties.put(CatalogueResponsibility.REVISION, target.catalogueRevision());
+        return block(CatalogueResponsibility.KIND, List.of(command.code()), properties, existing);
+    }
+
+    private String importCatalogueResponsibilities(String source, Map<String, BlockAst> blocks, ImportCatalogueResponsibilities batch) {
+        Map<String, BlockAst> edits = new LinkedHashMap<>();
+        for (var unit : batch.newOrganizations()) {
+            token(unit.id(), "id");
+            String key = "organization:" + unit.id();
+            if (blocks.containsKey(key) || edits.containsKey(key))
+                throw problem("DUPLICATE_ORGANIZATION", "id", "An organization already exists with ID " + unit.id());
+            if (!ArchitectureOrganization.validTitle(unit.title()))
+                throw problem("INVALID_ORGANIZATION_TITLE", "title", "Organization " + unit.id() + " needs a valid title");
+            Map<String, String> properties = new LinkedHashMap<>();
+            properties.put("title", unit.title());
+            if (unit.parentId() != null) properties.put("parentId", unit.parentId());
+            edits.put(key, block("organization", List.of(unit.id()), properties, null));
+        }
+        for (var assignment : batch.assignments()) {
+            token(assignment.code(), "code");
+            String key = CatalogueResponsibility.KIND + ":" + assignment.code();
+            if (edits.containsKey(key)) throw problem("DUPLICATE_CATALOGUE_RESPONSIBILITY", "code",
+                    "Choose one organization for catalogue element " + assignment.code());
+            var target = requireCatalogueNode(assignment.code());
+            boolean clear = assignment.organizationId() == null || assignment.organizationId().isEmpty();
+            edits.put(key, clear ? null : catalogueAssignment(assignment, blocks.get(key), target));
+        }
+        String next = ArchitectureSemanticPatch.replaceAll(source, blocks, edits);
+        var model = validateOrganizations(next);
+        if (batch.expectedCatalogueRevision() != null
+                && !batch.expectedCatalogueRevision().equals(model.responsibilityCatalogueRevision()))
+            throw problem("CATALOGUE_REVISION_CHANGED", "expectedCatalogueRevision",
+                    "The catalogue has changed. Review the import again.");
         return next;
     }
 
@@ -633,6 +675,8 @@ public final class ArchitectureDslCommands {
     }
 
     private static List<String> dependencies(Map<String, BlockAst> blocks, BlockAst removed) {
+        // No architecture or directory object references a catalogue responsibility block.
+        if (CatalogueResponsibility.KIND.equals(removed.getKind())) return List.of();
         List<String> dependencies = new ArrayList<>();
         String id = removed.getHeaderTokens().getFirst();
         for (BlockAst candidate : blocks.values()) {

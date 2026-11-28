@@ -13,6 +13,9 @@ import com.taxonomy.dsl.model.ArchitectureOrganization;
 import com.taxonomy.dsl.model.CatalogueDefinitionResolver;
 import com.taxonomy.dsl.model.CatalogueResponsibility;
 import com.taxonomy.editor.persistence.EditorJournal.RevisionConflict;
+import com.taxonomy.exchange.CatalogueResponsibilityWorkbook;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
 import com.taxonomy.editor.ArchitectureCommandPort.*;
 import com.taxonomy.workspace.service.RepositoryContext;
 import com.taxonomy.workspace.service.WorkspaceResolver;
@@ -154,10 +157,82 @@ public class ArchitectureEditorController {
             @RequestParam(required = false) Long revision) throws IOException {
         var context = readContext(repositoryId, workspaceScopeKey, branch);
         var document = service.read(context, commit, revision);
+        return documentResponse(document).body(directory(document, commit == null && revision == null && mayEdit()));
+    }
+
+    private CatalogueDirectory directory(ArchitectureEditorService.Document document, boolean mayEdit) {
         var model = new ArchitectureDslCommands().model(document.dsl());
-        return documentResponse(document).body(new CatalogueDirectory(document.context(),
-                commit == null && revision == null && ArchitectureEditorProjection.editable(document, mayEdit()), model.getOrganizations(),
-                model.getCatalogueResponsibilities(), service.catalogueNodes(model)));
+        return new CatalogueDirectory(document.context(), ArchitectureEditorProjection.editable(document, mayEdit),
+                model.getOrganizations(), model.getCatalogueResponsibilities(), service.catalogueNodes(model));
+    }
+
+    @GetMapping(value = "/api/architecture/editor/catalogue-responsibilities.xlsx",
+            produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Download direct catalogue responsibilities as an Excel workbook",
+            description = "Exports one row per explicit catalogue assignment at the selected workspace revision or Git checkpoint. Inherited assignments remain implicit.")
+    public ResponseEntity<byte[]> exportCatalogueWorkbook(@RequestParam String repositoryId,
+            @RequestParam String workspaceScopeKey, @RequestParam String branch,
+            @RequestParam(required = false) String commit, @RequestParam(required = false) Long revision) throws IOException {
+        var document = service.read(readContext(repositoryId, workspaceScopeKey, branch), commit, revision);
+        var model = new ArchitectureDslCommands().model(document.dsl());
+        var assignments = CatalogueResponsibilityMapping.export(model.getOrganizations(), model.getCatalogueResponsibilities());
+        return documentResponse(document).header(HttpHeaders.CONTENT_DISPOSITION,
+                "attachment; filename=\"catalogue-responsibilities.xlsx\"").body(CatalogueResponsibilityWorkbook.write(assignments));
+    }
+
+    @PostMapping(value = "/api/architecture/editor/catalogue-responsibilities/workbook/inspect",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @io.swagger.v3.oas.annotations.Operation(summary = "Inspect the first Excel worksheet to choose assignment columns",
+            description = "Returns original worksheet row numbers and a bounded sample for the selected editable workspace. Does not modify the catalogue or its organizations.")
+    public ResponseEntity<CatalogueResponsibilityWorkbook.Sample> inspectCatalogueWorkbook(
+            @RequestPart Context context, @RequestPart MultipartFile file,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) throws IOException {
+        var repository = workbookContext(context, ifMatch, ifNoneMatch);
+        var document = editableWorkbookDocument(repository, context);
+        try (var stream = file.getInputStream()) {
+            return documentResponse(document).body(CatalogueResponsibilityWorkbook.read(stream).sample());
+        }
+    }
+
+    @PostMapping(value = "/api/architecture/editor/catalogue-responsibilities/workbook/preview",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @io.swagger.v3.oas.annotations.Operation(summary = "Preview catalogue assignments from selected Excel columns",
+            description = "Reads the selected zero-based columns and optional header, resolves catalogue codes and organization paths, and reports row-level conflicts. A valid change yields one undoable command for explicit acceptance at the reviewed revision.")
+    public ResponseEntity<CatalogueWorkbookReview> previewCatalogueWorkbook(
+            @RequestPart Context context, @RequestPart MultipartFile file,
+            @RequestParam int idColumn, @RequestParam int organizationColumn, @RequestParam boolean header,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) throws IOException {
+        var repository = workbookContext(context, ifMatch, ifNoneMatch);
+        var document = editableWorkbookDocument(repository, context);
+        try (var stream = file.getInputStream()) {
+            var rows = CatalogueResponsibilityWorkbook.read(stream).select(idColumn, organizationColumn, header);
+            var mapping = CatalogueResponsibilityMapping.plan(directory(document, true), rows);
+            return documentResponse(document).body(CatalogueWorkbookReview.prepare(service, repository, context, mapping));
+        }
+    }
+
+    private RepositoryContext workbookContext(Context context, String ifMatch, String ifNoneMatch) {
+        requireRevision(context, ifMatch, ifNoneMatch);
+        var repository = resolver.resolveCurrentRepositoryContext();
+        ArchitectureEditorService.requireContext(repository, context);
+        return repository;
+    }
+
+    private ArchitectureEditorService.Document editableWorkbookDocument(RepositoryContext repository, Context expected)
+            throws IOException {
+        var document = service.read(repository, null, null);
+        if (expected.revision() != document.context().revision()) {
+            throw new RevisionConflict(expected.revision(), document.context().revision());
+        }
+        if (!Objects.equals(expected.commit(), document.context().commit())) {
+            throw new CommandProblem("CONTEXT_CHANGED", "commit", "Reload the current catalogue before importing", List.of());
+        }
+        if (!ArchitectureEditorProjection.editable(document, mayEdit())) {
+            throw new CommandProblem("READ_ONLY", "context", "Select an editable workspace to import assignments", List.of());
+        }
+        return document;
     }
 
     @PostMapping("/api/architecture/editor/preview")
@@ -255,7 +330,15 @@ public class ArchitectureEditorController {
                               Map<String, String> properties, String sourceId, String relationType, String targetId,
                               String status, String parentId, String targetOperationId,
                               List<PackagePlacement> placements, java.util.Set<String> completeParentScopes,
-                              PlanningEdit planning, List<RelationCreation> relations) {
+                              PlanningEdit planning, List<RelationCreation> relations, ImportCatalogueResponsibilities catalogueImport) {
+        public WireCommand(Context context, Metadata metadata, String kind, String id, String type,
+                           Map<String, String> properties, String sourceId, String relationType, String targetId,
+                           String status, String parentId, String targetOperationId,
+                           List<PackagePlacement> placements, java.util.Set<String> completeParentScopes,
+                           PlanningEdit planning, List<RelationCreation> relations) {
+            this(context, metadata, kind, id, type, properties, sourceId, relationType, targetId,
+                    status, parentId, targetOperationId, placements, completeParentScopes, planning, relations, null);
+        }
         public WireCommand(Context context, Metadata metadata, String kind, String id, String type,
                            Map<String, String> properties, String sourceId, String relationType, String targetId,
                            String status, String parentId, String targetOperationId,
@@ -318,6 +401,10 @@ public class ArchitectureEditorController {
             case "DELETE_ORGANIZATION" -> new SemanticCommand(new DeleteOrganization(body.id()));
             case "SET_CATALOGUE_RESPONSIBILITY" -> new SemanticCommand(
                     new SetCatalogueResponsibility(body.id(), body.properties().get(CatalogueResponsibility.ORGANIZATION)));
+            case "IMPORT_CATALOGUE_RESPONSIBILITIES" -> {
+                if (body.catalogueImport() == null) throw new IllegalArgumentException("A catalogue import is required");
+                yield new SemanticCommand(body.catalogueImport());
+            }
             case "DELETE_PACKAGE" -> new SemanticCommand(new DeleteArchitecturePackage(body.id()));
             case "SET_PACKAGE_PLACEMENTS" -> new SemanticCommand(new SetArchitecturePackagePlacements(body.placements(), body.completeParentScopes()));
             case "UPSERT_REQUIREMENT_MAPPING" -> new SemanticCommand(new UpsertRequirementMapping(body.sourceId(), body.targetId(), body.metadata().rationale(), body.properties()));
@@ -495,7 +582,7 @@ public class ArchitectureEditorController {
             case "NOT_FOUND" -> 404;
             case "READ_ONLY" -> 403;
             case "PORTFOLIO_UNAVAILABLE" -> 503;
-            case "CONTEXT_CHANGED", "UNDO_CONFLICT", "ALREADY_INVERTED", "COMMAND_ID_REUSED", "DEPENDENCIES_EXIST", "CHECKPOINT_PENDING", "CHECKPOINT_CONFLICT", "CHECKPOINT_REQUIRED", "VERSION_CHANGED", "RECONCILIATION_CONFLICT", "PREVIEW_CHANGED", "NO_RECONCILIATION", "PORTFOLIO_RECONCILIATION_REQUIRED" -> 409;
+            case "CONTEXT_CHANGED", "CATALOGUE_REVISION_CHANGED", "UNDO_CONFLICT", "ALREADY_INVERTED", "COMMAND_ID_REUSED", "DEPENDENCIES_EXIST", "CHECKPOINT_PENDING", "CHECKPOINT_CONFLICT", "CHECKPOINT_REQUIRED", "VERSION_CHANGED", "RECONCILIATION_CONFLICT", "PREVIEW_CHANGED", "NO_RECONCILIATION", "PORTFOLIO_RECONCILIATION_REQUIRED" -> 409;
             default -> 422;
         };
         return ResponseEntity.status(status).body(Map.of("code", error.code(), "field", error.field(),

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.function.Function;
 
 /** A descriptor belongs to the bytes of one recorded workbook, including after an import or restart. */
 @Service
@@ -150,11 +151,15 @@ public class RetainedCatalogueDefinitions implements CatalogueDefinitionResolver
 
     @Override
     public AssignmentTarget assignmentTarget(CanonicalArchitectureModel model, String code) {
-        return hierarchy == null ? new AssignmentTarget(false, null)
-                : appliedGeneration(model.responsibilityCatalogueRevision()).map(generation -> new AssignmentTarget(
-                        hierarchy.contains(generation.revision(), code), model.getCatalogueRevision() == null
-                                || model.getCatalogueRevision().isBlank() ? generation.revision() : null))
-                .orElseGet(() -> new AssignmentTarget(false, null));
+        return assignmentTargets(model).apply(code);
+    }
+
+    @Override
+    public Function<String, AssignmentTarget> assignmentTargets(CanonicalArchitectureModel model) {
+        var generation = hierarchy == null ? null : appliedGeneration(model.responsibilityCatalogueRevision()).orElse(null);
+        if (generation == null) return code -> new AssignmentTarget(false, null);
+        String pin = hasText(model.getCatalogueRevision()) ? null : generation.revision();
+        return code -> new AssignmentTarget(hierarchy.contains(generation.revision(), code), pin);
     }
 
     @Override

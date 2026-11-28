@@ -13,6 +13,10 @@
     const tree = window.TaxonomyResponsibilityTree.create({
         root: get('catalogueResponsibilityTree'), t, onSelect: select
     });
+    const workbook = window.TaxonomyCatalogueWorkbook.create({
+        root: get('catalogueWorkbook'), api, t,
+        onStale: () => refresh(t('responsibility.catalogue.stale')), onAccepted: accepted
+    });
     const form = get('catalogueResponsibilityForm');
     const unit = get('catalogueResponsibilityUnit');
     const rationale = get('catalogueResponsibilityRationale');
@@ -81,6 +85,7 @@
         preview.hidden = form.hidden = true;
         editor.reset();
         tree.reset();
+        workbook.reset();
         if (!root.open) return;
         status.textContent = t('responsibility.loading');
         try {
@@ -95,6 +100,7 @@
             const directory = await api.catalogueDirectory(exact, stand);
             if (ticket !== generation) return;
             bindDirectory(directory);
+            workbook.bind(directory, stand);
             status.textContent = message || (view.editable ? '' : t('responsibility.catalogue.readonly'));
             paint(true);
         } catch (error) {
@@ -150,9 +156,7 @@
         try {
             const result = await api.execute(pending);
             if (ticket !== generation) return;
-            window.TaxonomyResponsibilityDisplay.invalidate();
-            window.TaxonomyArchitectureLifecycle?.refresh(result.context, null);
-            await refresh(t('editor.accepted', result.context.revision), result.context);
+            await accepted(result);
         } catch (error) {
             if (ticket === generation) {
                 if (error.status === 412) await refresh(t('responsibility.catalogue.stale'));
@@ -162,6 +166,12 @@
             if (ticket === generation) { busy = false; paint(); }
         }
     });
+    async function accepted(result) {
+        window.TaxonomyResponsibilityDisplay.invalidate();
+        window.TaxonomyArchitectureLifecycle?.refresh(result.context, null);
+        await refresh(t('editor.accepted', result.context.revision), result.context);
+    }
+
     function discardPreview() {
         pending = null;
         preview.hidden = true;
