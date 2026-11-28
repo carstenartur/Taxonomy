@@ -48,6 +48,9 @@ public class RelevancePropagationStep implements ArchitecturePipelineStep {
             anchorRelevances.put(anchor.getNodeCode(), anchor.getDirectScore() / 100.0);
         }
         ctx.setAnchorRelevances(anchorRelevances);
+        if (ctx.hasRelationRestrictions()) {
+            ctx.getView().getNotes().add("RELATION_PROFILE: relevance propagation follows the binding architecture rules.");
+        }
         ctx.setPropagation(propagationService.propagate(anchorRelevances));
     }
 }

@@ -53,6 +53,8 @@ public final class EvidenceRelationProjection {
                     .findFirst().orElse(null);
             if (edge == null) continue;
             Node source = edge.contribution().source(), target = edge.target();
+            if (!context.admitsRelation(edge.sourceId(), identities.get(edge.sourceId()).root(), edge.type(),
+                    edge.targetId(), identities.get(edge.targetId()).root())) continue;
             int needed = (elements.containsKey(source.id()) ? 0 : 1) + (elements.containsKey(target.id()) ? 0 : 1);
             if (context.getMaxArchitectureNodes() > 0 && elements.size() + needed > context.getMaxArchitectureNodes()) {
                 omitted++; continue;
@@ -123,7 +125,9 @@ public final class EvidenceRelationProjection {
         notes.add("Requirement-scoped relation proposals; not accepted into the active architecture. Confidence has not been calibrated.");
         if (genericContext > 0) notes.add("GENERIC_RELATION_CONTEXT: " + genericContext
                 + " automatic relationships used a taxonomy container. See retained analysis evidence for context.");
-        if (relationships.isEmpty()) notes.add("No verified required relationships available; no score-product or catalogue-seed fallback was used.");
+        if (relationships.isEmpty() && !context.hasOmittedProfileRelation()) {
+            notes.add("No verified required relationships available; no score-product or catalogue-seed fallback was used.");
+        }
         if (choices > 0) notes.add("DECISIONS_PENDING: " + choices + " optional/alternative contexts remain unaccepted in structured evidence; no optional-only edge is included in the required view.");
         if (omitted > 0) notes.add("NODE_LIMIT: " + omitted + " relations omitted from this view; complete evidence is unchanged in the analysis report.");
         if (sourceOnly > 0) notes.add("SOURCE_ONLY: " + sourceOnly

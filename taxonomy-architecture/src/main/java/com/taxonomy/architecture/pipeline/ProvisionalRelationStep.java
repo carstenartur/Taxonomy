@@ -68,16 +68,25 @@ public class ProvisionalRelationStep implements ArchitecturePipelineStep {
                 .map(RequirementElementView::getNodeCode)
                 .collect(Collectors.toSet());
 
+        boolean restricted = ctx.hasRelationRestrictions();
         boolean addedProvisional = false;
         for (RelationHypothesisDto hyp : provisionalRelations) {
             if (!hasText(hyp.getSourceCode()) || !hasText(hyp.getTargetCode())) {
                 continue;
             }
 
+            if (restricted) {
+                String sourceRoot = ctx.catalogueNode(hyp.getSourceCode(), nodeRepository)
+                        .map(TaxonomyNode::getTaxonomyRoot).orElse(null);
+                String targetRoot = ctx.catalogueNode(hyp.getTargetCode(), nodeRepository)
+                        .map(TaxonomyNode::getTaxonomyRoot).orElse(null);
+                if (!ctx.admitsRelation(hyp.getSourceCode(), sourceRoot, hyp.getRelationType(),
+                        hyp.getTargetCode(), targetRoot)) continue;
+            }
             ensureElement(elements, includedCodes, hyp.getSourceCode(), hyp.getSourceName(),
-                    ctx.getScores(), ctx);
+                    ctx);
             ensureElement(elements, includedCodes, hyp.getTargetCode(), hyp.getTargetName(),
-                    ctx.getScores(), ctx);
+                    ctx);
 
             RequirementRelationshipView rv = new RequirementRelationshipView();
             rv.setSourceCode(hyp.getSourceCode());
@@ -100,22 +109,21 @@ public class ProvisionalRelationStep implements ArchitecturePipelineStep {
     private void ensureElement(List<RequirementElementView> elements,
                                 Set<String> includedCodes,
                                 String nodeCode, String nodeName,
-                                java.util.Map<String, Double> scores,
                                 ArchitectureViewContext ctx) {
         if (includedCodes.contains(nodeCode)) {
             return;
         }
         RequirementElementView element = new RequirementElementView();
         element.setNodeCode(nodeCode);
-        element.setRelevance(scores.getOrDefault(nodeCode, 0d) / 100.0);
+        element.setRelevance(ctx.getScores().getOrDefault(nodeCode, 0d) / 100.0);
         element.setHopDistance(0);
         element.setAnchor(false);
         element.setIncludedBecause("provisional relation endpoint");
         element.setOrigin(NodeOrigin.SEED_CONTEXT);
-        element.setDirectLlmScore(scores.getOrDefault(nodeCode, 0d));
+        element.setDirectLlmScore(ctx.getScores().getOrDefault(nodeCode, 0d));
         element.setTitle(nodeName);
 
-        Optional<TaxonomyNode> nodeOpt = nodeRepository.findByCode(nodeCode);
+        Optional<TaxonomyNode> nodeOpt = ctx.catalogueNode(nodeCode, nodeRepository);
         if (nodeOpt.isPresent()) {
             TaxonomyNode node = nodeOpt.get();
             if (element.getTitle() == null) {

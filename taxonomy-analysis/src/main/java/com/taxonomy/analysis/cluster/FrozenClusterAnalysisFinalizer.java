@@ -10,6 +10,7 @@ import com.taxonomy.architecture.service.RequirementArchitectureViewService;
 import com.taxonomy.catalog.snapshot.CatalogueSnapshotService;
 import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
 import com.taxonomy.dto.*;
+import com.taxonomy.relations.service.AdmittedRelationRules;
 import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.ObjectMapper;
@@ -63,17 +64,18 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
                 .map(root -> mapper.readValue(store.shard(context, root), RootCatalogueSnapshot.class)).toList();
         var required = admitted.stream().map(TaxonomyShardRoot::code).collect(Collectors.toSet());
         int maxNodes = command.maxArchitectureNodes();
-        try (var catalogue = snapshots.bind(DurableClusterAnalysisExecution.source(context), required, roots)) {
+        RequirementArchitectureView view = null;
+        try (var catalogue = snapshots.bind(DurableClusterAnalysisExecution.source(context), required, roots);
+             var profile = AdmittedRelationRules.open(command.modelBinding())) {
             if (result.getTree() == null || result.getTree().isEmpty()) {
                 result.setTree(snapshotProjectionTree(roots, result));
             }
-            RequirementArchitectureView view = result.getRelationSearchReport() != null
+            view = result.getRelationSearchReport() != null
                     ? PartialArchitectureProjection.completeEvidence(result,
                             navigationContext -> architecture.buildFromEvidence(result.getScores(),
                                     result.getScoreDetails(), maxNodes, result.getRelationSearchReport(), navigationContext),
                             maxNodes)
                     : PartialArchitectureProjection.complete(result, scoredView(command, result), maxNodes);
-            result.setArchitectureView(view); // Retain verified edges even if only presentation metadata fails.
             metadata.applyTo(view);
             view.setAnalysisCoverage(result.getAnalysisCoverage());
             view.setAnalysisStatus(result.getStatus());
@@ -87,7 +89,8 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
             var warnings = new ArrayList<>(result.getWarnings());
             warnings.add(warning); result.setWarnings(warnings);
             if (result.getErrorMessage() == null || result.getErrorMessage().isBlank()) result.setErrorMessage(warning);
-            result.setArchitectureView(PartialArchitectureProjection.complete(result, result.getArchitectureView(), maxNodes));
+            // Only this projection checked the admitted profile. Older aggregate views may contain unchecked edges.
+            result.setArchitectureView(PartialArchitectureProjection.complete(result, view, maxNodes));
         }
         if (result.getArchitectureView() != null && command.businessText() != null)
             result.getArchitectureView().setOriginalRequirementText(command.businessText());
@@ -184,12 +187,21 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
     /** Projects scored frozen nodes and any score-only proposals without consulting global relations. */
     private static RequirementArchitectureView scoredView(AnalyzeRequirementCommand command, AnalysisResult result) {
         var view = PartialArchitectureProjection.complete(result, null, command.maxArchitectureNodes());
-        var selected = view.getIncludedElements().stream().map(RequirementElementView::getNodeCode).collect(Collectors.toSet());
+        var selected = view.getIncludedElements().stream()
+                .collect(Collectors.toMap(RequirementElementView::getNodeCode, element -> element));
         if (result.getProvisionalRelations().isEmpty()) {
             view.getNotes().add("Frozen hierarchy-only projection of scored taxonomy nodes; no verified relationship evidence is available in this result.");
         } else {
+            int omittedByProfile = 0;
             for (var hypothesis : result.getProvisionalRelations()) {
-                if (!selected.contains(hypothesis.getSourceCode()) || !selected.contains(hypothesis.getTargetCode())) continue;
+                var source = selected.get(hypothesis.getSourceCode());
+                var target = selected.get(hypothesis.getTargetCode());
+                if (source == null || target == null) continue;
+                if (!AdmittedRelationRules.allowsArchitectureRelation(source.getNodeCode(), source.getTaxonomySheet(),
+                        hypothesis.getRelationType(), target.getNodeCode(), target.getTaxonomySheet())) {
+                    omittedByProfile++;
+                    continue;
+                }
                 var relation = new RequirementRelationshipView();
                 relation.setSourceCode(hypothesis.getSourceCode()); relation.setTargetCode(hypothesis.getTargetCode());
                 relation.setRelationType(hypothesis.getRelationType()); relation.setOrigin(RelationOrigin.SUGGESTED_CANDIDATE);
@@ -198,6 +210,10 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
                 relation.setPresenceReason("Provisional score-only hypothesis; not verified or adopted.");
                 relation.setIncludedBecause(relation.getPresenceReason());
                 view.getIncludedRelationships().add(relation);
+            }
+            if (omittedByProfile > 0) {
+                view.getNotes().add("ARCHITECTURE_BRIEF_RULE: " + omittedByProfile
+                        + " provisional relationships omitted under the binding architecture brief.");
             }
             view.setTotalRelationships(view.getIncludedRelationships().size());
             view.getNotes().add("Provisional score-only hypotheses use effective scores and compatibility rules; no relationship verification was performed.");

@@ -11,6 +11,8 @@ public final class GeneratedDiagnosticText {
                     "Beziehungsvorschläge zur Anforderung wurden noch nicht in die aktive Architektur übernommen. Die Konfidenz wurde nicht kalibriert."),
             Map.entry("No verified required relationships available; no score-product or catalogue-seed fallback was used.",
                     "Es liegen keine verifizierten erforderlichen Beziehungen vor. Es wurden keine Ersatzbeziehungen aus Bewertungsprodukten oder Katalogvorlagen erzeugt."),
+            Map.entry("RELATION_PROFILE: relevance propagation follows the binding architecture rules.",
+                    "RELATION_PROFILE: Die Relevanz wird entlang der im Architekturauftrag zugelassenen Beziehungsrichtungen weitergegeben."),
             Map.entry("RELATION_SEARCH_PARTIAL: see the analysis report for unassessed work, questions and budget limits.",
                     "RELATION_SEARCH_PARTIAL: Unbewertete Arbeit, offene Fragen und Budgetgrenzen sind im Analysebericht dokumentiert."),
             Map.entry("The underlying relational projection was marked stale when the report was generated.",
@@ -70,6 +72,8 @@ public final class GeneratedDiagnosticText {
                 "$1Die Produktfamilie ist relevant, aber keines ihrer $2 katalogisierten Produkte erreichte die Eignungsschwelle von $3.$4");
         result.put(Pattern.compile("Product coverage gap for (.+) \\((.+), (\\d+(?:\\.\\d+)?)%\\): None of the (\\d+) fully evaluated catalogue products reached the suitability threshold( \\(\\d+(?:\\.\\d+)? %\\))?\\. Candidates: (.*)", Pattern.DOTALL),
                 "Produktabdeckungslücke für $1 ($2, $3 %): Keines der $4 vollständig bewerteten Katalogprodukte erreichte den Eignungsschwellenwert$5. Kandidaten: $6");
+        result.put(Pattern.compile("RELATION_PROFILE: omitted a relationship outside the binding architecture rules: (.+)\\.", Pattern.DOTALL),
+                "RELATION_PROFILE: Diese Beziehung ist durch den Architekturauftrag nicht zugelassen und wurde ausgelassen: $1.");
         return java.util.Collections.unmodifiableMap(result);
     }
 }

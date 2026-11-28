@@ -72,7 +72,7 @@ public class ArchitectureSourceFocusService {
         var retained = evidence.retained();
         var binding = retained.binding();
         return engine.investigateModel(evidence.model(), evidence.catalogue(),
-                binding == null ? Set.of() : binding.excludedRelationTypes(), retained.report(), retained.original(), request.sourceId(),
+                binding, retained.report(), retained.original(), request.sourceId(),
                 request.candidateLimit(), request.useAi(), request.language(), evidence.hash(), evidence.provenance(),
                 ArchitectureSourceFocusDtos.Response.class,
                 result -> new ArchitectureSourceFocusDtos.Response(source, request.sourceId(), evidence.hash(), result.method(),

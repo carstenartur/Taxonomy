@@ -97,6 +97,24 @@ class SelectedArchitectureAdmissionModelTest {
                 checkpointRevision, null, "WORKSPACE_REVISION");
     }
 
+    @Test void capturedAdmbwRuleSurvivesReplayAndStaysOnItsSelectedCheckpoint() throws IOException {
+        retain(A, CatalogueDefinition.standard());
+        String ordinary = ArchitectureBrief.store(ProjectCatalogue.initial("administration", A),
+                Map.of("objective", "Deliver architecture", "context", "admbw"));
+        String constrained = ArchitectureBrief.putReference(ordinary, "direction-rule",
+                Map.of("identifier", "Contract", "edition", "2026", "section", "4.2", "role", "binding",
+                        "scope", "architecture", "rule", com.taxonomy.dsl.admbw.AdmbwFffmlvProfile.ID));
+        when(editor.read(PROJECT, FIRST, null)).thenReturn(git(FIRST, constrained));
+        when(editor.read(PROJECT, SECOND, null)).thenReturn(git(SECOND, ordinary));
+
+        var admitted = admission.capture(WORKSPACE, FIRST, null, null);
+        assertEquals(RESOLVED, admitted.state());
+        var json = tools.jackson.databind.json.JsonMapper.builder().build();
+        var retained = json.readValue(json.writeValueAsBytes(admitted), AnalysisModelBinding.class);
+        assertTrue(ArchitectureBrief.requiresAdmbwRelationDirections(retained.references().getFirst().values()));
+        assertTrue(admission.capture(WORKSPACE, SECOND, null, null).references().isEmpty());
+    }
+
     @Test void reachableCheckpointFreezesItsOwnCatalogueCanonicalReferencesAndRequestedRoot() throws Exception {
         String historical = ProjectCatalogue.compareWith(brief(A), B);
         when(editor.read(PROJECT, FIRST, null)).thenReturn(git(FIRST, historical));

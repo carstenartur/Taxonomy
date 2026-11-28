@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /** Service adapter for the one versioned, framework-free legality contract. */
@@ -37,12 +38,12 @@ public class RelationCompatibilityMatrix {
 
     public RelationMetamodel.TargetDomain targetDomain(String sourceRoot, RelationType type) {
         if (AdmittedRelationRules.excludes(type)) {
-            return new RelationMetamodel.TargetDomain(RelationMetamodel.DomainState.FORBIDDEN, java.util.Set.of());
+            return new RelationMetamodel.TargetDomain(RelationMetamodel.DomainState.FORBIDDEN, Set.of());
         }
-        return definition().targetDomain(sourceRoot, type == null ? null : type.name());
+        return AdmittedRelationRules.permittedDirections(definition()).targetDomain(sourceRoot, type == null ? null : type.name());
     }
     public boolean isCompatible(String sourceRoot, String targetRoot, RelationType type) {
-        return !AdmittedRelationRules.excludes(type)
-                && definition().allows(sourceRoot, type == null ? null : type.name(), targetRoot);
+        if (AdmittedRelationRules.excludes(type)) return false;
+        return AdmittedRelationRules.permittedDirections(definition()).allows(sourceRoot, type == null ? null : type.name(), targetRoot);
     }
 }

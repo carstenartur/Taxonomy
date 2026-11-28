@@ -26,6 +26,16 @@ public class ArchitecturePipelineInvariantValidator {
         validateAnchors(context.getAnchors(), step.id());
         validateElements(context.getElements(), step.id());
         validateRelationships(context.getRelationships(), step.id());
+        if (context.hasRelationRestrictions() && !context.getRelationships().isEmpty()) {
+            var roots = context.elementRoots();
+            for (var relation : context.getRelationships()) {
+                if (!context.admitsRelation(relation.getSourceCode(), roots.get(relation.getSourceCode()),
+                        relation.getRelationType(), relation.getTargetCode(), roots.get(relation.getTargetCode()))) {
+                    throw new IllegalStateException("Architecture step '%s' produced a relationship outside the binding profile: %s %s %s"
+                            .formatted(step.id(), relation.getSourceCode(), relation.getRelationType(), relation.getTargetCode()));
+                }
+            }
+        }
 
         if (step.order() >= 700 && context.getMaxArchitectureNodes() > 0
                 && context.getElements().size() > context.getMaxArchitectureNodes()) {

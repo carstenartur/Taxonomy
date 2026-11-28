@@ -193,6 +193,24 @@ class ArchitectureFocusSuggestionServiceTest {
         verifyNoInteractions(llm, budget);
     }
 
+    @Test void focusOffersOnlyMappedDirectionsWhenTheArchitectureBriefBindsTheProfile() throws Exception {
+        var source = DSL + """
+                element cap type Capability {
+                  title: "Order processing";
+                  description: "Processes and validates customer orders";
+                }
+                """;
+        var brief = com.taxonomy.dsl.planning.ArchitectureBrief.store(source, Map.of("objective", "Model order processing"));
+        var rule = Map.of("identifier", "FFFmLV", "edition", "2.0", "section", "3.2.6.1", "role", "binding",
+                "scope", "architecture", "rule", com.taxonomy.dsl.admbw.AdmbwFffmlvProfile.ID);
+        when(editor.read(scope, null, null)).thenReturn(doc(com.taxonomy.dsl.planning.ArchitectureBrief.putReference(brief, "delivery", rule)));
+        var suggestions = service.investigate(scope, request(false)).suggestions();
+        assertThat(suggestions).extracting(ArchitectureFocusSuggestionService.Suggestion::sourceId,
+                        ArchitectureFocusSuggestionService.Suggestion::relationType, ArchitectureFocusSuggestionService.Suggestion::targetId)
+                .containsExactlyInAnyOrder(tuple("arch-service", "FULFILLS", "cap"), tuple("cap", "REALIZES", "arch-service"));
+        verifyNoInteractions(llm, budget);
+    }
+
     @Test void unsupportedGenerationRetainsHonestUnassessedLocalCandidates() throws Exception {
         when(llm.supportsGenerativeCompletion()).thenReturn(false);
         var response = service.investigate(scope, request(true));

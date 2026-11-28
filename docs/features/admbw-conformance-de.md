@@ -30,6 +30,27 @@ ergibt sich aus dem Vorhaben. [Sparx-EA-Anleitung der Bundeswehr](https://www.bu
 
 ## Im Architektureditor
 
+### Beziehungsrichtungen schon beim Modellieren vorgeben
+
+Im **Architekturauftrag** unter **Quellen und Modellierungsvorgaben** die Quelle mit
+Ausgabe und Abschnitt eintragen. **Verbindlich**, **Gesamte Architektur** und die
+Regel **Katalogbeziehungen auf ADMBw C1–S1 beschränken: Dienst und Fähigkeit
+(2026.05 / FFFmLV 2.0)** auswählen und die Vorschau übernehmen. Der Eintrag
+**ADMBw-Austauschkontext** allein beschreibt den Auftrag. Die verbindliche Regel
+beschränkt die neuen Katalogbeziehungen auf Abbildungen, die sowohl der gewählte
+Katalog als auch das unterstützte Lieferprofil kennen.
+
+Für C1–S1 darf eine Fähigkeit über `REALIZES` auf einen Core Service verweisen.
+Ein Core Service oder COI Service darf über `FULFILLS` auf eine Fähigkeit verweisen.
+Beide Zuordnungen ergeben in der nativen Sicht `Exhibits` vom Dienst zur Fähigkeit.
+Ein Vorschlag mit vertauschten Endpunkten wird weder übernommen noch automatisch
+umgedreht. Andere Katalogbeziehungen ohne Abbildung in diesem Profil entfallen bei
+dieser ausdrücklich beschränkten Erzeugung. R7-Verbinder entstehen aus der
+versionierten Anforderungsplanung. Vorhandene Modelle und Checkpoints lassen sich
+weiter einsehen. Das Aktivieren der Regel bereinigt sie nicht nachträglich.
+
+### Abgabe am Checkpoint prüfen
+
 1. Bei einer Fähigkeit unter **ADMBw-Elementzuordnung** die GUID des vorhandenen
    Katalogelements einschließlich geschweifter Klammern und die Katalogfassung
    erfassen. Bei den Diensten den Stereotyp `ServiceSpecification` und bei den

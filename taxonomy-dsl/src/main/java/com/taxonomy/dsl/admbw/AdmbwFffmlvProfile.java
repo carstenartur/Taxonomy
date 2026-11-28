@@ -11,6 +11,7 @@ import com.taxonomy.dsl.model.ArchitectureRelation;
 import com.taxonomy.dsl.model.ArchitectureRequirement;
 import com.taxonomy.dsl.model.ArchitectureView;
 import com.taxonomy.dsl.model.CanonicalArchitectureModel;
+import com.taxonomy.dsl.model.CatalogueDefinition;
 import com.taxonomy.dsl.parser.TaxDslParser;
 import com.taxonomy.dsl.planning.PlanningEntry;
 import com.taxonomy.dsl.planning.PlanningInformation;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
@@ -40,6 +42,7 @@ public final class AdmbwFffmlvProfile {
 
     private static final String CAPABILITY = "Capability";
     private static final String SERVICE = "ServiceSpecification";
+    private static final String EXHIBITS = "Exhibits";
     private static final String CONSTRAINT = "OperationalConstraint";
     private static final Set<String> SERVICE_TYPES = Set.of("CoreService", "COIService");
     private static final Set<String> REALIZERS = Set.of("CapabilityConfiguration", "ResourceRole");
@@ -69,6 +72,59 @@ public final class AdmbwFffmlvProfile {
     }
 
     public record Connector(String stereotype, String client, String supplier) { }
+
+    /**
+     * Can this ordered catalogue predicate be authored in this profile?
+     * C1-S1 has catalogue predicates. R7 connectors come from versioned requirement
+     * planning and cannot be inferred from pairs of catalogue nodes.
+     */
+    public static boolean allowsCatalogueRelation(CatalogueDefinition catalogue, String sourceRoot,
+                                                   String relationType, String targetRoot) {
+        return catalogue.allows(sourceRoot, relationType, targetRoot)
+                && catalogueMapping(catalogue.typeFor(sourceRoot), relationType, catalogue.typeFor(targetRoot)).isPresent();
+    }
+
+    /** A transient relation-domain projection of the retained catalogue for generation and editor choices. */
+    public static CatalogueDefinition restrictCatalogueRelations(CatalogueDefinition catalogue) {
+        var allowed = new ArrayList<CatalogueDefinition.Direction>();
+        for (var mapping : CATALOGUE_MAPPINGS) {
+            String source = catalogue.typeRoots().get(mapping.sourceType());
+            String target = catalogue.typeRoots().get(mapping.targetType());
+            if (allowsCatalogueRelation(catalogue, source, mapping.relationType(), target)) {
+                allowed.add(new CatalogueDefinition.Direction(source, mapping.relationType(), target));
+            }
+        }
+        return new CatalogueDefinition(catalogue.version(), false, catalogue.roots(), allowed);
+    }
+
+    private record CatalogueMapping(String sourceType, String relationType, String targetType) {
+        Connector project(ArchitectureElement source, ArchitectureElement target) {
+            // The native client is always the service, even when the catalogue predicate starts at the capability.
+            return CAPABILITY.equals(sourceType) ? new Connector(EXHIBITS, ref(target.getId()), ref(source.getId()))
+                    : new Connector(EXHIBITS, ref(source.getId()), ref(target.getId()));
+        }
+    }
+
+    private static final List<CatalogueMapping> CATALOGUE_MAPPINGS = List.of(
+            new CatalogueMapping(CAPABILITY, "REALIZES", "CoreService"),
+            new CatalogueMapping("CoreService", "FULFILLS", CAPABILITY),
+            new CatalogueMapping("COIService", "FULFILLS", CAPABILITY));
+
+    private static Optional<CatalogueMapping> catalogueMapping(String sourceType, String relationType, String targetType) {
+        var nativeRule = SOURCE_PROFILE.connectorRules().get(EXHIBITS);
+        if (nativeRule == null || !nativeRule.accepts(SERVICE, CAPABILITY)) return Optional.empty();
+        for (var mapping : CATALOGUE_MAPPINGS) {
+            if (mapping.sourceType().equals(sourceType) && mapping.relationType().equals(relationType)
+                    && mapping.targetType().equals(targetType)) return Optional.of(mapping);
+        }
+        return Optional.empty();
+    }
+
+    static Optional<Connector> catalogueConnector(ArchitectureElement source, String relationType,
+                                                  ArchitectureElement target) {
+        if (source == null || target == null) return Optional.empty();
+        return catalogueMapping(source.getType(), relationType, target.getType()).map(rule -> rule.project(source, target));
+    }
 
     public record Issue(String code, String object, String detail) { }
 
@@ -133,13 +189,8 @@ public final class AdmbwFffmlvProfile {
                     || recordedRelations != null && !allowedRelations.contains(relationId(relation))) {
                 continue;
             }
-            if ("REALIZES".equals(relation.getRelationType()) && CAPABILITY.equals(elements.get(source).getType())
-                    && "CoreService".equals(elements.get(target).getType())) {
-                view.connect("Exhibits", ref(target), ref(source));
-            } else if ("FULFILLS".equals(relation.getRelationType()) && isService(elements.get(source))
-                    && CAPABILITY.equals(elements.get(target).getType())) {
-                view.connect("Exhibits", ref(source), ref(target));
-            }
+            catalogueConnector(elements.get(source), relation.getRelationType(), elements.get(target))
+                    .ifPresent(connector -> view.connect(connector.stereotype(), connector.client(), connector.supplier()));
         }
 
         Set<String> linked = new HashSet<>();
