@@ -49,6 +49,16 @@ public final class CatalogueResponsibilityWorkbook {
 
     public static byte[] write(List<Assignment> assignments) throws IOException {
         try (var workbook = new XSSFWorkbook(); var output = new ByteArrayOutputStream()) {
+            // POI creates the default formatting record but omits its built-in name.
+            var stylesheet = workbook.getStylesSource().getCTStylesheet();
+            if (!stylesheet.isSetCellStyles()) {
+                var names = stylesheet.addNewCellStyles();
+                var normal = names.addNewCellStyle();
+                normal.setName("Normal");
+                normal.setBuiltinId(0);
+                normal.setXfId(0);
+                names.setCount(1);
+            }
             var sheet = workbook.createSheet("Responsibilities");
             var header = sheet.createRow(0);
             header.createCell(0).setCellValue("Taxonomy ID");

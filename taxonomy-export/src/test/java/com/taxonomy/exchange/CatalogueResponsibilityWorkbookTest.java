@@ -26,6 +26,13 @@ class CatalogueResponsibilityWorkbookTest {
                 new Assignment("BP-1000", "=Quality & Audit"), new Assignment("IP-1000", "Århus")));
         try (var book = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
             assertEquals(CellType.STRING, book.getSheetAt(0).getRow(1).getCell(1).getCellType());
+            var styles = book.getStylesSource().getCTStylesheet();
+            var normal = styles.getCellStyles().getCellStyleArray(0);
+            assertEquals("Normal", normal.getName());
+            assertTrue(normal.isSetBuiltinId());
+            assertEquals(0, normal.getBuiltinId());
+            assertEquals(0, normal.getXfId());
+            assertNotNull(styles.getCellStyleXfs().getXfArray(0));
         }
         var sheet = CatalogueResponsibilityWorkbook.read(new ByteArrayInputStream(bytes));
         assertEquals(List.of("Taxonomy ID", "Organization"), sheet.sample().rows().getFirst().cells());
