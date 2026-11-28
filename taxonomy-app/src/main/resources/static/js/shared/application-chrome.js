@@ -269,18 +269,29 @@
             menu.open = false;
             if (returnToSummary) menu.querySelector('summary').focus();
         }
+        var pressedSummary = null;
+        document.addEventListener('pointerdown', function (event) {
+            pressedSummary = event.button === 0 ? event.target.closest?.('#applicationMenuGroups > details > summary') : null;
+        });
+        document.addEventListener('pointercancel', function () { pressedSummary = null; });
         document.addEventListener('focusin', function (event) {
+            // Collapsing the previous compact category can move the pressed summary before its click.
+            var awaitingClick = event.target === pressedSummary;
+            pressedSummary = null;
+            if (awaitingClick) return;
             openMenus().forEach(function (menu) {
                 if (!menu.contains(event.target)) close(menu, false);
             });
         });
         document.addEventListener('click', function (event) {
+            pressedSummary = null;
             var action = event.target.closest?.('a[href], button:not(:disabled)');
             openMenus().forEach(function (menu) {
                 if (!menu.contains(event.target) || (action && menu.contains(action))) close(menu, true);
             });
         });
         document.addEventListener('keydown', function (event) {
+            pressedSummary = null;
             if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
             var menu = event.target.closest?.('#applicationMenuGroups > details.application-menu, #applicationAccount');
             if (!menu) return;
