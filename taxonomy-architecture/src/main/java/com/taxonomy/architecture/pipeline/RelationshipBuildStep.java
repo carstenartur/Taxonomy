@@ -5,7 +5,6 @@ import com.taxonomy.dto.RelationOrigin;
 import com.taxonomy.dto.RequirementRelationshipView;
 import com.taxonomy.dto.TaxonomyRelationDto;
 import com.taxonomy.model.SeedType;
-import com.taxonomy.relations.service.AdmittedRelationRules;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -54,7 +53,7 @@ public class RelationshipBuildStep implements ArchitecturePipelineStep {
 
     private List<RequirementRelationshipView> build(ArchitectureViewContext ctx) {
         var propagation = ctx.getPropagation();
-        Map<String, String> roots = AdmittedRelationRules.restrictsArchitecture() ? ctx.elementRoots() : Map.of();
+        Map<String, String> roots = ctx.hasRelationRestrictions() ? ctx.elementRoots() : Map.of();
         List<RequirementRelationshipView> relationships = new ArrayList<>();
         Set<String> includedNodeCodes = propagation.getRelevanceMap().keySet();
 

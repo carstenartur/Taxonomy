@@ -8,7 +8,6 @@ import com.taxonomy.dto.RelationHypothesisDto;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.RequirementRelationshipView;
 import com.taxonomy.dto.RelationOrigin;
-import com.taxonomy.relations.service.AdmittedRelationRules;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -69,7 +68,7 @@ public class ProvisionalRelationStep implements ArchitecturePipelineStep {
                 .map(RequirementElementView::getNodeCode)
                 .collect(Collectors.toSet());
 
-        boolean restricted = AdmittedRelationRules.restrictsArchitecture();
+        boolean restricted = ctx.hasRelationRestrictions();
         boolean addedProvisional = false;
         for (RelationHypothesisDto hyp : provisionalRelations) {
             if (!hasText(hyp.getSourceCode()) || !hasText(hyp.getTargetCode())) {

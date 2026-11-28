@@ -46,7 +46,8 @@ public class ProjectDataImportController {
     public record Preview(Context context, String datasetHash, int added, int existing) {}
 
     @PostMapping("/preview")
-    @Operation(summary="Preview additive import of an installed project dataset into the selected workspace")
+    @Operation(summary="Preview additive import of an installed project dataset into the selected workspace",
+            description="Checks the selected workspace revision and reports new and existing organizational units. The dataset hash binds a subsequent import to the reviewed source.")
     public ResponseEntity<Preview> preview(@RequestBody Request request,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) throws IOException {
         LifecycleHttpContext.requireRevision(request.context(), ifMatch, null);
@@ -61,7 +62,8 @@ public class ProjectDataImportController {
     }
 
     @PostMapping("/import")
-    @Operation(summary="Import the reviewed dataset into this workspace and checkpoint its original identities")
+    @Operation(summary="Import the reviewed dataset into this workspace and checkpoint its original identities",
+            description="Checks the workspace revision and dataset hash before adding new organizational units with their source identities. Existing units keep their local changes. An unchanged import returns the current revision.")
     public ResponseEntity<Publication> apply(@RequestBody Request request,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) throws IOException {
         LifecycleHttpContext.requireRevision(request.context(), ifMatch, null);

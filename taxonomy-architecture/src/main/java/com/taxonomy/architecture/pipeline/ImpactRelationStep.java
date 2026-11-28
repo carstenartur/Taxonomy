@@ -7,7 +7,6 @@ import com.taxonomy.dto.RelationHypothesisDto;
 import com.taxonomy.dto.RelationOrigin;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.RequirementRelationshipView;
-import com.taxonomy.relations.service.AdmittedRelationRules;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -88,7 +87,7 @@ public class ImpactRelationStep implements ArchitecturePipelineStep {
     private void generateImpactRelations(ArchitectureViewContext ctx) {
         var elements = ctx.getElements();
         var relationships = ctx.getRelationships();
-        boolean restricted = AdmittedRelationRules.restrictsArchitecture();
+        boolean restricted = ctx.hasRelationRestrictions();
         Map<String, String> roots = restricted ? ctx.elementRoots() : Map.of();
         // Group leaf elements by their taxonomy root
         Map<String, List<RequirementElementView>> leafByRoot = new java.util.LinkedHashMap<>();

@@ -3,7 +3,6 @@ package com.taxonomy.architecture.pipeline;
 import com.taxonomy.dto.RequirementAnchor;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.RequirementRelationshipView;
-import com.taxonomy.relations.service.AdmittedRelationRules;
 import org.springframework.stereotype.Component;
 
 import java.util.HashSet;
@@ -27,10 +26,10 @@ public class ArchitecturePipelineInvariantValidator {
         validateAnchors(context.getAnchors(), step.id());
         validateElements(context.getElements(), step.id());
         validateRelationships(context.getRelationships(), step.id());
-        if (AdmittedRelationRules.restrictsArchitecture() && !context.getRelationships().isEmpty()) {
+        if (context.hasRelationRestrictions() && !context.getRelationships().isEmpty()) {
             var roots = context.elementRoots();
             for (var relation : context.getRelationships()) {
-                if (!AdmittedRelationRules.allowsArchitectureRelation(relation.getSourceCode(), roots.get(relation.getSourceCode()),
+                if (!context.admitsRelation(relation.getSourceCode(), roots.get(relation.getSourceCode()),
                         relation.getRelationType(), relation.getTargetCode(), roots.get(relation.getTargetCode()))) {
                     throw new IllegalStateException("Architecture step '%s' produced a relationship outside the binding profile: %s %s %s"
                             .formatted(step.id(), relation.getSourceCode(), relation.getRelationType(), relation.getTargetCode()));

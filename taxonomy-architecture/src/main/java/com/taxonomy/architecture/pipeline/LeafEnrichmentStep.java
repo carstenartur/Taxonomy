@@ -7,7 +7,6 @@ import com.taxonomy.catalog.service.TaxonomyService;
 import com.taxonomy.dto.NodeOrigin;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.pipeline.PipelineConstants;
-import com.taxonomy.relations.service.AdmittedRelationRules;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -81,7 +80,7 @@ public class LeafEnrichmentStep implements ArchitecturePipelineStep {
 
         // Group leaf-level scores by their taxonomy root
         Map<String, List<Map.Entry<String, Double>>> leafScoresByRoot = new LinkedHashMap<>();
-        boolean restricted = AdmittedRelationRules.restrictsArchitecture();
+        boolean restricted = ctx.hasRelationRestrictions();
         for (Map.Entry<String, Double> entry : scores.entrySet()) {
             String code = entry.getKey();
             double score = entry.getValue();

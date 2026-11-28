@@ -48,7 +48,7 @@
       "fromPackage": "com.taxonomy.analysis.cluster",
       "toContext": "knowledge",
       "toPackage": "com.taxonomy.relations.service",
-      "classDependencyCount": 2
+      "classDependencyCount": 3
     },
     {
       "fromContext": "analysis",
@@ -181,7 +181,7 @@
       "fromPackage": "com.taxonomy.analysis.service",
       "toContext": "knowledge",
       "toPackage": "com.taxonomy.relations.service",
-      "classDependencyCount": 1
+      "classDependencyCount": 2
     },
     {
       "fromContext": "analysis",
@@ -522,8 +522,22 @@
     {
       "fromContext": "app-composition",
       "fromPackage": "com.taxonomy.composition.architecture",
+      "toContext": "dsl-adapters",
+      "toPackage": "com.taxonomy.dsl.export",
+      "classDependencyCount": 2
+    },
+    {
+      "fromContext": "app-composition",
+      "fromPackage": "com.taxonomy.composition.architecture",
       "toContext": "knowledge",
       "toPackage": "com.taxonomy.catalog.service",
+      "classDependencyCount": 1
+    },
+    {
+      "fromContext": "app-composition",
+      "fromPackage": "com.taxonomy.composition.architecture",
+      "toContext": "knowledge",
+      "toPackage": "com.taxonomy.relations.service",
       "classDependencyCount": 1
     },
     {
@@ -559,7 +573,7 @@
       "fromPackage": "com.taxonomy.composition.architecture",
       "toContext": "workspace",
       "toPackage": "com.taxonomy.editor",
-      "classDependencyCount": 58
+      "classDependencyCount": 64
     },
     {
       "fromContext": "app-composition",
@@ -594,7 +608,7 @@
       "fromPackage": "com.taxonomy.composition.architecture",
       "toContext": "workspace",
       "toPackage": "com.taxonomy.workspace.service",
-      "classDependencyCount": 41
+      "classDependencyCount": 44
     },
     {
       "fromContext": "app-composition",
@@ -1356,6 +1370,13 @@
       "fromContext": "architecture",
       "fromPackage": "com.taxonomy.architecture.pipeline",
       "toContext": "knowledge",
+      "toPackage": "com.taxonomy.catalog.api",
+      "classDependencyCount": 1
+    },
+    {
+      "fromContext": "architecture",
+      "fromPackage": "com.taxonomy.architecture.pipeline",
+      "toContext": "knowledge",
       "toPackage": "com.taxonomy.catalog.model",
       "classDependencyCount": 5
     },
@@ -1372,6 +1393,13 @@
       "toContext": "knowledge",
       "toPackage": "com.taxonomy.catalog.service",
       "classDependencyCount": 9
+    },
+    {
+      "fromContext": "architecture",
+      "fromPackage": "com.taxonomy.architecture.pipeline",
+      "toContext": "knowledge",
+      "toPackage": "com.taxonomy.relations.service",
+      "classDependencyCount": 1
     },
     {
       "fromContext": "architecture",
@@ -1504,7 +1532,7 @@
       "fromPackage": "com.taxonomy.dsl.export",
       "toContext": "workspace",
       "toPackage": "com.taxonomy.workspace.service",
-      "classDependencyCount": 6
+      "classDependencyCount": 9
     },
     {
       "fromContext": "interop",

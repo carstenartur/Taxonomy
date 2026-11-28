@@ -44,7 +44,8 @@ public class ArchitectureLifecycleCreationController {
                 .sorted(Comparator.comparing(SystemRepository::getDisplayName,String.CASE_INSENSITIVE_ORDER)).map(repo->view(repo,user)).toList());
     }
     @GetMapping("/data-providers")
-    @Operation(summary="List installed project initialization datasets")
+    @Operation(summary="List installed project initialization datasets",
+            description="Returns the provider identifiers and display names available for project creation. Use the selected identifier as projectDataProvider when creating the architecture.")
     public List<ProjectCatalogueSeed.Choice> providers() { return provisioner.projectDataProviders(); }
 
     @PostMapping

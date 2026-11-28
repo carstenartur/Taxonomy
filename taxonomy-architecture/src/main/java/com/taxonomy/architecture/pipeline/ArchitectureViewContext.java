@@ -1,7 +1,7 @@
 package com.taxonomy.architecture.pipeline;
 
 import com.taxonomy.catalog.model.TaxonomyNode;
-import com.taxonomy.catalog.repository.TaxonomyNodeRepository;
+import com.taxonomy.catalog.api.TaxonomyNodeLookup;
 import com.taxonomy.catalog.service.PropagationResult;
 import com.taxonomy.catalog.service.TaxonomyService;
 import com.taxonomy.dto.RelationHypothesisDto;
@@ -92,8 +92,12 @@ public class ArchitectureViewContext {
         });
     }
 
-    Optional<TaxonomyNode> catalogueNode(String id, TaxonomyNodeRepository repository) {
-        return catalogueNodes.computeIfAbsent(id, code -> AdmittedRelationRules.catalogueNode(code, repository));
+    Optional<TaxonomyNode> catalogueNode(String id, TaxonomyNodeLookup lookup) {
+        return catalogueNodes.computeIfAbsent(id, code -> AdmittedRelationRules.catalogueNode(code, lookup));
+    }
+
+    boolean hasRelationRestrictions() {
+        return AdmittedRelationRules.restrictsArchitecture();
     }
 
     Map<String, String> elementRoots() {
