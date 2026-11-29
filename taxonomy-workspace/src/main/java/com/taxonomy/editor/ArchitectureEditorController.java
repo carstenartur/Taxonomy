@@ -180,12 +180,17 @@ public class ArchitectureEditorController {
             @Parameter(description = "Optional retained Git checkpoint SHA to export.")
             @RequestParam(required = false) String commit,
             @Parameter(description = "Optional semantic revision to export from the selected workspace.")
-            @RequestParam(required = false) Long revision) throws IOException {
+            @RequestParam(required = false) Long revision, java.util.Locale locale) throws IOException {
         var document = service.read(readContext(repositoryId, workspaceScopeKey, branch), commit, revision);
         var model = new ArchitectureDslCommands().model(document.dsl());
         var assignments = CatalogueResponsibilityMapping.export(model.getOrganizations(), model.getCatalogueResponsibilities());
+        var context = document.context();
+        var stand = "WORKSPACE_REVISION".equals(document.source())
+                ? new CatalogueResponsibilityWorkbook.ExportStand(context.branch(), context.revision(), null)
+                : new CatalogueResponsibilityWorkbook.ExportStand(context.branch(), null, context.commit());
         return documentResponse(document).header(HttpHeaders.CONTENT_DISPOSITION,
-                "attachment; filename=\"catalogue-responsibilities.xlsx\"").body(CatalogueResponsibilityWorkbook.write(assignments));
+                "attachment; filename=\"catalogue-responsibilities.xlsx\"")
+                .body(CatalogueResponsibilityWorkbook.write(assignments, locale, stand));
     }
 
     @PostMapping(value = "/api/architecture/editor/catalogue-responsibilities/workbook/inspect",
