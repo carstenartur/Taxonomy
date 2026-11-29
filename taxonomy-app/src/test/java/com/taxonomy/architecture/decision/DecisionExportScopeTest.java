@@ -97,12 +97,12 @@ class DecisionExportScopeTest {
         assertThat(claims.path("BP-looking").get(0).path("question").asString()).isEqualTo("Selected question?");
         assertThat(claims.has("CP-looking")).isFalse();
         var html = new com.taxonomy.reporting.render.decision.DecisionRationaleHtmlRenderer(diagrams).render(selected);
-        assertThat(html).contains("Selected question?", "Nodes with recorded evidence: 1", "Not assessed: 2")
+        assertThat(html).contains("Selected question?", "Nodes with recorded evidence: 1", "Without recorded requirement evidence: 2")
                 .doesNotContain("Other root question?");
         var word = new com.taxonomy.reporting.render.decision.DecisionRationaleDocxRenderer(diagrams).render(selected);
         try (var document = new org.apache.poi.xwpf.usermodel.XWPFDocument(new java.io.ByteArrayInputStream(word));
                 var extractor = new org.apache.poi.xwpf.extractor.XWPFWordExtractor(document)) {
-            assertThat(extractor.getText()).contains("Selected question?", "Nodes with recorded evidence: 1", "Not assessed: 2")
+            assertThat(extractor.getText()).contains("Selected question?", "Nodes with recorded evidence: 1", "Without recorded requirement evidence: 2")
                     .doesNotContain("Other root question?");
         }
     }

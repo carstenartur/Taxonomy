@@ -122,9 +122,21 @@ public record DecisionRationaleReport(
         if (!coverage.hasOpenEvaluations()) return withScope(scope.withCoverage(coverage));
         var notes = new java.util.ArrayList<>(warnings);
         boolean de = languageTag.startsWith("de");
-        notes.add((de ? "Teilergebnis: " : "Partial result: ") + coverage.failedOrBlockedNodes()
-                + (de ? " Knoten nicht bewertet. Fehlende Bewertungen sind keine negativen Befunde."
-                      : " nodes unassessed. Missing assessments are not negative findings."));
+        String summaryText = (de
+                ? "Teilergebnis. Die Analyse umfasst %d Katalogelemente. "
+                        + "Eine Einzelbewertung liegt bei %d vor und fehlt bei %d. Bei %d davon ist die Bewertung fehlgeschlagen, offen oder blockiert."
+                : "Partial result. Of %d catalogue elements, %d received an individual assessment. "
+                        + "The number without an individual assessment is %d. For %d of these, the assessment failed, remains open or is blocked.")
+                .formatted(coverage.nodes().size(), coverage.assessedNodes(), coverage.unknownNodes(), coverage.failedOrBlockedNodes());
+        long pruned = coverage.nodes().values().stream()
+                .filter(node -> node.state() == com.taxonomy.dto.AnalysisCoverage.State.UNKNOWN
+                        && "NOT_VISITED_PARENT_EXCLUDED".equals(node.reason())).count();
+        if (pruned > 0) {
+            summaryText += (de ? " Bei %d weiteren wurde der übergeordnete Zweig ausgeschlossen."
+                    : " For a further %d, the parent branch was excluded.").formatted(pruned);
+        }
+        notes.add(summaryText + (de ? " Fehlende Bewertungen sind keine negativen Befunde."
+                : " Missing assessments are not negative findings."));
         coverage.nodes().entrySet().stream()
                 .filter(e -> e.getValue().reason() != null && (e.getValue().reason().startsWith("FAILED:")
                         || e.getValue().reason().startsWith("LEFT_OPEN:")))
