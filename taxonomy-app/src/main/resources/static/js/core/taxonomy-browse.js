@@ -214,6 +214,7 @@
                         } else S.currentScores = data.scores || {};
                         S.currentReasons = data.reasons || {};
                         S.currentNodeAssessments = data.nodeAssessments || {};
+                        S.currentSiblingAssessmentReviews = data.siblingAssessmentReviews || [];
                         // Portable reports remain display evidence, not an owned execution reference.
                         S.currentCopilot = data.copilot || null;
                         S.currentModelBinding = data.modelBinding || null;
@@ -1121,6 +1122,7 @@
                 scoreDetails: S.currentScoreDetails || {},
                 productSuitabilityScores: S.currentProductSuitabilityScores || {},
                 scoreSemanticsVersion: S.scoreSemanticsVersion || 0,
+                siblingAssessmentReviews: S.currentSiblingAssessmentReviews || [],
                 reasons: S.currentReasons || {}, nodeAssessments: S.currentNodeAssessments || {},
                 businessText: decisionText,
                 provider: decisionProvider,
@@ -1177,6 +1179,7 @@
             var reference = session?.matchesAnalysisReference?.() ? session.runtime.analysisReference : null;
             var reportRequest = reference ? { analysisReference: reference } : {
                 scores: S.currentScores, businessText: businessText, minScore: 20,
+                siblingAssessmentReviews: S.currentSiblingAssessmentReviews || [],
                 reasons: S.currentReasons || {}, nodeAssessments: S.currentNodeAssessments || {}, analysisLanguage: S.lastAnalysisLanguage || null
             };
             reportRequest.language = window.TaxonomyContentLanguage?.documentLanguage(S.lastAnalysisLanguage);
@@ -2123,6 +2126,7 @@
                 // Update global reasons
                 Object.assign(S.currentReasons, reasons);
                 S.currentNodeAssessments = Object.assign({}, S.currentNodeAssessments || {}, result.nodeAssessments || {});
+                SC().mergeSiblingAssessmentReviews(result.siblingAssessmentReviews);
                 window.TaxonomyRequirementEvidence?.refresh();
 
                 // Append entry to LLM communication log
@@ -2316,6 +2320,7 @@
         S.analysisProviderId = null;
         S.currentReasons = {};
         S.currentNodeAssessments = {};
+        S.currentSiblingAssessmentReviews = [];
         S.lastAnalysisReasonLength = null;
         S.lastAnalysisLanguage = null;
         S.activeAnalysisLanguage = null;
@@ -3116,6 +3121,7 @@
         SC().applyLocalRawScores({}, true);
         S.currentReasons = {};
         S.currentNodeAssessments = {};
+        S.currentSiblingAssessmentReviews = [];
 
         renderView(S.taxonomyData, null);
         // Manual scoring is an explicit expert action over the complete taxonomy.
@@ -3187,6 +3193,7 @@
         window.TaxonomyAnalysisScope?.acceptResult?.(null);
         S.currentReasons = reasons;
         S.currentNodeAssessments = {};
+        S.currentSiblingAssessmentReviews = [];
         window._taxonomyCurrentScores = S.currentScores;
 
         renderView(S.taxonomyData, S.currentScores);

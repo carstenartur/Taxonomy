@@ -349,6 +349,7 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
         result.setScores(Map.of()); result.setReasons(Map.of()); result.setDiscrepancy(null);
         result.setRootAssessments(Map.of());
         result.setNodeAssessments(Map.of());
+        result.setSiblingAssessmentReviews(List.of());
         if (result.getError() == null || result.getError().isBlank()) result.setError("UNASSESSED: no accepted assessment");
         return result;
     }
@@ -365,6 +366,7 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
         copy.setReasons(value.getReasons() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(value.getReasons()));
         copy.setRootAssessments(value.getRootAssessments());
         copy.setNodeAssessments(value.getNodeAssessments());
+        copy.setSiblingAssessmentReviews(value.getSiblingAssessmentReviews());
         copy.setAssessedProductScores(value.getAssessedProductScores());
         copy.setProvider(value.getProvider()); copy.setPrompt(value.getPrompt()); copy.setRawResponse(value.getRawResponse());
         copy.setError(value.getError()); copy.setDurationMs(value.getDurationMs()); copy.setDiscrepancy(value.getDiscrepancy());

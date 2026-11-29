@@ -790,6 +790,7 @@ public class LlmService {
                 }
             }
 
+            callback.onSiblingAssessmentReviews(siblingReviews.stream().distinct().toList());
             callback.onComplete(warnings.isEmpty() ? "SUCCESS" : "PARTIAL", allScores, allReasons,
                     warnings, allDiscrepancies, productCoverageGaps,
                     streamingCoverage(scope, plannedTree, allScores, openAssessments, null), nodeAssessments);
@@ -798,8 +799,10 @@ public class LlmService {
             allReasons.putAll(stopped.partialReasons());
             nodeAssessments.putAll(stopped.partialNodeAssessments());
             allDiscrepancies.addAll(stopped.partialDiscrepancies());
+            siblingReviews.addAll(stopped.partialSiblingReviews());
             retainRootClarification(stopped.completedCallEvidence(), openAssessments);
             warnings.add(stopped.getMessage());
+            callback.onSiblingAssessmentReviews(siblingReviews.stream().distinct().toList());
             callback.onError("PARTIAL", stopped.getMessage(),
                     allScores, allReasons, warnings, allDiscrepancies, productCoverageGaps,
                     streamingCoverage(scope, plannedTree, allScores, openAssessments, "INTERRUPTED:" + stopped.reason().name()),
@@ -807,6 +810,7 @@ public class LlmService {
         } catch (Exception e) {
             AnalysisExecutionFailures.rethrow(e);
             log.error("Streaming analysis failed", e);
+            callback.onSiblingAssessmentReviews(siblingReviews.stream().distinct().toList());
             callback.onError("PARTIAL", "Analysis failed: " + e.getMessage(),
                     allScores, allReasons, warnings, allDiscrepancies, productCoverageGaps,
                     streamingCoverage(scope, plannedTree, allScores, openAssessments, "INTERRUPTED:FAILURE"), nodeAssessments);

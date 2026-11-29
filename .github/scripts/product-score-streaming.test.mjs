@@ -269,6 +269,25 @@ test('recorded contribution assessments survive incremental and terminal events 
   assert.deepEqual(Object.keys(h.state.currentNodeAssessments), [], 'a new analysis must not reuse source-bound assessments');
 });
 
+test('sibling review groups follow accepted batches and authoritative terminal events', () => {
+  const h = harness();
+  const group = {parentCode: 'IP', nodeCodes: ['IP-1', 'IP-2']};
+  const scores = {'IP-1': 20, 'IP-2': 20};
+  const reviews = () => JSON.parse(JSON.stringify(h.state.currentSiblingAssessmentReviews));
+  h.send('scores', {scores, siblingAssessmentReviews: [group]});
+  h.send('scores', {scores, siblingAssessmentReviews: [group]});
+  h.send('scores', {scores: {BP: 10}});
+  assert.deepEqual(reviews(), [group], 'replayed batches must not duplicate or erase a finding');
+  h.send('complete', {totalScores: scores, siblingAssessmentReviews: []});
+  assert.deepEqual(reviews(), [], 'terminal evidence may replace a preview with no findings');
+  h.api.runStreamingAnalysis();
+  h.send('error', {status: 'PARTIAL', errorMessage: 'Stopped', rawScores: scores, siblingAssessmentReviews: [group]});
+  assert.deepEqual(reviews(), [group], 'a terminal partial result carries accepted groups independently of live events');
+  h.api.runStreamingAnalysis();
+  h.send('complete', {totalScores: scores});
+  assert.deepEqual(reviews(), [], 'a fresh legacy run does not inherit findings');
+});
+
 test('the progress result bridge replaces preview claims and identifies the full final evidence to its monitor', () => {
   const h = harness(), progress = h.startPolling();
   progress({rawScores: {BP: 20}, reasons: {}, nodeAssessments: {BP: [{requirementQuote: 'A requirement',
@@ -857,6 +876,8 @@ function interactiveHarness(response) {
     fetch: async () => ({ ok: true, json: async () => response })
   });
   canonicalFixture.install(context, ['api/analysis-api.js']);
+  vm.runInContext(source, context);
+  Object.assign(window.TaxonomyScoring, scoring);
   vm.runInContext(browseSource.replace('renderView: renderView,',
     'evaluateNodeChildren: evaluateNodeChildren, renderView: renderView,'), context);
   return { state, classes, logs, status, errors, async run() {
@@ -895,6 +916,14 @@ test('interactive expansion keeps the recorded contribution map without manufact
   const h = interactiveHarness({ scores:{'IP-1065':80}, reasons:{},nodeAssessments:{'IP-1065':[claim]} });
   await h.run();
   assert.deepEqual(JSON.parse(JSON.stringify(h.state.currentNodeAssessments)), {'IP-1065':[claim]});
+});
+
+test('expanding a category retains the sibling review attached to that response', async () => {
+  const group = {parentCode: 'IP', nodeCodes: ['IP-1065', 'IP-1069']};
+  const h = interactiveHarness({scores: {'IP-1065': 80, 'IP-1069': 80}, siblingAssessmentReviews: [group]});
+  await h.run();
+  assert.deepEqual(JSON.parse(JSON.stringify(h.state.currentSiblingAssessmentReviews)), [group]);
+  assert.equal(h.errors.length, 0);
 });
 
 test('a complete interactive zero is evaluated evidence, not an error or retry loop', async () => {

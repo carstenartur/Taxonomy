@@ -1180,6 +1180,7 @@ public class AnalysisContinuationStore {
                 && expected.getScores().equals(offered.getScores())
                 && expected.getReasons().equals(offered.getReasons())
                 && expected.getNodeAssessments().equals(offered.getNodeAssessments())
+                && new HashSet<>(expected.getSiblingAssessmentReviews()).equals(new HashSet<>(offered.getSiblingAssessmentReviews()))
                 && Objects.equals(expected.getScoreSemanticsFingerprintSha256(), offered.getScoreSemanticsFingerprintSha256())
                 && mapper.writeValueAsString(expected.getTree()).equals(mapper.writeValueAsString(offered.getTree()));
     }

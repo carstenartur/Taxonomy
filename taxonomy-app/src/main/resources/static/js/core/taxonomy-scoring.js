@@ -473,6 +473,15 @@
         return Array.from(new Set(changed));
     }
 
+    function mergeSiblingAssessmentReviews(reviews) {
+        if (!Array.isArray(reviews) || reviews.length === 0) return;
+        const groups = new Map();
+        for (const review of (S.currentSiblingAssessmentReviews || []).concat(reviews)) {
+            groups.set(JSON.stringify([review.parentCode, review.nodeCodes]), review);
+        }
+        S.currentSiblingAssessmentReviews = Array.from(groups.values());
+    }
+
     // A single setting describes the reasons only while every contributing batch
     // records that same setting. Do not relabel older or mixed interactive evidence.
     function acceptAnalysisReasonLength(result, replace) {
@@ -510,6 +519,7 @@
         acceptAnalysisReasonLength(result, true);
         S.currentReasons = result.reasons || {};
         S.currentNodeAssessments = result.nodeAssessments || {};
+        S.currentSiblingAssessmentReviews = result.siblingAssessmentReviews || [];
         S.currentDiscrepancies = result.discrepancies || [];
         S.currentProductCoverageGaps = result.productCoverageGaps || [];
         S.lastAnalysisProvider = result.provider || provider || null;
@@ -708,6 +718,7 @@
         if (!options.continuation || options.newOperation === true) {
         B().resetDiagramContext?.();
         S.currentReasons = {};
+        S.currentSiblingAssessmentReviews = [];
         S.currentNodeAssessments = {};
         S.currentDiscrepancies = [];
         S.currentProductCoverageGaps = [];
@@ -779,6 +790,7 @@
                 applyLocalRawScores(options.continuation
                     ? Object.assign({}, previousRaw, snapshot.rawScores || {}) : snapshot.rawScores || {}, true, true, true);
                 refinement?.present(operationId, {status:'IN_PROGRESS', scores:S.currentEffectiveScores, details:S.currentScoreDetails});
+                mergeSiblingAssessmentReviews(snapshot.siblingAssessmentReviews);
                 var reasonChanges = mergeAnalysisReasons(snapshot.reasons, snapshot.nodeAssessments);
                 options.rememberProgressEvidence?.();
                 var changed = Array.from(new Set(Object.keys(S.currentScores || {}).filter(function (code) {
@@ -925,6 +937,7 @@
         B().resetDiagramContext?.();
         if (lifecycle && typeof lifecycle.clearDerivedUi === 'function') lifecycle.clearDerivedUi();
         S.currentReasons = {};
+        S.currentSiblingAssessmentReviews = [];
         S.currentNodeAssessments = {}; S.currentDiscrepancies = []; S.currentProductCoverageGaps = [];
         S.currentArchView = null;
         acceptRelationSearchReport(null);
@@ -945,6 +958,7 @@
             if (resultHandled || !inScope() || monitor && !monitor.acceptsResult()
                     || field.value !== saved.businessText) return;
             applyLocalRawScores(snapshot.rawScores || {}, true, true, true);
+            mergeSiblingAssessmentReviews(snapshot.siblingAssessmentReviews);
             mergeAnalysisReasons(snapshot.reasons, snapshot.nodeAssessments);
             B().renderView(S.taxonomyData, S.currentScores);
         }, function (result) {
@@ -988,6 +1002,7 @@
         S.scoreSemanticsVersion = 0;
         S.currentScoreSemanticsWarnings = [];
         S.currentReasons = {};
+        S.currentSiblingAssessmentReviews = [];
         S.currentNodeAssessments = {};
         var interactiveProvider = document.getElementById('providerSelect');
         S.lastAnalysisProvider = interactiveProvider ? interactiveProvider.value : null;
@@ -1043,6 +1058,7 @@
         S.scoreSemanticsVersion = 0;
         S.currentScoreSemanticsWarnings = [];
         S.currentReasons = {};
+        S.currentSiblingAssessmentReviews = [];
         S.currentNodeAssessments = {};
         S.analysisCoverage = null;
         S.lastAnalysisDurationMillis = null;
@@ -1107,6 +1123,7 @@
             Object.assign(S.currentRawScores, rawScores);
             Object.assign(S.currentScoreDetails, details);
             acceptAnalysisReasonLength(data, false);
+            mergeSiblingAssessmentReviews(data.siblingAssessmentReviews);
             var reasonChanges = mergeAnalysisReasons(data.reasons, data.nodeAssessments);
             // A later family batch must reconcile products that already arrived.
             var changedScores = Object.assign({}, rawScores);
@@ -1186,6 +1203,7 @@
                 analysisDurationMillis: data.analysisDurationMillis
             });
             acceptAnalysisReasonLength(data, false);
+            if (Array.isArray(data.siblingAssessmentReviews)) S.currentSiblingAssessmentReviews = data.siblingAssessmentReviews;
             mergeAnalysisReasons(data.reasons, data.nodeAssessments);
             if (Object.prototype.hasOwnProperty.call(data, 'analysisCoverage')) S.analysisCoverage = data.analysisCoverage;
             syncVisibleScoreNodes(previousEvidence);
@@ -1231,6 +1249,7 @@
                     var previousEvidence = scoreViewEvidence();
                     S.lastAnalysisStatus = data.status || 'PARTIAL';
                     acceptAnalysisReasonLength(data, false);
+                    if (Array.isArray(data.siblingAssessmentReviews)) S.currentSiblingAssessmentReviews = data.siblingAssessmentReviews;
                     mergeAnalysisReasons(data.reasons, data.nodeAssessments);
                     if (data.scoreSemanticsUnavailable) {
                         // A failed server-side projection supplies raw evidence only. Rebuild
@@ -2642,6 +2661,7 @@
         relationSearchReportFrom: relationSearchReportFrom,
         acceptRelationSearchReport: acceptRelationSearchReport,
         acceptAnalysisReasonLength: acceptAnalysisReasonLength,
+        mergeSiblingAssessmentReviews: mergeSiblingAssessmentReviews,
         clearDerivedAnalysisView: clearDerivedAnalysisView,
         renderIndependentRelationSearchReport: renderIndependentRelationSearchReport,
         renderSuggestedRelations: renderSuggestedRelations,

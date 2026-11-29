@@ -252,6 +252,49 @@ class LlmServiceBranchCoverageTest {
         assertThat(result.getReasons()).containsEntry("IP-1011", "completed product rationale");
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void streamPreservesSiblingReviewInTerminalHttpPayload(boolean interruptedBeforeScoreEvent) {
+        var siblings = List.of(node("IP-A", "IP", "IP"), node("IP-B", "IP", "IP"));
+        when(taxonomyService.getRootNodes()).thenReturn(List.of(node("IP", null, "IP")));
+        when(taxonomyService.getChildrenOf("IP")).thenReturn(siblings);
+        String evaluation = """
+                {"score":50,"reason":"Common reason","assessments":[{"requirementQuote":"requirement",
+                 "subjectKinds":["SERVICE"],"requirementKinds":["FUNCTIONAL"],"contributionType":"SUPPORTS",
+                 "evidenceStatus":"SUPPORTED","evidenceBasis":"INFERRED","necessity":"REQUIRED",
+                 "scope":"EXISTING_ENVIRONMENT","condition":"","rationale":"Common evidence","question":""}]}
+                """;
+        String response = "{\"IP-A\":" + evaluation + ",\"IP-B\":" + evaluation + "}";
+        when(gateway.extractResponseText("root")).thenReturn("{\"IP\":100}");
+        when(gateway.extractResponseText("siblings")).thenReturn(response);
+        when(gateway.sendHttpRequest("rendered prompt", "test-key")).thenReturn("siblings");
+        var completed = service.analyzeSingleBatchDetailed("requirement", siblings, 100);
+        var reviews = List.of(new com.taxonomy.dto.SiblingAssessmentReview("IP", List.of("IP-A", "IP-B")));
+        assertThat(completed.getSiblingAssessmentReviews()).isEqualTo(reviews);
+        var responses = when(gateway.sendHttpRequest("rendered prompt", "test-key")).thenReturn("root");
+        if (interruptedBeforeScoreEvent) {
+            responses.thenThrow(new AnalysisStoppedException(AnalysisStoppedException.Reason.CANCELLED).withPartial(completed));
+        } else {
+            responses.thenReturn("siblings");
+        }
+        var useCase = new com.taxonomy.analysis.usecase.StreamRequirementAnalysisUseCase(service,
+                org.mockito.Mockito.mock(AiPromptBudgetPolicy.class));
+        var command = new com.taxonomy.analysis.usecase.StreamRequirementAnalysisCommand(
+                "requirement", null, java.util.Locale.ENGLISH);
+        var mapper = new com.taxonomy.analysis.controller.AnalysisSseEventMapper();
+        var events = new ArrayList<com.taxonomy.analysis.controller.AnalysisSseEventMapper.MappedEvent>();
+
+        useCase.stream(command, event -> events.add(mapper.map(event)));
+
+        var terminal = events.getLast();
+        assertThat(terminal.name()).isEqualTo(interruptedBeforeScoreEvent ? "error" : "complete");
+        assertThat(((Map<?, ?>) terminal.payload()).get("siblingAssessmentReviews")).isEqualTo(reviews);
+        if (!interruptedBeforeScoreEvent) {
+            assertThat(events).anyMatch(event -> "scores".equals(event.name())
+                    && reviews.equals(((Map<?, ?>) event.payload()).get("siblingAssessmentReviews")));
+        }
+    }
+
     @Test
     void ordinaryStreamingFailureRetainsReasonsFromCompletedRoots() {
         when(taxonomyService.getRootNodes()).thenReturn(new ArrayList<>(List.of(

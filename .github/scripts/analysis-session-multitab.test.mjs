@@ -110,6 +110,18 @@ test('recorded contribution evidence survives a saved draft and a second-tab res
   assert.ok(backend.writes.every(write => write.tab === 'first'));
 });
 
+test('a second tab restores the recorded sibling finding with its draft evidence', async () => {
+  const backend = server(), first = await running(backend);
+  const group = {parentCode: 'BP', nodeCodes: ['BP-1', 'BP-2']};
+  first.S.currentScores = {'BP-1': 25, 'BP-2': 25};
+  first.S.currentSiblingAssessmentReviews = [group];
+  await first.C.saveDraft();
+  const second = tab(backend, 'second');
+  await second.C.loadDraft();
+  assert.deepEqual(clone(second.S.currentSiblingAssessmentReviews), [group]);
+  assert.deepEqual(clone(second.C.currentPayload(true).siblingAssessmentReviews), [group]);
+});
+
 test('assessment-only source edits and second-tab draft restoration retain the stale warning', async () => {
   const backend = server(), first = tab(backend, 'first');
   first.S.currentScores = {};

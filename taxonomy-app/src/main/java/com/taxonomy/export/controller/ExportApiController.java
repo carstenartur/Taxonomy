@@ -338,13 +338,17 @@ public class ExportApiController {
         String provider = body.get("provider") instanceof String p
                 ? p : exportFacade.getActiveProviderName();
         SavedAnalysis exported = exportFacade.buildExport(requirement, scores, reasons, provider);
-        if (body.get("nodeAssessments") != null) {
-            try {
+        try {
+            if (body.get("nodeAssessments") != null) {
                 exported.setNodeAssessments(recoveryObjectMapper.convertValue(body.get("nodeAssessments"),
                         new tools.jackson.core.type.TypeReference<Map<String, List<com.taxonomy.dto.RequirementNodeAssessment>>>() {}));
-            } catch (IllegalArgumentException | tools.jackson.core.JacksonException invalid) {
-                return ResponseEntity.badRequest().build();
             }
+            if (body.get("siblingAssessmentReviews") != null) {
+                exported.setSiblingAssessmentReviews(recoveryObjectMapper.convertValue(body.get("siblingAssessmentReviews"),
+                        new tools.jackson.core.type.TypeReference<List<com.taxonomy.dto.SiblingAssessmentReview>>() {}));
+            }
+        } catch (IllegalArgumentException | tools.jackson.core.JacksonException invalid) {
+            return ResponseEntity.badRequest().build();
         }
         if (scores.isEmpty() && exported.getNodeAssessments().isEmpty()) return ResponseEntity.badRequest().build();
         if (body.get("modelBinding") != null) {
@@ -442,6 +446,7 @@ public class ExportApiController {
             result.put("scores", saved.getScores() != null ? saved.getScores() : Map.of());
             result.put("reasons", saved.getReasons() != null ? saved.getReasons() : Map.of());
             result.put("nodeAssessments", saved.getNodeAssessments());
+            result.put("siblingAssessmentReviews", saved.getSiblingAssessmentReviews());
             result.put("provider", saved.getProvider());
             result.put("copilot", saved.getCopilot());
             if (saved.getModelBinding() != null) result.put("modelBinding", saved.getModelBinding());

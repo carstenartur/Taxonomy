@@ -10,6 +10,10 @@ import com.taxonomy.backup.PrincipalId;
 import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.service.TaxonomyService;
 import com.taxonomy.composition.analysis.*;
+import com.taxonomy.dto.LlmCallDetail;
+import com.taxonomy.dto.SiblingAssessmentReview;
+import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.RequirementNodeAssessment.*;
 import com.taxonomy.extension.api.llm.ProviderId;
 import com.taxonomy.security.service.PrincipalIdentityService;
 import com.taxonomy.versioning.service.RepositoryStateService;
@@ -65,6 +69,35 @@ class ChildAnalysisOperationHttpTest {
             f.actor.set(PrincipalId.create());
             replica.perform(post("/api/justify-leaf").contentType("application/json").content(body)).andExpect(status().isNotFound());
             replica.perform(get("/api/analysis-adapters/"+UUID.randomUUID())).andExpect(status().isNotFound());
+        }
+    }
+
+    @Test void nativeChildAssessmentKeepsSiblingReviewOnHttpResponseAndReplicaReplay() throws Exception {
+        try (var f = new Fixture()) {
+            var detail = new LlmCallDetail();
+            var claims = List.of(new RequirementNodeAssessment("Need",
+                    List.of(SubjectKind.SERVICE),
+                    List.of(RequirementKind.FUNCTIONAL),
+                    ContributionType.SUPPORTS,
+                    EvidenceStatus.SUPPORTED,
+                    EvidenceBasis.INFERRED,
+                    Necessity.REQUIRED,
+                    Scope.DELIVERY, "", "Same assessment", ""));
+            var codes = List.of("CP-1", "CP-2");
+            detail.setScores(Map.of("CP-1", 50d, "CP-2", 50d));
+            detail.setReasons(Map.of("CP-1", "same", "CP-2", "same"));
+            detail.setNodeAssessments(Map.of("CP-1", claims, "CP-2", claims));
+            detail.setSiblingAssessmentReviews(List.of(new SiblingAssessmentReview("CP", codes)));
+            when(f.llm.analyzeSingleBatchDetailed(eq("Need"), anyList(), eq(100d))).thenReturn(detail);
+            var useCase = new AnalyzeNodeChildrenUseCase(f.taxonomy, f.llm);
+            when(f.nodes.analyze(any(), anyList())).thenAnswer(call -> useCase.analyze(call.getArgument(0), call.getArgument(1)));
+
+            var first = f.mvc().perform(get(NODE)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.siblingAssessmentReviews[0].parentCode").value("CP"))
+                    .andExpect(jsonPath("$.siblingAssessmentReviews[0].nodeCodes[1]").value("CP-2"))
+                    .andReturn().getResponse();
+            f.mvc().perform(get(NODE)).andExpect(status().isOk()).andExpect(content().json(first.getContentAsString()));
+            verify(f.llm).analyzeSingleBatchDetailed(eq("Need"), anyList(), eq(100d));
         }
     }
 

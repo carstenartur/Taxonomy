@@ -447,6 +447,7 @@
         S.currentScoreSemanticsWarnings = [];
         S.currentReasons = {};
         S.currentNodeAssessments = {};
+        S.currentSiblingAssessmentReviews = [];
         S.currentDiscrepancies = [];
         S.currentProductCoverageGaps = [];
         S.currentArchView = null;
@@ -552,6 +553,7 @@
                 && payload.analysisDurationMillis >= 0 ? payload.analysisDurationMillis : null;
             S.currentReasons = payload.reasons || {};
             S.currentNodeAssessments = payload.nodeAssessments || {};
+            S.currentSiblingAssessmentReviews = payload.siblingAssessmentReviews || [];
             S.currentDiscrepancies = payload.discrepancies || [];
             S.currentProductCoverageGaps = payload.productCoverageGaps || [];
             S.currentArchView = payload.architectureView || null;

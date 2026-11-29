@@ -273,6 +273,7 @@
             scores: scores || {},
             reasons: reasons || {},
             nodeAssessments: nodeAssessments,
+            siblingAssessmentReviews: window.TaxonomyState?.currentSiblingAssessmentReviews || [],
             provider: provider || '',
             copilot: window.TaxonomyState?.currentCopilot || null,
             modelBinding: window.TaxonomyState?.currentModelBinding || null,

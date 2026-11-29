@@ -37,6 +37,10 @@ class RelationsExtensionTest {
             var result = claim.retainedAnalysis();
             result.setAnalysisScope(request.getAnalysisScope());
             result.setStatus("SUCCESS");
+            result.setSiblingAssessmentReviews(List.of(new SiblingAssessmentReview("IP", List.of("IP-A", "IP-B"))));
+            assertThatThrownBy(() -> db.tx(em -> db.store(em).complete(claim, result, db.tree)))
+                    .isInstanceOf(ResponseStatusException.class).hasMessageContaining("409");
+            result.setSiblingAssessmentReviews(List.of());
             db.tx(em -> db.store(em).complete(claim, result, db.tree));
             var replay = db.tx(em -> db.store(em).begin(request, OWNER, "b".repeat(64), db.tree));
             assertThat(replay.completedResult().getRawScores()).containsExactlyEntriesOf(result.getRawScores());

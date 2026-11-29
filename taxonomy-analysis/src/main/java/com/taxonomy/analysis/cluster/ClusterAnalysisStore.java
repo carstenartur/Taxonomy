@@ -746,6 +746,7 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
             var result = read(run.resultJson, AnalysisResult.class);
             if (!result.getRawScores().equals(enriched.getRawScores())
                     || !result.getNodeAssessments().equals(enriched.getNodeAssessments())
+                    || !result.getSiblingAssessmentReviews().equals(enriched.getSiblingAssessmentReviews())
                     || !Objects.equals(result.getRelationSearchReport(), enriched.getRelationSearchReport()))
                 throw new IllegalArgumentException("Enrichment cannot replace committed assessment evidence");
             result.setArchitectureView(enriched.getArchitectureView());
@@ -849,6 +850,8 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
         retained.getNodeAssessments().forEach((code, value) -> { if (codes.contains(code)) assessments.put(code, value); });
         var result = new AnalysisResult(raw, tree); result.setReasons(reasons); result.setProvider(retained.getProvider());
         result.setNodeAssessments(assessments);
+        result.setSiblingAssessmentReviews(retained.getSiblingAssessmentReviews().stream()
+                .filter(review -> codes.contains(review.parentCode()) && codes.containsAll(review.nodeCodes())).toList());
         result.setAnalysisScope(new AnalysisScope(Set.of(root), AnalysisMode.TAXONOMIES_ONLY));
         var missing = new LinkedHashMap<String, String>();
         if (retained.getAnalysisCoverage() != null) retained.getAnalysisCoverage().nodes().forEach((code, assessment) -> {
@@ -867,6 +870,7 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
         var scores = new LinkedHashMap<String, Double>(); var reasons = new LinkedHashMap<String, String>();
         var contexts = new LinkedHashMap<String, AnalysisScoreSemantics.NodeContext>();
         var assessments = new LinkedHashMap<String, List<RequirementNodeAssessment>>();
+        var siblingReviews = new ArrayList<SiblingAssessmentReview>();
         List<TaxonomyNodeDto> tree = new ArrayList<>(); List<String> warnings = new ArrayList<>();
         List<TaxonomyDiscrepancy> discrepancies = new ArrayList<>(); List<ProductCoverageGap> gaps = new ArrayList<>();
         var coverage = new ClusterAnalysisCoverage();
@@ -885,6 +889,7 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
             }
             var result = read(work.resultJson, AnalysisResult.class);
             coverage.add(work.root, result);
+            siblingReviews.addAll(result.getSiblingAssessmentReviews());
             for (var score : result.getRawScores().entrySet()) {
                 if (scores.putIfAbsent(score.getKey(), score.getValue()) != null)
                     throw new IllegalStateException("Conflicting catalogue identities across root results");
@@ -906,6 +911,7 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
         if (retained == null) {
             result.setReasons(reasons); result.setScoreSemanticsContext(contexts);
             result.setNodeAssessments(assessments);
+            result.setSiblingAssessmentReviews(siblingReviews);
         }
         var context = read(run.contextJson, AnalysisOperationContext.class);
         if (retained == null) result.setAnalysisCoverage(coverage.combine(context.authority(),

@@ -2,6 +2,7 @@ package com.taxonomy.analysis.recovery;
 
 import com.taxonomy.dto.LlmCallDetail;
 import com.taxonomy.dto.RelationSearchReport;
+import com.taxonomy.dto.SiblingAssessmentReview;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -40,6 +41,30 @@ class AnalysisCheckpointDelegationTest {
             evaluate(); assertEquals(1, journal.providerCalls);
         }
         assertFalse(AnalysisCheckpointSession.active());
+    }
+
+    @Test void scoringAndReplayingTheSameAcceptedQuestionRetainItsSiblingReview() {
+        var codes = List.of("IP-A", "IP-B");
+        var group = new SiblingAssessmentReview("IP", codes);
+        var detail = new LlmCallDetail();
+        detail.setScores(Map.of("IP-A", 25d, "IP-B", 25d));
+        detail.setSiblingAssessmentReviews(List.of(group));
+        var journal = new Journal(null);
+        try (var session = new AnalysisCheckpointSession(journal)) {
+            var live = AnalysisCheckpointSession.evaluate("CHILD_BUDGET", "MOCK", codes, "original", () -> detail);
+            assertEquals(List.of(group), live.getSiblingAssessmentReviews());
+            assertEquals(List.of(group), journal.answers.values().iterator().next().detail().getSiblingAssessmentReviews());
+            var replay = AnalysisCheckpointSession.evaluate("CHILD_BUDGET", "MOCK", codes, "original",
+                    () -> { throw new AssertionError("Accepted checkpoint must not call the provider again"); });
+            assertEquals(List.of(group), replay.getSiblingAssessmentReviews());
+
+        }
+        detail.setError("Incomplete response");
+        try (var session = new AnalysisCheckpointSession(new Journal(null))) {
+            var discarded = AnalysisCheckpointSession.evaluate("CHILD_BUDGET", "MOCK", codes, "original", () -> detail);
+            assertTrue(discarded.getScores().isEmpty());
+            assertTrue(discarded.getSiblingAssessmentReviews().isEmpty());
+        }
     }
 
     @Test void aReportOverrideCannotInventAStandaloneJournal() {

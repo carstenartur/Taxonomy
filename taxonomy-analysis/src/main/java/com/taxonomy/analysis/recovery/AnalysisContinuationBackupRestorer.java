@@ -54,6 +54,7 @@ public final class AnalysisContinuationBackupRestorer {
         var preparedQuestions=new ArrayList<PreparedQuestion>();
         var scores=new LinkedHashMap<String,Double>(result.getRawScores());var reasons=new LinkedHashMap<String,String>(result.getReasons());
         var assessments = new LinkedHashMap<>(result.getNodeAssessments());
+        var siblingReviews = new ArrayList<>(result.getSiblingAssessmentReviews());
         var frozenCodes = catalogueCodes(result.getTree());
         var acceptedOffers = new HashSet<String>();
         for(var question:questions) {
@@ -81,6 +82,13 @@ public final class AnalysisContinuationBackupRestorer {
                     RequirementAssessmentContract.validateRecorded(detail.getNodeAssessments(), request.getBusinessText(), offered);
                 }
                 if (accepted) {
+                    if (success) {
+                        for (var review : detail.getSiblingAssessmentReviews()) {
+                            if (!offered.containsAll(review.nodeCodes())
+                                    || !review.stillApplies(detail.getReasons(), detail.getNodeAssessments())) throw invalid();
+                            siblingReviews.add(review);
+                        }
+                    }
                     acceptedOffers.addAll(offered);
                     RequirementAssessmentContract.mergeRecorded(assessments, detail.getNodeAssessments());
                 }
@@ -108,6 +116,7 @@ public final class AnalysisContinuationBackupRestorer {
                 frozenCodes.isEmpty() ? acceptedOffers : frozenCodes);
         result.setRawScores(scores);result.setReasons(reasons);
         result.setNodeAssessments(assessments);
+        result.setSiblingAssessmentReviews(siblingReviews);
         var warnings=new ArrayList<>(result.getWarnings());
         warnings.add("RESTORED_HISTORICAL_SOURCE_EVIDENCE: retained catalogue and source identifiers describe the archived analysis; review the target context before any new execution.");
         result.setWarnings(warnings);

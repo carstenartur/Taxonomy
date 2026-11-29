@@ -3,6 +3,7 @@ package com.taxonomy.analysis.service;
 import com.taxonomy.dto.AnalysisCoverage;
 import com.taxonomy.dto.LlmCallDetail;
 import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.SiblingAssessmentReview;
 import com.taxonomy.dto.ProductCoverageGap;
 import com.taxonomy.dto.TaxonomyDiscrepancy;
 
@@ -24,6 +25,9 @@ public interface AnalysisEventCallback {
 
     /** A parent node is about to be expanded; its children are next to be evaluated. */
     void onExpanding(String parentCode, List<String> childCodes);
+
+    /** Full set of indistinguishable sibling groups immediately before the terminal callback. */
+    default void onSiblingAssessmentReviews(List<SiblingAssessmentReview> reviews) { }
 
     /** Analysis completed successfully. */
     void onComplete(String status, Map<String, Double> allScores, List<String> warnings,
