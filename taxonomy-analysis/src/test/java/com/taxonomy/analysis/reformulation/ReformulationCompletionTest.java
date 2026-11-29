@@ -114,7 +114,7 @@ class ReformulationCompletionTest {
         var service = service(true);
         String response = """
                 {"summary":"Portalwarnungen","suggestions":["Eine Warnung könnte den betroffenen Abschnitt nennen."],
-                 "questions":[{"subject":"Zuständigkeit","wording":"Wer darf eine Warnung veröffentlichen?",
+                 "questions":[{"question":"Wer darf eine Warnung veröffentlichen?",
                                "decisionImpact":"Die Antwort bestimmt die Freigabeberechtigung."}]}
                 """;
         when(gateway.sendHttpRequest(anyString(), isNull(), any())).thenReturn(response);
@@ -128,7 +128,7 @@ class ReformulationCompletionTest {
         assertThat(result.questionProposals().getFirst().affectedStatementIds()).isEqualTo(result.preservedStatementIds());
         var options = ArgumentCaptor.forClass(LlmCompletionOptions.class);
         verify(gateway).sendHttpRequest(contains(input.baseline().originalText()), isNull(), options.capture());
-        assertThat(options.getValue().schemaName()).isEqualTo("reformulation_short_source_v1");
+        assertThat(options.getValue().schemaName()).isEqualTo("reformulation_short_source_v2");
         assertThat(options.getValue().maxOutputTokens()).isEqualTo(1000);
         assertThat(json.valueToTree(options.getValue().schema()).at("/properties/questions/maxItems").asInt()).isEqualTo(2);
     }
@@ -149,6 +149,34 @@ class ReformulationCompletionTest {
                 input.sourceAnchors(), input.directContributions(), input.children(), Map.of("edge", "{}"), input.answers(),
                 input.openDecisions(), input.preservationContract());
         assertThat(CompactSourceReformulation.applies(complex)).isFalse();
+    }
+
+    @Test void compactPromptUsesFrozenLanguageAndHonoursAnOperatorTemplate() {
+        var input = frozen(ReformulationCompletion.VERSION);
+        var prompts = new ReformulationPromptBuilder(json);
+        var b = input.baseline();
+        for (String language : List.of("de", "en")) {
+            var baseline = new ReformulationBaseline(b.scope(), b.sourceVersionId(), b.originalText(), b.originalTextHash(),
+                    b.snapshotId(), b.snapshotPayload(), b.frozenContext(), language, b.algorithmVersion());
+            var selected = new NodeSynthesisInput(baseline, input.nodeId(), input.parentId(), input.nodeDescription(),
+                    input.sourceAnchors(), input.directContributions(), input.children(), input.boundaryEdges(),
+                    input.answers(), input.openDecisions(), input.preservationContract());
+            String prompt = CompactSourceReformulation.prompt(selected, "Check duplicate questions", json, prompts);
+            assertThat(prompt).contains(language.equals("de") ? "Sie befragen die Fachseite" : "interviewing the business owner",
+                    b.originalText(), input.nodeDescription(), "Check duplicate questions");
+            assertThat(prompt).doesNotContain("new-question:0");
+        }
+        var overridden = new TreeMap<>(b.frozenContext());
+        overridden.put("reformulationPrompt", "A custom review policy");
+        var customized = new ReformulationBaseline(b.scope(), b.sourceVersionId(), b.originalText(), b.originalTextHash(),
+                b.snapshotId(), b.snapshotPayload(), overridden, b.language(), b.algorithmVersion());
+        var selected = new NodeSynthesisInput(customized, input.nodeId(), input.parentId(), input.nodeDescription(),
+                input.sourceAnchors(), input.directContributions(), input.children(), input.boundaryEdges(),
+                input.answers(), input.openDecisions(), input.preservationContract());
+        assertThat(CompactSourceReformulation.applies(selected)).isFalse();
+        assertThat(prompts.build(selected, null)).contains("A custom review policy");
+        assertThat(CompactSourceReformulation.prompt(frozen(ReformulationCompletion.COMPACT_V2), null, json, prompts))
+                .contains(CompactSourceReformulation.INSTRUCTION, "new-question:0");
     }
 
     @Test void optedOutAndHistoricalRunsKeepTheirFrozenUnstructuredCall() {

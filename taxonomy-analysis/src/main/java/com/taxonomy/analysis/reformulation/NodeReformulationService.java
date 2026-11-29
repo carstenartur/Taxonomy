@@ -62,19 +62,19 @@ public class NodeReformulationService {
     }
     private String nodeBudget(NodeSynthesisInput input) {
         if (!structured(input.baseline())) return prompts.build(input, null);
-        String prompt = prompts.build(input, "\u0000".repeat(REPAIR_MESSAGE_LIMIT));
+        String repairReserve = "\u0000".repeat(REPAIR_MESSAGE_LIMIT);
         int tokens = config.getMaxOutputTokens(config.getActiveProviderId());
         return CompactSourceReformulation.applies(input)
-                ? CompactSourceReformulation.options(tokens).budgetText(prompt + CompactSourceReformulation.INSTRUCTION)
-                : ReformulationCompletion.node(input, tokens).budgetText(ReformulationCompletion.NODE_INSTRUCTION + prompt);
+                ? CompactSourceReformulation.options(input, tokens).budgetText(CompactSourceReformulation.prompt(input, repairReserve, json, prompts))
+                : ReformulationCompletion.node(input, tokens).budgetText(ReformulationCompletion.NODE_INSTRUCTION + prompts.build(input, repairReserve));
     }
     private NodeSynthesisResult single(NodeSynthesisInput input) {
         if (!structured(input.baseline()))
             return call(errors -> prompts.build(input, errors), raw -> parser.parse(raw, input), null);
         int tokens = config.getMaxOutputTokens(config.getActiveProviderId());
         if (CompactSourceReformulation.applies(input))
-            return call(errors -> prompts.build(input, errors) + CompactSourceReformulation.INSTRUCTION,
-                    raw -> parser.parseCompact(raw, input), CompactSourceReformulation.options(tokens));
+            return call(errors -> CompactSourceReformulation.prompt(input, errors, json, prompts),
+                    raw -> parser.parseCompact(raw, input), CompactSourceReformulation.options(input, tokens));
         var options = ReformulationCompletion.node(input, tokens);
         return call(errors -> ReformulationCompletion.NODE_INSTRUCTION + prompts.build(input, errors),
                 raw -> parser.parseStructured(raw, input), options);
