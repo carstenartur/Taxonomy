@@ -37,7 +37,9 @@ public final class CatalogueRelationValidator {
                 throw new IllegalArgumentException("Evidence quote must be an exact excerpt of its named field");
             cited.add(node.code());
         }
-        if (supported && !cited.equals(endpoints))
-            throw new IllegalArgumentException("A supported relationship must cite both endpoints");
+        if ((supported || "UNSUPPORTED".equals(decision.outcome())) && !cited.equals(endpoints))
+            throw new IllegalArgumentException("A supported or unsupported relationship must cite both endpoints");
+        if ("SOURCE_CONFLICT".equals(decision.outcome()) && new HashSet<>(decision.evidence()).size() < 2)
+            throw new IllegalArgumentException("A source conflict must cite two distinct retained excerpts");
     }
 }

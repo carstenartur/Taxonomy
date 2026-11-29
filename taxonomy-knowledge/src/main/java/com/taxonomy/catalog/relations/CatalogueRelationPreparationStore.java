@@ -282,6 +282,15 @@ public class CatalogueRelationPreparationStore {
             if (row == null) return Optional.empty();
             var p = progress(row);
             if (!matches(row, p, catalogue)) return Optional.empty();
+            boolean complete = "COMPLETE".equals(p.status());
+            if (id == null && complete) {
+                // A completed narrow plan can share its graph with an earlier, unfinished broader plan.
+                complete = em.createQuery("""
+                        select r.id from CataloguePairRecord r join CataloguePreparationRecord g on g.id=r.preparationId
+                        where g.sourceKey=:source and g.configKey=:config and r.outcome is null
+                        """, String.class).setParameter("source", row.sourceKey).setParameter("config", row.configKey)
+                        .setMaxResults(1).getResultList().isEmpty();
+            }
             List<Hypothesis> hypotheses = List.of();
             if (incident == null || !incident.isEmpty()) {
                 // A newly requested root subset must not withdraw an already prepared compatible edge.
@@ -308,7 +317,7 @@ public class CatalogueRelationPreparationStore {
                 hypotheses = List.copyOf(unique.values());
             }
             return Optional.of(new PreparedRelationGraph(p.id(), p.catalogueRevision(), p.definitionFingerprint(),
-                    p.modelFingerprint(), p.policyFingerprint(), "COMPLETE".equals(p.status()), hypotheses));
+                    p.modelFingerprint(), p.policyFingerprint(), complete, hypotheses));
         });
     }
 

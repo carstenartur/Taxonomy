@@ -61,6 +61,32 @@ class CatalogueRelationPreparationStoreTest {
         });
     }
 
+    @Test void negativeAndContradictoryFindingsRequireRetainedEvidence() {
+        var source = node("BP", "BP-1", "BP", "Dispatch", "Requires approval", "Benötigt keine Freigabe");
+        var target = node("IP", "IP-1", "IP", "Report", "Manual summary", "Manueller Bericht");
+        var nodes = Map.of(source.code(), source, target.code(), target);
+        var pair = new CatalogueRelationCandidates.Pair(source.code(), target.code(), List.of("PRODUCES"), "fixture");
+        var en = new Evidence(source.code(), "descriptionEn", "Requires approval");
+        var de = new Evidence(source.code(), "descriptionDe", "keine Freigabe");
+        var other = new Evidence(target.code(), "descriptionEn", "Manual summary");
+        for (var evidence : List.of(List.<Evidence>of(), List.of(en), List.of(en, en))) {
+            assertThatThrownBy(() -> CatalogueRelationValidator.validate(pair, nodes,
+                    new Decision(source.code(), target.code(), "SOURCE_CONFLICT", null, evidence, List.of(), "Contradictory sources")))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("two distinct");
+        }
+        for (var evidence : List.of(List.<Evidence>of(), List.of(en), List.of(en, de))) {
+            assertThatThrownBy(() -> CatalogueRelationValidator.validate(pair, nodes,
+                    new Decision(source.code(), target.code(), "UNSUPPORTED", null, evidence, List.of(), "Endpoint mismatch")))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("both endpoints");
+        }
+        CatalogueRelationValidator.validate(pair, nodes, new Decision(source.code(), target.code(), "SOURCE_CONFLICT", null,
+                List.of(en, de), List.of(), "The German field contradicts the English approval condition"));
+        CatalogueRelationValidator.validate(pair, nodes, new Decision(source.code(), target.code(), "UNSUPPORTED", null,
+                List.of(en, other), List.of(), "Manual report does not support this link"));
+        CatalogueRelationValidator.validate(pair, nodes, new Decision(source.code(), target.code(), "INSUFFICIENT_EVIDENCE",
+                null, List.of(), List.of(), "No documented production relationship"));
+    }
+
     @Test void checkpointsAreValidatedAtomicAndResumableAcrossStoreInstances() {
         try (var factory = new Configuration().setProperty("hibernate.connection.url", "jdbc:hsqldb:mem:prep-" + UUID.randomUUID())
                 .setProperty("hibernate.connection.username", "sa").setProperty("hibernate.hbm2ddl.auto", "create-drop")
@@ -92,6 +118,12 @@ class CatalogueRelationPreparationStoreTest {
                 assertThat(h.conditions()).containsExactly("during forecast");
             });
             var reopened = new CatalogueRelationPreparationStore(factory, manager, new ObjectMapper(), new CatalogueRelationCandidates());
+            var narrower = reopened.create(roots, Set.of("CR"), 1, "local", "model", "policy");
+            assertThat(narrower.totalPairs()).isZero();
+            assertThat(reopened.readGraph(narrower.id(), roots).orElseThrow().complete()).isTrue();
+            var unfinishedUnion = reopened.readCurrent(roots, Set.of(pair.sourceCode())).orElseThrow();
+            assertThat(unfinishedUnion.hypotheses()).containsExactlyElementsOf(graph.hypotheses());
+            assertThat(unfinishedUnion.complete()).isFalse();
             var next = reopened.claim(prep.id(), roots, 1).orElseThrow();
             reopened.fail(prep.id(), next.token(), "provider unavailable");
             assertThat(reopened.read(prep.id()).completedPairs()).isOne();
@@ -103,9 +135,8 @@ class CatalogueRelationPreparationStoreTest {
             assertThat(done.status()).isEqualTo("COMPLETE");
             assertThat(done.logicalRequests()).isEqualTo(3);
             assertThat(done.outcomeCounts()).containsEntry("INSUFFICIENT_EVIDENCE", 1).containsEntry("SUPPORTED", 1);
-            var narrower = reopened.create(roots, Set.of("CR"), 1, "local", "model", "policy");
-            assertThat(narrower.totalPairs()).isZero();
             var combined = reopened.readCurrent(roots, Set.of(pair.sourceCode())).orElseThrow();
+            assertThat(combined.complete()).isTrue();
             assertThat(combined.preparationId()).isEqualTo(narrower.id());
             assertThat(combined.hypotheses()).containsExactlyElementsOf(graph.hypotheses());
             assertThat(reopened.find(prep.id(), roots, graph.hypotheses().getFirst().id())).isPresent();
