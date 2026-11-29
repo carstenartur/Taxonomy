@@ -112,7 +112,7 @@ public final class DecisionRationaleTemplateRenderer {
         }
         DecisionReportTemplateProvenance provenance =
                 DecisionReportTemplateProvenance.from(template);
-        DecisionReportLabels labels = new DecisionReportLabels(report.languageTag());
+        DecisionReportLabels labels = DecisionReportLabels.forReport(report);
         var layout = new RepeatableWordLayout();
         try (XWPFDocument document = new XWPFDocument(new ByteArrayInputStream(
                     rewriteWordPackage(template.content(), layout::extract, true)));

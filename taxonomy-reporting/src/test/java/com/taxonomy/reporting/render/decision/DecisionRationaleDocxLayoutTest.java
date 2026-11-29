@@ -54,7 +54,7 @@ class DecisionRationaleDocxLayoutTest {
             var overview = doc.getTables().stream().filter(t -> t.getRow(0).getCell(0).getText().equals("Taxonomy")).findFirst().orElseThrow();
             assertThat(overview.getRows()).hasSize(5);
             assertThat(overview.getText()).contains("Business roles", "IP → IP-A", "2 tied");
-            var treeHeading = doc.getParagraphs().stream().filter(p -> p.getText().startsWith(new DecisionReportLabels("en").treeOverview())
+            var treeHeading = doc.getParagraphs().stream().filter(p -> p.getText().startsWith("Decision tree (partial assessment)")
                     && "Heading1".equals(p.getStyle())).findFirst().orElseThrow();
             assertThat(doc.getBodyElements().indexOf(overview)).isLessThan(doc.getBodyElements().indexOf(treeHeading));
             var xml = doc.getDocument();

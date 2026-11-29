@@ -103,6 +103,19 @@ public record DecisionRationaleReport(
                 leadingLeaves,warnings,productCoverageGaps,discrepancies,viewContext,scoreDetails,document,scope,nodeAssessments);
     }
 
+    private static final java.util.regex.Pattern FAILED_QUESTION = java.util.regex.Pattern.compile("FAILED:[a-fA-F0-9]{64}");
+    private static final java.util.regex.Pattern OPEN_QUESTION = java.util.regex.Pattern.compile("LEFT_OPEN:[a-fA-F0-9]{64}");
+
+    private static String coverageWarning(String reason, boolean german) {
+        if (FAILED_QUESTION.matcher(reason).matches()) {
+            return german ? "Die Bewertung ist fehlgeschlagen." : "The assessment failed.";
+        }
+        if (OPEN_QUESTION.matcher(reason).matches()) {
+            return german ? "Die Bewertung wurde offengelassen." : "The assessment was left open.";
+        }
+        return reason;
+    }
+
     /** Coverage changes the qualification of conclusions, never the original requirement or scores. */
     public DecisionRationaleReport withAnalysisCoverage(com.taxonomy.dto.AnalysisCoverage coverage) {
         if (coverage == null) return this;
@@ -116,7 +129,7 @@ public record DecisionRationaleReport(
                 .filter(e -> e.getValue().reason() != null && (e.getValue().reason().startsWith("FAILED:")
                         || e.getValue().reason().startsWith("LEFT_OPEN:")))
                 .sorted(java.util.Map.Entry.comparingByKey()).limit(50)
-                .forEach(e -> notes.add(e.getKey() + ": " + e.getValue().reason()));
+                .forEach(e -> notes.add(e.getKey() + ": " + coverageWarning(e.getValue().reason(), de)));
         if (coverage.nodes().values().stream().filter(n -> n.reason() != null
                 && (n.reason().startsWith("FAILED:") || n.reason().startsWith("LEFT_OPEN:"))).count() > 50)
             notes.add(de ? "Weitere offene Bewertungen sind im vollständigen JSON-Export aufgeführt."
