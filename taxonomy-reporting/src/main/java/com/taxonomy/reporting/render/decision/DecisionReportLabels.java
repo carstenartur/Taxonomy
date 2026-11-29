@@ -142,6 +142,10 @@ public final class DecisionReportLabels {
     public String scope() { return german ? "Geltungsbereich" : "Scope"; }
     public String recommendation() { return german ? "Empfehlung aus gespeicherter Evidenz" : "Recommendation from saved evidence"; }
     public String gaps() { return german ? "Offene Lücken und Vorbehalte" : "Unresolved gaps and reservations"; }
+    public String noSnapshotArchitecture() {
+        return german ? "Für diesen Analysestand ist keine Architekturansicht verfügbar."
+                : "No architecture view is available for this analysis snapshot.";
+    }
     public String architectureOverview() { return german ? "Architekturübersicht" : "Architecture overview"; }
     public String architectureDetail() { return german ? "Architekturdetail" : "Architecture detail"; }
     public String elements() { return german ? "Elementinventar" : "Element inventory"; }
