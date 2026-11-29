@@ -14,7 +14,8 @@ import java.util.function.Consumer;
 
 /** Frozen wire contract for providers that can constrain JSON before generation. */
 final class ReformulationCompletion {
-    static final String VERSION = "reformulation-structured-v3";
+    static final String VERSION = "reformulation-structured-v4";
+    static final String COMPACT_V3 = "reformulation-structured-v3";
     static final String COMPACT_V2 = "reformulation-structured-v2";
     private static final String PREVIOUS_VERSION = "reformulation-structured-v1";
     static final String NODE_INSTRUCTION = "Return one JSON object matching the supplied response format. "
@@ -32,7 +33,12 @@ final class ReformulationCompletion {
 
     static boolean enabled(ReformulationBaseline baseline) {
         String version = baseline.frozenContext().get("reformulationCompletionVersion");
-        return VERSION.equals(version) || COMPACT_V2.equals(version) || PREVIOUS_VERSION.equals(version);
+        return usesDirectQuestions(baseline) || COMPACT_V2.equals(version) || PREVIOUS_VERSION.equals(version);
+    }
+
+    static boolean usesDirectQuestions(ReformulationBaseline baseline) {
+        String version = baseline.frozenContext().get("reformulationCompletionVersion");
+        return VERSION.equals(version) || COMPACT_V3.equals(version);
     }
 
     static LlmCompletionOptions node(NodeSynthesisInput in, int maxTokens) {

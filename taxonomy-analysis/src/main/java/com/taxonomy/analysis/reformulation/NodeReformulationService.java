@@ -84,6 +84,10 @@ public class NodeReformulationService {
                 ? ReformulationCompletion.reconcile(input, config.getMaxOutputTokens(config.getActiveProviderId())) : null;
     }
     public ReconciliationResult reconcile(ReconciliationInput input) {
+        if (structured(input.baseline()) && CompactSourceReview.applies(input)) {
+            var review = new CompactSourceReview(input, json);
+            return call(review::prompt, review::parse, review.options(config.getMaxOutputTokens(config.getActiveProviderId())));
+        }
         var builder=new ReconcilePromptBuilder(json);var responses=new ReconcileResponseParser(json);
         return call(errors->builder.build(input,errors),raw->responses.parse(raw,input),reconcileOptions(input));
     }
