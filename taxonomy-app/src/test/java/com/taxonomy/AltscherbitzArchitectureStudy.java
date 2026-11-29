@@ -1,5 +1,6 @@
 package com.taxonomy;
 
+import com.taxonomy.analysis.relations.RelationSearchProtocol;
 import com.taxonomy.analysis.relations.RequirementRelationSearch;
 import com.taxonomy.catalog.definition.BundledCatalogue;
 import com.taxonomy.catalog.service.TaxonomyService;
@@ -32,7 +33,8 @@ final class AltscherbitzArchitectureStudy {
 
     private AltscherbitzArchitectureStudy() { }
 
-    static List<Map<String, Object>> run(Path output, Function<String, String> complete, String evidenceKind) throws IOException {
+    static List<Map<String, Object>> run(Path output, Function<String, String> complete, String evidenceKind,
+                                         RelationSearchProtocol.Templates recordedTemplates) throws IOException {
         JsonNode inputs = AltscherbitzArchitectureQa.resource(INPUT);
         JsonNode requirements = AltscherbitzArchitectureQa.resource(AltscherbitzArchitectureQa.REQUIREMENTS);
         JsonNode reference = AltscherbitzArchitectureQa.resource(AltscherbitzArchitectureQa.ARCHITECTURE);
@@ -44,6 +46,9 @@ final class AltscherbitzArchitectureStudy {
         var projector = new RequirementArchitectureViewService(new ArchitectureViewPipeline(
                 new ArchitecturePipelineStepRegistry(List.of()), new ArchitecturePipelineInvariantValidator()));
         Files.createDirectories(output);
+        var defaults = new RequirementRelationSearch.Options(new Limits(256, 4, 12, 1000), 12);
+        var options = new RequirementRelationSearch.Options(defaults.limits(), defaults.maxSources(),
+                defaults.maxPromptCharacters(), defaults.budget(), defaults.standaloneBatchSchedule(), recordedTemplates);
         List<Map<String, Object>> results = new ArrayList<>();
         for (JsonNode stage : requirements.required("cases")) {
             String id = stage.required("id").asString();
@@ -54,7 +59,7 @@ final class AltscherbitzArchitectureStudy {
             Map<String, Double> scores = new TreeMap<>();
             JsonNode historicalScores = recorded.required("historicalEffectiveScores");
             historicalScores.properties().forEach(entry -> scores.put(entry.getKey(), entry.getValue().asDouble()));
-            var report = search.search(text, scores, new RequirementRelationSearch.Options(new Limits(256, 4, 12, 1000), 12));
+            var report = search.search(text, scores, options);
             var view = projector.buildFromEvidence(scores, 30, report);
             var observation = JSON.createObjectNode().put("evidenceKind", evidenceKind);
             observation.put("inputCatalogueSha256", inputs.required("catalogueSha256").asString());
