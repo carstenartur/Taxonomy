@@ -272,6 +272,31 @@
         status.textContent = message;
     }
 
+    function showEmptySnapshot(error, source) {
+        const detail = error?.responseBody;
+        if (error?.status !== 409 || detail?.code !== 'SNAPSHOT_ARCHITECTURE_EMPTY'
+                || String(detail.projectId) !== String(source.projectId) || detail.snapshotId !== source.snapshotId
+                || !Number.isSafeInteger(detail.requirementId) || detail.requirementId < 1
+                || (source.requirementId != null && String(detail.requirementId) !== String(source.requirementId))) return false;
+        const emptyState = el('snapshotEmptyState');
+        if (!emptyState) return false;
+        const destinations = {
+            PENDING: 'pending', RUNNING: 'running', SUCCESS: 'success', PARTIAL: 'partial', FAILED: 'failed', CANCELLED: 'cancelled'
+        };
+        const state = Object.prototype.hasOwnProperty.call(destinations, detail.snapshotStatus)
+            ? destinations[detail.snapshotStatus] : 'unknown';
+        const outcome = t('workbench.empty.' + state);
+        const path = '/projects/' + encodeURIComponent(source.projectId) + '/requirements/' + detail.requirementId
+            + '?snapshot=' + encodeURIComponent(detail.snapshotId);
+        const link = window.TaxonomyI18n.resolveUrl?.(path) || path;
+        el('snapshotEmptyRequirement').href = window.TaxonomyArchitectureWorkflow?.scopeUrl?.(link) || link;
+        el('snapshotEmptyOutcome').textContent = outcome;
+        emptyState.classList.remove('d-none');
+        body.dataset.emptySnapshot = 'true';
+        setStatus(outcome);
+        return true;
+    }
+
     function showError(error) {
         if (!active) return;
         alertBox.textContent = error instanceof Error ? error.message : String(error);
@@ -708,6 +733,8 @@
         clearDetails();
         setExportsEnabled(false);
         alertBox.classList.add('d-none');
+        delete body.dataset.emptySnapshot;
+        el('snapshotEmptyState')?.classList.add('d-none');
         setStatus(t('workbench.ui.loading'));
         pendingState = {
             selectedNodeId: selectedSource.element || null,
@@ -753,7 +780,9 @@
             snapshotId = activeSource.snapshotId;
             return true;
         } catch (error) {
-            if (isCurrent()) showError(error);
+            if (!isCurrent()) return false;
+            if (showEmptySnapshot(error, selectedSource)) return true;
+            showError(error);
             return false;
         }
     }

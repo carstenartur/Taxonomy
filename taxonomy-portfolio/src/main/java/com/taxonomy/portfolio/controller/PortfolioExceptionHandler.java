@@ -1,6 +1,7 @@
 package com.taxonomy.portfolio.controller;
 
 import com.taxonomy.portfolio.service.PortfolioException;
+import com.taxonomy.portfolio.workbench.MissingSnapshotArchitecture;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -44,6 +45,13 @@ public class PortfolioExceptionHandler {
                 + exception.getKind().name().toLowerCase()));
         if (exception.getCode() != null) {
             problem.setProperty("code", exception.getCode());
+        }
+        if (exception instanceof MissingSnapshotArchitecture empty) {
+            var snapshot = empty.snapshot();
+            problem.setProperty("projectId", snapshot.projectId());
+            problem.setProperty("requirementId", snapshot.requirementId());
+            problem.setProperty("snapshotId", snapshot.id());
+            problem.setProperty("snapshotStatus", snapshot.status());
         }
         return ResponseEntity.status(status).body(problem);
     }
