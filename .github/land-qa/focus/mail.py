@@ -14,10 +14,9 @@ import ssl
 import time
 import urllib.parse
 import urllib.request
-import zipfile
 from email.message import EmailMessage
-from io import BytesIO
 from pathlib import Path
+from mail_result import verify
 
 runtime = Path(os.environ['QA_RUNTIME'])
 out = Path(os.environ['QA_EVIDENCE']) / 'mail'
@@ -163,21 +162,7 @@ while True:
     if not status_url and not manifest['result'] and time.monotonic() > receipt_deadline:
         raise RuntimeError('No receipt/status link available after 600 seconds; final queue state is unknown.')
     time.sleep(3)
-assert state in {'COMPLETED', 'PARTIAL'}, 'Mail worker returned ' + str(state)
-assert {f['filename'] for f in manifest['files']} == expected
-response = manifest['result']
-if state == 'PARTIAL':
-    assert 'Teilergebnis' in response['subject'] and 'Teilstand' in response['text']
-else:
-    assert 'Teilergebnis' not in response['subject'] and 'abgeschlossen' in response['text']
-assert (out / 'requirement-architecture.pdf').read_bytes().startswith(b'%PDF-')
-with zipfile.ZipFile(out / 'requirement-architecture.vsdx') as visio:
-    assert 'visio/pages/pages.xml' in visio.namelist()
-with zipfile.ZipFile(out / 'architecture-report.docx') as document:
-    assert 'Landeshochwasserzentrum' in document.read('word/document.xml').decode()
-report = json.loads((out / 'architecture-report.json').read_bytes())
-assert report.get('businessText') == requirement
-manifest['terminalState'] = state
+manifest['deliveryCheck'] = verify(out)
 manifest['verifiedAt'] = now()
 write_json('manifest.json', manifest)
 print('Verified actual receipt, terminal state, delivered file signatures, requested text and MIME attachments.', flush=True)
