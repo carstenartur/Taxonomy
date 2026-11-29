@@ -370,6 +370,25 @@ class RootScoringFlowTest {
         assertFalse(open.rationale().contains("different industry"));
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void completeFullRunRetainsTheActualAdmittedTreeCoverageEvenWithoutFailures(boolean streaming) {
+        var gateway = new Gateway("{\"CO\":60}", "{\"CO-1000\":60}", "{\"UA\":10}");
+        var llm = service(LlmProvider.OPENAI, new TwoRootCatalogue(), gateway, null);
+        AnalysisCoverage coverage;
+        if (streaming) {
+            var callback = new Capture();
+            llm.analyzeStreaming("Provide voice communication.", callback);
+            coverage = callback.coverage;
+        } else {
+            coverage = llm.analyzeWithBudget("Provide voice communication.").getAnalysisCoverage();
+        }
+        assertNotNull(coverage);
+        assertEquals(java.util.Set.of("CO", "CO-1000", "UA"), coverage.nodes().keySet());
+        assertEquals(3, coverage.assessedNodes());
+        assertEquals(0, coverage.unknownNodes());
+    }
+
     private static String sourceBoundChildResponse() {
         return """
                 {"BP-1":{"score":50,"reason":"Child evidence","assessments":[

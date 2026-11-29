@@ -116,16 +116,21 @@ class SnapshotWordReportServiceTest {
 
     @Test
     void sameFrozenGraphAndCoordinatesSurviveMutableDisplayTitles() {
+        var root = new com.taxonomy.dto.TaxonomyNodeDto();
+        root.setCode("A"); root.setTaxonomyRoot("A");
+        var coverage = com.taxonomy.dto.AnalysisCoverage.derive(List.of(root), Map.of("A", 80d), Map.of("A", 80d), Map.of(), null);
         var decisions = mock(DecisionRationaleSnapshotReportService.class);
         var workbench = mock(ArchitectureWorkbenchService.class);
         when(decisions.generate(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH))
-                .thenReturn(decision());
+                .thenReturn(decision().withAnalysisCoverage(coverage));
         when(workbench.load(41L, "snapshot-1", "auditor", CONTEXT))
                 .thenReturn(
                         projection("Live title before", "commit-a"),
                         projection("Changed live catalogue title", "commit-a"));
         var service = new SnapshotWordReportService(decisions, workbench);
         var first = service.load(41L, " snapshot-1 ", "auditor", CONTEXT, Locale.ENGLISH);
+        assertThat(first.architecture().analysisCoverage()).isEqualTo(coverage);
+        assertThat(first.architecture().scope()).contains("Total catalogue size: 1");
         var second = service.load(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH);
         assertThat(first.architecture()).isSameAs(first.decision().architecture());
         assertThat(first.architecture()).isEqualTo(second.architecture());

@@ -164,6 +164,8 @@ public class SnapshotWordReportService {
                     + String.join(", ", selection.boundaryCodes())
                     + " · " + labels.sourceGraphDigest() + ": " + selection.sourceGraphSha256();
         }
+        var coverage = decision.scope().analysisCoverage();
+        if (coverage != null) reportScope += " · " + labels.catalogueAssessmentCoverage(coverage);
         var gaps = new LinkedHashSet<String>();
         gaps.addAll(decision.warnings());
         gaps.addAll(p.warnings());
@@ -215,7 +217,7 @@ public class SnapshotWordReportService {
             if (captured != null) relationReasons.put(edge.id(), captured);
         }
         document = document.withNodeReasons(nodeReasons).withRelationReasons(relationReasons)
-                .withNodeAssessments(decision.nodeAssessments());
+                .withNodeAssessments(decision.nodeAssessments()).withAnalysisCoverage(coverage);
         // Enforce the complete document ceiling before allocating any PNG or DOCX buffers.
         if (wordLayout) new ArchitectureFigurePlanner().plan(graph, scene);
         return document;

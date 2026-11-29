@@ -510,8 +510,8 @@ public class LlmService {
             result.setStatus("SUCCESS");
         }
 
-        if (!scope.legacyFull() || !run.failedAssessments.isEmpty() || (run.stop != null && plannedTree != null)) {
-            List<TaxonomyNodeDto> coverageTree = plannedTree == null ? rawTree : plannedTree;
+        List<TaxonomyNodeDto> coverageTree = plannedTree == null ? rawTree : plannedTree;
+        if (!coverageTree.isEmpty() || !scope.legacyFull() || !run.failedAssessments.isEmpty()) {
             result.setAnalysisCoverage(AnalysisCoverage.derive(scope.selectedTree(coverageTree), run.allScores,
                     result.getScores(), run.failedAssessments, run.stop == null ? null : "INTERRUPTED:" + run.stop.reason().name()));
         }
@@ -808,7 +808,7 @@ public class LlmService {
 
     private AnalysisCoverage streamingCoverage(AnalysisScope scope, List<TaxonomyNodeDto> tree, Map<String, Double> scores,
                                                Map<String, String> open, String interruption) {
-        if (scope.legacyFull() && open.isEmpty() && interruption == null) return null;
+        if (tree.isEmpty() && scope.legacyFull() && open.isEmpty() && interruption == null) return null;
         var evidence = new AnalysisResult(scores, tree);
         return AnalysisCoverage.derive(tree, evidence.getRawScores(), evidence.getScores(), open, interruption);
     }

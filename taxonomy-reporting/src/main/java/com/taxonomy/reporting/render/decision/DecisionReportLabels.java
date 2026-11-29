@@ -42,9 +42,14 @@ public final class DecisionReportLabels {
     public String noResult() { return german ? "Kein Blattknoten ermittelt" : "No leaf identified"; }
     public String requirement() { return german ? "Zugrunde liegende Anforderung" : "Underlying requirement"; }
     public String catalogueAssessmentCoverage(AnalysisCoverage coverage) {
-        return (german ? "Bewertete Katalogelemente: %d. Ohne eigene Bewertung: %d. Fehlgeschlagene, offene oder blockierte Bewertungen: %d."
-                : "Catalogue elements assessed: %d. Without an individual assessment: %d. Failed, open or blocked assessments: %d.")
-                .formatted(coverage.assessedNodes(), coverage.unknownNodes(), coverage.failedOrBlockedNodes());
+        return (german ? "Bewertete Katalogelemente: %d. Ohne eigene Bewertung: %d. Fehlgeschlagene, offene oder blockierte Bewertungen: %d. Gesamtumfang: %d."
+                : "Catalogue elements assessed: %d. Without an individual assessment: %d. Failed, open or blocked assessments: %d. Total catalogue size: %d.")
+                .formatted(coverage.assessedNodes(), coverage.unknownNodes(), coverage.failedOrBlockedNodes(), coverage.nodes().size());
+    }
+
+    public String recordedScoresWithoutCatalogueScope(int scored) {
+        return (german ? "Katalogelemente mit gespeicherter Bewertung: %d. Der damalige Gesamtumfang ist nicht dokumentiert."
+                : "Catalogue elements with a recorded score: %d. The original catalogue size was not recorded.").formatted(scored);
     }
 
     public String reviewOpenCatalogueAssessments() {

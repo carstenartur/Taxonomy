@@ -74,10 +74,12 @@ public final class ArchitectureReportDocxRenderer {
             w.requirementParagraphs(report.getBusinessText());
             report.getAnalysisNotes().forEach(w::paragraph);
             var view = report.getArchitectureView();
-            var coverage = view == null ? null : view.getAnalysisCoverage();
+            var coverage = report.getAnalysisCoverage();
             if (coverage != null) {
                 w.paragraph(labels.catalogueAssessmentCoverage(coverage));
                 if (coverage.hasOpenEvaluations()) w.paragraph(labels.reviewOpenCatalogueAssessments());
+            } else if (report.getScores() != null && !report.getScores().isEmpty()) {
+                w.paragraph(labels.recordedScoresWithoutCatalogueScope(report.getScores().size()));
             }
             boolean skipped = ArchitectureReportTextRenderer.copilotSkipped(report);
             if (report.getCopilot() != null) {

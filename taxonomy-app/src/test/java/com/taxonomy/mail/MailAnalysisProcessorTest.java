@@ -140,7 +140,8 @@ class MailAnalysisProcessorTest {
 
         var output = process("Architektur als SVG und Word", "Text und Anhang");
 
-        assertThat(output.summary()).contains("1 Element und 0 Beziehungen").doesNotContain("Katalogumfang", "neuen Durchlauf");
+        assertThat(output.summary()).contains("1 Element und 0 Beziehungen", "Katalogelemente mit gespeicherter Bewertung: 1",
+                "Der damalige Gesamtumfang ist nicht dokumentiert").doesNotContain("Katalogumfang", "neuen Durchlauf", "1 von 1");
         assertThat(output.attachments()).extracting(MailAnalysisAttachment::filename)
                 .containsExactly("requirement-architecture.svg", "architecture-report.docx");
         verify(diagrams).buildCurrentDiagram(architecture, "de");
