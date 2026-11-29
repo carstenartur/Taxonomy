@@ -5,6 +5,8 @@
     const panel = byId('analysisPreview');
     if (!panel) return;
     const input = byId('businessText');
+    const live = byId('analysisPreviewLive');
+    if (live) live.checked = panel.open;
     const status = byId('analysisPreviewStatus');
     const results = byId('analysisPreviewResults');
     const tree = byId('analysisPreviewTree');
@@ -14,7 +16,8 @@
     const retry = byId('analysisPreviewRetry');
     const t = (key, ...args) => window.TaxonomyI18n.t('analysis.preview.' + key, ...args);
     let page = window.location.hash.slice(1) || 'analyze';
-    let timer, controller, requestKey;
+    let timer, pendingRun, controller, requestKey, displayedContext;
+    let lastStarted = -Infinity, composing = false;
     let generation = 0, basis, owner, confirmed, localStatus, accountAllowed = false;
     const action = byId('analysisPreviewRefine'), refinement = byId('analysisPreviewRefinement');
     const autoRefine = byId('analysisPreviewAutoRefine');
@@ -93,9 +96,9 @@
         }
     }
 
-    function currentBasis() {
+    function currentContext() {
         const account = window.TaxonomyRoleSurface?.getContext?.();
-        return JSON.stringify([input.value.trim(), window.TaxonomyAnalysisScope.read(),
+        return JSON.stringify([window.TaxonomyAnalysisScope.read(),
             window.TaxonomyAnalysisSession?.state?.().workspaceId, account?.username, account?.analysisExecutionAllowed,
             account?.architectureMutationAllowed,
             window.TaxonomyArchitectureWorkflow?.getScope?.(), window.location.search,
@@ -104,13 +107,19 @@
             window.TaxonomyContentLanguage?.analysis?.()]);
     }
 
+    function currentBasis() {
+        return JSON.stringify([input.value.trim(), currentContext()]);
+    }
+
     function clearDetail() {
         cancelAutomatic();
         const prior = owner; owner = null; prior?.abort();
         for (const pending of pendingImports) pending.abort();
         pendingImports.clear();
         confirmed = null;
+        for (const labels of assessedLabels.values()) for (const span of labels) span.textContent = '';
         assessedLabels.clear();
+        for (const button of preparedRelationships?.querySelectorAll('button') || []) button.disabled = true;
         if (action) { action.disabled = true; action.hidden = true; }
         if (architectureLink) architectureLink.hidden = true;
         if (refinement) refinement.textContent = '';
@@ -382,10 +391,12 @@
         status.textContent = t(methods[data.method]) + ' ' + (count ? t('matched', count) : t('noMatches'));
         localStatus = status.textContent;
         results.hidden = !count;
+        results.setAttribute('aria-busy', 'false');
         confirmed = {...data, nodes};
         actionStatus();
         assessedLabels.clear();
-        if (!count) return;
+        if (!count) { clearDisplay(); return; }
+        const scroll = [tree, components].filter(Boolean).map(region => [region, region.scrollTop, region.scrollLeft]);
         const byCode = renderTree(nodes);
         componentLayout(nodes, byCode, data);
         renderRelationships(data.relationships || [], byCode);
@@ -410,6 +421,10 @@
         if (data.semanticRevision != null) source.push(t('revision', data.semanticRevision));
         byId('analysisPreviewSource').textContent = source.join(' · ');
         byId('analysisPreviewSource').title = [revision,data.commit].filter(Boolean).join(' · ');
+        for (const [region, top, left] of scroll) {
+            if (top != null) region.scrollTop = top;
+            if (left != null) region.scrollLeft = left;
+        }
     }
 
     function renderRelationships(edges, byCode) {
@@ -485,28 +500,44 @@
         }
     }
 
-    function cancel() {
-        if (!owner) clearDetail();
+    function clearDisplay() {
+        results.hidden = true;
+        results.setAttribute('aria-busy', 'false');
+        for (const region of [tree, components, associations, relationships, preparedRelationships, byId('analysisPreviewSource')])
+            region?.replaceChildren();
+        if (byId('analysisPreviewSource')) byId('analysisPreviewSource').title = '';
+        componentGroups.clear();
+        layoutSource = displayedContext = null;
+    }
+
+    function cancel(retain) {
+        clearDetail();
         generation++;
         clearTimeout(timer);
+        timer = pendingRun = null;
         controller?.abort();
         controller = null;
         requestKey = null;
-        results.hidden = true;
+        if (!retain) clearDisplay();
         retry.hidden = true;
         status.textContent = '';
     }
 
-    function refresh(force) {
+    function queuePending(delay) {
+        clearTimeout(timer);
+        timer = setTimeout(pendingRun, Math.max(delay, lastStarted + 150 - Date.now()));
+    }
+
+    function refresh(force, immediate) {
         const text = input.value.trim();
-        let nextBasis;
-        try { nextBasis = currentBasis(); } catch (_) { nextBasis = null; }
+        let nextBasis, context;
+        try { context = currentContext(); nextBasis = JSON.stringify([text, context]); } catch (_) { nextBasis = null; }
         if (nextBasis !== basis) { clearDetail(); basis = nextBasis; }
         if (!panel.open || page !== 'analyze') {
             cancel();
             return;
         }
-        if (owner && confirmed && accountAllowed) {
+        if (owner && confirmed && accountAllowed && !composing) {
             status.textContent = localStatus;
             results.hidden = !confirmed.nodes.some(node => node.score != null || node.architectureCandidate === true);
             return;
@@ -519,35 +550,50 @@
             status.textContent = failure.message;
             return;
         }
+        const retain = Boolean(text && context && context === displayedContext && !results.hidden);
+        if (composing) {
+            cancel(retain);
+            status.textContent = t(retain ? 'updating' : text ? 'loading' : 'empty');
+            results.setAttribute('aria-busy', String(Boolean(text)));
+            return;
+        }
         const lifecycle = window.TaxonomyArchitectureLifecycle;
         const selection = () => JSON.stringify([window.TaxonomyArchitectureWorkflow?.getScope?.(),
             window.location.search, lifecycle?.selectedAnalysisModel?.()]);
         const selectedQuery = window.location.search;
         const requestedModel = lifecycle?.selectedAnalysisModel?.() || {};
         const key = JSON.stringify([basis, selection()]);
-        if (key === requestKey && !force) return;
-        cancel();
+        if (key === requestKey && !force) {
+            // A boundary can finish a word without changing its trimmed request identity.
+            if (immediate && pendingRun) queuePending(0);
+            return;
+        }
+        cancel(retain);
         requestKey = key;
-        const ticket = generation;
-        status.textContent = t(text ? 'loading' : 'empty');
-        timer = setTimeout(async function () {
-            controller = new AbortController();
+        const ticket = generation, selectedBasis = basis;
+        status.textContent = t(retain ? 'updating' : text ? 'loading' : 'empty');
+        results.setAttribute('aria-busy', String(Boolean(text)));
+        pendingRun = async function () {
+            timer = pendingRun = null;
+            const lifetime = new AbortController();
+            controller = lifetime;
             try {
                 const roles = window.TaxonomyRoleSurface;
                 if (roles) await roles.ready;
                 const account = roles ? roles.getContext() : await window.TaxonomyApiClient.getAccountContext();
-                if (ticket !== generation) return;
+                if (ticket !== generation || composing) return;
                 accountAllowed = account?.analysisExecutionAllowed === true;
                 if (!accountAllowed) {
-                    clearDetail();
+                    cancel();
                     status.textContent = t('permission');
                     return;
                 }
+                if (!basisMatches(selectedBasis)) { refresh(true); return; }
                 if (!lifecycle?.ready || !window.TaxonomyArchitectureWorkspace?.ready || !window.TaxonomyArchitectureWorkflow?.getScope) {
                     throw Object.assign(new Error('Catalogue selection is initializing'), {status:409});
                 }
                 const overview = await lifecycle.ready();
-                if (ticket !== generation) return;
+                if (ticket !== generation || composing) return;
                 const source = selection();
                 const model = lifecycle?.selectedAnalysisModel?.() || {};
                 const pin = new URLSearchParams(selectedQuery);
@@ -557,13 +603,14 @@
                     || requestedModel.expectedSemanticRevision != null && requestedModel.expectedSemanticRevision !== model.expectedSemanticRevision) {
                     throw Object.assign(new Error('Selected model unavailable'), {status:409});
                 }
+                if (!basisMatches(selectedBasis)) { refresh(true); return; }
                 if (!overview && !model.expectedCommit && model.expectedSemanticRevision == null) {
                     // The Analyze tab suspends the editor lifecycle. Only its own confirmed
                     // repository, workspace and branch may then select the current catalogue.
                     const workspace = window.TaxonomyArchitectureWorkspace;
                     const ready = await workspace?.ready?.();
                     const retained = ready && await workspace.analysisScope();
-                    if (ticket !== generation) return;
+                    if (ticket !== generation || composing) return;
                     const visible = window.TaxonomyArchitectureWorkflow?.getScope?.();
                     if (!retained?.repositoryId || retained.workspaceId == null || !retained.branch
                         || ['repositoryId','workspaceId','branch'].some(key => retained[key] !== visible?.[key])
@@ -574,22 +621,39 @@
                 const payload = Object.assign({taxonomyRoots:scope.taxonomyRoots}, model);
                 if (!text) {
                     // An empty, open preview can prepare catalogue vectors while the user writes.
-                    await window.AnalysisApi.preparePreview(payload, controller.signal);
+                    await window.AnalysisApi.preparePreview(payload, lifetime.signal);
                     return;
                 }
+                // Readiness can resolve long after the debounce, so rate-limit the actual API start too.
+                const wait = lastStarted + 150 - Date.now();
+                if (wait > 0) await new Promise(resolve => {
+                    const waiting = setTimeout(finish, wait);
+                    timer = waiting;
+                    lifetime.signal.addEventListener('abort', finish, {once:true});
+                    function finish() {
+                        clearTimeout(waiting);
+                        if (timer === waiting) timer = null;
+                        lifetime.signal.removeEventListener('abort', finish);
+                        resolve();
+                    }
+                });
+                if (ticket !== generation || composing) return;
+                if (source !== selection() || !basisMatches(selectedBasis)) { refresh(true); return; }
                 payload.businessText = text;
-                const data = await window.AnalysisApi.preview(payload, controller.signal);
-                if (ticket !== generation) return;
-                if (source !== selection() || text !== input.value.trim()) { refresh(true); return; }
+                lastStarted = Date.now();
+                const data = await window.AnalysisApi.preview(payload, lifetime.signal);
+                if (ticket !== generation || composing) return;
+                if (source !== selection() || !basisMatches(selectedBasis)) { refresh(true); return; }
                 if (model.expectedCommit && model.expectedCommit !== data.commit
                     || model.expectedSemanticRevision != null && model.expectedSemanticRevision !== data.semanticRevision) {
                     throw Object.assign(new Error('Preview source changed'), {status:409});
                 }
                 render(data, scope.taxonomyRoots);
+                displayedContext = results.hidden ? null : context;
             } catch (failure) {
                 if (ticket !== generation || !text) return;
                 clearDetail();
-                results.hidden = true;
+                clearDisplay();
                 const reason = failure.status === 400 ? 'invalid' : failure.status === 401 || failure.status === 403
                     ? (failure.status === 401 ? 'signedOut' : 'denied') : [404,409,503].includes(failure.status) ? 'unavailable' : 'error';
                 status.textContent = t(reason);
@@ -597,7 +661,14 @@
             } finally {
                 if (ticket === generation) controller = null;
             }
-        }, text ? 300 : 0);
+        };
+        queuePending(text && !immediate ? 300 : 0);
+    }
+
+    function committedBoundary(event) {
+        if (event.inputType?.startsWith('delete')) return false;
+        if (['insertLineBreak', 'insertParagraph', 'insertFromPaste', 'insertFromDrop'].includes(event.inputType)) return true;
+        return typeof event.data === 'string' ? /[\s.!?。！？…؟۔]/u.test(event.data) : /[\s.!?。！？…؟۔]$/u.test(input.value);
     }
 
     action?.addEventListener('click', beginDetail);
@@ -623,8 +694,14 @@
     });
     for (const event of ['taxonomy:analysis-evidence-imported','taxonomy:analysis-invalidated','taxonomy:analysis-draft-reset',
         'taxonomy:analysis-manual-edit']) document.addEventListener(event, () => { clearDetail(); refresh(true); });
-    input.addEventListener('input', () => refresh());
-    panel.addEventListener('toggle', () => refresh());
+    input.addEventListener('compositionstart', () => { composing = true; refresh(); });
+    input.addEventListener('compositionend', () => { composing = false; refresh(false, true); });
+    input.addEventListener('input', event => {
+        if (event.isComposing) composing = true;
+        refresh(false, !composing && committedBoundary(event));
+    });
+    live?.addEventListener('change', () => { panel.open = live.checked; refresh(false, true); });
+    panel.addEventListener('toggle', () => { if (live) live.checked = panel.open; refresh(false, true); });
     retry.addEventListener('click', () => refresh(true));
     document.addEventListener('taxonomy:page-activated', event => { page = event.detail.page; refresh(); });
     for (const name of ['taxonomy:analysis-selection-changed', 'taxonomy:analysis-draft-restored',
@@ -632,6 +709,7 @@
         document.addEventListener(name, () => refresh());
     }
     document.addEventListener('taxonomy:entity-context-changed', () => refresh());
+    window.addEventListener?.('pagehide', () => cancel());
 
     document.addEventListener('taxonomy:roles-ready', () => {
         if (window.TaxonomyRoleSurface?.getContext?.()?.analysisExecutionAllowed !== true) { accountAllowed = false; clearDetail(); }

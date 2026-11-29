@@ -2450,13 +2450,318 @@ test('reformulation promotion preserves draft evidence and stops before creation
     }
 });
 
+function previewClock() {
+    let now = 0, sequence = 0;
+    const timers = new Map();
+    return {
+        Date: class extends Date { static now() { return now; } },
+        now: () => now,
+        setTimeout(fn, delay = 0) { const id = ++sequence; timers.set(id, {fn, at:now + delay}); return id; },
+        clearTimeout(id) { timers.delete(id); },
+        async advance(duration = 0) {
+            const until = now + duration;
+            await tick();
+            for (;;) {
+                const next = [...timers].filter(([, timer]) => timer.at <= until).sort((a,b) => a[1].at - b[1].at)[0];
+                if (!next) break;
+                const [id, timer] = next;
+                timers.delete(id); now = timer.at; timer.fn(); await tick();
+            }
+            now = until;
+            await tick();
+        }
+    };
+}
+
+function livePreviewFixture() {
+    const f = dom(), clock = previewClock(), requests = [], preparations = [], jobs = [], imports = [], events = new Map();
+    const input = f.element('textarea','businessText'), panel = f.element('details','analysisPreview');
+    const live = f.element('input','analysisPreviewLive');
+    for (const id of ['Status','Results','Tree','Associations','Relationships','PreparedRelationships','Source','Retry',
+        'Components','Refine','Refinement','ArchitectureLink','AutoRefine'])
+        f.element(['Refine','Retry'].includes(id) ? 'button' : id === 'AutoRefine' ? 'input' : 'div','analysisPreview' + id);
+    const el = suffix => f.document.getElementById('analysisPreview' + suffix);
+    el('Results').hidden = true;
+    f.element('button','analyzeBtn');
+    f.element('select','providerSelect').value = 'CUSTOM_OPENAI';
+    const account = {username:'carsten',analysisExecutionAllowed:true,architectureMutationAllowed:true};
+    const selected = {scope:{taxonomyRoots:['BP'],mode:'FULL'}, workspaceId:'desk',
+        source:{repositoryId:'repo',workspaceId:'desk',branch:'draft'}, model:{expectedSemanticRevision:4}};
+    const hypothesis = {id:'prepared-1',preparationId:'preparation',catalogueRevision:'catalogue',
+        sourceCode:'BP-1',targetCode:'BP-2',relationType:'USES',rationale:'Recorded relation',conditions:[],evidence:[]};
+    const data = {method:'CATALOGUE_ONNX',catalogueRevision:'catalogue',semanticRevision:4,
+        nodes:[{code:'BP',taxonomyRoot:'BP',parentCode:null,architectureCandidate:false},
+            {code:'BP-1',taxonomyRoot:'BP',parentCode:'BP',score:80,nameEn:'Records',architectureCandidate:true},
+            {code:'BP-2',taxonomyRoot:'BP',parentCode:'BP',score:null,nameEn:'Authentication',architectureCandidate:true,
+                retrievalProvenance:'PREPARED_RELATION'}],associations:[],relationships:[],
+        preparedFocus:{complete:true,hypotheses:[hypothesis]}};
+    const window = {location:{hash:'#analyze',search:''},TaxonomyI18n:{t:(key,...args) => [key,...args].join(' ')},
+        TaxonomyState:{currentScores:Object.freeze({saved:75})},
+        TaxonomyRoleSurface:{ready:Promise.resolve(),getContext:() => account},
+        TaxonomyAnalysisScope:{read() { if (!selected.scope) throw new Error('Select a taxonomy'); return selected.scope; }},
+        TaxonomyAnalysisSession:{state:() => ({ready:true,workspaceId:selected.workspaceId})},
+        TaxonomyArchitectureWorkflow:{getScope:() => selected.source},
+        TaxonomyArchitectureLifecycle:{ready:async () => ({}),selectedAnalysisModel:() => selected.model},
+        TaxonomyArchitectureWorkspace:{ready:async () => true},
+        TaxonomyAnalysisRecovery:{startPlan:() => ({kind:'NEW'}),startManagedAnalysis(owner) {
+            const job = {owner,cancelled:0}; jobs.push(job);
+            owner.bind('run-' + jobs.length, () => job.cancelled++);
+            return new Promise(() => {});
+        }},
+        TaxonomyProposalsApi:{fromPrepared(body, options) {
+            const request = {body,...options,...deferred()}; imports.push(request); return request.promise;
+        }},
+        AnalysisApi:{preparePreview(payload, signal) { preparations.push({payload,signal});return Promise.resolve(); },
+            preview(payload, signal) {
+                const request = {payload,signal,at:clock.now(),...deferred()}; requests.push(request);return request.promise;
+            }},
+        addEventListener(name, fn) { if (!events.has(name)) events.set(name,[]); events.get(name).push(fn); }};
+    vm.runInNewContext(source('core/taxonomy-analysis-preview.js'),{window,document:f.document,AbortController,URLSearchParams,
+        Date:clock.Date,setTimeout:clock.setTimeout,clearTimeout:clock.clearTimeout});
+    return {...f,clock,input,panel,live,el,window,account,selected,data,requests,preparations,jobs,imports,
+        textOf: function textOf(node) { return node.textContent + node.children.map(textOf).join(' '); },
+        type: async (value, event = {}) => { input.value = value;await input.fire('input',event); },
+        enable: async value => { input.value = value;live.checked = true;await live.fire('change');await clock.advance(); },
+        resolve: async (request, value = data) => { request.resolve(value);await tick(); },
+        fireWindow: async name => { for (const fn of events.get(name) || []) await fn(); }};
+}
+
+test('live preview is opt-in and the checkbox and disclosure share cancellation and reopening', async () => {
+    const f = livePreviewFixture();
+    await f.type('Transfer records.');await f.document.fire('DOMContentLoaded');await f.clock.advance(500);
+    assert.equal(f.requests.length,0);assert.equal(f.preparations.length,0);
+    assert.equal(f.live.checked,false);assert.equal(f.panel.open,false);
+    await f.enable('Transfer records');
+    assert.equal(f.panel.open,true);assert.equal(f.requests.length,1,'enabling the visible control starts the current text immediately');
+    await f.resolve(f.requests[0]);
+    f.panel.open = false;await f.panel.fire('toggle');
+    assert.equal(f.live.checked,false);assert.equal(f.el('Results').hidden,true);assert.equal(f.el('Tree').children.length,0);
+    await f.clock.advance(150);
+    f.panel.open = true;await f.panel.fire('toggle');await f.clock.advance();
+    assert.equal(f.live.checked,true);assert.equal(f.requests.length,2);
+    f.live.checked = false;await f.live.fire('change');
+    assert.equal(f.panel.open,false);assert.equal(f.requests[1].signal.aborted,true);
+    await f.resolve(f.requests[1]);
+    assert.equal(f.el('Results').hidden,true);
+    await f.type('Another requirement ');await f.clock.advance(1000);
+    assert.equal(f.requests.length,2);
+});
+
+test('live preview flushes a trimmed-equal pending word once and still debounces ordinary edits and deletion', async () => {
+    const f = livePreviewFixture();
+    await f.enable('');
+    await f.type('Record',{inputType:'insertText',data:'d'});await f.clock.advance(299);
+    assert.equal(f.requests.length,0);
+    await f.type('Record ',{inputType:'insertText',data:' '});await f.clock.advance();
+    assert.equal(f.requests.length,1,'the space flushes the pending word even though trimming leaves its key unchanged');
+    assert.equal(f.requests[0].payload.businessText,'Record');assert.equal(f.requests[0].at,299);
+    await f.type('Record  ',{inputType:'insertText',data:' '});await f.clock.advance(500);
+    assert.equal(f.requests.length,1,'identical in-flight text is not sent again');
+    await f.resolve(f.requests[0]);
+    await f.type('Record   ',{inputType:'insertText',data:' '});await f.clock.advance(500);
+    assert.equal(f.requests.length,1,'identical displayed text is not sent again');
+    await f.type('Record collection',{inputType:'insertText',data:'n'});await f.clock.advance(299);
+    assert.equal(f.requests.length,1);
+    await f.clock.advance(1);assert.equal(f.requests.length,2);
+    await f.type('Record collectio',{inputType:'deleteContentBackward',data:null});await f.clock.advance(299);
+    assert.equal(f.requests.length,2);
+    await f.clock.advance(1);assert.equal(f.requests.length,3);
+    assert.equal(f.requests[2].payload.businessText,'Record collectio');
+});
+
+test('live preview uses committed input boundaries including mobile line breaks, sentence punctuation and paste', async () => {
+    const f = livePreviewFixture();
+    await f.enable('');
+    const cases = [
+        ['Records ',{inputType:'insertText',data:' '}],
+        ['Records\nTransfer',{inputType:'insertLineBreak',data:null}],
+        ['Records. Transfer',{inputType:'insertText',data:'.'}],
+        ['Records! Transfer',{inputType:'insertText',data:'!'}],
+        ['Records? Transfer',{inputType:'insertText',data:'?'}],
+        ['Records。Transfer',{inputType:'insertText',data:'。'}],
+        ['Records！Transfer',{inputType:'insertText',data:'！'}],
+        ['Records？Transfer',{inputType:'insertText',data:'？'}],
+        ['Records…Transfer',{inputType:'insertText',data:'…'}],
+        ['Pasted unfinished word',{inputType:'insertFromPaste',data:null}]
+    ];
+    for (const [value,event] of cases) {
+        await f.clock.advance(150);
+        const before = f.requests.length, at = f.clock.now();
+        await f.type(value,event);await f.clock.advance();
+        assert.equal(f.requests.length,before + 1,JSON.stringify(event));
+        assert.equal(f.requests.at(-1).at,at);
+        assert.equal(f.requests.at(-1).payload.businessText,value.trim());
+    }
+    await f.clock.advance(150);
+    await f.type('Records ',{inputType:'deleteContentBackward',data:null});await f.clock.advance(299);
+    assert.equal(f.requests.length,cases.length,'deletion does not inherit a boundary from the remaining last character');
+    await f.clock.advance(1);assert.equal(f.requests.length,cases.length + 1);
+});
+
+test('live preview coalesces boundary bursts to the newest text with at least 150 ms between starts', async () => {
+    const f = livePreviewFixture();
+    await f.enable('First ');
+    await f.clock.advance(20);await f.type('First second ',{inputType:'insertText',data:' '});
+    assert.equal(f.requests[0].signal.aborted,true);
+    await f.clock.advance(30);await f.type('First second third.',{inputType:'insertText',data:'.'});
+    await f.clock.advance(99);assert.equal(f.requests.length,1);
+    await f.clock.advance(1);
+    assert.deepEqual(f.requests.map(request => [request.at,request.payload.businessText]),[
+        [0,'First'],[150,'First second third.']]);
+    await f.resolve(f.requests[1]);
+    await f.resolve(f.requests[0],{...f.data,nodes:[]});
+    assert.equal(f.el('Results').hidden,false,'the superseded reply cannot replace the newest tree');
+});
+
+test('live preview rate limiting measures actual starts after asynchronous source readiness', async () => {
+    const f = livePreviewFixture(), ready = deferred();
+    f.window.TaxonomyArchitectureLifecycle.ready = () => ready.promise;
+    await f.enable('First ');await f.clock.advance(140);
+    assert.equal(f.requests.length,0);
+    ready.resolve({});await tick();
+    assert.equal(f.requests[0].at,140);
+    await f.clock.advance(10);await f.type('Second ',{inputType:'insertText',data:' '});await f.clock.advance(139);
+    assert.equal(f.requests.length,1);
+    await f.clock.advance(1);
+    assert.equal(f.requests.length,2);
+    assert.equal(f.requests[1].at,290);
+});
+
+test('live preview cancels pending authority throughout IME composition and submits only the committed value', async () => {
+    const f = livePreviewFixture();
+    await f.enable('Initial');await f.resolve(f.requests[0]);await f.clock.advance(150);
+    await f.type('Waiting');await f.input.fire('compositionstart');
+    await f.clock.advance(500);assert.equal(f.requests.length,1,'composition start cancels an existing debounce before the first composing input');
+    await f.type('未確定 ',{inputType:'insertCompositionText',data:' ',isComposing:true});
+    await f.el('Retry').click();await f.document.fire('taxonomy:analysis-source-ready');
+    await f.document.fire('taxonomy:roles-ready');await f.clock.advance(500);
+    assert.equal(f.requests.length,1,'internal refreshes cannot submit composing text');
+    f.input.value = '確定';await f.input.fire('compositionend',{data:'確定'});await f.clock.advance();
+    assert.equal(f.requests.length,2);assert.equal(f.requests[1].payload.businessText,'確定');
+    await f.input.fire('input',{inputType:'insertText',data:'確定',isComposing:false});await f.clock.advance(500);
+    assert.equal(f.requests.length,2);
+    await f.input.fire('compositionstart');
+    assert.equal(f.requests[1].signal.aborted,true);
+    await f.resolve(f.requests[1]);assert.match(f.el('Status').textContent,/updating/);
+    await f.type('中間',{inputType:'insertCompositionText',isComposing:true});await f.clock.advance(500);
+    assert.equal(f.requests.length,2);
+    f.input.value = '完成';await f.input.fire('compositionend',{data:'完成'});await f.clock.advance();
+    assert.equal(f.requests[2].payload.businessText,'完成');
+});
+
+test('live preview retains the same-context tree while clearing assessments and cancelling stale mutation authority', async () => {
+    const f = livePreviewFixture();
+    f.window.TaxonomyState = {};
+    f.data.preparedFocus.hypotheses.push({...f.data.preparedFocus.hypotheses[0],id:'prepared-2'});
+    await f.enable('Initial');await f.resolve(f.requests[0]);
+    assert.equal(f.el('Results').getAttribute('aria-busy'),'false');
+    const tree = f.el('Tree'), card = f.el('Components').querySelector('li'), treeItem = tree.querySelector('li');
+    tree.scrollTop = 94;tree.scrollLeft = 12;f.input.focus();
+    await f.el('Refine').click();
+    const job = f.jobs[0];
+    job.owner.present('run-1',{status:'IN_PROGRESS',scores:{'BP-1':72},
+        details:{'BP-1':{kind:'HIERARCHICAL_RELEVANCE',parentCode:'BP',effectiveRelevance:72}}});
+    assert.match(f.textOf(tree),/assessed 72/);assert.match(f.textOf(card),/assessed 72/);
+    const [button,idleButton] = f.el('PreparedRelationships').querySelectorAll('button'), importing = button.click();
+    assert.equal(idleButton.disabled,false);
+    await f.type('Changed text');
+    assert.equal(f.el('Results').hidden,false);assert.equal(tree.querySelector('li'),treeItem);
+    assert.equal(f.el('Components').querySelector('li'),card);assert.match(f.el('Status').textContent,/updating/);
+    assert.equal(f.el('Results').getAttribute('aria-busy'),'true');
+    assert.doesNotMatch(f.textOf(tree),/assessed 72/);assert.doesNotMatch(f.textOf(card),/assessed 72/);
+    assert.equal(button.disabled,true);assert.equal(f.imports[0].signal.aborted,true);
+    assert.equal(idleButton.disabled,true,'unused prepared-import buttons also lose their old request authority');
+    assert.equal(job.owner.current(),false);assert.equal(job.cancelled,1);
+    assert.equal(f.el('Refine').disabled,true);assert.equal(f.el('ArchitectureLink').hidden,true);
+    await button.click();await idleButton.click();await f.el('Refine').click();
+    assert.equal(f.imports.length,1);assert.equal(f.jobs.length,1);
+    f.imports[0].reject(new Error('aborted'));await importing;
+    assert.equal(button.disabled,true,'late import failures cannot re-enable an obsolete retained action');
+    job.owner.present('run-1',{status:'SUCCESS',scores:{'BP-1':99}});
+    assert.doesNotMatch(f.textOf(tree),/assessed 99/);
+    await f.clock.advance(300);await f.resolve(f.requests[1]);
+    assert.equal(f.el('Results').hidden,false);assert.equal(f.document.activeElement,f.input);
+    assert.equal(tree.scrollTop,94);assert.equal(tree.scrollLeft,12);
+    assert.equal(f.el('Components').querySelector('li'),card);
+    assert.equal(f.el('Refine').disabled,false);
+    assert.equal(f.el('Results').getAttribute('aria-busy'),'false');
+});
+
+test('live preview composition and closure cancel automatic refinement without enabling an extra provider opt-in', async () => {
+    const f = livePreviewFixture(), checks = [];
+    f.window.TaxonomyState = {};
+    f.window.TaxonomyReferenceApi = {aiStatus(provider) {
+        checks.push(provider);
+        return Promise.resolve({ok:true,json:async () => ({availableProviders:['CUSTOM_OPENAI'],available:true,
+            connectionStatus:'REACHABLE'})});
+    }};
+    await f.enable('Initial');await f.resolve(f.requests[0]);await f.clock.advance(2000);
+    assert.deepEqual(checks,[],'enabling the local live preview never enables generative refinement');
+    f.el('AutoRefine').checked = true;await f.el('AutoRefine').fire('change');
+    await f.clock.advance(1499);assert.deepEqual(checks,[]);
+    await f.input.fire('compositionstart');await f.clock.advance(1500);
+    assert.deepEqual(checks,[],'composition start cancels the prior 1.5-second automatic timer');
+    f.input.value = 'Committed';await f.input.fire('compositionend');await f.clock.advance();
+    await f.resolve(f.requests[1]);await f.clock.advance(1499);
+    assert.deepEqual(checks,[]);
+    await f.clock.advance(1);assert.deepEqual(checks,['CUSTOM_OPENAI']);assert.equal(f.jobs.length,1);
+    f.live.checked = false;await f.live.fire('change');
+    assert.equal(f.jobs[0].cancelled,1);assert.equal(f.jobs[0].owner.current(),false);
+    assert.equal(f.el('Results').getAttribute('aria-busy'),'false');
+    await f.clock.advance(2000);assert.equal(f.jobs.length,1);
+});
+
+test('live preview hard-clears retained evidence at source, roots, account, permission and navigation boundaries', async () => {
+    const changes = [
+        async f => { f.selected.source = {...f.selected.source,repositoryId:'other'};await f.document.fire('taxonomy:repository-context-changed'); },
+        async f => { f.selected.workspaceId = 'other-desk';await f.document.fire('taxonomy:analysis-draft-restored'); },
+        async f => { f.selected.model = {expectedSemanticRevision:5};await f.document.fire('taxonomy:analysis-source-ready'); },
+        async f => { f.selected.scope = {taxonomyRoots:['IP'],mode:'FULL'};await f.document.fire('taxonomy:analysis-selection-changed'); },
+        async f => { f.account.username = 'someone-else';await f.document.fire('taxonomy:roles-ready'); },
+        async f => { f.account.architectureMutationAllowed = false;await f.document.fire('taxonomy:roles-ready'); },
+        async f => { f.account.analysisExecutionAllowed = false;await f.document.fire('taxonomy:roles-ready'); },
+        async f => { f.selected.scope = null;await f.document.fire('taxonomy:analysis-selection-changed'); },
+        async f => { await f.type(''); },
+        async f => { f.panel.open = false;await f.panel.fire('toggle'); },
+        async f => { await f.document.fire('taxonomy:page-activated',{detail:{page:'architecture'}}); },
+        async f => { await f.fireWindow('pagehide'); }
+    ];
+    for (const change of changes) {
+        const f = livePreviewFixture();
+        await f.enable('Initial');await f.resolve(f.requests[0]);
+        await f.type('Changed text');await f.clock.advance(300);
+        await change(f);
+        assert.equal(f.el('Results').hidden,true,String(change));
+        assert.equal(f.el('Tree').children.length,0,String(change));
+        assert.equal(f.el('Components').children.length,0,String(change));
+        assert.equal(f.el('PreparedRelationships').children.length,0,String(change));
+        assert.equal(f.requests[1].signal.aborted,true);
+        await f.resolve(f.requests[1]);
+        assert.equal(f.el('Results').hidden,true,'a late reply cannot resurrect the previous selection');
+    }
+});
+
+test('live preview rejects silent context drift before rendering and clears unavailable source evidence', async () => {
+    const f = livePreviewFixture();
+    await f.enable('Initial');await f.resolve(f.requests[0]);
+    await f.type('Changed text');await f.clock.advance(300);
+    f.selected.scope = {taxonomyRoots:['IP'],mode:'FULL'};
+    await f.resolve(f.requests[1]);
+    assert.equal(f.el('Results').hidden,true,'root changes invalidate a reply even before their UI notification arrives');
+    assert.equal(f.el('Tree').children.length,0);
+    await f.clock.advance(300);
+    assert.deepEqual(f.requests[2].payload.taxonomyRoots,['IP']);
+    f.requests[2].reject(Object.assign(new Error('Unavailable source'),{status:409}));await tick();
+    assert.equal(f.el('Tree').children.length,0);assert.match(f.el('Status').textContent,/unavailable/);
+});
+
 test('editing a requirement debounces a scoped preview, rejects a late response and preserves saved scores', async () => {
     const f = dom();
     const input = f.element('textarea', 'businessText'), panel = f.element('details', 'analysisPreview');
     for (const id of ['Status','Results','Tree','Associations','Relationships','Source','Retry']) f.element('div', 'analysisPreview' + id);
     const node = suffix => f.document.getElementById('analysisPreview' + suffix);
-    const requests = [], preparations = [], timers = new Map();
-    let seq = 0, selected = ['BP','IP'];
+    const requests = [], preparations = [], clock = previewClock();
+    let selected = ['BP','IP'];
     const score = Object.freeze({'BP-03':74});
     const account = {analysisExecutionAllowed:true};
     const window = {location:{hash:'#analyze'}, TaxonomyState:Object.freeze({currentScores:score}),
@@ -2470,8 +2775,8 @@ test('editing a requirement debounces a scoped preview, rejects a late response 
             preview(payload,signal) {const request = {payload,signal,...deferred()};requests.push(request);return request.promise;}}
     };
     vm.runInNewContext(source('core/taxonomy-analysis-preview.js'), {window,document:f.document,AbortController,URLSearchParams,
-        setTimeout:fn => (timers.set(++seq,fn),seq), clearTimeout:key => timers.delete(key)});
-    const flush = async () => {for (const fn of timers.values()) fn();timers.clear();await tick();};
+        Date:clock.Date,setTimeout:clock.setTimeout,clearTimeout:clock.clearTimeout});
+    const flush = () => clock.advance(300);
     const type = async text => {input.value = text;await input.fire('input');};
     await type('Archiv'); await flush();
     assert.equal(requests.length,0);
@@ -2594,8 +2899,8 @@ test('a detailed preview refines stable component and tree elements only for its
     const standard = f.element('button','analyzeBtn');
     const provider = f.element('select','providerSelect'); provider.value = 'CUSTOM_OPENAI';
     const interactive = f.element('input','interactiveMode');
-    const timers = new Map(), jobs = [], scope = {repositoryId:'repo',workspaceId:'desk',branch:'draft'};
-    let sequence = 0, cancelled = 0;
+    const clock = previewClock(), jobs = [], scope = {repositoryId:'repo',workspaceId:'desk',branch:'draft'};
+    let cancelled = 0;
     const node = {code:'fixture.a', taxonomyRoot:'fixture', parentCode:'fixture', nameEn:'Recorded component',
         score:71, analysisRole:'PRODUCT', architectureCandidate:true, sourceOrder:1};
     const data = {method:'CATALOGUE_LEXICAL',catalogueRevision:'catalogue',semanticRevision:4,
@@ -2611,9 +2916,9 @@ test('a detailed preview refines stable component and tree elements only for its
         TaxonomyAnalysisScope:{read:() => ({taxonomyRoots:[],mode:'FULL'})},
         AnalysisApi:{preview:async () => data}};
     vm.runInNewContext(source('core/taxonomy-analysis-preview.js'), {window,document:f.document,AbortController,URLSearchParams,
-        setTimeout:fn => (timers.set(++sequence,fn),sequence), clearTimeout:key => timers.delete(key)});
+        Date:clock.Date,setTimeout:clock.setTimeout,clearTimeout:clock.clearTimeout});
     async function type(value) { input.value=value;await input.fire('input'); }
-    async function flush() { for (const fn of timers.values()) fn();timers.clear();await tick(); }
+    const flush = () => clock.advance(300);
     await type('First version'); await flush();
     const components = el('analysisPreviewComponents'), action = el('analysisPreviewRefine');
     const textOf = item => item.textContent + item.children.map(textOf).join(' ');
@@ -2686,7 +2991,7 @@ test('a detailed preview refines stable component and tree elements only for its
 });
 
 test('automatic refinement waits for stable opt-in input and a configured provider in the exact scope', async () => {
-    const f = dom(), jobs = [], timers = new Map(), providerChecks = [];
+    const f = dom(), jobs = [], clock = previewClock(), providerChecks = [];
     const input = f.element('textarea', 'businessText'), panel = f.element('details', 'analysisPreview');
     for (const id of ['Status','Results','Tree','Associations','Relationships','Source','Retry','Refine','Refinement','ArchitectureLink'])
         f.element('div','analysisPreview' + id);
@@ -2696,7 +3001,7 @@ test('automatic refinement waits for stable opt-in input and a configured provid
     picker.value = 'CUSTOM_OPENAI';
     f.element('button', 'analyzeBtn');
     panel.open = true;
-    let sequence = 0, cancelled = 0, plan = 'NEW', canReplaceCandidate = false;
+    let cancelled = 0, plan = 'NEW', canReplaceCandidate = false;
     const scope = {taxonomyRoots:['BP'],mode:'FULL'};
     const data = {method:'CATALOGUE_ONNX',catalogueRevision:'catalogue',semanticRevision:4,relationships:[],associations:[],
         nodes:[{code:'BP-1',taxonomyRoot:'BP',score:80,architectureCandidate:true}]};
@@ -2717,12 +3022,9 @@ test('automatic refinement waits for stable opt-in input and a configured provid
         }},
         AnalysisApi:{preview:async () => data}};
     vm.runInNewContext(source('core/taxonomy-analysis-preview.js'),{window,document:f.document,AbortController,URLSearchParams,
-        setTimeout:(fn,delay) => (timers.set(++sequence,{fn,delay}),sequence),clearTimeout:id => timers.delete(id)});
+        Date:clock.Date,setTimeout:clock.setTimeout,clearTimeout:clock.clearTimeout});
     const type = async value => {input.value = value;await input.fire('input');};
-    const flush = async delay => {
-        for (const [id,timer] of [...timers]) if (timer.delay <= delay) {timers.delete(id);timer.fn();}
-        await tick();
-    };
+    const flush = clock.advance;
     const available = {ok:true,json:async () => ({availableProviders:['CUSTOM_OPENAI'],available:true,connectionStatus:'REACHABLE'})};
     await type('First version'); await flush(300); await flush(1500);
     assert.equal(providerChecks.length,0);
