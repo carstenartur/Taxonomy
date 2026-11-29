@@ -8,6 +8,7 @@ import com.taxonomy.reporting.api.document.DecisionTreeOverview;
 import static org.assertj.core.api.Assertions.*;
 
 import com.taxonomy.diagram.*;
+import com.taxonomy.dto.AnalysisCoverage;
 import com.taxonomy.export.LayeredDiagramLayoutService;
 
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
@@ -141,6 +142,49 @@ class ArchitectureReportDocxRendererTest {
                 .map(row -> row.getTableCells().stream().map(XWPFTableCell::getText).toList())
                 .filter(cells -> cells.size() == 6 && node.equals(cells.getFirst()))
                 .findFirst().orElseThrow();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"en", "de"})
+    void reportShowsRecordedCoverageAndRendersOneIsolatedNodeOnlyOnce(String language) throws Exception {
+        var view = new com.taxonomy.dto.RequirementArchitectureView();
+        var node = new com.taxonomy.dto.RequirementElementView();
+        node.setNodeCode("SOURCE");
+        node.setTitle("Measured contribution");
+        view.setIncludedElements(List.of(node));
+        var assessed = new AnalysisCoverage.NodeAssessment(
+                AnalysisCoverage.State.RELEVANT, 80, 80,
+                AnalysisCoverage.Descendants.COMPLETE, null);
+        var pruned = new AnalysisCoverage.NodeAssessment(
+                AnalysisCoverage.State.UNKNOWN, null, null,
+                AnalysisCoverage.Descendants.UNASSESSED, "NOT_VISITED_PARENT_EXCLUDED");
+        var failed = new AnalysisCoverage.NodeAssessment(
+                AnalysisCoverage.State.UNKNOWN, null, null,
+                AnalysisCoverage.Descendants.UNASSESSED, "FAILED:internal-key");
+        view.setAnalysisCoverage(new AnalysisCoverage(
+                Map.of("SOURCE", assessed, "FAILED", failed, "PRUNED", pruned), 1, 2, 1));
+        var report = new com.taxonomy.dto.ArchitectureReport();
+        report.setArchitectureView(view);
+        report.setScores(Map.of("SOURCE", 80d));
+        boolean german = "de".equals(language);
+        var renderer = new ArchitectureReportDocxRenderer();
+        try (var doc = new XWPFDocument(new ByteArrayInputStream(renderer.render(report, language)))) {
+            String text = new XWPFWordExtractor(doc).getText();
+            assertThat(text).contains(german ? "Bewertete Katalogelemente: 1" : "Catalogue elements assessed: 1",
+                    german ? "Ohne eigene Bewertung: 2" : "Without an individual assessment: 2",
+                    german ? "offene oder blockierte Bewertungen: 1" : "open or blocked assessments: 1",
+                    german ? "betroffenen Katalogzweige erneut" : "Reassess the affected catalogue branches")
+                    .doesNotContain("internal-key");
+            // POI may reuse one media file for two placements, so count the drawings in the document.
+            assertThat(doc.getParagraphs().stream().flatMap(p -> p.getRuns().stream())
+                    .mapToInt(run -> run.getEmbeddedPictures().size()).sum()).isEqualTo(1);
+        }
+        view.setAnalysisCoverage(new AnalysisCoverage(Map.of("SOURCE", assessed, "PRUNED", pruned), 1, 1, 0));
+        try (var doc = new XWPFDocument(new ByteArrayInputStream(renderer.render(report, language)))) {
+            assertThat(new XWPFWordExtractor(doc).getText())
+                    .contains(german ? "Ohne eigene Bewertung: 1" : "Without an individual assessment: 1")
+                    .doesNotContain(german ? "betroffenen Katalogzweige erneut" : "Reassess the affected catalogue branches");
+        }
     }
 
     @org.junit.jupiter.api.Test
