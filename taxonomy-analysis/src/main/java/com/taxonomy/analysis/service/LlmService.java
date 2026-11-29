@@ -1587,8 +1587,21 @@ public class LlmService {
             return detail;
         }
 
-        String rawText = gateway.extractResponseText(apiResponseBody);
-        detail.setRawResponse(rawText != null ? rawText : "");
+        String rawText;
+        try {
+            rawText = gateway.extractResponseText(apiResponseBody);
+            detail.setRawResponse(rawText != null ? rawText : "");
+        } catch (LlmIncompleteResponseException incomplete) {
+            if (!"length".equals(incomplete.finishReason()) || kind != ScoreAssessmentKind.CHILD_BUDGET
+                    || nodes.size() < 2) throw incomplete;
+            rawText = recoverTruncatedChildren(detail, incomplete, gateway, provider, apiKey, businessText, nodes, prompt);
+            detail.setDurationMs(System.currentTimeMillis() - start);
+            if (rawText == null) {
+                detail.setScores(Map.of());
+                recordFailure(detail.getError());
+                return detail;
+            }
+        }
 
         if (rawText != null) {
             try {
@@ -1619,6 +1632,64 @@ public class LlmService {
             recordFailure(errorMsg);
         }
         return detail;
+    }
+
+    /** Reassemble a single allocation before checking evidence and normalizing the shared parent budget. */
+    private String recoverTruncatedChildren(LlmCallDetail detail, LlmIncompleteResponseException initial,
+            LlmGateway gateway, ProviderId provider, String apiKey, String source, List<TaxonomyNode> siblings,
+            String originalPrompt) {
+        int midpoint = (siblings.size() + 1) / 2;
+        var entries = new LinkedHashMap<String, Object>();
+        var prompts = new StringBuilder();
+        var replies = new StringBuilder("Initial response (output limit):\n");
+        LlmDetailAccumulator.append(prompts, originalPrompt);
+        LlmDetailAccumulator.append(replies, initial.rawText());
+        for (var group : List.of(siblings.subList(0, midpoint), siblings.subList(midpoint, siblings.size()))) {
+            var ids = group.stream().map(TaxonomyNode::getCode).toList();
+            String subset = String.join(", ", ids);
+            String partitionInstruction = "\n\nResponse partition: allocate the one parent budget across ALL "
+                    + "siblings above as originally requested. Return entries ONLY for these IDs: " + subset
+                    + ". Their subtotal may be less than the parent budget. Preserve the original evidence requirements.";
+            String prompt = originalPrompt + partitionInstruction;
+            com.taxonomy.analysis.recovery.AnalysisCheckpointSession.checkpoint();
+            var part = AnalysisRunControl.call(provider.value(), siblingScope(group),
+                    () -> readChildPartition(gateway, provider, apiKey, source, group, prompt));
+            LlmDetailAccumulator.append(prompts, partitionInstruction);
+            LlmDetailAccumulator.append(replies, "\n\n--- Response partition " + subset + " ---\n");
+            LlmDetailAccumulator.append(replies, part.getRawResponse());
+            detail.setPrompt(prompts.toString());
+            detail.setRawResponse(replies.toString());
+            if (hasError(part)) {
+                detail.setError("Incomplete sibling allocation (" + subset + "): " + part.getError());
+                return null;
+            }
+            try {
+                entries.putAll(responseParser.parseChildAssessment(part.getRawResponse(), ids, (id, value) -> value));
+            } catch (IllegalArgumentException invalid) {
+                detail.setError("Incomplete sibling allocation (" + subset + "): " + invalid.getMessage());
+                return null;
+            }
+        }
+        return objectMapper.writeValueAsString(entries);
+    }
+
+    private LlmCallDetail readChildPartition(LlmGateway gateway, ProviderId provider, String apiKey, String source,
+            List<TaxonomyNode> group, String prompt) {
+        var part = new LlmCallDetail();
+        part.setProvider(provider.value());
+        part.setPrompt(prompt);
+        part.setScores(Map.of());
+        part.setReasons(Map.of());
+        try {
+            String body = sendAssessment(gateway, provider, prompt, apiKey, group, ScoreAssessmentKind.CHILD_BUDGET, source);
+            String text = body == null ? null : gateway.extractResponseText(body);
+            part.setRawResponse(text == null ? "" : text);
+            if (text == null || text.isBlank()) part.setError("The provider returned no assessment text.");
+        } catch (LlmIncompleteResponseException incomplete) {
+            part.setRawResponse(incomplete.rawText());
+            part.setError(incomplete.getMessage());
+        }
+        return part;
     }
 
     private String sendAssessment(LlmGateway gateway, ProviderId provider, String prompt, String apiKey,
