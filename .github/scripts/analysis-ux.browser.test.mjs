@@ -1529,7 +1529,7 @@ test('component template parsing removes mixed-case scripts and links before mou
 
 async function applicationMessages(locale) {
     const messages = {};
-    const files = locale === 'de' ? ['messages.properties','messages_de.properties'] : ['messages.properties'];
+    const files = ['messages.properties','messages_impact_map.properties',...(locale === 'de' ? ['messages_de.properties','messages_impact_map_de.properties'] : [])];
     for (const file of files) {
         const source = await readFile(path.join(resources,'i18n',file),'utf8');
         for (const line of source.split('\n')) {
@@ -2220,7 +2220,8 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                 }};
                 document.getElementById('analysisPreview').hidden = false;
             },{messages:await applicationMessages(locale),nodes:recordsCandidates});
-            await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-analysis-preview.js')});
+            for(const script of ['taxonomy-preview-model.js','taxonomy-analysis-preview.js'])
+                await page.addScriptTag({path:path.join(resources,'static/js/core',script)});
             const input = page.locator('#businessText');
             await input.fill(locale === 'de' ? 'Wir brauchen eine Anwendung zur Schriftgutverwaltung.' : 'We need an application for formal records management.');
             await page.locator('#analysisPreview summary').click();
@@ -2364,14 +2365,14 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                 document.getElementById('analysisPreview').hidden=false;
                 document.getElementById('cataloguePreparationPanel').hidden=false;
             },{messages:await applicationMessages(locale),locale});
-            for(const script of ['taxonomy-analysis-preview.js','catalogue-relation-preparation.js'])
+            for(const script of ['taxonomy-preview-model.js','taxonomy-analysis-preview.js','catalogue-relation-preparation.js'])
                 await page.addScriptTag({path:path.join(resources,'static/js/core',script)});
             await page.locator('#businessText').fill(locale==='de'?'Elektronische Behandlungsakten organisationsübergreifend austauschen.':'Exchange electronic treatment records across organizations.');
             await page.locator('#analysisPreview > summary').click();
             await page.locator('#analysisPreviewComponents li').first().waitFor();
             assert.equal(await page.locator('#analysisPreviewComponents li').count(),2);
             const graphCard=page.locator('#analysisPreviewComponents li[data-code="CR-1006"]');
-            assert.match(await graphCard.innerText(),locale==='de'?/kein lokaler Suchscore/:/no local match score/);
+            assert.match(await graphCard.innerText(),locale==='de'?/ohne lokalen Trefferwert/:/no local match score/);
             await page.locator('#analysisPreviewPreparedRelationships details summary').click();
             assert.equal(await page.locator('#analysisPreviewPreparedRelationships blockquote').count(),2);
             await page.locator('#analysisPreviewPreparedRelationships button').click();
@@ -2409,6 +2410,11 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             const bootstrap=execFileSync('unzip',['-p',path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(),'.m2/repository'),
                 'org/webjars/npm/bootstrap/5.3.8/bootstrap-5.3.8.jar'),'META-INF/resources/webjars/bootstrap/5.3.8/dist/css/bootstrap.min.css'],{encoding:'utf8'});
             await page.addStyleTag({content:bootstrap});await page.addStyleTag({path:path.join(resources,'static/css/taxonomy.css')});
+            for(const css of ['shared/architecture-diagram.css','taxonomy-impact-map.css'])
+                await page.addStyleTag({path:path.join(resources,'static/css',css)});
+            await loadD3(page);
+            for(const script of ['shared/architecture-diagram.js','shared/taxonomy-impact-map.js'])
+                await page.addScriptTag({path:path.join(resources,'static/js',script)});
             await page.evaluate(({messages})=>{
                 window.TaxonomyI18n={t:(key,...args)=>(messages[key]||key).replace(/\{(\d+)\}/g,(_,i)=>args[i])};
                 for(const el of document.querySelectorAll('[th\\:text]'))el.textContent=TaxonomyI18n.t(el.getAttribute('th:text').slice(2,-1));
@@ -2418,6 +2424,10 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                 window.TaxonomyArchitectureWorkspace={ready:async()=>true};
                 window.TaxonomyArchitectureLifecycle={ready:async()=>({}),selectedAnalysisModel:()=>({expectedSemanticRevision:3})};
                 window.previewCalls=[];window.generativeCalls=0;window.holdPreview=false;window.releasePreview=null;
+                window.previewSelections=[];
+                window.TaxonomyState=Object.freeze({currentScores:Object.freeze({saved:75}),currentArchView:Object.freeze({saved:true})});
+                window.TaxonomyGraph={selectNode:id=>window.previewSelections.push(id),openGraphExplorer:id=>window.previewSelections.push(id)};
+                document.addEventListener('taxonomy:architecture-selection',event=>window.previewSelections.push(event.detail));
                 window.startAnalysis=()=>{window.generativeCalls++;};
                 window.AnalysisApi={preparePreview:async()=>{},preview:async(payload)=>{
                     window.previewCalls.push(payload.businessText);
@@ -2428,14 +2438,24 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                         score:96-i,sourceOrder:i,architectureCandidate:true,retrievalProvenance:'DIRECT'});
                     if(/archiv/i.test(payload.businessText))nodes.push({code:'CR-9',taxonomyRoot:'CR',parentCode:'CR',nameEn:'Archiving',nameDe:'Archivierung',
                         score:74,sourceOrder:9,architectureCandidate:true,retrievalProvenance:'DIRECT'});
-                    const data={method:'CATALOGUE_HYBRID',catalogueRevision:'catalogue-1',semanticRevision:3,nodes,associations:[],relationships:[]};
+                    nodes.push({code:'CR-10',taxonomyRoot:'CR',parentCode:'CR',nameEn:'Identity check',nameDe:'Identitätsprüfung',
+                        score:null,sourceOrder:10,architectureCandidate:true,retrievalProvenance:'PREPARED_RELATION'});
+                    const data={method:'CATALOGUE_HYBRID',catalogueRevision:'catalogue-1',semanticRevision:3,nodes,associations:[],
+                        relationships:[{sourceCode:'UA-1',targetCode:'CR-1',relationType:'USES',bidirectional:true,status:'accepted',provenance:'catalogue-fixture'}],
+                        preparedFocus:{complete:true,hypotheses:[{id:'hyp-1',preparationId:'prep-1',sourceCode:'UA-1',targetCode:'CR-10',
+                            relationType:'USES',rationale:'Identity evidence',conditions:['Only with consent'],
+                            evidence:[{code:'UA-1',field:'descriptionEn',quote:'Retain <records> exactly.'}]}]}};
+                    if(payload.businessText.trim()==='no-match') {
+                        data.nodes=[];data.relationships=[];data.preparedFocus.hypotheses=[];
+                    }
                     if(window.holdPreview)return new Promise(resolve=>{window.releasePreview=()=>{window.holdPreview=false;window.releasePreview=null;resolve(data);};});
                     return data;
                 }};
                 document.getElementById('analysisPreview').hidden=false;
                 document.getElementById('analysisPreviewLiveControl').hidden=false;
             },{messages:await applicationMessages(locale)});
-            await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-analysis-preview.js')});
+            for(const script of ['taxonomy-preview-model.js','taxonomy-analysis-preview.js'])
+                await page.addScriptTag({path:path.join(resources,'static/js/core',script)});
             const toggle=page.locator('#analysisPreviewLive'),input=page.locator('#businessText'),tree=page.locator('#analysisPreviewTree');
             assert.equal(await toggle.isChecked(),false);assert.equal(await page.locator('#analysisPreview').evaluate(el=>el.open),false);
             await toggle.check();assert.equal(await page.locator('#analysisPreview').evaluate(el=>el.open),true);
@@ -2445,6 +2465,29 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             await page.keyboard.press('Space');await page.keyboard.press('Enter');await page.waitForTimeout(350);
             const boundaryCalls=await page.evaluate(()=>window.previewCalls);
             assert.equal(boundaryCalls.length,1,`Repeated trailing whitespace must not repeat the query: ${JSON.stringify(boundaryCalls)}`);
+            const graph=page.locator('#analysisPreviewGraph');
+            await graph.locator('.impact-map-node[data-node-id="UA-1"]').waitFor();
+            await page.waitForFunction(()=>document.querySelector('#analysisPreviewGraph .impact-map-workbench')?.dataset.fitState==='complete');
+            assert.equal(await graph.isVisible(),true);assert.equal(await tree.isVisible(),false);
+            await graph.locator('.impact-map-inspect-select').selectOption('CR-10');
+            assert.doesNotMatch(await graph.locator('.impact-map-details').textContent(),/\b0%/);
+            assert.match(await graph.locator('.impact-map-details').textContent(),locale==='de'?/ohne lokalen Trefferwert/i:/no local match score/i);
+            await graph.locator('.impact-map-related-item').click();
+            assert.match(await graph.locator('.impact-map-preview-evidence').textContent(),/Only with consent/);
+            assert.equal(await graph.locator('blockquote').textContent(),'Retain <records> exactly.');
+            assert.equal(await graph.locator('.is-preview-prepared .impact-map-edge').evaluate(el=>getComputedStyle(el).strokeDasharray!=='none'),true);
+            const both=graph.locator('.impact-map-edge-group[data-bidirectional="true"] .impact-map-edge');
+            assert.ok(await both.getAttribute('marker-start'));assert.ok(await both.getAttribute('marker-end'));
+            await graph.locator('.impact-map-inspect-select').selectOption('UA-1');
+            await graph.getByRole('button',{name:locale==='de'?'Vergrößern':'Zoom in',exact:true}).click();
+            const position=await graph.locator('[data-node-id="UA-1"]').getAttribute('transform');
+            const viewport=await graph.evaluate(el=>el.__taxonomyImpactMapDiagram.captureViewport());
+            await page.locator('#analysisPreviewLayersButton').click();
+            assert.equal(await page.locator('#analysisPreviewComponents').isVisible(),true);
+            assert.equal(await page.locator('#analysisPreviewComponents li').count(),17);
+            await page.locator('#analysisPreviewTreeButton').click();await input.focus();
+            assert.equal(await tree.isVisible(),true);
+            assert.equal(await page.evaluate(()=>window.previewCalls.length),1,'Changing views shares the current model without another request');
             const previousScroll=await tree.evaluate(el=>{el.scrollTop=40;return el.scrollTop;});
             await page.evaluate(()=>{window.holdPreview=true;});await page.keyboard.type('archive');
             assert.equal(await page.locator('#analysisPreviewResults').isVisible(),true,'Keep the last provisional tree visible while updating');
@@ -2455,6 +2498,20 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             await page.evaluate(()=>window.releasePreview());await page.waitForFunction(()=>document.getElementById('analysisPreviewTree').textContent.includes('CR-9'));
             assert.equal(await tree.evaluate(el=>el.scrollTop),previousScroll);
             assert.equal(await input.evaluate(el=>document.activeElement===el && el.selectionStart===el.value.length),true);
+            await page.locator('#analysisPreviewGraphButton').click();
+            await graph.locator('[data-node-id="CR-9"]').waitFor();
+            assert.equal(await graph.locator('[data-node-id="UA-1"]').getAttribute('transform'),position);
+            assert.deepEqual(await graph.evaluate(el=>el.__taxonomyImpactMapDiagram.captureViewport()),viewport);
+            assert.equal(await graph.locator('[data-node-id="UA-1"]').getAttribute('aria-pressed'),'true');
+            await graph.evaluate(el=>{window.retainedPreviewDiagram=el.__taxonomyImpactMapDiagram;});
+            await input.fill('no-match ');
+            await page.waitForFunction(()=>window.previewCalls.at(-1)==='no-match' && document.getElementById('analysisPreviewResults').hidden);
+            await input.fill('archive ');
+            await graph.locator('[data-node-id="CR-9"]').waitFor();
+            assert.equal(await graph.evaluate(el=>el.__taxonomyImpactMapDiagram===window.retainedPreviewDiagram),true);
+            assert.deepEqual(await graph.evaluate(el=>el.__taxonomyImpactMapDiagram.captureViewport()),viewport);
+            assert.equal(await graph.locator('[data-node-id="UA-1"]').getAttribute('aria-pressed'),'false','A zero-match snapshot clears the old selection');
+            await input.focus();
             for(const [word,key] of [['audit','.'],['service','Enter']]){
                 const before=await page.evaluate(()=>window.previewCalls.length);
                 await page.keyboard.type(word);await page.keyboard.press(key);
@@ -2469,6 +2526,8 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             await page.waitForFunction(()=>!document.getElementById('analysisPreviewResults').hidden);
             await input.focus();
             assert.equal(await page.evaluate(()=>window.generativeCalls),0);
+            assert.deepEqual(await page.evaluate(()=>window.previewSelections),[]);
+            assert.deepEqual(await page.evaluate(()=>window.TaxonomyState),{currentScores:{saved:75},currentArchView:{saved:true}});
             assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);
             if(process.env.TAXONOMY_UI_OUTPUT_ROOT){
                 const directory=path.join(process.env.TAXONOMY_UI_OUTPUT_ROOT,'live-decision-preview');await mkdir(directory,{recursive:true});

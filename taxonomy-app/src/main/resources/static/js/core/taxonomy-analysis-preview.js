@@ -16,7 +16,7 @@
     const retry = byId('analysisPreviewRetry');
     const t = (key, ...args) => window.TaxonomyI18n.t('analysis.preview.' + key, ...args);
     let page = window.location.hash.slice(1) || 'analyze';
-    let timer, pendingRun, controller, requestKey, displayedContext;
+    let timer, pendingRun, controller, requestKey, admittedContext;
     let lastStarted = -Infinity, composing = false;
     let generation = 0, basis, owner, confirmed, localStatus, accountAllowed = false;
     const action = byId('analysisPreviewRefine'), refinement = byId('analysisPreviewRefinement');
@@ -24,6 +24,10 @@
     let automatic, attemptedBasis;
     const architectureLink = byId('analysisPreviewArchitectureLink');
     const components = byId('analysisPreviewComponents');
+    const graph = byId('analysisPreviewGraph'), graphButton = byId('analysisPreviewGraphButton');
+    const layersButton = byId('analysisPreviewLayersButton'), treeButton = byId('analysisPreviewTreeButton');
+    const graphFallback = byId('analysisPreviewGraphFallback');
+    let previewModel, graphOwner, graphSource, graphModel, graphActive = false, architectureMode = 'graph';
     const assessedLabels = new Map();
     const componentGroups = new Map();
     const pendingImports = new Set();
@@ -96,6 +100,53 @@
         }
     }
 
+    function destroyGraph() {
+        graphOwner?.destroy();
+        graphOwner = graphSource = graphModel = null;
+        graphActive = false;
+        graph?.replaceChildren();
+    }
+
+    function presentArchitecture() {
+        const available = Boolean(graph && window.d3 && window.TaxonomyImpactMap?.render);
+        const showGraph = available && architectureMode === 'graph';
+        const visible = showGraph && !results.hidden;
+        const showTree = architectureMode === 'tree';
+        if (graph) graph.hidden = !visible;
+        if (components) components.hidden = showGraph || showTree;
+        tree.hidden = Boolean(treeButton) && !showTree;
+        if (byId('analysisPreviewTreeHeading')) byId('analysisPreviewTreeHeading').hidden = !showTree;
+        if (byId('analysisPreviewComponentsHeading')) byId('analysisPreviewComponentsHeading').hidden = showTree;
+        if (graphButton) {
+            graphButton.disabled = !available;
+            graphButton.setAttribute('aria-pressed', String(showGraph));
+        }
+        layersButton?.setAttribute('aria-pressed', String(!showGraph && !showTree));
+        treeButton?.setAttribute('aria-pressed', String(showTree));
+        for (const button of [graphButton,layersButton,treeButton]) {
+            const selected = button?.getAttribute('aria-pressed') === 'true';
+            button?.classList.toggle('btn-primary', selected);
+            button?.classList.toggle('btn-outline-secondary', !selected);
+        }
+        if (graphFallback) graphFallback.hidden = available || showTree;
+        if (!previewModel) return;
+        if (graphOwner && graphSource !== previewModel.sourceKey) destroyGraph();
+        if (!graphOwner && visible) {
+            graphOwner = window.TaxonomyImpactMap.render(graph, previewModel.includedElements,
+                previewModel.includedRelationships, {preview:true});
+            graphSource = previewModel.sourceKey;
+            graphModel = previewModel;
+            graphActive = true;
+        }
+        if (!graphOwner) return;
+        if (graphActive && !visible) { graphOwner.setActive(false); graphActive = false; }
+        if (graphModel !== previewModel) {
+            graphOwner.update(previewModel.includedElements, previewModel.includedRelationships);
+            graphModel = previewModel;
+        }
+        if (!graphActive && visible) { graphOwner.setActive(true); graphActive = true; }
+    }
+
     function currentContext() {
         const account = window.TaxonomyRoleSurface?.getContext?.();
         return JSON.stringify([window.TaxonomyAnalysisScope.read(),
@@ -119,6 +170,10 @@
         confirmed = null;
         for (const labels of assessedLabels.values()) for (const span of labels) span.textContent = '';
         assessedLabels.clear();
+        if (previewModel?.includedElements.some(node => node.assessmentLabel != null || node.assessedRelevance != null)) {
+            previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, {});
+            presentArchitecture();
+        }
         for (const button of preparedRelationships?.querySelectorAll('button') || []) button.disabled = true;
         if (action) { action.disabled = true; action.hidden = true; }
         if (architectureLink) architectureLink.hidden = true;
@@ -277,6 +332,7 @@
                 const reviewed = report?.policy === 'candidate-review-v1'
                     ? new Map(report.sources.map(source => [source.node.id, source])) : null;
                 let reviewedCount = 0;
+                const assessments = {};
                 if (update.status === 'IN_PROGRESS') refinement.textContent = t('running', providerLabel());
                 for (const {node, labels} of candidates) {
                     if (reviewed) {
@@ -286,6 +342,7 @@
                             : review.contributions.length ? 'reviewSupported' : 'reviewRejected')
                             : node.architectureCandidate ? t('reviewUnassessed') : '';
                         for (const span of labels) span.textContent = caption;
+                        assessments[node.code] = {label:caption};
                         continue;
                     }
                     let score = update.scores?.[node.code];
@@ -299,6 +356,11 @@
                             || detail.effectiveRelevance !== score) score = null;
                     }
                     for (const span of labels) span.textContent = Number.isFinite(score) ? t('assessed',decimal.format(score)) : '';
+                    if (Number.isFinite(score)) assessments[node.code] = {relevance:score / 100};
+                }
+                if (previewModel) {
+                    previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, assessments);
+                    presentArchitecture();
                 }
                 if (update.status === 'IN_PROGRESS') return;
                 terminal = true; accepted = true;
@@ -385,24 +447,32 @@
         if (!Object.hasOwn(methods, data.method) || !Array.isArray(data.nodes) || !Array.isArray(data.associations)) {
             throw new Error('Unsupported catalogue preview');
         }
-        const nodes = roots.length ? data.nodes.filter(node => roots.includes(node.taxonomyRoot)) : data.nodes;
+        previewModel = window.TaxonomyPreviewModel.create(data, {roots, textVersion:generation,
+            sourceKey:JSON.stringify([currentContext(),data.catalogueRevision,data.commit,data.semanticRevision]),
+            language:document.documentElement.lang});
+        const nodes = previewModel.nodes;
         const count = nodes.filter(node => node.score != null || node.architectureCandidate === true).length;
         retry.hidden = data.method !== 'CATALOGUE_LEXICAL';
         status.textContent = t(methods[data.method]) + ' ' + (count ? t('matched', count) : t('noMatches'));
         localStatus = status.textContent;
         results.hidden = !count;
         results.setAttribute('aria-busy', 'false');
-        confirmed = {...data, nodes};
-        actionStatus();
+        confirmed = count ? previewModel : null;
         assessedLabels.clear();
-        if (!count) { clearDisplay(); return; }
+        if (!count) {
+            clearResultRegions();
+            presentArchitecture();
+            return;
+        }
+        actionStatus();
         const scroll = [tree, components].filter(Boolean).map(region => [region, region.scrollTop, region.scrollLeft]);
         const byCode = renderTree(nodes);
         componentLayout(nodes, byCode, data);
-        renderRelationships(data.relationships || [], byCode);
-        renderPreparedRelationships(data.preparedFocus, byCode, confirmed);
+        renderRelationships(previewModel.relationships, byCode);
+        renderPreparedRelationships(previewModel.preparedFocus, byCode, confirmed);
+        presentArchitecture();
         associations.replaceChildren();
-        const pairs = data.associations.filter(pair => byCode.has(pair.sourceCode) && byCode.has(pair.targetCode));
+        const pairs = previewModel.associations;
         if (pairs.length) {
             const list = element('ul', null, 'ps-3 mb-0');
             for (const pair of pairs) {
@@ -500,14 +570,20 @@
         }
     }
 
-    function clearDisplay() {
-        results.hidden = true;
-        results.setAttribute('aria-busy', 'false');
+    function clearResultRegions() {
         for (const region of [tree, components, associations, relationships, preparedRelationships, byId('analysisPreviewSource')])
             region?.replaceChildren();
         if (byId('analysisPreviewSource')) byId('analysisPreviewSource').title = '';
         componentGroups.clear();
-        layoutSource = displayedContext = null;
+        layoutSource = null;
+    }
+
+    function clearDisplay() {
+        destroyGraph();
+        previewModel = admittedContext = null;
+        results.hidden = true;
+        results.setAttribute('aria-busy', 'false');
+        clearResultRegions();
     }
 
     function cancel(retain) {
@@ -550,10 +626,11 @@
             status.textContent = failure.message;
             return;
         }
-        const retain = Boolean(text && context && context === displayedContext && !results.hidden);
+        const retain = Boolean(text && context && context === admittedContext);
+        const updating = retain && !results.hidden;
         if (composing) {
             cancel(retain);
-            status.textContent = t(retain ? 'updating' : text ? 'loading' : 'empty');
+            status.textContent = t(updating ? 'updating' : text ? 'loading' : 'empty');
             results.setAttribute('aria-busy', String(Boolean(text)));
             return;
         }
@@ -571,7 +648,7 @@
         cancel(retain);
         requestKey = key;
         const ticket = generation, selectedBasis = basis;
-        status.textContent = t(retain ? 'updating' : text ? 'loading' : 'empty');
+        status.textContent = t(updating ? 'updating' : text ? 'loading' : 'empty');
         results.setAttribute('aria-busy', String(Boolean(text)));
         pendingRun = async function () {
             timer = pendingRun = null;
@@ -649,7 +726,7 @@
                     throw Object.assign(new Error('Preview source changed'), {status:409});
                 }
                 render(data, scope.taxonomyRoots);
-                displayedContext = results.hidden ? null : context;
+                admittedContext = context;
             } catch (failure) {
                 if (ticket !== generation || !text) return;
                 clearDetail();
@@ -671,6 +748,11 @@
         return typeof event.data === 'string' ? /[\s.!?。！？…؟۔]/u.test(event.data) : /[\s.!?。！？…؟۔]$/u.test(input.value);
     }
 
+    graphButton?.addEventListener('click', () => {
+        if (!graphButton.disabled) { architectureMode = 'graph'; presentArchitecture(); }
+    });
+    treeButton?.addEventListener('click', () => { architectureMode = 'tree'; presentArchitecture(); });
+    layersButton?.addEventListener('click', () => { architectureMode = 'layers'; presentArchitecture(); });
     action?.addEventListener('click', beginDetail);
     autoRefine?.addEventListener('change', () => {
         if (autoRefine.checked) actionStatus();

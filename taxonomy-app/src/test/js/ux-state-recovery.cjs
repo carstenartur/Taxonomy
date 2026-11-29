@@ -6,7 +6,9 @@ const {readFileSync} = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const resources = path.resolve(__dirname, '../../main/resources');
-const source = name => readFileSync(path.join(resources, 'static/js', name), 'utf8');
+const source = name => (name === 'core/taxonomy-analysis-preview.js'
+    ? readFileSync(path.join(resources, 'static/js/core/taxonomy-preview-model.js'), 'utf8') + '\n' : '')
+    + readFileSync(path.join(resources, 'static/js', name), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function deferred() { let resolve, reject; const promise = new Promise((yes, no) => {resolve = yes; reject = no;}); return {promise, resolve, reject}; }
 
@@ -2473,12 +2475,12 @@ function previewClock() {
     };
 }
 
-function livePreviewFixture() {
+function livePreviewFixture(withGraph = false) {
     const f = dom(), clock = previewClock(), requests = [], preparations = [], jobs = [], imports = [], events = new Map();
     const input = f.element('textarea','businessText'), panel = f.element('details','analysisPreview');
     const live = f.element('input','analysisPreviewLive');
     for (const id of ['Status','Results','Tree','Associations','Relationships','PreparedRelationships','Source','Retry',
-        'Components','Refine','Refinement','ArchitectureLink','AutoRefine'])
+        'Components','Refine','Refinement','ArchitectureLink','AutoRefine','Graph','GraphButton','LayersButton','TreeButton','GraphFallback'])
         f.element(['Refine','Retry'].includes(id) ? 'button' : id === 'AutoRefine' ? 'input' : 'div','analysisPreview' + id);
     const el = suffix => f.document.getElementById('analysisPreview' + suffix);
     el('Results').hidden = true;
@@ -2516,15 +2518,115 @@ function livePreviewFixture() {
                 const request = {payload,signal,at:clock.now(),...deferred()}; requests.push(request);return request.promise;
             }},
         addEventListener(name, fn) { if (!events.has(name)) events.set(name,[]); events.get(name).push(fn); }};
+    const graphs=[];
+    if(withGraph) {
+        window.d3={};
+        window.TaxonomyImpactMap={render(container,nodes,edges,options) {
+            const graph={nodes,edges,options,updates:0,destroyed:false,active:true,
+                update(nodes,edges){this.nodes=nodes;this.edges=edges;this.updates++;},
+                setActive(value){
+                    this.active=value;
+                    if(value) this.activatedWith=Array.from(this.nodes,node=>node.nodeCode);
+                },destroy(){this.destroyed=true;}};
+            container.appendChild(f.document.createElement('svg'));graphs.push(graph);return graph;
+        }};
+    }
     vm.runInNewContext(source('core/taxonomy-analysis-preview.js'),{window,document:f.document,AbortController,URLSearchParams,
         Date:clock.Date,setTimeout:clock.setTimeout,clearTimeout:clock.clearTimeout});
-    return {...f,clock,input,panel,live,el,window,account,selected,data,requests,preparations,jobs,imports,
+    return {...f,clock,input,panel,live,el,window,account,selected,data,requests,preparations,jobs,imports,graphs,
         textOf: function textOf(node) { return node.textContent + node.children.map(textOf).join(' '); },
         type: async (value, event = {}) => { input.value = value;await input.fire('input',event); },
         enable: async value => { input.value = value;live.checked = true;await live.fire('change');await clock.advance(); },
         resolve: async (request, value = data) => { request.resolve(value);await tick(); },
         fireWindow: async name => { for (const fn of events.get(name) || []) await fn(); }};
 }
+
+test('live architecture views share admitted candidates and preserve their own graph lifetime without new requests',async()=>{
+    const f=livePreviewFixture(true);
+    await f.enable('Initial');await f.resolve(f.requests[0]);
+    assert.equal(f.graphs.length,1);const graph=f.graphs[0];
+    assert.equal(graph.options.preview,true);
+    assert.deepEqual(Array.from(graph.nodes,n=>n.nodeCode),['BP-1','BP-2']);
+    assert.equal(graph.nodes[1].localMatchScore,null);
+    assert.equal(graph.edges[0].previewEvidence[0].kind,'PREPARED');
+    assert.equal(f.el('Components').hidden,true);assert.equal(f.el('Graph').hidden,false);
+    assert.equal(f.el('Tree').hidden,true);
+    await f.el('TreeButton').click();
+    assert.equal(f.el('Tree').hidden,false);assert.equal(graph.active,false);
+    assert.equal(f.requests.length,1);
+    await f.el('LayersButton').click();
+    assert.equal(graph.active,false);assert.equal(f.el('Components').hidden,false);
+    await f.type('Changed.');await f.clock.advance(300);await f.resolve(f.requests[1]);
+    assert.equal(f.graphs.length,1);assert.ok(graph.updates>0);assert.equal(graph.active,false);
+    const calls=f.requests.length;await f.el('GraphButton').click();
+    assert.equal(graph.active,true);assert.equal(f.requests.length,calls);
+    assert.deepEqual(f.window.TaxonomyState.currentScores,{saved:75});
+    assert.equal(f.window.TaxonomyState.currentArchView,undefined);
+    f.selected.source={...f.selected.source,branch:'other'};
+    await f.document.fire('taxonomy:repository-context-changed');
+    assert.equal(graph.destroyed,true);assert.equal(f.el('Graph').children.length,0);
+});
+
+test('live architecture pauses an empty same-source result and resumes its graph with the latest candidates',async()=>{
+    const f=livePreviewFixture(true);
+    f.window.TaxonomyState={};
+    await f.enable('Initial');await f.resolve(f.requests[0]);
+    const graph=f.graphs[0], surface=f.el('Graph').children[0];
+    assert.equal(f.el('Refine').disabled,false);
+
+    f.input.focus();
+    await f.type('No match');await f.clock.advance(300);
+    await f.resolve(f.requests[1],{...f.data,nodes:[],preparedFocus:null});
+    assert.match(f.el('Status').textContent,/noMatches/);
+    assert.equal(f.el('Results').hidden,true);
+    assert.equal(graph.destroyed,false,'A successful empty response keeps the graph owner and its viewport');
+    assert.equal(f.el('Graph').hidden,true);
+    assert.equal(graph.active,false);
+    assert.equal(graph.nodes.length,0);
+    assert.equal(graph.edges.length,0);
+    assert.equal(f.el('Components').children.length,0);
+    assert.equal(f.el('PreparedRelationships').children.length,0);
+    assert.equal(f.el('Refine').hidden,true);
+    assert.equal(f.el('Refine').disabled,true);
+
+    await f.type('Different match');await f.clock.advance(300);
+    assert.equal(graph.destroyed,false,'Typing from an admitted empty response keeps the paused graph');
+    assert.equal(graph.active,false);
+    assert.match(f.el('Status').textContent,/loading/);
+    await f.resolve(f.requests[2],{...f.data,nodes:[f.data.nodes[0],{
+        code:'BP-3',taxonomyRoot:'BP',parentCode:'BP',score:90,nameEn:'Licensing',architectureCandidate:true
+    }],preparedFocus:null});
+    assert.equal(f.graphs.length,1);
+    assert.equal(f.el('Graph').children[0],surface);
+    assert.equal(f.el('Results').hidden,false);
+    assert.equal(f.el('Graph').hidden,false);
+    assert.equal(f.el('GraphButton').getAttribute('aria-pressed'),'true');
+    assert.equal(graph.active,true);
+    assert.deepEqual(graph.activatedWith,['BP-3'],'Reactivation sees the new model immediately');
+    assert.equal(f.document.activeElement,f.input);
+});
+
+test('live architecture graph loses old assessments immediately while retained text is being updated',async()=>{
+    const f=livePreviewFixture(true);f.window.TaxonomyState={};
+    await f.enable('Initial');await f.resolve(f.requests[0]);await f.el('Refine').click();
+    f.jobs[0].owner.present('run-1',{status:'IN_PROGRESS',scores:{'BP-1':72},
+        details:{'BP-1':{kind:'HIERARCHICAL_RELEVANCE',parentCode:'BP',effectiveRelevance:72}}});
+    assert.equal(f.graphs[0].nodes[0].assessedRelevance,0.72);
+    assert.equal(f.graphs[0].nodes[0].assessmentLabel,null,'A numeric assessment does not repeat its formatted score as a qualitative label');
+    await f.type('New requirement');
+    assert.equal(f.el('Graph').hidden,false);assert.equal(f.graphs[0].destroyed,false);
+    assert.equal(f.graphs[0].nodes[0].assessmentLabel,null);
+    assert.equal(f.graphs[0].nodes[0].assessedRelevance,null);
+    f.jobs[0].owner.present('run-1',{status:'SUCCESS',scores:{'BP-1':99}});
+    assert.equal(f.graphs[0].nodes[0].assessmentLabel,null);
+    f.live.checked=false;await f.live.fire('change');assert.equal(f.graphs[0].destroyed,true);
+});
+
+test('live architecture retains usable layers when the diagram runtime is unavailable',async()=>{
+    const f=livePreviewFixture();await f.enable('Initial');await f.resolve(f.requests[0]);
+    assert.equal(f.el('Components').hidden,false);assert.equal(f.el('Graph').hidden,true);
+    assert.equal(f.el('GraphButton').disabled,true);assert.equal(f.el('GraphFallback').hidden,false);
+});
 
 test('live preview is opt-in and the checkbox and disclosure share cancellation and reopening', async () => {
     const f = livePreviewFixture();
@@ -2745,11 +2847,13 @@ test('live preview hard-clears retained evidence at source, roots, account, perm
         async f => { await f.fireWindow('pagehide'); }
     ];
     for (const change of changes) {
-        const f = livePreviewFixture();
+        const f = livePreviewFixture(true);
         await f.enable('Initial');await f.resolve(f.requests[0]);
         await f.type('Changed text');await f.clock.advance(300);
         await change(f);
         assert.equal(f.el('Results').hidden,true,String(change));
+        assert.equal(f.graphs[0].destroyed,true,String(change));
+        assert.equal(f.el('Graph').children.length,0,String(change));
         assert.equal(f.el('Tree').children.length,0,String(change));
         assert.equal(f.el('Components').children.length,0,String(change));
         assert.equal(f.el('PreparedRelationships').children.length,0,String(change));
@@ -2809,10 +2913,10 @@ test('editing a requirement debounces a scoped preview, rejects a late response 
     await type('Digitale Bibliothek');await flush();
     assert.ok(old.signal.aborted);
     const preview = {method:'CATALOGUE_HYBRID',catalogueRevision:'R1',semanticRevision:3,nodes:[
-        {code:'IP-3',taxonomyRoot:'IP',parentCode:null,score:85,nameEn:'Book record'},
-        {code:'BP',taxonomyRoot:'BP',parentCode:null,score:null,nameDe:'Abläufe'},
-        {code:'BP-1',taxonomyRoot:'BP',parentCode:'BP',score:90,nameDe:'Bücher ausleihen'},
-        {code:'EV-1',taxonomyRoot:'EV',parentCode:null,score:99,nameEn:'Outside scope'}],associations:[
+        {code:'IP-3',taxonomyRoot:'IP',parentCode:null,score:85,nameEn:'Book record',architectureCandidate:true},
+        {code:'BP',taxonomyRoot:'BP',parentCode:null,score:null,nameDe:'Abläufe',architectureCandidate:false},
+        {code:'BP-1',taxonomyRoot:'BP',parentCode:'BP',score:90,nameDe:'Bücher ausleihen',architectureCandidate:true},
+        {code:'EV-1',taxonomyRoot:'EV',parentCode:null,score:99,nameEn:'Outside scope',architectureCandidate:true}],associations:[
         {sourceCode:'BP-1',targetCode:'IP-3',sharedTerms:['Buch']},
         {sourceCode:'BP-1',targetCode:'EV-1',sharedTerms:['Buch']}],relationships:[
         {sourceCode:'BP-1',targetCode:'IP-3',relationType:'PRODUCES',provenance:'Catalogue workbook',status:'accepted',bidirectional:false},

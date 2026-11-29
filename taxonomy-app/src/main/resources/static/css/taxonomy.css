@@ -2166,6 +2166,11 @@
 .analysis-preview-components ul { list-style: none; padding: 0; margin: 0; }
 .analysis-preview-components li + li { border-top: 1px solid var(--bs-border-color); margin-top: .35rem; padding-top: .35rem; }
 .analysis-preview-components .analysis-preview-assessed { display: block; min-block-size: 1.5em; }
+.analysis-preview-components[hidden] { display: none; }
+.impact-map-preview-legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .85rem; }
+.impact-map-preview-legend-key::before { content: ''; display: inline-block; inline-size: 1.5rem; margin-inline-end: .4rem; border-block-start: 2px solid currentColor; vertical-align: middle; }
+.impact-map-preview-legend-key.is-preview-prepared::before { border-block-start-style: dashed; }
+.impact-map-edge-group.is-preview-prepared:not(.is-preview-recorded) .impact-map-edge { stroke-dasharray: 6 4; }
 .analysis-preview-assessed { color: var(--bs-emphasis-color); font-weight: 600; }
 .analysis-preview-scroll {
     max-height: min(40vh, 24rem);
