@@ -81,6 +81,13 @@ class TaxDslExportClosureTest {
         assertTrue(failure.getMessage().contains("IP-1116"));
     }
 
+    @Test void standaloneCatalogueListsNoProvidersAndRejectsAnExplicitDataset() {
+        var exporter = exporter(List.of(), List.of());
+        assertTrue(exporter.choices().isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> exporter.newProject("project", "example/units"));
+        assertEquals(exporter.newProject("project"), exporter.newProject("project", null));
+    }
+
     @Test void rootToRootTemplatesDoNotCreatePhantomElementsOrRelations() {
         var process = node("BP", "BP", 0);
         var information = node("IP", "IP", 0);

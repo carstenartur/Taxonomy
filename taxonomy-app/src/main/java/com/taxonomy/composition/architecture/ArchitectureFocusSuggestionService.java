@@ -11,16 +11,20 @@ import com.taxonomy.analysis.service.AnalysisRunControl;
 import com.taxonomy.analysis.service.LlmCompletionOptions;
 import com.taxonomy.analysis.service.LlmService;
 import com.taxonomy.analysis.service.PromptTemplateService;
+import com.taxonomy.dsl.admbw.AdmbwFffmlvProfile;
 import com.taxonomy.dsl.command.ArchitectureDslCommands;
 import com.taxonomy.dsl.command.ArchitectureDslCommands.CommandProblem;
 import com.taxonomy.dsl.model.CanonicalArchitectureModel;
 import com.taxonomy.dsl.model.CatalogueDefinition;
 import com.taxonomy.dsl.model.CatalogueDefinitionResolver;
+import com.taxonomy.dsl.planning.ArchitectureBrief;
+import com.taxonomy.dto.AnalysisModelBinding;
 import com.taxonomy.dto.LlmCallDetail;
 import com.taxonomy.dto.RelationSearchModel.Edge;
 import com.taxonomy.dto.RelationSearchReport;
 import com.taxonomy.editor.ArchitectureCommandPort.Context;
 import com.taxonomy.editor.ArchitectureEditorService;
+import com.taxonomy.relations.service.AdmittedRelationRules;
 import com.taxonomy.workspace.service.RepositoryContext;
 import com.taxonomy.workspace.service.RepositoryScope;
 import org.springframework.stereotype.Service;
@@ -115,9 +119,7 @@ public class ArchitectureFocusSuggestionService {
         if (model.findElement(request.sourceId()).isEmpty())
             throw problem("NOT_FOUND", "sourceId", "The element is not present in this exact editor revision");
         String hash = source.hash();
-        return investigateModel(model, catalogues.forModel(model),
-                com.taxonomy.dsl.planning.ArchitectureBrief.read(model).excludedRelationTypes(),
-                null, null,
+        return investigateModel(model, catalogues.forModel(model), null, null, null,
                 request.sourceId(), request.candidateLimit(), request.useAi(), request.language(), hash,
                 Map.of("x-focus-revision", Long.toString(request.context().revision())), Response.class,
                 result -> new Response(request.context(), request.sourceId(), hash, result.method(), result.outcome(),
@@ -169,7 +171,7 @@ public class ArchitectureFocusSuggestionService {
         static Execution local(EngineResult result) { return new Execution(false, () -> result); }
     }
 
-    <T> T investigateModel(CanonicalArchitectureModel model, CatalogueDefinition catalogue, Set<String> excluded,
+    <T> T investigateModel(CanonicalArchitectureModel model, CatalogueDefinition catalogue, AnalysisModelBinding binding,
                            RelationSearchReport report, String original,
                            String sourceId, int candidateLimit, boolean useAi, String language, String hash,
                            Map<String, String> provenance, Class<T> resultType, Function<EngineResult, T> wrap,
@@ -178,7 +180,12 @@ public class ArchitectureFocusSuggestionService {
         String instructions = !useAi || promptTemplates == null ? DEFAULT_INSTRUCTIONS : promptTemplates.getTemplate("architecture-focus");
         if (instructions == null || instructions.isBlank()) instructions = DEFAULT_INSTRUCTIONS;
         if (!instructions.endsWith("\n")) instructions += "\n";
-        var plan = prepare(model, catalogue, excluded, report, original, request, hash, instructions);
+        var brief = ArchitectureBrief.read(model);
+        var excluded = binding == null ? brief.excludedRelationTypes() : binding.excludedRelationTypes();
+        boolean requireAdmbw = binding == null ? brief.requiresAdmbwRelationDirections()
+                : AdmittedRelationRules.requiresAdmbwRelationDirections(binding);
+        var relationCatalogue = requireAdmbw ? AdmbwFffmlvProfile.restrictCatalogueRelations(catalogue) : catalogue;
+        var plan = prepare(model, relationCatalogue, excluded, report, original, request, hash, instructions);
         Supplier<T> result = () -> wrap.apply(plan.result().get());
         if (!useAi || childOperations == null) return result.get();
         var fingerprint = AnalysisAdapterStore.digest("focus-evidence-v2", resultType.getName(), sourceId, hash, language,

@@ -4,6 +4,7 @@ import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.model.TaxonomyRelation;
 import com.taxonomy.catalog.repository.TaxonomyRelationRepository;
 import com.taxonomy.catalog.service.TaxonomyRelationService;
+import com.taxonomy.catalog.snapshot.FrozenCatalogueContext;
 import com.taxonomy.dto.TaxonomyRelationDto;
 import com.taxonomy.dsl.model.TaxonomyRootTypes;
 import com.taxonomy.model.RelationType;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Loads and filters traversable relations for the architecture view.
@@ -80,6 +82,9 @@ public class RelationTraversalService {
     private final TaxonomyRelationRepository relationRepository;
     private final TaxonomyRelationService relationService;
 
+    /** The target reached from the queried node; the DTO keeps its stored orientation. */
+    public record TraversalEdge(TaxonomyRelationDto relation, String targetCode) { }
+
     public RelationTraversalService(TaxonomyRelationRepository relationRepository,
                                     TaxonomyRelationService relationService) {
         this.relationRepository = relationRepository;
@@ -96,12 +101,18 @@ public class RelationTraversalService {
      */
     @Transactional(readOnly = true)
     public List<TaxonomyRelationDto> getTraversableRelations(String nodeCode) {
-        List<TaxonomyRelationDto> result = new ArrayList<>();
+        return getTraversalEdges(nodeCode).stream().map(TraversalEdge::relation)
+                .collect(Collectors.toCollection(ArrayList::new));
+    }
+
+    @Transactional(readOnly = true)
+    public List<TraversalEdge> getTraversalEdges(String nodeCode) {
+        List<TraversalEdge> result = new ArrayList<>();
         addRelationsFor(nodeCode, result);
 
         // Hierarchy fallback: also include root-level relations for leaf nodes
         if (result.isEmpty()) {
-            String rootCode = TaxonomyRootTypes.rootFromId(nodeCode);
+            String rootCode = traversalRoot(nodeCode);
             if (rootCode != null && !rootCode.equals(nodeCode)) {
                 addRelationsFor(rootCode, result);
             }
@@ -118,18 +129,45 @@ public class RelationTraversalService {
         relations.sort(RELATION_ORDER);
         List<TaxonomyRelationDto> dtos = new ArrayList<>(relations.size());
         for (TaxonomyRelation relation : relations) {
-            dtos.add(relationService.toDto(relation));
+            TaxonomyRelationDto dto = admittedRelation(relation);
+            if (dto != null) dtos.add(dto);
         }
         return dtos;
     }
 
-    private void addRelationsFor(String code, List<TaxonomyRelationDto> result) {
+    private String traversalRoot(String nodeCode) {
+        var frozen = FrozenCatalogueContext.current();
+        if (frozen != null && AdmittedRelationRules.restrictsArchitecture()) return frozen.rootOf(nodeCode);
+        return TaxonomyRootTypes.rootFromId(nodeCode);
+    }
+
+    private static String endpointRoot(TaxonomyNode node) {
+        if (node == null) return null;
+        var frozen = FrozenCatalogueContext.current();
+        return frozen == null ? node.getTaxonomyRoot() : frozen.rootOf(node.getCode());
+    }
+
+    private TaxonomyRelationDto admittedRelation(TaxonomyRelation relation) {
+        if (!AdmittedRelationRules.restrictsArchitecture()) return relationService.toDto(relation);
+        String source = endpointRoot(relation.getSourceNode());
+        String target = endpointRoot(relation.getTargetNode());
+        String type = relation.getRelationType().name();
+        if (!AdmittedRelationRules.allowsArchitectureRelation(source, type, target)) return null;
+        var dto = relationService.toDto(relation);
+        if (relation.isBidirectional() && !AdmittedRelationRules.allowsArchitectureRelation(target, type, source)) {
+            dto.setBidirectional(false);
+        }
+        return dto;
+    }
+
+    private void addRelationsFor(String code, List<TraversalEdge> result) {
         List<TaxonomyRelation> outgoing = new ArrayList<>(
                 relationRepository.findBySourceNodeCodeAndRelationTypeIn(
                         code, WHITELISTED_TYPES));
         outgoing.sort(RELATION_ORDER);
         for (TaxonomyRelation relation : outgoing) {
-            result.add(relationService.toDto(relation));
+            var dto = admittedRelation(relation);
+            if (dto != null) result.add(new TraversalEdge(dto, targetCode(relation)));
         }
 
         List<TaxonomyRelation> incoming = new ArrayList<>(
@@ -138,7 +176,8 @@ public class RelationTraversalService {
         incoming.sort(RELATION_ORDER);
         for (TaxonomyRelation relation : incoming) {
             if (relation.isBidirectional()) {
-                result.add(relationService.toDto(relation));
+                var dto = admittedRelation(relation);
+                if (dto != null && dto.isBidirectional()) result.add(new TraversalEdge(dto, sourceCode(relation)));
             }
         }
     }

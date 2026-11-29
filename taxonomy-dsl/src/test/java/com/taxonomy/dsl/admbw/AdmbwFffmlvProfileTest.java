@@ -2,11 +2,13 @@ package com.taxonomy.dsl.admbw;
 
 import com.taxonomy.dsl.command.ArchitectureCommand.UpdateArchitectureElement;
 import com.taxonomy.dsl.command.ArchitectureDslCommands;
+import com.taxonomy.dsl.model.CatalogueDefinition;
 import com.taxonomy.dsl.planning.PlanningEntry;
 import com.taxonomy.dsl.planning.PlanningInformation;
 import com.taxonomy.dsl.requirements.RequirementRealization;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -84,6 +86,45 @@ class AdmbwFffmlvProfileTest {
         });
         assertThat(view.connectors()).containsExactly(
                 new AdmbwFffmlvProfile.Connector("Exhibits", "element:service", "element:capability"));
+    }
+
+    @Test
+    void catalogueGenerationAndNativeProjectionUseTheSamePredicateDirection() {
+        var catalogue = CatalogueDefinition.standard();
+        for (String root : List.of("CR", "CI")) {
+            assertThat(AdmbwFffmlvProfile.allowsCatalogueRelation(catalogue, root, "FULFILLS", "CP")).isTrue();
+            assertThat(AdmbwFffmlvProfile.allowsCatalogueRelation(catalogue, "CP", "FULFILLS", root)).isFalse();
+            String source = CAPABILITY_VIEW.replace("CoreService", catalogue.typeFor(root))
+                    .replace("capability REALIZES service", "service FULFILLS capability");
+            var report = assess(source, "warning");
+            assertThat(report.capabilityToService().connectors()).containsExactly(
+                    new AdmbwFffmlvProfile.Connector("Exhibits", "element:service", "element:capability"));
+            assertThat(report.coverage().relations().represented()).isOne();
+        }
+        assertThat(AdmbwFffmlvProfile.allowsCatalogueRelation(catalogue, "CP", "REALIZES", "CR")).isTrue();
+        assertThat(AdmbwFffmlvProfile.allowsCatalogueRelation(catalogue, "CR", "REALIZES", "CP")).isFalse();
+        assertThat(AdmbwFffmlvProfile.allowsCatalogueRelation(catalogue, "CP", "REALIZES", "CI")).isFalse();
+        assertThat(AdmbwFffmlvProfile.allowsCatalogueRelation(catalogue, "BP", "USES", "CR")).isFalse();
+        assertThat(AdmbwFffmlvProfile.allowsCatalogueRelation(catalogue, "CR", "RELATED_TO", "CP")).isFalse();
+    }
+
+    @Test
+    void retainedCatalogueAndProfileMustBothAllowTheOrderedRelation() {
+        var catalogue = new CatalogueDefinition("regional-1", false, List.of(
+                new CatalogueDefinition.Root("Abilities", "AB", "Capability"),
+                new CatalogueDefinition.Root("Services", "SV", "CoreService")), List.of(
+                new CatalogueDefinition.Direction("SV", "FULFILLS", "AB"),
+                new CatalogueDefinition.Direction("AB", "FULFILLS", "SV")));
+        assertThat(AdmbwFffmlvProfile.allowsCatalogueRelation(catalogue, "SV", "FULFILLS", "AB")).isTrue();
+        // The catalogue permits this direction, while the ADMBw mapping has no representation for it.
+        assertThat(AdmbwFffmlvProfile.allowsCatalogueRelation(catalogue, "AB", "FULFILLS", "SV")).isFalse();
+        // The ADMBw mapping supports this predicate, but this catalogue has no such direction.
+        assertThat(AdmbwFffmlvProfile.allowsCatalogueRelation(catalogue, "AB", "REALIZES", "SV")).isFalse();
+        var generation = AdmbwFffmlvProfile.restrictCatalogueRelations(catalogue);
+        assertThat(generation.roots()).isEqualTo(catalogue.roots());
+        assertThat(generation.spec().directions()).containsExactly(new CatalogueDefinition.Direction("SV", "FULFILLS", "AB"));
+        assertThat(generation.targetDomain("AB", "FULFILLS").allows("SV")).isFalse();
+        assertThat(catalogue.targetDomain("AB", "FULFILLS").allows("SV")).isTrue();
     }
 
     @Test

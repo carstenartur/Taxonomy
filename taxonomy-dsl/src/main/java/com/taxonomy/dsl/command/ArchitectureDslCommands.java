@@ -80,12 +80,21 @@ public final class ArchitectureDslCommands {
 
     /** Validate a reconciled final state with the strict semantic command invariants. */
     public void validateReconciledSource(String source) {
+        validateReconciledSource(null, source);
+    }
+
+    /** With a destination baseline, enforce the active profile on new or semantically changed relations. */
+    public void validateReconciledSource(String previous, String source) {
         // The import parser is tolerant; source ranges enforce complete, unambiguous edited blocks.
         ArchitectureSemanticPatch.between("", source);
         Map<String, BlockAst> blocks = ArchitectureSemanticPatch.index(source);
+        var brief = previous == null ? null : relationBrief(source, blocks);
+        var baseline = brief == null ? null : ArchitectureSemanticPatch.index(previous);
         for (BlockAst block : blocks.values()) {
             if ("relation".equals(block.getKind())) {
-                validateRelation(blocks, relationKey(block));
+                var relation = relationKey(block);
+                validateRelation(blocks, relation, baseline != null && relationSemanticsChanged(baseline, blocks, relation)
+                        && requiresAdmbwDirections(brief));
                 requireStatus(block.property("status"));
             } else if ("mapping".equals(block.getKind())) validateMappingReferences(blocks, block);
             else if ("view".equals(block.getKind())) {
@@ -198,6 +207,7 @@ public final class ArchitectureDslCommands {
         }
         Set<String> changed = new LinkedHashSet<>();
         original.forEach(change -> changed.add(change.id()));
+        var brief = relationBrief(next, blocks);
         for (BlockAst block : blocks.values()) {
             if (ownedEvidence.contains(ArchitectureSemanticPatch.key(block))) {
                 require(blocks, "relation:" + block.property("for-relation"));
@@ -210,7 +220,10 @@ public final class ArchitectureDslCommands {
             if (!"relation".equals(block.getKind())) continue;
             RelationKey key = relationKey(block);
             if (changed.contains(ArchitectureSemanticPatch.key(block)) || changed.contains("element:" + key.sourceId())
-                    || changed.contains("element:" + key.targetId())) validateRelation(blocks, key);
+                    || changed.contains("element:" + key.targetId())) {
+                validateRelation(blocks, key, brief != null && relationSemanticsChanged(currentBlocks, blocks, key)
+                        && requiresAdmbwDirections(brief));
+            }
         }
         for (BlockAst mapping : blocks.values()) if ("mapping".equals(mapping.getKind()) && changed.contains(ArchitectureSemanticPatch.key(mapping))) {
             validateMappingReferences(blocks, mapping);
@@ -570,11 +583,12 @@ public final class ArchitectureDslCommands {
         requireOrganization(blocks, replacement.property(ArchitectureOrganization.RESPONSIBLE_ID));
         Map<String, BlockAst> changed = new LinkedHashMap<>(blocks);
         changed.put("element:" + command.id(), replacement);
+        var brief = type.equals(elementType(existing)) ? null : relationBrief(source, blocks);
         for (BlockAst candidate : changed.values()) {
             if ("relation".equals(candidate.getKind())) {
                 RelationKey relation = relationKey(candidate);
                 if (relation.sourceId().equals(command.id()) || relation.targetId().equals(command.id())) {
-                    validateRelation(changed, relation);
+                    validateRelation(changed, relation, !"rejected".equals(candidate.property("status")) && requiresAdmbwDirections(brief));
                 }
             }
         }
@@ -593,11 +607,7 @@ public final class ArchitectureDslCommands {
                                   Map<String, String> properties) {
         String key = "relation:" + relation.id();
         if (blocks.containsKey(key)) throw problem("DUPLICATE_RELATION", "relation", "Relation already exists");
-        if (ArchitectureBrief.presentIn(blocks)
-                && ArchitectureBrief.read(model(source)).excludedRelationTypes().contains(relation.relationType())) {
-            throw problem("ARCHITECTURE_BRIEF_RULE", "relationType", "The selected architecture brief excludes this relation type");
-        }
-        validateRelation(blocks, relation);
+        validateNewRelation(source, blocks, relation);
         requireStatus(status);
         Map<String, String> values = new LinkedHashMap<>(properties);
         values.put("status", status == null ? "proposed" : status);
@@ -610,7 +620,9 @@ public final class ArchitectureDslCommands {
 
     private String updateRelation(String source, Map<String, BlockAst> blocks, RelationKey relation, String status) {
         BlockAst existing = require(blocks, "relation:" + relation.id());
-        validateRelation(blocks, relation);
+        boolean requireAdmbw = status != null && !"rejected".equals(status)
+                && !status.equals(existing.property("status")) && requiresAdmbwDirections(relationBrief(source, blocks));
+        validateRelation(blocks, relation, requireAdmbw);
         requireStatus(status);
         return ArchitectureSemanticPatch.replace(source, existing,
                 block("relation", existing.getHeaderTokens(), status == null ? Map.of() : Map.of("status", status), existing));
@@ -643,7 +655,44 @@ public final class ArchitectureDslCommands {
                 new RelationKey(command.parentId(), "CONTAINS", command.id()), "proposed", Map.of());
     }
 
+    private ArchitectureBrief.Snapshot relationBrief(String source, Map<String, BlockAst> blocks) {
+        return ArchitectureBrief.presentIn(blocks) ? ArchitectureBrief.read(model(source)) : null;
+    }
+
+    private static boolean requiresAdmbwDirections(ArchitectureBrief.Snapshot brief) {
+        if (brief == null) return false;
+        if (brief.problem() != null)
+            throw problem(brief.problem(), ArchitectureBrief.ID, "Resolve the architecture brief before changing a relation");
+        return brief.requiresAdmbwRelationDirections();
+    }
+
+    private static boolean relationSemanticsChanged(Map<String, BlockAst> before, Map<String, BlockAst> after, RelationKey key) {
+        String id = "relation:" + key.id();
+        var prior = before.get(id);
+        if (prior == null) return true;
+        String status = after.get(id).property("status");
+        if ("rejected".equals(status)) return false;
+        if (!Objects.equals(prior.property("status"), status)) return true;
+        for (String endpoint : List.of("element:" + key.sourceId(), "element:" + key.targetId())) {
+            if (before.get(endpoint) == null || after.get(endpoint) == null
+                    || !elementType(before.get(endpoint)).equals(elementType(after.get(endpoint)))) return true;
+        }
+        return false;
+    }
+
+    private void validateNewRelation(String source, Map<String, BlockAst> blocks, RelationKey relation) {
+        var brief = relationBrief(source, blocks);
+        boolean requireAdmbw = requiresAdmbwDirections(brief);
+        if (brief != null && brief.excludedRelationTypes().contains(relation.relationType()))
+            throw problem("ARCHITECTURE_BRIEF_RULE", "relationType", "The selected architecture brief excludes this relation type");
+        validateRelation(blocks, relation, requireAdmbw);
+    }
+
     void validateRelation(Map<String, BlockAst> blocks, RelationKey relation) {
+        validateRelation(blocks, relation, false);
+    }
+
+    private void validateRelation(Map<String, BlockAst> blocks, RelationKey relation, boolean requireAdmbw) {
         token(relation.sourceId(), "sourceId");
         token(relation.targetId(), "targetId");
         if (relation.sourceId().equals(relation.targetId())) throw problem("SELF_RELATION", "targetId", "Self-relations are not permitted");
@@ -655,6 +704,9 @@ public final class ArchitectureDslCommands {
         if (!catalogue.allows(sourceRoot, relation.relationType(), targetRoot)) {
             throw problem("INCOMPATIBLE_RELATION", "relationType", "Relation direction or endpoint types are incompatible");
         }
+        if (requireAdmbw && !AdmbwFffmlvProfile.allowsCatalogueRelation(catalogue, sourceRoot, relation.relationType(), targetRoot))
+            throw problem("ARCHITECTURE_BRIEF_RULE", "relationType",
+                    "The binding ADMBw profile has no directed mapping for " + relation.id());
     }
 
     private static void validateContainment(Map<String, BlockAst> blocks) {

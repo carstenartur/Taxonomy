@@ -1,5 +1,6 @@
 package com.taxonomy.dsl.planning;
 
+import com.taxonomy.dsl.admbw.AdmbwFffmlvProfile;
 import com.taxonomy.dsl.requirements.RequirementTrace;
 import com.taxonomy.dsl.ast.BlockAst;
 import com.taxonomy.dsl.ast.PropertyAst;
@@ -51,6 +52,11 @@ public final class ArchitectureBrief {
 
     public record Snapshot(boolean present, String version, Map<String, String> fields, List<Reference> references, List<Binding> bindings, String problem) {
         public Snapshot { fields = Map.copyOf(fields); references = List.copyOf(references); bindings = List.copyOf(bindings); }
+
+        public boolean requiresAdmbwRelationDirections() {
+            if (problem != null) throw new IllegalArgumentException(problem);
+            return references.stream().anyMatch(ref -> ArchitectureBrief.requiresAdmbwRelationDirections(ref.values()));
+        }
 
         /** Only explicit rules with a binding source and whole-architecture scope affect generation. */
         public Set<String> excludedRelationTypes() {
@@ -239,6 +245,17 @@ public final class ArchitectureBrief {
             throw new IllegalArgumentException("Unknown architecture stage");
     }
 
+    /** Only an expressly binding, versioned source may constrain generation to the supported ADMBw profile. */
+    public static boolean requiresAdmbwRelationDirections(Map<String, String> values) {
+        return AdmbwFffmlvProfile.ID.equals(values.get("rule")) && bindingArchitectureRule(values)
+                && !values.containsKey("relation");
+    }
+
+    private static boolean bindingArchitectureRule(Map<String, String> values) {
+        return "binding".equals(values.get("role")) && "architecture".equals(values.get("scope"))
+                && !values.getOrDefault("edition", "").isBlank() && !values.getOrDefault("section", "").isBlank();
+    }
+
     private static void validateReference(Map<String, String> values) {
         values.forEach((key, value) -> {
             if (!LOCATOR.contains(key) && !APPLICATION.contains(key)) throw new IllegalArgumentException("Unknown reference field");
@@ -251,10 +268,10 @@ public final class ArchitectureBrief {
         if ("deliverable".equals(values.get("scope")) && values.getOrDefault("appliesTo", "").isBlank())
             throw new IllegalArgumentException("A deliverable reference needs its named scope");
         if (values.containsKey("rule") || values.containsKey("relation")) {
-            if (!RULE.equals(values.get("rule")) || !RelationMetamodel.relationTypes().contains(values.getOrDefault("relation", ""))
-                    || !"binding".equals(values.get("role")) || !"architecture".equals(values.get("scope"))
-                    || values.getOrDefault("edition", "").isBlank() || values.getOrDefault("section", "").isBlank())
-                throw new IllegalArgumentException("A typed rule requires a binding architecture-wide source, edition and section");
+            boolean excludeType = RULE.equals(values.get("rule")) && bindingArchitectureRule(values)
+                    && RelationMetamodel.relationTypes().contains(values.getOrDefault("relation", ""));
+            if (!excludeType && !requiresAdmbwRelationDirections(values))
+                throw new IllegalArgumentException("Choose a supported rule on a binding architecture-wide source with an edition and section. Only the exclusion rule takes a relation type.");
         }
     }
 }

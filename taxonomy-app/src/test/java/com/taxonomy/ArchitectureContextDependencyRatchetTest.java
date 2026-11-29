@@ -333,7 +333,7 @@ class ArchitectureContextDependencyRatchetTest {
                 "com.taxonomy.analysis.session.AnalysisDraftDtos$AnalysisDraftView.workspaceId()",
                 "com.taxonomy.analysis.session.AnalysisWorkingDraftService.read(java.lang.String,java.lang.String)",
                 "com.taxonomy.composition.architecture.AnalysisSnapshotAdoptionService.requirementText(java.lang.Long,java.lang.Long,java.lang.Long,java.lang.String,com.taxonomy.workspace.service.WorkspaceContext)",
-                "com.taxonomy.composition.architecture.ArchitectureFocusSuggestionService.investigateModel(com.taxonomy.dsl.model.CanonicalArchitectureModel,com.taxonomy.dsl.model.CatalogueDefinition,java.util.Set,com.taxonomy.dto.RelationSearchReport,java.lang.String,java.lang.String,int,boolean,java.lang.String,java.lang.String,java.util.Map,java.lang.Class,java.util.function.Function,java.util.function.BooleanSupplier)",
+                "com.taxonomy.composition.architecture.ArchitectureFocusSuggestionService.investigateModel(com.taxonomy.dsl.model.CanonicalArchitectureModel,com.taxonomy.dsl.model.CatalogueDefinition,com.taxonomy.dto.AnalysisModelBinding,com.taxonomy.dto.RelationSearchReport,java.lang.String,java.lang.String,int,boolean,java.lang.String,java.lang.String,java.util.Map,java.lang.Class,java.util.function.Function,java.util.function.BooleanSupplier)",
                 "com.taxonomy.composition.architecture.ArchitectureFocusSuggestionService$EngineResult.candidateCount()",
                 "com.taxonomy.composition.architecture.ArchitectureFocusSuggestionService$EngineResult.method()",
                 "com.taxonomy.composition.architecture.ArchitectureFocusSuggestionService$EngineResult.modelCalls()",

@@ -95,17 +95,8 @@ public record AdmbwDeliveryCoverage(String status, String sourceViewId,
                                                AdmbwFffmlvProfile.View c1) {
         ArchitectureElement source = elements.get(relation.getSourceId());
         ArchitectureElement target = elements.get(relation.getTargetId());
-        if (source == null || target == null) return false;
-        String service = null, capability = null;
-        if ("REALIZES".equals(relation.getRelationType()) && "Capability".equals(source.getType())
-                && "CoreService".equals(target.getType())) {
-            service = target.getId(); capability = source.getId();
-        } else if ("FULFILLS".equals(relation.getRelationType())
-                && Set.of("CoreService", "COIService").contains(source.getType()) && "Capability".equals(target.getType())) {
-            service = source.getId(); capability = target.getId();
-        }
-        return service != null && c1.connectors().contains(new AdmbwFffmlvProfile.Connector(
-                "Exhibits", "element:" + service, "element:" + capability));
+        return AdmbwFffmlvProfile.catalogueConnector(source, relation.getRelationType(), target)
+                .filter(c1.connectors()::contains).isPresent();
     }
 
     private static String relationIdentity(ArchitectureRelation relation) {

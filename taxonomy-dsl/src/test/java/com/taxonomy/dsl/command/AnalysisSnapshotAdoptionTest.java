@@ -1,6 +1,8 @@
 package com.taxonomy.dsl.command;
 
+import com.taxonomy.dsl.admbw.AdmbwFffmlvProfile;
 import com.taxonomy.dsl.command.ArchitectureCommand.*;
+import com.taxonomy.dsl.planning.ArchitectureBrief;
 import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +30,55 @@ class AnalysisSnapshotAdoptionTest {
         assertThat(dsl.model(change.dsl()).getViews().getFirst().getIncludes()).containsExactly("component", "system");
         assertThat(dsl.apply(change.dsl(), adoption("a".repeat(64))).changes()).isEmpty();
         assertCode(() -> dsl.apply(change.dsl(), adoption("b".repeat(64))), "SNAPSHOT_IDENTITY_CONFLICT");
+    }
+    @Test void bindingProfileRejectsUnmappedEdgesInOldSnapshotsWithoutChangingAnAlreadyAdoptedGraph() {
+        var stored = adoption("a".repeat(64));
+        String brief = ArchitectureBrief.store("", Map.of("objective", "Prepare the architecture"));
+        var rule = Map.of("identifier", "FFFmLV", "edition", "2.0", "section", "3.2.6.1", "role", "binding",
+                "scope", "architecture", "rule", AdmbwFffmlvProfile.ID);
+        String constrained = ArchitectureBrief.putReference(brief, "delivery", rule);
+        assertCode(() -> dsl.apply(constrained, stored), "ARCHITECTURE_BRIEF_RULE");
+
+        var valid = new AdoptAnalysisSnapshot("analysis-service", "Service", "", "b".repeat(64),
+                List.of(new SnapshotElement("service", "CoreService", "Service", ""),
+                        new SnapshotElement("capability", "Capability", "Capability", "")),
+                List.of(new RelationKey("service", "FULFILLS", "capability")), Map.of());
+        var output = dsl.model(dsl.apply(constrained, valid).dsl());
+        assertThat(output.getRelations()).singleElement().satisfies(edge -> {
+            assertThat(edge.getSourceId()).isEqualTo("service");
+            assertThat(edge.getTargetId()).isEqualTo("capability");
+        });
+
+        String preceding = dsl.apply(brief, stored).dsl();
+        String boundLater = ArchitectureBrief.putReference(preceding, "delivery", rule);
+        assertThat(dsl.apply(boundLater, stored).changes()).isEmpty();
+    }
+    @Test void reviewingOrChangingALegacyProposalChecksTheCurrentProfileAndAllowsRejection() {
+        var source = """
+                element service type CoreService {
+                  title: "Service";
+                }
+                element app type UserApplication {
+                  title: "Application";
+                }
+                relation app RELATED_TO service {
+                  status: "proposed";
+                }
+                """;
+        var key = new RelationKey("app", "RELATED_TO", "service");
+        String brief = ArchitectureBrief.store(source, Map.of("objective", "Prepare delivery"));
+        String bound = ArchitectureBrief.putReference(brief, "delivery", Map.of("identifier", "FFFmLV", "edition", "2.0",
+                "section", "3.2.6.1", "scope", "architecture", "role", "binding", "rule", AdmbwFffmlvProfile.ID));
+        assertCode(() -> dsl.apply(bound, new UpdateArchitectureRelation(key, "accepted")), "ARCHITECTURE_BRIEF_RULE");
+        assertCode(() -> dsl.apply(bound, new UpdateArchitectureElement("app", "Capability", Map.of())), "ARCHITECTURE_BRIEF_RULE");
+        assertCode(() -> dsl.validateReconciledSource(bound, bound.replace("proposed", "accepted")), "ARCHITECTURE_BRIEF_RULE");
+        assertCode(() -> dsl.validateReconciledSource(bound, bound.replace("type UserApplication", "type Capability")), "ARCHITECTURE_BRIEF_RULE");
+        assertThatCode(() -> dsl.validateReconciledSource(bound, bound)).doesNotThrowAnyException();
+        String rejected = dsl.apply(bound, new UpdateArchitectureRelation(key, "rejected")).dsl();
+        assertCode(() -> dsl.inverse(rejected, bound, rejected), "ARCHITECTURE_BRIEF_RULE");
+        assertThatCode(() -> dsl.validateReconciledSource(bound, rejected)).doesNotThrowAnyException();
+        assertThatCode(() -> dsl.apply(bound, new UpdateArchitectureElement("app", null, Map.of("title", "New title"))))
+                .doesNotThrowAnyException();
     }
     @Test void preservesExistingRelationStatusAndEvidence() {
         String before = "element system type System {\n title: \"System\";\n}\nelement component type Component {\n title: \"Component\";\n}\n"

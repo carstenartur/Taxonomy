@@ -170,9 +170,17 @@ public class ArchitectureEditorController {
             produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     @io.swagger.v3.oas.annotations.Operation(summary = "Download direct catalogue responsibilities as an Excel workbook",
             description = "Exports one row per explicit catalogue assignment at the selected workspace revision or Git checkpoint. Inherited assignments remain implicit.")
-    public ResponseEntity<byte[]> exportCatalogueWorkbook(@RequestParam String repositoryId,
-            @RequestParam String workspaceScopeKey, @RequestParam String branch,
-            @RequestParam(required = false) String commit, @RequestParam(required = false) Long revision) throws IOException {
+    public ResponseEntity<byte[]> exportCatalogueWorkbook(
+            @Parameter(description = "Repository selected for the workbook export.")
+            @RequestParam String repositoryId,
+            @Parameter(description = "Workspace owning the catalogue assignments.")
+            @RequestParam String workspaceScopeKey,
+            @Parameter(description = "Selected architecture branch.")
+            @RequestParam String branch,
+            @Parameter(description = "Optional retained Git checkpoint SHA to export.")
+            @RequestParam(required = false) String commit,
+            @Parameter(description = "Optional semantic revision to export from the selected workspace.")
+            @RequestParam(required = false) Long revision) throws IOException {
         var document = service.read(readContext(repositoryId, workspaceScopeKey, branch), commit, revision);
         var model = new ArchitectureDslCommands().model(document.dsl());
         var assignments = CatalogueResponsibilityMapping.export(model.getOrganizations(), model.getCatalogueResponsibilities());
@@ -186,7 +194,9 @@ public class ArchitectureEditorController {
             description = "Returns original worksheet row numbers and a bounded sample for the selected editable workspace. Does not modify the catalogue or its organizations.")
     public ResponseEntity<CatalogueResponsibilityWorkbook.Sample> inspectCatalogueWorkbook(
             @RequestPart Context context, @RequestPart MultipartFile file,
+            @Parameter(description = "Required ETag for the exact semantic revision displayed in the editor.", required = true)
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(description = "Unsupported for workbook imports. Supplying this header rejects the request.")
             @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) throws IOException {
         var repository = workbookContext(context, ifMatch, ifNoneMatch);
         var document = editableWorkbookDocument(repository, context);
@@ -201,8 +211,15 @@ public class ArchitectureEditorController {
             description = "Reads the selected zero-based columns and optional header, resolves catalogue codes and organization paths, and reports row-level conflicts. A valid change yields one undoable command for explicit acceptance at the reviewed revision.")
     public ResponseEntity<CatalogueWorkbookReview> previewCatalogueWorkbook(
             @RequestPart Context context, @RequestPart MultipartFile file,
-            @RequestParam int idColumn, @RequestParam int organizationColumn, @RequestParam boolean header,
+            @Parameter(description = "Zero-based column index containing the catalogue element ID.")
+            @RequestParam int idColumn,
+            @Parameter(description = "Zero-based column index containing the organization name or hierarchy path.")
+            @RequestParam int organizationColumn,
+            @Parameter(description = "Whether to treat the first nonempty worksheet row as a header.")
+            @RequestParam boolean header,
+            @Parameter(description = "Required ETag for the exact semantic revision displayed in the editor.", required = true)
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(description = "Unsupported for workbook imports. Supplying this header rejects the request.")
             @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) throws IOException {
         var repository = workbookContext(context, ifMatch, ifNoneMatch);
         var document = editableWorkbookDocument(repository, context);

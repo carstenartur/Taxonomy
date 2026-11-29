@@ -1,7 +1,6 @@
 package com.taxonomy.catalog.service;
 
 import com.taxonomy.dto.TaxonomyRelationDto;
-import com.taxonomy.dsl.model.TaxonomyRootTypes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -72,11 +71,9 @@ public class RelevancePropagationService {
                     continue;
                 }
 
-                List<TaxonomyRelationDto> relations = traversalService.getTraversableRelations(nodeCode);
-
-                for (TaxonomyRelationDto rel : relations) {
-                    String targetCode = determineTarget(rel, nodeCode);
-                    if (targetCode == null) continue;
+                for (var edge : traversalService.getTraversalEdges(nodeCode)) {
+                    TaxonomyRelationDto rel = edge.relation();
+                    String targetCode = edge.targetCode();
 
                     Double typeWeight = TYPE_WEIGHTS.get(rel.getRelationType());
                     if (typeWeight == null) continue;
@@ -120,31 +117,4 @@ public class RelevancePropagationService {
         return new PropagationResult(relevanceMap, hopDistanceMap, reasonMap, traversedRelations);
     }
 
-    /**
-     * Determines the target node code given a relation and the current source.
-     * For outgoing relations from nodeCode, the target is the relation's target.
-     * For bidirectional relations where nodeCode is the target, the target becomes the source.
-     *
-     * <p>Hierarchy-aware: if nodeCode is a leaf (e.g. "CO-1023") and the relation
-     * references its root ("CO"), the match is still valid.
-     */
-    private String determineTarget(TaxonomyRelationDto rel, String nodeCode) {
-        if (rel.getSourceCode().equals(nodeCode)) {
-            return rel.getTargetCode();
-        }
-        if (rel.getTargetCode().equals(nodeCode) && rel.isBidirectional()) {
-            return rel.getSourceCode();
-        }
-        // Hierarchy: check if the relation matches via root prefix
-        String rootCode = TaxonomyRootTypes.rootFromId(nodeCode);
-        if (rootCode != null) {
-            if (rel.getSourceCode().equals(rootCode)) {
-                return rel.getTargetCode();
-            }
-            if (rel.getTargetCode().equals(rootCode) && rel.isBidirectional()) {
-                return rel.getSourceCode();
-            }
-        }
-        return null;
-    }
 }

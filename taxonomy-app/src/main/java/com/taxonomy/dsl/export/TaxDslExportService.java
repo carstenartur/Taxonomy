@@ -8,6 +8,8 @@ import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.model.TaxonomyRelation;
 import com.taxonomy.catalog.repository.TaxonomyNodeRepository;
 import com.taxonomy.catalog.repository.TaxonomyRelationRepository;
+import com.taxonomy.workspace.service.ProjectCatalogueSeed;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,12 +24,13 @@ import com.taxonomy.catalog.definition.RetainedCatalogueDefinitions;
  * as DSL text.
  */
 @Service
-public class TaxDslExportService implements com.taxonomy.workspace.service.ProjectCatalogueSeed {
+public class TaxDslExportService implements ProjectCatalogueSeed {
 
     private final CatalogueSourceJournal catalogueSources;
     private final RetainedCatalogueDefinitions definitions;
     private final TaxonomyNodeRepository nodeRepository;
     private final TaxonomyRelationRepository relationRepository;
+    private final @Nullable ProjectDataSeed projectData;
     private final ModelToAstMapper modelToAstMapper = new ModelToAstMapper();
     private final TaxDslSerializer serializer = new TaxDslSerializer();
 
@@ -37,13 +40,31 @@ public class TaxDslExportService implements com.taxonomy.workspace.service.Proje
         this(nodeRepository, relationRepository, catalogueSources, new RetainedCatalogueDefinitions(catalogueSources));
     }
 
-    @org.springframework.beans.factory.annotation.Autowired
     public TaxDslExportService(TaxonomyNodeRepository nodeRepository, TaxonomyRelationRepository relationRepository,
                                CatalogueSourceJournal catalogueSources, RetainedCatalogueDefinitions definitions) {
+        this(nodeRepository, relationRepository, catalogueSources, definitions, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public TaxDslExportService(TaxonomyNodeRepository nodeRepository, TaxonomyRelationRepository relationRepository,
+                               CatalogueSourceJournal catalogueSources, RetainedCatalogueDefinitions definitions,
+                               @Nullable ProjectDataSeed projectData) {
         this.definitions = definitions;
         this.catalogueSources = catalogueSources;
         this.nodeRepository = nodeRepository;
         this.relationRepository = relationRepository;
+        this.projectData = projectData;
+    }
+
+    @Override public List<Choice> choices() {
+        return projectData == null ? ProjectCatalogueSeed.super.choices() : projectData.choices();
+    }
+
+    @Override @Transactional
+    public String newProject(String namespace, String provider) {
+        if (projectData == null || provider == null) return ProjectCatalogueSeed.super.newProject(namespace, provider);
+        var current = catalogueSources.lockForCapture();
+        return projectData.initial(namespace, provider, UUID.fromString(current.id()), definitions::forRevision);
     }
 
     /** A new project begins with a pinned source and zero adopted architecture objects. */
