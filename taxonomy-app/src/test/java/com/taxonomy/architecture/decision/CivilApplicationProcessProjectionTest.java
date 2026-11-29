@@ -17,6 +17,7 @@ import com.taxonomy.editor.ArchitectureEditorExportAdapter;
 import com.taxonomy.editor.ArchitectureEditorProjection;
 import com.taxonomy.editor.ArchitectureEditorService;
 import com.taxonomy.export.ArchitecturePdfRenderer;
+import com.taxonomy.export.VisioPackageBuilder;
 import com.taxonomy.export.LayeredDiagramLayoutService;
 import com.taxonomy.export.SvgDiagramRenderer;
 import com.taxonomy.extension.api.plugin.ExtensionCatalog;
@@ -115,7 +116,7 @@ class CivilApplicationProcessProjectionTest {
                         "Antragsunterlagen", "Antrag (Nachricht)", "Antrag (Datensatz)", "Bescheid");
 
         var exports = new ArchitectureEditorExportController(new ArchitectureEditorExportAdapter(repository, projection), resolver,
-                new SvgDiagramRenderer(), new ArchitecturePdfRenderer(), mock(ExtensionCatalog.class));
+                new SvgDiagramRenderer(), new ArchitecturePdfRenderer(), mock(ExtensionCatalog.class), new VisioPackageBuilder());
         var svg = Objects.requireNonNull(exports.svg("civil", "applications", "main", COMMIT, null).getBody());
         var xml = DocumentBuilderFactory.newNSInstance().newDocumentBuilder().parse(new InputSource(new StringReader(svg)));
         var nodes = new HashMap<String, String>();

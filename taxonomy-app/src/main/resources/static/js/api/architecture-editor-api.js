@@ -111,7 +111,7 @@ window.ArchitectureEditorApi = (function () {
         recoverVersion: function (context) { return write('/versions/recover', {}, context); },
         rebuild: function (context) { return write('/rebuild', context, context); },
         exportUrl: function (context, format, source, layout, layoutRevision, viewId) {
-            if (['svg', 'pdf'].indexOf(format) < 0) throw new Error('Unknown export format');
+            if (['svg', 'pdf', 'vsdx'].indexOf(format) < 0) throw new Error('Unknown export format');
             return window.TaxonomyI18n.resolveUrl(base + '.' + format + '?' + query(context, source === 'GIT_CHECKPOINT' ? context.commit : context.revision, layout, layoutRevision, viewId));
         },
         inspectAdmbwBasis: function (context, file, signal) {

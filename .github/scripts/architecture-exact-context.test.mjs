@@ -55,6 +55,23 @@ for(const selected of ['working-B','__shared__'])test(`architecture requests ret
     }
     assert.equal(context.__TaxonomyAnalysisSessionContext.runtime.workspaceId,'analysis-A');
 });
+test('Visio downloads retain the chosen editor view, layout, and exact source', async () => {
+    const window = {TaxonomyI18n: {resolveUrl: path => '/taxonomy' + path}};
+    vm.runInNewContext(await readFile(new URL('api/architecture-editor-api.js', root), 'utf8'), {window, URLSearchParams});
+    const commit = 'a'.repeat(40);
+    const scope = {repositoryId: 'repo', workspaceScopeKey: 'private-a', branch: 'draft/a', commit, revision: 7};
+    const viewId = 'accepted-view';
+    for (const [source, stand, layoutRevision] of [['GIT_CHECKPOINT', {commit}, null], ['WORKSPACE_REVISION', {revision: '7'}, 3]]) {
+        const url = new URL(window.ArchitectureEditorApi.exportUrl(scope, 'vsdx', source, 'reduce-crossings', layoutRevision, viewId),
+            'https://example.test');
+        assert.equal(url.pathname, '/taxonomy/api/architecture/editor.vsdx');
+        assert.deepEqual(Object.fromEntries(url.searchParams), {
+            repositoryId: 'repo', workspaceId: 'private-a', workspaceScopeKey: 'private-a', branch: 'draft/a', ...stand,
+            viewId, layout: 'reduce-crossings', ...(layoutRevision == null ? {} : {layoutRevision: '3'})
+        });
+    }
+});
+
 for(const basePath of ['', '/taxonomy'])test(`snapshot fetch preserves explicit private/shared pins beneath ${basePath || '/'}`,async()=>{
     const calls=[],context=vm.createContext({URL,URLSearchParams,Headers,Request});context.window=context;
     context.location={href:'https://example.test'+basePath+'/',origin:'https://example.test'};
