@@ -1,6 +1,8 @@
 package com.taxonomy.analysis.usecase;
 
 import com.taxonomy.analysis.service.AiPromptBudgetPolicy;
+import com.taxonomy.analysis.service.AiTargetCatalogService;
+import com.taxonomy.analysis.service.LlmProviderConfig;
 import com.taxonomy.analysis.service.AnalysisRelationGenerator;
 import com.taxonomy.analysis.service.LlmProvider;
 import com.taxonomy.analysis.service.LlmService;
@@ -32,6 +34,7 @@ import com.taxonomy.workspace.service.WorkspaceContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.BeforeEach;
 import com.taxonomy.dto.AnalysisScope;
 import com.taxonomy.dto.AnalysisMode;
@@ -464,8 +467,13 @@ class AnalyzeRequirementUseCaseTest {
         verify(llmService).clearRequestProvider();
     }
 
-    @Test
-    void projectAnalysisKeepsRelationsButDefersEveryHypothesisSideEffect() {
+    @ParameterizedTest
+    @CsvSource(nullValues = "omitted", value = {
+            "MOCK,unused,taxonomy-deterministic-v1",
+            "CUSTOM_OPENAI,Qwen/Qwen2.5-1.5B-Instruct,Qwen/Qwen2.5-1.5B-Instruct",
+            "CUSTOM_OPENAI,/private/models/model.gguf,omitted"})
+    void projectAnalysisKeepsAdmittedTargetAndDefersHypothesisPersistence(
+            String provider, String configuredModel, String publicModel) {
         WorkspaceContext workspace = new WorkspaceContext("alice", "alice-ws", "draft");
         AnalyzeRequirementCommand command = new AnalyzeRequirementCommand(
                 "Need secure voice comms",
@@ -487,6 +495,15 @@ class AnalyzeRequirementUseCaseTest {
         ViewContext viewContext = new ViewContext(
                 "abc123", "draft", Instant.now(), true, false, false);
 
+        var providers = org.mockito.Mockito.mock(LlmProviderConfig.class);
+        if ("MOCK".equals(provider)) {
+            when(providers.isMockMode()).thenReturn(true);
+        } else {
+            when(providers.getActiveProviderId()).thenReturn(LlmProvider.CUSTOM_OPENAI.id());
+            when(providers.getOpenAiCompatibleModel(LlmProvider.CUSTOM_OPENAI)).thenReturn(configuredModel);
+        }
+        var target = new AiTargetCatalogService(providers).activeTarget();
+        when(promptBudgetPolicy.requireWithinBudget(command.businessText(), command.provider())).thenReturn(target);
         when(llmService.analyzeWithBudget(command.businessText())).thenReturn(analysisResult);
         when(analysisRelationGenerator.generate(analysisResult.getScores()))
                 .thenReturn(provisionalRelations);
@@ -495,6 +512,8 @@ class AnalyzeRequirementUseCaseTest {
 
         AnalyzeRequirementResult result = useCase.analyze(command);
 
+        assertThat(result.analysisResult().getAnalysisProviderId()).isEqualTo(provider);
+        assertThat(result.analysisResult().getAnalysisModelName()).isEqualTo(publicModel);
         assertThat(result.analysisResult().getProvisionalRelations())
                 .isEqualTo(provisionalRelations);
         assertThat(result.analysisResult().getViewContext()).isSameAs(viewContext);

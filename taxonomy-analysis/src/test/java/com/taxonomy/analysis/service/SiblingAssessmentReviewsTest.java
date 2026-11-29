@@ -25,7 +25,7 @@ class SiblingAssessmentReviewsTest {
     void onePositiveCompletionRequiresDistinctionButPreservesScoresPassagesAndIndependentEvidence() {
         var first = node(FIRST, "IP", "Informs about a crisis.");
         var second = node(SECOND, "IP", "Confirms a travel order.");
-        var reviews = SiblingAssessmentReviews.fromCompletion(List.of(first, second), SCORES, REASONS, CLAIMS);
+        var reviews = review(List.of(first, second), SCORES, REASONS, CLAIMS);
         assertThat(reviews).containsExactly(new SiblingAssessmentReview("IP", List.of(FIRST, SECOND)));
         var result = new AnalysisResult(SCORES, List.of(dto(first), dto(second)));
         result.setNodeAssessments(CLAIMS);
@@ -60,20 +60,38 @@ class SiblingAssessmentReviewsTest {
     @Test
     void sameSourceAloneAndIndependentCompletionsDoNotCreateReviews() {
         var nodes = List.of(node(FIRST, "IP", "Public information."), node(SECOND, "IP", "Travel confirmation."));
-        assertThat(SiblingAssessmentReviews.fromCompletion(nodes, SCORES, Map.of(FIRST, REASON, SECOND, "Travel is different."), CLAIMS)).isEmpty();
-        assertThat(SiblingAssessmentReviews.fromCompletion(nodes, SCORES, REASONS,
+        assertThat(review(nodes, SCORES, Map.of(FIRST, REASON, SECOND, "Travel is different."), CLAIMS)).isEmpty();
+        assertThat(review(nodes, SCORES, REASONS,
                 Map.of(FIRST, CLAIMS.get(FIRST), SECOND, List.of(claim("A different interpretation."))))).isEmpty();
-        assertThat(SiblingAssessmentReviews.fromCompletion(nodes, Map.of(FIRST, 25d, SECOND, 0d), REASONS, CLAIMS)).isEmpty();
-        assertThat(SiblingAssessmentReviews.fromCompletion(List.of(nodes.getFirst()), SCORES, REASONS, CLAIMS)).isEmpty();
-        assertThat(SiblingAssessmentReviews.fromCompletion(List.of(nodes.getLast()), SCORES, REASONS, CLAIMS)).isEmpty();
+        assertThat(review(nodes, Map.of(FIRST, 25d, SECOND, 0d), REASONS, CLAIMS)).isEmpty();
+        assertThat(review(List.of(nodes.getFirst()), SCORES, REASONS, CLAIMS)).isEmpty();
+        assertThat(review(List.of(nodes.getLast()), SCORES, REASONS, CLAIMS)).isEmpty();
     }
 
     @Test
     void requiresDifferentDefinitionsUnderTheSameActualParent() {
         var first = node(FIRST, "IP", "Public information.");
-        assertThat(SiblingAssessmentReviews.fromCompletion(List.of(first, node(SECOND, "OTHER", "Travel order.")), SCORES, REASONS, CLAIMS)).isEmpty();
-        assertThat(SiblingAssessmentReviews.fromCompletion(List.of(first, node(SECOND, "IP", "  Public   INFORMATION. ")), SCORES, REASONS, CLAIMS)).isEmpty();
-        assertThat(SiblingAssessmentReviews.fromCompletion(List.of(first, node(SECOND, "IP", null)), SCORES, REASONS, CLAIMS)).isEmpty();
+        assertThat(review(List.of(first, node(SECOND, "OTHER", "Travel order.")), SCORES, REASONS, CLAIMS)).isEmpty();
+        assertThat(review(List.of(first, node(SECOND, "IP", "  Public   INFORMATION. ")), SCORES, REASONS, CLAIMS)).isEmpty();
+        assertThat(review(List.of(first, node(SECOND, "IP", null)), SCORES, REASONS, CLAIMS)).isEmpty();
+    }
+
+    @Test
+    void comparesGermanFallbackDefinitionsOnlyWithOtherGermanDefinitions() {
+        var german = node(FIRST, "IP", null);
+        german.setDescriptionDe("Öffentliche Warnung");
+        var other = node(SECOND, "IP", "  ");
+        other.setDescriptionDe("Meldebestätigung");
+        assertThat(review(List.of(german, other), SCORES, REASONS, CLAIMS))
+                .containsExactly(new SiblingAssessmentReview("IP", List.of(FIRST, SECOND)));
+        other.setDescriptionEn("Confirmation of receipt");
+        assertThat(review(List.of(german, other), SCORES, REASONS, CLAIMS)).isEmpty();
+    }
+
+    private static List<SiblingAssessmentReview> review(List<TaxonomyNode> nodes, Map<String, Double> scores,
+            Map<String, String> reasons, Map<String, List<RequirementNodeAssessment>> assessments) {
+        var parsed = new LlmService.ScoreParseResult(scores, reasons, null, Map.of(), assessments);
+        return parsed.siblingReviews(nodes);
     }
 
     private static RequirementNodeAssessment claim(String rationale) {
