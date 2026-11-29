@@ -192,6 +192,20 @@ class ReformulationSynthesisTest extends RetainedPortfolioCatalogue {
         server.verify();
     }
 
+    private tools.jackson.databind.JsonNode choiceSchema(String... options) {
+        var schema = json.createObjectNode();
+        schema.put("kind", "SINGLE_CHOICE");
+        var choices = schema.putArray("options");
+        for (String option : options) choices.add(option);
+        schema.putNull("unit");
+        schema.putNull("minimum");
+        schema.putNull("maximum");
+        schema.putArray("optionMeanings");
+        schema.putArray("incompatibleOptions");
+        schema.putArray("applicability");
+        return schema;
+    }
+
     @Test void createDispatchesRealGatewaySynthesisAndPreservesOriginalAndStructureOnManualEdit() throws Exception {
         var server=org.springframework.test.web.client.MockRestServiceServer.bindTo(restTemplate).build();
         var before=projects.getRequirement(project.id(),requirement.id(),"architect",context);
@@ -226,7 +240,7 @@ class ReformulationSynthesisTest extends RetainedPortfolioCatalogue {
                 var question=Map.ofEntries(Map.entry("subject","time"),Map.entry("dimension","correction"),Map.entry("scope","BP-1"),
                     Map.entry("wording","Wie werden Fehleingaben korrigiert?"),Map.entry("rationale","Im Original nicht festgelegt"),
                     Map.entry("affectedStatementIds",affectedIds),Map.entry("sourceSpans",List.of()),Map.entry("nodeIds",List.of("BP-1")),
-                    Map.entry("edgeIds",List.of()),Map.entry("answerSchema",json.readTree("{\"kind\":\"SINGLE_CHOICE\",\"options\":[\"Korrektur am Terminal\",\"Keine Korrektur erforderlich\",\"Offen\"],\"unit\":null,\"minimum\":null,\"maximum\":null}")),
+                    Map.entry("edgeIds",List.of()),Map.entry("answerSchema",choiceSchema("Korrektur am Terminal", "Keine Korrektur erforderlich", "Offen")),
                     Map.entry("prerequisites",List.of()),Map.entry("consequences","Korrekturprozess konkretisieren"));
                 String content=json.writeValueAsString(Map.of("summary","Arbeitszeiten werden ausschließlich am Terminal erfasst.",
                     "statementProposals",List.of(statement),"preservedStatementIds",ids,"questionProposals",List.of(question),
@@ -362,14 +376,18 @@ class ReformulationSynthesisTest extends RetainedPortfolioCatalogue {
                 if(questionId.get()==null)questionId.set(q);else assertThat(q).isEqualTo(questionId.get());
                 content=json.writeValueAsString(Map.of("affectedSectionIds",List.of(),"findings",List.of(),"sourceResolutions",List.of(Map.of("questionId",q,"values",List.of("Terminal"),"rationale","Explicit terminal-only original", "sourceSpans",List.of(Map.of("start",0,"end",ORIGINAL.length(),"exactText",ORIGINAL))))));
             }else {
-                assertThat(prompt).startsWith(nodePrompt);
+                String wireInstruction = "Return one JSON object matching the supplied response format. "
+                        + "Copy the required preserved IDs. Do not repeat retained source contributions as new proposals. "
+                        + "For new questions encode optionMeanings as a list of {option, meaning} pairs. "
+                        + "Use empty arrays when no grounded proposal, question or finding is available.\n";
+                assertThat(prompt).startsWith(wireInstruction + nodePrompt);
                 var input=json.readTree(prompt.substring(prompt.indexOf("INPUT_DATA_JSON\n")+16));
                 var ids=new ArrayList<String>();input.path("directContributions").forEach(v->ids.add(v.path("id").asText()));
                 var qids=new ArrayList<String>();input.path("openDecisions").forEach(v->qids.add(v.path("id").asText()));
                 var question=Map.ofEntries(Map.entry("subject","time"),Map.entry("dimension","capture"),Map.entry("scope","global"),
                     Map.entry("wording",call==1?"Capture method?":"Capture channel discovery?"),Map.entry("rationale","Capture dependency discovered "+call),
                     Map.entry("affectedStatementIds",ids),Map.entry("sourceSpans",List.of()),Map.entry("nodeIds",List.of("BP-1")),Map.entry("edgeIds",List.of()),
-                    Map.entry("answerSchema",json.readTree("{\"kind\":\"SINGLE_CHOICE\",\"options\":[\"Terminal\",\"Browser\"],\"unit\":null,\"minimum\":null,\"maximum\":null}")),Map.entry("prerequisites",List.of()),Map.entry("consequences","Capture design"));
+                    Map.entry("answerSchema",choiceSchema("Terminal", "Browser")),Map.entry("prerequisites",List.of()),Map.entry("consequences","Capture design"));
                 content=json.writeValueAsString(Map.of("summary","Capture exclusively at a terminal", "statementProposals",List.of(),"preservedStatementIds",ids,"questionProposals",List.of(question),"preservedQuestionIds",qids,"uncoveredSourceRefs",List.of(),"conflictCandidates",List.of()));
             }
             return org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess(json.writeValueAsString(Map.of("choices",List.of(Map.of("message",Map.of("content",content))))),MediaType.APPLICATION_JSON).createResponse(request);
