@@ -83,11 +83,11 @@ public final class RequirementEvidenceSection {
     private static String summary(Map<String, List<RequirementNodeAssessment>> assessments,
             Collection<String> reportNodes, boolean german) {
         if (assessments.isEmpty())
-            return german ? "Nicht beurteilt. Es wurden keine Anforderungsnachweise erfasst."
-                    : "Not assessed. No requirement evidence was recorded.";
-        long unassessed = reportNodes.stream().distinct().filter(code -> !assessments.containsKey(code)).count();
-        return german ? "Knoten mit erfassten Nachweisen: " + assessments.size() + " · Nicht beurteilt: " + unassessed
-                : "Nodes with recorded evidence: " + assessments.size() + " · Not assessed: " + unassessed;
+            return german ? "Es wurden keine Anforderungsnachweise erfasst."
+                    : "No requirement evidence was recorded.";
+        long withoutEvidence = reportNodes.stream().distinct().filter(code -> !assessments.containsKey(code)).count();
+        return german ? "Knoten mit erfassten Nachweisen: " + assessments.size() + " · Ohne erfassten Anforderungsnachweis: " + withoutEvidence
+                : "Nodes with recorded evidence: " + assessments.size() + " · Without recorded requirement evidence: " + withoutEvidence;
     }
 
     private static String reviewNotice(boolean german) {
