@@ -38,8 +38,7 @@ public final class PartialArchitectureProjection {
         result.getNodeAssessments().forEach((code, claims) -> {
             if (claims.stream().noneMatch(PartialArchitectureProjection::supportsDirectAnchor)) excluded.add(code);
         });
-        for (var review : result.getSiblingAssessmentReviews())
-            if (review.stillApplies(result.getReasons(), result.getNodeAssessments())) excluded.addAll(review.nodeCodes());
+        for (var review : result.activeSiblingAssessmentReviews()) excluded.addAll(review.nodeCodes());
         return excluded;
     }
 
@@ -82,9 +81,8 @@ public final class PartialArchitectureProjection {
         }
         if (view == null) view = new RequirementArchitectureView();
         var notes = new LinkedHashSet<>(view.getNotes() == null ? List.<String>of() : view.getNotes());
-        for (var review : result.getSiblingAssessmentReviews())
-            if (review.stillApplies(result.getReasons(), result.getNodeAssessments()))
-                notes.add(review.message(result.getAnalysisLanguage() == AnalysisLanguage.GERMAN));
+        for (var review : result.activeSiblingAssessmentReviews())
+            notes.add(review.message(result.getAnalysisLanguage() == AnalysisLanguage.GERMAN));
         if (truncated || !pending.isEmpty() || !ambiguous.isEmpty()) notes.add("CATALOGUE_PROJECTION_LIMIT: only unambiguous retained catalogue nodes are shown.");
 
         var relationships = new ArrayList<>(view.getIncludedRelationships() == null

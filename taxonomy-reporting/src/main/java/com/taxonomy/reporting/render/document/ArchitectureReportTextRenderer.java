@@ -363,7 +363,7 @@ public final class ArchitectureReportTextRenderer {
         }
 
         RequirementEvidenceSection.appendHtml(html, report.getNodeAssessments(),
-                report.getScores() == null ? java.util.Set.of() : report.getScores().keySet(), labels);
+                report.getScores() == null ? java.util.Set.of() : report.getScores().keySet(), report.getSiblingAssessmentReviews(), labels);
         html.append("\n</body>\n</html>\n");
 
         return html.toString();

@@ -39,7 +39,8 @@ public final class ArchitectureReportDocxRenderer {
             writer.contents(navigation);
             new ArchitectureWordSectionRenderer().write(document, report);
             RequirementEvidenceSection.writeWord(writer, report.nodeAssessments(),
-                    report.elements().stream().map(ArchitectureReportDocument.ElementRow::id).toList(), labels);
+                    report.elements().stream().map(ArchitectureReportDocument.ElementRow::id).toList(),
+                    report.siblingAssessmentReviews(), labels);
             writer.completeContents();
             document.write(output);
             return output.toByteArray();
@@ -145,7 +146,7 @@ public final class ArchitectureReportDocxRenderer {
                 ArchitectureWordSectionRenderer.writeResponsibilities(w, labels, graph);
             }
             RequirementEvidenceSection.writeWord(w, report.getNodeAssessments(),
-                    report.getScores() == null ? Set.of() : report.getScores().keySet(), labels);
+                    report.getScores() == null ? Set.of() : report.getScores().keySet(), report.getSiblingAssessmentReviews(), labels);
             if (nodeReasons != null && !nodeReasons.isEmpty()) {
                 w.heading(labels.recordedNodeReasons(), 1, null);
                 nodeReasons.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {

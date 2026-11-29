@@ -334,6 +334,11 @@ public class AnalysisResult {
         siblingAssessmentReviews = reviews == null ? List.of() : reviews.stream().distinct().toList();
     }
 
+    /** Recorded groups whose original lack of differentiation still applies to the retained evidence. */
+    public List<SiblingAssessmentReview> activeSiblingAssessmentReviews() {
+        return siblingAssessmentReviews.stream().filter(review -> review.stillApplies(reasons, nodeAssessments)).toList();
+    }
+
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
     public Map<String, List<RequirementNodeAssessment>> getNodeAssessments() { return nodeAssessments; }
 

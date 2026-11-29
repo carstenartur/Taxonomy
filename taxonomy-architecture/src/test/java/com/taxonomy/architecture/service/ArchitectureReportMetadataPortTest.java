@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import static com.taxonomy.dto.RequirementNodeAssessment.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -31,6 +32,25 @@ class ArchitectureReportMetadataPortTest {
         assertThat(view.getAnalysisCoverage()).isNull();
         result.setArchitectureView(null);
         assertThat(service.generateRetainedReport(result, "Original").getAnalysisCoverage()).isEqualTo(coverage);
+    }
+
+    @Test
+    void retainedReportUsesOnlyRecordedSiblingGroupsThatStillMatchTheEvidence() {
+        var service = new ArchitectureReportService(null, null, null, null, null, null, null);
+        var result = new AnalysisResult(Map.of("A", 70, "B", 70), List.of());
+        var review = new SiblingAssessmentReview("IP", List.of("A", "B"));
+        var claims = List.of(new RequirementNodeAssessment("Original", List.of(SubjectKind.INFORMATION),
+                List.of(RequirementKind.FUNCTIONAL), ContributionType.SUPPORTS, EvidenceStatus.SUPPORTED,
+                EvidenceBasis.EXPLICIT, Necessity.REQUIRED, Scope.DELIVERY, "", "Saved claim", ""));
+        result.setReasons(Map.of("A", "Same reason", "B", "Same reason"));
+        result.setNodeAssessments(Map.of("A", claims, "B", claims));
+        assertThat(service.generateRetainedReport(result, "Original").getSiblingAssessmentReviews()).isEmpty();
+        result.setSiblingAssessmentReviews(List.of(review));
+        var report = service.generateRetainedReport(result, "Original");
+        assertThat(report.getArchitectureView()).isNull();
+        assertThat(report.getSiblingAssessmentReviews()).containsExactly(review);
+        result.setReasons(Map.of("A", "Updated reason", "B", "Same reason"));
+        assertThat(service.generateRetainedReport(result, "Original").getSiblingAssessmentReviews()).isEmpty();
     }
 
     @Test

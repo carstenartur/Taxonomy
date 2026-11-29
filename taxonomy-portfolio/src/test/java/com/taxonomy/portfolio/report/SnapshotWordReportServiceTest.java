@@ -8,6 +8,9 @@ import static org.mockito.Mockito.*;
 
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
 import com.taxonomy.diagram.*;
+import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.SiblingAssessmentReview;
+import static com.taxonomy.dto.RequirementNodeAssessment.*;
 import com.taxonomy.export.LayeredDiagramLayoutService;
 import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
 import com.taxonomy.portfolio.workbench.*;
@@ -144,6 +147,24 @@ class SnapshotWordReportServiceTest {
                 .containsExactly("A", "B");
         assertThat(first.architecture().relations()).extracting(e -> e.id()).containsExactly("R1");
         assertThat(first.architecture().evidence().graphSha256()).matches("[a-f0-9]{64}");
+    }
+
+    @Test
+    void frozenDocumentRetainsSiblingReviewForAssessedElementsOutsideTheGraph() {
+        var decisions = mock(DecisionRationaleSnapshotReportService.class);
+        var workbench = mock(ArchitectureWorkbenchService.class);
+        var review = new SiblingAssessmentReview("IP", List.of("IP-1", "IP-2"));
+        var claims = List.of(new RequirementNodeAssessment("Saved requirement", List.of(SubjectKind.INFORMATION),
+                List.of(RequirementKind.FUNCTIONAL), ContributionType.SUPPORTS, EvidenceStatus.SUPPORTED,
+                EvidenceBasis.EXPLICIT, Necessity.REQUIRED, Scope.DELIVERY, "", "Saved claim", ""));
+        var captured = decision().withNodeAssessments(Map.of("IP-1", claims, "IP-2", claims))
+                .withSiblingAssessmentReviews(List.of(review));
+        when(decisions.generate(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH)).thenReturn(captured);
+        when(workbench.load(41L, "snapshot-1", "auditor", CONTEXT)).thenReturn(projection("Saved", "commit-a"));
+        var source = new SnapshotWordReportService(decisions, workbench)
+                .load(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH);
+        assertThat(source.architecture().elements()).extracting(e -> e.id()).containsExactly("A", "B");
+        assertThat(source.architecture().siblingAssessmentReviews()).containsExactly(review);
     }
 
     @Test

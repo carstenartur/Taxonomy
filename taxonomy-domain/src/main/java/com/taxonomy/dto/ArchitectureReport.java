@@ -52,6 +52,13 @@ public class ArchitectureReport {
         nodeAssessments = RequirementNodeAssessment.immutableMap(values);
     }
 
+    private List<SiblingAssessmentReview> siblingAssessmentReviews = List.of();
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    public List<SiblingAssessmentReview> getSiblingAssessmentReviews() { return siblingAssessmentReviews; }
+    public void setSiblingAssessmentReviews(List<SiblingAssessmentReview> reviews) {
+        siblingAssessmentReviews = reviews == null ? List.of() : reviews.stream().distinct().toList();
+    }
+
     private AnalysisCoverage analysisCoverage;
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public AnalysisCoverage getAnalysisCoverage() {

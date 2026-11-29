@@ -184,7 +184,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         }
         boolean architecture = options.includes(DecisionReportOptions.Section.ARCHITECTURE) && report.architecture() != null;
         com.taxonomy.reporting.render.document.RequirementEvidenceSection.writeWord(writer, report.nodeAssessments(),
-                report.scope().selectedNodeCodes(), labels);
+                report.scope().selectedNodeCodes(), report.siblingAssessmentReviews(), labels);
         if (options.includes(DecisionReportOptions.Section.TREE)) {
             if (options.showResponsibilities() && report.scope().decisionTree().responsibilitiesByCode().isEmpty())
                 writer.paragraph(labels.noResponsibilities());
