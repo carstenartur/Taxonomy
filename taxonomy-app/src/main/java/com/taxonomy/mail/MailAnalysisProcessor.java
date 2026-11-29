@@ -153,11 +153,21 @@ final class MailAnalysisProcessor {
         } catch (DataAccessException | CannotCreateTransactionException unavailable) {
             throw new SourceUnavailable();
         }
-        if (result.getScores() == null || result.getScores().isEmpty() || "ERROR".equals(result.getStatus())) {
+        if ("ERROR".equals(result.getStatus())) {
             throw new Rejected("Die Analyse hat keine exportierbaren Bewertungen geliefert.");
         }
-
         var questions = SnapshotClarifications.recordedQuestions(result, operationId, json);
+        var view = result.getArchitectureView();
+        boolean missingArchitecture = architecture && (view == null || view.getIncludedElements() == null
+                || view.getIncludedElements().isEmpty());
+        if (missingArchitecture || result.getScores() == null || result.getScores().isEmpty()) {
+            String explanation = missingArchitecture ? "Die Analyse hat keine exportierbare Architektur geliefert."
+                    : "Die Analyse hat keine exportierbaren Bewertungen geliefert.";
+            if (questions.isEmpty()) throw new Rejected(explanation);
+            var message = new StringBuilder("Die Analyse liefert einen Teilstand. ").append(explanation)
+                    .append(" Diese Nachricht enthält keine Exportdateien.");
+            return new MailAnalysisQueue.Outcome(withQuestions(message, questions), List.of(), true, true);
+        }
         var coverage = result.getAnalysisCoverage();
         var search = result.getRelationSearchReport();
         if (search == null && result.getArchitectureView() != null) search = result.getArchitectureView().getRelationSearchReport();
@@ -177,6 +187,10 @@ final class MailAnalysisProcessor {
             summary.append("\nOffene oder blockierte Katalogbewertungen: ").append(coverage.failedOrBlockedNodes()).append('.');
         }
         if (openRelations) summary.append("\nDie Suche nach Beziehungen ist unvollständig.");
+        return new MailAnalysisQueue.Outcome(withQuestions(summary, questions), List.copyOf(attachments), true, partial);
+    }
+
+    private static String withQuestions(StringBuilder summary, List<String> questions) {
         if (!questions.isEmpty()) {
             int shown = Math.min(8, questions.size());
             summary.append("\n\nFachliche Rückfragen (").append(shown).append(" von ").append(questions.size()).append("):");
@@ -184,7 +198,7 @@ final class MailAnalysisProcessor {
             summary.append("\n\nFür eine erneute Analyse senden Sie eine neue E-Mail mit dem ursprünglichen Auftrag im Betreff "
                     + "und dem vollständigen, um Ihre Antworten ergänzten Anforderungstext. Sie erhalten einen neuen Statuslink.");
         }
-        return new MailAnalysisQueue.Outcome(summary.toString(), List.copyOf(attachments), true, partial);
+        return summary.toString();
     }
 
     private SystemRepository primaryRepository(String actor) {
@@ -219,9 +233,6 @@ final class MailAnalysisProcessor {
 
     private List<MailAnalysisAttachment> architectureFiles(MailAnalysisCommand command, AnalysisResult result, String requirementText) {
         RequirementArchitectureView view = result.getArchitectureView();
-        if (view == null || view.getIncludedElements() == null || view.getIncludedElements().isEmpty()) {
-            throw new Rejected("Die Analyse hat keine exportierbare Architektur geliefert.");
-        }
         boolean exportDrawing = command.exports().stream()
                 .anyMatch(format -> format.architectureRoute() != MailAnalysisCommand.ArchitectureRoute.REPORT);
         var diagram = exportDrawing ? diagrams.buildCurrentDiagram(view, language.value()) : null;

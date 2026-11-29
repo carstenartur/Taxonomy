@@ -228,6 +228,31 @@ class MailAnalysisProcessorTest {
         verifyNoInteractions(diagrams);
     }
 
+    @Test
+    void sendsRecordedQuestionsWithoutAttachmentsWhenThereIsNothingToExport() {
+        var result = new AnalysisResult(Map.of(), List.of());
+        result.setStatus("PARTIAL");
+        result.setAnalysisCoverage(new AnalysisCoverage(Map.of("BP-1000",
+                new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN, null, null,
+                        AnalysisCoverage.Descendants.UNASSESSED, "CLARIFICATION:Wer gibt die Warnung frei?")), 0, 1, 1));
+        var command = new MailAnalysisCommand(MailAnalysisCommand.Mode.ARCHITECTURE,
+                List.of(), List.of(MailAnalysisCommand.Format.PDF));
+        admitAndReturn(result);
+
+        var response = processor.process(JOB_ID, command, "Anforderung", () -> true);
+
+        assertThat(response.deliveredState()).isEqualTo(MailAnalysisQueue.State.PARTIAL);
+        assertThat(response.attachments()).isEmpty();
+        assertThat(response.summary()).contains("keine Exportdateien", "Wer gibt die Warnung frei?", "neue E-Mail")
+                .doesNotContain("sind angehängt");
+        result.setAnalysisCoverage(new AnalysisCoverage(Map.of("BP-1000",
+                new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN, null, null,
+                        AnalysisCoverage.Descendants.UNASSESSED, "FAILED:timeout")), 0, 1, 1));
+        assertThatThrownBy(() -> processor.process(JOB_ID, command, "Anforderung", () -> true))
+                .isInstanceOf(MailAnalysisProcessor.Rejected.class);
+        verifyNoInteractions(diagrams, reports);
+    }
+
     private static AnalysisResult result(String status) {
         var result = new AnalysisResult(Map.of("BP-1000", 84), List.of());
         result.setStatus(status);
