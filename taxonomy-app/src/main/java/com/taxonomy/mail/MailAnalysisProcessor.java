@@ -17,6 +17,7 @@ import com.taxonomy.architecture.decision.DecisionRationaleReportService;
 import com.taxonomy.architecture.decision.DecisionRationaleScoreSemanticsAdapter;
 import com.taxonomy.architecture.service.ArchitectureReportService;
 import com.taxonomy.catalog.service.TaxonomyService;
+import com.taxonomy.dto.AnalysisClarification;
 import com.taxonomy.dto.AnalysisLanguage;
 import com.taxonomy.dto.AnalysisMode;
 import com.taxonomy.dto.AnalysisModelBinding;
@@ -30,8 +31,6 @@ import com.taxonomy.export.service.ExportFacade;
 import com.taxonomy.export.spi.ExportContext;
 import com.taxonomy.extension.api.report.ReportRenderContext;
 import com.taxonomy.identity.StableIdentityHash;
-import com.taxonomy.portfolio.reformulation.SnapshotClarifications;
-import com.taxonomy.portfolio.service.PortfolioJsonCodec;
 import com.taxonomy.reporting.api.decision.DecisionReportOptions;
 import com.taxonomy.shared.features.ConditionalOnFeature;
 import com.taxonomy.workspace.model.SystemRepository;
@@ -63,7 +62,6 @@ final class MailAnalysisProcessor {
     static final class SourceUnavailable extends RuntimeException { }
 
     private final MailAnalysisCommandClassifier classifier;
-    private final PortfolioJsonCodec json;
     private final TaxonomyService taxonomies;
     private final SystemRepositoryService repositories;
     private final RepositoryMembershipService membership;
@@ -86,11 +84,10 @@ final class MailAnalysisProcessor {
             SelectedArchitectureAdmissionModel admission, AnalysisRuntimeSettings settings,
             AnalyzeRequirementUseCase analysis, ExportFacade diagrams, MailAnalysisRenderers renderers,
             LayeredDiagramLayoutService layout, ArchitecturePdfRenderer pdf,
-            ArchitectureReportService architectureReport, DecisionRationaleReportService reports, PortfolioJsonCodec json,
+            ArchitectureReportService architectureReport, DecisionRationaleReportService reports,
             @Value("${taxonomy.mail.queue.language:de}") String language,
             @Value("${taxonomy.mail.queue.max-result-bytes:15000000}") int maxResultBytes) {
         this.classifier = classifier;
-        this.json = json;
         this.taxonomies = taxonomies;
         this.repositories = repositories;
         this.membership = membership;
@@ -156,7 +153,7 @@ final class MailAnalysisProcessor {
         if ("ERROR".equals(result.getStatus())) {
             throw new Rejected("Die Analyse hat keine exportierbaren Bewertungen geliefert.");
         }
-        var questions = SnapshotClarifications.recordedQuestions(result, operationId, json);
+        var questions = AnalysisClarification.from(result).stream().map(AnalysisClarification::wording).distinct().toList();
         var view = result.getArchitectureView();
         boolean missingArchitecture = architecture && (view == null || view.getIncludedElements() == null
                 || view.getIncludedElements().isEmpty());
