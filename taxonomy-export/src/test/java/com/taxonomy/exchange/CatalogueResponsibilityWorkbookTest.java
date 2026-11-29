@@ -13,6 +13,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -25,6 +26,8 @@ class CatalogueResponsibilityWorkbookTest {
         byte[] bytes = CatalogueResponsibilityWorkbook.write(List.of(
                 new Assignment("BP-1000", "=Quality & Audit"), new Assignment("IP-1000", "Århus")));
         try (var book = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
+            assertEquals("Responsibilities", book.getSheetName(0));
+            assertEquals("Export notes", book.getSheetName(1));
             assertEquals(CellType.STRING, book.getSheetAt(0).getRow(1).getCell(1).getCellType());
             var styles = book.getStylesSource().getCTStylesheet();
             var normal = styles.getCellStyles().getCellStyleArray(0);
@@ -38,6 +41,25 @@ class CatalogueResponsibilityWorkbookTest {
         assertEquals(List.of("Taxonomy ID", "Organization"), sheet.sample().rows().getFirst().cells());
         assertEquals(List.of(new SelectedRow(2, "BP-1000", "=Quality & Audit"),
                 new SelectedRow(3, "IP-1000", "Århus")), sheet.select(0, 1, true));
+    }
+
+    @Test
+    void emptyGermanExportKeepsTwoImportColumnsAndDescribesTheSelectedGitCheckpoint() throws IOException {
+        var stand = new CatalogueResponsibilityWorkbook.ExportStand("planung", null, "ab".repeat(20));
+        byte[] bytes = CatalogueResponsibilityWorkbook.write(List.of(), Locale.GERMANY, stand);
+        var sheet = CatalogueResponsibilityWorkbook.read(new ByteArrayInputStream(bytes));
+        assertEquals("Zuständigkeiten", sheet.sample().sheetName());
+        assertEquals(2, sheet.sample().columnCount());
+        assertEquals(List.of("Taxonomie-ID", "Organisationselement"), sheet.sample().rows().getFirst().cells());
+        assertTrue(sheet.select(0, 1, true).isEmpty());
+        try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
+            var info = workbook.getSheet("Exporthinweise");
+            assertEquals("Git-Stand", info.getRow(2).getCell(0).getStringCellValue());
+            assertEquals(stand.gitCheckpoint(), info.getRow(2).getCell(1).getStringCellValue());
+            assertEquals("0", info.getRow(3).getCell(1).getStringCellValue());
+            assertTrue(info.getRow(5).getCell(1).getStringCellValue().contains("erben"));
+            assertTrue(info.getRow(7).getCell(1).getStringCellValue().contains("erhalten"));
+        }
     }
 
     @Test

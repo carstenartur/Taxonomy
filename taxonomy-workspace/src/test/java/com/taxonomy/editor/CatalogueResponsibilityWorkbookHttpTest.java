@@ -25,6 +25,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -107,6 +108,16 @@ class CatalogueResponsibilityWorkbookHttpTest {
             var reexported = export(mvc);
             assertThat(assignments(reexported)).containsExactlyInAnyOrderEntriesOf(
                     Map.of("BP-1000", "Fachbereich", "IP-1000", "Informationsdienst"));
+            var german = mvc.perform(get(DIRECTORY + ".xlsx" + SCOPE).locale(Locale.GERMANY).param("revision", "0"))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+            assertThat(assignments(german)).isEqualTo(assignments(initial));
+            try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(german))) {
+                assertThat(workbook.getSheetName(0)).isEqualTo("Zuständigkeiten");
+                var notes = workbook.getSheet("Exporthinweise");
+                assertThat(notes.getRow(1).getCell(1).getStringCellValue()).isEqualTo("draft");
+                assertThat(notes.getRow(2).getCell(0).getStringCellValue()).isEqualTo("Arbeitsrevision");
+                assertThat(notes.getRow(2).getCell(1).getStringCellValue()).isEqualTo("0");
+            }
             var current = JSON.valueToTree(document.context());
             mvc.perform(upload("preview", current, reexported).param("idColumn", "0")
                             .param("organizationColumn", "1").param("header", "true"))
