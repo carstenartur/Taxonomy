@@ -13,6 +13,8 @@ import com.taxonomy.catalog.relations.CataloguePairRecord;
 import com.taxonomy.catalog.relations.CataloguePreparationRecord;
 import com.taxonomy.catalog.relations.CatalogueRelationCandidates;
 import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore;
+import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore.Decision;
+import com.taxonomy.dto.PreparedRelationGraph.Evidence;
 import com.taxonomy.catalog.snapshot.CatalogueSnapshotService;
 import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
 import org.hibernate.SessionFactory;
@@ -29,6 +31,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
@@ -44,6 +47,7 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standal
 /** Uses a local Chat Completions HTTP server and a durable HSQL store; model output is a fixture. */
 class CatalogueRelationPreparationHttpTest {
     private static final String ROUTE = "/api/admin/catalogue-relations/preparations";
+    private static final String LEGACY_EVIDENCE_POLICY = "b951e8e1a2503409b52cb75e34710ec5ba3b3c040e14a32b5bc9d0fe407954e7";
     private static final String START = """
             {"sourceRoots":["UA"],"perSource":1,"provider":"CUSTOM_OPENAI"}
             """;
@@ -118,7 +122,9 @@ class CatalogueRelationPreparationHttpTest {
             var wire = requests.getFirst();
             assertThat(wire.path("model").stringValue()).isEqualTo("audit-fixture");
             assertThat(wire.path("max_tokens").intValue()).isEqualTo(768);
-            assertThat(wire.path("response_format").path("json_schema").path("strict").booleanValue()).isTrue();
+            var schema = wire.path("response_format").path("json_schema");
+            assertThat(schema.path("strict").booleanValue()).isTrue();
+            assertThat(schema.path("name").stringValue()).isEqualTo("prepared_catalogue_relations_v2");
             assertThat(wire.path("messages").path(0).path("content").stringValue())
                     .contains("queries the audit log", "stellt Audit-Protokolle bereit")
                     .doesNotContain("tenant-secret", "branch-secret", "commit-secret");
@@ -128,6 +134,16 @@ class CatalogueRelationPreparationHttpTest {
                         assertThat(hypothesis.conditions()).containsExactly("Only when audit logging is enabled");
                         assertThat(hypothesis.evidence()).hasSize(2);
                     });
+
+            var changed = CatalogueRelationProtocolTest.snapshots(UUID.randomUUID().toString(),
+                    "queries the audit log in verification mode");
+            roots.set(changed);
+            seedLegacyUnsupportedDecision(factory, store, changed, reused.path("modelFingerprint").stringValue());
+            var currentPolicy = start(restarted);
+            assertThat(currentPolicy.path("policyFingerprint").stringValue()).isNotEqualTo(LEGACY_EVIDENCE_POLICY);
+            assertThat(currentPolicy.path("status").stringValue()).isEqualTo("READY");
+            assertThat(currentPolicy.path("reusedPairs").intValue()).isZero();
+            assertThat(requests).hasSize(2);
 
             ReflectionTestUtils.setField(config, "customLlmContextWindowTokens", 4097);
             var exceedsBudget = start(restarted);
@@ -141,6 +157,23 @@ class CatalogueRelationPreparationHttpTest {
         } finally {
             server.stop(0);
         }
+    }
+
+    private void seedLegacyUnsupportedDecision(SessionFactory factory, CatalogueRelationPreparationStore store,
+                                               List<RootCatalogueSnapshot> captured, String modelFingerprint) {
+        var legacy = store.create(captured, Set.of("UA"), 1, "CUSTOM_OPENAI", modelFingerprint, LEGACY_EVIDENCE_POLICY);
+        var batch = store.claim(legacy.id(), captured, 1).orElseThrow();
+        var grounded = new Decision("UA-1", "CR-1", "UNSUPPORTED", null, List.of(
+                new Evidence("UA-1", "descriptionEn", "queries the audit log"),
+                new Evidence("CR-1", "descriptionDe", "stellt Audit-Protokolle bereit")), List.of(), "Legacy decision");
+        assertThat(store.checkpoint(legacy.id(), batch.token(), captured, List.of(grounded)).status()).isEqualTo("COMPLETE");
+        // Version 1 allowed a completed UNSUPPORTED decision with evidence from just one endpoint.
+        var weakDecision = new Decision("UA-1", "CR-1", grounded.outcome(), null,
+                grounded.evidence().subList(0, 1), List.of(), grounded.rationale());
+        factory.inTransaction(session -> assertThat(session.createNativeMutationQuery("""
+                update catalogue_rel_pair set decision_payload=:legacy where preparation_id=:id
+                """).setParameter("legacy", json.writeValueAsBytes(weakDecision)).setParameter("id", legacy.id())
+                .executeUpdate()).isOne());
     }
 
     private JsonNode start(MockMvc mvc) throws Exception {

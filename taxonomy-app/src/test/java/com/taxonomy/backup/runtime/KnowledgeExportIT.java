@@ -4,6 +4,9 @@ import com.taxonomy.backup.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.taxonomy.catalog.backup.KnowledgeBackupContributor;
+import com.taxonomy.catalog.backup.KnowledgeBackupContributor.ProposalRecord;
+import com.taxonomy.dto.PreparedRelationGraph.Evidence;
+import com.taxonomy.dto.PreparedRelationGraph.Hypothesis;
 import com.taxonomy.exchange.backup.PortableRows;
 import com.taxonomy.catalog.model.*;
 import com.taxonomy.relations.model.*;
@@ -74,6 +77,42 @@ class KnowledgeExportIT {
                     .doesNotContain("DELETED-SECRET", "FOREIGN-SECRET", "UNATTRIBUTED-OLD-TEXT", "Unrelated imported C");
             var history = new Contents(); contributor.write(snapshot(BackupProfile.REPOSITORY_HISTORY, SCOPE), history);
             assertThat(history.text()).contains("DELETED-SECRET", "CURRENT-EVIDENCE").doesNotContain("FOREIGN-SECRET", "UNATTRIBUTED-OLD-TEXT");
+        }
+    }
+
+    @Test void exportsTheEntirePreparedProposalAndReadsLegacyProposalRecords() throws Exception {
+        try (var f = new Fixture()) {
+            var json = PortableRows.json();
+            var hypothesis = new Hypothesis("f".repeat(64), "A", "b3239b50-1037-4d3e-8ebc-6a00393fbcd7",
+                    "B", "1addd9ed-655f-4737-b4e0-465be34b432d", "DEPENDS_ON",
+                    List.of(new Evidence("A", "descriptionDe", "Einträge übermitteln\n".repeat(70)),
+                            new Evidence("B", "descriptionEn", "Responds to audit queries. ".repeat(50))),
+                    List.of("Only when the audit programme is enabled"), "A depends on B for audits.",
+                    "67eda0f9-bb0c-4b89-b4a5-788fee63aef4", "9a26aad2-32ba-4f23-b454-005ada18c504",
+                    "a".repeat(64), "b".repeat(64));
+            String payload = json.writeValueAsString(hypothesis);
+            assertThat(payload.length()).isGreaterThan(2000);
+            var prepared = f.proposal(RelationType.DEPENDS_ON);
+            prepared.setProvenance("prepared-catalogue");
+            prepared.setPreparedHypothesisJson(payload);
+            f.persist(prepared);
+            f.persist(f.proposal(RelationType.USES));
+            var output = new Contents();
+            f.contributor(Set.of()).write(snapshot(BackupProfile.CURRENT_STATE, SCOPE), output);
+
+            var proposals = records(output, "proposal");
+            assertThat(proposals).hasSize(2);
+            var exported = proposals.stream().filter(p -> p.path("relationType").asText().equals("DEPENDS_ON"))
+                    .findFirst().orElseThrow();
+            assertThat(exported.path("preparedHypothesisJson").asText()).isEqualTo(payload);
+            var decoded = json.readValue(exported.toString(), ProposalRecord.class);
+            JsonNode reencoded = json.valueToTree(decoded);
+            assertThat(json.readValue(reencoded.path("preparedHypothesisJson").asText(), Hypothesis.class)).isEqualTo(hypothesis);
+
+            var legacy = proposals.stream().filter(p -> p.path("relationType").asText().equals("USES"))
+                    .findFirst().orElseThrow();
+            assertThat(legacy.has("preparedHypothesisJson")).isFalse();
+            assertThat(json.readValue(legacy.toString(), ProposalRecord.class).relationType()).isEqualTo(RelationType.USES);
         }
     }
 
@@ -225,6 +264,15 @@ class KnowledgeExportIT {
             try (var em = rows.factory.createEntityManager()) {
                 var tx = em.getTransaction(); tx.begin(); em.persist(entity); tx.commit(); return entity;
             }
+        }
+        RelationProposal proposal(RelationType type) {
+            var proposal = new RelationProposal();
+            proposal.setRepositoryId("repo-a");
+            proposal.setWorkspaceId("private-a");
+            proposal.setSourceNode(a);
+            proposal.setTargetNode(b);
+            proposal.setRelationType(type);
+            return proposal;
         }
         RelationHypothesis hypothesis(String repository, String workspace, String session) {
             return hypothesis(repository, workspace, "draft", session);

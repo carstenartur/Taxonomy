@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
 @Component
 class CatalogueRelationProtocol {
     static final int OUTPUT_TOKENS_PER_PAIR = 768;
-    private static final String VERSION = "prepared_catalogue_relations_v1";
+    private static final String VERSION = "prepared_catalogue_relations_v2";
     private static final List<String> OUTCOMES = List.of("SUPPORTED", "UNSUPPORTED", "INSUFFICIENT_EVIDENCE", "SOURCE_CONFLICT");
     private static final List<String> FIELDS = List.of("nameEn", "nameDe", "descriptionEn", "descriptionDe");
     private static final String INSTRUCTIONS = """
@@ -43,7 +43,9 @@ class CatalogueRelationProtocol {
             Supply brief rationale. Record each qualification or prerequisite in conditions. Use an empty array when none is supported.
             Each item of evidence names an endpoint code and its field (nameEn, nameDe, descriptionEn, or descriptionDe).
             Copy its quote as an exact contiguous excerpt, preserving the source language, punctuation and whitespace.
-            Use short, substantive excerpts. SUPPORTED requires evidence for both endpoints. Negative findings may include literal evidence.
+            Use short, substantive excerpts. SUPPORTED and UNSUPPORTED both require exact evidence from each endpoint.
+            SOURCE_CONFLICT requires at least two distinct exact excerpts showing the conflict. They can cite different fields of one endpoint.
+            When the source cannot meet those evidence requirements, use INSUFFICIENT_EVIDENCE. It may have an empty evidence array.
             Output no confidence score, additional fields, other pairs, or prose outside the JSON object.
             Offered catalogue pairs follow.
             """;

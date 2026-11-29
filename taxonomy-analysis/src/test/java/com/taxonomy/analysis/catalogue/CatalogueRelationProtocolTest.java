@@ -52,15 +52,45 @@ class CatalogueRelationProtocolTest {
         assertThat(decision.conditions()).containsExactly("Only when audit logging is enabled");
     }
 
+    @Test
+    void preservesBilingualEvidenceOfOppositionFromBothEndpoints() {
+        var response = VALID.replace("\"SUPPORTED\"", "\"UNSUPPORTED\"").replace("\"USES\"", "null");
+        var decision = protocol.parse(response, snapshots, batch).getFirst();
+        assertThat(decision.outcome()).isEqualTo("UNSUPPORTED");
+        assertThat(decision.evidence()).hasSize(2);
+    }
+
+    @Test
+    void preservesDistinctConflictEvidenceFromTwoFieldsOfOneEndpoint() {
+        var response = negative("SOURCE_CONFLICT", """
+                {"code":"UA-1","field":"descriptionEn","quote":"queries the audit log"},
+                {"code":"UA-1","field":"descriptionDe","quote":"fragt das Audit-Protokoll ab"}
+                """);
+        assertThat(protocol.parse(response, snapshots, batch).getFirst().evidence()).containsExactly(
+                new Evidence("UA-1", "descriptionEn", "queries the audit log"),
+                new Evidence("UA-1", "descriptionDe", "fragt das Audit-Protokoll ab"));
+    }
+
+    @Test
+    void permitsInsufficiencyWithoutInventingEvidence() {
+        var decision = protocol.parse(negative("INSUFFICIENT_EVIDENCE", ""), snapshots, batch).getFirst();
+        assertThat(decision.outcome()).isEqualTo("INSUFFICIENT_EVIDENCE");
+        assertThat(decision.evidence()).isEmpty();
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"UNSUPPORTED", "INSUFFICIENT_EVIDENCE", "SOURCE_CONFLICT"})
-    void preservesDifferentNegativeFindings(String outcome) {
-        var response = """
+    @ValueSource(strings = {"UNSUPPORTED", "SOURCE_CONFLICT"})
+    void rejectsNegativeClaimsWithOnlyOneExcerpt(String outcome) {
+        var evidence = "{\"code\":\"UA-1\",\"field\":\"descriptionEn\",\"quote\":\"queries the audit log\"}";
+        assertThatThrownBy(() -> protocol.parse(negative(outcome, evidence), snapshots, batch))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static String negative(String outcome, String evidence) {
+        return """
                 {"decisions":[{"sourceCode":"UA-1","targetCode":"CR-1","outcome":"%s","relationType":null,
-                "evidence":[{"code":"UA-1","field":"descriptionEn","quote":"queries the audit log"}],
-                "conditions":[],"rationale":"The retained texts leave the link unresolved."}]}
-                """.formatted(outcome);
-        assertThat(protocol.parse(response, snapshots, batch).getFirst().outcome()).isEqualTo(outcome);
+                "evidence":[%s],"conditions":[],"rationale":"The retained texts leave the link unresolved."}]}
+                """.formatted(outcome, evidence);
     }
 
     @ParameterizedTest
@@ -91,12 +121,16 @@ class CatalogueRelationProtocolTest {
     }
 
     static List<RootCatalogueSnapshot> snapshots(String revision) {
+        return snapshots(revision, "queries the audit log");
+    }
+
+    static List<RootCatalogueSnapshot> snapshots(String revision, String sourceDescription) {
         var definition = new CatalogueDefinition.Spec("fixture-v1", false, List.of(
                 new CatalogueDefinition.Root("Applications", "UA", "UserApplication"),
                 new CatalogueDefinition.Root("Services", "CR", "CoreService")),
                 List.of(new CatalogueDefinition.Direction("UA", "USES", "CR")));
         return List.of(snapshot(definition, revision, "UA", "Client family", "Client-Familie", SOURCE_UUID,
-                        "Audit browser", "Audit-Browser", "queries the audit log", "fragt das Audit-Protokoll ab"),
+                        "Audit browser", "Audit-Browser", sourceDescription, "fragt das Audit-Protokoll ab"),
                 snapshot(definition, revision, "CR", "Service family", "Dienstfamilie", TARGET_UUID,
                         "Audit service", "Audit-Dienst", "supplies audit logs", "stellt Audit-Protokolle bereit"));
     }

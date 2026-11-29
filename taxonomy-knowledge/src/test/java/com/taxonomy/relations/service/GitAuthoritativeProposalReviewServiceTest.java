@@ -1,5 +1,9 @@
 package com.taxonomy.relations.service;
 
+import com.taxonomy.backup.SourceRecordId;
+import com.taxonomy.catalog.backup.KnowledgeBackupContributor.ProposalRecord;
+import com.taxonomy.catalog.model.TaxonomyNode;
+import com.taxonomy.exchange.backup.PortableRows;
 import com.taxonomy.dsl.command.ArchitectureRelationDslTransformer.ChangeKind;
 import com.taxonomy.dsl.command.ArchitectureRelationDslTransformer.RelationDefinition;
 import com.taxonomy.dsl.command.ArchitectureRelationDslTransformer.RelationIdentity;
@@ -7,6 +11,8 @@ import com.taxonomy.model.ProposalStatus;
 import com.taxonomy.model.RelationType;
 import com.taxonomy.relations.command.ArchitectureRelationGitCommandService.CommandMetadata;
 import com.taxonomy.relations.command.ArchitectureRelationGitCommandService.CommandResult;
+import com.taxonomy.relations.model.RelationProposal;
+import com.taxonomy.relations.repository.RelationProposalRepository;
 import com.taxonomy.relations.service.GitAuthoritativeProposalReviewService.PendingPhase;
 import com.taxonomy.relations.service.GitAuthoritativeProposalReviewService.ProposalReviewPendingException;
 import com.taxonomy.relations.service.GitAuthoritativeRelationMutationService.MutationResult;
@@ -23,12 +29,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -102,17 +110,34 @@ class GitAuthoritativeProposalReviewServiceTest {
     }
 
     @Test
-    void explicitAcceptanceRetainsPreparedEvidenceAndConditionsInGitDsl() throws Exception {
-        var json = new tools.jackson.databind.ObjectMapper();
+    void aRecoveredPortableProposalKeepsPreparedEvidenceAndNoConfidenceOnAcceptance() throws Exception {
+        var json = PortableRows.json();
         String evidence = json.writeValueAsString(PreparedCatalogueProposalImportTest.EVIDENCE);
-        var pending = new ProposalSnapshot(17L, "UA-1", "CR-1", RelationType.USES,
-                ProposalStatus.PENDING, 0, "Review", "prepared-catalogue", evidence);
-        when(stateStore.require(17L, context)).thenReturn(pending);
+        var exported = new ProposalRecord(new SourceRecordId("knowledge.proposal", "17"), "repo-a", "workspace-a", "alice",
+                new SourceRecordId("knowledge.node", "1"), new SourceRecordId("knowledge.node", "2"), "UA-1", "CR-1",
+                RelationType.USES, ProposalStatus.PENDING, "0", "Review", "prepared-catalogue", null, null, evidence);
+        var decoded = json.readValue(json.writeValueAsString(exported), ProposalRecord.class);
+        var pending = new RelationProposal();
+        pending.setId(17L);
+        pending.setRepositoryId(decoded.repositoryId());
+        pending.setWorkspaceId(decoded.workspaceId());
+        var source = new TaxonomyNode();
+        source.setCode(decoded.sourceCode());
+        pending.setSourceNode(source);
+        var target = new TaxonomyNode();
+        target.setCode(decoded.targetCode());
+        pending.setTargetNode(target);
+        pending.setRelationType(decoded.relationType());
+        pending.setStatus(decoded.status());
+        pending.setProvenance(decoded.provenance());
+        pending.setPreparedHypothesisJson(decoded.preparedHypothesisJson());
+        var repository = mock(RelationProposalRepository.class);
+        when(repository.findByIdInRepositoryWorkspace("repo-a", 17L, "workspace-a")).thenReturn(Optional.of(pending));
+        when(repository.findByIdInRepositoryWorkspaceForUpdate("repo-a", 17L, "workspace-a")).thenReturn(Optional.of(pending));
         when(mutationService.upsert(eq(context), eq(PREVIOUS), any(), eq(metadata))).thenReturn(mutation(true));
-        when(stateStore.transition(17L, context, ProposalStatus.PENDING, ProposalStatus.ACCEPTED))
-                .thenReturn(ProposalStatus.ACCEPTED);
+        var recoveredReview = new GitAuthoritativeProposalReviewService(new ProposalReviewStateStore(repository), mutationService);
 
-        service.accept(17L, context, PREVIOUS, metadata);
+        assertThat(recoveredReview.accept(17L, context, PREVIOUS, metadata).proposalStatus()).isEqualTo(ProposalStatus.ACCEPTED);
 
         var definition = ArgumentCaptor.forClass(RelationDefinition.class);
         verify(mutationService).upsert(eq(context), eq(PREVIOUS), definition.capture(), eq(metadata));
