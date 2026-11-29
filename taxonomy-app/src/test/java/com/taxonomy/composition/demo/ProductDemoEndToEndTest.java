@@ -294,8 +294,10 @@ class ProductDemoEndToEndTest {
         assertThat(original.json().at("/proposal/revision").asLong()).isEqualTo(first.number());
         assertThat(original.json().at("/revision/questions")).hasSize(5);
         assertThat(original.json().at("/revision/answers")).isEmpty();
-        assertThat(original.word()).contains("DEMO · Neuformulierungsangebot — gespeicherte Revision",
-                scenario.r0Text(), first.questions().getFirst().id() + " — " + first.questions().getFirst().wording());
+        assertThat(original.word()).contains("DEMO · Neuformulierungsangebot — gespeicherte Revision", scenario.r0Text());
+        for (var question : first.questions()) {
+            assertThat(original.word()).containsSequence(question.wording(), "Status: offen", "Fragenkennung: " + question.id());
+        }
 
         var receipt = downloadReports(base + proposal.id() + "/adoptions/" + confirm.commandId(),
                 proposal.id() + "-adoption-" + confirm.commandId());
@@ -306,7 +308,8 @@ class ProductDemoEndToEndTest {
         assertThat(receipt.json().path("reviewedText").asString()).isEqualTo(adoptedText);
         assertThat(receipt.json().at("/revision/answers")).hasSize(scenario.demoDecisions().size());
         assertThat(receipt.word()).contains("DEMO · Neuformulierung — Übernahmebeleg",
-                "Zielversion: " + adopted.targetVersionId(), "Vorschau-SHA-256: " + preview.hash());
+                "Zielversion: " + adopted.targetVersionNumber(), "ID der Zielversion: " + adopted.targetVersionId(),
+                "Vorschau-SHA-256: " + preview.hash());
         assertThat(receipt.word()).anySatisfy(paragraph ->
                 assertThat(paragraph).contains(scenario.demoDecisions().getFirst().rationale()));
 
@@ -316,7 +319,7 @@ class ProductDemoEndToEndTest {
         assertThat(second.json().at("/proposal/id").asString()).isEqualTo(next.id());
         assertThat(second.json().at("/proposal/revision").asLong()).isEqualTo(nextRevision.number());
         assertThat(second.json().at("/revision/questions")).isEmpty();
-        assertThat(second.word()).contains("DEMO · Neuformulierungsangebot — gespeicherte Revision", adoptedText);
+        assertThat(second.word()).contains("DEMO · Neuformulierungsangebot — gespeicherte Revision");
         assertThat(reformulations.runs(run.projectId(), run.requirementId(), proposal.id(), USER, context))
                 .isEqualTo(r0RunsBeforeExport);
         assertThat(reformulations.runs(run.projectId(), run.requirementId(), next.id(), USER, context))
@@ -471,6 +474,10 @@ class ProductDemoEndToEndTest {
         assertThat(downloads.html()).contains("<html lang=\"de\">", "<h1>DEMO", hash, snapshotId, provider);
         assertThat(downloads.word()).contains("Originalanforderung", "Quellversion: " + versionId,
                 "Quell-SHA-256: " + hash, "Analyse-Snapshot: " + snapshotId);
+        int sourceStart = downloads.word().indexOf("Originalanforderung") + 1;
+        int sourceEnd = downloads.word().indexOf("Vollständiger Vorschlagstext");
+        assertThat(downloads.word().subList(sourceStart, sourceEnd))
+                .containsExactlyElementsOf(originalText.lines().filter(line -> !line.isBlank()).toList());
         assertThat(downloads.word()).anySatisfy(paragraph -> assertThat(paragraph).contains(provider));
     }
 
