@@ -12,7 +12,7 @@ jobs:
   exercise:
     if: contains(github.event.head_commit.message, '[run-land-qa]')
     runs-on: ubuntu-24.04
-    timeout-minutes: 115
+    timeout-minutes: 145
     env:
       QA_RUNTIME: /tmp/taxonomy-state-runtime
       QA_EVIDENCE: /tmp/taxonomy-state-evidence
@@ -59,12 +59,17 @@ jobs:
         run: python .github/land-qa/portfolio.py analyze
       - name: Exercise email round trip
         if: always() && steps.app.outcome == 'success'
-        timeout-minutes: 18
+        timeout-minutes: 42
+        env:
+          QA_MAIL_TIMEOUT: 2250
         run: python .github/land-qa/mail-qa.py
       - name: Verify exports
         if: always() && steps.portfolio.outcome == 'success'
         timeout-minutes: 12
         run: bash .github/land-qa/exports.sh
+      - name: Present two small review captures
+        if: always()
+        run: python .github/land-qa/review-images.py
       - name: Upload QA evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

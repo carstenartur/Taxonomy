@@ -135,6 +135,7 @@ def run(page):
         if panel.get_attribute('open') is None: panel.locator('summary').click()
         page.wait_for_timeout(1600)
         screenshot(page,"01-vorlaeufige-einordnung",panel)
+        panel.screenshot(path=str(out/"public-review-preview.png"),timeout=12000)
         observe("typing-preview",visibleText=panel.inner_text()[:1500])
         if panel.get_attribute('open') is not None: panel.locator('summary').click()
     screenshot(page,"02-ausgangsanforderung",page.locator('#businessText'))
@@ -166,6 +167,7 @@ def run(page):
     target=page.locator('#tab-architecture')
     if target.count() and target.is_visible():
         screenshot(page,"06-architektur-desktop",target)
+        target.screenshot(path=str(out/"public-review-architecture.png"),timeout=12000)
         observe("architecture-desktop",visibleText=target.inner_text()[:2300],state=read_state(page))
         page.set_viewport_size({"width":390,"height":844})
         screenshot(page,"07-architektur-mobil",target)
