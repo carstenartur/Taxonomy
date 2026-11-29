@@ -316,7 +316,9 @@ public class PromptTemplateService {
                 - question: one concrete question for UNRESOLVED, "" for every other status (up to 1000 characters).
                 SUPPORTED requires a quoted passage, a determined contribution and evidence basis. An inferred, indirect
                 contribution can be supported. A direct match can be unresolved. Supported OPTIONAL or ALTERNATIVE claims
-                require their condition. CONFLICT requires a quoted passage and an explanation of the conflict.
+                require a source-grounded applicability condition. Do not invent a condition or change the necessity to avoid one.
+                If the applicability of a possible option is unclear, record it as UNRESOLVED with the question that would settle it.
+                CONFLICT requires a quoted passage and an explanation of the conflict.
                 A shared or existing service may support delivery while remaining EXISTING_ENVIRONMENT. Avoid inferring
                 requested delivery from existing infrastructure, conditions, exclusions or implementation choices.
                 Bind necessity and delivery scope to the specific node contribution, not to the quoted obligation alone.
