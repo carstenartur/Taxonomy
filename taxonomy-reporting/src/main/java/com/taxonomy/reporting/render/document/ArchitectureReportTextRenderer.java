@@ -42,8 +42,15 @@ public final class ArchitectureReportTextRenderer {
     }
 
     public String renderMarkdown(ArchitectureReport report, String language, Map<String, String> nodeReasons) {
+        return renderMarkdown(report, language, nodeReasons, List.of());
+    }
+
+    String renderMarkdown(ArchitectureReport report, String language, Map<String, String> nodeReasons,
+            List<String> reviewNotes) {
         var labels = new DecisionReportLabels(language);
         StringBuilder markdown = reportMarkdown(report, nodeReasons, labels);
+        if (!reviewNotes.isEmpty())
+            table(markdown, reviewNotes.stream().map(List::of).toList(), labels.german() ? "Prüfhinweis" : "Review note");
         if (report.getMermaidDiagram() != null && !report.getMermaidDiagram().isBlank()) {
             markdown.append(diagramHeading(report, labels)).append("```mermaid\n").append(report.getMermaidDiagram());
             if (!report.getMermaidDiagram().endsWith("\n")) markdown.append('\n');

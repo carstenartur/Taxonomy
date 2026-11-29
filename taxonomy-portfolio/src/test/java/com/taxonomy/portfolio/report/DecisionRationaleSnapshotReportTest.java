@@ -249,6 +249,7 @@ class DecisionRationaleSnapshotReportTest {
                 com.taxonomy.dto.AnalysisModelBinding.class)).isEqualTo(model);
         assertThat(input.analysisScope()).isEqualTo(analysis.getAnalysisScope());
         assertThat(input.nodeAssessments()).isEqualTo(assessments);
+        assertThat(input.siblingAssessmentReviews()).isEmpty(); // Preserve the historical source fingerprint.
         assertThat(input.analysisReasonLength()).isEqualTo(com.taxonomy.dto.AnalysisReasonLength.DETAILED);
         assertThat(input.analysisCoverage()).isEqualTo(analysis.getAnalysisCoverage());
         assertThat(input.businessText()).isEqualTo("immutable requirement");

@@ -1,6 +1,7 @@
 package com.taxonomy.composition.report;
 
 import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.SiblingAssessmentReview;
 
 import java.util.List;
 import java.util.Map;
@@ -11,6 +12,16 @@ final class ReportAssessmentInput {
 
     static boolean hasClaims(Map<String, List<RequirementNodeAssessment>> assessments) {
         return assessments != null && assessments.values().stream().anyMatch(claims -> claims != null && !claims.isEmpty());
+    }
+
+    static List<SiblingAssessmentReview> activeReviews(List<SiblingAssessmentReview> reviews,
+            Map<String, String> reasons, Map<String, List<RequirementNodeAssessment>> assessments) {
+        if (reviews == null || reasons == null || assessments == null) return List.of();
+        return reviews.stream().filter(java.util.Objects::nonNull)
+                .filter(review -> review.stillApplies(reasons, assessments))
+                .filter(review -> assessments.get(review.nodeCodes().getFirst()).stream()
+                        .anyMatch(claim -> claim.evidenceStatus() == RequirementNodeAssessment.EvidenceStatus.SUPPORTED))
+                .distinct().toList();
     }
 
     static boolean valid(Map<String, List<RequirementNodeAssessment>> assessments, String requirement) {

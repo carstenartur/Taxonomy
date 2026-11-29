@@ -25,20 +25,26 @@ public final class PartialArchitectureProjection {
 
     /** Legacy callers may only seed the graph from scores that are compatible with retained passage evidence. */
     static Map<String, Double> directArchitectureScores(AnalysisResult result) {
-        var scores = result.getScores();
-        var excluded = unsupportedDirectAnchors(result);
+        return directArchitectureScores(result.getScores(), result.getNodeAssessments(), result.activeSiblingAssessmentReviews());
+    }
+
+    /** Also accepts already-derived relevance scores from a live report without interpreting them as raw scores. */
+    public static Map<String, Double> directArchitectureScores(Map<String, Double> scores,
+            Map<String, List<RequirementNodeAssessment>> assessments, List<SiblingAssessmentReview> activeReviews) {
+        var excluded = unsupportedDirectAnchors(assessments, activeReviews);
         if (excluded.isEmpty()) return scores;
         var admitted = new LinkedHashMap<>(scores);
         admitted.keySet().removeAll(excluded);
         return admitted;
     }
 
-    private static Set<String> unsupportedDirectAnchors(AnalysisResult result) {
+    private static Set<String> unsupportedDirectAnchors(Map<String, List<RequirementNodeAssessment>> assessments,
+            List<SiblingAssessmentReview> activeReviews) {
         var excluded = new HashSet<String>();
-        result.getNodeAssessments().forEach((code, claims) -> {
+        assessments.forEach((code, claims) -> {
             if (claims.stream().noneMatch(PartialArchitectureProjection::supportsDirectAnchor)) excluded.add(code);
         });
-        for (var review : result.activeSiblingAssessmentReviews()) excluded.addAll(review.nodeCodes());
+        for (var review : activeReviews) excluded.addAll(review.nodeCodes());
         return excluded;
     }
 
@@ -104,7 +110,7 @@ public final class PartialArchitectureProjection {
             retainedEndpoints.add(relation.getTargetCode());
         });
         // Independent source and relation evidence can retain a node even when its score cannot anchor it.
-        var unsupportedDirect = unsupportedDirectAnchors(result);
+        var unsupportedDirect = unsupportedDirectAnchors(result.getNodeAssessments(), result.activeSiblingAssessmentReviews());
         var elements = new ArrayList<>(view.getIncludedElements() == null ? List.<RequirementElementView>of() : view.getIncludedElements());
         elements.removeIf(element -> !retainedEndpoints.contains(element.getNodeCode())
                 && (navigationContext.contains(element.getNodeCode())
