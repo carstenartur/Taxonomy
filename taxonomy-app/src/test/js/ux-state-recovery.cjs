@@ -1991,13 +1991,16 @@ test('completed scope guidance identifies what is actually available to review',
     const f = guidanceFixture();
     f.state.analysisRecovery = null;
     f.state.lastAnalysisStatus = 'SUCCESS';
+    f.window.TaxonomyI18n.t = (key, ...values) => [key, ...values].join(' ');
     const message = () => {
         f.document.fire('taxonomy:view-rendered');
         return f.document.getElementById('analysisNextStepText').textContent;
     };
-    assert.match(message(), /guide\.completeWithoutArchitecture /);
+    assert.equal(message(), 'analysis.guide.completeWithoutArchitecture analysis.guide.noView');
+    f.state.currentArchView = {title: 'Saved view without recorded counts'};
+    assert.equal(message(), 'analysis.guide.completeWithoutArchitecture analysis.guide.noView');
     f.state.currentArchView = {includedElements: [], includedRelationships: []};
-    assert.match(message(), /guide\.completeWithoutArchitecture /);
+    assert.equal(message(), 'analysis.guide.completeWithoutArchitecture analysis.guide.inventory 0 0');
     f.state.lastAnalysisScope = {mode: 'TAXONOMIES_ONLY'};
     assert.match(message(), /guide\.taxonomyComplete /);
     f.state.lastAnalysisScope.mode = 'FULL';
