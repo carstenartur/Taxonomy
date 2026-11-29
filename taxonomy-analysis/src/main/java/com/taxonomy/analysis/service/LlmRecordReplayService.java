@@ -121,6 +121,11 @@ public class LlmRecordReplayService {
         return "live".equalsIgnoreCase(replayFallback);
     }
 
+    /** A legacy recording may predate a separately recorded follow-up assessment. */
+    boolean hasRecording(String prompt) {
+        return Files.isRegularFile(recordingsDir.resolve(hashPrompt(prompt) + ".json"));
+    }
+
     /**
      * Attempts to replay a recorded response for the given prompt.
      *

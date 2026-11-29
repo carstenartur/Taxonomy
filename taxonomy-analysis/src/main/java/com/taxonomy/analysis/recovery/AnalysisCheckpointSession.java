@@ -4,7 +4,11 @@ import com.taxonomy.analysis.relations.RelationSearchProtocol;
 import com.taxonomy.analysis.service.AnalysisStoppedException;
 import com.taxonomy.analysis.service.RootAssessmentEvidence;
 import com.taxonomy.dto.LlmCallDetail;
+import com.taxonomy.dto.RootAssessment;
 import java.util.*;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /** Request-local adapter around the existing evaluator, not a second traversal implementation. */
@@ -182,11 +186,80 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
         var current = CURRENT.get();
         if (current != null) current.store.checkActive();
     }
+    /** An initial, validated exclusion can be retained without completing a root or opening a second recovery question. */
+    public static final class RootReviewCheckpoint {
+        private static final String PENDING = "ROOT_REVIEW_PENDING";
+        private final String root;
+        private final Consumer<LlmCallDetail> persist;
+        private LlmCallDetail initial;
+
+        private RootReviewCheckpoint(String root, LlmCallDetail prior, Consumer<LlmCallDetail> persist) {
+            this.root = root;
+            this.persist = persist;
+            if (prior != null && PENDING.equals(prior.getError())) {
+                if (prior.getScores() == null || !prior.getScores().isEmpty()) {
+                    throw new IllegalStateException("A pending root review must not contain an accepted score");
+                }
+                var restored = copy(prior);
+                restored.setError(null);
+                restored.setScores(Map.of(root, 0d));
+                requireInitialExclusion(restored);
+                initial = restored;
+            }
+        }
+
+        public LlmCallDetail initialResponse() { return initial == null ? null : copy(initial); }
+
+        public void retainInitial(LlmCallDetail detail) {
+            if (initial != null) throw new IllegalStateException("The initial root response is already retained");
+            requireInitialExclusion(detail);
+            var pending = copy(detail);
+            pending.setScores(Map.of());
+            pending.setError(PENDING);
+            persist.accept(pending);
+            initial = copy(detail);
+        }
+
+        private void requireInitialExclusion(LlmCallDetail detail) {
+            var decision = detail == null ? null : detail.getRootAssessments().get(root);
+            if (decision == null || detail.getRootAssessments().size() != 1
+                    || decision.status() != RootAssessment.Status.IRRELEVANT
+                    || !Map.of(root, 0d).equals(detail.getScores()) || detail.getError() != null && !detail.getError().isBlank()
+                    || detail.getRawResponse() == null || detail.getRawResponse().isBlank()) {
+                throw new IllegalArgumentException("Only a parsed initial exclusion of the offered root can be reviewed");
+            }
+        }
+    }
+
+    public static LlmCallDetail evaluateRoot(String provider, List<String> nodes, String input,
+            Function<RootReviewCheckpoint, LlmCallDetail> operation) {
+        Objects.requireNonNull(operation, "operation");
+        if (nodes.size() != 1) throw new IllegalArgumentException("A root assessment requires one offered node");
+        return evaluate("ROOT_RELEVANCE", provider, nodes, input, (prior, persist) -> {
+            var review = new RootReviewCheckpoint(nodes.getFirst(), prior, persist);
+            try {
+                return operation.apply(review);
+            } catch (AnalysisStoppedException stopped) {
+                if (review.initial == null || stopped.completedCallEvidence() == null) throw stopped;
+                // Stop evidence from either physical call belongs to an unfinished pair.
+                // The outer assessment may publish only the decision actually returned by this operation.
+                var unfinished = new AnalysisStoppedException(stopped.reason());
+                unfinished.initCause(stopped);
+                throw unfinished;
+            }
+        });
+    }
+
     public static LlmCallDetail evaluate(String kind, String provider, List<String> nodes,
                                         String input, Supplier<LlmCallDetail> operation) {
         Objects.requireNonNull(operation, "operation");
+        return evaluate(kind, provider, nodes, input, (prior, persist) -> operation.get());
+    }
+
+    private static LlmCallDetail evaluate(String kind, String provider, List<String> nodes, String input,
+            BiFunction<LlmCallDetail, Consumer<LlmCallDetail>, LlmCallDetail> operation) {
         var current = CURRENT.get();
-        if (current == null) return operation.get();
+        if (current == null) return operation.apply(null, ignored -> {});
         current.store.checkActive();
         List<String> offered = List.copyOf(nodes);
         if (offered.isEmpty() || new HashSet<>(offered).size() != offered.size()
@@ -213,7 +286,12 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
         if (!"ATTEMPT".equals(checkpoint.state())) throw paused();
         LlmCallDetail result;
         try {
-            result = Objects.requireNonNull(operation.get(), "assessment result");
+            var ownedQuestion = question;
+            result = Objects.requireNonNull(operation.apply(checkpoint.detail(), pending -> {
+                current.store.checkActive();
+                current.store.finish(ownedQuestion, "ATTEMPT", pending);
+                current.store.checkActive();
+            }), "assessment result");
         } catch (AnalysisStoppedException stopped) {
             // A response may have completed just before cancellation. Retain it exactly once,
             // but never turn an erroneous response's fallback zeros into completed evidence.

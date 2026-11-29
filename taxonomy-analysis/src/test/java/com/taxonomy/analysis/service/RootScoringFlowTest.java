@@ -248,6 +248,128 @@ class RootScoringFlowTest {
         assertEquals(3, gateway.prompts.size());
     }
 
+    private static final String PARTIAL_EXCLUSION = """
+            {"BP":{"status":"IRRELEVANT","score":0,"reason":"Displaying the notice does not require this domain.","question":"",
+            "assessments":[{"requirementQuote":"The portal displays notices.","evidenceStatus":"NOT_APPLICABLE",
+            "evidenceBasis":"UNSPECIFIED","necessity":"UNDETERMINED","subjectKinds":["PRODUCT"],"requirementKinds":["FUNCTIONAL"],
+            "contributionType":"UNDETERMINED","scope":"UNSPECIFIED","condition":"","rationale":"The display alone is unrelated.","question":""}]}}
+            """;
+    private static final String REVIEW_SOURCE = "The portal displays notices. A supervisor approves publication.";
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void complementaryRootEvidencePreservesBothQuotesAndRequiresClarificationAcrossEntryPoints(boolean stream) {
+        var gateway = new Gateway(PARTIAL_EXCLUSION, """
+                {"P2":{"verdict":"CONTRIBUTES","catalogueQuote":"BP: BP","reason":"Approval is an explicitly assigned activity.",
+                "question":"Should the supervisor's approval be modelled?"}}
+                """);
+        var llm = service(LlmProvider.CUSTOM_OPENAI, true, gateway, null);
+        Map<String, List<com.taxonomy.dto.RequirementNodeAssessment>> evidence;
+        if (stream) {
+            var callback = new Capture();
+            llm.analyzeStreaming(REVIEW_SOURCE, callback);
+            assertEquals("PARTIAL", callback.status);
+            var detail = callback.details.getFirst();
+            assertEquals(Map.of(), detail.getScores());
+            assertEquals("Should the supervisor's approval be modelled?", detail.getRootAssessments().get("BP").question());
+            evidence = detail.getNodeAssessments();
+        } else {
+            var result = llm.analyzeWithBudget(REVIEW_SOURCE);
+            assertEquals("PARTIAL", result.getStatus());
+            assertFalse(result.getRawScores().containsKey("BP"));
+            evidence = result.getNodeAssessments();
+        }
+        assertEquals(2, gateway.prompts.size(), "One root and one bounded independent review, no descent");
+        assertFalse(gateway.prompts.getLast().contains("Displaying the notice does not require this domain."));
+        assertTrue(gateway.prompts.getLast().contains(REVIEW_SOURCE));
+        assertTrue(gateway.prompts.getLast().contains("P2"));
+        assertEquals(List.of("The portal displays notices.", "A supervisor approves publication."),
+                evidence.get("BP").stream().map(com.taxonomy.dto.RequirementNodeAssessment::requirementQuote).toList());
+        assertEquals(com.taxonomy.dto.RequirementNodeAssessment.EvidenceStatus.CONFLICT, evidence.get("BP").getLast().evidenceStatus());
+    }
+
+    @Test
+    void supportedExclusionCanRemainZeroAndASingleSentenceNeedsNoReview() {
+        var gateway = new Gateway(PARTIAL_EXCLUSION, """
+                {"P2":{"verdict":"NO_MATCH","catalogueQuote":"BP: BP","reason":"Receipt assigns no further operational responsibility.","question":""}}
+                """);
+        var llm = service(LlmProvider.OPENAI, true, gateway, null);
+        var result = llm.analyzeWithBudget("The portal displays notices. Subscribers receive them.");
+        assertEquals(0.0, result.getRawScores().get("BP"));
+        assertEquals(2, result.getNodeAssessments().get("BP").size());
+        assertTrue(result.getReasons().get("BP").contains("Receipt assigns no further operational responsibility."));
+        assertEquals(2, gateway.prompts.size());
+        gateway = new Gateway(PARTIAL_EXCLUSION);
+        result = service(LlmProvider.OPENAI, true, gateway, null).analyzeWithBudget("The portal displays notices.");
+        assertEquals(0.0, result.getRawScores().get("BP"));
+        assertEquals(1, gateway.prompts.size());
+    }
+
+    @Test
+    void incompletePassageResultCannotPromoteTheProvisionalZero() {
+        var gateway = new Gateway(PARTIAL_EXCLUSION, "{}");
+        var result = service(LlmProvider.OPENAI, true, gateway, null).analyzeWithBudget(REVIEW_SOURCE);
+        assertEquals("PARTIAL", result.getStatus());
+        assertFalse(result.getRawScores().containsKey("BP"));
+        assertTrue(result.getWarnings().stream().anyMatch(w -> w.contains("ROOT_REVIEW_INCOMPLETE")));
+        assertEquals(2, gateway.prompts.size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aHistoricalSingleRecordingRetainsItsDecisionWhilePairedRecordingsReplayTheReview(boolean paired) {
+        var gateway = new Gateway(PARTIAL_EXCLUSION,
+                "{\"P2\":{\"verdict\":\"OPEN\",\"catalogueQuote\":\"BP: BP\",\"reason\":\"A separate responsibility is stated.\",\"question\":\"Who owns approval?\"}}");
+        var llm = service(LlmProvider.OPENAI, false, gateway, null);
+        var recordings = org.mockito.Mockito.mock(LlmRecordReplayService.class);
+        org.mockito.Mockito.when(recordings.isReplayMode()).thenReturn(true);
+        org.mockito.Mockito.when(recordings.hasRecording(org.mockito.ArgumentMatchers.anyString()))
+                .thenAnswer(invocation -> paired || !invocation.getArgument(0, String.class).startsWith(RootPassageReview.INSTRUCTIONS));
+        ReflectionTestUtils.setField(llm, "recordReplayService", recordings);
+        var result = llm.analyzeWithBudget(REVIEW_SOURCE);
+        assertEquals(paired ? 2 : 1, gateway.prompts.size());
+        assertEquals(!paired, result.getRawScores().containsKey("BP"));
+    }
+
+    @Test
+    void positiveVerdictsMultipleAnchorsAndSourcesBeyondReviewBoundsKeepTheirOriginalCallCount() {
+        var positive = PARTIAL_EXCLUSION.replace("IRRELEVANT", "RELEVANT").replace("\"score\":0", "\"score\":50");
+        var json = new ObjectMapper();
+        var twoAnchors = json.readTree(PARTIAL_EXCLUSION).deepCopy();
+        var entries = (tools.jackson.databind.node.ArrayNode) twoAnchors.get("BP").get("assessments");
+        var second = ((tools.jackson.databind.node.ObjectNode) entries.get(0)).deepCopy();
+        second.put("requirementQuote", "A supervisor approves publication.");
+        entries.add(second);
+        for (var example : List.of(
+                Map.entry(REVIEW_SOURCE, positive),
+                Map.entry(REVIEW_SOURCE, twoAnchors.toString()),
+                Map.entry("The portal displays notices. " + "A person can open them. ".repeat(10), PARTIAL_EXCLUSION),
+                Map.entry("The portal displays notices. " + "A".repeat(3200) + ".", PARTIAL_EXCLUSION))) {
+            var gateway = new Gateway(example.getValue());
+            var result = service(LlmProvider.OPENAI, false, gateway, null).analyzeWithBudget(example.getKey());
+            assertTrue(result.getRawScores().containsKey("BP"));
+            assertEquals(1, gateway.prompts.size());
+        }
+    }
+
+    @Test
+    void anInventedCatalogueScopeCannotConfirmAProvisionalExclusion() {
+        var gateway = new Gateway(PARTIAL_EXCLUSION, """
+                {"P2":{"verdict":"NO_MATCH","catalogueQuote":"Restricted to a different industry",
+                "reason":"The industry is out of scope.","question":""}}
+                """);
+        var result = service(LlmProvider.OPENAI, true, gateway, null).analyzeWithBudget(REVIEW_SOURCE);
+        assertEquals("PARTIAL", result.getStatus());
+        assertFalse(result.getRawScores().containsKey("BP"));
+        assertTrue(result.getWarnings().stream().anyMatch(w -> w.contains("ROOT_UNRESOLVED")));
+        var open = result.getNodeAssessments().get("BP").getLast();
+        assertEquals(com.taxonomy.dto.RequirementNodeAssessment.EvidenceStatus.UNRESOLVED, open.evidenceStatus());
+        assertEquals("A supervisor approves publication.", open.requirementQuote());
+        assertTrue(open.question().contains("catalogue definition of BP"));
+        assertTrue(open.question().contains(open.requirementQuote()));
+        assertFalse(open.rationale().contains("different industry"));
+    }
+
     private static String sourceBoundChildResponse() {
         return """
                 {"BP-1":{"score":50,"reason":"Child evidence","assessments":[

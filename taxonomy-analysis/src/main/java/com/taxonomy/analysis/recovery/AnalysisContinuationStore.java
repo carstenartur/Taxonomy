@@ -764,7 +764,7 @@ public class AnalysisContinuationStore {
 
     @Transactional
     public CheckpointCompletion finish(Claim claim, AnalysisCheckpointSession.Question request, String state, LlmCallDetail detail) {
-        var run = checkpointOwner(claim, false);
+        var run = checkpointOwner(claim, "ATTEMPT".equals(state));
         var question = question(run.id(), request.key());
         if (question == null || !"ATTEMPT".equals(question.state)) throw conflict("Question no longer owns this attempt");
         String json = mapper.writeValueAsString(detail);
