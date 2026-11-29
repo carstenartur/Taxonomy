@@ -6,6 +6,8 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.dto.RequirementNodeAssessment.*;
 
@@ -111,12 +113,30 @@ class RequirementAssessmentParserTest {
 
     @Test
     void completionSchemasPermitSourceEvidenceInExistingNodeObjects() {
-        var root = AssessmentCompletion.forRoot("BP", 1000);
-        var child = AssessmentCompletion.forChildren(List.of("BP-2"), 1000);
+        var root = AssessmentCompletion.forRoot("BP", SOURCE, 1000);
+        var child = AssessmentCompletion.forChildren(List.of("BP-2"), SOURCE, 1000);
         var rootNode = JSON.valueToTree(root.schema()).path("properties").path("BP").path("anyOf").path(0);
         var childNode = JSON.valueToTree(child.schema()).path("$defs").path("assessment");
         assertTrue(rootNode.path("properties").has("assessments"));
         assertTrue(childNode.path("properties").has("assessments"));
+    }
+
+    @Test
+    void childSchemaOffersOriginalSentencesAndKeepsLongSourceQuotesFree() {
+        String source = "  Prüfe den Pegel.\r\nDie Behörde ruft Stufe 3 aus.";
+        var options = AssessmentCompletion.forChildren(List.of("IP-1000"), source, 750);
+        var quote = JSON.valueToTree(options.schema()).at("/$defs/passage/properties/requirementQuote");
+        assertEquals(List.of("Prüfe den Pegel.", "Die Behörde ruft Stufe 3 aus.", source.strip(), ""),
+                quote.path("enum").valueStream().map(node -> node.asString()).toList());
+        assertEquals(750, options.maxOutputTokens());
+        String manySentences = IntStream.range(0, 13).mapToObj(i -> "Sentence " + i + ".")
+                .collect(Collectors.joining(" "));
+        for (String longer : List.of("A".repeat(1025), manySentences)) {
+            var free = JSON.valueToTree(AssessmentCompletion.forRoot("IP", longer, 750).schema())
+                    .at("/$defs/passage/properties/requirementQuote");
+            assertFalse(free.has("enum"));
+            assertEquals(RequirementNodeAssessment.MAX_QUOTE_LENGTH, free.path("maxLength").intValue());
+        }
     }
 
     @Test
