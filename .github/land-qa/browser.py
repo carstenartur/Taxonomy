@@ -159,7 +159,8 @@ def run(page):
     if review_panel: review_panel.screenshot(path=str(out/"public-review-ergebnis.png"),timeout=12000)
     captured=page.evaluate("""() => {
       const s=window.TaxonomyState||{}, selected=['currentArchView','lastAnalyzedText','currentScores','currentReasons',
-      'lastAnalysisStatus','analysisOperationId','currentRelationSearchReport','lastAnalysisScope','lastAnalysisLanguage','lastAnalysisProvider'];
+      'lastAnalysisStatus','analysisOperationId','currentRelationSearchReport','lastAnalysisScope','lastAnalysisLanguage','lastAnalysisProvider',
+      'currentNodeAssessments','currentScoreDetails','lastAnalysisDurationMillis','scoreSemanticsVersion'];
       return Object.fromEntries(selected.map(k=>[k,s[k]??null]));
     }""")
     save("analysis-state.json",captured)

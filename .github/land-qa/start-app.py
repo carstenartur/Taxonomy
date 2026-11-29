@@ -19,7 +19,7 @@ connection.chmod(0o600)
 jar, = Path("taxonomy-app/target").glob("taxonomy-app-*.jar")
 env = dict(os.environ, PORT="31880", TAXONOMY_ADMIN_PASSWORD=password, LLM_PROVIDER="CUSTOM_OPENAI",
            CUSTOM_LLM_URL="http://127.0.0.1:18544/v1/chat/completions", CUSTOM_LLM_MODEL="qa-model",
-           CUSTOM_LLM_CONTEXT_WINDOW_TOKENS="8192", CUSTOM_LLM_MAX_OUTPUT_TOKENS="1536",
+           CUSTOM_LLM_CONTEXT_WINDOW_TOKENS="16384", CUSTOM_LLM_MAX_OUTPUT_TOKENS="4096",
            CUSTOM_LLM_API_KEY="ephemeral-qa", SPRING_PROFILES_ACTIVE="hsqldb-file")
 args = ["java", "-Xmx1500m", "-XX:ActiveProcessorCount=3",
         "-Djavax.net.ssl.trustStore=" + str(runtime / "localhost.p12"),
