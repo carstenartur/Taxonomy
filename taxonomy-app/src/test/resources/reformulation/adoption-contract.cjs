@@ -73,10 +73,15 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  for(const language of ['de','en']) {
    preview.content.warnings=[...knownWarnings,'UNKNOWN_RETAINED_CODE','constructor'];
    preview.content.blockingReasons=['UNKNOWN_SECTION_REFERENCE'];
+   preview.content.historicalFindings=[{code:'MODEL_DRAFT_REVIEW',statementIds:['rejected']}];
+   preview.content.revision.statements=[{id:'rejected',wording:'Discarded proposed wording'}];
    const original=JSON.stringify(preview);
    api.open({...options,language});await tick();previewResolve();await tick();
    assert(text(body).includes(language==='de'?'Die Quellabdeckung wurde noch nicht ausgewertet.':'Source coverage has not been evaluated.'));
    assert(text(body).includes(language==='de'?'Ein Abschnitt verweist auf unbekannte Inhalte.':'A section refers to unknown content.'));
+   const previous=all(body).find(n=>n.tagName==='details' && text(n).includes(language==='de'?'Frühere Hinweise zu verworfenen Aussagen':'Earlier findings on rejected statements'));
+   assert.ok(previous && text(previous).includes('Discarded proposed wording'));
+   assert(!text(previous).includes('MODEL_DRAFT_REVIEW'),'Describe historical model findings in the chosen language');
    assert(text(body).includes('UNKNOWN_RETAINED_CODE'));
    const displayedWarnings=all(body).filter(n=>n.tagName==='p').map(n=>n.textContent);
    assert(displayedWarnings.some(message=>message.includes('750 cm') && message.includes(language==='de'?'Modellvorschlag':'model suggestion')));
