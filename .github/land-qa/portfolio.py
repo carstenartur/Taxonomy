@@ -298,7 +298,11 @@ def analyze():
     for stage in ("original", "sharpened"):
         item = outcomes.get(stage) or {}
         print(stage, {k: item.get(k) for k in ("snapshotId", "jobStatus", "nodes", "relations")}, flush=True)
-    if any(k.endswith("Error") for k in outcomes) or outcomes.get("originalSnapshotReplayStable") is not True:
+    incomplete = [name for name in ("original", "sharpened") if
+                  (outcomes.get(name) or {}).get("jobStatus") != "SUCCESS"
+                  or not (outcomes.get(name) or {}).get("sceneNodes")
+                  or (outcomes.get(name) or {}).get("invalidLinkEndpoints")]
+    if incomplete or any(k.endswith("Error") for k in outcomes) or outcomes.get("originalSnapshotReplayStable") is not True:
         raise SystemExit("An analysis, reformulation or immutable replay check was incomplete; see outcomes.json")
 
 
