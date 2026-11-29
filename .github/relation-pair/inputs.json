@@ -1,0 +1,19 @@
+{
+  "originalRun": 46239682968,
+  "originalNativeQABuild": "dbf8c87e28c4277980b6ce5df29684b8403b73a1",
+  "originalProductCommit": "32dba735b4d591be736b8c95a9d0b22f291cf567",
+  "cases": {
+    "BP-1017": {
+      "archiveId": "1795939584368469818-ad7978706eb2",
+      "originalRequestSha256": "c743abf94b86cbbe0627124d97d8332b2f77b7d787f68b3dbb371841570038e8",
+      "originalResponseSha256": "9c766ca92bc76d54f4cd684063714c8f7e1d11ad2432fa65afb84a803d1ad583",
+      "payloadSha256": "a799f9b0ed81735b425c2057ce630206826dd4b048909ed6ff4efeaf4015bc05"
+    },
+    "UA-1604": {
+      "archiveId": "1795940545456754683-28ddb79eccdd",
+      "originalRequestSha256": "ad50577ef8c1c314ce2a4509f29c8d842307c5b471542b702908aa0fcee01272",
+      "originalResponseSha256": "b575c53a2076bc5dc3adcdd1a3210da0b1f0013daa8de77648541aacf782f318",
+      "payloadSha256": "b280269cbb15080b6630b00791f57577184308188f45fb288d0c4b653c34a3c9"
+    }
+  }
+}
