@@ -34,6 +34,15 @@ jobs:
           done
           grep -F 'Arbeitsrevision' evidence/sheets/de.txt
           grep -F 'Workspace revision' evidence/sheets/en.txt
+          for name in de en; do
+            pdfinfo "evidence/print/$name.pdf" | grep -E '^Pages:[[:space:]]+2$'
+            pdftotext -f 1 -l 1 -layout "evidence/print/$name.pdf" "evidence/print/$name-page1.txt"
+            pdftotext -f 2 -l 2 -layout "evidence/print/$name.pdf" "evidence/print/$name-page2.txt"
+            grep -F 'BP-1017' "evidence/print/$name-page1.txt"
+            grep -F 'Fachstelle Gewässer / Pegeldienst' "evidence/print/$name-page1.txt"
+            grep -F 'draft' "evidence/print/$name-page2.txt"
+            pdftoppm -png -r 110 "evidence/print/$name.pdf" "evidence/print/$name"
+          done
       - if: always()
         uses: actions/upload-artifact@v4
         with:
