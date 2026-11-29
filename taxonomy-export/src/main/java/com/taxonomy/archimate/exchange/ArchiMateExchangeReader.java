@@ -21,6 +21,7 @@ public final class ArchiMateExchangeReader {
         requireSupportedStructure(root);
         Map<String, Definition> definitions = definitions(root);
         Map<String, ArchiMateProperty> modelProperties = properties(root, definitions);
+        verifyAssessmentDocumentation(root, modelProperties);
         String version = value(modelProperties, "taxonomy.mappingProfile");
         if (!ArchiMateExchangeProfile.supported(version)) {
             throw new IllegalArgumentException("Unsupported Taxonomy ArchiMate exchange profile");
@@ -81,6 +82,7 @@ public final class ArchiMateExchangeReader {
         }
         List<ArchiMateView> views = new ArrayList<>();
         for (Element view : children(child(child(root, "views"), "diagrams"), "view")) {
+            verifyAssessmentDocumentation(view, modelProperties);
             Map<String, ArchiMateProperty> viewProperties = properties(view, definitions);
             String viewId = identity(view, "view", viewProperties);
             viewProperties.remove("taxonomy.id");
@@ -284,11 +286,26 @@ public final class ArchiMateExchangeReader {
         return result;
     }
 
+    /** Only the assessment summary recorded in the model properties can be reconstructed by this profile. */
+    private static void verifyAssessmentDocumentation(Element owner, Map<String, ArchiMateProperty> properties) {
+        var docs = children(owner, "documentation");
+        if (docs.isEmpty()) return;
+        var summary = properties.get("taxonomy.analysisSummary");
+        var language = properties.get("taxonomy.analysisSummaryLanguage");
+        String expectedLanguage = language != null && "de".equals(language.value()) ? "de" : "en";
+        if (docs.size() != 1 || summary == null || !summary.value().equals(docs.getFirst().getTextContent())
+                || !expectedLanguage.equals(docs.getFirst().getAttributeNS(XMLConstants.XML_NS_URI, "lang"))) {
+            throw new IllegalArgumentException("Unsupported model or view documentation outside the retained assessment summary");
+        }
+    }
+
     /** Fail closed on schema-valid constructs that this profile cannot reconstruct. */
     private static void requireSupportedStructure(Element element) {
         String name = element.getLocalName();
-        if (element.hasAttributeNS(XMLConstants.XML_NS_URI, "lang")
-                && !"en".equals(element.getAttributeNS(XMLConstants.XML_NS_URI, "lang"))) {
+        boolean overview = "documentation".equals(name) && element.getParentNode() instanceof Element owner
+                && ("model".equals(owner.getLocalName()) || "view".equals(owner.getLocalName()));
+        String language = element.getAttributeNS(XMLConstants.XML_NS_URI, "lang");
+        if (!language.isEmpty() && !"en".equals(language) && !(overview && "de".equals(language))) {
             throw new IllegalArgumentException("Unsupported language-tag projection");
         }
         if ("view".equals(name) && element.hasAttribute("viewpoint")
@@ -296,7 +313,7 @@ public final class ArchiMateExchangeReader {
             throw new IllegalArgumentException("Unsupported viewpoint projection");
         }
         Set<String> allowedChildren = switch (name) {
-            case "model" -> Set.of("name", "properties", "elements", "relationships", "organizations", "propertyDefinitions", "views");
+            case "model" -> Set.of("name", "documentation", "properties", "elements", "relationships", "organizations", "propertyDefinitions", "views");
             case "elements" -> Set.of("element");
             case "element" -> Set.of("name", "documentation", "properties");
             case "relationships" -> Set.of("relationship");
@@ -308,7 +325,7 @@ public final class ArchiMateExchangeReader {
             case "property" -> Set.of("value");
             case "views" -> Set.of("diagrams");
             case "diagrams" -> Set.of("view");
-            case "view" -> Set.of("name", "properties", "node", "connection");
+            case "view" -> Set.of("name", "documentation", "properties", "node", "connection");
             case "node" -> Set.of("label", "style");
             case "connection" -> Set.of("bendpoint");
             case "style" -> Set.of("fillColor");

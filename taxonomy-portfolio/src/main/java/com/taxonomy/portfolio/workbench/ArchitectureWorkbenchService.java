@@ -206,7 +206,8 @@ public class ArchitectureWorkbenchService {
                 new ArrayList<>(warnings), new ArchitectureWorkbenchDtos.SnapshotProvenance(
                         snapshot.summary().requirementVersionId(), snapshot.summary().taxonomyFingerprint(),
                         context.repositoryId(), version.createdBy(), version.createdAt(), recordedReplay,
-                        analysis.getAnalysisLanguage()), policyTitleKey, persistedTitle, nodeReasons);
+                        analysis.getAnalysisLanguage()), policyTitleKey, persistedTitle, nodeReasons,
+                com.taxonomy.export.AnalysisDiagramSource.from(analysis));
     }
 
     @Transactional(readOnly = true)

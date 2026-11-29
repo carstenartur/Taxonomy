@@ -49,6 +49,7 @@ public class ArchiMateXmlExporter {
                 ArchiMateSchema.NAMESPACE + " http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd");
         attr(xml, "identifier", ArchiMateIds.id("model", model.id()));
         text(xml, "name", model.title());
+        assessmentDocumentation(xml, model.properties());
         properties(xml, modelProperties);
         if (!model.elements().isEmpty()) {
             xml.writeStartElement("elements");
@@ -117,7 +118,7 @@ public class ArchiMateXmlExporter {
         if (!model.views().isEmpty()) {
             xml.writeStartElement("views");
             xml.writeStartElement("diagrams");
-            for (ArchiMateView view : model.views()) writeView(xml, view, reversed);
+            for (ArchiMateView view : model.views()) writeView(xml, view, reversed, model.properties());
             xml.writeEndElement();
             xml.writeEndElement();
         }
@@ -125,12 +126,14 @@ public class ArchiMateXmlExporter {
         xml.writeEndDocument();
     }
 
-    private void writeView(XMLStreamWriter xml, ArchiMateView view, Set<String> reversed) throws XMLStreamException {
+    private void writeView(XMLStreamWriter xml, ArchiMateView view, Set<String> reversed,
+                           Map<String, ArchiMateProperty> modelProperties) throws XMLStreamException {
         // The XSD declares diagrams/view directly as Diagram; xsi:type is not required here.
         xml.writeStartElement("view");
         attr(xml, "identifier", ArchiMateIds.id("view", view.id()));
         attr(xml, "viewpoint", "Layered");
         text(xml, "name", view.name());
+        assessmentDocumentation(xml, modelProperties);
         properties(xml, identity(view.id(), Map.of()));
         for (ArchiMateViewNode node : view.nodes()) {
             xml.writeStartElement("node");
@@ -219,9 +222,20 @@ public class ArchiMateXmlExporter {
         xml.writeAttribute(name, ArchiMateIds.requireXmlText(String.valueOf(value)));
     }
 
+    private static void assessmentDocumentation(XMLStreamWriter xml, Map<String, ArchiMateProperty> properties) throws XMLStreamException {
+        var assessment = properties.get("taxonomy.analysisSummary");
+        if (assessment == null) return;
+        var language = properties.get("taxonomy.analysisSummaryLanguage");
+        text(xml, "documentation", assessment.value(), language != null && "de".equals(language.value()) ? "de" : "en");
+    }
+
     private static void text(XMLStreamWriter xml, String name, String value) throws XMLStreamException {
+        text(xml, name, value, "en");
+    }
+
+    private static void text(XMLStreamWriter xml, String name, String value, String language) throws XMLStreamException {
         xml.writeStartElement(name);
-        xml.writeAttribute("xml", XMLConstants.XML_NS_URI, "lang", "en");
+        xml.writeAttribute("xml", XMLConstants.XML_NS_URI, "lang", language);
         String[] parts = ArchiMateIds.requireXmlText(value).split("\r", -1);
         for (int i = 0; i < parts.length; i++) {
             if (i > 0) xml.writeEntityRef("#xD");

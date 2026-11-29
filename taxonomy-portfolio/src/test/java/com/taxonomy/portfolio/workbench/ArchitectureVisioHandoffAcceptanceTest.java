@@ -93,6 +93,53 @@ class ArchitectureVisioHandoffAcceptanceTest {
         assertFalse(metadata.losses().stream().anyMatch(loss -> loss.field().equals("requirementText")));
     }
 
+    @Test void retainedAssessmentIsVisibleInEachExchangeWithoutIntroducingModelElements() throws Exception {
+        var known = new com.taxonomy.dto.AnalysisCoverage.NodeAssessment(com.taxonomy.dto.AnalysisCoverage.State.RELEVANT,
+                85, 85, com.taxonomy.dto.AnalysisCoverage.Descendants.COMPLETE, null);
+        var skipped = new com.taxonomy.dto.AnalysisCoverage.NodeAssessment(com.taxonomy.dto.AnalysisCoverage.State.UNKNOWN,
+                null, null, com.taxonomy.dto.AnalysisCoverage.Descendants.UNASSESSED, "NOT_VISITED_PARENT_EXCLUDED");
+        var blocked = new com.taxonomy.dto.AnalysisCoverage.NodeAssessment(com.taxonomy.dto.AnalysisCoverage.State.UNKNOWN,
+                null, null, com.taxonomy.dto.AnalysisCoverage.Descendants.UNASSESSED, "BLOCKED_BY:BP");
+        var coverage = new com.taxonomy.dto.AnalysisCoverage(Map.of("IP", known, "BP", blocked, "UA", skipped), 1, 2, 1);
+        var source = new com.taxonomy.export.AnalysisDiagramSource("provider", "PARTIAL", "reviewed", null, coverage);
+        var projected = projection(source);
+        var service = service(new FrozenWorkbench(projected));
+        byte[] xml = service.exportArchiMate(42L, "snapshot-965", "alice", CONTEXT).content();
+        var document = com.taxonomy.archimate.exchange.ArchiMateSchema.parse(xml);
+        var view = (org.w3c.dom.Element) document.getElementsByTagNameNS("*", "view").item(0);
+        var namespace = com.taxonomy.archimate.exchange.ArchiMateSchema.NAMESPACE;
+        for (var owner : List.of(document.getDocumentElement(), view)) {
+            // Direct documentation is visible when the model or its diagram is selected in another tool.
+            var doc = com.taxonomy.archimate.exchange.ArchiMateExchangeReader.child(owner, "documentation");
+            assertEquals("de", doc.getAttributeNS(javax.xml.XMLConstants.XML_NS_URI, "lang"));
+            assertTrue(doc.getTextContent().contains("Teilergebnis"));
+            assertTrue(doc.getTextContent().contains("Bewertete Katalogelemente: 1 von 3"));
+            assertTrue(doc.getTextContent().contains("Ohne Bewertung: 2"));
+            assertTrue(doc.getTextContent().contains("Davon offen, blockiert oder fehlgeschlagen: 1"));
+        }
+        var imported = new com.taxonomy.archimate.exchange.ArchiMateExchangeReader().read(xml);
+        assertEquals(2, imported.elements().size());
+        assertEquals(1, imported.relationships().size());
+        assertEquals(2, view.getElementsByTagNameNS(namespace, "node").getLength());
+        var returnedXml = new String(xml, StandardCharsets.UTF_8)
+                .replace("<documentation xml:lang=\"de\">", "<documentation>");
+        var profile = new com.taxonomy.archimate.exchange.ArchiMateReturnProfile();
+        var returnedModel = profile.read(xml, returnedXml.getBytes(StandardCharsets.UTF_8));
+        assertEquals(1 + imported.views().size(), returnedModel.losses().stream()
+                .filter(loss -> "ARCHI_DOCUMENTATION_LANGUAGE_OMITTED".equals(loss.kind())).count());
+        var editedXml = returnedXml.replaceFirst("Teilergebnis", "Vollständig");
+        assertThrows(IllegalArgumentException.class,
+                () -> profile.read(xml, editedXml.getBytes(StandardCharsets.UTF_8)));
+        var modified = com.taxonomy.archimate.exchange.ArchiMateExchangeReader.child(view, "documentation");
+        modified.setTextContent("An independent note that cannot be reconstructed from retained data.");
+        assertThrows(IllegalArgumentException.class, () -> new com.taxonomy.archimate.exchange.ArchiMateExchangeReader().read(document));
+        var visio = service.exportVisio(42L, "snapshot-965", "alice", CONTEXT, java.util.Locale.ENGLISH);
+        var overview = new String(entry(visio.content(), "visio/pages/page1.xml"), StandardCharsets.UTF_8);
+        assertTrue(overview.contains("Analysis status: Partial result"));
+        assertTrue(overview.contains("Unassessed: 2"));
+        assertTrue(overview.contains("Of these, open, blocked or failed: 1"));
+    }
+
     @Test void otherRepositoryAndUnexpectedSnapshotCannotProduceAnArtifact() {
         var service = service(new FrozenWorkbench(projection()));
         assertThrows(PortfolioException.class, () -> service.exportVisioBundle(42L, "snapshot-965", "alice",
@@ -179,6 +226,10 @@ class ArchitectureVisioHandoffAcceptanceTest {
     }
 
     private static Projection projection() {
+        return projection(null);
+    }
+
+    private static Projection projection(com.taxonomy.export.AnalysisDiagramSource assessment) {
         DiagramModel graph = new DiagramModel("Reviewed architecture", List.of(
                 new DiagramNode("CP-1", "Same name", "Capabilities", .9, true, 0, 2, true, null, false),
                 new DiagramNode("CS-1", "Same name", "Core Services", .6, false, 1, 2, false, null, false)),
@@ -191,7 +242,10 @@ class ArchitectureVisioHandoffAcceptanceTest {
         return new Projection(42L, "P42", "Project", 90L, "R90", "Requirement", "FROZEN_REQUIREMENT_SENTINEL",
                 "snapshot-965", AnalysisStatus.SUCCESS, CREATED, "provider", "model", "workspace-a", "reviewed",
                 "abcdef1234567890", graph, null, Map.of("CP-1", element), Map.of(relation.signature(), relation),
-                List.of("PRIVATE_WARNING_SENTINEL"), new SnapshotProvenance(901L, "catalogue-fingerprint", "repository-a", "version-author", Instant.parse("2026-09-07T10:00:00Z")));
+                List.of("PRIVATE_WARNING_SENTINEL"), new SnapshotProvenance(901L, "catalogue-fingerprint", "repository-a",
+                        "version-author", Instant.parse("2026-09-07T10:00:00Z"), false,
+                        assessment == null ? null : com.taxonomy.dto.AnalysisLanguage.GERMAN),
+                null, null, Map.of(), assessment);
     }
 
     private static final class FrozenWorkbench extends ArchitectureWorkbenchService {
