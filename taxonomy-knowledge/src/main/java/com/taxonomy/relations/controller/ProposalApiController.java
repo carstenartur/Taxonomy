@@ -15,6 +15,8 @@ import com.taxonomy.relations.service.RelationBranchProjectionReadinessService.R
 import com.taxonomy.relations.service.RelationBranchProjectionReadinessService.ReadinessState;
 import com.taxonomy.relations.service.RelationProjectionReadService.RelationProjectionUnavailableException;
 import com.taxonomy.relations.service.RelationProposalService;
+import com.taxonomy.relations.service.PreparedCatalogueProposalImportService;
+import com.taxonomy.relations.service.PreparedCatalogueProposalImportService.SourceConflictException;
 import com.taxonomy.workspace.model.SystemRepository;
 import com.taxonomy.workspace.service.RepositoryContext;
 import com.taxonomy.workspace.service.RepositoryMembershipService;
@@ -23,6 +25,8 @@ import com.taxonomy.workspace.service.SystemRepositoryService;
 import com.taxonomy.workspace.service.WorkspaceResolver;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -43,6 +47,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.NoSuchElementException;
 
 /** REST API for repository/workspace-scoped relation proposals and review. */
 @RestController
@@ -59,6 +64,7 @@ public class ProposalApiController {
     private final ProposalInboxResponses inbox;
     private final SystemRepositoryService repositoryService;
     private final RepositoryMembershipService membershipService;
+    private final PreparedCatalogueProposalImportService preparedImports;
 
     public ProposalApiController(
             RelationProposalService proposalService,
@@ -67,6 +73,19 @@ public class ProposalApiController {
             WorkspaceResolver workspaceResolver,
             SystemRepositoryService repositoryService,
             RepositoryMembershipService membershipService, ProposalInboxResponses inbox) {
+        this(proposalService, reviewService, readinessService, workspaceResolver, repositoryService,
+                membershipService, inbox, null);
+    }
+
+    @Autowired
+    public ProposalApiController(
+            RelationProposalService proposalService,
+            GitAuthoritativeProposalReviewService reviewService,
+            RelationBranchProjectionReadinessService readinessService,
+            WorkspaceResolver workspaceResolver,
+            SystemRepositoryService repositoryService,
+            RepositoryMembershipService membershipService, ProposalInboxResponses inbox,
+            PreparedCatalogueProposalImportService preparedImports) {
         this.inbox = inbox;
         this.proposalService = proposalService;
         this.reviewService = reviewService;
@@ -74,6 +93,7 @@ public class ProposalApiController {
         this.workspaceResolver = workspaceResolver;
         this.repositoryService = repositoryService;
         this.membershipService = membershipService;
+        this.preparedImports = preparedImports;
     }
 
     @Operation(summary = "Propose relations",
@@ -229,6 +249,29 @@ public class ProposalApiController {
             return ResponseEntity.badRequest().build();
         }
     }
+
+    @Operation(summary = "Import a prepared catalogue hypothesis for proposal review",
+            description = "Resolves the exact retained hypothesis in the current catalogue, then creates a pending proposal in the authorized repository context.")
+    @PostMapping("/proposals/from-prepared")
+    public ResponseEntity<RelationProposalDto> createFromPrepared(@RequestBody PreparedProposalRequest request) {
+        RepositoryContext context = writableContext(workspaceResolver.resolveCurrentRepositoryContext());
+        if (context == null) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        try {
+            var proposal = preparedImports.importHypothesis(request.preparationId(), request.hypothesisId(),
+                    request.catalogueRevision(), context);
+            return proposal == null ? ResponseEntity.status(HttpStatus.CONFLICT).build() : ResponseEntity.ok(proposal);
+        } catch (RelationProjectionUnavailableException error) {
+            return projectionUnavailable(error).build();
+        } catch (SourceConflictException | DataIntegrityViolationException conflict) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        } catch (NoSuchElementException missing) {
+            return ResponseEntity.notFound().build();
+        } catch (IllegalArgumentException invalid) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    public record PreparedProposalRequest(String preparationId, String hypothesisId, String catalogueRevision) {}
 
     /** Compatibility overload used by focused unit tests and in-process callers. */
     public ResponseEntity<Map<String, Object>> revertProposal(Long id) {

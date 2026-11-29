@@ -12,6 +12,7 @@ import com.taxonomy.workspace.service.RepositoryContext;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -133,15 +134,19 @@ public class GitAuthoritativeProposalReviewService {
                             "provenance", PROPOSAL_PROVENANCE, "x-proposal-id", proposal.id().toString()),
                     ProposalBranchAdoptionService.reviewOrigin(context));
         }
+        var extensions = new HashMap<>(ProposalBranchAdoptionService.reviewProperties(proposal.id(), context));
+        if (proposal.preparedHypothesisJson() != null) {
+            extensions.put("x-prepared-catalogue-hypothesis", proposal.preparedHypothesisJson());
+        }
         return mutationService.upsert(
                 context,
                 expectedHeadCommit,
                 new RelationDefinition(
                         identity,
                         action.dslStatus(),
-                        proposal.confidence(),
+                        proposal.preparedHypothesisJson() == null ? proposal.confidence() : null,
                         PROPOSAL_PROVENANCE,
-                        ProposalBranchAdoptionService.reviewProperties(proposal.id(), context)),
+                        extensions),
                 metadata);
     }
 

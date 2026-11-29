@@ -19,7 +19,9 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.Nationalized;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 
@@ -79,6 +81,10 @@ public class RelationProposal {
 
     @Nationalized
     private String provenance;
+
+    @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
+    @Column(name = "prepared_hypothesis_json")
+    private String preparedHypothesisJson;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -150,6 +156,9 @@ public class RelationProposal {
 
     public String getProvenance() { return provenance; }
     public void setProvenance(String provenance) { this.provenance = provenance; }
+
+    public String getPreparedHypothesisJson() { return preparedHypothesisJson; }
+    public void setPreparedHypothesisJson(String value) { preparedHypothesisJson = value; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

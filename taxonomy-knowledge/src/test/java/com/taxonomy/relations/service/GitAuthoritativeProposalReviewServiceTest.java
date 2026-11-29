@@ -102,6 +102,29 @@ class GitAuthoritativeProposalReviewServiceTest {
     }
 
     @Test
+    void explicitAcceptanceRetainsPreparedEvidenceAndConditionsInGitDsl() throws Exception {
+        var json = new tools.jackson.databind.ObjectMapper();
+        String evidence = json.writeValueAsString(PreparedCatalogueProposalImportTest.EVIDENCE);
+        var pending = new ProposalSnapshot(17L, "UA-1", "CR-1", RelationType.USES,
+                ProposalStatus.PENDING, 0, "Review", "prepared-catalogue", evidence);
+        when(stateStore.require(17L, context)).thenReturn(pending);
+        when(mutationService.upsert(eq(context), eq(PREVIOUS), any(), eq(metadata))).thenReturn(mutation(true));
+        when(stateStore.transition(17L, context, ProposalStatus.PENDING, ProposalStatus.ACCEPTED))
+                .thenReturn(ProposalStatus.ACCEPTED);
+
+        service.accept(17L, context, PREVIOUS, metadata);
+
+        var definition = ArgumentCaptor.forClass(RelationDefinition.class);
+        verify(mutationService).upsert(eq(context), eq(PREVIOUS), definition.capture(), eq(metadata));
+        assertThat(definition.getValue().confidence()).isNull();
+        var transformer = new com.taxonomy.dsl.command.ArchitectureRelationDslTransformer();
+        var change = transformer.upsert("", definition.getValue());
+        var relation = transformer.findProposalRelation(change.dsl(), definition.getValue().identity(), "17").orElseThrow();
+        assertThat(json.readTree(relation.property("x-prepared-catalogue-hypothesis")))
+                .isEqualTo(json.readTree(evidence));
+    }
+
+    @Test
     void rejectPersistsARejectedGitDecisionAndInactiveProjection()
             throws Exception {
         when(stateStore.require(17L, context))
