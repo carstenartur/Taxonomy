@@ -11,6 +11,9 @@ from urllib.request import Request
 common = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'portfolio.py'))
 call = common['call']
 root = Path(os.environ['QA_EVIDENCE'])
+mode = os.environ['QA_BP_MODE']
+if mode not in ('FULL','TAXONOMIES_ONLY'): raise ValueError(mode)
+project_key = 'ELBE-BP-V4-' + ('FULL' if mode=='FULL' else 'TAX')
 root.mkdir(parents=True, exist_ok=True)
 source = common['PRECISE']
 source_hash = '4ecfad30916cef03f44c656ed45009e31ac40d6f57837f74063fbb8aedac6691'
@@ -22,14 +25,14 @@ def write(name, obj):
     temp.write_text(json.dumps(obj, indent=2, ensure_ascii=False) + '\n')
     temp.replace(dest)
 
-create = call('POST','/api/projects',{'projectKey':'ELBE-BP-V4','title':'Pegelbeobachtung an der sächsischen Elbe','description':'Eigenständige Portfolioanalyse im Geschäftsprozesse-Zweig des unveränderten siebenblättrigen Prüfkatalogs.'})
+create = call('POST','/api/projects',{'projectKey':project_key,'title':'Pegelbeobachtung an der sächsischen Elbe','description':'Eigenständige Portfolioanalyse im Geschäftsprozesse-Zweig des unveränderten siebenblättrigen Prüfkatalogs.'})
 prefix = f"/api/projects/{create['id']}"
 req = call('POST',prefix+'/requirements',{'requirementKey':'ELBE-BP-PROZESSE','title':'Warnportal für die sächsische Elbe','text':source})
 write('Anforderung', req)
 version = req['currentVersion']['id']
-scope = {'taxonomyRoots':['BP'], 'mode':'FULL'}
+scope = {'taxonomyRoots':['BP'], 'mode':mode}
 payload = {'analysisLanguage':'de','provider':'CUSTOM_OPENAI','maxArchitectureNodes':25,
-           'idempotencyKey':'BP-V4-'+os.environ['GITHUB_RUN_ID'],'requirementVersionId':version,'model':{'scope':scope}}
+           'idempotencyKey':project_key+'-'+os.environ['GITHUB_RUN_ID'],'requirementVersionId':version,'model':{'scope':scope}}
 write('Anfrage',payload)
 job = call('POST',f"{prefix}/requirements/{req['id']}/analyses",payload)
 jid = job['id']
@@ -78,7 +81,7 @@ cov=analysis.get('analysisCoverage') or {}
 nodes=cov.get('nodes') or {}
 search=analysis.get('relationSearchReport') or {}
 out={'projectJob':job['status'],'itemStatus':item['status'],'snapshotStatus':snapshot['summary']['status'],'snapshotId':sid,
-     'scope':analysis['analysisScope'],'sourceSha256':source_hash,'inputCatalogue':json.loads((root/'Geladene-Katalogcodes.json').read_text()),
+     'scope':analysis['analysisScope'],'sourceSha256':source_hash,'inputCatalogue':json.loads((Path(os.environ['QA_CATALOGUE_EVIDENCE'])/'Geladene-Katalogcodes.json').read_text()),
      'rawScores':analysis.get('rawScores'),'coverageCounts':{k:v for k,v in cov.items() if k!='nodes'},
      'coverageByNode':nodes,'includedElements':[n.get('nodeCode') for n in view.get('includedElements') or []],
      'relations':view.get('includedRelationships') or [],'modelEvidence':analysis.get('nodeAssessments'),

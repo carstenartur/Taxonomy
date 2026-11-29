@@ -9,7 +9,7 @@ jobs:
   portfolio:
     if: contains(github.event.head_commit.message, '[run-bp-native-v4]')
     runs-on: ubuntu-24.04
-    timeout-minutes: 125
+    timeout-minutes: 175
     env:
       QA_RUNTIME: /tmp/saxony-bp-v4-runtime
       QA_EVIDENCE: /tmp/saxony-bp-v4-evidence
@@ -21,7 +21,7 @@ jobs:
       QA_FOCUS_HEAP: -Xmx900m
       NO_PROXY: 127.0.0.1,localhost
       PYTHONUNBUFFERED: '1'
-      PRODUCT_REVISION: 4d6958ad3e06495d32ec4be6c30edd70672e012e
+      PRODUCT_REVISION: 26156a8ef14c6fbc47e382b7b0d3f4b62a2eaeb7
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -29,7 +29,7 @@ jobs:
       - name: Check out the exact product revision separately from test inputs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 4d6958ad3e06495d32ec4be6c30edd70672e012e
+          ref: 26156a8ef14c6fbc47e382b7b0d3f4b62a2eaeb7
           path: software
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
@@ -79,12 +79,28 @@ jobs:
           name: bp-native-v4-inputs
           path: /tmp/saxony-bp-v4-evidence
           retention-days: 7
-      - name: Submit one BP-only FULL request and retrieve the actual stored documents
+      - name: Submit and export the separate BP assessment without relation search
+        id: taxonomy
+        timeout-minutes: 45
+        run: |
+          export QA_CATALOGUE_EVIDENCE="$QA_EVIDENCE/project" QA_BP_MODE="TAXONOMIES_ONLY"
+          export QA_RUNTIME="$QA_RUNTIME/project" QA_EVIDENCE="$QA_EVIDENCE/bp-taxonomien"
+          python .github/land-qa/bp-native-v4/portfolio.py
+      - name: Publish the taxonomy-only outcome before starting the separate full job
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: bp-native-v4-taxonomien
+          path: /tmp/saxony-bp-v4-evidence
+          retention-days: 7
+      - name: Submit an independent BP FULL portfolio job with the strengthened source schema
+        if: always() && steps.taxonomy.outcome != 'skipped'
         timeout-minutes: 75
         run: |
-          export QA_RUNTIME="$QA_RUNTIME/project" QA_EVIDENCE="$QA_EVIDENCE/project"
+          export QA_CATALOGUE_EVIDENCE="$QA_EVIDENCE/project" QA_BP_MODE="FULL"
+          export QA_RUNTIME="$QA_RUNTIME/project" QA_EVIDENCE="$QA_EVIDENCE/bp-voll"
           python .github/land-qa/bp-native-v4/portfolio.py
-      - name: Preserve native results, status, coverage and original exports
+      - name: Preserve both fresh jobs, actual wire exchanges and checked HTTP exports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
