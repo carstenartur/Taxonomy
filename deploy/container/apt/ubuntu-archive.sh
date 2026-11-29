@@ -61,8 +61,9 @@ configure_ubuntu_archives() {
         mirrorlist="$directory/$service.mirrors"
         : > "$mirrorlist" || return 1
         while IFS= read -r suite; do
+            # The Azure mirror also carries the Ubuntu-signed security and update pockets.
             selected=$(select_ubuntu_archive "$directory" "$suite" "$keyring" \
-                "https://$service.ubuntu.com/ubuntu/" "$fallback") || return 1
+                "https://$service.ubuntu.com/ubuntu/" "$fallback" "https://azure.archive.ubuntu.com/ubuntu/") || return 1
             printf '%s\tsuite:%s\n' "$selected" "$suite" >> "$mirrorlist" || return 1
         done < "$directory/$service.suites"
     done
