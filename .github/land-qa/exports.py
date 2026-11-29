@@ -268,6 +268,10 @@ def download_inputs():
         workspace=projection.get("workspaceId") if isinstance(projection,dict) else None
         endpoint=f"/api/projects/{int(p['projectId'])}/architecture-workbench/{parse.quote(str(p['snapshotId']),safe='')}"
         target=portfolio/"exporte"/stage
+        report=f"/api/projects/{int(p['projectId'])}/snapshots/{parse.quote(str(p['snapshotId']),safe='')}/decision-report/"
+        for ext in ("docx","html"):
+            # A partial snapshot without a renderable graph still has its source and decision record.
+            fetch(report+ext+"?language=de&profile=COMPACT",target/(stage+"-Kompaktbericht."+ext),workspace=workspace)
         for ext in ("pdf","svg","vsdx","archimate.xml","archimate.zip"):
             fetch(endpoint+"."+ext+("?language=de" if ext in ("pdf","svg","vsdx") else ""),target/(stage+"."+ext),workspace=workspace)
     (out/"Abrufe.json").write_text(json.dumps(receipts,ensure_ascii=False,indent=2))
