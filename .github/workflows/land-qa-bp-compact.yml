@@ -1,0 +1,122 @@
+name: Saxony vLLM compact JSON source comparison
+on:
+  push:
+    branches: ['qa/landeshochwasser-20261129']
+    paths: ['.github/land-qa/bp-native-compact/run']
+permissions:
+  contents: read
+jobs:
+  portfolio:
+    if: contains(github.event.head_commit.message, '[run-bp-native-compact]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    env:
+      ORIGINAL_QA: 97789c1e88e82c14223bdc565cd64116e3c930b7
+      QA_RUNTIME: /tmp/saxony-bp-compact-runtime
+      QA_EVIDENCE: /tmp/saxony-bp-compact-evidence
+      QA_REQUIRE_NATIVE_15B: 'true'
+      QA_NATIVE_MAX_SEQS: '1'
+      QA_CONTEXT: '16384'
+      QA_OUTPUT: '2800'
+      QA_FOCUS_MODEL_BASE: http://127.0.0.1:18546/v1
+      QA_FOCUS_HEAP: -Xmx900m
+      QA_WIRE_READ_TIMEOUT: '930'
+      TAXONOMY_ANALYSIS_RUNTIME_MAXIMUM_DURATION_SECONDS: '5400'
+      TAXONOMY_PORTFOLIO_ANALYSIS_CLAIM_TIMEOUT_SECONDS: '7200'
+      SPRING_APPLICATION_JSON: '{"taxonomy":{"llm":{"timeout-seconds":900}}}'
+      NO_PROXY: 127.0.0.1,localhost
+      PYTHONUNBUFFERED: '1'
+      PRODUCT_REVISION: 9a77fa0999ad4450ef5e3393153484decd868366
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 97789c1e88e82c14223bdc565cd64116e3c930b7
+          persist-credentials: false
+      - name: Check out only this comparison driver separately
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: compact-control
+          persist-credentials: false
+      - name: Check out the exact product revision separately from test inputs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 9a77fa0999ad4450ef5e3393153484decd868366
+          path: software
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Verify unchanged source, catalogue and isolated run scope
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$QA_RUNTIME" "$QA_EVIDENCE"
+          test "$(git -C software rev-parse HEAD)" = "$PRODUCT_REVISION"
+          git -C software rev-parse HEAD > "$QA_EVIDENCE/Produkt-Commit.txt"
+          git rev-parse HEAD > "$QA_EVIDENCE/QA-Commit.txt"
+          echo "QA_PRODUCT=$GITHUB_WORKSPACE/software/taxonomy-app/target" >> "$GITHUB_ENV"
+          python -m venv "$QA_RUNTIME/py"
+          "$QA_RUNTIME/py/bin/python" -m pip -q install openpyxl pillow pymupdf playwright
+          echo "$QA_RUNTIME/py/bin" >> "$GITHUB_PATH"
+          "$QA_RUNTIME/py/bin/python" .github/land-qa/focus/prepare.py
+          jq -e '.caseSha256 == "4ecfad30916cef03f44c656ed45009e31ac40d6f57837f74063fbb8aedac6691" and (.expectedCodes|length)==10' "$QA_EVIDENCE/Pruefgrenzen.json"
+          lscpu > "$QA_EVIDENCE/cpu.txt"
+      - name: Build the pinned product with its normal features
+        working-directory: software
+        run: ./mvnw -B -ntp -pl taxonomy-app -am -Dmaven.test.skip=true -Dcyclonedx.skip=true -Djacoco.skip=true -Dtaxonomy.frontend.skip=true package
+      - name: Start native vLLM and capture real inference
+        run: |
+          set -euo pipefail
+          driver=compact-control/.github/land-qa/bp-native-compact
+          python "$driver/profil.py" prepare
+          bash "$QA_RUNTIME/compact-model.sh"
+          python "$driver/profil.py" check
+          echo "$GITHUB_SHA" > "$QA_EVIDENCE/Pruefer-Commit.txt"
+          jq -e '.nativeVllm == true and .version == "v0.34.0" and .model == "Qwen/Qwen2.5-1.5B-Instruct" and .revision == "989aa7980e4cf806f80c7fef2b1adb7bc71aa306" and .dtype == "bfloat16" and .contextLength == 16384' "$QA_EVIDENCE/model/backend.json"
+          nohup python .github/land-qa/bp-native-v4/wire.py > "$QA_RUNTIME/model-capture.log" 2>&1 </dev/null &
+      - name: Start the isolated application on its frozen seven-leaf catalogue
+        env:
+          QA_CHANNEL: project
+        run: |
+          set -euo pipefail
+          mkdir -p "$QA_RUNTIME/project" "$QA_EVIDENCE/project"
+          export QA_RUNTIME="$QA_RUNTIME/project" QA_EVIDENCE="$QA_EVIDENCE/project"
+          keytool -genkeypair -keystore "$QA_RUNTIME/localhost.p12" -storetype PKCS12 -storepass changeit -keypass changeit -alias local -keyalg RSA -dname "CN=localhost" -validity 1 >/dev/null 2>&1
+          python .github/land-qa/focus/prepare.py
+          python .github/land-qa/focus/start.py
+          jq -e --arg sha "$PRODUCT_REVISION" '.sourceCommit == $sha' "$QA_EVIDENCE/Produktstand.json"
+      - name: Submit the exact recorded source request once
+        id: probe
+        run: python compact-control/.github/land-qa/bp-native-compact/probe.py
+      - name: Publish raw response before deciding on the full job
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: bp-compact-source
+          path: /tmp/saxony-bp-compact-evidence
+          retention-days: 7
+      - name: Check explicit evidence and product decision for this exact run
+        id: decision
+        env:
+          CHECK_COMPLETE: ${{ steps.probe.outputs.complete }}
+          GH_TOKEN: ${{ github.token }}
+        run: python compact-control/.github/land-qa/bp-native-compact/freigabe.py
+      - name: Submit one unchanged BP FULL portfolio run against the same engine
+        if: steps.decision.outputs.approved == 'true'
+        timeout-minutes: 110
+        run: |
+          set -euo pipefail
+          umask 077
+          export QA_CATALOGUE_EVIDENCE="$QA_EVIDENCE/project" QA_BP_MODE="FULL"
+          export QA_RUNTIME="$QA_RUNTIME/project" QA_EVIDENCE="$QA_EVIDENCE/bp-voll"
+          python .github/land-qa/bp-native-v4/portfolio.py
+      - name: Preserve evidence and any eligible portfolio exports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: bp-compact-final
+          path: /tmp/saxony-bp-compact-evidence
+          retention-days: 7
