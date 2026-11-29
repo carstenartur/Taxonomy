@@ -41,8 +41,12 @@ public class ReformulationAdoptionService {
         String text=revision.text().strip();
         if(text.isBlank() || text.length()>100_000)throw invalid("INVALID_ADOPTION_TEXT","Adoption text must contain 1..100000 characters");
         var warnings=new ArrayList<String>();var blocked=new ArrayList<String>();var unresolved=new ArrayList<String>();
+        var historical = new ArrayList<ValidationReport.Finding>();
+        var removed = rejectedOutsideText(revision.statements(), text);
         for(var finding:revision.validation().findings()) {
-            (finding.kind()==ValidationReport.Kind.STRUCTURAL_LOSS?blocked:warnings).add(finding.code());
+            if (finding.kind() == ValidationReport.Kind.STRUCTURAL_LOSS) blocked.add(finding.code());
+            else if (historical(finding, removed)) historical.add(finding);
+            else warnings.add(finding.code());
         }
         revision.questions().stream().filter(q->q.state()!=DecisionQuestion.State.ANSWERED && q.state()!=DecisionQuestion.State.NOT_APPLICABLE)
                 .map(DecisionQuestion::id).forEach(unresolved::add);
@@ -50,15 +54,44 @@ public class ReformulationAdoptionService {
         if(!revision.impact().equals(ReformulationImpact.empty()))warnings.add("REVIEW_PENDING_EDITS_AND_DECISIONS");
         if(!Objects.equals(offer.baseline().sourceVersionId(),current.currentVersionId()))warnings.add("SOURCE_DIFFERS_FROM_CURRENT");
         if(!text.equals(revision.text()))warnings.add("EXTERIOR_WHITESPACE_NORMALIZED");
-        if(revision.statements().stream().anyMatch(s->!s.provenance().isSource()))warnings.add("ADDITIONS_REQUIRE_REVIEW");
+        if(revision.statements().stream().anyMatch(s->!s.provenance().isSource() && !removed.contains(s.id())))warnings.add("ADDITIONS_REQUIRE_REVIEW");
         checkReferences(revision,offer.baseline().originalText(),blocked);
         var data=new PreviewContent(UUID.randomUUID().toString(),proposalId,offer.baseline().sourceVersionId(),offer.baseline().originalText(),
                 offer.baseline().snapshotId(),current,requirement.getRowVersion(),revision,text,warnings.stream().distinct().toList(),
-                blocked.stream().distinct().toList(),unresolved,PortfolioScope.username(actor,context),Instant.now());
+                blocked.stream().distinct().toList(),unresolved,PortfolioScope.username(actor,context),Instant.now(),historical);
         String payload=json.write(data);String hash=StableIdentityHash.sha256(payload);
         previews.saveAndFlush(new ReformulationAdoptionPreview(data.id(),proposalId,requirement.getScopeKey(),hash,payload,data.createdAt()));
         return new Preview(data,hash);
     }
+    static Set<String> rejectedOutsideText(List<Statement> statements, String finalText) {
+        String normalizedText = normalizedWords(finalText);
+        var removed = new HashSet<String>();
+        var seen = new HashSet<String>();
+        var ambiguous = new HashSet<String>();
+        for (var statement : statements) {
+            if (!seen.add(statement.id())) ambiguous.add(statement.id());
+            if (!"REJECTED".equals(statement.reviewState())) continue;
+            String words = normalizedWords(statement.wording());
+            if (!words.isBlank() && !normalizedText.contains(words)) removed.add(statement.id());
+        }
+        removed.removeAll(ambiguous);
+        return Set.copyOf(removed);
+    }
+
+    private static String normalizedWords(String value) {
+        return java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFKC).toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{M}\\p{N}]+", " ").strip();
+    }
+
+    static boolean historical(ValidationReport.Finding finding, Set<String> removed) {
+        if (finding.statementIds().isEmpty() || !removed.containsAll(finding.statementIds())) return false;
+        return switch (finding.kind()) {
+            case SEMANTIC_REVIEW -> Set.of("MODEL_DRAFT_REVIEW", "UNCONFIRMED_ADDITION").contains(finding.code());
+            case CONFLICT -> "STATEMENT_TEXT_CONFLICT".equals(finding.code());
+            default -> false;
+        };
+    }
+
     @Transactional(readOnly=true)
     public Preview readPreview(Long projectId,Long requirementId,String proposalId,String id,String actor,WorkspaceContext context) {
         reformulations.get(projectId,requirementId,proposalId,actor,context);
