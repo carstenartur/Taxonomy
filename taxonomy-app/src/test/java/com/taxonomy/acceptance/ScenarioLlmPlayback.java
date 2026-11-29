@@ -158,21 +158,23 @@ public final class ScenarioLlmPlayback {
         adoptedSources.add(playback);
     }
 
-    public synchronized String respond(String prompt) {
+    public String respond(String prompt) { return respond(prompt, ""); }
+
+    public synchronized String respond(String prompt, String responseFormat) {
         int promptIndex = prompts.size();
         prompts.add(new LiteralPrompt(compact ? null : prompt));
         try {
             if (!adoptedSources.isEmpty()) {
                 String source = requestSource(prompt);
                 for (var next : adoptedSources) if (normalize(source).equals(normalize(next.fixture.at("/requirement/text").asText()))) {
-                    String body = next.respond(prompt);
+                    String body = next.respond(prompt, responseFormat);
                     // Parent and adopted source share evidence, not a closure retaining the prompt.
                     prompts.set(promptIndex, next.prompts.getLast());
                     return body;
                 }
             }
-            if (ScenarioReformulationPlayback.accepts(prompt)) {
-                var reply = reformulationPlayback.respond(prompt);
+            if (ScenarioReformulationPlayback.accepts(prompt, responseFormat)) {
+                var reply = reformulationPlayback.respond(prompt, responseFormat);
                 var pause = nextReformulationPause; nextReformulationPause = null;
                 if (pause != null) pause.hold();
                 String body = envelope(reply.content());
