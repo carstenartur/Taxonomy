@@ -28,6 +28,13 @@ class CatalogueResponsibilityWorkbookTest {
         try (var book = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
             assertEquals("Responsibilities", book.getSheetName(0));
             assertEquals("Export notes", book.getSheetName(1));
+            assertEquals("1:1", book.getSheetAt(0).getRepeatingRows().formatAsString());
+            for (int i = 0; i < book.getNumberOfSheets(); i++) {
+                var sheet = book.getSheetAt(i);
+                assertTrue(sheet.getFitToPage());
+                assertEquals(1, sheet.getPrintSetup().getFitWidth());
+                assertEquals(0, sheet.getPrintSetup().getFitHeight());
+            }
             assertEquals(CellType.STRING, book.getSheetAt(0).getRow(1).getCell(1).getCellType());
             var styles = book.getStylesSource().getCTStylesheet();
             var normal = styles.getCellStyles().getCellStyleArray(0);
