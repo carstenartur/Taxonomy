@@ -45,6 +45,14 @@
         border: 0;
         background: transparent;
     }
+    #architectureSnapshotSource[data-empty-snapshot="true"] #snapshotEmptyState {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+    #architectureSnapshotSource[data-empty-snapshot="true"] > #snapshotProposalInbox,
+    #architectureWorkspace:has(> #architectureSnapshotSource[data-empty-snapshot="true"]:not([hidden])) > #architectureDialogue {
+        display: none;
+    }
     #architectureSnapshotSource .workbench-grid {
         grid-column: 1 / -1;
         grid-row: 2;
@@ -87,6 +95,7 @@
         grid-row: 3;
         width: 100%;
     }
+    #architectureSnapshotSource[data-empty-snapshot="true"] #snapshotEmptyState,
     #architectureSnapshotSource .workbench-grid { grid-row: 4; }
     #architectureSnapshotSource .architecture-controls { padding-block: .35rem; }
 }
