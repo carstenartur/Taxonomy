@@ -1086,22 +1086,22 @@ public class LlmService {
 
     private LlmCallDetail assessLiveRoot(String source, List<TaxonomyNode> nodes) {
         var root = nodes.getFirst();
-        var provider = getActiveProviderId();
+        String providerName = getActiveProviderName();
         String catalogue = buildNodeListWithContext(nodes);
         String prompt = promptTemplateService.renderRootPrompt(root.getCode(), source, catalogue);
         boolean recordedRoot = isReplayActive() && recordReplayService.hasRecording(prompt);
-        var result = AnalysisCheckpointSession.evaluateRoot(provider.value(), List.of(root.getCode()), prompt, checkpoint -> {
+        var result = AnalysisCheckpointSession.evaluateRoot(providerName, List.of(root.getCode()), prompt, checkpoint -> {
             var saved = checkpoint.initialResponse();
             var initial = saved != null ? initialRoot(root.getCode(), source, saved, catalogue, recordedRoot)
-                    : AnalysisRunControl.call(provider.value(), root.getCode(), () -> {
+                    : AnalysisRunControl.call(providerName, root.getCode(), () -> {
                         var detail = performLlmPropagatingDetailed(source, nodes, 100, prompt, ScoreAssessmentKind.ROOT_RELEVANCE);
                         var reading = initialRoot(root.getCode(), source, detail, catalogue, recordedRoot);
                         if (reading.review() != null) checkpoint.retainInitial(detail);
                         return reading;
                     }, reading -> reading.review() == null ? reading.detail() : pendingRootReview(reading.detail()));
             if (initial.review() == null) return initial.detail();
-            return AnalysisRunControl.call(provider.value(), root.getCode(),
-                    () -> reviewRootPassages(initial, catalogue, root.getNameEn(), provider));
+            return AnalysisRunControl.call(providerName, root.getCode(),
+                    () -> reviewRootPassages(initial, catalogue, root.getNameEn(), getActiveProviderId()));
         });
         return AnalysisRunControl.assessment(result);
     }
