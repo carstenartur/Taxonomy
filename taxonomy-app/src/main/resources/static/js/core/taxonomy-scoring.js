@@ -777,7 +777,7 @@
             }
             resultHandled = true;
             refinement?.present(operationId, {status:result.status, scores:S.currentEffectiveScores,
-                architecture:Boolean(result.architectureView)});
+                architecture:Boolean(result.architectureView), relationSearchReport:relationSearchReportFrom(result)});
             return acceptedResult;
         }
         var progress = window.TaxonomyAnalysisProgress.start(operationId, function (snapshot) {

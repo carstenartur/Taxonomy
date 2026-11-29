@@ -65,7 +65,8 @@ public final class FrozenClusterAnalysisComputation implements ClusterAnalysisCo
             throw new IllegalArgumentException("Root task does not match the admitted operation");
         }
         DurableClusterAnalysisExecution.requireSupportedProvider(command.provider());
-        boolean localOnnx = "LOCAL_ONNX".equalsIgnoreCase(command.provider());
+        boolean candidateReview = command.candidateCohort() != null;
+        boolean localOnnx = !candidateReview && "LOCAL_ONNX".equalsIgnoreCase(command.provider());
         if (localOnnx && embeddings == null) {
             throw new IllegalArgumentException("LOCAL_ONNX requires frozen embedding worker validation");
         }
@@ -86,8 +87,8 @@ public final class FrozenClusterAnalysisComputation implements ClusterAnalysisCo
                 embeddings.validateFrozenModel();
                 AnalysisRunControl.checkpoint();
             }
-            var result = llm.analyzeWithBudget(command.businessText(),
-                    new AnalysisScope(Set.of(root), AnalysisMode.TAXONOMIES_ONLY));
+            var scope = new AnalysisScope(Set.of(root), AnalysisMode.TAXONOMIES_ONLY);
+            var result = candidateReview ? llm.unscoredCandidateBase(scope) : llm.analyzeWithBudget(command.businessText(), scope);
             try {
                 AnalysisRunControl.checkpoint();
             } catch (AnalysisStoppedException stopped) {

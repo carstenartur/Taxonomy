@@ -34,6 +34,8 @@ public final class EvidenceRelationProjection {
                     || source.id().equals(target.id()) || !target.id().equals(edge.evidence().targetId())) {
                 throw new IllegalArgumentException("Only verified, concrete, distinct endpoints can be projected");
             }
+            if (!edge.evidence().preparedConditionsSupportedBy(context.getBusinessText()))
+                throw new IllegalArgumentException("Verified catalogue conditions lack support in the original requirement");
             if (navigationContext.contains(source.id()) || navigationContext.contains(target.id())) {
                 genericContext++;
                 continue;

@@ -10,6 +10,7 @@ import com.taxonomy.relations.repository.RelationProposalRepository;
 import com.taxonomy.relations.service.GitAuthoritativeProposalReviewService;
 import com.taxonomy.relations.service.GitAuthoritativeRelationMutationService;
 import com.taxonomy.relations.service.GitAuthoritativeRelationMutationService.MutationResult;
+import com.taxonomy.relations.service.PreparedCatalogueProposalImportService;
 import com.taxonomy.relations.service.ProposalReviewStateStore;
 import com.taxonomy.relations.service.RelationBranchProjectionReadinessService;
 import com.taxonomy.relations.service.RelationDecisionProjectionService.ProjectionOutcome;
@@ -63,6 +64,7 @@ class ProposalApiControllerAuthorizationHttpTest {
     private static final RepositoryContext READ = RepositoryContext.centralRead("selected-repo", "selected-branch", "alice");
     private static final RepositoryContext WRITE = RepositoryContext.centralWrite("selected-repo", "selected-branch", "alice");
     private final RelationProposalService generation = mock(RelationProposalService.class);
+    private final PreparedCatalogueProposalImportService preparedImports = mock(PreparedCatalogueProposalImportService.class);
     private final RelationProposalRepository proposals = mock(RelationProposalRepository.class);
     private final RepositoryMembershipRepository memberships = mock(RepositoryMembershipRepository.class);
     private final GitAuthoritativeRelationMutationService mutations = mock(GitAuthoritativeRelationMutationService.class);
@@ -82,7 +84,7 @@ class ProposalApiControllerAuthorizationHttpTest {
         var reviews = new GitAuthoritativeProposalReviewService(new ProposalReviewStateStore(proposals), mutations);
         mvc = standaloneSetup(new ProposalApiController(generation, reviews,
                 readiness, resolver, repositories, new RepositoryMembershipService(memberships), new ProposalInboxResponses(
-                tools.jackson.databind.json.JsonMapper.builder().build()))).build();
+                tools.jackson.databind.json.JsonMapper.builder().build()), preparedImports)).build();
     }
 
     @AfterEach
@@ -128,6 +130,22 @@ class ProposalApiControllerAuthorizationHttpTest {
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(generation, proposals, mutations);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"READER", "CONTRIBUTOR"})
+    void preparedImportRequiresWritePermissionInTheResolvedCentralRepository(String role) throws Exception {
+        grant(role);
+
+        mvc.perform(post("/api/proposals/from-prepared").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"preparationId":"af5abeca-ebf7-4802-9da0-2146cff22f82",
+                                "hypothesisId":"4444444444444444444444444444444444444444444444444444444444444444",
+                                "catalogueRevision":"1feec683-7214-450d-b2bd-3c15ddd1238b"}
+                                """))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(preparedImports, proposals, mutations);
     }
 
     @ParameterizedTest

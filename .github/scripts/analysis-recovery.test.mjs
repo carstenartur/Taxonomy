@@ -1507,6 +1507,50 @@ test('revoking an explicitly refined revision releases its continuation without 
   assert.equal(h.analyses.length,1);
 });
 
+for (const state of ['COMPLETED','COMPLETED_WITH_GAPS']) {
+ test(`candidate ${state} work cannot be reused or extended as a hierarchical assessment`, async () => {
+  const h=harness(), controller=new AbortController();
+  const owner={signal:controller.signal,current:()=>true,
+   pins:{candidateReview:true,expectedCatalogueRevision:'catalogue'}};
+  const pending=h.recovery.startManagedAnalysis(owner);
+  assert.equal(h.analyses[0].candidateReview,true);
+  h.complete(state,{rawScores:{},scores:{},reasons:{}}); await pending;
+  assert.equal(h.recovery.startPlan(true,false,false).kind,'NEW');
+  assert.equal(h.recovery.startPlan(true,false,true).kind,state==='COMPLETED'?'REUSE':'EXTEND');
+  assert.equal(h.recovery.canReplaceGeneratedCandidate(),true);
+  h.S.currentReasons['BP-1']='Manually reviewed explanation';
+  h.fields.businessText.value='Edited requirement';
+  assert.equal(h.recovery.canReplaceGeneratedCandidate(),false,'text edits cannot overwrite edited qualitative evidence');
+  h.S.currentReasons={};
+  h.S.currentNodeAssessments={'BP-1':{disposition:'required'}};
+  assert.equal(h.recovery.canReplaceGeneratedCandidate(),false,'unscored manual node assessments stay protected');
+ });
+}
+
+for (const field of ['currentReasons','currentNodeAssessments','currentRawScores','currentEffectiveScores']) {
+ test(`a managed fresh candidate run preserves manual ${field} after an empty source report`, async () => {
+  const h=harness(), controller=new AbortController();
+  const owner={signal:controller.signal,current:()=>true,pins:{candidateReview:true,expectedCatalogueRevision:'catalogue'}};
+  const pending=h.recovery.startManagedAnalysis(owner);
+  h.complete('COMPLETED_WITH_GAPS',{rawScores:{},scores:{},reasons:{}}); await pending;
+  h.S.currentRelationSearchReport={policy:'candidate-review-v1',sources:[]};
+  h.S[field]={'BP-1':field==='currentReasons'?'Manual reason':field==='currentNodeAssessments'?[{disposition:'required'}]:45};
+  h.fields.businessText.value='Changed requirement';
+  assert.equal(h.recovery.startPlan(true,false,true).kind,'NEW');
+  await h.recovery.startManagedAnalysis(owner);
+  assert.equal(h.analyses.length,1,'the managed-start check also protects edits made after preview admission');
+ });
+}
+
+test('a legacy hierarchical result offers a new candidate strategy rather than reusing its coverage', async () => {
+ const h=harness();
+ const pending=h.recovery.startManagedAnalysis();
+ h.complete('COMPLETED'); await pending;
+ assert.equal(h.recovery.startPlan(true,false,false).kind,'REUSE');
+ assert.equal(h.recovery.startPlan(true,false,true).kind,'NEW');
+ assert.equal(h.recovery.canReplaceGeneratedCandidate(),false);
+});
+
 for(const firstState of ['COMPLETED','RUNNING']){
  test(`a lost refinement START publishes the accepted journal result after ${firstState}`,async()=>{
   const h=harness(),controller=new AbortController(), published=[];

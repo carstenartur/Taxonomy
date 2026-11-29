@@ -72,7 +72,8 @@ public final class DurableClusterAnalysisExecution implements ClusterAnalysisExe
         Objects.requireNonNull(progress, "progress");
         requireInput(context, command, view);
         String provider = frozenProvider(command.provider());
-        boolean localOnnx = "LOCAL_ONNX".equals(provider);
+        boolean candidateReview = command.candidateCohort() != null;
+        boolean localOnnx = !candidateReview && "LOCAL_ONNX".equals(provider);
         if (localOnnx && embeddingSnapshots == null) {
             throw new IllegalArgumentException("LOCAL_ONNX requires frozen embedding admission support");
         }
@@ -83,7 +84,7 @@ public final class DurableClusterAnalysisExecution implements ClusterAnalysisExe
                 command.maxArchitectureNodes(), provider, command.username(), command.workspaceContext(),
                 command.provenance(), command.analysisScope(), binding, command.continuationBinding(),
                 com.taxonomy.analysis.service.AnalysisReasonContext.effective(command.analysisReasonLength()),
-                command.retainedAnalysis(), command.analysisLanguage(), command.modelBinding());
+                command.retainedAnalysis(), command.analysisLanguage(), command.modelBinding(), command.candidateCohort());
         var source = source(context);
         var model = command.modelBinding();
         java.util.List<RootCatalogueSnapshot> archive = null;
@@ -100,7 +101,8 @@ public final class DurableClusterAnalysisExecution implements ClusterAnalysisExe
         command.analysisScope().validateRoots(available);
         Map<TaxonomyShardRoot, String> scoring = new LinkedHashMap<>();
         Map<TaxonomyShardRoot, String> targets = new LinkedHashMap<>();
-        boolean allTargets = command.analysisScope().includesRelations() || command.includeArchitectureView();
+        boolean needsTargets = command.requiresSourcePreparation() || command.includeArchitectureView();
+        boolean allTargets = !candidateReview && needsTargets;
         var required = available.stream().filter(root -> allTargets || command.analysisScope().selects(root))
                 .collect(Collectors.toSet());
         // All roots belong to one official catalogue generation, independently of the operation's Git source.
@@ -121,11 +123,17 @@ public final class DurableClusterAnalysisExecution implements ClusterAnalysisExe
                         ? com.taxonomy.dsl.model.CatalogueDefinition.standard().spec() : root.catalogueDefinition()))) {
             throw new IllegalStateException("Captured catalogue does not match the admitted source and roots");
         }
+        if (candidateReview) {
+            var admittedCodes = captured.values().stream().flatMap(root -> root.nodes().stream())
+                    .map(RootCatalogueSnapshot.Node::code).collect(Collectors.toSet());
+            if (!admittedCodes.containsAll(command.candidateCohort().codes()))
+                throw new IllegalStateException("Candidate cohort contains an identity outside the frozen selection");
+        }
         for (var root : available.stream().map(TaxonomyShardRoot::of).toList()) {
             if (!required.contains(root.code())) continue;
             String frozen = mapper.writeValueAsString(captured.get(root.code()));
             if (command.analysisScope().selects(root.code())) scoring.put(root, frozen);
-            if (allTargets) targets.put(root, frozen);
+            if (needsTargets) targets.put(root, frozen);
         }
         return awaitResult(context, () -> {
             requireCurrentSource(context, command);

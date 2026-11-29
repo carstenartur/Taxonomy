@@ -81,15 +81,20 @@
     function renderEdge(parent, edge, callbacks) {
         callbacks = callbacks || {};
         var prefix = edge.prefix || 'architecture';
+        var marker = 'url(#' + edge.markerId + ')';
+        var markerStart = edge.bidirectional === true ? marker : null;
         if (edge.compact) {
             var line = element('path', { 'class': edge.className || prefix + '-edge', 'data-edge-id': edge.id,
                 'data-source': edge.source, 'data-target': edge.target, tabindex: 0, role: 'button',
-                d: edge.path, stroke: edge.color, 'marker-end': 'url(#' + edge.markerId + ')', 'aria-label': edge.ariaLabel });
+                'data-bidirectional': edge.bidirectional, d: edge.path, stroke: edge.color,
+                'marker-start': markerStart, 'marker-end': marker, 'aria-label': edge.ariaLabel });
             activate(line, function () { if (callbacks.select) callbacks.select(edge.id); });
             parent.appendChild(line); return line;
         }
-        var group = element('g', { 'class': edge.className || prefix + '-edge', 'data-edge-id': edge.id, 'data-source': edge.source, 'data-target': edge.target });
-        var path = element('path', { 'class': edge.pathClass || prefix + '-edge-path', d: edge.path, stroke: edge.color, 'marker-end': 'url(#' + edge.markerId + ')' });
+        var group = element('g', { 'class': edge.className || prefix + '-edge', 'data-edge-id': edge.id,
+            'data-source': edge.source, 'data-target': edge.target, 'data-bidirectional': edge.bidirectional });
+        var path = element('path', { 'class': edge.pathClass || prefix + '-edge-path', d: edge.path, stroke: edge.color,
+            'marker-start': markerStart, 'marker-end': marker });
         var hit = element('path', { 'class': edge.hitClass || prefix + '-edge-hit', 'data-edge-id': edge.id, d: edge.path, tabindex: 0, role: 'button', 'aria-label': edge.ariaLabel });
         var title = element('title'); title.textContent = edge.tooltip || ''; hit.appendChild(title);
         activate(hit, function () { if (callbacks.select) callbacks.select(edge.id); });
@@ -118,9 +123,14 @@
         var omitted = 0;
         if (options.modelNodes > 0 && nodes.length > options.modelNodes) {
             omitted = nodes.length - options.modelNodes;
+            var selectedEdge = options.retainSelectedEdge && state.selectedEdgeId && scene.edges.find(function (edge) { return edge.id === state.selectedEdgeId; });
+            var endpoints = selectedEdge ? [source(selectedEdge), target(selectedEdge)] : [];
+            if (endpoints.some(function (id) { return !nodes.some(function (node) { return node.id === id; }); })) endpoints = [];
             nodes = nodes.slice().sort(function (left, right) {
                 if (left.id === state.selectedNodeId) return -1;
                 if (right.id === state.selectedNodeId) return 1;
+                var endpointPriority = Number(endpoints.includes(right.id)) - Number(endpoints.includes(left.id));
+                if (endpointPriority) return endpointPriority;
                 return options.rankNodes ? options.rankNodes(left, right) : 0;
             }).slice(0, options.modelNodes);
         }
@@ -204,6 +214,14 @@
             bounds: { left: Math.min(pathBox.left, labelBox.left), right: Math.max(pathBox.right, labelBox.right),
                 top: Math.min(pathBox.top, labelBox.top), bottom: Math.max(pathBox.bottom, labelBox.bottom) } };
     }
+    function curveRoute(curve, halfWidth) {
+        var controls = midpoint(curve[1], curve[2]);
+        var center = midpoint(midpoint(midpoint(curve[0], curve[3]), controls), controls);
+        return routeResult(curvePath(curve), curve, center[0], center[1] - 6, halfWidth);
+    }
+    function edgeLayout(source, target, lane, captionWidth) {
+        return curveRoute(edgeCurve(source, target, lane), captionWidth / 2);
+    }
     function placeEdgeCaption(route, nodes, occupied) {
         var original = route.labelBounds;
         for (var offset of [0, 20, -20]) {
@@ -230,13 +248,11 @@
                 top: card.top - padding, bottom: card.bottom + padding };
         });
         var halfWidth = String(edge.label || '').length * 3 + 3;
-        var center = midpoint(midpoint(start, end), midpoint(curve[1], curve[2]));
-        center = midpoint(center, midpoint(curve[1], curve[2]));
         function clearLabel(x, y) {
             var box = labelBounds(x, y, halfWidth);
             return !cards.some(function (card) { return intersects(box, card); });
         }
-        var baseline = routeResult(curvePath(curve), curve, center[0], center[1] - 6, halfWidth);
+        var baseline = curveRoute(curve, halfWidth);
         if (source !== target && clearLabel(baseline.labelX, baseline.labelY)
                 && !obstacles.some(function (card) { return curveIntersects(curve, card, 10); })) {
             return baseline;
@@ -381,7 +397,8 @@
     }
     window.TaxonomyArchitectureDiagram = { element: element, text: text, activate: activate, renderNode: renderNode, renderEdge: renderEdge,
         visibleModel: visibleModel, calculateFitTransform: calculateFitTransform, relationshipLanes: relationshipLanes,
-        edgePath: edgePath, routeEdge: routeEdge, placeEdgeCaption: placeEdgeCaption, regionNodeIds: regionNodeIds, suggestionPath: suggestionPath,
+        edgePath: edgePath, edgeLayout: edgeLayout, routeEdge: routeEdge, placeEdgeCaption: placeEdgeCaption,
+        regionNodeIds: regionNodeIds, suggestionPath: suggestionPath,
         sourceId: source, targetId: target, isContext: isContext,
         wrapLabel: wrapLabel, parseColor: parseColor, rgba: rgba, readableTextColor: readableTextColor,
         taxonomyPalette: taxonomyPalette,
@@ -514,7 +531,8 @@ window.TaxonomyArchitectureDiagram.create = function (svg, options) {
         if (state.mode === 'focus' && (!focused || (!state.showContext && common.isContext(focused)))) state.mode = 'overview';
         normalizeState();
         var filter = behavior.focus === 'neighbors' ? state : Object.assign({}, state, { mode: 'overview' });
-        var visible = common.visibleModel(scene, filter, { modelNodes: limits.modelNodes, rankNodes: options.rankNodes });
+        var visible = common.visibleModel(scene, filter, { modelNodes: limits.modelNodes,
+            rankNodes: options.rankNodes, retainSelectedEdge: limits.retainSelectedEdge });
         var laidOut = options.layout ? options.layout(visible, snapshot()) : visible;
         model = Object.assign({}, laidOut, { nodes: laidOut.nodes || visible.nodes, edges: laidOut.edges || visible.edges,
             layers: laidOut.layers || [], omitted: visible.omitted || 0 });
@@ -528,7 +546,7 @@ window.TaxonomyArchitectureDiagram.create = function (svg, options) {
         updateViewBox(); draw(); notify();
     }
     function addMarker(id, color) {
-        var marker = common.element('marker', { id: id, viewBox: '0 -5 10 10', refX: 9, refY: 0, markerWidth: 6, markerHeight: 6, orient: 'auto', markerUnits: 'strokeWidth' });
+        var marker = common.element('marker', { id: id, viewBox: '0 -5 10 10', refX: 9, refY: 0, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse', markerUnits: 'strokeWidth' });
         marker.appendChild(common.element('path', { d: 'M0,-5L10,0L0,5Z', fill: color || 'context-stroke' }));
         definitions.appendChild(marker);
     }
@@ -713,7 +731,10 @@ window.TaxonomyArchitectureDiagram.create = function (svg, options) {
                     updateViewBox(); var result = fitTransform(pendingFit || {}); pendingFit = null;
                     if (viewport.extendMinimumForFit) zoom.scaleExtent([Math.min(viewport.minimumScale, result.scale), viewport.maximumScale]);
                     applyTransform(d3.zoomIdentity.translate(result.x, result.y).scale(result.scale), false, function () {
-                        if (autoFit && generation === fitGeneration) reportFit('complete', result.scale);
+                        if (autoFit && generation === fitGeneration) {
+                            if (viewport.refitOnResize === false) autoFit = false;
+                            reportFit('complete', result.scale);
+                        }
                     });
                     return;
                 }

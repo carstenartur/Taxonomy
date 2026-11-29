@@ -6,6 +6,18 @@ public class AnalysisRequest {
     private Long expectedSemanticRevision;
     private String expectedCatalogueRevision;
     private AnalysisModelBinding modelBinding;
+    private CandidateCohort candidateCohort;
+    private boolean candidateReview;
+
+    /** Opts into independent candidate review. Catalogue revision pins are also valid for legacy scoring. */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+    public boolean isCandidateReview() { return candidateReview; }
+    public void setCandidateReview(boolean value) { candidateReview = value; }
+
+    /** Server-admitted candidates persisted with a resumable request. */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public CandidateCohort getCandidateCohort() { return candidateCohort; }
+    public void setCandidateCohort(CandidateCohort value) { candidateCohort = value; }
 
     public String getExpectedCommit() { return expectedCommit; }
     public void setExpectedCommit(String value) { expectedCommit = value; }

@@ -1,0 +1,429 @@
+package com.taxonomy.analysis.relations;
+
+import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
+import com.taxonomy.dto.RelationSearchReport;
+import com.taxonomy.dto.PreparedRelationGraph;
+import com.taxonomy.relations.service.RelationCompatibilityMatrix;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+
+import static com.taxonomy.analysis.relations.RequirementRelationSearchContract.*;
+import static com.taxonomy.dto.RelationSearchModel.*;
+import static org.assertj.core.api.Assertions.assertThat;
+
+class CandidateRelationReviewTest {
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final Node PROCESS_ROOT = new Node("BP", "BP", "Business processes", "Catalogue category", true);
+    private static final Node PEER = new Node("second-process", "BP", "Inspect evidence", "A second process", false);
+    private static final Node OTHER = new Node("other-record", "IP", "Another record", "Independent record", false);
+    private static final Node FOREIGN = new Node("unselected", "CR", "Unselected target", "Out of scope", false);
+
+    @Test
+    void sourceOnlyReviewGroundsTheDeepCandidateWithoutSearchingTargets() {
+        var prompts = new ArrayList<String>();
+        var plan = prepare(engine(prompts), List.of(SOURCE.id()), Set.of("BP"), false, OPTIONS);
+        var report = RelationSearchDistribution.combine(plan, List.of());
+
+        assertThat(report.policy()).isEqualTo("candidate-review-v1");
+        assertThat(report.sources()).singleElement().satisfies(source -> {
+            assertThat(source.node()).isEqualTo(SOURCE);
+            assertThat(source.contributions()).extracting(Contribution::quote).containsExactly(READ);
+        });
+        assertThat(report.result().edges()).isEmpty();
+        assertThat(report.isSearchExhausted()).isTrue();
+        assertThat(plan.items()).isEmpty();
+        assertThat(prompts).hasSize(1);
+    }
+
+    @Test
+    void distributedReviewVerifiesConcreteCounterpartsWithoutWalkingTheirAncestors() {
+        var prompts = new ArrayList<String>();
+        var engine = engine(prompts);
+        var plan = prepare(engine, List.of(SOURCE.id(), TARGET.id()), Set.of("BP", "IP"), true, OPTIONS);
+        plan = JSON.readValue(JSON.writeValueAsString(plan), RelationSearchDistribution.Plan.class);
+        var effects = new ArrayList<RelationSearchDistribution.WorkResult>();
+        for (var grants = RelationSearchDistribution.ready(plan, effects); !grants.isEmpty();
+             grants = RelationSearchDistribution.ready(plan, effects)) {
+            for (var grant : grants) effects.add(engine.evaluate(READ, plan, grant));
+        }
+        var report = RelationSearchDistribution.combine(plan, effects);
+
+        assertThat(report.policy()).isEqualTo("candidate-review-v1");
+        assertThat(report.result().edges()).extracting(Edge::targetId).containsExactly("evidence");
+        assertThat(report.result().trace()).extracting(Trace::targetId).containsOnly("evidence");
+        assertThat(prompts).noneMatch(prompt -> prompt.contains("Unselected target"));
+    }
+
+    @Test
+    void frozenTypedHintsReduceCallsAndReachOnlyTheirOfferedCounterpart() {
+        var observed = new ArrayList<String>();
+        var engine = engine(observed);
+        var codes = List.of(SOURCE.id(), TARGET.id(), OTHER.id());
+        var roots = Set.of("BP", "IP");
+        var singletons = new RequirementRelationSearch.Options(new Limits(30, 8, 1, 128), 16);
+        var baseline = prepare(engine, codes, roots, true, singletons);
+        var baselineReport = execute(engine, baseline);
+        observed.clear();
+        var focus = focus(List.of());
+        var plan = prepare(engine, codes, roots, true, singletons.withFocus(focus));
+        assertThat(plan.items()).extracting(RelationSearchDistribution.Item::type).contains("CONSUMES", "PRODUCES");
+        assertThat(plan.items().getFirst().type()).isEqualTo("CONSUMES");
+        var replay = JSON.readValue(JSON.writeValueAsString(plan), RelationSearchDistribution.Plan.class);
+        var cohort = new com.taxonomy.dto.CandidateCohort("catalogue", "CATALOGUE_LEXICAL", codes, Set.of(), focus);
+        RelationSearchDistribution.validateCandidatePlan(replay, cohort, com.taxonomy.dto.AnalysisScope.full());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> RelationSearchDistribution.validateCandidatePlan(replay,
+                new com.taxonomy.dto.CandidateCohort("catalogue", "CATALOGUE_LEXICAL", codes), com.taxonomy.dto.AnalysisScope.full()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(observed).noneMatch(p -> p.contains("input for the process"));
+        var report = execute(engine, replay);
+        assertThat(report.result().edges()).extracting(Edge::targetId).containsExactly(TARGET.id());
+        assertThat(report.result().edges().getFirst().evidence().withPreparedEvidence(List.of()))
+                .isEqualTo(baselineReport.result().edges().getFirst().evidence());
+        assertThat(report.result().edges().getFirst().evidence().preparedEvidence()).singleElement()
+                .satisfies(origin -> assertThat(origin.hypothesis()).isEqualTo(focus.hypotheses().getFirst()));
+        assertThat(report.totalCalls()).isLessThan(baselineReport.totalCalls());
+        System.out.printf("Candidate fixture logical requests: direct=%d prepared=%d verified=%d%n",
+                baselineReport.totalCalls(), report.totalCalls(), report.result().edges().size());
+        assertThat(report.isSearchExhausted()).isFalse();
+        assertThat(report.progress().unresolvedSearches()).isPositive();
+        assertThat(report.warnings()).anyMatch(warning -> warning.contains(OTHER.id()));
+        assertThat(observed).filteredOn(p -> p.contains("input for the process"))
+                .allMatch(p -> p.contains(READ) && !p.contains(OTHER.id())).hasSize(2);
+        assertThat(report.result().edges().getFirst().evidence().quote()).isEqualTo(READ);
+    }
+
+    @Test
+    void incomingDirectionSelectsOnlyItsCanonicalSourceAndUncoveredTypesRetainTheCohort() {
+        var sources = List.of(TARGET, SOURCE, PEER, OTHER);
+        var matrix = new RelationCompatibilityMatrix();
+        var choices = new RelationTargetRoutes(sources, List.of(PROCESS_ROOT, ROOT), matrix, true, focus());
+        var incoming = choices.from(TARGET.id()).stream().filter(r -> r.type().equals("CONSUMES")
+                && r.direction() == Direction.INCOMING && r.root().equals("BP")).findFirst().orElseThrow();
+        assertThat(incoming.targets()).containsExactly(SOURCE);
+        assertThat(incoming.omitted()).containsExactly(PEER.id());
+        var otherType = choices.from(TARGET.id()).stream().filter(r -> r.type().equals("PRODUCES")
+                && r.direction() == Direction.INCOMING && r.root().equals("BP")).findFirst().orElseThrow();
+        assertThat(otherType.targets()).containsExactly(SOURCE, PEER);
+        assertThat(otherType.focused()).isFalse();
+        var uncoveredSource = choices.from(PEER.id()).stream().filter(r -> r.type().equals("CONSUMES")
+                && r.direction() == Direction.OUTGOING && r.root().equals("IP")).findFirst().orElseThrow();
+        assertThat(uncoveredSource.targets()).containsExactly(TARGET, OTHER);
+    }
+
+    @Test
+    void replayOutsideTheAdmissionThreadPreservesProfileRestrictedProgress() {
+        var model = new com.taxonomy.dto.AnalysisModelBinding(com.taxonomy.dto.AnalysisModelBinding.State.RESOLVED,
+                "repo", "workspace", "draft", "a".repeat(40), 1L, "GIT_CHECKPOINT", "b".repeat(64), "catalogue",
+                "standard-v1", Set.of("BP", "IP"), com.taxonomy.dto.AnalysisScope.full(), "brief", Map.of(), List.of(),
+                Set.of("CONSUMES", "PRODUCES"), null);
+        RelationSearchDistribution.Plan plan;
+        try (var profile = com.taxonomy.relations.service.AdmittedRelationRules.open(model)) {
+            plan = prepare(engine(new ArrayList<>()), List.of(SOURCE.id(), TARGET.id()), Set.of("BP", "IP"), true, OPTIONS);
+        }
+        assertThat(plan.items()).isEmpty();
+        var frozen = JSON.readValue(JSON.writeValueAsString(plan), RelationSearchDistribution.Plan.class);
+        var report = RelationSearchDistribution.combine(frozen, List.of());
+        assertThat(report.progress().totalSearches()).isZero();
+        assertThat(report.isSearchExhausted()).isTrue();
+    }
+
+    @Test
+    void directFallbackAndFrozenWorkersCannotRecreateARejectedTypedPair() {
+        var rejected = new com.taxonomy.dto.CandidateCohort.RejectedRelation(SOURCE.id(), TARGET.id(), "CONSUMES");
+        var codes = List.of(SOURCE.id(), TARGET.id(), OTHER.id());
+        var roots = Set.of("BP", "IP");
+        var options = OPTIONS.withCandidateRelations(null, Set.of(rejected));
+        var prompts = new ArrayList<String>();
+        var engine = engine(prompts);
+        var plan = prepare(engine, codes, roots, true, options);
+        var frozen = JSON.readValue(JSON.writeValueAsString(plan), RelationSearchDistribution.Plan.class);
+        var cohort = new com.taxonomy.dto.CandidateCohort("revision", "CATALOGUE_LEXICAL", codes, Set.of(), null, Set.of(rejected));
+        RelationSearchDistribution.validateCandidatePlan(frozen, cohort, com.taxonomy.dto.AnalysisScope.full());
+        var report = execute(engine, frozen);
+        assertThat(report.result().edges()).isEmpty();
+        assertThat(report.result().trace()).anyMatch(t -> t.type().equals("CONSUMES") && t.targetId().equals(OTHER.id()));
+        assertThat(report.result().trace()).noneMatch(t -> t.type().equals("CONSUMES") && t.targetId().equals(TARGET.id()));
+        assertThat(report.result().trace()).anyMatch(t -> t.type().equals("PRODUCES") && t.targetId().equals(TARGET.id()));
+    }
+
+    @Test
+    void missingConsentInTheRequirementCannotProduceAnUnqualifiedVerifiedEdge() {
+        var engine = engine(new ArrayList<>());
+        var plan = prepare(engine, List.of(SOURCE.id(), TARGET.id()), Set.of("BP", "IP"), true, OPTIONS.withFocus(focus()));
+        var report = execute(engine, plan);
+        assertThat(report.result().edges()).isEmpty();
+        assertThat(report.result().unfinished()).anyMatch(work -> work.question().contains("requires prior consent"));
+        assertThat(report.isSearchExhausted()).isFalse();
+    }
+
+    private static final String CONSENT = "The process reads evidence only with prior consent.";
+
+    private static final String GRANTED = "Prior consent has been granted. The process reads evidence.";
+
+    @Test
+    void projectedRequiredRelationshipRetainsTheFrozenOriginAndVerifiedCondition() {
+        var report = consentReport("GRANTED");
+        var ctx = new com.taxonomy.architecture.pipeline.ArchitectureViewContext(Map.of(), GRANTED, 10, List.of());
+        com.taxonomy.architecture.pipeline.EvidenceRelationProjection.apply(ctx, report);
+        assertThat(ctx.getRelationships()).singleElement().satisfies(relation -> {
+            assertThat(relation.getRequirementEvidence()).containsExactlyElementsOf(report.result().edges());
+            assertThat(relation.getPresenceReason()).contains("requires prior consent", "SATISFIED", "Prior consent has been granted");
+            assertThat(relation.getRequirementEvidence().getFirst().evidence().necessity()).isEqualTo(Necessity.REQUIRED);
+        });
+    }
+
+    @Test
+    void historicalDecisionsWithoutPreparedEvidenceKeepTheirOriginalWireForm() {
+        String original = """
+                {"targetId":"record","outcome":"VERIFIED","contribution":"evidence","quote":"evidence",
+                 "necessity":"REQUIRED","condition":"","alternativeGroup":"","rationale":"Verified","question":""}
+                """;
+        var decision = JSON.readValue(original, Decision.class);
+        assertThat(decision.preparedEvidence()).isEmpty();
+        assertThat(JSON.readTree(JSON.writeValueAsString(decision))).isEqualTo(JSON.readTree(original));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"LONG", "COMPACT"})
+    void verificationRetainsTheFrozenOriginAndGroundsItsConditionInTheOriginal(String verification) {
+        var report = consentReport(verification);
+        var saved = JSON.readValue(JSON.writeValueAsString(report), RelationSearchReport.class);
+        assertThat(saved.isSearchExhausted()).isTrue();
+        var edge = saved.result().edges().getFirst();
+        var evidence = edge.evidence();
+        assertThat(evidence.necessity()).isEqualTo(Necessity.OPTIONAL);
+        assertThat(evidence.condition()).isEqualTo("subject to the user's approval");
+        assertThat(evidence.preparedEvidence()).singleElement().satisfies(origin -> {
+            assertThat(origin.hypothesis()).isEqualTo(focus().hypotheses().getFirst());
+            assertThat(origin.applicability()).containsExactly(new ConditionAssessment(0, Applicability.SATISFIED,
+                    "only with prior consent", "The verification checks the stated consent prerequisite"));
+        });
+        assertThat(com.taxonomy.dto.RequirementRelationshipView.projectedEvidenceSummary(edge, false))
+                .contains("requires prior consent", "only with prior consent", "subject to the user's approval", "prep", "SATISFIED");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"OMITTED", "CHANGED_QUOTE", "INVENTED", "OPEN", "CONTRADICTED", "FOREIGN"})
+    void compactVerificationCannotIgnoreOrReplaceTheNavigationConditionResolution(String verification) {
+        var report = consentReport(verification);
+        assertThat(report.result().edges()).isEmpty();
+        assertThat(report.isSearchExhausted()).isFalse();
+        assertThat(report.result().unfinished()).isNotEmpty();
+    }
+
+    private static RelationSearchReport consentReport(String verification) {
+        boolean granted = verification.equals("GRANTED");
+        String original = granted ? GRANTED : CONSENT;
+        var engine = engine(prompt -> {
+            var question = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+            var answer = (tools.jackson.databind.node.ObjectNode) JSON.readTree(candidateAnswer(prompt));
+            if (!question.has("preparedCatalogueHypotheses")) return JSON.writeValueAsString(answer);
+            assertThat(question.path("preparedCatalogueHypotheses").get(0).path("hypothesisId").asString()).isEqualTo("h");
+            boolean verify = question.path("phase").asString().equals("VERIFY");
+            var decision = (tools.jackson.databind.node.ObjectNode) answer.path("decisions").get(0);
+            decision.put("necessity", granted ? "REQUIRED" : "OPTIONAL");
+            decision.put("condition", granted ? "" : "subject to the user's approval");
+            if (verify && !verification.equals("LONG")) {
+                decision.removeAll();
+                decision.put("targetId", TARGET.id()).put("outcome", "VERIFIED").put("question", "").put("rationale", "Verified");
+            }
+            if (!verify || !verification.equals("OMITTED")) {
+                String quote = verify && verification.equals("CHANGED_QUOTE") ? "prior consent" : "only with prior consent";
+                if (granted) quote = "Prior consent has been granted";
+                if (verify && verification.equals("INVENTED")) quote = "permission has already been granted";
+                String disposition = verify && Set.of("OPEN", "CONTRADICTED").contains(verification) ? verification : "SATISFIED";
+                decision.set("applicability", JSON.valueToTree(List.of(Map.of("hypothesisId",
+                        verify && verification.equals("FOREIGN") ? "another-hypothesis" : "h", "conditionIndex", 0,
+                        "disposition", disposition, "requirementQuote", quote, "rationale", verify
+                                ? "The verification checks the stated consent prerequisite" : "The requirement makes consent necessary"))));
+            }
+            return JSON.writeValueAsString(answer);
+        });
+        var plan = engine.prepareCandidates("consent", original, List.of(SOURCE.id(), TARGET.id()), Set.of("BP", "IP"),
+                List.of("frozen-source"), OPTIONS.withFocus(focus()), true, Set.of());
+        var frozen = JSON.readValue(JSON.writeValueAsString(plan), RelationSearchDistribution.Plan.class);
+        return execute(engine, frozen, original);
+    }
+
+    @Test
+    void catalogueEvidenceCannotReplaceAnOriginalQuoteOrChangeTheVerifiedClaim() {
+        var codes = List.of(SOURCE.id(), TARGET.id());
+        for (boolean changeVerification : List.of(false, true)) {
+            var requests = new ArrayList<String>();
+            var engine = engine(prompt -> {
+                requests.add(prompt);
+                String response = candidateAnswer(prompt);
+                if (!prompt.contains("preparedCatalogueHypotheses")) return response;
+                var input = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+                if (changeVerification && input.get("phase").asString().equals("VERIFY"))
+                    return response.replace("evidence record access", "new relation claim");
+                if (!changeVerification && input.get("phase").asString().equals("NAVIGATE"))
+                    return response.replace(READ, TARGET.description());
+                return response;
+            });
+            var baseline = prepare(engine, codes, Set.of("BP", "IP"), true, OPTIONS.withFocus(focus(List.of())));
+            var report = execute(engine, baseline);
+            assertThat(report.result().edges()).isEmpty();
+            assertThat(report.isSearchExhausted()).isFalse();
+            assertThat(requests).anyMatch(prompt -> prompt.contains("preparedCatalogueHypotheses"));
+        }
+    }
+
+    private static PreparedRelationGraph.Focus focus() { return focus(List.of("requires prior consent")); }
+
+    private static PreparedRelationGraph.Focus focus(List<String> conditions) {
+        var hypothesis = new PreparedRelationGraph.Hypothesis("h", SOURCE.id(), null, TARGET.id(), null, "CONSUMES",
+                List.of(new PreparedRelationGraph.Evidence(SOURCE.id(), "descriptionEn", SOURCE.description()),
+                        new PreparedRelationGraph.Evidence(TARGET.id(), "descriptionEn", TARGET.description())),
+                conditions, "input for the process", "prep", "catalogue", "model", "policy");
+        return new PreparedRelationGraph.Focus("prep", "catalogue", false, List.of(hypothesis));
+    }
+
+    private static RelationSearchReport execute(RequirementRelationSearch engine, RelationSearchDistribution.Plan plan) {
+        return execute(engine, plan, READ);
+    }
+
+    private static RelationSearchReport execute(RequirementRelationSearch engine, RelationSearchDistribution.Plan plan, String original) {
+        var effects = new ArrayList<RelationSearchDistribution.WorkResult>();
+        for (var grants = RelationSearchDistribution.ready(plan, effects); !grants.isEmpty();
+             grants = RelationSearchDistribution.ready(plan, effects)) {
+            for (var grant : grants) effects.add(engine.evaluate(original, plan, grant));
+        }
+        return RelationSearchDistribution.combine(plan, effects);
+    }
+
+    @Test
+    void sourceBudgetRetainsUnattemptedCandidatesInTheReport() {
+        var plan = prepare(engine(new ArrayList<>()), List.of(SOURCE.id(), TARGET.id()), Set.of("BP", "IP"),
+                false, new RequirementRelationSearch.Options(new Limits(10, 8, 10, 128), 1));
+        var report = RelationSearchDistribution.combine(plan, List.of());
+
+        assertThat(report.progress().totalSources()).isEqualTo(2);
+        assertThat(report.progress().assessedSources()).isEqualTo(1);
+        assertThat(report.isSearchExhausted()).isFalse();
+    }
+
+    @Test
+    void rejectsForeignAndEmptyCohortsWithoutMakingAProviderCall() {
+        var prompts = new ArrayList<String>();
+        var foreign = prepare(engine(prompts), List.of(FOREIGN.id()), Set.of("BP"), false, OPTIONS);
+        var empty = prepare(engine(prompts), List.of(), Set.of("BP"), false, OPTIONS);
+
+        assertThat(RelationSearchDistribution.combine(foreign, List.of()).isSearchExhausted()).isFalse();
+        assertThat(RelationSearchDistribution.combine(empty, List.of()).isSearchExhausted()).isFalse();
+        assertThat(prompts).isEmpty();
+    }
+
+    @Test
+    void anInventedRequirementQuoteLeavesTheCandidateUnassessed() {
+        var plan = prepare(engine(prompt -> answer(prompt).replace(READ, "Invented source evidence.")),
+                List.of(SOURCE.id()), Set.of("BP"), false, OPTIONS);
+        var report = RelationSearchDistribution.combine(plan, List.of());
+
+        assertThat(report.sources()).isEmpty();
+        assertThat(report.progress().assessedSources()).isZero();
+        assertThat(report.isSearchExhausted()).isFalse();
+    }
+
+    @Test
+    void anAcceptedCandidateReviewReplaysWithNoProviderRequest() {
+        var first = prepare(engine(new ArrayList<>()), List.of(SOURCE.id()), Set.of("BP"), false, OPTIONS);
+        var accepted = RelationSearchDistribution.combine(first, List.of());
+        try (var ignored = new AnalysisCheckpointSession(new AnalysisCheckpointSession.Store() {
+            @Override public AnalysisCheckpointSession.Checkpoint prepare(AnalysisCheckpointSession.Question question) {
+                throw new AssertionError("A fully accepted candidate batch should not ask the provider again");
+            }
+            @Override public void finish(AnalysisCheckpointSession.Question question, String state, com.taxonomy.dto.LlmCallDetail detail) {
+                throw new AssertionError("A replay should not replace accepted evidence");
+            }
+            @Override public void checkActive() { }
+            @Override public RelationSearchReport previousRelations() { return accepted; }
+        })) {
+            var replay = prepare(engine(new ArrayList<>()), List.of(SOURCE.id()), Set.of("BP"), false, OPTIONS);
+            var report = RelationSearchDistribution.combine(replay, List.of(), accepted);
+            assertThat(report.sources()).isEqualTo(accepted.sources());
+            assertThat(replay.sourceCalls()).isZero();
+        }
+    }
+
+    @Test
+    void relationsExtensionAsksOnlyTheUnresolvedCandidateFromAPartiallyAcceptedBatch() {
+        var first = prepare(engine(prompt -> JSON.writeValueAsString(Map.of("selections", List.of(
+                Map.of("nodeId", SOURCE.id(), "outcome", "EXPLICIT", "rationale", "Retained decision", "question", "",
+                        "contributions", List.of(Map.of("text", "Original accepted contribution",
+                                "requirementQuote", READ, "condition", ""))),
+                Map.of("nodeId", PEER.id(), "outcome", "UNRESOLVED", "contributions", List.of(),
+                        "rationale", "More context needed", "question", "Which process is required?"))))),
+                List.of(SOURCE.id(), PEER.id()), Set.of("BP"), false, OPTIONS);
+        var accepted = RelationSearchDistribution.combine(first, List.of());
+        var requests = new ArrayList<List<String>>();
+        try (var ignored = new AnalysisCheckpointSession(new AnalysisCheckpointSession.Store() {
+            @Override public AnalysisCheckpointSession.Checkpoint prepare(AnalysisCheckpointSession.Question question) {
+                requests.add(question.nodes());
+                return new AnalysisCheckpointSession.Checkpoint(question, "ATTEMPT", null);
+            }
+            @Override public void finish(AnalysisCheckpointSession.Question question, String state, com.taxonomy.dto.LlmCallDetail detail) { }
+            @Override public void checkActive() { }
+            @Override public RelationSearchReport previousRelations() { return accepted; }
+        })) {
+            var engine = engine(new ArrayList<>());
+            var next = engine.prepareCandidates("candidate-extension", READ, List.of(SOURCE.id(), PEER.id()), Set.of("BP"),
+                    List.of("frozen-root-result"), OPTIONS, true, Set.of(SOURCE.id()));
+            var report = RelationSearchDistribution.combine(next, List.of(), accepted);
+
+            assertThat(requests).containsExactly(List.of(PEER.id()));
+            assertThat(report.sources()).hasSize(2);
+            assertThat(report.sources().getFirst()).isEqualTo(accepted.sources().getFirst());
+            assertThat(report.sources().getLast().question()).isEmpty();
+        }
+    }
+
+    private static RelationSearchDistribution.Plan prepare(RequirementRelationSearch engine, List<String> candidates,
+            Set<String> roots, boolean targets, RequirementRelationSearch.Options options) {
+        return engine.prepareCandidates("candidate-review", READ, candidates, roots,
+                List.of("frozen-root-result"), options, targets, Set.of());
+    }
+
+    private static RequirementRelationSearch engine(List<String> prompts) {
+        return engine(prompt -> {
+            prompts.add(prompt);
+            return candidateAnswer(prompt);
+        });
+    }
+
+    private static String candidateAnswer(String prompt) {
+        var input = (tools.jackson.databind.node.ObjectNode) JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+        if (input.has("nodes") && input.get("nodes").get(0).get("root").asString().equals("IP")) {
+            var rejected = new ArrayList<Map<String, Object>>();
+            for (var node : input.get("nodes")) rejected.add(Map.of("nodeId", node.get("id").asString(),
+                    "outcome", "REJECT", "contributions", List.of(), "rationale", "Not an independent source", "question", ""));
+            return JSON.writeValueAsString(Map.of("selections", rejected));
+        }
+        if (input.has("candidates") && input.get("candidates").size() == 1
+                && input.get("candidates").get(0).get("id").asString().equals(OTHER.id())) {
+            return JSON.writeValueAsString(Map.of("decisions", List.of(new Decision(OTHER.id(), Outcome.REJECT,
+                    "", "", null, "", "", "Different record", ""))));
+        }
+        input.remove("preparedCatalogueHypotheses");
+        input.remove("proposedCatalogueApplicability");
+        return answer("INPUT\n" + JSON.writeValueAsString(input));
+    }
+
+    private static RequirementRelationSearch engine(Function<String, String> response) {
+        var nodes = Map.of(SOURCE.id(), SOURCE, TARGET.id(), TARGET, PEER.id(), PEER, FOREIGN.id(), FOREIGN, OTHER.id(), OTHER);
+        var catalogue = new RequirementRelationSearch.InputCatalogue() {
+            @Override public Node find(String code) { return nodes.get(code); }
+            @Override public List<Node> roots() { return List.of(PROCESS_ROOT, ROOT); }
+            @Override public List<Node> children(Node node) {
+                throw new AssertionError("Candidate review should not walk the catalogue hierarchy");
+            }
+        };
+        return new RequirementRelationSearch(catalogue, new RelationCompatibilityMatrix(), response, () -> { });
+    }
+}

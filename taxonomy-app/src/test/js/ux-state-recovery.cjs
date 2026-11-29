@@ -6,9 +6,197 @@ const {readFileSync} = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const resources = path.resolve(__dirname, '../../main/resources');
-const source = name => readFileSync(path.join(resources, 'static/js', name), 'utf8');
+const source = name => (name === 'core/taxonomy-analysis-preview.js'
+    ? readFileSync(path.join(resources, 'static/js/core/taxonomy-preview-model.js'), 'utf8') + '\n' : '')
+    + readFileSync(path.join(resources, 'static/js', name), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function deferred() { let resolve, reject; const promise = new Promise((yes, no) => {resolve = yes; reject = no;}); return {promise, resolve, reject}; }
+
+test('prepared relation neighbors remain visible without invented scores and retain inspectable conditions', async () => {
+    const f = dom(), timers = new Map(); let sequence = 0;
+    const input = f.element('textarea','businessText'); input.value = 'Transfer treatment records';
+    const panel = f.element('details','analysisPreview'); panel.open = true;
+    for (const id of ['Status','Results','Tree','Associations','Relationships','PreparedRelationships','Source','Retry','Components'])
+        f.element('div','analysisPreview' + id);
+    const prepared = {id:'hypothesis-1',preparationId:'preparation-1',catalogueRevision:'catalogue',
+        sourceCode:'UA-1',targetCode:'CR-1',relationType:'USES',rationale:'Identity verification is described.',
+        conditions:['When transferring records between organizations'],
+        evidence:[{code:'UA-1',field:'descriptionEn',quote:'Transfer records with authentication <check>'}]};
+    const data = {method:'CATALOGUE_LEXICAL',catalogueRevision:'catalogue',semanticRevision:4,nodes:[
+        {code:'UA',taxonomyRoot:'UA',parentCode:null,score:null,nameEn:'Applications',architectureCandidate:false},
+        {code:'UA-1',taxonomyRoot:'UA',parentCode:'UA',score:80,nameEn:'Treatment records',architectureCandidate:true,retrievalProvenance:'DIRECT'},
+        {code:'CR',taxonomyRoot:'CR',parentCode:null,score:null,nameEn:'Services',architectureCandidate:false},
+        {code:'CR-1',taxonomyRoot:'CR',parentCode:'CR',score:null,nameEn:'Authentication',architectureCandidate:true,retrievalProvenance:'PREPARED_RELATION'}
+    ],associations:[],relationships:[],preparedFocus:{preparationId:'newer-aggregate-preparation',catalogueRevision:'catalogue',complete:false,hypotheses:[prepared]}};
+    const imports = [];
+    const window = {location:{hash:'#analyze'},TaxonomyI18n:{t:(key,...values)=>[key,...values].join(' ')},
+        TaxonomyRoleSurface:{ready:Promise.resolve(),getContext:()=>({analysisExecutionAllowed:true,architectureMutationAllowed:true})},
+        TaxonomyAnalysisScope:{read:()=>({taxonomyRoots:['UA','CR']})},
+        TaxonomyArchitectureWorkflow:{getScope:()=>({repositoryId:'repo',workspaceId:'desk',branch:'draft'})},
+        TaxonomyArchitectureWorkspace:{ready:async()=>true},
+        TaxonomyArchitectureLifecycle:{ready:async()=>({}),selectedAnalysisModel:()=>({expectedSemanticRevision:4})},
+        AnalysisApi:{preparePreview:async()=>null,preview:async()=>data},
+        TaxonomyProposalsApi:{fromPrepared:async body=>{imports.push(body);return {ok:true,json:async()=>({id:5})};}}};
+    vm.runInNewContext(source('core/taxonomy-analysis-preview.js'),{window,document:f.document,AbortController,URLSearchParams,
+        setTimeout:fn=>(timers.set(++sequence,fn),sequence),clearTimeout:key=>timers.delete(key)});
+    await panel.fire('toggle');
+    for(const fn of timers.values()) fn(); timers.clear(); await tick(); await tick();
+    const graphCard = f.all.find(n=>n.tagName==='li' && n.dataset.code==='CR-1');
+    assert.ok(graphCard,'The prepared relationship adds a usable component even without a local match score');
+    assert.match(graphCard.children[1].textContent,/preparedOrigin/);
+    assert.doesNotMatch(graphCard.children[1].textContent,/localScore/);
+    assert.ok(f.all.some(n=>n.textContent==='When transferring records between organizations'));
+    assert.ok(f.all.some(n=>n.textContent===prepared.evidence[0].quote && n.innerHTML===''));
+    const importButton = f.all.find(n=>n.tagName==='button' && n.dataset.preparedHypothesis==='hypothesis-1');
+    assert.ok(importButton); await importButton.click();
+    assert.equal(imports.length,1);
+    assert.deepEqual(JSON.parse(JSON.stringify(imports[0])),{preparationId:'preparation-1',hypothesisId:'hypothesis-1',catalogueRevision:'catalogue'});
+    assert.match(f.document.getElementById('analysisPreviewStatus').textContent,/matched 2/);
+});
+
+test('prepared hypothesis import cannot follow a project switch while workspace readiness is pending', async()=>{
+    const f=dom(), timers=new Map(), posted=[], ready=deferred();let timerId=0, waitForReady=false;
+    let scope={repositoryId:'original-project',workspaceId:'original-workspace',branch:'draft'};
+    const input=f.element('textarea','businessText');input.value='Transfer records';
+    const panel=f.element('details','analysisPreview');panel.open=true;
+    for(const id of ['Status','Results','Tree','Associations','Relationships','PreparedRelationships','Source','Retry','Components'])
+        f.element('div','analysisPreview'+id);
+    const hypothesis={id:'hypothesis-1',preparationId:'original-preparation',catalogueRevision:'catalogue',
+        sourceCode:'UA-1',targetCode:'CR-1',relationType:'USES',rationale:'Authentication',conditions:[],evidence:[]};
+    const data={method:'CATALOGUE_LEXICAL',catalogueRevision:'catalogue',semanticRevision:4,nodes:[
+        {code:'UA-1',taxonomyRoot:'UA',score:80,nameEn:'Records',architectureCandidate:true},
+        {code:'CR-1',taxonomyRoot:'CR',score:null,nameEn:'Authentication',architectureCandidate:true,retrievalProvenance:'PREPARED_RELATION'}
+    ],associations:[],relationships:[],preparedFocus:{preparationId:'newer-preparation',catalogueRevision:'catalogue',complete:false,hypotheses:[hypothesis]}};
+    const window={location:{hash:'#analyze',href:'https://example.test/#analyze',search:''},
+        TaxonomyI18n:{t:(key,...args)=>[key,...args].join(' ')},
+        TaxonomyRoleSurface:{ready:Promise.resolve(),getContext:()=>({analysisExecutionAllowed:true,architectureMutationAllowed:true})},
+        TaxonomyAnalysisScope:{read:()=>({taxonomyRoots:['UA','CR']})},
+        TaxonomyArchitectureWorkflow:{getScope:()=>scope},
+        TaxonomyArchitectureWorkspace:{ready:()=>waitForReady?ready.promise:Promise.resolve(true)},
+        TaxonomyArchitectureLifecycle:{ready:async()=>({}),selectedAnalysisModel:()=>({expectedSemanticRevision:4})},
+        AnalysisApi:{preparePreview:async()=>null,preview:async()=>data},
+        fetch:async(url,init)=>{
+            if(init.method==='POST')posted.push(url);
+            return new Response(JSON.stringify({id:5}),{status:200,headers:{'Content-Type':'application/json'}});
+        }};
+    const context=canonicalFixture.install({window,document:f.document,
+        setTimeout:fn=>(timers.set(++timerId,fn),timerId),clearTimeout:id=>timers.delete(id)},['api/proposals-api.js']);
+    vm.runInContext(source('core/taxonomy-analysis-preview.js'),context);
+    await panel.fire('toggle');for(const fn of [...timers.values()])fn();timers.clear();await tick();await tick();
+    waitForReady=true;
+    const button=f.all.find(n=>n.tagName==='button' && n.dataset.preparedHypothesis==='hypothesis-1');
+    const importing=button.click();await tick();
+    scope={repositoryId:'different-project',workspaceId:'different-workspace',branch:'draft'};
+    await f.document.fire('taxonomy:repository-context-changed');ready.resolve(true);await importing;
+    assert.deepEqual(posted,[],'Changing the destination must cancel import before the canonical transport admits a POST');
+});
+
+function cataloguePreparationFixture(api) {
+    const f=dom();
+    for(const id of ['Panel','Status','Summary','Counts','Provider','SourceRoots','PerSource','Budget','Start','Resume','Stop','Refresh',
+        'Findings','Outcome','FindingsStatus','FindingsResults','FindingsMore'])
+        f.element(['Start','Resume','Stop','Refresh'].includes(id)?'button':id==='Panel'?'details':'div','cataloguePreparation'+id);
+    const el=id=>f.document.getElementById('cataloguePreparation'+id);
+    el('Budget').value='2'; el('PerSource').value='4'; el('SourceRoots').value=''; el('Provider').value='CUSTOM_OPENAI';
+    el('Outcome').value='SOURCE_CONFLICT';
+    const account={administrator:true};
+    const window={TaxonomyI18n:{t:(key,...values)=>[key,...values].join(' ')},
+        TaxonomyRoleSurface:{ready:Promise.resolve(),getContext:()=>account},TaxonomyCatalogueRelationsApi:api};
+    vm.runInNewContext(source('core/catalogue-relation-preparation.js'),{window,document:f.document,AbortController});
+    return {...f,el,window,account};
+}
+
+test('catalogue preparation honors the explicit request budget and resumes the same preparation', async()=>{
+    let advances=0, starts=0;
+    const state=()=>({id:'preparation-1',catalogueRevision:'catalogue',providerId:'CUSTOM_OPENAI',status:'READY',
+        totalPairs:20,completedPairs:advances*2,reusedPairs:0,logicalRequests:advances,outcomeCounts:{SUPPORTED:advances}});
+    const response=()=>({ok:true,status:200,json:async()=>state()});
+    const f=cataloguePreparationFixture({latest:async()=>response(),read:async()=>response(),
+        create:async()=>{starts++;return response();},advance:async()=>{advances++;return response();}});
+    await f.el('Start').click();
+    assert.equal(starts,1);assert.equal(advances,2);
+    assert.equal(f.el('Resume').disabled,false);
+    assert.match(f.el('Status').textContent,/budgetReached/);
+    assert.match(f.el('Summary').textContent,/4.*20/);
+    f.el('Budget').value='1';await f.el('Resume').click();
+    assert.equal(starts,1);assert.equal(advances,3,'Resume must advance the retained preparation');
+});
+
+test('catalogue preparation stops after an admitted batch and preserves failed work for retry', async()=>{
+    const pending=deferred(); let advances=0;
+    const state={id:'preparation-1',catalogueRevision:'catalogue',status:'READY',totalPairs:20,completedPairs:0,logicalRequests:0,outcomeCounts:{}};
+    const response=value=>({ok:true,status:200,json:async()=>value});
+    const api={latest:async()=>response(state),read:async()=>response(state),create:async()=>response(state),
+        advance:()=>{advances++;return pending.promise;}};
+    const f=cataloguePreparationFixture(api);
+    const running=f.el('Start').click();await tick();
+    assert.equal(advances,1);await f.el('Stop').click();
+    pending.resolve(response({...state,completedPairs:2,logicalRequests:1}));await running;
+    assert.equal(advances,1);assert.match(f.el('Status').textContent,/paused/);
+    api.advance=async()=>response({...state,status:'FAILED',completedPairs:2,logicalRequests:2,lastError:'Provider unavailable'});
+    await f.el('Resume').click();
+    assert.match(f.el('Status').textContent,/failed.*Provider unavailable/);
+    assert.equal(f.el('Resume').disabled,false);
+    f.account.administrator=false;await f.document.fire('taxonomy:roles-ready');
+    assert.equal(f.el('Start').disabled,true);assert.equal(f.el('Resume').disabled,true);
+});
+
+test('catalogue source conflict inspection reads saved evidence without submitting model work', async()=>{
+    let reads=0, advances=0;
+    const state={id:'preparation-1',catalogueRevision:'catalogue',status:'COMPLETE',totalPairs:1,completedPairs:1,logicalRequests:1,
+        outcomeCounts:{SOURCE_CONFLICT:1}};
+    const f=cataloguePreparationFixture({latest:async()=>({ok:true,status:200,json:async()=>state}),
+        advance:async()=>{advances++;throw Error('Inspection must be read-only');},
+        outcomes:async(id,outcome,offset)=>{
+            assert.equal(id,'preparation-1');assert.equal(outcome,'SOURCE_CONFLICT');assert.equal(offset,0);reads++;
+            return {ok:true,json:async()=>[{sourceCode:'IP-1527',targetCode:'BP-1709',outcome:'SOURCE_CONFLICT',
+                rationale:'Title and description disagree',conditions:[],evidence:[{code:'IP-1527',field:'descriptionEn',quote:'Sensor station <source>'}]}]};
+        }});
+    await f.el('Refresh').click();f.el('Findings').open=true;await f.el('Findings').fire('toggle');
+    assert.equal(reads,1);assert.equal(advances,0);
+    assert.ok(f.all.some(node=>node.textContent==='Title and description disagree'));
+    assert.ok(f.all.some(node=>node.textContent==='Sensor station <source>' && node.innerHTML===''));
+    assert.equal(f.el('FindingsMore').hidden,true);
+});
+
+test('catalogue outcome changes supersede an unfinished read and reset its pagination', async()=>{
+    const oldRead=deferred(), newRead=deferred(), reads=[];
+    const state={id:'preparation-1',catalogueRevision:'catalogue',status:'COMPLETE',totalPairs:50,completedPairs:50};
+    const entry=(outcome,index)=>({sourceCode:'UA-'+index,targetCode:'CR-1',outcome,rationale:outcome,conditions:[],evidence:[]});
+    const response=entries=>({ok:true,json:async()=>entries});
+    const f=cataloguePreparationFixture({latest:async()=>response(state),outcomes:(id,outcome,offset)=>{
+        reads.push([outcome,offset]);
+        return reads.length===1?oldRead.promise:reads.length===2?newRead.promise:Promise.resolve(response([]));
+    }});
+    await f.el('Refresh').click();f.el('Findings').open=true;
+    const earlier=f.el('Findings').fire('toggle');await tick();
+    f.el('Outcome').value='SUPPORTED';const later=f.el('Outcome').fire('change');await tick();
+    assert.deepEqual(reads,[['SOURCE_CONFLICT',0],['SUPPORTED',0]]);
+    newRead.resolve(response(Array.from({length:25},(_,i)=>entry('SUPPORTED',i))));await later;
+    oldRead.resolve(response([entry('SOURCE_CONFLICT',99)]));await earlier;
+    assert.equal(f.el('FindingsResults').children.length,25);
+    assert.ok(f.el('FindingsResults').children.every(n=>n.children[0].textContent.includes('SUPPORTED')));
+    await f.el('FindingsMore').click();assert.deepEqual(reads[2],['SUPPORTED',25]);
+});
+
+test('catalogue preparation does not spend its loop on a batch owned by another worker', async()=>{
+    let advances=0;
+    const state={id:'preparation-1',status:'RUNNING',totalPairs:20,completedPairs:0,logicalRequests:1};
+    const response=()=>({ok:true,status:200,json:async()=>state});
+    const f=cataloguePreparationFixture({latest:async()=>response(),advance:async()=>{advances++;return response();}});
+    await f.el('Refresh').click();await f.el('Resume').click();
+    assert.equal(advances,1,'A retained lease must pause the loop until the user refreshes or retries');
+    assert.match(f.el('Status').textContent,/state.RUNNING/);
+    assert.doesNotMatch(f.el('Status').textContent,/budgetReached/);
+});
+
+test('reopening failed catalogue preparation explains the retained failure', async()=>{
+    const state={id:'preparation-1',status:'FAILED',totalPairs:20,completedPairs:0,logicalRequests:1,
+        lastError:'PROVIDER_CONFIGURATION_CHANGED'};
+    const f=cataloguePreparationFixture({latest:async()=>({ok:true,status:200,json:async()=>state})});
+    await f.el('Refresh').click();
+    assert.match(f.el('Status').textContent,/failed.*PROVIDER_CONFIGURATION_CHANGED/);
+});
 
 test('German catalogue presentation survives nested and restored trees without altering their source evidence', () => {
     let language = 'de-DE';
@@ -2264,13 +2452,473 @@ test('reformulation promotion preserves draft evidence and stops before creation
     }
 });
 
+function previewClock() {
+    let now = 0, sequence = 0;
+    const timers = new Map();
+    return {
+        Date: class extends Date { static now() { return now; } },
+        now: () => now,
+        setTimeout(fn, delay = 0) { const id = ++sequence; timers.set(id, {fn, at:now + delay}); return id; },
+        clearTimeout(id) { timers.delete(id); },
+        async advance(duration = 0) {
+            const until = now + duration;
+            await tick();
+            for (;;) {
+                const next = [...timers].filter(([, timer]) => timer.at <= until).sort((a,b) => a[1].at - b[1].at)[0];
+                if (!next) break;
+                const [id, timer] = next;
+                timers.delete(id); now = timer.at; timer.fn(); await tick();
+            }
+            now = until;
+            await tick();
+        }
+    };
+}
+
+function livePreviewFixture(withGraph = false, locale = 'de') {
+    const f = dom(), clock = previewClock(), requests = [], preparations = [], jobs = [], imports = [], events = new Map();
+    f.document.documentElement.lang = locale;
+    const input = f.element('textarea','businessText'), panel = f.element('details','analysisPreview');
+    const live = f.element('input','analysisPreviewLive');
+    for (const id of ['Status','Results','Tree','Associations','Relationships','PreparedRelationships','Source','Retry',
+        'Components','Refine','Refinement','ArchitectureLink','AutoRefine','Graph','GraphButton','LayersButton','TreeButton','GraphFallback'])
+        f.element(['Refine','Retry'].includes(id) ? 'button' : id === 'AutoRefine' ? 'input' : 'div','analysisPreview' + id);
+    const el = suffix => f.document.getElementById('analysisPreview' + suffix);
+    el('Results').hidden = true;
+    f.element('button','analyzeBtn');
+    f.element('select','providerSelect').value = 'CUSTOM_OPENAI';
+    const account = {username:'carsten',analysisExecutionAllowed:true,architectureMutationAllowed:true};
+    const selected = {scope:{taxonomyRoots:['BP'],mode:'FULL'}, workspaceId:'desk',
+        source:{repositoryId:'repo',workspaceId:'desk',branch:'draft'}, model:{expectedSemanticRevision:4}};
+    const hypothesis = {id:'prepared-1',preparationId:'preparation',catalogueRevision:'catalogue',
+        sourceCode:'BP-1',targetCode:'BP-2',relationType:'USES',rationale:'Recorded relation',conditions:[],evidence:[]};
+    const data = {method:'CATALOGUE_ONNX',catalogueRevision:'catalogue',semanticRevision:4,
+        nodes:[{code:'BP',taxonomyRoot:'BP',parentCode:null,architectureCandidate:false},
+            {code:'BP-1',taxonomyRoot:'BP',parentCode:'BP',score:80,nameEn:'Records',architectureCandidate:true},
+            {code:'BP-2',taxonomyRoot:'BP',parentCode:'BP',score:null,nameEn:'Authentication',architectureCandidate:true,
+                retrievalProvenance:'PREPARED_RELATION'}],associations:[],relationships:[],
+        preparedFocus:{complete:true,hypotheses:[hypothesis]}};
+    const window = {location:{hash:'#analyze',search:''},TaxonomyI18n:{t:(key,...args) => [key,...args].join(' ')},
+        TaxonomyState:{currentScores:Object.freeze({saved:75})},
+        TaxonomyRoleSurface:{ready:Promise.resolve(),getContext:() => account},
+        TaxonomyAnalysisScope:{read() { if (!selected.scope) throw new Error('Select a taxonomy'); return selected.scope; }},
+        TaxonomyAnalysisSession:{state:() => ({ready:true,workspaceId:selected.workspaceId})},
+        TaxonomyArchitectureWorkflow:{getScope:() => selected.source},
+        TaxonomyArchitectureLifecycle:{ready:async () => ({}),selectedAnalysisModel:() => selected.model},
+        TaxonomyArchitectureWorkspace:{ready:async () => true},
+        TaxonomyAnalysisRecovery:{startPlan:() => ({kind:'NEW'}),startManagedAnalysis(owner) {
+            const job = {owner,cancelled:0}; jobs.push(job);
+            owner.bind('run-' + jobs.length, () => job.cancelled++);
+            return new Promise(() => {});
+        }},
+        TaxonomyProposalsApi:{fromPrepared(body, options) {
+            const request = {body,...options,...deferred()}; imports.push(request); return request.promise;
+        }},
+        AnalysisApi:{preparePreview(payload, signal) { preparations.push({payload,signal});return Promise.resolve(); },
+            preview(payload, signal) {
+                const request = {payload,signal,at:clock.now(),...deferred()}; requests.push(request);return request.promise;
+            }},
+        addEventListener(name, fn) { if (!events.has(name)) events.set(name,[]); events.get(name).push(fn); }};
+    const graphs=[];
+    if(withGraph) {
+        window.d3={};
+        window.TaxonomyImpactMap={render(container,nodes,edges,options) {
+            const graph={nodes,edges,options,updates:0,destroyed:false,active:true,
+                update(nodes,edges){this.nodes=nodes;this.edges=edges;this.updates++;},
+                setActive(value){
+                    this.active=value;
+                    if(value) this.activatedWith=Array.from(this.nodes,node=>node.nodeCode);
+                },destroy(){this.destroyed=true;}};
+            container.appendChild(f.document.createElement('svg'));graphs.push(graph);return graph;
+        }};
+    }
+    vm.runInNewContext(source('core/taxonomy-analysis-preview.js'),{window,document:f.document,AbortController,URLSearchParams,
+        Date:clock.Date,setTimeout:clock.setTimeout,clearTimeout:clock.clearTimeout});
+    return {...f,clock,input,panel,live,el,window,account,selected,data,requests,preparations,jobs,imports,graphs,
+        textOf: function textOf(node) { return node.textContent + node.children.map(textOf).join(' '); },
+        type: async (value, event = {}) => { input.value = value;await input.fire('input',event); },
+        enable: async value => { input.value = value;live.checked = true;await live.fire('change');await clock.advance(); },
+        resolve: async (request, value = data) => { request.resolve(value);await tick(); },
+        fireWindow: async name => { for (const fn of events.get(name) || []) await fn(); }};
+}
+
+for (const [locale, belowThreshold] of [['en', '<0.1'], ['de', '<0,1']]) {
+    test(`${locale} Tree and Layers keep small positive local matches distinct from zero and missing scores`, async () => {
+        const f = livePreviewFixture(false, locale);
+        f.data.nodes[1].score = 0.04;
+        f.data.nodes.push({...f.data.nodes[1], code:'BP-3', nameEn:'Zero match', score:0});
+        await f.enable('Initial'); await f.resolve(f.requests[0]);
+        for (const region of [f.el('Tree'), f.el('Components')]) {
+            const entry = code => region.querySelectorAll('li').find(item => item.children[0].textContent.includes(`(${code})`));
+            const local = entry('BP-1').children[1].textContent;
+            assert.ok(local.endsWith(`localScore ${belowThreshold}`), local);
+            assert.match(entry('BP-3').children[1].textContent, /localScore 0$/);
+            assert.match(entry('BP-2').children[1].textContent, /preparedOrigin$/);
+        }
+    });
+}
+
+test('prepared neighbors remain explicitly unreviewed before review and after it is revoked', async () => {
+    const f = livePreviewFixture();
+    f.window.TaxonomyState = {};
+    await f.enable('Initial'); await f.resolve(f.requests[0]);
+    const tree = f.el('Tree'), wrapper = tree.querySelector('li');
+    const entries = [tree, f.el('Components')].map(region => region.querySelectorAll('li')
+        .find(item => item.children[0].textContent.includes('(BP-2)')));
+    const captions = () => entries.map(entry => entry.children[2].textContent);
+    assert.ok(captions().every(value => value.endsWith('reviewUnassessed')));
+    assert.ok(wrapper.children.filter(child => child.tagName !== 'ul').every(child => !child.textContent.includes('reviewUnassessed')));
+    await f.el('Refine').click();
+    f.jobs[0].owner.present('run-1',{status:'SUCCESS',relationSearchReport:{policy:'candidate-review-v1',
+        sources:[{node:{id:'BP-2'},contributions:[{}]}]}});
+    assert.ok(captions().every(value => value.endsWith('reviewSupported')));
+    await f.type('Changed text');
+    assert.ok(captions().every(value => value.endsWith('reviewUnassessed')));
+});
+
+test('live architecture views share admitted candidates and preserve their own graph lifetime without new requests',async()=>{
+    const f=livePreviewFixture(true);
+    await f.enable('Initial');await f.resolve(f.requests[0]);
+    assert.equal(f.graphs.length,1);const graph=f.graphs[0];
+    assert.equal(graph.options.preview,true);
+    assert.deepEqual(Array.from(graph.nodes,n=>n.nodeCode),['BP-1','BP-2']);
+    assert.equal(graph.nodes[1].localMatchScore,null);
+    assert.equal(graph.edges[0].previewEvidence[0].kind,'PREPARED');
+    assert.equal(f.el('Components').hidden,true);assert.equal(f.el('Graph').hidden,false);
+    assert.equal(f.el('Tree').hidden,true);
+    await f.el('TreeButton').click();
+    assert.equal(f.el('Tree').hidden,false);assert.equal(graph.active,false);
+    assert.equal(f.requests.length,1);
+    await f.el('LayersButton').click();
+    assert.equal(graph.active,false);assert.equal(f.el('Components').hidden,false);
+    await f.type('Changed.');await f.clock.advance(300);await f.resolve(f.requests[1]);
+    assert.equal(f.graphs.length,1);assert.ok(graph.updates>0);assert.equal(graph.active,false);
+    const calls=f.requests.length;await f.el('GraphButton').click();
+    assert.equal(graph.active,true);assert.equal(f.requests.length,calls);
+    assert.deepEqual(f.window.TaxonomyState.currentScores,{saved:75});
+    assert.equal(f.window.TaxonomyState.currentArchView,undefined);
+    f.selected.source={...f.selected.source,branch:'other'};
+    await f.document.fire('taxonomy:repository-context-changed');
+    assert.equal(graph.destroyed,true);assert.equal(f.el('Graph').children.length,0);
+});
+
+test('live architecture pauses an empty same-source result and resumes its graph with the latest candidates',async()=>{
+    const f=livePreviewFixture(true);
+    f.window.TaxonomyState={};
+    await f.enable('Initial');await f.resolve(f.requests[0]);
+    const graph=f.graphs[0], surface=f.el('Graph').children[0];
+    assert.equal(f.el('Refine').disabled,false);
+
+    f.input.focus();
+    await f.type('No match');await f.clock.advance(300);
+    await f.resolve(f.requests[1],{...f.data,nodes:[],preparedFocus:null});
+    assert.match(f.el('Status').textContent,/noMatches/);
+    assert.equal(f.el('Results').hidden,true);
+    assert.equal(graph.destroyed,false,'A successful empty response keeps the graph owner and its viewport');
+    assert.equal(f.el('Graph').hidden,true);
+    assert.equal(graph.active,false);
+    assert.equal(graph.nodes.length,0);
+    assert.equal(graph.edges.length,0);
+    assert.equal(f.el('Components').children.length,0);
+    assert.equal(f.el('PreparedRelationships').children.length,0);
+    assert.equal(f.el('Refine').hidden,true);
+    assert.equal(f.el('Refine').disabled,true);
+
+    await f.type('Different match');await f.clock.advance(300);
+    assert.equal(graph.destroyed,false,'Typing from an admitted empty response keeps the paused graph');
+    assert.equal(graph.active,false);
+    assert.match(f.el('Status').textContent,/loading/);
+    await f.resolve(f.requests[2],{...f.data,nodes:[f.data.nodes[0],{
+        code:'BP-3',taxonomyRoot:'BP',parentCode:'BP',score:90,nameEn:'Licensing',architectureCandidate:true
+    }],preparedFocus:null});
+    assert.equal(f.graphs.length,1);
+    assert.equal(f.el('Graph').children[0],surface);
+    assert.equal(f.el('Results').hidden,false);
+    assert.equal(f.el('Graph').hidden,false);
+    assert.equal(f.el('GraphButton').getAttribute('aria-pressed'),'true');
+    assert.equal(graph.active,true);
+    assert.deepEqual(graph.activatedWith,['BP-3'],'Reactivation sees the new model immediately');
+    assert.equal(f.document.activeElement,f.input);
+});
+
+test('live architecture graph loses old assessments immediately while retained text is being updated',async()=>{
+    const f=livePreviewFixture(true);f.window.TaxonomyState={};
+    await f.enable('Initial');await f.resolve(f.requests[0]);await f.el('Refine').click();
+    f.jobs[0].owner.present('run-1',{status:'IN_PROGRESS',scores:{'BP-1':72},
+        details:{'BP-1':{kind:'HIERARCHICAL_RELEVANCE',parentCode:'BP',effectiveRelevance:72}}});
+    assert.equal(f.graphs[0].nodes[0].assessedRelevance,0.72);
+    assert.equal(f.graphs[0].nodes[0].assessmentLabel,null,'A numeric assessment does not repeat its formatted score as a qualitative label');
+    await f.type('New requirement');
+    assert.equal(f.el('Graph').hidden,false);assert.equal(f.graphs[0].destroyed,false);
+    assert.equal(f.graphs[0].nodes[0].assessmentLabel,null);
+    assert.equal(f.graphs[0].nodes[0].assessedRelevance,null);
+    f.jobs[0].owner.present('run-1',{status:'SUCCESS',scores:{'BP-1':99}});
+    assert.equal(f.graphs[0].nodes[0].assessmentLabel,null);
+    f.live.checked=false;await f.live.fire('change');assert.equal(f.graphs[0].destroyed,true);
+});
+
+test('live architecture retains usable layers when the diagram runtime is unavailable',async()=>{
+    const f=livePreviewFixture();await f.enable('Initial');await f.resolve(f.requests[0]);
+    assert.equal(f.el('Components').hidden,false);assert.equal(f.el('Graph').hidden,true);
+    assert.equal(f.el('GraphButton').disabled,true);assert.equal(f.el('GraphFallback').hidden,false);
+});
+
+test('live preview is opt-in and the checkbox and disclosure share cancellation and reopening', async () => {
+    const f = livePreviewFixture();
+    await f.type('Transfer records.');await f.document.fire('DOMContentLoaded');await f.clock.advance(500);
+    assert.equal(f.requests.length,0);assert.equal(f.preparations.length,0);
+    assert.equal(f.live.checked,false);assert.equal(f.panel.open,false);
+    await f.enable('Transfer records');
+    assert.equal(f.panel.open,true);assert.equal(f.requests.length,1,'enabling the visible control starts the current text immediately');
+    await f.resolve(f.requests[0]);
+    f.panel.open = false;await f.panel.fire('toggle');
+    assert.equal(f.live.checked,false);assert.equal(f.el('Results').hidden,true);assert.equal(f.el('Tree').children.length,0);
+    await f.clock.advance(150);
+    f.panel.open = true;await f.panel.fire('toggle');await f.clock.advance();
+    assert.equal(f.live.checked,true);assert.equal(f.requests.length,2);
+    f.live.checked = false;await f.live.fire('change');
+    assert.equal(f.panel.open,false);assert.equal(f.requests[1].signal.aborted,true);
+    await f.resolve(f.requests[1]);
+    assert.equal(f.el('Results').hidden,true);
+    await f.type('Another requirement ');await f.clock.advance(1000);
+    assert.equal(f.requests.length,2);
+});
+
+test('live preview flushes a trimmed-equal pending word once and still debounces ordinary edits and deletion', async () => {
+    const f = livePreviewFixture();
+    await f.enable('');
+    await f.type('Record',{inputType:'insertText',data:'d'});await f.clock.advance(299);
+    assert.equal(f.requests.length,0);
+    await f.type('Record ',{inputType:'insertText',data:' '});await f.clock.advance();
+    assert.equal(f.requests.length,1,'the space flushes the pending word even though trimming leaves its key unchanged');
+    assert.equal(f.requests[0].payload.businessText,'Record');assert.equal(f.requests[0].at,299);
+    await f.type('Record  ',{inputType:'insertText',data:' '});await f.clock.advance(500);
+    assert.equal(f.requests.length,1,'identical in-flight text is not sent again');
+    await f.resolve(f.requests[0]);
+    await f.type('Record   ',{inputType:'insertText',data:' '});await f.clock.advance(500);
+    assert.equal(f.requests.length,1,'identical displayed text is not sent again');
+    await f.type('Record collection',{inputType:'insertText',data:'n'});await f.clock.advance(299);
+    assert.equal(f.requests.length,1);
+    await f.clock.advance(1);assert.equal(f.requests.length,2);
+    await f.type('Record collectio',{inputType:'deleteContentBackward',data:null});await f.clock.advance(299);
+    assert.equal(f.requests.length,2);
+    await f.clock.advance(1);assert.equal(f.requests.length,3);
+    assert.equal(f.requests[2].payload.businessText,'Record collectio');
+});
+
+test('live preview ignores the delayed disclosure notification for an already handled checkbox change', async () => {
+    const f = livePreviewFixture();
+    await f.enable('');
+    await f.type('Reco',{inputType:'insertText',data:'o'});await f.clock.advance(20);
+    // A native details toggle is queued when the checkbox changes panel.open; it can arrive after typing begins.
+    await f.panel.fire('toggle');await f.clock.advance();
+    assert.deepEqual(f.requests.map(request => request.payload.businessText),[],
+        'the mirrored toggle must not flush an unrelated partial word');
+    await f.type('Records ',{inputType:'insertText',data:' '});await f.clock.advance();
+    assert.deepEqual(f.requests.map(request => request.payload.businessText),['Records']);
+    await f.type('Records  \n',{inputType:'insertLineBreak',data:null});await f.clock.advance(350);
+    assert.equal(f.requests.length,1);
+    f.panel.open = false;await f.panel.fire('toggle');
+    assert.equal(f.live.checked,false);
+    f.panel.open = true;await f.panel.fire('toggle');await f.clock.advance();
+    assert.equal(f.live.checked,true);assert.equal(f.requests.length,2,'a new manual opening still starts immediately');
+});
+
+test('live preview uses committed input boundaries including mobile line breaks, sentence punctuation and paste', async () => {
+    const f = livePreviewFixture();
+    await f.enable('');
+    const cases = [
+        ['Records ',{inputType:'insertText',data:' '}],
+        ['Records\nTransfer',{inputType:'insertLineBreak',data:null}],
+        ['Records. Transfer',{inputType:'insertText',data:'.'}],
+        ['Records! Transfer',{inputType:'insertText',data:'!'}],
+        ['Records? Transfer',{inputType:'insertText',data:'?'}],
+        ['Records。Transfer',{inputType:'insertText',data:'。'}],
+        ['Records！Transfer',{inputType:'insertText',data:'！'}],
+        ['Records？Transfer',{inputType:'insertText',data:'？'}],
+        ['Records…Transfer',{inputType:'insertText',data:'…'}],
+        ['Pasted unfinished word',{inputType:'insertFromPaste',data:null}]
+    ];
+    for (const [value,event] of cases) {
+        await f.clock.advance(150);
+        const before = f.requests.length, at = f.clock.now();
+        await f.type(value,event);await f.clock.advance();
+        assert.equal(f.requests.length,before + 1,JSON.stringify(event));
+        assert.equal(f.requests.at(-1).at,at);
+        assert.equal(f.requests.at(-1).payload.businessText,value.trim());
+    }
+    await f.clock.advance(150);
+    await f.type('Records ',{inputType:'deleteContentBackward',data:null});await f.clock.advance(299);
+    assert.equal(f.requests.length,cases.length,'deletion does not inherit a boundary from the remaining last character');
+    await f.clock.advance(1);assert.equal(f.requests.length,cases.length + 1);
+});
+
+test('live preview coalesces boundary bursts to the newest text with at least 150 ms between starts', async () => {
+    const f = livePreviewFixture();
+    await f.enable('First ');
+    await f.clock.advance(20);await f.type('First second ',{inputType:'insertText',data:' '});
+    assert.equal(f.requests[0].signal.aborted,true);
+    await f.clock.advance(30);await f.type('First second third.',{inputType:'insertText',data:'.'});
+    await f.clock.advance(99);assert.equal(f.requests.length,1);
+    await f.clock.advance(1);
+    assert.deepEqual(f.requests.map(request => [request.at,request.payload.businessText]),[
+        [0,'First'],[150,'First second third.']]);
+    await f.resolve(f.requests[1]);
+    await f.resolve(f.requests[0],{...f.data,nodes:[]});
+    assert.equal(f.el('Results').hidden,false,'the superseded reply cannot replace the newest tree');
+});
+
+test('live preview rate limiting measures actual starts after asynchronous source readiness', async () => {
+    const f = livePreviewFixture(), ready = deferred();
+    f.window.TaxonomyArchitectureLifecycle.ready = () => ready.promise;
+    await f.enable('First ');await f.clock.advance(140);
+    assert.equal(f.requests.length,0);
+    ready.resolve({});await tick();
+    assert.equal(f.requests[0].at,140);
+    await f.clock.advance(10);await f.type('Second ',{inputType:'insertText',data:' '});await f.clock.advance(139);
+    assert.equal(f.requests.length,1);
+    await f.clock.advance(1);
+    assert.equal(f.requests.length,2);
+    assert.equal(f.requests[1].at,290);
+});
+
+test('live preview cancels pending authority throughout IME composition and submits only the committed value', async () => {
+    const f = livePreviewFixture();
+    await f.enable('Initial');await f.resolve(f.requests[0]);await f.clock.advance(150);
+    await f.type('Waiting');await f.input.fire('compositionstart');
+    await f.clock.advance(500);assert.equal(f.requests.length,1,'composition start cancels an existing debounce before the first composing input');
+    await f.type('未確定 ',{inputType:'insertCompositionText',data:' ',isComposing:true});
+    await f.el('Retry').click();await f.document.fire('taxonomy:analysis-source-ready');
+    await f.document.fire('taxonomy:roles-ready');await f.clock.advance(500);
+    assert.equal(f.requests.length,1,'internal refreshes cannot submit composing text');
+    f.input.value = '確定';await f.input.fire('compositionend',{data:'確定'});await f.clock.advance();
+    assert.equal(f.requests.length,2);assert.equal(f.requests[1].payload.businessText,'確定');
+    await f.input.fire('input',{inputType:'insertText',data:'確定',isComposing:false});await f.clock.advance(500);
+    assert.equal(f.requests.length,2);
+    await f.input.fire('compositionstart');
+    assert.equal(f.requests[1].signal.aborted,true);
+    await f.resolve(f.requests[1]);assert.match(f.el('Status').textContent,/updating/);
+    await f.type('中間',{inputType:'insertCompositionText',isComposing:true});await f.clock.advance(500);
+    assert.equal(f.requests.length,2);
+    f.input.value = '完成';await f.input.fire('compositionend',{data:'完成'});await f.clock.advance();
+    assert.equal(f.requests[2].payload.businessText,'完成');
+});
+
+test('live preview retains the same-context tree while clearing assessments and cancelling stale mutation authority', async () => {
+    const f = livePreviewFixture();
+    f.window.TaxonomyState = {};
+    f.data.preparedFocus.hypotheses.push({...f.data.preparedFocus.hypotheses[0],id:'prepared-2'});
+    await f.enable('Initial');await f.resolve(f.requests[0]);
+    assert.equal(f.el('Results').getAttribute('aria-busy'),'false');
+    const tree = f.el('Tree'), card = f.el('Components').querySelector('li'), treeItem = tree.querySelector('li');
+    tree.scrollTop = 94;tree.scrollLeft = 12;f.input.focus();
+    await f.el('Refine').click();
+    const job = f.jobs[0];
+    job.owner.present('run-1',{status:'IN_PROGRESS',scores:{'BP-1':72},
+        details:{'BP-1':{kind:'HIERARCHICAL_RELEVANCE',parentCode:'BP',effectiveRelevance:72}}});
+    assert.match(f.textOf(tree),/assessed 72/);assert.match(f.textOf(card),/assessed 72/);
+    const [button,idleButton] = f.el('PreparedRelationships').querySelectorAll('button'), importing = button.click();
+    assert.equal(idleButton.disabled,false);
+    await f.type('Changed text');
+    assert.equal(f.el('Results').hidden,false);assert.equal(tree.querySelector('li'),treeItem);
+    assert.equal(f.el('Components').querySelector('li'),card);assert.match(f.el('Status').textContent,/updating/);
+    assert.equal(f.el('Results').getAttribute('aria-busy'),'true');
+    assert.doesNotMatch(f.textOf(tree),/assessed 72/);assert.doesNotMatch(f.textOf(card),/assessed 72/);
+    assert.equal(button.disabled,true);assert.equal(f.imports[0].signal.aborted,true);
+    assert.equal(idleButton.disabled,true,'unused prepared-import buttons also lose their old request authority');
+    assert.equal(job.owner.current(),false);assert.equal(job.cancelled,1);
+    assert.equal(f.el('Refine').disabled,true);assert.equal(f.el('ArchitectureLink').hidden,true);
+    await button.click();await idleButton.click();await f.el('Refine').click();
+    assert.equal(f.imports.length,1);assert.equal(f.jobs.length,1);
+    f.imports[0].reject(new Error('aborted'));await importing;
+    assert.equal(button.disabled,true,'late import failures cannot re-enable an obsolete retained action');
+    job.owner.present('run-1',{status:'SUCCESS',scores:{'BP-1':99}});
+    assert.doesNotMatch(f.textOf(tree),/assessed 99/);
+    await f.clock.advance(300);await f.resolve(f.requests[1]);
+    assert.equal(f.el('Results').hidden,false);assert.equal(f.document.activeElement,f.input);
+    assert.equal(tree.scrollTop,94);assert.equal(tree.scrollLeft,12);
+    assert.equal(f.el('Components').querySelector('li'),card);
+    assert.equal(f.el('Refine').disabled,false);
+    assert.equal(f.el('Results').getAttribute('aria-busy'),'false');
+});
+
+test('live preview composition and closure cancel automatic refinement without enabling an extra provider opt-in', async () => {
+    const f = livePreviewFixture(), checks = [];
+    f.window.TaxonomyState = {};
+    f.window.TaxonomyReferenceApi = {aiStatus(provider) {
+        checks.push(provider);
+        return Promise.resolve({ok:true,json:async () => ({availableProviders:['CUSTOM_OPENAI'],available:true,
+            connectionStatus:'REACHABLE'})});
+    }};
+    await f.enable('Initial');await f.resolve(f.requests[0]);await f.clock.advance(2000);
+    assert.deepEqual(checks,[],'enabling the local live preview never enables generative refinement');
+    f.el('AutoRefine').checked = true;await f.el('AutoRefine').fire('change');
+    await f.clock.advance(1499);assert.deepEqual(checks,[]);
+    await f.input.fire('compositionstart');await f.clock.advance(1500);
+    assert.deepEqual(checks,[],'composition start cancels the prior 1.5-second automatic timer');
+    f.input.value = 'Committed';await f.input.fire('compositionend');await f.clock.advance();
+    await f.resolve(f.requests[1]);await f.clock.advance(1499);
+    assert.deepEqual(checks,[]);
+    await f.clock.advance(1);assert.deepEqual(checks,['CUSTOM_OPENAI']);assert.equal(f.jobs.length,1);
+    f.live.checked = false;await f.live.fire('change');
+    assert.equal(f.jobs[0].cancelled,1);assert.equal(f.jobs[0].owner.current(),false);
+    assert.equal(f.el('Results').getAttribute('aria-busy'),'false');
+    await f.clock.advance(2000);assert.equal(f.jobs.length,1);
+});
+
+test('live preview hard-clears retained evidence at source, roots, account, permission and navigation boundaries', async () => {
+    const changes = [
+        async f => { f.selected.source = {...f.selected.source,repositoryId:'other'};await f.document.fire('taxonomy:repository-context-changed'); },
+        async f => { f.selected.workspaceId = 'other-desk';await f.document.fire('taxonomy:analysis-draft-restored'); },
+        async f => { f.selected.model = {expectedSemanticRevision:5};await f.document.fire('taxonomy:analysis-source-ready'); },
+        async f => { f.selected.scope = {taxonomyRoots:['IP'],mode:'FULL'};await f.document.fire('taxonomy:analysis-selection-changed'); },
+        async f => { f.account.username = 'someone-else';await f.document.fire('taxonomy:roles-ready'); },
+        async f => { f.account.architectureMutationAllowed = false;await f.document.fire('taxonomy:roles-ready'); },
+        async f => { f.account.analysisExecutionAllowed = false;await f.document.fire('taxonomy:roles-ready'); },
+        async f => { f.selected.scope = null;await f.document.fire('taxonomy:analysis-selection-changed'); },
+        async f => { await f.type(''); },
+        async f => { f.panel.open = false;await f.panel.fire('toggle'); },
+        async f => { await f.document.fire('taxonomy:page-activated',{detail:{page:'architecture'}}); },
+        async f => { await f.fireWindow('pagehide'); }
+    ];
+    for (const change of changes) {
+        const f = livePreviewFixture(true);
+        await f.enable('Initial');await f.resolve(f.requests[0]);
+        await f.type('Changed text');await f.clock.advance(300);
+        await change(f);
+        assert.equal(f.el('Results').hidden,true,String(change));
+        assert.equal(f.graphs[0].destroyed,true,String(change));
+        assert.equal(f.el('Graph').children.length,0,String(change));
+        assert.equal(f.el('Tree').children.length,0,String(change));
+        assert.equal(f.el('Components').children.length,0,String(change));
+        assert.equal(f.el('PreparedRelationships').children.length,0,String(change));
+        assert.equal(f.requests[1].signal.aborted,true);
+        await f.resolve(f.requests[1]);
+        assert.equal(f.el('Results').hidden,true,'a late reply cannot resurrect the previous selection');
+    }
+});
+
+test('live preview rejects silent context drift before rendering and clears unavailable source evidence', async () => {
+    const f = livePreviewFixture();
+    await f.enable('Initial');await f.resolve(f.requests[0]);
+    await f.type('Changed text');await f.clock.advance(300);
+    f.selected.scope = {taxonomyRoots:['IP'],mode:'FULL'};
+    await f.resolve(f.requests[1]);
+    assert.equal(f.el('Results').hidden,true,'root changes invalidate a reply even before their UI notification arrives');
+    assert.equal(f.el('Tree').children.length,0);
+    await f.clock.advance(300);
+    assert.deepEqual(f.requests[2].payload.taxonomyRoots,['IP']);
+    f.requests[2].reject(Object.assign(new Error('Unavailable source'),{status:409}));await tick();
+    assert.equal(f.el('Tree').children.length,0);assert.match(f.el('Status').textContent,/unavailable/);
+});
+
 test('editing a requirement debounces a scoped preview, rejects a late response and preserves saved scores', async () => {
     const f = dom();
     const input = f.element('textarea', 'businessText'), panel = f.element('details', 'analysisPreview');
-    for (const id of ['Status','Results','Tree','Associations','Source','Retry']) f.element('div', 'analysisPreview' + id);
+    for (const id of ['Status','Results','Tree','Associations','Relationships','Source','Retry']) f.element('div', 'analysisPreview' + id);
     const node = suffix => f.document.getElementById('analysisPreview' + suffix);
-    const requests = [], preparations = [], timers = new Map();
-    let seq = 0, selected = ['BP','IP'];
+    const requests = [], preparations = [], clock = previewClock();
+    let selected = ['BP','IP'];
     const score = Object.freeze({'BP-03':74});
     const account = {analysisExecutionAllowed:true};
     const window = {location:{hash:'#analyze'}, TaxonomyState:Object.freeze({currentScores:score}),
@@ -2284,8 +2932,8 @@ test('editing a requirement debounces a scoped preview, rejects a late response 
             preview(payload,signal) {const request = {payload,signal,...deferred()};requests.push(request);return request.promise;}}
     };
     vm.runInNewContext(source('core/taxonomy-analysis-preview.js'), {window,document:f.document,AbortController,URLSearchParams,
-        setTimeout:fn => (timers.set(++seq,fn),seq), clearTimeout:key => timers.delete(key)});
-    const flush = async () => {for (const fn of timers.values()) fn();timers.clear();await tick();};
+        Date:clock.Date,setTimeout:clock.setTimeout,clearTimeout:clock.clearTimeout});
+    const flush = () => clock.advance(300);
     const type = async text => {input.value = text;await input.fire('input');};
     await type('Archiv'); await flush();
     assert.equal(requests.length,0);
@@ -2299,19 +2947,29 @@ test('editing a requirement debounces a scoped preview, rejects a late response 
     assert.deepEqual(old.payload.taxonomyRoots, ['BP','IP']);
     await type('Digitale Bibliothek');await flush();
     assert.ok(old.signal.aborted);
-    const preview = {method:'CATALOGUE_ONNX',catalogueRevision:'R1',semanticRevision:3,nodes:[
-        {code:'IP-3',parentCode:null,score:85,nameEn:'Book record'}, {code:'BP',parentCode:null,score:null,nameDe:'Abläufe'},
-        {code:'BP-1',parentCode:'BP',score:90,nameDe:'Bücher ausleihen'}],associations:[
-        {sourceCode:'BP-1',targetCode:'IP-3',sharedTerms:['Buch']}]};
+    const preview = {method:'CATALOGUE_HYBRID',catalogueRevision:'R1',semanticRevision:3,nodes:[
+        {code:'IP-3',taxonomyRoot:'IP',parentCode:null,score:85,nameEn:'Book record',architectureCandidate:true},
+        {code:'BP',taxonomyRoot:'BP',parentCode:null,score:null,nameDe:'Abläufe',architectureCandidate:false},
+        {code:'BP-1',taxonomyRoot:'BP',parentCode:'BP',score:90,nameDe:'Bücher ausleihen',architectureCandidate:true},
+        {code:'EV-1',taxonomyRoot:'EV',parentCode:null,score:99,nameEn:'Outside scope',architectureCandidate:true}],associations:[
+        {sourceCode:'BP-1',targetCode:'IP-3',sharedTerms:['Buch']},
+        {sourceCode:'BP-1',targetCode:'EV-1',sharedTerms:['Buch']}],relationships:[
+        {sourceCode:'BP-1',targetCode:'IP-3',relationType:'PRODUCES',provenance:'Catalogue workbook',status:'accepted',bidirectional:false},
+        {sourceCode:'IP-3',targetCode:'EV-1',relationType:'SUPPORTS',provenance:'Other taxonomy',status:'proposed',bidirectional:false}]};
     requests[1].resolve(preview); await tick();
     old.resolve({method:'CATALOGUE_LEXICAL',nodes:[],associations:[]}); await tick();
-    assert.match(node('Status').textContent,/semantic.*matched 2/);
+    assert.match(node('Status').textContent,/hybrid.*matched 2/);
     const entries = node('Tree').querySelectorAll('li');
     assert.equal(entries.length,3);
     assert.equal(entries[0].children[0].textContent,'Abläufe (BP)');
     assert.equal(entries[0].children[2].tagName,'ul');
     assert.match(entries[1].children[1].textContent,/localScore 90/);
     assert.match(node('Associations').querySelector('li').textContent,/Bücher ausleihen.*Book record/);
+    assert.equal(node('Associations').querySelectorAll('li').length,1);
+    const [relationship] = node('Relationships').querySelectorAll('li');
+    assert.equal(node('Relationships').querySelectorAll('li').length,1);
+    assert.match(relationship.textContent,/Bücher ausleihen.*PRODUCES.*→.*Book record/);
+    assert.match(relationship.children[0].textContent,/Catalogue workbook/);
     assert.match(node('Source').textContent,/R1.*3/);
     assert.equal(window.TaxonomyState.currentScores,score);
     selected = null;
@@ -2396,10 +3054,10 @@ test('a detailed preview refines stable component and tree elements only for its
     for (const id of ['Status','Results','Tree','Associations','Source','Retry','Components','Refine','Refinement','ArchitectureLink'])
         f.element(id === 'Refine' ? 'button' : 'div','analysisPreview' + id);
     const standard = f.element('button','analyzeBtn');
-    const provider = f.element('select','providerSelect'); provider.value = 'LOCAL_ONNX';
+    const provider = f.element('select','providerSelect'); provider.value = 'CUSTOM_OPENAI';
     const interactive = f.element('input','interactiveMode');
-    const timers = new Map(), jobs = [], scope = {repositoryId:'repo',workspaceId:'desk',branch:'draft'};
-    let sequence = 0, cancelled = 0;
+    const clock = previewClock(), jobs = [], scope = {repositoryId:'repo',workspaceId:'desk',branch:'draft'};
+    let cancelled = 0;
     const node = {code:'fixture.a', taxonomyRoot:'fixture', parentCode:'fixture', nameEn:'Recorded component',
         score:71, analysisRole:'PRODUCT', architectureCandidate:true, sourceOrder:1};
     const data = {method:'CATALOGUE_LEXICAL',catalogueRevision:'catalogue',semanticRevision:4,
@@ -2415,9 +3073,9 @@ test('a detailed preview refines stable component and tree elements only for its
         TaxonomyAnalysisScope:{read:() => ({taxonomyRoots:[],mode:'FULL'})},
         AnalysisApi:{preview:async () => data}};
     vm.runInNewContext(source('core/taxonomy-analysis-preview.js'), {window,document:f.document,AbortController,URLSearchParams,
-        setTimeout:fn => (timers.set(++sequence,fn),sequence), clearTimeout:key => timers.delete(key)});
+        Date:clock.Date,setTimeout:clock.setTimeout,clearTimeout:clock.clearTimeout});
     async function type(value) { input.value=value;await input.fire('input'); }
-    async function flush() { for (const fn of timers.values()) fn();timers.clear();await tick(); }
+    const flush = () => clock.advance(300);
     await type('First version'); await flush();
     const components = el('analysisPreviewComponents'), action = el('analysisPreviewRefine');
     const textOf = item => item.textContent + item.children.map(textOf).join(' ');
@@ -2427,6 +3085,8 @@ test('a detailed preview refines stable component and tree elements only for its
     provider.value = 'MANUAL'; await provider.fire('change'); await flush();
     assert.equal(action.disabled,true);
     provider.value = 'LOCAL_ONNX'; await provider.fire('change'); await flush();
+    assert.equal(action.disabled,true);
+    provider.value = 'CUSTOM_OPENAI'; await provider.fire('change'); await flush();
     interactive.checked=true; await interactive.fire('change'); await flush();assert.equal(action.disabled,true);
     interactive.checked=false; await interactive.fire('change'); await flush();
     assert.equal(standard.disabled,false); assert.equal(action.disabled,false);
@@ -2439,6 +3099,7 @@ test('a detailed preview refines stable component and tree elements only for its
     assert.equal(jobs.length,1);
     const card = components.querySelector('li'), tree = el('analysisPreviewTree').querySelector('li');
     const job=jobs[0]; assert.equal(job.current(),true);
+    assert.equal(job.pins.candidateReview,true,'preview explicitly selects candidate review instead of changing revision-pin semantics');
     const detail = {kind:'PRODUCT_SUITABILITY', parentCode:'fixture', effectiveRelevance:null};
     job.present('run-1',{scores:{'fixture.a':0},details:{'fixture.a':detail},status:'IN_PROGRESS'});
     assert.doesNotMatch(textOf(card),/assessed 0/,'an unresolved family is not zero assessed relevance');
@@ -2464,7 +3125,9 @@ test('a detailed preview refines stable component and tree elements only for its
     assert.equal(action.disabled,true); assert.equal(jobs.length,1);
     assert.match(el('analysisPreviewStatus').textContent,/error/);
 
-    const semantic = {...data, method:'CATALOGUE_ONNX', nodes:[data.nodes[0],{...node,code:'fixture.b',nameEn:'Semantic component'}]};
+    const semantic = {...data, method:'CATALOGUE_ONNX', nodes:[data.nodes[0],
+        {...node,code:'fixture.b',nameEn:'Semantic component'},{...node,code:'fixture.c',nameEn:'Rejected component'},
+        {...node,code:'fixture.d',nameEn:'Unreviewed component'}]};
     window.AnalysisApi.preview = async () => semantic;
     await retry.click(); await flush(); await action.click();
     assert.equal(jobs.length,2);
@@ -2472,4 +3135,110 @@ test('a detailed preview refines stable component and tree elements only for its
         details:{'fixture.a':{...detail,effectiveRelevance:0},'fixture.b':{...detail,effectiveRelevance:42}}});
     assert.match(textOf(components.querySelector('li')),/Semantic component.*assessed 42/);
     assert.doesNotMatch(textOf(components.querySelector('li')),/assessed 0/);
+    jobs[1].present('run-2',{status:'SUCCESS',scores:{'fixture.b':0},relationSearchReport:{
+        policy:'candidate-review-v1',sources:[{node:{id:'fixture.b'},contributions:[],question:'Which records apply?'},
+            {node:{id:'fixture.c'},contributions:[],rationale:'No applicable role'},
+            {node:{id:'another.root'},contributions:[],question:'Out of scope'}]}});
+    const cards = components.querySelectorAll('li');
+    assert.match(textOf(cards[0]),/reviewQuestioned/);
+    assert.match(textOf(cards[1]),/reviewRejected/);
+    assert.match(textOf(cards[2]),/reviewUnassessed/);
+    assert.doesNotMatch(textOf(components),/assessed 0|Out of scope/);
+    assert.match(el('analysisPreviewRefinement').textContent,/reviewedSuccess 2/);
+});
+
+test('automatic refinement waits for stable opt-in input and a configured provider in the exact scope', async () => {
+    const f = dom(), jobs = [], clock = previewClock(), providerChecks = [];
+    const input = f.element('textarea', 'businessText'), panel = f.element('details', 'analysisPreview');
+    for (const id of ['Status','Results','Tree','Associations','Relationships','Source','Retry','Refine','Refinement','ArchitectureLink'])
+        f.element('div','analysisPreview' + id);
+    const action = f.document.getElementById('analysisPreviewRefine');
+    const auto = f.element('input','analysisPreviewAutoRefine');
+    const picker = f.element('select','providerSelect');
+    picker.value = 'CUSTOM_OPENAI';
+    f.element('button', 'analyzeBtn');
+    panel.open = true;
+    let cancelled = 0, plan = 'NEW', canReplaceCandidate = false;
+    const scope = {taxonomyRoots:['BP'],mode:'FULL'};
+    const data = {method:'CATALOGUE_ONNX',catalogueRevision:'catalogue',semanticRevision:4,relationships:[],associations:[],
+        nodes:[{code:'BP-1',taxonomyRoot:'BP',score:80,architectureCandidate:true}]};
+    const window = {location:{hash:'#analyze'},TaxonomyI18n:{t:(key,...args) => [key,...args].join(' ')},
+        TaxonomyState:{lastAnalysisScope:{taxonomyRoots:['BP','IP'],mode:'FULL'}},
+        TaxonomyRoleSurface:{ready:Promise.resolve(),getContext:() => ({analysisExecutionAllowed:true})},
+        TaxonomyAnalysisSession:{state:() => ({ready:true,workspaceId:'desk'})},
+        TaxonomyAnalysisRecovery:{startPlan:() => ({kind:plan,request:{analysisScope:scope}}),
+            canReplaceGeneratedCandidate:() => canReplaceCandidate,startManagedAnalysis(owner) {
+            jobs.push({owner,text:input.value}); owner.bind('run-' + jobs.length, () => cancelled++); return new Promise(() => {});
+        }},
+        TaxonomyArchitectureLifecycle:{ready:async () => ({}), selectedAnalysisModel:() => ({expectedSemanticRevision:4})},
+        TaxonomyArchitectureWorkspace:{ready:async () => true},TaxonomyArchitectureWorkflow:{getScope:() => ({branch:'draft'})},
+        TaxonomyAnalysisScope:{read:() => scope},
+        TaxonomyReferenceApi:{aiStatus(provider) {
+            assert.equal(provider,'CUSTOM_OPENAI');
+            const response = deferred(); providerChecks.push(response); return response.promise;
+        }},
+        AnalysisApi:{preview:async () => data}};
+    vm.runInNewContext(source('core/taxonomy-analysis-preview.js'),{window,document:f.document,AbortController,URLSearchParams,
+        Date:clock.Date,setTimeout:clock.setTimeout,clearTimeout:clock.clearTimeout});
+    const type = async value => {input.value = value;await input.fire('input');};
+    const flush = clock.advance;
+    const available = {ok:true,json:async () => ({availableProviders:['CUSTOM_OPENAI'],available:true,connectionStatus:'REACHABLE'})};
+    await type('First version'); await flush(300); await flush(1500);
+    assert.equal(providerChecks.length,0);
+    auto.checked = true; await auto.fire('change'); await flush(1499);
+    assert.equal(providerChecks.length,0);
+    await flush(1500);
+    assert.equal(providerChecks.length,1);
+    await type('Second version');
+    providerChecks[0].resolve(available); await tick();
+    assert.equal(jobs.length,0);
+    await flush(300); await flush(1500);
+    providerChecks[1].resolve(available); await tick();
+    assert.deepEqual(jobs.map(job => job.text),['Second version']);
+    await f.document.fire('taxonomy:analysis-recovery-updated'); await flush(1500);
+    assert.equal(jobs.length,1);
+    plan = 'EXTEND';
+    await type('Third version'); await flush(300); await flush(1500);
+    assert.equal(cancelled,1);
+    assert.equal(action.disabled,true);
+    assert.equal(providerChecks.length,2);
+    plan = 'NEW';
+    await type('Fourth version'); await flush(300); await flush(1500);
+    providerChecks[2].resolve({ok:true,json:async () => ({availableProviders:['CUSTOM_OPENAI'],available:false,
+        connectionStatus:'UNREACHABLE'})});
+    await tick();
+    assert.equal(jobs.length,1);
+    assert.equal(action.disabled,false,'explicit refinement remains available after a failed automatic preflight');
+
+    // Subsequent edits can start another local-candidate review; a legacy result or manually edited scores stay protected.
+    window.TaxonomyState.currentRelationSearchReport = {policy:'candidate-review-v1',sources:[{node:{id:'BP-1'}}]};
+    window.TaxonomyState.recoveryContext = {request:{candidateReview:true,analysisScope:scope}};
+    canReplaceCandidate = true;
+    await type('Fifth version'); await flush(300); await flush(1500);
+    providerChecks[3].resolve(available); await tick();
+    assert.equal(jobs.length,2);
+    assert.equal(jobs[1].owner.pins.candidateReview,true);
+    window.TaxonomyState.currentScores = {'BP-1':75};
+    canReplaceCandidate = false;
+    await type('Sixth version'); await flush(300); await flush(1500);
+    assert.equal(action.disabled,true,'a candidate report does not authorize replacing manual numeric edits');
+    window.TaxonomyState.currentScores = {};
+    window.TaxonomyState.recoveryContext = null;
+    canReplaceCandidate = false;
+    await type('Seventh version'); await flush(300); await flush(1500);
+    assert.equal(action.disabled,true,'unbound imported candidate evidence cannot authorize replacement');
+    window.TaxonomyState.currentRelationSearchReport = {policy:'legacy',sources:[{node:{id:'BP-1'}}]};
+    window.TaxonomyState.lastAnalysisScope = scope;
+    plan = 'EXTEND';
+    await type('Eighth version'); await flush(300); await flush(1500);
+    assert.equal(action.disabled,true,'a legacy result cannot be silently converted into candidate review');
+    plan = 'NEW';
+    window.TaxonomyState.currentRelationSearchReport = {policy:'candidate-review-v1',sources:[]};
+    window.TaxonomyState.currentReasons = {'BP-1':'Manual reason after provider failure'};
+    await type('Ninth version'); await flush(300); await flush(1500);
+    assert.equal(action.disabled,true,'an empty source report cannot authorize discarding a scoreless manual reason');
+    window.TaxonomyState.currentReasons = {};
+    window.TaxonomyState.currentNodeAssessments = {'BP-1':[{disposition:'required'}]};
+    await type('Tenth version'); await flush(300); await flush(1500);
+    assert.equal(action.disabled,true,'an empty source report cannot authorize discarding a manual node assessment');
 });

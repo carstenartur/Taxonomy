@@ -2,6 +2,7 @@ package com.taxonomy.relations.service;
 
 import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.repository.TaxonomyNodeRepository;
+import com.taxonomy.dto.PreparedRelationGraph.Hypothesis;
 import com.taxonomy.dto.RelationProposalDto;
 import com.taxonomy.dto.TaxonomyNodeDto;
 import com.taxonomy.model.ProposalStatus;
@@ -19,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Orchestrator for the Relation Proposal Pipeline.
@@ -42,6 +45,8 @@ public class RelationProposalService {
 
     private static final Logger log = LoggerFactory.getLogger(
             RelationProposalService.class);
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @org.springframework.beans.factory.annotation.Autowired
     private RelationCompatibilityMatrix rules = new RelationCompatibilityMatrix();
@@ -293,6 +298,17 @@ public class RelationProposalService {
             double confidence,
             String rationale,
             RepositoryContext context) {
+        return createHypothesisProposal(sourceCode, targetCode, relationType, confidence, rationale, null, context);
+    }
+
+    @Transactional
+    public RelationProposalDto createFromPreparedInContext(Hypothesis hypothesis, RepositoryContext context) {
+        return createHypothesisProposal(hypothesis.sourceCode(), hypothesis.targetCode(),
+                RelationType.valueOf(hypothesis.relationType()), 0, hypothesis.rationale(), hypothesis, context);
+    }
+
+    private RelationProposalDto createHypothesisProposal(String sourceCode, String targetCode, RelationType relationType,
+            double confidence, String rationale, Hypothesis prepared, RepositoryContext context) {
         RepositoryContext tenant = requireWritableContext(context);
         TaxonomyNode source = nodeRepository.findByCode(sourceCode)
                 .orElseThrow(() -> new IllegalArgumentException(
@@ -300,6 +316,11 @@ public class RelationProposalService {
         TaxonomyNode target = nodeRepository.findByCode(targetCode)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Target node not found: " + targetCode));
+
+        if (prepared != null && (!Objects.equals(source.getUuid(), prepared.sourceUuid())
+                || !Objects.equals(target.getUuid(), prepared.targetUuid()))) {
+            throw new PreparedCatalogueProposalImportService.SourceConflictException();
+        }
 
         if (!rules.isCompatible(source.getTaxonomyRoot(), target.getTaxonomyRoot(), relationType)) {
             throw new IllegalArgumentException("Relation hypothesis has incompatible endpoint types");
@@ -341,13 +362,15 @@ public class RelationProposalService {
         proposal.setTargetNode(target);
         proposal.setRelationType(relationType);
         proposal.setConfidence(confidence);
-        proposal.setRationale(rationale);
-        proposal.setProvenance("analysis-hypothesis");
+        // The legacy rationale is a summary. Imported evidence preserves the entire retained rationale.
+        proposal.setRationale(prepared == null || rationale.length() <= 2000 ? rationale : rationale.substring(0, 1999) + "…");
+        proposal.setProvenance(prepared == null ? "analysis-hypothesis" : "prepared-catalogue");
+        if (prepared != null) proposal.setPreparedHypothesisJson(JSON.writeValueAsString(prepared));
         proposal.setStatus(ProposalStatus.PENDING);
         proposal.setWorkspaceId(tenant.workspaceId());
         proposal.setOwnerUsername(tenant.username());
 
-        RelationProposal saved = proposalRepository.save(proposal);
+        RelationProposal saved = prepared == null ? proposalRepository.save(proposal) : proposalRepository.saveAndFlush(proposal);
         log.info("Created proposal from hypothesis: {} → {} [{}] confidence={} "
                         + "(repository={}, workspace={})",
                 sourceCode,
@@ -372,6 +395,9 @@ public class RelationProposalService {
         dto.setConfidence(proposal.getConfidence());
         dto.setRationale(proposal.getRationale());
         dto.setProvenance(proposal.getProvenance());
+        if (proposal.getPreparedHypothesisJson() != null) {
+            dto.setPreparedHypothesis(JSON.readValue(proposal.getPreparedHypothesisJson(), Hypothesis.class));
+        }
         dto.setExplanationBasis(deriveExplanationBasis(proposal));
         dto.setCreatedAt(proposal.getCreatedAt());
         dto.setReviewedAt(proposal.getReviewedAt());
@@ -388,6 +414,7 @@ public class RelationProposalService {
             case "hybrid-search" -> "Discovered via hybrid search (semantic + keyword) "
                     + "and validated against the relation compatibility matrix";
             case "analysis-hypothesis" -> "Derived from LLM analysis of a business requirement";
+            case "prepared-catalogue" -> "Prepared from retained catalogue excerpts for explicit project review";
             default -> "Source: " + provenance;
         };
     }

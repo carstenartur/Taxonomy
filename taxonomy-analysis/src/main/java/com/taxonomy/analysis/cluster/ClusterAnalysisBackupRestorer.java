@@ -208,6 +208,7 @@ public final class ClusterAnalysisBackupRestorer {
                 && Objects.equals(sourceCommand.analysisReasonLength(), command.analysisReasonLength())
                 && Objects.equals(sourceCommand.analysisLanguage(), command.analysisLanguage())
                 && Objects.equals(sourceCommand.modelBinding(), command.modelBinding())
+                && Objects.equals(sourceCommand.candidateCohort(), command.candidateCohort())
                 && Objects.equals(json.valueToTree(sourceCommand.retainedAnalysis()), json.valueToTree(command.retainedAnalysis())),
                 "Restore cannot change the captured analysis request");
         var state = ClusterAnalysisState.valueOf(run.sourceState());
@@ -284,6 +285,7 @@ public final class ClusterAnalysisBackupRestorer {
             require(taskIds.containsAll(relation.prerequisiteTasks().stream().map(AnalysisTaskId::value).toList()), "Missing archived relation prerequisite");
         if (run.relationPlanJson() != null) {
             var plan = read(run.relationPlanJson(), RelationSearchDistribution.Plan.class);
+            RelationSearchDistribution.validateCandidatePlan(plan, sourceCommand.candidateCohort(), sourceCommand.analysisScope());
             require(plan.preparationId().equals(source.operationId() + ":relations") && plan.originalSha256().equals(source.requirement().textSha256())
                     && taskIds.containsAll(plan.sourceResultIds()), "Invalid archived relation preparation");
             for (var work : archive.work()) if (work.taskType().equals(AnalysisTaskType.RELATION_ANALYSIS.name())

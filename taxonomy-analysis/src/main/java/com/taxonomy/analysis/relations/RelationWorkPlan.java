@@ -3,7 +3,7 @@ package com.taxonomy.analysis.relations;
 import com.taxonomy.analysis.service.AnalysisRunControl;
 import com.taxonomy.dto.RelationSearchProgress;
 import com.taxonomy.dto.RelationSearchProgress.*;
-import com.taxonomy.model.RelationType;
+import com.taxonomy.relations.service.RelationCompatibilityMatrix;
 import com.taxonomy.dsl.model.CatalogueDefinition;
 import java.util.*;
 import static com.taxonomy.dto.RelationSearchModel.*;
@@ -17,6 +17,7 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
     private static final class Work {
         final Counts counts;
         int expected, finished;
+        boolean partialCandidateSet;
         State state = State.PENDING;
         Work(Counts counts) { this.counts = counts; }
     }
@@ -39,17 +40,27 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
         this(sources, roots, rules, maximum, true);
     }
     RelationWorkPlan(List<Node> sources, List<Node> roots, CatalogueDefinition rules, int maximum, boolean publish) {
+        this(sources, roots, rules, maximum, publish, false);
+    }
+    RelationWorkPlan(List<Node> sources, List<Node> roots, CatalogueDefinition rules, int maximum,
+            boolean publish, boolean candidateReview) {
+        this(sources, new RelationTargetRoutes(sources, roots, new RelationCompatibilityMatrix(rules), candidateReview, null),
+                maximum, publish);
+    }
+
+    RelationWorkPlan(List<Node> sources, RelationTargetRoutes routes, int maximum, boolean publish) {
         this.sources = sources.size(); this.maximum = maximum; this.publish = publish;
         sources.forEach(source -> sourceRoots.put(source.id(), source.root()));
-        for (Node source : sources) for (Node root : roots) {
-            boolean compatible = Arrays.stream(RelationType.values()).filter(RelationDiscoveryPolicy::automatic).anyMatch(type ->
-                    rules.targetDomain(source.root(), type.name()).allows(root.root())
-                    || rules.targetDomain(root.root(), type.name()).allows(source.root()));
-            Pair pair = new Pair(source.id(), root.root());
-            if (compatible && !work.containsKey(pair)) {
-                Counts counts = countsByRoot.computeIfAbsent(root.root(), unused -> new Counts());
+        for (Node source : sources) {
+            Map<String, Boolean> partial = new HashMap<>();
+            for (var route : routes.from(source.id()))
+                partial.merge(route.root(), !route.omitted().isEmpty(), Boolean::logicalOr);
+            for (var root : routes.rootOrder()) {
+                if (!partial.containsKey(root)) continue;
+                Counts counts = countsByRoot.computeIfAbsent(root, unused -> new Counts());
                 Work value = new Work(counts);
-                work.put(pair, value);
+                value.partialCandidateSet = partial.get(root);
+                work.put(new Pair(source.id(), root), value);
                 workBySource.computeIfAbsent(source.id(), unused -> new ArrayList<>()).add(value);
                 counts.total++;
             }
@@ -113,8 +124,8 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
         publish();
     }
     void expect(List<Intent> intents) {
-        for (Intent intent : new LinkedHashSet<>(intents)) for (Node root : intent.roots()) {
-            Work value = work.get(new Pair(intent.contribution().source().id(), root.root()));
+        for (Intent intent : new LinkedHashSet<>(intents)) for (String root : intentRoots(intent)) {
+            Work value = work.get(new Pair(intent.contribution().source().id(), root));
             if (value != null) value.expected++;
         }
     }
@@ -131,14 +142,18 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
     }
     @Override public void finished(Intent intent, boolean complete) {
         if (!finished.add(intent)) return;
-        for (Node root : intent.roots()) {
-            Work value = work.get(new Pair(intent.contribution().source().id(), root.root()));
+        for (String root : intentRoots(intent)) {
+            Work value = work.get(new Pair(intent.contribution().source().id(), root));
             if (value == null) continue;
             value.finished++;
             if (!complete && value.state != State.COMPLETED) state(value, State.UNRESOLVED);
-            else if (value.state != State.UNRESOLVED && value.finished == value.expected) state(value, State.COMPLETED);
+            else if (value.state != State.UNRESOLVED && value.finished == value.expected)
+                state(value, value.partialCandidateSet ? State.UNRESOLVED : State.COMPLETED);
         }
         publish();
+    }
+    private static List<String> intentRoots(Intent intent) {
+        return intent.roots().stream().map(Node::root).distinct().toList();
     }
     @Override public void verified(Edge edge) { verified.add(edge); publish(); }
     void finish(boolean exhausted) {

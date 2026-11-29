@@ -68,7 +68,31 @@
             'impactmap.aria.relationship': '{0} from {1} to {2}',
             'impactmap.hotspot': 'Hotspot',
             'impactmap.search.hidden': 'The selected search result was hidden. Overview and context nodes were restored.',
-            'impactmap.focus.empty': 'Select an element before switching to focus mode.'
+            'impactmap.focus.empty': 'Select an element before switching to focus mode.',
+            'analysis.preview.graphTitle': 'Provisional architecture graph',
+            'analysis.preview.graphDescription': 'Select an element or relationship to inspect its evidence.',
+            'analysis.preview.graphLocalLegend': 'Card scores show local matches out of 100.',
+            'analysis.preview.graphNoLocalScore': 'No local match score',
+            'analysis.preview.graphLocalMatch': 'Local match',
+            'analysis.preview.graphAssessment': 'Assessment',
+            'analysis.preview.graphBidirectional': '{0} between {1} and {2}, both directions',
+            'analysis.preview.graphAria': 'Provisional architecture graph with {0} elements in {1} layers',
+            'analysis.preview.localScore': 'Local match {0}/100',
+            'analysis.preview.assessed': 'Assessed relevance {0}/100',
+            'analysis.preview.preparedOrigin': 'Found through a prepared relationship; no local match score',
+            'analysis.preview.reviewUnassessed': 'Unreviewed',
+            'analysis.preview.recordedLinks': 'Recorded relationships',
+            'analysis.preview.preparedLinks': 'Prepared catalogue hypotheses',
+            'analysis.preview.preparedConditions': 'Applicability conditions',
+            'analysis.preview.linkAccepted': 'accepted',
+            'analysis.preview.linkProposed': 'proposed',
+            'analysis.preview.linkProvisional': 'provisional',
+            'analysis.preview.evidenceField.nameEn': 'English name',
+            'analysis.preview.evidenceField.nameDe': 'German name',
+            'analysis.preview.evidenceField.descriptionEn': 'English description',
+            'analysis.preview.evidenceField.descriptionDe': 'German description',
+            'graph.evidence.provenance': 'Provenance',
+            'graph.evidence.status': 'Recorded status'
         };
         var template = fallbacks[key] || key;
         return template.replace(/\{(\d+)\}/g, function (match, index) {
@@ -121,7 +145,6 @@
                 sheet: String(sheet),
                 sheetLabel: String(config.label || sheet),
                 layerOrder: safeNumber(config.order, 99),
-                relevance: clamp(safeNumber(node.relevance, 0), 0, 1),
                 hop: hop,
                 anchor: anchor,
                 context: !anchor && hop > 0,
@@ -130,6 +153,15 @@
                 includedBecause: String(node.includedBecause || node.presenceReason || ''),
                 responsibleUnit: node.responsibility && window.TaxonomyResponsibilityDisplay?.unit(node.responsibility)
             };
+            if (options.preview === true) {
+                normalized.localMatchScore = Number.isFinite(node.localMatchScore) ? clamp(node.localMatchScore, 0, 100) : null;
+                normalized.assessedRelevance = Number.isFinite(node.assessedRelevance) ? clamp(node.assessedRelevance, 0, 1) : null;
+                normalized.assessmentLabel = node.assessmentLabel || '';
+                normalized.retrievalProvenance = node.retrievalProvenance || '';
+                normalized.sourceOrder = Number.isFinite(node.sourceOrder) ? node.sourceOrder : Infinity;
+                normalized.context = node.retrievalProvenance === 'PREPARED_RELATION';
+                normalized.anchor = normalized.localMatchScore !== null && !normalized.context;
+            } else normalized.relevance = clamp(safeNumber(node.relevance, 0), 0, 1);
             normalized.searchText = [normalized.id, normalized.title, normalized.sheetLabel].join(' ');
             if (normalized.responsibleUnit) normalized.searchText += ' ' + normalized.responsibleUnit.name;
             byId.set(id, normalized);
@@ -137,7 +169,7 @@
         return Array.from(byId.values());
     }
 
-    function normalizeEdges(edges, nodeById) {
+    function normalizeEdges(edges, nodeById, preview) {
         var seen = new Set();
         var normalized = [];
         (Array.isArray(edges) ? edges : []).forEach(function (edge, index) {
@@ -145,17 +177,18 @@
             var target = String(edge.targetCode || (edge.target && edge.target.id) || edge.target || '').trim();
             var type = String(edge.relationType || edge.type || 'RELATED_TO');
             if (!source || !target || !nodeById.has(source) || !nodeById.has(target)) return;
-            var key = source + '\u0000' + target + '\u0000' + type;
-            if (seen.has(key)) return;
+            var key = preview ? edge.id : source + '\u0000' + target + '\u0000' + type;
+            if (!key || seen.has(key)) return;
             seen.add(key);
-            normalized.push({
-                id: 'edge-' + index + '-' + source + '-' + target,
-                source: source,
-                target: target,
-                type: type,
-                relevance: clamp(safeNumber(edge.propagatedRelevance, edge.relevance || 0), 0, 1),
-                includedBecause: String(edge.includedBecause || edge.derivationReason || '')
-            });
+            var value = { id: preview ? key : 'edge-' + index + '-' + source + '-' + target, source: source, target: target, type: type };
+            if (preview) {
+                value.bidirectional = edge.bidirectional === true;
+                value.previewEvidence = Array.isArray(edge.previewEvidence) ? edge.previewEvidence : [];
+            } else {
+                value.relevance = clamp(safeNumber(edge.propagatedRelevance, edge.relevance || 0), 0, 1);
+                value.includedBecause = String(edge.includedBecause || edge.derivationReason || '');
+            }
+            normalized.push(value);
         });
         return normalized;
     }
@@ -167,50 +200,87 @@
         return left.id.localeCompare(right.id);
     }
 
+    function orderPreviewNodes(left, right) {
+        return left.sourceOrder - right.sourceOrder || left.id.localeCompare(right.id);
+    }
+
+    function rankPreviewNodes(left, right) {
+        if (left.localMatchScore !== right.localMatchScore) {
+            if (left.localMatchScore === null) return 1;
+            if (right.localMatchScore === null) return -1;
+            return right.localMatchScore - left.localMatchScore;
+        }
+        return orderPreviewNodes(left, right);
+    }
+
     function visibleModel(state) {
         return diagramApi.visibleModel({ nodes: state.allNodes, edges: state.allEdges }, state,
             { modelNodes: MAX_VISIBLE_NODES, rankNodes: rankNodes });
     }
 
-    function buildLayout(model, palette) {
-        palette = palette || diagramApi.taxonomyPalette();
+    function groupLayers(nodes) {
         var groups = new Map();
-        model.nodes.forEach(function (node) {
+        nodes.forEach(function (node) {
             var key = node.sheet;
             if (!groups.has(key)) {
                 groups.set(key, {
                     sheet: key,
                     label: node.sheetLabel,
                     order: node.layerOrder,
-                    color: palette.layer(key),
                     nodes: []
                 });
             }
             groups.get(key).nodes.push(node);
         });
 
-        var layers = Array.from(groups.values()).sort(function (left, right) {
+        return Array.from(groups.values()).sort(function (left, right) {
             if (left.order !== right.order) return left.order - right.order;
             return left.label.localeCompare(right.label);
         });
+    }
 
+    // Reuse vacant slots without moving any retained node or layer.
+    function assignSlots(keys, slots) {
+        var members = new Set(keys);
+        for (var key of slots.keys()) if (!members.has(key)) slots.delete(key);
+        var occupied = new Set(slots.values()), slot = 0;
+        keys.forEach(function (key) {
+            if (slots.has(key)) return;
+            while (occupied.has(slot)) slot++;
+            slots.set(key, slot);
+            occupied.add(slot);
+        });
+    }
+
+    function buildLayout(model, palette, slots) {
+        palette = palette || diagramApi.taxonomyPalette();
+        var layers = groupLayers(model.nodes);
+        if (slots) layers.sort(function (a, b) { return slots.columns.get(a.sheet) - slots.columns.get(b.sheet); });
+        var columns = slots && layers.length ? slots.columns.get(layers[layers.length - 1].sheet) + 1 : layers.length;
+        var maxRows = 1;
         layers.forEach(function (layer) {
-            layer.nodes.sort(rankNodes);
+            if (!slots) {
+                layer.nodes.sort(rankNodes);
+                maxRows = Math.max(maxRows, layer.nodes.length);
+                return;
+            }
+            var rows = slots.rows.get(layer.sheet);
+            layer.nodes.forEach(function (node) { maxRows = Math.max(maxRows, rows.get(node.id) + 1); });
         });
 
-        var maxRows = Math.max(1, layers.reduce(function (maximum, layer) {
-            return Math.max(maximum, layer.nodes.length);
-        }, 0));
-        var width = OUTER_MARGIN * 2 + layers.length * CARD_WIDTH + Math.max(0, layers.length - 1) * LAYER_GAP;
+        var width = OUTER_MARGIN * 2 + columns * CARD_WIDTH + Math.max(0, columns - 1) * LAYER_GAP;
         var height = CONTENT_TOP + maxRows * CARD_HEIGHT + Math.max(0, maxRows - 1) * NODE_GAP + OUTER_MARGIN;
         var positions = new Map();
 
         layers.forEach(function (layer, layerIndex) {
+            if (slots) layerIndex = slots.columns.get(layer.sheet);
+            layer.color = palette.layer(layer.sheet);
             layer.x = OUTER_MARGIN + layerIndex * (CARD_WIDTH + LAYER_GAP);
             layer.y = 12;
             layer.width = CARD_WIDTH;
             layer.height = height - 24;
             layer.nodes.forEach(function (node, rowIndex) {
+                if (slots) rowIndex = slots.rows.get(layer.sheet).get(node.id);
                 positions.set(node.id, {
                     x: layer.x,
                     y: CONTENT_TOP + rowIndex * (CARD_HEIGHT + NODE_GAP),
@@ -231,9 +301,51 @@
         };
     }
 
-    function layoutScene(model) {
-        var palette = diagramApi.taxonomyPalette(), layout = buildLayout(model, palette);
-        var lanes = diagramApi.relationshipLanes(model.edges);
+    var previewNumberFormat = new Intl.NumberFormat(document.documentElement?.lang || undefined, { maximumFractionDigits: 1 });
+
+    function localScore(node) {
+        return window.TaxonomyPreviewModel.formatLocalScore(node.localMatchScore, previewNumberFormat);
+    }
+
+    function localCaption(node) {
+        if (node.localMatchScore !== null) return t('analysis.preview.localScore', localScore(node));
+        return t(node.context ? 'analysis.preview.preparedOrigin' : 'analysis.preview.graphNoLocalScore');
+    }
+
+    function assessmentCaption(node) {
+        var score = node.assessedRelevance === null ? '' : t('analysis.preview.assessed', previewNumberFormat.format(node.assessedRelevance * 100));
+        return [score, node.assessmentLabel].filter(Boolean).join(' · ') || t('analysis.preview.reviewUnassessed');
+    }
+
+    var previewKinds = { RECORDED: 'analysis.preview.recordedLinks', PREPARED: 'analysis.preview.preparedLinks' };
+
+    function previewType(edge) {
+        var key = 'mermaid.relation.' + edge.type.toLowerCase().replaceAll('_', '.');
+        var translated = t(key);
+        return translated === key ? edge.type : translated;
+    }
+
+    function edgeKinds(edge) {
+        return Object.keys(previewKinds).filter(function (kind) {
+            return edge.previewEvidence.some(function (entry) { return entry.kind === kind; });
+        });
+    }
+
+    function directionArrow(edge) { return edge.bidirectional ? ' ↔ ' : ' → '; }
+
+    var previewCaptionContext;
+    function previewCaptionWidth(label) {
+        if (previewCaptionContext === undefined) {
+            previewCaptionContext = document.createElement('canvas').getContext?.('2d') || null;
+            if (previewCaptionContext) previewCaptionContext.font = '650 9px system-ui';
+        }
+        return (previewCaptionContext ? previewCaptionContext.measureText(label).width : label.length * 5.5) + 6;
+    }
+
+    function layoutScene(model, slots) {
+        var palette = diagramApi.taxonomyPalette(), layout = buildLayout(model, palette, slots);
+        var lanes = diagramApi.relationshipLanes(model.edges, Boolean(slots));
+        var positions = slots ? Array.from(layout.positions.values()) : [], occupiedCaptions = [];
         return {
             bounds: { x: 0, y: 0, width: layout.width, height: layout.height },
             layers: layout.layers.map(function (layer) {
@@ -250,29 +362,49 @@
                 var position = layout.positions.get(node.id);
                 var color = palette.layer(node.sheet), textColor = diagramApi.readableTextColor(color);
                 var responsibility = node.responsibleUnit ? ' · ' + t('views.diagram.responsibleUnit', node.responsibleUnit.name) : '';
-                return Object.assign({}, node, {
+                var appearance = {
                     x: position.x, y: position.y, width: CARD_WIDTH, height: CARD_HEIGHT, prefix: 'impact-map',
                     className: 'impact-map-node' + (node.anchor ? ' is-anchor' : '') + (node.hotspot ? ' is-hotspot' : ''),
                     color: color, textColor: textColor, scoreWidth: 56, metaY: 77,
-                    ariaLabel: t('impactmap.aria.node', node.id, node.title, Math.round(node.relevance * 100), node.anchor ? t('impactmap.direct') : t('impactmap.hop', node.hop)) + responsibility,
-                    score: (node.anchor ? '★ ' : '') + Math.round(node.relevance * 100) + '%',
                     scoreFill: diagramApi.rgba(textColor, textColor === '#ffffff' ? 0.18 : 0.12),
-                    titleLines: diagramApi.wrapLabel(node.title, 32, node.responsibleUnit ? 1 : 2),
-                    meta: (node.anchor ? t('impactmap.direct') : t('impactmap.hop', node.hop)) + ' · ' + node.sheetLabel,
-                    tooltip: node.id + ' — ' + node.title + responsibility + '\n' + node.sheetLabel + '\n' + Math.round(node.relevance * 100) + '%\n'
-                        + (node.includedBecause || '') + (node.hotspotReason ? '\n' + t('impactmap.hotspot') + ': ' + node.hotspotReason : '')
-                });
+                    titleLines: diagramApi.wrapLabel(node.title, 32, node.responsibleUnit ? 1 : 2)
+                };
+                if (slots) {
+                    var local = localCaption(node), assessment = assessmentCaption(node);
+                    appearance.score = node.localMatchScore === null ? '—' : localScore(node) + '/100';
+                    appearance.meta = node.assessmentLabel || assessment;
+                    appearance.ariaLabel = [node.id, node.title, node.sheetLabel, local, assessment].join(', ');
+                    appearance.tooltip = [node.id + ' — ' + node.title, node.sheetLabel, local, assessment].join('\n');
+                } else {
+                    var percent = Math.round(node.relevance * 100);
+                    var distance = node.anchor ? t('impactmap.direct') : t('impactmap.hop', node.hop);
+                    appearance.ariaLabel = t('impactmap.aria.node', node.id, node.title, percent, distance) + responsibility;
+                    appearance.score = (node.anchor ? '★ ' : '') + percent + '%';
+                    appearance.meta = distance + ' · ' + node.sheetLabel;
+                    appearance.tooltip = node.id + ' — ' + node.title + responsibility + '\n' + node.sheetLabel + '\n' + percent + '%\n'
+                        + (node.includedBecause || '') + (node.hotspotReason ? '\n' + t('impactmap.hotspot') + ': ' + node.hotspotReason : '');
+                }
+                return Object.assign({}, node, appearance);
             }),
             edges: model.edges.map(function (edge) {
                 var source = layout.positions.get(edge.source), target = layout.positions.get(edge.target);
+                var type = slots ? previewType(edge) : edge.type;
+                var kinds = slots ? edgeKinds(edge) : [];
+                var origin = kinds.map(function (kind) { return t(previewKinds[kind]); }).join(' · ');
+                var direction = t(edge.bidirectional ? 'analysis.preview.graphBidirectional' : 'impactmap.aria.relationship', type, edge.source, edge.target);
+                var lane = lanes.get(edge.id) || 0;
+                var route = slots ? diagramApi.edgeLayout(source, target, lane, previewCaptionWidth(type)) : null;
+                var caption = route && diagramApi.placeEdgeCaption(route, positions, occupiedCaptions);
                 return Object.assign({}, edge, {
                     sourceId: edge.source, targetId: edge.target, prefix: 'impact-map',
-                    className: 'impact-map-edge-group', pathClass: 'impact-map-edge',
-                    path: diagramApi.edgePath(source, target, lanes.get(edge.id) || 0), color: palette.relation(edge.type),
-                    ariaLabel: t('impactmap.aria.relationship', edge.type, edge.source, edge.target),
-                    tooltip: edge.source + ' → ' + edge.target + '\n' + edge.type + (edge.includedBecause ? '\n' + edge.includedBecause : ''),
-                    label: edge.type, labelX: (source.x + source.width / 2 + target.x + target.width / 2) / 2,
-                    labelY: (source.y + source.height / 2 + target.y + target.height / 2) / 2 - 5
+                    className: ['impact-map-edge-group'].concat(kinds.map(function (kind) { return 'is-preview-' + kind.toLowerCase(); })).join(' '),
+                    pathClass: 'impact-map-edge',
+                    path: route ? route.path : diagramApi.edgePath(source, target, lane), color: palette.relation(edge.type),
+                    ariaLabel: direction + (origin ? ', ' + origin : ''),
+                    tooltip: edge.source + directionArrow(edge) + edge.target + '\n' + [type, origin, edge.includedBecause].filter(Boolean).join('\n'),
+                    label: type, labelX: route ? route.labelX : (source.x + source.width / 2 + target.x + target.width / 2) / 2,
+                    labelY: route ? (caption ? caption.y : route.labelY) : (source.y + source.height / 2 + target.y + target.height / 2) / 2 - 5,
+                    showLabel: !route || Boolean(caption)
                 });
             })
         };
@@ -306,6 +438,7 @@
     function renderImpactMap(container, nodes, edges, options) {
         options = options || {};
         if (!container) return null;
+        var preview = options.preview === true;
 
         if (typeof container.__taxonomyImpactMapCleanup === 'function') {
             container.__taxonomyImpactMapCleanup();
@@ -318,13 +451,19 @@
         }
 
         var normalizedNodes = normalizeNodes(nodes, options);
-        if (normalizedNodes.length === 0) {
+        if (!preview && normalizedNodes.length === 0) {
             container.appendChild(createElement('div', 'impact-map-empty', t('impactmap.empty')));
             return null;
         }
 
         var nodeById = new Map(normalizedNodes.map(function (node) { return [node.id, node]; }));
-        var normalizedEdges = normalizeEdges(edges, nodeById);
+        var normalizedEdges = normalizeEdges(edges, nodeById, preview);
+        var slots = preview ? { columns: new Map(), rows: new Map() } : null;
+        var rank = preview ? rankPreviewNodes : rankNodes;
+        var titleKey = preview ? 'analysis.preview.graphTitle' : 'impactmap.title';
+        var descriptionKey = preview ? 'analysis.preview.graphDescription' : 'impactmap.description';
+        var ariaKey = preview ? 'analysis.preview.graphAria' : 'impactmap.aria.diagram';
+        var active = options.active !== false, pending = true, initialFitRequested = false, destroyed = false;
         var instanceId = 'taxonomy-impact-map-' + (++instanceSequence);
         var diagram = null;
         var currentView = null;
@@ -337,10 +476,10 @@
 
         var header = createElement('div', 'impact-map-workbench-header');
         var heading = createElement('div', 'impact-map-heading');
-        var title = createElement('h6', 'impact-map-title', options.policyTitle || t('impactmap.title'));
+        var title = createElement('h6', 'impact-map-title', options.policyTitle || t(titleKey));
         title.id = instanceId + '-title';
         heading.appendChild(title);
-        heading.appendChild(createElement('p', 'impact-map-subtitle', t('impactmap.description')));
+        if (!preview) heading.appendChild(createElement('p', 'impact-map-subtitle', t(descriptionKey)));
         header.appendChild(heading);
 
         var kpis = createElement('div', 'impact-map-kpis');
@@ -354,10 +493,18 @@
         });
         header.appendChild(kpis);
         root.appendChild(header);
+        if (preview) {
+            var legend = createElement('div', 'impact-map-preview-legend');
+            legend.appendChild(createElement('span', '', t('analysis.preview.graphLocalLegend')));
+            Object.keys(previewKinds).forEach(function (kind) {
+                legend.appendChild(createElement('span', 'impact-map-preview-legend-key is-preview-' + kind.toLowerCase(), t(previewKinds[kind])));
+            });
+            root.appendChild(legend);
+        }
 
         var toolbar = createElement('div', 'impact-map-toolbar');
         toolbar.setAttribute('role', 'toolbar');
-        toolbar.setAttribute('aria-label', t('impactmap.title'));
+        toolbar.setAttribute('aria-label', t(titleKey));
 
         var searchWrap = createElement('div', 'impact-map-search-wrap');
         var searchInput = createElement('input', 'impact-map-search');
@@ -413,7 +560,7 @@
         var inspect = createElement('select', 'form-select impact-map-inspect-select');
         inspectLabel.appendChild(inspect);
         root.appendChild(inspectLabel);
-        var listedIds = null;
+        var listedChoices = null;
         var inspectedId = null;
         inspect.addEventListener('change', function () {
             inspectedId = inspect.value || null;
@@ -423,13 +570,14 @@
         var canvas = createElement('div', 'impact-map-canvas');
         var svg = diagramApi.element('svg', {
             'role': 'img',
-            'aria-label': t('impactmap.aria.diagram', normalizedNodes.length, 0),
+            'aria-label': t(ariaKey, normalizedNodes.length, 0),
             'tabindex': '0'
         });
         canvas.appendChild(svg);
 
         var details = createElement('div', 'impact-map-details is-empty');
         details.setAttribute('aria-live', 'polite');
+        if (preview) details.setAttribute('tabindex', '-1');
         root.appendChild(canvas);
         root.appendChild(details);
         container.appendChild(root);
@@ -472,9 +620,10 @@
             list.appendChild(createElement('dd', '', value || '—'));
         }
 
-        function detailsButton(label, handler) {
-            var button = createElement('button', 'btn btn-sm btn-outline-primary', label);
+        function detailsButton(labelKey, handler, action) {
+            var button = createElement('button', 'btn btn-sm btn-outline-primary', t(labelKey));
             button.type = 'button';
+            button.dataset.impactMapAction = action || labelKey;
             button.addEventListener('click', handler);
             return button;
         }
@@ -497,25 +646,30 @@
 
             var list = createElement('dl', 'impact-map-detail-grid');
             appendDetailPair(list, t('impactmap.layer'), node.sheetLabel);
-            appendDetailPair(list, t('impactmap.relevance'), Math.round(node.relevance * 100) + '%');
-            appendDetailPair(list, t('impactmap.distance'), node.anchor ? t('impactmap.direct') : t('impactmap.hop', node.hop));
+            if (preview) {
+                appendDetailPair(list, t('analysis.preview.graphLocalMatch'), node.localMatchScore === null ? localCaption(node) : localScore(node) + '/100');
+                appendDetailPair(list, t('analysis.preview.graphAssessment'), assessmentCaption(node));
+            } else {
+                appendDetailPair(list, t('impactmap.relevance'), Math.round(node.relevance * 100) + '%');
+                appendDetailPair(list, t('impactmap.distance'), node.anchor ? t('impactmap.direct') : t('impactmap.hop', node.hop));
+                appendDetailPair(list, t('impactmap.reason'), node.includedBecause || node.hotspotReason || '—');
+            }
             if (node.responsibleUnit) {
                 appendDetailPair(list, t('responsibility.unit'), node.responsibleUnit.name);
                 appendDetailPair(list, t('responsibility.assignmentSource'), node.responsibleUnit.sourceId);
             }
-            appendDetailPair(list, t('impactmap.reason'), node.includedBecause || node.hotspotReason || '—');
             primary.appendChild(list);
 
             var actions = createElement('div', 'impact-map-detail-actions');
-            actions.appendChild(detailsButton(t('impactmap.open.graph'), function () {
+            if (!preview) actions.appendChild(detailsButton('impactmap.open.graph', function () {
                 if (window.TaxonomyGraph && window.TaxonomyGraph.openGraphExplorer) {
                     window.TaxonomyGraph.openGraphExplorer(node.id);
                 }
             }));
-            actions.appendChild(detailsButton(t(currentView.state.mode === 'focus' ? 'impactmap.unfocus' : 'impactmap.focus.element'), function () {
+            actions.appendChild(detailsButton(currentView.state.mode === 'focus' ? 'impactmap.unfocus' : 'impactmap.focus.element', function () {
                 if (currentView.state.mode === 'focus') diagram.unfocus();
                 else diagram.focus(node.id);
-            }));
+            }, 'focus-toggle'));
             primary.appendChild(actions);
             details.appendChild(primary);
 
@@ -534,14 +688,21 @@
                     var other = nodeById.get(otherId);
                     var button = createElement('button', 'impact-map-related-item');
                     button.type = 'button';
-                    var direction = outgoing ? '→ ' : '← ';
+                    button.dataset.impactMapAction = 'relation:' + edge.id;
+                    var direction = edge.bidirectional ? '↔ ' : outgoing ? '→ ' : '← ';
                     button.appendChild(createElement(
                         'span',
                         'impact-map-related-code',
                         direction + otherId + (other && other.title !== otherId ? ' — ' + other.title : '')
                     ));
-                    button.appendChild(createElement('span', 'impact-map-related-type', edge.type));
-                    button.addEventListener('click', function () { selectRelatedNode(otherId); });
+                    button.appendChild(createElement('span', 'impact-map-related-type', edge.label || edge.type));
+                    if (preview) button.setAttribute('aria-label', edge.ariaLabel);
+                    button.addEventListener('click', function () {
+                        if (preview) {
+                            diagram.select(null, edge.id);
+                            details.focus({preventScroll: true});
+                        } else selectRelatedNode(otherId);
+                    });
                     relatedList.appendChild(button);
                 });
             }
@@ -549,28 +710,62 @@
             details.appendChild(related);
         }
 
+        function renderPreviewEvidence(parent, edge) {
+            var statuses = { ACCEPTED: 'linkAccepted', PROPOSED: 'linkProposed', PROVISIONAL: 'linkProvisional' };
+            edge.previewEvidence.forEach(function (entry) {
+                if (!Object.hasOwn(previewKinds, entry.kind)) return;
+                var section = createElement('section', 'impact-map-preview-evidence');
+                section.appendChild(createElement('h6', 'impact-map-related-title', t(previewKinds[entry.kind])));
+                var list = createElement('dl', 'impact-map-detail-grid');
+                if (entry.provenance) appendDetailPair(list, t('graph.evidence.provenance'), entry.provenance);
+                if (entry.status) {
+                    var statusKey = statuses[String(entry.status).toUpperCase()];
+                    appendDetailPair(list, t('graph.evidence.status'), statusKey ? t('analysis.preview.' + statusKey) : entry.status);
+                }
+                if (entry.rationale) appendDetailPair(list, t('impactmap.reason'), entry.rationale);
+                if (list.children.length) section.appendChild(list);
+                if (entry.conditions?.length) {
+                    section.appendChild(createElement('strong', 'small', t('analysis.preview.preparedConditions')));
+                    var conditions = createElement('ul', 'small');
+                    entry.conditions.forEach(function (condition) { conditions.appendChild(createElement('li', '', condition)); });
+                    section.appendChild(conditions);
+                }
+                (entry.evidence || []).forEach(function (evidence) {
+                    var key = 'analysis.preview.evidenceField.' + evidence.field;
+                    var field = t(key);
+                    section.appendChild(createElement('small', 'text-body-secondary', evidence.code + ' · ' + (field === key ? evidence.field : field)));
+                    section.appendChild(createElement('blockquote', 'small border-start ps-2 text-break', evidence.quote));
+                });
+                parent.appendChild(section);
+            });
+        }
+
         function renderEdgeDetails(edge) {
             details.classList.remove('is-empty');
             details.replaceChildren();
             var primary = createElement('div', 'impact-map-detail-primary');
             var detailHeading = createElement('div', 'impact-map-detail-heading');
-            detailHeading.appendChild(createElement('span', 'impact-map-detail-title', edge.type));
-            detailHeading.appendChild(createElement('span', 'impact-map-detail-code', edge.source + ' → ' + edge.target));
+            var type = preview ? previewType(edge) : edge.type;
+            var arrow = directionArrow(edge);
+            detailHeading.appendChild(createElement('span', 'impact-map-detail-title', type));
+            detailHeading.appendChild(createElement('span', 'impact-map-detail-code', edge.source + arrow + edge.target));
             primary.appendChild(detailHeading);
 
             var list = createElement('dl', 'impact-map-detail-grid');
             appendDetailPair(list, t('impactmap.source'), edge.source);
             appendDetailPair(list, t('impactmap.target'), edge.target);
-            appendDetailPair(list, t('impactmap.type'), edge.type);
-            appendDetailPair(list, t('impactmap.relevance'), Math.round(edge.relevance * 100) + '%');
-            appendDetailPair(list, t('impactmap.reason'), edge.includedBecause || '—');
+            appendDetailPair(list, t('impactmap.type'), type);
+            if (!preview) {
+                appendDetailPair(list, t('impactmap.relevance'), Math.round(edge.relevance * 100) + '%');
+                appendDetailPair(list, t('impactmap.reason'), edge.includedBecause || '—');
+            }
             primary.appendChild(list);
 
             var actions = createElement('div', 'impact-map-detail-actions');
-            actions.appendChild(detailsButton(t('impactmap.select.source'), function () {
+            actions.appendChild(detailsButton('impactmap.select.source', function () {
                 selectRelatedNode(edge.source);
             }));
-            actions.appendChild(detailsButton(t('impactmap.select.target'), function () {
+            actions.appendChild(detailsButton('impactmap.select.target', function () {
                 selectRelatedNode(edge.target);
             }));
             primary.appendChild(actions);
@@ -583,8 +778,9 @@
             related.appendChild(createElement(
                 'div',
                 'small',
-                (sourceNode ? sourceNode.title : edge.source) + ' → ' + (targetNode ? targetNode.title : edge.target)
+                (sourceNode ? sourceNode.title : edge.source) + arrow + (targetNode ? targetNode.title : edge.target)
             ));
+            if (preview) renderPreviewEvidence(related, edge);
             details.appendChild(related);
         }
 
@@ -606,7 +802,7 @@
                 }
             }
             details.className = 'impact-map-details is-empty';
-            details.textContent = t('impactmap.details.hint');
+            details.textContent = t(preview ? descriptionKey : 'impactmap.details.hint');
         }
 
         function updateModeButtons() {
@@ -620,19 +816,26 @@
         }
 
         function onDiagramChange(view) {
+            var sameSelection = currentView && currentView.state.selectedNodeId === view.state.selectedNodeId
+                && currentView.state.selectedEdgeId === view.state.selectedEdgeId;
+            var focusedAction = sameSelection && details.contains(document.activeElement)
+                ? document.activeElement.dataset.impactMapAction : null;
             currentView = view;
-            var visible = view.model.nodes.slice().sort(rankNodes);
-            var ids = JSON.stringify(visible.map(function (node) { return node.id; }));
-            if (ids !== listedIds) {
-                listedIds = ids;
+            var choices = view.model.nodes.slice().sort(rank).map(function (node) {
+                var label = preview ? [node.id, node.title, localCaption(node), assessmentCaption(node)].join(' · ')
+                    : Math.round(node.relevance * 100) + '% · ' + node.id + ' · ' + node.title;
+                return [node.id, label];
+            });
+            var listKey = JSON.stringify(choices);
+            if (listKey !== listedChoices) {
+                listedChoices = listKey;
                 inspect.replaceChildren();
                 var placeholder = createElement('option', '', '—');
                 placeholder.value = '';
                 inspect.appendChild(placeholder);
-                visible.forEach(function (node) {
-                    var label = Math.round(node.relevance * 100) + '% · ' + node.id + ' · ' + node.title;
-                    var option = createElement('option', '', label);
-                    option.value = node.id;
+                choices.forEach(function (choice) {
+                    var option = createElement('option', '', choice[1]);
+                    option.value = choice[0];
                     inspect.appendChild(option);
                 });
             }
@@ -645,8 +848,14 @@
             updateModeButtons();
             updateStatus();
             renderDetails();
-            svg.setAttribute('aria-label', t('impactmap.aria.diagram', view.model.nodes.length, view.model.layers.length));
-            if (publishedSelection !== view.state.selectedNodeId) {
+            if (focusedAction) {
+                var replacement = Array.from(details.querySelectorAll('button')).find(function (button) {
+                    return button.dataset.impactMapAction === focusedAction;
+                });
+                replacement?.focus({preventScroll: true});
+            }
+            svg.setAttribute('aria-label', t(ariaKey, view.model.nodes.length, view.model.layers.length));
+            if (!preview && publishedSelection !== view.state.selectedNodeId) {
                 publishedSelection = view.state.selectedNodeId;
                 if (publishedSelection) window.TaxonomyGraph?.selectNode?.(publishedSelection);
                 document.dispatchEvent(new CustomEvent('taxonomy:architecture-selection', {
@@ -668,7 +877,7 @@
             if (matches.length === 0) return;
             var hidden = !diagram.getModel().nodeIds.has(matches[0]);
             diagram.select(matches[0], null, { center: true, reveal: true });
-            if (hidden) status.textContent = t('impactmap.search.hidden');
+            if (hidden) status.textContent += ' ' + t('impactmap.search.hidden');
         });
         clearSearch.addEventListener('click', function () {
             diagram.setSearch('');
@@ -697,11 +906,13 @@
             }
         });
 
+        var wasFullscreen = false;
         function onFullscreenChange() {
             var full = document.fullscreenElement === fullscreenSurface;
             fullscreenButton.title = full ? t('impactmap.exit.fullscreen') : t('impactmap.fullscreen');
             fullscreenButton.setAttribute('aria-label', fullscreenButton.title);
-            diagram.fit();
+            if (active && (full || wasFullscreen)) diagram.fit();
+            wasFullscreen = full;
         }
         document.addEventListener('fullscreenchange', onFullscreenChange);
 
@@ -710,11 +921,11 @@
             prefix: 'impact-map',
             presentation: { viewportClass: 'impact-map-viewport', selectedClass: 'is-selected', edgeLabelLimit: 14, highlightNeighbors: true },
             viewport: { minimumWidth: 320, minimumHeight: 300, fallbackWidth: 900, fallbackHeight: 540,
-                minimumScale: 0.01, maximumScale: 2.8, fitPadding: 34, fitMaximumScale: 1.25 },
+                minimumScale: 0.01, maximumScale: 2.8, fitPadding: 34, fitMaximumScale: 1.25, refitOnResize: !preview },
             behavior: { focus: 'neighbors', clearOnBackground: true },
-            limits: { modelNodes: MAX_VISIBLE_NODES, suggestions: 32 },
-            rankNodes: rankNodes,
-            layout: layoutScene,
+            limits: { modelNodes: MAX_VISIBLE_NODES, suggestions: 32, retainSelectedEdge: preview },
+            rankNodes: rank,
+            layout: function (model) { return layoutScene(model, slots); },
             onChange: onDiagramChange,
             onFitState: function (value, scale) {
                 root.dataset.fitState = value;
@@ -724,15 +935,53 @@
             onSuggestion: options.onSuggestion
         });
         container.__taxonomyImpactMapDiagram = diagram;
-        container.__taxonomyImpactMapCleanup = function () {
+        function destroy() {
+            if (destroyed) return;
+            destroyed = true;
             diagram.destroy();
             document.removeEventListener('fullscreenchange', onFullscreenChange);
+            root.remove();
             delete container.__taxonomyImpactMapDiagram;
             delete container.__taxonomyImpactMapCleanup;
-        };
-        diagram.render({ nodes: normalizedNodes, edges: normalizedEdges });
-        diagram.fit();
-        return { diagram: diagram };
+        }
+        function renderPending() {
+            // Empty preview snapshots clear selection even while the pane is hidden.
+            if (!pending || (!active && (!preview || normalizedNodes.length))) return;
+            pending = false;
+            if (slots) {
+                var layers = groupLayers(normalizedNodes);
+                assignSlots(layers.map(function (layer) { return layer.sheet; }), slots.columns);
+                for (var sheet of slots.rows.keys()) if (!slots.columns.has(sheet)) slots.rows.delete(sheet);
+                layers.forEach(function (layer) {
+                    if (!slots.rows.has(layer.sheet)) slots.rows.set(layer.sheet, new Map());
+                    var ids = layer.nodes.sort(orderPreviewNodes).map(function (node) { return node.id; });
+                    assignSlots(ids, slots.rows.get(layer.sheet));
+                });
+            }
+            diagram.render({ nodes: normalizedNodes, edges: normalizedEdges });
+            if (!initialFitRequested && normalizedNodes.length) {
+                initialFitRequested = true;
+                diagram.fit();
+            }
+        }
+        function update(nextNodes, nextEdges) {
+            if (destroyed) return;
+            normalizedNodes = normalizeNodes(nextNodes, options);
+            nodeById = new Map(normalizedNodes.map(function (node) { return [node.id, node]; }));
+            normalizedEdges = normalizeEdges(nextEdges, nodeById, preview);
+            pending = true;
+            renderPending();
+        }
+        function setActive(value) {
+            if (destroyed || Boolean(value) === active) return;
+            active = Boolean(value);
+            diagram.setActive(active);
+            renderPending();
+        }
+        container.__taxonomyImpactMapCleanup = destroy;
+        if (!active) diagram.setActive(false);
+        renderPending();
+        return { diagram: diagram, update: update, destroy: destroy, setActive: setActive };
     }
 
     window.TaxonomyImpactMap = Object.freeze({

@@ -17,6 +17,27 @@
     },
     {
       "fromContext": "analysis",
+      "fromPackage": "com.taxonomy.analysis.catalogue",
+      "toContext": "knowledge",
+      "toPackage": "com.taxonomy.catalog.provenance",
+      "classDependencyCount": 1
+    },
+    {
+      "fromContext": "analysis",
+      "fromPackage": "com.taxonomy.analysis.catalogue",
+      "toContext": "knowledge",
+      "toPackage": "com.taxonomy.catalog.relations",
+      "classDependencyCount": 11
+    },
+    {
+      "fromContext": "analysis",
+      "fromPackage": "com.taxonomy.analysis.catalogue",
+      "toContext": "knowledge",
+      "toPackage": "com.taxonomy.catalog.snapshot",
+      "classDependencyCount": 5
+    },
+    {
+      "fromContext": "analysis",
       "fromPackage": "com.taxonomy.analysis.cluster",
       "toContext": "architecture",
       "toPackage": "com.taxonomy.architecture.service",
@@ -41,7 +62,7 @@
       "fromPackage": "com.taxonomy.analysis.cluster",
       "toContext": "knowledge",
       "toPackage": "com.taxonomy.catalog.snapshot",
-      "classDependencyCount": 28
+      "classDependencyCount": 29
     },
     {
       "fromContext": "analysis",
@@ -146,7 +167,7 @@
       "fromPackage": "com.taxonomy.analysis.relations",
       "toContext": "knowledge",
       "toPackage": "com.taxonomy.relations.service",
-      "classDependencyCount": 2
+      "classDependencyCount": 6
     },
     {
       "fromContext": "analysis",
@@ -230,7 +251,7 @@
       "fromPackage": "com.taxonomy.analysis.usecase",
       "toContext": "knowledge",
       "toPackage": "com.taxonomy.catalog.snapshot",
-      "classDependencyCount": 13
+      "classDependencyCount": 21
     },
     {
       "fromContext": "analysis",
@@ -244,7 +265,7 @@
       "fromPackage": "com.taxonomy.analysis.usecase",
       "toContext": "workspace",
       "toPackage": "com.taxonomy.workspace.service",
-      "classDependencyCount": 10
+      "classDependencyCount": 11
     },
     {
       "fromContext": "app-composition",
@@ -335,7 +356,7 @@
       "fromPackage": "com.taxonomy.composition.analysis",
       "toContext": "analysis",
       "toPackage": "com.taxonomy.analysis.usecase",
-      "classDependencyCount": 5
+      "classDependencyCount": 6
     },
     {
       "fromContext": "app-composition",
@@ -343,6 +364,13 @@
       "toContext": "knowledge",
       "toPackage": "com.taxonomy.catalog.definition",
       "classDependencyCount": 2
+    },
+    {
+      "fromContext": "app-composition",
+      "fromPackage": "com.taxonomy.composition.analysis",
+      "toContext": "knowledge",
+      "toPackage": "com.taxonomy.catalog.snapshot",
+      "classDependencyCount": 1
     },
     {
       "fromContext": "app-composition",
@@ -1735,7 +1763,7 @@
       "fromPackage": "com.taxonomy.relations.service",
       "toContext": "workspace",
       "toPackage": "com.taxonomy.workspace.service",
-      "classDependencyCount": 85
+      "classDependencyCount": 86
     },
     {
       "fromContext": "knowledge",

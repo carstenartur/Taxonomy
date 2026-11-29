@@ -19,6 +19,7 @@ public class RelationProposalDto {
     private String rationale;
     private String provenance;
     private String explanationBasis;
+    private PreparedRelationGraph.Hypothesis preparedHypothesis;
     private Instant createdAt;
     private Instant reviewedAt;
 
@@ -63,6 +64,10 @@ public class RelationProposalDto {
     /** Human-readable explanation of how this proposal was derived. */
     public String getExplanationBasis() { return explanationBasis; }
     public void setExplanationBasis(String explanationBasis) { this.explanationBasis = explanationBasis; }
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public PreparedRelationGraph.Hypothesis getPreparedHypothesis() { return preparedHypothesis; }
+    public void setPreparedHypothesis(PreparedRelationGraph.Hypothesis value) { preparedHypothesis = value; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

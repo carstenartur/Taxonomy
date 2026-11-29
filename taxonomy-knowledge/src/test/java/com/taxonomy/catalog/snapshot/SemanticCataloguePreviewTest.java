@@ -82,6 +82,24 @@ class SemanticCataloguePreviewTest {
         return vector;
     }
 
+    @Test void reusesWarmQueryInferenceWithinTheSameSourceButNotAcrossWorkspaces() throws Exception {
+        when(model.isAvailable()).thenReturn(true);
+        when(model.embeddingIndexKey()).thenReturn("model");
+        when(model.embedDocument(anyString())).thenReturn(axis(0));
+        when(model.embedQuery(anyString())).thenReturn(axis(0));
+        service.prepare(index, rows);
+        await().atMost(5, TimeUnit.SECONDS).until(() -> service.query(index, rows, "ready", Set.of()).isPresent());
+        service.query(index, rows, "same requirement", Set.of());
+        service.query(index, rows, "same requirement", Set.of("UA"));
+        verify(model).embedQuery("same requirement");
+
+        var foreign = List.of(CatalogueSnapshotServiceTest.snapshot(
+                new CatalogueSourceIdentity("repo", "other-workspace", "main", "one"), "UA", "Office", false));
+        service.query(index, foreign, "same requirement", Set.of("UA"));
+        verify(model, times(2)).embedQuery("same requirement");
+        verify(model, times(2)).embedDocument(anyString());
+    }
+
     @Test void disabledModelDoesNoWork() throws Exception {
         assertThat(service.query(index, rows, "first", Set.of())).isEmpty();
         verify(model).isAvailable();

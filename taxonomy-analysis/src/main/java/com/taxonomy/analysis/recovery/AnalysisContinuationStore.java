@@ -110,6 +110,7 @@ public class AnalysisContinuationStore {
                         && !Objects.equals(original.getContinuationAuthority(), request.getContinuationAuthority())
                         || !Objects.equals(original.getAnalysisLanguage(), request.getAnalysisLanguage())
                         || !Objects.equals(original.getModelBinding(), request.getModelBinding())
+                        || !Objects.equals(relationCandidateCohort(original, retained), request.getCandidateCohort())
                         || !Objects.equals(original.getMaxArchitectureNodes(), request.getMaxArchitectureNodes())
                         || !original.getAnalysisScope().taxonomyRoots().equals(request.getAnalysisScope().taxonomyRoots())
                         || !request.getAnalysisScope().includesRelations()
@@ -263,8 +264,9 @@ public class AnalysisContinuationStore {
                 || !Objects.equals(original.getAnalysisLanguage(), request.getAnalysisLanguage())
                 || !Objects.equals(original.getAnalysisReasonLength(), request.getAnalysisReasonLength())
                 || !Objects.equals(original.getContinuationAuthority(), request.getContinuationAuthority())
+                || !Objects.equals(original.getCandidateCohort(), request.getCandidateCohort())
                 || !Objects.equals(original.getModelBinding() == null ? null : original.getModelBinding().withScope(request.getAnalysisScope()), request.getModelBinding())
-                || !Objects.equals(TaxonomyExtensionEvidence.union(original.getAnalysisScope(), requested, tree), request.getAnalysisScope())
+                || !Objects.equals(TaxonomyExtensionEvidence.extensionScope(original, requested, tree), request.getAnalysisScope())
                 || !mapper.writeValueAsString(retained.getTree()).equals(mapper.writeValueAsString(tree)))
             throw conflict("Taxonomy extension differs from its retained source authority");
     }
@@ -419,10 +421,27 @@ public class AnalysisContinuationStore {
         if (!Set.of("COMPLETED", "COMPLETED_WITH_GAPS").contains(source.state)
                 || saved.getAnalysisScope().includesRelations() || result == null || result.getTree() == null
                 || result.getTree().isEmpty() || result.getAnalysisCoverage() == null
-                || !Set.of("SUCCESS", "PARTIAL").contains(result.getStatus()) || result.getRelationSearchReport() != null
+                || !Set.of("SUCCESS", "PARTIAL").contains(result.getStatus())
+                || result.getRelationSearchReport() != null && !isCandidateSourceReview(saved, result)
                 || result.getWarnings().stream().anyMatch(w -> w.startsWith("RESTORED_HISTORICAL_SOURCE_EVIDENCE:")))
             throw conflict("Relations require a completed retained node-only analysis with original catalogue authority; imported or running evidence is unsupported");
         return source;
+    }
+
+    static CandidateCohort relationCandidateCohort(AnalysisRequest source, AnalysisResult result) {
+        var cohort = source.getCandidateCohort();
+        if (cohort == null || result.getRelationSearchReport() == null) return cohort;
+        var settled = result.getRelationSearchReport().sources().stream().filter(answer -> answer.question().isBlank())
+                .map(answer -> answer.node().id()).collect(java.util.stream.Collectors.toSet());
+        return new CandidateCohort(cohort.catalogueRevision(), cohort.method(), cohort.codes(), settled, cohort.preparedFocus(), cohort.rejectedRelations());
+    }
+
+    private static boolean isCandidateSourceReview(AnalysisRequest request, AnalysisResult result) {
+        var report = result.getRelationSearchReport();
+        return request.getCandidateCohort() != null
+                && com.taxonomy.analysis.relations.RequirementRelationSearch.CANDIDATE_REVIEW_POLICY.equals(report.policy())
+                && report.result().edges().isEmpty() && report.result().trace().isEmpty()
+                && report.result().unfinished().isEmpty() && report.tasks().isEmpty();
     }
 
     @Transactional(readOnly = true)
@@ -453,7 +472,8 @@ public class AnalysisContinuationStore {
                 || com.taxonomy.analysis.service.AnalysisReasonContext.effective(request.getAnalysisReasonLength())
                     != com.taxonomy.analysis.service.AnalysisReasonContext.effective(command.analysisReasonLength())
                 || request.getAnalysisLanguage() != command.analysisLanguage()
-                || !Objects.equals(request.getModelBinding(), command.modelBinding()))
+                || !Objects.equals(request.getModelBinding(), command.modelBinding())
+                || !Objects.equals(request.getCandidateCohort(), command.candidateCohort()))
             throw conflict("Distributed command differs from the saved requirement");
         var retained = readResult(run);
         if (request.getRelationSourceContinuationId() != null

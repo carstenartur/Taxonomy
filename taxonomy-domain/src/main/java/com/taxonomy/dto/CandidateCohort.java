@@ -1,0 +1,69 @@
+package com.taxonomy.dto;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+/** Exact ordered catalogue IDs admitted to independent candidate review. */
+public record CandidateCohort(String catalogueRevision, String method, List<String> codes,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) Set<String> retainedSourceCodes,
+        @JsonInclude(JsonInclude.Include.NON_NULL) PreparedRelationGraph.Focus preparedFocus,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) Set<RejectedRelation> rejectedRelations) {
+    /** Project-local canonical direction. Kept out of the shared catalogue preparation. */
+    public record RejectedRelation(String sourceCode, String targetCode, String relationType) {
+        public RejectedRelation {
+            if (sourceCode == null || sourceCode.isBlank() || targetCode == null || targetCode.isBlank()
+                    || sourceCode.equals(targetCode)) throw new IllegalArgumentException("Invalid rejected endpoints");
+            com.taxonomy.model.RelationType.valueOf(relationType);
+        }
+        public static Set<RejectedRelation> ordered(Set<RejectedRelation> values) {
+            if (values == null || values.isEmpty()) return Set.of();
+            var sorted = new java.util.TreeSet<>(java.util.Comparator.comparing(RejectedRelation::sourceCode)
+                    .thenComparing(RejectedRelation::targetCode).thenComparing(RejectedRelation::relationType));
+            sorted.addAll(values);
+            return java.util.Collections.unmodifiableSet(sorted);
+        }
+    }
+
+    public static final int MAX_CANDIDATES = 512;
+
+    public CandidateCohort(String catalogueRevision, String method, List<String> codes) {
+        this(catalogueRevision, method, codes, Set.of());
+    }
+
+    public CandidateCohort(String catalogueRevision, String method, List<String> codes, Set<String> retainedSourceCodes) {
+        this(catalogueRevision, method, codes, retainedSourceCodes, null);
+    }
+
+    public CandidateCohort(String catalogueRevision, String method, List<String> codes, Set<String> retainedSourceCodes,
+                           PreparedRelationGraph.Focus preparedFocus) {
+        this(catalogueRevision, method, codes, retainedSourceCodes, preparedFocus, Set.of());
+    }
+
+    public CandidateCohort {
+        if (catalogueRevision == null || catalogueRevision.isBlank()
+                || (!"CATALOGUE_HYBRID".equals(method) && !"CATALOGUE_LEXICAL".equals(method))) {
+            throw new IllegalArgumentException("Candidate retrieval provenance is required");
+        }
+        codes = List.copyOf(codes);
+        retainedSourceCodes = retainedSourceCodes == null ? Set.of()
+                : java.util.Collections.unmodifiableSet(new java.util.TreeSet<>(retainedSourceCodes));
+        if (!codes.containsAll(retainedSourceCodes))
+            throw new IllegalArgumentException("Retained source decisions are outside the admitted cohort");
+        var admitted = Set.copyOf(codes);
+        rejectedRelations = RejectedRelation.ordered(rejectedRelations);
+        if (rejectedRelations.stream().anyMatch(edge -> !admitted.contains(edge.sourceCode()) || !admitted.contains(edge.targetCode())))
+            throw new IllegalArgumentException("Rejected relationship is outside the admitted cohort");
+        var rejected = rejectedRelations;
+        if (preparedFocus != null && (!catalogueRevision.equals(preparedFocus.catalogueRevision())
+                || preparedFocus.hypotheses().stream().anyMatch(edge -> !admitted.contains(edge.sourceCode())
+                        || !admitted.contains(edge.targetCode()) || rejected.contains(new RejectedRelation(
+                                edge.sourceCode(), edge.targetCode(), edge.relationType())))))
+            throw new IllegalArgumentException("Prepared relation focus is outside the admitted cohort");
+        if (codes.size() > MAX_CANDIDATES || new HashSet<>(codes).size() != codes.size()
+                || codes.stream().anyMatch(code -> code.isBlank() || code.length() > 256)) {
+            throw new IllegalArgumentException("Invalid candidate cohort");
+        }
+    }
+}

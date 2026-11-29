@@ -75,6 +75,16 @@ public class CatalogueSourceJournal {
     @Transactional(readOnly = true)
     public CatalogueSourceBytes retainedInput(InputReference reference) throws IOException {
         if (reference.use() != Use.APPLIED) throw invalid();
+        return verifiedBytes(reference);
+    }
+
+    /** Verify retained digests even when the recorded input failed parsing and cannot supply evidence. */
+    @Transactional(readOnly = true)
+    public void verifyRecordedInput(InputReference reference) throws IOException {
+        if (reference.use() == Use.APPLIED || reference.use() == Use.PARSE_FAILED) verifiedBytes(reference);
+    }
+
+    private CatalogueSourceBytes verifiedBytes(InputReference reference) throws IOException {
         var blob = em.find(CatalogueSourceBlob.class, reference.sha256());
         if (blob == null || blob.payload == null || blob.byteLength != reference.length()
                 || blob.payload.length != reference.length()) throw invalid();

@@ -36,6 +36,8 @@ public final class CataloguePreviewIndex {
     public record Result(List<Match> matches, List<Match> ancestors, List<Association> associations) {}
 
     private static final int MATCHES_PER_ROOT = 12;
+    private static final int MAX_CANDIDATES_PER_ROOT = 256;
+    private static final int FUSION_RANK_CONSTANT = 60;
     private static final int MAX_ASSOCIATIONS = 24;
     private static final Comparator<Match> RANK = Comparator.comparingDouble(Match::score).reversed()
             .thenComparing(Match::code);
@@ -69,27 +71,71 @@ public final class CataloguePreviewIndex {
      * in the denominator. The better independently evaluated language wins. Path-only nodes have zero weight.
      */
     public Result query(String text, Set<String> selectedRoots) {
-        Map<String, Double> scores = new HashMap<>();
+        return query(text, selectedRoots, MATCHES_PER_ROOT, false);
+    }
+
+    public Result query(String text, Set<String> selectedRoots, int limitPerRoot, boolean substantiveOnly) {
         var terms = QueryTerms.from(text);
+        return project(lexicalScores(terms), selectedRoots, terms, limitPerRoot, substantiveOnly);
+    }
+
+    /**
+     * Fuse full rankings before truncation: a deep exact term remains eligible even when the
+     * embedding prefers another topic. Reciprocal rank scores are local retrieval signals,
+     * never requirement assessments. Each root receives its own independent candidate budget.
+     */
+    public Result hybrid(String text, Set<String> selectedRoots, Map<String, Double> semanticScores,
+                         int limitPerRoot, boolean substantiveOnly) {
+        var terms = QueryTerms.from(text);
+        var fused = new HashMap<String, Double>();
+        addRanks(lexicalScores(terms), selectedRoots, substantiveOnly, fused);
+        addRanks(semanticScores, selectedRoots, substantiveOnly, fused);
+        return project(fused, selectedRoots, terms, limitPerRoot, substantiveOnly);
+    }
+
+    private Map<String, Double> lexicalScores(QueryTerms terms) {
+        var scores = new HashMap<String, Double>();
         english.score(terms.english(), scores);
         german.score(terms.german(), scores);
-        return project(scores, selectedRoots, terms);
+        return scores;
+    }
+
+    private void addRanks(Map<String, Double> scores, Set<String> selectedRoots, boolean substantiveOnly,
+                          Map<String, Double> fused) {
+        for (var group : grouped(scores, selectedRoots, substantiveOnly).values()) {
+            group.sort(RANK);
+            for (int i = 0; i < group.size(); i++) {
+                // A rank-one result in both channels is 100; a single channel contributes at most 50.
+                double rankScore = 50.0 * (FUSION_RANK_CONSTANT + 1) / (FUSION_RANK_CONSTANT + i + 1);
+                fused.merge(group.get(i).code(), rankScore, Double::sum);
+            }
+        }
     }
 
     Result project(Map<String, Double> scores, Set<String> selectedRoots, String text) {
-        return project(scores, selectedRoots, QueryTerms.from(text));
+        return project(scores, selectedRoots, QueryTerms.from(text), MATCHES_PER_ROOT, false);
     }
 
-    private Result project(Map<String, Double> scores, Set<String> selectedRoots, QueryTerms terms) {
+    private Map<String, List<Match>> grouped(Map<String, Double> scores, Set<String> selectedRoots, boolean substantiveOnly) {
         if (!roots.containsAll(selectedRoots)) throw new IllegalArgumentException("Unknown preview taxonomy root");
         Map<String, List<Match>> byRoot = new TreeMap<>();
         scores.forEach((code, score) -> {
             var node = nodes.get(code);
-            if (selectedRoots.isEmpty() || selectedRoots.contains(node.taxonomyRoot())) {
+            if (node != null && score != null && Double.isFinite(score) && score > 0
+                    && (!substantiveOnly || !navigationOnly.contains(code))
+                    && (selectedRoots.isEmpty() || selectedRoots.contains(node.taxonomyRoot()))) {
                 byRoot.computeIfAbsent(node.taxonomyRoot(), ignored -> new ArrayList<>()).add(match(node, score));
             }
         });
-        var matches = byRoot.values().stream().flatMap(group -> group.stream().sorted(RANK).limit(MATCHES_PER_ROOT))
+        return byRoot;
+    }
+
+    private Result project(Map<String, Double> scores, Set<String> selectedRoots, QueryTerms terms,
+                           int limitPerRoot, boolean substantiveOnly) {
+        if (limitPerRoot < 1 || limitPerRoot > MAX_CANDIDATES_PER_ROOT)
+            throw new IllegalArgumentException("Candidate limit must be between 1 and " + MAX_CANDIDATES_PER_ROOT);
+        var byRoot = grouped(scores, selectedRoots, substantiveOnly);
+        var matches = byRoot.values().stream().flatMap(group -> group.stream().sorted(RANK).limit(limitPerRoot))
                 .sorted(RANK).toList();
         var matched = matches.stream().map(Match::code).collect(Collectors.toSet());
         Set<String> ancestors = new HashSet<>();
@@ -141,7 +187,7 @@ public final class CataloguePreviewIndex {
     }
 
     // Assess wrapper identity once on the entire admitted hierarchy, before per-root top-k filtering.
-    private static Set<String> navigationOnly(Map<String, RootCatalogueSnapshot.Node> recorded) {
+    static Set<String> navigationOnly(Map<String, RootCatalogueSnapshot.Node> recorded) {
         var tree = new HashMap<String, TaxonomyNodeDto>();
         for (var node : recorded.values()) {
             var dto = new TaxonomyNodeDto();

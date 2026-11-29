@@ -4,6 +4,8 @@ import com.taxonomy.dto.AnalysisProvenance;
 import com.taxonomy.dto.AnalysisScope;
 import com.taxonomy.dto.AnalysisReasonLength;
 import com.taxonomy.dto.AnalysisLanguage;
+import com.taxonomy.dto.CandidateCohort;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.taxonomy.workspace.service.WorkspaceContext;
 
 public record AnalyzeRequirementCommand(
@@ -20,7 +22,30 @@ public record AnalyzeRequirementCommand(
         AnalysisReasonLength analysisReasonLength,
         com.taxonomy.dto.AnalysisResult retainedAnalysis,
         AnalysisLanguage analysisLanguage,
-        com.taxonomy.dto.AnalysisModelBinding modelBinding) {
+        com.taxonomy.dto.AnalysisModelBinding modelBinding,
+        @JsonInclude(JsonInclude.Include.NON_NULL) CandidateCohort candidateCohort) {
+
+    public AnalyzeRequirementCommand(String businessText, boolean includeArchitectureView, int maxArchitectureNodes,
+            String provider, String username, WorkspaceContext workspaceContext, AnalysisProvenance provenance,
+            AnalysisScope analysisScope, com.taxonomy.extension.api.plugin.PluginInvocation providerBinding,
+            com.taxonomy.analysis.recovery.AnalysisContinuationBinding continuationBinding, AnalysisReasonLength reasonLength,
+            com.taxonomy.dto.AnalysisResult retainedAnalysis, AnalysisLanguage analysisLanguage,
+            com.taxonomy.dto.AnalysisModelBinding modelBinding) {
+        this(businessText, includeArchitectureView, maxArchitectureNodes, provider, username, workspaceContext,
+                provenance, analysisScope, providerBinding, continuationBinding, reasonLength, retainedAnalysis,
+                analysisLanguage, modelBinding, null);
+    }
+
+    public AnalyzeRequirementCommand withCandidateCohort(CandidateCohort cohort) {
+        return new AnalyzeRequirementCommand(businessText, includeArchitectureView, maxArchitectureNodes, provider,
+                username, workspaceContext, provenance, analysisScope, providerBinding, continuationBinding,
+                analysisReasonLength, retainedAnalysis, analysisLanguage, modelBinding, cohort);
+    }
+
+    /** Candidate review still prepares source contributions when relationships are disabled. */
+    public boolean requiresSourcePreparation() {
+        return analysisScope.includesRelations() || candidateCohort != null;
+    }
 
     public AnalyzeRequirementCommand(String businessText, boolean includeArchitectureView, int maxArchitectureNodes,
             String provider, String username, WorkspaceContext workspaceContext, AnalysisProvenance provenance,
@@ -34,17 +59,22 @@ public record AnalyzeRequirementCommand(
     public AnalyzeRequirementCommand withModelBinding(com.taxonomy.dto.AnalysisModelBinding binding) {
         return new AnalyzeRequirementCommand(businessText, includeArchitectureView, maxArchitectureNodes, provider,
                 username, workspaceContext, provenance, analysisScope, providerBinding,
-                continuationBinding, analysisReasonLength, retainedAnalysis, analysisLanguage, binding);
+                continuationBinding, analysisReasonLength, retainedAnalysis, analysisLanguage, binding, candidateCohort);
     }
 
     public AnalyzeRequirementCommand {
         analysisScope = AnalysisScope.orDefault(analysisScope);
+        if (candidateCohort != null && (modelBinding == null
+                || !candidateCohort.catalogueRevision().equals(modelBinding.analysisCatalogueRevision())
+                || !analysisScope.taxonomyRoots().equals(modelBinding.scope().taxonomyRoots()))) {
+            throw new IllegalArgumentException("Candidate cohort differs from the admitted catalogue or scope");
+        }
     }
 
     public AnalyzeRequirementCommand withAnalysisLanguage(AnalysisLanguage value) {
         return new AnalyzeRequirementCommand(businessText, includeArchitectureView, maxArchitectureNodes, provider,
                 username, workspaceContext, provenance, analysisScope, providerBinding, continuationBinding,
-                analysisReasonLength, retainedAnalysis, value, modelBinding);
+                analysisReasonLength, retainedAnalysis, value, modelBinding, candidateCohort);
     }
 
     public AnalyzeRequirementCommand(String businessText, boolean includeArchitectureView, int maxArchitectureNodes,
@@ -59,12 +89,12 @@ public record AnalyzeRequirementCommand(
     /** Admission fills a missing mode; older persisted commands retain their absent provenance. */
     public AnalyzeRequirementCommand withAnalysisReasonLength(AnalysisReasonLength value) {
         return new AnalyzeRequirementCommand(businessText, includeArchitectureView, maxArchitectureNodes, provider,
-                username, workspaceContext, provenance, analysisScope, providerBinding, continuationBinding, value, retainedAnalysis, analysisLanguage, modelBinding);
+                username, workspaceContext, provenance, analysisScope, providerBinding, continuationBinding, value, retainedAnalysis, analysisLanguage, modelBinding, candidateCohort);
     }
 
     public AnalyzeRequirementCommand withRetainedAnalysis(com.taxonomy.dto.AnalysisResult retained) {
         return new AnalyzeRequirementCommand(businessText, includeArchitectureView, maxArchitectureNodes, provider,
-                username, workspaceContext, provenance, analysisScope, providerBinding, continuationBinding, analysisReasonLength, retained, analysisLanguage, modelBinding);
+                username, workspaceContext, provenance, analysisScope, providerBinding, continuationBinding, analysisReasonLength, retained, analysisLanguage, modelBinding, candidateCohort);
     }
 
     public AnalyzeRequirementCommand(String businessText, boolean includeArchitectureView, int maxArchitectureNodes,
@@ -92,7 +122,7 @@ public record AnalyzeRequirementCommand(
 
     public AnalyzeRequirementCommand withContinuationBinding(com.taxonomy.analysis.recovery.AnalysisContinuationBinding binding) {
         return new AnalyzeRequirementCommand(businessText, includeArchitectureView, maxArchitectureNodes, provider,
-                username, workspaceContext, provenance, analysisScope, providerBinding, binding, analysisReasonLength, retainedAnalysis, analysisLanguage, modelBinding);
+                username, workspaceContext, provenance, analysisScope, providerBinding, binding, analysisReasonLength, retainedAnalysis, analysisLanguage, modelBinding, candidateCohort);
     }
 
     /** Old persisted commands have no plugin binding and remain readable for built-in providers only. */

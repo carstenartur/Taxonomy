@@ -26,8 +26,9 @@ const germanMessagesPath = new URL(
 
 const graphSource = readFileSync(graphSourcePath, 'utf8');
 const scoringSource = readFileSync(scoringSourcePath, 'utf8');
+const previewModelSource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-preview-model.js', import.meta.url), 'utf8');
 
-function loadApi({ graphAvailable = true, document: providedDocument, configure } = {}) {
+function loadApi({ graphAvailable = true, document: providedDocument, configure, withPreviewModel } = {}) {
   const originalGraphSelect = function selectGraphNode() {};
   const document = providedDocument || { documentElement: {} };
   const window = {
@@ -67,6 +68,7 @@ function loadApi({ graphAvailable = true, document: providedDocument, configure 
   vm.runInContext(readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/shared/architecture-diagram.js', import.meta.url), 'utf8'), context);
   if (configure) configure(window);
   vm.runInContext(graphSource, context, { filename: 'taxonomy-impact-map.js' });
+  if (withPreviewModel) vm.runInContext(previewModelSource, context, { filename: 'taxonomy-preview-model.js' });
   return { api: window.TaxonomyImpactMap, graph: window.TaxonomyGraph, originalGraphSelect, common: window.TaxonomyArchitectureDiagram, window, document };
 }
 
@@ -390,8 +392,9 @@ test('maps immutable evidence and geometry into the common presentation contract
 // filtering, viewport and DOM behavior is covered by architecture-diagram tests
 // and native browser acceptance; this fixture verifies the source UI uses it.
 class UiElement {
-  constructor(tagName) {
+  constructor(tagName, ownerDocument) {
     this.tagName = tagName;
+    this.ownerDocument = ownerDocument;
     this.children = [];
     this.attributes = {};
     this.dataset = {};
@@ -401,7 +404,7 @@ class UiElement {
     this._text = '';
   }
   get textContent() { return this._text + this.children.map(child => child.textContent).join(''); }
-  set textContent(value) { this._text = String(value); this.children = []; }
+  set textContent(value) { this.replaceChildren(); this._text = String(value); }
   get classList() {
     const element = this;
     return {
@@ -414,13 +417,21 @@ class UiElement {
     if (name === 'class') this.className = String(value);
   }
   getAttribute(name) { return name === 'class' ? this.className : this.attributes[name] ?? null; }
-  appendChild(child) { this.children.push(child); return child; }
-  replaceChildren() { this.children = []; this._text = ''; }
-  descendants() { return this.children.flatMap(child => [child, ...child.descendants()]); }
-  querySelector(selector) {
-    return this.descendants().find(child => selector.startsWith('.')
-      ? child.classList.contains(selector.slice(1)) : child.tagName === selector) || null;
+  appendChild(child) { child.parent = this; this.children.push(child); return child; }
+  replaceChildren() {
+    if (this.ownerDocument && this.descendants().includes(this.ownerDocument.activeElement)) this.ownerDocument.activeElement = null;
+    for (const child of this.children) child.parent = null;
+    this.children = [];
+    this._text = '';
   }
+  remove() { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); }
+  descendants() { return this.children.flatMap(child => [child, ...child.descendants()]); }
+  contains(element) { return this === element || this.descendants().includes(element); }
+  querySelectorAll(selector) {
+    return this.descendants().filter(child => selector.startsWith('.')
+      ? child.classList.contains(selector.slice(1)) : child.tagName === selector);
+  }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
   addEventListener(type, handler) {
     if (!this.listeners.has(type)) this.listeners.set(type, new Set());
     this.listeners.get(type).add(handler);
@@ -429,23 +440,24 @@ class UiElement {
   fire(type, fields = {}) {
     for (const handler of this.listeners.get(type) || []) handler({type, target: this, ...fields});
   }
-  focus() { this.focused = true; }
+  focus() { this.focused = true; if (this.ownerDocument) this.ownerDocument.activeElement = this; }
 }
 
-function mountUi() {
+function mountUi(input) {
   const document = new UiElement('document');
   document.documentElement = new UiElement('html');
+  document.documentElement.lang = input?.locale || 'en';
   document.events = [];
   document.createElement = tag => {
-    const element = new UiElement(tag);
+    const element = new UiElement(tag, document);
     element.requestFullscreen = () => { document.fullscreenElement = element; document.fire('fullscreenchange'); };
     return element;
   };
-  document.createElementNS = (_, tag) => new UiElement(tag);
+  document.createElementNS = (_, tag) => new UiElement(tag, document);
   document.exitFullscreen = () => { document.fullscreenElement = null; document.fire('fullscreenchange'); };
   document.dispatchEvent = event => { document.events.push(event); document.fire(event.type, event); };
   const container = new UiElement('div'), controllers = [], graphSelections = [], graphOpens = [];
-  const loaded = loadApi({document, configure(window) {
+  const loaded = loadApi({document, withPreviewModel: input?.options?.preview, configure(window) {
     window.d3 = {}; // Any adapter-owned D3 call would fail this boundary test.
     window.TaxonomyGraph.selectNode = id => graphSelections.push(id);
     window.TaxonomyGraph.openGraphExplorer = id => graphOpens.push(id);
@@ -454,9 +466,12 @@ function mountUi() {
       let view, scene;
       const controller = {
         svg, options, calls,
-        render(value) {
+        render(value, initial) {
           scene = value;
-          this.emit({selectedNodeId: null, selectedEdgeId: null, mode: 'overview', showContext: true, searchQuery: ''});
+          const state = {...(view?.state || {selectedNodeId: null, selectedEdgeId: null, mode: 'overview', showContext: true, searchQuery: ''}), ...initial};
+          if (!value.nodes.some(node => node.id === state.selectedNodeId)) state.selectedNodeId = null;
+          if (!value.edges.some(edge => edge.id === state.selectedEdgeId)) state.selectedEdgeId = null;
+          this.emit(state, loaded.common.visibleModel(value, state, {...options.limits, rankNodes: options.rankNodes}));
         },
         emit(state, model = scene, matches = []) {
           const layout = options.layout(model, state);
@@ -470,22 +485,22 @@ function mountUi() {
         getScene: () => scene,
         matchingNodeIds: () => view.matches,
       };
-      for (const command of ['select', 'focus', 'unfocus', 'fit', 'zoom', 'setSearch', 'setContext', 'destroy']) {
+      for (const command of ['select', 'focus', 'unfocus', 'fit', 'zoom', 'setSearch', 'setContext', 'setActive', 'destroy']) {
         controller[command] = (...args) => calls.push([command, ...args]);
       }
       controllers.push(controller);
       return controller;
     };
   }});
-  const nodes = ['A', 'B', 'C'].map(id => ({nodeCode: id, title: `Evidence ${id}`, taxonomySheet: 'CP', relevance: 0.9,
+  const nodes = input?.nodes || ['A', 'B', 'C'].map(id => ({nodeCode: id, title: `Evidence ${id}`, taxonomySheet: 'CP', relevance: 0.9,
     includedBecause: `Evidence for ${id}`}));
-  const edges = [{sourceCode: 'A', targetCode: 'B', relationType: 'SUPPORTS', derivationReason: 'Retained reason'}];
-  const result = loaded.api.render(container, nodes, edges, {anchorCodes: ['A', 'B', 'C']});
+  const edges = input?.edges || [{sourceCode: 'A', targetCode: 'B', relationType: 'SUPPORTS', derivationReason: 'Retained reason'}];
+  const result = loaded.api.render(container, nodes, edges, input?.options || {anchorCodes: ['A', 'B', 'C']});
   function button(label) {
     return container.descendants().find(element => element.tagName === 'button'
       && (element.getAttribute('aria-label') === label || element.textContent === label));
   }
-  return {...loaded, container, controllers, controller: result.diagram, graphSelections, graphOpens, nodes, edges, button};
+  return {...loaded, container, controllers, controller: result?.diagram, result, graphSelections, graphOpens, nodes, edges, button};
 }
 
 test('mounts one engine and delegates UI navigation, fitting, search and context commands', () => {
@@ -612,6 +627,191 @@ test('reading an impact element and following its relation keep the full overvie
   diagram.emit({...diagram.getState(), selectedNodeId: 'B'});
   assert.equal(inspect.value, 'B');
   assert.match(h.container.querySelector('.impact-map-details').textContent, /Evidence for B/);
+});
+
+const previewFixture = {
+  options: {preview: true},
+  nodes: [
+    {nodeCode: 'A', title: 'Local capability', taxonomySheet: 'CP', sourceOrder: 1, localMatchScore: 35.5, assessedRelevance: 0.74},
+    {nodeCode: 'B', title: 'Prepared service', taxonomySheet: 'CR', sourceOrder: 1, localMatchScore: null, assessedRelevance: null, retrievalProvenance: 'PREPARED_RELATION'},
+    {nodeCode: 'C', title: 'Local service', taxonomySheet: 'CR', sourceOrder: 2, localMatchScore: 0, assessedRelevance: 0},
+  ],
+  edges: [{id: 'stable-ab', sourceCode: 'A', targetCode: 'B', relationType: 'SUPPORTS', bidirectional: true,
+    previewEvidence: [
+      {kind: 'RECORDED', provenance: 'Catalogue', status: 'PROPOSED'},
+      {kind: 'PREPARED', provenance: 'Preparation 5', rationale: 'Shared process', conditions: ['When the model is active'],
+        evidence: [{code: 'B', field: 'nameEn', quote: '<literal> & text'}]},
+    ]}],
+};
+
+test('preview cards, tooltips, accessibility labels and inspector keep unknown scores unknown', () => {
+  const h = mountUi(previewFixture), diagram = h.controller;
+  const [a, b, c] = diagram.getModel().nodes;
+  assert.match(a.score, /35[.,]5\/100/);
+  assert.equal(c.score, '0/100');
+  assert.match(c.tooltip, /Assessed relevance 0\/100/);
+  assert.equal(b.score, '—');
+  assert.equal(b.meta, 'Unreviewed');
+  for (const text of [b.tooltip, b.ariaLabel]) {
+    assert.match(text, /prepared relationship.*no local match score/i);
+    assert.match(text, /Unreviewed/);
+    assert.doesNotMatch(text, /0%|0\/100/);
+  }
+  const inspect = h.container.querySelector('.impact-map-inspect-select');
+  const preparedChoice = inspect.children.find(option => option.value === 'B').textContent;
+  assert.match(preparedChoice, /prepared relationship.*Unreviewed/i);
+  assert.doesNotMatch(preparedChoice, /0%|0\/100/);
+  diagram.emit({...diagram.getState(), selectedNodeId: 'B'});
+  const details = h.container.querySelector('.impact-map-details');
+  assert.match(details.textContent, /no local match score.*Unreviewed/i);
+  assert.doesNotMatch(details.textContent, /0%|0\/100/);
+  assert.equal(h.button('Open in Graph Explorer'), undefined);
+  assert.deepEqual(h.graphSelections, []);
+  assert.deepEqual(h.document.events, []);
+});
+
+for (const [locale, belowThreshold] of [['en', '<0.1'], ['de', '<0,1']]) {
+  test(`${locale} graph displays a small positive local match separately from zero`, () => {
+    const nodes = previewFixture.nodes.map(node => node.nodeCode === 'A' ? {...node, localMatchScore: 0.04} : node);
+    const h = mountUi({...previewFixture, locale, nodes}), diagram = h.controller;
+    const inspect = h.container.querySelector('.impact-map-inspect-select');
+    assert.equal(diagram.getModel().nodes.find(node => node.id === 'B').score, '—');
+    assert.match(inspect.children.find(option => option.value === 'B').textContent, /no local match score/);
+    for (const [id, score] of [['A', `${belowThreshold}/100`], ['C', '0/100']]) {
+      const card = diagram.getModel().nodes.find(node => node.id === id);
+      assert.equal(card.score, score);
+      for (const text of [card.ariaLabel, card.tooltip, inspect.children.find(option => option.value === id).textContent]) {
+        assert.ok(text.includes(`Local match ${score}`), text);
+      }
+      diagram.emit({...diagram.getState(), selectedNodeId: id});
+      const details = h.container.querySelector('.impact-map-details');
+      assert.ok(details.querySelectorAll('dd').some(value => value.textContent === score));
+    }
+  });
+}
+
+test('parallel and reciprocal preview edges have room for both visible captions', () => {
+  const first = previewFixture.edges[0];
+  for (const [source, target] of [['A', 'B'], ['B', 'A']]) {
+    const h = mountUi({...previewFixture, edges: [first, {...first, id: 'other-edge', relationType: 'USES',
+      sourceCode: source, targetCode: target, bidirectional: false}]});
+    const [a, b] = h.controller.getModel().edges;
+    assert.notEqual(a.path, b.path);
+    assert.notEqual(a.showLabel, false);
+    assert.notEqual(b.showLabel, false);
+    assert.ok(Math.abs(a.labelX - b.labelX) >= 48 || Math.abs(a.labelY - b.labelY) >= 12,
+      `Captions overlap for ${source} → ${target}`);
+  }
+});
+
+test('preview edge inspector exposes both kinds of literal evidence and explicit direction', () => {
+  const h = mountUi(previewFixture), diagram = h.controller;
+  const [edge] = diagram.getModel().edges;
+  assert.equal(edge.id, 'stable-ab');
+  assert.equal(edge.bidirectional, true);
+  assert.match(edge.ariaLabel, /both directions.*Recorded relationships.*Prepared catalogue hypotheses/i);
+  assert.match(edge.tooltip, /A ↔ B/);
+  diagram.emit({...diagram.getState(), selectedNodeId: 'A'});
+  h.container.querySelector('.impact-map-related-item').fire('click');
+  assert.deepEqual(diagram.calls.at(-1), ['select', null, 'stable-ab']);
+  diagram.emit({...diagram.getState(), selectedNodeId: null, selectedEdgeId: 'stable-ab'});
+  const label = h.container.querySelector('.impact-map-details').textContent;
+  for (const text of ['A ↔ B', 'Catalogue', 'proposed', 'Preparation 5', 'Shared process', 'When the model is active', 'B', 'English name', '<literal> & text']) {
+    assert.ok(label.includes(text), label);
+  }
+  assert.doesNotMatch(label, /0%|0\/100/);
+});
+
+test('same-source updates retain occupied coordinates and refresh the selected inspector caption', () => {
+  const h = mountUi(previewFixture), diagram = h.controller;
+  const [a, b, c] = previewFixture.nodes;
+  const position = id => {
+    const {x, y} = diagram.getModel().nodes.find(node => node.id === id);
+    return [x, y];
+  };
+  const previous = [position('A'), position('B'), position('C')];
+  const inspect = h.container.querySelector('.impact-map-inspect-select');
+  diagram.emit({...diagram.getState(), selectedNodeId: 'B'});
+  const filtered = {...diagram.getState(), mode: 'focus', focusedNodeId: 'B'};
+  diagram.emit(filtered, h.common.visibleModel(diagram.getScene(), filtered));
+  assert.deepEqual([position('A'), position('B')], previous.slice(0, 2));
+  diagram.emit({...diagram.getState(), mode: 'overview', focusedNodeId: null});
+  assert.equal(typeof h.result.update, 'function');
+  h.result.update([c, {...b, assessmentLabel: 'Contribution supported', assessedRelevance: 0.62}, a], previewFixture.edges);
+  assert.equal(inspect.value, 'B');
+  assert.match(inspect.children.find(option => option.value === 'B').textContent, /Assessed relevance 62\/100.*Contribution supported/i);
+  assert.match(h.container.querySelector('.impact-map-details').textContent, /Assessed relevance 62\/100/);
+  h.result.update([{...c, nodeCode: 'D', sourceOrder: 0}, b, a], previewFixture.edges);
+  assert.deepEqual([position('A'), position('B'), position('D')], previous);
+  assert.equal(h.controllers.length, 1);
+  assert.deepEqual(diagram.calls, [['fit']]);
+  assert.match(inspect.children.find(option => option.value === 'B').textContent, /Unreviewed/);
+});
+
+test('a preview refresh retains a selected relation when its endpoints fall below the cap ranking', () => {
+  const h = mountUi(previewFixture), diagram = h.controller;
+  diagram.emit({...diagram.getState(), selectedEdgeId: 'stable-ab'});
+  const expanded = Array.from({length: 80}, (_, i) => ({...previewFixture.nodes[0], nodeCode: `N${i}`, localMatchScore: 98}));
+  h.result.update([...expanded, ...previewFixture.nodes], previewFixture.edges);
+  assert.equal(diagram.getModel().nodes.length, 80);
+  assert.equal(diagram.getModel().edges[0]?.id, 'stable-ab');
+  assert.match(h.container.querySelector('.impact-map-details').textContent, /A ↔ B/);
+});
+
+test('empty preview snapshots keep the workbench and clear selection even while inactive', () => {
+  const h = mountUi({...previewFixture, nodes: [], edges: []});
+  assert.ok(h.result, 'an empty preview needs an updateable handle');
+  const diagram = h.result.diagram;
+  assert.equal(diagram.getModel().nodes.length, 0);
+  assert.deepEqual(diagram.calls, [], 'first fit waits for visible candidates');
+  h.result.update(previewFixture.nodes, previewFixture.edges);
+  assert.equal(diagram.getModel().nodes.length, 3);
+  diagram.emit({...diagram.getState(), selectedNodeId: 'A'});
+  h.result.setActive(false);
+  h.result.update([], []);
+  assert.equal(diagram.getModel().nodes.length, 0);
+  assert.equal(diagram.getState().selectedNodeId, null);
+  h.result.update(previewFixture.nodes, previewFixture.edges);
+  h.result.setActive(true);
+  assert.equal(diagram.getModel().nodes.length, 3);
+  assert.equal(diagram.getState().selectedNodeId, null);
+  assert.equal(h.controllers.length, 1);
+  assert.deepEqual(diagram.calls, [['fit'], ['setActive', false], ['setActive', true]]);
+  h.result.destroy();
+  assert.equal(h.container.children.length, 0);
+
+  const assessed = mountUi({nodes: [], edges: [], options: {}});
+  assert.equal(assessed.result, null);
+  assert.match(assessed.container.textContent, /No architecture elements/);
+});
+
+test('refreshing the selected relationship restores focus to its surviving inspector action', () => {
+  const h = mountUi(previewFixture), diagram = h.controller;
+  diagram.emit({...diagram.getState(), selectedEdgeId: 'stable-ab'});
+  h.button('Select target').focus();
+  h.result.update(previewFixture.nodes, [{...previewFixture.edges[0], previewEvidence: []}]);
+  assert.ok(h.document.activeElement === h.button('Select target'), 'the target action retains keyboard focus');
+  assert.doesNotMatch(h.container.querySelector('.impact-map-details').textContent, /Shared process/);
+  h.result.update(previewFixture.nodes, []);
+  assert.equal(h.document.activeElement, null, 'a removed action has no surviving control to focus');
+});
+
+test('preview queues hidden updates, retains omission counts and disposes its mounted workbench', () => {
+  const h = mountUi(previewFixture), diagram = h.controller;
+  const expanded = Array.from({length: 83}, (_, i) => ({...previewFixture.nodes[0], nodeCode: `N${i}`, sourceOrder: i}));
+  assert.equal(typeof h.result.setActive, 'function');
+  h.result.setActive(false);
+  h.result.update(expanded, []);
+  assert.equal(diagram.getModel().nodes.length, 3);
+  h.result.setActive(true);
+  assert.equal(diagram.getModel().nodes.length, 80);
+  assert.match(h.container.querySelector('.impact-map-status').textContent, /3 lower-priority elements are omitted/);
+  h.result.destroy();
+  h.result.update(previewFixture.nodes, previewFixture.edges);
+  h.result.destroy();
+  assert.deepEqual(h.container.children, []);
+  assert.equal(h.document.listeners.get('fullscreenchange').size, 0);
+  assert.deepEqual(diagram.calls, [['fit'], ['setActive', false], ['setActive', true], ['destroy']]);
 });
 
 test('the historical 20/16/7 workload exposes fit-scale glyph sizes at 781 pixels', () => {

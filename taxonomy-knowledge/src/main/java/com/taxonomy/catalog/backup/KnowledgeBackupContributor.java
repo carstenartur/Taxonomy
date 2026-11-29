@@ -1,5 +1,6 @@
 package com.taxonomy.catalog.backup;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.taxonomy.backup.*;
 import com.taxonomy.exchange.backup.PortableRows;
 import com.taxonomy.exchange.backup.PortableRows.Query;
@@ -96,11 +97,11 @@ public final class KnowledgeBackupContributor implements BackupDataContributor {
                 reference(r,"knowledge.evidence","id"),reference(r,"knowledge.hypothesis","hypothesis_id"),text(r,"evidence_type"),text(r,"summary"),text(r,"full_text"),
                 decimal(r,"confidence"),text(r,"model_name"),text(r,"model_version"),text(r,"prompt_version"),text(r,"input_snapshot"),instant(r,"created_at")));
         // A rejected decision is still the current review record, not an earlier revision.
-        rows.write(sink,"knowledge","proposal",profile,relationQuery(scope,"relation_proposal","t.status,t.confidence,t.rationale,t.provenance,t.created_at,t.reviewed_at"), r -> new ProposalRecord(
+        rows.write(sink,"knowledge","proposal",profile,relationQuery(scope,"relation_proposal","t.status,t.confidence,t.rationale,t.provenance,t.created_at,t.reviewed_at,t.prepared_hypothesis_json"), r -> new ProposalRecord(
                 reference(r,"knowledge.proposal","id"),text(r,"repository_id"),text(r,"workspace_id"),text(r,"owner_username"),
                 reference(r,"knowledge.node","source_node_id"),reference(r,"knowledge.node","target_node_id"),text(r,"source_code"),text(r,"target_code"),
                 enumeration(r,"relation_type",RelationType.class),enumeration(r,"status",ProposalStatus.class),decimal(r,"confidence"),text(r,"rationale"),
-                text(r,"provenance"),instant(r,"created_at"),instant(r,"reviewed_at")));
+                text(r,"provenance"),instant(r,"created_at"),instant(r,"reviewed_at"),text(r,"prepared_hypothesis_json")));
         var recoveryScope = scope.repositories("t.repository_id","t.workspace_id");
         rows.write(sink,"knowledge","projection-recovery",profile,scope.selectedVersion() ? null : new Query("select t.id,t.repository_id,t.workspace_id,t.branch,"
                 + "t.previous_head_commit,t.authoritative_commit_id,t.causation_id,t.status,t.first_observed_at,t.last_observed_at,t.completed_at "
@@ -289,7 +290,8 @@ public final class KnowledgeBackupContributor implements BackupDataContributor {
                                    HypothesisStatus status,String confidence,String analysisSession,SourceRecordId project,SourceRecordId requirement,SourceRecordId analysisSnapshot,boolean appliedInCurrentAnalysis,String createdAt) { }
     public record EvidenceRecord(SourceRecordId sourceId,SourceRecordId hypothesis,String evidenceType,String summary,String fullText,String confidence,String modelName,String modelVersion,String promptVersion,String inputSnapshot,String createdAt) { }
     public record ProposalRecord(SourceRecordId sourceId,String repositoryId,String workspaceId,String owner,SourceRecordId sourceNode,SourceRecordId targetNode,String sourceCode,String targetCode,
-                                 RelationType relationType,ProposalStatus status,String confidence,String rationale,String provenance,String createdAt,String reviewedAt) { }
+                                 RelationType relationType,ProposalStatus status,String confidence,String rationale,String provenance,String createdAt,String reviewedAt,
+                                 @JsonInclude(JsonInclude.Include.NON_NULL) String preparedHypothesisJson) { }
     public record RecoveryRecord(SourceRecordId sourceId,String repositoryId,String workspaceId,String branch,String previousHead,String authoritativeCommit,String causationId,RecoveryStatus status,
                                  ResumePolicy resumePolicy,String firstObservedAt,String lastObservedAt,String completedAt) { }
     public record ScopedCoverageRecord(SourceRecordId sourceId, String repositoryId, String workspaceId, String branch,

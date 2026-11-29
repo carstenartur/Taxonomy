@@ -163,6 +163,28 @@ function activate(element, key = 'Enter') {
 function ids(model) { return Array.from(model.nodes, node => node.id); }
 function copy(value) { return JSON.parse(JSON.stringify(value)); }
 
+test('bidirectional edges show outward-facing arrowheads at both endpoints', () => {
+  const h = engineHarness(), renderer = configured(h, 'analysis');
+  renderer.render({...scene, edges: [{...scene.edges[0], bidirectional: true}]});
+  const edge = h.edge('AB'), path = edge.querySelector('.impact-map-edge-path');
+  assert.equal(edge.getAttribute('data-bidirectional'), 'true');
+  assert.equal(path.getAttribute('marker-start'), path.getAttribute('marker-end'));
+  const marker = h.svg.querySelector(path.getAttribute('marker-end').slice(4, -1));
+  assert.equal(marker.getAttribute('orient'), 'auto-start-reverse');
+  renderer.render(scene);
+  assert.equal(h.edge('AB').querySelector('.impact-map-edge-path').getAttribute('marker-start'), null);
+});
+
+test('a completed one-time fit keeps its viewport when a refreshed scene becomes visible again', () => {
+  const h = engineHarness(), renderer = configured(h, 'analysis', {viewport: {refitOnResize: false}});
+  renderer.render(scene); renderer.fit(); h.flush();
+  const viewport = copy(renderer.captureViewport());
+  renderer.setActive(false);
+  renderer.render({...scene, nodes: scene.nodes.slice(0, 2)});
+  renderer.setActive(true); h.flush();
+  assert.deepEqual(copy(renderer.captureViewport()), viewport);
+});
+
 for (const source of ['analysis', 'snapshot', 'working']) {
   test(`${source}: create owns activation, selection, combined search/neighborhood styling and immutable focus`, () => {
     const h = engineHarness(), selections = [], changes = [], original = JSON.stringify(scene);

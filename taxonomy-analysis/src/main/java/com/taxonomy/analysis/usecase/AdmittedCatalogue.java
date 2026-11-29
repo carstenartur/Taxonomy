@@ -20,7 +20,7 @@ public final class AdmittedCatalogue {
 
     public static FrozenCatalogueContext.Scope open(CatalogueSnapshotService snapshots, AnalysisModelBinding binding,
                                                     WorkspaceContext workspace) {
-        return open(snapshots, binding, workspace, false);
+        return open(snapshots, binding, workspace, false, false);
     }
 
     /** Local scoring reads the same exact-commit relation-enriched vectors in a servlet or a cluster worker. */
@@ -28,16 +28,21 @@ public final class AdmittedCatalogue {
             AnalysisModelBinding binding, WorkspaceContext workspace, LlmService llm) {
         if (binding == null || llm.isMockMode() || !LlmProvider.LOCAL_ONNX.id().equals(llm.getActiveProviderId())
                 || !llm.isAvailable()) {
-            return open(snapshots, binding, workspace, false);
+            return open(snapshots, binding, workspace, false, false);
         }
         if (workspace == null || binding.commit() == null || binding.state() == AnalysisModelBinding.State.MODEL_UNCOMMITTED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Checkpoint this architecture before local ONNX analysis");
         }
-        return open(snapshots, binding, workspace, true);
+        return open(snapshots, binding, workspace, true, false);
+    }
+
+    public static FrozenCatalogueContext.Scope openForCandidates(CatalogueSnapshotService snapshots,
+            AnalysisModelBinding binding, WorkspaceContext workspace) {
+        return open(snapshots, binding, workspace, false, true);
     }
 
     private static FrozenCatalogueContext.Scope open(CatalogueSnapshotService snapshots, AnalysisModelBinding binding,
-            WorkspaceContext workspace, boolean localScoring) {
+            WorkspaceContext workspace, boolean localScoring, boolean selectedOnly) {
         if (binding == null) return null;
         var identity = source(binding, workspace);
         String revision = revision(binding);
@@ -53,6 +58,10 @@ public final class AdmittedCatalogue {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
                             "Prepare the relation projection for this architecture checkpoint before local ONNX analysis"));
         }
+        if (selectedOnly) {
+            roots = roots.stream().filter(binding.scope()::selects).collect(Collectors.toSet());
+            archived = archived.stream().filter(root -> binding.scope().selects(root.rootCode())).toList();
+        }
         return snapshots.bind(identity, roots, archived);
     }
 
@@ -60,6 +69,13 @@ public final class AdmittedCatalogue {
         requireWorkspace(binding, workspace);
         return new CatalogueSourceIdentity(binding.repositoryId(), workspace.workspaceId(),
                 binding.branch(), binding.commit(), binding.commit() == null ? binding.modelSha256() : null);
+    }
+
+    /** Workspace drafts may share a Git parent while their exact model content differs. */
+    static CatalogueSourceIdentity previewSource(AnalysisModelBinding binding, WorkspaceContext workspace) {
+        requireWorkspace(binding, workspace);
+        return new CatalogueSourceIdentity(binding.repositoryId(), workspace.workspaceId(),
+                binding.branch(), binding.commit(), binding.modelSha256());
     }
 
     public static String revision(AnalysisModelBinding binding) {

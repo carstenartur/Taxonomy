@@ -168,8 +168,9 @@ public class AnalyzeRequirementUseCase {
             ViewContext viewContext = resolveViewContext(command);
             operation = InProcessAnalysisOperation.open(operationContext(command, viewContext), null);
 
-            catalogueScope = command.retainedAnalysis() != null
-                    ? AdmittedCatalogue.open(catalogueSnapshots, command.modelBinding(), command.workspaceContext())
+            catalogueScope = command.candidateCohort() != null
+                    ? AdmittedCatalogue.openForCandidates(catalogueSnapshots, command.modelBinding(), command.workspaceContext())
+                    : command.retainedAnalysis() != null ? AdmittedCatalogue.open(catalogueSnapshots, command.modelBinding(), command.workspaceContext())
                     : AdmittedCatalogue.openForScoring(catalogueSnapshots, command.modelBinding(), command.workspaceContext(),
                             llmService);
             if (command.retainedAnalysis() != null) {
@@ -182,8 +183,8 @@ public class AnalyzeRequirementUseCase {
             }
             AnalysisResult result = command.retainedAnalysis() != null
                     ? new tools.jackson.databind.ObjectMapper().readValue(new tools.jackson.databind.ObjectMapper().writeValueAsString(command.retainedAnalysis()), AnalysisResult.class)
-                    : command.analysisScope().legacyFull()
-                    ? llmService.analyzeWithBudget(command.businessText())
+                    : command.candidateCohort() != null ? llmService.unscoredCandidateBase(command.analysisScope())
+                    : command.analysisScope().legacyFull() ? llmService.analyzeWithBudget(command.businessText())
                     : llmService.analyzeWithBudget(command.businessText(), command.analysisScope());
             // Reports from an earlier retained result do not describe this new execution.
             result.setCopilot(null);
@@ -207,7 +208,7 @@ public class AnalyzeRequirementUseCase {
                 // Publish accepted source coverage without fabricating a new provider attempt.
                 AnalysisRunControl.assessment(retainedEvidence);
             }
-            if (command.analysisScope().includesRelations()
+            if (command.requiresSourcePreparation()
                     && (command.retainedAnalysis() != null || result.getErrorMessage() == null || !isCooperativeStop(result.getErrorMessage()))) {
                 try {
                     AnalysisRunControl.phase("RELATIONS", null);
@@ -345,8 +346,14 @@ public class AnalyzeRequirementUseCase {
         if (result.getScores() == null) {
             return;
         }
-        if (requirementRelationSearch != null && requirementRelationSearch.isEnabled()) {
-            var report = requirementRelationSearch.search(command.businessText(), result.getScores());
+        var cohort = command.candidateCohort();
+        if (cohort != null || requirementRelationSearch != null && requirementRelationSearch.isEnabled()) {
+            if (requirementRelationSearch == null) throw new IllegalStateException("Candidate assessment is unavailable");
+            var report = cohort == null ? requirementRelationSearch.search(command.businessText(), result.getScores())
+                    : requirementRelationSearch.searchCandidates(command.businessText(), cohort,
+                            command.modelBinding().rootCodes().stream().filter(command.analysisScope()::selects)
+                                    .collect(java.util.stream.Collectors.toUnmodifiableSet()),
+                            command.analysisScope().includesRelations());
             result.setRelationSearchReport(report);
             // Scope, conditions and choices must not leak into globally accepted catalogue edges.
             // The existing analysis snapshot persists the typed report; adoption is a separate action.

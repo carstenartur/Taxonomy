@@ -89,6 +89,37 @@ class FrozenClusterAnalysisComputationTest {
     }
 
     @Test
+    void candidateRootTaskRetainsTheFrozenTreeWithoutAnyHierarchyProviderCall() {
+        var store = mock(ClusterAnalysisStore.class);
+        var diagnostics = mock(ClusterAnalysisDiagnostics.Session.class);
+        when(store.diagnostics(any(), anyInt())).thenReturn(diagnostics);
+        var mapper = new ObjectMapper();
+        var context = new AnalysisOperationContext("candidate-root",
+                new AnalysisSourceAuthority("repository", "workspace", "draft", "a".repeat(40)),
+                RequirementReference.adHoc("requirement"), "candidate-root");
+        var root = DurableClusterAnalysisExecutionTest.root(DurableClusterAnalysisExecutionTest.source(context), "CP");
+        var task = task(context);
+        when(store.shard(context, task.root())).thenReturn(mapper.writeValueAsString(root));
+        var command = DurableClusterAnalysisExecutionTest.command(AnalysisMode.TAXONOMIES_ONLY, "MOCK");
+        var model = new com.taxonomy.dto.AnalysisModelBinding(com.taxonomy.dto.AnalysisModelBinding.State.BRIEF_UNASSIGNED,
+                context.authority().repositoryId(), "scope", context.authority().branch(),
+                context.authority().sourceCommit(), 1L, "GIT_CHECKPOINT", "a".repeat(64),
+                root.catalogueProvenance().id(), "1", Set.of("CP"), command.analysisScope(), null,
+                Map.of(), List.of(), Set.of(), null);
+        command = command.withModelBinding(model).withCandidateCohort(new com.taxonomy.dto.CandidateCohort(
+                root.catalogueProvenance().id(), "CATALOGUE_LEXICAL", List.of()));
+        var worker = mockProviderWorker(store, mapper, "CP", com.taxonomy.dsl.model.CatalogueDefinition.standard());
+
+        var result = worker.score(new ClusterAnalysisStore.Input(context, command, true, null), task, () -> false);
+
+        assertThat(result.getStatus()).isEqualTo("SUCCESS");
+        assertThat(result.getRawScores()).isEmpty();
+        assertThat(result.getScoreDetails()).isEmpty();
+        assertThat(result.getTree()).singleElement().satisfies(node -> assertThat(node.getNameEn()).isEqualTo("Frozen CP"));
+        verify(diagnostics, never()).started(anyString(), anyString());
+    }
+
+    @Test
     void realFrozenWorkerKeepsLogicalCallDiagnosticsAfterItsScopeCloses() {
         try (var db = new ClusterAnalysisStoreTest.Database()) {
             var mapper = new ObjectMapper();

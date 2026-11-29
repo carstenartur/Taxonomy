@@ -207,29 +207,6 @@
                         </label>
                         <textarea id="businessText" class="form-control mb-3" rows="7"
                                   th:placeholder="#{analyze.placeholder}" placeholder="Example: We need a company-wide system for recording working hours.&#10;&#10;Demo without AI: Enter &quot;produktdemo&quot; and select &quot;Analyze with AI&quot;."></textarea>
-                        <details id="analysisPreview" class="mb-3" data-taxonomy-feature="analysis architecture" hidden>
-                            <summary class="fw-semibold" th:text="#{analysis.preview.title}">Preview changes to the requirement</summary>
-                            <p class="form-text" th:text="#{analysis.preview.hint}">As you type, the preview ranks entries in the selected taxonomies. Scores are provisional and stay outside the saved analysis. Even explicitly excluded topics can score highly.</p>
-                            <p id="analysisPreviewStatus" class="small mb-2" role="status" aria-live="polite"></p>
-                            <div id="analysisPreviewResults" hidden>
-                                <h2 id="analysisPreviewTreeHeading" class="h6" th:text="#{analysis.preview.tree}">Provisional decision tree</h2>
-                                <div id="analysisPreviewTree" class="analysis-preview-tree analysis-preview-scroll" role="region" tabindex="0" aria-labelledby="analysisPreviewTreeHeading"></div>
-                                <h2 id="analysisPreviewComponentsHeading" class="h6 mt-3" th:text="#{analysis.preview.components}">Provisional architecture components</h2>
-                                <p class="form-text" th:text="#{analysis.preview.componentHint}">Candidate components are grouped by taxonomy. Detailed analysis can assess them and their relationships.</p>
-                                <div id="analysisPreviewComponents" class="analysis-preview-components analysis-preview-scroll" role="region" tabindex="0" aria-labelledby="analysisPreviewComponentsHeading"></div>
-                                <h2 id="analysisPreviewAssociationsHeading" class="h6 mt-3" th:text="#{analysis.preview.associations}">Connections across taxonomies</h2>
-                                <p class="form-text" th:text="#{analysis.preview.associationHint}">Up to 24 pairs are shown. Both entries match the requirement independently and share a title term found in the text. The full analysis assesses architectural relationships.</p>
-                                <div id="analysisPreviewAssociations" class="analysis-preview-scroll" role="region" tabindex="0" aria-labelledby="analysisPreviewAssociationsHeading"></div>
-                                <p id="analysisPreviewSource" class="form-text text-break mt-2 mb-0"></p>
-                            </div>
-                            <button id="analysisPreviewRetry" type="button" class="btn btn-sm btn-outline-secondary mt-2" hidden
-                                    th:text="#{analysis.preview.retry}">Refresh preview</button>
-                            <button id="analysisPreviewRefine" type="button" class="btn btn-sm btn-primary mt-2" hidden disabled
-                                    th:text="#{analysis.preview.refine}">Run detailed analysis for this version</button>
-                            <p id="analysisPreviewRefinement" class="small mt-2 mb-0" aria-live="polite" role="status"></p>
-                            <button id="analysisPreviewArchitectureLink" type="button" class="btn btn-sm btn-link ps-0" hidden
-                                    th:text="#{analysis.preview.openArchitecture}">View assessed architecture</button>
-                        </details>
                         <section id="analysisIntakeChoices" class="mb-3" aria-labelledby="analysisIntakeLabel" hidden>
                             <p id="analysisIntakeLabel" class="form-text mb-1" th:text="#{analyze.intake.draft}">Analyze this text as a draft, or review it for a project.</p>
                             <div class="d-flex gap-2 flex-wrap">
@@ -267,6 +244,57 @@
                             or use <code>LLM_PROVIDER=LOCAL_ONNX</code> for offline analysis.
                         </div>
                         <div id="aiConnectionWarning" class="alert alert-warning mt-2" role="status" hidden></div>
+                        <div id="analysisPreviewLiveControl" class="form-check form-switch mt-3 mb-3"
+                             data-taxonomy-feature="analysis architecture" hidden>
+                            <input id="analysisPreviewLive" class="form-check-input" type="checkbox" role="switch"
+                                   autocomplete="off" aria-controls="analysisPreview" aria-describedby="analysisPreviewLiveHint">
+                            <label for="analysisPreviewLive" class="form-check-label" th:text="#{analysis.preview.live}">Live preview while typing</label>
+                            <div id="analysisPreviewLiveHint" class="form-text" th:text="#{analysis.preview.liveHint}">Space, Enter and sentence endings refresh the local preview immediately. Other edits update after a short pause.</div>
+                        </div>
+                        <details id="analysisPreview" class="mb-3" data-taxonomy-feature="analysis architecture" hidden>
+                            <summary class="fw-semibold" th:text="#{analysis.preview.title}">Preview changes to the requirement</summary>
+                            <p class="form-text" th:text="#{analysis.preview.hint}">As you type, the preview ranks entries in the selected taxonomies. Scores are provisional and stay outside the saved analysis. Even explicitly excluded topics can score highly.</p>
+                            <p id="analysisPreviewStatus" class="small mb-2" role="status" aria-live="polite"></p>
+                            <div id="analysisPreviewResults" hidden>
+                                <div class="d-flex gap-2 flex-wrap mb-2" role="group" th:attr="aria-label=#{analysis.preview.views}">
+                                    <button id="analysisPreviewTreeButton" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false" aria-controls="analysisPreviewTree" th:text="#{analysis.preview.treeView}">Tree</button>
+                                    <button id="analysisPreviewGraphButton" type="button" class="btn btn-sm btn-primary" aria-pressed="true" aria-controls="analysisPreviewGraph" th:text="#{analysis.preview.graphView}">Graph</button>
+                                    <button id="analysisPreviewLayersButton" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false" aria-controls="analysisPreviewComponents" th:text="#{analysis.preview.layersView}">Layers</button>
+                                </div>
+                                <h2 id="analysisPreviewTreeHeading" class="h6" th:text="#{analysis.preview.tree}">Provisional decision tree</h2>
+                                <div id="analysisPreviewTree" class="analysis-preview-tree analysis-preview-scroll" role="region" tabindex="0" aria-labelledby="analysisPreviewTreeHeading"></div>
+                                <h2 id="analysisPreviewComponentsHeading" class="h6" th:text="#{analysis.preview.architecture}">Provisional architecture</h2>
+                                <p class="form-text" th:text="#{analysis.preview.componentHint}">Local matches rank the components. At its start, detailed analysis selects candidates for this text and reviews their contributions and relationships.</p>
+                                <p id="analysisPreviewGraphFallback" class="form-text" th:text="#{analysis.preview.graphUnavailable}" hidden>The graph is currently unavailable. Components are shown as layers.</p>
+                                <div id="analysisPreviewGraph" role="region" aria-labelledby="analysisPreviewComponentsHeading"></div>
+                                <div id="analysisPreviewComponents" class="analysis-preview-components analysis-preview-scroll" role="region" tabindex="0" aria-labelledby="analysisPreviewComponentsHeading"></div>
+                                <h2 id="analysisPreviewRelationshipsHeading" class="h6 mt-3" th:text="#{analysis.preview.recordedLinks}">Recorded relationships</h2>
+                                <p class="form-text" th:text="#{analysis.preview.recordedLinksHint}">These links come from the selected catalogue or model. Their relevance to this requirement is provisional.</p>
+                                <div id="analysisPreviewRelationships" class="analysis-preview-scroll" role="region" tabindex="0" aria-labelledby="analysisPreviewRelationshipsHeading"></div>
+                                <h2 id="analysisPreviewPreparedRelationshipsHeading" class="h6 mt-3" th:text="#{analysis.preview.preparedLinks}">Prepared catalogue hypotheses</h2>
+                                <p class="form-text" th:text="#{analysis.preview.preparedLinksHint}">These proposals reuse catalogue evidence. Detailed analysis checks whether they apply to this requirement.</p>
+                                <div id="analysisPreviewPreparedRelationships" class="analysis-preview-scroll" role="region" tabindex="0" aria-labelledby="analysisPreviewPreparedRelationshipsHeading"></div>
+                                <h2 id="analysisPreviewAssociationsHeading" class="h6 mt-3" th:text="#{analysis.preview.associations}">Shared vocabulary across taxonomies</h2>
+                                <p class="form-text" th:text="#{analysis.preview.associationHint}">Both entries match the requirement independently and share a title term found in the text.</p>
+                                <div id="analysisPreviewAssociations" class="analysis-preview-scroll" role="region" tabindex="0" aria-labelledby="analysisPreviewAssociationsHeading"></div>
+                                <p id="analysisPreviewSource" class="form-text text-break mt-2 mb-0"></p>
+                            </div>
+                            <button id="analysisPreviewRetry" type="button" class="btn btn-sm btn-outline-secondary mt-2" hidden
+                                    th:text="#{analysis.preview.retry}">Refresh preview</button>
+                            <button id="analysisPreviewRefine" type="button" class="btn btn-sm btn-primary mt-2" hidden disabled
+                                    th:text="#{analysis.preview.refine}">Run detailed analysis for this version</button>
+                            <div class="form-check mt-2">
+                                <input id="analysisPreviewAutoRefine" class="form-check-input" type="checkbox"
+                                       autocomplete="off" aria-describedby="analysisPreviewAutoRefineHint">
+                                <label class="form-check-label" for="analysisPreviewAutoRefine"
+                                       th:text="#{analysis.preview.autoRefine}">Automatically refine after a pause</label>
+                                <div id="analysisPreviewAutoRefineHint" class="form-text"
+                                     th:text="#{analysis.preview.autoRefineHint}">Choose a generative provider. A pause in typing starts a review for the current text.</div>
+                            </div>
+                            <p id="analysisPreviewRefinement" class="small mt-2 mb-0" aria-live="polite" role="status"></p>
+                            <button id="analysisPreviewArchitectureLink" type="button" class="btn btn-sm btn-link ps-0" hidden
+                                    th:text="#{analysis.preview.openArchitecture}">View assessed architecture</button>
+                        </details>
                         <div class="form-check form-check-inline ms-2 mt-2">
                             <input class="form-check-input" type="checkbox" id="interactiveMode">
                             <label class="form-check-label" for="interactiveMode" th:title="#{analyze.interactive.title}" title="In Interactive Mode, the taxonomy is expanded level-by-level. Click the 🔍 icon on any node to drill deeper. This saves API quota by only analyzing branches you explore.">
@@ -1207,6 +1235,55 @@
             <div id="tab-admin" role="region" aria-labelledby="adminNavTab" class="tab-pane-content d-none">
                 <div class="view-help"><a th:replace="~{fragments/context-help :: button('USER_GUIDE', 'guide-section-21')}"></a></div>
 
+                <details id="cataloguePreparationPanel" class="mb-3" data-required-roles="ADMIN" hidden>
+                    <summary class="fw-semibold" th:text="#{catalogue.preparation.title}">Prepare catalogue relationships</summary>
+                    <div class="border rounded p-3 mt-2">
+                        <p th:text="#{catalogue.preparation.hint}">Prepare reusable proposals from the catalogue descriptions. Each batch uses the selected generative provider. The interactive preview reuses completed results.</p>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label" for="cataloguePreparationProvider" th:text="#{catalogue.preparation.provider}">Provider for a new preparation</label>
+                                <select id="cataloguePreparationProvider" class="form-select"><option value="" th:text="#{catalogue.preparation.activeProvider}">Active generative provider</option></select>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label class="form-label" for="cataloguePreparationBudget" th:text="#{catalogue.preparation.budget}">Maximum requests this run</label>
+                                <input id="cataloguePreparationBudget" class="form-control" type="number" min="1" max="100" value="10" aria-describedby="cataloguePreparationBudgetHint">
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label class="form-label" for="cataloguePreparationPerSource" th:text="#{catalogue.preparation.perSource}">Candidates per element</label>
+                                <input id="cataloguePreparationPerSource" class="form-control" type="number" min="1" max="12" value="6">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="cataloguePreparationSourceRoots" th:text="#{catalogue.preparation.sourceRoots}">Source taxonomies (optional)</label>
+                                <input id="cataloguePreparationSourceRoots" class="form-control" type="text" maxlength="512" placeholder="UA, CR" aria-describedby="cataloguePreparationRootsHint">
+                                <p id="cataloguePreparationRootsHint" class="form-text" th:text="#{catalogue.preparation.rootsHint}">Separate taxonomy codes with commas. Leave empty for all. Target elements can come from any permitted catalogue taxonomy; each analysis still respects its selected scope.</p>
+                            </div>
+                        </div>
+                        <p id="cataloguePreparationBudgetHint" class="form-text" th:text="#{catalogue.preparation.budgetHint}">The budget counts logical model requests. Transport retries may add attempts. Stop pauses after the admitted batch; completed results remain available. Resume retains the original catalogue and model configuration.</p>
+                        <div class="d-flex gap-2 flex-wrap mb-2">
+                            <button id="cataloguePreparationStart" type="button" class="btn btn-primary" disabled th:text="#{catalogue.preparation.start}">Start with these settings</button>
+                            <button id="cataloguePreparationResume" type="button" class="btn btn-outline-primary" disabled th:text="#{catalogue.preparation.resume}">Resume preparation</button>
+                            <button id="cataloguePreparationStop" type="button" class="btn btn-outline-secondary" disabled th:text="#{catalogue.preparation.stop}">Stop after this batch</button>
+                            <button id="cataloguePreparationRefresh" type="button" class="btn btn-outline-secondary" disabled th:text="#{catalogue.preparation.refresh}">Refresh status</button>
+                        </div>
+                        <p id="cataloguePreparationStatus" class="small mb-1" role="status" aria-live="polite"></p>
+                        <p id="cataloguePreparationSummary" class="small mb-1"></p>
+                        <p id="cataloguePreparationCounts" class="small mb-0"></p>
+                        <details id="cataloguePreparationFindings" class="mt-3">
+                            <summary th:text="#{catalogue.preparation.inspect}">Inspect saved assessments</summary>
+                            <label class="form-label mt-2" for="cataloguePreparationOutcome" th:text="#{catalogue.preparation.filter}">Assessment outcome</label>
+                            <select id="cataloguePreparationOutcome" class="form-select mb-2">
+                                <option value="SOURCE_CONFLICT" th:text="#{catalogue.preparation.outcome.SOURCE_CONFLICT}">Source conflict</option>
+                                <option value="INSUFFICIENT_EVIDENCE" th:text="#{catalogue.preparation.outcome.INSUFFICIENT_EVIDENCE}">Insufficient evidence</option>
+                                <option value="SUPPORTED" th:text="#{catalogue.preparation.outcome.SUPPORTED}">Supported hypothesis</option>
+                                <option value="UNSUPPORTED" th:text="#{catalogue.preparation.outcome.UNSUPPORTED}">Unsupported</option>
+                            </select>
+                            <p id="cataloguePreparationFindingsStatus" class="small" role="status" aria-live="polite"></p>
+                            <div id="cataloguePreparationFindingsResults"></div>
+                            <button id="cataloguePreparationFindingsMore" type="button" class="btn btn-sm btn-outline-secondary" hidden th:text="#{catalogue.preparation.moreFindings}">Load more</button>
+                        </details>
+                    </div>
+                </details>
+
                 <!-- Health Overview Dashboard -->
                 <details id="healthDashboard" class="mt-0">
                     <summary class="fw-semibold" style="cursor:pointer;" th:text="#{admin.health.title}">&#128154; Health Dashboard</summary>
@@ -1687,6 +1764,8 @@
 <script th:src="@{/js/api/search-api.js}"></script>
 <script th:src="@{/js/api/dsl-api.js}"></script>
 <script th:src="@{/js/api/proposals-api.js}"></script>
+<script th:src="@{/js/api/catalogue-relations-api.js}"></script>
+<script th:src="@{/js/core/catalogue-relation-preparation.js}"></script>
 <script th:src="@{/js/api/hypotheses-api.js}"></script>
 <script th:src="@{/js/api/relations-api.js}"></script>
 <script th:src="@{/js/api/workspace-api.js}" src="/js/api/workspace-api.js"></script>
@@ -1730,6 +1809,7 @@
 <script type="module" th:src="@{/js/shared/taxonomy-dsl-codemirror.mjs}"></script>
 <script th:src="@{/js/shared/taxonomy-about.js}"></script>
 <script th:src="@{/js/core/taxonomy-analysis-scope.js}"></script>
+<script th:src="@{/js/core/taxonomy-preview-model.js}"></script>
 <script th:src="@{/js/core/taxonomy-analysis-preview.js}"></script>
 <script th:src="@{/js/core/taxonomy-scoring.js}"></script>
 <script th:src="@{/js/shared/taxonomy-startup-progress.js}"></script>

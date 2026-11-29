@@ -3,12 +3,19 @@ package com.taxonomy.composition.analysis;
 import com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort;
 import com.taxonomy.catalog.definition.RetainedCatalogueDefinitions;
 import com.taxonomy.catalog.definition.RetainedCatalogueDefinitions.AppliedGeneration;
+import com.taxonomy.catalog.snapshot.CataloguePreviewRelationIndex.ProjectRelation;
+import com.taxonomy.dsl.ast.BlockAst;
+import com.taxonomy.dsl.ast.DocumentAst;
 import com.taxonomy.dsl.command.ArchitectureDslCommands;
+import com.taxonomy.dsl.mapper.AstToModelMapper;
 import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dsl.model.CatalogueReference;
 import com.taxonomy.dsl.model.ArchitectureOrganization;
+import com.taxonomy.dsl.parser.TaxDslParser;
 import com.taxonomy.dsl.planning.ArchitectureBrief;
 import com.taxonomy.dto.AnalysisModelBinding;
 import com.taxonomy.dto.AnalysisScope;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Relationship;
 import com.taxonomy.dto.TaxonomyResponsibilityLookup;
 import com.taxonomy.editor.ArchitectureResponsibility;
 import com.taxonomy.editor.ArchitectureEditorService;
@@ -24,6 +31,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -48,6 +57,16 @@ public class SelectedArchitectureAdmissionModel implements AnalysisAdmissionMode
     @Override
     public AnalysisModelBinding capture(WorkspaceContext workspace, String expectedCommit, Long expectedRevision,
                                         AnalysisScope scope) {
+        return capture(contextFor(workspace), expectedCommit, expectedRevision, scope, false).binding();
+    }
+
+    @Override
+    public PreviewAdmission capturePreview(WorkspaceContext workspace, String expectedCommit, Long expectedRevision,
+                                           AnalysisScope scope) {
+        return capture(contextFor(workspace), expectedCommit, expectedRevision, scope, true);
+    }
+
+    private RepositoryContext contextFor(WorkspaceContext workspace) {
         RepositoryContext context = workspaces.resolveCurrentRepositoryContextForRead();
         if (workspace == null || !context.username().equals(workspace.username())
                 || !context.repositoryId().equals(workspace.repositoryId())
@@ -56,12 +75,12 @@ public class SelectedArchitectureAdmissionModel implements AnalysisAdmissionMode
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Selected architecture context has changed");
         }
 
-        return capture(context, expectedCommit, expectedRevision, scope);
+        return context;
     }
 
     /** The mailbox worker reads the authorized primary branch without a browser session or active workspace. */
     public AnalysisModelBinding capturePrimary(SystemRepository primary, String actor, AnalysisScope scope) {
-        return capture(primaryReadContext(primary, actor), null, null, scope);
+        return capture(primaryReadContext(primary, actor), null, null, scope, false).binding();
     }
 
     /** Mail intake can wait for the exact primary source before classifying a new request. */
@@ -74,12 +93,13 @@ public class SelectedArchitectureAdmissionModel implements AnalysisAdmissionMode
         return RepositoryContext.centralRead(primary.getRepositoryId(), primary.getDefaultBranch(), actor);
     }
 
-    private AnalysisModelBinding capture(RepositoryContext context, String expectedCommit, Long expectedRevision,
-                                         AnalysisScope scope) {
+    private PreviewAdmission capture(RepositoryContext context, String expectedCommit, Long expectedRevision,
+                                     AnalysisScope scope, boolean includeRelations) {
         var version = select(context, expectedCommit, expectedRevision);
         var document = version.document();
         var selected = document.context();
-        var model = new ArchitectureDslCommands().model(document.dsl());
+        var parsed = new TaxDslParser().parse(document.dsl());
+        var model = new AstToModelMapper().map(parsed);
         var brief = ArchitectureBrief.read(model);
         String catalogueRevision = model.responsibilityCatalogueRevision();
         var execution = retained(catalogueRevision);
@@ -104,12 +124,58 @@ public class SelectedArchitectureAdmissionModel implements AnalysisAdmissionMode
             responsibilities = nodes.stream().filter(node -> requested.selects(node.root()) && assigned.containsKey(node.code()))
                     .collect(Collectors.toUnmodifiableMap(node -> node.code(), node -> assigned.get(node.code())));
         }
-        return new AnalysisModelBinding(state(version.published(), catalogueRevision, definition, brief, profileProblem), selected.repositoryId(), selected.workspaceScopeKey(),
+        var binding = new AnalysisModelBinding(state(version.published(), catalogueRevision, definition, brief, profileProblem), selected.repositoryId(), selected.workspaceScopeKey(),
                 selected.branch(), version.commit(), version.revision(), document.source(), StableIdentityHash.sha256(document.dsl()),
                 catalogueRevision, definition == null ? null : definition.version(), roots, requested,
                 brief.version(), brief.fields(), references,
                 validRules ? brief.excludedRelationTypes() : Set.of(), profileProblem,
                 execution.map(AppliedGeneration::revision).orElse(null), responsibilities);
+        return new PreviewAdmission(binding, includeRelations && definition != null
+                ? projectRelations(parsed, definition) : List.of());
+    }
+
+    private static List<ProjectRelation> projectRelations(DocumentAst parsed, CatalogueDefinition definition) {
+        var elements = parsed.getBlocks().stream()
+                .filter(block -> "element".equals(block.getKind()) && !block.getHeaderTokens().isEmpty())
+                .collect(Collectors.groupingBy(block -> block.getHeaderTokens().getFirst()));
+        var relations = new ArrayList<ProjectRelation>();
+        for (var block : parsed.getBlocks()) {
+            var ids = block.getHeaderTokens();
+            if (!"relation".equals(block.getKind()) || ids.size() != 3
+                    || block.propertyValues("status").size() > 1
+                    || block.propertyValues("provenance").size() > 1
+                    || !validConfidence(block.propertyValues("confidence"))) continue;
+            var source = projectEndpoint(elements.get(ids.getFirst()), definition);
+            var target = projectEndpoint(elements.get(ids.getLast()), definition);
+            if (source == null || target == null) continue;
+            var edge = new Relationship(ids.getFirst(), ids.getLast(), ids.get(1),
+                    Objects.toString(block.property("provenance"), "TaxDSL"), block.property("status"), false);
+            relations.add(new ProjectRelation(edge, source.root(), target.root(), source.uuid(), target.uuid()));
+        }
+        return List.copyOf(relations);
+    }
+
+    private static boolean validConfidence(List<String> values) {
+        if (values.isEmpty()) return true;
+        if (values.size() != 1) return false;
+        try {
+            double confidence = Double.parseDouble(values.getFirst());
+            return confidence >= 0 && confidence <= 1;
+        } catch (NumberFormatException invalid) {
+            return false;
+        }
+    }
+
+    private record ProjectEndpoint(String root, String uuid) { }
+
+    private static ProjectEndpoint projectEndpoint(List<BlockAst> declarations, CatalogueDefinition definition) {
+        if (declarations == null || declarations.size() != 1) return null;
+        var element = declarations.getFirst();
+        var header = element.getHeaderTokens();
+        if (header.size() != 3 || !"type".equals(header.get(1))
+                || element.propertyValues(CatalogueReference.UUID_PROPERTY).size() > 1) return null;
+        String root = definition.rootFor(header.getLast());
+        return root == null ? null : new ProjectEndpoint(root, element.getExtensions().get(CatalogueReference.UUID_PROPERTY));
     }
 
     @Override

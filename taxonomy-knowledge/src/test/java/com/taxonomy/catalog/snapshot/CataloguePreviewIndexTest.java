@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -93,6 +94,40 @@ class CataloguePreviewIndexTest {
         var foreign = new RootCatalogueSnapshot(2, new CatalogueSourceIdentity("other", "desk", "main", "v1"),
                 "IP", List.of(node("IP", null, "IP", 0, "Forms", null, null)), bp.overlayMetadata(), bp.catalogueProvenance());
         assertThatThrownBy(() -> new CataloguePreviewIndex(List.of(bp, foreign))).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void candidateBudgetIsAppliedAfterExcludingNavigationAndOtherRoots() {
+        var result = index().query("Front desk permit forms", Set.of("BP"), 1, true);
+        assertThat(result.matches()).extracting(CataloguePreviewIndex.Match::code).containsExactly("BP.review");
+        assertThat(result.matches()).extracting(CataloguePreviewIndex.Match::architectureCandidate).containsOnly(true);
+        assertThat(result.ancestors()).extracting(CataloguePreviewIndex.Match::code).containsExactly("BP", "BP.office");
+        assertThatThrownBy(() -> index().query("permit", Set.of(), 0, true)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> index().query("permit", Set.of(), 257, true)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void fusesEvidenceBeforeEitherChannelsPerRootTruncation() {
+        var nodes = new ArrayList<RootCatalogueSnapshot.Node>();
+        nodes.add(node("BP", null, "BP", 0, "Tasks", null, null));
+        for (int i = 0; i < 20; i++)
+            nodes.add(node("BP.a" + i, "BP", "BP", 1, "Permit", null, null));
+        nodes.add(node("BP.zz", "BP", "BP", 1, "Permit", null, null));
+        var index = new CataloguePreviewIndex(List.of(root("BP", nodes)));
+        var result = index.hybrid("permit", Set.of("BP"), Map.of("BP.zz", 100.0), 1, true);
+        assertThat(result.matches()).extracting(CataloguePreviewIndex.Match::code).containsExactly("BP.zz");
+        assertThat(result.ancestors()).extracting(CataloguePreviewIndex.Match::code).containsExactly("BP");
+    }
+
+    @Test
+    void ignoresInvalidSemanticScoresAndCannotReintroduceExcludedRoots() {
+        var result = index().hybrid("unmatched", Set.of("BP"),
+                Map.of("BP.review", 45.0, "IP.form", 100.0, "foreign", 100.0, "BP", Double.NaN,
+                        "BP.office", Double.POSITIVE_INFINITY), 12, true);
+        assertThat(result.matches()).extracting(CataloguePreviewIndex.Match::code).containsExactly("BP.review");
+        assertThat(result.associations()).isEmpty();
+        assertThatThrownBy(() -> index().hybrid("permit", Set.of("UNKNOWN"), Map.of(), 12, true))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     private static CataloguePreviewIndex index() {

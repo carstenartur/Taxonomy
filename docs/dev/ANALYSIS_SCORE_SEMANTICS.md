@@ -5,6 +5,16 @@
 Taxonomy uses more than one 0–100 scoring contract. Equal numeric values are not necessarily
 interchangeable.
 
+## Local preview and candidate review
+
+The [progressive catalogue preview](PROGRESSIVE_CATALOGUE_ANALYSIS.md) exposes lexical or fused
+retrieval scores. They do not belong to the numerical assessment contracts below. Explicit
+`candidateReview: true` runs use `candidate-review-v1` contribution evidence, keep hierarchical
+score maps empty, and include ancestor paths only for navigation. A supported contribution,
+an explicit rejection, an open question, and a missing assessment remain distinct outcomes.
+Completing this bounded cohort does not establish exhaustive taxonomy coverage. Existing callers
+that only pin `expectedCatalogueRevision` retain their previous scoring strategy.
+
 ## Score kinds
 
 | Kind | Meaning | Comparison contract |

@@ -2,12 +2,16 @@ package com.taxonomy.composition.analysis;
 
 import com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort;
 import com.taxonomy.analysis.usecase.PreviewRequirementUseCase;
+import com.taxonomy.analysis.usecase.CandidateAnalysisAdmission;
+import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore;
+import com.taxonomy.dto.PreparedRelationGraph;
 import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.snapshot.RetainedCataloguePreview;
 import com.taxonomy.dto.CatalogueAnalysisPreview;
 import com.taxonomy.catalog.provenance.CatalogueSourceJournal;
 import com.taxonomy.catalog.service.CatalogueOverlayService;
 import com.taxonomy.catalog.snapshot.CataloguePreviewIndex;
+import com.taxonomy.catalog.snapshot.CataloguePreviewRelationIndex;
 import com.taxonomy.catalog.snapshot.CatalogueSnapshotService;
 import com.taxonomy.catalog.snapshot.CatalogueSourceIdentity;
 import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
@@ -19,6 +23,7 @@ import com.taxonomy.security.access.ApiPermission;
 import com.taxonomy.workspace.service.WorkspaceContext;
 import com.taxonomy.workspace.service.WorkspaceResolver;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -37,14 +42,16 @@ class CatalogueAnalysisPreviewControllerTest {
     private static final String REVISION = "00000000-0000-0000-0000-000000000001";
     private static final String COMMIT = "a".repeat(40);
     private static final WorkspaceContext WORKSPACE = new WorkspaceContext("reader", "desk", "design", "civic");
-    private static final CatalogueSourceIdentity SOURCE = new CatalogueSourceIdentity("civic", "desk", "design", COMMIT);
-    private final AnalysisAdmissionModelPort models = mock(AnalysisAdmissionModelPort.class);
+    private static final CatalogueSourceIdentity SOURCE =
+            new CatalogueSourceIdentity("civic", "desk", "design", COMMIT, "a".repeat(64));
+    private final AnalysisAdmissionModelPort models = mock(AnalysisAdmissionModelPort.class, CALLS_REAL_METHODS);
     private final WorkspaceResolver workspaces = mock(WorkspaceResolver.class);
     private final CatalogueSnapshotService archives = mock(CatalogueSnapshotService.class);
     private final SemanticCataloguePreview semantic = mock(SemanticCataloguePreview.class);
     private final CatalogueAnalysisPreviewController controller =
             new CatalogueAnalysisPreviewController(new PreviewRequirementUseCase(models, workspaces,
-                    (key, defaultValue) -> 240, new RetainedCataloguePreview(archives, semantic)));
+                    (key, defaultValue) -> 240, new RetainedCataloguePreview(archives, semantic),
+                    new CataloguePreviewRelationIndex(archives)));
 
     @Test
     void editedTextUsesTheAuthorizedPinnedCatalogueAndContextAncestorsHaveNoScore() {
@@ -78,20 +85,117 @@ class CatalogueAnalysisPreviewControllerTest {
         var captured = org.mockito.ArgumentCaptor.forClass(CataloguePreviewIndex.class);
         verify(semantic).prepare(captured.capture(), eq(roots));
         controller.preview(request("permits", Set.of("BP")));
-        verify(semantic).query(same(captured.getValue()), eq(roots), eq("permits"), eq(Set.of("BP")));
+        verify(semantic).scores(same(captured.getValue()), eq(roots), eq("permits"));
         verify(archives, times(2)).captureRevision(SOURCE, REVISION, Set.of());
     }
 
     @Test
-    void realSemanticResultMayBeEmptyWithoutBeingReplacedByLexicalHits() {
+    void emptySemanticChannelRetainsLexicalMatches() {
         admit();
         var roots = List.of(root());
         when(archives.captureRevision(SOURCE, REVISION, Set.of())).thenReturn(roots);
-        when(semantic.query(any(), eq(roots), eq("permits"), eq(Set.of())))
-                .thenReturn(Optional.of(new CataloguePreviewIndex.Result(List.of(), List.of(), List.of())));
+        when(semantic.scores(any(), eq(roots), eq("permits"))).thenReturn(Optional.of(Map.of()));
         var result = controller.preview(request("permits", Set.of())).getBody();
-        assertThat(result.method()).isEqualTo("CATALOGUE_ONNX");
-        assertThat(result.nodes()).isEmpty();
+        assertThat(result.method()).isEqualTo("CATALOGUE_HYBRID");
+        assertThat(result.nodes()).extracting(CatalogueAnalysisPreview.Node::code).containsExactly("BP", "BP-1");
+    }
+
+    @Test
+    void draftsSharingAParentCommitKeepDistinctSemanticQueryAuthorities() {
+        String firstDigest = "b".repeat(64);
+        String secondDigest = "c".repeat(64);
+        when(workspaces.resolveUnambiguousContextForRead()).thenReturn(WORKSPACE);
+        when(models.capture(WORKSPACE, COMMIT, 1L, AnalysisScope.full())).thenReturn(draft(1L, firstDigest));
+        when(models.capture(WORKSPACE, COMMIT, 2L, AnalysisScope.full())).thenReturn(draft(2L, secondDigest));
+        when(archives.captureRevision(any(CatalogueSourceIdentity.class), eq(REVISION), eq(Set.of())))
+                .thenAnswer(call -> List.of(root(call.getArgument(0))));
+        var first = controller.preview(new CatalogueAnalysisPreview.Request("permits", Set.of("BP"), COMMIT, 1L)).getBody();
+        var second = controller.preview(new CatalogueAnalysisPreview.Request("permits", Set.of("BP"), COMMIT, 2L)).getBody();
+        assertThat(List.of(first.semanticRevision(), second.semanticRevision())).containsExactly(1L, 2L);
+
+        ArgumentCaptor<List<RootCatalogueSnapshot>> snapshots = ArgumentCaptor.captor();
+        verify(semantic, times(2)).scores(any(), snapshots.capture(), eq("permits"));
+        assertThat(snapshots.getAllValues()).extracting(roots -> roots.getFirst().source()).containsExactly(
+                new CatalogueSourceIdentity("civic", "desk", "design", COMMIT, firstDigest),
+                new CatalogueSourceIdentity("civic", "desk", "design", COMMIT, secondDigest));
+    }
+
+    @Test
+    void responseContainsKnownTypedProjectLinksOnlyWhenBothEndpointsAreSelected() {
+        var binding = binding(Set.of("BP", "IP"));
+        var edge = new CatalogueAnalysisPreview.Relationship("BP-1", "IP-1", "PRODUCES",
+                "Reviewed design", "proposed", false);
+        when(workspaces.resolveUnambiguousContextForRead()).thenReturn(WORKSPACE);
+        doReturn(new AnalysisAdmissionModelPort.PreviewAdmission(binding,
+                List.of(new CataloguePreviewRelationIndex.ProjectRelation(edge, "BP", "IP"))))
+                .when(models).capturePreview(WORKSPACE, COMMIT, null, AnalysisScope.full());
+        var bp = root();
+        var ip = new RootCatalogueSnapshot(bp.schemaVersion(), SOURCE, "IP",
+                List.of(node("IP", null, "Information products", "IP"),
+                        node("IP-1", "IP", "Permit register", "IP")),
+                bp.overlayMetadata(), bp.catalogueProvenance());
+        when(archives.captureRevision(SOURCE, REVISION, Set.of())).thenReturn(List.of(bp, ip));
+
+        assertThat(controller.preview(request("permits", Set.of("IP", "BP"))).getBody().relationships())
+                .containsExactly(edge);
+        assertThat(controller.preview(request("permits", Set.of("BP"))).getBody().relationships()).isEmpty();
+    }
+
+    @Test
+    void candidateAdmissionFreezesTheSameUnscoredCounterpartAsPreviewAndRefusesADifferentModel() {
+        var binding = binding(Set.of("BP", "IP"));
+        var bp = root();
+        var ip = new RootCatalogueSnapshot(bp.schemaVersion(), SOURCE, "IP",
+                List.of(node("IP", null, "Information products", "IP"),
+                        node("IP-1", "IP", "Ledger", "IP")), bp.overlayMetadata(), bp.catalogueProvenance());
+        var roots = List.of(bp, ip);
+        when(archives.captureRevision(SOURCE, REVISION, Set.of())).thenReturn(roots);
+        when(workspaces.resolveUnambiguousContextForRead()).thenReturn(WORKSPACE);
+        var admitted = new AnalysisAdmissionModelPort.PreviewAdmission(binding, List.of());
+        doReturn(admitted).when(models).capturePreview(WORKSPACE, COMMIT, null, AnalysisScope.full());
+        var store = mock(CatalogueRelationPreparationStore.class);
+        var hypothesis = new PreparedRelationGraph.Hypothesis("h", "BP-1", null, "IP-1", null, "PRODUCES",
+                List.of(new PreparedRelationGraph.Evidence("BP-1", "nameEn", "permits"),
+                        new PreparedRelationGraph.Evidence("IP-1", "nameEn", "Ledger")),
+                List.of(), "Produces ledger", "prep", REVISION, "model", "policy");
+        when(store.readCurrent(roots, Set.of("BP-1"))).thenReturn(Optional.of(new PreparedRelationGraph("prep",
+                REVISION, "definition", "model", "policy", true, List.of(hypothesis))));
+        var catalogue = new RetainedCataloguePreview(archives, semantic);
+        var index = new CataloguePreviewRelationIndex(archives, store);
+        var preview = new PreviewRequirementUseCase(models, workspaces, (key, fallback) -> 240, catalogue, index)
+                .preview(request("permits", Set.of()));
+        var admission = new CandidateAnalysisAdmission(catalogue, index, Optional.of(models));
+        var cohort = admission.capture("permits", binding, WORKSPACE, AnalysisScope.full());
+        assertThat(preview.nodes()).filteredOn(n -> n.code().equals("IP-1")).singleElement()
+                .satisfies(n -> { assertThat(n.score()).isNull(); assertThat(n.architectureCandidate()).isTrue(); });
+        assertThat(cohort.codes()).containsExactly("BP-1", "IP-1");
+        assertThat(cohort.preparedFocus()).isEqualTo(preview.preparedFocus());
+        doReturn(new AnalysisAdmissionModelPort.PreviewAdmission(draft(7L, "c".repeat(64)), List.of()))
+                .when(models).capturePreview(WORKSPACE, COMMIT, null, AnalysisScope.full());
+        assertThat(assertThrows(ResponseStatusException.class,
+                () -> admission.capture("permits", binding, WORKSPACE, AnalysisScope.full())).getStatusCode())
+                .isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void twoIndependentDirectHitsCarryTheirExactProjectRejectionIntoTheCohortWithoutAPreparation() {
+        var binding = binding(Set.of("BP", "IP"));
+        var bp = root();
+        var ip = new RootCatalogueSnapshot(bp.schemaVersion(), SOURCE, "IP",
+                List.of(node("IP", null, "Information products", "IP"),
+                        node("IP-1", "IP", "Permit register", "IP")), bp.overlayMetadata(), bp.catalogueProvenance());
+        when(archives.captureRevision(SOURCE, REVISION, Set.of())).thenReturn(List.of(bp, ip));
+        var rejected = new CatalogueAnalysisPreview.Relationship("BP-1", "IP-1", "PRODUCES", "project", "rejected", false);
+        var project = new CataloguePreviewRelationIndex.ProjectRelation(rejected, "BP", "IP");
+        doReturn(new AnalysisAdmissionModelPort.PreviewAdmission(binding, List.of(project)))
+                .when(models).capturePreview(WORKSPACE, COMMIT, null, AnalysisScope.full());
+        var admission = new CandidateAnalysisAdmission(new RetainedCataloguePreview(archives, semantic),
+                new CataloguePreviewRelationIndex(archives), Optional.of(models));
+        var cohort = admission.capture("permits", binding, WORKSPACE, AnalysisScope.full());
+        assertThat(cohort.codes()).containsExactlyInAnyOrder("BP-1", "IP-1");
+        assertThat(cohort.preparedFocus()).isNull();
+        assertThat(cohort.rejectedRelations()).containsExactly(
+                new com.taxonomy.dto.CandidateCohort.RejectedRelation("BP-1", "IP-1", "PRODUCES"));
     }
 
     @Test
@@ -110,10 +214,21 @@ class CatalogueAnalysisPreviewControllerTest {
 
     private void admit() {
         when(workspaces.resolveUnambiguousContextForRead()).thenReturn(WORKSPACE);
-        when(models.capture(WORKSPACE, COMMIT, null, AnalysisScope.full())).thenReturn(new AnalysisModelBinding(
+        when(models.capture(WORKSPACE, COMMIT, null, AnalysisScope.full())).thenReturn(binding(Set.of("BP")));
+    }
+
+    private static AnalysisModelBinding binding(Set<String> roots) {
+        return new AnalysisModelBinding(
                 AnalysisModelBinding.State.BRIEF_UNASSIGNED, "civic", "desk", "design", COMMIT, null, "GIT_CHECKPOINT",
-                "a".repeat(64), REVISION, "1", Set.of("BP"), AnalysisScope.full(), null,
-                Map.of(), List.of(), Set.of(), null));
+                "a".repeat(64), REVISION, "standard-v1", roots, AnalysisScope.full(), null,
+                Map.of(), List.of(), Set.of(), null);
+    }
+
+    private static AnalysisModelBinding draft(long revision, String digest) {
+        return new AnalysisModelBinding(AnalysisModelBinding.State.MODEL_UNCOMMITTED,
+                "civic", "desk", "design", COMMIT, revision, "WORKSPACE_REVISION", digest,
+                REVISION, "standard-v1", Set.of("BP"), AnalysisScope.full(), null,
+                Map.of(), List.of(), Set.of(), null);
     }
 
     private static CatalogueAnalysisPreview.Request request(String text, Set<String> roots) {
@@ -121,19 +236,27 @@ class CatalogueAnalysisPreviewControllerTest {
     }
 
     private static RootCatalogueSnapshot root() {
+        return root(SOURCE);
+    }
+
+    private static RootCatalogueSnapshot root(CatalogueSourceIdentity identity) {
         var unused = new CatalogueSourceJournal.InputReference(CatalogueSourceJournal.Use.NOT_USED, null, 0);
         var source = new CatalogueSourceJournal.Snapshot(REVISION, Instant.EPOCH, unused, unused, unused);
         var nodes = List.of(node("BP", null, "Operations"), node("BP-1", "BP", "Issue permits"));
-        return new RootCatalogueSnapshot(2, SOURCE, "BP", nodes,
+        return new RootCatalogueSnapshot(2, identity, "BP", nodes,
                 new CatalogueOverlayService.OverlayMetadata(false, "test", "test", "1", null, 0), source);
     }
 
     private static RootCatalogueSnapshot.Node node(String code, String parent, String name) {
+        return node(code, parent, name, "BP");
+    }
+
+    private static RootCatalogueSnapshot.Node node(String code, String parent, String name, String root) {
         var node = new TaxonomyNode();
         node.setCode(code);
         node.setNameEn(name);
         node.setParentCode(parent);
-        node.setTaxonomyRoot("BP");
+        node.setTaxonomyRoot(root);
         node.setLevel(parent == null ? 0 : 1);
         return RootCatalogueSnapshot.Node.capture(node,
                 new CatalogueOverlayService.NodeMetadata("CATEGORY", List.of(), 1, false, null), false);

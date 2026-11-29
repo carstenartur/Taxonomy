@@ -17,6 +17,31 @@ class RelationsExtensionTest {
     private static final WorkspaceContext OWNER = new WorkspaceContext("alice", "ws", "draft", "repo");
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
+    @Test void relationExtensionRetainsPreparedEvidenceAlongsideSettledSourceDecisions() {
+        var source = new RelationSearchModel.Node("process", "BP", "Process", "scope", false);
+        var target = new RelationSearchModel.Node("record", "IP", "Record", "data", false);
+        var hypothesis = new PreparedRelationGraph.Hypothesis("h", source.id(), null, target.id(), null, "CONSUMES",
+                List.of(new PreparedRelationGraph.Evidence(source.id(), "descriptionEn", "scope"),
+                        new PreparedRelationGraph.Evidence(target.id(), "descriptionEn", "data")),
+                List.of("after review"), "reads record", "prep", "generation", "model", "policy");
+        var focus = new PreparedRelationGraph.Focus("prep", "generation", false, List.of(hypothesis));
+        var rejected = Set.of(new CandidateCohort.RejectedRelation(source.id(), target.id(), "PRODUCES"));
+        var request = new AnalysisRequest();
+        request.setCandidateCohort(new CandidateCohort("generation", "CATALOGUE_LEXICAL",
+                List.of(source.id(), target.id()), Set.of(), focus, rejected));
+        var result = new AnalysisResult();
+        result.setRelationSearchReport(new RelationSearchReport(2, "requirement", "candidate-review-v1",
+                List.of(new RelationSearchModel.SourceAssessment(source, List.of(), "Reviewed", ""),
+                        new RelationSearchModel.SourceAssessment(target, List.of(), "", "Which data?")),
+                new RelationSearchModel.Result(List.of(), List.of(), List.of(), 0, 0, 0), 0, 1, 0, List.of(), ""));
+        var frozen = MAPPER.readValue(MAPPER.writeValueAsString(request), AnalysisRequest.class);
+        var cohort = AnalysisContinuationStore.relationCandidateCohort(frozen, result);
+        assertThat(cohort.preparedFocus()).isEqualTo(focus);
+        assertThat(cohort.rejectedRelations()).isEqualTo(rejected);
+        assertThat(cohort.retainedSourceCodes()).containsExactly(source.id());
+        assertThat(cohort.codes()).containsExactly(source.id(), target.id());
+    }
+
     @Test void completedNodeOnlyAssessmentSeedsAnIndependentRelationsContinuation() {
         try (var db = new Database()) {
             var source = db.source("COMPLETED", "SUCCESS");

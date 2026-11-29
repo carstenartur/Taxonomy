@@ -14,7 +14,7 @@ public final class CatalogueSourceSchemaMigration {
         Flyway.configure().dataSource(database).table("catalogue_source_schema_history")
                 .locations("classpath:db/catalogue-source-java-migrations")
                 .baselineOnMigrate(true).baselineVersion("0")
-                .javaMigrations(new V1__RetainedCatalogueSources()).load().migrate();
+                .javaMigrations(new V1__RetainedCatalogueSources(), new V2__PreparedCatalogueRelationships()).load().migrate();
     }
 
     public static final class V1__RetainedCatalogueSources extends BaseJavaMigration {
@@ -44,5 +44,40 @@ public final class CatalogueSourceSchemaMigration {
             }
         }
         private record StorageTypes(String binary, String number) { }
+    }
+
+    /** Independently rebuildable graph with durable, fenced operator progress. */
+    public static final class V2__PreparedCatalogueRelationships extends BaseJavaMigration {
+        @Override public void migrate(Context context) throws Exception {
+            var connection = context.getConnection();
+            String product = connection.getMetaData().getDatabaseProductName().toLowerCase(Locale.ROOT);
+            var types = V1__RetainedCatalogueSources.TYPES.get(product);
+            if (types == null) throw new SQLException("Unsupported catalogue preparation database");
+            try (var sql = connection.createStatement()) {
+                sql.execute("""
+                        create table catalogue_rel_preparation (
+                          id varchar(36) primary key, source_key varchar(64) not null, config_key varchar(64) not null, created_ms %s not null,
+                          lease_token varchar(36), lease_until %s not null, claim_size integer not null, row_version %s not null, progress %s not null
+                        )
+                        """.formatted(types.number(), types.number(), types.number(), types.binary()));
+                sql.execute("create index ix_cat_prep_source on catalogue_rel_preparation(source_key,created_ms)");
+                sql.execute("""
+                        create table catalogue_rel_pair (
+                          id varchar(36) primary key, preparation_id varchar(36) not null, position_no integer not null,
+                          reuse_key varchar(64) not null, source_code varchar(255) not null, target_code varchar(255) not null,
+                          source_uuid varchar(255) not null, target_uuid varchar(255) not null, outcome varchar(24),
+                          completed_token varchar(36), hypothesis_id varchar(64), pair_payload %s not null, decision_payload %s,
+                          constraint fk_cat_pair_prep foreign key (preparation_id) references catalogue_rel_preparation(id),
+                          constraint uk_cat_pair_pos unique (preparation_id,position_no)
+                        )
+                        """.formatted(types.binary(), types.binary()));
+                sql.execute("create index ix_cat_pair_reuse on catalogue_rel_pair(reuse_key,outcome)");
+                sql.execute("create index ix_cat_pair_pending on catalogue_rel_pair(preparation_id,outcome,position_no)");
+                sql.execute("create index ix_cat_pair_src on catalogue_rel_pair(preparation_id,source_code,outcome)");
+                sql.execute("create index ix_cat_pair_dst on catalogue_rel_pair(preparation_id,target_code,outcome)");
+                sql.execute("create index ix_cat_pair_claim on catalogue_rel_pair(preparation_id,completed_token)");
+                sql.execute("create index ix_cat_pair_hyp on catalogue_rel_pair(preparation_id,hypothesis_id)");
+            }
+        }
     }
 }

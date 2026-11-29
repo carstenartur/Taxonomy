@@ -11,6 +11,16 @@ import java.util.*;
 final class TaxonomyExtensionEvidence {
     private TaxonomyExtensionEvidence() { }
 
+    static AnalysisScope extensionScope(AnalysisRequest source, AnalysisScope requested, List<TaxonomyNodeDto> tree) {
+        var admitted = source.getAnalysisScope();
+        if (source.getCandidateCohort() == null) return union(admitted, requested, tree);
+        // The empty set means all roots. Keep that selection distinct from a subset admitted earlier.
+        if (!admitted.equals(requested)) {
+            throw conflict("Start a new candidate review when changing the taxonomy scope");
+        }
+        return admitted;
+    }
+
     static AnalysisScope union(AnalysisScope source, AnalysisScope requested, List<TaxonomyNodeDto> tree) {
         var roots = new TreeSet<String>();
         tree.forEach(root -> { if (source.selects(root.getCode()) || requested.selects(root.getCode())) roots.add(root.getCode()); });
@@ -51,7 +61,7 @@ final class TaxonomyExtensionEvidence {
         }
         result.setWarnings(result.getWarnings().stream().filter(warning -> !relationWarnings.contains(warning)
                 && !warning.startsWith("RELATION_SEARCH_PARTIAL:") && !warning.startsWith("RELATION_EVALUATION_FAILED:")).toList());
-        result.setRelationSearchReport(null);
+        if (request.getCandidateCohort() == null) result.setRelationSearchReport(null);
         result.setArchitectureView(null);
         result.setProvisionalRelations(List.of());
         result.setCopilot(null);
@@ -104,6 +114,8 @@ final class TaxonomyExtensionEvidence {
                 || source.isIncludeArchitectureView() != target.isIncludeArchitectureView()
                 || !Objects.equals(source.getMaxArchitectureNodes(), target.getMaxArchitectureNodes())
                 || result.getAnalysisCoverage() == null || result.getAnalysisCoverage().hasOpenEvaluations()) return false;
+        if (source.getCandidateCohort() != null) return Objects.equals(source.getCandidateCohort(), target.getCandidateCohort())
+                && result.getRelationSearchReport() != null && result.getRelationSearchReport().isSearchExhausted();
         if (source.getAnalysisScope().includesRelations()
                 && (result.getRelationSearchReport() == null || !result.getRelationSearchReport().isSearchExhausted())) return false;
         for (var root : tree) {

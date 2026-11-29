@@ -6,6 +6,8 @@ import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.service.TaxonomyService;
 import com.taxonomy.dto.LlmCallDetail;
 import com.taxonomy.dto.RelationSearchReport;
+import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.dto.PreparedRelationGraph.Focus;
 import com.taxonomy.relations.service.RelationCompatibilityMatrix;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -118,7 +120,67 @@ public class RequirementRelationSearchService {
                             + " provides embeddings, not requirement-scoped relation assessments; "
                             + "all relationships remain unassessed.");
         }
-        var adapter = new RequirementRelationSearch.InputCatalogue() {
+        var templates = AnalysisCheckpointSession.relationTemplates();
+        var options = executionOptions(budget, templates == null ? captureRelationTemplates() : templates);
+        var engine = engine(catalogueAdapter());
+        return options.budget().automatic() ? engine.searchWithSourceContinuation(original, scores, options)
+                : engine.search(original, scores, options);
+    }
+
+    public RelationSearchReport searchCandidates(String original, List<String> codes, Set<String> selectedRoots,
+            boolean searchTargets, Set<String> retainedSourceCodes) {
+        return searchCandidates(original, codes, selectedRoots, searchTargets, retainedSourceCodes, null, Set.of());
+    }
+
+    public RelationSearchReport searchCandidates(String original, CandidateCohort cohort, Set<String> roots, boolean searchTargets) {
+        return searchCandidates(original, cohort.codes(), roots, searchTargets, cohort.retainedSourceCodes(),
+                cohort.preparedFocus(), cohort.rejectedRelations());
+    }
+
+    private RelationSearchReport searchCandidates(String original, List<String> codes, Set<String> selectedRoots,
+            boolean searchTargets, Set<String> retainedSourceCodes, Focus focus, Set<CandidateCohort.RejectedRelation> rejected) {
+        var templates = AnalysisCheckpointSession.relationTemplates();
+        var options = executionOptions(executionBudget(), templates == null ? captureRelationTemplates() : templates);
+        return engine(catalogueAdapter()).searchCandidates(original, codes, selectedRoots, candidateOptions(options).withCandidateRelations(focus, rejected), searchTargets, retainedSourceCodes);
+    }
+
+    public RelationSearchDistribution.Plan prepareCandidates(String preparationId, String original, List<String> codes,
+            Set<String> selectedRoots, List<String> sourceResultIds, RequirementRelationSearch.InputCatalogue frozenCatalogue,
+            boolean searchTargets, Set<String> retainedSourceCodes, RelationSearchProtocol.Templates templates) {
+        return prepareCandidates(preparationId, original, codes, selectedRoots, sourceResultIds, frozenCatalogue,
+                searchTargets, retainedSourceCodes, templates, null, Set.of());
+    }
+
+    public RelationSearchDistribution.Plan prepareCandidates(String preparationId, String original, CandidateCohort cohort,
+            Set<String> roots, List<String> sourceResultIds, RequirementRelationSearch.InputCatalogue catalogue,
+            boolean searchTargets, RelationSearchProtocol.Templates templates) {
+        return prepareCandidates(preparationId, original, cohort.codes(), roots, sourceResultIds, catalogue, searchTargets,
+                cohort.retainedSourceCodes(), templates, cohort.preparedFocus(), cohort.rejectedRelations());
+    }
+
+    private RelationSearchDistribution.Plan prepareCandidates(String preparationId, String original, List<String> codes,
+            Set<String> selectedRoots, List<String> sourceResultIds, RequirementRelationSearch.InputCatalogue frozenCatalogue,
+            boolean searchTargets, Set<String> retainedSourceCodes, RelationSearchProtocol.Templates templates,
+            Focus focus, Set<CandidateCohort.RejectedRelation> rejected) {
+        var options = executionOptions(executionBudget(), templates);
+        return engine(frozenCatalogue).prepareCandidates(preparationId, original, codes, selectedRoots,
+                sourceResultIds, candidateOptions(options).withCandidateRelations(focus, rejected), searchTargets, retainedSourceCodes);
+    }
+
+    private RequirementRelationSearch.Options candidateOptions(RequirementRelationSearch.Options options) {
+        if (llm.supportsGenerativeCompletion()) return options;
+        var limits = options.limits();
+        return new RequirementRelationSearch.Options(new Limits(0, limits.maxDepth(), limits.batchSize(),
+                limits.maxWorkItems()), options.maxSources(), options.maxPromptCharacters(), options.budget(),
+                options.standaloneBatchSchedule(), options.templates());
+    }
+
+    private RequirementRelationSearch engine(RequirementRelationSearch.InputCatalogue input) {
+        return new RequirementRelationSearch(input, rules, this::complete, AnalysisRunControl::checkpoint, llm.getActiveProviderName());
+    }
+
+    private RequirementRelationSearch.InputCatalogue catalogueAdapter() {
+        return new RequirementRelationSearch.InputCatalogue() {
             private final Map<String, List<Node>> children = new HashMap<>();
             private final Map<String, Node> sources = new HashMap<>();
             private List<Node> roots;
@@ -137,11 +199,6 @@ public class RequirementRelationSearchService {
                 return children.computeIfAbsent(node.id(), id -> scalars(catalogue.getChildrenOf(id)));
             }
         };
-        var templates = AnalysisCheckpointSession.relationTemplates();
-        var options = executionOptions(budget, templates == null ? captureRelationTemplates() : templates);
-        var engine = new RequirementRelationSearch(adapter, rules, this::complete, AnalysisRunControl::checkpoint, llm.getActiveProviderName());
-        return options.budget().automatic() ? engine.searchWithSourceContinuation(original, scores, options)
-                : engine.search(original, scores, options);
     }
 
     /** Source preparation must receive the admission snapshot; there is no live-catalogue fallback. */

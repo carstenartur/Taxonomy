@@ -775,6 +775,21 @@ test('authoritative terminal reasons replace the live preview and reject late pr
     assert.equal(f.state.lastAnalysisStatus, 'SUCCESS');
 });
 
+test('managed refinement receives candidate assessments from its accepted response', async () => {
+    const f = readyFixture(), updates = [];
+    const refinement = {current:() => true,bind:() => true,present:(_operation, update) => updates.push(update)};
+    const continuation = {resumable:true,continuationId:'cb2a3d71-e849-4a50-9855-1f9cb8f81402',
+        continuationAction:'START',analysisScope:{taxonomyRoots:['CP'],mode:'TAXONOMIES_ONLY'}};
+    f.window.TaxonomyScoring.runAnalysis({refinement,continuation,recoveryManaged:true,newOperation:true});
+    const relationSearchReport = {policy:'candidate-review-v1',sources:[
+        {node:{id:'CP-1',name:'Network access'},contributions:[],question:'Which network must be supported?'}]};
+    f.requests[0].resolve({ok:true,json:async () => ({...completedResult(),relationSearchReport})});
+    await flushResults();
+    assert.equal(updates.length,1);
+    assert.equal(updates[0].status,'SUCCESS');
+    assert.equal(updates[0].relationSearchReport,relationSearchReport);
+});
+
 test('a superseded analysis cannot publish its reasons into the next analysis', () => {
     const f = readyFixture();
     f.window.TaxonomyScoring.runAnalysis();

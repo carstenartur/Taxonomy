@@ -1,0 +1,92 @@
+# Prepared catalogue relationships
+
+Catalogue preparation derives reusable, directed relationship hypotheses from the retained bilingual taxonomy. Interactive preview reads those hypotheses, adds otherwise missed component candidates, and shows their evidence. Detailed analysis checks their applicability to the actual requirement using the existing relation verification protocol.
+
+The preparation uses catalogue descriptions, names and hierarchy context. It never uses project requirements, workspace content or project decisions as shared training or preparation input. No model training is required. No generative provider is called when the application starts, when preview opens, or when a saved hypothesis is displayed.
+
+## Administrator workflow
+
+Open **Admin → Prepare catalogue relationships**. The German label is **Katalogbeziehungen vorbereiten**. The section requires the existing `admin:configuration` permission.
+
+1. Select a configured generative provider. An existing local vLLM endpoint can use `CUSTOM_OPENAI`; `LOCAL_ONNX` supplies embeddings and cannot generate relation assessments.
+2. Optionally enter source taxonomy codes, such as `UA, CR`. An empty selection prepares sources from all retained roots. Targets can come from any root permitted by the catalogue's direction/type rules. This preparation selection is independent of each analysis's selected roots.
+3. Choose candidates per source, from 1 to 12, and a request budget for this UI run, from 1 to 100. The UI defaults are six candidates and ten requests. A larger candidate limit broadens discovery and increases preparation work; it does not imply exhaustive coverage.
+4. Choose **Start with these settings**. Planning creates the durable preparation without a generative call. The UI then advances it in bounded batches. One advance admits at most one logical generation request, assessing at most four directed candidate pairs; smaller provider budgets can reduce that batch.
+5. **Stop after this batch** prevents another batch from being submitted. The already admitted request may finish. **Resume preparation** keeps its original catalogue, model and policy identity. **Refresh status** reads the saved progress without invoking the model.
+
+The budget counts logical generation requests, including admitted requests that fail. The existing transport can retry a logical request, so the value is not a guaranteed count of HTTP attempts or billed tokens. Another tab or worker may own the current batch; the UI then displays its running state and pauses further advances.
+
+Saved progress distinguishes supported, unsupported, insufficient-evidence and source-conflict decisions. **Inspect saved assessments** displays their rationale and original field excerpts, with pagination. Failed preparations retain their pending work and a stable error code. Correct provider errors and resume; catalogue or model identity changes require a new preparation. Compatible unchanged pair assessments can be reused by that new preparation.
+
+## What is prepared
+
+| Stage | Persisted or reused work | Boundary |
+| --- | --- | --- |
+| Catalogue capture | Exact retained workbook, overlay, relation source and definition | Source byte lengths and digests remain verified |
+| Candidate selection | Deterministic directed source/target pairs and legal relation types | Bilingual lexical retrieval, optional existing local embeddings, bounded targets per source |
+| Model assessment | One explicit outcome per offered pair, original excerpts, conditions and rationale | Only offered pairs and legal directions/types are accepted |
+| Durable checkpoint | Completed outcomes, pending pairs, claim identity and logical request count | Model I/O happens outside database transactions |
+| Pair reuse | Prior positive and negative outcomes with identical input/configuration dependencies | Changed endpoint or hierarchy context, definition, model or policy invalidates reuse |
+| Interactive read | Indexed incident hypotheses, then a bounded one-hop expansion | Project and selected-root filters are applied for each request |
+
+Similarity selects candidates; it is not relationship evidence. Hierarchy names help discover candidates but a parent/child position does not automatically establish a functional relation or inherit a parent's relationships. General `RELATED_TO` links are excluded from the prepared functional pair selector.
+
+Every supported hypothesis has a legal directed type and literal excerpts from both endpoints. Excerpts identify one of `nameEn`, `nameDe`, `descriptionEn` or `descriptionDe`. Conditions remain attached to the hypothesis. The parser rejects unknown pairs, duplicates, trailing JSON, invented excerpts and malformed responses before any checkpoint is published. The store validates the decisions again under the batch claim.
+
+`UNSUPPORTED` requires original excerpts from both endpoints. `SOURCE_CONFLICT` requires at least two distinct original excerpts; both can belong to one endpoint, such as contradictory English and German descriptions. `INSUFFICIENT_EVIDENCE` may have no excerpt because it reports missing support. The evidence policy is versioned so earlier outcomes cannot silently bypass stronger validation through reuse.
+
+There is no calibrated model probability. The UI presents catalogue evidence and conditions, and graph-found components have no invented local retrieval score.
+
+## Fast preview and detailed analysis
+
+Direct bilingual retrieval continues to search every depth of the selected catalogue. Prepared relationships add a bounded set of immediate neighbors before the final preview/cohort limits are applied. Their ancestors remain navigation context, and a graph-found component can be reviewed even when it has no textual match score.
+
+Both endpoints must belong to the selected analysis roots and satisfy the admitted direction/profile rules. Project rejection overrides suppress the corresponding prepared hypotheses and are retained with the admitted cohort for later routing. An administrator preparing many roots never silently broadens a user's analysis selection.
+
+The preview separates recorded relationships from **Prepared catalogue hypotheses**. Each hypothesis exposes its rationale, conditions and exact DE/EN evidence. Completed results from compatible preparations remain usable when a later preparation covers only a narrower set of source roots. Each displayed hypothesis retains the identity of the preparation that actually produced it.
+
+Aggregate completion is conservative across compatible preparation plans. A newer completed narrow plan does not mark an older unfinished broad plan complete. Even when every planned pair is assessed, the result does not cover all possible catalogue relationships.
+
+Detailed candidate review freezes the selected hypotheses and concrete node IDs with the exact catalogue and project context. Resumption, source-only-to-FULL extension and distributed workers reuse that frozen payload; a later preparation cannot silently change an admitted analysis.
+
+In FULL review, prepared pairs focus the existing target routes by source, relation type, direction and target root. Other routes retain the concrete candidate fallback. The model must ground a proposed relation in the original requirement and the strict verification pass must confirm the same claim. Generic catalogue evidence alone cannot satisfy a requirement quotation check, make a conditional relation mandatory, or produce an accepted architecture edge.
+
+For every nonempty catalogue condition, a positive answer must explicitly identify the hypothesis and condition index, establish applicability with an exact original-requirement quote, and give a rationale. VERIFY independently checks that same applicability claim. Missing support, an open condition or a contradicted condition leaves the relation unresolved. The assessed edge retains the full frozen hypothesis and the applicability assessments in `Decision.preparedEvidence`; both its structured evidence and projected explanation keep the original conditions. Requirement-specific conditions remain distinct from these catalogue conditions.
+
+Focused routes can leave other admitted targets unassessed for that specific type and direction. The result reports `PREPARED_ROUTE_SUBSET` with the omitted target IDs and retains incomplete progress. This is an intentional bounded review, not an exhaustive relation search or a claim of equal coverage with fewer calls. Ordinary analysis remains available with its established strategy.
+
+## Project proposal review
+
+**Send to project proposal review** copies one prepared hypothesis into the existing project-scoped proposal workflow as `PENDING`. It does not accept a relation. The import verifies the retained catalogue revision, live endpoint UUIDs and writable selected project context. A project switch during command admission cancels the old action.
+
+The proposal retains the entire hypothesis, including conditions, original excerpts and fingerprints. Human acceptance uses the normal Git-authoritative review command. Its TaxDSL relation carries `x-prepared-catalogue-hypothesis`; this import does not write an artificial numeric confidence value.
+
+## API
+
+All administrator routes below are under `/api/admin/catalogue-relations/preparations`. Responses disable caching.
+
+| Method and suffix | Contract |
+| --- | --- |
+| `POST /` | `{sourceRoots?, perSource?, provider?}`; create or reopen the deterministic preparation. API default: four candidates per source. No generation request in planning. |
+| `GET /` | Latest persisted preparation, or `204` if none exists. |
+| `GET /{id}` | Exact persisted status and progress. |
+| `POST /{id}/advance` | Advance one bounded batch with the pinned provider configuration. No request body. |
+| `GET /{id}/outcomes?outcome=SOURCE_CONFLICT&offset=0&limit=25` | Read saved decisions and evidence. |
+
+The progress DTO includes `id`, `catalogueRevision`, `definitionFingerprint`, `providerId`, `modelFingerprint`, `policyFingerprint`, `sourceRoots`, `perSource`, `status`, `totalPairs`, `completedPairs`, `reusedPairs`, `logicalRequests`, `lastError` and `outcomeCounts`. Status is `READY`, `RUNNING`, `FAILED` or `COMPLETE`. Completion concerns the planned pairs, not every possible catalogue relationship.
+
+`POST /api/proposals/from-prepared` accepts `{preparationId, hypothesisId, catalogueRevision}` in the existing selected repository/workspace context. The returned proposal includes `preparedHypothesis`. When preview combines several preparations, use the hypothesis's own `preparationId`, not the aggregate focus ID.
+
+`POST /api/analysis/preview` adds the optional `preparedFocus` channel. A component reached through that graph has `retrievalProvenance: "PREPARED_RELATION"`, `architectureCandidate: true`, and a null local score. The separate `relationships` channel continues to describe recorded assertions.
+
+## Persistence and operations
+
+The existing application database stores preparations and indexed pair outcomes. Short transactions claim and checkpoint a batch. A claim token fences late workers after takeover; committed checkpoints are idempotent. A failed request keeps its pending pair subset available for retry.
+
+The retained source identity and full endpoint/context fingerprints prevent stale evidence reuse. A source revision change still permits reuse of an unchanged pair when all relevant content, definition and configuration fingerprints match; changed or new nodes participate in new candidate planning. No project-specific filtering is cached in the shared graph.
+
+The generation identity describes the configured provider/model and plugin settings. It cannot detect a remote server replacing weights behind an unchanged model name and endpoint. Give a changed served model a new configured identity when its earlier assessments should no longer be reused.
+
+Preparation records are classified as rebuildable catalogue data. A portable backup can rebuild them from retained inputs and a configured provider. An explicitly imported project proposal owns a copy of its evidence; accepting that proposal must not depend on the continued existence of the preparation cache. Restore compatibility remains governed by the existing supported-owner/database matrix.
+
+See [progressive analysis](PROGRESSIVE_CATALOGUE_ANALYSIS.md) for preview configuration and [verification](../testing/progressive-catalogue-analysis.md) for exercised paths and measurement boundaries.

@@ -20,7 +20,17 @@ public class RequirementRelationshipView {
         String targetQuote = outgoing ? decision.quote() : contribution.quote();
         String sourceCondition = outgoing ? contribution.condition() : decision.condition();
         String targetCondition = outgoing ? decision.condition() : contribution.condition();
-        String text = "Proposed, separately checked against requirement: " + decision.rationale()
+        var catalogue = new StringBuilder();
+        for (var origin : decision.preparedEvidence()) {
+            catalogue.append(" | Catalogue hypothesis ").append(origin.hypothesis().id())
+                    .append(" (preparation ").append(origin.hypothesis().preparationId()).append(")");
+            for (var condition : origin.applicability()) {
+                catalogue.append(" | ").append(origin.hypothesis().conditions().get(condition.conditionIndex()))
+                        .append(" [").append(condition.disposition()).append("]: ").append(condition.requirementQuote())
+                        .append(" (").append(condition.rationale()).append(")");
+            }
+        }
+        String text = "Proposed, separately checked against requirement: " + decision.rationale() + catalogue
                 + " | Source contribution: " + sourceContribution + " | Target contribution: " + targetContribution
                 + " | Evidence: " + sourceQuote + " / " + targetQuote
                 + " | Conditions: " + sourceCondition + " / " + targetCondition;

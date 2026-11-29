@@ -51,7 +51,8 @@ public class ProposalReviewStateStore {
                 proposal.getStatus(),
                 proposal.getConfidence(),
                 proposal.getRationale(),
-                proposal.getProvenance());
+                proposal.getProvenance(),
+                proposal.getPreparedHypothesisJson());
     }
 
     @Transactional
@@ -123,7 +124,13 @@ public class ProposalReviewStateStore {
             ProposalStatus status,
             double confidence,
             String rationale,
-            String provenance) {
+            String provenance,
+            String preparedHypothesisJson) {
+        public ProposalSnapshot(Long id, String sourceCode, String targetCode, RelationType relationType,
+                ProposalStatus status, double confidence, String rationale, String provenance) {
+            this(id, sourceCode, targetCode, relationType, status, confidence, rationale, provenance, null);
+        }
+
         public ProposalSnapshot {
             id = Objects.requireNonNull(id, "id");
             sourceCode = Objects.requireNonNull(sourceCode, "sourceCode");

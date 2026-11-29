@@ -2458,10 +2458,10 @@
             '</tr></thead><tbody>';
 
         proposals.forEach(function (p) {
-            const confPct = p.confidence !== null && p.confidence !== undefined
+            const confPct = !p.preparedHypothesis && p.confidence !== null && p.confidence !== undefined
                 ? Math.round(p.confidence * 100) : null;
             let confClass = '';
-            let confLabel = '—';
+            let confLabel = p.preparedHypothesis ? escapeHtml(t('browse.proposals.preparedUnscored')) : '—';
             if (confPct !== null) {
                 confLabel = confPct + '%';
                 if (confPct >= 80) confClass = 'proposal-conf-high';
@@ -2478,6 +2478,21 @@
             const rationaleTrunc = p.rationale && p.rationale.length > 60
                 ? escapeHtml(p.rationale.substring(0, 60)) + '…'
                 : rationale;
+            let evidenceHtml = '<span class="proposal-rationale" title="' + rationale + '">' + rationaleTrunc + '</span>';
+            if (p.preparedHypothesis) {
+                const hypothesis = p.preparedHypothesis;
+                evidenceHtml = '<details><summary>' + escapeHtml(t('analysis.preview.preparedLinks')) + '</summary><p>' + rationale + '</p>';
+                if (hypothesis.conditions?.length) {
+                    evidenceHtml += '<strong>' + escapeHtml(t('analysis.preview.preparedConditions')) + '</strong><ul>'
+                        + hypothesis.conditions.map(condition => '<li>' + escapeHtml(condition) + '</li>').join('') + '</ul>';
+                }
+                for (const evidence of hypothesis.evidence || []) {
+                    evidenceHtml += '<small>' + escapeHtml(evidence.code) + ' · '
+                        + escapeHtml(t('analysis.preview.evidenceField.' + evidence.field)) + '</small>'
+                        + '<blockquote class="small border-start ps-2 text-break">' + escapeHtml(evidence.quote) + '</blockquote>';
+                }
+                evidenceHtml += '<small>' + escapeHtml(t('analysis.preview.preparedRequirementCheck')) + '</small></details>';
+            }
 
             const isPending = p.status === 'PENDING';
             const adoptionEligible = p.central === true && Number.isSafeInteger(p.id) && p.id > 0;
@@ -2515,7 +2530,7 @@
                 '<td>' + targetLabel + '</td>' +
                 '<td><span class="badge bg-light text-dark border">' + escapeHtml(p.relationType || '') + '</span></td>' +
                 '<td><span class="proposal-conf ' + confClass + '" aria-label="Confidence ' + confLabel + '">' + confLabel + '</span></td>' +
-                '<td><span class="proposal-rationale" title="' + rationale + '">' + rationaleTrunc + '</span></td>' +
+                '<td>' + evidenceHtml + '</td>' +
                 '<td class="text-nowrap">' + actionHtml + '</td>' +
                 '</tr>';
         });

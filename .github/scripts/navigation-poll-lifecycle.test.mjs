@@ -5,6 +5,8 @@ import vm from 'node:vm';
 import canonicalFixture from './canonical-api-fixture.cjs';
 
 const resources = new URL('../../taxonomy-app/src/main/resources/', import.meta.url);
+const utilities = {window:{}, document:{readyState:'loading',addEventListener(){}}};
+vm.runInNewContext(readFileSync(new URL('static/js/shared/taxonomy-utils.js', resources),'utf8'), utilities);
 const index = readFileSync(new URL('templates/index.html', resources), 'utf8');
 const statusBar = index.indexOf('<div id="systemStatusBar"');
 assert.ok(statusBar >= 0);
@@ -111,7 +113,7 @@ function harness(kind, { translationsPending = false, proposals = false, forms =
     const scope = { window, document, fetch, ...clock, AbortController, Headers,
         CustomEvent,
         TaxonomyI18n: { t: (key, ...values) => [key, ...values].join(' '), ready: () => translations.promise },
-        TaxonomyUtils: { escapeHtml: value => String(value).replaceAll('<', '&lt;').replaceAll('>', '&gt;') },
+        TaxonomyUtils: { escapeHtml: utilities.window.TaxonomyUtils.escapeHtml },
         console: { ...console, error: (...values) => errors.push(values) } };
     canonicalFixture.install(scope, ['api/analysis-api.js', 'api/workspace-api.js', 'api/reference-api.js', 'api/search-api.js', 'api/proposals-api.js']);
     if (kind === 'browse') vm.runInNewContext(readFileSync(new URL('static/js/shared/taxonomy-startup-progress.js', resources), 'utf8'), scope);
@@ -694,6 +696,24 @@ test('one accepted proposal list updates table and pending badge without a secon
     assert.match(h.nodes.get('proposalsTableContainer').innerHTML, /proposal-table/);
     assert.equal(h.nodes.get('proposalPendingBadge').textContent, 'browse.proposals.pending 2');
     assert.deepEqual(h.errors, []);
+});
+
+test('prepared proposal review displays conditions and literal evidence without a fabricated confidence percentage', async () => {
+    const { h, read } = await proposalRead();
+    read.answer([{id:19,status:'PENDING',sourceCode:'UA-1',targetCode:'CR-1',relationType:'USES',confidence:0,
+        rationale:'A reusable catalogue hypothesis',preparedHypothesis:{
+            conditions:['Only for shared identities'],
+            evidence:[{code:'UA-1',field:'descriptionEn',quote:'Authentication <source> & identity'}]
+        }}]);
+    await settle();
+    const html = h.nodes.get('proposalsTableContainer').innerHTML;
+    assert.match(html,/preparedUnscored/);
+    assert.doesNotMatch(html,/>0%<|Confidence 0%/);
+    assert.match(html,/Only for shared identities/);
+    assert.match(html,/Authentication &lt;source&gt; &amp; identity/);
+    assert.doesNotMatch(html,/Authentication <source>/);
+    assert.match(html,/<details/);
+    assert.deepEqual(h.errors,[]);
 });
 
 test('proposal response body cannot update either presentation or start another request after pagehide', async () => {

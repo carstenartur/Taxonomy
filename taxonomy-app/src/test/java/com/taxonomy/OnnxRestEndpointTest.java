@@ -159,9 +159,9 @@ class OnnxRestEndpointTest {
         String mail = "Send and receive electronic mail.";
         String payroll = "Manage payroll and salary payments.";
         var before = await().pollInSameThread().atMost(SEMANTIC_READY_TIMEOUT).pollInterval(Duration.ofSeconds(2))
-                .until(() -> preview(workspace, commit, mail), result -> "CATALOGUE_ONNX".equals(result.method()));
+                .until(() -> preview(workspace, commit, mail), result -> "CATALOGUE_HYBRID".equals(result.method()));
         var after = preview(workspace, commit, payroll);
-        assertThat(after.method()).isEqualTo("CATALOGUE_ONNX");
+        assertThat(after.method()).isEqualTo("CATALOGUE_HYBRID");
         assertThat(before.catalogueRevision()).isEqualTo(catalogueRevision);
         assertThat(after.catalogueRevision()).isEqualTo(catalogueRevision);
         assertThat(after.semanticRevision()).isEqualTo(before.semanticRevision());

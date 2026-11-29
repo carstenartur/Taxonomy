@@ -138,6 +138,7 @@ class AnalysisApiControllerTest {
         var command = org.mockito.ArgumentCaptor.forClass(com.taxonomy.analysis.usecase.AnalyzeRequirementCommand.class);
         verify(analyzeRequirementUseCase).analyze(command.capture());
         assertThat(command.getValue().modelBinding()).isEqualTo(model);
+        assertThat(command.getValue().candidateCohort()).isNull();
 
         controller.analyzeStream("Public library", null, null, com.taxonomy.dto.AnalysisMode.FULL,
                 "en", model.commit(), 6L);
@@ -145,6 +146,33 @@ class AnalysisApiControllerTest {
         verify(streamRequirementAnalysisUseCase).stream(stream.capture(), any());
         assertThat(stream.getValue().modelBinding()).isEqualTo(model);
         assertThat(stream.getValue().workspace()).isEqualTo(workspace);
+    }
+
+    @Test
+    void explicitCandidateReviewUsesOnlyTheServerAdmittedCohort() throws Exception {
+        var models = org.mockito.Mockito.mock(com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort.class);
+        var candidates = org.mockito.Mockito.mock(com.taxonomy.analysis.usecase.CandidateAnalysisAdmission.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(controller, "admissionModels", models);
+        org.springframework.test.util.ReflectionTestUtils.setField(controller, "candidateAdmission", candidates);
+        var workspace = new WorkspaceContext("alice", "alice-ws", "draft");
+        var scope = com.taxonomy.dto.AnalysisScope.full();
+        var model = new com.taxonomy.dto.AnalysisModelBinding(
+                com.taxonomy.dto.AnalysisModelBinding.State.BRIEF_UNASSIGNED, workspace.repositoryId(), "alice-ws",
+                "draft", "a".repeat(40), 6L, "GIT_CHECKPOINT", "b".repeat(64), "current", "standard",
+                java.util.Set.of("CP"), scope, null, Map.of(), List.of(), java.util.Set.of(), null);
+        var serverCohort = new com.taxonomy.dto.CandidateCohort("current", "CATALOGUE_LEXICAL", List.of("CP-reviewed"));
+        when(models.capture(workspace, null, null, scope)).thenReturn(model);
+        when(candidates.capture("Requirement", model, workspace, scope)).thenReturn(serverCohort);
+        when(analyzeRequirementUseCase.analyze(any())).thenReturn(new AnalyzeRequirementResult(new AnalysisResult()));
+
+        mockMvc.perform(post("/api/analyze").contentType(MediaType.APPLICATION_JSON).content("""
+                {"businessText":"Requirement","candidateReview":true,"expectedCatalogueRevision":"current",
+                 "candidateCohort":{"catalogueRevision":"current","method":"CATALOGUE_LEXICAL","codes":["foreign"]}}
+                """)).andExpect(status().isOk());
+
+        var command = ArgumentCaptor.forClass(com.taxonomy.analysis.usecase.AnalyzeRequirementCommand.class);
+        verify(analyzeRequirementUseCase).analyze(command.capture());
+        assertThat(command.getValue().candidateCohort()).isEqualTo(serverCohort);
     }
 
     @ParameterizedTest

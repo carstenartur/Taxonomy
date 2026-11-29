@@ -17,6 +17,8 @@ com.taxonomy.catalog.model.TaxonomyRelation
 com.taxonomy.catalog.provenance.CatalogueSourceBlob
 com.taxonomy.catalog.provenance.CatalogueSourceRevision
 com.taxonomy.catalog.provenance.CatalogueSourceState
+com.taxonomy.catalog.relations.CataloguePairRecord
+com.taxonomy.catalog.relations.CataloguePreparationRecord
 com.taxonomy.editor.persistence.EditorCheckpoint
 com.taxonomy.editor.persistence.EditorOperation
 com.taxonomy.editor.persistence.EditorWorkspace

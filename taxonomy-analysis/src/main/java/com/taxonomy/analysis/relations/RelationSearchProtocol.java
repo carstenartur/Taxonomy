@@ -10,6 +10,7 @@ import java.util.*;
 import java.util.function.Function;
 import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
 import com.taxonomy.dto.LlmCallDetail;
+import com.taxonomy.dto.PreparedRelationGraph;
 import com.taxonomy.dto.RelationSearchProgress.Step;
 import static com.taxonomy.dto.RelationSearchModel.*;
 
@@ -75,6 +76,7 @@ public final class RelationSearchProtocol {
     private final java.util.function.BiConsumer<Step, List<String>> admission;
     private final int maxPromptCharacters;
     private final Templates templates;
+    private final PreparedRelationGraph.Focus preparedFocus;
 
     public RelationSearchProtocol(Function<String, String> complete) {
         this((step, nodes, prompt) -> complete.apply(prompt), "unspecified");
@@ -93,6 +95,13 @@ public final class RelationSearchProtocol {
     RelationSearchProtocol(Completion complete, String provider,
                            java.util.function.BiConsumer<Step, List<String>> admission, int maxPromptCharacters,
                            Templates templates) {
+        this(complete, provider, admission, maxPromptCharacters, templates, null);
+    }
+
+    RelationSearchProtocol(Completion complete, String provider,
+                           java.util.function.BiConsumer<Step, List<String>> admission, int maxPromptCharacters,
+                           Templates templates, PreparedRelationGraph.Focus preparedFocus) {
+        this.preparedFocus = preparedFocus;
         this.complete = Objects.requireNonNull(complete);
         this.provider = Objects.requireNonNull(provider);
         this.admission = Objects.requireNonNull(admission);
@@ -163,7 +172,7 @@ public final class RelationSearchProtocol {
                 ? Map.of("type", "string", "enum", source ? List.of(original) : List.of("", original))
                 : stringSchema(original.length());
         String phase = source ? "sources" : verify ? "verify" : "navigate";
-        var decisions = source ? sourceSelectionSchema(ids, quote) : targetDecisionSchema(ids, quote, verify);
+        var decisions = source ? sourceSelectionSchema(ids, quote) : targetDecisionSchema(input, ids, quote, verify);
         Map<String, Object> schema = objectSchema(Map.of(source ? "selections" : "decisions", Map.of(
                 "type", "array", "minItems", ids.size(), "maxItems", ids.size(), "items", decisions)));
         return new com.taxonomy.analysis.service.LlmCompletionOptions("relation_" + phase, schema, maxOutputTokens);
@@ -182,18 +191,62 @@ public final class RelationSearchProtocol {
         return Map.of("anyOf", List.of(objectSchema(explicit), objectSchema(reject), objectSchema(unresolved)));
     }
 
-    private static Map<String, Object> targetDecisionSchema(List<String> ids, Map<String, Object> quote, boolean verify) {
+    private static Map<String, Object> targetDecisionSchema(JsonNode input, List<String> ids, Map<String, Object> quote, boolean verify) {
+        var outcomes = verify ? List.of("VERIFIED", "REJECT", "UNRESOLVED") : List.of("DESCEND", "MATCH", "REJECT", "UNRESOLVED");
+        // The prompt contains precisely the hypotheses for this offered batch, including on retry and frozen worker replay.
+        Map<String, List<JsonNode>> conditioned = new LinkedHashMap<>();
+        String counterpart = "INCOMING".equals(input.path("direction").asString()) ? "sourceCode" : "targetCode";
+        for (var hint : input.path("preparedCatalogueHypotheses")) {
+            String target = hint.path(counterpart).asString();
+            if (ids.contains(target) && !hint.path("conditions").isEmpty())
+                conditioned.computeIfAbsent(target, unused -> new ArrayList<>()).add(hint);
+        }
+        if (conditioned.isEmpty()) return objectSchema(targetFields(ids, quote, verify, outcomes));
+
+        var variants = new ArrayList<Map<String, Object>>();
+        var ordinary = ids.stream().filter(id -> !conditioned.containsKey(id)).toList();
+        if (!ordinary.isEmpty()) variants.add(objectSchema(targetFields(ordinary, quote, verify, outcomes)));
+        // Providers can reject or leave a conditioned candidate open without making a positive applicability claim.
+        var nonpositive = verify ? List.of("REJECT", "UNRESOLVED") : List.of("REJECT", "UNRESOLVED", "DESCEND");
+        variants.add(objectSchema(targetFields(List.copyOf(conditioned.keySet()), quote, verify, nonpositive)));
+        for (var entry : conditioned.entrySet()) {
+            var fields = targetFields(List.of(entry.getKey()), quote, verify, outcomes);
+            fields.put("applicability", applicabilitySchema(entry.getValue(), input.path("original").asString().length()));
+            variants.add(objectSchema(fields));
+        }
+        return Map.of("anyOf", variants);
+    }
+
+    private static Map<String, Object> applicabilitySchema(List<JsonNode> hints, int originalLength) {
+        var variants = new ArrayList<Map<String, Object>>();
+        int count = 0;
+        for (var hint : hints) {
+            int conditions = hint.path("conditions").size();
+            count += conditions;
+            var properties = new LinkedHashMap<String, Object>();
+            properties.put("hypothesisId", Map.of("type", "string", "enum", List.of(hint.path("hypothesisId").asString())));
+            properties.put("conditionIndex", Map.of("type", "integer", "minimum", 0, "maximum", conditions - 1));
+            properties.put("disposition", Map.of("type", "string", "enum", List.of("SATISFIED", "OPEN", "CONTRADICTED")));
+            // An applicability quote can be an exact excerpt even when the original requirement is short.
+            properties.put("requirementQuote", stringSchema(originalLength));
+            properties.put("rationale", stringSchema(800));
+            variants.add(objectSchema(properties));
+        }
+        var items = variants.size() == 1 ? variants.getFirst() : Map.of("anyOf", variants);
+        return Map.of("type", "array", "minItems", count, "maxItems", count, "items", items);
+    }
+
+    private static Map<String, Object> targetFields(List<String> ids, Map<String, Object> quote, boolean verify, List<String> outcomes) {
         Map<String, Object> properties = new LinkedHashMap<>();
         properties.put("targetId", Map.of("type", "string", "enum", ids));
-        properties.put("outcome", Map.of("type", "string", "enum", verify ? List.of("VERIFIED", "REJECT", "UNRESOLVED")
-                : List.of("DESCEND", "MATCH", "REJECT", "UNRESOLVED")));
+        properties.put("outcome", Map.of("type", "string", "enum", outcomes));
         if (!verify) {
             properties.put("contribution", stringSchema(800)); properties.put("requirementQuote", quote);
             properties.put("necessity", Map.of("anyOf", List.of(Map.of("type", "string", "enum", List.of("REQUIRED", "OPTIONAL", "ALTERNATIVE")), Map.of("type", "null"))));
             properties.put("condition", stringSchema(400)); properties.put("alternativeGroup", stringSchema(200));
         }
         properties.put("rationale", stringSchema(800)); properties.put("question", stringSchema(800));
-        return objectSchema(properties);
+        return properties;
     }
 
     private static Map<String, Object> sourceFields(List<String> ids, String outcome) {
@@ -256,7 +309,7 @@ public final class RelationSearchProtocol {
     public List<Decision> evaluate(Query query) {
         List<String> candidateIds = ChildAssessmentContract.validateCandidates(
                 query.candidates().stream().map(Node::id).toList());
-        String prompt = decisionPrompt(query, Map.of(), templates);
+        String prompt = decisionPrompt(query, Map.of(), templates, preparedFocus);
         return exchange(query.phase() == Phase.VERIFY ? Step.VERIFY : Step.NAVIGATE,
                 candidateIds, prompt, raw -> parseDecisions(query, candidateIds, raw),
                 answers -> answers.stream().filter(d -> d.outcome() == Outcome.UNRESOLVED)
@@ -264,17 +317,59 @@ public final class RelationSearchProtocol {
     }
 
     static String decisionPrompt(Query query, Map<String, String> errors) {
-        return decisionPrompt(query, errors, Templates.DEFAULT);
+        return decisionPrompt(query, errors, Templates.DEFAULT, null);
     }
 
-    private static String decisionPrompt(Query query, Map<String, String> errors, Templates templates) {
+    private record CatalogueHint(String hypothesisId, String sourceCode, String targetCode, String type,
+                                 List<PreparedRelationGraph.Evidence> catalogueEvidence, List<String> conditions,
+                                 String rationale) { }
+
+    static List<PreparedRelationGraph.Hypothesis> scopedHints(PreparedRelationGraph.Focus focus, String source, String type,
+            Direction direction, Set<String> offered) {
+        if (focus == null) return List.of();
+        return focus.hypotheses().stream().filter(h -> type.equals(h.relationType()))
+                .filter(h -> direction == Direction.OUTGOING
+                        ? source.equals(h.sourceCode()) && offered.contains(h.targetCode())
+                        : source.equals(h.targetCode()) && offered.contains(h.sourceCode())).toList();
+    }
+
+    private record ProposedCondition(String hypothesisId, ConditionAssessment assessment) { }
+
+    private static String decisionPrompt(Query query, Map<String, String> errors, Templates templates,
+                                         PreparedRelationGraph.Focus focus) {
         String task = query.phase() == Phase.VERIFY ? instruction(templates.verify(), VERIFY_TASK)
                 : instruction(templates.navigate(), NAVIGATE_TASK);
         Map<String, Object> input = new TreeMap<>();
         input.put("original", query.original()); input.put("contribution", promptContribution(query.contribution()));
         input.put("type", query.type()); input.put("direction", query.direction()); input.put("phase", query.phase());
         input.put("candidates", query.candidates().stream().map(node -> promptNode(node, false)).toList());
-        input.put("proposal", query.proposal());
+        input.put("proposal", query.proposal() == null ? null : query.proposal().withPreparedEvidence(List.of()));
+        if (query.proposal() != null) {
+            var prior = query.proposal().preparedEvidence().stream().flatMap(origin -> origin.applicability().stream()
+                    .map(condition -> new ProposedCondition(origin.hypothesis().id(), condition))).toList();
+            if (!prior.isEmpty()) input.put("proposedCatalogueApplicability", prior);
+        }
+        if (focus != null) {
+            var offered = query.candidates().stream().map(Node::id).collect(java.util.stream.Collectors.toSet());
+            var source = query.contribution().source().id();
+            var hints = scopedHints(focus, source, query.type(), query.direction(), offered).stream()
+                    .map(h -> new CatalogueHint(h.id(), h.sourceCode(), h.targetCode(), h.relationType(), h.evidence(),
+                            h.conditions(), h.rationale())).toList();
+            if (!hints.isEmpty()) {
+                input.put("preparedCatalogueHypotheses", hints);
+                task += "Catalogue hypotheses describe generic catalogue relationships. Independently ground each decision "
+                        + "in an exact original requirement quote, respecting its conditions and necessity. ";
+                if (hints.stream().anyMatch(h -> !h.conditions().isEmpty()))
+                    task += "For each MATCH or VERIFIED target with catalogue conditions, include an applicability array. "
+                            + "For every condition of every offered hypothesis for that target, provide exactly "
+                            + "{hypothesisId,conditionIndex,disposition,requirementQuote,rationale}. Index is zero-based. "
+                            + "SATISFIED requires an exact nonempty original quote establishing that the condition applies. "
+                            + "It describes the requirement, not actual runtime fulfillment. Preserve conditional wording in the "
+                            + "requirement-specific claim. For OPEN or CONTRADICTED use UNRESOLVED with a concrete question, "
+                            + "or REJECT if the original rules out the relationship. During VERIFY independently assess the "
+                            + "same condition and requirement quote, including with a compact verification response. ";
+            }
+        }
         if (!errors.isEmpty()) input.put("validationErrors", errors);
         return PREAMBLE + com.taxonomy.analysis.service.AnalysisLanguageContext.promptContract()
                 + FUNCTIONAL_SCOPE + relationMeaning(query.type()) + "\n"
@@ -286,7 +381,7 @@ public final class RelationSearchProtocol {
     }
 
     int decisionRequestCharacters(Query query) {
-        return requestCharacters(decisionPrompt(query, Map.of(), templates));
+        return requestCharacters(decisionPrompt(query, Map.of(), templates, preparedFocus));
     }
 
     /** Domain conventions are explicit: similarly named UML verbs are not an authoritative substitute. */
@@ -325,30 +420,93 @@ public final class RelationSearchProtocol {
         JsonNode response = read(raw);
         fields(response, "decisions");
         List<Decision> decisions = decodeChildren(candidateIds, array(response, "decisions"), "targetId", (id, item) -> {
-            if (query.phase() == Phase.VERIFY && item.propertyNames().equals(Set.of("targetId", "outcome", "rationale", "question"))) {
-                Outcome outcome;
-                try { outcome = Outcome.valueOf(text(item, "outcome", false)); }
-                catch (IllegalArgumentException invalid) { throw new RelationSearchEngine.InvalidResponseException("Unknown verification outcome"); }
-                Decision claim = query.proposal();
-                return new Decision(id, outcome, outcome == Outcome.VERIFIED ? claim.contribution() : "",
-                        outcome == Outcome.VERIFIED ? claim.quote() : "", outcome == Outcome.VERIFIED ? claim.necessity() : null,
-                        outcome == Outcome.VERIFIED ? claim.condition() : "", outcome == Outcome.VERIFIED ? claim.alternativeGroup() : "",
-                        text(item, "rationale", false), text(item, "question", true));
+            JsonNode core = item;
+            if (item.has("applicability")) {
+                var copy = (tools.jackson.databind.node.ObjectNode) item.deepCopy();
+                copy.remove("applicability");
+                core = copy;
             }
-            String evidenceField = item.has("requirementQuote") ? "requirementQuote" : "quote";
-            fields(item, "targetId", "outcome", "contribution", evidenceField, "necessity", "condition",
-                    "alternativeGroup", "rationale", "question");
-            try {
-                JsonNode necessity = item.get("necessity");
-                return new Decision(id, Outcome.valueOf(text(item, "outcome", false)),
-                        text(item, "contribution", true), text(item, evidenceField, true), necessity.isNull() ? null
-                        : Necessity.valueOf(text(item, "necessity", false)), text(item, "condition", true),
-                        text(item, "alternativeGroup", true), text(item, "rationale", false), text(item, "question", true));
-            } catch (IllegalArgumentException invalidEnum) {
-                throw new RelationSearchEngine.InvalidResponseException("Unknown relation decision or necessity");
-            }
+            var decision = parseDecision(query, id, core);
+            return assessApplicability(query, decision, item.get("applicability"));
         });
         return RelationSearchEngine.validateResponse(query, decisions);
+    }
+
+    private static Decision parseDecision(Query query, String id, JsonNode item) {
+        if (query.phase() == Phase.VERIFY && item.propertyNames().equals(Set.of("targetId", "outcome", "rationale", "question"))) {
+            Outcome outcome;
+            try { outcome = Outcome.valueOf(text(item, "outcome", false)); }
+            catch (IllegalArgumentException invalid) { throw new RelationSearchEngine.InvalidResponseException("Unknown verification outcome"); }
+            Decision claim = query.proposal();
+            return new Decision(id, outcome, outcome == Outcome.VERIFIED ? claim.contribution() : "",
+                    outcome == Outcome.VERIFIED ? claim.quote() : "", outcome == Outcome.VERIFIED ? claim.necessity() : null,
+                    outcome == Outcome.VERIFIED ? claim.condition() : "", outcome == Outcome.VERIFIED ? claim.alternativeGroup() : "",
+                    text(item, "rationale", false), text(item, "question", true));
+        }
+        String evidenceField = item.has("requirementQuote") ? "requirementQuote" : "quote";
+        fields(item, "targetId", "outcome", "contribution", evidenceField, "necessity", "condition",
+                "alternativeGroup", "rationale", "question");
+        try {
+            JsonNode necessity = item.get("necessity");
+            return new Decision(id, Outcome.valueOf(text(item, "outcome", false)),
+                    text(item, "contribution", true), text(item, evidenceField, true), necessity.isNull() ? null
+                    : Necessity.valueOf(text(item, "necessity", false)), text(item, "condition", true),
+                    text(item, "alternativeGroup", true), text(item, "rationale", false), text(item, "question", true));
+        } catch (IllegalArgumentException invalidEnum) {
+            throw new RelationSearchEngine.InvalidResponseException("Unknown relation decision or necessity");
+        }
+    }
+
+    private record ConditionKey(String hypothesisId, int index) { }
+
+    private Decision assessApplicability(Query query, Decision decision, JsonNode input) {
+        boolean positive = decision.outcome() == Outcome.MATCH || decision.outcome() == Outcome.VERIFIED;
+        if (!positive && input == null) return decision;
+        var hints = scopedHints(preparedFocus, query.contribution().source().id(), query.type(), query.direction(),
+                Set.of(decision.targetId()));
+        Map<ConditionKey, ConditionAssessment> answers = new HashMap<>();
+        if (input != null) {
+            if (hints.stream().noneMatch(h -> !h.conditions().isEmpty())) invalid("No catalogue condition offered for this target");
+            if (!input.isArray()) invalid("Expected an applicability array");
+            for (var row : input) {
+                fields(row, "hypothesisId", "conditionIndex", "disposition", "requirementQuote", "rationale");
+                var index = row.get("conditionIndex");
+                if (!index.isIntegralNumber() || !index.canConvertToInt() || index.asInt() < 0) invalid("Invalid condition index");
+                String quote = text(row, "requirementQuote", true);
+                if (!quote.isEmpty() && (quote.isBlank() || !query.original().contains(quote)))
+                    invalid("Catalogue applicability quote must appear in the original requirement");
+                Applicability disposition;
+                try { disposition = Applicability.valueOf(text(row, "disposition", false)); }
+                catch (IllegalArgumentException malformed) {
+                    throw new RelationSearchEngine.InvalidResponseException("Unknown catalogue condition disposition");
+                }
+                if (disposition == Applicability.SATISFIED && quote.isBlank())
+                    invalid("Satisfied catalogue condition requires an exact original requirement quote");
+                var key = new ConditionKey(text(row, "hypothesisId", false), index.asInt());
+                if (answers.put(key, new ConditionAssessment(index.asInt(), disposition, quote, text(row, "rationale", false))) != null)
+                    invalid("Duplicate catalogue applicability assessment");
+            }
+        }
+        var origins = new ArrayList<PreparedEvidence>();
+        var unresolved = new ArrayList<String>();
+        for (var hint : hints) {
+            var conditions = new ArrayList<ConditionAssessment>();
+            for (int i = 0; i < hint.conditions().size(); i++) {
+                var condition = hint.conditions().get(i);
+                var answer = answers.remove(new ConditionKey(hint.id(), i));
+                if (answer == null) invalid("Unassessed catalogue condition: " + condition);
+                conditions.add(answer);
+                if (answer.disposition() != Applicability.SATISFIED)
+                    unresolved.add(condition + " (" + answer.disposition() + "): " + answer.rationale());
+            }
+            origins.add(new PreparedEvidence(hint, conditions));
+        }
+        if (!answers.isEmpty()) invalid("Applicability assessment identifies a condition outside this target");
+        if (!unresolved.isEmpty() && (positive || decision.outcome() == Outcome.UNRESOLVED)) {
+            return new Decision(decision.targetId(), Outcome.UNRESOLVED, "", "", null, "", "",
+                    decision.rationale(), "Clarify catalogue applicability: " + String.join("; ", unresolved), origins);
+        }
+        return decision.withPreparedEvidence(origins);
     }
 
     record SourceBatch(List<SourceAssessment> accepted, Map<String, String> failures) { }
@@ -372,8 +530,8 @@ public final class RelationSearchProtocol {
     List<Decision> evaluateRecovering(Query query) {
         Step step = query.phase() == Phase.VERIFY ? Step.VERIFY : Step.NAVIGATE;
         var result = recover(step, query.candidates(), "decisions", "targetId",
-                offered -> decisionPrompt(withCandidates(query, offered), Map.of(), templates),
-                (node, error) -> decisionPrompt(withCandidates(query, List.of(node)), Map.of(node.id(), error), templates),
+                offered -> decisionPrompt(withCandidates(query, offered), Map.of(), templates, preparedFocus),
+                (node, error) -> decisionPrompt(withCandidates(query, List.of(node)), Map.of(node.id(), error), templates, preparedFocus),
                 (offered, raw) -> parseDecisions(withCandidates(query, offered), offered.stream().map(Node::id).toList(), raw),
                 decision -> decision.outcome() == Outcome.UNRESOLVED ? decision.question() : "", decision -> { });
         List<Decision> decisions = new ArrayList<>();
