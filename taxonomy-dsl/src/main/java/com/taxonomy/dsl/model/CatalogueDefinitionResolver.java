@@ -3,6 +3,7 @@ package com.taxonomy.dsl.model;
 import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Function;
 
 /** Resolve the immutable workbook definition that a canonical model pins. */
 @FunctionalInterface
@@ -53,6 +54,11 @@ public interface CatalogueDefinitionResolver {
     default AssignmentTarget assignmentTarget(CanonicalArchitectureModel model, String code) {
         var definition = forModel(model);
         return new AssignmentTarget(definition.rootCodes().contains(definition.rootFromId(code)), null);
+    }
+
+    /** Check a batch against one selected catalogue generation. */
+    default Function<String, AssignmentTarget> assignmentTargets(CanonicalArchitectureModel model) {
+        return code -> assignmentTarget(model, code);
     }
 
     /** Reads the applied workbook for an exact historical generation. */

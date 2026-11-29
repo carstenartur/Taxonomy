@@ -1,0 +1,46 @@
+<details xmlns:th="http://www.thymeleaf.org" th:fragment="workbook" id="catalogueWorkbook" class="border rounded p-2 mb-3" hidden>
+    <summary class="fw-semibold" th:text="#{responsibility.xlsx.title}">Excel import and export</summary>
+    <a id="catalogueWorkbookDownload" class="btn btn-outline-secondary btn-sm mt-2" download
+       th:text="#{responsibility.xlsx.export}">Export assignments (.xlsx)</a>
+    <div id="catalogueWorkbookImport" class="mt-3" hidden>
+        <label for="catalogueWorkbookFile" class="form-label" th:text="#{responsibility.xlsx.file}">Import an Excel file (.xlsx)</label>
+        <input id="catalogueWorkbookFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+               class="form-control form-control-sm" aria-describedby="catalogueWorkbookHelp"/>
+        <p id="catalogueWorkbookHelp" class="form-text" th:text="#{responsibility.xlsx.help}">Choose the two columns from the first worksheet. The ID can include a description, for example BP-1000 Business Processes. Enter a unit name or a path such as Operations / IT. Empty unit cells leave existing assignments in place.</p>
+        <div id="catalogueWorkbookMapping" hidden>
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered small caption-top">
+                    <caption id="catalogueWorkbookSheet"></caption>
+                    <thead id="catalogueWorkbookColumns"></thead>
+                    <tbody id="catalogueWorkbookRows"></tbody>
+                </table>
+            </div>
+            <div class="row g-2 mb-2">
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="catalogueWorkbookId" th:text="#{responsibility.xlsx.id}">Taxonomy ID column</label>
+                    <select id="catalogueWorkbookId" class="form-select form-select-sm"></select>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="catalogueWorkbookUnit" th:text="#{responsibility.xlsx.unit}">Organizational unit column</label>
+                    <select id="catalogueWorkbookUnit" class="form-select form-select-sm"></select>
+                </div>
+            </div>
+            <div class="form-check mb-2">
+                <input type="checkbox" id="catalogueWorkbookHeader" class="form-check-input" checked/>
+                <label class="form-check-label" for="catalogueWorkbookHeader" th:text="#{responsibility.xlsx.header}">First data row contains column headings</label>
+            </div>
+            <button id="catalogueWorkbookReview" type="button" class="btn btn-outline-primary btn-sm"
+                    th:text="#{responsibility.xlsx.preview}">Preview assignments</button>
+        </div>
+        <p id="catalogueWorkbookStatus" class="small my-2" role="status"></p>
+        <div id="catalogueWorkbookResult" hidden>
+            <ul id="catalogueWorkbookUnits" class="small"></ul>
+            <p id="catalogueWorkbookChangeSample" class="small mb-1"></p>
+            <ul id="catalogueWorkbookChanges" class="small"></ul>
+            <p id="catalogueWorkbookFix" class="small mb-1" th:text="#{responsibility.xlsx.fix}" hidden>Correct the listed rows in Excel and select the file again.</p>
+            <ul id="catalogueWorkbookIssues" class="small text-danger"></ul>
+            <button id="catalogueWorkbookApply" type="button" class="btn btn-primary btn-sm"
+                    th:text="#{responsibility.xlsx.apply}" disabled>Apply import</button>
+        </div>
+    </div>
+</details>

@@ -169,6 +169,8 @@ public final class PlanningInformation {
     }
     /** Undo may touch requirement planning fields, never restore unrelated requirement text. */
     public static boolean planningOnlyChange(String before, String after, String id) {
+        if (!id.startsWith("requirement:") && !id.startsWith("requirementSourceLink:") && !id.startsWith("source:")
+                && !id.startsWith("sourceVersion:") && !id.startsWith("sourceFragment:")) return false;
         BlockAst a = ArchitectureSemanticPatch.index(before).get(id), b = ArchitectureSemanticPatch.index(after).get(id);
         if (id.startsWith("requirement:") && a != null && b != null) {
             Map<String, String> pa = properties(a), pb = properties(b);

@@ -32,12 +32,14 @@ public final class ArchitectureSemanticPatch {
         Map<String, BlockAst> newBlocks = index(after);
         var ids = new LinkedHashSet<>(oldBlocks.keySet());
         ids.addAll(newBlocks.keySet());
+        var oldRanges = new SourceRanges(before);
+        var newRanges = new SourceRanges(after);
         List<BlockChange> changes = new ArrayList<>();
         for (String id : ids) {
             BlockAst oldBlock = oldBlocks.get(id);
             BlockAst newBlock = newBlocks.get(id);
             if (!Objects.equals(canonical(oldBlock), canonical(newBlock))) {
-                changes.add(new BlockChange(id, raw(before, oldBlock), raw(after, newBlock)));
+                changes.add(new BlockChange(id, oldRanges.text(oldBlock), newRanges.text(newBlock)));
             }
         }
         return List.copyOf(changes);
@@ -75,14 +77,21 @@ public final class ArchitectureSemanticPatch {
 
     public static String inverse(String current, String original, List<BlockChange> changes) {
         Map<String, BlockAst> currentBlocks = index(current);
+        var ranges = new SourceRanges(current);
         for (BlockChange change : changes) {
-            String actual = raw(current, currentBlocks.get(change.id()));
+            String actual = ranges.text(currentBlocks.get(change.id()));
             String expected = change.after();
             if (!Objects.equals(actual, expected)) {
                 throw new ArchitectureDslCommands.CommandProblem("UNDO_CONFLICT", change.id(),
                         "The affected object changed after the target command", List.of(change.id()));
             }
         }
+        // Updates and additions need no insertion boundary. Undo the whole batch in source order.
+        Map<String, String> originals = new LinkedHashMap<>();
+        for (BlockChange change : changes) originals.put(change.id(), change.before());
+        String candidate = ranges.rewrite(currentBlocks, originals);
+        if (changes.stream().allMatch(change -> change.after() != null) || candidate.equals(original)) return candidate;
+        // A deleted block must return beside its original neighbors even after intervening edits.
         String result = current;
         for (BlockChange change : changes) {
             BlockAst existing = index(result).get(change.id());
@@ -146,15 +155,31 @@ public final class ArchitectureSemanticPatch {
     public static String replace(String source, BlockAst existing, BlockAst replacement) {
         String next = canonical(replacement);
         if (Objects.equals(canonical(existing), next)) return source;
-        if (existing != null && replacement != null) {
-            // The formatter does not model comments. Retain them explicitly inside the edited block.
-            StringBuilder comments = new StringBuilder();
-            raw(source, existing).lines().map(ArchitectureSemanticPatch::comment).filter(Objects::nonNull)
-                    .forEach(comment -> comments.append(comment).append('\n'));
-            int opening = next.indexOf('\n') + 1;
-            next = next.substring(0, opening) + comments + next.substring(opening);
-        }
+        if (existing != null && replacement != null) next = retainComments(raw(source, existing), next);
         return replaceRaw(source, existing, next);
+    }
+
+    /** Apply changes in one source pass, including comments and untouched formatting between edited blocks. */
+    static String replaceAll(String source, Map<String, BlockAst> blocks, Map<String, BlockAst> edits) {
+        var ranges = new SourceRanges(source);
+        Map<String, String> replacements = new LinkedHashMap<>();
+        for (var edit : edits.entrySet()) {
+            var existing = blocks.get(edit.getKey());
+            var next = canonical(edit.getValue());
+            if (Objects.equals(next, canonical(existing))) continue;
+            if (next != null && existing != null) next = retainComments(ranges.text(existing), next);
+            replacements.put(edit.getKey(), next);
+        }
+        return ranges.rewrite(blocks, replacements);
+    }
+
+    private static String retainComments(String original, String next) {
+        // The formatter does not model comments. Retain them explicitly inside the edited block.
+        StringBuilder comments = new StringBuilder();
+        original.lines().map(ArchitectureSemanticPatch::comment).filter(Objects::nonNull)
+                .forEach(comment -> comments.append(comment).append('\n'));
+        int opening = next.indexOf('\n') + 1;
+        return next.substring(0, opening) + comments + next.substring(opening);
     }
 
     private static String replaceRaw(String source, BlockAst existing, String replacement) {
@@ -178,6 +203,50 @@ public final class ArchitectureSemanticPatch {
         for (int line = 1; line < block.getSourceLocation().line(); line++) {
             start = lineEnd(source, start);
         }
+        return new int[]{start, blockEnd(source, block, start)};
+    }
+
+    /** Indexed line starts avoid rescanning the document for every changed row of a large import. */
+    private static final class SourceRanges {
+        private final String source;
+        private final List<Integer> starts = new ArrayList<>();
+
+        SourceRanges(String source) {
+            this.source = source;
+            for (int start = 0; start < source.length(); start = lineEnd(source, start)) starts.add(start);
+        }
+
+        int start(BlockAst block) { return starts.get(block.getSourceLocation().line() - 1); }
+
+        String rewrite(Map<String, BlockAst> blocks, Map<String, String> replacements) {
+            if (replacements.isEmpty()) return source;
+            var output = new StringBuilder(source.length());
+            int cursor = 0;
+            for (var entry : blocks.entrySet()) {
+                if (!replacements.containsKey(entry.getKey())) continue;
+                int start = start(entry.getValue());
+                output.append(source, cursor, start);
+                var replacement = replacements.get(entry.getKey());
+                if (replacement != null) output.append(replacement);
+                cursor = blockEnd(source, entry.getValue(), start);
+            }
+            output.append(source, cursor, source.length());
+            for (var entry : replacements.entrySet()) {
+                if (blocks.containsKey(entry.getKey()) || entry.getValue() == null) continue;
+                if (!output.isEmpty() && output.charAt(output.length() - 1) != '\n') output.append('\n');
+                output.append(entry.getValue());
+            }
+            return output.toString();
+        }
+
+        String text(BlockAst block) {
+            if (block == null) return null;
+            int start = start(block);
+            return source.substring(start, blockEnd(source, block, start));
+        }
+    }
+
+    private static int blockEnd(String source, BlockAst block, int start) {
         int depth = 0;
         for (int cursor = start; cursor < source.length();) {
             int end = lineEnd(source, cursor);
@@ -185,7 +254,7 @@ public final class ArchitectureSemanticPatch {
             depth += delimiter;
             if (depth > 1) throw new ArchitectureDslCommands.CommandProblem("INVALID_DOCUMENT", key(block),
                     "Nested blocks are not supported on an edited object", List.of(key(block)));
-            if (depth == 0 && delimiter < 0) return new int[]{start, end};
+            if (depth == 0 && delimiter < 0) return end;
             cursor = end;
         }
         throw new ArchitectureDslCommands.CommandProblem("INVALID_DOCUMENT", key(block),
