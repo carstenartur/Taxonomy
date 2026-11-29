@@ -8,17 +8,9 @@ import com.taxonomy.catalog.service.LocalEmbeddingService;
 import com.taxonomy.extension.api.llm.ProviderId;
 import org.springframework.stereotype.Service;
 
-import java.util.regex.Pattern;
-
 /** Composes the status of local embeddings and the configured analysis target for the About dialog. */
 @Service
 public class AiInformationService {
-
-    // Public model identifiers can contain an owner namespace and a tag.
-    // Require ordinary name segments so URLs, absolute paths and traversal are omitted.
-    private static final String MODEL_SEGMENT = "[A-Za-z0-9][A-Za-z0-9._-]*";
-    private static final Pattern MODEL_ID = Pattern.compile(
-            "(?:" + MODEL_SEGMENT + "/)?" + MODEL_SEGMENT + "(?::" + MODEL_SEGMENT + ")?");
 
     private final LocalEmbeddingService embeddings;
     private final AiTargetCatalogService analysisTargets;
@@ -37,7 +29,7 @@ public class AiInformationService {
         try {
             var target = analysisTargets.activeTarget();
             var mode = executionMode(target.provider(), target.mode());
-            String model = safeModelId(target.model());
+            String model = target.publicModelId();
             if (mode == ExecutionMode.EMBEDDED_ONNX) {
                 var loaded = embedding.loadedArtifact();
                 model = loaded != null && loaded.upstream() != null ? loaded.upstream().modelId() : null;
@@ -60,10 +52,6 @@ public class AiInformationService {
                         ? ExecutionMode.PROVIDER_HTTP : ExecutionMode.PLUGIN;
             }
         };
-    }
-
-    private static String safeModelId(String value) {
-        return value != null && value.length() <= 128 && MODEL_ID.matcher(value).matches() ? value : null;
     }
 
     public record Snapshot(EmbeddingRuntimeInformation embedding, AnalysisInformation analysis) { }

@@ -1,5 +1,6 @@
 package com.taxonomy.portfolio.service;
 
+import com.taxonomy.analysis.service.AiTargetCatalogService;
 import com.taxonomy.analysis.service.LlmService;
 import com.taxonomy.analysis.usecase.AnalyzeRequirementCommand;
 import com.taxonomy.analysis.usecase.AnalyzeRequirementUseCase;
@@ -55,6 +56,7 @@ public class ProjectRequirementAnalysisService {
     private final AnalysisCopilotService copilotService;
     private final PortfolioFingerprintService fingerprintService;
     private final LlmService llmService;
+    private final AiTargetCatalogService aiTargets;
     private final AsyncTaskExecutor analysisExecutor;
     private final int maximumArchitectureNodes;
     private final int maximumBatchRequirements;
@@ -87,7 +89,7 @@ public class ProjectRequirementAnalysisService {
             @Value("${taxonomy.portfolio.analysis-claim-timeout-seconds:900}")
             long claimTimeoutSeconds) {
         this(projectService, persistenceService, claimPersistenceService, workQueue, recoveryService,
-                analyzeRequirementUseCase, new AnalysisCopilotService(), fingerprintService, llmService,
+                analyzeRequirementUseCase, new AnalysisCopilotService(), fingerprintService, llmService, null,
                 analysisExecutor, maximumArchitectureNodes, maximumBatchRequirements, claimTimeoutSeconds);
     }
 
@@ -102,6 +104,7 @@ public class ProjectRequirementAnalysisService {
             AnalysisCopilotService copilotService,
             PortfolioFingerprintService fingerprintService,
             LlmService llmService,
+            AiTargetCatalogService aiTargets,
             @Qualifier("portfolioAnalysisExecutor")
             AsyncTaskExecutor analysisExecutor,
             @Value("${taxonomy.limits.max-architecture-nodes:100}")
@@ -119,6 +122,7 @@ public class ProjectRequirementAnalysisService {
         this.copilotService = Objects.requireNonNull(copilotService);
         this.fingerprintService = fingerprintService;
         this.llmService = llmService;
+        this.aiTargets = aiTargets;
         this.analysisExecutor = analysisExecutor;
         this.maximumArchitectureNodes = Math.max(1, maximumArchitectureNodes);
         this.maximumBatchRequirements = Math.max(1, maximumBatchRequirements);
@@ -394,8 +398,6 @@ public class ProjectRequirementAnalysisService {
         String promptFingerprint = fingerprintService.promptFingerprint();
         if (job.analysisLanguage() != null) promptFingerprint = com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest(
                 promptFingerprint, com.taxonomy.analysis.service.AnalysisLanguageContext.POLICY, job.analysisLanguage().value());
-        String effectiveProvider = job.provider() != null
-                ? job.provider() : llmService.getActiveProviderName();
 
         List<PortfolioAnalysisWorkQueue.WorkItem> workItems = claimPendingItems(jobId, projectId, scopeKey);
         if (workItems.isEmpty()) {
@@ -434,14 +436,21 @@ public class ProjectRequirementAnalysisService {
                 // the actual classification/relation procedure owns these checkpoints.
                 try (var continuation = budgetContinuations == null ? null
                         : budgetContinuations.begin(workItem, job, username, context, admittedModel, owner)) {
-                    if (continuation == null) {
-                        analysis = analyzeRequirementUseCase.analyze(command).analysisResult();
-                    } else if (continuation.replay() != null) {
+                    if (continuation != null && continuation.replay() != null) {
                         analysis = continuation.replay();
                     } else {
-                        var result = analyzeRequirementUseCase.analyze(continuation.bind(command)).analysisResult();
-                        if (owner != null) budgetContinuations.checkOwner(owner, username, context);
-                        analysis = continuation.complete(result);
+                        // A replay must keep the target recorded by its original execution.
+                        var target = aiTargets == null ? null : aiTargets.activeTarget();
+                        analysis = analyzeRequirementUseCase.analyze(continuation == null
+                                ? command : continuation.bind(command)).analysisResult();
+                        if (analysis != null && target != null) {
+                            analysis.setAnalysisProviderId(target.provider());
+                            analysis.setAnalysisModelName(target.publicModelId());
+                        }
+                        if (continuation != null) {
+                            if (owner != null) budgetContinuations.checkOwner(owner, username, context);
+                            analysis = continuation.complete(analysis);
+                        }
                     }
                 }
                 if (analysis == null || analysis.getScores() == null
@@ -470,8 +479,8 @@ public class ProjectRequirementAnalysisService {
                         gaps,
                         patterns,
                         recommendation,
-                        effectiveProvider,
-                        null,
+                        analysis.getAnalysisProviderId() != null ? analysis.getAnalysisProviderId() : job.provider(),
+                        analysis.getAnalysisModelName(),
                         promptFingerprint,
                         admittedModel == null ? taxonomyFingerprint
                                 : com.taxonomy.dto.TaxonomyDataFingerprint.sha256(analysis.getTree()),

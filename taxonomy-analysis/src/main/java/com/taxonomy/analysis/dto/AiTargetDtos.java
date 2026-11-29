@@ -1,6 +1,7 @@
 package com.taxonomy.analysis.dto;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 /** Public, credential-free descriptions of AI targets that Taxonomy can address. */
 public final class AiTargetDtos {
@@ -46,6 +47,17 @@ public final class AiTargetDtos {
             PromptBudget promptBudget,
             String configurationFingerprint,
             String unavailableReason) {
+        // Public model identifiers can contain an owner namespace and a tag.
+        // Require ordinary name segments so URLs, absolute paths and traversal are omitted.
+        private static final String MODEL_SEGMENT = "[A-Za-z0-9][A-Za-z0-9._-]*";
+        private static final Pattern MODEL_ID = Pattern.compile(
+                "(?:" + MODEL_SEGMENT + "/)?" + MODEL_SEGMENT + "(?::" + MODEL_SEGMENT + ")?");
+
+        /** Public alias suitable for display and immutable handoff records. */
+        public String publicModelId() {
+            return model != null && model.length() <= 128 && !"unspecified".equals(model)
+                    && MODEL_ID.matcher(model).matches() ? model : null;
+        }
     }
 
     public record AiTargetCatalogView(

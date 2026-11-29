@@ -23,6 +23,7 @@ public record DiagramExportContext(List<String> header, List<String> warnings) {
                 + language.text(" · Requirement ", " · Anforderung ") + safe(source.requirementKey())
                 + " · Snapshot " + safe(source.snapshotId()));
         lines.add(language.text("Provider ", "Anbieter ") + safe(source.provider())
+                + (source.modelName() == null ? "" : language.text(" · Model ", " · Modell ") + source.modelName())
                 + " · Branch " + safe(source.branchName()) + " · Commit " + safe(source.commitSha()));
         if (source.analysisStatus() != null && !source.analysisStatus().isBlank())
             lines.add(language.text("Recorded analysis status: ", "Gespeicherter Analysestatus: ")
