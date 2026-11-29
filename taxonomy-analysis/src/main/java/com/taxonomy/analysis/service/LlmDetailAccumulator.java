@@ -68,7 +68,7 @@ final class LlmDetailAccumulator {
         return result;
     }
 
-    private static void append(StringBuilder target, String value) {
+    static void append(StringBuilder target, String value) {
         if (value.isEmpty()) return;
         if (value.length() <= TEXT_LIMIT - target.length()) {
             target.append(value);
