@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: qa-saxony-flood-portal-20261129
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   exercise:
     if: contains(github.event.head_commit.message, '[run-land-qa]')

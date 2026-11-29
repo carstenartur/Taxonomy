@@ -161,7 +161,10 @@ def run(page):
       const s=window.TaxonomyState||{}, selected=['currentArchView','lastAnalyzedText','currentScores','currentReasons',
       'lastAnalysisStatus','analysisOperationId','currentRelationSearchReport','lastAnalysisScope','lastAnalysisLanguage','lastAnalysisProvider',
       'currentNodeAssessments','currentScoreDetails','lastAnalysisDurationMillis','scoreSemanticsVersion'];
-      return Object.fromEntries(selected.map(k=>[k,s[k]??null]));
+      const payload=Object.fromEntries(selected.map(k=>[k,s[k]??null]));
+      const c=window.__TaxonomyAnalysisSessionContext;
+      if(c?.matchesAnalysisReference?.()) payload.analysisReference=c.runtime.analysisReference;
+      return payload;
     }""")
     save("analysis-state.json",captured)
     arch=visible(page,"#applicationArchitectureLink")

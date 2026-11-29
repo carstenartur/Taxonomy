@@ -17,14 +17,18 @@ connection = runtime / "connection.json"
 connection.write_text(json.dumps({"url": url, "username": "admin", "password": password}))
 connection.chmod(0o600)
 jar, = Path("taxonomy-app/target").glob("taxonomy-app-*.jar")
+feature_dir=jar.resolve().parent / "features"
+plugin_dir=jar.resolve().parent / "plugins"
+if len(list(feature_dir.glob("taxonomy-*.jar"))) < 6:
+    raise RuntimeError("Maven did not stage the six published startup features")
 env = dict(os.environ, PORT="31880", TAXONOMY_ADMIN_PASSWORD=password, LLM_PROVIDER="CUSTOM_OPENAI",
            CUSTOM_LLM_URL="http://127.0.0.1:18544/v1/chat/completions", CUSTOM_LLM_MODEL="qa-model",
            CUSTOM_LLM_CONTEXT_WINDOW_TOKENS="16384", CUSTOM_LLM_MAX_OUTPUT_TOKENS="4096",
            CUSTOM_LLM_API_KEY="ephemeral-qa", SPRING_PROFILES_ACTIVE="hsqldb-file")
 args = ["java", "-Xmx1500m", "-XX:ActiveProcessorCount=3",
-        "-Djavax.net.ssl.trustStore=" + str(runtime / "localhost.p12"),
+        "-Dloader.path=" + str(feature_dir), "-Djavax.net.ssl.trustStore=" + str(runtime / "localhost.p12"),
         "-Djavax.net.ssl.trustStorePassword=changeit", "-jar", str(jar.resolve()),
-        "--server.address=127.0.0.1", "--server.servlet.context-path=/taxonomy",
+        "--taxonomy.plugins.directory=" + str(plugin_dir), "--server.address=127.0.0.1", "--server.servlet.context-path=/taxonomy",
         "--taxonomy.mail.enabled=true", "--taxonomy.mail.public-base-url=" + url,
         "--taxonomy.mail.allowed-senders[0]=landesstelle@example.test",
         "--taxonomy.mail.imap.host=127.0.0.1", "--taxonomy.mail.imap.port=31993",
