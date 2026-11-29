@@ -242,7 +242,7 @@ final class MailAnalysisProcessor {
         options.put("elementReasons", reasons);
         options.put("locale", language.value());
         options.put("analysisSource", source);
-        if (view.getOriginalRequirementText() != null) options.put("originalRequirementText", view.getOriginalRequirementText());
+        options.put("originalRequirementText", requirementText);
 
         var files = new ArrayList<MailAnalysisAttachment>();
         ReportRenderContext report = null;
