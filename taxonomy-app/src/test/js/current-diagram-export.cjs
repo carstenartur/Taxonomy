@@ -64,7 +64,7 @@ test('portable JSON exports source-bound unresolved evidence without inventing a
     assert.deepEqual(JSON.parse(await f.downloads[0].text()).nodeAssessments, f.state.currentNodeAssessments);
 });
 
-test('portable JSON submits the recorded sibling review alongside its original evaluations', () => {
+test('portable JSON submits the recorded sibling review alongside its original evaluations', async () => {
     const f = fixture(null);
     const group = {parentCode: 'IP', nodeCodes: ['IP-1', 'IP-2']};
     const scores = {'IP-1': 25, 'IP-2': 25};
@@ -75,6 +75,9 @@ test('portable JSON submits the recorded sibling review alongside its original e
     const body = JSON.parse(f.requests[0].options.body);
     assert.deepEqual(body.nodeAssessments, f.state.currentNodeAssessments);
     assert.deepEqual(body.siblingAssessmentReviews, [group]);
+    f.resolve({ok: true, json: async () => body});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(JSON.parse(await f.downloads[0].text()).siblingAssessmentReviews, [group]);
 });
 
 for (const empty of [{}, {BP: []}]) test('portable JSON still rejects empty score and assessment evidence ' + JSON.stringify(empty), () => {
