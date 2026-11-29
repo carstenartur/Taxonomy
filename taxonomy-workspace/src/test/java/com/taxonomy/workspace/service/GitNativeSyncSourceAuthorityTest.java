@@ -972,6 +972,45 @@ class GitNativeSyncSourceAuthorityTest {
         }
     }
 
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+            "PROGRESS,1,COMPLETED,2",
+            "PROGRESS,2,RETRYABLE,2",
+            "SOURCE_REF,1,RETRYABLE,1"
+    })
+    void deadlockResumesOnlyTheProgressPhase(WorkspacePublicationOperation.Step interruptedStep,
+                                             int failures, String status, int expectedCalls) throws Exception {
+        var selected = RepositoryContext.workspace("repository", "copy", "draft", "alice");
+        var grant = new WorkspaceFetchAuthority.Grant(java.util.UUID.randomUUID().toString(), "LOCAL", "a".repeat(64));
+        var authority = mock(WorkspacePublicationAuthority.class);
+        when(authority.authorizePublication("alice")).thenReturn(grant);
+        try (var factory = publicationDatabase("jdbc:hsqldb:mem:deadlock-" + java.util.UUID.randomUUID(), "create")) {
+            var journal = publicationJournal(factory);
+            var recovery = new WorkspacePublicationRecovery(journal, authority);
+            var calls = new java.util.EnumMap<WorkspacePublicationOperation.Step, Integer>(WorkspacePublicationOperation.Step.class);
+            var receipt = recovery.submit(selected, false, "deadlock", null,
+                    () -> new WorkspacePublicationJournal.Source("main", null, null, null, null), (row, authorize) -> {
+                        authorize.run();
+                        int count = calls.merge(row.step, 1, Integer::sum);
+                        assertNull(row.preparedSource, "a rolled-back phase must not leak journal changes");
+                        if (row.step == interruptedStep && count <= failures) {
+                            row.preparedSource = "b".repeat(40);
+                            var deadlock = new java.sql.SQLException("transaction rolled back", "40001", 1205);
+                            throw new org.hibernate.exception.LockAcquisitionException("workspace publish", deadlock, null);
+                        }
+                    });
+            assertEquals(status, receipt.status());
+            assertNull(receipt.preparedCommit());
+            assertEquals(receipt, journal.get(selected, grant.principalId(), receipt.operationId()));
+            assertEquals(expectedCalls, calls.get(interruptedStep));
+            assertEquals(1, calls.get(WorkspacePublicationOperation.Step.SOURCE_REF));
+            if ("RETRYABLE".equals(status)) {
+                assertEquals("PUBLICATION_INTERRUPTED", receipt.decisionCode());
+                assertEquals(interruptedStep.name(), receipt.nextPhase());
+            }
+        }
+    }
+
     private static org.hibernate.SessionFactory publicationDatabase(String url,String schema) {
         return new org.hibernate.cfg.Configuration().addAnnotatedClass(WorkspacePublicationOperation.class)
                 .addAnnotatedClass(WorkspacePublicationDecision.class).setProperty("hibernate.connection.url",url)
