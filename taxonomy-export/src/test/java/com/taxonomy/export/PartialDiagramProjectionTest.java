@@ -3,6 +3,7 @@ package com.taxonomy.export;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.taxonomy.dto.RequirementArchitectureView;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -30,6 +31,21 @@ class PartialDiagramProjectionTest {
             assertThat(diagram.nodes()).isEmpty();
             assertThat(diagram.edges()).isEmpty();
         }
+    }
+
+    @Test
+    void showsAllUnassessedNodesAndTheBlockedSubsetInBothLanguages() throws Exception {
+        var view = mapper.readValue("""
+                {"analysisStatus":"PARTIAL","analysisCoverage":{"nodes":{
+                  "A":{"state":"UNKNOWN","descendants":"UNASSESSED","reason":"INTERRUPTED:Time limit"},
+                  "B":{"state":"UNKNOWN","descendants":"UNASSESSED","reason":"ANCESTOR_NOT_RELEVANT"}
+                },"assessedNodes":0,"unknownNodes":2,"failedOrBlockedNodes":1}}
+                """, RequirementArchitectureView.class);
+
+        assertThat(service.projectRaw(view, "Overview", false).title())
+                .contains("2 unassessed, including 1 open or blocked");
+        assertThat(service.projectRaw(view, "Übersicht", true).title())
+                .contains("2 ohne Bewertung, davon 1 offen oder blockiert");
     }
 
     @ParameterizedTest
