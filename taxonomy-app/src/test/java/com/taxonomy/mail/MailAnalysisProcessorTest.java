@@ -36,8 +36,6 @@ import com.taxonomy.dto.ArchitectureReport;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.export.ArchitecturePdfRenderer;
-import com.taxonomy.portfolio.service.PortfolioJsonCodec;
-import tools.jackson.databind.json.JsonMapper;
 import com.taxonomy.export.LayeredDiagramLayoutService;
 import com.taxonomy.export.service.ExportFacade;
 import com.taxonomy.export.service.ExportFormatExtensionRegistry;
@@ -88,7 +86,7 @@ class MailAnalysisProcessorTest {
             admission,
             settings, analysis, diagrams, new MailAnalysisRenderers(formats, reportFormats),
             mock(LayeredDiagramLayoutService.class), mock(ArchitecturePdfRenderer.class),
-            architectureReport, reports, new PortfolioJsonCodec(JsonMapper.builder().build()), "de", 10_000);
+            architectureReport, reports, "de", 10_000);
 
     @BeforeEach
     void setUp() {
