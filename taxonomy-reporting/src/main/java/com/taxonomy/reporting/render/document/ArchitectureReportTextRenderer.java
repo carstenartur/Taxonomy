@@ -57,6 +57,12 @@ public final class ArchitectureReportTextRenderer {
                 || "SKIPPED_SCOPE".equals(report.getCopilot().state()));
     }
 
+    static boolean showArchitectureCounts(RequirementArchitectureView view, boolean skipped) {
+        return view != null && (!skipped || view.getTotalElements() > 0 || view.getTotalRelationships() > 0
+                || view.getTotalAnchors() > 0 || !view.getAnchors().isEmpty() || !view.getIncludedElements().isEmpty()
+                || !view.getIncludedRelationships().isEmpty());
+    }
+
     static List<String> copilotNotes(ArchitectureReport report, DecisionReportLabels labels) {
         var notes = new LinkedHashSet<>(report.getCopilot().notes());
         if (copilotSkipped(report)) {
@@ -72,6 +78,10 @@ public final class ArchitectureReportTextRenderer {
             notes.add(labels.german()
                     ? "Für diesen Stand sind keine Knotenbewertungen gespeichert. Die fachliche Abdeckung der Anforderung bleibt offen."
                     : "No taxonomy node scores were recorded. Coverage of the requirement remains undetermined.");
+        }
+        if (copilotSkipped(report) && !showArchitectureCounts(report.getArchitectureView(), true)) {
+            notes.add(labels.german() ? "Für diesen Analysestand ist kein Architekturdiagramm gespeichert."
+                    : "No architecture diagram was recorded for this analysis.");
         }
         return notes.stream().map(note -> com.taxonomy.export.GeneratedDiagnosticText.display(note, labels.german())).toList();
     }
@@ -100,9 +110,9 @@ public final class ArchitectureReportTextRenderer {
         }
 
         // Architecture Summary
-        md.append("## 1. ").append(labels.architectureSummary()).append("\n\n");
         RequirementArchitectureView view = report.getArchitectureView();
-        if (view != null) {
+        if (showArchitectureCounts(view, skipped)) {
+            md.append("## 1. ").append(labels.architectureSummary()).append("\n\n");
             table(md, architectureCounts(view, labels), labels.metric(), labels.value());
 
             if (!view.getAnchors().isEmpty()) {

@@ -84,7 +84,7 @@ public final class ArchitectureReportDocxRenderer {
                 w.paragraph(labels.reportSourceUnspecified());
             }
             var view = report.getArchitectureView();
-            if (view != null) {
+            if (ArchitectureReportTextRenderer.showArchitectureCounts(view, skipped)) {
                 w.heading(labels.architectureSummary(), 1, null);
                 w.table(List.of(labels.metric(), labels.value()), ArchitectureReportTextRenderer.architectureCounts(view, labels));
                 if (!view.getAnchors().isEmpty()) {
