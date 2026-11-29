@@ -154,18 +154,20 @@ final class MailAnalysisProcessor {
             throw new Rejected("Die Analyse hat keine exportierbaren Bewertungen geliefert.");
         }
         var questions = AnalysisClarification.from(result).stream().map(AnalysisClarification::wording).distinct().toList();
+        var coverage = result.getAnalysisCoverage();
+        var assessmentProblem = coverage == null ? null : coverage.assessmentProblem(result.getRecovery(), AnalysisLanguage.GERMAN);
         var view = result.getArchitectureView();
         boolean missingArchitecture = architecture && (view == null || view.getIncludedElements() == null
                 || view.getIncludedElements().isEmpty());
         if (missingArchitecture || result.getScores() == null || result.getScores().isEmpty()) {
             String explanation = missingArchitecture ? "Die Analyse hat keine exportierbare Architektur geliefert."
                     : "Die Analyse hat keine exportierbaren Bewertungen geliefert.";
+            if (assessmentProblem != null) explanation = assessmentProblem + " " + explanation;
             if (questions.isEmpty()) throw new Rejected(explanation);
             var message = new StringBuilder("Die Analyse liefert einen Teilstand. ").append(explanation)
                     .append(" Diese Nachricht enthält keine Exportdateien.");
             return new MailAnalysisQueue.Outcome(withQuestions(message, questions), List.of(), true, true);
         }
-        var coverage = result.getAnalysisCoverage();
         var search = result.getRelationSearchReport();
         if (search == null && result.getArchitectureView() != null) search = result.getArchitectureView().getRelationSearchReport();
         boolean openRelations = architecture && search != null && !search.isSearchExhausted();
@@ -180,6 +182,7 @@ final class MailAnalysisProcessor {
         StringBuilder summary = new StringBuilder(partial ? "Die Analyse liefert einen Teilstand."
                 : "Die Analyse ist abgeschlossen.");
         summary.append(" Die angeforderten Exporte sind angehängt.");
+        if (assessmentProblem != null) summary.append("\n").append(assessmentProblem);
         if (coverage != null && coverage.hasOpenEvaluations()) {
             summary.append("\nOffene oder blockierte Katalogbewertungen: ").append(coverage.failedOrBlockedNodes()).append('.');
         }

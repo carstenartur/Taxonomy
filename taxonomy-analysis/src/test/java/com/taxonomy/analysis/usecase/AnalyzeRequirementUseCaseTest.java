@@ -5,6 +5,12 @@ import com.taxonomy.analysis.service.AnalysisRelationGenerator;
 import com.taxonomy.analysis.service.LlmProvider;
 import com.taxonomy.analysis.service.LlmService;
 import com.taxonomy.architecture.service.RequirementArchitectureViewService;
+import com.taxonomy.dto.AnalysisCoverage;
+import com.taxonomy.dto.AnalysisLanguage;
+import com.taxonomy.dto.AnalysisRecoveryView;
+import com.taxonomy.dto.RelationSearchModel;
+import com.taxonomy.dto.RelationSearchProgress;
+import com.taxonomy.dto.RelationSearchReport;
 import com.taxonomy.dto.AnalysisProvenance;
 import com.taxonomy.dto.AnalysisCopilotResult;
 import com.taxonomy.dto.AnalysisResult;
@@ -254,6 +260,71 @@ class AnalyzeRequirementUseCaseTest {
         assertThat(result.getRelationSearchReport()).isSameAs(report);
         verify(requirementRelationSearchService).search("requirement", Map.of("BP", 20d));
         verifyNoInteractions(analysisRelationGenerator, hypothesisService, architectureViewService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void primaryDiagnosticSeparatesFailedScoringFromAnUnstartedRelationSearch(boolean checkpointed) {
+        var scope = new AnalysisScope(java.util.Set.of("IP"), AnalysisMode.FULL);
+        var command = new AnalyzeRequirementCommand("Warnportal", false, 20, null, "alice",
+                new WorkspaceContext("alice", "work", "draft"), null, scope).withAnalysisLanguage(AnalysisLanguage.GERMAN);
+        var evidence = new AnalysisResult(Map.of("IP", 70), List.of());
+        evidence.setStatus("PARTIAL");
+        String failure = "Failed to parse LLM response: Requirement quote must occur verbatim in the original analysed text";
+        evidence.setAnalysisCoverage(new AnalysisCoverage(Map.of(
+                "IP-1000", unknown(checkpointed ? "FAILED:some-key" : "FAILED:" + failure),
+                "IP-1001", unknown("BLOCKED_BY:IP-1000")), 0, 2, 2));
+        if (checkpointed) {
+            evidence.setRecovery(new AnalysisRecoveryView("id", 1L, "PAUSED", 0, 1, null,
+                    List.of(new AnalysisRecoveryView.OpenQuestion("some-key", List.of("IP-1000"), failure, 1, false, false))));
+        }
+        var progress = new RelationSearchProgress(0, 0, 0, 0, 0, 0, 0, 64, 0,
+                RelationSearchProgress.Step.PAUSED, null, List.of());
+        var report = new RelationSearchReport(1, "hash", "policy", List.of(),
+                new RelationSearchModel.Result(List.of(), List.of(), List.of(), 0, 0, 1), 0, 64, 1,
+                List.of("ROOT_SOURCE_UNRESOLVED IP: identify a concrete contribution."), "", progress, List.of());
+        when(llmService.analyzeWithBudget("Warnportal", scope)).thenReturn(evidence);
+        when(requirementRelationSearchService.isEnabled()).thenReturn(true);
+        when(requirementRelationSearchService.search("Warnportal", evidence.getScores())).thenReturn(report);
+
+        var result = useCase.analyze(command).analysisResult();
+
+        assertThat(result.getStatus()).isEqualTo("PARTIAL");
+        assertThat(result.getErrorMessage()).contains("IP-1000", "Belegzitat", "unbewertet")
+                .doesNotContain("RELATION_SEARCH_PARTIAL", "some-key", "0/64");
+        assertThat(result.getWarnings()).anySatisfy(warning -> assertThat(warning)
+                .startsWith("RELATION_SEARCH_PARTIAL:").contains("konkreter Beitrag").doesNotContain("0/64"));
+        assertThat(result.getRelationSearchReport()).isSameAs(report);
+    }
+
+    private static AnalysisCoverage.NodeAssessment unknown(String reason) {
+        return new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN, null, null,
+                AnalysisCoverage.Descendants.UNASSESSED, reason);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void scoringClarificationIsPrimaryUnlessRelationBudgetNeedsItsContinuationDiagnostic(boolean budgetStopped) {
+        var scope = new AnalysisScope(java.util.Set.of("IP"), AnalysisMode.FULL);
+        var command = new AnalyzeRequirementCommand("Warnportal", false, 20, null, "alice",
+                new WorkspaceContext("alice", "work", "draft"), null, scope);
+        var evidence = new AnalysisResult(Map.of("IP", 70), List.of());
+        evidence.setStatus("PARTIAL");
+        evidence.setAnalysisCoverage(new AnalysisCoverage(Map.of("IP-1000", unknown("CLARIFICATION:Which role approves?")), 0, 1, 1));
+        var report = new RelationSearchReport(1, "hash", "policy", List.of(),
+                new RelationSearchModel.Result(List.of(), List.of(), List.of(), budgetStopped ? 2 : 0, 0, 1),
+                budgetStopped ? 2 : 0, 2, 1, budgetStopped ? List.of() : List.of("ROOT_SOURCE_UNRESOLVED IP"),
+                budgetStopped ? "CALL_BUDGET" : "");
+        when(llmService.analyzeWithBudget("Warnportal", scope)).thenReturn(evidence);
+        when(requirementRelationSearchService.isEnabled()).thenReturn(true);
+        when(requirementRelationSearchService.search("Warnportal", evidence.getScores())).thenReturn(report);
+
+        var result = useCase.analyze(command).analysisResult();
+
+        assertThat(result.getStatus()).isEqualTo("PARTIAL");
+        if (budgetStopped) assertThat(result.getErrorMessage()).startsWith("RELATION_SEARCH_PARTIAL: 2/2").contains("CALL_BUDGET");
+        else assertThat(result.getErrorMessage()).contains("IP-1000", "Which role approves?").doesNotContain("0/2");
+        assertThat(result.getRelationSearchReport()).isSameAs(report);
     }
 
     @Test

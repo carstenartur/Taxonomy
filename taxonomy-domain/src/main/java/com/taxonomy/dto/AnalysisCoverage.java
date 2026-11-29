@@ -39,6 +39,40 @@ public record AnalysisCoverage(Map<String, NodeAssessment> nodes, int assessedNo
     }
     public boolean hasOpenEvaluations() { return failedOrBlockedNodes > 0; }
 
+    /** A primary scoring gap that requires its own retry or decision, before downstream relation work. */
+    public String assessmentProblem(AnalysisRecoveryView recovery, AnalysisLanguage language) {
+        if (!hasOpenEvaluations()) return null;
+        for (String prefix : List.of("FAILED:", "LEFT_OPEN:")) {
+            var first = nodes.entrySet().stream().filter(e -> e.getValue().state() == State.UNKNOWN
+                    && e.getValue().reason() != null && e.getValue().reason().startsWith(prefix))
+                    .min(Map.Entry.comparingByKey());
+            if (first.isEmpty()) continue;
+            String code = first.get().getKey();
+            String detail = first.get().getValue().reason().substring(prefix.length());
+            if (recovery != null) {
+                String key = detail;
+                detail = recovery.openQuestions().stream().filter(q -> q.key().equals(key))
+                        .map(AnalysisRecoveryView.OpenQuestion::error).filter(Objects::nonNull).findFirst().orElse(detail);
+            }
+            boolean german = language == AnalysisLanguage.GERMAN;
+            String message = german ? "Für " + code + " liegt keine abgeschlossene Bewertung vor."
+                    : "The assessment of " + code + " is incomplete.";
+            if (detail.contains("quote must occur verbatim")) {
+                message += german ? " Das vom Modell angegebene Belegzitat fehlt im ursprünglichen Anforderungstext."
+                        : " The model's supporting quotation does not occur in the original requirement.";
+            } else if (detail.contains("endpoint returned a server error")) {
+                message += german ? " Der Modellserver meldete bei dieser Bewertung einen Fehler."
+                        : " The model server returned an error for this assessment.";
+            }
+            if (nodes.values().stream().anyMatch(n -> ("BLOCKED_BY:" + code).equals(n.reason()))) {
+                message += german ? " Davon abhängige Katalogelemente bleiben unbewertet."
+                        : " Dependent catalogue elements remain unassessed.";
+            }
+            return message;
+        }
+        return null;
+    }
+
     public static AnalysisCoverage derive(List<TaxonomyNodeDto> tree, Map<String, ? extends Number> raw,
                                          Map<String, ? extends Number> effective, Map<String, String> failed) {
         return derive(tree, raw, effective, failed, null);
