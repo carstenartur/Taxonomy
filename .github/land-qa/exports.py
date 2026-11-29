@@ -212,18 +212,20 @@ def download_inputs():
             for id,ext in (("html","html"),("docx","docx"),("json","json")):
                 fetch("/api/report/"+id,target/("architekturbericht."+ext),report)
 
-    # Only use identifiers actually returned by the persisted portfolio's authorized workbench.
+    # Each known coordinate was produced by this run. Keep the starting and refined results separate.
     portfolio=evidence/"portfolio"
-    for f in sorted(portfolio.glob("**/*.json")):
-        try: p=json.loads(f.read_text())
-        except (ValueError,UnicodeError): continue
-        if not isinstance(p,dict) or not p.get("snapshotId") or not p.get("projectId") or not p.get("scene"): continue
-        workspace=p.get("workspaceId")
+    for stage in ("original","sharpened"):
+        ref=Path(os.environ["QA_RUNTIME"])/f"portfolio-{stage}.json"
+        if not ref.exists(): continue
+        p=json.loads(ref.read_text())
+        if not p.get("snapshotId") or not p.get("projectId"): continue
+        workbench=portfolio/f"{stage}-architecture.json"
+        projection=json.loads(workbench.read_text()) if workbench.exists() else {}
+        workspace=projection.get("workspaceId") if isinstance(projection,dict) else None
         endpoint=f"/api/projects/{int(p['projectId'])}/architecture-workbench/{parse.quote(str(p['snapshotId']),safe='')}"
-        target=portfolio/"exporte"
+        target=portfolio/"exporte"/stage
         for ext in ("pdf","svg","vsdx","archimate.xml","archimate.zip"):
-            fetch(endpoint+"."+ext+("?language=de" if ext in ("pdf","svg","vsdx") else ""),target/("snapshot."+ext),workspace=workspace)
-        break
+            fetch(endpoint+"."+ext+("?language=de" if ext in ("pdf","svg","vsdx") else ""),target/(stage+"."+ext),workspace=workspace)
     (out/"Abrufe.json").write_text(json.dumps(receipts,ensure_ascii=False,indent=2))
 
 download_inputs()
