@@ -5,13 +5,11 @@ import com.taxonomy.reporting.render.decision.DecisionReportLabels;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
 
 import com.taxonomy.reporting.render.decision.*;
-import com.taxonomy.reporting.api.decision.DecisionReportOptions;
 import org.apache.poi.xwpf.usermodel.*;
 import org.apache.poi.util.Units;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.*;
 import java.io.ByteArrayInputStream;
 import java.math.BigInteger;
-import java.util.List;
 
 /** Section properties describe the content BEFORE the break; the final body section follows it. */
 public final class DecisionTreeLandscapeSection {
@@ -26,16 +24,22 @@ public final class DecisionTreeLandscapeSection {
         var tree = report.scope().decisionTree();
         var layout = report.scope().options().treeLayout();
         var renderer = new DecisionTreeFigureRenderer();
-        var inline = layout == DecisionReportOptions.TreeLayout.AUTO
-                ? renderer.inlineOverviews(tree, report.languageTag(), writer.decisionFigureWidth(), writer.printableHeight())
-                : List.<DecisionTreeFigureRenderer.Panel>of();
-        var panels = inline.isEmpty() ? renderer.render(tree, report.languageTag(), layout) : inline;
+        var panels = renderer.wordPanels(tree, report.languageTag(), layout,
+                writer.decisionFigureWidth(), writer.printableHeight());
         if (panels.isEmpty()) { writer.heading(labels.treeOverview(), 1, "decision_tree"); writer.paragraph(labels.notEvaluated()); return; }
         var seenRoots = new java.util.HashSet<String>();
         var evidence = new DecisionNodeEvidence(report);
+        boolean inLandscape = false;
         for (int i = 0; i < panels.size(); i++) {
-            var panel = panels.get(i);
-            if (inline.isEmpty()) startLandscapePage(doc, body, original, panel.a3());
+            var placement = panels.get(i);
+            var panel = placement.figure();
+            if (!placement.inline()) {
+                startLandscapePage(doc, body, original, panel.a3());
+            } else if (inLandscape) {
+                finishSection(doc, body.getSectPr());
+                body.setSectPr(original);
+            }
+            inLandscape = !placement.inline();
             // SHORT contents includes outline level 1; additional roots and continuation
             // panels remain available at level 2 without expanding that short overview.
             var heading = writer.heading(labels.treeOverview() + " · " + panel.rootCode() + " · " + (i + 1) + "/" + panels.size(), i == 0 ? 1 : 2, i == 0 ? "decision_tree" : null);
@@ -60,7 +64,7 @@ public final class DecisionTreeLandscapeSection {
                 }
             }
         }
-        if (inline.isEmpty() && followingContent) { finishSection(doc, body.getSectPr()); body.setSectPr(original); }
+        if (inLandscape && followingContent) { finishSection(doc, body.getSectPr()); body.setSectPr(original); }
     }
     private void startLandscapePage(XWPFDocument doc, CTBody body, CTSectPr original, boolean a3) {
         if (!doc.getBodyElements().isEmpty()) finishSection(doc, body.isSetSectPr() ? body.getSectPr() : original);
