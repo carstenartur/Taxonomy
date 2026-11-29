@@ -288,6 +288,22 @@ class SnapshotWordReportServiceTest {
     }
 
     @Test
+    void optionalArchitecturePropagatesScopeFailureAndChecksPresentProvenance() {
+        var decisions = mock(DecisionRationaleSnapshotReportService.class);
+        var workbench = mock(ArchitectureWorkbenchService.class);
+        var options = com.taxonomy.reporting.api.decision.DecisionReportOptions.full();
+        when(decisions.generate(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH, options)).thenReturn(decision());
+        var absentScope = com.taxonomy.portfolio.service.PortfolioException.notFound("Snapshot outside workspace");
+        when(workbench.loadIfPresent(41L, "snapshot-1", "auditor", CONTEXT))
+                .thenThrow(absentScope).thenReturn(Optional.of(projection("Saved", "another-commit")));
+        var service = new SnapshotWordReportService(decisions, workbench);
+        assertThatThrownBy(() -> service.load(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH, options))
+                .isSameAs(absentScope);
+        assertThatThrownBy(() -> service.load(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH, options))
+                .isInstanceOf(com.taxonomy.portfolio.service.PortfolioException.class).hasMessageContaining("commit");
+    }
+
+    @Test
     void configuredFullExportKeepsDecisionEvidenceWhenNoArchitectureWasSaved() {
         var decisions = mock(DecisionRationaleSnapshotReportService.class);
         var workbench = mock(ArchitectureWorkbenchService.class);

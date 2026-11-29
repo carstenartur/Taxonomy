@@ -495,9 +495,9 @@ class DecisionRationaleSnapshotReportTest {
         var workspaceResolver = mock(WorkspaceResolver.class);
         var decision = SnapshotWordReportServiceTest.decision();
         var projection = SnapshotWordReportServiceTest.projection("Saved view", "commit-a");
-        when(decisions.generate(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH))
+        when(decisions.generate(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH, DecisionReportOptions.full()))
                 .thenReturn(decision);
-        when(workbench.load(41L, "snapshot-1", "auditor", CONTEXT)).thenReturn(projection);
+        when(workbench.loadIfPresent(41L, "snapshot-1", "auditor", CONTEXT)).thenReturn(Optional.of(projection));
         when(workspaceResolver.resolveCurrentContext()).thenReturn(CONTEXT);
         when(workspaceResolver.resolveCurrentUsername()).thenReturn("auditor");
 
@@ -533,7 +533,43 @@ class DecisionRationaleSnapshotReportTest {
         assertThat(response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION))
                 .isEqualTo("attachment; filename=\"taxonomy-decision-rationale-report-v7.docx\"");
         assertThat(response.getBody()).isEqualTo("frozen Word".getBytes(StandardCharsets.UTF_8));
-        verify(workbench).load(41L, "snapshot-1", "auditor", CONTEXT);
+        verify(workbench).loadIfPresent(41L, "snapshot-1", "auditor", CONTEXT);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"DEFAULT,de", "FULL,en", "STANDARD,de", "COMPACT,en"})
+    void writesRecordedDecisionsWithoutClaimingAMissingGraph(String requestedProfile, String language) throws Exception {
+        var profile = "DEFAULT".equals(requestedProfile) ? null : DecisionReportOptions.Profile.valueOf(requestedProfile);
+        var options = new DecisionReportOptions(profile, null, null, null, null);
+        var decisions = mock(DecisionRationaleSnapshotReportService.class);
+        var workbench = mock(ArchitectureWorkbenchService.class);
+        var resolver = mock(WorkspaceResolver.class);
+        when(resolver.resolveCurrentContext()).thenReturn(CONTEXT);
+        when(resolver.resolveCurrentUsername()).thenReturn("auditor");
+        var original = SnapshotWordReportServiceTest.decision(language);
+        var scope = original.scope();
+        var selected = original.withScope(new com.taxonomy.reporting.api.decision.DecisionReportScope(
+                scope.analysisScope(), scope.analysisCoverage(), scope.availableRoots(), scope.reportRoots(),
+                scope.selectedNodeCodes(), scope.decisionTree(), options, scope.analysisComplete(), scope.selectionComplete()));
+        when(decisions.generate(41L, "snapshot-1", "auditor", CONTEXT, Locale.forLanguageTag(language), options))
+                .thenReturn(selected);
+        when(workbench.loadIfPresent(41L, "snapshot-1", "auditor", CONTEXT)).thenReturn(Optional.empty());
+        var renderer = new com.taxonomy.reporting.render.decision.DecisionRationaleDocxRenderer(
+                new com.taxonomy.reporting.render.decision.DecisionChapterDiagramRenderer());
+        var controller = new DecisionRationaleSnapshotReportController(decisions, new ReportRendererRegistry(List.of(renderer)),
+                resolver, new SnapshotWordReportService(decisions, workbench));
+        var response = controller.export(41L, "snapshot-1", "docx", language, profile, null, null, null, null);
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        assertThat(response.getHeaders().getFirst("X-Taxonomy-Graph-SHA256")).isNull();
+        assertThat(response.getHeaders().getFirst("X-Taxonomy-Snapshot-Id")).isEqualTo("snapshot-1");
+        try (var file = new org.apache.poi.xwpf.usermodel.XWPFDocument(new java.io.ByteArrayInputStream(response.getBody()))) {
+            var content = new org.apache.poi.xwpf.extractor.XWPFWordExtractor(file).getText();
+            assertThat(content).contains("Saved conclusion");
+            String missing = "de".equals(language) ? "keine Architekturansicht verfügbar" : "No architecture view is available";
+            if (options.includes(DecisionReportOptions.Section.ARCHITECTURE)) assertThat(content).contains(missing);
+            else assertThat(content).doesNotContain(missing);
+        }
+        verify(workbench, never()).load(any(), any(), any(), any());
     }
 
     @Test

@@ -202,7 +202,13 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         evidence.writeReasons(document, labels);
         if (options.includes(DecisionReportOptions.Section.SUMMARY) && options.profile() != DecisionReportOptions.Profile.COMPACT)
             renderExecutiveSummary(document, report, labels);
-        if (architecture) new ArchitectureWordSectionRenderer().write(document, report.architecture());
+        if (architecture) {
+            new ArchitectureWordSectionRenderer().write(document, report.architecture());
+        } else if (options.includes(DecisionReportOptions.Section.ARCHITECTURE)
+                && report.metadata().hierarchyFromImmutableSnapshot()
+                && report.metadata().analysisSnapshotId() != null && !report.metadata().analysisSnapshotId().isBlank()) {
+            writer.paragraph(labels.noSnapshotArchitecture());
+        }
         if (!shortCompact) {
             writer.heading(labels.reportProvenance(), 1, "decision_source");
             sourceNotice.stream().skip(4).forEach(writer::paragraph);

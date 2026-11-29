@@ -64,6 +64,20 @@ class SnapshotArchitectureReportControllerTest {
     }
 
     @Test
+    void architectureOnlyDownloadReportsAConflictWhenTheAnalysisScopeHasNoGraph() {
+        var reports = mock(SnapshotWordReportService.class);
+        var resolver = mock(WorkspaceResolver.class);
+        when(reports.load(41L, "snapshot-1", null, null, null)).thenReturn(
+                new SnapshotWordReportService.Source(SnapshotWordReportServiceTest.decision(), null));
+        var controller = new SnapshotArchitectureReportController(reports, new ArchitectureReportDocxRenderer(), resolver);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> controller.export(41L, "snapshot-1", null))
+                .isInstanceOfSatisfying(com.taxonomy.portfolio.service.PortfolioException.class, failure -> {
+                    assertThat(failure.getKind()).isEqualTo(com.taxonomy.portfolio.service.PortfolioException.Kind.CONFLICT);
+                    assertThat(failure.getMessage()).contains("No architecture view");
+                });
+    }
+
+    @Test
     void unsupportedFormatHasNoRouteAndDoesNotLoadEvidence() throws Exception {
         var reports = mock(SnapshotWordReportService.class);
         var resolver = mock(WorkspaceResolver.class);
