@@ -57,14 +57,14 @@ jobs:
         if: always() && steps.portfolio.outcome == 'success'
         timeout-minutes: 35
         run: python .github/land-qa/portfolio.py analyze
-      - name: Verify exports
-        if: always() && steps.portfolio.outcome == 'success'
-        timeout-minutes: 12
-        run: bash .github/land-qa/exports.sh
       - name: Exercise email round trip
         if: always() && steps.app.outcome == 'success'
         timeout-minutes: 18
         run: python .github/land-qa/mail-qa.py
+      - name: Verify exports
+        if: always() && steps.portfolio.outcome == 'success'
+        timeout-minutes: 12
+        run: bash .github/land-qa/exports.sh
       - name: Upload QA evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
