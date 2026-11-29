@@ -430,11 +430,21 @@
         if (hint) {
             const current = state.requirement?.currentVersion;
             const historical = version && current && version.id !== current.id;
-            hint.hidden = !historical;
-            hint.textContent = historical ? (locale === 'de'
-                ? 'Ausgewählt ist eine frühere Version. Der aktuelle Anforderungstext ist Version ' + current.versionNumber + '.'
-                : 'An earlier version is selected. The current requirement text is version ' + current.versionNumber + '.') : '';
-            if (historical) action.setAttribute('aria-describedby', hint.id);
+            const snapshotVersion = state.portfolio?.selectedSnapshotVersionIds?.[requirementId];
+            const previousAnalysis = !historical && current && snapshotVersion != null && snapshotVersion !== current.id;
+            hint.hidden = !historical && !previousAnalysis;
+            if (historical) {
+                hint.textContent = locale === 'de'
+                    ? 'Ausgewählt ist eine frühere Version. Der aktuelle Anforderungstext ist Version ' + current.versionNumber + '.'
+                    : 'An earlier version is selected. The current requirement text is version ' + current.versionNumber + '.';
+            } else if (previousAnalysis) {
+                hint.textContent = locale === 'de'
+                    ? 'Der ausgewählte Snapshot gehört zu einer früheren Textversion. Für Version ' + number + ' ist eine neue Analyse erforderlich.'
+                    : 'The selected snapshot belongs to an earlier text version. Version ' + number + ' needs a new analysis.';
+            } else {
+                hint.textContent = '';
+            }
+            if (!hint.hidden) action.setAttribute('aria-describedby', hint.id);
             else action.removeAttribute('aria-describedby');
         }
         document.getElementById('versionList').querySelectorAll('[data-version-id]').forEach(button => {

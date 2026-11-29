@@ -12,11 +12,11 @@ import com.taxonomy.portfolio.model.PortfolioTypes.ActionStatus;
 import com.taxonomy.portfolio.model.PortfolioTypes.ConflictStatus;
 import com.taxonomy.portfolio.model.PortfolioTypes.ProductSelectionStatus;
 import com.taxonomy.portfolio.model.PortfolioTypes.ReviewStatus;
-import com.taxonomy.portfolio.model.RequirementAnalysisSnapshot;
 import com.taxonomy.portfolio.model.RequirementElementMapping;
 import com.taxonomy.portfolio.model.RequirementSolutionLink;
 import com.taxonomy.portfolio.model.SolutionProductCandidate;
 import com.taxonomy.portfolio.repository.RequirementAnalysisSnapshotRepository;
+import com.taxonomy.portfolio.repository.SelectedSnapshotVersion;
 import com.taxonomy.portfolio.repository.RequirementElementMappingRepository;
 import com.taxonomy.portfolio.repository.RequirementSolutionLinkRepository;
 import com.taxonomy.portfolio.repository.SolutionProductCandidateRepository;
@@ -114,8 +114,9 @@ public class PortfolioAggregationService {
         MatrixView requirementTaxonomy = requirementTaxonomyMatrix(requirements, mappings);
         MatrixView requirementSolution = requirementSolutionMatrix(requirements, solutions, solutionLinks);
         MatrixView solutionProduct = solutionProductMatrix(solutions, productCandidates);
+        var selection = snapshotSelection(projectId, PortfolioScope.key(username, context), requirements);
         PortfolioMetrics metrics = metrics(
-                requirements, solutions, conflicts, solutionLinks, productCandidates);
+                requirements, solutions, conflicts, solutionLinks, productCandidates, selection.staleCount());
 
         return new ProjectPortfolioView(
                 project,
@@ -126,7 +127,8 @@ public class PortfolioAggregationService {
                 conflicts,
                 requirementTaxonomy,
                 requirementSolution,
-                solutionProduct);
+                solutionProduct,
+                selection.versions());
     }
 
     private static ProjectSolutionView scopeSolution(ProjectSolutionView solution, Long requirementId) {
@@ -183,7 +185,8 @@ public class PortfolioAggregationService {
                                      List<ProjectSolutionView> solutions,
                                      List<ConflictView> conflicts,
                                      List<RequirementSolutionLink> solutionLinks,
-                                     List<SolutionProductCandidate> productCandidates) {
+                                     List<SolutionProductCandidate> productCandidates,
+                                     int staleSnapshots) {
         int analyzed = (int) requirements.stream()
                 .filter(requirement -> requirement.currentAnalysisSnapshotId() != null)
                 .count();
@@ -208,7 +211,6 @@ public class PortfolioAggregationService {
                 .filter(conflict -> conflict.status() != ConflictStatus.REJECTED
                         && conflict.status() != ConflictStatus.RESOLVED)
                 .count();
-        int staleSnapshots = countStaleSnapshots(requirements);
 
         return new PortfolioMetrics(
                 requirements.size(),
@@ -223,19 +225,29 @@ public class PortfolioAggregationService {
                 staleSnapshots);
     }
 
-    private int countStaleSnapshots(List<RequirementView> requirements) {
+    private record SnapshotSelection(Map<Long, Long> versions, int staleCount) {}
+
+    private SnapshotSelection snapshotSelection(Long projectId, String scope, List<RequirementView> requirements) {
+        Set<String> ids = requirements.stream().map(RequirementView::currentAnalysisSnapshotId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        if (ids.isEmpty()) return new SnapshotSelection(Map.of(), 0);
+        var snapshots = snapshotRepository.findSelectedVersions(projectId, scope, ids).stream()
+                .collect(Collectors.toMap(SelectedSnapshotVersion::snapshotId, row -> row));
+        var versions = new LinkedHashMap<Long, Long>();
         Instant threshold = Instant.now().minus(Duration.ofDays(staleAfterDays));
         int stale = 0;
-        for (RequirementView requirement : requirements) {
+        for (var requirement : requirements) {
             if (requirement.currentAnalysisSnapshotId() == null) continue;
-            RequirementAnalysisSnapshot snapshot = snapshotRepository
-                    .findById(requirement.currentAnalysisSnapshotId()).orElse(null);
-            if (snapshot == null || snapshot.getCreatedAt().isBefore(threshold)
-                    || !Objects.equals(snapshot.getRequirementVersion().getId(), requirement.currentVersionId())) {
+            var snapshot = snapshots.get(requirement.currentAnalysisSnapshotId());
+            if (snapshot == null || !Objects.equals(requirement.id(), snapshot.requirementId()) || snapshot.versionId() == null) {
                 stale++;
+                continue;
             }
+            versions.put(requirement.id(), snapshot.versionId());
+            if (!Objects.equals(snapshot.versionId(), requirement.currentVersionId())
+                    || snapshot.createdAt() == null || snapshot.createdAt().isBefore(threshold)) stale++;
         }
-        return stale;
+        return new SnapshotSelection(versions, stale);
     }
 
     private MatrixView requirementTaxonomyMatrix(List<RequirementView> requirements,

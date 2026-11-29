@@ -25,6 +25,15 @@ public interface RequirementAnalysisSnapshotRepository
         extends JpaRepository<RequirementAnalysisSnapshot, String> {
 
     @Query("""
+            select new com.taxonomy.portfolio.repository.SelectedSnapshotVersion(
+                snapshot.id, snapshot.requirementId, snapshot.requirementVersionId, snapshot.createdAt)
+            from RequirementAnalysisSnapshot snapshot
+            where snapshot.projectId = :projectId and snapshot.scopeKey = :scopeKey and snapshot.id in :ids
+            """)
+    List<SelectedSnapshotVersion> findSelectedVersions(@Param("projectId") Long projectId,
+            @Param("scopeKey") String scopeKey, @Param("ids") Set<String> ids);
+
+    @Query("""
             select new com.taxonomy.portfolio.repository.AnalysisSnapshotReadRow(
                 snapshot.id, snapshot.projectId, snapshot.requirementId, requirement.requirementKey,
                 snapshot.requirementVersionId, analyzedVersion.versionNumber, snapshot.jobId,

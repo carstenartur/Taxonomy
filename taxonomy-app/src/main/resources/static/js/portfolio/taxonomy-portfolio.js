@@ -109,6 +109,8 @@
             'metric.conflicts': 'Open conflicts',
             'label.no.analysis': 'Not analyzed',
             'label.current.snapshot': 'Current snapshot',
+            'label.previous.snapshot': 'Earlier version · new analysis needed',
+            'label.unverified.snapshot': 'Saved snapshot · version unknown',
             'label.requirements': 'Requirements',
             'label.action': 'Action',
             'label.status': 'Status',
@@ -257,6 +259,8 @@
             'metric.conflicts': 'Offene Konflikte',
             'label.no.analysis': 'Nicht analysiert',
             'label.current.snapshot': 'Aktueller Snapshot',
+            'label.previous.snapshot': 'Frühere Version · neue Analyse erforderlich',
+            'label.unverified.snapshot': 'Gespeicherter Snapshot · Versionsbezug unbekannt',
             'label.requirements': 'Anforderungen',
             'label.action': 'Maßnahme',
             'label.status': 'Status',
@@ -741,7 +745,14 @@
         requirements.forEach(function (requirement) {
             const row = document.createElement('tr');
             const version = requirement.currentVersion;
-            const analyzed = Boolean(requirement.currentAnalysisSnapshotId);
+            const sourceVersion = state.portfolio.selectedSnapshotVersionIds?.[requirement.id];
+            const currentVersion = requirement.currentVersionId ?? version?.id;
+            let analysisLabel = 'label.no.analysis';
+            if (requirement.currentAnalysisSnapshotId) {
+                analysisLabel = sourceVersion == null || currentVersion == null ? 'label.unverified.snapshot'
+                    : sourceVersion === currentVersion ? 'label.current.snapshot' : 'label.previous.snapshot';
+            }
+            const analysisDot = analysisLabel === 'label.current.snapshot' ? 'success' : 'pending';
             const detailUrl = applicationUrl('/projects/' + state.portfolio.project.id
                 + '/requirements/' + requirement.id + '?lang=' + locale);
             row.innerHTML = '<td><code>' + escapeHtml(requirement.requirementKey) + '</code></td>'
@@ -755,11 +766,8 @@
                 + (version && version.source && version.source.sectionReference
                     ? '<div class="small text-body-secondary mt-1">'
                         + escapeHtml(version.source.sectionReference) + '</div>' : '') + '</td>'
-                + '<td>' + (analyzed
-                    ? '<span class="portfolio-status-dot success"></span><span class="small">'
-                        + escapeHtml(t('label.current.snapshot')) + '</span>'
-                    : '<span class="portfolio-status-dot pending"></span><span class="small">'
-                        + escapeHtml(t('label.no.analysis')) + '</span>') + '</td>'
+                + '<td><span class="portfolio-status-dot ' + analysisDot + '"></span><span class="small">'
+                + escapeHtml(t(analysisLabel)) + '</span></td>'
                 + '<td><span class="badge ' + reviewBadgeClass(requirement.reviewStatus) + '">'
                 + escapeHtml(humanize(requirement.reviewStatus)) + '</span></td>'
                 + '<td class="text-end"><div class="btn-group btn-group-sm" role="group">'
