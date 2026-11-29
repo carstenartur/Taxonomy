@@ -140,6 +140,10 @@ class RootScoringFlowTest {
             assertEquals("number", child.at("/$defs/assessment/properties/score/type").asString());
             var options = gateway.structuredRequests.getFirst();
             var schema = new ObjectMapper().valueToTree(options.schema());
+            assertEquals(List.of("Library service", ""), schema.at("/$defs/passage/properties/requirementQuote/enum")
+                    .valueStream().map(node -> node.asString()).toList());
+            assertEquals(schema.at("/$defs/passage/properties/requirementQuote"),
+                    child.at("/$defs/passage/properties/requirementQuote"));
             assertEquals(1, schema.path("required").size());
             assertEquals("BP", schema.at("/required/0").asString());
             var alternatives = schema.at("/properties/BP/anyOf");

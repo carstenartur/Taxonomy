@@ -1566,7 +1566,7 @@ public class LlmService {
         LlmGateway gateway = gatewayRegistry.getGatewayById(provider);
         String apiResponseBody;
         try {
-            apiResponseBody = sendAssessment(gateway, provider, prompt, apiKey, nodes, kind);
+            apiResponseBody = sendAssessment(gateway, provider, prompt, apiKey, nodes, kind, businessText);
         } catch (LlmTimeoutException e) {
             detail.setDurationMs(System.currentTimeMillis() - start);
             String errorMsg = e.getMessage();
@@ -1622,14 +1622,14 @@ public class LlmService {
     }
 
     private String sendAssessment(LlmGateway gateway, ProviderId provider, String prompt, String apiKey,
-                                  List<TaxonomyNode> nodes, ScoreAssessmentKind kind) {
+                                  List<TaxonomyNode> nodes, ScoreAssessmentKind kind, String businessText) {
         if (!provider.equals(LlmProvider.CUSTOM_OPENAI.id()) || !providerConfig.isCustomLlmStructuredOutputEnabled()) {
             return gateway.sendHttpRequest(prompt, apiKey);
         }
         int outputTokens = providerConfig.getCustomLlmMaxOutputTokens();
         var options = kind == ScoreAssessmentKind.ROOT_RELEVANCE
-                ? AssessmentCompletion.forRoot(nodes.getFirst().getCode(), outputTokens)
-                : AssessmentCompletion.forChildren(nodes.stream().map(TaxonomyNode::getCode).toList(), outputTokens);
+                ? AssessmentCompletion.forRoot(nodes.getFirst().getCode(), businessText, outputTokens)
+                : AssessmentCompletion.forChildren(nodes.stream().map(TaxonomyNode::getCode).toList(), businessText, outputTokens);
         return gateway.sendHttpRequest(prompt, apiKey, options);
     }
 
