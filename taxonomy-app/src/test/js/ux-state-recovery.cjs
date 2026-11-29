@@ -1961,6 +1961,24 @@ function guidanceFixture(search = '') {
     return {...f,window,state,calls};
 }
 
+test('completed scope guidance identifies what is actually available to review', () => {
+    const f = guidanceFixture();
+    f.state.analysisRecovery = null;
+    f.state.lastAnalysisStatus = 'SUCCESS';
+    const message = () => {
+        f.document.fire('taxonomy:view-rendered');
+        return f.document.getElementById('analysisNextStepText').textContent;
+    };
+    assert.match(message(), /guide\.completeWithoutArchitecture /);
+    f.state.currentArchView = {includedElements: [], includedRelationships: []};
+    assert.match(message(), /guide\.completeWithoutArchitecture /);
+    f.state.lastAnalysisScope = {mode: 'TAXONOMIES_ONLY'};
+    assert.match(message(), /guide\.taxonomyComplete /);
+    f.state.lastAnalysisScope.mode = 'FULL';
+    f.state.currentArchView.includedElements.push({nodeCode: 'IP-1000'});
+    assert.match(message(), /guide\.complete /);
+});
+
 test('partial analysis guides clarification and explicit project promotion with an in-page lens', async()=>{
     const f=guidanceFixture('?workspaceScopeKey=private-alice&branch=feature');
     assert.equal(f.document.getElementById('analysisNextStepText').textContent,'analysis.guide.partial analysis.guide.noView');

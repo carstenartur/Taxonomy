@@ -58,7 +58,10 @@
                 !q.skipped && /^(ROOT|RELATION)_UNRESOLVED:/.test(q.error || ''));
             return needsAnswer ? 'partial' : 'unfinished';
         }
-        if (S.lastAnalysisStatus === 'SUCCESS') return 'complete';
+        if (S.lastAnalysisStatus === 'SUCCESS') {
+            if (S.lastAnalysisScope?.mode === 'TAXONOMIES_ONLY') return 'taxonomyComplete';
+            return S.currentArchView?.includedElements?.length ? 'complete' : 'completeWithoutArchitecture';
+        }
         return S.lastAnalysisStatus ? 'unverified' : 'empty';
     }
     function retainedArchitecture() {
