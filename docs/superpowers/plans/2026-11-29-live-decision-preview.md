@@ -48,4 +48,4 @@
 
 ## Verified result
 
-The final gate passed 190 Maven-owned JavaScript cases and 12 native-browser cases. A delayed disclosure event race was reproduced, repaired and independently reviewed; the UX file now passes 114 cases. The separately reviewed prior CI inventory repair passes all 36 architecture rules. See `docs/testing/progressive-catalogue-analysis.md` for the exact checks and model/latency limits. Delivery targets the existing feature branch and PR; it does not merge or deploy the application.
+The final gate passed 190 Maven-owned JavaScript cases and 12 native-browser cases. A delayed disclosure event race was reproduced, repaired and independently reviewed; the UX file now passes 114 cases. The separately reviewed prior CI inventory repair passes all 36 architecture rules. Four further integration cases verify the repaired API descriptions and workload instrumentation through the real child application. See `docs/testing/progressive-catalogue-analysis.md` for the exact checks and model/latency limits. Delivery targets the existing feature branch and PR; it does not merge or deploy the application.
