@@ -326,6 +326,14 @@ public class AnalysisResult {
                         AnalysisScoreSemanticsFingerprint.sha256(scoreDetails));
     }
 
+    private List<SiblingAssessmentReview> siblingAssessmentReviews = List.of();
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    public List<SiblingAssessmentReview> getSiblingAssessmentReviews() { return siblingAssessmentReviews; }
+    public void setSiblingAssessmentReviews(List<SiblingAssessmentReview> reviews) {
+        siblingAssessmentReviews = reviews == null ? List.of() : reviews.stream().distinct().toList();
+    }
+
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
     public Map<String, List<RequirementNodeAssessment>> getNodeAssessments() { return nodeAssessments; }
 
