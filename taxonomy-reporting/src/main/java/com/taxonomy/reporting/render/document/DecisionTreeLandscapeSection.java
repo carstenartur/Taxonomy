@@ -12,7 +12,6 @@ import org.openxmlformats.schemas.wordprocessingml.x2006.main.*;
 import java.io.ByteArrayInputStream;
 import java.math.BigInteger;
 import java.util.List;
-import java.util.Optional;
 
 /** Section properties describe the content BEFORE the break; the final body section follows it. */
 public final class DecisionTreeLandscapeSection {
@@ -28,9 +27,9 @@ public final class DecisionTreeLandscapeSection {
         var layout = report.scope().options().treeLayout();
         var renderer = new DecisionTreeFigureRenderer();
         var inline = layout == DecisionReportOptions.TreeLayout.AUTO
-                ? renderer.inlineOverview(tree, report.languageTag(), writer.decisionFigureWidth(), writer.printableHeight())
-                : Optional.<DecisionTreeFigureRenderer.Panel>empty();
-        var panels = inline.map(List::of).orElseGet(() -> renderer.render(tree, report.languageTag(), layout));
+                ? renderer.inlineOverviews(tree, report.languageTag(), writer.decisionFigureWidth(), writer.printableHeight())
+                : List.<DecisionTreeFigureRenderer.Panel>of();
+        var panels = inline.isEmpty() ? renderer.render(tree, report.languageTag(), layout) : inline;
         if (panels.isEmpty()) { writer.heading(labels.treeOverview(), 1, "decision_tree"); writer.paragraph(labels.notEvaluated()); return; }
         var seenRoots = new java.util.HashSet<String>();
         var evidence = new DecisionNodeEvidence(report);
