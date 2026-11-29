@@ -24,7 +24,7 @@ function commandMessages(locale) {
     // I18nApiController serves these message-bundle values to the browser.
     const filename = locale === 'de' ? 'messages_de.properties' : 'messages.properties';
     const lines = readFileSync(new URL('../../i18n/' + filename, sourceRoot), 'utf8').split(/\r?\n/);
-    return Object.fromEntries(['dsl.materialized', 'dsl.incremental.done', 'views.valid',
+    return Object.fromEntries(['dsl.materialized', 'dsl.incremental.done', 'views.valid', 'dsl.invalid',
         'dsl.diff.failed', 'dsl.textdiff.failed', 'dsl.diff.error', 'dsl.diff.text.error'].map(key => {
         const line = lines.find(value => value.startsWith(key + '='));
         assert.ok(line, `${filename} must translate ${key}`);
@@ -296,6 +296,21 @@ test('a successful older commit does not erase a message edited while it was pen
 const markupDiagnostic = 'Unavailable version <img src="invalid" onerror="window.dslInjected=true"> & detail';
 const escapedDiagnostic = 'Unavailable version &lt;img src=&quot;invalid&quot; onerror=&quot;window.dslInjected=true&quot;&gt; &amp; detail';
 for (const locale of ['en', 'de']) {
+    for (const command of ['parse', 'validate', 'commit']) {
+        test(`${command}: a rejected catalogue pin shows the localized validation heading (${locale})`, async () => {
+            const diagnostic = 'meta.catalogueRevision — A & B';
+            const h = harness(() => response({valid: false, errors: [diagnostic], warnings: []},
+                command === 'commit' ? 400 : 200), locale);
+            await h.run(command);
+            const heading = locale === 'de' ? '❌ Validierungsfehler' : '❌ Validation errors';
+            const html = h.nodes.get('dslValidationOutput').innerHTML;
+            assert.ok(html.startsWith(`<span class="text-danger">${heading}</span>`), html);
+            assert.ok(html.includes('meta.catalogueRevision — A &amp; B'));
+            assert.match(h.status.className, /alert-danger/);
+            assert.equal(h.view.state.doc.toString(), originalText);
+        });
+    }
+
     for (const command of ['diff', 'textDiff']) {
         test(`${command}: ${locale} HTTP error diagnostics remain text in the diff panel`, async () => {
             // Both real diff controllers return HTTP 400 with the caught exception in the error field.

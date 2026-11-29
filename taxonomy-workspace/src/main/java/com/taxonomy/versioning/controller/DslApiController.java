@@ -21,6 +21,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -60,8 +62,9 @@ public class DslApiController {
     private DslValidator validator = new DslValidator();
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    void useCatalogueDefinitions(CatalogueDefinitionResolver catalogues) {
-        validator = new DslValidator(catalogues);
+    void useCatalogueDefinitions(CatalogueDefinitionResolver catalogues, MessageSource messages) {
+        validator = new DslValidator(catalogues, unknown -> messages.getMessage("dsl.validation.unknownCatalogueRevision",
+                new Object[]{unknown.revision()}, LocaleContextHolder.getLocale()));
     }
 
     public DslApiController(DslOperationsFacade dslOps,
