@@ -2,6 +2,24 @@
 
 Verification date: 2026-11-29. The initial progressive-preview base was `6e20f282d9b3bc64e6b84923be7aece0d4fb715b`. The prepared-relationship increment incorporates main at `3837fd19c316d4b24177bbe28d27211b24382dcf`.
 
+## Live architecture views verification
+
+The graph/layers increment extends published head `9539a07404bbe5269fa816bb6e6f43ee7d77f2ab`. One immutable, source-bound projection supplies Tree, Graph, Layers and the existing relation lists. The shared diagram renderer receives explicit preview fields; local match scores, assessed relevance and prepared evidence remain distinct from saved analysis state.
+
+The combined Maven/JUnit gate passed **269 JavaScript callbacks and two source-ownership checks**, with zero failures, errors or skips. It includes 118 UX cases, five projection cases and 70 adapter/engine cases, plus existing navigation and localization contracts. The new projection fixture is registered with the repository's explicit JUnit source inventory. Regressions were observed failing before fixes for empty snapshot lifetime, stale numeric assessment captions and inspector keyboard focus.
+
+```bash
+./mvnw -B -ntp -pl taxonomy-tooling -am \
+  -Dtest=JavascriptContractTest,JavascriptSourceOwnershipTest -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dtaxonomy.javascript.sources=taxonomy-app/src/test/js/ux-state-recovery.cjs,.github/scripts/analysis-preview-model.test.mjs,.github/scripts/taxonomy-impact-map.test.mjs,.github/scripts/architecture-diagram.test.mjs,.github/scripts/navigation-poll-lifecycle.test.mjs,.github/scripts/ui-localization-regression.test.mjs test
+```
+
+The **12-case native-browser gate** below passed in EN/DE at 390/1180 pixels with the actual template, translations, styles, D3 and shared SVG renderer. It checks Tree/Graph/Layers switching without another request, unscored prepared candidates, literal relationship quotes and conditions, bidirectional arrows, retained caret/scroll, stable graph positions and zoom, and no global selection or generative calls. A match → zero matches → match sequence retains the graph instance and viewport while clearing the removed selection. Wide English and narrow German screenshots were inspected. The existing prepared-origin assertion now matches the equivalent clearer German caption.
+
+Two red jobs on the published head shared one layout cause: the live switch and disclosure pushed the primary commands below the initial viewport. Moving those controls below the commands retained all viewport assertions. The unchanged complete `SharedApplicationChromeBrowserIT` passed **61 cases**. Against the packaged app with the final template, the authoritative `primary-admin-chromium` scenario and its `UiScenarioIT` inventory check both passed, including the original 1366×768, 1024×768 and 390×844 layout checks. Local native verification used the workflow's Playwright 1.61.1 and Chrome 149.0.7827.55 with Node 24.22.3; hosted UI CI specifies Node 24.18.0.
+
+The independent adapter review found the empty-result lifetime and inspector-focus defects; both were repaired and accepted in the scoped re-review. Full current-head CI remains the delivery check. The prior published head's ONNX reference evaluation subsequently passed with its actual model bundle, as did the separate scenario architecture acceptance workflow. Local browser fixtures establish rendering and ownership behavior; they do not measure deployed retrieval or vLLM latency.
+
 ## Live decision preview verification
 
 The live-typing increment extends published base `2eb37369699e227e539cc6a52f707cf5ef06db37`. The optional switch below the requirement field mirrors the preview disclosure. Committed word/sentence boundaries flush pending input; other edits use 300 ms debounce, and actual preview starts are separated by at least 150 ms. A retained same-context tree is marked updating while prior assessment and action authority are revoked.
