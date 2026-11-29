@@ -129,8 +129,8 @@ public class ArchitectureReportService {
     /** Render owned retained evidence without re-reading catalogues, proposals or providers. */
     public ArchitectureReport generateRetainedReport(AnalysisResult result, String businessText) {
         var copilot = result.getCopilot();
-        if (copilot == null && result.getNodeAssessments().isEmpty())
-            throw new IllegalArgumentException("Retained Copilot report or requirement assessments are required");
+        if (copilot == null && result.getNodeAssessments().isEmpty() && result.getScores().isEmpty())
+            throw new IllegalArgumentException("Retained Copilot report, scores or requirement assessments are required");
         ArchitectureReport report = new ArchitectureReport();
         report.setBusinessText(businessText);
         report.setNodeAssessments(result.getNodeAssessments());
@@ -138,18 +138,20 @@ public class ArchitectureReportService {
         report.setViewContext(result.getViewContext());
         report.setModelBinding(result.getModelBinding());
         if (result.getModelBinding() != null) report.setAnalysisScope(result.getAnalysisScope());
-        report.setArchitectureView(result.getArchitectureView());
+        var view = result.getArchitectureView();
+        // Historical payloads can lack the element list entirely. Such a view cannot be drawn.
+        report.setArchitectureView(view != null && view.getIncludedElements() != null ? view : null);
         report.setCopilot(copilot);
         if (copilot != null) {
             report.setGapAnalysis(copilot.gaps());
             report.setPatternDetection(copilot.patterns());
             report.setRecommendation(copilot.recommendation());
         }
-        if (result.getArchitectureView() != null) {
+        if (report.getArchitectureView() != null && !view.getIncludedElements().isEmpty()) {
             String title = businessText == null ? "Report" : businessText.length() > 60
                     ? businessText.substring(0, 57) + "..." : businessText;
             report.setMermaidDiagram(mermaidExportService.export(
-                    diagramProjectionService.projectRaw(result.getArchitectureView(), title)));
+                    diagramProjectionService.projectRaw(view, title)));
         }
         return report;
     }

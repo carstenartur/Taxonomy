@@ -193,6 +193,109 @@ class MailAnalysisProcessorTest {
         verifyNoInteractions(diagrams);
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"absent", "empty", "historicalNullList"})
+    void mixedRequestDeliversOnlyRequestedReportsWithRetainedScoresAndLimitations(String viewKind) throws Exception {
+        var result = result("SUCCESS");
+        if (!viewKind.equals("absent")) {
+            var empty = new RequirementArchitectureView();
+            if (viewKind.equals("historicalNullList")) empty.setIncludedElements(null);
+            result.setArchitectureView(empty);
+        }
+        result.setAnalysisCoverage(new AnalysisCoverage(Map.of(
+                "BP-1000", new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.RELEVANT, 84, 84,
+                        AnalysisCoverage.Descendants.PARTIAL, null),
+                "IP", new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN, null, null,
+                        AnalysisCoverage.Descendants.UNASSESSED, "FAILED:Requirement quote must occur verbatim"),
+                "BP", new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN, null, null,
+                        AnalysisCoverage.Descendants.UNASSESSED, "CLARIFICATION:Wer gibt die Warnung frei?")), 1, 2, 2));
+        result.setReasons(Map.of("BP-1000", "Begründung aus dem gespeicherten Lauf."));
+        admitAndReturn(result);
+        var command = new MailAnalysisCommand(MailAnalysisCommand.Mode.ARCHITECTURE, List.of(), List.of(
+                MailAnalysisCommand.Format.PDF, MailAnalysisCommand.Format.DOCX, MailAnalysisCommand.Format.VISIO,
+                MailAnalysisCommand.Format.JSON));
+        var outcome = realReports(500_000).process(JOB_ID, command, "Pegel und Warnungen", () -> true);
+        assertThat(outcome.deliveredState()).isEqualTo(MailAnalysisQueue.State.PARTIAL);
+        assertThat(outcome.attachments()).extracting(MailAnalysisAttachment::filename)
+                .containsExactly("architecture-report.docx", "architecture-report.json");
+        assertThat(outcome.summary()).contains("Teilstand", "PDF, Visio", "Belegzitat", "Wer gibt die Warnung frei?");
+        var json = new tools.jackson.databind.ObjectMapper().readTree(outcome.attachments().getLast().content());
+        assertThat(json.get("scores").get("BP-1000").asDouble()).isEqualTo(84.0);
+        assertThat(json.get("analysisNotes").toString()).contains("kein Architekturdiagramm", "Belegzitat", "Wer gibt die Warnung frei?");
+        assertThat(json.path("mermaidDiagram").isNull()).isTrue();
+        try (var word = new org.apache.poi.xwpf.usermodel.XWPFDocument(
+                new java.io.ByteArrayInputStream(outcome.attachments().getFirst().content()))) {
+            assertThat(new org.apache.poi.xwpf.extractor.XWPFWordExtractor(word).getText())
+                    .contains("Pegel und Warnungen", "Teilstand", "Wer gibt die Warnung frei?", "Belegzitat",
+                            "Begründung aus dem gespeicherten Lauf.", "BP-1000", "84.0%");
+            assertThat(word.getAllPictures()).isEmpty();
+        }
+        verifyNoInteractions(diagrams);
+        assertThatThrownBy(() -> realReports(100).process(JOB_ID, command, "Pegel und Warnungen", () -> true))
+                .isInstanceOf(MailAnalysisProcessor.Rejected.class).hasMessageContaining("zu groß");
+    }
+
+    @Test
+    void reportWithCapturedDiagramStillRendersItsGraphAndDrawingOnlyNeverAddsUnrequestedReports() throws Exception {
+        var result = result("SUCCESS");
+        var view = new RequirementArchitectureView();
+        var node = new RequirementElementView();
+        node.setNodeCode("BP-1000"); node.setTitle("Warnen"); node.setTaxonomySheet("BP"); node.setRelevance(0.84);
+        view.setIncludedElements(List.of(node));
+        result.setArchitectureView(view);
+        admitAndReturn(result);
+        var command = new MailAnalysisCommand(MailAnalysisCommand.Mode.ARCHITECTURE, List.of(),
+                List.of(MailAnalysisCommand.Format.DOCX));
+        var outcome = realReports(500_000).process(JOB_ID, command, "Pegel und Warnungen", () -> true);
+        assertThat(outcome.deliveredState()).isEqualTo(MailAnalysisQueue.State.COMPLETED);
+        try (var word = new org.apache.poi.xwpf.usermodel.XWPFDocument(
+                new java.io.ByteArrayInputStream(outcome.attachments().getFirst().content()))) {
+            assertThat(word.getAllPictures()).isNotEmpty();
+            assertThat(new org.apache.poi.xwpf.extractor.XWPFWordExtractor(word).getText()).contains("Warnen", "BP-1000");
+        }
+        result.setArchitectureView(null);
+        command = new MailAnalysisCommand(MailAnalysisCommand.Mode.ARCHITECTURE, List.of(),
+                List.of(MailAnalysisCommand.Format.PDF, MailAnalysisCommand.Format.VISIO));
+        var drawingOnly = command;
+        assertThatThrownBy(() -> processor.process(JOB_ID, drawingOnly, "Pegel", () -> true))
+                .isInstanceOf(MailAnalysisProcessor.Rejected.class).hasMessageContaining("PDF, Visio");
+        verifyNoInteractions(diagrams);
+    }
+
+    @Test
+    void reportOnlyWithoutScoresNeedsRecordedReportEvidence() {
+        var result = new AnalysisResult(Map.of(), List.of());
+        result.setStatus("PARTIAL");
+        admitAndReturn(result);
+        var command = new MailAnalysisCommand(MailAnalysisCommand.Mode.ARCHITECTURE, List.of(),
+                List.of(MailAnalysisCommand.Format.JSON));
+        var adapter = realReports(500_000);
+        for (String state : List.of("SKIPPED_PARTIAL", "SKIPPED_SCOPE")) {
+            result.setCopilot(new AnalysisCopilotResult(2, state, null, null, null, List.of("Skipped")));
+            assertThatThrownBy(() -> adapter.process(JOB_ID, command, "Pegel", () -> true))
+                    .isInstanceOf(MailAnalysisProcessor.Rejected.class);
+        }
+        result.setCopilot(new AnalysisCopilotResult(2, "PARTIAL", null, null, null, List.of("Recorded qualification")));
+        var outcome = adapter.process(JOB_ID, command, "Pegel", () -> true);
+        assertThat(outcome.deliveredState()).isEqualTo(MailAnalysisQueue.State.PARTIAL);
+        assertThat(outcome.attachments()).singleElement().satisfies(file ->
+                assertThat(new String(file.content(), StandardCharsets.UTF_8)).contains("Recorded qualification", "kein Architekturdiagramm"));
+    }
+
+    private MailAnalysisProcessor realReports(int limit) {
+        var word = new com.taxonomy.reporting.render.document.DocxReportRendererExtension(
+                new com.taxonomy.reporting.render.document.ArchitectureReportDocxRenderer());
+        var json = new JsonReportRendererExtension(new StaticListableBeanFactory().getBeanProvider(
+                com.fasterxml.jackson.databind.ObjectMapper.class));
+        when(reportFormats.findByFormatId("docx")).thenReturn(Optional.of(word));
+        when(reportFormats.findByFormatId("json")).thenReturn(Optional.of(json));
+        var retainedReports = new ArchitectureReportService(null, null, null, new com.taxonomy.export.DiagramProjectionService(),
+                new com.taxonomy.export.MermaidExportService(), null, null);
+        return new MailAnalysisProcessor(classifier, taxonomy, repositories, membership, admission, settings, analysis,
+                diagrams, new MailAnalysisRenderers(formats, reportFormats), new LayeredDiagramLayoutService(),
+                new ArchitecturePdfRenderer(), retainedReports, reports, "de", limit);
+    }
+
     @Test
     void separateDecisionRootsAreScoredWithoutRelationsAndPartialDeliveryIsMarked() {
         when(classifier.classify("Entscheidungsbaum BP/CI")).thenReturn(new MailAnalysisCommand(

@@ -37,6 +37,12 @@ public class ArchitectureReport {
     private Map<String, Double> scores;
     private Map<String, String> nodeReasons;
     private String languageTag;
+    private List<String> analysisNotes = List.of();
+
+    /** Qualifications and open questions supplied with a retained partial report. */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    public List<String> getAnalysisNotes() { return analysisNotes; }
+    public void setAnalysisNotes(List<String> value) { analysisNotes = value == null ? List.of() : List.copyOf(value); }
     private Map<String, List<RequirementNodeAssessment>> nodeAssessments = Map.of();
 
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
