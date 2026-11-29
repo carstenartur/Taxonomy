@@ -208,12 +208,12 @@ class ArchitectureWorkbenchAssetContractTest {
     }
 
     @Test
-    void requirementDetailLinksToItsCurrentArchitectureRoute() throws Exception {
+    void requirementDetailWaitsForTheSelectedSnapshotBeforeOfferingTheWorkbench() throws Exception {
         String page = resource("templates/requirement-detail.html");
 
         assertThat(page)
-                .contains("architectureWorkbenchLink")
-                .contains("/architecture")
+                .contains("id=\"architectureWorkbenchLink\" class=\"btn btn-outline-success\" hidden")
+                .doesNotContain("window.location.pathname.replace")
                 .contains("Open architecture workbench");
     }
 
