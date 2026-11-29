@@ -8,6 +8,7 @@ import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.VerticalAlignment;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.CellReference;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbookType;
 
@@ -93,6 +94,8 @@ public final class CatalogueResponsibilityWorkbook {
                 row.createCell(1).setCellValue(assignment.organization());
             }
             sheet.createFreezePane(0, 1);
+            sheet.setRepeatingRows(new CellRangeAddress(0, 0, -1, -1));
+            fitPrintedColumns(sheet);
             sheet.setAutoFilter(new CellRangeAddress(0, index - 1, 0, 1));
             sheet.setColumnWidth(0, 24 * 256);
             sheet.setColumnWidth(1, 60 * 256);
@@ -106,6 +109,7 @@ public final class CatalogueResponsibilityWorkbook {
                                  ExportStand stand) {
         var notes = workbook.createSheet(text.getString("notesSheet"));
         notes.setDisplayGridlines(false);
+        fitPrintedColumns(notes);
         notes.setColumnWidth(0, 26 * 256);
         notes.setColumnWidth(1, 83 * 256);
         var title = notes.createRow(0);
@@ -147,6 +151,14 @@ public final class CatalogueResponsibilityWorkbook {
             value.setCellValue(pair.get(1));
             value.setCellStyle(valueStyle);
         }
+    }
+
+    private static void fitPrintedColumns(XSSFSheet sheet) {
+        sheet.setFitToPage(true);
+        var print = sheet.getPrintSetup();
+        print.setLandscape(true);
+        print.setFitWidth((short) 1);
+        print.setFitHeight((short) 0);
     }
 
     public static Sheet read(InputStream input) throws IOException {
