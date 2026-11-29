@@ -25,34 +25,8 @@ public final class PartialArchitectureProjection {
 
     /** Legacy callers may only seed the graph from scores that are compatible with retained passage evidence. */
     static Map<String, Double> directArchitectureScores(AnalysisResult result) {
-        return directArchitectureScores(result.getScores(), result.getNodeAssessments(), result.activeSiblingAssessmentReviews());
-    }
-
-    /** Also accepts already-derived relevance scores from a live report without interpreting them as raw scores. */
-    public static Map<String, Double> directArchitectureScores(Map<String, Double> scores,
-            Map<String, List<RequirementNodeAssessment>> assessments, List<SiblingAssessmentReview> activeReviews) {
-        var excluded = unsupportedDirectAnchors(assessments, activeReviews);
-        if (excluded.isEmpty()) return scores;
-        var admitted = new LinkedHashMap<>(scores);
-        admitted.keySet().removeAll(excluded);
-        return admitted;
-    }
-
-    private static Set<String> unsupportedDirectAnchors(Map<String, List<RequirementNodeAssessment>> assessments,
-            List<SiblingAssessmentReview> activeReviews) {
-        var excluded = new HashSet<String>();
-        assessments.forEach((code, claims) -> {
-            if (claims.stream().noneMatch(PartialArchitectureProjection::supportsDirectAnchor)) excluded.add(code);
-        });
-        for (var review : activeReviews) excluded.addAll(review.nodeCodes());
-        return excluded;
-    }
-
-    private static boolean supportsDirectAnchor(RequirementNodeAssessment claim) {
-        return claim.evidenceStatus() == RequirementNodeAssessment.EvidenceStatus.SUPPORTED
-                && claim.scope() != RequirementNodeAssessment.Scope.EXCLUDED
-                && claim.necessity() == RequirementNodeAssessment.Necessity.REQUIRED
-                && claim.condition().isBlank();
+        return DirectArchitectureAnchors.filterScores(result.getScores(), result.getNodeAssessments(),
+                result.activeSiblingAssessmentReviews());
     }
 
     private static RequirementArchitectureView complete(AnalysisResult result, RequirementArchitectureView view, int maxNodes,
@@ -110,7 +84,8 @@ public final class PartialArchitectureProjection {
             retainedEndpoints.add(relation.getTargetCode());
         });
         // Independent source and relation evidence can retain a node even when its score cannot anchor it.
-        var unsupportedDirect = unsupportedDirectAnchors(result.getNodeAssessments(), result.activeSiblingAssessmentReviews());
+        var unsupportedDirect = DirectArchitectureAnchors.excludedCodes(result.getNodeAssessments(),
+                result.activeSiblingAssessmentReviews());
         var elements = new ArrayList<>(view.getIncludedElements() == null ? List.<RequirementElementView>of() : view.getIncludedElements());
         elements.removeIf(element -> !retainedEndpoints.contains(element.getNodeCode())
                 && (navigationContext.contains(element.getNodeCode())

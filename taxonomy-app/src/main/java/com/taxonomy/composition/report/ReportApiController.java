@@ -10,7 +10,7 @@ import com.taxonomy.dto.ArchitectureReport;
 import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.dto.SiblingAssessmentReview;
-import com.taxonomy.analysis.usecase.PartialArchitectureProjection;
+import com.taxonomy.dto.DirectArchitectureAnchors;
 import com.taxonomy.extension.api.report.ReportFormatDescriptor;
 import com.taxonomy.extension.api.report.ReportRenderContext;
 import com.taxonomy.extension.api.report.ReportRenderResult;
@@ -193,7 +193,7 @@ public class ReportApiController {
             var scores = request.scores() == null ? Map.<String, Double>of() : request.scores();
             var assessments = RequirementNodeAssessment.immutableMap(request.nodeAssessments());
             var reviews = ReportAssessmentInput.activeReviews(request.siblingAssessmentReviews(), request.reasons(), assessments);
-            var directScores = PartialArchitectureProjection.directArchitectureScores(scores, assessments, reviews);
+            var directScores = DirectArchitectureAnchors.filterScores(scores, assessments, reviews);
             ArchitectureReport report = reportService.generateReport(directScores, request.businessText(),
                     request.minScore() == null ? 0 : request.minScore());
             report.setScores(scores);
