@@ -39,10 +39,7 @@ public final class ArchitectureWordSectionRenderer {
         writer.paragraph(labels.overviewPurpose());
         var plan = new ArchitectureFigurePlanner().plan(report.diagram(), report.scene());
         var renderer = new ArchitectureFigureRenderer();
-        var panels = new ArrayList<ArchitectureFigurePlanner.Panel>();
-        panels.add(plan.overview());
-        panels.addAll(plan.details());
-        for (var panel : panels) {
+        for (var panel : plan.figures()) {
             var figure = renderer.render(panel, report.languageTag());
             writer.architecturePicture(figure, panel.overview());
             writer.caption(figure.caption(), true);

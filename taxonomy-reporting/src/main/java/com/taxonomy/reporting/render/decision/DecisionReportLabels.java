@@ -1,5 +1,7 @@
 package com.taxonomy.reporting.render.decision;
 
+import com.taxonomy.dto.AnalysisCoverage;
+
 import java.util.Locale;
 
 /** Small bilingual label set shared by report renderers. */
@@ -39,6 +41,17 @@ public final class DecisionReportLabels {
     public String draft() { return german ? "Entwurf – Analyse unvollständig" : "Draft – analysis incomplete"; }
     public String noResult() { return german ? "Kein Blattknoten ermittelt" : "No leaf identified"; }
     public String requirement() { return german ? "Zugrunde liegende Anforderung" : "Underlying requirement"; }
+    public String catalogueAssessmentCoverage(AnalysisCoverage coverage) {
+        return (german ? "Bewertete Katalogelemente: %d. Ohne eigene Bewertung: %d. Fehlgeschlagene, offene oder blockierte Bewertungen: %d."
+                : "Catalogue elements assessed: %d. Without an individual assessment: %d. Failed, open or blocked assessments: %d.")
+                .formatted(coverage.assessedNodes(), coverage.unknownNodes(), coverage.failedOrBlockedNodes());
+    }
+
+    public String reviewOpenCatalogueAssessments() {
+        return german ? "Prüfen Sie die offenen Bewertungen und klären Sie vorhandene Rückfragen. Bewerten Sie die betroffenen Katalogzweige erneut, bevor Sie die Architektur übernehmen."
+                : "Review the open assessments and resolve any outstanding questions. Reassess the affected catalogue branches before adopting the architecture.";
+    }
+
     public String taxonomyBasis() { return german ? "Grundlage der Taxonomiedaten" : "Taxonomy data basis"; }
     public String catalogue() { return german ? "Katalog" : "Catalogue"; }
     public String dataVersion() { return german ? "Deklarierte Datenversion" : "Declared data version"; }

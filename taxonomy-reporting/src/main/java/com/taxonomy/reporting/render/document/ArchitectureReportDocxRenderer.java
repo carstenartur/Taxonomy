@@ -73,6 +73,12 @@ public final class ArchitectureReportDocxRenderer {
             w.heading(labels.requirement(), 1, null);
             w.requirementParagraphs(report.getBusinessText());
             report.getAnalysisNotes().forEach(w::paragraph);
+            var view = report.getArchitectureView();
+            var coverage = view == null ? null : view.getAnalysisCoverage();
+            if (coverage != null) {
+                w.paragraph(labels.catalogueAssessmentCoverage(coverage));
+                if (coverage.hasOpenEvaluations()) w.paragraph(labels.reviewOpenCatalogueAssessments());
+            }
             boolean skipped = ArchitectureReportTextRenderer.copilotSkipped(report);
             if (report.getCopilot() != null) {
                 w.paragraph("Copilot: " + labels.retainedCopilotStatus(report.getCopilot().state()));
@@ -84,7 +90,6 @@ public final class ArchitectureReportDocxRenderer {
             } else {
                 w.paragraph(labels.reportSourceUnspecified());
             }
-            var view = report.getArchitectureView();
             if (ArchitectureReportTextRenderer.showArchitectureCounts(view, skipped)) {
                 w.heading(labels.architectureSummary(), 1, null);
                 w.table(List.of(labels.metric(), labels.value()), ArchitectureReportTextRenderer.architectureCounts(view, labels));
@@ -112,12 +117,9 @@ public final class ArchitectureReportDocxRenderer {
                 var scene = new LayeredDiagramLayoutService().layout(graph);
                 var plan = new ArchitectureFigurePlanner().plan(graph, scene);
                 w.heading(labels.architectureOverview(), 1, null);
-                w.paragraph(labels.relationKeyNotice());
+                if (!graph.edges().isEmpty()) w.paragraph(labels.relationKeyNotice());
                 var renderer = new ArchitectureFigureRenderer();
-                var panels = new ArrayList<ArchitectureFigurePlanner.Panel>();
-                panels.add(plan.overview());
-                panels.addAll(plan.details());
-                for (var panel : panels) {
+                for (var panel : plan.figures()) {
                     var figure = renderer.render(panel, language);
                     w.architecturePicture(figure, panel.overview());
                     w.caption(figure.caption(), true);

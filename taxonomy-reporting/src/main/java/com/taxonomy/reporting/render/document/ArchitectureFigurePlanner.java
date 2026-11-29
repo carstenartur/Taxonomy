@@ -28,6 +28,15 @@ public final class ArchitectureFigurePlanner {
         public Plan {
             details = List.copyOf(details);
         }
+
+        /** An isolated node has the same labels and drawing in the overview and the detail. */
+        public List<Panel> figures() {
+            if (overview.nodeIds().size() == 1 && overview.edgeIds().isEmpty()) return List.of(overview);
+            var figures = new ArrayList<Panel>();
+            figures.add(overview);
+            figures.addAll(details);
+            return List.copyOf(figures);
+        }
     }
 
     private final LayeredDiagramLayoutService layout = new LayeredDiagramLayoutService();
