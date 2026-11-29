@@ -245,9 +245,10 @@ class MailAnalysisProcessorTest {
                 .doesNotContain("sind angehängt");
         result.setAnalysisCoverage(new AnalysisCoverage(Map.of("BP-1000",
                 new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN, null, null,
-                        AnalysisCoverage.Descendants.UNASSESSED, "FAILED:timeout")), 0, 1, 1));
+                        AnalysisCoverage.Descendants.UNASSESSED, "FAILED:Endpoint endpoint returned a server error 502")), 0, 1, 1));
         assertThatThrownBy(() -> processor.process(JOB_ID, command, "Anforderung", () -> true))
-                .isInstanceOf(MailAnalysisProcessor.Rejected.class);
+                .isInstanceOf(MailAnalysisProcessor.Rejected.class).hasMessageContaining("BP-1000")
+                .hasMessageContaining("Modellserver").hasMessageNotContaining("502");
         verifyNoInteractions(diagrams, reports);
     }
 

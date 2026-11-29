@@ -8,7 +8,10 @@ import com.taxonomy.analysis.service.LlmProvider;
 import com.taxonomy.analysis.service.LlmService;
 import com.taxonomy.architecture.service.RequirementArchitectureViewService;
 import com.taxonomy.architecture.service.AnalysisCopilotService;
+import com.taxonomy.dto.AnalysisClarification;
+import com.taxonomy.dto.AnalysisLanguage;
 import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.RelationSearchReport;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.export.DiagramViewMetadata;
 import com.taxonomy.architecture.service.ArchitectureReportMetadataPort;
@@ -187,6 +190,14 @@ public class AnalyzeRequirementUseCase {
             result.setModelBinding(command.modelBinding());
             result.setAnalysisReasonLength(command.analysisReasonLength());
             result.setAnalysisLanguage(command.analysisLanguage());
+            if (result.getAnalysisCoverage() != null && (result.getErrorMessage() == null
+                    || result.getErrorMessage().startsWith("RELATION_SEARCH_PARTIAL:"))) {
+                var cause = result.getAnalysisCoverage().assessmentProblem(result.getRecovery(), command.analysisLanguage());
+                if (cause != null) {
+                    result.setErrorMessage(cause);
+                    if ("SUCCESS".equals(result.getStatus())) result.setStatus("PARTIAL");
+                }
+            }
             if (command.retainedAnalysis() != null) {
                 AnalysisRunControl.planNodes(command.analysisScope().selectedTree(result.getTree()));
                 var retainedEvidence = new com.taxonomy.dto.LlmCallDetail();
@@ -328,14 +339,21 @@ public class AnalyzeRequirementUseCase {
             result.setProvisionalRelations(java.util.List.of());
             if (!report.isSearchExhausted()) {
                 if (!"ERROR".equals(result.getStatus())) result.setStatus("PARTIAL");
-                String summary = "RELATION_SEARCH_PARTIAL: " + report.totalCalls() + "/" + report.maxCalls()
-                        + " evaluation attempts; " + report.result().unfinished().size() + " unfinished search batches."
-                        + (report.progress() == null ? "" : " "
-                                + (report.progress().totalSources() - report.progress().assessedSources()) + " unassessed sources; "
-                                + report.progress().pendingSearches() + " pending and "
-                                + report.progress().unresolvedSearches() + " unresolved source/target searches.")
-                        + (report.stopReason().isEmpty() ? "" : " " + report.stopReason());
-                if (result.getErrorMessage() == null) result.setErrorMessage(summary);
+                String summary = relationDiagnostic(report, command.analysisLanguage());
+                if (result.getErrorMessage() == null) {
+                    String primary = summary;
+                    if (noRelationWork(report) && report.warnings().stream().allMatch(w -> w.startsWith("ROOT_SOURCE_UNRESOLVED"))) {
+                        var question = AnalysisClarification.from(result).stream()
+                                .filter(q -> "ROOT".equals(q.kind()) || "REQUIREMENT_CONTRIBUTION".equals(q.kind())).findFirst();
+                        if (question.isPresent()) {
+                            var open = question.get();
+                            primary = command.analysisLanguage() == AnalysisLanguage.GERMAN
+                                    ? "Für " + open.nodes().getFirst() + " ist eine fachliche Rückfrage offen: " + open.wording()
+                                    : "The assessment of " + open.nodes().getFirst() + " needs clarification: " + open.wording();
+                        }
+                    }
+                    result.setErrorMessage(primary);
+                }
                 var warnings = new java.util.ArrayList<>(result.getWarnings());
                 warnings.add(summary);
                 report.warnings().stream().limit(8).forEach(warnings::add);
@@ -352,6 +370,31 @@ public class AnalyzeRequirementUseCase {
                     null,
                     command.workspaceContext());
         }
+    }
+
+    private static boolean noRelationWork(RelationSearchReport report) {
+        var progress = report.progress();
+        return report.totalCalls() == 0 && report.result().unfinished().isEmpty() && report.stopReason().isBlank()
+                && (progress == null || progress.totalSearches() == 0 && progress.totalSources() == progress.assessedSources());
+    }
+
+    private static String relationDiagnostic(RelationSearchReport report, AnalysisLanguage language) {
+        if (noRelationWork(report)) {
+            boolean needsSource = report.warnings().stream().anyMatch(w -> w.startsWith("ROOT_SOURCE_UNRESOLVED"));
+            if (language == AnalysisLanguage.GERMAN) {
+                return needsSource ? "RELATION_SEARCH_PARTIAL: Für die Beziehungsprüfung fehlt ein konkreter Beitrag unterhalb der Katalogwurzel."
+                        : "RELATION_SEARCH_PARTIAL: Die Suche ist unvollständig. Es wurde keine Beziehung geprüft.";
+            }
+            return needsSource ? "RELATION_SEARCH_PARTIAL: Relationship checks need a concrete contribution below the catalogue root."
+                    : "RELATION_SEARCH_PARTIAL: The search is incomplete. No relationship was evaluated.";
+        }
+        return "RELATION_SEARCH_PARTIAL: " + report.totalCalls() + "/" + report.maxCalls()
+                + " evaluation attempts; " + report.result().unfinished().size() + " unfinished search batches."
+                + (report.progress() == null ? "" : " "
+                        + (report.progress().totalSources() - report.progress().assessedSources()) + " unassessed sources; "
+                        + report.progress().pendingSearches() + " pending and "
+                        + report.progress().unresolvedSearches() + " unresolved source/target searches.")
+                + (report.stopReason().isEmpty() ? "" : " " + report.stopReason());
     }
 
     private void enrichWithArchitectureView(AnalyzeRequirementCommand command, AnalysisResult result) {
