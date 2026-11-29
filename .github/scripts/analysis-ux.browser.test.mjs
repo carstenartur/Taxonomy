@@ -1572,6 +1572,22 @@ for(const locale of ['de','en']) test(`${locale}: partial results expose clarifi
         assert.equal(await page.locator('#businessText').inputValue(),'Arbeitsschutz');
     }finally{await finish(page);}
 });
+test('next steps distinguish technical gaps, cancellation and imported evidence from a completed scope', async () => {
+    const page = await guidanceFixture('en');
+    try {
+        for (const [status, expected] of [['PARTIAL', 'work remains open'], ['ERROR', 'analysis failed'],
+                ['CANCELLED', 'was cancelled'], ['IMPORTED', 'no confirmed successful run'], ['SUCCESS', 'scope is complete']]) {
+            await page.evaluate(status => {
+                Object.assign(TaxonomyState, {lastAnalysisStatus:status, currentArchView:{
+                    includedElements:[{id:'IP-1'}, {id:'UA-1'}], includedRelationships:[]}});
+                document.dispatchEvent(new CustomEvent('taxonomy:view-rendered'));
+            }, status);
+            const summary = await page.locator('#analysisNextStepText').textContent();
+            assert.ok(summary.includes(expected), summary);
+            assert.match(summary, /2 elements and 0 relationships/);
+        }
+    } finally { await finish(page); }
+});
 test('saved requirement link preserves exact context; a changed requirement is directed to reanalysis',async()=>{
     const page=await guidanceFixture('en','?projectId=7&requirementId=9&snapshot=snapshot-4');
     try{
