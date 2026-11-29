@@ -170,6 +170,30 @@ class AnalysisContinuationBackupRestorerTest {
         }
     }
 
+    @Test void reconstructsSiblingReviewsFromTheSameAcceptedCheckpointAsTheScores() {
+        try (var db = new ClusterAnalysisStoreTest.Database()) {
+            var original = questions().getFirst();
+            var nodes = List.of("IP-A", "IP-B");
+            var review = new SiblingAssessmentReview("IP", nodes);
+            var detail = new LlmCallDetail();
+            var reason = "Both candidates received the same explanation.";
+            var support = RequirementAssessmentClusterTest.supported("requirement", reason);
+            detail.setScores(Map.of("IP-A", 25d, "IP-B", 25d));
+            detail.setReasons(Map.of("IP-A", reason, "IP-B", reason));
+            detail.setNodeAssessments(Map.of("IP-A", List.of(support), "IP-B", List.of(support)));
+            detail.setSiblingAssessmentReviews(List.of(review));
+            var question = new QuestionRecord(original.sourceId(), original.run(), original.questionKey(),
+                    original.inputHash(), original.provider(), JSON.writeValueAsString(nodes), JSON.writeValueAsString(detail),
+                    original.prompt(), "SUCCESS", original.attempts(), original.startedAtEpochMillis());
+            var archive = continuationResult(source("STOPPED", ResumePolicy.REVIEW_REQUIRED), new AnalysisResult());
+            var target = UUID.randomUUID().toString();
+            var importer = new AnalysisContinuationBackupRestorer(db.em, db.transactions, JSON);
+            importer.restore(archive, List.of(question), target, TARGET);
+            var saved = tx(db).execute(status -> new AnalysisContinuationStore(db.em, JSON).read(target, TARGET));
+            assertThat(saved.result().activeSiblingAssessmentReviews()).containsExactly(review);
+        }
+    }
+
     @Test void archivedUntypedClarificationRemainsInspectableWithoutBecomingCanonicalEvidence() {
         try (var db = new ClusterAnalysisStoreTest.Database()) {
             var id = UUID.randomUUID().toString();

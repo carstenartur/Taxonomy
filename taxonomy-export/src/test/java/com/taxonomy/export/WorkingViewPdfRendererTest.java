@@ -13,11 +13,27 @@ class WorkingViewPdfRendererTest {
     @Test void serverRunPdfRecordsTheAnalysisStateAndRetainedEvidence() throws Exception {
         var source = new AnalysisDiagramSource("test-provider", "PARTIAL", "main", "a".repeat(40));
         var bytes = new ArchitecturePdfRenderer().renderAnalysis(scene(2), source,
-                Map.of("NODE-0", "RETAINED-NODE-REASON"), Locale.GERMAN);
+                Map.of("NODE-0", "RETAINED-NODE-REASON"), Locale.GERMAN,
+                "Pegel und Prognose getrennt anzeigen. ".repeat(18) + "ANFORDERUNGSENDE");
         try (var document = Loader.loadPDF(bytes)) {
             assertThat(document.getDocumentInformation().getSubject()).isEqualTo("Serverseitige Anforderungsanalyse");
             assertThat(new PDFTextStripper().getText(document))
-                    .contains("PARTIAL", "test-provider", "main", "RETAINED-NODE-REASON");
+                    .contains("PARTIAL", "test-provider", "main", "RETAINED-NODE-REASON", "Ausgangsanforderung:", "ANFORDERUNGSENDE");
+        }
+    }
+
+    @Test void serverRunPdfRecordsUnassessedAndBlockedCountsSeparately() throws Exception {
+        var interrupted = new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN,
+                null, null, AnalysisCoverage.Descendants.UNASSESSED, "INTERRUPTED:Time limit");
+        var pruned = new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN,
+                null, null, AnalysisCoverage.Descendants.UNASSESSED, "ANCESTOR_NOT_RELEVANT");
+        var coverage = new AnalysisCoverage(Map.of("A", interrupted, "B", pruned), 0, 2, 1);
+        var source = new AnalysisDiagramSource("test-provider", "PARTIAL", null, null, coverage);
+
+        var bytes = new ArchitecturePdfRenderer().renderAnalysis(scene(2), source, Map.of(), Locale.GERMAN);
+        try (var document = Loader.loadPDF(bytes)) {
+            assertThat(new PDFTextStripper().getText(document))
+                    .contains("Ohne Bewertung: 2", "Davon offen, blockiert oder fehlgeschlagen: 1");
         }
     }
 

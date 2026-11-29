@@ -4,6 +4,7 @@ import com.taxonomy.diagram.DiagramEdge;
 import com.taxonomy.diagram.DiagramLayout;
 import com.taxonomy.diagram.DiagramModel;
 import com.taxonomy.diagram.DiagramNode;
+import com.taxonomy.dto.AnalysisCoverage;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.RequirementRelationshipView;
@@ -105,6 +106,14 @@ public class DiagramProjectionService {
         return curated;
     }
 
+    static String openNodeCodes(AnalysisCoverage coverage) {
+        return coverage.nodes().entrySet().stream()
+                .filter(e -> e.getValue().reason() != null && (e.getValue().reason().startsWith("FAILED:")
+                        || e.getValue().reason().startsWith("LEFT_OPEN:")
+                        || e.getValue().reason().startsWith("INTERRUPTED:")))
+                .map(Map.Entry::getKey).sorted().limit(6).collect(java.util.stream.Collectors.joining(", "));
+    }
+
     private record EdgeSignature(String source, String target, String type) {
         static EdgeSignature of(DiagramEdge edge) {
             return new EdgeSignature(edge.sourceId(), edge.targetId(), edge.relationType());
@@ -138,15 +147,15 @@ public class DiagramProjectionService {
 
         if (view.getAnalysisCoverage() != null && view.getAnalysisCoverage().hasOpenEvaluations()) {
             var coverage = view.getAnalysisCoverage();
-            String open = coverage.nodes().entrySet().stream()
-                    .filter(e -> e.getValue().reason() != null && (e.getValue().reason().startsWith("FAILED:")
-                            || e.getValue().reason().startsWith("LEFT_OPEN:")
-                            || e.getValue().reason().startsWith("INTERRUPTED:")))
-                    .map(Map.Entry::getKey).sorted().limit(6).collect(java.util.stream.Collectors.joining(", "));
             // Titles are carried by every supported diagram format. Do not create an invented
             // architecture node to represent analysis metadata. Full coverage travels in JSON.
-            title = title + " — PARTIAL / TEILERGEBNIS: " + coverage.failedOrBlockedNodes()
-                    + " unassessed / unbewertet (" + open + ")";
+            String counts = german
+                    ? "Teilergebnis (PARTIAL) · " + coverage.unknownNodes() + " ohne Bewertung, davon "
+                            + coverage.failedOrBlockedNodes() + " offen oder blockiert"
+                    : "PARTIAL · " + coverage.unknownNodes() + " unassessed, including "
+                            + coverage.failedOrBlockedNodes() + " open or blocked";
+            String open = openNodeCodes(coverage);
+            title = title + " — " + counts + (open.isEmpty() ? "" : " (" + open + ")");
         } else if ("PARTIAL".equals(view.getAnalysisStatus())) {
             // Legacy partial outcomes do not supply an honest count of missing assessments.
             title = title + " — PARTIAL / TEILERGEBNIS";

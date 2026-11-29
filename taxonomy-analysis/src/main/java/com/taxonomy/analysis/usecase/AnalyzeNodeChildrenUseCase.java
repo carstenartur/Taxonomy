@@ -41,7 +41,7 @@ public class AnalyzeNodeChildrenUseCase {
                 detail.getRawResponse(),
                 detail.getProvider(),
                 detail.getDurationMs(),
-                detail.getError(), null, null, length, language, detail.getNodeAssessments());
+                detail.getError(), null, null, length, language, detail.getNodeAssessments(), detail.getSiblingAssessmentReviews());
         }
     }
 }

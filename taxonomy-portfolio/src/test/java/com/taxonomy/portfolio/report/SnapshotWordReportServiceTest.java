@@ -8,6 +8,9 @@ import static org.mockito.Mockito.*;
 
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
 import com.taxonomy.diagram.*;
+import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.SiblingAssessmentReview;
+import static com.taxonomy.dto.RequirementNodeAssessment.*;
 import com.taxonomy.export.LayeredDiagramLayoutService;
 import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
 import com.taxonomy.portfolio.workbench.*;
@@ -116,16 +119,21 @@ class SnapshotWordReportServiceTest {
 
     @Test
     void sameFrozenGraphAndCoordinatesSurviveMutableDisplayTitles() {
+        var root = new com.taxonomy.dto.TaxonomyNodeDto();
+        root.setCode("A"); root.setTaxonomyRoot("A");
+        var coverage = com.taxonomy.dto.AnalysisCoverage.derive(List.of(root), Map.of("A", 80d), Map.of("A", 80d), Map.of(), null);
         var decisions = mock(DecisionRationaleSnapshotReportService.class);
         var workbench = mock(ArchitectureWorkbenchService.class);
         when(decisions.generate(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH))
-                .thenReturn(decision());
+                .thenReturn(decision().withAnalysisCoverage(coverage));
         when(workbench.load(41L, "snapshot-1", "auditor", CONTEXT))
                 .thenReturn(
                         projection("Live title before", "commit-a"),
                         projection("Changed live catalogue title", "commit-a"));
         var service = new SnapshotWordReportService(decisions, workbench);
         var first = service.load(41L, " snapshot-1 ", "auditor", CONTEXT, Locale.ENGLISH);
+        assertThat(first.architecture().analysisCoverage()).isEqualTo(coverage);
+        assertThat(first.architecture().scope()).contains("Total catalogue size: 1");
         var second = service.load(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH);
         assertThat(first.architecture()).isSameAs(first.decision().architecture());
         assertThat(first.architecture()).isEqualTo(second.architecture());
@@ -139,6 +147,24 @@ class SnapshotWordReportServiceTest {
                 .containsExactly("A", "B");
         assertThat(first.architecture().relations()).extracting(e -> e.id()).containsExactly("R1");
         assertThat(first.architecture().evidence().graphSha256()).matches("[a-f0-9]{64}");
+    }
+
+    @Test
+    void frozenDocumentRetainsSiblingReviewForAssessedElementsOutsideTheGraph() {
+        var decisions = mock(DecisionRationaleSnapshotReportService.class);
+        var workbench = mock(ArchitectureWorkbenchService.class);
+        var review = new SiblingAssessmentReview("IP", List.of("IP-1", "IP-2"));
+        var claims = List.of(new RequirementNodeAssessment("Saved requirement", List.of(SubjectKind.INFORMATION),
+                List.of(RequirementKind.FUNCTIONAL), ContributionType.SUPPORTS, EvidenceStatus.SUPPORTED,
+                EvidenceBasis.EXPLICIT, Necessity.REQUIRED, Scope.DELIVERY, "", "Saved claim", ""));
+        var captured = decision().withNodeAssessments(Map.of("IP-1", claims, "IP-2", claims))
+                .withSiblingAssessmentReviews(List.of(review));
+        when(decisions.generate(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH)).thenReturn(captured);
+        when(workbench.load(41L, "snapshot-1", "auditor", CONTEXT)).thenReturn(projection("Saved", "commit-a"));
+        var source = new SnapshotWordReportService(decisions, workbench)
+                .load(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH);
+        assertThat(source.architecture().elements()).extracting(e -> e.id()).containsExactly("A", "B");
+        assertThat(source.architecture().siblingAssessmentReviews()).containsExactly(review);
     }
 
     @Test
@@ -285,6 +311,22 @@ class SnapshotWordReportServiceTest {
                                                 CONTEXT,
                                                 Locale.ENGLISH))
                 .hasMessageContaining("commit");
+    }
+
+    @Test
+    void optionalArchitecturePropagatesScopeFailureAndChecksPresentProvenance() {
+        var decisions = mock(DecisionRationaleSnapshotReportService.class);
+        var workbench = mock(ArchitectureWorkbenchService.class);
+        var options = com.taxonomy.reporting.api.decision.DecisionReportOptions.full();
+        when(decisions.generate(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH, options)).thenReturn(decision());
+        var absentScope = com.taxonomy.portfolio.service.PortfolioException.notFound("Snapshot outside workspace");
+        when(workbench.loadIfPresent(41L, "snapshot-1", "auditor", CONTEXT))
+                .thenThrow(absentScope).thenReturn(Optional.of(projection("Saved", "another-commit")));
+        var service = new SnapshotWordReportService(decisions, workbench);
+        assertThatThrownBy(() -> service.load(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH, options))
+                .isSameAs(absentScope);
+        assertThatThrownBy(() -> service.load(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH, options))
+                .isInstanceOf(com.taxonomy.portfolio.service.PortfolioException.class).hasMessageContaining("commit");
     }
 
     @Test

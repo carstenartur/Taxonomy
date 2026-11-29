@@ -65,6 +65,28 @@ class MailAnalysisCommandClassifierTest {
         assertThat(options.getValue().schema()).containsEntry("additionalProperties", false);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"Gesamtarchitektur als PDF, Word, Visio und JSON",
+            "Full architecture as PDF, DOCX, VSDX, and JSON"})
+    void preservesEveryExplicitExportInOrder(String subject) {
+        var service = classifier("""
+                {"mode":"ARCHITECTURE","taxonomyCodes":["BP-1000"],"exports":["PDF","HTML","JSON"]}
+                """, false);
+        assertThat(service.classify(subject)).isEqualTo(new MailAnalysisCommand(Mode.ARCHITECTURE,
+                List.of(), List.of(Format.PDF, Format.DOCX, Format.VISIO, Format.JSON)));
+        org.mockito.Mockito.verifyNoInteractions(llm);
+    }
+
+    @Test
+    void rejectsUnavailableExplicitFormatAndLeavesFreeTextToTheClassifier() {
+        var service = classifier("""
+                {"mode":"ARCHITECTURE","taxonomyCodes":[],"exports":["PDF"]}
+                """, false);
+        assertThatIllegalArgumentException().isThrownBy(() -> service.classify("Architektur als PDF und Mermaid"));
+        assertThat(service.classify("Architektur als PDF ohne Word").exports()).containsExactly(Format.PDF);
+        verify(llm).callLlmRaw(anyString(), any(LlmCompletionOptions.class));
+    }
+
     @Test
     void keepsArchitectureUnscopedAndEnablesOptionalDecisionPdf() {
         var architecture = classifier("""

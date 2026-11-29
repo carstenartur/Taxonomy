@@ -47,6 +47,11 @@ public class AnalysisResult {
 
     private String analysisOperationId;
     private String analysisProviderId;
+    /** Public model alias captured for a persisted analysis in its admitted provider scope. */
+    private String analysisModelName;
+
+    public String getAnalysisModelName() { return analysisModelName; }
+    public void setAnalysisModelName(String value) { analysisModelName = value; }
     public String getAnalysisOperationId() { return analysisOperationId; }
     public void setAnalysisOperationId(String value) { analysisOperationId = value; }
     public String getAnalysisProviderId() { return analysisProviderId; }
@@ -319,6 +324,19 @@ public class AnalysisResult {
         return productSuitabilityScores.size() == productCount
                 && Objects.equals(scoreSemanticsFingerprintSha256,
                         AnalysisScoreSemanticsFingerprint.sha256(scoreDetails));
+    }
+
+    private List<SiblingAssessmentReview> siblingAssessmentReviews = List.of();
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    public List<SiblingAssessmentReview> getSiblingAssessmentReviews() { return siblingAssessmentReviews; }
+    public void setSiblingAssessmentReviews(List<SiblingAssessmentReview> reviews) {
+        siblingAssessmentReviews = reviews == null ? List.of() : reviews.stream().distinct().toList();
+    }
+
+    /** Recorded groups whose original lack of differentiation still applies to the retained evidence. */
+    public List<SiblingAssessmentReview> activeSiblingAssessmentReviews() {
+        return siblingAssessmentReviews.stream().filter(review -> review.stillApplies(reasons, nodeAssessments)).toList();
     }
 
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)

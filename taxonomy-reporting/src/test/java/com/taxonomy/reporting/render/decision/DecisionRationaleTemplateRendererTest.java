@@ -309,7 +309,7 @@ class DecisionRationaleTemplateRendererTest {
             String text=new org.apache.poi.xwpf.extractor.XWPFWordExtractor(doc).getText();
             assertThat(text).contains("Saved A","Saved B","E1","Saved parent","Saved decision","Saved recommendation");
             assertThat(text.indexOf("Saved decision")).isLessThan(text.indexOf("Saved A"));
-            assertThat(text).contains(language.equals("de")?"Vollständiger Entscheidungsbaum":"Complete decision tree");
+            assertThat(text).contains(DecisionReportLabels.forReport(decision).treeOverview());
             assertThat(doc.getDocument().xmlText()).contains("decision_chapter_1_BP","architecture-detail-1");
         }
     }

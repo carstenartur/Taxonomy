@@ -88,7 +88,9 @@
             nodeCode: 'Node code', nodeTitle: 'Title', taxonomyRoot: 'Taxonomy root', coverageScore: 'Coverage score',
             gapDescription: 'Gap description', patternDescription: 'Pattern description',
             missingElement: 'Missing element',
-            resultReady: 'The immutable Copilot result is ready for review.',
+            executionStatus: 'Analysis run',
+            emptyArchitecture: 'This snapshot contains no architecture elements. To obtain a diagram, run the selected requirement version again with the architecture view enabled.',
+            openSnapshotQuestions: 'This snapshot contains open domain questions. Review the answers before handing over the architecture.',
             relationSearch: 'Relationship search', relationBudgetTotal: 'Total budget',
             relationBudgetNew: 'New evaluations in this execution', relationBudgetInitial: 'Initial budget',
             relationTasks: 'search tasks complete', relationUnresolved: 'unresolved', relationPending: 'pending',
@@ -155,7 +157,9 @@
             nodeCode: 'Knotencode', nodeTitle: 'Titel', taxonomyRoot: 'Taxonomiewurzel', coverageScore: 'Abdeckungswert',
             gapDescription: 'Lückenbeschreibung', patternDescription: 'Musterbeschreibung',
             missingElement: 'Fehlendes Element',
-            resultReady: 'Das unveränderliche Copilot-Ergebnis ist zur Prüfung bereit.',
+            executionStatus: 'Analyseausführung',
+            emptyArchitecture: 'Dieser Snapshot enthält keine Architekturelemente. Für ein Diagramm die gewählte Anforderungsversion erneut mit aktivierter Architekturansicht analysieren.',
+            openSnapshotQuestions: 'Dieser Snapshot enthält offene Fachfragen. Vor der Übergabe der Architektur die Antworten fachlich prüfen.',
             relationSearch: 'Relationssuche', relationBudgetTotal: 'Gesamtbudget',
             relationBudgetNew: 'Neue Prüfungen dieses Durchlaufs', relationBudgetInitial: 'Startbudget',
             relationTasks: 'Suchaufträge abgeschlossen', relationUnresolved: 'ungeklärt', relationPending: 'ausstehend',
@@ -426,11 +430,21 @@
         if (hint) {
             const current = state.requirement?.currentVersion;
             const historical = version && current && version.id !== current.id;
-            hint.hidden = !historical;
-            hint.textContent = historical ? (locale === 'de'
-                ? 'Ausgewählt ist eine frühere Version. Der aktuelle Anforderungstext ist Version ' + current.versionNumber + '.'
-                : 'An earlier version is selected. The current requirement text is version ' + current.versionNumber + '.') : '';
-            if (historical) action.setAttribute('aria-describedby', hint.id);
+            const snapshotVersion = state.portfolio?.selectedSnapshotVersionIds?.[requirementId];
+            const previousAnalysis = !historical && current && snapshotVersion != null && snapshotVersion !== current.id;
+            hint.hidden = !historical && !previousAnalysis;
+            if (historical) {
+                hint.textContent = locale === 'de'
+                    ? 'Ausgewählt ist eine frühere Version. Der aktuelle Anforderungstext ist Version ' + current.versionNumber + '.'
+                    : 'An earlier version is selected. The current requirement text is version ' + current.versionNumber + '.';
+            } else if (previousAnalysis) {
+                hint.textContent = locale === 'de'
+                    ? 'Der ausgewählte Snapshot gehört zu einer früheren Textversion. Für Version ' + number + ' ist eine neue Analyse erforderlich.'
+                    : 'The selected snapshot belongs to an earlier text version. Version ' + number + ' needs a new analysis.';
+            } else {
+                hint.textContent = '';
+            }
+            if (!hint.hidden) action.setAttribute('aria-describedby', hint.id);
             else action.removeAttribute('aria-describedby');
         }
         document.getElementById('versionList').querySelectorAll('[data-version-id]').forEach(button => {
@@ -524,6 +538,8 @@
         const list = document.getElementById('snapshotList');
         list.textContent = '';
         if (!state.snapshots.length) {
+            state.snapshotDetail = state.selectedSnapshot = null;
+            updateWorkbenchLink(null);
             renderEmpty(list, t('noSnapshots'));
             renderEmpty(document.getElementById('snapshotDetail'), t('noSnapshots'));
             return;
@@ -579,6 +595,7 @@
         const detail = state.snapshotDetail;
         if (!detail) return renderEmpty(target, t('noSnapshots'));
         const summary = detail.summary;
+        updateWorkbenchLink(detail);
         window.TaxonomyAppChrome?.updateContext({source:{projectId:summary.projectId,projectKey:state.project.projectKey,
             requirementId:summary.requirementId,requirementKey:summary.requirementKey || (String(summary.requirementId) === String(state.requirement.id) ? state.requirement.requirementKey : null),snapshotId:summary.id,
             requirementVersionId:summary.requirementVersionId,requirementVersion:summary.requirementVersionNumber,
@@ -586,9 +603,8 @@
             workspaceId:summary.workspaceId ?? '',workspaceScopeKey:summary.workspaceId || '__shared__',branch:summary.branchName}});
         target.classList.add('portfolio-snapshot-detail');
         target.innerHTML = `<div class="d-flex flex-wrap justify-content-between gap-2 align-items-start">`
-            + `<div><h2 class="h4 mb-1">${escapeHtml(t('snapshot'))} v${summary.requirementVersionNumber}</h2>`
-            + `<p class="small text-body-secondary mb-0">${escapeHtml(t('resultReady'))}</p></div>`
-            + `<span class="badge ${statusClass(summary.status)} fs-6">${escapeHtml(humanize(summary.status))}</span></div>`
+            + `<h2 class="h4 mb-1">${escapeHtml(t('snapshot'))} v${summary.requirementVersionNumber}</h2>`
+            + `<span>${escapeHtml(t('executionStatus'))} <span class="badge ${statusClass(summary.status)}">${escapeHtml(humanize(summary.status))}</span></span></div>`
             + `<dl class="portfolio-card-meta portfolio-snapshot-meta mt-3"><dt>${escapeHtml(t('provider'))}</dt><dd>${escapeHtml(summary.provider || '—')}</dd>`
             + `<dt>${escapeHtml(t('model'))}</dt><dd>${escapeHtml(summary.modelName || '—')}</dd>`
             + `<dt>${escapeHtml(t('created'))}</dt><dd>${escapeHtml(formatDate(summary.createdAt))}</dd>`
@@ -606,15 +622,17 @@
         }
     }
 
-    function renderClarificationAction(detail) {
-        if (!state.account?.architectureMutationAllowed) return '';
+    function snapshotHasQuestions(detail) {
         const analysis = detail.analysis, report = analysis?.relationSearchReport ?? analysis?.architectureView?.relationSearchReport;
-        const source = state.versions.find(version => String(version.id) === String(detail.summary.requirementVersionId));
-        const hasQuestion = source?.decisionSectionPresent || window.TaxonomyRequirementEvidence?.questions(analysis).length > 0 || Object.values(analysis?.analysisCoverage?.nodes || {})
+        const source = state.versions.find(version => String(version.id) === String(detail.summary?.requirementVersionId));
+        return source?.decisionSectionPresent || window.TaxonomyRequirementEvidence?.questions(analysis).length > 0 || Object.values(analysis?.analysisCoverage?.nodes || {})
             .some(node => node.reason?.startsWith('CLARIFICATION:'))
             || report?.sources?.some(source => source.question?.trim())
             || report?.result?.unfinished?.some(work => ['UNRESOLVED', 'ENDPOINT_REFINEMENT'].includes(work.reason) && work.question?.trim());
-        if (!hasQuestion) return '';
+    }
+
+    function renderClarificationAction(detail) {
+        if (!state.account?.architectureMutationAllowed || !snapshotHasQuestions(detail)) return '';
         return '<button type="button" class="btn btn-primary" data-clarify-snapshot="'
             + escapeHtml(String(detail.summary.id)) + '" data-source-version="' + escapeHtml(String(detail.summary.requirementVersionId))
             + '">' + escapeHtml(t('clarifyAnalysis')) + '</button>';
@@ -707,10 +725,13 @@
         const inconclusive = judgments.filter(item => item.status === 'INCONCLUSIVE').length;
         const relevance = recommendation.meanRelevance == null ? null : Math.round(recommendation.meanRelevance * 10) / 10;
 
+        const workbench = architectureWorkbenchUrl(detail);
         const overview = `<section id="snapshotResultOverview" class="portfolio-result-overview mt-3" aria-labelledby="snapshotResultTitle">`
             + `<div class="d-flex flex-wrap justify-content-between gap-2 align-items-center mb-2">`
             + `<h3 id="snapshotResultTitle" class="h5 mb-0">${escapeHtml(t('resultOverview'))}</h3>`
-            + `<a class="btn btn-sm btn-outline-success" href="${escapeHtml(architectureWorkbenchUrl())}">${escapeHtml(t('openWorkbench'))}</a></div>`
+            + (workbench ? `<a class="btn btn-sm btn-outline-success" href="${escapeHtml(workbench)}">${escapeHtml(t('openWorkbench'))}</a>` : '') + '</div>'
+            + (workbench ? '' : `<p class="alert alert-warning">${escapeHtml(t('emptyArchitecture'))}</p>`)
+            + (snapshotHasQuestions(detail) ? `<p class="alert alert-warning">${escapeHtml(t('openSnapshotQuestions'))}</p>` : '')
             + `<div class="portfolio-result-kpis">`
             + resultMetric(t('mappedElements'), mappings.length,
                 mappings.filter(item => item.selectedForImpact).length + ' ' + t('direct'), 'primary')
@@ -933,17 +954,27 @@
         return (milliseconds / 60000).toFixed(1) + ' min';
     }
 
-    function architectureWorkbenchUrl() {
-        if (!state.selectedSnapshot || state.selectedSnapshot.id === null
-                || state.selectedSnapshot.id === undefined) {
-            return '#';
-        }
+    function updateWorkbenchLink(detail) {
+        const link = document.getElementById('architectureWorkbenchLink');
+        const url = architectureWorkbenchUrl(detail);
+        link.hidden = !url;
+        if (url) link.href = url;
+        else link.removeAttribute('href');
+    }
+
+    function hasPersistedArchitecture(detail) {
+        return asArray(detail?.analysis?.architectureView?.includedElements).some(element => element?.nodeCode?.trim());
+    }
+
+    function architectureWorkbenchUrl(detail) {
+        const snapshotId = detail?.summary?.id;
+        if (!snapshotId || !hasPersistedArchitecture(detail)) return null;
         if (window.TaxonomyArchitectureWorkflow) {
-            return window.TaxonomyArchitectureWorkflow.workbenchUrl(projectId, String(state.selectedSnapshot.id));
+            return window.TaxonomyArchitectureWorkflow.workbenchUrl(projectId, String(snapshotId));
         }
         const url = new URL(applicationUrl('/architecture/workbench'), window.location.origin);
         url.searchParams.set('projectId', String(projectId));
-        url.searchParams.set('snapshotId', String(state.selectedSnapshot.id));
+        url.searchParams.set('snapshotId', String(snapshotId));
         url.searchParams.set('lang', locale);
         return url.pathname + url.search;
     }
@@ -1048,6 +1079,10 @@
         target.textContent = '';
         const tasks = [];
         if (!state.requirement.currentAnalysisSnapshotId) tasks.push(t('stale'));
+        if (state.snapshotDetail) {
+            if (!hasPersistedArchitecture(state.snapshotDetail)) tasks.push(t('emptyArchitecture'));
+            if (snapshotHasQuestions(state.snapshotDetail)) tasks.push(t('openSnapshotQuestions'));
+        }
         const mappings = state.snapshotDetail && state.snapshotDetail.elementMappings || [];
         if (mappings.some(mapping => mapping.reviewStatus !== 'CONFIRMED')) tasks.push(t('unreviewed'));
         const links = (state.portfolio && state.portfolio.solutions || []).flatMap(solution => solution.requirements || [])

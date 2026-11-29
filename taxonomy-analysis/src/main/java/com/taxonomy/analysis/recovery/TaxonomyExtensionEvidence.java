@@ -74,7 +74,12 @@ final class TaxonomyExtensionEvidence {
         assessments.keySet().removeAll(reopened);
         result.setReasons(reasons);
         result.setNodeAssessments(assessments);
-        result.setWarnings(result.getWarnings().stream().filter(warning -> reopened.stream().noneMatch(code ->
+        var removedReviews = result.getSiblingAssessmentReviews().stream()
+                .filter(review -> review.nodeCodes().stream().anyMatch(reopened::contains)).toList();
+        result.setSiblingAssessmentReviews(result.getSiblingAssessmentReviews().stream()
+                .filter(review -> !removedReviews.contains(review)).toList());
+        result.setWarnings(result.getWarnings().stream().filter(warning -> removedReviews.stream().noneMatch(review -> warning.equals(review.message(true)) || warning.equals(review.message(false)))
+                && reopened.stream().noneMatch(code ->
                 warning.startsWith("Incomplete analysis for " + code + ": ROOT_UNRESOLVED:"))).toList());
         var coverage = result.getAnalysisCoverage();
         if (coverage != null) {
@@ -139,6 +144,9 @@ final class TaxonomyExtensionEvidence {
         result.setRawScores(raw);
         result.setReasons(reasons);
         result.setNodeAssessments(assessments);
+        var reviews = new java.util.ArrayList<>(previous.getSiblingAssessmentReviews());
+        reviews.addAll(result.getSiblingAssessmentReviews());
+        result.setSiblingAssessmentReviews(reviews);
     }
 
     static ResponseStatusException conflict(String reason) {

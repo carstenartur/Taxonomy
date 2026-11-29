@@ -4,6 +4,7 @@ import com.taxonomy.workspace.service.WorkspacePublicationOperation.Status;
 import com.taxonomy.workspace.service.WorkspacePublicationOperation.Step;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -13,10 +14,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.taxonomy.workspace.service.WorkspacePublicationOperation.Status.*;
 
@@ -175,6 +178,25 @@ public class WorkspacePublicationJournal {
     }
 
     View step(Claim claim, PhaseAction action) throws IOException {
+        var progressPhase = new AtomicBoolean();
+        PhaseAction checkedAction = (row, checkLease) -> {
+            progressPhase.set(row.step == Step.PROGRESS);
+            action.run(row, checkLease);
+        };
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return advance(claim, checkedAction);
+            } catch (RuntimeException failure) {
+                if (!isSerializationRollback(failure)) throw failure;
+                // PROGRESS records an idempotent observation. A new transaction must acquire
+                // the same lease and verify authorization again before repeating the observation.
+                if (attempt == 1 && progressPhase.get()) continue;
+                throw new CannotAcquireLockException("Publication transaction rolled back", failure);
+            }
+        }
+    }
+
+    private View advance(Claim claim, PhaseAction action) throws IOException {
         try {
             return transaction.execute(tx -> {
                 var row=locked(claim);
@@ -192,6 +214,14 @@ public class WorkspacePublicationJournal {
                 return view(row);
             });
         } catch (UncheckedIOException failure) { throw failure.getCause(); }
+    }
+
+    private static boolean isSerializationRollback(Throwable failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException sql
+                    && ("40001".equals(sql.getSQLState()) || "40P01".equals(sql.getSQLState()))) return true;
+        }
+        return false;
     }
 
     private boolean allPriorAttemptsPausedBeforePreparation(WorkspacePublicationOperation row) {

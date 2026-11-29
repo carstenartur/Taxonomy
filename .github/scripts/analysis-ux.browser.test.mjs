@@ -736,6 +736,20 @@ test('legacy nested reports remain readable; explicit null never revives old evi
         assert.equal(await page.locator('#relationSearchReportPanel').isVisible(),false);
         assert.equal(await page.locator('.relation-search-report').count(),0,
             'An explicit independent null must not revive the nested report');
+        await page.evaluate(report => {
+            document.getElementById('relationSearchReportPanel').remove();
+            const view = {relationSearchReport: report, includedElements: [], includedRelationships: [],
+                notes: ['Stored <review>']};
+            TaxonomyState.lastAnalysisStatus = 'FAILED';
+            TaxonomyScoring.acceptRelationSearchReport({relationSearchReport: null, architectureView: view});
+            TaxonomyScoring.renderArchitectureView(view);
+        }, relationReport);
+        assert.equal(await page.locator('.relation-search-report').count(), 0);
+        assert.equal(await page.locator('#architectureViewContent details').textContent()
+            .then(text => text.includes('Stored <review>')), true);
+        assert.equal(await page.locator('#architectureViewContent review').count(), 0);
+        assert.doesNotMatch(await page.locator('#architectureViewContent').textContent(), /impactmap.empty.failed/);
+
     } finally { await finish(page); }
 });
 test('architecture-enabled result renders its relation report exactly once', async()=>{
@@ -1293,8 +1307,9 @@ test('portable Copilot import renders and re-exports retained evidence without g
         });
         await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-analysis.js')});
         await page.addScriptTag({path:path.join(resources,'static/js/shared/taxonomy-export.js')});
-        await bootScoreImport(page, {scores:{'BP-1000':42},requirement:'Imported requirement',copilot,
-            analysisOperationId:'untrusted-operation'});
+        const siblingReviews = [{parentCode:'BP',nodeCodes:['BP-1000','BP-1001']}];
+        await bootScoreImport(page, {scores:{'BP-1000':42,'BP-1001':42},requirement:'Imported requirement',copilot,
+            siblingAssessmentReviews:siblingReviews, analysisOperationId:'untrusted-operation'});
         await page.evaluate(() => {
             __TaxonomyAnalysisSessionContext.runtime.analysisReference={workspaceId:'previous',operationId:'previous'};
             __TaxonomyAnalysisSessionContext.runtime.analysisEvidence='previous';
@@ -1313,6 +1328,7 @@ test('portable Copilot import renders and re-exports retained evidence without g
         const exported=await page.evaluate(() => window.portableExport);
         assert.equal(exported.url,'/api/scores/export?workspaceId=draft-workspace');
         assert.deepEqual(exported.body.copilot,copilot);assert.equal(exported.body.analysisReference,undefined);
+        assert.deepEqual(exported.body.siblingAssessmentReviews,siblingReviews);
     } finally { await finish(page); }
 });
 
@@ -1324,6 +1340,7 @@ for (const edited of [false,true]) test(`report export ${edited ? 'retains manua
         await page.evaluate(edited=>{
             const C=__TaxonomyAnalysisSessionContext,S=TaxonomyState;
             C.runtime.workspaceId='ws-owned';S.currentReasons={'BP-1000':'Retained rationale'};
+            S.currentSiblingAssessmentReviews=[{parentCode:'BP',nodeCodes:['BP-1000','BP-1001']}];
             window.TaxonomyArchitectureWorkspace={ready:async()=>true};
             window.TaxonomyArchitectureWorkflow={getScope:()=>({repositoryId:'current-repository',workspaceId:'',branch:'review'})};
             S.currentCopilot={schemaVersion:2,state:'COMPLETED',notes:[]};
@@ -1343,7 +1360,11 @@ for (const edited of [false,true]) test(`report export ${edited ? 'retains manua
             ? {repositoryId:'current-repository',workspaceId:'',branch:'review'} : {workspaceId:'ws-owned'});
         assert.equal(request.headers['x-taxonomy-workspace-id'],edited ? '' : 'ws-owned');
         assert.equal(request.method,'POST');
-        if(edited){assert.equal(request.body.analysisReference,undefined);assert.equal(request.body.reasons['BP-1000'],'Manual rationale');}
+        if(edited){
+            assert.equal(request.body.analysisReference,undefined);
+            assert.equal(request.body.reasons['BP-1000'],'Manual rationale');
+            assert.deepEqual(request.body.siblingAssessmentReviews,[{parentCode:'BP',nodeCodes:['BP-1000','BP-1001']}]);
+        }
         else {assert.deepEqual(request.body.analysisReference,{workspaceId:'ws-owned',operationId:'owned-operation'});
             assert.equal(request.body.scores,undefined);}
     } finally {await finish(page);}
@@ -1571,6 +1592,22 @@ for(const locale of ['de','en']) test(`${locale}: partial results expose clarifi
         assert.match(await page.locator('#analysisReformulationHint').textContent(),locale==='de'?/Snapshot|Projekt/:/snapshot|project/);
         assert.equal(await page.locator('#businessText').inputValue(),'Arbeitsschutz');
     }finally{await finish(page);}
+});
+test('next steps distinguish technical gaps, cancellation and imported evidence from a completed scope', async () => {
+    const page = await guidanceFixture('en');
+    try {
+        for (const [status, expected] of [['PARTIAL', 'work remains open'], ['ERROR', 'analysis failed'],
+                ['CANCELLED', 'was cancelled'], ['IMPORTED', 'no confirmed successful run'], ['SUCCESS', 'scope is complete']]) {
+            await page.evaluate(status => {
+                Object.assign(TaxonomyState, {lastAnalysisStatus:status, currentArchView:{
+                    includedElements:[{id:'IP-1'}, {id:'UA-1'}], includedRelationships:[]}});
+                document.dispatchEvent(new CustomEvent('taxonomy:view-rendered'));
+            }, status);
+            const summary = await page.locator('#analysisNextStepText').textContent();
+            assert.ok(summary.includes(expected), summary);
+            assert.match(summary, /2 elements and 0 relationships/);
+        }
+    } finally { await finish(page); }
 });
 test('saved requirement link preserves exact context; a changed requirement is directed to reanalysis',async()=>{
     const page=await guidanceFixture('en','?projectId=7&requirementId=9&snapshot=snapshot-4');

@@ -13,6 +13,8 @@ import com.taxonomy.dsl.command.ArchitectureDslCommands.CommandProblem;
 import com.taxonomy.editor.ArchitectureEditorExportPort;
 import com.taxonomy.editor.ArchitectureEditorExportPort.ExportDocument;
 import com.taxonomy.export.ArchitecturePdfRenderer;
+import com.taxonomy.export.CanonicalVisioScene;
+import com.taxonomy.export.VisioPackageBuilder;
 import com.taxonomy.export.SvgDiagramRenderer;
 import com.taxonomy.extension.api.integration.AdmbwQeaExport;
 import com.taxonomy.extension.api.integration.IntegrationConnectorExtension;
@@ -56,18 +58,21 @@ public final class ArchitectureEditorExportController {
     private final SvgDiagramRenderer svg;
     private final ArchitecturePdfRenderer pdf;
     private final ExtensionCatalog catalog;
+    private final VisioPackageBuilder visio;
 
     public ArchitectureEditorExportController(
             ArchitectureEditorExportPort exports,
             WorkspaceResolver resolver,
             SvgDiagramRenderer svg,
             ArchitecturePdfRenderer pdf,
-            ExtensionCatalog catalog) {
+            ExtensionCatalog catalog,
+            VisioPackageBuilder visio) {
         this.exports = Objects.requireNonNull(exports, "exports");
         this.resolver = Objects.requireNonNull(resolver, "resolver");
         this.svg = Objects.requireNonNull(svg, "svg");
         this.pdf = Objects.requireNonNull(pdf, "pdf");
         this.catalog = Objects.requireNonNull(catalog, "catalog");
+        this.visio = Objects.requireNonNull(visio, "visio");
     }
 
     public record AdmbwAssessment(String repositoryId, String workspaceScopeKey, String branch, String commit,
@@ -252,11 +257,7 @@ public final class ArchitectureEditorExportController {
             @Parameter(description = "Server layout: stable (default) or reduce-crossings") @RequestParam(required = false) String layout,
             @Parameter(description = "Optional retained workspace revision supplying optimized ordering") @RequestParam(required = false) Long layoutRevision,
             @Parameter(description = "Optional canonical architecture view identity") @RequestParam(required = false) String viewId) throws IOException {
-        var strategy = com.taxonomy.diagram.DiagramLayout.Strategy.fromId(layout);
-        requireExactSelection(commit, revision);
-        var context = readContext(repositoryId, workspaceScopeKey, branch);
-        ExportDocument document = viewId == null ? exports.read(context, commit, revision, strategy, layoutRevision)
-                : exports.read(context, commit, revision, strategy, layoutRevision, viewId);
+        var document = readExport(repositoryId, workspaceScopeKey, branch, commit, revision, layout, layoutRevision, viewId);
         return documentResponse(document)
                 .header("X-Taxonomy-Layout-Source", document.layoutMode())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=architecture.svg")
@@ -276,15 +277,39 @@ public final class ArchitectureEditorExportController {
             @Parameter(description = "Server layout: stable (default) or reduce-crossings") @RequestParam(required = false) String layout,
             @Parameter(description = "Optional retained workspace revision supplying optimized ordering") @RequestParam(required = false) Long layoutRevision,
             @Parameter(description = "Optional canonical architecture view identity") @RequestParam(required = false) String viewId) throws IOException {
-        var strategy = com.taxonomy.diagram.DiagramLayout.Strategy.fromId(layout);
-        requireExactSelection(commit, revision);
-        var context = readContext(repositoryId, workspaceScopeKey, branch);
-        ExportDocument document = viewId == null ? exports.read(context, commit, revision, strategy, layoutRevision)
-                : exports.read(context, commit, revision, strategy, layoutRevision, viewId);
+        var document = readExport(repositoryId, workspaceScopeKey, branch, commit, revision, layout, layoutRevision, viewId);
         return documentResponse(document)
                 .header("X-Taxonomy-Layout-Source", document.layoutMode())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=architecture.pdf")
                 .body(pdf.renderCanonical(document.scene(), provenance(document), document.evidence(), LocaleContextHolder.getLocale()));
+    }
+
+    @GetMapping(value = "/api/architecture/editor.vsdx", produces = "application/vnd.ms-visio.drawing")
+    @Operation(summary = "Export an exact architecture view as editable Visio shapes and connectors",
+            description = "Uses the selected authenticated repository, workspace, branch and exact commit or revision. An optional viewId restricts the drawing to its saved members.")
+    @ApiResponse(responseCode = "200", description = "Editable drawing of the retained scene",
+            content = @Content(mediaType = "application/vnd.ms-visio.drawing", schema = @Schema(type = "string", format = "binary")))
+    public ResponseEntity<byte[]> vsdx(
+            @RequestParam String repositoryId, @RequestParam String workspaceScopeKey, @RequestParam String branch,
+            @RequestParam(required = false) String commit, @RequestParam(required = false) Long revision,
+            @RequestParam(required = false) String layout, @RequestParam(required = false) Long layoutRevision,
+            @RequestParam(required = false) String viewId) throws IOException {
+        var document = readExport(repositoryId, workspaceScopeKey, branch, commit, revision, layout, layoutRevision, viewId);
+        var source = new CanonicalVisioScene.Source(document.repositoryId(), document.workspaceScopeKey(), document.branch(),
+                document.commit(), document.source(), document.revision(), document.layoutMode(), layoutRevision);
+        return documentResponse(document)
+                .header("X-Taxonomy-Layout-Source", document.layoutMode())
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=architecture.vsdx")
+                .body(CanonicalVisioScene.render(visio, document.scene(), document.evidence(), source, LocaleContextHolder.getLocale()));
+    }
+
+    private ExportDocument readExport(String repositoryId, String workspaceScopeKey, String branch, String commit,
+                                     Long revision, String layout, Long layoutRevision, String viewId) throws IOException {
+        var strategy = com.taxonomy.diagram.DiagramLayout.Strategy.fromId(layout);
+        requireExactSelection(commit, revision);
+        var context = readContext(repositoryId, workspaceScopeKey, branch);
+        return viewId == null ? exports.read(context, commit, revision, strategy, layoutRevision)
+                : exports.read(context, commit, revision, strategy, layoutRevision, viewId);
     }
 
     private static String provenance(ExportDocument document) {

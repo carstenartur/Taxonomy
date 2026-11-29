@@ -11,6 +11,7 @@ import com.taxonomy.dto.AnalysisCoverage;
 import com.taxonomy.dto.AnalysisReasonLength;
 import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.SavedAnalysis;
+import com.taxonomy.dto.SiblingAssessmentReview;
 import com.taxonomy.exchange.backup.PortableRows;
 import com.taxonomy.workspace.service.WorkspaceContext;
 import org.junit.jupiter.api.Test;
@@ -115,6 +116,41 @@ class ClusterAnalysisBackupRestoreTest {
             assertEquals("ROOT_UNRESOLVED: Which capability is requested?", calls.getFirst().error());
             assertTrue(target.store.snapshot(restored).result().getRawScores().isEmpty());
             assertNoOperationalState(target);
+        }
+    }
+
+    @Test void siblingReviewSurvivesRootAggregationAndRestoreOfInterruptedWork() throws Exception {
+        try (var source = new Database(); var target = new Database()) {
+            var original = context("sibling-source");
+            var catalogue = DurableClusterAnalysisExecutionTest.source(original);
+            var cp = DurableClusterAnalysisExecutionTest.root(catalogue, "CP");
+            var nodes = new ArrayList<>(cp.nodes());
+            var review = new SiblingAssessmentReview("CP", List.of("CP-first", "CP-second"));
+            for (String code : review.nodeCodes()) {
+                var node = new com.taxonomy.catalog.model.TaxonomyNode();
+                node.setCode(code); node.setTaxonomyRoot("CP"); node.setParentCode("CP"); node.setLevel(1);
+                node.setNameEn(code);
+                nodes.add(RootCatalogueSnapshot.Node.capture(node, cp.nodes().getFirst().metadata(), false));
+            }
+            var inputs = Map.of(CP, JSON.writeValueAsString(new RootCatalogueSnapshot(cp.schemaVersion(),
+                    catalogue, "CP", nodes, cp.overlayMetadata(), cp.catalogueProvenance())),
+                    IP, JSON.writeValueAsString(DurableClusterAnalysisExecutionTest.root(catalogue, "IP")));
+            source.store.admit(original, command("requirement"), null, inputs);
+            var first = new AnalysisResult(Map.of("CP", 60, "CP-first", 20, "CP-second", 40), List.of());
+            var claim = List.of(RequirementAssessmentClusterTest.supported("requirement", "A shared source passage."));
+            first.setReasons(Map.of("CP-first", "Shared reason", "CP-second", "Shared reason"));
+            first.setNodeAssessments(Map.of("CP-first", claim, "CP-second", claim));
+            first.setSiblingAssessmentReviews(List.of(review));
+            first.setStatus("SUCCESS");
+            source.store.accept(source.complete(source.task(CP), first));
+
+            var restored = targetContext("sibling-restored");
+            var archive = exportedArchive(source);
+            new ClusterAnalysisBackupRestorer(target.em, target.transactions, JSON).restore(archive, restored, targetCommand());
+            assertEquals(List.of(review), target.store.snapshot(restored).result().activeSiblingAssessmentReviews());
+
+            source.store.accept(source.complete(source.task(IP), result("IP", 0)));
+            assertEquals(List.of(review), source.store.snapshot(original).result().activeSiblingAssessmentReviews());
         }
     }
 

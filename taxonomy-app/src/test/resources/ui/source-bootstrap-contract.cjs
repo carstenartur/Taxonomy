@@ -669,6 +669,7 @@ async function portfolioRequirements(transition) {
 }
 
 async function snapshot(mode) {
+    const emptySnapshot = mode === 'empty';
     const changeSource = mode === 'source-change';
     const leavePage = mode === 'page-exit' || mode === 'loader-page-exit';
     const loaderFailure = mode === 'loader-error', standalone = mode === 'standalone';
@@ -723,6 +724,12 @@ async function snapshot(mode) {
                 fit() {}, setActive() {}, destroy() {}, captureSession: () => ({state})};
         }
     });
+    let lensActivations = 0;
+    if (emptySnapshot || mode === 'ready') {
+        app.context.TaxonomyArchitectureSourceLens = {create: () => ({
+            suspend() {}, refresh() {}, activate() { lensActivations++; }
+        })};
+    }
     app.nodes.get('architectureSnapshotSource').querySelector = selector => app.nodes.get(selector.slice(1)) || null;
     app.load('architecture-workbench.js');
     function hydrate() {
@@ -761,7 +768,8 @@ async function snapshot(mode) {
             workspaceId: 'workspace-A', workspaceScopeKey: 'workspace-A', branch: 'other-branch'});
         app.document.dispatchEvent(new app.context.CustomEvent('taxonomy:entity-context-changed'));
     }
-    body.resolve(Response.json(projection));
+    body.resolve(emptySnapshot ? Response.json({code:'SNAPSHOT_ARCHITECTURE_EMPTY', projectId:1,
+        requirementId:2, snapshotId:'snapshot-A', snapshotStatus:'PARTIAL'}, {status:409}) : Response.json(projection));
     const sourceReady = await ready;
     const reads = app.requests.filter(request => request.url.pathname.includes('/architecture-workbench/'));
     if (delayedLoader) {
@@ -794,6 +802,13 @@ async function snapshot(mode) {
     assert.equal(app.context.history.state?.taxonomyNavigation?.cursor, cursor,
         'Publishing the saved snapshot URL preserves the tab navigation cursor');
     assert.equal(app.context.history.state.taxonomyNavigation.workspace, 'workspace-A');
+    if (emptySnapshot) {
+        assert.equal(app.nodes.get('architectureSnapshotSource').dataset.emptySnapshot, 'true');
+        assert.equal(app.context.TaxonomyArchitectureWorkspace.getData(), null);
+        assert.equal(lensActivations, 0, 'A retained snapshot without a diagram cannot support element inspection');
+        return;
+    }
+    if (mode === 'ready') assert.equal(lensActivations, 1, 'A saved diagram still activates its inspection lens');
     if (changeSource) {
         assert.equal(app.context.TaxonomyArchitectureWorkspace.getData(), null,
             'An actual subsequent branch change must discard the obsolete snapshot');
@@ -832,6 +847,7 @@ async function snapshot(mode) {
     else if (scenario === 'snapshot-standalone') await snapshot('standalone');
     else if (scenario === 'snapshot-source-change') await snapshot('source-change');
     else if (scenario === 'snapshot-ready') await snapshot('ready');
+    else if (scenario === 'snapshot-empty') await snapshot('empty');
     else if (scenario === 'snapshot-page-exit') await snapshot('page-exit');
     else throw new Error('Unknown JUnit scenario ' + scenario);
 })().then(() => console.log('SOURCE_BOOTSTRAP_COMPLETE '+scenario))

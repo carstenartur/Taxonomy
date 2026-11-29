@@ -1,12 +1,5 @@
-Extract ONLY each source element's contribution grounded in a requested function.
-Return exactly one selection per offered node:
-{"selections":[{"nodeId":"offered ID","outcome":"EXPLICIT|REJECT|UNRESOLVED",
-"contributions":[{"text":"specific contribution","requirementQuote":"substring of INPUT.original","condition":""}],
-"rationale":"why this is or is not required","question":""}]}
-EXPLICIT covers direct or necessary scoped contributions and needs 1 to 4 distinct entries.
-REJECT and UNRESOLVED need an empty list. UNRESOLVED needs a concrete question.
-All keys are mandatory; only condition and question may be empty.
-Keep read/write contributions, roles, conditions and alternatives distinct; do not invent an implementation choice.
-A request to read does not request editing. Explain the functional interpretation separately from its exact quote.
-requirementQuote MUST come from INPUT.original, never a node description or translation.
-validationErrors, when present, identifies rejected entries. Reassess only the offered nodes.
+Extract ONLY each source element's contribution. Return one selection per offered ID.
+{"selections":[{"nodeId":"ID","outcome":"EXPLICIT|REJECT|UNRESOLVED","contributions":[{"text":"function","requirementQuote":"original substring","condition":""}],"rationale":"why","question":""}]}
+EXPLICIT: 1–4 distinct contributions, empty question. REJECT: empty contributions and question. UNRESOLVED: empty contributions and a concrete question.
+Quote INPUT.original verbatim. Preserve roles, conditions, alternatives and read/write distinctions. Reading does not imply editing. Do not invent implementations.
+validationErrors identify entries to reassess.

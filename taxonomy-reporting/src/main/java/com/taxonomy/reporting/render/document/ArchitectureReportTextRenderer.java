@@ -42,14 +42,55 @@ public final class ArchitectureReportTextRenderer {
     }
 
     public String renderMarkdown(ArchitectureReport report, String language, Map<String, String> nodeReasons) {
+        return renderMarkdown(report, language, nodeReasons, List.of());
+    }
+
+    String renderMarkdown(ArchitectureReport report, String language, Map<String, String> nodeReasons,
+            List<String> reviewNotes) {
         var labels = new DecisionReportLabels(language);
         StringBuilder markdown = reportMarkdown(report, nodeReasons, labels);
+        if (!reviewNotes.isEmpty())
+            table(markdown, reviewNotes.stream().map(List::of).toList(), labels.german() ? "Prüfhinweis" : "Review note");
         if (report.getMermaidDiagram() != null && !report.getMermaidDiagram().isBlank()) {
             markdown.append(diagramHeading(report, labels)).append("```mermaid\n").append(report.getMermaidDiagram());
             if (!report.getMermaidDiagram().endsWith("\n")) markdown.append('\n');
             markdown.append("```\n\n");
         }
         return markdown.append(footer(labels)).toString();
+    }
+
+    static boolean copilotSkipped(ArchitectureReport report) {
+        return report.getCopilot() != null && ("SKIPPED_PARTIAL".equals(report.getCopilot().state())
+                || "SKIPPED_SCOPE".equals(report.getCopilot().state()));
+    }
+
+    static boolean showArchitectureCounts(RequirementArchitectureView view, boolean skipped) {
+        return view != null && (!skipped || view.getTotalElements() > 0 || view.getTotalRelationships() > 0
+                || view.getTotalAnchors() > 0 || !view.getAnchors().isEmpty() || !view.getIncludedElements().isEmpty()
+                || !view.getIncludedRelationships().isEmpty());
+    }
+
+    static List<String> copilotNotes(ArchitectureReport report, DecisionReportLabels labels) {
+        var notes = new LinkedHashSet<>(report.getCopilot().notes());
+        if (copilotSkipped(report)) {
+            // Skipped reports store the same notice in several sections. Preserve distinct archived qualifications.
+            if (report.getGapAnalysis() != null) notes.addAll(report.getGapAnalysis().getNotes());
+            if (report.getPatternDetection() != null) notes.addAll(report.getPatternDetection().getNotes());
+            if (report.getRecommendation() != null) {
+                notes.addAll(report.getRecommendation().getNotes());
+                notes.addAll(report.getRecommendation().getReasoning());
+            }
+        }
+        if (copilotSkipped(report) && (report.getScores() == null || report.getScores().isEmpty())) {
+            notes.add(labels.german()
+                    ? "Für diesen Stand sind keine Knotenbewertungen gespeichert. Die fachliche Abdeckung der Anforderung bleibt offen."
+                    : "No taxonomy node scores were recorded. Coverage of the requirement remains undetermined.");
+        }
+        if (report.getAnalysisNotes().isEmpty() && copilotSkipped(report) && !showArchitectureCounts(report.getArchitectureView(), true)) {
+            notes.add(labels.german() ? "Für diesen Analysestand ist kein Architekturdiagramm gespeichert."
+                    : "No architecture diagram was recorded for this analysis.");
+        }
+        return notes.stream().map(note -> com.taxonomy.export.GeneratedDiagnosticText.display(note, labels.german())).toList();
     }
 
     private StringBuilder reportMarkdown(ArchitectureReport report, Map<String, String> nodeReasons,
@@ -62,9 +103,13 @@ public final class ArchitectureReportTextRenderer {
         md.append("**").append(labels.generatedAt()).append(":** ").append(formatTimestamp(report.getGeneratedAt())).append("  \n");
         md.append("**").append(labels.requirement()).append(":** ").append(
                 report.getBusinessText() != null ? report.getBusinessText() : labels.unknown()).append("\n\n");
+        if (!report.getAnalysisNotes().isEmpty())
+            table(md, report.getAnalysisNotes().stream().map(List::of).toList(),
+                    labels.german() ? "Hinweise zum Teilstand" : "Partial analysis notes");
+        boolean skipped = copilotSkipped(report);
         if (report.getCopilot() != null) {
             md.append("**Copilot:** ").append(labels.retainedCopilotStatus(report.getCopilot().state())).append("\n\n");
-            report.getCopilot().notes().forEach(note -> md.append(note).append("\n\n"));
+            copilotNotes(report, labels).forEach(note -> md.append(note).append("\n\n"));
         }
 
         var provenance = new ArrayList<>(AnalysisModelEvidence.rows(report, labels));
@@ -75,9 +120,9 @@ public final class ArchitectureReportTextRenderer {
         }
 
         // Architecture Summary
-        md.append("## 1. ").append(labels.architectureSummary()).append("\n\n");
         RequirementArchitectureView view = report.getArchitectureView();
-        if (view != null) {
+        if (showArchitectureCounts(view, skipped)) {
+            md.append("## 1. ").append(labels.architectureSummary()).append("\n\n");
             table(md, architectureCounts(view, labels), labels.metric(), labels.value());
 
             if (!view.getAnchors().isEmpty()) {
@@ -142,9 +187,9 @@ public final class ArchitectureReportTextRenderer {
         }
 
         // Gap Analysis
-        md.append("## 2. ").append(labels.gapAnalysis()).append("\n\n");
+        if (!skipped) md.append("## 2. ").append(labels.gapAnalysis()).append("\n\n");
         GapAnalysisView gaps = report.getGapAnalysis();
-        if (gaps != null) {
+        if (!skipped && gaps != null) {
             gaps.getNotes().forEach(note -> md.append(note).append("\n\n"));
             md.append("**").append(labels.totalGaps()).append(":** ").append(gaps.getTotalGaps()).append("\n\n");
 
@@ -163,9 +208,9 @@ public final class ArchitectureReportTextRenderer {
         }
 
         // Pattern Detection
-        md.append("## 3. ").append(labels.detectedPatterns()).append("\n\n");
+        if (!skipped) md.append("## 3. ").append(labels.detectedPatterns()).append("\n\n");
         PatternDetectionView patterns = report.getPatternDetection();
-        if (patterns != null) {
+        if (!skipped && patterns != null) {
             patterns.getNotes().forEach(note -> md.append(note).append("\n\n"));
             md.append("**").append(labels.patternCoverage()).append(":** ").append(
                     patterns.getPatternCoverage() == null ? labels.notAssessed() : formatBoundedPercentage(patterns.getPatternCoverage(), 1)).append("\n\n");
@@ -195,9 +240,9 @@ public final class ArchitectureReportTextRenderer {
         }
 
         // Recommendations
-        md.append("## 4. ").append(labels.recommendation()).append("\n\n");
+        if (!skipped) md.append("## 4. ").append(labels.recommendation()).append("\n\n");
         ArchitectureRecommendation rec = report.getRecommendation();
-        if (rec != null) {
+        if (!skipped && rec != null) {
             md.append("**").append(labels.meanRelevance()).append(":** ").append((rec.getMeanRelevance() == null ? labels.unknown() : String.format(Locale.ROOT, "%.1f%%", rec.getMeanRelevance()))).append("\n\n");
 
             rec.getReasoning().forEach(reason -> md.append(reason).append("\n\n"));
@@ -325,7 +370,7 @@ public final class ArchitectureReportTextRenderer {
         }
 
         RequirementEvidenceSection.appendHtml(html, report.getNodeAssessments(),
-                report.getScores() == null ? java.util.Set.of() : report.getScores().keySet(), labels);
+                report.getScores() == null ? java.util.Set.of() : report.getScores().keySet(), report.getSiblingAssessmentReviews(), labels);
         html.append("\n</body>\n</html>\n");
 
         return html.toString();

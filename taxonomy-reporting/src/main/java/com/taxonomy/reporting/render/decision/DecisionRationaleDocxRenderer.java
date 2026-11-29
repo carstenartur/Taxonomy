@@ -125,7 +125,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
     }
 
     public byte[] render(DecisionRationaleReport report) {
-        DecisionReportLabels labels = new DecisionReportLabels(report.languageTag());
+        DecisionReportLabels labels = DecisionReportLabels.forReport(report);
         try (XWPFDocument document = new XWPFDocument();
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             configurePage(document);
@@ -183,26 +183,32 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             writer.paragraph(labels.analysisDuration() + ": " + labels.durationMillis(report.metadata().analysisDurationMillis()));
         }
         boolean architecture = options.includes(DecisionReportOptions.Section.ARCHITECTURE) && report.architecture() != null;
-        if (shortCompact) {
-            sourceNotice.stream().skip(4).forEach(writer::paragraph);
-            writer.paragraph(report.executiveSummary().methodologyNote());
-            if (options.includes(DecisionReportOptions.Section.TITLE_PAGE)) renderTitleEvidence(document, report, labels);
-        }
         com.taxonomy.reporting.render.document.RequirementEvidenceSection.writeWord(writer, report.nodeAssessments(),
-                report.scope().selectedNodeCodes(), labels);
+                report.scope().selectedNodeCodes(), report.siblingAssessmentReviews(), labels);
         if (options.includes(DecisionReportOptions.Section.TREE)) {
             if (options.showResponsibilities() && report.scope().decisionTree().responsibilitiesByCode().isEmpty())
                 writer.paragraph(labels.noResponsibilities());
             if (options.treeLayout() == DecisionReportOptions.TreeLayout.TABLE)
-                new DecisionTreeWordSectionRenderer().write(document, report.scope().decisionTree(), report.languageTag(), options.includes(DecisionReportOptions.Section.CHAPTERS), evidence.linkedReasonCodes());
+                new DecisionTreeWordSectionRenderer().write(document, report.scope().decisionTree(), labels, options.includes(DecisionReportOptions.Section.CHAPTERS), evidence.linkedReasonCodes());
             else new DecisionTreeLandscapeSection().write(document, report,
                     !shortCompact || architecture || !evidence.linkedReasonCodes().isEmpty(), evidence.includesFullReasons());
         }
         if (options.includes(DecisionReportOptions.Section.CHAPTERS)) renderChapters(document, report, labels, evidence);
         evidence.writeReasons(document, labels);
+        if (shortCompact) {
+            sourceNotice.stream().skip(4).forEach(writer::paragraph);
+            writer.paragraph(report.executiveSummary().methodologyNote());
+            if (options.includes(DecisionReportOptions.Section.TITLE_PAGE)) renderTitleEvidence(document, report, labels);
+        }
         if (options.includes(DecisionReportOptions.Section.SUMMARY) && options.profile() != DecisionReportOptions.Profile.COMPACT)
             renderExecutiveSummary(document, report, labels);
-        if (architecture) new ArchitectureWordSectionRenderer().write(document, report.architecture());
+        if (architecture) {
+            new ArchitectureWordSectionRenderer().write(document, report.architecture());
+        } else if (options.includes(DecisionReportOptions.Section.ARCHITECTURE)
+                && report.metadata().hierarchyFromImmutableSnapshot()
+                && report.metadata().analysisSnapshotId() != null && !report.metadata().analysisSnapshotId().isBlank()) {
+            writer.paragraph(labels.noSnapshotArchitecture());
+        }
         if (!shortCompact) {
             writer.heading(labels.reportProvenance(), 1, "decision_source");
             sourceNotice.stream().skip(4).forEach(writer::paragraph);

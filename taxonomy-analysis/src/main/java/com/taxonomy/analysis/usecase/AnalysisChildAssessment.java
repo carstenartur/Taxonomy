@@ -95,7 +95,8 @@ public class AnalysisChildAssessment {
                 throw new IllegalStateException("Node analysis returned no assessment");
             var safe = new AnalyzeNodeChildrenResult(result.scores(), result.reasons(), "", "", result.provider(),
                     result.durationMs(), result.error() == null || result.error().isBlank() ? null : "ANALYSIS_FAILED",
-                    hasParent ? parent : id, binding.provider(), binding.reasonLength(), binding.analysisLanguage(), result.nodeAssessments());
+                    hasParent ? parent : id, binding.provider(), binding.reasonLength(), binding.analysisLanguage(),
+                    result.nodeAssessments(), result.siblingAssessmentReviews());
             return new AnalysisNodeReceipts.BoundNode(safe, hasParent ? null : binding,
                     new AnalysisNodeReceipts.Source(command.parentCode(), source, hasParent ? parent : null));
         }, () -> {

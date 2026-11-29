@@ -75,7 +75,7 @@ class DecisionRequirementEvidenceReportTest {
     @Test
     void legacyReportsDisplayNeutralAbsence() {
         var html = new DecisionRationaleHtmlRenderer(new DecisionChapterDiagramRenderer()).render(baseReport());
-        assertThat(html).contains("Requirement contributions and evidence", "Not assessed");
+        assertThat(html).contains("Requirement contributions and evidence", "No requirement evidence was recorded.");
     }
 
     private DecisionRationaleReport assessedReport() {

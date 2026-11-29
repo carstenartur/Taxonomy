@@ -246,7 +246,7 @@ public class ExportApiController {
             var language = com.taxonomy.dto.DocumentLanguage.resolve(com.taxonomy.dto.DocumentLanguage.optionalOverride(locale),
                     null, org.springframework.context.i18n.LocaleContextHolder.getLocale());
             byte[] bytes = currentDiagramPdf.renderWorkingView(currentDiagramLayout.layout(diagram), ExportFacade.elementReasons(view),
-                    Map.of(), language);
+                    Map.of(), language, view.getOriginalRequirementText(), view.getAnalysisStatus());
             if (bytes == null || bytes.length == 0) throw new IllegalStateException("Empty architecture PDF");
             return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).cacheControl(CacheControl.noStore())
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"requirement-architecture.pdf\"")
@@ -284,6 +284,12 @@ public class ExportApiController {
             Map<String, Object> options = new HashMap<>();
             options.put("elementReasons", ExportFacade.elementReasons(view));
             if (locale != null && !locale.isBlank()) options.put("locale", locale);
+            if ("svg".equals(descriptor.id())) {
+                var contentLocale = com.taxonomy.dto.DocumentLanguage.resolve(com.taxonomy.dto.DocumentLanguage.optionalOverride(locale),
+                        null, org.springframework.context.i18n.LocaleContextHolder.getLocale());
+                options.put("diagramContext", com.taxonomy.export.DiagramExportContext.working(null,
+                        view.getOriginalRequirementText(), view.getAnalysisStatus(), contentLocale));
+            }
             if (VisioExportExtension.FORMAT_ID.equals(descriptor.id()) && view.getOriginalRequirementText() != null) {
                 options.put("originalRequirementText", view.getOriginalRequirementText());
             }
@@ -332,13 +338,17 @@ public class ExportApiController {
         String provider = body.get("provider") instanceof String p
                 ? p : exportFacade.getActiveProviderName();
         SavedAnalysis exported = exportFacade.buildExport(requirement, scores, reasons, provider);
-        if (body.get("nodeAssessments") != null) {
-            try {
+        try {
+            if (body.get("nodeAssessments") != null) {
                 exported.setNodeAssessments(recoveryObjectMapper.convertValue(body.get("nodeAssessments"),
                         new tools.jackson.core.type.TypeReference<Map<String, List<com.taxonomy.dto.RequirementNodeAssessment>>>() {}));
-            } catch (IllegalArgumentException | tools.jackson.core.JacksonException invalid) {
-                return ResponseEntity.badRequest().build();
             }
+            if (body.get("siblingAssessmentReviews") != null) {
+                exported.setSiblingAssessmentReviews(recoveryObjectMapper.convertValue(body.get("siblingAssessmentReviews"),
+                        new tools.jackson.core.type.TypeReference<List<com.taxonomy.dto.SiblingAssessmentReview>>() {}));
+            }
+        } catch (IllegalArgumentException | tools.jackson.core.JacksonException invalid) {
+            return ResponseEntity.badRequest().build();
         }
         if (scores.isEmpty() && exported.getNodeAssessments().isEmpty()) return ResponseEntity.badRequest().build();
         if (body.get("modelBinding") != null) {
@@ -436,6 +446,7 @@ public class ExportApiController {
             result.put("scores", saved.getScores() != null ? saved.getScores() : Map.of());
             result.put("reasons", saved.getReasons() != null ? saved.getReasons() : Map.of());
             result.put("nodeAssessments", saved.getNodeAssessments());
+            result.put("siblingAssessmentReviews", saved.getSiblingAssessmentReviews());
             result.put("provider", saved.getProvider());
             result.put("copilot", saved.getCopilot());
             if (saved.getModelBinding() != null) result.put("modelBinding", saved.getModelBinding());

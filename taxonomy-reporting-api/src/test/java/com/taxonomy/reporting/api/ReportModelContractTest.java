@@ -54,6 +54,27 @@ class ReportModelContractTest {
     }
 
     @Test
+    void partialCoverageNamesTheTotalAndOnlyTheRecordedReasonsForMissingAssessments() {
+        var unknown = AnalysisCoverage.State.UNKNOWN;
+        var none = AnalysisCoverage.Descendants.UNASSESSED;
+        var coverage = new AnalysisCoverage(Map.of(
+                "excluded", new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.NOT_RELEVANT, 0, 0, none, null),
+                "child", new AnalysisCoverage.NodeAssessment(unknown, null, null, none, "NOT_VISITED_PARENT_EXCLUDED"),
+                "blocked", new AnalysisCoverage.NodeAssessment(unknown, null, null, none, "BLOCKED_BY:parent"),
+                "other", new AnalysisCoverage.NodeAssessment(unknown, null, null, none, "NOT_EVALUATED")), 1, 3, 1);
+        var en = report();
+        var de = new DecisionRationaleReport(en.title(), "de", en.requirement(), en.status(), en.metadata(),
+                en.executiveSummary(), en.chapters(), en.leadingLeaves(), en.warnings(), en.productCoverageGaps(),
+                en.discrepancies(), en.viewContext());
+        assertTrue(en.withAnalysisCoverage(coverage).warnings().getFirst().contains(
+                "Of 4 catalogue elements, 1 received an individual assessment. The number without an individual assessment is 3. "
+                        + "For 1 of these, the assessment failed, remains open or is blocked. For a further 1, the parent branch was excluded."));
+        assertTrue(de.withAnalysisCoverage(coverage).warnings().getFirst().contains(
+                "Die Analyse umfasst 4 Katalogelemente. Eine Einzelbewertung liegt bei 1 vor und fehlt bei 3. "
+                        + "Bei 1 davon ist die Bewertung fehlgeschlagen, offen oder blockiert. Bei 1 weiteren wurde der übergeordnete Zweig ausgeschlossen."));
+    }
+
+    @Test
     void callerCollectionsCannotChangeAnAlreadyCapturedReport() {
         var notes = new ArrayList<>(List.of("captured"));
         var base = report();

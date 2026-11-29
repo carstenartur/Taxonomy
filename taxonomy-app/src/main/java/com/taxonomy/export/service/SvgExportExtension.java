@@ -1,5 +1,8 @@
 package com.taxonomy.export.service;
 
+import com.taxonomy.dto.DocumentLanguage;
+import com.taxonomy.export.AnalysisDiagramSource;
+import com.taxonomy.export.DiagramExportContext;
 import com.taxonomy.export.LayeredDiagramLayoutService;
 import com.taxonomy.export.SvgDiagramRenderer;
 import com.taxonomy.export.spi.ExportContext;
@@ -45,7 +48,16 @@ public class SvgExportExtension implements ExportFormatExtension {
                 }
             });
         }
-        String svg = renderer.render(layoutService.layout(context.diagram()), nodeReasons);
+        var options = context.options();
+        var locale = DocumentLanguage.resolve(DocumentLanguage.optionalOverride(
+                options.get("locale") instanceof String value ? value : null), null,
+                org.springframework.context.i18n.LocaleContextHolder.getLocale());
+        var requirement = options.get("originalRequirementText") instanceof String value ? value : null;
+        var source = options.get("analysisSource") instanceof AnalysisDiagramSource analysis
+                ? DiagramExportContext.analysis(analysis, requirement, locale)
+                : options.get("diagramContext") instanceof DiagramExportContext working ? working
+                : new DiagramExportContext(java.util.List.of(), java.util.List.of());
+        String svg = renderer.render(layoutService.layout(context.diagram()), source, nodeReasons, Map.of(), locale);
         return new ExportResult(svg.getBytes(StandardCharsets.UTF_8));
     }
 }

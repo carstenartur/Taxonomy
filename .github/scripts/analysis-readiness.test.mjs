@@ -964,6 +964,7 @@ for (const restored of ['PARTIAL', 'stale']) {
         let focused, starts = 0;
         const field = id => {
             if (!fields.has(id)) fields.set(id, {value: '', textContent: '', hidden: false, disabled: false,
+                classList: {toggle() {}},
                 setAttribute() {}, addEventListener(type, action) {this[type] = action;},
                 scrollIntoView() {}, focus() {focused = id;}});
             return fields.get(id);

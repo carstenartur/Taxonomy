@@ -6,6 +6,8 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.dto.RequirementNodeAssessment.*;
 
@@ -54,6 +56,7 @@ class RequirementAssessmentParserTest {
                 CLAIM.replace("Use the existing archive.", "Use the catalogue archive."),
                 CLAIM.replace("Use the existing archive.", "use the existing archive."),
                 CLAIM.replace("REQUIRED", "OPTIONAL"),
+                CLAIM.replace("REQUIRED", "OPTIONAL").replace("\"condition\":\"\"", "\"condition\":\"   \""),
                 CLAIM.replace("REQUIRED", "ALTERNATIVE"),
                 OPEN.replace("Which tape library is used?", ""),
                 OPEN.replace("\"evidenceBasis\":\"UNSPECIFIED\"", "\"evidenceBasis\":\"EXPLICIT\""),
@@ -111,12 +114,75 @@ class RequirementAssessmentParserTest {
 
     @Test
     void completionSchemasPermitSourceEvidenceInExistingNodeObjects() {
-        var root = AssessmentCompletion.forRoot("BP", 1000);
-        var child = AssessmentCompletion.forChildren(List.of("BP-2"), 1000);
+        var root = AssessmentCompletion.forRoot("BP", SOURCE, 1000);
+        var child = AssessmentCompletion.forChildren(List.of("BP-2"), SOURCE, 1000);
         var rootNode = JSON.valueToTree(root.schema()).path("properties").path("BP").path("anyOf").path(0);
         var childNode = JSON.valueToTree(child.schema()).path("$defs").path("assessment");
         assertTrue(rootNode.path("properties").has("assessments"));
         assertTrue(childNode.path("properties").has("assessments"));
+    }
+
+    @Test
+    void structuredPassageAlternativesFollowEvidenceStatusBasisAndNecessity() {
+        for (var options : List.of(AssessmentCompletion.forRoot("IP", SOURCE, 1024),
+                AssessmentCompletion.forChildren(List.of("IP-2"), SOURCE, 1024))) {
+            var schema = JSON.valueToTree(options.schema());
+            var choices = schema.at("/$defs/passage/anyOf");
+            assertFalse(schema.at("/$defs/quotedEvidence/enum").valueStream().anyMatch(v -> v.asString().isBlank()));
+            assertFalse(schema.at("/$defs/supportedContribution/enum").valueStream().anyMatch(v -> v.asString().equals("UNDETERMINED")));
+            for (var status : RequirementNodeAssessment.EvidenceStatus.values()) {
+                for (var basis : RequirementNodeAssessment.EvidenceBasis.values()) {
+                    for (var necessity : RequirementNodeAssessment.Necessity.values()) {
+                        var accepted = choices.valueStream().filter(choice ->
+                                choice.at("/properties/evidenceStatus/enum").valueStream().anyMatch(v -> status.name().equals(v.asString()))
+                                && choice.at("/properties/evidenceBasis/enum").valueStream().anyMatch(v -> basis.name().equals(v.asString()))
+                                && choice.at("/properties/necessity/enum").valueStream().anyMatch(v -> necessity.name().equals(v.asString())))
+                                .toList();
+                        boolean supported = status == RequirementNodeAssessment.EvidenceStatus.SUPPORTED;
+                        if (supported && basis == RequirementNodeAssessment.EvidenceBasis.UNSPECIFIED) {
+                            assertTrue(accepted.isEmpty());
+                            continue;
+                        }
+                        assertEquals(1, accepted.size(), status + "/" + basis + "/" + necessity);
+                        var variant = accepted.getFirst();
+                        assertFalse(variant.path("additionalProperties").booleanValue());
+                        assertEquals(variant.path("properties").size(), variant.path("required").size());
+                        boolean quoted = supported || status == RequirementNodeAssessment.EvidenceStatus.CONFLICT
+                                || basis == RequirementNodeAssessment.EvidenceBasis.EXPLICIT;
+                        assertEquals(quoted ? "#/$defs/quotedEvidence" : "#/$defs/requirementQuote",
+                                variant.at("/properties/requirementQuote/$ref").asString());
+                        assertEquals(supported ? "#/$defs/supportedContribution" : "#/$defs/contributionType",
+                                variant.at("/properties/contributionType/$ref").asString());
+                        var question = variant.at("/properties/question");
+                        if (status == RequirementNodeAssessment.EvidenceStatus.UNRESOLVED) assertEquals(1, question.path("minLength").intValue());
+                        else assertEquals(List.of(""), question.path("enum").valueStream().map(v -> v.asString()).toList());
+                        boolean conditional = supported && (necessity == RequirementNodeAssessment.Necessity.OPTIONAL
+                                || necessity == RequirementNodeAssessment.Necessity.ALTERNATIVE);
+                        var condition = variant.at("/properties/condition");
+                        assertEquals(conditional ? 1 : 0, condition.path("minLength").intValue());
+                        assertEquals(RequirementNodeAssessment.MAX_CONDITION_LENGTH, condition.path("maxLength").intValue());
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void childSchemaOffersOriginalSentencesAndKeepsLongSourceQuotesFree() {
+        String source = "  Prüfe den Pegel.\r\nDie Behörde ruft Stufe 3 aus.";
+        var options = AssessmentCompletion.forChildren(List.of("IP-1000"), source, 750);
+        var quote = JSON.valueToTree(options.schema()).at("/$defs/requirementQuote");
+        assertEquals(List.of("Prüfe den Pegel.", "Die Behörde ruft Stufe 3 aus.", source.strip(), ""),
+                quote.path("enum").valueStream().map(node -> node.asString()).toList());
+        assertEquals(750, options.maxOutputTokens());
+        String manySentences = IntStream.range(0, 13).mapToObj(i -> "Sentence " + i + ".")
+                .collect(Collectors.joining(" "));
+        for (String longer : List.of("A".repeat(1025), manySentences)) {
+            var free = JSON.valueToTree(AssessmentCompletion.forRoot("IP", longer, 750).schema())
+                    .at("/$defs/requirementQuote");
+            assertFalse(free.has("enum"));
+            assertEquals(RequirementNodeAssessment.MAX_QUOTE_LENGTH, free.path("maxLength").intValue());
+        }
     }
 
     @Test

@@ -37,6 +37,12 @@ public class ArchitectureReport {
     private Map<String, Double> scores;
     private Map<String, String> nodeReasons;
     private String languageTag;
+    private List<String> analysisNotes = List.of();
+
+    /** Qualifications and open questions supplied with a retained partial report. */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    public List<String> getAnalysisNotes() { return analysisNotes; }
+    public void setAnalysisNotes(List<String> value) { analysisNotes = value == null ? List.of() : List.copyOf(value); }
     private Map<String, List<RequirementNodeAssessment>> nodeAssessments = Map.of();
 
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
@@ -45,6 +51,20 @@ public class ArchitectureReport {
     public void setNodeAssessments(Map<String, List<RequirementNodeAssessment>> values) {
         nodeAssessments = RequirementNodeAssessment.immutableMap(values);
     }
+
+    private List<SiblingAssessmentReview> siblingAssessmentReviews = List.of();
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    public List<SiblingAssessmentReview> getSiblingAssessmentReviews() { return siblingAssessmentReviews; }
+    public void setSiblingAssessmentReviews(List<SiblingAssessmentReview> reviews) {
+        siblingAssessmentReviews = reviews == null ? List.of() : reviews.stream().distinct().toList();
+    }
+
+    private AnalysisCoverage analysisCoverage;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public AnalysisCoverage getAnalysisCoverage() {
+        return analysisCoverage != null || architectureView == null ? analysisCoverage : architectureView.getAnalysisCoverage();
+    }
+    public void setAnalysisCoverage(AnalysisCoverage value) { analysisCoverage = value; }
 
     private RequirementArchitectureView architectureView;
     private GapAnalysisView gapAnalysis;

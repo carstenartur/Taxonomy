@@ -45,6 +45,13 @@ class ScenarioLlmPlaybackTest {
         input.putObject("boundaryEdges").put("edge-1", "{\"id\":1,\"snapshotId\":\"selected-snapshot\",\"sourceCode\":\"BP-1017\",\"targetCode\":\"IP-1116\",\"relationType\":\"CONSUMES\",\"reviewStatus\":\"PROPOSED\"}");
         String prefix = com.taxonomy.analysis.reformulation.ReformulationPromptBuilder.interactiveTemplate() + "\nINPUT_DATA_JSON\n";
         assertThat(new ScenarioLlmPlayback(fixture).respond(prefix + input)).contains("choices");
+        var structured = new ScenarioLlmPlayback(fixture).respond(
+                "Return one JSON object matching the supplied response format.\n" + prefix + input, "reformulation_node_v1");
+        var questionSchema = json.readTree(json.readTree(structured).at("/choices/0/message/content").asText())
+                .at("/questionProposals/0/answerSchema");
+        assertThat(questionSchema.path("options")).hasSize(2);
+        for (String field : List.of("optionMeanings", "incompatibleOptions", "applicability"))
+            assertThat(questionSchema.path(field).isArray()).as(field).isTrue();
         var wrongSource = input.deepCopy();
         ((tools.jackson.databind.node.ObjectNode) wrongSource.path("baseline")).put("originalText", original + " changed")
                 .put("originalTextHash", ScenarioLlmPlayback.sha256(original + " changed"));

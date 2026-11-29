@@ -7,6 +7,7 @@ import java.util.*;
 
 /** Authored remote replies keyed by semantic input, never by call order. */
 final class ScenarioReformulationPlayback {
+    private static final String STRUCTURED_NODE = "reformulation_node_v1";
     private static final String NODE = "\nINPUT_DATA_JSON\n";
     private static final String RECONCILE = "\nRECONCILIATION_DATA_JSON\n";
     private final ObjectMapper json = new ObjectMapper();
@@ -24,11 +25,12 @@ final class ScenarioReformulationPlayback {
         }
     }
 
-    static boolean accepts(String prompt) {
-        return prompt.startsWith("REFORMULATION PROMPT ") || prompt.startsWith("REQUIREMENT RECONCILIATION ");
+    static boolean accepts(String prompt, String responseFormat) {
+        return STRUCTURED_NODE.equals(responseFormat) || prompt.startsWith("REFORMULATION PROMPT ")
+                || prompt.startsWith("REQUIREMENT RECONCILIATION ");
     }
 
-    Reply respond(String prompt) {
+    Reply respond(String prompt, String responseFormat) {
         boolean reconcile = prompt.startsWith("REQUIREMENT RECONCILIATION ");
         String marker = reconcile ? RECONCILE : NODE;
         int offset = prompt.indexOf(marker);
@@ -65,10 +67,25 @@ final class ScenarioReformulationPlayback {
         var edges = scope.putObject("boundaryEdges");
         input.path("boundaryEdges").properties().forEach(edge -> edges.set(edge.getKey(), json.readTree(edge.getValue().asText())));
         scope.set("answers", input.path("answers"));
-        if (scenario != null) return scenario.respond(task, input);
-        JsonNode rule = rules.get(signature(scope));
-        require(rule != null, "Unknown reformulation response scope: " + task + "/" + input.path("nodeId").asText());
-        return new Reply(rule.path("id").asText(), json.writeValueAsString(rule.path("response")));
+        Reply reply;
+        if (scenario != null) reply = scenario.respond(task, input);
+        else {
+            JsonNode rule = rules.get(signature(scope));
+            require(rule != null, "Unknown reformulation response scope: " + task + "/" + input.path("nodeId").asText());
+            reply = new Reply(rule.path("id").asText(), json.writeValueAsString(rule.path("response")));
+        }
+        if (!STRUCTURED_NODE.equals(responseFormat)) return reply;
+        var nodeResponse = json.readTree(reply.content());
+        for (var question : nodeResponse.path("questionProposals")) {
+            var schema = (tools.jackson.databind.node.ObjectNode) question.path("answerSchema");
+            var meanings = schema.path("optionMeanings");
+            var pairs = schema.putArray("optionMeanings");
+            meanings.properties().forEach(entry -> pairs.addObject().put("option", entry.getKey())
+                    .put("meaning", entry.getValue().asText()));
+            if (!schema.has("incompatibleOptions")) schema.putArray("incompatibleOptions");
+            if (!schema.has("applicability")) schema.putArray("applicability");
+        }
+        return new Reply(reply.id(), json.writeValueAsString(nodeResponse));
     }
 
     private String signature(JsonNode scope) {

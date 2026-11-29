@@ -764,7 +764,7 @@ public class AnalysisContinuationStore {
 
     @Transactional
     public CheckpointCompletion finish(Claim claim, AnalysisCheckpointSession.Question request, String state, LlmCallDetail detail) {
-        var run = checkpointOwner(claim, false);
+        var run = checkpointOwner(claim, "ATTEMPT".equals(state));
         var question = question(run.id(), request.key());
         if (question == null || !"ATTEMPT".equals(question.state)) throw conflict("Question no longer owns this attempt");
         String json = mapper.writeValueAsString(detail);
@@ -1038,6 +1038,7 @@ public class AnalysisContinuationStore {
                 ? result.getReasons() : Map.<String, String>of());
         var assessments = new LinkedHashMap<>(includeCategory ? result.getNodeAssessments()
                 : Map.<String, List<RequirementNodeAssessment>>of());
+        var siblingReviews = new java.util.ArrayList<>(result.getSiblingAssessmentReviews());
         var clarifications = new HashMap<String, Map<String, RootAssessment>>();
         for (Object[] row : query.getResultList()) {
             boolean clarification = "CLARIFICATION".equals(row[3]);
@@ -1049,6 +1050,7 @@ public class AnalysisContinuationStore {
                 if (!RootAssessmentEvidence.isClarificationFor(detail, payloads.parseLayout(nodes).nodes())) continue;
                 clarifications.put(key, detail.getRootAssessments());
             }
+            if (includeCategory && !clarification) siblingReviews.addAll(detail.getSiblingAssessmentReviews());
             var acceptedReasons = clarification ? RootAssessmentEvidence.clarificationReasons(detail) : detail.getReasons();
             if (mode == CheckpointEvidenceMode.CANCELLATION) {
                 if (!clarification) {
@@ -1065,6 +1067,7 @@ public class AnalysisContinuationStore {
         }
         if (includeCategory) {
             result.setRawScores(raw); result.setReasons(reasons); result.setNodeAssessments(assessments);
+            result.setSiblingAssessmentReviews(siblingReviews);
         }
         return clarifications;
     }
@@ -1177,6 +1180,7 @@ public class AnalysisContinuationStore {
                 && expected.getScores().equals(offered.getScores())
                 && expected.getReasons().equals(offered.getReasons())
                 && expected.getNodeAssessments().equals(offered.getNodeAssessments())
+                && new HashSet<>(expected.getSiblingAssessmentReviews()).equals(new HashSet<>(offered.getSiblingAssessmentReviews()))
                 && Objects.equals(expected.getScoreSemanticsFingerprintSha256(), offered.getScoreSemanticsFingerprintSha256())
                 && mapper.writeValueAsString(expected.getTree()).equals(mapper.writeValueAsString(offered.getTree()));
     }

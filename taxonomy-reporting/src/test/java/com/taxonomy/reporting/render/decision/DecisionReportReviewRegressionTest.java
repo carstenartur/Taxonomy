@@ -28,6 +28,30 @@ import static com.taxonomy.reporting.api.decision.DecisionRationaleReport.Dispos
 
 class DecisionReportReviewRegressionTest {
     @ParameterizedTest
+    @CsvSource({"de, Entscheidungsbaum (Teilstand), Die Bewertung ist fehlgeschlagen.",
+            "en, Decision tree (partial assessment), The assessment failed."})
+    void qualifiesThePartialTreeAndKeepsTheQuestionFingerprintInStructuredEvidence(
+            String language, String treeLabel, String warning) throws Exception {
+        var base = DecisionRationaleTemplateRendererTest.report();
+        var source = new DecisionRationaleReport(base.title(), language, base.requirement(), base.status(),
+                base.metadata(), base.executiveSummary(), base.chapters(), base.leadingLeaves(), base.warnings(),
+                base.productCoverageGaps(), base.discrepancies(), base.viewContext(), base.scoreDetails(),
+                base.architecture(), base.scope());
+        String reason = "FAILED:" + "a".repeat(64);
+        var node = new com.taxonomy.dto.AnalysisCoverage.NodeAssessment(com.taxonomy.dto.AnalysisCoverage.State.UNKNOWN,
+                null, null, com.taxonomy.dto.AnalysisCoverage.Descendants.UNASSESSED, reason);
+        var report = source.withAnalysisCoverage(new com.taxonomy.dto.AnalysisCoverage(Map.of("IP-1000", node), 0, 1, 1));
+        assertThat(report.scope().analysisCoverage().nodes().get("IP-1000").reason()).isEqualTo(reason);
+        var html = new DecisionRationaleHtmlRenderer(new DecisionChapterDiagramRenderer()).render(report);
+        assertThat(html).contains(treeLabel, "IP-1000: " + warning).doesNotContain("Vollständiger Entscheidungsbaum", "Complete decision tree");
+        try (var document = open(report)) {
+            assertThat(new org.apache.poi.xwpf.extractor.XWPFWordExtractor(document).getText())
+                    .contains(treeLabel, "IP-1000: " + warning)
+                    .doesNotContain(reason, "Vollständiger Entscheidungsbaum", "Complete decision tree");
+        }
+    }
+
+    @ParameterizedTest
     @CsvSource({
             "en, Expected decision-tree nodes scored, Completeness, Title",
             "de, Erwartete Entscheidungsknoten mit Bewertung, Vollständigkeit, Titel"

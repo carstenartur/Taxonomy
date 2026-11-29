@@ -244,7 +244,7 @@ public class VisioDiagramService {
         }
     }
 
-    private static void putResponsibility(Map<String, VisioProperty> values, com.taxonomy.dto.TaxonomyResponsibilityLookup.Assignment assignment) {
+    static void putResponsibility(Map<String, VisioProperty> values, com.taxonomy.dto.TaxonomyResponsibilityLookup.Assignment assignment) {
         values.put("taxonomy.responsibilityUnitId", VisioProperty.text(assignment.unitId()));
         values.put("taxonomy.responsibilityName", VisioProperty.text(assignment.name()));
         values.put("taxonomy.responsibilitySourceId", VisioProperty.text(assignment.sourceId()));

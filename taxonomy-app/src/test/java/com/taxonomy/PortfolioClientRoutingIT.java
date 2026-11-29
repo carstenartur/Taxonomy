@@ -2,8 +2,11 @@ package com.taxonomy;
 
 import com.sun.net.httpserver.HttpServer;
 import com.taxonomy.composition.architecture.ArchitectureLifecycleService;
+import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.ContextMode;
 import com.taxonomy.dto.ContextRef;
+import com.taxonomy.dto.RequirementArchitectureView;
+import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.WorkspaceInfo;
 import com.taxonomy.editor.ArchitectureCommandPort.Context;
 import com.taxonomy.portfolio.dto.PortfolioDtos;
@@ -317,8 +320,14 @@ class PortfolioClientRoutingIT {
                         LABEL_TIME, 1L, 0, null)).toList();
         page.route("GET", prefix + "/api/projects/42/requirements/7/snapshots", request ->
                 PortfolioClientTestPage.json(200, snapshots));
+        var element = new RequirementElementView();
+        element.setNodeCode("BP-1000");
+        var architecture = new RequirementArchitectureView();
+        architecture.setIncludedElements(List.of(element));
+        var analysis = new AnalysisResult();
+        analysis.setArchitectureView(architecture);
         for (var snapshot : snapshots) {
-            var detail = new PortfolioDtos.SnapshotDetail(snapshot, null, null, null, null, List.of(), List.of());
+            var detail = new PortfolioDtos.SnapshotDetail(snapshot, analysis, null, null, null, List.of(), List.of());
             page.route("GET", prefix + "/api/projects/42/snapshots/" + snapshot.id(), request ->
                     PortfolioClientTestPage.json(200, detail));
         }
@@ -337,6 +346,7 @@ class PortfolioClientRoutingIT {
             assertThat(driver.findElement(workbenchLink).getDomAttribute("href"))
                     .isEqualTo(prefix + "/architecture/workbench?projectId=42&snapshotId=" + snapshotId
                             + "&lang=de" + (workspaceQuery == null ? "" : "&" + workspaceQuery));
+            assertThat(href("architectureWorkbenchLink")).isEqualTo(driver.findElement(workbenchLink).getDomAttribute("href"));
             assertThat(requests("GET", prefix + "/api/projects/42/snapshots/" + snapshotId)).singleElement()
                     .extracting(request -> queryPairs(request.query())).isEqualTo(queryPairs(workspaceQuery));
         }

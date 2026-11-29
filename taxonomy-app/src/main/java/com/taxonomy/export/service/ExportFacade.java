@@ -182,6 +182,7 @@ public class ExportFacade {
 
     /** Captured node explanations are presentation evidence independently of neutral diagram identity. */
     public static Map<String, String> elementReasons(RequirementArchitectureView view) {
+        if (view == null || view.getIncludedElements() == null) return Map.of();
         var reasons = new LinkedHashMap<String, String>();
         for (var element : view.getIncludedElements()) {
             var recorded = new LinkedHashSet<String>();

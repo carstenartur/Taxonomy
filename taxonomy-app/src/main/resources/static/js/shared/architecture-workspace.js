@@ -281,7 +281,8 @@
     function publish(source, settings) {
         writeUrl(source, {replace:true});
         window.TaxonomyAppChrome?.activateContext?.(source.kind);
-        if (source.kind === 'working') lens?.suspend(); else lens?.activate(source);
+        const emptySnapshot = source.kind === 'snapshot' && el('architectureSnapshotSource')?.dataset.emptySnapshot === 'true';
+        if (source.kind === 'working' || emptySnapshot) lens?.suspend(); else lens?.activate(source);
         el('architectureSourceDescription').textContent = t('architecture.workspace.' + source.kind + '.help');
         dimensions();
         document.dispatchEvent(new CustomEvent('taxonomy:architecture-source-changed', {detail:{source:source,data:workspace.getData(),diagram:workspace.getDiagram(),active:true}}));

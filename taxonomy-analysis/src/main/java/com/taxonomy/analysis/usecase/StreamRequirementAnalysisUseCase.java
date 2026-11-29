@@ -11,6 +11,7 @@ import com.taxonomy.analysis.service.LlmService;
 import com.taxonomy.dto.LlmCallDetail;
 import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.dto.ProductCoverageGap;
+import com.taxonomy.dto.SiblingAssessmentReview;
 import com.taxonomy.dto.TaxonomyDiscrepancy;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
@@ -57,6 +58,13 @@ public class StreamRequirementAnalysisUseCase {
             promptBudgetPolicy.requireWithinBudget(
                     command.businessText(), command.provider());
             AnalysisEventCallback callback = new AnalysisEventCallback() {
+                private List<SiblingAssessmentReview> siblingReviews = List.of();
+
+                @Override
+                public void onSiblingAssessmentReviews(List<SiblingAssessmentReview> reviews) {
+                    siblingReviews = List.copyOf(reviews);
+                }
+
                 @Override
                 public void onPhase(String message, int progressPercent) {
                     handler.handle(new AnalysisStreamEvent.Phase(message, progressPercent));
@@ -106,7 +114,7 @@ public class StreamRequirementAnalysisUseCase {
                                        Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
                     handler.handle(new AnalysisStreamEvent.Complete(
                             status, allScores, warnings, discrepancies, productCoverageGaps, allReasons,
-                            elapsedMillis(startedNanos), coverage, nodeAssessments));
+                            elapsedMillis(startedNanos), coverage, nodeAssessments, siblingReviews));
                 }
 
                 @Override
@@ -115,9 +123,7 @@ public class StreamRequirementAnalysisUseCase {
                                     List<String> warnings,
                                     List<TaxonomyDiscrepancy> discrepancies,
                                     List<ProductCoverageGap> productCoverageGaps) {
-                    handler.handle(new AnalysisStreamEvent.Error(
-                            status, errorMessage, partialScores, warnings, discrepancies,
-                            productCoverageGaps, Map.of(), elapsedMillis(startedNanos)));
+                    onError(status, errorMessage, partialScores, Map.of(), warnings, discrepancies, productCoverageGaps, null);
                 }
                 @Override
                 public void onError(String status, String errorMessage,
@@ -146,7 +152,7 @@ public class StreamRequirementAnalysisUseCase {
                                     Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
                     handler.handle(new AnalysisStreamEvent.Error(
                             status, errorMessage, partialScores, warnings, discrepancies,
-                            productCoverageGaps, partialReasons, elapsedMillis(startedNanos), coverage, nodeAssessments));
+                            productCoverageGaps, partialReasons, elapsedMillis(startedNanos), coverage, nodeAssessments, siblingReviews));
                 }
             };
             try (var catalogue = AdmittedCatalogue.openForScoring(catalogueSnapshots, command.modelBinding(),

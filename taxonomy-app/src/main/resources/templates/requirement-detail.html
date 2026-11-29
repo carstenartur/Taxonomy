@@ -44,7 +44,7 @@
                     </nav>
                 </div>
                 <div class="d-flex flex-wrap gap-2 align-items-start">
-                    <a id="architectureWorkbenchLink" class="btn btn-outline-success" href="#" th:text="#{portfolio.requirement.openWorkbench}">
+                    <a id="architectureWorkbenchLink" class="btn btn-outline-success" hidden th:text="#{portfolio.requirement.openWorkbench}">
                         Open architecture workbench
                     </a>
                     <a id="matrixLink" class="btn btn-outline-secondary" href="#">Matrices</a>
@@ -187,13 +187,5 @@
 <script th:src="@{/js/portfolio/requirement-reformulation.js}"></script>
 <script th:src="@{/js/api/product-demo-api.js}"></script>
 <script th:src="@{/js/portfolio/product-demo.js}"></script>
-<script>
-    (function () {
-        var link = document.getElementById('architectureWorkbenchLink');
-        if (link) {
-            link.href = window.location.pathname.replace(/\/$/, '') + '/architecture';
-        }
-    }());
-</script>
 </body>
 </html>

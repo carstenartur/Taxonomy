@@ -1,5 +1,6 @@
 package com.taxonomy;
 
+import com.taxonomy.analysis.relations.RelationSearchProtocol;
 import com.taxonomy.acceptance.DirectedRelationMetrics.Evaluation;
 import com.taxonomy.acceptance.DirectedRelationMetrics.Relation;
 import org.junit.jupiter.api.Test;
@@ -8,7 +9,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.nio.file.Path;
-import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -22,25 +23,33 @@ class AltscherbitzArchitectureStudyTest {
 
     @Test
     void assessAllThreeFrozenRequirementsWithTheProductionRelationSearchAndProjector() throws Exception {
-        JsonNode recorded = AltscherbitzArchitectureQa.resource(REPLAY).required("responsesByPromptSha256");
-        var seen = new HashSet<String>();
+        var capture = AltscherbitzArchitectureQa.resource("/scenarios/altscherbitz-relation-templates-v1.json");
+        byte[] archive;
+        try (var input = getClass().getResourceAsStream(REPLAY)) {
+            assertThat(input).isNotNull();
+            archive = input.readAllBytes();
+        }
+        assertThat(AltscherbitzArchitectureQa.sha256(archive)).isEqualTo(capture.required("responsesSha256").asString());
+        JsonNode recorded = JSON.readTree(archive).required("responsesByPromptSha256");
+        var templates = JSON.treeToValue(capture.required("templates"), RelationSearchProtocol.Templates.class);
+        var seen = new ArrayList<String>();
         var results = AltscherbitzArchitectureStudy.run(output, prompt -> {
             String digest = AltscherbitzArchitectureQa.sha256(prompt);
             seen.add(digest);
             return JSON.writeValueAsString(recorded.required(digest));
-        }, EVIDENCE);
+        }, EVIDENCE, templates);
         assertThat(seen).containsExactlyInAnyOrderElementsOf(recorded.propertyNames());
         assertThat(results).extracting(row -> row.get("stage")).containsExactly("product", "storage-service", "operations-process");
+        assertThat(results).extracting(row -> row.get("relationCalls")).containsExactly(23, 24, 60);
         for (var result : results) {
             assertThat(result.get("evidenceKind")).isEqualTo(EVIDENCE);
-            assertThat((int) result.get("relationCalls")).isPositive();
             assertThat((List<?>) result.get("unsupportedRequiredApplicationOrRole")).isEmpty();
             assertThat((List<?>) result.get("sourceEvidenceMissingOrInvalid")).isEmpty();
         }
 
         // The captured assessor also proposed the process's USES perspective. Keep the original
         // SUPPORTS reference and its mismatch visible independently of the test execution status.
-        assertThat(results.get(2).get("outcome")).isEqualTo("FAIL");
+        assertThat(results).extracting(row -> row.get("outcome")).containsExactly("INCONCLUSIVE", "INCONCLUSIVE", "FAIL");
         var operations = (Evaluation) results.get(2).get("metrics");
         assertThat(operations.matchedRequired()).isOne();
         assertThat(operations.falsePositives()).contains(new Relation("BP-1503", "USES", "CR-1091"));

@@ -1,6 +1,8 @@
 package com.taxonomy.portfolio.workbench;
 
 import com.taxonomy.portfolio.service.SnapshotExportLabel;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.taxonomy.export.AnalysisDiagramSource;
 import com.taxonomy.diagram.DiagramModel;
 import com.taxonomy.dto.AnalysisLanguage;
 import com.taxonomy.diagram.DiagramScene;
@@ -80,7 +82,25 @@ public final class ArchitectureWorkbenchDtos {
             SnapshotProvenance exportProvenance,
             String policyTitleKey,
             String persistedViewTitle,
-            Map<String, String> nodeReasons) {
+            Map<String, String> nodeReasons,
+            @JsonIgnore AnalysisDiagramSource assessmentSource) {
+
+        /** Older views have no separately retained assessment source. */
+        public Projection(Long projectId, String projectKey, String projectTitle,
+                Long requirementId, String requirementKey, String requirementTitle, String requirementText,
+                String snapshotId, AnalysisStatus snapshotStatus, Instant snapshotCreatedAt,
+                String provider, String modelName, String workspaceId, String branchName, String commitSha,
+                DiagramModel diagram, DiagramScene scene, Map<String, ElementMetadata> elements,
+                Map<String, RelationMetadata> relations, List<String> warnings, SnapshotProvenance exportProvenance,
+                String policyTitleKey, String persistedViewTitle, Map<String, String> nodeReasons) {
+            this(projectId, projectKey, projectTitle, requirementId, requirementKey, requirementTitle, requirementText,
+                    snapshotId, snapshotStatus, snapshotCreatedAt, provider, modelName, workspaceId, branchName, commitSha,
+                    diagram, scene, elements, relations, warnings, exportProvenance, policyTitleKey, persistedViewTitle, nodeReasons, null);
+        }
+
+        List<String> assessmentSummary(java.util.Locale locale, DiagramModel graph) {
+            return assessmentSource == null ? List.of() : assessmentSource.summary(locale, graph.nodes().size(), graph.edges().size());
+        }
 
         public SnapshotExportLabel exportLabel() {
             return SnapshotExportLabel.forReplay(exportProvenance != null && exportProvenance.recordedReplay());

@@ -22,6 +22,7 @@ function fixture() {
     const ids=new Map(), handlers=new Map(); let document;
     class Element {
         constructor(tag='div') { this.tagName=tag;this.children=[];this.dataset={};this.attributes={};this.checked=false;this.hidden=false;this.disabled=false;this.value='';this.text=''; }
+        classList = {toggle() {}};
         set textContent(value) { this.text=String(value);this.children=[]; }
         get textContent() { return this.text+this.children.map(c=>c.textContent).join(''); }
         append(...nodes) { this.children.push(...nodes); }

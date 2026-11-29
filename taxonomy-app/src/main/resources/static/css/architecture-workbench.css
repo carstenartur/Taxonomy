@@ -737,3 +737,9 @@
     .architecture-snapshot-surface .architecture-control, .architecture-snapshot-surface .architecture-toggle, .architecture-snapshot-surface .architecture-search { min-height: 44px; }
     .architecture-snapshot-surface .architecture-control.icon-only { min-width: 44px; }
 }
+
+.architecture-snapshot-surface[data-empty-snapshot="true"] .workbench-grid,
+.architecture-snapshot-surface[data-empty-snapshot="true"] .workbench-toolbar,
+.architecture-snapshot-surface[data-empty-snapshot="true"] .workbench-status {
+    display: none;
+}

@@ -383,7 +383,7 @@
         el('editorRebuild').hidden = !view.mayEdit || state === 'READY';
         el('editorResumeCheckpoint').hidden = state !== 'CHECKPOINT_PENDING';
         el('editorRecoverVersion').hidden = state !== 'VERSION_CHANGED';
-        ['Svg', 'Pdf'].forEach(function (format) {
+        ['Svg', 'Pdf', 'Vsdx'].forEach(function (format) {
             var link = el('editor' + format); link.hidden = !view.model.elements.length;
             if (!link.hidden) link.href = api.exportUrl(c, format.toLowerCase(), view.document.source, layout, layoutRevision, selectedView);
         });

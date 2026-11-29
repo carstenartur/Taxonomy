@@ -5,6 +5,7 @@ import com.taxonomy.reporting.api.document.ArchitectureReportDocument;
 import com.taxonomy.dto.AnalysisScoreDetail;
 import com.taxonomy.dto.ProductCoverageGap;
 import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.SiblingAssessmentReview;
 import com.taxonomy.dto.TaxonomyDiscrepancy;
 import com.taxonomy.dto.ViewContext;
 
@@ -37,12 +38,23 @@ public record DecisionRationaleReport(
         Map<String, AnalysisScoreDetail> scoreDetails,
         com.taxonomy.reporting.api.document.ArchitectureReportDocument architecture,
         DecisionReportScope scope,
-        Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
+        Map<String, List<RequirementNodeAssessment>> nodeAssessments,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        List<SiblingAssessmentReview> siblingAssessmentReviews) {
 
     public DecisionRationaleReport {
         languageTag = normalized(languageTag, "en");
         requirement = requirement == null ? "" : requirement;
         nodeAssessments = RequirementNodeAssessment.immutableMap(nodeAssessments);
+        // A scoped report only displays sibling comparisons within its selected requirement assessments.
+        var selectedReviews = new java.util.ArrayList<SiblingAssessmentReview>();
+        if (siblingAssessmentReviews != null) {
+            for (var group : siblingAssessmentReviews) {
+                var visible = group.nodeCodes().stream().filter(nodeAssessments::containsKey).toList();
+                if (visible.size() >= 2) selectedReviews.add(new SiblingAssessmentReview(group.parentCode(), visible));
+            }
+        }
+        siblingAssessmentReviews = selectedReviews.stream().distinct().toList();
         status = status == null ? ReportStatus.DRAFT_INCOMPLETE : status;
         chapters = immutable(chapters);
         leadingLeaves = immutable(leadingLeaves);
@@ -73,22 +85,38 @@ public record DecisionRationaleReport(
                 warnings, productCoverageGaps, discrepancies, viewContext, scoreDetails, architecture, scope, Map.of());
     }
 
+    public DecisionRationaleReport(String title, String languageTag, String requirement, ReportStatus status,
+            ReportMetadata metadata, ExecutiveSummary executiveSummary, List<DecisionChapter> chapters,
+            List<LeafCandidate> leadingLeaves, List<String> warnings, List<ProductCoverageGap> productCoverageGaps,
+            List<TaxonomyDiscrepancy> discrepancies, ViewContext viewContext, Map<String, AnalysisScoreDetail> scoreDetails,
+            ArchitectureReportDocument architecture, DecisionReportScope scope,
+            Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
+        this(title, languageTag, requirement, status, metadata, executiveSummary, chapters, leadingLeaves, warnings,
+                productCoverageGaps, discrepancies, viewContext, scoreDetails, architecture, scope, nodeAssessments, List.of());
+    }
+
+    public DecisionRationaleReport withSiblingAssessmentReviews(List<SiblingAssessmentReview> reviews) {
+        return new DecisionRationaleReport(title, languageTag, requirement, status, metadata, executiveSummary,
+                chapters, leadingLeaves, warnings, productCoverageGaps, discrepancies, viewContext,
+                scoreDetails, architecture, scope, nodeAssessments, reviews);
+    }
+
     public DecisionRationaleReport withNodeAssessments(Map<String, List<RequirementNodeAssessment>> assessments) {
         return new DecisionRationaleReport(title, languageTag, requirement, status, metadata, executiveSummary,
                 chapters, leadingLeaves, warnings, productCoverageGaps, discrepancies, viewContext,
-                scoreDetails, architecture, scope, assessments);
+                scoreDetails, architecture, scope, assessments, siblingAssessmentReviews);
     }
 
     public DecisionRationaleReport withTitle(String displayTitle) {
         return new DecisionRationaleReport(displayTitle, languageTag, requirement, status, metadata, executiveSummary,
                 chapters, leadingLeaves, warnings, productCoverageGaps, discrepancies, viewContext,
-                scoreDetails, architecture, scope, nodeAssessments);
+                scoreDetails, architecture, scope, nodeAssessments, siblingAssessmentReviews);
     }
 
     public DecisionRationaleReport withScope(DecisionReportScope selection) {
         return new DecisionRationaleReport(title, languageTag, requirement, status, metadata, executiveSummary,
                 chapters, leadingLeaves, warnings, productCoverageGaps, discrepancies, viewContext,
-                scoreDetails, architecture, selection, nodeAssessments);
+                scoreDetails, architecture, selection, nodeAssessments, siblingAssessmentReviews);
     }
 
     public DecisionRationaleReport(String title, String languageTag, String requirement, ReportStatus status,
@@ -100,7 +128,20 @@ public record DecisionRationaleReport(
     }
     public DecisionRationaleReport withArchitecture(com.taxonomy.reporting.api.document.ArchitectureReportDocument document) {
         return new DecisionRationaleReport(title,languageTag,requirement,status,metadata,executiveSummary,chapters,
-                leadingLeaves,warnings,productCoverageGaps,discrepancies,viewContext,scoreDetails,document,scope,nodeAssessments);
+                leadingLeaves,warnings,productCoverageGaps,discrepancies,viewContext,scoreDetails,document,scope,nodeAssessments,siblingAssessmentReviews);
+    }
+
+    private static final java.util.regex.Pattern FAILED_QUESTION = java.util.regex.Pattern.compile("FAILED:[a-fA-F0-9]{64}");
+    private static final java.util.regex.Pattern OPEN_QUESTION = java.util.regex.Pattern.compile("LEFT_OPEN:[a-fA-F0-9]{64}");
+
+    private static String coverageWarning(String reason, boolean german) {
+        if (FAILED_QUESTION.matcher(reason).matches()) {
+            return german ? "Die Bewertung ist fehlgeschlagen." : "The assessment failed.";
+        }
+        if (OPEN_QUESTION.matcher(reason).matches()) {
+            return german ? "Die Bewertung wurde offengelassen." : "The assessment was left open.";
+        }
+        return reason;
     }
 
     /** Coverage changes the qualification of conclusions, never the original requirement or scores. */
@@ -109,14 +150,26 @@ public record DecisionRationaleReport(
         if (!coverage.hasOpenEvaluations()) return withScope(scope.withCoverage(coverage));
         var notes = new java.util.ArrayList<>(warnings);
         boolean de = languageTag.startsWith("de");
-        notes.add((de ? "Teilergebnis: " : "Partial result: ") + coverage.failedOrBlockedNodes()
-                + (de ? " Knoten nicht bewertet. Fehlende Bewertungen sind keine negativen Befunde."
-                      : " nodes unassessed. Missing assessments are not negative findings."));
+        String summaryText = (de
+                ? "Teilergebnis. Die Analyse umfasst %d Katalogelemente. "
+                        + "Eine Einzelbewertung liegt bei %d vor und fehlt bei %d. Bei %d davon ist die Bewertung fehlgeschlagen, offen oder blockiert."
+                : "Partial result. Of %d catalogue elements, %d received an individual assessment. "
+                        + "The number without an individual assessment is %d. For %d of these, the assessment failed, remains open or is blocked.")
+                .formatted(coverage.nodes().size(), coverage.assessedNodes(), coverage.unknownNodes(), coverage.failedOrBlockedNodes());
+        long pruned = coverage.nodes().values().stream()
+                .filter(node -> node.state() == com.taxonomy.dto.AnalysisCoverage.State.UNKNOWN
+                        && "NOT_VISITED_PARENT_EXCLUDED".equals(node.reason())).count();
+        if (pruned > 0) {
+            summaryText += (de ? " Bei %d weiteren wurde der übergeordnete Zweig ausgeschlossen."
+                    : " For a further %d, the parent branch was excluded.").formatted(pruned);
+        }
+        notes.add(summaryText + (de ? " Fehlende Bewertungen sind keine negativen Befunde."
+                : " Missing assessments are not negative findings."));
         coverage.nodes().entrySet().stream()
                 .filter(e -> e.getValue().reason() != null && (e.getValue().reason().startsWith("FAILED:")
                         || e.getValue().reason().startsWith("LEFT_OPEN:")))
                 .sorted(java.util.Map.Entry.comparingByKey()).limit(50)
-                .forEach(e -> notes.add(e.getKey() + ": " + e.getValue().reason()));
+                .forEach(e -> notes.add(e.getKey() + ": " + coverageWarning(e.getValue().reason(), de)));
         if (coverage.nodes().values().stream().filter(n -> n.reason() != null
                 && (n.reason().startsWith("FAILED:") || n.reason().startsWith("LEFT_OPEN:"))).count() > 50)
             notes.add(de ? "Weitere offene Bewertungen sind im vollständigen JSON-Export aufgeführt."
@@ -127,7 +180,7 @@ public record DecisionRationaleReport(
                         + executiveSummary.conciseConclusion(), executiveSummary.methodologyNote());
         return new DecisionRationaleReport(title, languageTag, requirement, ReportStatus.DRAFT_INCOMPLETE,
                 metadata, summary, chapters, leadingLeaves, notes, productCoverageGaps,
-                discrepancies, viewContext, scoreDetails, architecture, scope.withCoverage(coverage), nodeAssessments);
+                discrepancies, viewContext, scoreDetails, architecture, scope.withCoverage(coverage), nodeAssessments, siblingAssessmentReviews);
     }
 
     /** Backward-compatible constructor used by the hierarchy builder before score adaptation. */

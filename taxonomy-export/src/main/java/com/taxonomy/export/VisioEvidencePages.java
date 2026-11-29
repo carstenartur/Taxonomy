@@ -142,6 +142,13 @@ final class VisioEvidencePages {
     private static void appendTextPages(VisioDocument document, List<Entry> entries, String prefix,
                                         String titlePrefix, String titleSuffix) {
 
+        var heading = new ArrayList<String>();
+        for (String line : VisioContextPages.analysisSummary(document)) {
+            heading.addAll(DiagramTextWrapper.wrapMeasured(line, FONT, (WIDTH * 72 - 20) / 1.15, Integer.MAX_VALUE, ""));
+        }
+        if (!heading.isEmpty()) heading.add("");
+        int capacity = LINES_PER_PAGE - heading.size();
+        if (capacity < 4) throw new IllegalArgumentException("Analysis summary exceeds Visio evidence page capacity");
         var pages = new ArrayList<List<String>>();
         var current = new ArrayList<String>();
         for (var entry : entries) {
@@ -151,15 +158,15 @@ final class VisioEvidencePages {
                 lines.addAll(DiagramTextWrapper.wrapMeasured(field, FONT, (WIDTH * 72 - 20) / 1.15,
                         Integer.MAX_VALUE, ""));
             }
-            if (!current.isEmpty() && LINES_PER_PAGE - current.size() < Math.min(3, lines.size())) {
+            if (!current.isEmpty() && capacity - current.size() < Math.min(3, lines.size())) {
                 pages.add(List.copyOf(current)); current.clear();
             }
             entry.properties().put("taxonomy.evidencePage", VisioProperty.text(prefix + (pages.size() + 1)));
             for (String line : lines) {
-                if (current.size() == LINES_PER_PAGE) { pages.add(List.copyOf(current)); current.clear(); }
+                if (current.size() == capacity) { pages.add(List.copyOf(current)); current.clear(); }
                 current.add(line);
             }
-            if (current.size() < LINES_PER_PAGE) current.add("");
+            if (current.size() < capacity) current.add("");
         }
         if (!current.isEmpty()) pages.add(List.copyOf(current));
         long existingEvidence = document.getPages().stream().filter(VisioPage::isEvidencePage).count();
@@ -174,8 +181,10 @@ final class VisioEvidencePages {
             String name = prefix + (++count);
             var page = new VisioPage(Integer.toString(document.getPages().size()), name);
             page.setEvidencePage(true);
-            double height = .2 + lines.size() * LINE_HEIGHT;
-            var text = new VisioShape("1", String.join("\n", lines), 4.15, 10.65 - height / 2,
+            var body = new ArrayList<>(heading);
+            body.addAll(lines);
+            double height = .2 + body.size() * LINE_HEIGHT;
+            var text = new VisioShape("1", String.join("\n", body), 4.15, 10.65 - height / 2,
                     WIDTH, height, "Evidence", false);
             text.getProperties().put("taxonomy.presentationOnly", VisioProperty.bool(true));
             page.getShapes().add(text);
@@ -201,7 +210,10 @@ final class VisioEvidencePages {
             }
             if (label != null && entry.getValue() != null && !entry.getValue().value().isBlank()) {
                 if (german) label = VisioPropertyLabels.label(entry.getKey(), true);
-                grouped.computeIfAbsent(entry.getValue().value(), ignored -> new ArrayList<>()).add(label);
+                String displayed = entry.getValue().value();
+                if (entry.getKey().equals("taxonomy.presenceReason") || entry.getKey().equals("taxonomy.includedBecause"))
+                    displayed = GeneratedDiagnosticText.nodeReason(displayed, german);
+                grouped.computeIfAbsent(displayed, ignored -> new ArrayList<>()).add(label);
             }
         }
         return grouped.entrySet().stream().map(entry -> String.join(" / ", entry.getValue()) + ": " + entry.getKey()).toList();

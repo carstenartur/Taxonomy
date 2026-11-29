@@ -1,6 +1,18 @@
 package com.taxonomy.composition.report;
 
 import com.taxonomy.architecture.decision.DecisionRationaleReportService;
+import com.taxonomy.architecture.decision.DecisionReportBuildMetadataService;
+import com.taxonomy.architecture.decision.TaxonomyCatalogueMetadataService;
+import com.taxonomy.catalog.model.TaxonomyNode;
+import com.taxonomy.catalog.service.TaxonomyService;
+import com.taxonomy.dto.SiblingAssessmentReview;
+import com.taxonomy.reporting.render.decision.DecisionRationaleJsonRenderer;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import tools.jackson.databind.ObjectMapper;
+import static org.assertj.core.api.Assertions.assertThat;
 import com.taxonomy.reporting.render.document.ReportRendererRegistry;
 import com.taxonomy.portfolio.report.DecisionRationaleSnapshotReportController;
 import com.taxonomy.portfolio.report.DecisionRationaleSnapshotReportService;
@@ -122,6 +134,60 @@ class DecisionReportOptionsValidationHttpTest {
         org.assertj.core.api.Assertions.assertThat(options.getValue().visio().mode().name()).isEqualTo("SCREEN");
         org.assertj.core.api.Assertions.assertThat(options.getValue().taxonomyRoots())
                 .isEqualTo(selection.equals("none") ? java.util.Set.of() : java.util.Set.of("CP"));
+    }
+
+    @Test void liveReportKeepsAnApplicableSiblingReviewAndFingerprintsItsSourceEvidence() throws Exception {
+        String first = "CP-first", second = "CP-second";
+        var root = catalogueNode("CP", null);
+        var catalogue = mock(TaxonomyService.class);
+        when(catalogue.getRootNodes()).thenReturn(List.of(root));
+        when(catalogue.getChildrenMap()).thenReturn(Map.of("CP", List.of(catalogueNode(first, "CP"), catalogueNode(second, "CP"))));
+        var metadata = mock(TaxonomyCatalogueMetadataService.class);
+        when(metadata.getMetadata()).thenReturn(new TaxonomyCatalogueMetadataService.CatalogueMetadata(
+                "test.xlsx", "revision", "hash", "fixture", null, null, null, null));
+        var reports = new DecisionRationaleReportService(catalogue, metadata, new DecisionReportBuildMetadataService("1", "test"), "UTC");
+        var json = new ObjectMapper();
+        var registry = new ReportRendererRegistry(List.of(new DecisionRationaleJsonRenderer(json)));
+        var workspace = mock(WorkspaceResolver.class);
+        var state = mock(RepositoryStateService.class);
+        var selected = new WorkspaceContext("owner", "workspace", "draft", "repository");
+        when(workspace.resolveUnambiguousContextForRead()).thenReturn(selected);
+        when(state.readSelectedViewContext(selected)).thenReturn(Optional.of(
+                new ViewContext("a".repeat(40), "draft", java.time.Instant.EPOCH, false, false, false)));
+        var mvc = MockMvcBuilders.standaloneSetup(new DecisionRationaleReportController(reports, registry, state, workspace)).build();
+        var claim = json.readTree("""
+                {"requirementQuote":"Issue a warning","subjectKinds":["PROCESS"],"requirementKinds":["FUNCTIONAL"],
+                 "contributionType":"SUPPORTS","evidenceStatus":"SUPPORTED","evidenceBasis":"EXPLICIT",
+                 "necessity":"REQUIRED","scope":"DELIVERY","condition":"","rationale":"Both cite issuing a warning.","question":""}
+                """);
+        var body = new LinkedHashMap<String, Object>();
+        body.put("businessText", "Issue a warning");
+        body.put("scores", Map.of(first, 35, second, 35));
+        body.put("reasons", Map.of(first, "Same passage", second, "Same passage"));
+        body.put("nodeAssessments", Map.of(first, List.of(claim), second, List.of(claim)));
+        var request = post("/api/decision-report/json").contentType(MediaType.APPLICATION_JSON);
+        var baseline = mvc.perform(request.content(json.writeValueAsBytes(body))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.siblingAssessmentReviews").doesNotExist()).andReturn().getResponse();
+        body.put("siblingAssessmentReviews", List.of(new SiblingAssessmentReview(
+                "CP", List.of(first, second))));
+        var grouped = mvc.perform(request.content(json.writeValueAsBytes(body))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.siblingAssessmentReviews[0].nodeCodes[0]").value(first))
+                .andExpect(jsonPath("$.siblingAssessmentReviews[0].nodeCodes[1]").value(second)).andReturn().getResponse();
+        assertThat(grouped.getHeader("X-Taxonomy-Analysis-SHA256"))
+                .matches("[a-f0-9]{64}").isNotEqualTo(baseline.getHeader("X-Taxonomy-Analysis-SHA256"));
+        body.put("reasons", Map.of(first, "Same passage", second, "Individually reviewed"));
+        mvc.perform(request.content(json.writeValueAsBytes(body))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.siblingAssessmentReviews").doesNotExist());
+    }
+
+    private static TaxonomyNode catalogueNode(String code, String parent) {
+        var node = new TaxonomyNode();
+        node.setCode(code);
+        node.setNameEn(code);
+        node.setTaxonomyRoot("CP");
+        node.setParentCode(parent);
+        node.setLevel(parent == null ? 0 : 1);
+        return node;
     }
 
     @Test void inaccessibleGitStorageReturnsAnUnavailableSourceBeforeRendering() throws Exception {

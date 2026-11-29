@@ -7,15 +7,20 @@ const utilsSource = await readFile(new URL('../../taxonomy-app/src/main/resource
 const source = await readFile(new URL('../../taxonomy-app/src/main/resources/static/js/portfolio/requirement-detail.js', import.meta.url), 'utf8');
 function harness(scoped, language = 'en') {
   const elements = new Map();
-  const window = { location: { pathname: '/projects/1/requirements/2', search: '' } };
-  const document = { readyState: 'loading', documentElement: { lang: language }, addEventListener() {}, getElementById(id) { if (!elements.has(id)) elements.set(id, {}); return elements.get(id); } };
+  const window = { location: { pathname: '/projects/1/requirements/2', search: '', origin: 'https://fixture.test' } };
+  const document = { readyState: 'loading', documentElement: { lang: language }, addEventListener() {}, createElement() { return {}; },
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, {children:[], appendChild(child) { this.children.push(child); },
+        removeAttribute(name) { delete this[name]; }});
+      return elements.get(id);
+    } };
   document.cookie = ''; document.dispatchEvent = () => {};
   vm.runInNewContext(utilsSource, { window, document });
   // Load the real shared formatter required by the production page.
   vm.runInNewContext(i18nSource, { window, document, fetch: async () => ({ ok: true, json: async () => ({}) }), CustomEvent: class {} });
   // Expose private rendering functions in the test closure; execute their unchanged production bodies.
-  const instrumented = source.replace(/\}\)\(\);\s*$/, 'window.probe = { state, renderMappings, renderRelations, renderAnalysisSummary }; })();');
-  vm.runInNewContext(instrumented, { window, document, URLSearchParams });
+  const instrumented = source.replace(/\}\)\(\);\s*$/, 'window.probe = { state, renderMappings, renderRelations, renderAnalysisSummary, renderClarificationAction, renderTasks, updateWorkbenchLink }; })();');
+  vm.runInNewContext(instrumented, { window, document, URL, URLSearchParams });
   window.probe.state.snapshotDetail = { analysis: scoped ? { relationSearchReport: {} } : {} };
   return { ...window.probe, elements };
 }
@@ -221,3 +226,40 @@ test('retained recommendation identity, title, root and reasoning are escaped in
     '&lt;svg onload=alert(1)&gt;', 'Recorded &lt;b&gt;reason&lt;/b&gt; &amp; &#39;quotation&#39;'
   ]);
 });
+
+for (const locale of ['de', 'en']) {
+  test(locale + ' requirement handoff follows the displayed snapshot and exposes open questions to readers', () => {
+    const h = harness(false, locale);
+    const summary = {id:'snapshot-previous', status:'SUCCESS', requirementVersionId:1};
+    const reason = 'CLARIFICATION: Welche Behörde ruft die Alarmstufe aus?';
+    const detail = {summary, analysis:{architectureView:{includedElements:[{nodeCode:'IP-1000'}]},
+      analysisCoverage:{nodes:{IP:{reason}}}}};
+    h.state.requirement = {currentAnalysisSnapshotId:summary.id, currentVersion:{source:{}}};
+    h.state.portfolio = {solutions:[{requirements:[{requirementId:2, reviewStatus:'CONFIRMED'}]}]};
+    h.state.snapshotDetail = detail;
+    h.state.account = {architectureMutationAllowed:false};
+    h.updateWorkbenchLink(detail);
+    const link = h.elements.get('architectureWorkbenchLink');
+    assert.equal(link.hidden, false);
+    assert.match(link.href, /snapshotId=snapshot-previous/);
+    const questions = locale === 'de' ? /offene Fachfragen/ : /open domain questions/;
+    assert.match(h.renderAnalysisSummary(detail), questions);
+    assert.match(h.renderAnalysisSummary(detail), /snapshotId=snapshot-previous/);
+    assert.equal(h.renderClarificationAction(detail), '');
+    h.renderTasks();
+    assert.ok(h.elements.get('taskList').children.some(item => questions.test(item.textContent)));
+    h.state.account.architectureMutationAllowed = true;
+    assert.match(h.renderClarificationAction(detail), /data-clarify-snapshot="snapshot-previous"/);
+
+    for (const architectureView of [null, {includedElements:[]}, {includedElements:[{nodeCode:' '}]}]) {
+      const empty = {summary:{id:'snapshot-empty', status:'SUCCESS'}, analysis:{architectureView}, elementMappings:[{nodeCode:'IP-1000'}]};
+      h.updateWorkbenchLink(empty);
+      assert.equal(link.hidden, true);
+      assert.equal(link.href, undefined);
+      const html = h.renderAnalysisSummary(empty);
+      assert.doesNotMatch(html, /href="[^"]*architecture\/workbench/);
+      assert.match(html, locale === 'de' ? /keine Architekturelemente/ : /no architecture elements/);
+      assert.doesNotMatch(html, questions);
+    }
+  });
+}
