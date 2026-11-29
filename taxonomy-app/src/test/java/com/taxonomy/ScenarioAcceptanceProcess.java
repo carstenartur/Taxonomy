@@ -127,17 +127,10 @@ public final class ScenarioAcceptanceProcess {
     }
 
     static void saveArtifact(Path target, tools.jackson.databind.JsonNode value) throws Exception {
-        writeAtomically(target, value, EVIDENCE_JSON.writerWithDefaultPrettyPrinter());
-    }
-
-    static void saveCheckpoint(Path directory, tools.jackson.databind.JsonNode value) throws Exception {
-        // Hundreds of replacements contain the entire growing snapshot. Compact JSON
-        // preserves its full content and fingerprint while writing fewer bytes per cycle.
-        writeAtomically(directory.resolve("checkpoint.json"), value, EVIDENCE_JSON.writer());
-    }
-
-    private static void writeAtomically(Path target, tools.jackson.databind.JsonNode value,
-                                        tools.jackson.databind.ObjectWriter writer) throws Exception {
+        // The full, frequently replaced recovery checkpoint can be compact. Keep
+        // human-readable reports pretty, using the same atomic persistence for both.
+        var writer = target.getFileName().toString().equals("checkpoint.json")
+                ? EVIDENCE_JSON.writer() : EVIDENCE_JSON.writerWithDefaultPrettyPrinter();
         Path temporary = Files.createTempFile(target.getParent(), ".scenario-", ".json");
         try {
             writer.writeValue(temporary.toFile(), value);

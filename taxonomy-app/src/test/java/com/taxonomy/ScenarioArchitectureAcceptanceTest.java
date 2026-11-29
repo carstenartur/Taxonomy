@@ -463,7 +463,7 @@ class ScenarioArchitectureAcceptanceTest {
         checkpoint.set("run", run); checkpoint.set("snapshot", snapshot);
         // This single atomic replacement is the recovery authority. Conventional
         // files are mirrors, never guessed or rebound from an unrelated snapshot.
-        ScenarioAcceptanceProcess.saveCheckpoint(output, checkpoint);
+        save("checkpoint.json", checkpoint);
         if (!initialCheckpointPublished) {
             save("snapshot.json", snapshot); save("run.json", run);
             initialCheckpointPublished = true;
