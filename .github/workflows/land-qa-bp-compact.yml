@@ -28,6 +28,13 @@ jobs:
       PYTHONUNBUFFERED: '1'
       PRODUCT_REVISION: 9a77fa0999ad4450ef5e3393153484decd868366
     steps:
+      - name: Require the exact original four-vCPU Xeon BF16 machine before setup
+        run: |
+          set -euo pipefail
+          lscpu | grep -E '^CPU\(s\):|^Model name:'
+          grep -Eq 'avx512_bf16|amx_bf16' /proc/cpuinfo
+          test "$(nproc)" = 4
+          grep -Fq 'Intel(R) Xeon(R) 6975P-C' /proc/cpuinfo
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: 97789c1e88e82c14223bdc565cd64116e3c930b7
