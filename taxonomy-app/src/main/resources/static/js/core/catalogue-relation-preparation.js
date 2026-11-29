@@ -28,6 +28,7 @@
             counts.INSUFFICIENT_EVIDENCE || 0, counts.SOURCE_CONFLICT || 0) : '';
         if (findingPreparation !== current?.id) {
             findingPreparation = current?.id; findingOffset = 0; findingSequence++;
+            readingFindings = false;
             byId('FindingsResults')?.replaceChildren();
             if (byId('FindingsStatus')) byId('FindingsStatus').textContent = '';
             if (byId('FindingsMore')) byId('FindingsMore').hidden = true;
@@ -43,13 +44,15 @@
     }
 
     async function loadFindings(more) {
-        if (!allowed() || !current || readingFindings || !api.outcomes) return;
+        if (!allowed() || !current || (more && readingFindings) || !api.outcomes) return;
         const id = current.id, sequence = ++findingSequence;
+        const outcome = byId('Outcome').value;
         const offset = more ? findingOffset : 0;
         const results = byId('FindingsResults'), feedback = byId('FindingsStatus'), next = byId('FindingsMore');
+        if (!more) {findingOffset = 0; results.replaceChildren(); next.hidden = true;}
         readingFindings = true; next.disabled = true; feedback.textContent = t('loadingFindings');
         try {
-            const response = await api.outcomes(id, byId('Outcome').value, offset);
+            const response = await api.outcomes(id, outcome, offset);
             if (!response.ok) throw Object.assign(new Error('HTTP ' + response.status),{status:response.status});
             const entries = await response.json();
             if (!allowed() || current?.id !== id || sequence !== findingSequence) return;
@@ -71,15 +74,17 @@
             next.hidden = entries.length < 25;
             feedback.textContent = t(entries.length || more ? 'findingsLoaded' : 'noFindings', findingOffset);
         } catch (error) {
-            if (current?.id === id && sequence === findingSequence) feedback.textContent = t('failed',error.message);
-        } finally {readingFindings = false; next.disabled = false;}
+            if (allowed() && current?.id === id && sequence === findingSequence) feedback.textContent = t('failed',error.message);
+        } finally {
+            if (sequence === findingSequence) {readingFindings = false; next.disabled = false;}
+        }
     }
 
     async function decode(response) {
         if (response.status === 204) return null;
         const body = await response.json().catch(() => ({}));
         if (!response.ok) {
-            const error = new Error(body.message || body.detail || ('HTTP ' + response.status));
+            const error = new Error(errorDetail(body.code || body.message || body.detail || ('HTTP ' + response.status)));
             error.status = response.status;
             throw error;
         }
@@ -95,6 +100,17 @@
         } else {
             byId('Status').textContent = t(error.status === 409 ? 'conflict' : 'failed', error.message || '');
         }
+    }
+
+    function errorDetail(value) {
+        const key = 'error.' + value, translated = t(key);
+        return translated === 'catalogue.preparation.' + key ? value : translated;
+    }
+
+    function stateMessage() {
+        if (!current) return t('empty');
+        return current.status === 'FAILED' ? t('failed', errorDetail(current.lastError || ''))
+            : t('state.' + current.status);
     }
 
     function populateProviders() {
@@ -120,7 +136,7 @@
             const loaded = await decode(current ? await api.read(current.id) : await api.latest());
             if (!allowed()) return;
             current = loaded;
-            byId('Status').textContent = current ? t('state.' + current.status) : t('empty');
+            byId('Status').textContent = stateMessage();
         } catch (error) { showError(error); }
         finally { busy = false; render(); }
     }
@@ -145,12 +161,12 @@
                 byId('Status').textContent = t('running', used + 1, budget);
                 render();
                 current = await decode(await api.advance(current.id));
-                used++;
                 if (!current) throw new Error(t('invalidResponse'));
                 render();
-                if (current.status === 'FAILED') {
-                    byId('Status').textContent = t('failed', current.lastError || ''); return;
+                if (current.status === 'FAILED' || current.status === 'RUNNING') {
+                    byId('Status').textContent = stateMessage(); return;
                 }
+                used++;
             }
             if (!allowed()) { current = null; byId('Status').textContent = t('permission'); }
             else byId('Status').textContent = t(current.status === 'COMPLETE' ? 'complete' : stop ? 'paused' : 'budgetReached');

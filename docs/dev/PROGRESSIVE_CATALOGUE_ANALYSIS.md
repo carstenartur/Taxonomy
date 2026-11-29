@@ -2,6 +2,8 @@
 
 The interactive requirement preview searches every depth of the selected retained catalogue. It can display a provisional architecture before a generative model is called. Its detailed action starts a bounded candidate review that bypasses the historical top-down relevance scoring pass.
 
+Administrators can also [prepare additional evidence-backed catalogue relationships](PREPARED_CATALOGUE_RELATIONS.md). Preview reuses those hypotheses for bounded candidate expansion and shows their original evidence; detailed analysis grounds them in the current requirement.
+
 ## Using the preview
 
 Open **Preview changes to the requirement** in the Analyze page, select the required sub-taxonomies, and enter the requirement. Local suggestions refresh after a 300 ms input pause. The preview contains substantive components, their unscored ancestor paths, and typed relationships already recorded in the selected catalogue or architecture model. Shared title terms are shown separately as vocabulary associations.
@@ -20,6 +22,7 @@ Changing text or selection invalidates the preview-owned operation. An unchanged
 | Query vectors | Bounded to 16 texts per cached generation and partitioned by repository, workspace, branch, parent commit, and exact model digest |
 | Typed catalogue relationships | Retained workbook or applied CSV, including original provenance and status |
 | Project relationship adjacency | Exact selected TaxDSL revision and model digest, including unpublished and historical models |
+| Prepared catalogue hypotheses | Exact bilingual endpoint/context and definition fingerprints, model and preparation policy; durable pair outcomes reused only when compatible |
 
 A warm lookup still verifies the retained input availability, byte lengths, and digests. Cached catalogue content does not substitute for authorization or an exact source binding.
 
@@ -59,7 +62,7 @@ The existing distributed machinery still persists prerequisite root tasks, but c
 
 Both endpoints of a preview relationship must be matching substantive components within the selected taxonomies. Direction, compatibility rules, profile exclusions, source provenance, and decision status are preserved. A project rejection suppresses the corresponding catalogue assertion in that exact preview.
 
-The bundled catalogue has 37 root-to-root CSV seeds and no workbook relation sheet. Those seeds do not establish leaf-to-leaf links. Component links appear when an imported catalogue or the selected project model records them explicitly; absent links are not synthesized from shared terms. This reuse gives the provisional architecture its recorded structure without a generative relationship-discovery call. Requirement-specific validation and discovery during FULL review remain model work.
+The bundled catalogue has 37 root-to-root CSV seeds and no workbook relation sheet. Those seeds do not establish leaf-to-leaf links. Recorded component links appear when an imported catalogue or the selected project model records them explicitly; absent links are not synthesized from shared terms. The separate prepared-hypothesis channel can suggest further component relationships from prior catalogue assessments. Both channels are available without a generative call during preview. Requirement-specific validation and discovery during FULL review remain model work.
 
 The source protocol currently supplies functional contribution evidence. It does not implement every quality and constraint dimension of the richer requirement-node assessment model. Candidate review is not evidence that the whole selected taxonomy has been exhaustively assessed. The ordinary Analyze action retains its separate hierarchical strategy.
 

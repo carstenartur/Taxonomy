@@ -1,8 +1,56 @@
 # Progressive catalogue analysis verification
 
-Verification date: 2026-11-29. Implementation base: `6e20f282d9b3bc64e6b84923be7aece0d4fb715b`.
+Verification date: 2026-11-29. The initial progressive-preview base was `6e20f282d9b3bc64e6b84923be7aece0d4fb715b`. The prepared-relationship increment follows the merge of current main at `3462d17`.
 
-## Functional gates
+## Prepared relationship verification
+
+The preparation workflow uses the production MVC endpoint, LlmService, OpenAI-compatible HTTP gateway and HSQL persistence against a deterministic local HTTP server. The fixture exercises a malformed first response, durable failure and retry, bounded input/output admission, model-configuration drift, and unchanged pair reuse under a changed catalogue revision without another generation call. It verifies transport and state behavior; the server supplies test replies and runs no model weights.
+
+Storage regressions exercise a file-backed database restart, competing workers after lease expiry, rejected stale publishers, idempotent checkpoint replay, exact DE/EN quotes, original endpoint identity, and preservation of previously completed hypotheses when a later plan selects fewer source roots. Candidate selection has a vector-only retrieval fixture in addition to lexical selection. Catalogue-only capture checks retained workbook, overlay and optional relation bytes on cold and warm access.
+
+The focused online reactor passed **234 tests**: eight knowledge, 218 analysis and eight application tests, with zero failures, errors or skips:
+
+```bash
+./mvnw -B -ntp -pl taxonomy-app -am \
+  -Dtest=CataloguePreviewRelationIndexTest,CatalogueAnalysisPreviewControllerTest,CandidateRelationReviewTest,DistributedRelationSearchTest,RelationSearchPerformanceTest,RelationSearchEvidenceTest,RelationSearchIntegrationTest,FrozenClusterRelationComputationTest,FrozenClusterContinuationTest,RelationsExtensionTest,ClusterAnalysisBackupRestoreTest \
+  -Dsurefire.failIfNoSpecifiedTests=false test
+```
+
+This gate covers graph-only component candidates and ancestor restoration, selected roots, explicit project rejections in both focused and fallback routing, incoming canonical direction, original requirement quotations, same-claim verification, source-only-to-FULL extension, replacement of the live prepared graph after admission, and frozen profile restrictions on a different worker. A regression observed two phantom pending routes before the admitted direction set was retained with a restricted profile.
+
+The UI contract gate passed **179 tests** across state recovery, navigation/poll lifecycle and localization. Focused regressions were observed red before their repairs for changing outcome filters during a pending read, resuming another worker's batch, restoring a saved failure reason, and changing projects while a prepared-proposal import waited for canonical workspace readiness. The import race test uses the production API boundary and transport and verifies that no write is admitted into the newly selected project.
+
+```bash
+node --test taxonomy-app/src/test/js/ux-state-recovery.cjs \
+  .github/scripts/navigation-poll-lifecycle.test.mjs \
+  .github/scripts/ui-localization-regression.test.mjs
+```
+
+Four new native-browser cases passed in English and German at 390 and 1180 pixels. They load the actual template, CSS, messages and UI scripts, display a graph-only component, inspect literal evidence and applicability conditions, import a pending proposal, enforce a one-request preparation budget, and inspect saved source conflicts. Preview and import cause zero preparation-model advances. Responsive screenshots were inspected; no horizontal overflow or page errors were observed.
+
+```bash
+node --test --test-name-pattern='prepared catalogue evidence and bounded preparation' \
+  .github/scripts/analysis-ux.browser.test.mjs
+```
+
+### Measured preparation and focused work
+
+On the shipped bilingual catalogue, a single cold lexical planning run selected **8,958 directed candidate pairs from 1,493 eligible source nodes**, with a limit of six targets per source. The catalogue contained 2,572 nodes in eight roots, of which 2,564 had UUIDs. Lucene construction and candidate selection took **4,365.6 ms** on this host. This is one offline-planning observation, not a latency distribution; workbook capture, database writes, embeddings and generative inference were outside the timing boundary. It does not count established relationships.
+
+A deterministic three-candidate requirement fixture compared direct and prepared routing. The direct path used **eight logical requests**; the prepared path used **seven**, and both verified the same one relationship. The saved request was a `CONSUMES` navigation assessment of a second information-product candidate. That candidate was explicitly reported as unassessed for `CONSUMES`; its ordinary `PRODUCES` assessment remained present. This example demonstrates bounded routing and honest partial coverage. It does not establish an equal-coverage speedup, catalogue-wide recall, better model judgement, or live inference latency.
+
+A separate warm probe used the shipped catalogue, an HSQLDB MVCC store with all 8,958 planned pairs, **256 synthetic supported decisions for timing only**, and 16 precomputed direct seeds. After 15 warmup iterations, 50 measurements in one JVM produced:
+
+| Measured stage | Median | p95 | Observed output |
+| --- | ---: | ---: | --- |
+| Indexed incident-hypothesis read | 3.77 ms | 24.46 ms | 96 incident hypotheses |
+| Selection expansion, including its own indexed read | 4.31 ms | 23.09 ms | 47 graph-only nodes and 50 frozen hypotheses |
+
+The expansion timer includes admitted filtering, one-hop expansion and relationship projection. These are separate measurement series, so their percentiles need not be ordered. Preparation, initial direct retrieval, workbook capture, HTTP and generation are excluded. Synthetic supported decisions establish a representative amount of stored work; they establish neither real relationship correctness nor the quality of the resulting architecture. This one-host probe is not a service-level latency guarantee.
+
+The warm lexical numbers below predate the prepared-graph increment and exclude database graph lookup and projection. They must not be presented as end-to-end measurements of the new path. A deployment benchmark still needs the actual database, retained sources, mounted embedding model, vLLM configuration, network and browser.
+
+## Initial progressive-preview gates
 
 The final selected Maven reactor gate passed **324 tests in 20 classes**, with zero failures, errors, or skips. It covers knowledge retrieval and retained-source validation, independent source review, typed relation scheduling, API compatibility, saved continuations, backup restoration, scoped extension, exact historical model admission, and the existing CSV importer.
 

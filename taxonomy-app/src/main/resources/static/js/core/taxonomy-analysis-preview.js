@@ -23,6 +23,7 @@
     const components = byId('analysisPreviewComponents');
     const assessedLabels = new Map();
     const componentGroups = new Map();
+    const pendingImports = new Set();
     let layoutSource;
     const decimal = new Intl.NumberFormat(document.documentElement.lang, {maximumFractionDigits:1});
 
@@ -96,6 +97,7 @@
         const account = window.TaxonomyRoleSurface?.getContext?.();
         return JSON.stringify([input.value.trim(), window.TaxonomyAnalysisScope.read(),
             window.TaxonomyAnalysisSession?.state?.().workspaceId, account?.username, account?.analysisExecutionAllowed,
+            account?.architectureMutationAllowed,
             window.TaxonomyArchitectureWorkflow?.getScope?.(), window.location.search,
             window.TaxonomyArchitectureLifecycle?.selectedAnalysisModel?.(), byId('providerSelect')?.value,
             Boolean(byId('interactiveMode')?.checked), Boolean(byId('includeArchitectureView')?.checked),
@@ -105,6 +107,8 @@
     function clearDetail() {
         cancelAutomatic();
         const prior = owner; owner = null; prior?.abort();
+        for (const pending of pendingImports) pending.abort();
+        pendingImports.clear();
         confirmed = null;
         assessedLabels.clear();
         if (action) { action.disabled = true; action.hidden = true; }
@@ -465,14 +469,15 @@
                 button.addEventListener('click', async () => {
                     if (button.disabled || source !== confirmed || !basisMatches(basis)) return;
                     button.disabled = true;
+                    const lifetime = new AbortController(); pendingImports.add(lifetime);
                     try {
                         const response = await window.TaxonomyProposalsApi.fromPrepared({preparationId:hypothesis.preparationId,
-                            hypothesisId:hypothesis.id,catalogueRevision:hypothesis.catalogueRevision});
+                            hypothesisId:hypothesis.id,catalogueRevision:hypothesis.catalogueRevision}, {signal:lifetime.signal});
                         if (!response.ok) throw new Error('HTTP ' + response.status);
                         if (source === confirmed) feedback.textContent = t('preparedImported');
                     } catch (_) {
                         if (source === confirmed) {button.disabled = false; feedback.textContent = t('preparedImportFailed');}
-                    }
+                    } finally {pendingImports.delete(lifetime);}
                 });
                 details.append(button, feedback);
             }
