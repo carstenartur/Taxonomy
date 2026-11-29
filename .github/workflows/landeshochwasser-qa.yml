@@ -1,0 +1,75 @@
+name: Saxony flood portal end-to-end QA
+on:
+  push:
+    branches: ['qa/landeshochwasser-20261129']
+    paths: ['.github/land-qa/run']
+permissions:
+  contents: read
+concurrency:
+  group: qa-saxony-flood-portal-20261129
+  cancel-in-progress: false
+jobs:
+  exercise:
+    if: contains(github.event.head_commit.message, '[run-land-qa]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 115
+    env:
+      QA_RUNTIME: /tmp/taxonomy-state-runtime
+      QA_EVIDENCE: /tmp/taxonomy-state-evidence
+      PYTHONUNBUFFERED: '1'
+      NO_PROXY: 127.0.0.1,localhost
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Prepare isolated QA folders
+        run: |
+          umask 077
+          mkdir -p "$QA_RUNTIME" "$QA_EVIDENCE"/{interactive,exports,portfolio,mail,model}
+          git rev-parse HEAD >"$QA_EVIDENCE/checkout.txt"
+      - name: Build the application
+        run: ./mvnw -B -ntp -pl taxonomy-app -am -Dmaven.test.skip=true -Dcyclonedx.skip=true -Djacoco.skip=true -Dtaxonomy.frontend.skip=true package
+      - name: Start the local model
+        run: bash .github/land-qa/model.sh
+      - name: Start the mail service
+        run: bash .github/land-qa/mail-server.sh
+      - name: Start Taxonomy and verify login
+        id: app
+        run: python .github/land-qa/start-app.py
+      - name: Create project and requirement
+        id: portfolio
+        if: success()
+        run: python .github/land-qa/portfolio.py init
+      - name: Exercise the browser
+        if: always() && steps.app.outcome == 'success'
+        timeout-minutes: 26
+        run: |
+          python -m venv "$QA_RUNTIME/browser"
+          "$QA_RUNTIME/browser/bin/pip" -q install playwright
+          "$QA_RUNTIME/browser/bin/python" -m playwright install --with-deps chromium
+          "$QA_RUNTIME/browser/bin/python" .github/land-qa/browser.py
+      - name: Analyze and retain the portfolio
+        if: always() && steps.portfolio.outcome == 'success'
+        timeout-minutes: 35
+        run: python .github/land-qa/portfolio.py analyze
+      - name: Verify exports
+        if: always() && steps.portfolio.outcome == 'success'
+        timeout-minutes: 12
+        run: bash .github/land-qa/exports.sh
+      - name: Exercise email round trip
+        if: always() && steps.app.outcome == 'success'
+        timeout-minutes: 18
+        run: python .github/land-qa/mail-qa.py
+      - name: Upload QA evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: saxony-flood-portal-evidence
+          path: /tmp/taxonomy-state-evidence
+          if-no-files-found: warn
+          retention-days: 7
