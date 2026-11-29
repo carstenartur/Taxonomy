@@ -1,0 +1,9 @@
+{
+  "run": "46245048565",
+  "responseSha256": "8fe4952c48233a8f1a7c8fa46b0d57a38a0206a7fb00b28fa597d043c03a707f",
+  "eligible": false,
+  "acceptedByProduct": false,
+  "reason": "Wörtlicher Pflichtbeleg „Original Text“ fehlt im Original. Die Behauptung über einen Anbieter ist im Auftrag unbelegt. Der tatsächliche Anforderungssatz steht nur im Interpretationsfeld. Keine weitere Modellanfrage und kein BP/FULL-Auftrag.",
+  "parser": "RelationSearchProtocol.contributions",
+  "parserReason": "Contribution quote is not present in the original"
+}
