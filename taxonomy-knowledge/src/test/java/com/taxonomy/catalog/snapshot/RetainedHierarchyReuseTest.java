@@ -35,6 +35,37 @@ class RetainedHierarchyReuseTest {
             CatalogueRuntimePolicy.fullCatalogue(), journal);
 
     @Test
+    void catalogueOnlyCaptureUsesVerifiedBytesWithoutAnyNodeRepositoryOrArchitectureSource() throws Exception {
+        var workbook = workbook("Retained title");
+        var generation = generation(workbook, UNUSED);
+        when(journal.current()).thenReturn(generation);
+        when(journal.retainedWorkbook(reference(workbook))).thenReturn(workbook);
+        var result = captures.captureCatalogueOnly();
+        assertThat(result).hasSize(8).allSatisfy(root -> {
+            assertThat(root.catalogueProvenance()).isEqualTo(generation);
+            assertThat(root.source().sourceCommit()).isEqualTo(generation.id());
+            assertThat(root.source().workspaceId()).isNull();
+        });
+        assertThat(result.stream().flatMap(root -> root.nodes().stream()).map(RootCatalogueSnapshot.Node::nameEn))
+                .contains("Retained title");
+        when(journal.retainedWorkbook(reference(workbook))).thenThrow(new IOException("damaged source"));
+        assertThatThrownBy(captures::captureCatalogueOnly).hasRootCauseMessage("damaged source");
+    }
+
+    @Test
+    void sharedPreparationAlsoVerifiesTheRecordedRelationInputWhenHierarchyIsWarm() throws Exception {
+        var workbook = workbook("Retained title");
+        var relation = new InputReference(Use.PARSE_FAILED, "b".repeat(64), 23);
+        var generation = new Snapshot(UUID.randomUUID().toString(), Instant.EPOCH, reference(workbook), UNUSED, relation);
+        when(journal.current()).thenReturn(generation);
+        when(journal.findRevision(generation.id())).thenReturn(Optional.of(generation));
+        when(journal.retainedWorkbook(reference(workbook))).thenReturn(workbook);
+        captures.captureCatalogueOnly();
+        doThrow(new IOException("damaged relation input")).when(journal).verifyRecordedInput(relation);
+        assertThatThrownBy(captures::captureCatalogueOnly).hasRootCauseMessage("damaged relation input");
+    }
+
+    @Test
     void usesOriginalWorkbookRelationsWhenNoCsvWasApplied() throws Exception {
         var workbook = workbook("Historical capacity", true);
         when(journal.retainedWorkbook(reference(workbook))).thenReturn(workbook);

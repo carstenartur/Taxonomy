@@ -1,6 +1,8 @@
 package com.taxonomy.composition.persistence;
 
 import com.taxonomy.catalog.provenance.*;
+import com.taxonomy.catalog.relations.CataloguePreparationRecord;
+import com.taxonomy.catalog.relations.CataloguePairRecord;
 import org.hibernate.cfg.Configuration;
 import org.hsqldb.jdbc.JDBCDataSource;
 import org.junit.jupiter.api.Test;
@@ -15,7 +17,8 @@ class CatalogueSourceSchemaMigrationTest {
         try (var factory = new Configuration().setProperty("hibernate.connection.url", database.getUrl())
                 .setProperty("hibernate.connection.username", "sa").setProperty("hibernate.hbm2ddl.auto", "validate")
                 .addAnnotatedClass(CatalogueSourceBlob.class).addAnnotatedClass(CatalogueSourceRevision.class)
-                .addAnnotatedClass(CatalogueSourceState.class).buildSessionFactory()) {
+                .addAnnotatedClass(CatalogueSourceState.class).addAnnotatedClass(CataloguePreparationRecord.class)
+                .addAnnotatedClass(CataloguePairRecord.class).buildSessionFactory()) {
             CatalogueSourceSchemaMigration.migrate(database);
             assertThat(factory.isOpen()).isTrue();
             assertThat(new JdbcTemplate(database).queryForObject("select count(*) from catalogue_source_revision", Long.class)).isZero();
@@ -58,6 +61,6 @@ class CatalogueSourceSchemaMigrationTest {
         try (var connection = database.getConnection(); var tables = connection.getMetaData().getTables(null, null, "%", new String[] { "TABLE" })) {
             while (tables.next()) names.add(tables.getString("TABLE_NAME").toLowerCase(Locale.ROOT));
         }
-        assertThat(names).contains("catalogue_source_blob", "catalogue_source_revision", "catalogue_source_state");
+        assertThat(names).contains("catalogue_rel_preparation", "catalogue_rel_pair", "catalogue_source_blob", "catalogue_source_revision", "catalogue_source_state");
     }
 }

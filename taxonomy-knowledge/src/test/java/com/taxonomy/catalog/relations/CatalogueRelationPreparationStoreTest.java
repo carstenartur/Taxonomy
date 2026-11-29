@@ -1,0 +1,198 @@
+package com.taxonomy.catalog.relations;
+
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal.*;
+import com.taxonomy.catalog.service.LocalEmbeddingService;
+import com.taxonomy.catalog.service.EmbeddingRuntimeInformation;
+import com.taxonomy.catalog.service.CatalogueOverlayService.*;
+import com.taxonomy.catalog.snapshot.*;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dto.PreparedRelationGraph.Evidence;
+import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore.Decision;
+import org.hibernate.cfg.Configuration;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.Path;
+import java.util.concurrent.*;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.orm.jpa.JpaTransactionManager;
+import tools.jackson.databind.ObjectMapper;
+import java.time.Instant;
+import java.util.*;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class CatalogueRelationPreparationStoreTest {
+    static final CatalogueDefinition.Spec SPEC = new CatalogueDefinition.Spec("fixture", false, List.of(
+            new CatalogueDefinition.Root("Process", "BP", "Process"), new CatalogueDefinition.Root("Product", "IP", "Product"),
+            new CatalogueDefinition.Root("Other", "CR", "Service")), List.of(new CatalogueDefinition.Direction("BP", "PRODUCES", "IP")));
+    static final String REVISION = UUID.randomUUID().toString();
+
+    @Test void descriptionsFindTheAllowedTargetBeforeApplyingCap() {
+        var roots = roots(REVISION, "weather");
+        var selector = new CatalogueRelationCandidates();
+        var plan = selector.select(roots, Set.of("BP"), 1);
+        assertThat(plan).hasSize(1);
+        var pair = plan.getFirst();
+        assertThat(pair.sourceCode()).isEqualTo("BP-1");
+        assertThat(pair.targetCode()).isEqualTo("IP-1");
+        assertThat(pair.allowedTypes()).containsExactly("PRODUCES");
+        assertThat(selector.select(roots.reversed(), Set.of("BP"), 1)).isEqualTo(plan);
+        assertThat(selector.select(roots(UUID.randomUUID().toString(), "weather"), Set.of("BP"), 1)).isEqualTo(plan);
+        assertThat(selector.select(roots(REVISION, "new weather context"), Set.of("BP"), 1)).isNotEqualTo(plan);
+    }
+
+    @Test void availableLocalVectorsCanOfferAnAllowedPairWithoutSharedWords() throws Exception {
+        var roots = roots(REVISION, "weather").stream().map(root -> {
+            String title = switch (root.rootCode()) { case "BP" -> "Forecasting"; case "IP" -> "Bulletin"; default -> "Signals"; };
+            return new RootCatalogueSnapshot(root.schemaVersion(), root.source(), root.rootCode(),
+                    List.of(node(root.rootCode(), root.rootCode(), null, root.rootCode(), null, null),
+                            node(root.rootCode(), root.rootCode()+"-1", root.rootCode(), title, null, null)),
+                    root.overlayMetadata(), root.catalogueProvenance(), null, SPEC);
+        }).toList();
+        assertThat(new CatalogueRelationCandidates().select(roots, Set.of("BP"), 1)).isEmpty();
+        var encoder = mock(LocalEmbeddingService.class);
+        var artifact = new EmbeddingRuntimeInformation.LoadedArtifact(null, null, null, null, null, "fixture-encoder");
+        when(encoder.runtimeInformation()).thenReturn(new EmbeddingRuntimeInformation(EmbeddingRuntimeInformation.State.READY, null, artifact));
+        when(encoder.embedDocument(anyString())).thenReturn(new float[]{1f, 0f});
+        var plan = new CatalogueRelationCandidates(encoder).select(roots, Set.of("BP"), 1);
+        assertThat(plan).singleElement().satisfies(pair -> {
+            assertThat(pair.targetCode()).isEqualTo("IP-1");
+            assertThat(pair.allowedTypes()).containsExactly("PRODUCES");
+        });
+    }
+
+    @Test void checkpointsAreValidatedAtomicAndResumableAcrossStoreInstances() {
+        try (var factory = new Configuration().setProperty("hibernate.connection.url", "jdbc:hsqldb:mem:prep-" + UUID.randomUUID())
+                .setProperty("hibernate.connection.username", "sa").setProperty("hibernate.hbm2ddl.auto", "create-drop")
+                .addAnnotatedClass(CataloguePreparationRecord.class).addAnnotatedClass(CataloguePairRecord.class).buildSessionFactory()) {
+            var manager = new JpaTransactionManager(factory);
+            var store = new CatalogueRelationPreparationStore(factory, manager, new ObjectMapper(), new CatalogueRelationCandidates());
+            var roots = roots(REVISION, "weather");
+            var prep = store.create(roots, Set.of("BP"), 2, "local", "model", "policy");
+            assertThat(prep.totalPairs()).isEqualTo(2);
+            var claimed = store.claim(prep.id(), roots, 1).orElseThrow();
+            assertThat(store.claim(prep.id(), roots, 1)).isEmpty();
+            var pair = claimed.pairs().getFirst();
+            var targetQuote = new Evidence(pair.targetCode(), "descriptionDe", "Wetter");
+            var evidence = List.of(new Evidence(pair.sourceCode(), "descriptionEn", "weather"), targetQuote);
+            var invented = new Decision(pair.sourceCode(), pair.targetCode(), "SUPPORTED", "PRODUCES",
+                    List.of(new Evidence(pair.sourceCode(), "descriptionEn", "invented"), targetQuote), List.of(), "test");
+            assertThatThrownBy(() -> store.checkpoint(prep.id(), claimed.token(), roots, List.of(invented)))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("quote");
+            var illegal = new Decision(pair.sourceCode(), pair.targetCode(), "SUPPORTED", "CONSUMES", evidence, List.of(), "test");
+            assertThatThrownBy(() -> store.checkpoint(prep.id(), claimed.token(), roots, List.of(illegal)))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("direction");
+            var supported = new Decision(pair.sourceCode(), pair.targetCode(), "SUPPORTED", "PRODUCES", evidence, List.of("during forecast"), "test");
+            var partial = store.checkpoint(prep.id(), claimed.token(), roots, List.of(supported));
+            assertThat(store.checkpoint(prep.id(), claimed.token(), roots, List.of(supported))).isEqualTo(partial);
+            var graph = store.readCurrent(roots.subList(0, 1)).orElseThrow();
+            assertThat(graph.complete()).isFalse();
+            assertThat(graph.hypotheses()).singleElement().satisfies(h -> {
+                assertThat(h.evidence()).isEqualTo(evidence);
+                assertThat(h.conditions()).containsExactly("during forecast");
+            });
+            var reopened = new CatalogueRelationPreparationStore(factory, manager, new ObjectMapper(), new CatalogueRelationCandidates());
+            var next = reopened.claim(prep.id(), roots, 1).orElseThrow();
+            reopened.fail(prep.id(), next.token(), "provider unavailable");
+            assertThat(reopened.read(prep.id()).completedPairs()).isOne();
+            var retried = reopened.claim(prep.id(), roots, 1).orElseThrow();
+            assertThat(retried.pairs()).isEqualTo(next.pairs());
+            var negative = new Decision(retried.pairs().getFirst().sourceCode(), retried.pairs().getFirst().targetCode(),
+                    "INSUFFICIENT_EVIDENCE", null, List.of(), List.of(), "No documented output");
+            var done = reopened.checkpoint(prep.id(), retried.token(), roots, List.of(negative));
+            assertThat(done.status()).isEqualTo("COMPLETE");
+            assertThat(done.logicalRequests()).isEqualTo(3);
+            assertThat(done.outcomeCounts()).containsEntry("INSUFFICIENT_EVIDENCE", 1).containsEntry("SUPPORTED", 1);
+            var narrower = reopened.create(roots, Set.of("CR"), 1, "local", "model", "policy");
+            assertThat(narrower.totalPairs()).isZero();
+            var combined = reopened.readCurrent(roots, Set.of(pair.sourceCode())).orElseThrow();
+            assertThat(combined.preparationId()).isEqualTo(narrower.id());
+            assertThat(combined.hypotheses()).containsExactlyElementsOf(graph.hypotheses());
+            assertThat(reopened.find(prep.id(), roots, graph.hypotheses().getFirst().id())).isPresent();
+            assertThat(reopened.outcomes(prep.id(), "INSUFFICIENT_EVIDENCE", 0, 20)).containsExactly(negative);
+            var staleInput = new Snapshot(REVISION, Instant.EPOCH, new InputReference(Use.APPLIED, "b".repeat(64), 15),
+                    roots.getFirst().catalogueProvenance().overlay(), roots.getFirst().catalogueProvenance().relations());
+            var first = roots.getFirst();
+            assertThat(reopened.readGraph(prep.id(), List.of(new RootCatalogueSnapshot(first.schemaVersion(), first.source(), first.rootCode(),
+                    first.nodes(), first.overlayMetadata(), staleInput, null, SPEC)))).isEmpty();
+            var newSpec = new CatalogueDefinition.Spec("changed-definition", false, SPEC.roots(), SPEC.directions());
+            assertThat(reopened.readGraph(prep.id(), List.of(new RootCatalogueSnapshot(first.schemaVersion(), first.source(), first.rootCode(),
+                    first.nodes(), first.overlayMetadata(), first.catalogueProvenance(), null, newSpec)))).isEmpty();
+            var newRoots = roots(UUID.randomUUID().toString(), "weather");
+            assertThat(reopened.readCurrent(newRoots)).isEmpty();
+            var reused = reopened.create(newRoots, Set.of("BP"), 2, "local", "model", "policy");
+            assertThat(reused.reusedPairs()).isEqualTo(2);
+            assertThat(reused.logicalRequests()).isZero();
+            assertThat(reopened.create(newRoots, Set.of("BP"), 2, "local", "other-model", "policy").reusedPairs()).isZero();
+            assertThat(reopened.readGraph(reused.id(), newRoots).orElseThrow().hypotheses().getFirst().catalogueRevision())
+                    .isEqualTo(newRoots.getFirst().catalogueProvenance().id());
+        }
+    }
+
+    @Test void expiredWorkerCannotPublishAfterRestartAndConcurrentClaim(@TempDir Path directory) throws Exception {
+        String url = "jdbc:hsqldb:file:" + directory.resolve("prep") + ";shutdown=true;hsqldb.tx=mvcc";
+        var roots = roots(REVISION, "weather");
+        String id;
+        CatalogueRelationPreparationStore.ClaimedBatch abandoned;
+        try (var factory = factory(url, "create")) {
+            var store = new CatalogueRelationPreparationStore(factory, new JpaTransactionManager(factory),
+                    new ObjectMapper(), new CatalogueRelationCandidates());
+            id = store.create(roots, Set.of("BP"), 1, "local", "model", "policy").id();
+            abandoned = store.claim(id, roots, 1).orElseThrow();
+        }
+        try (var factory = factory(url, "validate"); var pool = Executors.newFixedThreadPool(2)) {
+            var tx = new JpaTransactionManager(factory);
+            var store = new CatalogueRelationPreparationStore(factory, tx, new ObjectMapper(), new CatalogueRelationCandidates());
+            assertThat(store.claim(id, roots, 1)).isEmpty();
+            var em = org.springframework.orm.jpa.SharedEntityManagerCreator.createSharedEntityManager(factory);
+            new TransactionTemplate(tx).executeWithoutResult(status ->
+                    em.createNativeQuery("update catalogue_rel_preparation set lease_until=0 where id=:id")
+                            .setParameter("id", id).executeUpdate());
+            var gate = new CyclicBarrier(2);
+            Callable<Optional<CatalogueRelationPreparationStore.ClaimedBatch>> worker = () -> {
+                gate.await(10, TimeUnit.SECONDS);
+                return store.claim(id, roots, 1);
+            };
+            var results = new ArrayList<CatalogueRelationPreparationStore.ClaimedBatch>();
+            for (var task : pool.invokeAll(List.of(worker,worker))) task.get().ifPresent(results::add);
+            assertThat(results).hasSize(1);
+            var replacement = results.getFirst();
+            assertThat(replacement.pairs()).isEqualTo(abandoned.pairs());
+            assertThat(replacement.token()).isNotEqualTo(abandoned.token());
+            var pair = replacement.pairs().getFirst();
+            var conflict = new Decision(pair.sourceCode(), pair.targetCode(), "SOURCE_CONFLICT", null, List.of(
+                    new Evidence(pair.sourceCode(), "descriptionEn", "weather"),
+                    new Evidence(pair.targetCode(), "descriptionDe", "Wetter")), List.of(), "Fixture source discrepancy");
+            assertThatThrownBy(() -> store.checkpoint(id, abandoned.token(), roots, List.of(conflict)))
+                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("claim");
+            assertThat(store.checkpoint(id, replacement.token(), roots, List.of(conflict)).logicalRequests()).isEqualTo(2);
+            assertThat(store.outcomes(id, "SOURCE_CONFLICT", 0, 1)).containsExactly(conflict);
+        }
+    }
+
+    private static org.hibernate.SessionFactory factory(String url, String ddl) {
+        return new Configuration().setProperty("hibernate.connection.url", url).setProperty("hibernate.connection.username", "sa")
+                .setProperty("hibernate.hbm2ddl.auto", ddl).addAnnotatedClass(CataloguePreparationRecord.class)
+                .addAnnotatedClass(CataloguePairRecord.class).buildSessionFactory();
+    }
+
+    private static List<RootCatalogueSnapshot> roots(String revision, String text) {
+        var none = new InputReference(Use.NOT_USED, null, 0);
+        var generation = new Snapshot(revision, Instant.EPOCH, new InputReference(Use.APPLIED, "a".repeat(64), 15), none, none);
+        return SPEC.roots().stream().map(root -> {
+            String code = root.code();
+            var nodes = new ArrayList<RootCatalogueSnapshot.Node>();
+            nodes.add(node(code, code, null, code, "category", null));
+            nodes.add(node(code, code+"-1", code, code+" one", text + (code.equals("BP") ? " data collection" : " data"), "Wetter"));
+            if (code.equals("IP")) nodes.add(node(code, "IP-2", code, "Bulletin", "weather", "Wetter"));
+            return new RootCatalogueSnapshot(3, new CatalogueSourceIdentity("fixture", null, "catalogue", revision), code, nodes,
+                    new OverlayMetadata(false, null, null, null, null, 0), generation, null, SPEC);
+        }).toList();
+    }
+
+    private static RootCatalogueSnapshot.Node node(String root, String code, String parent, String name, String en, String de) {
+        return new RootCatalogueSnapshot.Node(null, code, UUID.nameUUIDFromBytes(code.getBytes()).toString(), name, null,
+                en, de, parent, root, parent == null ? 0 : 1, null, null, null, null, null, null,
+                new NodeMetadata("CATEGORY", List.of(), 1, false, null), false);
+    }
+}

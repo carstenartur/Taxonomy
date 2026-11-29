@@ -98,6 +98,22 @@ public class CatalogueSnapshotService {
         }).toList();
     }
 
+    /** Reconstruct shared preparation input exclusively from the current retained generation. */
+    @Transactional(readOnly = true)
+    public List<RootCatalogueSnapshot> captureCatalogueOnly() {
+        policy.requireCurrentCatalogueAllowed();
+        var generation = sources.current();
+        if (generation == null) throw new IllegalStateException("Catalogue source generation is unavailable");
+        try {
+            sources.verifyRecordedInput(generation.relations());
+        } catch (IOException failure) {
+            throw new IllegalStateException("The retained catalogue relation input is unavailable", failure);
+        }
+        // An inert identity satisfies the snapshot contract without binding any project or reading its model.
+        var source = new CatalogueSourceIdentity("retained-catalogue", null, "catalogue", generation.id());
+        return captureRevision(source, generation.id(), Set.of());
+    }
+
     /**
      * Rebuild the given journal revision from its verified workbook and overlay bytes.
      * An empty selection includes all roots in that revision. Historical database row IDs are unavailable.
