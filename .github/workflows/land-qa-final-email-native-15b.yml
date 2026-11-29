@@ -1,0 +1,143 @@
+name: Saxony final email handover — native vLLM 1.5B
+on:
+  push:
+    branches: ['qa/landeshochwasser-20261129']
+    paths: ['.github/land-qa/run-final-email-native-15b']
+permissions:
+  contents: read
+concurrency:
+  group: qa-saxony-final-email-native-15b
+  cancel-in-progress: false
+jobs:
+  mail:
+    if: contains(github.event.head_commit.message, '[run-final-email-native-15b]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 128
+    env:
+      QA_RUNTIME: /tmp/qa-final-email-runtime
+      QA_EVIDENCE: /tmp/qa-final-email-evidence
+      QA_REQUIRE_NATIVE_15B: 'true'
+      QA_NATIVE_MAX_SEQS: '1'
+      QA_CONTEXT: '16384'
+      QA_OUTPUT: '2800'
+      QA_FOCUS_MODEL_BASE: http://127.0.0.1:18546/v1
+      QA_FOCUS_HEAP: -Xmx900m
+      PYTHONUNBUFFERED: '1'
+      NO_PROXY: 127.0.0.1,localhost
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Resolve the immutable product revision named by the trigger
+        id: pin
+        run: |
+          sha=$(cat .github/land-qa/run-final-email-native-15b)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ steps.pin.outputs.sha }}
+          path: pinned-product
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Freeze source and verify seven unchanged catalogue entries
+        run: |
+          umask 077
+          mkdir -p "$QA_RUNTIME" "$QA_EVIDENCE"
+          echo "QA_PRODUCT=$GITHUB_WORKSPACE/pinned-product/taxonomy-app/target" >> "$GITHUB_ENV"
+          git rev-parse HEAD > "$QA_EVIDENCE/qa-source-sha.txt"
+          git -C pinned-product rev-parse HEAD > "$QA_EVIDENCE/product-source-sha.txt"
+          cmp "$QA_EVIDENCE/product-source-sha.txt" .github/land-qa/run-final-email-native-15b
+          lscpu > "$QA_EVIDENCE/cpu.txt"
+          head -3 /proc/meminfo > "$QA_EVIDENCE/memory.txt"
+          awk '/MemTotal:/ {exit ($2 < 15000000)}' /proc/meminfo
+          python -m venv "$QA_RUNTIME/py"
+          "$QA_RUNTIME/py/bin/python" -m pip -q install openpyxl pillow pymupdf playwright
+          echo "$QA_RUNTIME/py/bin" >> "$GITHUB_PATH"
+          "$QA_RUNTIME/py/bin/python" .github/land-qa/focus/prepare.py
+          jq -n '{nativeVersion:"v0.34.0",expectedModel:"Qwen/Qwen2.5-1.5B-Instruct",contextLength:16384,outputLimit:2800,providerTimeoutSeconds:300,slots:1}' > "$QA_EVIDENCE/settings.json"
+      - name: Build the pinned application with its published features
+        working-directory: pinned-product
+        run: ./mvnw -B -ntp -pl taxonomy-app -am -Dmaven.test.skip=true -Dcyclonedx.skip=true -Djacoco.skip=true -Dtaxonomy.frontend.skip=true package
+      - name: Launch only the pinned native engine and verify real inference
+        id: model
+        run: |
+          bash .github/land-qa/model.sh
+          jq -e '.nativeVllm == true and .version == "v0.34.0" and .model == "Qwen/Qwen2.5-1.5B-Instruct" and .contextLength >= 8192' "$QA_EVIDENCE/model/backend.json"
+          nohup python .github/land-qa/focus/wire.py > "$QA_RUNTIME/model-capture.log" 2>&1 </dev/null &
+      - name: Verify the frozen V2 request and the ten catalogue entries
+        run: |
+          jq -e '.caseSha256 == "4ecfad30916cef03f44c656ed45009e31ac40d6f57837f74063fbb8aedac6691" and (.expectedCodes | length == 10)' "$QA_EVIDENCE/Pruefgrenzen.json"
+          input=$(jq -r .original .github/land-qa/focus/Abgrenzung.json)
+          cmp "taxonomy-knowledge/src/main/resources/data/bilingual/$input" "pinned-product/taxonomy-knowledge/src/main/resources/data/bilingual/$input"
+      - name: Publish frozen inputs and real model evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: final-email-15b-01-provenance
+          path: /tmp/qa-final-email-evidence
+          retention-days: 7
+      - name: Start isolated loopback SMTP and IMAP with TLS
+        id: tls
+        if: always() && steps.model.outcome == 'success'
+        run: bash .github/land-qa/focus/start-mail.sh
+      - name: Verify identical catalogue in a fresh mail database
+        id: mail
+        if: always() && steps.tls.outcome == 'success'
+        run: bash .github/land-qa/focus/channel.sh mail start
+      - name: Submit one real SMTPS request and wait for its receipt
+        if: always() && steps.mail.outcome == 'success'
+        id: submitted
+        timeout-minutes: 12
+        run: |
+          nohup bash -c '
+            bash .github/land-qa/focus/channel.sh mail exercise
+            echo "$?" > "$QA_RUNTIME/mail-exit.tmp"
+            mv "$QA_RUNTIME/mail-exit.tmp" "$QA_RUNTIME/mail-exit"
+          ' > "$QA_RUNTIME/mail-exercise.log" 2>&1 </dev/null &
+          for attempt in $(seq 1 120); do
+            if [[ -s "$QA_EVIDENCE/mail/mail/02-eingangsbescheid.eml" ]]; then exit 0; fi
+            if [[ -s "$QA_RUNTIME/mail-exit" ]]; then cat "$QA_RUNTIME/mail-exercise.log"; exit 1; fi
+            sleep 5
+          done
+          exit 1
+      - name: Publish the actual recipient acknowledgement
+        if: always() && steps.mail.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: final-email-15b-02-acknowledgement
+          path: |
+            /tmp/qa-final-email-evidence/mail/mail/01-anfrage.eml
+            /tmp/qa-final-email-evidence/mail/mail/02-eingangsbescheid.eml
+            /tmp/qa-final-email-evidence/mail/mail/manifest.json
+            /tmp/qa-final-email-evidence/mail/Produktstand.json
+            /tmp/qa-final-email-evidence/mail/Pruefgrenzen.json
+          retention-days: 7
+      - name: Wait for the same request to finish and verify its MIME attachments
+        if: always() && steps.mail.outcome == 'success'
+        timeout-minutes: 86
+        run: |
+          for attempt in $(seq 1 1000); do
+            if [[ -s "$QA_RUNTIME/mail-exit" ]]; then
+              cat "$QA_RUNTIME/mail-exercise.log"
+              exit "$(cat "$QA_RUNTIME/mail-exit")"
+            fi
+            sleep 5
+          done
+          exit 1
+      - name: Inspect delivered files and release mail workers
+        if: always() && steps.mail.outcome == 'success'
+        run: |
+          bash .github/land-qa/focus/channel.sh mail stop
+          bash .github/land-qa/focus/channel.sh mail review
+      - name: Publish observed native responses, coverage, documents and mail receipts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: final-email-15b-03-delivery
+          path: /tmp/qa-final-email-evidence
+          retention-days: 7
