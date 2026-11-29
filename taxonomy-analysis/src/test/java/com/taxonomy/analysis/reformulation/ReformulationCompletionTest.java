@@ -179,6 +179,44 @@ class ReformulationCompletionTest {
                 .contains(CompactSourceReformulation.INSTRUCTION, "new-question:0");
     }
 
+    @Test void sourceOnlyReviewRetainsQuestionsAndCannotTurnAModelCommentIntoASourceResolution() {
+        var service = service(true);
+        var fresh = frozen(ReformulationCompletion.VERSION);
+        var result = new ReformulationResponseParser(json).parseCompact("""
+                {"summary":"Portal", "suggestions":["Eine Warnung könnte den Abschnitt nennen."], "questions":[
+                {"question":"Wann wird eine Warnung aktualisiert?","decisionImpact":"Die Antwort definiert den Auslöser."}]}
+                """, fresh);
+        var source = fresh.directContributions().getFirst();
+        var question = result.questionProposals().getFirst();
+        var statement = result.statementProposals().getFirst();
+        var section = new Section("P", "P", "P", "Portal", List.of(), List.of(source.id(), statement.id()), List.of(question.id()));
+        var in = new ReconciliationInput(fresh.baseline(), 1, List.of(section), List.of(source, statement), List.of(question),
+                List.of(), Map.of(), Map.of(), List.of(source.id()));
+        String note = "{\"recordId\":" + json.writeValueAsString(question.id()) + ",\"observation\":\"Zeitpunkt offen\"}";
+        String response = "{\"reviewNotes\":[" + note + "]}";
+        when(gateway.sendHttpRequest(anyString(), isNull(), any())).thenReturn(response);
+        var review = service.reconcile(in);
+        assertThat(review.sourceResolutions()).isEmpty();
+        assertThat(review.affectedSectionIds()).isEmpty();
+        var finding = review.findings().getFirst();
+        assertThat(finding.kind()).isEqualTo(ValidationReport.Kind.SEMANTIC_REVIEW);
+        assertThat(finding.sourceSpans()).isEmpty();
+        assertThat(finding.statementIds()).containsExactly(source.id());
+        var options = ArgumentCaptor.forClass(LlmCompletionOptions.class);
+        verify(gateway).sendHttpRequest(contains(source.wording()), isNull(), options.capture());
+        assertThat(options.getValue().schemaName()).isEqualTo("reformulation_short_review_v1");
+        var scoped = new CompactSourceReview(in, json);
+        assertThatThrownBy(() -> scoped.parse(response.replace(question.id(), "invented"))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> scoped.parse(response.replace("\"reviewNotes\":", "\"sourceResolutions\":[],\"reviewNotes\":")))
+                .isInstanceOf(IllegalArgumentException.class);
+        var multi = new ReconciliationInput(in.baseline(), 1, List.of(section, section), in.statements(), in.questions(),
+                List.of(), Map.of(), Map.of(), in.globalConstraintIds());
+        assertThat(CompactSourceReview.applies(multi)).isFalse();
+        var answered = new ReconciliationInput(in.baseline(), 1, in.sections(), in.statements(), in.questions(),
+                List.of(mock(DecisionAnswer.class)), Map.of(), Map.of(), in.globalConstraintIds());
+        assertThat(CompactSourceReview.applies(answered)).isFalse();
+    }
+
     @Test void optedOutAndHistoricalRunsKeepTheirFrozenUnstructuredCall() {
         var service = service(false);
         when(gateway.sendHttpRequest(anyString(), isNull())).thenReturn(ReformulationResponseParserTest.EMPTY);
