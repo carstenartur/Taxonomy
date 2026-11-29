@@ -35,6 +35,7 @@ public final class ReformulationReportLabels {
 
     public static String questionState(DecisionQuestion.State state, boolean de) {
         return switch (state) {
+            case null -> de ? "nicht dokumentiert" : "not recorded";
             case OPEN -> de ? "offen" : "open";
             case ANSWERED -> de ? "beantwortet" : "answered";
             case DEFERRED -> de ? "zurückgestellt" : "deferred";
@@ -60,6 +61,7 @@ public final class ReformulationReportLabels {
         String review = statement.reviewState();
         if (review == null || review.isBlank()) review = de ? "nicht dokumentiert" : "not recorded";
         else if ("UNREVIEWED".equals(review)) review = de ? "noch nicht geprüft" : "not yet reviewed";
+        else if ("REJECTED".equals(review)) review = de ? "abgelehnt" : "rejected";
         var origin = switch (statement.editingOrigin()) {
             case HUMAN -> de ? "menschlich bearbeitet" : "human edit";
             case MODEL -> de ? "vom Modell bearbeitet" : "model edit";
@@ -138,6 +140,7 @@ public final class ReformulationReportLabels {
             case "Adopted at" -> "Übernommen am";
             case "Adoption rationale" -> "Begründung der Übernahme";
             case "Target version" -> "Zielversion";
+            case "Target version ID" -> "ID der Zielversion";
             case "Warnings acknowledged" -> "Warnungen bestätigt";
             case "Unresolved question IDs" -> "IDs offener Fragen";
             case "Preview SHA-256" -> "Vorschau-SHA-256";

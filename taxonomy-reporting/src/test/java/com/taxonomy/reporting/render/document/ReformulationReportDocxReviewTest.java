@@ -204,7 +204,7 @@ class ReformulationReportDocxReviewTest {
             var report = new ReformulationReportRenderer.Input(language, false, Map.of(), "Original", "Proposal",
                     List.of(), List.of(), List.of(question), List.of(), new ValidationReport(List.of()), "{}");
             String actual = text(report, emptyGraph(List.of()));
-            assertThat(actual).contains("prior-conflict", "CONFLICT", "SINGLE_CHOICE", "manual", "automatic",
+            assertThat(actual).contains("prior-conflict", language.equals("de") ? "widersprüchliche Antworten" : "conflicting answers", "SINGLE_CHOICE", "manual", "automatic",
                     "saved-statement", "prior-gate", "follow-up", "Requires architectural choice", "BP-1",
                     "VALUE", "yes")
                     .contains(language.equals("de")
@@ -323,6 +323,41 @@ class ReformulationReportDocxReviewTest {
                             assertThat(p.getSpacingBefore()).isEqualTo(180);
                             assertThat(p.getSpacingAfter()).isEqualTo(100);
                         });
+            }
+        }
+    }
+
+    @Test void adoptionNoticeIdentifiesTheVersionForReassessmentInWordAndHtml() throws Exception {
+        var rejected = new com.taxonomy.reformulation.Statement("model-1", "Option", List.of(),
+                com.taxonomy.reformulation.Statement.Provenance.MODEL_ADDITION, List.of(), List.of(), null,
+                com.taxonomy.reformulation.Statement.EditingOrigin.HUMAN, "REJECTED");
+        for (String language : List.of("de", "en")) {
+            boolean de = language.equals("de");
+            String notice = de ? "Bei der Übernahme war eine neue Analyse für Anforderungsversion 3 erforderlich."
+                    : "At adoption, requirement version 3 required a new analysis.";
+            for (boolean adopted : List.of(false, true)) {
+                for (Integer version : java.util.Arrays.asList(null, 3)) {
+                    var input = new ReformulationReportRenderer.Input(language, adopted, false,
+                            Map.of("Target version ID", "203"), "Original", "Revised", List.of(), List.of(rejected),
+                            List.of(), List.of(), new ValidationReport(List.of()), "{\"reviewState\":\"REJECTED\"}", version);
+                    String html = ReformulationReportRenderer.html(input);
+                    String body = html.substring(0, html.indexOf("<details>"));
+                    assertThat(html.substring(html.indexOf("<details>"))).contains("REJECTED");
+                    try (var doc = new XWPFDocument(new ByteArrayInputStream(renderer.render(input, emptyGraph(List.of()))))) {
+                        var paragraphs = doc.getParagraphs();
+                        assertThat(body).contains(de ? "Prüfstatus: abgelehnt" : "Review: rejected").doesNotContain("REJECTED");
+                        assertThat(paragraphs).anyMatch(p -> p.getText().contains(de ? "Prüfstatus: abgelehnt" : "Review: rejected"));
+                        if (adopted && version != null) {
+                            assertThat(body).contains("<strong>" + notice + "</strong>");
+                            assertThat(body.indexOf(notice)).isBetween(body.indexOf("</h1>"), body.indexOf("<h2>"));
+                            assertThat(paragraphs.get(2).getText()).isEqualTo(notice);
+                            assertThat(paragraphs.get(2).getRuns()).allMatch(run -> run.isBold());
+                        } else {
+                            assertThat(body).doesNotContain(notice);
+                            assertThat(paragraphs).noneMatch(p -> p.getText().contains(notice));
+                        }
+                    }
+                }
             }
         }
     }

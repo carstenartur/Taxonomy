@@ -34,6 +34,8 @@ public final class ReformulationReportDocxRenderer implements ReformulationDocxP
                             "Documented adoption at the stated time. Not a claim about today's active version or expert approval.")
                     : t(de, "Gespeicherter Vorschlag — nicht übernommen. Spätere Entscheidungen gehören nicht zu diesem Stand.",
                             "Saved proposal — not adopted. Later decisions are not part of this record."));
+            report.reassessmentNotice().ifPresent(notice ->
+                    w.paragraph(notice).getRuns().forEach(run -> run.setBold(true)));
             var contents = new LinkedHashMap<String, String>();
             contents.put("rf_source", t(de, "Original und Vorschlag", "Original and proposal"));
             contents.put("rf_questions", t(de, "Fragen und Antworten", "Questions and answers"));
@@ -75,7 +77,7 @@ public final class ReformulationReportDocxRenderer implements ReformulationDocxP
                 question.origins().forEach(origin -> {
                     w.paragraph(t(de, "Ursprungsfrage: ", "Origin question: ")
                             + origin.id() + " · " + origin.wording());
-                    w.paragraph(t(de, "Ursprungsstatus: ", "Origin state: ") + origin.state()
+                    w.paragraph(t(de, "Ursprungsstatus: ", "Origin state: ") + ReformulationReportLabels.questionState(origin.state(), de)
                             + " · " + t(de, "Thema: ", "Subject: ") + origin.key().subject()
                             + " · " + t(de, "Dimension: ", "Dimension: ") + origin.key().dimension()
                             + " · " + t(de, "Geltungsbereich: ", "Scope: ") + origin.key().scope());
@@ -104,7 +106,7 @@ public final class ReformulationReportDocxRenderer implements ReformulationDocxP
             }
             if (!report.answers().isEmpty())
                 w.heading(t(de, "Gespeicherte Antworten und Verlauf", "Saved answers and history"), 2, null);
-            for (var answer : report.answers()) w.paragraph(answer.questionId() + " · " + answer.state()
+            for (var answer : report.answers()) w.paragraph(answer.questionId() + " · " + ReformulationReportLabels.questionState(answer.state(), de)
                     + (active.contains(answer) ? t(de, " · wirksam", " · active")
                             : t(de, " · ersetzt", " · superseded")) + " · " + answer.values()
                     + " · " + Objects.toString(answer.otherText(), "") + " · " + answer.author() + " · "

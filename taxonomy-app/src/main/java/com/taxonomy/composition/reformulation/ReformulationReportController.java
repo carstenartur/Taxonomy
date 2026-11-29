@@ -91,13 +91,16 @@ public class ReformulationReportController {
         metadata.put("Saved at", revision.createdAt().toString());
         metadata.put("Revision rationale", revision.rationale());
         String identity = "revision-" + revision.number();
+        Integer versionRequiringAnalysis = null;
         if (report.adoption() != null) {
             var adopted = report.adoption();
+            if (adopted.analysisNeedsRefresh()) versionRequiringAnalysis = adopted.targetVersionNumber();
             metadata.put("Adoption command", adopted.commandId());
             metadata.put("Adopted by", adopted.actor());
             metadata.put("Adopted at", adopted.adoptedAt().toString());
             metadata.put("Adoption rationale", adopted.rationale());
-            metadata.put("Target version", Long.toString(adopted.targetVersionId()));
+            metadata.put("Target version", Integer.toString(adopted.targetVersionNumber()));
+            metadata.put("Target version ID", Long.toString(adopted.targetVersionId()));
             metadata.put("Warnings acknowledged", Boolean.toString(adopted.warningsAcknowledged()));
             metadata.put("Unresolved question IDs", adopted.unresolvedQuestionIds().toString());
             metadata.put("Preview SHA-256", report.preview().hash());
@@ -110,7 +113,7 @@ public class ReformulationReportController {
         boolean demo = ProductDemoProviderBinding.isReplayProvider(report.source().analysisProvider());
         var input = new ReformulationReportRenderer.Input(report.source().language(), report.adoption() != null, demo,
                 metadata, report.source().originalText(), report.reviewedText(), revision.sections(), revision.statements(),
-                revision.questions(), revision.answers(), revision.validation(), evidence);
+                revision.questions(), revision.answers(), revision.validation(), evidence, versionRequiringAnalysis);
         byte[] bytes = switch (format) {
             case "json" -> (evidence + "\n").getBytes(StandardCharsets.UTF_8);
             case "md" -> ReformulationReportRenderer.markdown(input).getBytes(StandardCharsets.UTF_8);
