@@ -158,26 +158,52 @@ public final class RelationSearchProtocol {
         boolean verify = !source && "VERIFY".equals(input.path("phase").asString());
         List<String> ids = new ArrayList<>();
         input.get(source ? "nodes" : "candidates").forEach(node -> ids.add(node.get("id").asString()));
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put(source ? "nodeId" : "targetId", Map.of("type", "string", "enum", ids));
-        properties.put("outcome", Map.of("type", "string", "enum", source ? List.of("EXPLICIT", "REJECT", "UNRESOLVED")
-                : verify ? List.of("VERIFIED", "REJECT", "UNRESOLVED") : List.of("DESCEND", "MATCH", "REJECT", "UNRESOLVED")));
         String original = input.get("original").asString();
-        Map<String, Object> quote = original.length() <= 128 ? Map.of("type", "string", "enum", source ? List.of(original) : List.of("", original))
-                : Map.of("type", "string", "maxLength", original.length());
-        if (source) {
-            properties.put("contributions", Map.of("type", "array", "maxItems", 4, "items", objectSchema(Map.of(
-                    "text", stringSchema(800), "requirementQuote", quote, "condition", stringSchema(400)))));
-        } else if (!verify) {
+        Map<String, Object> quote = original.length() <= 128
+                ? Map.of("type", "string", "enum", source ? List.of(original) : List.of("", original))
+                : stringSchema(original.length());
+        String phase = source ? "sources" : verify ? "verify" : "navigate";
+        var decisions = source ? sourceSelectionSchema(ids, quote) : targetDecisionSchema(ids, quote, verify);
+        Map<String, Object> schema = objectSchema(Map.of(source ? "selections" : "decisions", Map.of(
+                "type", "array", "minItems", ids.size(), "maxItems", ids.size(), "items", decisions)));
+        return new com.taxonomy.analysis.service.LlmCompletionOptions("relation_" + phase, schema, maxOutputTokens);
+    }
+
+    private static Map<String, Object> sourceSelectionSchema(List<String> ids, Map<String, Object> quote) {
+        var part = objectSchema(Map.of("text", stringSchema(800), "requirementQuote", quote, "condition", stringSchema(400)));
+        var explicit = sourceFields(ids, "EXPLICIT");
+        explicit.put("contributions", Map.of("type", "array", "minItems", 1, "maxItems", 4, "items", part));
+        var reject = sourceFields(ids, "REJECT");
+        var unresolved = sourceFields(ids, "UNRESOLVED");
+        // An empty array has no items to type. Keep an items schema for strict transports.
+        var empty = Map.of("type", "array", "maxItems", 0, "items", Map.of("type", "string"));
+        reject.put("contributions", empty);
+        unresolved.put("contributions", empty);
+        return Map.of("anyOf", List.of(objectSchema(explicit), objectSchema(reject), objectSchema(unresolved)));
+    }
+
+    private static Map<String, Object> targetDecisionSchema(List<String> ids, Map<String, Object> quote, boolean verify) {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("targetId", Map.of("type", "string", "enum", ids));
+        properties.put("outcome", Map.of("type", "string", "enum", verify ? List.of("VERIFIED", "REJECT", "UNRESOLVED")
+                : List.of("DESCEND", "MATCH", "REJECT", "UNRESOLVED")));
+        if (!verify) {
             properties.put("contribution", stringSchema(800)); properties.put("requirementQuote", quote);
             properties.put("necessity", Map.of("anyOf", List.of(Map.of("type", "string", "enum", List.of("REQUIRED", "OPTIONAL", "ALTERNATIVE")), Map.of("type", "null"))));
             properties.put("condition", stringSchema(400)); properties.put("alternativeGroup", stringSchema(200));
         }
         properties.put("rationale", stringSchema(800)); properties.put("question", stringSchema(800));
-        String phase = source ? "sources" : verify ? "verify" : "navigate";
-        Map<String, Object> schema = objectSchema(Map.of(source ? "selections" : "decisions", Map.of(
-                "type", "array", "minItems", ids.size(), "maxItems", ids.size(), "items", objectSchema(properties))));
-        return new com.taxonomy.analysis.service.LlmCompletionOptions("relation_" + phase, schema, maxOutputTokens);
+        return objectSchema(properties);
+    }
+
+    private static Map<String, Object> sourceFields(List<String> ids, String outcome) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("nodeId", Map.of("type", "string", "enum", ids));
+        fields.put("outcome", Map.of("type", "string", "enum", List.of(outcome)));
+        fields.put("rationale", stringSchema(800));
+        fields.put("question", outcome.equals("UNRESOLVED") ? Map.of("type", "string", "minLength", 1, "maxLength", 800)
+                : Map.of("type", "string", "enum", List.of("")));
+        return fields;
     }
 
     /** Conservative request size including the exact response-schema envelope and UTF-8 bytes. */
