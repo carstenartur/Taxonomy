@@ -49,6 +49,16 @@ def load(name, runtime=False):
     return json.loads(((RUNTIME if runtime else OUT) / (name + ".json")).read_text())
 
 
+class ApiProblem(ValueError):
+    def __init__(self, method, path, status, data):
+        try:
+            self.problem = json.loads(data)
+        except (ValueError, UnicodeDecodeError):
+            self.problem = {}
+        self.status = status
+        super().__init__(f"{method} {path}: HTTP {status}: {data[:1200].decode(errors='replace')}")
+
+
 def call(method, path, payload=None, rev=None):
     body = json.dumps(payload, ensure_ascii=False).encode() if payload is not None else None
     headers = {"Accept": "application/json", "Accept-Language": "de", "Authorization": "Basic " + AUTH}
@@ -72,7 +82,7 @@ def call(method, path, payload=None, rev=None):
                          contentType=response.headers.get("Content-Type"), bytes=len(data))
             if response.status >= 400:
                 trace["error"] = data[:1200].decode(errors="replace")
-                raise ValueError(f"{method} {path}: HTTP {response.status}: {trace['error']}")
+                raise ApiProblem(method, path, response.status, data)
             return json.loads(data) if data else None
     finally:
         trace["elapsedSeconds"] = round(time.monotonic() - started, 3)
@@ -122,9 +132,25 @@ def snapshot(label, pid, rid, version):
     save("portfolio-" + label, coords, True)
     save("portfolio-" + label, coords)
     detail = save(label + "-snapshot", call("GET", project + "/snapshots/" + sid))
-    arch = save(label + "-architecture", call("GET", project + "/architecture-workbench/" + sid))
-    if (detail["summary"]["id"], detail["summary"]["requirementVersionId"], arch["snapshotId"], arch["requirementId"]) != (sid, version, sid, rid):
-        raise ValueError("Returned scene/snapshot/version identifiers differ from the requested input")
+    summary = detail["summary"]
+    if (summary["id"], summary["projectId"], summary["requirementId"], summary["requirementVersionId"], summary["jobId"]) != (sid, pid, rid, version, ident):
+        raise ValueError("Returned snapshot/version/job identifiers differ from the requested input")
+    endpoint = project + "/architecture-workbench/" + sid
+    try:
+        arch = call("GET", endpoint)
+    except ApiProblem as ex:
+        view = (detail.get("analysis") or {}).get("architectureView") or {}
+        expected = f"Snapshot {sid} contains no persisted architecture view. Re-run the requirement analysis with Architecture View enabled."
+        if not (ex.status == 409 and ex.problem.get("type") == "urn:taxonomy:portfolio:conflict"
+                and ex.problem.get("detail") == expected and ex.problem.get("instance", "").endswith(endpoint)
+                and not view.get("includedElements") and not view.get("includedRelationships")):
+            raise
+        arch = None
+        save(label + "-workbench-unavailable", {"status": 409, "problem": ex.problem, "coordinates": coords})
+    else:
+        if (arch["projectId"], arch["snapshotId"], arch["requirementId"]) != (pid, sid, rid):
+            raise ValueError("Workbench projection does not belong to the captured snapshot")
+        save(label + "-architecture", arch)
     print(label, ident, sid, job["status"], flush=True)
     return detail, arch
 
@@ -163,7 +189,7 @@ def answer_questions(proposal, path):
     return proposal
 
 
-def reformulate(reqpath, version, sid):
+def reformulate(reqpath, version, sid, preview_only=False):
     data = {"sourceVersionId": version, "snapshotId": sid, "language": "de"}
     path = reqpath + "/reformulations"
     # Some models emit no domain questions. The normal proposal path can still be exercised.
@@ -202,6 +228,8 @@ def reformulate(reqpath, version, sid):
         raise ValueError("Adoption preview blocks the review or differs from the independently reviewed text")
     if content["sourceVersionId"] != version or content["analysisSnapshotId"] != sid:
         raise ValueError("Review coordinates mismatch")
+    if preview_only:
+        return None
     receipt = save("adoption-receipt", call("POST", path + "/adoptions", {
         "commandId": str(uuid.uuid4()), "previewId": content["id"], "previewHash": preview["hash"],
         "confirmed": True, "acknowledgeWarnings": True, "rationale": REASON}, rev))
@@ -211,6 +239,14 @@ def reformulate(reqpath, version, sid):
 
 
 def evaluate(label, detail, arch):
+    if arch is None:
+        summary = detail["summary"]
+        return save(label + "-review", {"snapshotId": summary["id"], "versionId": summary["requirementVersionId"],
+                    "jobStatus": summary["status"], "provider": summary["provider"], "modelName": summary.get("modelName"),
+                    "nodes": 0, "relations": 0, "sceneNodes": None, "sceneEdges": None,
+                    "source": "Empty retained architecture view; workbench projection returned the documented HTTP 409",
+                    "elementMappings": len(detail.get("elementMappings") or []),
+                    "relationMappings": len(detail.get("relationMappings") or []), "warnings": (detail.get("analysis") or {}).get("warnings")})
     elements = list((arch.get("elements") or {}).values())
     relations = list((arch.get("relations") or {}).values())
     node_ids = {e["nodeCode"] for e in elements}
@@ -306,8 +342,29 @@ def analyze():
         raise SystemExit("An analysis, reformulation or immutable replay check was incomplete; see outcomes.json")
 
 
+def review_original():
+    coords = load("portfolio-original", True)
+    pid, rid, version, sid = (coords[key] for key in ("projectId", "requirementId", "versionId", "snapshotId"))
+    project = f"/api/projects/{pid}"
+    reqpath = project + f"/requirements/{rid}"
+    detail = call("GET", project + "/snapshots/" + sid)
+    summary = detail["summary"]
+    if (summary["id"], summary["projectId"], summary["requirementId"], summary["requirementVersionId"]) != (sid, pid, rid, version):
+        raise ValueError("Baseline version differs from the requested snapshot")
+    current = call("GET", reqpath)["currentVersionId"]
+    report = {"snapshotId": sid, "sourceVersionId": version, "currentVersionId": current, "adoptionRequested": False}
+    try:
+        reformulate(reqpath, version, sid, preview_only=True)
+        report["reviewedThrough"] = "adoption-preview"
+    except Exception as ex:
+        report["error"] = str(ex)
+        raise
+    finally:
+        save("original-reformulation-recovery", report)
+
+
 if __name__ == "__main__":
-    stages = {"init": initialize, "analyze": analyze}
+    stages = {"init": initialize, "analyze": analyze, "review-original": review_original}
     if len(sys.argv) != 2 or sys.argv[1] not in stages:
-        raise SystemExit("usage: portfolio.py {init|analyze}")
+        raise SystemExit("usage: portfolio.py {init|analyze|review-original}")
     stages[sys.argv[1]]()
