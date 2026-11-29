@@ -494,7 +494,7 @@
 
     // ── Enriched Failure Impact ───────────────────────────────────────────────
 
-    function runEnrichedFailureImpact() {
+    function runEnrichedFailureImpact(event, expectedContext) {
         var input = document.getElementById('graphNodeInput');
         var code = input ? input.value.trim() : '';
         var graph = window.TaxonomyGraph;
@@ -524,10 +524,17 @@
         var selectedContext;
         window.AnalysisApi.captureContext().then(function (context) {
                 if (!isCurrent() || !graph.isCurrentResult(sequence)) { var stale = new Error('Analysis context changed'); stale.code = 'ABORTED'; throw stale; }
+                if (expectedContext && !graph.sameEvidenceContext(expectedContext, context)) {
+                    if (content) content.innerHTML = '<div class="alert alert-warning py-1 px-2 small mb-0" role="alert">'
+                        + t('graph.evidence.changed') + '</div>';
+                    return null;
+                }
+                if (!graph.setResultContext(sequence, context)) return null;
                 selectedContext = context;
                 return window.AnalysisApi.enrichedFailureImpact(code, maxHops, context);
             })
             .then(async function (data) {
+                if (!data) return;
                 var current = await graph.isCurrentEvidence(selectedContext, data.evidence);
                 if (content && isCurrent() && graph.isCurrentResult(sequence)) {
                     content.innerHTML = current ? renderEnrichedFailureImpact(data)

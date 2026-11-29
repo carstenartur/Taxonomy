@@ -335,13 +335,18 @@ class SelectedArchitectureAdmissionModelTest {
         String dsl = brief(A);
         retain(A, NINE);
         when(editor.read(PROJECT, null, null)).thenReturn(semantic(FIRST, dsl, 6, 5, "READY"));
-        var result = admission.capture(WORKSPACE, null, null, null);
+        var draft = admission.capturePreview(WORKSPACE, null, null, null);
+        assertEquals(false, draft.publishedCheckpoint());
+        var result = draft.binding();
         assertEquals(MODEL_UNCOMMITTED, result.state());
         assertEquals(6L, result.semanticRevision());
         assertEquals(FIRST, result.commit());
         assertEquals(StableIdentityHash.sha256(dsl), result.modelSha256());
         when(editor.read(PROJECT, null, 6L)).thenReturn(semantic(FIRST, dsl, 6, 6, "READY"));
-        assertEquals(RESOLVED, admission.capture(WORKSPACE, FIRST, 6L, null).state());
+        var published = admission.capturePreview(WORKSPACE, FIRST, 6L, null);
+        assertEquals(true, published.publishedCheckpoint());
+        assertEquals(draft.binding().commit(), published.binding().commit());
+        assertEquals(RESOLVED, published.binding().state());
         assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
                 () -> admission.capture(WORKSPACE, SECOND, 6L, null)).getStatusCode());
     }

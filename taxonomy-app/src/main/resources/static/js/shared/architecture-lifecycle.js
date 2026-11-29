@@ -93,7 +93,7 @@
         overviewRead = readOverview.apply(null, arguments);
         return overviewRead;
     }
-    async function readOverview(context, selection) {
+    async function readOverview(context, selection, acceptsOverview) {
         if(state.suspended)return null;
         var requested = clone(context || state.context || scope());
         var selected = arguments.length > 1 ? selectionOf(selection) : state.selection;
@@ -104,8 +104,9 @@
         try {
             var value = await api.overview(requested, selected.commit, selected.revision);
             if (ticket !== state.sequence || state.suspended) return null;
-            if (state.observed) value.mayEdit = Boolean(value.mayEdit && state.observed.mayEdit);
             preserveWorkspacePin(value.context, requested);
+            if (acceptsOverview && !acceptsOverview(value)) return null;
+            if (state.observed) value.mayEdit = Boolean(value.mayEdit && state.observed.mayEdit);
             if (state.overview && (contextKey(value.context) !== contextKey(state.overview.context)
                     || value.source !== state.overview.source || value.mayEdit !== state.overview.mayEdit)) invalidateStand();
             state.overview = value; state.context = clone(value.context);

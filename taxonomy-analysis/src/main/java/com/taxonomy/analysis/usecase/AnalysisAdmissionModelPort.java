@@ -20,7 +20,11 @@ public interface AnalysisAdmissionModelPort {
     }
 
     /** The binding and assertions originate from the same authorized, immutable model document. */
-    record PreviewAdmission(AnalysisModelBinding binding, List<ProjectRelation> projectRelations) {
+    record PreviewAdmission(AnalysisModelBinding binding, List<ProjectRelation> projectRelations, boolean publishedCheckpoint) {
+        public PreviewAdmission(AnalysisModelBinding binding, List<ProjectRelation> projectRelations) {
+            this(binding, projectRelations, binding != null && binding.commit() != null && "GIT_CHECKPOINT".equals(binding.modelSource()));
+        }
+
         public PreviewAdmission {
             projectRelations = List.copyOf(projectRelations);
         }

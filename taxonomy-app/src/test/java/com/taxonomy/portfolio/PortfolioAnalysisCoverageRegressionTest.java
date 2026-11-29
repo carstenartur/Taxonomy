@@ -113,6 +113,32 @@ class PortfolioAnalysisCoverageRegressionTest extends RetainedPortfolioCatalogue
     }
 
     @Test
+    void rejectsComparisonAcrossRequirementsInTheSameProjectAndWorkspace() {
+        WorkspaceContext context = context("cross-requirement-diff");
+        ProjectView project = createProject(context, "Snapshot diff authority");
+        RequirementView first = createRequirement(project.id(), context, "REQ-FIRST", "First requirement");
+        RequirementView second = createRequirement(project.id(), context, "REQ-SECOND", "Second requirement");
+        when(analyzeRequirementUseCase.analyze(any(AnalyzeRequirementCommand.class)))
+                .thenAnswer(invocation -> new AnalyzeRequirementResult(successfulAnalysis(
+                        invocation.getArgument(0), "CP-1010", "BP-1000", 80, false, false)));
+
+        for (RequirementView requirement : List.of(first, second)) {
+            var job = analysisService.analyzeRequirement(project.id(), requirement.id(), "mock", 25,
+                    requirement.requirementKey(), context.username(), context);
+            assertThat(job.status()).isEqualTo(AnalysisStatus.SUCCESS);
+        }
+
+        var older = analysisService.listSnapshots(project.id(), first.id(), context.username(), context).getFirst();
+        var newer = analysisService.listSnapshots(project.id(), second.id(), context.username(), context).getFirst();
+        assertThatThrownBy(() -> analysisService.diffSnapshots(
+                project.id(), older.id(), newer.id(), context.username(), context))
+                .isInstanceOfSatisfying(PortfolioException.class, error -> {
+                    assertThat(error.getKind()).isEqualTo(PortfolioException.Kind.VALIDATION);
+                    assertThat(error).hasMessageContaining("same requirement");
+                });
+    }
+
+    @Test
     void diffsChangedSnapshotsAndReviewsElementAndRelationMappings() {
         WorkspaceContext context = context("analysis-diff");
         ProjectView project = createProject(context, "Snapshot diff project");

@@ -70,7 +70,7 @@ vm.runInContext(section('loadAll', 'renderAll') + '\n'
     + section('captureVersionDraftBase', 'versionRetryLabel'), context);
 
 function requirement(id, value) {
-    return {currentVersion: {id, text: value, source: {
+    return {id: 2, currentVersion: {id, text: value, source: {
         sectionReference: 'persisted section', pageNumber: 4, originalText: 'persisted source'
     }}};
 }

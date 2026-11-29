@@ -131,6 +131,11 @@
                             hidden>×</button>
                 </div>
 
+                <select id="architectureLayer" class="form-select form-select-sm w-auto mw-100" disabled
+                        th:attr="aria-label=#{impactmap.layer.jump}" aria-label="Jump to layer">
+                    <option value="" th:text="#{impactmap.layer.jump}">Jump to layer</option>
+                </select>
+
                 <label class="architecture-toggle">
                     <input id="showArchitectureContext" type="checkbox" checked/>
                     <span th:text="#{workbench.ui.context}">Context elements</span>

@@ -464,6 +464,40 @@ for (const requested of ['B', 'C']) test(`explicit snapshot element ${requested}
         assert.equal(await page.locator('.architecture-node').count(), 3);
     } finally { await page.close(); }
 });
+test('saved layer jump frames the requested layout group and retains selection and print geometry', async () => {
+    const page = await snapshotFixture();
+    try {
+        await page.evaluate(() => {
+            const original = snapshotData;
+            window.snapshotData = source => {
+                const data = original(source);
+                data.scene.nodes[1].x = 5000;
+                return data;
+            };
+            return snapshotAdapter.activate(sourceA);
+        });
+        await page.waitForFunction(() => document.getElementById('architectureWorkbench').dataset.fitState === 'complete');
+        await page.addScriptTag({path:path.join(resources,'static/js/architecture-workbench-print.js')});
+        await page.evaluate(() => snapshotAdapter.select('A'));
+        const details = await page.locator('#architectureDetails').innerText();
+        const jump = page.getByRole('combobox', {name:'Jump to layer'});
+        assert.equal(await jump.count(), 1);
+        await jump.selectOption({label:'Services'});
+        await page.waitForFunction(() => {
+            const card = document.querySelector('#architectureCanvas [data-node-id="B"]').getBoundingClientRect();
+            const bounds = document.getElementById('architectureCanvas').getBoundingClientRect();
+            return card.left >= bounds.left && card.right <= bounds.right;
+        });
+        assert.equal(await page.evaluate(() => snapshotAdapter.getDiagram().getState().selectedNodeId), 'A');
+        assert.equal(await page.locator('#architectureDetails').innerText(), details);
+        await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+        const printed = page.locator('#architecturePrintDiagram svg');
+        assert.equal(await printed.locator('[data-node-id]').count(), 3);
+        assert.ok(Number((await printed.getAttribute('viewBox')).split(' ')[2]) > 5000);
+        assert.equal(await printed.locator('.architecture-viewport').getAttribute('transform'), null);
+    } finally { await page.close(); }
+});
+
 test('snapshot zoom continues from its full-model fit after focus and source remount', async () => {
     const page = await snapshotFixture();
     try {
@@ -476,6 +510,17 @@ test('snapshot zoom continues from its full-model fit after focus and source rem
             };
             return snapshotAdapter.activate(sourceA);
         });
+        await page.waitForFunction(() => document.getElementById('architectureWorkbench').dataset.fitState === 'complete');
+        const initial = await page.locator('[data-node-id="A"] .architecture-node-title').first().evaluate(title => {
+            const transform = title.getScreenCTM();
+            const bounds = title.getBoundingClientRect();
+            const canvas = document.getElementById('architectureCanvas').getBoundingClientRect();
+            return {pixels: parseFloat(getComputedStyle(title).fontSize) * Math.hypot(transform.a, transform.b),
+                visible: bounds.left >= canvas.left && bounds.right <= canvas.right
+                    && bounds.top >= canvas.top && bounds.bottom <= canvas.bottom};
+        });
+        assert.ok(initial.pixels >= 12 - 1e-7 && initial.visible, `Initial snapshot frame ${JSON.stringify(initial)}`);
+        await page.locator('#fitArchitecture').click();
         await page.waitForFunction(() => document.getElementById('architectureWorkbench').dataset.fitState === 'complete');
         const fitted = await page.evaluate(() => snapshotAdapter.getDiagram().captureViewport().k);
         assert.ok(fitted < 0.2);
@@ -503,6 +548,7 @@ test('suspended snapshot disables exports and ignores a late response after the 
         assert.equal(await page.locator('#printArchitectureView').isDisabled(),true,'hidden retained snapshot cannot print old evidence');
         await page.evaluate(() => { window.pendingSnapshots=new Map(); ArchitectureWorkbenchApi.load=(projectId,snapshotId,source,signal)=>new Promise(resolve=>pendingSnapshots.set(snapshotId,{resolve,source,signal})); window.firstLoad=snapshotAdapter.activate({...sourceA,snapshotId:'slow-A'}); });
         await page.waitForFunction(() => pendingSnapshots.has('slow-A'));
+        assert.equal(await page.locator('#architectureLayer option').count(), 1, 'Only the placeholder remains while replacing the source');
         await page.evaluate(() => { window.nextLoad=snapshotAdapter.activate({...sourceA,snapshotId:'fast-B'}); });
         await page.waitForFunction(() => pendingSnapshots.has('fast-B'));
         await page.evaluate(async () => { const next=pendingSnapshots.get('fast-B');next.resolve(snapshotData(next.source));await nextLoad;const first=pendingSnapshots.get('slow-A');first.resolve(snapshotData(first.source));await firstLoad; });

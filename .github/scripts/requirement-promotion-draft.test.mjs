@@ -72,7 +72,7 @@ function detailStartup({holdOffers=false,forbidden=false,copilot=false,probe=fal
       :pathname.endsWith('/reformulations/offer')?offer
       :pathname.endsWith('/reformulations')?[{id:'offer',currentRevision:1}]:[];
     return Response.json(value);
-  }},['api/portfolio-api.js','api/copilot-api.js']);
+  }},['api/portfolio-api.js','api/copilot-api.js','portfolio/saved-evidence-perspectives.js']);
   const detail=probe?detailSource.replace(/\}\)\(\);\s*$/,'window.publicationProbe={state,createVersion,captureVersionDraftBase,setObservers:function(reload,saved){loadAll=reload;const renderSaved=showSavedRequirement;showSavedRequirement=function(value,message){saved(value,message);renderSaved(value,message);};}};})();'):detailSource;
   const components=reformulationOnly?[[reformulationSource,'requirement-reformulation.js']]
     :[[chromeSource,'application-chrome.js'],[detail,'requirement-detail.js'],[reformulationSource,'requirement-reformulation.js']];

@@ -5,7 +5,14 @@ import java.util.Set;
 
 /** Read-only interactive catalogue suggestions with their admitted architecture revision. */
 public record CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
-                                      List<Node> nodes, List<Association> associations, List<Relationship> relationships, PreparedRelationGraph.Focus preparedFocus) {
+                                      List<Node> nodes, List<Association> associations, List<Relationship> relationships, PreparedRelationGraph.Focus preparedFocus,
+                                      boolean publishedCheckpoint) {
+    public CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
+                                    List<Node> nodes, List<Association> associations, List<Relationship> relationships,
+                                    PreparedRelationGraph.Focus preparedFocus) {
+        this(method, catalogueRevision, commit, semanticRevision, nodes, associations, relationships, preparedFocus, false);
+    }
+
     public CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
                                     List<Node> nodes, List<Association> associations) {
         this(method, catalogueRevision, commit, semanticRevision, nodes, associations, List.of());
@@ -58,8 +65,12 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
         }
 
         public CatalogueAnalysisPreview at(String catalogueRevision, String commit, Long semanticRevision) {
+            return at(catalogueRevision, commit, semanticRevision, false);
+        }
+
+        public CatalogueAnalysisPreview at(String catalogueRevision, String commit, Long semanticRevision, boolean publishedCheckpoint) {
             return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, nodes, associations,
-                    relationships, preparedFocus);
+                    relationships, preparedFocus, publishedCheckpoint);
         }
     }
 }

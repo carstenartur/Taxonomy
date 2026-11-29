@@ -109,6 +109,8 @@
             </div>
 
             <div class="tab-pane fade" id="architecturePane" role="tabpanel" aria-labelledby="architecture-tab" tabindex="0">
+                <section id="savedEvidenceQuestions" class="border rounded p-3 mb-3" tabindex="-1"
+                         aria-labelledby="savedEvidenceHeading" hidden></section>
                 <div id="architectureSummary"></div>
                 <div id="mappingTable" class="table-responsive mt-3"></div>
                 <div id="relationTable" class="table-responsive mt-3"></div>
@@ -181,6 +183,7 @@
 <script th:src="@{/js/api/portfolio-api.js}"></script>
 <script th:src="@{/js/portfolio/inventory-comparison.js}"></script>
 <script th:src="@{/js/core/taxonomy-requirement-evidence.js}"></script>
+<script th:src="@{/js/portfolio/saved-evidence-perspectives.js}"></script>
 <script th:src="@{/js/portfolio/requirement-detail.js}"></script>
 <script th:src="@{/js/portfolio/reformulation-reports.js}"></script>
 <script th:src="@{/js/portfolio/reformulation-adoption.js}"></script>

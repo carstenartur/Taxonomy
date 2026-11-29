@@ -135,3 +135,7 @@ taxonomy-app/src/test/js/contextual-help.cjs
 .github/scripts/visible-analysis-context.test.mjs
 .github/scripts/ui-primary-graph-fixture.test.mjs
 .github/scripts/release-superseded-pr-verification.test.mjs
+taxonomy-app/src/test/js/saved-evidence-perspectives.cjs
+.github/scripts/architecture-workspace-benchmark.browser.test.mjs
+.github/scripts/saved-evidence-perspectives.browser.test.mjs
+.github/scripts/graph-saved-handoff.browser.test.mjs

@@ -495,6 +495,96 @@ test('the initial resize notification does not postpone a stable readable workin
   renderer.destroy();
 });
 
+test('a readable impact-map camera starts on a relevant card and layer jumps preserve the evidence selection', () => {
+  const h = engineHarness();
+  h.svg.width = 300;
+  h.svg.getScreenCTM = () => ({a: 0.9, b: 0, c: 0, d: 0.9});
+  const renderer = configured(h, 'analysis', {
+    viewport: {minimumHeight: 300, refitOnResize: false, readableTitlePixels: 12},
+    rankNodes: (left, right) => Number(right.anchor) - Number(left.anchor),
+  });
+  const nodes = [{...scene.nodes[1], sheet: 'CR', titleFontSize: 14},
+    {...scene.nodes[0], sheet: 'CP', titleFontSize: 14},
+    {...scene.nodes[2], sheet: 'UA', x: 2580, titleFontSize: 14}];
+  renderer.render({...scene, nodes});
+  renderer.fit({initial: true});
+  h.flush();
+  const initial = copy(renderer.captureViewport());
+  function assertReadable(node, camera) {
+    assert.ok(14 * camera.k * 0.9 >= 12 - 1e-9);
+    assert.ok(camera.x + node.x * camera.k >= 0);
+    assert.ok(camera.x + (node.x + node.width) * camera.k <= 320);
+  }
+  assertReadable(nodes[1], initial);
+  assert.equal(renderer.getState().selectedNodeId, null);
+  renderer.select(null, 'AB');
+  renderer.frameLayer('UA');
+  const distant = copy(renderer.captureViewport());
+  assertReadable(nodes[2], distant);
+  assert.equal(renderer.getState().selectedEdgeId, 'AB');
+  renderer.render({...scene, nodes: nodes.map(node => ({...node, title: node.title + ' reassessed'}))});
+  h.resize(); h.flush();
+  assert.deepEqual(copy(renderer.captureViewport()), distant);
+  renderer.fit(); h.flush();
+  const fitted = renderer.captureViewport();
+  assert.ok(fitted.k < initial.k);
+  assert.ok(fitted.x + nodes[1].x * fitted.k >= 0);
+  assert.ok(fitted.x + (nodes[2].x + nodes[2].width) * fitted.k <= 320);
+  assert.equal(renderer.getState().selectedEdgeId, 'AB');
+  renderer.destroy();
+});
+
+test('zoom changes edge caption visibility while preserving the focused relation path', () => {
+  const h = engineHarness();
+  const renderer = configured(h, 'analysis', {presentation: {viewportClass: 'test-viewport', edgeCaptionSize: 9, minimumEdgeCaptionPixels: 8}});
+  renderer.render({...scene, edges: [{...scene.edges[0], label: 'SUPPORTS'}]});
+  const viewport = h.svg.querySelector('.test-viewport');
+  const target = h.svg.querySelector('[data-edge-id="AB"]').querySelector('[role="button"]');
+  target.focus();
+  renderer.select(null, 'AB');
+  renderer.zoom(0.5);
+  assert.ok(viewport.classList.contains('has-unreadable-captions'));
+  assert.strictEqual(h.document.activeElement, target);
+  assert.equal(target.getAttribute('aria-pressed'), 'true');
+  renderer.zoom(2);
+  assert.equal(viewport.classList.contains('has-unreadable-captions'), false);
+  assert.strictEqual(h.svg.querySelector('[data-edge-id="AB"]').querySelector('[role="button"]'), target);
+  renderer.destroy();
+});
+
+test('readable framing uses the available canvas at either end of a dense scene', () => {
+  const h = engineHarness();
+  h.svg.width = 900;
+  let bounds = {x: 0, y: 0, width: 2900, height: 1700};
+  const renderer = configured(h, 'analysis', {
+    viewport: {readableTitlePixels: 12, refitOnResize: false},
+    layout: model => ({...model, bounds}),
+  });
+  const first = {...scene.nodes[0], x: 20, y: 40, sheet: 'first', titleFontSize: 14};
+  const last = {...scene.nodes[2], x: 2650, y: 1580, sheet: 'last', titleFontSize: 14};
+  const drawing = {nodes: [first, last], edges: []};
+  renderer.render(drawing);
+  renderer.fit({initial: true});
+  h.flush();
+  const start = renderer.captureViewport();
+  assert.ok(start.x >= 0 && start.x <= 16, 'the leading horizontal margin fits the padding');
+  assert.ok(start.y >= 0 && start.y <= 16, 'the leading vertical margin fits the padding');
+  renderer.frameLayer('last');
+  const end = renderer.captureViewport();
+  const right = end.x + bounds.width * end.k;
+  const bottom = end.y + bounds.height * end.k;
+  assert.ok(right >= 884 && right <= 900, 'the trailing horizontal margin fits the padding');
+  assert.ok(bottom >= 404 && bottom <= 420, 'the trailing vertical margin fits the padding');
+
+  bounds = {...bounds, height: 250};
+  renderer.render({...drawing, nodes: [first, {...last, y: 40}]});
+  renderer.fit({initial: true});
+  h.flush();
+  const short = renderer.captureViewport();
+  assert.ok(Math.abs(short.y + bounds.height * short.k / 2 - 210) < 1e-7, 'a short scene stays vertically centered');
+  renderer.destroy();
+});
+
 test('explicit working Fit covers a large server scene below the ordinary zoom floor', () => {
   const h = engineHarness(), renderer = h.api.create(h.svg, {}), width = 262104;
   renderer.render({ width, height: 420, nodes: [scene.nodes[0], { ...scene.nodes[2], x: width - 230 }], edges: [] });

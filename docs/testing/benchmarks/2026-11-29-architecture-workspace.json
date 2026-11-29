@@ -1,0 +1,1379 @@
+{
+  "measuredAt": "2026-11-29T23:20:27.807Z",
+  "scope": "Shared renderer and native DOM interactions with retained fixtures",
+  "browser": {
+    "chromium": "149.0.7827.55",
+    "playwright": "1.61.1",
+    "executable": "chrome-headless-shell",
+    "reducedMotion": "reduce"
+  },
+  "runtime": {
+    "node": "v24.22.3",
+    "platform": "linux x64",
+    "cpu": "AMD EPYC 9V74 80-Core Processor"
+  },
+  "workingTreeBefore": {
+    "revision": "6b2dd1e83eb8a78a392b9de81e1a53c0816cc165",
+    "changedFiles": 0,
+    "changedFilesSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "workingTreeAfter": {
+    "revision": "6b2dd1e83eb8a78a392b9de81e1a53c0816cc165",
+    "changedFiles": 0,
+    "changedFilesSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "assetSha256": {
+    "static/css/taxonomy.css": "e1a494763dad79e999dc493d7903a8f6029152f7eb5d9f15a2d695ba6c8942c2",
+    "static/css/shared/architecture-diagram.css": "b008ea44dd4bde469c7c1e2dc62ceb650988f3667f6dcc68f93d87e9612d6368",
+    "static/css/taxonomy-impact-map.css": "52ac416a18163243baa61b46eccb264724cfcf55e7a137efa43ff227033e6b62",
+    "static/js/core/taxonomy-preview-model.js": "41e1d8cada7082910ccbe84b40d3fb4f4dd2108ab9b6211f7f4e509ecec618d4",
+    "static/js/shared/architecture-diagram.js": "187335c44f1a846fc9a81937096411ed95bd0596e1e9637521503ad182efaf2d",
+    "static/js/shared/taxonomy-impact-map.js": "45a2cc3ce564f3189b0a5e0eef503cba03d42a09a36b66efd137b04985e37d5f",
+    "D3": "912111098ea99503a6f4967361d2bbdc9dbf58cf9c678c8e27e5b02d1a07f0c1",
+    "Bootstrap": "d85327d99c7a3ee1f9b5d0500d1370acea3ad2db39c163c2f51f232baedbdede"
+  },
+  "provenance": {
+    "run": {
+      "runId": "f6fe7f5f-f366-4142-9529-f87b12c68c1f",
+      "scenario": "flood-information-v1",
+      "fixtureSha256": "5fd17eddbdeb5232e45c294bc726f43c1aef3d3d0572dd16078a912cf64b8609",
+      "sourceRevision": "2fb5a7ae342af5c1ade5b97b65de4bed658f38f5",
+      "ciRun": "39296468148",
+      "projectId": 1,
+      "requirementId": 1,
+      "snapshotId": "0a4c6367-ff1d-487b-8286-d51b0834964c",
+      "llmCalls": 5994,
+      "mockBoundary": "remote LLM HTTP response only"
+    },
+    "retainedSceneElements": 50,
+    "retainedSceneRelationships": 36,
+    "retainedScoreDetails": 298,
+    "fixtureOnlyUnassessed": [
+      "BP-1016",
+      "CO-1001"
+    ],
+    "sha256": {
+      "taxonomy-tooling/src/test/resources/scenario-documents/complete-flood-v1/architecture.json.gz": "1d055f7fdbec0bac5179916fdc964e35f8dda804ccc188cd6e68c890a524ed3a",
+      "taxonomy-tooling/src/test/resources/scenario-documents/complete-flood-v1/decision.json.gz": "8220b8f843a0c3212b8e0d38fc498db484674fa495334b8b396945ce83ddf03b",
+      "taxonomy-tooling/src/test/resources/scenario-documents/complete-flood-v1/run.json.gz": "e5b9b7592e47a282481d7ed5b6e3d9a9009e5e47b4ba214c871dc2307f514fef",
+      ".github/fixtures/flood-workspace-catalogue.json": "cc5e14d8ff7e259f4a2dffd116f13f3341b7dd05fd014d170b496622b7dca334",
+      "taxonomy-knowledge/src/main/resources/data/C3_Taxonomy_Catalogue_25AUG2025.xlsx": "6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130"
+    }
+  },
+  "cases": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "sourceInputs": 20,
+      "freshContext": {
+        "iteration": 0,
+        "timings": {
+          "renderMs": 137.8999999910593,
+          "searchMs": 33.099999994039536,
+          "selectMs": 43.70000000298023,
+          "inspectMs": 45.30000001192093,
+          "focusMs": 80.29999999701977,
+          "layerMs": 41.099999994039536,
+          "fullFitMs": 79.90000000596046
+        },
+        "counts": {
+          "suppliedElements": 20,
+          "assessedElements": 20,
+          "suppliedRelationships": 7,
+          "admittedElements": 20,
+          "admittedRelationships": 7,
+          "svgElements": 20,
+          "svgRelationships": 7
+        },
+        "layout": {
+          "visibleTitleLines": 17,
+          "maxVisibleTitlePx": 12.000000953674316,
+          "allCardsInsideCanvas": false,
+          "width": 982,
+          "height": 414
+        },
+        "fitTitlePx": 4.932790219783783,
+        "layerTitlePx": 12.000000953674316
+      },
+      "warmSamples": [
+        {
+          "iteration": 1,
+          "timings": {
+            "renderMs": 46.20000000298023,
+            "searchMs": 43.400000005960464,
+            "selectMs": 44.400000005960464,
+            "inspectMs": 45.8999999910593,
+            "focusMs": 80.40000000596046,
+            "layerMs": 42.900000005960464,
+            "fullFitMs": 80.20000000298023
+          },
+          "counts": {
+            "suppliedElements": 20,
+            "assessedElements": 20,
+            "suppliedRelationships": 7,
+            "admittedElements": 20,
+            "admittedRelationships": 7,
+            "svgElements": 20,
+            "svgRelationships": 7
+          },
+          "layout": {
+            "visibleTitleLines": 17,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 982,
+            "height": 414
+          },
+          "fitTitlePx": 4.932790219783783,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 2,
+          "timings": {
+            "renderMs": 45.70000000298023,
+            "searchMs": 42.599999994039536,
+            "selectMs": 44.6000000089407,
+            "inspectMs": 46.5,
+            "focusMs": 80.20000000298023,
+            "layerMs": 43,
+            "fullFitMs": 80.09999999403954
+          },
+          "counts": {
+            "suppliedElements": 20,
+            "assessedElements": 20,
+            "suppliedRelationships": 7,
+            "admittedElements": 20,
+            "admittedRelationships": 7,
+            "svgElements": 20,
+            "svgRelationships": 7
+          },
+          "layout": {
+            "visibleTitleLines": 17,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 982,
+            "height": 414
+          },
+          "fitTitlePx": 4.932790219783783,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 3,
+          "timings": {
+            "renderMs": 52.79999999701977,
+            "searchMs": 42.5,
+            "selectMs": 43.599999994039536,
+            "inspectMs": 46.6000000089407,
+            "focusMs": 80.90000000596046,
+            "layerMs": 44.599999994039536,
+            "fullFitMs": 79.5
+          },
+          "counts": {
+            "suppliedElements": 20,
+            "assessedElements": 20,
+            "suppliedRelationships": 7,
+            "admittedElements": 20,
+            "admittedRelationships": 7,
+            "svgElements": 20,
+            "svgRelationships": 7
+          },
+          "layout": {
+            "visibleTitleLines": 17,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 982,
+            "height": 414
+          },
+          "fitTitlePx": 4.932790219783783,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 4,
+          "timings": {
+            "renderMs": 58.8999999910593,
+            "searchMs": 44.400000005960464,
+            "selectMs": 45.80000001192093,
+            "inspectMs": 47.400000005960464,
+            "focusMs": 80.79999999701977,
+            "layerMs": 43.69999998807907,
+            "fullFitMs": 80
+          },
+          "counts": {
+            "suppliedElements": 20,
+            "assessedElements": 20,
+            "suppliedRelationships": 7,
+            "admittedElements": 20,
+            "admittedRelationships": 7,
+            "svgElements": 20,
+            "svgRelationships": 7
+          },
+          "layout": {
+            "visibleTitleLines": 17,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 982,
+            "height": 414
+          },
+          "fitTitlePx": 4.932790219783783,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 5,
+          "timings": {
+            "renderMs": 58.599999994039536,
+            "searchMs": 37.900000005960464,
+            "selectMs": 45.5,
+            "inspectMs": 47.099999994039536,
+            "focusMs": 80.59999999403954,
+            "layerMs": 43.69999998807907,
+            "fullFitMs": 79
+          },
+          "counts": {
+            "suppliedElements": 20,
+            "assessedElements": 20,
+            "suppliedRelationships": 7,
+            "admittedElements": 20,
+            "admittedRelationships": 7,
+            "svgElements": 20,
+            "svgRelationships": 7
+          },
+          "layout": {
+            "visibleTitleLines": 17,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 982,
+            "height": 414
+          },
+          "fitTitlePx": 4.932790219783783,
+          "layerTitlePx": 12.000000953674316
+        }
+      ],
+      "warmSummaryMs": {
+        "renderMs": {
+          "median": 52.79999999701977,
+          "max": 58.8999999910593
+        },
+        "searchMs": {
+          "median": 42.599999994039536,
+          "max": 44.400000005960464
+        },
+        "selectMs": {
+          "median": 44.6000000089407,
+          "max": 45.80000001192093
+        },
+        "inspectMs": {
+          "median": 46.6000000089407,
+          "max": 47.400000005960464
+        },
+        "focusMs": {
+          "median": 80.59999999403954,
+          "max": 80.90000000596046
+        },
+        "layerMs": {
+          "median": 43.69999998807907,
+          "max": 44.599999994039536
+        },
+        "fullFitMs": {
+          "median": 80,
+          "max": 80.20000000298023
+        }
+      }
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "sourceInputs": 80,
+      "freshContext": {
+        "iteration": 0,
+        "timings": {
+          "renderMs": 82.79999999701977,
+          "searchMs": 44.30000001192093,
+          "selectMs": 44.400000005960464,
+          "inspectMs": 46.29999999701977,
+          "focusMs": 80.5,
+          "layerMs": 41.099999994039536,
+          "fullFitMs": 80.20000000298023
+        },
+        "counts": {
+          "suppliedElements": 80,
+          "assessedElements": 80,
+          "suppliedRelationships": 36,
+          "admittedElements": 80,
+          "admittedRelationships": 36,
+          "svgElements": 80,
+          "svgRelationships": 36
+        },
+        "layout": {
+          "visibleTitleLines": 26,
+          "maxVisibleTitlePx": 12.000000953674316,
+          "allCardsInsideCanvas": false,
+          "width": 982,
+          "height": 414
+        },
+        "fitTitlePx": 1.2542725950479507,
+        "layerTitlePx": 12.000000953674316
+      },
+      "warmSamples": [
+        {
+          "iteration": 1,
+          "timings": {
+            "renderMs": 44.5,
+            "searchMs": 42.1000000089407,
+            "selectMs": 43.80000001192093,
+            "inspectMs": 47.1000000089407,
+            "focusMs": 80.40000000596046,
+            "layerMs": 41,
+            "fullFitMs": 79.09999999403954
+          },
+          "counts": {
+            "suppliedElements": 80,
+            "assessedElements": 80,
+            "suppliedRelationships": 36,
+            "admittedElements": 80,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 26,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 982,
+            "height": 414
+          },
+          "fitTitlePx": 1.2542725950479507,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 2,
+          "timings": {
+            "renderMs": 63.70000000298023,
+            "searchMs": 42.400000005960464,
+            "selectMs": 43.5,
+            "inspectMs": 46.20000000298023,
+            "focusMs": 79.5,
+            "layerMs": 42.79999999701977,
+            "fullFitMs": 79
+          },
+          "counts": {
+            "suppliedElements": 80,
+            "assessedElements": 80,
+            "suppliedRelationships": 36,
+            "admittedElements": 80,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 26,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 982,
+            "height": 414
+          },
+          "fitTitlePx": 1.2542725950479507,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 3,
+          "timings": {
+            "renderMs": 50,
+            "searchMs": 42.400000005960464,
+            "selectMs": 36.79999999701977,
+            "inspectMs": 46.5,
+            "focusMs": 80.59999999403954,
+            "layerMs": 43.1000000089407,
+            "fullFitMs": 80.3999999910593
+          },
+          "counts": {
+            "suppliedElements": 80,
+            "assessedElements": 80,
+            "suppliedRelationships": 36,
+            "admittedElements": 80,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 26,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 982,
+            "height": 414
+          },
+          "fitTitlePx": 1.2542725950479507,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 4,
+          "timings": {
+            "renderMs": 52.1000000089407,
+            "searchMs": 42.30000001192093,
+            "selectMs": 45.20000000298023,
+            "inspectMs": 46,
+            "focusMs": 80.70000000298023,
+            "layerMs": 41.29999999701977,
+            "fullFitMs": 78.69999998807907
+          },
+          "counts": {
+            "suppliedElements": 80,
+            "assessedElements": 80,
+            "suppliedRelationships": 36,
+            "admittedElements": 80,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 26,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 982,
+            "height": 414
+          },
+          "fitTitlePx": 1.2542725950479507,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 5,
+          "timings": {
+            "renderMs": 54.6000000089407,
+            "searchMs": 41.20000000298023,
+            "selectMs": 44.20000000298023,
+            "inspectMs": 46.400000005960464,
+            "focusMs": 80.19999998807907,
+            "layerMs": 46.20000000298023,
+            "fullFitMs": 80.1000000089407
+          },
+          "counts": {
+            "suppliedElements": 80,
+            "assessedElements": 80,
+            "suppliedRelationships": 36,
+            "admittedElements": 80,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 26,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 982,
+            "height": 414
+          },
+          "fitTitlePx": 1.2542725950479507,
+          "layerTitlePx": 12.000000953674316
+        }
+      ],
+      "warmSummaryMs": {
+        "renderMs": {
+          "median": 52.1000000089407,
+          "max": 63.70000000298023
+        },
+        "searchMs": {
+          "median": 42.30000001192093,
+          "max": 42.400000005960464
+        },
+        "selectMs": {
+          "median": 43.80000001192093,
+          "max": 45.20000000298023
+        },
+        "inspectMs": {
+          "median": 46.400000005960464,
+          "max": 47.1000000089407
+        },
+        "focusMs": {
+          "median": 80.40000000596046,
+          "max": 80.70000000298023
+        },
+        "layerMs": {
+          "median": 42.79999999701977,
+          "max": 46.20000000298023
+        },
+        "fullFitMs": {
+          "median": 79.09999999403954,
+          "max": 80.3999999910593
+        }
+      }
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "sourceInputs": 300,
+      "freshContext": {
+        "iteration": 0,
+        "timings": {
+          "renderMs": 85.6000000089407,
+          "searchMs": 44,
+          "selectMs": 39.79999999701977,
+          "inspectMs": 46.099999994039536,
+          "focusMs": 80,
+          "layerMs": 41.400000005960464,
+          "fullFitMs": 80.90000000596046
+        },
+        "counts": {
+          "suppliedElements": 300,
+          "assessedElements": 298,
+          "suppliedRelationships": 36,
+          "admittedElements": 300,
+          "admittedRelationships": 36,
+          "svgElements": 80,
+          "svgRelationships": 36
+        },
+        "layout": {
+          "visibleTitleLines": 19,
+          "maxVisibleTitlePx": 12.000000953674316,
+          "allCardsInsideCanvas": false,
+          "width": 982,
+          "height": 414
+        },
+        "fitTitlePx": 1.2542725950479507,
+        "layerTitlePx": 12.000000953674316
+      },
+      "warmSamples": [
+        {
+          "iteration": 1,
+          "timings": {
+            "renderMs": 53.5,
+            "searchMs": 43.3999999910593,
+            "selectMs": 44.400000005960464,
+            "inspectMs": 39.5,
+            "focusMs": 80.3999999910593,
+            "layerMs": 43.900000005960464,
+            "fullFitMs": 73.5
+          },
+          "counts": {
+            "suppliedElements": 300,
+            "assessedElements": 298,
+            "suppliedRelationships": 36,
+            "admittedElements": 300,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 19,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 982,
+            "height": 414
+          },
+          "fitTitlePx": 1.2542725950479507,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 2,
+          "timings": {
+            "renderMs": 55,
+            "searchMs": 43.70000000298023,
+            "selectMs": 44,
+            "inspectMs": 47,
+            "focusMs": 80.29999999701977,
+            "layerMs": 43.1000000089407,
+            "fullFitMs": 80.1000000089407
+          },
+          "counts": {
+            "suppliedElements": 300,
+            "assessedElements": 298,
+            "suppliedRelationships": 36,
+            "admittedElements": 300,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 19,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 982,
+            "height": 414
+          },
+          "fitTitlePx": 1.2542725950479507,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 3,
+          "timings": {
+            "renderMs": 51.099999994039536,
+            "searchMs": 42.29999999701977,
+            "selectMs": 44.5,
+            "inspectMs": 47,
+            "focusMs": 80.5,
+            "layerMs": 44,
+            "fullFitMs": 76.70000000298023
+          },
+          "counts": {
+            "suppliedElements": 300,
+            "assessedElements": 298,
+            "suppliedRelationships": 36,
+            "admittedElements": 300,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 19,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 982,
+            "height": 414
+          },
+          "fitTitlePx": 1.2542725950479507,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 4,
+          "timings": {
+            "renderMs": 55.6000000089407,
+            "searchMs": 43.3999999910593,
+            "selectMs": 44.5,
+            "inspectMs": 47,
+            "focusMs": 79.90000000596046,
+            "layerMs": 43.3999999910593,
+            "fullFitMs": 80.29999999701977
+          },
+          "counts": {
+            "suppliedElements": 300,
+            "assessedElements": 298,
+            "suppliedRelationships": 36,
+            "admittedElements": 300,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 19,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 982,
+            "height": 414
+          },
+          "fitTitlePx": 1.2542725950479507,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 5,
+          "timings": {
+            "renderMs": 53.20000000298023,
+            "searchMs": 42.6000000089407,
+            "selectMs": 45,
+            "inspectMs": 47.400000005960464,
+            "focusMs": 80.29999999701977,
+            "layerMs": 43.599999994039536,
+            "fullFitMs": 80.5
+          },
+          "counts": {
+            "suppliedElements": 300,
+            "assessedElements": 298,
+            "suppliedRelationships": 36,
+            "admittedElements": 300,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 19,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 982,
+            "height": 414
+          },
+          "fitTitlePx": 1.2542725950479507,
+          "layerTitlePx": 12.000000953674316
+        }
+      ],
+      "warmSummaryMs": {
+        "renderMs": {
+          "median": 53.5,
+          "max": 55.6000000089407
+        },
+        "searchMs": {
+          "median": 43.3999999910593,
+          "max": 43.70000000298023
+        },
+        "selectMs": {
+          "median": 44.5,
+          "max": 45
+        },
+        "inspectMs": {
+          "median": 47,
+          "max": 47.400000005960464
+        },
+        "focusMs": {
+          "median": 80.29999999701977,
+          "max": 80.5
+        },
+        "layerMs": {
+          "median": 43.599999994039536,
+          "max": 44
+        },
+        "fullFitMs": {
+          "median": 80.1000000089407,
+          "max": 80.5
+        }
+      }
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sourceInputs": 20,
+      "freshContext": {
+        "iteration": 0,
+        "timings": {
+          "renderMs": 61.5,
+          "searchMs": 45.6000000089407,
+          "selectMs": 45,
+          "inspectMs": 47.900000005960464,
+          "focusMs": 80.5,
+          "layerMs": 42.69999998807907,
+          "fullFitMs": 80.29999999701977
+        },
+        "counts": {
+          "suppliedElements": 20,
+          "assessedElements": 20,
+          "suppliedRelationships": 7,
+          "admittedElements": 20,
+          "admittedRelationships": 7,
+          "svgElements": 20,
+          "svgRelationships": 7
+        },
+        "layout": {
+          "visibleTitleLines": 6,
+          "maxVisibleTitlePx": 12.000000953674316,
+          "allCardsInsideCanvas": false,
+          "width": 372,
+          "height": 388.234375
+        },
+        "fitTitlePx": 3.8550719618797302,
+        "layerTitlePx": 12.000000953674316
+      },
+      "warmSamples": [
+        {
+          "iteration": 1,
+          "timings": {
+            "renderMs": 58.70000000298023,
+            "searchMs": 44.8999999910593,
+            "selectMs": 45.79999999701977,
+            "inspectMs": 45.70000000298023,
+            "focusMs": 78.8999999910593,
+            "layerMs": 41.79999999701977,
+            "fullFitMs": 79.8999999910593
+          },
+          "counts": {
+            "suppliedElements": 20,
+            "assessedElements": 20,
+            "suppliedRelationships": 7,
+            "admittedElements": 20,
+            "admittedRelationships": 7,
+            "svgElements": 20,
+            "svgRelationships": 7
+          },
+          "layout": {
+            "visibleTitleLines": 6,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 372,
+            "height": 388.234375
+          },
+          "fitTitlePx": 3.8550719618797302,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 2,
+          "timings": {
+            "renderMs": 59.900000005960464,
+            "searchMs": 44.29999999701977,
+            "selectMs": 45.6000000089407,
+            "inspectMs": 46.3999999910593,
+            "focusMs": 81,
+            "layerMs": 43.70000000298023,
+            "fullFitMs": 79.8999999910593
+          },
+          "counts": {
+            "suppliedElements": 20,
+            "assessedElements": 20,
+            "suppliedRelationships": 7,
+            "admittedElements": 20,
+            "admittedRelationships": 7,
+            "svgElements": 20,
+            "svgRelationships": 7
+          },
+          "layout": {
+            "visibleTitleLines": 6,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 372,
+            "height": 388.234375
+          },
+          "fitTitlePx": 3.8550719618797302,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 3,
+          "timings": {
+            "renderMs": 60.400000005960464,
+            "searchMs": 44.5,
+            "selectMs": 45.6000000089407,
+            "inspectMs": 46.69999998807907,
+            "focusMs": 80.3999999910593,
+            "layerMs": 43.599999994039536,
+            "fullFitMs": 79.70000000298023
+          },
+          "counts": {
+            "suppliedElements": 20,
+            "assessedElements": 20,
+            "suppliedRelationships": 7,
+            "admittedElements": 20,
+            "admittedRelationships": 7,
+            "svgElements": 20,
+            "svgRelationships": 7
+          },
+          "layout": {
+            "visibleTitleLines": 6,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 372,
+            "height": 388.234375
+          },
+          "fitTitlePx": 3.8550719618797302,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 4,
+          "timings": {
+            "renderMs": 60.1000000089407,
+            "searchMs": 44.70000000298023,
+            "selectMs": 45.20000000298023,
+            "inspectMs": 46.5,
+            "focusMs": 81.09999999403954,
+            "layerMs": 44.5,
+            "fullFitMs": 79.70000000298023
+          },
+          "counts": {
+            "suppliedElements": 20,
+            "assessedElements": 20,
+            "suppliedRelationships": 7,
+            "admittedElements": 20,
+            "admittedRelationships": 7,
+            "svgElements": 20,
+            "svgRelationships": 7
+          },
+          "layout": {
+            "visibleTitleLines": 6,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 372,
+            "height": 388.234375
+          },
+          "fitTitlePx": 3.8550719618797302,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 5,
+          "timings": {
+            "renderMs": 60.1000000089407,
+            "searchMs": 44.5,
+            "selectMs": 45.29999999701977,
+            "inspectMs": 46.20000000298023,
+            "focusMs": 80.29999999701977,
+            "layerMs": 44.79999999701977,
+            "fullFitMs": 80.69999998807907
+          },
+          "counts": {
+            "suppliedElements": 20,
+            "assessedElements": 20,
+            "suppliedRelationships": 7,
+            "admittedElements": 20,
+            "admittedRelationships": 7,
+            "svgElements": 20,
+            "svgRelationships": 7
+          },
+          "layout": {
+            "visibleTitleLines": 6,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 372,
+            "height": 388.234375
+          },
+          "fitTitlePx": 3.8550719618797302,
+          "layerTitlePx": 12.000000953674316
+        }
+      ],
+      "warmSummaryMs": {
+        "renderMs": {
+          "median": 60.1000000089407,
+          "max": 60.400000005960464
+        },
+        "searchMs": {
+          "median": 44.5,
+          "max": 44.8999999910593
+        },
+        "selectMs": {
+          "median": 45.6000000089407,
+          "max": 45.79999999701977
+        },
+        "inspectMs": {
+          "median": 46.3999999910593,
+          "max": 46.69999998807907
+        },
+        "focusMs": {
+          "median": 80.3999999910593,
+          "max": 81.09999999403954
+        },
+        "layerMs": {
+          "median": 43.70000000298023,
+          "max": 44.79999999701977
+        },
+        "fullFitMs": {
+          "median": 79.8999999910593,
+          "max": 80.69999998807907
+        }
+      }
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sourceInputs": 80,
+      "freshContext": {
+        "iteration": 0,
+        "timings": {
+          "renderMs": 91.6000000089407,
+          "searchMs": 45.3999999910593,
+          "selectMs": 45.1000000089407,
+          "inspectMs": 46.900000005960464,
+          "focusMs": 80.70000000298023,
+          "layerMs": 41,
+          "fullFitMs": 80.5
+        },
+        "counts": {
+          "suppliedElements": 80,
+          "assessedElements": 80,
+          "suppliedRelationships": 36,
+          "admittedElements": 80,
+          "admittedRelationships": 36,
+          "svgElements": 80,
+          "svgRelationships": 36
+        },
+        "layout": {
+          "visibleTitleLines": 7,
+          "maxVisibleTitlePx": 12.000000953674316,
+          "allCardsInsideCanvas": false,
+          "width": 372,
+          "height": 388.234375
+        },
+        "fitTitlePx": 1.1600208133459091,
+        "layerTitlePx": 12.000000953674316
+      },
+      "warmSamples": [
+        {
+          "iteration": 1,
+          "timings": {
+            "renderMs": 49.5,
+            "searchMs": 43.6000000089407,
+            "selectMs": 45.19999998807907,
+            "inspectMs": 46.70000000298023,
+            "focusMs": 80.59999999403954,
+            "layerMs": 43.19999998807907,
+            "fullFitMs": 80.40000000596046
+          },
+          "counts": {
+            "suppliedElements": 80,
+            "assessedElements": 80,
+            "suppliedRelationships": 36,
+            "admittedElements": 80,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 7,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 372,
+            "height": 388.234375
+          },
+          "fitTitlePx": 1.1600208133459091,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 2,
+          "timings": {
+            "renderMs": 52.400000005960464,
+            "searchMs": 43.5,
+            "selectMs": 45.29999999701977,
+            "inspectMs": 47.19999998807907,
+            "focusMs": 91.80000001192093,
+            "layerMs": 44.29999999701977,
+            "fullFitMs": 80.40000000596046
+          },
+          "counts": {
+            "suppliedElements": 80,
+            "assessedElements": 80,
+            "suppliedRelationships": 36,
+            "admittedElements": 80,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 7,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 372,
+            "height": 388.234375
+          },
+          "fitTitlePx": 1.1600208133459091,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 3,
+          "timings": {
+            "renderMs": 46.1000000089407,
+            "searchMs": 43.400000005960464,
+            "selectMs": 40.599999994039536,
+            "inspectMs": 46.400000005960464,
+            "focusMs": 81.1000000089407,
+            "layerMs": 42.79999999701977,
+            "fullFitMs": 80.79999999701977
+          },
+          "counts": {
+            "suppliedElements": 80,
+            "assessedElements": 80,
+            "suppliedRelationships": 36,
+            "admittedElements": 80,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 7,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 372,
+            "height": 388.234375
+          },
+          "fitTitlePx": 1.1600208133459091,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 4,
+          "timings": {
+            "renderMs": 44.8999999910593,
+            "searchMs": 41.8999999910593,
+            "selectMs": 45.20000000298023,
+            "inspectMs": 46.79999999701977,
+            "focusMs": 80.90000000596046,
+            "layerMs": 44,
+            "fullFitMs": 80.90000000596046
+          },
+          "counts": {
+            "suppliedElements": 80,
+            "assessedElements": 80,
+            "suppliedRelationships": 36,
+            "admittedElements": 80,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 7,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 372,
+            "height": 388.234375
+          },
+          "fitTitlePx": 1.1600208133459091,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 5,
+          "timings": {
+            "renderMs": 51.79999999701977,
+            "searchMs": 46.70000000298023,
+            "selectMs": 36.70000000298023,
+            "inspectMs": 46.70000000298023,
+            "focusMs": 80.8999999910593,
+            "layerMs": 43.8999999910593,
+            "fullFitMs": 80.40000000596046
+          },
+          "counts": {
+            "suppliedElements": 80,
+            "assessedElements": 80,
+            "suppliedRelationships": 36,
+            "admittedElements": 80,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 7,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 372,
+            "height": 388.234375
+          },
+          "fitTitlePx": 1.1600208133459091,
+          "layerTitlePx": 12.000000953674316
+        }
+      ],
+      "warmSummaryMs": {
+        "renderMs": {
+          "median": 49.5,
+          "max": 52.400000005960464
+        },
+        "searchMs": {
+          "median": 43.5,
+          "max": 46.70000000298023
+        },
+        "selectMs": {
+          "median": 45.19999998807907,
+          "max": 45.29999999701977
+        },
+        "inspectMs": {
+          "median": 46.70000000298023,
+          "max": 47.19999998807907
+        },
+        "focusMs": {
+          "median": 80.90000000596046,
+          "max": 91.80000001192093
+        },
+        "layerMs": {
+          "median": 43.8999999910593,
+          "max": 44.29999999701977
+        },
+        "fullFitMs": {
+          "median": 80.40000000596046,
+          "max": 80.90000000596046
+        }
+      }
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sourceInputs": 300,
+      "freshContext": {
+        "iteration": 0,
+        "timings": {
+          "renderMs": 84.40000000596046,
+          "searchMs": 45.20000000298023,
+          "selectMs": 41.30000001192093,
+          "inspectMs": 46.3999999910593,
+          "focusMs": 80.90000000596046,
+          "layerMs": 42.30000001192093,
+          "fullFitMs": 79.5
+        },
+        "counts": {
+          "suppliedElements": 300,
+          "assessedElements": 298,
+          "suppliedRelationships": 36,
+          "admittedElements": 300,
+          "admittedRelationships": 36,
+          "svgElements": 80,
+          "svgRelationships": 36
+        },
+        "layout": {
+          "visibleTitleLines": 4,
+          "maxVisibleTitlePx": 12.000000953674316,
+          "allCardsInsideCanvas": false,
+          "width": 372,
+          "height": 388.234375
+        },
+        "fitTitlePx": 1.1600208133459091,
+        "layerTitlePx": 12.000000953674316
+      },
+      "warmSamples": [
+        {
+          "iteration": 1,
+          "timings": {
+            "renderMs": 63.6000000089407,
+            "searchMs": 44,
+            "selectMs": 45.5,
+            "inspectMs": 47,
+            "focusMs": 80.8999999910593,
+            "layerMs": 44.099999994039536,
+            "fullFitMs": 80.3999999910593
+          },
+          "counts": {
+            "suppliedElements": 300,
+            "assessedElements": 298,
+            "suppliedRelationships": 36,
+            "admittedElements": 300,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 4,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 372,
+            "height": 388.234375
+          },
+          "fitTitlePx": 1.1600208133459091,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 2,
+          "timings": {
+            "renderMs": 56.1000000089407,
+            "searchMs": 43.900000005960464,
+            "selectMs": 41.5,
+            "inspectMs": 47.20000000298023,
+            "focusMs": 80.20000000298023,
+            "layerMs": 43.5,
+            "fullFitMs": 80.09999999403954
+          },
+          "counts": {
+            "suppliedElements": 300,
+            "assessedElements": 298,
+            "suppliedRelationships": 36,
+            "admittedElements": 300,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 4,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 372,
+            "height": 388.234375
+          },
+          "fitTitlePx": 1.1600208133459091,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 3,
+          "timings": {
+            "renderMs": 40.80000001192093,
+            "searchMs": 42,
+            "selectMs": 45,
+            "inspectMs": 47.1000000089407,
+            "focusMs": 81.1000000089407,
+            "layerMs": 44.19999998807907,
+            "fullFitMs": 80.70000000298023
+          },
+          "counts": {
+            "suppliedElements": 300,
+            "assessedElements": 298,
+            "suppliedRelationships": 36,
+            "admittedElements": 300,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 4,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 372,
+            "height": 388.234375
+          },
+          "fitTitlePx": 1.1600208133459091,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 4,
+          "timings": {
+            "renderMs": 54.5,
+            "searchMs": 42.599999994039536,
+            "selectMs": 44.599999994039536,
+            "inspectMs": 47.20000000298023,
+            "focusMs": 81.29999999701977,
+            "layerMs": 44.20000000298023,
+            "fullFitMs": 80.6000000089407
+          },
+          "counts": {
+            "suppliedElements": 300,
+            "assessedElements": 298,
+            "suppliedRelationships": 36,
+            "admittedElements": 300,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 4,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 372,
+            "height": 388.234375
+          },
+          "fitTitlePx": 1.1600208133459091,
+          "layerTitlePx": 12.000000953674316
+        },
+        {
+          "iteration": 5,
+          "timings": {
+            "renderMs": 51.29999999701977,
+            "searchMs": 43.29999999701977,
+            "selectMs": 45.6000000089407,
+            "inspectMs": 47.5,
+            "focusMs": 80.70000000298023,
+            "layerMs": 44.20000000298023,
+            "fullFitMs": 80.5
+          },
+          "counts": {
+            "suppliedElements": 300,
+            "assessedElements": 298,
+            "suppliedRelationships": 36,
+            "admittedElements": 300,
+            "admittedRelationships": 36,
+            "svgElements": 80,
+            "svgRelationships": 36
+          },
+          "layout": {
+            "visibleTitleLines": 4,
+            "maxVisibleTitlePx": 12.000000953674316,
+            "allCardsInsideCanvas": false,
+            "width": 372,
+            "height": 388.234375
+          },
+          "fitTitlePx": 1.1600208133459091,
+          "layerTitlePx": 12.000000953674316
+        }
+      ],
+      "warmSummaryMs": {
+        "renderMs": {
+          "median": 54.5,
+          "max": 63.6000000089407
+        },
+        "searchMs": {
+          "median": 43.29999999701977,
+          "max": 44
+        },
+        "selectMs": {
+          "median": 45,
+          "max": 45.6000000089407
+        },
+        "inspectMs": {
+          "median": 47.20000000298023,
+          "max": 47.5
+        },
+        "focusMs": {
+          "median": 80.8999999910593,
+          "max": 81.29999999701977
+        },
+        "layerMs": {
+          "median": 44.19999998807907,
+          "max": 44.20000000298023
+        },
+        "fullFitMs": {
+          "median": 80.5,
+          "max": 80.70000000298023
+        }
+      }
+    }
+  ]
+}
