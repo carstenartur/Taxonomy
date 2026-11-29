@@ -18,6 +18,7 @@ import com.taxonomy.dto.TaxonomyDiscrepancy;
 import com.taxonomy.dto.TaxonomyNodeDto;
 import com.taxonomy.analysis.usecase.UnknownAnalysisProviderException;
 import com.taxonomy.analysis.assessment.ChildAssessmentContract;
+import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
 import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.service.CatalogueOverlayService;
 import org.slf4j.Logger;
@@ -1066,6 +1067,10 @@ public class LlmService {
 
     private LlmCallDetail callLlmPropagatingDetailed(String businessText, List<TaxonomyNode> nodes,
                                                       double parentScore, ScoreAssessmentKind kind) {
+        if (kind == ScoreAssessmentKind.ROOT_RELEVANCE && !providerConfig.isMockMode()
+                && !providerConfig.isScenarioReplay(getActiveProviderId()) && !getActiveProviderId().equals(LlmProvider.LOCAL_ONNX.id())) {
+            return assessLiveRoot(businessText, nodes);
+        }
         if (!com.taxonomy.analysis.recovery.AnalysisCheckpointSession.active())
             return AnalysisRunControl.call(getActiveProviderName(), siblingScope(nodes),
                     () -> performLlmPropagatingDetailed(businessText, nodes, parentScore, null, kind));
@@ -1075,6 +1080,87 @@ public class LlmService {
                 getActiveProviderName(), nodes.stream().map(TaxonomyNode::getCode).toList(), prompt,
                 () -> AnalysisRunControl.call(getActiveProviderName(), siblingScope(nodes),
                         () -> performLlmPropagatingDetailed(businessText, nodes, parentScore, prompt, kind))));
+    }
+
+    private record InitialRootAssessment(LlmCallDetail detail, RootPassageReview review) { }
+
+    private LlmCallDetail assessLiveRoot(String source, List<TaxonomyNode> nodes) {
+        var root = nodes.getFirst();
+        var provider = getActiveProviderId();
+        String catalogue = buildNodeListWithContext(nodes);
+        String prompt = promptTemplateService.renderRootPrompt(root.getCode(), source, catalogue);
+        boolean recordedRoot = isReplayActive() && recordReplayService.hasRecording(prompt);
+        var result = AnalysisCheckpointSession.evaluateRoot(provider.value(), List.of(root.getCode()), prompt, checkpoint -> {
+            var saved = checkpoint.initialResponse();
+            var initial = saved != null ? initialRoot(root.getCode(), source, saved, catalogue, recordedRoot)
+                    : AnalysisRunControl.call(provider.value(), root.getCode(), () -> {
+                        var detail = performLlmPropagatingDetailed(source, nodes, 100, prompt, ScoreAssessmentKind.ROOT_RELEVANCE);
+                        var reading = initialRoot(root.getCode(), source, detail, catalogue, recordedRoot);
+                        if (reading.review() != null) checkpoint.retainInitial(detail);
+                        return reading;
+                    }, reading -> reading.review() == null ? reading.detail() : pendingRootReview(reading.detail()));
+            if (initial.review() == null) return initial.detail();
+            return AnalysisRunControl.call(provider.value(), root.getCode(),
+                    () -> reviewRootPassages(initial, catalogue, root.getNameEn(), provider));
+        });
+        return AnalysisRunControl.assessment(result);
+    }
+
+    private InitialRootAssessment initialRoot(String code, String source, LlmCallDetail detail, String catalogue, boolean recordedRoot) {
+        var review = hasError(detail) ? null : RootPassageReview.forExclusion(code, source,
+                detail.getRootAssessments().get(code), detail.getNodeAssessments().get(code));
+        // Preserve historical single-call recordings. A recorded paired assessment replays both wire responses.
+        if (review != null && recordedRoot && !recordReplayService.hasRecording(review.prompt(catalogue, objectMapper)))
+            review = null;
+        return new InitialRootAssessment(detail, review);
+    }
+
+    /** A provisional exclusion may be audited, but cannot count as a scored root on interruption. */
+    private static LlmCallDetail pendingRootReview(LlmCallDetail primary) {
+        var detail = AnalysisCheckpointSession.copy(primary);
+        detail.setScores(Map.of());
+        detail.setReasons(Map.of());
+        detail.setRootAssessments(Map.of());
+        return detail;
+    }
+
+    private LlmCallDetail reviewRootPassages(InitialRootAssessment initial, String catalogue, String domainName, ProviderId provider) {
+        var review = initial.review();
+        var primary = initial.detail();
+        var result = pendingRootReview(primary);
+        var prompt = review.prompt(catalogue, objectMapper);
+        result.setPrompt(joinReviewEvidence(primary.getPrompt(), prompt));
+        var gateway = gatewayRegistry.getGatewayById(provider);
+        long start = System.currentTimeMillis();
+        try {
+            String key = getApiKey(provider);
+            String body = provider.equals(LlmProvider.CUSTOM_OPENAI.id()) && providerConfig.isCustomLlmStructuredOutputEnabled()
+                    ? gateway.sendHttpRequest(prompt, key, review.options(providerConfig.getCustomLlmMaxOutputTokens()))
+                    : gateway.sendHttpRequest(prompt, key);
+            String raw = body == null ? null : gateway.extractResponseText(body);
+            result.setRawResponse(joinReviewEvidence(primary.getRawResponse(), raw));
+            if (raw == null || raw.isBlank()) throw new IllegalArgumentException("Missing root passage review response");
+            review.apply(review.read(raw, catalogue, domainName, responseParser), primary, result, domainName);
+            recordSuccess();
+        } catch (LlmRateLimitException | AnalysisStoppedException stopped) {
+            throw stopped;
+        } catch (RuntimeException failure) {
+            AnalysisExecutionFailures.rethrow(failure);
+            if (failure instanceof LlmIncompleteResponseException incomplete)
+                result.setRawResponse(joinReviewEvidence(primary.getRawResponse(), incomplete.rawText()));
+            result.setError("ROOT_REVIEW_INCOMPLETE: " + failure.getMessage());
+            recordFailure(result.getError());
+        }
+        result.setDurationMs(primary.getDurationMs() + System.currentTimeMillis() - start);
+        return result;
+    }
+
+    private static String joinReviewEvidence(String first, String review) {
+        var combined = new StringBuilder();
+        LlmDetailAccumulator.append(combined, first == null ? "" : first);
+        LlmDetailAccumulator.append(combined, "\n\n--- Root passage review ---\n");
+        LlmDetailAccumulator.append(combined, review == null ? "" : review);
+        return combined.toString();
     }
 
     private LlmCallDetail performProductBatchDetailed(

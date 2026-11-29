@@ -201,6 +201,7 @@ public class PromptTemplateService {
         INDEPENDENT_CODES.forEach(templates::remove);
         templates.put(NODE_ASSESSMENT_POLICY, nodeAssessmentContract());
         templates.put(ROOT_RELEVANCE_POLICY, rootRelevanceContract());
+        templates.put(RootPassageReview.POLICY, RootPassageReview.INSTRUCTIONS);
         if (includeRelationOverrides) {
             templates.put("relation-prompt-policy", RelationSearchProtocol.promptPolicyFingerprint());
         }
