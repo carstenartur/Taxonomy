@@ -12,7 +12,7 @@ import tempfile
 import textwrap
 import zipfile
 from pathlib import Path
-from urllib import request, error, parse
+from urllib import request, parse
 from xml.etree import ElementTree as ET
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat
@@ -94,6 +94,45 @@ def pdf(path, directory, record):
         if not start:
             cards.append(item)
 
+def native_archi(path, directory, record):
+    # Match the project's pinned Archi release; render imported Exchange diagrams with Archi's own exporter.
+    package = next(p for p in json.loads(Path(".mvn/product-artifacts.json").read_text())["artifacts"]
+                   if p["id"]=="archi-linux-x64")
+    install = runtime/"archi"
+    archive = runtime/"archi.tgz"
+    if not install.exists():
+        run(["curl","--fail","--silent","--show-error","--location","--max-time","110",
+             "--max-filesize",str(package["maxBytes"]),"-o",archive,package["source"]],timeout=120)
+        if hashlib.sha256(archive.read_bytes()).hexdigest() != package["sha256"]:
+            raise ValueError("Pinned Archi checksum mismatch")
+        install.mkdir()
+        run(["tar","-xzf",archive,"-C",install])
+    archi=next(p for p in install.rglob("Archi") if p.is_file() and os.access(p,os.X_OK))
+    report_dir=runtime/(directory.name+"-archi")
+    returned=runtime/(directory.name+"-roundtrip.xml")
+    run(["xvfb-run","--auto-servernum",archi,"-nosplash","-consoleLog","-application","com.archimatetool.commandline.app",
+         "-data",str(runtime/"ArchiWorkspace"),"--abortOnException","--xmlexchange.import",path,
+         "--xmlexchange.export",returned,"--html.createReport",report_dir,"-vmargs","-Xmx384m","-XX:ActiveProcessorCount=2"],timeout=140)
+    if not returned.exists(): raise ValueError("Archi did not export the imported model")
+    nodes=ET.parse(path).getroot()
+    view_ids={e.get("identifier") for e in nodes.iter() if e.tag.rsplit("}",1)[-1]=="view"}
+    images=[p for p in report_dir.rglob("*.png") if p.stem in view_ids]
+    if not images:
+        # HTML export may prepend or normalize exchange IDs; select documented report image directory only.
+        images=[p for p in report_dir.rglob("*.png") if p.parent.name=="images" and p.stat().st_size>2500
+                and any(re.fullmatch(r"id-[a-f0-9]{12,}", part) for part in p.relative_to(report_dir).parts[:-1])]
+    record["archiVersion"]=package["version"]
+    record["nativeViewImages"]=len(images)
+    record["rendering"]="Archi imported and re-exported the Exchange model; its generated HTML report supplied the view images."
+    outputs=[]
+    for i, image in enumerate(sorted(images),1):
+        target=directory/f"Archi-{i:03d}.png"
+        shutil.copyfile(image,target)
+        outputs.append(target)
+    for i in range(0,len(outputs),9):
+        sheet_path=sheet(outputs[i:i+9],directory.name+f"-Archi-{i//9+1:02d}.jpg",path.name+" · Archi "+package["version"])
+        if not i: cards.append(sheet_path)
+
 def inspect(path, folder):
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     key = f"{folder.name}/{path.relative_to(folder)}"
@@ -155,6 +194,8 @@ def inspect(path, folder):
         record["rendering"] = "Original ArchiMate Exchange file, model and diagram references inspected."
         ids = {node.get("identifier") for node in element("element")}
         record["missingEndpoints"] = [r.get("identifier") for r in element("relationship") if r.get("source") not in ids or r.get("target") not in ids]
+        if record["views"]:
+            native_archi(path, directory, record)
     elif suffix in (".html",".htm"):
         text = re.sub("<[^>]+>"," ",path.read_text())
         record["sourceTerms"] = terms(text)
