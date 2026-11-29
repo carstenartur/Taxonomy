@@ -45,6 +45,33 @@ class DecisionTreeLandscapeContentsTest {
     }
 
     @Test
+    void severalShortRootsFlowInPortraitWithAllThreeFiguresAndBookmarks() throws Exception {
+        var rows = new ArrayList<DecisionTreeOverview.DecisionTreeRow>();
+        for (String root : List.of("BP", "IP", "UA")) {
+            rows.add(row(0, root));
+            for (int child = 1; child <= (root.equals("IP") ? 3 : 2); child++) rows.add(row(1, root + "-" + child));
+        }
+        try (var doc = new XWPFDocument()) {
+            new DecisionTreeLandscapeSection().write(doc, report(rows), true);
+            String xml = doc.getDocument().xmlText();
+            assertFalse(xml.contains("landscape"));
+            assertFalse(xml.contains("sectPr"));
+            assertEquals(3, doc.getAllPictures().size());
+            for (var row : rows) assertTrue(xml.contains(row.code()), row.code());
+            for (String root : List.of("BP", "IP", "UA"))
+                assertTrue(xml.contains(com.taxonomy.reporting.render.decision.DecisionNodeEvidence.rootBookmark(root)));
+        }
+        rows.add(row(0, "CP"));
+        for (int child = 0; child < 40; child++) rows.add(row(1, "CP-" + child));
+        try (var doc = new XWPFDocument()) {
+            new DecisionTreeLandscapeSection().write(doc, report(rows), true);
+            String xml = doc.getDocument().xmlText();
+            assertTrue(xml.contains("landscape"));
+            assertTrue(xml.contains("CP-39 (parent: CP)"));
+        }
+    }
+
+    @Test
     void longWrappedLabelAndExplicitLandscapeKeepTheirPageSize() throws Exception {
         var rows = List.of(row(0, "IP"), new DecisionTreeOverview.DecisionTreeRow(1, "IP-1000",
                 "Complete label ".repeat(90) + "END", null, DecisionRationaleReport.Disposition.NOT_EVALUATED, null, null));

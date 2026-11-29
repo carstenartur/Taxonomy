@@ -14,7 +14,6 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 /** Complete ordered trees at a fixed reading size. Large trees paginate; no evidence is elided. */
 public final class DecisionTreeFigureRenderer {
@@ -30,11 +29,7 @@ public final class DecisionTreeFigureRenderer {
 
     public List<Panel> render(DecisionTreeOverview tree, String language, TreeLayout layout) {
         var result = new ArrayList<Panel>();
-        var roots = new ArrayList<List<DecisionTreeRow>>();
-        for (var row : tree.rows()) {
-            if (row.depth() == 0 || roots.isEmpty()) roots.add(new ArrayList<>());
-            roots.getLast().add(row);
-        }
+        var roots = rootGroups(tree);
         for (var rows : roots) {
             if (rows.size() > 2000) throw new WordReportLayoutException(
                     "Tree " + rows.getFirst().code() + " exceeds the per-taxonomy figure budget of 2000 nodes. Choose the table layout.");
@@ -67,20 +62,33 @@ public final class DecisionTreeFigureRenderer {
         return List.copyOf(result);
     }
 
-    /** Reflow a short, single-root overview at the current body width without shrinking its labels. */
-    Optional<Panel> inlineOverview(DecisionTreeOverview tree, String language, int width, double availableHeight) {
-        var rows = tree.rows();
-        double budget = Math.min(128, availableHeight / 4);
-        // Each printed row occupies at least 30 points, plus a 28-point header.
-        if (rows.isEmpty() || 28 + 30L * rows.size() > budget || rows.getFirst().depth() != 0
-                || rows.stream().skip(1).anyMatch(row -> row.depth() == 0)
-                || rows.stream().anyMatch(row -> width - 20L * row.depth() < 180))
-            return Optional.empty();
-        var lines = layout(rows, language, width);
-        int height = totalHeight(lines);
-        return height <= budget
-                ? Optional.of(draw(rows.getFirst().code(), lines, width, height, false))
-                : Optional.empty();
+    private static List<List<DecisionTreeRow>> rootGroups(DecisionTreeOverview tree) {
+        var roots = new ArrayList<List<DecisionTreeRow>>();
+        for (var row : tree.rows()) {
+            if (row.depth() == 0 || roots.isEmpty()) roots.add(new ArrayList<>());
+            roots.getLast().add(row);
+        }
+        return roots;
+    }
+
+    /** In Auto, short roots flow as individual full-width figures in the current section. */
+    List<Panel> inlineOverviews(DecisionTreeOverview tree, String language, int width, double printableHeight) {
+        var groups = rootGroups(tree);
+        // Keep single-root reports compact. Multiple roots may share a page, including their
+        // headings and reference links, when each figure takes no more than a third of the body.
+        double budget = groups.size() == 1 ? Math.min(128, printableHeight / 4) : Math.min(224, printableHeight / 3);
+        if (groups.stream().anyMatch(rows -> rows.getFirst().depth() != 0
+                || 28 + 30L * rows.size() > budget
+                || rows.stream().anyMatch(row -> width - 20L * row.depth() < 180))) return List.of();
+
+        var result = new ArrayList<Panel>();
+        for (var rows : groups) {
+            var lines = layout(rows, language, width);
+            int height = totalHeight(lines);
+            if (height > budget) return List.of();
+            result.add(draw(rows.getFirst().code(), lines, width, height, false));
+        }
+        return List.copyOf(result);
     }
 
     /** Portrait chapter panels use the same measured, unabridged labels at ten printed points. */
