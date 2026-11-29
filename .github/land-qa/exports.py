@@ -248,10 +248,13 @@ def download_inputs():
             if not view.get("analysisStatus") and state.get("lastAnalysisStatus"): view["analysisStatus"]=state["lastAnalysisStatus"]
             for ext, id in (("pdf","pdf"),("svg","svg"),("vsdx","visio"),("archimate.xml","archimate"),("sparx.zip","sparx")):
                 fetch("/api/diagram/current/"+id+"?locale=de",target/("arbeitsansicht."+ext),view)
-        if scores and original:
-            report={"businessText":original,"scores":scores,"minScore":20,"reasons":state.get("currentReasons") or {},"language":"de"}
+        ref=state.get("analysisReference")
+        if ref or scores and original:
+            report={"analysisReference":ref,"language":"de"} if ref else {
+                "businessText":original,"scores":scores,"minScore":20,"reasons":state.get("currentReasons") or {},"language":"de"}
+            if not ref and state.get("currentNodeAssessments"): report["nodeAssessments"]=state["currentNodeAssessments"]
             for id,ext in (("html","html"),("docx","docx"),("json","json")):
-                fetch("/api/report/"+id,target/("architekturbericht."+ext),report)
+                fetch("/api/report/"+id,target/("architekturbericht."+ext),report,ref.get("workspaceId") if ref else None)
 
     # Each known coordinate was produced by this run. Keep the starting and refined results separate.
     portfolio=evidence/"portfolio"
