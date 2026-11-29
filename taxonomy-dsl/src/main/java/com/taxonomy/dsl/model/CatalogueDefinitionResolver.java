@@ -61,6 +61,18 @@ public interface CatalogueDefinitionResolver {
         return code -> assignmentTarget(model, code);
     }
 
+    /** A document names a generation which has no entry in this installation's source journal. */
+    final class UnknownRevision extends IllegalStateException {
+        private final String revision;
+
+        public UnknownRevision(String revision) {
+            super("The project's catalogue revision is unavailable: " + revision);
+            this.revision = revision;
+        }
+
+        public String revision() { return revision; }
+    }
+
     /** Reads the applied workbook for an exact historical generation. */
     default CatalogueDefinition forRevision(String revision) {
         throw new IllegalStateException("Historical catalogue definitions are unavailable");

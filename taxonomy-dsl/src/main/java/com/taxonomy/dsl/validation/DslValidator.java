@@ -3,6 +3,7 @@ package com.taxonomy.dsl.validation;
 import com.taxonomy.dsl.model.*;
 
 import java.util.*;
+import java.util.function.Function;
 
 /**
  * Validates a {@link CanonicalArchitectureModel} for structural and semantic correctness.
@@ -21,11 +22,18 @@ import java.util.*;
 public class DslValidator {
 
     private final CatalogueDefinitionResolver catalogues;
+    private final Function<CatalogueDefinitionResolver.UnknownRevision, String> unknownRevisionMessage;
 
     public DslValidator() { this(CatalogueDefinitionResolver.standard()); }
 
     public DslValidator(CatalogueDefinitionResolver catalogues) {
+        this(catalogues, CatalogueDefinitionResolver.UnknownRevision::getMessage);
+    }
+
+    public DslValidator(CatalogueDefinitionResolver catalogues,
+            Function<CatalogueDefinitionResolver.UnknownRevision, String> unknownRevisionMessage) {
         this.catalogues = Objects.requireNonNull(catalogues);
+        this.unknownRevisionMessage = Objects.requireNonNull(unknownRevisionMessage);
     }
 
     private static final Set<String> VALID_RELATION_TYPES = RelationMetamodel.relationTypes();
@@ -56,7 +64,11 @@ public class DslValidator {
             }
         }
 
-        validateRelations(model.getRelations(), allIds, elementTypeMap, catalogues.forModel(model), result);
+        try {
+            validateRelations(model.getRelations(), allIds, elementTypeMap, catalogues.forModel(model), result);
+        } catch (CatalogueDefinitionResolver.UnknownRevision unknown) {
+            result.addError(unknownRevisionMessage.apply(unknown));
+        }
         validateMappings(model.getMappings(), requirementIds, elementIds, result);
         validateElements(model.getElements(), result);
         ArchitectureOrganization.validate(model, (code, message) -> result.addError(code + ": " + message));

@@ -186,7 +186,7 @@ public class RetainedCatalogueDefinitions implements CatalogueDefinitionResolver
 
     private CatalogueSourceJournal.Snapshot generation(String revision) {
         return sources.findRevision(revision)
-                .orElseThrow(() -> new IllegalStateException("The project's catalogue revision is unavailable"));
+                .orElseThrow(() -> new CatalogueDefinitionResolver.UnknownRevision(revision));
     }
 
     public record AppliedGeneration(String revision, CatalogueDefinition definition) { }
