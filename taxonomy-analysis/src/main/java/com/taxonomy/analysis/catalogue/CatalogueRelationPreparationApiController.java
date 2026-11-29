@@ -32,33 +32,38 @@ public class CatalogueRelationPreparationApiController {
         this.preparation = preparation;
     }
 
-    @Operation(summary = "Create or resume catalogue relation preparation")
+    @Operation(summary = "Create or resume catalogue relation preparation",
+            description = "Creates or returns the matching shared preparation for the current catalogue, source roots, candidate limit and provider configuration. Model evaluation starts through explicit advance requests.")
     @PostMapping
     public ResponseEntity<Preparation> start(@RequestBody(required = false) StartRequest request) {
         var input = request == null ? new StartRequest(null, null, null) : request;
         return response(preparation.start(input.sourceRoots(), input.perSource(), input.provider()));
     }
 
-    @Operation(summary = "Read latest catalogue relation preparation")
+    @Operation(summary = "Read latest catalogue relation preparation",
+            description = "Returns the most recently created shared preparation and its retained progress, or HTTP 204 when no preparation exists.")
     @GetMapping
     public ResponseEntity<Preparation> latest() {
         return preparation.latest().map(CatalogueRelationPreparationApiController::response)
                 .orElseGet(() -> ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build());
     }
 
-    @Operation(summary = "Read catalogue relation preparation status")
+    @Operation(summary = "Read catalogue relation preparation status",
+            description = "Reads retained status, source and provider identity, and progress counters for the specified preparation UUID.")
     @GetMapping("/{id}")
     public ResponseEntity<Preparation> read(@PathVariable String id) {
         return response(preparation.read(canonicalId(id)));
     }
 
-    @Operation(summary = "Advance catalogue relation preparation by one bounded model batch")
+    @Operation(summary = "Advance catalogue relation preparation by one bounded model batch",
+            description = "Processes at most one bounded model batch after verifying the retained catalogue, provider and policy identities, then saves its decisions and progress.")
     @PostMapping("/{id}/advance")
     public ResponseEntity<Preparation> advance(@PathVariable String id) {
         return response(preparation.advance(canonicalId(id)));
     }
 
-    @Operation(summary = "Inspect retained catalogue relation decisions")
+    @Operation(summary = "Inspect retained catalogue relation decisions",
+            description = "Returns a page of saved preparation decisions filtered by outcome. Pagination uses a zero-based offset and a limit from 1 to 256; the default is 25 SOURCE_CONFLICT decisions.")
     @GetMapping("/{id}/outcomes")
     public ResponseEntity<List<Decision>> outcomes(@PathVariable String id, @RequestParam(defaultValue = "SOURCE_CONFLICT") String outcome,
                                                    @RequestParam(defaultValue = "0") int offset,
