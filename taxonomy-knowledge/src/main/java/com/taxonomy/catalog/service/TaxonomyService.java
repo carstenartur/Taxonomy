@@ -351,10 +351,7 @@ public class TaxonomyService {
 
         WorkbookNodes hierarchy;
 
-        // Raw relation tuples extracted from the workbook before it is closed:
-        // each entry is [sourceCode, targetCode, typeStr, description]
-        List<String[]> rawRelations = new ArrayList<>();
-        boolean hasExcelRelations = false;
+        Optional<List<WorkbookRelation>> workbookRelations;
 
         try (InputStream is = workbookInput.openStream();
              Workbook workbook = new XSSFWorkbook(is)) {
@@ -363,11 +360,7 @@ public class TaxonomyService {
 
             // 4a. Extract raw relation rows BEFORE closing the workbook so the workbook
             //     can be released from heap before the (memory-intensive) persist phase.
-            Sheet relationsSheet = workbook.getSheet("Relations");
-            if (relationsSheet != null) {
-                hasExcelRelations = true;
-                extractRawRelations(relationsSheet, rawRelations);
-            }
+            workbookRelations = readWorkbookRelations(workbook);
         } // workbook closes here, releasing its heap memory
 
         var nodeMap = hierarchy.nodes();
@@ -387,8 +380,8 @@ public class TaxonomyService {
 
         // 4c. Load relations using managed entity proxies (via codeToId)
         SourceUse relationsInput = SourceUse.notUsed();
-        if (hasExcelRelations) {
-            persistRawRelations(rawRelations, codeToId);
+        if (workbookRelations.isPresent()) {
+            persistWorkbookRelations(workbookRelations.orElseThrow(), codeToId);
         } else {
             log.info("No 'Relations' sheet found in workbook — trying CSV fallback.");
             relationsInput = loadRelationsFromCsv(codeToId);
@@ -494,8 +487,13 @@ public class TaxonomyService {
         return codeToId;
     }
 
-    /** Extract raw relation rows from the Relations sheet into a list of tuples. */
-    private void extractRawRelations(Sheet sheet, List<String[]> rawRelations) {
+    public record WorkbookRelation(String sourceCode, String targetCode, RelationType type, String description) { }
+
+    /** Share the exact Relations worksheet interpretation with the retained catalogue preview. */
+    public static Optional<List<WorkbookRelation>> readWorkbookRelations(Workbook workbook) {
+        Sheet sheet = workbook.getSheet("Relations");
+        if (sheet == null) return Optional.empty();
+        List<WorkbookRelation> relations = new ArrayList<>();
         boolean first = true;
         for (Row row : sheet) {
             if (first) { first = false; continue; } // skip header
@@ -504,18 +502,22 @@ public class TaxonomyService {
             String typeStr     = cellString(row, 2);
             String description = cellString(row, 3);
             if (sourceCode == null || targetCode == null || typeStr == null) continue;
-            rawRelations.add(new String[]{sourceCode, targetCode, typeStr, description});
+            try {
+                RelationType type = RelationType.valueOf(typeStr.toUpperCase(Locale.ROOT));
+                relations.add(new WorkbookRelation(sourceCode, targetCode, type, description));
+            } catch (IllegalArgumentException invalid) {
+                log.warn("Relations sheet: unknown relation type '{}' — skipping row.", typeStr);
+            }
         }
+        return Optional.of(List.copyOf(relations));
     }
 
-    /** Persist raw relation tuples as TaxonomyRelation entities. */
-    private void persistRawRelations(List<String[]> rawRelations, Map<String, Long> codeToId) {
+    /** Persist workbook relation rows as TaxonomyRelation entities. */
+    private void persistWorkbookRelations(List<WorkbookRelation> workbookRelations, Map<String, Long> codeToId) {
         List<TaxonomyRelation> relations = new ArrayList<>();
-        for (String[] raw : rawRelations) {
-            String sourceCode  = raw[0];
-            String targetCode  = raw[1];
-            String typeStr     = raw[2];
-            String description = raw[3];
+        for (WorkbookRelation row : workbookRelations) {
+            String sourceCode = row.sourceCode();
+            String targetCode = row.targetCode();
 
             Long sourceId = codeToId.get(sourceCode);
             Long targetId = codeToId.get(targetCode);
@@ -528,19 +530,11 @@ public class TaxonomyService {
                 continue;
             }
 
-            RelationType relationType;
-            try {
-                relationType = RelationType.valueOf(typeStr.trim().toUpperCase());
-            } catch (IllegalArgumentException e) {
-                log.warn("Relations sheet: unknown relation type '{}' — skipping row.", typeStr);
-                continue;
-            }
-
             TaxonomyRelation relation = new TaxonomyRelation();
             relation.setSourceNode(entityManager.getReference(TaxonomyNode.class, sourceId));
             relation.setTargetNode(entityManager.getReference(TaxonomyNode.class, targetId));
-            relation.setRelationType(relationType);
-            relation.setDescription(truncate(description, 2000));
+            relation.setRelationType(row.type());
+            relation.setDescription(truncate(row.description(), 2000));
             relation.setProvenance("excel");
             relations.add(relation);
         }

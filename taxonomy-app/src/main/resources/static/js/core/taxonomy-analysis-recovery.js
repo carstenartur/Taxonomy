@@ -969,13 +969,14 @@
         var selected = scopeRoots(desired), retained = scopeRoots(accepted);
         return selected.length > 0 && selected.every(function (code) { return retained.includes(code); });
     }
-    function currentRequest(manual) {
+    function currentRequest(manual, candidateReview) {
         var scope = window.TaxonomyAnalysisScope?.read() || { taxonomyRoots: [], mode: 'FULL' };
         return { businessText: input(), analysisLanguage: window.TaxonomyContentLanguage?.analysis(),
             includeArchitectureView: scope.mode !== 'TAXONOMIES_ONLY'
                 && (!manual || Boolean(document.getElementById('includeArchitectureView')?.checked)),
             analysisScope: { taxonomyRoots: (scope.taxonomyRoots || []).slice(), mode: scope.mode || 'FULL' },
             provider: document.getElementById('providerSelect')?.value || null,
+            ...(candidateReview ? {candidateReview:true} : {}),
             ...window.TaxonomyArchitectureLifecycle?.selectedAnalysisModel?.() };
     }
     function providerId(value) { return typeof value === 'string' && value.trim() ? value.trim().toUpperCase() : null; }
@@ -987,7 +988,8 @@
         var acceptedProvider = providerId(source.acceptedProviderId || S.analysisProviderId || saved.provider);
         // A blank picker still means Server Default after GET freezes a concrete
         // provider. New admission checks its current identity on the server.
-        if (saved.businessText !== desired.businessText || (selectedProvider && selectedProvider !== acceptedProvider)
+        if (Boolean(saved.candidateReview) !== Boolean(desired.candidateReview)
+                || saved.businessText !== desired.businessText || (selectedProvider && selectedProvider !== acceptedProvider)
                 || (saved.analysisLanguage || S.lastAnalysisLanguage || null) !== (desired.analysisLanguage || null)) return false;
         return ['expectedCommit', 'expectedSemanticRevision'].every(function (key) {
             var expected = desired[key];
@@ -999,10 +1001,10 @@
     function extensionIntent(request, source, recovery) {
         return JSON.stringify([source.id, recovery.version, request.businessText, providerId(request.provider),
             request.analysisLanguage || null, request.analysisScope?.mode || 'FULL', scopeRoots(request.analysisScope),
-            Boolean(request.includeArchitectureView), request.maxArchitectureNodes ?? null,
+            Boolean(request.includeArchitectureView), Boolean(request.candidateReview), request.maxArchitectureNodes ?? null,
             request.expectedCommit ?? null, request.expectedSemanticRevision ?? null]);
     }
-    function startPlan(manual, forceNew) {
+    function startPlan(manual, forceNew, candidateReview) {
         var source = current(), recovery = S.analysisRecovery;
         if (busy || decisionBusy || inScope(source) && (!statusKnown() || reading?.context === source
                 || ['RUNNING', 'PAUSED', 'STOPPED'].includes(recovery?.state)
@@ -1013,7 +1015,7 @@
                 'The current run is still active or unresolved. Your selection is kept for the next start.')};
         if (!input()) return {kind:'INVALID', message:text('Bitte eine Anforderung eingeben.', 'Enter a requirement.')};
         var desired;
-        try { desired = currentRequest(manual !== false); }
+        try { desired = currentRequest(manual !== false, candidateReview === true); }
         catch (invalidScope) { return {kind:'INVALID', message:invalidScope.message}; }
         var fresh = {kind:'NEW', request:desired, message:text('Der nächste Start erzeugt eine neue Analyse für die aktuelle Bewertungsgrundlage.',
             'The next start creates a new analysis for the current assessment basis.')};
@@ -1079,11 +1081,23 @@
             return result;
         });
     }
+    function canReplaceGeneratedCandidate() {
+        var source = current();
+        return Boolean(source?.confirmed && source.request.candidateReview === true
+            && source.workspaceId === C.runtime.workspaceId
+            && generation === (C.runtime.analysisGeneration || 0) && !C.runtime.invalidating
+            && nodeEvidenceMatches(source));
+    }
+    function hasDisplayedEvidence() {
+        return ['currentScores','currentRawScores','currentEffectiveScores','currentReasons','currentNodeAssessments']
+            .some(key => Object.keys(S[key] || {}).length > 0)
+            || S.currentRelationSearchReport?.sources?.length > 0;
+    }
     function startAnalysis(manual, forceNew, refinement) {
-        var plan = startPlan(manual, forceNew);
+        var plan = startPlan(manual, forceNew, refinement?.pins?.candidateReview === true);
         if (refinement) {
             if (!refinement.current() || !['NEW', 'EXTEND', 'RELATIONS'].includes(plan.kind)
-                    || plan.kind === 'NEW' && Object.keys(S.currentScores || {}).length) return;
+                    || plan.kind === 'NEW' && hasDisplayedEvidence() && !canReplaceGeneratedCandidate()) return;
             Object.assign(plan.request, refinement.pins);
         }
         if (['OBSERVE','REUSE','REVIEW','CONFLICT'].includes(plan.kind)) {
@@ -1225,6 +1239,7 @@
     });
     window.TaxonomyAnalysisSessionReady?.then(restore);
     window.TaxonomyAnalysisRecovery = { startCopilot: startCopilot, startManagedAnalysis: startManagedAnalysis,
+        canReplaceGeneratedCandidate: canReplaceGeneratedCandidate,
         startPlan: startPlan,
         bindAnalysisResult: bindAnalysisResult,
         extendRelations: extendRelations, nodeEvidenceMatches: nodeEvidenceMatches, stage: stage, open: open,

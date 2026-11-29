@@ -5,7 +5,16 @@ import java.util.Set;
 
 /** Read-only interactive catalogue suggestions with their admitted architecture revision. */
 public record CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
-                                      List<Node> nodes, List<Association> associations) {
+                                      List<Node> nodes, List<Association> associations, List<Relationship> relationships) {
+    public CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
+                                    List<Node> nodes, List<Association> associations) {
+        this(method, catalogueRevision, commit, semanticRevision, nodes, associations, List.of());
+    }
+
+    public CatalogueAnalysisPreview {
+        relationships = relationships == null ? List.of() : List.copyOf(relationships);
+    }
+
     public record Request(String businessText, Set<String> taxonomyRoots, String expectedCommit,
                           Long expectedSemanticRevision) { }
 
@@ -15,9 +24,23 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
 
     public record Association(String sourceCode, String targetCode, List<String> sharedTerms) { }
 
-    public record Ranking(String method, List<Node> nodes, List<Association> associations) {
+    /** One directed assertion from a retained catalogue or selected architecture model. */
+    public record Relationship(String sourceCode, String targetCode, String relationType, String provenance,
+                               String status, boolean bidirectional) { }
+
+    public record Ranking(String method, List<Node> nodes, List<Association> associations,
+                          List<Relationship> relationships) {
+        public Ranking(String method, List<Node> nodes, List<Association> associations) {
+            this(method, nodes, associations, List.of());
+        }
+
+        public Ranking withRelationships(List<Relationship> value) {
+            return new Ranking(method, nodes, associations, List.copyOf(value));
+        }
+
         public CatalogueAnalysisPreview at(String catalogueRevision, String commit, Long semanticRevision) {
-            return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, nodes, associations);
+            return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, nodes, associations,
+                    relationships);
         }
     }
 }

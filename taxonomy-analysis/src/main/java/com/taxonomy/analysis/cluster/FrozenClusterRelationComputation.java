@@ -45,6 +45,7 @@ public final class FrozenClusterRelationComputation implements ClusterRelationCo
                 || !context.requirement().matches(input.command().businessText()))
             throw new IllegalArgumentException("Relation input does not match its immutable task authority");
         var identity = DurableClusterAnalysisExecution.source(context);
+        var cohort = input.command().candidateCohort();
         var ordinal = task.taskId().relationWorkOrdinal();
         var work = ordinal.isPresent() ? mapper.readValue(Objects.requireNonNull(input.taskInput()), RelationSearchDistribution.Work.class) : null;
         var plan = work == null ? null : Objects.requireNonNull(store.relationPlan(context), "persisted relation preparation");
@@ -54,6 +55,9 @@ public final class FrozenClusterRelationComputation implements ClusterRelationCo
                 || !work.preparationId().equals(plan.preparationId())))
             throw new IllegalArgumentException("Relation work does not match its persisted grant identity");
         Set<String> required = task.targetRoots().stream().map(TaxonomyShardRoot::code).collect(Collectors.toUnmodifiableSet());
+        if (cohort != null && (required.stream().anyMatch(root -> !input.command().analysisScope().selects(root))
+                || work != null && !input.command().analysisScope().includesRelations()))
+            throw new IllegalArgumentException("Candidate worker contains an unselected target root");
         var diagnostics = store.diagnostics(task, input.deliveryAttempt());
         // A target grant uses its persisted preparation, even after the editor changes.
         var templates = plan == null ? relations.captureRelationTemplates() : plan.options().templates();
@@ -73,13 +77,13 @@ public final class FrozenClusterRelationComputation implements ClusterRelationCo
             }
             try (var profile = com.taxonomy.relations.service.AdmittedRelationRules.open(input.command().modelBinding());
                  var frozen = snapshots.bind(identity, required, roots)) {
-                var catalogue = catalogue(work == null);
+                var catalogue = catalogue(work == null || cohort != null);
                 if (work != null) {
-                    if (!relations.isEnabled()) throw new IllegalStateException("Hierarchical relation search is disabled");
+                    if (cohort == null && !relations.isEnabled()) throw new IllegalStateException("Hierarchical relation search is disabled");
                     return new Evaluation(relations.evaluate(input.command().businessText(), plan, work, catalogue));
                 }
                 var sources = Objects.requireNonNull(store.rootResults(context), "persisted source results");
-                if (!relations.isEnabled()) {
+                if (cohort == null && !relations.isEnabled()) {
                     // Use the local score-only algorithm with a lookup that can only resolve admitted bytes.
                     var generator = new AnalysisRelationGenerator(new RelationCompatibilityMatrix(), code -> {
                         AnalysisRunControl.checkpoint(); requireFrozen();
@@ -89,8 +93,13 @@ public final class FrozenClusterRelationComputation implements ClusterRelationCo
                     AnalysisRunControl.checkpoint();
                     return new ScoreOnly(hypotheses);
                 }
-                var prepared = relations.prepare(context.operationId() + ":relations", input.command().businessText(),
-                        sources.getScores(), task.prerequisiteTasks().stream().map(AnalysisTaskId::value).toList(), catalogue, true, templates);
+                var sourceResultIds = task.prerequisiteTasks().stream().map(AnalysisTaskId::value).toList();
+                var prepared = cohort == null
+                        ? relations.prepare(context.operationId() + ":relations", input.command().businessText(),
+                                sources.getScores(), sourceResultIds, catalogue, true, templates)
+                        : relations.prepareCandidates(context.operationId() + ":relations", input.command().businessText(),
+                                cohort.codes(), required, sourceResultIds, catalogue,
+                                input.command().analysisScope().includesRelations(), cohort.retainedSourceCodes(), templates);
                 if (!"SUCCESS".equals(sources.getStatus()) || !sources.getWarnings().isEmpty()) {
                     var warnings = new ArrayList<>(prepared.warnings());
                     warnings.add("SOURCE_RESULTS_PARTIAL: one or more source shards remain unassessed; no negative finding.");
@@ -102,7 +111,7 @@ public final class FrozenClusterRelationComputation implements ClusterRelationCo
                     prepared = new RelationSearchDistribution.Plan(prepared.schemaVersion(), prepared.preparationId(),
                             prepared.originalSha256(), prepared.sourceResultIds(), prepared.options(), prepared.sourceNodes(),
                             prepared.targetRoots(), prepared.sources(), prepared.items(), prepared.sourceCalls(),
-                            prepared.durationMillis(), warnings, prepared.stopReason(), prepared.included(), inline);
+                            prepared.durationMillis(), warnings, prepared.stopReason(), prepared.included(), inline, prepared.catalogueDefinition());
                 }
                 return new Preparation(prepared);
             }

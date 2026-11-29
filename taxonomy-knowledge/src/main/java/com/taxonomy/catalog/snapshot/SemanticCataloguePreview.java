@@ -22,6 +22,8 @@ import java.util.Set;
 public class SemanticCataloguePreview {
     private static final Logger log = LoggerFactory.getLogger(SemanticCataloguePreview.class);
     private static final int MAX_REVISIONS = 2;
+    private static final int MAX_QUERIES_PER_REVISION = 16;
+    private static final int MAX_CACHED_QUERY_CHARACTERS = 32_768;
     private static final long RETRY_DELAY = Duration.ofMinutes(1).toNanos();
     private final LocalEmbeddingService model;
     @Value("${embedding.preview.cache-directory:}")
@@ -33,7 +35,21 @@ public class SemanticCataloguePreview {
     private long failedAt;
     private boolean closed;
 
-    private record Generation(String modelKey, Map<String, float[]> vectors) {}
+    private record QueryKey(CatalogueSourceIdentity source, String text) {}
+
+    private record Generation(String modelKey, Map<String, float[]> vectors, Map<QueryKey, float[]> queries) {
+        Generation(String modelKey, Map<String, float[]> vectors) {
+            this(modelKey, vectors, new LinkedHashMap<>(MAX_QUERIES_PER_REVISION, 0.75f, true));
+        }
+
+        synchronized float[] cached(QueryKey key) { return queries.get(key); }
+
+        synchronized void remember(QueryKey key, float[] vector) {
+            if (queries.size() >= MAX_QUERIES_PER_REVISION && !queries.containsKey(key))
+                queries.remove(queries.keySet().iterator().next());
+            queries.put(key, vector.clone());
+        }
+    }
 
     public SemanticCataloguePreview(LocalEmbeddingService model) {
         this.model = model;
@@ -46,7 +62,14 @@ public class SemanticCataloguePreview {
 
     public Optional<CataloguePreviewIndex.Result> query(CataloguePreviewIndex index,
             List<RootCatalogueSnapshot> snapshot, String text, Set<String> roots) {
+        return scores(index, snapshot, text).map(scores -> index.project(scores, roots, text));
+    }
+
+    /** Complete scores are needed for hybrid fusion before either channel is truncated. */
+    public Optional<Map<String, Double>> scores(CataloguePreviewIndex index,
+            List<RootCatalogueSnapshot> snapshot, String text) {
         if (!model.isAvailable()) return Optional.empty();
+        if (text == null || text.isBlank()) return Optional.empty();
         Generation generation = generation(index, snapshot);
         if (generation == null) return Optional.empty();
         try {
@@ -56,15 +79,20 @@ public class SemanticCataloguePreview {
                 }
                 return Optional.empty();
             }
-            float[] query = model.embedQuery(text);
+            var key = new QueryKey(snapshot.getFirst().source(), text);
+            boolean cacheable = text.length() <= MAX_CACHED_QUERY_CHARACTERS;
+            float[] query = cacheable ? generation.cached(key) : null;
+            if (query == null) query = model.embedQuery(text);
             if (!PreviewVectorStore.valid(query) || !generation.modelKey().equals(model.embeddingIndexKey()))
                 return Optional.empty();
+            if (cacheable) generation.remember(key, query);
+            float[] queryVector = query;
             var scores = new HashMap<String, Double>();
             generation.vectors().forEach((code, vector) -> {
-                double similarity = VectorUtil.cosine(query, vector);
+                double similarity = VectorUtil.cosine(queryVector, vector);
                 if (similarity > 0) scores.put(code, Math.min(100.0, 100.0 * similarity));
             });
-            return Optional.of(index.project(scores, roots, text));
+            return Optional.of(Map.copyOf(scores));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return Optional.empty();

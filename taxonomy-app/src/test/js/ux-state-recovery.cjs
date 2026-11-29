@@ -2195,7 +2195,7 @@ test('reformulation promotion preserves draft evidence and stops before creation
 test('editing a requirement debounces a scoped preview, rejects a late response and preserves saved scores', async () => {
     const f = dom();
     const input = f.element('textarea', 'businessText'), panel = f.element('details', 'analysisPreview');
-    for (const id of ['Status','Results','Tree','Associations','Source','Retry']) f.element('div', 'analysisPreview' + id);
+    for (const id of ['Status','Results','Tree','Associations','Relationships','Source','Retry']) f.element('div', 'analysisPreview' + id);
     const node = suffix => f.document.getElementById('analysisPreview' + suffix);
     const requests = [], preparations = [], timers = new Map();
     let seq = 0, selected = ['BP','IP'];
@@ -2227,19 +2227,29 @@ test('editing a requirement debounces a scoped preview, rejects a late response 
     assert.deepEqual(old.payload.taxonomyRoots, ['BP','IP']);
     await type('Digitale Bibliothek');await flush();
     assert.ok(old.signal.aborted);
-    const preview = {method:'CATALOGUE_ONNX',catalogueRevision:'R1',semanticRevision:3,nodes:[
-        {code:'IP-3',parentCode:null,score:85,nameEn:'Book record'}, {code:'BP',parentCode:null,score:null,nameDe:'Abläufe'},
-        {code:'BP-1',parentCode:'BP',score:90,nameDe:'Bücher ausleihen'}],associations:[
-        {sourceCode:'BP-1',targetCode:'IP-3',sharedTerms:['Buch']}]};
+    const preview = {method:'CATALOGUE_HYBRID',catalogueRevision:'R1',semanticRevision:3,nodes:[
+        {code:'IP-3',taxonomyRoot:'IP',parentCode:null,score:85,nameEn:'Book record'},
+        {code:'BP',taxonomyRoot:'BP',parentCode:null,score:null,nameDe:'Abläufe'},
+        {code:'BP-1',taxonomyRoot:'BP',parentCode:'BP',score:90,nameDe:'Bücher ausleihen'},
+        {code:'EV-1',taxonomyRoot:'EV',parentCode:null,score:99,nameEn:'Outside scope'}],associations:[
+        {sourceCode:'BP-1',targetCode:'IP-3',sharedTerms:['Buch']},
+        {sourceCode:'BP-1',targetCode:'EV-1',sharedTerms:['Buch']}],relationships:[
+        {sourceCode:'BP-1',targetCode:'IP-3',relationType:'PRODUCES',provenance:'Catalogue workbook',status:'accepted',bidirectional:false},
+        {sourceCode:'IP-3',targetCode:'EV-1',relationType:'SUPPORTS',provenance:'Other taxonomy',status:'proposed',bidirectional:false}]};
     requests[1].resolve(preview); await tick();
     old.resolve({method:'CATALOGUE_LEXICAL',nodes:[],associations:[]}); await tick();
-    assert.match(node('Status').textContent,/semantic.*matched 2/);
+    assert.match(node('Status').textContent,/hybrid.*matched 2/);
     const entries = node('Tree').querySelectorAll('li');
     assert.equal(entries.length,3);
     assert.equal(entries[0].children[0].textContent,'Abläufe (BP)');
     assert.equal(entries[0].children[2].tagName,'ul');
     assert.match(entries[1].children[1].textContent,/localScore 90/);
     assert.match(node('Associations').querySelector('li').textContent,/Bücher ausleihen.*Book record/);
+    assert.equal(node('Associations').querySelectorAll('li').length,1);
+    const [relationship] = node('Relationships').querySelectorAll('li');
+    assert.equal(node('Relationships').querySelectorAll('li').length,1);
+    assert.match(relationship.textContent,/Bücher ausleihen.*PRODUCES.*→.*Book record/);
+    assert.match(relationship.children[0].textContent,/Catalogue workbook/);
     assert.match(node('Source').textContent,/R1.*3/);
     assert.equal(window.TaxonomyState.currentScores,score);
     selected = null;
@@ -2324,7 +2334,7 @@ test('a detailed preview refines stable component and tree elements only for its
     for (const id of ['Status','Results','Tree','Associations','Source','Retry','Components','Refine','Refinement','ArchitectureLink'])
         f.element(id === 'Refine' ? 'button' : 'div','analysisPreview' + id);
     const standard = f.element('button','analyzeBtn');
-    const provider = f.element('select','providerSelect'); provider.value = 'LOCAL_ONNX';
+    const provider = f.element('select','providerSelect'); provider.value = 'CUSTOM_OPENAI';
     const interactive = f.element('input','interactiveMode');
     const timers = new Map(), jobs = [], scope = {repositoryId:'repo',workspaceId:'desk',branch:'draft'};
     let sequence = 0, cancelled = 0;
@@ -2355,6 +2365,8 @@ test('a detailed preview refines stable component and tree elements only for its
     provider.value = 'MANUAL'; await provider.fire('change'); await flush();
     assert.equal(action.disabled,true);
     provider.value = 'LOCAL_ONNX'; await provider.fire('change'); await flush();
+    assert.equal(action.disabled,true);
+    provider.value = 'CUSTOM_OPENAI'; await provider.fire('change'); await flush();
     interactive.checked=true; await interactive.fire('change'); await flush();assert.equal(action.disabled,true);
     interactive.checked=false; await interactive.fire('change'); await flush();
     assert.equal(standard.disabled,false); assert.equal(action.disabled,false);
@@ -2367,6 +2379,7 @@ test('a detailed preview refines stable component and tree elements only for its
     assert.equal(jobs.length,1);
     const card = components.querySelector('li'), tree = el('analysisPreviewTree').querySelector('li');
     const job=jobs[0]; assert.equal(job.current(),true);
+    assert.equal(job.pins.candidateReview,true,'preview explicitly selects candidate review instead of changing revision-pin semantics');
     const detail = {kind:'PRODUCT_SUITABILITY', parentCode:'fixture', effectiveRelevance:null};
     job.present('run-1',{scores:{'fixture.a':0},details:{'fixture.a':detail},status:'IN_PROGRESS'});
     assert.doesNotMatch(textOf(card),/assessed 0/,'an unresolved family is not zero assessed relevance');
@@ -2392,7 +2405,9 @@ test('a detailed preview refines stable component and tree elements only for its
     assert.equal(action.disabled,true); assert.equal(jobs.length,1);
     assert.match(el('analysisPreviewStatus').textContent,/error/);
 
-    const semantic = {...data, method:'CATALOGUE_ONNX', nodes:[data.nodes[0],{...node,code:'fixture.b',nameEn:'Semantic component'}]};
+    const semantic = {...data, method:'CATALOGUE_ONNX', nodes:[data.nodes[0],
+        {...node,code:'fixture.b',nameEn:'Semantic component'},{...node,code:'fixture.c',nameEn:'Rejected component'},
+        {...node,code:'fixture.d',nameEn:'Unreviewed component'}]};
     window.AnalysisApi.preview = async () => semantic;
     await retry.click(); await flush(); await action.click();
     assert.equal(jobs.length,2);
@@ -2400,4 +2415,113 @@ test('a detailed preview refines stable component and tree elements only for its
         details:{'fixture.a':{...detail,effectiveRelevance:0},'fixture.b':{...detail,effectiveRelevance:42}}});
     assert.match(textOf(components.querySelector('li')),/Semantic component.*assessed 42/);
     assert.doesNotMatch(textOf(components.querySelector('li')),/assessed 0/);
+    jobs[1].present('run-2',{status:'SUCCESS',scores:{'fixture.b':0},relationSearchReport:{
+        policy:'candidate-review-v1',sources:[{node:{id:'fixture.b'},contributions:[],question:'Which records apply?'},
+            {node:{id:'fixture.c'},contributions:[],rationale:'No applicable role'},
+            {node:{id:'another.root'},contributions:[],question:'Out of scope'}]}});
+    const cards = components.querySelectorAll('li');
+    assert.match(textOf(cards[0]),/reviewQuestioned/);
+    assert.match(textOf(cards[1]),/reviewRejected/);
+    assert.match(textOf(cards[2]),/reviewUnassessed/);
+    assert.doesNotMatch(textOf(components),/assessed 0|Out of scope/);
+    assert.match(el('analysisPreviewRefinement').textContent,/reviewedSuccess 2/);
+});
+
+test('automatic refinement waits for stable opt-in input and a configured provider in the exact scope', async () => {
+    const f = dom(), jobs = [], timers = new Map(), providerChecks = [];
+    const input = f.element('textarea', 'businessText'), panel = f.element('details', 'analysisPreview');
+    for (const id of ['Status','Results','Tree','Associations','Relationships','Source','Retry','Refine','Refinement','ArchitectureLink'])
+        f.element('div','analysisPreview' + id);
+    const action = f.document.getElementById('analysisPreviewRefine');
+    const auto = f.element('input','analysisPreviewAutoRefine');
+    const picker = f.element('select','providerSelect');
+    picker.value = 'CUSTOM_OPENAI';
+    f.element('button', 'analyzeBtn');
+    panel.open = true;
+    let sequence = 0, cancelled = 0, plan = 'NEW', canReplaceCandidate = false;
+    const scope = {taxonomyRoots:['BP'],mode:'FULL'};
+    const data = {method:'CATALOGUE_ONNX',catalogueRevision:'catalogue',semanticRevision:4,relationships:[],associations:[],
+        nodes:[{code:'BP-1',taxonomyRoot:'BP',score:80,architectureCandidate:true}]};
+    const window = {location:{hash:'#analyze'},TaxonomyI18n:{t:(key,...args) => [key,...args].join(' ')},
+        TaxonomyState:{lastAnalysisScope:{taxonomyRoots:['BP','IP'],mode:'FULL'}},
+        TaxonomyRoleSurface:{ready:Promise.resolve(),getContext:() => ({analysisExecutionAllowed:true})},
+        TaxonomyAnalysisSession:{state:() => ({ready:true,workspaceId:'desk'})},
+        TaxonomyAnalysisRecovery:{startPlan:() => ({kind:plan,request:{analysisScope:scope}}),
+            canReplaceGeneratedCandidate:() => canReplaceCandidate,startManagedAnalysis(owner) {
+            jobs.push({owner,text:input.value}); owner.bind('run-' + jobs.length, () => cancelled++); return new Promise(() => {});
+        }},
+        TaxonomyArchitectureLifecycle:{ready:async () => ({}), selectedAnalysisModel:() => ({expectedSemanticRevision:4})},
+        TaxonomyArchitectureWorkspace:{ready:async () => true},TaxonomyArchitectureWorkflow:{getScope:() => ({branch:'draft'})},
+        TaxonomyAnalysisScope:{read:() => scope},
+        TaxonomyReferenceApi:{aiStatus(provider) {
+            assert.equal(provider,'CUSTOM_OPENAI');
+            const response = deferred(); providerChecks.push(response); return response.promise;
+        }},
+        AnalysisApi:{preview:async () => data}};
+    vm.runInNewContext(source('core/taxonomy-analysis-preview.js'),{window,document:f.document,AbortController,URLSearchParams,
+        setTimeout:(fn,delay) => (timers.set(++sequence,{fn,delay}),sequence),clearTimeout:id => timers.delete(id)});
+    const type = async value => {input.value = value;await input.fire('input');};
+    const flush = async delay => {
+        for (const [id,timer] of [...timers]) if (timer.delay <= delay) {timers.delete(id);timer.fn();}
+        await tick();
+    };
+    const available = {ok:true,json:async () => ({availableProviders:['CUSTOM_OPENAI'],available:true,connectionStatus:'REACHABLE'})};
+    await type('First version'); await flush(300); await flush(1500);
+    assert.equal(providerChecks.length,0);
+    auto.checked = true; await auto.fire('change'); await flush(1499);
+    assert.equal(providerChecks.length,0);
+    await flush(1500);
+    assert.equal(providerChecks.length,1);
+    await type('Second version');
+    providerChecks[0].resolve(available); await tick();
+    assert.equal(jobs.length,0);
+    await flush(300); await flush(1500);
+    providerChecks[1].resolve(available); await tick();
+    assert.deepEqual(jobs.map(job => job.text),['Second version']);
+    await f.document.fire('taxonomy:analysis-recovery-updated'); await flush(1500);
+    assert.equal(jobs.length,1);
+    plan = 'EXTEND';
+    await type('Third version'); await flush(300); await flush(1500);
+    assert.equal(cancelled,1);
+    assert.equal(action.disabled,true);
+    assert.equal(providerChecks.length,2);
+    plan = 'NEW';
+    await type('Fourth version'); await flush(300); await flush(1500);
+    providerChecks[2].resolve({ok:true,json:async () => ({availableProviders:['CUSTOM_OPENAI'],available:false,
+        connectionStatus:'UNREACHABLE'})});
+    await tick();
+    assert.equal(jobs.length,1);
+    assert.equal(action.disabled,false,'explicit refinement remains available after a failed automatic preflight');
+
+    // Subsequent edits can start another local-candidate review; a legacy result or manually edited scores stay protected.
+    window.TaxonomyState.currentRelationSearchReport = {policy:'candidate-review-v1',sources:[{node:{id:'BP-1'}}]};
+    window.TaxonomyState.recoveryContext = {request:{candidateReview:true,analysisScope:scope}};
+    canReplaceCandidate = true;
+    await type('Fifth version'); await flush(300); await flush(1500);
+    providerChecks[3].resolve(available); await tick();
+    assert.equal(jobs.length,2);
+    assert.equal(jobs[1].owner.pins.candidateReview,true);
+    window.TaxonomyState.currentScores = {'BP-1':75};
+    canReplaceCandidate = false;
+    await type('Sixth version'); await flush(300); await flush(1500);
+    assert.equal(action.disabled,true,'a candidate report does not authorize replacing manual numeric edits');
+    window.TaxonomyState.currentScores = {};
+    window.TaxonomyState.recoveryContext = null;
+    canReplaceCandidate = false;
+    await type('Seventh version'); await flush(300); await flush(1500);
+    assert.equal(action.disabled,true,'unbound imported candidate evidence cannot authorize replacement');
+    window.TaxonomyState.currentRelationSearchReport = {policy:'legacy',sources:[{node:{id:'BP-1'}}]};
+    window.TaxonomyState.lastAnalysisScope = scope;
+    plan = 'EXTEND';
+    await type('Eighth version'); await flush(300); await flush(1500);
+    assert.equal(action.disabled,true,'a legacy result cannot be silently converted into candidate review');
+    plan = 'NEW';
+    window.TaxonomyState.currentRelationSearchReport = {policy:'candidate-review-v1',sources:[]};
+    window.TaxonomyState.currentReasons = {'BP-1':'Manual reason after provider failure'};
+    await type('Ninth version'); await flush(300); await flush(1500);
+    assert.equal(action.disabled,true,'an empty source report cannot authorize discarding a scoreless manual reason');
+    window.TaxonomyState.currentReasons = {};
+    window.TaxonomyState.currentNodeAssessments = {'BP-1':[{disposition:'required'}]};
+    await type('Tenth version'); await flush(300); await flush(1500);
+    assert.equal(action.disabled,true,'an empty source report cannot authorize discarding a manual node assessment');
 });

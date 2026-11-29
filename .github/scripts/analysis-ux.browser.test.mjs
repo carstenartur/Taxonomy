@@ -2151,7 +2151,8 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             const preview = template.match(/<details id="analysisPreview"[\s\S]*?<\/details>/)[0];
             await page.setContent(`<html lang="${locale}"><body><main class="container-fluid p-3">
                 <div class="card"><div class="card-body"><textarea id="businessText" class="form-control mb-3"></textarea>
-                ${preview}<button id="analyzeBtn" hidden></button></div></div></main></body></html>`);
+                ${preview}<select id="providerSelect" hidden><option value="CUSTOM_OPENAI">Custom provider</option></select>
+                <button id="analyzeBtn" hidden></button></div></div></main></body></html>`);
             const bootstrap = process.env.BOOTSTRAP_CSS ? await readFile(process.env.BOOTSTRAP_CSS,'utf8')
                 : execFileSync('unzip',['-p',path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(),'.m2/repository'),
                     'org/webjars/npm/bootstrap/5.3.8/bootstrap-5.3.8.jar'),
@@ -2170,8 +2171,12 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                 window.TaxonomyArchitectureLifecycle = {ready:async () => ({}),selectedAnalysisModel:() => ({expectedSemanticRevision:3})};
                 window.TaxonomyAnalysisSession = {state:() => ({workspaceId:'private',ready:true})};
                 window.TaxonomyRoleSurface = {ready:Promise.resolve(),getContext:() => ({analysisExecutionAllowed:true})};
-                window.AnalysisApi = {preparePreview:async () => {},preview:async () => ({method:'CATALOGUE_LEXICAL',
-                    catalogueRevision:'fixture-catalogue', semanticRevision:3, nodes, associations:[]})};
+                window.AnalysisApi = {preparePreview:async () => {},preview:async () => ({method:'CATALOGUE_HYBRID',
+                    catalogueRevision:'fixture-catalogue', semanticRevision:3, nodes, associations:[],
+                    relationships:[{sourceCode:'UA-1237',targetCode:'CR-1198',relationType:'USES',
+                        provenance:'Fixture checkpoint',status:'proposed',bidirectional:false}]})};
+                window.TaxonomyReferenceApi = {aiStatus:async () => ({ok:true,json:async () => ({
+                    available:true,availableProviders:['CUSTOM_OPENAI'],connectionStatus:'REACHABLE'})})};
                 window.TaxonomyAnalysisRecovery = {startPlan:() => ({kind:'NEW'}), startManagedAnalysis(job) {
                     window.TaxonomyState = {currentArchView:{includedElements:[]}};
                     window.refinement = job; job.bind('fixture-run',() => {}); return new Promise(() => {});
@@ -2186,11 +2191,23 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             await cards.first().waitFor();
             assert.equal(await cards.count(),2);
             assert.equal(await page.evaluate(() => Boolean(window.refinement)),false);
+            const relationship = page.locator('#analysisPreviewRelationships li').first();
+            assert.match(await relationship.innerText(), locale === 'de' ? /nutzt →/ : /uses →/);
+            assert.match(await relationship.innerText(), /Fixture checkpoint/);
+            assert.match(await relationship.innerText(), locale === 'de' ? /vorgeschlagen/ : /proposed/);
             const offsets = () => cards.evaluateAll(items => items.map(el => {
                 const bounds = el.getBoundingClientRect(); return [bounds.left, bounds.top + window.scrollY];
             }));
             const initial = await offsets();
-            await page.locator('#analysisPreviewRefine').click();
+            const auto = page.locator('#analysisPreviewAutoRefine');
+            assert.equal(await auto.isChecked(),false);
+            if (locale === 'en' && width === 390) {
+                await auto.check();
+                assert.equal(await page.evaluate(() => Boolean(window.refinement)),false);
+                await page.waitForFunction(() => Boolean(window.refinement));
+            } else {
+                await page.locator('#analysisPreviewRefine').click();
+            }
             assert.deepEqual(await offsets(),initial);
             await page.locator('#analysisPreviewComponents').focus();
             await page.evaluate(() => {
@@ -2201,8 +2218,15 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             assert.equal(await page.evaluate(() => document.activeElement.id),'analysisPreviewComponents');
             assert.deepEqual(await offsets(),initial);
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
-            await page.evaluate(() => refinement.present('fixture-run',{scores:{'CR-1198':65,'UA-1237':71},status:'PARTIAL',architecture:true}));
+            await page.evaluate(() => refinement.present('fixture-run',{status:'PARTIAL',architecture:true,relationSearchReport:{
+                policy:'candidate-review-v1',sources:[{node:{id:'CR-1198'},contributions:[{text:'retains documents'}]},
+                    {node:{id:'UA-1237'},question:'Which document formats are required?',contributions:[]}]}}));
             assert.equal(await page.locator('#analysisPreviewArchitectureLink').isVisible(),true);
+            assert.match(await cards.first().innerText(), locale === 'de' ? /Beitrag gestützt/ : /Contribution supported/);
+            assert.match(await cards.last().innerText(), locale === 'de' ? /Prüffrage offen/ : /Review question open/);
+            assert.doesNotMatch(await cards.first().innerText(),/65\/100/);
+            assert.match(await page.locator('#analysisPreviewRefinement').innerText(),locale === 'de'
+                ? /2 angezeigte Treffer geprüft/ : /2 displayed matches reviewed/);
             assert.deepEqual(await offsets(),initial);
             if (process.env.TAXONOMY_UI_OUTPUT_ROOT) {
                 const directory = path.join(process.env.TAXONOMY_UI_OUTPUT_ROOT,'progressive-analysis');

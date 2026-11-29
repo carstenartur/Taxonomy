@@ -47,6 +47,109 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Real frozen worker and durable continuation authority; provider exchanges are deterministic fixtures. */
 class FrozenClusterContinuationTest {
+    @Test
+    void selectedCandidateSourceReviewPersistsAQuotedDeepNodeWithoutNumericScoringOrTargetWork() {
+        var mapper = new ObjectMapper();
+        var text = "The reviewer reads specialist evidence.";
+        var id = "candidate-source-only";
+        var context = new AnalysisOperationContext(id,
+                new AnalysisSourceAuthority("repository", "workspace", "draft", "a".repeat(40)),
+                RequirementReference.adHoc(text), id);
+        var source = DurableClusterAnalysisExecutionTest.source(context);
+        var original = DurableClusterAnalysisExecutionTest.root(source, "CP");
+        var category = new com.taxonomy.catalog.model.TaxonomyNode();
+        category.setCode("CP-general"); category.setTaxonomyRoot("CP"); category.setParentCode("CP");
+        category.setLevel(1); category.setNameEn("General review");
+        var deep = new com.taxonomy.catalog.model.TaxonomyNode();
+        deep.setCode("CP-specialist"); deep.setTaxonomyRoot("CP"); deep.setParentCode(category.getCode());
+        deep.setLevel(2); deep.setNameEn("Specialist evidence review");
+        var metadata = original.nodes().getFirst().metadata();
+        var frozen = new RootCatalogueSnapshot(original.schemaVersion(), source, "CP",
+                List.of(original.nodes().getFirst(), RootCatalogueSnapshot.Node.capture(category, metadata, false),
+                        RootCatalogueSnapshot.Node.capture(deep, metadata, false)),
+                original.overlayMetadata(), original.catalogueProvenance());
+        var root = TaxonomyShardRoot.of("CP");
+        var frozenInputs = Map.of(root, mapper.writeValueAsString(frozen));
+        var scope = new AnalysisScope(Set.of("CP"), AnalysisMode.TAXONOMIES_ONLY);
+        var workspace = DurableClusterAnalysisExecutionTest.command(AnalysisMode.TAXONOMIES_ONLY, "CUSTOM_OPENAI").workspaceContext();
+        var model = new AnalysisModelBinding(AnalysisModelBinding.State.BRIEF_UNASSIGNED, "repository", com.taxonomy.model.WorkspaceOverlayScope.keyFor("workspace"),
+                "draft", context.authority().sourceCommit(), 1L, "GIT_CHECKPOINT", "b".repeat(64),
+                original.catalogueProvenance().id(), "1", Set.of("CP", "IP"), scope, null, Map.of(), List.of(), Set.of(), null);
+        var cohort = new CandidateCohort(model.analysisCatalogueRevision(), "CATALOGUE_LEXICAL", List.of(deep.getCode()));
+        var request = new AnalysisRequest(text);
+        request.setProvider("CUSTOM_OPENAI"); request.setMaxArchitectureNodes(20); request.setAnalysisScope(scope);
+        request.setCandidateReview(true); request.setExpectedCatalogueRevision(cohort.catalogueRevision());
+        request.setAnalysisReasonLength(AnalysisReasonLength.STANDARD);
+        request.setResumable(true); request.setContinuationId(UUID.randomUUID().toString());
+        var fixture = new Scoring(mapper, "https://candidate.invalid/chat/completions");
+        fixture.server.expect(requestTo(fixture.url)).andRespond(http -> {
+            var body = ((org.springframework.mock.http.client.MockClientHttpRequest) http).getBodyAsString();
+            assertThat(body).contains("CP-specialist").doesNotContain("FROZEN-REQUEST");
+            var response = mapper.writeValueAsString(Map.of("selections", List.of(Map.of(
+                    "nodeId", deep.getCode(), "outcome", "EXPLICIT", "contributions", List.of(Map.of(
+                    "text", "Read specialist evidence", "requirementQuote", text, "condition", "")),
+                    "rationale", "The original requirement names the function", "question", ""))));
+            return withSuccess(mapper.writeValueAsString(Map.of("choices", List.of(
+                    Map.of("message", Map.of("content", response))))), MediaType.APPLICATION_JSON).createResponse(http);
+        });
+
+        try (var db = new ClusterAnalysisStoreTest.Database()) {
+            var saved = continuation(db, mapper);
+            var relations = new com.taxonomy.analysis.relations.RequirementRelationSearchService(fixture.taxonomy,
+                    new com.taxonomy.relations.service.RelationCompatibilityMatrix(), fixture.llm, mock(AiPromptBudgetPolicy.class));
+            var store = new ClusterAnalysisStore(db.em, db.transactions, mapper, db.dispatch, saved);
+            var workspaces = mock(com.taxonomy.workspace.service.WorkspaceManager.class);
+            var workspaceRow = new com.taxonomy.workspace.model.UserWorkspace();
+            workspaceRow.setUsername("alice");
+            when(workspaces.getWorkspaceById("workspace")).thenReturn(workspaceRow);
+            var service = new AnalysisContinuationService(saved, fixture.taxonomy, fixture.llm, workspaces, mapper);
+            var models = mock(com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort.class);
+            when(models.capture(workspace, null, null, scope)).thenReturn(model);
+            var candidates = mock(com.taxonomy.analysis.usecase.CandidateAnalysisAdmission.class);
+            when(candidates.capture(text, model, workspace, scope)).thenReturn(cohort);
+            var snapshots = spy(fixture.snapshots);
+            var excluded = DurableClusterAnalysisExecutionTest.root(source, "IP");
+            doReturn(List.of(frozen, excluded)).when(snapshots).captureRevision(source, cohort.catalogueRevision(), Set.of());
+            ReflectionTestUtils.setField(service, "providers", fixture.providers);
+            ReflectionTestUtils.setField(service, "relations", relations);
+            ReflectionTestUtils.setField(service, "admissionModels", models);
+            ReflectionTestUtils.setField(service, "candidateAdmission", candidates);
+            ReflectionTestUtils.setField(service, "catalogueSnapshots", snapshots);
+            try (var execution = service.beginDistributed(request, "alice", workspace, 20)) {
+                var command = execution.bind(new AnalyzeRequirementCommand(text, false, 20, "CUSTOM_OPENAI", "alice", workspace, null, scope));
+                store.admit(context, command, null, frozenInputs, frozenInputs);
+            }
+            var signals = new ClusterAnalysisSignals();
+            var rootWork = new ClusterAnalysisService(store, fixture.worker(store), signals).prepare(db.task(root));
+            db.completions.commit(rootWork);
+            store.accept(rootWork.completion());
+            var preparation = (RelationAnalysisTask) db.sent.getLast();
+            assertThat(preparation.targetRoots()).containsExactly(root);
+            var review = new ClusterRelationService(store, new FrozenClusterRelationComputation(store, fixture.snapshots,
+                    fixture.taxonomy, relations, fixture.providers, mapper,
+                    () -> new AnalysisMemoryGuard(new AnalysisMemoryGuard.Policy(80, 92, 16 * 1024 * 1024, 5000, 1800000),
+                            () -> new AnalysisMemoryGuard.Sample(1, 1024L * 1024 * 1024), System::currentTimeMillis)), signals)
+                    .prepare(preparation);
+            db.completions.commit(review);
+            store.accept(review.completion());
+
+            var terminal = store.snapshot(context);
+            assertThat(terminal.state()).isEqualTo(ClusterAnalysisState.COMPLETED);
+            assertThat(terminal.result().getRawScores()).isEmpty();
+            assertThat(terminal.result().getRelationSearchReport().sources()).singleElement().satisfies(assessment -> {
+                assertThat(assessment.node().id()).isEqualTo(deep.getCode());
+                assertThat(assessment.contributions()).extracting(RelationSearchModel.Contribution::quote).containsExactly(text);
+            });
+            assertThat(terminal.result().getRelationSearchReport().result().edges()).isEmpty();
+            assertThat(db.sent).hasSize(2);
+            assertThat(terminal.result().getTree()).extracting(TaxonomyNodeDto::getCode).containsExactly("CP");
+            var stored = saved.read(request.getContinuationId(), workspace);
+            assertThat(stored.result().getTree()).extracting(TaxonomyNodeDto::getCode).containsExactly("CP");
+            assertThat(stored.result().getRelationSearchReport()).isEqualTo(terminal.result().getRelationSearchReport());
+        }
+        fixture.server.verify();
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void liveAndTerminalRelationSnapshotsUseTheBoundCallLedgerInsteadOfSchedulerCharges(boolean budgetStop) {

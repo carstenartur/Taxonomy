@@ -5,6 +5,7 @@ import com.taxonomy.analysis.relations.RelationSearchProtocol;
 import com.taxonomy.analysis.relations.RequirementRelationSearch;
 import com.taxonomy.analysis.service.*;
 import com.taxonomy.analysis.usecase.AdmittedCatalogue;
+import com.taxonomy.analysis.usecase.CandidateAnalysisAdmission;
 import com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort;
 import com.taxonomy.analysis.usecase.AnalysisRequestModelAdmission;
 import com.taxonomy.catalog.snapshot.CatalogueSnapshotService;
@@ -37,6 +38,8 @@ public class AnalysisContinuationService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private CatalogueSnapshotService catalogueSnapshots;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CandidateAnalysisAdmission candidateAdmission;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.taxonomy.analysis.relations.RequirementRelationSearchService relations;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private LlmProviderConfig providers;
@@ -65,6 +68,7 @@ public class AnalysisContinuationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Taxonomy and relations sources are mutually exclusive");
         var input = store.taxonomyInput(decision, scope);
         var saved = input.request();
+        requireCandidateSource(decision, saved);
         AnalysisRequestModelAdmission.requireCatalogue(saved.getModelBinding(), decision.getExpectedCatalogueRevision());
         AnalysisRequestModelAdmission.requireExpected(saved.getModelBinding(), decision.getExpectedCommit(), decision.getExpectedSemanticRevision());
         requireTaxonomyExpectations(decision, saved);
@@ -73,8 +77,9 @@ public class AnalysisContinuationService {
         if (!replay) {
             var requested = decision.getTaxonomyRequestedScope() == null ? decision.getAnalysisScope() : decision.getTaxonomyRequestedScope();
             var tree = treeFor(saved, scope);
+            AnalysisScope extendedScope;
             try {
-                requested.validateRoots(tree.stream().map(TaxonomyNodeDto::getCode).collect(java.util.stream.Collectors.toSet()));
+                extendedScope = TaxonomyExtensionEvidence.extensionScope(saved, requested, tree);
             } catch (IllegalArgumentException invalid) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);
             }
@@ -107,13 +112,12 @@ public class AnalysisContinuationService {
                         throw TaxonomyExtensionEvidence.conflict("The architecture or catalogue basis changed; start a new analysis");
                 }
             }
-            var union = TaxonomyExtensionEvidence.union(saved.getAnalysisScope(), requested, tree);
-            frozen.setAnalysisScope(union);
+            frozen.setAnalysisScope(extendedScope);
             frozen.setTaxonomyRequestedScope(requested);
             frozen.setTaxonomySourceContinuationId(decision.getTaxonomySourceContinuationId());
             frozen.setTaxonomySourceVersion(decision.getTaxonomySourceVersion());
             frozen.setRelationSourceContinuationId(null); frozen.setRelationSourceVersion(null); frozen.setRelationSourcePartial(false);
-            frozen.setModelBinding(saved.getModelBinding() == null ? null : saved.getModelBinding().withScope(union));
+            frozen.setModelBinding(saved.getModelBinding() == null ? null : saved.getModelBinding().withScope(extendedScope));
             frozen.setIncludeArchitectureView(decision.isIncludeArchitectureView());
             if (decision.getMaxArchitectureNodes() != null) frozen.setMaxArchitectureNodes(decision.getMaxArchitectureNodes());
         } else if (decision.isIncludeArchitectureView() != saved.isIncludeArchitectureView()
@@ -124,6 +128,12 @@ public class AnalysisContinuationService {
         frozen.setContinuationAction(decision.getContinuationAction()); frozen.setContinuationVersion(decision.getContinuationVersion());
         frozen.setContinuationQuestion(decision.getContinuationQuestion()); frozen.setContinuationQuestions(decision.getContinuationQuestions());
         return frozen;
+    }
+
+    private static void requireCandidateSource(AnalysisRequest decision, AnalysisRequest saved) {
+        if (decision.isCandidateReview() && saved.getCandidateCohort() == null) {
+            throw TaxonomyExtensionEvidence.conflict("Start a new candidate review to change the analysis strategy");
+        }
     }
 
     private static void requireTaxonomyExpectations(AnalysisRequest requested, AnalysisRequest saved) {
@@ -147,6 +157,7 @@ public class AnalysisContinuationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Relations extension requires a durable source revision");
         var input = store.relationInput(decision, scope);
         var saved = input.request();
+        requireCandidateSource(decision, saved);
         AnalysisRequestModelAdmission.requireCatalogue(saved.getModelBinding(), decision.getExpectedCatalogueRevision());
         AnalysisRequestModelAdmission.requireExpected(saved.getModelBinding(),
                 decision.getExpectedCommit(), decision.getExpectedSemanticRevision());
@@ -184,6 +195,7 @@ public class AnalysisContinuationService {
                         ? mapper.writeValueAsString(authority) : saved.getContinuationAuthority());
             }
             frozen.setAnalysisScope(new AnalysisScope(saved.getAnalysisScope().taxonomyRoots(), AnalysisMode.FULL));
+            frozen.setCandidateCohort(AnalysisContinuationStore.relationCandidateCohort(saved, result));
             frozen.setTaxonomySourceContinuationId(null); frozen.setTaxonomySourceVersion(null); frozen.setTaxonomyRequestedScope(null);
             frozen.setIncludeArchitectureView(true);
             frozen.setRelationSourceContinuationId(decision.getRelationSourceContinuationId());
@@ -263,6 +275,16 @@ public class AnalysisContinuationService {
                         request.getExpectedCommit(), request.getExpectedSemanticRevision());
         AnalysisRequestModelAdmission.requireCatalogue(model, request.getExpectedCatalogueRevision());
         frozen.setModelBinding(model);
+        if (original != null) {
+            frozen.setCandidateCohort(original.getCandidateCohort());
+            frozen.setCandidateReview(original.getCandidateCohort() != null);
+        } else if (request.isCandidateReview()) {
+            if (request.getExpectedCatalogueRevision() == null)
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Candidate review requires the preview catalogue revision");
+            if (candidateAdmission == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Catalogue candidate review is unavailable");
+            frozen.setCandidateCohort(candidateAdmission.capture(frozen.getBusinessText(), model, scope, frozen.getAnalysisScope()));
+        } else frozen.setCandidateCohort(null);
         String originalAuthority = original == null ? null : original.getContinuationAuthority();
         Authority savedAuthority = originalAuthority == null ? null : mapper.readValue(originalAuthority, Authority.class);
         frozen.setRelationSourcePartial(false);
@@ -453,8 +475,9 @@ public class AnalysisContinuationService {
         authorize(username, scope); return store.detail(id, key, scope);
     }
     private java.util.List<TaxonomyNodeDto> treeFor(AnalysisRequest request, WorkspaceContext workspace) {
-        try (var ignored = AdmittedCatalogue.open(catalogueSnapshots,
-                request == null ? null : request.getModelBinding(), workspace)) {
+        try (var ignored = request != null && request.getCandidateCohort() != null
+                ? AdmittedCatalogue.openForCandidates(catalogueSnapshots, request.getModelBinding(), workspace)
+                : AdmittedCatalogue.open(catalogueSnapshots, request == null ? null : request.getModelBinding(), workspace)) {
             return catalogue.getFullTree();
         }
     }
@@ -481,6 +504,8 @@ public class AnalysisContinuationService {
                 AnalysisLanguageContext.POLICY, request.getAnalysisLanguage().value());
         if (request.getModelBinding() != null) reasoned = AnalysisCheckpointSession.digest(reasoned,
                 "architecture-model-v1", mapper.writeValueAsString(request.getModelBinding()));
+        if (request.getCandidateCohort() != null) reasoned = AnalysisCheckpointSession.digest(reasoned,
+                RequirementRelationSearch.CANDIDATE_REVIEW_POLICY, mapper.writeValueAsString(request.getCandidateCohort()));
         if (request.getTaxonomySourceContinuationId() != null) reasoned = AnalysisCheckpointSession.digest(reasoned,
                 "retained-taxonomies-v1", request.getTaxonomySourceContinuationId(), String.valueOf(request.getTaxonomySourceVersion()),
                 mapper.writeValueAsString(request.getTaxonomyRequestedScope()));
@@ -564,7 +589,8 @@ public class AnalysisContinuationService {
             if (frozenRequest == null) return command.withContinuationBinding(distributedBinding);
             return new com.taxonomy.analysis.usecase.AnalyzeRequirementCommand(frozenRequest.getBusinessText(), frozenRequest.isIncludeArchitectureView(),
                     frozenRequest.getMaxArchitectureNodes(), frozenRequest.getProvider(), command.username(), command.workspaceContext(), command.provenance(),
-                    frozenRequest.getAnalysisScope(), providerBinding, distributedBinding, analysisReasonLength(), claim.retainedAnalysis(), analysisLanguage(), frozenRequest.getModelBinding());
+                    frozenRequest.getAnalysisScope(), providerBinding, distributedBinding, analysisReasonLength(), claim.retainedAnalysis(), analysisLanguage(), frozenRequest.getModelBinding(),
+                    frozenRequest.getCandidateCohort());
         }
         public AnalysisResult replay() { return claim.completedResult(); }
         public AnalysisResult complete(AnalysisResult result) {

@@ -9,12 +9,15 @@
     const results = byId('analysisPreviewResults');
     const tree = byId('analysisPreviewTree');
     const associations = byId('analysisPreviewAssociations');
+    const relationships = byId('analysisPreviewRelationships');
     const retry = byId('analysisPreviewRetry');
     const t = (key, ...args) => window.TaxonomyI18n.t('analysis.preview.' + key, ...args);
     let page = window.location.hash.slice(1) || 'analyze';
     let timer, controller, requestKey;
     let generation = 0, basis, owner, confirmed, localStatus, accountAllowed = false;
     const action = byId('analysisPreviewRefine'), refinement = byId('analysisPreviewRefinement');
+    const autoRefine = byId('analysisPreviewAutoRefine');
+    let automatic, attemptedBasis;
     const architectureLink = byId('analysisPreviewArchitectureLink');
     const components = byId('analysisPreviewComponents');
     const assessedLabels = new Map();
@@ -23,7 +26,7 @@
     const decimal = new Intl.NumberFormat(document.documentElement.lang, {maximumFractionDigits:1});
 
     function assessmentLabel(code) {
-        const span = element('span', '', 'analysis-preview-assessed ms-2');
+        const span = element('span', '', 'analysis-preview-assessed d-inline-block ms-2');
         if (!assessedLabels.has(code)) assessedLabels.set(code, []);
         assessedLabels.get(code).push(span);
         return span;
@@ -98,6 +101,7 @@
     }
 
     function clearDetail() {
+        cancelAutomatic();
         const prior = owner; owner = null; prior?.abort();
         confirmed = null;
         assessedLabels.clear();
@@ -111,38 +115,111 @@
         return picker?.selectedOptions?.[0]?.textContent?.trim() || picker?.value || t('serverDefault');
     }
 
+    function basisMatches(selected) {
+        try { return selected === currentBasis(); } catch (_) { return false; }
+    }
+
+    function cancelAutomatic() {
+        if (!automatic) return;
+        clearTimeout(automatic.timer);
+        automatic = null;
+    }
+
+    function scheduleAutomatic() {
+        const provider = byId('providerSelect')?.value;
+        if (!autoRefine?.checked || !panel.open || page !== 'analyze' || automatic || attemptedBasis === basis
+            || !provider || ['LOCAL_ONNX','MANUAL'].includes(provider) || !window.TaxonomyReferenceApi?.aiStatus) return;
+        const pending = {}, selected = basis, source = confirmed;
+        automatic = pending;
+        const current = () => automatic === pending && autoRefine.checked && panel.open && page === 'analyze'
+            && source === confirmed && selected === basis && basisMatches(selected) && !owner && !action.disabled;
+        pending.timer = setTimeout(async () => {
+            if (!current()) {
+                if (automatic === pending) cancelAutomatic();
+                return;
+            }
+            attemptedBasis = selected;
+            let configured = false;
+            try {
+                const response = await window.TaxonomyReferenceApi.aiStatus(provider);
+                if (response.ok) {
+                    const state = await response.json();
+                    configured = state.availableProviders?.includes(provider)
+                        && (provider !== 'CUSTOM_OPENAI' || state.available && state.connectionStatus === 'REACHABLE');
+                }
+            } catch (_) {
+                // Preserve the explicit action when the automatic preflight fails.
+            }
+            if (current()) {
+                if (configured) beginDetail();
+                else refinement.textContent = t('autoUnavailable', providerLabel());
+            }
+            if (automatic === pending) cancelAutomatic();
+        }, 1500);
+    }
+
+    function widensScope(plan, state) {
+        if (!['EXTEND','REUSE'].includes(plan?.kind)) return false;
+        const requested = plan.request?.analysisScope?.taxonomyRoots;
+        if (requested?.length === 0) return false;
+        const retained = state?.lastAnalysisScope || state?.recoveryContext?.acceptedAnalysisScope
+            || state?.recoveryContext?.request?.analysisScope;
+        const priorRoots = retained?.taxonomyRoots;
+        return !requested || !priorRoots?.length || priorRoots.some(root => !requested.includes(root));
+    }
+
+    function changesCandidateScope(plan, state) {
+        if (!['EXTEND','RELATIONS'].includes(plan?.kind)) return false;
+        const prior = state?.lastAnalysisScope || state?.recoveryContext?.acceptedAnalysisScope
+            || state?.recoveryContext?.request?.analysisScope;
+        return JSON.stringify((prior?.taxonomyRoots || []).slice().sort())
+            !== JSON.stringify((plan.request?.analysisScope?.taxonomyRoots || []).slice().sort());
+    }
+
     function actionStatus() {
         if (!action || !confirmed || owner) return;
         const session = window.TaxonomyAnalysisSession?.state?.();
         const standard = byId('analyzeBtn'), recovery = window.TaxonomyAnalysisRecovery;
-        const manual = byId('providerSelect')?.value === 'MANUAL' || byId('interactiveMode')?.checked;
+        const needsProvider = ['MANUAL','LOCAL_ONNX'].includes(byId('providerSelect')?.value) || byId('interactiveMode')?.checked;
         const available = accountAllowed && session?.ready && session.workspaceId
             && !session.conflict && !session.restoring && recovery?.startManagedAnalysis && standard && !standard.disabled
             && window.TaxonomyStartupProgress?.analysisReady?.() !== false;
-        const plan = available && !manual ? recovery.startPlan(true) : null;
-        const oldScores = window.TaxonomyState?.currentScores;
+        const plan = available && !needsProvider ? recovery.startPlan(true, false, true) : null;
+        const state = window.TaxonomyState;
+        const priorCandidate = state?.currentRelationSearchReport?.policy === 'candidate-review-v1'
+            && recovery.canReplaceGeneratedCandidate?.() === true;
         // A new run clears the previous display. Keep that choice in the ordinary review workflow.
-        const replaces = plan?.kind === 'NEW' && oldScores && Object.keys(oldScores).length > 0;
-        const admitted = plan && ['NEW','EXTEND','RELATIONS'].includes(plan.kind) && !replaces;
+        const visibleEvidence = ['currentScores','currentRawScores','currentEffectiveScores','currentReasons',
+            'currentNodeAssessments'].some(key => Object.keys(state?.[key] || {}).length > 0)
+            || state?.currentRelationSearchReport?.sources?.length > 0;
+        const replaces = plan?.kind === 'NEW' && visibleEvidence && !priorCandidate;
+        const widened = widensScope(plan, state) || changesCandidateScope(plan, state);
+        const legacyExtension = ['EXTEND','RELATIONS'].includes(plan?.kind) && !priorCandidate;
+        const hasCandidates = confirmed.nodes.some(node => node.architectureCandidate === true && node.score != null);
+        const admitted = hasCandidates && plan && ['NEW','EXTEND','RELATIONS'].includes(plan.kind)
+            && !replaces && !widened && !legacyExtension;
         action.hidden = false;
         action.disabled = !admitted;
-        refinement.textContent = t(manual ? 'manual' : !available ? 'unavailableRun' : replaces ? 'retained'
-            : admitted ? 'ready' : 'review', providerLabel());
+        refinement.textContent = t(!hasCandidates ? 'noComponents' : needsProvider ? 'manual' : !available ? 'unavailableRun'
+            : replaces ? 'retained' : widened ? 'exactScope' : admitted ? 'ready' : 'review', providerLabel());
+        if (admitted) scheduleAutomatic();
+        else cancelAutomatic();
     }
 
     function beginDetail() {
         actionStatus();
-        if (action.disabled || owner || !confirmed || currentBasis() !== basis) return;
+        if (action.disabled || owner || !confirmed || !basisMatches(basis)) return;
+        cancelAutomatic();
+        attemptedBasis = basis;
         const source = confirmed, selected = basis, lifetime = new AbortController();
         const candidates = source.nodes.map(node => ({node, labels:assessedLabels.get(node.code) || []}));
         let operation, cancelRun, finishRecovered, canonicalView, accepted = false, terminal = false, awaitingReview = false;
         const job = {
             signal:lifetime.signal,
             pins:{expectedCommit:source.commit, expectedSemanticRevision:source.semanticRevision,
-                expectedCatalogueRevision:source.catalogueRevision},
+                expectedCatalogueRevision:source.catalogueRevision, candidateReview:true},
             current() {
-                if (lifetime.signal.aborted || owner !== job || selected !== basis) return false;
-                try { return selected === currentBasis(); } catch (_) { return false; }
+                return !lifetime.signal.aborted && owner === job && selected === basis && basisMatches(selected);
             },
             canOpenArchitecture() { return job.current() && terminal && canonicalView
                     && canonicalView === window.TaxonomyState?.currentArchView; },
@@ -172,7 +249,8 @@
                 if (!job.acceptsRecovered(result) || terminal) return;
                 // The authenticated continuation journal has already admitted and hydrated this result.
                 job.present(operation, {status:result.status, scores:result.effectiveScores || result.scores,
-                    architecture:Boolean(result.architectureView)});
+                    architecture:Boolean(result.architectureView),
+                    relationSearchReport:window.TaxonomyScoring?.relationSearchReportFrom(result)});
                 finishRecovered?.(result.status);
             },
             // A scoped presentation callback. Only the managed scorer that bound this operation may publish.
@@ -180,8 +258,21 @@
                 if (!job.current() || id !== operation || terminal) return;
                 if (awaitingReview && ['IN_PROGRESS','CHECKING'].includes(update.status)) return;
                 if (update.status === 'CHECKING') { refinement.textContent = t('checking'); return; }
+                const report = update.relationSearchReport;
+                const reviewed = report?.policy === 'candidate-review-v1'
+                    ? new Map(report.sources.map(source => [source.node.id, source])) : null;
+                let reviewedCount = 0;
                 if (update.status === 'IN_PROGRESS') refinement.textContent = t('running', providerLabel());
                 for (const {node, labels} of candidates) {
+                    if (reviewed) {
+                        const review = node.architectureCandidate && reviewed.get(node.code);
+                        if (review) reviewedCount++;
+                        const caption = review ? t(review.question?.trim() ? 'reviewQuestioned'
+                            : review.contributions.length ? 'reviewSupported' : 'reviewRejected')
+                            : node.architectureCandidate ? t('reviewUnassessed') : '';
+                        for (const span of labels) span.textContent = caption;
+                        continue;
+                    }
                     let score = update.scores?.[node.code];
                     if (update.status === 'IN_PROGRESS') {
                         const detail = update.details?.[node.code];
@@ -197,8 +288,10 @@
                 if (update.status === 'IN_PROGRESS') return;
                 terminal = true; accepted = true;
                 canonicalView = update.architecture ? window.TaxonomyState?.currentArchView : null;
-                const statusKey = {SUCCESS:'success', PARTIAL:'partial', CANCELLED:'cancelled'}[update.status] || 'failed';
-                refinement.textContent = t(statusKey) + (update.architecture ? ' ' + t('relationships') : '');
+                const statusKey = {SUCCESS:reviewed ? 'reviewedSuccess' : 'success',
+                    PARTIAL:reviewed ? 'reviewedPartial' : 'partial', CANCELLED:'cancelled'}[update.status] || 'failed';
+                refinement.textContent = (reviewed ? t(statusKey, reviewedCount) : t(statusKey))
+                    + (update.architecture ? ' ' + t('relationships') : '');
                 architectureLink.hidden = !canonicalView;
             },
             abort() {
@@ -271,25 +364,28 @@
     }
 
     function render(data, roots) {
-        if (!['CATALOGUE_LEXICAL', 'CATALOGUE_ONNX'].includes(data.method) || !Array.isArray(data.nodes) || !Array.isArray(data.associations)) {
+        const methods = {CATALOGUE_LEXICAL:'lexical',CATALOGUE_ONNX:'semantic',CATALOGUE_HYBRID:'hybrid'};
+        if (!Object.hasOwn(methods, data.method) || !Array.isArray(data.nodes) || !Array.isArray(data.associations)) {
             throw new Error('Unsupported catalogue preview');
         }
-        const count = data.nodes.filter(node => node.score != null).length;
+        const nodes = roots.length ? data.nodes.filter(node => roots.includes(node.taxonomyRoot)) : data.nodes;
+        const count = nodes.filter(node => node.score != null).length;
         retry.hidden = data.method !== 'CATALOGUE_LEXICAL';
-        status.textContent = t(data.method === 'CATALOGUE_ONNX' ? 'semantic' : 'lexical') + ' '
-            + (count ? t('matched', count) : t('noMatches'));
+        status.textContent = t(methods[data.method]) + ' ' + (count ? t('matched', count) : t('noMatches'));
         localStatus = status.textContent;
         results.hidden = !count;
-        confirmed = data;
+        confirmed = {...data, nodes};
         actionStatus();
         assessedLabels.clear();
         if (!count) return;
-        const byCode = renderTree(data.nodes);
-        componentLayout(data.nodes, byCode, data);
+        const byCode = renderTree(nodes);
+        componentLayout(nodes, byCode, data);
+        renderRelationships(data.relationships || [], byCode);
         associations.replaceChildren();
-        if (data.associations.length) {
+        const pairs = data.associations.filter(pair => byCode.has(pair.sourceCode) && byCode.has(pair.targetCode));
+        if (pairs.length) {
             const list = element('ul', null, 'ps-3 mb-0');
-            for (const pair of data.associations) {
+            for (const pair of pairs) {
                 const source = byCode.get(pair.sourceCode), target = byCode.get(pair.targetCode);
                 const item = element('li', t('pair', label(source), label(target)));
                 item.append(element('small', t('sharedTerms', pair.sharedTerms.join(', ')), 'd-block text-body-secondary'));
@@ -305,6 +401,31 @@
         if (data.semanticRevision != null) source.push(t('revision', data.semanticRevision));
         byId('analysisPreviewSource').textContent = source.join(' · ');
         byId('analysisPreviewSource').title = [revision,data.commit].filter(Boolean).join(' · ');
+    }
+
+    function renderRelationships(edges, byCode) {
+        if (!relationships) return;
+        relationships.replaceChildren();
+        const list = element('ul', null, 'ps-3 mb-0');
+        const knownStatuses = {accepted:'linkAccepted',proposed:'linkProposed',provisional:'linkProvisional'};
+        for (const edge of edges) {
+            const source = byCode.get(edge.sourceCode), target = byCode.get(edge.targetCode);
+            if (!source || !target || !edge.relationType) continue;
+            const key = 'mermaid.relation.' + edge.relationType.toLowerCase().replaceAll('_', '.');
+            const translated = window.TaxonomyI18n.t(key);
+            const type = translated && translated !== key ? translated : edge.relationType;
+            const item = element('li', t('recordedLink', label(source), type, edge.bidirectional ? '↔' : '→', label(target)));
+            const evidence = [];
+            if (edge.provenance) evidence.push(t('linkSource', edge.provenance));
+            if (edge.status) {
+                const statusKey = edge.status.toLowerCase();
+                evidence.push(t('linkStatus', Object.hasOwn(knownStatuses, statusKey) ? t(knownStatuses[statusKey]) : edge.status));
+            }
+            if (evidence.length) item.append(element('small', evidence.join(' · '), 'd-block text-body-secondary text-break'));
+            list.append(item);
+        }
+        if (list.children.length) relationships.append(list);
+        else relationships.textContent = t('noRecordedLinks');
     }
 
     function cancel() {
@@ -423,6 +544,10 @@
     }
 
     action?.addEventListener('click', beginDetail);
+    autoRefine?.addEventListener('change', () => {
+        if (autoRefine.checked) actionStatus();
+        else cancelAutomatic();
+    });
     architectureLink?.addEventListener('click', () => {
         if (!owner?.canOpenArchitecture() || architectureLink.hidden) return;
         const scope = window.TaxonomyArchitectureWorkflow?.getScope?.();

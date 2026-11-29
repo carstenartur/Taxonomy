@@ -246,6 +246,29 @@ public final class RelationSearchDistribution {
         return schedule(plan, persisted).ready();
     }
 
+    /** Binds a prepared candidate review to its ordered, admitted catalogue cohort. */
+    public static void validateCandidatePlan(Plan plan, com.taxonomy.dto.CandidateCohort cohort,
+            com.taxonomy.dto.AnalysisScope scope) {
+        if (RequirementRelationSearch.reviewsCandidates(plan.options()) != (cohort != null))
+            throw new IllegalArgumentException("Prepared source strategy differs from the admitted operation");
+        if (cohort == null) return;
+        var codes = plan.sourceNodes().stream().map(Node::id).toList();
+        var nodes = Set.copyOf(plan.sourceNodes());
+        if ((!codes.equals(cohort.codes()) && !(codes.isEmpty() && !plan.stopReason().isEmpty()))
+                || plan.sourceNodes().stream().anyMatch(node -> node.container() || !scope.selects(node.root()))
+                || plan.sources().stream().anyMatch(source -> !nodes.contains(source.node())
+                        || source.contributions().stream().anyMatch(value -> !source.node().equals(value.source())))
+                || plan.targetRoots().stream().anyMatch(root -> !scope.selects(root.root()))
+                || !scope.includesRelations() && (!plan.targetRoots().isEmpty() || !plan.items().isEmpty()))
+            throw new IllegalArgumentException("Prepared candidates differ from the admitted catalogue or scope");
+        var inline = plan.inlineReport();
+        if (inline != null && (!RequirementRelationSearch.CANDIDATE_REVIEW_POLICY.equals(inline.policy())
+                || inline.result().edges().stream().anyMatch(edge -> !nodes.contains(edge.target()))
+                || inline.result().trace().stream().anyMatch(trace -> !codes.contains(trace.targetId()))
+                || inline.result().unfinished().stream().anyMatch(work -> !codes.containsAll(work.targets()))))
+            throw new IllegalArgumentException("Inline candidate evidence escaped the admitted cohort");
+    }
+
     /** Verify persisted evidence and exact grants against the deterministic schedule. */
     public static void validateResults(Plan plan, List<WorkResult> persisted) {
         Schedule schedule = schedule(plan, persisted);
@@ -264,8 +287,8 @@ public final class RelationSearchDistribution {
         if (previous != null && !plan.originalSha256().equals(previous.originalSha256()))
             throw new IllegalArgumentException("Saved relation evidence belongs to another requirement");
         boolean deniedFrontier = validateReportInputs(plan, schedule);
-        var progress = new RelationWorkPlan(plan.sourceNodes(), plan.targetRoots(),
-                plan.definition(), plan.options().limits().maxCalls(), false);
+        var progress = new RelationWorkPlan(plan.sourceNodes(), plan.targetRoots(), plan.definition(),
+                plan.options().limits().maxCalls(), false, RequirementRelationSearch.reviewsCandidates(plan.options()));
         progress.restore(previous);
         plan.sources().forEach(progress::assessed);
         progress.expect(plan.items().stream().map(i -> intent(plan, i)).toList());
@@ -327,7 +350,7 @@ public final class RelationSearchDistribution {
         plan.sources().forEach(source -> sources.put(source.node().id(), source));
         progress.finish(plan.warnings().isEmpty() && stop.isEmpty() && unfinished.isEmpty());
         var report = new RelationSearchReport(2, plan.originalSha256(),
-                "relation-downwalk-v2/complete-plan/resumable-exchanges",
+                RequirementRelationSearch.reportPolicy(plan.options()),
                 List.copyOf(sources.values()), new Result(List.copyOf(edges), unfinished, trace, engineCalls, visited, duration),
                 calls, plan.options().limits().maxCalls(), duration, plan.warnings(), stop,
                 progress.snapshot(), progress.tasks());
@@ -360,7 +383,11 @@ public final class RelationSearchDistribution {
         Contribution contribution = plan.sources().get(item.sourceIndex()).contributions().get(item.contributionIndex());
         Node root = plan.targetRoots().stream().filter(n -> n.root().equals(item.targetRoot().code()))
                 .findFirst().orElseThrow(() -> new IllegalArgumentException("Missing prepared target root"));
-        return new Intent(contribution, item.type(), item.direction(), List.of(root));
+        var targets = RequirementRelationSearch.reviewsCandidates(plan.options())
+                ? RequirementRelationSearch.concreteTargets(plan.sourceNodes(), root.root(), contribution.source().id())
+                : List.of(root);
+        if (targets.isEmpty()) throw new IllegalArgumentException("Missing prepared target candidates");
+        return new Intent(contribution, item.type(), item.direction(), targets);
     }
 
     private static boolean blocksFurtherWork(String reason) {
@@ -452,18 +479,24 @@ public final class RelationSearchDistribution {
     private static void validateEvidence(Plan plan, WorkResult result) {
         Item item = plan.items().get(result.work().ordinal());
         Intent intent = intent(plan, item);
+        Set<Node> candidates = RequirementRelationSearch.reviewsCandidates(plan.options()) ? Set.copyOf(intent.roots()) : null;
+        Set<String> candidateIds = candidates == null ? Set.of()
+                : candidates.stream().map(Node::id).collect(java.util.stream.Collectors.toSet());
         for (Edge edge : result.result().edges()) {
-            if (!edge.contribution().equals(intent.contribution()) || !edge.type().equals(item.type())
+            if (candidates != null && !candidates.contains(edge.target())
+                    || !edge.contribution().equals(intent.contribution()) || !edge.type().equals(item.type())
                     || edge.direction() != item.direction() || !edge.target().root().equals(item.targetRoot().code())
                     || edge.evidence().outcome() != Outcome.VERIFIED)
                 throw new IllegalArgumentException("Foreign relation evidence");
         }
         for (Trace trace : result.result().trace()) {
-            if (!trace.sourceId().equals(intent.contribution().source().id()) || !trace.type().equals(item.type())
+            if (candidates != null && !candidateIds.contains(trace.targetId())
+                    || !trace.sourceId().equals(intent.contribution().source().id()) || !trace.type().equals(item.type())
                     || trace.direction() != item.direction()) throw new IllegalArgumentException("Foreign relation trace");
         }
         for (Unfinished unfinished : result.result().unfinished()) {
-            if (!unfinished.sourceId().equals(intent.contribution().source().id()) || !unfinished.type().equals(item.type())
+            if (candidates != null && !candidateIds.containsAll(unfinished.targets())
+                    || !unfinished.sourceId().equals(intent.contribution().source().id()) || !unfinished.type().equals(item.type())
                     || unfinished.direction() != item.direction()) throw new IllegalArgumentException("Foreign unfinished relation");
         }
     }

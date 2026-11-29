@@ -21,7 +21,7 @@ public class CatalogueAnalysisPreviewController {
     }
 
     @Operation(summary = "Preview the requirement against the selected catalogue",
-            description = "Computes bounded preliminary matches and catalogue vocabulary associations. "
+            description = "Computes bounded preliminary matches and vocabulary associations and retrieves recorded links. "
                     + "An ancestor without a direct match has a null score. Nothing is saved as an assessment or architecture relation.")
     @PostMapping("/api/analysis/preview")
     public ResponseEntity<CatalogueAnalysisPreview> preview(@RequestBody Request request) {
@@ -29,7 +29,7 @@ public class CatalogueAnalysisPreviewController {
     }
 
     @Operation(summary = "Prepare the selected catalogue for interactive analysis",
-            description = "Prepares requirement-independent vocabulary associations and requests local vector preparation. "
+            description = "Prepares known relationships, vocabulary associations, and local vector inputs. "
                     + "No requirement text is needed. An available embedding model warms asynchronously.")
     @PostMapping("/api/analysis/preview/prepare")
     public ResponseEntity<Void> prepare(@RequestBody Request request) {

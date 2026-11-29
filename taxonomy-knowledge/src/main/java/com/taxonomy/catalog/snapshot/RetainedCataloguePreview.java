@@ -1,6 +1,7 @@
 package com.taxonomy.catalog.snapshot;
 
 import com.taxonomy.catalog.provenance.CatalogueSourceJournal;
+import com.taxonomy.dsl.model.CatalogueDefinition;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Association;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Node;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Ranking;
@@ -16,7 +17,8 @@ import java.util.Set;
 public class RetainedCataloguePreview {
     private final CatalogueSnapshotService catalogues;
     private final SemanticCataloguePreview semantic;
-    private final LinkedHashMap<CatalogueSourceJournal.Snapshot, CataloguePreviewIndex> indexes =
+    private record IndexIdentity(CatalogueSourceJournal.Snapshot provenance, CatalogueDefinition.Spec definition) {}
+    private final LinkedHashMap<IndexIdentity, CataloguePreviewIndex> indexes =
             new LinkedHashMap<>(4, 0.75f, true);
 
     public RetainedCataloguePreview(CatalogueSnapshotService catalogues, SemanticCataloguePreview semantic) {
@@ -34,7 +36,7 @@ public class RetainedCataloguePreview {
     }
 
     private synchronized CataloguePreviewIndex index(List<RootCatalogueSnapshot> roots) {
-        var generation = roots.getFirst().catalogueProvenance();
+        var generation = new IndexIdentity(roots.getFirst().catalogueProvenance(), roots.getFirst().catalogueDefinition());
         var result = indexes.get(generation);
         if (result == null) {
             result = new CataloguePreviewIndex(roots);
@@ -50,7 +52,11 @@ public class RetainedCataloguePreview {
 
         private Selection(CataloguePreviewIndex index, List<RootCatalogueSnapshot> snapshot) {
             this.index = index;
-            this.snapshot = snapshot;
+            this.snapshot = List.copyOf(snapshot);
+        }
+
+        public List<RootCatalogueSnapshot> snapshots() {
+            return snapshot;
         }
 
         public void prepare() {
@@ -58,14 +64,24 @@ public class RetainedCataloguePreview {
         }
 
         public Ranking query(String businessText, Set<String> roots) {
-            var semanticResult = semantic.query(index, snapshot, businessText, roots);
-            var result = semanticResult.orElseGet(() -> index.query(businessText, roots));
+            return rank(businessText, roots, 12, true);
+        }
+
+        /** Direct, all-depth review candidates. Wrappers cannot consume the per-root review budget. */
+        public Ranking candidates(String businessText, Set<String> roots, int limitPerRoot) {
+            return rank(businessText, roots, limitPerRoot, true);
+        }
+
+        private Ranking rank(String businessText, Set<String> roots, int limitPerRoot, boolean substantiveOnly) {
+            var semanticScores = semantic.scores(index, snapshot, businessText);
+            var result = semanticScores.map(scores -> index.hybrid(businessText, roots, scores, limitPerRoot, substantiveOnly))
+                    .orElseGet(() -> index.query(businessText, roots, limitPerRoot, substantiveOnly));
             var nodes = new ArrayList<Node>();
             result.ancestors().forEach(match -> nodes.add(node(match, null)));
             result.matches().forEach(match -> nodes.add(node(match, match.score())));
             var associations = result.associations().stream()
                     .map(pair -> new Association(pair.sourceCode(), pair.targetCode(), pair.sharedTerms())).toList();
-            return new Ranking(semanticResult.isPresent() ? "CATALOGUE_ONNX" : "CATALOGUE_LEXICAL",
+            return new Ranking(semanticScores.isPresent() ? "CATALOGUE_HYBRID" : "CATALOGUE_LEXICAL",
                     List.copyOf(nodes), associations);
         }
 

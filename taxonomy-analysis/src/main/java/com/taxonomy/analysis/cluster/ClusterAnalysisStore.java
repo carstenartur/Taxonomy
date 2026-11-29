@@ -225,10 +225,10 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
             com.taxonomy.dsl.model.CatalogueDefinition definition) {
         var available = definition.rootCodes().stream().map(TaxonomyShardRoot::of).collect(java.util.stream.Collectors.toSet());
         validateInput(context, command, shards, available);
-        boolean needsTargets = command.analysisScope().includesRelations() || command.includeArchitectureView();
-        if (needsTargets
-                && !relationTargets.keySet().equals(available))
-            throw new IllegalArgumentException("Relation work requires every frozen target shard");
+        boolean needsTargets = command.requiresSourcePreparation() || command.includeArchitectureView();
+        var allowedTargets = command.candidateCohort() == null ? available : shards.keySet();
+        if (needsTargets && !relationTargets.keySet().equals(allowedTargets))
+            throw new IllegalArgumentException("Relation work requires every admitted target shard");
         if (!needsTargets && !relationTargets.isEmpty())
             throw new IllegalArgumentException("Unrequested relation input");
         Map<TaxonomyShardRoot, String> inputs = new LinkedHashMap<>(shards);
@@ -404,6 +404,8 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
                 || !plan.sourceResultIds().equals(task.prerequisiteTasks().stream().map(AnalysisTaskId::value).toList())
                 || plan.options().limits().maxWorkItems() > 100_000)
             throw new IllegalArgumentException("Relation preparation does not match admitted source cohort");
+        var command = read(run.commandJson, AnalyzeRequirementCommand.class);
+        RelationSearchDistribution.validateCandidatePlan(plan, command.candidateCohort(), command.analysisScope());
         run.relationPlanJson = json(plan); work.resultJson = run.relationPlanJson;
         work.state = "COMPLETED"; work.finishedAt = System.currentTimeMillis();
     }
@@ -536,7 +538,7 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
             }
             var command = read(run.commandJson, AnalyzeRequirementCommand.class);
             if (run.completedRoots == run.totalRoots) {
-                if (command.analysisScope().includesRelations()) advanceRelations(run);
+                if (command.requiresSourcePreparation()) advanceRelations(run);
                 else finish(run);
             } else if (task.taskType() == AnalysisTaskType.SUBTAXONOMY_ANALYSIS) {
                 // The next root is released by its predecessor's committed settlement.
@@ -590,7 +592,7 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
             var committed = run.state.terminal() && result != null ? result.getRelationSearchReport() : null;
             var retained = committed == null ? retainedRelations(command) : committed;
             var progress = ClusterAnalysisProgress.combine(context, run.state, work, roots,
-                    command.analysisScope().includesRelations() && (committed == null || committed.progress() == null)
+                    command.requiresSourcePreparation() && (committed == null || committed.progress() == null)
                             ? run.relationPlanJson : null, retained, mapper);
             if (progress.relations() != null) progress = new ClusterAnalysisProgress.View(progress.nodes(),
                     progress.relations().withBudget(committed == null ? relationBudget(command, progress.relations().budget())
@@ -956,7 +958,7 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
     }
 
     private RelationSearchReport retainedRelations(AnalyzeRequirementCommand command) {
-        if (!command.analysisScope().includesRelations()) return null;
+        if (!command.requiresSourcePreparation()) return null;
         var binding = command.continuationBinding();
         if (continuations != null && binding != null) {
             var previous = continuations.previousRelations(new com.taxonomy.analysis.recovery.AnalysisContinuationStore.Claim(

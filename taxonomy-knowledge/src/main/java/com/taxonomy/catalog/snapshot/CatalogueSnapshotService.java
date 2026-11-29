@@ -5,9 +5,11 @@ import com.taxonomy.catalog.definition.RetainedCatalogueDefinitions;
 import com.taxonomy.dsl.model.CatalogueDefinition;
 import com.taxonomy.catalog.provenance.CatalogueSourceJournal;
 import com.taxonomy.catalog.service.CatalogueOverlayService;
+import com.taxonomy.catalog.service.RelationSeedParser;
 import com.taxonomy.catalog.service.TaxonomyService;
 import com.taxonomy.catalog.provenance.CatalogueSourceBytes;
 import com.taxonomy.catalog.provenance.CatalogueSourceJournal.Use;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Relationship;
 import com.taxonomy.relations.service.RelationProjectionReadService.RelationProjectionUnavailableException;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import java.io.IOException;
@@ -38,6 +40,7 @@ public class CatalogueSnapshotService {
     private FrozenCatalogueEmbeddingService localEmbeddings;
 
     private RetainedHierarchy lastHierarchy;
+    private RetainedCsv lastRelationCsv;
 
     public CatalogueSnapshotService(TaxonomyNodeRepository repository, CatalogueOverlayService overlay,
                                     CatalogueRuntimePolicy policy, CatalogueSourceJournal sources) {
@@ -128,7 +131,53 @@ public class CatalogueSnapshotService {
 
     /** Only the content-derived data are shared. Each caller binds its own source, generation and selected roots. */
     private record RetainedHierarchy(String workbookSha256, String overlaySha256, CatalogueDefinition definition,
-            CatalogueOverlayService.OverlayMetadata metadata, Map<String, List<RootCatalogueSnapshot.Node>> nodes) { }
+            CatalogueOverlayService.OverlayMetadata metadata, Map<String, List<RootCatalogueSnapshot.Node>> nodes,
+            List<Relationship> workbookRelations) { }
+
+    private record RetainedCsv(String sha256, List<Relationship> relationships) { }
+
+    /** Relations from the exact retained inputs of the preview's already verified snapshot. */
+    List<Relationship> previewRelationships(List<RootCatalogueSnapshot> captured) {
+        var generation = captured.getFirst().catalogueProvenance();
+        try {
+            return switch (generation.relations().use()) {
+                case APPLIED -> retainedCsv(sources.retainedInput(generation.relations()));
+                case NOT_USED -> retainedWorkbookRelations(generation);
+                case PARSE_FAILED, NOT_RETAINED -> List.of();
+            };
+        } catch (IOException failure) {
+            throw new IllegalStateException("The retained catalogue relations are unavailable", failure);
+        }
+    }
+
+    private List<Relationship> retainedWorkbookRelations(CatalogueSourceJournal.Snapshot generation) throws IOException {
+        var workbook = generation.workbook();
+        var overlayReference = generation.overlay();
+        synchronized (this) {
+            if (lastHierarchy != null && lastHierarchy.workbookSha256().equals(workbook.sha256())
+                    && Objects.equals(lastHierarchy.overlaySha256(), overlayReference.sha256())) {
+                return lastHierarchy.workbookRelations();
+            }
+        }
+        var workbookBytes = sources.retainedWorkbook(workbook);
+        var overlayBytes = overlayReference.use() == Use.NOT_USED ? null : sources.retainedInput(overlayReference);
+        return retainedHierarchy(workbookBytes, overlayBytes).workbookRelations();
+    }
+
+    private synchronized List<Relationship> retainedCsv(CatalogueSourceBytes bytes) throws IOException {
+        if (lastRelationCsv == null || !lastRelationCsv.sha256().equals(bytes.sha256())) {
+            try (var input = bytes.openStream()) {
+                var relationships = RelationSeedParser.parse(input).stream().map(row -> {
+                    var provenance = row.sourceReference() == null ? row.toProvenance()
+                            : row.toProvenance() + " (" + row.sourceReference() + ")";
+                    return new Relationship(row.sourceCode(), row.targetCode(), row.relationType().name(),
+                            provenance, row.status(), false);
+                }).toList();
+                lastRelationCsv = new RetainedCsv(bytes.sha256(), relationships);
+            }
+        }
+        return lastRelationCsv.relationships();
+    }
 
     private synchronized RetainedHierarchy retainedHierarchy(CatalogueSourceBytes workbook, CatalogueSourceBytes overlayBytes)
             throws IOException {
@@ -146,7 +195,9 @@ public class CatalogueSnapshotService {
                             .thenComparing(RootCatalogueSnapshot.Node::code))
                     .collect(Collectors.groupingBy(RootCatalogueSnapshot.Node::taxonomyRoot, Collectors.toUnmodifiableList()));
             lastHierarchy = new RetainedHierarchy(workbook.sha256(), overlaySha256, hierarchy.definition(),
-                    retained.getOverlayMetadata(), Map.copyOf(nodes));
+                    retained.getOverlayMetadata(), Map.copyOf(nodes), TaxonomyService.readWorkbookRelations(book)
+                            .orElseGet(List::of).stream().map(row -> new Relationship(row.sourceCode(), row.targetCode(),
+                                    row.type().name(), "excel", null, false)).toList());
             return lastHierarchy;
         }
     }

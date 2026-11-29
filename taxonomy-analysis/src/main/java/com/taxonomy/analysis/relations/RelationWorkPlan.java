@@ -39,6 +39,10 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
         this(sources, roots, rules, maximum, true);
     }
     RelationWorkPlan(List<Node> sources, List<Node> roots, CatalogueDefinition rules, int maximum, boolean publish) {
+        this(sources, roots, rules, maximum, publish, false);
+    }
+    RelationWorkPlan(List<Node> sources, List<Node> roots, CatalogueDefinition rules, int maximum,
+            boolean publish, boolean candidateReview) {
         this.sources = sources.size(); this.maximum = maximum; this.publish = publish;
         sources.forEach(source -> sourceRoots.put(source.id(), source.root()));
         for (Node source : sources) for (Node root : roots) {
@@ -46,7 +50,8 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
                     rules.targetDomain(source.root(), type.name()).allows(root.root())
                     || rules.targetDomain(root.root(), type.name()).allows(source.root()));
             Pair pair = new Pair(source.id(), root.root());
-            if (compatible && !work.containsKey(pair)) {
+            if (compatible && !work.containsKey(pair)
+                    && (!candidateReview || !RequirementRelationSearch.concreteTargets(sources, root.root(), source.id()).isEmpty())) {
                 Counts counts = countsByRoot.computeIfAbsent(root.root(), unused -> new Counts());
                 Work value = new Work(counts);
                 work.put(pair, value);
@@ -113,8 +118,8 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
         publish();
     }
     void expect(List<Intent> intents) {
-        for (Intent intent : new LinkedHashSet<>(intents)) for (Node root : intent.roots()) {
-            Work value = work.get(new Pair(intent.contribution().source().id(), root.root()));
+        for (Intent intent : new LinkedHashSet<>(intents)) for (String root : intentRoots(intent)) {
+            Work value = work.get(new Pair(intent.contribution().source().id(), root));
             if (value != null) value.expected++;
         }
     }
@@ -131,14 +136,17 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
     }
     @Override public void finished(Intent intent, boolean complete) {
         if (!finished.add(intent)) return;
-        for (Node root : intent.roots()) {
-            Work value = work.get(new Pair(intent.contribution().source().id(), root.root()));
+        for (String root : intentRoots(intent)) {
+            Work value = work.get(new Pair(intent.contribution().source().id(), root));
             if (value == null) continue;
             value.finished++;
             if (!complete && value.state != State.COMPLETED) state(value, State.UNRESOLVED);
             else if (value.state != State.UNRESOLVED && value.finished == value.expected) state(value, State.COMPLETED);
         }
         publish();
+    }
+    private static List<String> intentRoots(Intent intent) {
+        return intent.roots().stream().map(Node::root).distinct().toList();
     }
     @Override public void verified(Edge edge) { verified.add(edge); publish(); }
     void finish(boolean exhausted) {

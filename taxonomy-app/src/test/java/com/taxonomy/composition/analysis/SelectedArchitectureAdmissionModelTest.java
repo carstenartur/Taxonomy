@@ -9,6 +9,7 @@ import com.taxonomy.dsl.planning.ArchitectureBrief;
 import com.taxonomy.dto.AnalysisMode;
 import com.taxonomy.dto.AnalysisModelBinding;
 import com.taxonomy.dto.AnalysisScope;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Relationship;
 import com.taxonomy.dto.TaxonomyResponsibilityLookup.Assignment;
 import com.taxonomy.editor.ArchitectureCommandPort.Context;
 import com.taxonomy.editor.ArchitectureEditorService;
@@ -52,6 +53,37 @@ class SelectedArchitectureAdmissionModelTest {
 
     @BeforeEach void authorize() {
         when(resolver.resolveCurrentRepositoryContextForRead()).thenReturn(PROJECT);
+    }
+
+    @Test void previewReadsTypedEvidenceFromTheSameHistoricalSemanticModelAsTheBinding() throws Exception {
+        retain(A, CatalogueDefinition.standard());
+        String dsl = ProjectCatalogue.initial("administration", A) + """
+                element UA-1 type UserApplication {
+                  title: "Permit explorer";
+                }
+                element CR-1 type CoreService {
+                  title: "Permit data service";
+                }
+                relation UA-1 USES CR-1 {
+                  status: "proposed";
+                  provenance: "municipal architecture review";
+                }
+                relation UA-1 USES CR-unknown {
+                  status: "accepted";
+                }
+                """;
+        when(editor.read(PROJECT, null, 4L)).thenReturn(semantic(FIRST, dsl, 4, 3, "HISTORICAL"));
+        when(editor.historicalCheckpoint(eq(PROJECT), any(), isNull())).thenReturn(null);
+
+        var preview = admission.capturePreview(WORKSPACE, null, 4L, AnalysisScope.full());
+
+        assertEquals(4L, preview.binding().semanticRevision());
+        assertEquals(StableIdentityHash.sha256(dsl), preview.binding().modelSha256());
+        assertEquals(List.of(new Relationship("UA-1", "CR-1", "USES",
+                "municipal architecture review", "proposed", false)),
+                preview.projectRelations().stream().map(row -> row.relationship()).toList());
+        assertEquals("UA", preview.projectRelations().getFirst().sourceRoot());
+        assertEquals("CR", preview.projectRelations().getFirst().targetRoot());
     }
 
     @Test void primarySourceReadinessUsesOnlyTheConfiguredCentralBranch() throws Exception {

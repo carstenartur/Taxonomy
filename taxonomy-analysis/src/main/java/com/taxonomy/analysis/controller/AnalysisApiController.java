@@ -147,6 +147,9 @@ public class AnalysisApiController {
         this.messageSource = messageSource;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.taxonomy.analysis.usecase.CandidateAnalysisAdmission candidateAdmission;
+
     @Operation(summary = "Analyze business requirement",
             description = "Analyzes a business requirement against the taxonomy using the configured LLM provider. Optionally includes an architecture view. "
                     + "To add selected missing taxonomy work, send resumable=true, a new continuationId, taxonomySourceContinuationId, "
@@ -155,7 +158,8 @@ public class AnalysisApiController {
                     + "To add only relationship search to a completed durable node-only assessment, send resumable=true, a new continuationId, "
                     + "relationSourceContinuationId and relationSourceVersion. The owned saved requirement, catalogue, scores, explanations, provider and policies "
                     + "remain authoritative; supplied preferences cannot replace them. Reusing the target continuationId observes/replays its accepted result. "
-                    + "continuationAuthority is server-maintained metadata and is overwritten on new ordinary starts.",
+                    + "To refine catalogue preview candidates, send candidateReview=true and the preview's expectedCatalogueRevision. "
+                    + "continuationAuthority and candidateCohort are server-maintained metadata.",
             tags = {"Analysis"})
     @ApiResponse(responseCode = "200", description = "Analysis completed")
     @ApiResponse(responseCode = "400", description = "Business text is blank, the provider is unknown, a source revision is missing, or incompatible source types were supplied")
@@ -167,6 +171,7 @@ public class AnalysisApiController {
         if (guard != null) return guard;
         if (request == null) return ResponseEntity.badRequest().build();
         request.setModelBinding(null);
+        request.setCandidateCohort(null);
         request.setTaxonomyRequestedScope(null);
         if (request.getTaxonomySourceContinuationId() != null && request.getRelationSourceContinuationId() != null)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose either a taxonomy source or a relations source");
@@ -197,6 +202,8 @@ public class AnalysisApiController {
         AnalysisModelBinding admittedModel = request.isResumable() ? null : AnalysisRequestModelAdmission.capture(
                 admissionModels, context, request.getExpectedCommit(), request.getExpectedSemanticRevision(), analysisScope);
         if (!request.isResumable()) AnalysisRequestModelAdmission.requireCatalogue(admittedModel, request.getExpectedCatalogueRevision());
+        var cohort = !request.isResumable() && request.isCandidateReview()
+                ? captureCandidates(request, admittedModel, context, analysisScope) : null;
         String operationId = newOperationId();
         try {
             if (clusterExecution != null) {
@@ -209,7 +216,7 @@ public class AnalysisApiController {
                     var command = new AnalyzeRequirementCommand(request.getBusinessText(), request.isIncludeArchitectureView(),
                             maxArchitectureNodes, request.getProvider(), username, context, null, analysisScope);
                     if (continuation != null) command = continuation.bind(command);
-                    else command = command.withModelBinding(admittedModel).withAnalysisReasonLength(resolveReasonLength(request.getAnalysisReasonLength()))
+                    else command = command.withModelBinding(admittedModel).withCandidateCohort(cohort).withAnalysisReasonLength(resolveReasonLength(request.getAnalysisReasonLength()))
                             .withAnalysisLanguage(resolveLanguage(request.getAnalysisLanguage()));
                     String branch = context.currentBranch();
                     var view = AnalysisOperationContexts.selectedView(command, repositoryStateService.getViewContext(context.username(), branch, context));
@@ -238,7 +245,7 @@ public class AnalysisApiController {
             var command = new AnalyzeRequirementCommand(request.getBusinessText(), request.isIncludeArchitectureView(),
                     maxArchitectureNodes, request.getProvider(), username, context, null, analysisScope)
                     .withAnalysisReasonLength(reasonLength).withAnalysisLanguage(language);
-            final var boundCommand = continuation == null ? command.withModelBinding(admittedModel) : continuation.bind(command);
+            final var boundCommand = continuation == null ? command.withModelBinding(admittedModel).withCandidateCohort(cohort) : continuation.bind(command);
             AnalyzeRequirementResult result = followUpProviders == null ? analyzeRequirementUseCase.analyze(boundCommand)
                     : followUpProviders.execute(operationId, null, request.getBusinessText(), username, context,
                             () -> analyzeRequirementUseCase.analyze(boundCommand));
@@ -269,6 +276,15 @@ public class AnalysisApiController {
                             "validProviders", e.getValidProviders()));
             return badProvider;
         }
+    }
+
+    private com.taxonomy.dto.CandidateCohort captureCandidates(AnalysisRequest request,
+            com.taxonomy.dto.AnalysisModelBinding model, WorkspaceContext context, AnalysisScope scope) {
+        if (request.getExpectedCatalogueRevision() == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Candidate review requires the preview catalogue revision");
+        if (candidateAdmission == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                "Catalogue candidate review is unavailable");
+        return candidateAdmission.capture(request.getBusinessText(), model, context, scope);
     }
 
     @Operation(summary = "Streaming analysis (SSE)",

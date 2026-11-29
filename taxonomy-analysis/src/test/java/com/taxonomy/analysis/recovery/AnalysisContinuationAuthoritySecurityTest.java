@@ -125,6 +125,40 @@ class AnalysisContinuationAuthoritySecurityTest {
         verifyNoInteractions(browserAdmission);
     }
 
+    @ParameterizedTest
+    @MethodSource("changedCandidateScopes")
+    void candidateTaxonomyExtensionRejectsChangingTheStoredRootSelection(AnalysisScope requested) {
+        var saved = request();
+        var binding = model("a", saved.getAnalysisScope());
+        saved.setModelBinding(binding);
+        saved.setCandidateCohort(new CandidateCohort(binding.analysisCatalogueRevision(),
+                "CATALOGUE_LEXICAL", List.of("CP-1")));
+        var snapshots = mock(com.taxonomy.catalog.snapshot.CatalogueSnapshotService.class);
+        ReflectionTestUtils.setField(service, "catalogueSnapshots", snapshots);
+        var archived = mock(com.taxonomy.catalog.snapshot.RootCatalogueSnapshot.class);
+        when(archived.rootCode()).thenReturn("CP");
+        when(snapshots.captureRevision(any(), eq(binding.analysisCatalogueRevision()), anySet())).thenReturn(List.of(archived));
+        var decision = request();
+        decision.setAnalysisScope(requested);
+        decision.setTaxonomySourceContinuationId(saved.getContinuationId());
+        decision.setTaxonomySourceVersion(1L);
+        when(store.taxonomyInput(decision, scope)).thenReturn(new AnalysisContinuationStore.Snapshot(
+                new AnalysisRecoveryView(saved.getContinuationId(), 1, "COMPLETED", 1, 1, null, List.of()),
+                new AnalysisResult(), saved));
+
+        assertThatThrownBy(() -> service.resolveTaxonomiesRequest(decision, "alice", scope))
+                .isInstanceOfSatisfying(ResponseStatusException.class, error -> {
+                    assertThat(error.getStatusCode().value()).isEqualTo(409);
+                    assertThat(error.getReason()).contains("Start a new candidate review when changing the taxonomy scope");
+                });
+        verifyNoInteractions(providers, llm);
+    }
+
+    private static Stream<AnalysisScope> changedCandidateScopes() {
+        return Stream.of(new AnalysisScope(java.util.Set.of(), AnalysisMode.TAXONOMIES_ONLY),
+                new AnalysisScope(java.util.Set.of("IP"), AnalysisMode.TAXONOMIES_ONLY));
+    }
+
     private static AnalysisModelBinding model(String hex) {
         return model(hex, AnalysisScope.full());
     }

@@ -1,0 +1,66 @@
+# Progressive catalogue analysis
+
+The interactive requirement preview searches every depth of the selected retained catalogue. It can display a provisional architecture before a generative model is called. Its detailed action starts a bounded candidate review that bypasses the historical top-down relevance scoring pass.
+
+## Using the preview
+
+Open **Preview changes to the requirement** in the Analyze page, select the required sub-taxonomies, and enter the requirement. Local suggestions refresh after a 300 ms input pause. The preview contains substantive components, their unscored ancestor paths, and typed relationships already recorded in the selected catalogue or architecture model. Shared title terms are shown separately as vocabulary associations.
+
+Select a generative provider for **Run detailed analysis for this version**. The optional **Automatically refine after a pause** control is unchecked by default. When enabled, it waits 1.5 seconds after a successful current preview and checks provider availability before starting. An embedding-only `LOCAL_ONNX` provider cannot perform this review. A configured vLLM endpoint can use the existing `CUSTOM_OPENAI` transport.
+
+Changing text or selection invalidates the preview-owned operation. An unchanged generated candidate result can be replaced by a later opted-in review; manually edited scores, reasons, and node assessments remain protected. Imported results without a matching saved execution do not authorize replacement.
+
+## What is prepared and reused
+
+| Prepared data | Identity and reuse |
+| --- | --- |
+| Parsed hierarchy and overlay semantics | Verified retained workbook and overlay digests; the parsed immutable hierarchy is reused |
+| Bilingual lexical index | Retained catalogue generation and catalogue definition; all depths are indexed |
+| ONNX document vectors | Same immutable catalogue documents and embedding model identity; optional persistent vector directory |
+| Query vectors | Bounded to 16 texts per cached generation and partitioned by repository, workspace, branch, parent commit, and exact model digest |
+| Typed catalogue relationships | Retained workbook or applied CSV, including original provenance and status |
+| Project relationship adjacency | Exact selected TaxDSL revision and model digest, including unpublished and historical models |
+
+A warm lookup still verifies the retained input availability, byte lengths, and digests. Cached catalogue content does not substitute for authorization or an exact source binding.
+
+Lexical and complete semantic rankings are combined with reciprocal rank fusion before per-root truncation. Navigation wrappers cannot consume component slots. If embedding preparation is disabled, still running, or fails, lexical retrieval remains available. No ancestor needs a positive model assessment before a deeper node can become a candidate.
+
+The existing embedding configuration controls local inference independently of the chat provider:
+
+```properties
+TAXONOMY_EMBEDDING_ENABLED=true
+TAXONOMY_EMBEDDING_MODEL_DIR=/models/multilingual-minilm
+TAXONOMY_EMBEDDING_MODEL_PROFILE=MULTILINGUAL_MINILM_L12
+TAXONOMY_PREVIEW_VECTOR_DIRECTORY=/data/preview-vectors
+```
+
+The model directory must contain the artifacts required by the existing embedding service. Downloads remain disabled unless explicitly enabled through its existing configuration. Lexical preview works without these settings. Opening an empty preview can prepare the catalogue and start document-vector warmup before requirement text is submitted.
+
+## API and evidence contract
+
+`POST /api/analysis/preview/prepare` prepares the selected catalogue without requirement text. `POST /api/analysis/preview` returns `CATALOGUE_LEXICAL` or `CATALOGUE_HYBRID`, the admitted source revision, at most 12 substantive matches per root, their unscored ancestor paths, vocabulary `associations`, and recorded typed `relationships`.
+
+For the existing analysis endpoint, `candidateReview: true` explicitly requests candidate review and requires `expectedCatalogueRevision`. The preview action supplies these along with the exact selected commit or semantic revision. A revision pin without the flag retains the historical hierarchical analysis contract. Clients cannot submit an authoritative candidate cohort: the server captures it from the exact retained catalogue.
+
+Admission selects up to 16 candidates per selected root, with a bounded total cohort. It records the ordered IDs, retrieval method, and catalogue revision in the command and durable continuation. This shortlist can differ from the displayed preview, including if embeddings finish warming before admission. Retries retain the admitted list.
+
+The detailed result uses policy `candidate-review-v1`:
+
+- A supported contribution must have validated requirement evidence from the source protocol.
+- An explicit clarification stays open.
+- A returned rejection is distinct from a candidate that received no valid answer.
+- Search scores do not become assessed relevance scores. Path ancestors receive no invented numeric assessment.
+
+`TAXONOMIES_ONLY` reviews source contributions without scheduling relationship-target work. `FULL` routes the admitted substantive target candidates through the existing relationship proposal and verification protocol. Selected-root limits apply to result trees, target grants, cancellation, and resumed results. Changing the root selection requires a new candidate review. An explicit source-only to FULL extension retains settled contributions and only reoffers the unresolved original subset.
+
+The existing distributed machinery still persists prerequisite root tasks, but candidate mode avoids provider calls for hierarchical scoring. Existing cancellation, prompt budgets, checkpoint validation, and provider concurrency controls remain in force.
+
+## Recorded relationships and limits
+
+Both endpoints of a preview relationship must be matching substantive components within the selected taxonomies. Direction, compatibility rules, profile exclusions, source provenance, and decision status are preserved. A project rejection suppresses the corresponding catalogue assertion in that exact preview.
+
+The bundled catalogue has 37 root-to-root CSV seeds and no workbook relation sheet. Those seeds do not establish leaf-to-leaf links. Component links appear when an imported catalogue or the selected project model records them explicitly; absent links are not synthesized from shared terms. This reuse gives the provisional architecture its recorded structure without a generative relationship-discovery call. Requirement-specific validation and discovery during FULL review remain model work.
+
+The source protocol currently supplies functional contribution evidence. It does not implement every quality and constraint dimension of the richer requirement-node assessment model. Candidate review is not evidence that the whole selected taxonomy has been exhaustively assessed. The ordinary Analyze action retains its separate hierarchical strategy.
+
+See [the verification and latency record](../testing/progressive-catalogue-analysis.md) for measured local performance and the limits of the exercised model transport.

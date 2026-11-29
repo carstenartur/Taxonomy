@@ -1,0 +1,65 @@
+# Progressive catalogue analysis verification
+
+Verification date: 2026-11-29. Implementation base: `6e20f282d9b3bc64e6b84923be7aece0d4fb715b`.
+
+## Functional gates
+
+The final selected Maven reactor gate passed **324 tests in 20 classes**, with zero failures, errors, or skips. It covers knowledge retrieval and retained-source validation, independent source review, typed relation scheduling, API compatibility, saved continuations, backup restoration, scoped extension, exact historical model admission, and the existing CSV importer.
+
+```bash
+./mvnw -B -ntp -pl taxonomy-app -am \
+  -Dtest=RetainedCatalogueHybridTest,SemanticCataloguePreviewTest,CataloguePreviewIndexTest,PreviewVectorStoreTest,RetainedHierarchyReuseTest,CataloguePreviewRelationIndexTest,CatalogueSnapshotServiceTest,RelationSearchIntegrationTest,DistributedRelationSearchTest,CandidateRelationReviewTest,AnalysisContinuationAuthoritySecurityTest,FrozenClusterContinuationTest,FrozenClusterAnalysisComputationTest,ClusterAnalysisBackupRestoreTest,TaxonomyExtensionHttpTest,TaxonomyExtensionClusterTest,AnalysisApiControllerTest,SelectedArchitectureAdmissionModelTest,CatalogueAnalysisPreviewControllerTest,CsvRelationsIntegrationTest \
+  -Dsurefire.failIfNoSpecifiedTests=false test
+```
+
+The execution environment used cached Maven dependencies offline and JDK 25.0.5, with a 512 MiB Maven heap, 512 MiB test heap, and two active processors. The pinned frontend installer was skipped in the Java reactor because downloads were unavailable; the JavaScript and native-browser gates ran separately against the actual checked-out resources.
+
+The final JavaScript gate passed **409 tests**, including managed operation ownership, stale responses, opt-in scheduling, strategy changes in both directions, and manual qualitative evidence after an empty failed source report:
+
+```bash
+node --test taxonomy-app/src/test/js/ux-state-recovery.cjs \
+  .github/scripts/analysis-readiness.test.mjs \
+  .github/scripts/analysis-recovery.test.mjs \
+  .github/scripts/ui-localization-regression.test.mjs
+```
+
+The native Playwright gate passed **four responsive cases**, English and German at 390 and 1180 pixels. The cases exercise recorded relationship presentation, candidate review outcomes, component positions, keyboard focus, overflow, and opening the assessed architecture. Generated screenshots were inspected.
+
+```bash
+node --test --test-name-pattern='progressive architecture keeps' \
+  .github/scripts/analysis-ux.browser.test.mjs
+```
+
+Regression tests were observed failing before their fixes for hybrid retrieval/cache reuse, legacy pinned-request compatibility, a contradictory exact model digest, and candidate scope changes from one root to all roots or another root. An independent source review found and rechecked the source/scope, evidence retention, and strategy compatibility corrections. It reported no remaining material issue after the final corrections. `git diff --check` passed.
+
+The resumable HTTP fixture uses the production OpenAI-compatible provider path with deterministic model replies. It proves that a selected-root source-only candidate review can reach the durable result without hierarchical scoring or relationship-target work. It does **not** measure a live vLLM model, GPU serving, or model judgement quality. Distributed relationship planning/evaluation tests cover the FULL path separately.
+
+## Local lexical performance
+
+The bundled bilingual workbook and default NATO overlay contain **2,572 nodes in eight roots**, with a maximum level of five. The workbook SHA-256 was `000b695bcd09a2ec7aff889cf62b2f83929861a3f147eaa3c2b60e2bf77b7f9d`.
+
+Three fresh JVMs per mode ran on shared Linux x86_64 infrastructure with AMD EPYC 9V74, pinned to two logical CPUs, JDK 25.0.5, `-Xmx512m`, and `-XX:ActiveProcessorCount=2`. Each warm scope has 384 measured observations: 128 distinct deterministic English/German texts per JVM, after three warmup passes. Scope ordering alternated; percentiles use nearest rank.
+
+| Warm stage | All roots p50 | All roots p95 | CP only p50 | CP only p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Lexical ranking | 0.529 ms | 1.678 ms | 0.210 ms | 1.368 ms |
+| Retained archive open and ranking | 2.615 ms | 7.467 ms | 2.261 ms | 6.214 ms |
+
+The first lexical index constructor on already frozen snapshots took **425.682 ms median** (418.045–457.665 ms). The first retained archive open and query took **1,811.332 ms median** (1,697.700–1,845.272 ms). These are separate fresh-JVM modes; the first archive open includes parsing, hierarchy validation, and index construction.
+
+Every retained measurement exercised production `CatalogueSourceJournal` length and SHA-256 checks and `CatalogueSnapshotService.captureRevision`. The archive entity boundary was in memory. A second open was checked to reuse the immutable node data. The ranking timer includes bilingual lexical scoring, substantive candidate filtering, ancestor projection, vocabulary associations, and the preview ranking DTO. All measured responses were `CATALOGUE_LEXICAL`.
+
+Database round trips, exact architecture model admission, typed relationship projection, HTTP, browser work, and ONNX or generative inference were outside this timing boundary. These results establish a fast warm lexical service path for this corpus; they are not an end-to-end latency guarantee or a before/after speedup measurement.
+
+The demonstration requirement “Emergency medical evacuation, patient transport and field hospital coordination” found **BP-1709 Medical Evacuation at level five**, rank three across all roots and rank one within BP. The German requirement “Medizinische Evakuierung, Patiententransport und Koordination von Feldlazaretten” found the same node at rank two in both scopes. Ancestors were navigation context rather than routing prerequisites.
+
+Cold setup remains relevant. Opening an empty preview can move catalogue and vector preparation ahead of the user's query; the warm measurement is not a claim that a newly started process has completed preparation.
+
+## Remaining evaluation boundaries
+
+- Measure the complete browser-to-service path with the deployment's database, selected model size, concurrency, and network.
+- Benchmark the actual mounted bilingual embedding model and vLLM configuration; neither model's latency is inferred from the lexical figures.
+- Evaluate candidate recall and grounded judgement quality on representative project requirements, including exclusions, ambiguous terms, and custom catalogues.
+- The current source protocol expresses functional contributions; the richer quality/constraint assessment dimensions remain a separate extension.
+
+See [the implementation and configuration guide](../dev/PROGRESSIVE_CATALOGUE_ANALYSIS.md).

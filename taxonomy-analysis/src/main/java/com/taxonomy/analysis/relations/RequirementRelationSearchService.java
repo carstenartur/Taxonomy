@@ -118,7 +118,42 @@ public class RequirementRelationSearchService {
                             + " provides embeddings, not requirement-scoped relation assessments; "
                             + "all relationships remain unassessed.");
         }
-        var adapter = new RequirementRelationSearch.InputCatalogue() {
+        var templates = AnalysisCheckpointSession.relationTemplates();
+        var options = executionOptions(budget, templates == null ? captureRelationTemplates() : templates);
+        var engine = engine(catalogueAdapter());
+        return options.budget().automatic() ? engine.searchWithSourceContinuation(original, scores, options)
+                : engine.search(original, scores, options);
+    }
+
+    public RelationSearchReport searchCandidates(String original, List<String> codes, Set<String> selectedRoots,
+            boolean searchTargets, Set<String> retainedSourceCodes) {
+        var templates = AnalysisCheckpointSession.relationTemplates();
+        var options = executionOptions(executionBudget(), templates == null ? captureRelationTemplates() : templates);
+        return engine(catalogueAdapter()).searchCandidates(original, codes, selectedRoots, candidateOptions(options), searchTargets, retainedSourceCodes);
+    }
+
+    public RelationSearchDistribution.Plan prepareCandidates(String preparationId, String original, List<String> codes,
+            Set<String> selectedRoots, List<String> sourceResultIds, RequirementRelationSearch.InputCatalogue frozenCatalogue,
+            boolean searchTargets, Set<String> retainedSourceCodes, RelationSearchProtocol.Templates templates) {
+        var options = executionOptions(executionBudget(), templates);
+        return engine(frozenCatalogue).prepareCandidates(preparationId, original, codes, selectedRoots,
+                sourceResultIds, candidateOptions(options), searchTargets, retainedSourceCodes);
+    }
+
+    private RequirementRelationSearch.Options candidateOptions(RequirementRelationSearch.Options options) {
+        if (llm.supportsGenerativeCompletion()) return options;
+        var limits = options.limits();
+        return new RequirementRelationSearch.Options(new Limits(0, limits.maxDepth(), limits.batchSize(),
+                limits.maxWorkItems()), options.maxSources(), options.maxPromptCharacters(), options.budget(),
+                options.standaloneBatchSchedule(), options.templates());
+    }
+
+    private RequirementRelationSearch engine(RequirementRelationSearch.InputCatalogue input) {
+        return new RequirementRelationSearch(input, rules, this::complete, AnalysisRunControl::checkpoint, llm.getActiveProviderName());
+    }
+
+    private RequirementRelationSearch.InputCatalogue catalogueAdapter() {
+        return new RequirementRelationSearch.InputCatalogue() {
             private final Map<String, List<Node>> children = new HashMap<>();
             private final Map<String, Node> sources = new HashMap<>();
             private List<Node> roots;
@@ -137,11 +172,6 @@ public class RequirementRelationSearchService {
                 return children.computeIfAbsent(node.id(), id -> scalars(catalogue.getChildrenOf(id)));
             }
         };
-        var templates = AnalysisCheckpointSession.relationTemplates();
-        var options = executionOptions(budget, templates == null ? captureRelationTemplates() : templates);
-        var engine = new RequirementRelationSearch(adapter, rules, this::complete, AnalysisRunControl::checkpoint, llm.getActiveProviderName());
-        return options.budget().automatic() ? engine.searchWithSourceContinuation(original, scores, options)
-                : engine.search(original, scores, options);
     }
 
     /** Source preparation must receive the admission snapshot; there is no live-catalogue fallback. */

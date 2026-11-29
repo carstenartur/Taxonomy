@@ -2,6 +2,7 @@ package com.taxonomy.analysis.usecase;
 
 import com.taxonomy.analysis.service.AiPromptBudgetPolicy;
 import com.taxonomy.analysis.service.AnalysisRuntimeSettings;
+import com.taxonomy.catalog.snapshot.CataloguePreviewRelationIndex;
 import com.taxonomy.catalog.snapshot.RetainedCataloguePreview;
 import com.taxonomy.dto.AnalysisMode;
 import com.taxonomy.dto.AnalysisModelBinding;
@@ -24,13 +25,16 @@ public class PreviewRequirementUseCase {
     private final WorkspaceResolver workspaces;
     private final AnalysisRuntimeSettings settings;
     private final RetainedCataloguePreview catalogues;
+    private final CataloguePreviewRelationIndex relationships;
 
     public PreviewRequirementUseCase(AnalysisAdmissionModelPort models, WorkspaceResolver workspaces,
-                                     AnalysisRuntimeSettings settings, RetainedCataloguePreview catalogues) {
+                                     AnalysisRuntimeSettings settings, RetainedCataloguePreview catalogues,
+                                     CataloguePreviewRelationIndex relationships) {
         this.models = models;
         this.workspaces = workspaces;
         this.settings = settings;
         this.catalogues = catalogues;
+        this.relationships = relationships;
     }
 
     public CatalogueAnalysisPreview preview(Request request) {
@@ -41,22 +45,26 @@ public class PreviewRequirementUseCase {
         var selection = admit(request);
         var ranking = selection.catalogue().query(request.businessText(), selection.roots());
         var binding = selection.binding();
-        return ranking.at(binding.analysisCatalogueRevision(), binding.commit(), binding.semanticRevision());
+        return ranking.withRelationships(selection.relationships().select(ranking.nodes(), selection.roots()))
+                .at(binding.analysisCatalogueRevision(), binding.commit(), binding.semanticRevision());
     }
 
     public void prepare(Request request) {
         admit(request).catalogue().prepare();
     }
 
-    private record Selection(AnalysisModelBinding binding, Set<String> roots, RetainedCataloguePreview.Selection catalogue) { }
+    private record Selection(AnalysisModelBinding binding, Set<String> roots, RetainedCataloguePreview.Selection catalogue,
+                             CataloguePreviewRelationIndex.Selection relationships) { }
 
     private Selection admit(Request request) {
         if (request == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A preview selection is required");
         var workspace = workspaces.resolveUnambiguousContextForRead();
-        var binding = AnalysisRequestModelAdmission.capture(models, workspace, request.expectedCommit(),
-                request.expectedSemanticRevision(), AnalysisScope.full());
-        var source = AdmittedCatalogue.source(binding, workspace);
+        var admitted = models.capturePreview(workspace, request.expectedCommit(), request.expectedSemanticRevision(),
+                AnalysisScope.full());
+        var binding = AnalysisRequestModelAdmission.requireExpected(admitted.binding(), request.expectedCommit(),
+                request.expectedSemanticRevision());
         String revision = AdmittedCatalogue.revision(binding);
+        var source = AdmittedCatalogue.previewSource(binding, workspace);
         AnalysisScope scope;
         try {
             scope = new AnalysisScope(request.taxonomyRoots(), AnalysisMode.TAXONOMIES_ONLY);
@@ -65,8 +73,10 @@ public class PreviewRequirementUseCase {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);
         }
         try {
-            return new Selection(binding, scope.taxonomyRoots(), catalogues.open(source, revision));
-        } catch (IllegalStateException unavailable) {
+            var catalogue = catalogues.open(source, revision);
+            var relationIndex = relationships.open(binding, catalogue.snapshots(), admitted.projectRelations());
+            return new Selection(binding, scope.taxonomyRoots(), catalogue, relationIndex);
+        } catch (IllegalArgumentException | IllegalStateException unavailable) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The retained catalogue is unavailable", unavailable);
         }
     }

@@ -514,6 +514,19 @@ public class LlmService {
         return result;
     }
 
+    /** Retains frozen context for candidate review without evaluating numeric scores. */
+    public AnalysisResult unscoredCandidateBase(AnalysisScope scope) {
+        if (com.taxonomy.catalog.snapshot.FrozenCatalogueContext.current() == null)
+            throw new IllegalStateException("Candidate review requires a frozen catalogue");
+        var tree = scope.selectedTree(taxonomyService.getFullTree());
+        var result = new AnalysisResult(Map.of(), tree);
+        result.setProvider(getActiveProviderName());
+        result.setAnalysisScope(scope);
+        result.setAnalysisCoverage(AnalysisCoverage.derive(tree, Map.of(), Map.of(), Map.of()));
+        result.setStatus("SUCCESS");
+        return result;
+    }
+
     /** Mutable, thread-confined accumulation of one operation's root task results. */
     private static final class RootScoringRun {
         final Map<String, Double> allScores = new HashMap<>();
