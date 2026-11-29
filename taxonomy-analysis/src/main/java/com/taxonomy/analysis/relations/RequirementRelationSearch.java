@@ -1,6 +1,9 @@
 package com.taxonomy.analysis.relations;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dto.PreparedRelationGraph.Focus;
+import com.taxonomy.dto.CandidateCohort.RejectedRelation;
 import com.taxonomy.dto.RelationSearchReport;
 import com.taxonomy.analysis.assessment.ChildAssessmentContract;
 import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
@@ -47,7 +50,24 @@ public final class RequirementRelationSearch {
     public record Options(Limits limits, int maxSources, int maxPromptCharacters, BudgetPolicy budget,
             @JsonInclude(JsonInclude.Include.NON_NULL) BatchSchedule standaloneBatchSchedule,
             @JsonInclude(JsonInclude.Include.NON_NULL) RelationSearchProtocol.Templates templates,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean candidateReview) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean candidateReview,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Focus preparedFocus,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) Set<RejectedRelation> rejectedRelations,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Set<CatalogueDefinition.Direction> admittedDirections) {
+        public Options(Limits limits, int maxSources, int maxPromptCharacters, BudgetPolicy budget,
+                       BatchSchedule standaloneBatchSchedule, RelationSearchProtocol.Templates templates, Boolean candidateReview) {
+            this(limits, maxSources, maxPromptCharacters, budget, standaloneBatchSchedule, templates, candidateReview, null, Set.of(), null);
+        }
+        public Options withFocus(Focus focus) {
+            return withCandidateRelations(focus, rejectedRelations);
+        }
+        public Options withCandidateRelations(Focus focus, Set<RejectedRelation> rejected) {
+            return new Options(limits, maxSources, maxPromptCharacters, budget, standaloneBatchSchedule, templates, true, focus, rejected, admittedDirections);
+        }
+        Options withAdmittedDirections(Set<CatalogueDefinition.Direction> directions) {
+            return new Options(limits, maxSources, maxPromptCharacters, budget, standaloneBatchSchedule, templates,
+                    candidateReview, preparedFocus, rejectedRelations, directions);
+        }
         public Options(Limits limits, int maxSources, int maxPromptCharacters, BudgetPolicy budget,
                        BatchSchedule standaloneBatchSchedule, RelationSearchProtocol.Templates templates) {
             this(limits, maxSources, maxPromptCharacters, budget, standaloneBatchSchedule, templates, null);
@@ -63,6 +83,9 @@ public final class RequirementRelationSearch {
         public Options(Limits limits, int maxSources, int maxPromptCharacters) { this(limits, maxSources, maxPromptCharacters, null); }
         public Options {
             Objects.requireNonNull(limits);
+            rejectedRelations = RejectedRelation.ordered(rejectedRelations);
+            if (admittedDirections != null) admittedDirections = Collections.unmodifiableSet(new LinkedHashSet<>(admittedDirections));
+            if ((preparedFocus != null || !rejectedRelations.isEmpty() || admittedDirections != null) && !Boolean.TRUE.equals(candidateReview)) throw new IllegalArgumentException("Prepared hints require candidate review");
             if (budget != null && standaloneBatchSchedule != null) throw new IllegalArgumentException("Duplicate frozen batch schedule");
             if (maxSources < 1 || maxSources > 256) throw new IllegalArgumentException("maxSources must be 1..256");
             if (maxPromptCharacters == 0) maxPromptCharacters = 16_000; // Historical frozen plans.
@@ -85,8 +108,7 @@ public final class RequirementRelationSearch {
     static boolean reviewsCandidates(Options options) { return Boolean.TRUE.equals(options.candidateReview()); }
 
     private static Options candidateOptions(Options options) {
-        return new Options(options.limits(), options.maxSources(), options.maxPromptCharacters(),
-                options.budget(), options.standaloneBatchSchedule(), options.templates(), true);
+        return options.withFocus(options.preparedFocus());
     }
 
     private final InputCatalogue catalogue;
@@ -195,17 +217,18 @@ public final class RequirementRelationSearch {
             // engine concern after the caller has already paid for model calls.
             List<Node> roots = targetRoots(selected);
             nodes = selected == null ? sourceNodes(scores, warnings) : candidateNodes(selected, warnings);
-            budget.targetRoutes(hasTargetRoutes(nodes, roots, selected != null));
-            plan = new RelationWorkPlan(nodes, roots, rules.definition(), options.limits().maxCalls(), true, selected != null);
+            var routes = new RelationTargetRoutes(nodes, roots, rules, selected != null, options.preparedFocus(), options.rejectedRelations(), options.admittedDirections());
+            budget.targetRoutes(routes.available());
+            plan = new RelationWorkPlan(nodes, routes, options.limits().maxCalls(), true);
             plan.restore(previous);
             if (options.budget() != null) plan.budget(() -> options.budget().usage(budget.calls, budget.totalSources.size(), budget.newWork));
             budget.plan = plan;
             plan.calls(budget.calls);
             var protocol = new RelationSearchProtocol(budget::complete, provider, (step, ids) -> {},
-                    options.maxPromptCharacters(), options.templates());
+                    options.maxPromptCharacters(), options.templates(), options.preparedFocus());
             assessSources(original, nodes, options, protocol, plan, sources, warnings, selected);
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
-                    : intents(sources, nodes, roots, warnings, selected != null);
+                    : intents(sources, nodes, routes, warnings, selected != null);
             Limits l = options.limits();
             plan.expect(intents);
             var engine = new RelationSearchEngine(node -> {
@@ -324,13 +347,17 @@ public final class RequirementRelationSearch {
         List<String> warnings = new ArrayList<>();
         String stop = "";
         int[] charged = {0, 0}; // Immutable operation charges: calls, source nodes, including durable replay.
+        Options frozenOptions = options;
         if (includeRelations) try {
             checkpoint.run();
             roots = targetRoots(selected);
             nodes = selected == null ? sourceNodes(scores, warnings) : candidateNodes(selected, warnings);
-            int[] sourceAllowance = { hasTargetRoutes(nodes, roots, selected != null)
+            var routes = new RelationTargetRoutes(nodes, roots, rules, selected != null, options.preparedFocus(), options.rejectedRelations(), options.admittedDirections());
+            if (selected != null && com.taxonomy.relations.service.AdmittedRelationRules.restrictsArchitecture())
+                frozenOptions = options.withAdmittedDirections(routes.canonicalDirections(nodes));
+            int[] sourceAllowance = { routes.available()
                     ? sourceCallAllowance(options.limits().maxCalls()) : options.limits().maxCalls() };
-            var progress = new RelationWorkPlan(nodes, roots, rules.definition(), options.limits().maxCalls(), true, selected != null);
+            var progress = new RelationWorkPlan(nodes, routes, options.limits().maxCalls(), true);
             if (options.budget() != null) progress.budget(() -> options.budget().usage(charged[0], charged[1], 0));
             Set<String> admittedSources = new HashSet<>();
             var protocol = new RelationSearchProtocol((step, ids, prompt) -> {
@@ -352,10 +379,10 @@ public final class RequirementRelationSearch {
                     admittedSources.clear();
                 }
                 charged[0]++; admittedSources.addAll(ids); charged[1] = Math.toIntExact(charged[1] + additional); progress.calls(charged[0]);
-            }, options.maxPromptCharacters(), options.templates());
+            }, options.maxPromptCharacters(), options.templates(), options.preparedFocus());
             assessSources(original, nodes, options, protocol, progress, sources, warnings, selected);
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
-                    : intents(sources, nodes, roots, warnings, selected != null);
+                    : intents(sources, nodes, routes, warnings, selected != null);
             Map<String, Integer> bounds = new HashMap<>();
             int cap = Math.min(options.limits().maxCalls(), options.limits().maxWorkItems()) + 1;
             for (Intent intent : intents) {
@@ -386,11 +413,11 @@ public final class RequirementRelationSearch {
             // charges already admitted above. At zero remaining calls this only
             // reconstructs committed answers; every new request remains deferred.
             var report = searchWithSourceContinuation(original, scores, options, charged[0], selected);
-            return new RelationSearchDistribution.Plan(planVersion, preparationId, sha256(original), sourceResultIds, options,
+            return new RelationSearchDistribution.Plan(planVersion, preparationId, sha256(original), sourceResultIds, frozenOptions,
                     nodes, roots, report.sources(), List.of(), charged[0], (System.nanoTime() - started) / 1_000_000,
                     report.warnings(), report.stopReason(), true, report, spec);
         }
-        return new RelationSearchDistribution.Plan(planVersion, preparationId, sha256(original), sourceResultIds, options,
+        return new RelationSearchDistribution.Plan(planVersion, preparationId, sha256(original), sourceResultIds, frozenOptions,
                 nodes, roots, sources, items, charged[0], (System.nanoTime() - started) / 1_000_000,
                 warnings, stop, includeRelations, null, spec);
     }
@@ -435,7 +462,7 @@ public final class RequirementRelationSearch {
             if (calls[0] >= work.maxCalls()) throw new AnalysisCheckpointSession.DeferredException("CALL_BUDGET");
             if (calls[0] >= work.maxWorkItems()) throw new AnalysisCheckpointSession.DeferredException("WORK_LIMIT");
             calls[0]++; progress.calls(calls[0]);
-        }, plan.options().maxPromptCharacters(), plan.options().templates());
+        }, plan.options().maxPromptCharacters(), plan.options().templates(), plan.options().preparedFocus());
         Limits limits = plan.options().limits();
         var engine = new RelationSearchEngine(node -> {
             if (!node.root().equals(work.targetRoot().code())) throw new IllegalArgumentException("Foreign target node");
@@ -571,7 +598,7 @@ public final class RequirementRelationSearch {
         sources.sort(Comparator.comparingInt(source -> rank.getOrDefault(source.node().id(), Integer.MAX_VALUE)));
     }
 
-    private List<Intent> intents(List<SourceAssessment> sources, List<Node> scoredNodes, List<Node> roots,
+    private List<Intent> intents(List<SourceAssessment> sources, List<Node> scoredNodes, RelationTargetRoutes choices,
                                 List<String> warnings, boolean directCandidates) {
         record GroundedScope(String root, String quote) { }
         Map<GroundedScope, Set<String>> quoted = new HashMap<>();
@@ -582,20 +609,20 @@ public final class RequirementRelationSearch {
         Map<String, Set<String>> scored = new HashMap<>();
         for (Node node : scoredNodes) scored.computeIfAbsent(node.root(), unused -> new HashSet<>()).add(node.id());
         List<List<Intent>> routesBySource = new ArrayList<>();
+        Set<Intent> focused = new HashSet<>();
+        Set<String> scopeWarnings = new HashSet<>();
         for (SourceAssessment assessment : sources) {
             List<List<Intent>> routesByContribution = new ArrayList<>();
             for (Contribution contribution : assessment.contributions()) {
                 List<Intent> routes = new ArrayList<>();
-                for (RelationType type : RelationType.values()) {
-                    if (!RelationDiscoveryPolicy.automatic(type)) continue;
-                    var allowed = rules.targetDomain(contribution.source().root(), type);
-                    for (Node root : roots) {
-                        if (allowed.allows(root.root()))
-                            addRoute(routes, contribution, type, Direction.OUTGOING, root, scoredNodes, directCandidates);
-                    }
-                    for (Node root : roots) {
-                        if (rules.targetDomain(root.root(), type).allows(contribution.source().root()))
-                            addRoute(routes, contribution, type, Direction.INCOMING, root, scoredNodes, directCandidates);
+                for (var route : choices.from(assessment.node().id())) {
+                    var intent = new Intent(contribution, route.type(), route.direction(), route.targets());
+                    routes.add(intent);
+                    if (route.focused()) focused.add(intent);
+                    if (!route.omitted().isEmpty()) {
+                        var message = "PREPARED_ROUTE_SUBSET " + assessment.node().id() + " " + route.direction()
+                                + " " + route.type() + " " + route.root() + ": unassessed candidates " + route.omitted();
+                        if (scopeWarnings.add(message)) warnings.add(message);
                     }
                 }
                 if (routes.isEmpty() && !directCandidates) warnings.add("NO_STRUCTURAL_ROUTE " + contribution.source().id()
@@ -612,17 +639,8 @@ public final class RequirementRelationSearch {
             }
             routesBySource.add(roundRobin(routesByContribution));
         }
-        return roundRobin(routesBySource);
-    }
-
-    private static void addRoute(List<Intent> routes, Contribution contribution, RelationType type,
-            Direction direction, Node root, List<Node> nodes, boolean directCandidates) {
-        var targets = directCandidates ? concreteTargets(nodes, root.root(), contribution.source().id()) : List.of(root);
-        if (!targets.isEmpty()) routes.add(new Intent(contribution, type.name(), direction, targets));
-    }
-
-    static List<Node> concreteTargets(List<Node> nodes, String root, String sourceCode) {
-        return nodes.stream().filter(node -> node.root().equals(root) && !node.id().equals(sourceCode)).toList();
+        var ordered = roundRobin(routesBySource);
+        return focused.isEmpty() ? ordered : ordered.stream().sorted(Comparator.comparing(intent -> !focused.contains(intent))).toList();
     }
 
     static String reportPolicy(Options options) {
@@ -640,16 +658,6 @@ public final class RequirementRelationSearch {
             for (List<T> group : groups) if (round < group.size()) ordered.add(group.get(round));
         }
         return List.copyOf(ordered);
-    }
-
-    private boolean hasTargetRoutes(List<Node> sources, List<Node> roots, boolean directCandidates) {
-        for (Node source : sources) for (Node root : roots) for (RelationType type : RelationType.values()) {
-            if (directCandidates && concreteTargets(sources, root.root(), source.id()).isEmpty()) continue;
-            if (!RelationDiscoveryPolicy.automatic(type)) continue;
-            if (rules.targetDomain(source.root(), type).allows(root.root())
-                    || rules.targetDomain(root.root(), type).allows(source.root())) return true;
-        }
-        return false;
     }
 
     private final class Budget {

@@ -73,12 +73,16 @@ public final class RelationSearchDistribution {
                         || item.contributionIndex() >= sources.get(item.sourceIndex()).contributions().size()
                         || !roots.contains(item.targetRoot()))
                     throw new IllegalArgumentException("Invalid prepared relation reference");
-                if (catalogueDefinition != null) {
+                if (catalogueDefinition != null || options.admittedDirections() != null) {
                     String source = sources.get(item.sourceIndex()).node().root();
                     String target = item.targetRoot().code();
                     boolean allowed = item.direction() == Direction.OUTGOING
                             ? definition.allows(source, item.type(), target) : definition.allows(target, item.type(), source);
-                    if (!allowed) throw new IllegalArgumentException("Prepared direction is absent from the saved catalogue");
+                    var canonical = item.direction() == Direction.OUTGOING
+                            ? new CatalogueDefinition.Direction(source, item.type(), target)
+                            : new CatalogueDefinition.Direction(target, item.type(), source);
+                    if (!allowed || options.admittedDirections() != null && !options.admittedDirections().contains(canonical))
+                        throw new IllegalArgumentException("Prepared direction is absent from the saved catalogue or profile");
                 }
             }
             if (!included && (!sourceNodes.isEmpty() || !sources.isEmpty() || !items.isEmpty() || sourceCalls != 0))
@@ -254,7 +258,9 @@ public final class RelationSearchDistribution {
         if (cohort == null) return;
         var codes = plan.sourceNodes().stream().map(Node::id).toList();
         var nodes = Set.copyOf(plan.sourceNodes());
-        if ((!codes.equals(cohort.codes()) && !(codes.isEmpty() && !plan.stopReason().isEmpty()))
+        if (!plan.options().rejectedRelations().equals(cohort.rejectedRelations())
+                || !Objects.equals(plan.options().preparedFocus(), cohort.preparedFocus())
+                || (!codes.equals(cohort.codes()) && !(codes.isEmpty() && !plan.stopReason().isEmpty()))
                 || plan.sourceNodes().stream().anyMatch(node -> node.container() || !scope.selects(node.root()))
                 || plan.sources().stream().anyMatch(source -> !nodes.contains(source.node())
                         || source.contributions().stream().anyMatch(value -> !source.node().equals(value.source())))
@@ -267,6 +273,16 @@ public final class RelationSearchDistribution {
                 || inline.result().trace().stream().anyMatch(trace -> !codes.contains(trace.targetId()))
                 || inline.result().unfinished().stream().anyMatch(work -> !codes.containsAll(work.targets()))))
             throw new IllegalArgumentException("Inline candidate evidence escaped the admitted cohort");
+        if (inline != null && (cohort.preparedFocus() != null || !cohort.rejectedRelations().isEmpty() || plan.options().admittedDirections() != null)) {
+            var routes = new RelationTargetRoutes(plan.sourceNodes(), plan.targetRoots(),
+                    new com.taxonomy.relations.service.RelationCompatibilityMatrix(plan.definition()), true, cohort.preparedFocus(), cohort.rejectedRelations(), plan.options().admittedDirections());
+            var result = inline.result();
+            if (result.edges().stream().anyMatch(e -> !routes.offers(e.contribution().source().id(), e.type(), e.direction(), e.target().id()))
+                    || result.trace().stream().anyMatch(t -> !routes.offers(t.sourceId(), t.type(), t.direction(), t.targetId()))
+                    || result.unfinished().stream().anyMatch(u -> u.targets().stream()
+                            .anyMatch(target -> !routes.offers(u.sourceId(), u.type(), u.direction(), target))))
+                throw new IllegalArgumentException("Inline relation evidence escaped the frozen typed routes");
+        }
     }
 
     /** Verify persisted evidence and exact grants against the deterministic schedule. */
@@ -287,8 +303,11 @@ public final class RelationSearchDistribution {
         if (previous != null && !plan.originalSha256().equals(previous.originalSha256()))
             throw new IllegalArgumentException("Saved relation evidence belongs to another requirement");
         boolean deniedFrontier = validateReportInputs(plan, schedule);
-        var progress = new RelationWorkPlan(plan.sourceNodes(), plan.targetRoots(), plan.definition(),
-                plan.options().limits().maxCalls(), false, RequirementRelationSearch.reviewsCandidates(plan.options()));
+        var routes = new RelationTargetRoutes(plan.sourceNodes(), plan.targetRoots(),
+                new com.taxonomy.relations.service.RelationCompatibilityMatrix(plan.definition()),
+                RequirementRelationSearch.reviewsCandidates(plan.options()), plan.options().preparedFocus(), plan.options().rejectedRelations(),
+                plan.options().admittedDirections());
+        var progress = new RelationWorkPlan(plan.sourceNodes(), routes, plan.options().limits().maxCalls(), false);
         progress.restore(previous);
         plan.sources().forEach(progress::assessed);
         progress.expect(plan.items().stream().map(i -> intent(plan, i)).toList());
@@ -383,9 +402,9 @@ public final class RelationSearchDistribution {
         Contribution contribution = plan.sources().get(item.sourceIndex()).contributions().get(item.contributionIndex());
         Node root = plan.targetRoots().stream().filter(n -> n.root().equals(item.targetRoot().code()))
                 .findFirst().orElseThrow(() -> new IllegalArgumentException("Missing prepared target root"));
-        var targets = RequirementRelationSearch.reviewsCandidates(plan.options())
-                ? RequirementRelationSearch.concreteTargets(plan.sourceNodes(), root.root(), contribution.source().id())
-                : List.of(root);
+        var targets = RelationTargetRoutes.resolve(contribution.source(), root, item.type(), item.direction(),
+                plan.sourceNodes(), RequirementRelationSearch.reviewsCandidates(plan.options()), plan.options().preparedFocus(),
+                plan.options().rejectedRelations()).targets();
         if (targets.isEmpty()) throw new IllegalArgumentException("Missing prepared target candidates");
         return new Intent(contribution, item.type(), item.direction(), targets);
     }

@@ -350,10 +350,10 @@ public class AnalyzeRequirementUseCase {
         if (cohort != null || requirementRelationSearch != null && requirementRelationSearch.isEnabled()) {
             if (requirementRelationSearch == null) throw new IllegalStateException("Candidate assessment is unavailable");
             var report = cohort == null ? requirementRelationSearch.search(command.businessText(), result.getScores())
-                    : requirementRelationSearch.searchCandidates(command.businessText(), cohort.codes(),
+                    : requirementRelationSearch.searchCandidates(command.businessText(), cohort,
                             command.modelBinding().rootCodes().stream().filter(command.analysisScope()::selects)
                                     .collect(java.util.stream.Collectors.toUnmodifiableSet()),
-                            command.analysisScope().includesRelations(), cohort.retainedSourceCodes());
+                            command.analysisScope().includesRelations());
             result.setRelationSearchReport(report);
             // Scope, conditions and choices must not leak into globally accepted catalogue edges.
             // The existing analysis snapshot persists the typed report; adoption is a separate action.

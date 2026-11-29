@@ -2,6 +2,9 @@ package com.taxonomy.composition.analysis;
 
 import com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort;
 import com.taxonomy.analysis.usecase.PreviewRequirementUseCase;
+import com.taxonomy.analysis.usecase.CandidateAnalysisAdmission;
+import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore;
+import com.taxonomy.dto.PreparedRelationGraph;
 import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.snapshot.RetainedCataloguePreview;
 import com.taxonomy.dto.CatalogueAnalysisPreview;
@@ -136,6 +139,63 @@ class CatalogueAnalysisPreviewControllerTest {
         assertThat(controller.preview(request("permits", Set.of("IP", "BP"))).getBody().relationships())
                 .containsExactly(edge);
         assertThat(controller.preview(request("permits", Set.of("BP"))).getBody().relationships()).isEmpty();
+    }
+
+    @Test
+    void candidateAdmissionFreezesTheSameUnscoredCounterpartAsPreviewAndRefusesADifferentModel() {
+        var binding = binding(Set.of("BP", "IP"));
+        var bp = root();
+        var ip = new RootCatalogueSnapshot(bp.schemaVersion(), SOURCE, "IP",
+                List.of(node("IP", null, "Information products", "IP"),
+                        node("IP-1", "IP", "Ledger", "IP")), bp.overlayMetadata(), bp.catalogueProvenance());
+        var roots = List.of(bp, ip);
+        when(archives.captureRevision(SOURCE, REVISION, Set.of())).thenReturn(roots);
+        when(workspaces.resolveUnambiguousContextForRead()).thenReturn(WORKSPACE);
+        var admitted = new AnalysisAdmissionModelPort.PreviewAdmission(binding, List.of());
+        doReturn(admitted).when(models).capturePreview(WORKSPACE, COMMIT, null, AnalysisScope.full());
+        var store = mock(CatalogueRelationPreparationStore.class);
+        var hypothesis = new PreparedRelationGraph.Hypothesis("h", "BP-1", null, "IP-1", null, "PRODUCES",
+                List.of(new PreparedRelationGraph.Evidence("BP-1", "nameEn", "permits"),
+                        new PreparedRelationGraph.Evidence("IP-1", "nameEn", "Ledger")),
+                List.of(), "Produces ledger", "prep", REVISION, "model", "policy");
+        when(store.readCurrent(roots, Set.of("BP-1"))).thenReturn(Optional.of(new PreparedRelationGraph("prep",
+                REVISION, "definition", "model", "policy", true, List.of(hypothesis))));
+        var catalogue = new RetainedCataloguePreview(archives, semantic);
+        var index = new CataloguePreviewRelationIndex(archives, store);
+        var preview = new PreviewRequirementUseCase(models, workspaces, (key, fallback) -> 240, catalogue, index)
+                .preview(request("permits", Set.of()));
+        var admission = new CandidateAnalysisAdmission(catalogue, index, Optional.of(models));
+        var cohort = admission.capture("permits", binding, WORKSPACE, AnalysisScope.full());
+        assertThat(preview.nodes()).filteredOn(n -> n.code().equals("IP-1")).singleElement()
+                .satisfies(n -> { assertThat(n.score()).isNull(); assertThat(n.architectureCandidate()).isTrue(); });
+        assertThat(cohort.codes()).containsExactly("BP-1", "IP-1");
+        assertThat(cohort.preparedFocus()).isEqualTo(preview.preparedFocus());
+        doReturn(new AnalysisAdmissionModelPort.PreviewAdmission(draft(7L, "c".repeat(64)), List.of()))
+                .when(models).capturePreview(WORKSPACE, COMMIT, null, AnalysisScope.full());
+        assertThat(assertThrows(ResponseStatusException.class,
+                () -> admission.capture("permits", binding, WORKSPACE, AnalysisScope.full())).getStatusCode())
+                .isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void twoIndependentDirectHitsCarryTheirExactProjectRejectionIntoTheCohortWithoutAPreparation() {
+        var binding = binding(Set.of("BP", "IP"));
+        var bp = root();
+        var ip = new RootCatalogueSnapshot(bp.schemaVersion(), SOURCE, "IP",
+                List.of(node("IP", null, "Information products", "IP"),
+                        node("IP-1", "IP", "Permit register", "IP")), bp.overlayMetadata(), bp.catalogueProvenance());
+        when(archives.captureRevision(SOURCE, REVISION, Set.of())).thenReturn(List.of(bp, ip));
+        var rejected = new CatalogueAnalysisPreview.Relationship("BP-1", "IP-1", "PRODUCES", "project", "rejected", false);
+        var project = new CataloguePreviewRelationIndex.ProjectRelation(rejected, "BP", "IP");
+        doReturn(new AnalysisAdmissionModelPort.PreviewAdmission(binding, List.of(project)))
+                .when(models).capturePreview(WORKSPACE, COMMIT, null, AnalysisScope.full());
+        var admission = new CandidateAnalysisAdmission(new RetainedCataloguePreview(archives, semantic),
+                new CataloguePreviewRelationIndex(archives), Optional.of(models));
+        var cohort = admission.capture("permits", binding, WORKSPACE, AnalysisScope.full());
+        assertThat(cohort.codes()).containsExactlyInAnyOrder("BP-1", "IP-1");
+        assertThat(cohort.preparedFocus()).isNull();
+        assertThat(cohort.rejectedRelations()).containsExactly(
+                new com.taxonomy.dto.CandidateCohort.RejectedRelation("BP-1", "IP-1", "PRODUCES"));
     }
 
     @Test

@@ -10,6 +10,7 @@ import java.util.*;
 import java.util.function.Function;
 import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
 import com.taxonomy.dto.LlmCallDetail;
+import com.taxonomy.dto.PreparedRelationGraph;
 import com.taxonomy.dto.RelationSearchProgress.Step;
 import static com.taxonomy.dto.RelationSearchModel.*;
 
@@ -75,6 +76,7 @@ public final class RelationSearchProtocol {
     private final java.util.function.BiConsumer<Step, List<String>> admission;
     private final int maxPromptCharacters;
     private final Templates templates;
+    private final PreparedRelationGraph.Focus preparedFocus;
 
     public RelationSearchProtocol(Function<String, String> complete) {
         this((step, nodes, prompt) -> complete.apply(prompt), "unspecified");
@@ -93,6 +95,13 @@ public final class RelationSearchProtocol {
     RelationSearchProtocol(Completion complete, String provider,
                            java.util.function.BiConsumer<Step, List<String>> admission, int maxPromptCharacters,
                            Templates templates) {
+        this(complete, provider, admission, maxPromptCharacters, templates, null);
+    }
+
+    RelationSearchProtocol(Completion complete, String provider,
+                           java.util.function.BiConsumer<Step, List<String>> admission, int maxPromptCharacters,
+                           Templates templates, PreparedRelationGraph.Focus preparedFocus) {
+        this.preparedFocus = preparedFocus;
         this.complete = Objects.requireNonNull(complete);
         this.provider = Objects.requireNonNull(provider);
         this.admission = Objects.requireNonNull(admission);
@@ -256,7 +265,7 @@ public final class RelationSearchProtocol {
     public List<Decision> evaluate(Query query) {
         List<String> candidateIds = ChildAssessmentContract.validateCandidates(
                 query.candidates().stream().map(Node::id).toList());
-        String prompt = decisionPrompt(query, Map.of(), templates);
+        String prompt = decisionPrompt(query, Map.of(), templates, preparedFocus);
         return exchange(query.phase() == Phase.VERIFY ? Step.VERIFY : Step.NAVIGATE,
                 candidateIds, prompt, raw -> parseDecisions(query, candidateIds, raw),
                 answers -> answers.stream().filter(d -> d.outcome() == Outcome.UNRESOLVED)
@@ -264,10 +273,15 @@ public final class RelationSearchProtocol {
     }
 
     static String decisionPrompt(Query query, Map<String, String> errors) {
-        return decisionPrompt(query, errors, Templates.DEFAULT);
+        return decisionPrompt(query, errors, Templates.DEFAULT, null);
     }
 
-    private static String decisionPrompt(Query query, Map<String, String> errors, Templates templates) {
+    private record CatalogueHint(String sourceCode, String targetCode, String type,
+                                 List<PreparedRelationGraph.Evidence> catalogueEvidence, List<String> conditions,
+                                 String rationale) { }
+
+    private static String decisionPrompt(Query query, Map<String, String> errors, Templates templates,
+                                         PreparedRelationGraph.Focus focus) {
         String task = query.phase() == Phase.VERIFY ? instruction(templates.verify(), VERIFY_TASK)
                 : instruction(templates.navigate(), NAVIGATE_TASK);
         Map<String, Object> input = new TreeMap<>();
@@ -275,6 +289,21 @@ public final class RelationSearchProtocol {
         input.put("type", query.type()); input.put("direction", query.direction()); input.put("phase", query.phase());
         input.put("candidates", query.candidates().stream().map(node -> promptNode(node, false)).toList());
         input.put("proposal", query.proposal());
+        if (focus != null) {
+            var offered = query.candidates().stream().map(Node::id).collect(java.util.stream.Collectors.toSet());
+            var source = query.contribution().source().id();
+            var hints = focus.hypotheses().stream().filter(h -> query.type().equals(h.relationType()))
+                    .filter(h -> query.direction() == Direction.OUTGOING
+                            ? source.equals(h.sourceCode()) && offered.contains(h.targetCode())
+                            : source.equals(h.targetCode()) && offered.contains(h.sourceCode()))
+                    .map(h -> new CatalogueHint(h.sourceCode(), h.targetCode(), h.relationType(), h.evidence(),
+                            h.conditions(), h.rationale())).toList();
+            if (!hints.isEmpty()) {
+                input.put("preparedCatalogueHypotheses", hints);
+                task += "Catalogue hypotheses describe generic catalogue relationships. Independently ground each decision "
+                        + "in an exact original requirement quote, respecting its conditions and necessity. ";
+            }
+        }
         if (!errors.isEmpty()) input.put("validationErrors", errors);
         return PREAMBLE + com.taxonomy.analysis.service.AnalysisLanguageContext.promptContract()
                 + FUNCTIONAL_SCOPE + relationMeaning(query.type()) + "\n"
@@ -286,7 +315,7 @@ public final class RelationSearchProtocol {
     }
 
     int decisionRequestCharacters(Query query) {
-        return requestCharacters(decisionPrompt(query, Map.of(), templates));
+        return requestCharacters(decisionPrompt(query, Map.of(), templates, preparedFocus));
     }
 
     /** Domain conventions are explicit: similarly named UML verbs are not an authoritative substitute. */
@@ -372,8 +401,8 @@ public final class RelationSearchProtocol {
     List<Decision> evaluateRecovering(Query query) {
         Step step = query.phase() == Phase.VERIFY ? Step.VERIFY : Step.NAVIGATE;
         var result = recover(step, query.candidates(), "decisions", "targetId",
-                offered -> decisionPrompt(withCandidates(query, offered), Map.of(), templates),
-                (node, error) -> decisionPrompt(withCandidates(query, List.of(node)), Map.of(node.id(), error), templates),
+                offered -> decisionPrompt(withCandidates(query, offered), Map.of(), templates, preparedFocus),
+                (node, error) -> decisionPrompt(withCandidates(query, List.of(node)), Map.of(node.id(), error), templates, preparedFocus),
                 (offered, raw) -> parseDecisions(withCandidates(query, offered), offered.stream().map(Node::id).toList(), raw),
                 decision -> decision.outcome() == Outcome.UNRESOLVED ? decision.question() : "", decision -> { });
         List<Decision> decisions = new ArrayList<>();

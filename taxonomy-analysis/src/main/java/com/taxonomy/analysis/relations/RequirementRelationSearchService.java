@@ -6,6 +6,8 @@ import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.service.TaxonomyService;
 import com.taxonomy.dto.LlmCallDetail;
 import com.taxonomy.dto.RelationSearchReport;
+import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.dto.PreparedRelationGraph.Focus;
 import com.taxonomy.relations.service.RelationCompatibilityMatrix;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -127,17 +129,42 @@ public class RequirementRelationSearchService {
 
     public RelationSearchReport searchCandidates(String original, List<String> codes, Set<String> selectedRoots,
             boolean searchTargets, Set<String> retainedSourceCodes) {
+        return searchCandidates(original, codes, selectedRoots, searchTargets, retainedSourceCodes, null, Set.of());
+    }
+
+    public RelationSearchReport searchCandidates(String original, CandidateCohort cohort, Set<String> roots, boolean searchTargets) {
+        return searchCandidates(original, cohort.codes(), roots, searchTargets, cohort.retainedSourceCodes(),
+                cohort.preparedFocus(), cohort.rejectedRelations());
+    }
+
+    private RelationSearchReport searchCandidates(String original, List<String> codes, Set<String> selectedRoots,
+            boolean searchTargets, Set<String> retainedSourceCodes, Focus focus, Set<CandidateCohort.RejectedRelation> rejected) {
         var templates = AnalysisCheckpointSession.relationTemplates();
         var options = executionOptions(executionBudget(), templates == null ? captureRelationTemplates() : templates);
-        return engine(catalogueAdapter()).searchCandidates(original, codes, selectedRoots, candidateOptions(options), searchTargets, retainedSourceCodes);
+        return engine(catalogueAdapter()).searchCandidates(original, codes, selectedRoots, candidateOptions(options).withCandidateRelations(focus, rejected), searchTargets, retainedSourceCodes);
     }
 
     public RelationSearchDistribution.Plan prepareCandidates(String preparationId, String original, List<String> codes,
             Set<String> selectedRoots, List<String> sourceResultIds, RequirementRelationSearch.InputCatalogue frozenCatalogue,
             boolean searchTargets, Set<String> retainedSourceCodes, RelationSearchProtocol.Templates templates) {
+        return prepareCandidates(preparationId, original, codes, selectedRoots, sourceResultIds, frozenCatalogue,
+                searchTargets, retainedSourceCodes, templates, null, Set.of());
+    }
+
+    public RelationSearchDistribution.Plan prepareCandidates(String preparationId, String original, CandidateCohort cohort,
+            Set<String> roots, List<String> sourceResultIds, RequirementRelationSearch.InputCatalogue catalogue,
+            boolean searchTargets, RelationSearchProtocol.Templates templates) {
+        return prepareCandidates(preparationId, original, cohort.codes(), roots, sourceResultIds, catalogue, searchTargets,
+                cohort.retainedSourceCodes(), templates, cohort.preparedFocus(), cohort.rejectedRelations());
+    }
+
+    private RelationSearchDistribution.Plan prepareCandidates(String preparationId, String original, List<String> codes,
+            Set<String> selectedRoots, List<String> sourceResultIds, RequirementRelationSearch.InputCatalogue frozenCatalogue,
+            boolean searchTargets, Set<String> retainedSourceCodes, RelationSearchProtocol.Templates templates,
+            Focus focus, Set<CandidateCohort.RejectedRelation> rejected) {
         var options = executionOptions(executionBudget(), templates);
         return engine(frozenCatalogue).prepareCandidates(preparationId, original, codes, selectedRoots,
-                sourceResultIds, candidateOptions(options), searchTargets, retainedSourceCodes);
+                sourceResultIds, candidateOptions(options).withCandidateRelations(focus, rejected), searchTargets, retainedSourceCodes);
     }
 
     private RequirementRelationSearch.Options candidateOptions(RequirementRelationSearch.Options options) {

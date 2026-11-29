@@ -15,6 +15,7 @@ import java.util.Set;
 /** Reopens the retained archive for every caller. Only derived, requirement-independent data are shared. */
 @Service
 public class RetainedCataloguePreview {
+    public static final int PREVIEW_PER_ROOT = 12;
     private final CatalogueSnapshotService catalogues;
     private final SemanticCataloguePreview semantic;
     private record IndexIdentity(CatalogueSourceJournal.Snapshot provenance, CatalogueDefinition.Spec definition) {}
@@ -64,7 +65,7 @@ public class RetainedCataloguePreview {
         }
 
         public Ranking query(String businessText, Set<String> roots) {
-            return rank(businessText, roots, 12, true);
+            return rank(businessText, roots, PREVIEW_PER_ROOT, true);
         }
 
         /** Direct, all-depth review candidates. Wrappers cannot consume the per-root review budget. */

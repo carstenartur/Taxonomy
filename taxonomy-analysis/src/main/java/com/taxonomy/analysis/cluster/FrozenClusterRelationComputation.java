@@ -58,6 +58,7 @@ public final class FrozenClusterRelationComputation implements ClusterRelationCo
         if (cohort != null && (required.stream().anyMatch(root -> !input.command().analysisScope().selects(root))
                 || work != null && !input.command().analysisScope().includesRelations()))
             throw new IllegalArgumentException("Candidate worker contains an unselected target root");
+        if (work != null) RelationSearchDistribution.validateCandidatePlan(plan, cohort, input.command().analysisScope());
         var diagnostics = store.diagnostics(task, input.deliveryAttempt());
         // A target grant uses its persisted preparation, even after the editor changes.
         var templates = plan == null ? relations.captureRelationTemplates() : plan.options().templates();
@@ -98,8 +99,7 @@ public final class FrozenClusterRelationComputation implements ClusterRelationCo
                         ? relations.prepare(context.operationId() + ":relations", input.command().businessText(),
                                 sources.getScores(), sourceResultIds, catalogue, true, templates)
                         : relations.prepareCandidates(context.operationId() + ":relations", input.command().businessText(),
-                                cohort.codes(), required, sourceResultIds, catalogue,
-                                input.command().analysisScope().includesRelations(), cohort.retainedSourceCodes(), templates);
+                                cohort, required, sourceResultIds, catalogue, input.command().analysisScope().includesRelations(), templates);
                 if (!"SUCCESS".equals(sources.getStatus()) || !sources.getWarnings().isEmpty()) {
                     var warnings = new ArrayList<>(prepared.warnings());
                     warnings.add("SOURCE_RESULTS_PARTIAL: one or more source shards remain unassessed; no negative finding.");

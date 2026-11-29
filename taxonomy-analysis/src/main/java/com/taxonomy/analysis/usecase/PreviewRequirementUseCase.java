@@ -45,7 +45,7 @@ public class PreviewRequirementUseCase {
         var selection = admit(request);
         var ranking = selection.catalogue().query(request.businessText(), selection.roots());
         var binding = selection.binding();
-        return ranking.withRelationships(selection.relationships().select(ranking.nodes(), selection.roots()))
+        return selection.relationships().expand(ranking, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT)
                 .at(binding.analysisCatalogueRevision(), binding.commit(), binding.semanticRevision());
     }
 
@@ -75,7 +75,7 @@ public class PreviewRequirementUseCase {
         try {
             var catalogue = catalogues.open(source, revision);
             var relationIndex = relationships.open(binding, catalogue.snapshots(), admitted.projectRelations());
-            return new Selection(binding, scope.taxonomyRoots(), catalogue, relationIndex);
+            return new Selection(binding, scope.taxonomyRoots().isEmpty() ? binding.rootCodes() : scope.taxonomyRoots(), catalogue, relationIndex);
         } catch (IllegalArgumentException | IllegalStateException unavailable) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The retained catalogue is unavailable", unavailable);
         }

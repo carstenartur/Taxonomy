@@ -433,7 +433,7 @@ public class AnalysisContinuationStore {
         if (cohort == null || result.getRelationSearchReport() == null) return cohort;
         var settled = result.getRelationSearchReport().sources().stream().filter(answer -> answer.question().isBlank())
                 .map(answer -> answer.node().id()).collect(java.util.stream.Collectors.toSet());
-        return new CandidateCohort(cohort.catalogueRevision(), cohort.method(), cohort.codes(), settled);
+        return new CandidateCohort(cohort.catalogueRevision(), cohort.method(), cohort.codes(), settled, cohort.preparedFocus(), cohort.rejectedRelations());
     }
 
     private static boolean isCandidateSourceReview(AnalysisRequest request, AnalysisResult result) {

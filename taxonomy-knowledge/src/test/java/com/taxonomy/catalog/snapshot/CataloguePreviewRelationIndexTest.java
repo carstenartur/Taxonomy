@@ -5,6 +5,9 @@ import com.taxonomy.catalog.service.CatalogueOverlayService.OverlayMetadata;
 import com.taxonomy.dsl.admbw.AdmbwFffmlvProfile;
 import com.taxonomy.dto.AnalysisModelBinding;
 import com.taxonomy.dto.AnalysisScope;
+import com.taxonomy.dto.PreparedRelationGraph;
+import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore;
+import java.util.Optional;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Node;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Relationship;
 import org.junit.jupiter.api.Test;
@@ -68,6 +71,17 @@ class CataloguePreviewRelationIndexTest {
     }
 
     @Test
+    void freezesOnlyCandidateLocalRejectionsIncludingTheCanonicalReverseOfBidirectionalDecisions() {
+        var roots = roots(SOURCE);
+        var both = new Relationship("UA-1", "CR-1", "RELATED_TO", "review decision", "rejected", true);
+        var view = index.open(binding(SOURCE, "b", Set.of(), List.of()), roots, List.of(project(both, "UA", "CR")));
+        assertThat(view.rejectedWithin(Set.of("UA-1", "CR-1", "CP-1"))).containsExactlyInAnyOrder(
+                new com.taxonomy.dto.CandidateCohort.RejectedRelation("UA-1", "CR-1", "RELATED_TO"),
+                new com.taxonomy.dto.CandidateCohort.RejectedRelation("CR-1", "UA-1", "RELATED_TO"));
+        assertThat(view.rejectedWithin(Set.of("UA-1", "CP-1"))).isEmpty();
+    }
+
+    @Test
     void appliesBriefExclusionsAndTheSpecificAdmbwDirections() {
         var roots = roots(SOURCE);
         when(archives.previewRelationships(roots)).thenReturn(List.of(FULFILLS));
@@ -93,6 +107,61 @@ class CataloguePreviewRelationIndexTest {
         var admitted = binding(SOURCE, "c", Set.of(), List.of());
         assertThatThrownBy(() -> index.open(admitted, roots(captured), List.of()))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("authority");
+    }
+
+    @Test
+    void expandsAMissingEndpointRestoresItsPathAndHonorsTheExactProjectDecision() {
+        var roots = List.of(root(SOURCE, "CR", node("CR", "CR", null, 0), node("CR-area", "CR", "CR", 1),
+                        node("CR-1", "CR", "CR-area", 2), node("CR-2", "CR", "CR-area", 2)),
+                roots(SOURCE).get(1), roots(SOURCE).get(2));
+        var store = mock(CatalogueRelationPreparationStore.class);
+        var edge = prepared("h1", "UA-1", "CR-1", "USES");
+        var overflow = prepared("h2", "UA-1", "CR-2", "USES");
+        var secondHop = prepared("h3", "CR-1", "CP-1", "FULFILLS");
+        var graph = new PreparedRelationGraph("prep", REVISION, "definition", "model", "policy", false,
+                List.of(overflow, secondHop, edge));
+        when(store.readCurrent(roots, Set.of("UA-1"))).thenReturn(Optional.of(graph));
+        var index = new CataloguePreviewRelationIndex(archives, store);
+        var binding = binding(SOURCE, "b", Set.of(), List.of());
+        when(archives.captureRevision(SOURCE, REVISION, Set.of())).thenReturn(roots);
+        var lexical = new RetainedCataloguePreview(archives, mock(SemanticCataloguePreview.class));
+        var direct = lexical.open(SOURCE, REVISION).candidates("UA", Set.of(), 1);
+        assertThat(direct.nodes()).filteredOn(Node::architectureCandidate).extracting(Node::code).containsExactly("UA-1");
+        var view = index.open(binding, roots, List.of());
+        var result = view.expand(direct, Set.of(), 1);
+        assertThat(result.nodes()).extracting(Node::code).contains("UA-1", "CR", "CR-area", "CR-1");
+        assertThat(result.nodes()).filteredOn(n -> n.code().equals("CR-1")).singleElement().satisfies(n -> {
+            assertThat(n.score()).isNull();
+            assertThat(n.architectureCandidate()).isTrue();
+            assertThat(n.retrievalProvenance()).isEqualTo("PREPARED_RELATION");
+        });
+        assertThat(result.preparedFocus().hypotheses()).containsExactly(edge);
+        assertThat(result.nodes()).extracting(Node::code).doesNotContain("CR-2", "CP-1");
+        assertThat(view.expand(direct, Set.of("UA"), 1).preparedFocus().hypotheses()).isEmpty();
+        var restricted = index.open(binding(SOURCE, "e", Set.of(), List.of(ADMBW)), roots, List.of());
+        assertThat(restricted.expand(direct, Set.of(), 1).preparedFocus().hypotheses()).isEmpty();
+        var rejected = new Relationship("UA-1", "CR-1", "USES", "decision", "rejected", false);
+        var changed = index.open(binding(SOURCE, "c", Set.of(), List.of()), roots, List.of(project(rejected, "UA", "CR")));
+        assertThat(changed.expand(direct, Set.of(), 1).nodes()).extracting(Node::code).doesNotContain("CR-1");
+        var excluded = index.open(binding(SOURCE, "d", Set.of("USES"), List.of()), roots, List.of());
+        assertThat(excluded.expand(direct, Set.of(), 1).preparedFocus().hypotheses()).isEmpty();
+        var accepted = index.open(binding(SOURCE, "f", Set.of(), List.of()), roots, List.of(project(USES, "UA", "CR")));
+        assertThat(accepted.expand(direct, Set.of(), 1).preparedFocus().hypotheses()).doesNotContain(edge);
+        // An operation retains its original payload after a later read has withdrawn every hypothesis.
+        var json = tools.jackson.databind.json.JsonMapper.builder().build();
+        var captured = new com.taxonomy.dto.CandidateCohort(REVISION, result.method(), result.nodes().stream()
+                .filter(Node::architectureCandidate).map(Node::code).toList(), Set.of(), result.preparedFocus());
+        String saved = json.writeValueAsString(captured);
+        when(store.readCurrent(roots, Set.of("UA-1"))).thenReturn(Optional.empty());
+        assertThat(view.expand(direct, Set.of(), 1).preparedFocus()).isNull();
+        assertThat(json.readValue(saved, com.taxonomy.dto.CandidateCohort.class)).isEqualTo(captured);
+    }
+
+    private static PreparedRelationGraph.Hypothesis prepared(String id, String source, String target, String type) {
+        return new PreparedRelationGraph.Hypothesis(id, source, null, target, null, type,
+                List.of(new PreparedRelationGraph.Evidence(source, "nameEn", source),
+                        new PreparedRelationGraph.Evidence(target, "nameEn", target)),
+                List.of("under contract"), "catalogue premise", "prep", REVISION, "model", "policy");
     }
 
     private static CataloguePreviewRelationIndex.ProjectRelation project(Relationship row, String from, String to) {

@@ -5,10 +5,15 @@ import java.util.Set;
 
 /** Read-only interactive catalogue suggestions with their admitted architecture revision. */
 public record CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
-                                      List<Node> nodes, List<Association> associations, List<Relationship> relationships) {
+                                      List<Node> nodes, List<Association> associations, List<Relationship> relationships, PreparedRelationGraph.Focus preparedFocus) {
     public CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
                                     List<Node> nodes, List<Association> associations) {
         this(method, catalogueRevision, commit, semanticRevision, nodes, associations, List.of());
+    }
+
+    public CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
+                                    List<Node> nodes, List<Association> associations, List<Relationship> relationships) {
+        this(method, catalogueRevision, commit, semanticRevision, nodes, associations, relationships, null);
     }
 
     public CatalogueAnalysisPreview {
@@ -18,9 +23,19 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
     public record Request(String businessText, Set<String> taxonomyRoots, String expectedCommit,
                           Long expectedSemanticRevision) { }
 
-    /** A null score identifies an ancestor included solely to display the tree. */
+    /** Only direct retrieval has a local score. Prepared neighbors can be substantive candidates. */
     public record Node(String code, String parentCode, String taxonomyRoot, String nameEn, String nameDe,
-                       Double score, String analysisRole, boolean architectureCandidate, Integer sourceOrder) { }
+                       Double score, String analysisRole, boolean architectureCandidate, Integer sourceOrder,
+                       String retrievalProvenance) {
+        public Node {
+            if (retrievalProvenance == null) retrievalProvenance = score == null ? "ANCESTOR" : "DIRECT";
+        }
+        public Node(String code, String parentCode, String taxonomyRoot, String nameEn, String nameDe, Double score,
+                    String analysisRole, boolean architectureCandidate, Integer sourceOrder) {
+            this(code, parentCode, taxonomyRoot, nameEn, nameDe, score, analysisRole, architectureCandidate, sourceOrder,
+                    score == null ? "ANCESTOR" : "DIRECT");
+        }
+    }
 
     public record Association(String sourceCode, String targetCode, List<String> sharedTerms) { }
 
@@ -29,18 +44,22 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
                                String status, boolean bidirectional) { }
 
     public record Ranking(String method, List<Node> nodes, List<Association> associations,
-                          List<Relationship> relationships) {
+                          List<Relationship> relationships, PreparedRelationGraph.Focus preparedFocus) {
         public Ranking(String method, List<Node> nodes, List<Association> associations) {
-            this(method, nodes, associations, List.of());
+            this(method, nodes, associations, List.of(), null);
+        }
+
+        public Ranking(String method, List<Node> nodes, List<Association> associations, List<Relationship> relationships) {
+            this(method, nodes, associations, relationships, null);
         }
 
         public Ranking withRelationships(List<Relationship> value) {
-            return new Ranking(method, nodes, associations, List.copyOf(value));
+            return new Ranking(method, nodes, associations, List.copyOf(value), preparedFocus);
         }
 
         public CatalogueAnalysisPreview at(String catalogueRevision, String commit, Long semanticRevision) {
             return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, nodes, associations,
-                    relationships);
+                    relationships, preparedFocus);
         }
     }
 }
