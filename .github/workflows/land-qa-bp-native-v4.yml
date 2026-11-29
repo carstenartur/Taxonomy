@@ -9,7 +9,7 @@ jobs:
   portfolio:
     if: contains(github.event.head_commit.message, '[run-bp-native-v4]')
     runs-on: ubuntu-24.04
-    timeout-minutes: 175
+    timeout-minutes: 165
     env:
       QA_RUNTIME: /tmp/saxony-bp-v4-runtime
       QA_EVIDENCE: /tmp/saxony-bp-v4-evidence
@@ -19,9 +19,13 @@ jobs:
       QA_OUTPUT: '2800'
       QA_FOCUS_MODEL_BASE: http://127.0.0.1:18546/v1
       QA_FOCUS_HEAP: -Xmx900m
+      QA_WIRE_READ_TIMEOUT: '930'
+      TAXONOMY_ANALYSIS_RUNTIME_MAXIMUM_DURATION_SECONDS: '5400'
+      TAXONOMY_PORTFOLIO_ANALYSIS_CLAIM_TIMEOUT_SECONDS: '7200'
+      SPRING_APPLICATION_JSON: '{"taxonomy":{"llm":{"timeout-seconds":900}}}'
       NO_PROXY: 127.0.0.1,localhost
       PYTHONUNBUFFERED: '1'
-      PRODUCT_REVISION: 26156a8ef14c6fbc47e382b7b0d3f4b62a2eaeb7
+      PRODUCT_REVISION: 9a77fa0999ad4450ef5e3393153484decd868366
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -29,7 +33,7 @@ jobs:
       - name: Check out the exact product revision separately from test inputs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 26156a8ef14c6fbc47e382b7b0d3f4b62a2eaeb7
+          ref: 9a77fa0999ad4450ef5e3393153484decd868366
           path: software
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
@@ -60,7 +64,7 @@ jobs:
           set -euo pipefail
           bash .github/land-qa/model.sh
           jq -e '.nativeVllm == true and .version == "v0.34.0" and .model == "Qwen/Qwen2.5-1.5B-Instruct" and .revision == "989aa7980e4cf806f80c7fef2b1adb7bc71aa306" and .contextLength == 16384' "$QA_EVIDENCE/model/backend.json"
-          nohup python .github/land-qa/focus/wire.py > "$QA_RUNTIME/model-capture.log" 2>&1 </dev/null &
+          nohup python .github/land-qa/bp-native-v4/wire.py > "$QA_RUNTIME/model-capture.log" 2>&1 </dev/null &
       - name: Start the isolated application on its frozen seven-leaf catalogue
         env:
           QA_CHANNEL: project
@@ -79,31 +83,34 @@ jobs:
           name: bp-native-v4-inputs
           path: /tmp/saxony-bp-v4-evidence
           retention-days: 7
-      - name: Submit and export the separate BP assessment without relation search
-        id: taxonomy
-        timeout-minutes: 45
+      - name: Submit exactly one BP FULL job with the slow CPU runtime profile
         run: |
-          export QA_CATALOGUE_EVIDENCE="$QA_EVIDENCE/project" QA_BP_MODE="TAXONOMIES_ONLY"
-          export QA_RUNTIME="$QA_RUNTIME/project" QA_EVIDENCE="$QA_EVIDENCE/bp-taxonomien"
-          python .github/land-qa/bp-native-v4/portfolio.py
-      - name: Publish the taxonomy-only outcome before starting the separate full job
+          set -euo pipefail
+          umask 077
+          export QA_CATALOGUE_EVIDENCE="$QA_EVIDENCE/project" QA_BP_MODE="FULL"
+          run_root="$QA_RUNTIME"
+          export QA_RUNTIME="$QA_RUNTIME/project" QA_EVIDENCE="$QA_EVIDENCE/bp-voll"
+          nohup bash -c 'set +e; python .github/land-qa/bp-native-v4/portfolio.py; echo "$?" > "$1/portfolio.rc"' _ "$run_root" > "$run_root/portfolio-progress.log" 2>&1 </dev/null &
+      - name: Capture the first real source or target model response while the application continues
+        timeout-minutes: 58
+        run: python .github/land-qa/bp-native-v4/checkpoint.py
+      - name: Publish evidence available at the relation checkpoint
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: bp-native-v4-taxonomien
+          name: bp-native-v4-slow-source
           path: /tmp/saxony-bp-v4-evidence
           retention-days: 7
-      - name: Submit an independent BP FULL portfolio job with the strengthened source schema
-        if: always() && steps.taxonomy.outcome != 'skipped'
-        timeout-minutes: 75
+      - name: Wait for the original job and its normal HTTP exports
+        timeout-minutes: 110
         run: |
-          export QA_CATALOGUE_EVIDENCE="$QA_EVIDENCE/project" QA_BP_MODE="FULL"
-          export QA_RUNTIME="$QA_RUNTIME/project" QA_EVIDENCE="$QA_EVIDENCE/bp-voll"
-          python .github/land-qa/bp-native-v4/portfolio.py
-      - name: Preserve both fresh jobs, actual wire exchanges and checked HTTP exports
+          while [ ! -f "$QA_RUNTIME/portfolio.rc" ]; do sleep 10; done
+          tail -25 "$QA_RUNTIME/portfolio-progress.log"
+          test "$(cat "$QA_RUNTIME/portfolio.rc")" = 0
+      - name: Preserve complete CPU-profile exchanges and real portfolio exports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: bp-native-v4-results
+          name: bp-native-v4-slow-final
           path: /tmp/saxony-bp-v4-evidence
           retention-days: 7

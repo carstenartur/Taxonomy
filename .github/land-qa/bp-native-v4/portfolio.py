@@ -25,6 +25,16 @@ def write(name, obj):
     temp.write_text(json.dumps(obj, indent=2, ensure_ascii=False) + '\n')
     temp.replace(dest)
 
+from urllib.request import Request as HttpRequest
+user_prefs=HttpRequest(common['BASE']+'/api/preferences', headers={'Authorization':'Basic '+common['AUTH'],'Accept':'application/json'})
+with common['HTTP'].open(user_prefs,timeout=20) as resp:
+    timeout=json.load(resp).get('llm.timeout.seconds')
+assert int(timeout)==900, f'Unexpected effective timeout: {timeout}'
+write('Laufgrenzen',{'actualProviderTimeoutSeconds':int(timeout),'probeTransportTimeoutSeconds':int(os.environ['QA_WIRE_READ_TIMEOUT']),
+                     'analysisDeadlineSeconds':int(os.environ['TAXONOMY_ANALYSIS_RUNTIME_MAXIMUM_DURATION_SECONDS']),
+                     'claimTimeoutSeconds':int(os.environ['TAXONOMY_PORTFOLIO_ANALYSIS_CLAIM_TIMEOUT_SECONDS']),
+                     'contextTokens':os.environ['QA_CONTEXT'],'outputTokens':os.environ['QA_OUTPUT']})
+
 create = call('POST','/api/projects',{'projectKey':project_key,'title':'Pegelbeobachtung an der sächsischen Elbe','description':'Eigenständige Portfolioanalyse im Geschäftsprozesse-Zweig des unveränderten siebenblättrigen Prüfkatalogs.'})
 prefix = f"/api/projects/{create['id']}"
 req = call('POST',prefix+'/requirements',{'requirementKey':'ELBE-BP-PROZESSE','title':'Warnportal für die sächsische Elbe','text':source})
@@ -42,7 +52,7 @@ last_minute = -1
 while job['status'] in ('QUEUED','RUNNING','PENDING'):
     time.sleep(8)
     elapsed = int((time.monotonic()-started)/60)
-    if elapsed>65: raise TimeoutError('The original admitted job is still running')
+    if elapsed>110: raise TimeoutError('The original admitted job is still running')
     try:
         job = call('GET',prefix+'/analysis-jobs/'+jid)
     except (OSError,TimeoutError):
