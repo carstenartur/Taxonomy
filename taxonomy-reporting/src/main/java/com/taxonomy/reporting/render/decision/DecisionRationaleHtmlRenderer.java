@@ -133,7 +133,8 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
             else renderExecutiveSummary(html, report, labels, reasonCodes);
             html.append("</div>");
         }
-        RequirementEvidenceSection.appendHtml(html, report.nodeAssessments(), report.scope().selectedNodeCodes(), labels);
+        RequirementEvidenceSection.appendHtml(html, report.nodeAssessments(), report.scope().selectedNodeCodes(),
+                report.siblingAssessmentReviews(), labels);
         if (options.includes(DecisionReportOptions.Section.TREE)) renderTree(html, report, labels, reasonCodes, visibleTree);
         if (options.includes(DecisionReportOptions.Section.ARCHITECTURE) && report.architecture() != null) {
             var architecture = report.architecture();

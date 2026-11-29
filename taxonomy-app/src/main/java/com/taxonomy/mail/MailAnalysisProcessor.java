@@ -35,6 +35,7 @@ import com.taxonomy.export.spi.ExportContext;
 import com.taxonomy.extension.api.report.ReportRenderContext;
 import com.taxonomy.identity.StableIdentityHash;
 import com.taxonomy.reporting.api.decision.DecisionReportOptions;
+import com.taxonomy.reporting.api.document.SiblingAssessmentReviewSummary;
 import com.taxonomy.shared.features.ConditionalOnFeature;
 import com.taxonomy.workspace.model.SystemRepository;
 import com.taxonomy.workspace.service.RepositoryMembershipService;
@@ -180,7 +181,7 @@ final class MailAnalysisProcessor {
                     : "Die Analyse hat keine exportierbaren Bewertungen geliefert.").append(drawingNotice);
             if (missingArchitecture && !reportEvidence)
                 summary.append(" Es liegen keine auswertbaren Bewertungen oder Berichtsbefunde vor.");
-            appendCoverage(summary, coverage, result.getScores().size());
+            appendAssessmentSummary(summary, coverage, result);
             if (assessmentProblem != null) summary.append(" ").append(assessmentProblem);
             if (openRelations) summary.append(" Die Suche nach Beziehungen ist unvollständig.");
             if (questions.isEmpty()) {
@@ -211,7 +212,7 @@ final class MailAnalysisProcessor {
             summary.append("\nArchitekturstand mit ").append(elements).append(elements == 1 ? " Element" : " Elementen")
                     .append(" und ").append(relationships).append(relationships == 1 ? " Beziehung." : " Beziehungen.");
         }
-        appendCoverage(summary, coverage, result.getScores().size());
+        appendAssessmentSummary(summary, coverage, result);
         if (assessmentProblem != null) summary.append("\n").append(assessmentProblem);
         if (openRelations) summary.append("\nDie Suche nach Beziehungen ist unvollständig.");
         if (partial && questions.isEmpty()) {
@@ -244,9 +245,12 @@ final class MailAnalysisProcessor {
                 + " den vollständigen Anforderungstext erneut. Im Betreff können Sie die zu prüfenden Teiltaxonomien eingrenzen.");
     }
 
-    private static void appendCoverage(StringBuilder summary, AnalysisCoverage coverage, int scoreCount) {
+    private static void appendAssessmentSummary(StringBuilder summary, AnalysisCoverage coverage, AnalysisResult result) {
         if (coverage != null) summary.append("\n").append(coverageSummary(coverage, true));
-        else if (scoreCount > 0) summary.append("\n").append(new DecisionReportLabels("de").recordedScoresWithoutCatalogueScope(scoreCount));
+        else if (!result.getScores().isEmpty()) summary.append("\n").append(
+                new DecisionReportLabels("de").recordedScoresWithoutCatalogueScope(result.getScores().size()));
+        SiblingAssessmentReviewSummary.lines(result.activeSiblingAssessmentReviews(), true)
+                .forEach(line -> summary.append("\n").append(line));
     }
 
     private static AnalysisCoverage recordedCoverage(AnalysisResult result) {
@@ -376,7 +380,8 @@ final class MailAnalysisProcessor {
 
         // Attribute exported reports to the mail adapter.
         var reportContext = new WorkspaceContext("mail", context.workspaceId(), context.currentBranch(), context.repositoryId());
-        var report = scoreSemantics.adapt(reports.generate(input, reportContext, result.getViewContext(), locale, options), details, locale);
+        var report = scoreSemantics.adapt(reports.generate(input, reportContext, result.getViewContext(), locale, options), details, locale)
+                .withSiblingAssessmentReviews(result.activeSiblingAssessmentReviews());
         if (result.getModelBinding() != null) report = report.withScope(report.scope().withModelBinding(result.getModelBinding()));
         var files = new ArrayList<MailAnalysisAttachment>();
         long total = 0;

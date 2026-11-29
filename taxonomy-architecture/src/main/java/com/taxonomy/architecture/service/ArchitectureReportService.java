@@ -134,6 +134,7 @@ public class ArchitectureReportService {
         ArchitectureReport report = new ArchitectureReport();
         report.setBusinessText(businessText);
         report.setNodeAssessments(result.getNodeAssessments());
+        report.setSiblingAssessmentReviews(result.activeSiblingAssessmentReviews());
         report.setAnalysisCoverage(result.getAnalysisCoverage());
         report.setScores(result.getEffectiveScores() != null ? result.getEffectiveScores() : result.getScores());
         report.setViewContext(result.getViewContext());

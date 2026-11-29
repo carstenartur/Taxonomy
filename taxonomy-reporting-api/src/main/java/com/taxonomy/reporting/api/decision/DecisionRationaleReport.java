@@ -5,6 +5,7 @@ import com.taxonomy.reporting.api.document.ArchitectureReportDocument;
 import com.taxonomy.dto.AnalysisScoreDetail;
 import com.taxonomy.dto.ProductCoverageGap;
 import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.SiblingAssessmentReview;
 import com.taxonomy.dto.TaxonomyDiscrepancy;
 import com.taxonomy.dto.ViewContext;
 
@@ -37,12 +38,23 @@ public record DecisionRationaleReport(
         Map<String, AnalysisScoreDetail> scoreDetails,
         com.taxonomy.reporting.api.document.ArchitectureReportDocument architecture,
         DecisionReportScope scope,
-        Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
+        Map<String, List<RequirementNodeAssessment>> nodeAssessments,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        List<SiblingAssessmentReview> siblingAssessmentReviews) {
 
     public DecisionRationaleReport {
         languageTag = normalized(languageTag, "en");
         requirement = requirement == null ? "" : requirement;
         nodeAssessments = RequirementNodeAssessment.immutableMap(nodeAssessments);
+        // A scoped report only displays sibling comparisons within its selected requirement assessments.
+        var selectedReviews = new java.util.ArrayList<SiblingAssessmentReview>();
+        if (siblingAssessmentReviews != null) {
+            for (var group : siblingAssessmentReviews) {
+                var visible = group.nodeCodes().stream().filter(nodeAssessments::containsKey).toList();
+                if (visible.size() >= 2) selectedReviews.add(new SiblingAssessmentReview(group.parentCode(), visible));
+            }
+        }
+        siblingAssessmentReviews = selectedReviews.stream().distinct().toList();
         status = status == null ? ReportStatus.DRAFT_INCOMPLETE : status;
         chapters = immutable(chapters);
         leadingLeaves = immutable(leadingLeaves);
@@ -73,22 +85,38 @@ public record DecisionRationaleReport(
                 warnings, productCoverageGaps, discrepancies, viewContext, scoreDetails, architecture, scope, Map.of());
     }
 
+    public DecisionRationaleReport(String title, String languageTag, String requirement, ReportStatus status,
+            ReportMetadata metadata, ExecutiveSummary executiveSummary, List<DecisionChapter> chapters,
+            List<LeafCandidate> leadingLeaves, List<String> warnings, List<ProductCoverageGap> productCoverageGaps,
+            List<TaxonomyDiscrepancy> discrepancies, ViewContext viewContext, Map<String, AnalysisScoreDetail> scoreDetails,
+            ArchitectureReportDocument architecture, DecisionReportScope scope,
+            Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
+        this(title, languageTag, requirement, status, metadata, executiveSummary, chapters, leadingLeaves, warnings,
+                productCoverageGaps, discrepancies, viewContext, scoreDetails, architecture, scope, nodeAssessments, List.of());
+    }
+
+    public DecisionRationaleReport withSiblingAssessmentReviews(List<SiblingAssessmentReview> reviews) {
+        return new DecisionRationaleReport(title, languageTag, requirement, status, metadata, executiveSummary,
+                chapters, leadingLeaves, warnings, productCoverageGaps, discrepancies, viewContext,
+                scoreDetails, architecture, scope, nodeAssessments, reviews);
+    }
+
     public DecisionRationaleReport withNodeAssessments(Map<String, List<RequirementNodeAssessment>> assessments) {
         return new DecisionRationaleReport(title, languageTag, requirement, status, metadata, executiveSummary,
                 chapters, leadingLeaves, warnings, productCoverageGaps, discrepancies, viewContext,
-                scoreDetails, architecture, scope, assessments);
+                scoreDetails, architecture, scope, assessments, siblingAssessmentReviews);
     }
 
     public DecisionRationaleReport withTitle(String displayTitle) {
         return new DecisionRationaleReport(displayTitle, languageTag, requirement, status, metadata, executiveSummary,
                 chapters, leadingLeaves, warnings, productCoverageGaps, discrepancies, viewContext,
-                scoreDetails, architecture, scope, nodeAssessments);
+                scoreDetails, architecture, scope, nodeAssessments, siblingAssessmentReviews);
     }
 
     public DecisionRationaleReport withScope(DecisionReportScope selection) {
         return new DecisionRationaleReport(title, languageTag, requirement, status, metadata, executiveSummary,
                 chapters, leadingLeaves, warnings, productCoverageGaps, discrepancies, viewContext,
-                scoreDetails, architecture, selection, nodeAssessments);
+                scoreDetails, architecture, selection, nodeAssessments, siblingAssessmentReviews);
     }
 
     public DecisionRationaleReport(String title, String languageTag, String requirement, ReportStatus status,
@@ -100,7 +128,7 @@ public record DecisionRationaleReport(
     }
     public DecisionRationaleReport withArchitecture(com.taxonomy.reporting.api.document.ArchitectureReportDocument document) {
         return new DecisionRationaleReport(title,languageTag,requirement,status,metadata,executiveSummary,chapters,
-                leadingLeaves,warnings,productCoverageGaps,discrepancies,viewContext,scoreDetails,document,scope,nodeAssessments);
+                leadingLeaves,warnings,productCoverageGaps,discrepancies,viewContext,scoreDetails,document,scope,nodeAssessments,siblingAssessmentReviews);
     }
 
     private static final java.util.regex.Pattern FAILED_QUESTION = java.util.regex.Pattern.compile("FAILED:[a-fA-F0-9]{64}");
@@ -152,7 +180,7 @@ public record DecisionRationaleReport(
                         + executiveSummary.conciseConclusion(), executiveSummary.methodologyNote());
         return new DecisionRationaleReport(title, languageTag, requirement, ReportStatus.DRAFT_INCOMPLETE,
                 metadata, summary, chapters, leadingLeaves, notes, productCoverageGaps,
-                discrepancies, viewContext, scoreDetails, architecture, scope.withCoverage(coverage), nodeAssessments);
+                discrepancies, viewContext, scoreDetails, architecture, scope.withCoverage(coverage), nodeAssessments, siblingAssessmentReviews);
     }
 
     /** Backward-compatible constructor used by the hierarchy builder before score adaptation. */

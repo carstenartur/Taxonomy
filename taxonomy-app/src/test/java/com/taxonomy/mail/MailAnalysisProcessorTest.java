@@ -33,6 +33,8 @@ import com.taxonomy.dto.AnalysisMode;
 import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.AnalysisCopilotResult;
 import com.taxonomy.dto.ArchitectureReport;
+import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.SiblingAssessmentReview;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.export.ArchitecturePdfRenderer;
@@ -275,6 +277,44 @@ class MailAnalysisProcessorTest {
         assertThatThrownBy(() -> processor.process(JOB_ID, drawingOnly, "Pegel", () -> true))
                 .isInstanceOf(MailAnalysisProcessor.Rejected.class).hasMessageContaining("PDF, Visio");
         verifyNoInteractions(diagrams);
+    }
+
+    @Test
+    void mailAndAttachmentsUseOnlyRecordedGroupsThatStillMatchTheEvidence() throws Exception {
+        var result = new AnalysisResult(Map.of("IP-A", 25, "IP-B", 25), List.of());
+        result.setStatus("PARTIAL");
+        var claim = new RequirementNodeAssessment("Warnungen veröffentlichen",
+                List.of(RequirementNodeAssessment.SubjectKind.SERVICE),
+                List.of(RequirementNodeAssessment.RequirementKind.FUNCTIONAL),
+                RequirementNodeAssessment.ContributionType.REQUIRES, RequirementNodeAssessment.EvidenceStatus.SUPPORTED,
+                RequirementNodeAssessment.EvidenceBasis.EXPLICIT, RequirementNodeAssessment.Necessity.REQUIRED,
+                RequirementNodeAssessment.Scope.DELIVERY, "", "Beide wurden gleich begründet.", "");
+        result.setReasons(Map.of("IP-A", "Derselbe Grund", "IP-B", "Derselbe Grund"));
+        result.setNodeAssessments(Map.of("IP-A", List.of(claim), "IP-B", List.of(claim)));
+        admitAndReturn(result);
+        var command = new MailAnalysisCommand(MailAnalysisCommand.Mode.ARCHITECTURE, List.of(),
+                List.of(MailAnalysisCommand.Format.DOCX, MailAnalysisCommand.Format.JSON));
+        var processor = realReports(500_000);
+        var historical = processor.process(JOB_ID, command, "Warnungen veröffentlichen", () -> true);
+        assertThat(historical.summary()).doesNotContain("Fachliche Abgrenzung");
+        var json = new tools.jackson.databind.ObjectMapper();
+        assertThat(json.readTree(historical.attachments().getLast().content()).has("siblingAssessmentReviews")).isFalse();
+
+        result.setSiblingAssessmentReviews(List.of(new SiblingAssessmentReview("IP", List.of("IP-A", "IP-B"))));
+        var grouped = processor.process(JOB_ID, command, "Warnungen veröffentlichen", () -> true);
+        assertThat(grouped.summary()).contains("Fachliche Abgrenzung offen", "IP-A, IP-B");
+        var captured = json.readTree(grouped.attachments().getLast().content()).path("siblingAssessmentReviews");
+        assertThat(captured.get(0).path("parentCode").asString()).isEqualTo("IP");
+        try (var doc = new org.apache.poi.xwpf.usermodel.XWPFDocument(
+                new java.io.ByteArrayInputStream(grouped.attachments().getFirst().content()));
+                var text = new org.apache.poi.xwpf.extractor.XWPFWordExtractor(doc)) {
+            assertThat(text.getText()).contains("Fachliche Abgrenzung offen", "IP-A, IP-B", "Anforderungsbeiträge und Beleglage");
+        }
+
+        result.setReasons(Map.of("IP-A", "Derselbe Grund", "IP-B", "Gesonderter belegter Beitrag"));
+        var revised = processor.process(JOB_ID, command, "Warnungen veröffentlichen", () -> true);
+        assertThat(revised.summary()).doesNotContain("Fachliche Abgrenzung");
+        assertThat(json.readTree(revised.attachments().getLast().content()).has("siblingAssessmentReviews")).isFalse();
     }
 
     @Test

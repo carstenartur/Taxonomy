@@ -2,6 +2,8 @@ package com.taxonomy.reporting.render.document;
 
 import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.dto.RequirementNodeAssessment.EvidenceStatus;
+import com.taxonomy.dto.SiblingAssessmentReview;
+import com.taxonomy.reporting.api.document.SiblingAssessmentReviewSummary;
 import com.taxonomy.reporting.render.decision.DecisionReportLabels;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.springframework.web.util.HtmlUtils;
@@ -20,11 +22,13 @@ public final class RequirementEvidenceSection {
 
     public static void appendHtml(StringBuilder html,
             Map<String, List<RequirementNodeAssessment>> assessments, Collection<String> reportNodes,
-            DecisionReportLabels labels) {
+            List<SiblingAssessmentReview> reviews, DecisionReportLabels labels) {
         boolean german = labels.german();
         html.append("<section class=\"report-section requirement-evidence\"><h2>")
                 .append(title(german)).append("</h2><p>").append(summary(assessments, reportNodes, german)).append("</p>");
         if (!assessments.isEmpty()) html.append("<p>").append(reviewNotice(german)).append("</p>");
+        for (String line : SiblingAssessmentReviewSummary.lines(reviews, german))
+            html.append("<p>").append(escape(line)).append("</p>");
         assessments.forEach((code, claims) -> {
             html.append("<h3>").append(escape(code)).append("</h3>");
             for (var claim : claims) {
@@ -49,11 +53,12 @@ public final class RequirementEvidenceSection {
 
     public static void writeWord(WordDocumentWriter writer,
             Map<String, List<RequirementNodeAssessment>> assessments, Collection<String> reportNodes,
-            DecisionReportLabels labels) {
+            List<SiblingAssessmentReview> reviews, DecisionReportLabels labels) {
         boolean german = labels.german();
         writer.heading(title(german), 1, null);
         writer.paragraph(summary(assessments, reportNodes, german));
         if (!assessments.isEmpty()) writer.paragraph(reviewNotice(german));
+        SiblingAssessmentReviewSummary.lines(reviews, german).forEach(writer::paragraph);
         assessments.forEach((code, claims) -> {
             writer.heading(code, 2, null);
             for (var claim : claims) {

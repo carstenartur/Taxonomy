@@ -200,14 +200,19 @@ class DecisionRationaleSnapshotReportTest {
                 List.of(RequirementKind.CONTEXT), ContributionType.SUPPORTS, EvidenceStatus.SUPPORTED,
                 EvidenceBasis.INFERRED, Necessity.CONTEXT, Scope.EXISTING_ENVIRONMENT, "",
                 "The recorded context supports operation.", "");
-        var assessments = Map.of("CP", List.of(claim));
+        var siblings = new com.taxonomy.dto.SiblingAssessmentReview("CP", List.of("first", "second", "third"));
+        var claims = List.of(claim);
+        var assessments = Map.of("first", claims, "second", claims, "third", claims);
+        var selectedAssessments = Map.of("first", claims, "second", claims);
+        analysis.setReasons(Map.of("first", "Recorded reason", "second", "Recorded reason", "third", "Recorded reason"));
         analysis.setNodeAssessments(assessments);
+        analysis.setSiblingAssessmentReviews(List.of(siblings));
         analysis.setAnalysisScope(new com.taxonomy.dto.AnalysisScope(java.util.Set.of("CP"), com.taxonomy.dto.AnalysisMode.TAXONOMIES_ONLY));
         analysis.setAnalysisCoverage(com.taxonomy.dto.AnalysisCoverage.derive(analysis.getTree(), analysis.getScores(), analysis.getScores(), Map.of()));
         when(jsonCodec.readField("analysis-json", "analysisScope", com.taxonomy.dto.AnalysisScope.class)).thenReturn(analysis.getAnalysisScope());
         analysis.setViewContext(new ViewContext(
                 "commit-a", "main", COMMIT_TIME, true, true, false));
-        DecisionRationaleReport expected = report(7).withNodeAssessments(assessments);
+        DecisionRationaleReport expected = report(7).withNodeAssessments(selectedAssessments);
 
         when(repository.findByIdAndProjectIdAndScopeKey(
                 eq("snapshot-1"), eq(41L), anyString()))
@@ -224,7 +229,10 @@ class DecisionRationaleSnapshotReportTest {
         assertThat(actual.requirement()).isEqualTo(expected.requirement());
         assertThat(actual.status()).isEqualTo(expected.status());
         assertThat(actual.scoreDetails()).containsKey("CP");
-        assertThat(actual.nodeAssessments()).isEqualTo(assessments);
+        assertThat(actual.nodeAssessments()).isEqualTo(selectedAssessments);
+        assertThat(actual.siblingAssessmentReviews()).containsExactly(
+                new com.taxonomy.dto.SiblingAssessmentReview("CP", List.of("first", "second")));
+        assertThat(actual.withNodeAssessments(Map.of("second", claims)).siblingAssessmentReviews()).isEmpty();
         assertThat(actual.metadata().analysisSnapshotFingerprintSha256())
                 .hasSize(64)
                 .isNotEqualTo(
