@@ -2475,8 +2475,9 @@ function previewClock() {
     };
 }
 
-function livePreviewFixture(withGraph = false) {
+function livePreviewFixture(withGraph = false, locale = 'de') {
     const f = dom(), clock = previewClock(), requests = [], preparations = [], jobs = [], imports = [], events = new Map();
+    f.document.documentElement.lang = locale;
     const input = f.element('textarea','businessText'), panel = f.element('details','analysisPreview');
     const live = f.element('input','analysisPreviewLive');
     for (const id of ['Status','Results','Tree','Associations','Relationships','PreparedRelationships','Source','Retry',
@@ -2540,6 +2541,40 @@ function livePreviewFixture(withGraph = false) {
         resolve: async (request, value = data) => { request.resolve(value);await tick(); },
         fireWindow: async name => { for (const fn of events.get(name) || []) await fn(); }};
 }
+
+for (const [locale, belowThreshold] of [['en', '<0.1'], ['de', '<0,1']]) {
+    test(`${locale} Tree and Layers keep small positive local matches distinct from zero and missing scores`, async () => {
+        const f = livePreviewFixture(false, locale);
+        f.data.nodes[1].score = 0.04;
+        f.data.nodes.push({...f.data.nodes[1], code:'BP-3', nameEn:'Zero match', score:0});
+        await f.enable('Initial'); await f.resolve(f.requests[0]);
+        for (const region of [f.el('Tree'), f.el('Components')]) {
+            const entry = code => region.querySelectorAll('li').find(item => item.children[0].textContent.includes(`(${code})`));
+            const local = entry('BP-1').children[1].textContent;
+            assert.ok(local.endsWith(`localScore ${belowThreshold}`), local);
+            assert.match(entry('BP-3').children[1].textContent, /localScore 0$/);
+            assert.match(entry('BP-2').children[1].textContent, /preparedOrigin$/);
+        }
+    });
+}
+
+test('prepared neighbors remain explicitly unreviewed before review and after it is revoked', async () => {
+    const f = livePreviewFixture();
+    f.window.TaxonomyState = {};
+    await f.enable('Initial'); await f.resolve(f.requests[0]);
+    const tree = f.el('Tree'), wrapper = tree.querySelector('li');
+    const entries = [tree, f.el('Components')].map(region => region.querySelectorAll('li')
+        .find(item => item.children[0].textContent.includes('(BP-2)')));
+    const captions = () => entries.map(entry => entry.children[2].textContent);
+    assert.ok(captions().every(value => value.endsWith('reviewUnassessed')));
+    assert.ok(wrapper.children.filter(child => child.tagName !== 'ul').every(child => !child.textContent.includes('reviewUnassessed')));
+    await f.el('Refine').click();
+    f.jobs[0].owner.present('run-1',{status:'SUCCESS',relationSearchReport:{policy:'candidate-review-v1',
+        sources:[{node:{id:'BP-2'},contributions:[{}]}]}});
+    assert.ok(captions().every(value => value.endsWith('reviewSupported')));
+    await f.type('Changed text');
+    assert.ok(captions().every(value => value.endsWith('reviewUnassessed')));
+});
 
 test('live architecture views share admitted candidates and preserve their own graph lifetime without new requests',async()=>{
     const f=livePreviewFixture(true);

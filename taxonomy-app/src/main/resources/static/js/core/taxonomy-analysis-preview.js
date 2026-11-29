@@ -33,11 +33,13 @@
     const pendingImports = new Set();
     let layoutSource;
     const decimal = new Intl.NumberFormat(document.documentElement.lang, {maximumFractionDigits:1});
+    const localScore = value => t('localScore', window.TaxonomyPreviewModel.formatLocalScore(value, decimal));
+    const unreviewed = node => node.architectureCandidate === true ? t('reviewUnassessed') : '';
 
-    function assessmentLabel(code) {
-        const span = element('span', '', 'analysis-preview-assessed d-inline-block ms-2');
-        if (!assessedLabels.has(code)) assessedLabels.set(code, []);
-        assessedLabels.get(code).push(span);
+    function assessmentLabel(node, span = element('span', '', 'analysis-preview-assessed d-inline-block ms-2')) {
+        span.textContent = unreviewed(node);
+        if (!assessedLabels.has(node.code)) assessedLabels.set(node.code, []);
+        assessedLabels.get(node.code).push(span);
         return span;
     }
 
@@ -92,9 +94,8 @@
                     group.cards.set(node.code,card);
                 }
                 card.local.textContent = node.retrievalProvenance === 'PREPARED_RELATION'
-                    ? t('preparedOrigin') : node.score == null ? '' : t('localScore', decimal.format(node.score));
-                card.assessed.textContent = '';
-                assessedLabels.get(node.code).push(card.assessed);
+                    ? t('preparedOrigin') : node.score == null ? '' : localScore(node.score);
+                assessmentLabel(node, card.assessed);
                 position(group.list, card.row, index);
             });
         }
@@ -168,7 +169,9 @@
         for (const pending of pendingImports) pending.abort();
         pendingImports.clear();
         confirmed = null;
-        for (const labels of assessedLabels.values()) for (const span of labels) span.textContent = '';
+        for (const node of previewModel?.nodes || []) {
+            for (const span of assessedLabels.get(node.code) || []) span.textContent = unreviewed(node);
+        }
         assessedLabels.clear();
         if (previewModel?.includedElements.some(node => node.assessmentLabel != null || node.assessedRelevance != null)) {
             previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, {});
@@ -340,7 +343,7 @@
                         if (review) reviewedCount++;
                         const caption = review ? t(review.question?.trim() ? 'reviewQuestioned'
                             : review.contributions.length ? 'reviewSupported' : 'reviewRejected')
-                            : node.architectureCandidate ? t('reviewUnassessed') : '';
+                            : unreviewed(node);
                         for (const span of labels) span.textContent = caption;
                         assessments[node.code] = {label:caption};
                         continue;
@@ -355,7 +358,7 @@
                         if (detail?.kind !== kind || (detail.parentCode ?? null) !== (node.parentCode ?? null)
                             || detail.effectiveRelevance !== score) score = null;
                     }
-                    for (const span of labels) span.textContent = Number.isFinite(score) ? t('assessed',decimal.format(score)) : '';
+                    for (const span of labels) span.textContent = Number.isFinite(score) ? t('assessed',decimal.format(score)) : unreviewed(node);
                     if (Number.isFinite(score)) assessments[node.code] = {relevance:score / 100};
                 }
                 if (previewModel) {
@@ -403,7 +406,6 @@
     }
 
     function renderTree(nodes) {
-        const points = new Intl.NumberFormat(document.documentElement.lang, {maximumFractionDigits:1});
         const byCode = new Map(nodes.map(node => [node.code, node]));
         const children = new Map();
         for (const node of nodes) {
@@ -427,12 +429,11 @@
                 const item = element('li');
                 item.append(element('span', label(node)));
                 if (node.score != null) {
-                    const score = node.score > 0 && node.score < 0.1 ? '<' + points.format(0.1) : points.format(node.score);
-                    item.append(element('span', ' ' + t('localScore',score), 'analysis-preview-score'));
+                    item.append(element('span', ' ' + localScore(node.score), 'analysis-preview-score'));
                 } else if (node.retrievalProvenance === 'PREPARED_RELATION') {
                     item.append(element('small', ' ' + t('preparedOrigin'), 'text-body-secondary'));
                 }
-                item.append(assessmentLabel(node.code));
+                item.append(assessmentLabel(node));
                 if (children.has(node.code)) item.append(list(node.code));
                 group.append(item);
             }

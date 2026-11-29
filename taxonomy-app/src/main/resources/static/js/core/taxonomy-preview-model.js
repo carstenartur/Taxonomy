@@ -12,6 +12,8 @@
     }
     const numeric = (value, maximum) => typeof value === 'number' && Number.isFinite(value)
         && value >= 0 && value <= maximum ? value : null;
+    const formatLocalScore = (value, decimal) => value > 0 && value < 0.1
+        ? '<' + decimal.format(0.1) : decimal.format(value);
 
     function create(data, options = {}) {
         const snapshot = copy(data), roots = new Set(options.roots || []);
@@ -53,5 +55,5 @@
                 assessedRelevance: numeric(assessment?.relevance, 1)};
         })});
     }
-    window.TaxonomyPreviewModel = Object.freeze({create, withAssessments});
+    window.TaxonomyPreviewModel = Object.freeze({create, withAssessments, formatLocalScore});
 }());

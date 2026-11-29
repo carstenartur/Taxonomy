@@ -26,8 +26,9 @@ const germanMessagesPath = new URL(
 
 const graphSource = readFileSync(graphSourcePath, 'utf8');
 const scoringSource = readFileSync(scoringSourcePath, 'utf8');
+const previewModelSource = readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-preview-model.js', import.meta.url), 'utf8');
 
-function loadApi({ graphAvailable = true, document: providedDocument, configure } = {}) {
+function loadApi({ graphAvailable = true, document: providedDocument, configure, withPreviewModel } = {}) {
   const originalGraphSelect = function selectGraphNode() {};
   const document = providedDocument || { documentElement: {} };
   const window = {
@@ -67,6 +68,7 @@ function loadApi({ graphAvailable = true, document: providedDocument, configure 
   vm.runInContext(readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/shared/architecture-diagram.js', import.meta.url), 'utf8'), context);
   if (configure) configure(window);
   vm.runInContext(graphSource, context, { filename: 'taxonomy-impact-map.js' });
+  if (withPreviewModel) vm.runInContext(previewModelSource, context, { filename: 'taxonomy-preview-model.js' });
   return { api: window.TaxonomyImpactMap, graph: window.TaxonomyGraph, originalGraphSelect, common: window.TaxonomyArchitectureDiagram, window, document };
 }
 
@@ -444,6 +446,7 @@ class UiElement {
 function mountUi(input) {
   const document = new UiElement('document');
   document.documentElement = new UiElement('html');
+  document.documentElement.lang = input?.locale || 'en';
   document.events = [];
   document.createElement = tag => {
     const element = new UiElement(tag, document);
@@ -454,7 +457,7 @@ function mountUi(input) {
   document.exitFullscreen = () => { document.fullscreenElement = null; document.fire('fullscreenchange'); };
   document.dispatchEvent = event => { document.events.push(event); document.fire(event.type, event); };
   const container = new UiElement('div'), controllers = [], graphSelections = [], graphOpens = [];
-  const loaded = loadApi({document, configure(window) {
+  const loaded = loadApi({document, withPreviewModel: input?.options?.preview, configure(window) {
     window.d3 = {}; // Any adapter-owned D3 call would fail this boundary test.
     window.TaxonomyGraph.selectNode = id => graphSelections.push(id);
     window.TaxonomyGraph.openGraphExplorer = id => graphOpens.push(id);
@@ -665,6 +668,40 @@ test('preview cards, tooltips, accessibility labels and inspector keep unknown s
   assert.equal(h.button('Open in Graph Explorer'), undefined);
   assert.deepEqual(h.graphSelections, []);
   assert.deepEqual(h.document.events, []);
+});
+
+for (const [locale, belowThreshold] of [['en', '<0.1'], ['de', '<0,1']]) {
+  test(`${locale} graph displays a small positive local match separately from zero`, () => {
+    const nodes = previewFixture.nodes.map(node => node.nodeCode === 'A' ? {...node, localMatchScore: 0.04} : node);
+    const h = mountUi({...previewFixture, locale, nodes}), diagram = h.controller;
+    const inspect = h.container.querySelector('.impact-map-inspect-select');
+    assert.equal(diagram.getModel().nodes.find(node => node.id === 'B').score, '—');
+    assert.match(inspect.children.find(option => option.value === 'B').textContent, /no local match score/);
+    for (const [id, score] of [['A', `${belowThreshold}/100`], ['C', '0/100']]) {
+      const card = diagram.getModel().nodes.find(node => node.id === id);
+      assert.equal(card.score, score);
+      for (const text of [card.ariaLabel, card.tooltip, inspect.children.find(option => option.value === id).textContent]) {
+        assert.ok(text.includes(`Local match ${score}`), text);
+      }
+      diagram.emit({...diagram.getState(), selectedNodeId: id});
+      const details = h.container.querySelector('.impact-map-details');
+      assert.ok(details.querySelectorAll('dd').some(value => value.textContent === score));
+    }
+  });
+}
+
+test('parallel and reciprocal preview edges have room for both visible captions', () => {
+  const first = previewFixture.edges[0];
+  for (const [source, target] of [['A', 'B'], ['B', 'A']]) {
+    const h = mountUi({...previewFixture, edges: [first, {...first, id: 'other-edge', relationType: 'USES',
+      sourceCode: source, targetCode: target, bidirectional: false}]});
+    const [a, b] = h.controller.getModel().edges;
+    assert.notEqual(a.path, b.path);
+    assert.notEqual(a.showLabel, false);
+    assert.notEqual(b.showLabel, false);
+    assert.ok(Math.abs(a.labelX - b.labelX) >= 48 || Math.abs(a.labelY - b.labelY) >= 12,
+      `Captions overlap for ${source} → ${target}`);
+  }
 });
 
 test('preview edge inspector exposes both kinds of literal evidence and explicit direction', () => {

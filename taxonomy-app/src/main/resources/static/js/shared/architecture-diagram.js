@@ -214,6 +214,14 @@
             bounds: { left: Math.min(pathBox.left, labelBox.left), right: Math.max(pathBox.right, labelBox.right),
                 top: Math.min(pathBox.top, labelBox.top), bottom: Math.max(pathBox.bottom, labelBox.bottom) } };
     }
+    function curveRoute(curve, halfWidth) {
+        var controls = midpoint(curve[1], curve[2]);
+        var center = midpoint(midpoint(midpoint(curve[0], curve[3]), controls), controls);
+        return routeResult(curvePath(curve), curve, center[0], center[1] - 6, halfWidth);
+    }
+    function edgeLayout(source, target, lane, captionWidth) {
+        return curveRoute(edgeCurve(source, target, lane), captionWidth / 2);
+    }
     function placeEdgeCaption(route, nodes, occupied) {
         var original = route.labelBounds;
         for (var offset of [0, 20, -20]) {
@@ -240,13 +248,11 @@
                 top: card.top - padding, bottom: card.bottom + padding };
         });
         var halfWidth = String(edge.label || '').length * 3 + 3;
-        var center = midpoint(midpoint(start, end), midpoint(curve[1], curve[2]));
-        center = midpoint(center, midpoint(curve[1], curve[2]));
         function clearLabel(x, y) {
             var box = labelBounds(x, y, halfWidth);
             return !cards.some(function (card) { return intersects(box, card); });
         }
-        var baseline = routeResult(curvePath(curve), curve, center[0], center[1] - 6, halfWidth);
+        var baseline = curveRoute(curve, halfWidth);
         if (source !== target && clearLabel(baseline.labelX, baseline.labelY)
                 && !obstacles.some(function (card) { return curveIntersects(curve, card, 10); })) {
             return baseline;
@@ -391,7 +397,8 @@
     }
     window.TaxonomyArchitectureDiagram = { element: element, text: text, activate: activate, renderNode: renderNode, renderEdge: renderEdge,
         visibleModel: visibleModel, calculateFitTransform: calculateFitTransform, relationshipLanes: relationshipLanes,
-        edgePath: edgePath, routeEdge: routeEdge, placeEdgeCaption: placeEdgeCaption, regionNodeIds: regionNodeIds, suggestionPath: suggestionPath,
+        edgePath: edgePath, edgeLayout: edgeLayout, routeEdge: routeEdge, placeEdgeCaption: placeEdgeCaption,
+        regionNodeIds: regionNodeIds, suggestionPath: suggestionPath,
         sourceId: source, targetId: target, isContext: isContext,
         wrapLabel: wrapLabel, parseColor: parseColor, rgba: rgba, readableTextColor: readableTextColor,
         taxonomyPalette: taxonomyPalette,

@@ -303,8 +303,12 @@
 
     var previewNumberFormat = new Intl.NumberFormat(document.documentElement?.lang || undefined, { maximumFractionDigits: 1 });
 
+    function localScore(node) {
+        return window.TaxonomyPreviewModel.formatLocalScore(node.localMatchScore, previewNumberFormat);
+    }
+
     function localCaption(node) {
-        if (node.localMatchScore !== null) return t('analysis.preview.localScore', previewNumberFormat.format(node.localMatchScore));
+        if (node.localMatchScore !== null) return t('analysis.preview.localScore', localScore(node));
         return t(node.context ? 'analysis.preview.preparedOrigin' : 'analysis.preview.graphNoLocalScore');
     }
 
@@ -329,9 +333,19 @@
 
     function directionArrow(edge) { return edge.bidirectional ? ' ↔ ' : ' → '; }
 
+    var previewCaptionContext;
+    function previewCaptionWidth(label) {
+        if (previewCaptionContext === undefined) {
+            previewCaptionContext = document.createElement('canvas').getContext?.('2d') || null;
+            if (previewCaptionContext) previewCaptionContext.font = '650 9px system-ui';
+        }
+        return (previewCaptionContext ? previewCaptionContext.measureText(label).width : label.length * 5.5) + 6;
+    }
+
     function layoutScene(model, slots) {
         var palette = diagramApi.taxonomyPalette(), layout = buildLayout(model, palette, slots);
         var lanes = diagramApi.relationshipLanes(model.edges, Boolean(slots));
+        var positions = slots ? Array.from(layout.positions.values()) : [], occupiedCaptions = [];
         return {
             bounds: { x: 0, y: 0, width: layout.width, height: layout.height },
             layers: layout.layers.map(function (layer) {
@@ -357,7 +371,7 @@
                 };
                 if (slots) {
                     var local = localCaption(node), assessment = assessmentCaption(node);
-                    appearance.score = node.localMatchScore === null ? '—' : previewNumberFormat.format(node.localMatchScore) + '/100';
+                    appearance.score = node.localMatchScore === null ? '—' : localScore(node) + '/100';
                     appearance.meta = node.assessmentLabel || assessment;
                     appearance.ariaLabel = [node.id, node.title, node.sheetLabel, local, assessment].join(', ');
                     appearance.tooltip = [node.id + ' — ' + node.title, node.sheetLabel, local, assessment].join('\n');
@@ -378,15 +392,19 @@
                 var kinds = slots ? edgeKinds(edge) : [];
                 var origin = kinds.map(function (kind) { return t(previewKinds[kind]); }).join(' · ');
                 var direction = t(edge.bidirectional ? 'analysis.preview.graphBidirectional' : 'impactmap.aria.relationship', type, edge.source, edge.target);
+                var lane = lanes.get(edge.id) || 0;
+                var route = slots ? diagramApi.edgeLayout(source, target, lane, previewCaptionWidth(type)) : null;
+                var caption = route && diagramApi.placeEdgeCaption(route, positions, occupiedCaptions);
                 return Object.assign({}, edge, {
                     sourceId: edge.source, targetId: edge.target, prefix: 'impact-map',
                     className: ['impact-map-edge-group'].concat(kinds.map(function (kind) { return 'is-preview-' + kind.toLowerCase(); })).join(' '),
                     pathClass: 'impact-map-edge',
-                    path: diagramApi.edgePath(source, target, lanes.get(edge.id) || 0), color: palette.relation(edge.type),
+                    path: route ? route.path : diagramApi.edgePath(source, target, lane), color: palette.relation(edge.type),
                     ariaLabel: direction + (origin ? ', ' + origin : ''),
                     tooltip: edge.source + directionArrow(edge) + edge.target + '\n' + [type, origin, edge.includedBecause].filter(Boolean).join('\n'),
-                    label: type, labelX: (source.x + source.width / 2 + target.x + target.width / 2) / 2,
-                    labelY: (source.y + source.height / 2 + target.y + target.height / 2) / 2 - 5
+                    label: type, labelX: route ? route.labelX : (source.x + source.width / 2 + target.x + target.width / 2) / 2,
+                    labelY: route ? (caption ? caption.y : route.labelY) : (source.y + source.height / 2 + target.y + target.height / 2) / 2 - 5,
+                    showLabel: !route || Boolean(caption)
                 });
             })
         };
@@ -629,7 +647,7 @@
             var list = createElement('dl', 'impact-map-detail-grid');
             appendDetailPair(list, t('impactmap.layer'), node.sheetLabel);
             if (preview) {
-                appendDetailPair(list, t('analysis.preview.graphLocalMatch'), node.localMatchScore === null ? localCaption(node) : previewNumberFormat.format(node.localMatchScore) + '/100');
+                appendDetailPair(list, t('analysis.preview.graphLocalMatch'), node.localMatchScore === null ? localCaption(node) : localScore(node) + '/100');
                 appendDetailPair(list, t('analysis.preview.graphAssessment'), assessmentCaption(node));
             } else {
                 appendDetailPair(list, t('impactmap.relevance'), Math.round(node.relevance * 100) + '%');
