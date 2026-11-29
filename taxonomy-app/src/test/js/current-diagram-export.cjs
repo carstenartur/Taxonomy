@@ -796,7 +796,8 @@ test('an empty analysis architecture keeps the review action and restores diagra
         render({...emptyView, analysisStatus: status});
         assert.ok(content.innerHTML.includes('impactmap.empty.' + reason));
         assert.ok(content.innerHTML.includes('impactmap.empty.counts'));
-        assert.doesNotMatch(content.innerHTML, /Original note|archview-legend|impact-graph-toggle/);
+        assert.match(content.innerHTML, /<details[^>]*><summary>impactmap.empty.notes<\/summary><div>Original note<\/div><\/details>/);
+        assert.doesNotMatch(content.innerHTML, /archview-legend|impact-graph-toggle/);
         assert.equal(review.parentElement, content);
         assert.equal(navigation.hidden, true);
         assert.equal(header.classes.has('d-none'), true);

@@ -736,6 +736,20 @@ test('legacy nested reports remain readable; explicit null never revives old evi
         assert.equal(await page.locator('#relationSearchReportPanel').isVisible(),false);
         assert.equal(await page.locator('.relation-search-report').count(),0,
             'An explicit independent null must not revive the nested report');
+        await page.evaluate(report => {
+            document.getElementById('relationSearchReportPanel').remove();
+            const view = {relationSearchReport: report, includedElements: [], includedRelationships: [],
+                notes: ['Stored <review>']};
+            TaxonomyState.lastAnalysisStatus = 'FAILED';
+            TaxonomyScoring.acceptRelationSearchReport({relationSearchReport: null, architectureView: view});
+            TaxonomyScoring.renderArchitectureView(view);
+        }, relationReport);
+        assert.equal(await page.locator('.relation-search-report').count(), 0);
+        assert.equal(await page.locator('#architectureViewContent details').textContent()
+            .then(text => text.includes('Stored <review>')), true);
+        assert.equal(await page.locator('#architectureViewContent review').count(), 0);
+        assert.doesNotMatch(await page.locator('#architectureViewContent').textContent(), /impactmap.empty.failed/);
+
     } finally { await finish(page); }
 });
 test('architecture-enabled result renders its relation report exactly once', async()=>{

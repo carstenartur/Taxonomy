@@ -5,6 +5,8 @@
 
     var t = TaxonomyI18n.t;
     var S = window.TaxonomyState;
+    // An independent result (including an explicit null) belongs only to the view supplied with it.
+    var relationReportsByView = new WeakMap();
     var recoverySelection = 0;
     var leafRequests = new WeakMap();
     // B (browse functions) resolved lazily — script may load before taxonomy-browse.js
@@ -1680,6 +1682,10 @@
 
     function acceptRelationSearchReport(evidence) {
         S.currentRelationSearchReport = relationSearchReportFrom(evidence);
+        if (evidence?.architectureView && typeof evidence.architectureView === 'object'
+                && Object.prototype.hasOwnProperty.call(evidence, 'relationSearchReport')) {
+            relationReportsByView.set(evidence.architectureView, S.currentRelationSearchReport);
+        }
         renderIndependentRelationSearchReport(S.currentRelationSearchReport);
     }
 
@@ -1801,6 +1807,21 @@
         }
     }
 
+    function architectureEvidenceHtml(view, compact) {
+        var html = '';
+        if (!document.getElementById('relationSearchReportPanel')) {
+            var report = relationReportsByView.has(view) ? relationReportsByView.get(view) : view.relationSearchReport;
+            html += renderRelationSearchReport(report);
+        }
+        if (Array.isArray(view.notes) && view.notes.length) {
+            var notes = view.notes.map(note => escapeHtml(displayArchitectureNote(note))).join('<br>');
+            html += compact ? '<details class="small mb-2"><summary>' + escapeHtml(t('impactmap.empty.notes'))
+                    + '</summary><div>' + notes + '</div></details>'
+                : '<div class="alert alert-info py-1 px-2 small mb-2">' + notes + '</div>';
+        }
+        return html;
+    }
+
     function renderArchitectureView(view) {
         var summaryButton = document.getElementById('viewSummary');
         if (summaryButton) summaryButton.style.display = view ? '' : 'none';
@@ -1841,11 +1862,12 @@
 
         panel.style.display = '';
         if (placeholder) placeholder.style.display = 'none';
+        const savedEvidence = architectureEvidenceHtml(view, empty);
         if (empty) {
-            const reason = architectureEmptyReason(view.analysisStatus || S.lastAnalysisStatus);
+            const reason = architectureEmptyReason(view.analysisStatus);
             content.innerHTML = '<h3 class="h5">' + escapeHtml(t('impactmap.empty.title')) + '</h3>'
                 + '<p class="small text-muted mb-2">' + escapeHtml(t('impactmap.empty.counts')) + '</p>'
-                + '<p>' + escapeHtml(t(reason)) + '</p>';
+                + '<p>' + escapeHtml(t(reason)) + '</p>' + savedEvidence;
             if (action) content.appendChild(action);
             return;
         }
@@ -1869,15 +1891,7 @@
             html += '</div>';
         }
 
-        if (!document.getElementById('relationSearchReportPanel')) {
-            html += renderRelationSearchReport(view.relationSearchReport);
-        }
-
-        // Notes
-        if (view.notes && view.notes.length > 0) {
-            html += '<div class="alert alert-info py-1 px-2 small mb-2">' +
-                view.notes.map(n => escapeHtml(displayArchitectureNote(n))).join('<br>') + '</div>';
-        }
+        html += savedEvidence;
 
         const anchors = view.anchors || [];
 
