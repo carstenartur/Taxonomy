@@ -3,11 +3,16 @@ package com.taxonomy.dsl.command;
 import com.taxonomy.dsl.command.ArchitectureCommand.*;
 import com.taxonomy.dsl.mapper.ModelToAstMapper;
 import com.taxonomy.dsl.model.ArchitectureOrganization;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dsl.model.CatalogueDefinitionResolver.AssignmentTarget;
+import com.taxonomy.dsl.model.CatalogueResponsibility;
 import com.taxonomy.dsl.serializer.TaxDslSerializer;
 import com.taxonomy.dsl.validation.DslValidator;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.*;
 
@@ -38,6 +43,47 @@ class ArchitectureOrganizationTest {
               organization: ops;
             }
             """;
+
+    @Test
+    void importCreatesUnitsAndChangesExplicitAssignmentsAsOneUndoablePatch() {
+        String original = (CATALOGUE + LEGACY).replace("organization: ops;", "organization: ops; # retained note");
+        var known = Set.of("BP-1", "IP-2", "CR-3");
+        var edits = new ArchitectureDslCommands(CatalogueDefinition.standard(),
+                code -> new AssignmentTarget(known.contains(code), "workbook-1"));
+        var units = List.of(new ArchitectureOrganization("it", "IT", "ops"));
+        var assignments = List.of(new SetCatalogueResponsibility("IP-2", "it"),
+                new SetCatalogueResponsibility("BP-1", "it"), new SetCatalogueResponsibility("CR-3", "ops"));
+        var change = edits.apply(original, new ImportCatalogueResponsibilities(units, assignments, "workbook-1"));
+        assertThat(change.changedIds()).containsExactlyInAnyOrder("organization:it", "catalogueResponsibility:BP-1",
+                "catalogueResponsibility:IP-2", "catalogueResponsibility:CR-3");
+        assertThat(change.dsl()).contains("# retained note", LEGACY);
+        assertThat(edits.model(change.dsl()).getCatalogueResponsibilities()).containsExactlyInAnyOrder(
+                new CatalogueResponsibility("BP-1", "it", "workbook-1"),
+                new CatalogueResponsibility("IP-2", "it", "workbook-1"),
+                new CatalogueResponsibility("CR-3", "ops", "workbook-1"));
+        assertThat(edits.apply(change.dsl(), new ImportCatalogueResponsibilities(List.of(), assignments)).changes()).isEmpty();
+        assertThat(edits.inverse(change.dsl(), original, change.dsl()).dsl()).isEqualTo(original);
+    }
+
+    @Test
+    void importRejectsConflictingRowsMissingTargetsUnitCollisionsAndChangedCatalogue() {
+        var edits = new ArchitectureDslCommands(CatalogueDefinition.standard(),
+                code -> new AssignmentTarget("BP-1".equals(code), "v2"));
+        var own = new SetCatalogueResponsibility("BP-1", "ops");
+        var cases = Map.of(
+                "DUPLICATE_CATALOGUE_RESPONSIBILITY", new ImportCatalogueResponsibilities(List.of(), List.of(own, own)),
+                "UNKNOWN_ORGANIZATION", new ImportCatalogueResponsibilities(List.of(),
+                        List.of(new SetCatalogueResponsibility("BP-1", "absent"))),
+                "UNKNOWN_CATALOGUE_NODE", new ImportCatalogueResponsibilities(
+                        List.of(new ArchitectureOrganization("unit", "Unit", null)),
+                        List.of(own, new SetCatalogueResponsibility("BP-unknown", "unit"))),
+                "DUPLICATE_ORGANIZATION", new ImportCatalogueResponsibilities(
+                        List.of(new ArchitectureOrganization("ops", "Overwritten", null)), List.of(own)),
+                "CATALOGUE_REVISION_CHANGED", new ImportCatalogueResponsibilities(List.of(), List.of(own), "v1"));
+        cases.forEach((code, batch) -> assertThatThrownBy(() -> edits.apply(CATALOGUE, batch))
+                .isInstanceOfSatisfying(ArchitectureDslCommands.CommandProblem.class,
+                        error -> assertThat(error.code()).isEqualTo(code)));
+    }
 
     @Test
     void catalogueAssignmentSurvivesCanonicalRoundTripWithoutArchitectureElements() {

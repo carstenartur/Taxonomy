@@ -22,6 +22,12 @@ public record ArchitectureOrganization(String id, String title, String parentId,
         if ("".equals(parentId)) parentId = null;
     }
 
+    public static boolean validTitle(String title) {
+        return title != null && !title.isBlank() && title.length() <= 8000
+                && title.chars().noneMatch(c -> (c < 32 && c != '\t' && c != '\n' && c != '\r')
+                        || c == 0xfffe || c == 0xffff);
+    }
+
     /** The same checks guard source import, commands, reconciliation and undo. */
     public static void validate(CanonicalArchitectureModel model, BiConsumer<String, String> error) {
         Map<String, ArchitectureOrganization> units = new LinkedHashMap<>();
@@ -32,9 +38,7 @@ public record ArchitectureOrganization(String id, String title, String parentId,
             }
             if (units.putIfAbsent(unit.id(), unit) != null)
                 error.accept("DUPLICATE_ORGANIZATION", "Duplicate organization: " + unit.id());
-            if (unit.title() == null || unit.title().isBlank() || unit.title().length() > 8000
-                    || unit.title().chars().anyMatch(c -> (c < 32 && c != '\t' && c != '\n' && c != '\r')
-                            || c == 0xfffe || c == 0xffff))
+            if (!validTitle(unit.title()))
                 error.accept("INVALID_ORGANIZATION_TITLE", "Organization " + unit.id() + " needs a valid title");
         }
         for (var unit : units.values()) {

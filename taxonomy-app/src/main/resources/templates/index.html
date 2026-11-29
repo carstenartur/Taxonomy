@@ -151,6 +151,7 @@
                 <details id="catalogueResponsibilityEditor" class="px-3 py-2 border-top">
                     <summary class="fw-semibold" th:text="#{responsibility.catalogue}">Catalogue responsibilities</summary>
                     <p id="catalogueResponsibilityStatus" class="small mt-2" role="status"></p>
+                    <section th:replace="~{fragments/catalogue-responsibility-workbook :: workbook}"></section>
                     <section th:replace="~{fragments/architecture-organization-directory :: directory('catalogueDirectory', 'catalogueOrganizationDirectory')}"></section>
                     <div class="mt-3">
                         <label class="form-label" for="catalogueResponsibilitySearch" th:text="#{responsibility.catalogue.search}">Find a catalogue element</label>
@@ -2109,6 +2110,7 @@
 <script th:src="@{/js/analysis-snapshot-adoption.js}" src="/js/analysis-snapshot-adoption.js"></script>
 <script th:src="@{/js/architecture-responsibility-tree.js}" src="/js/architecture-responsibility-tree.js"></script>
 <script th:src="@{/js/architecture-organization-directory.js}" src="/js/architecture-organization-directory.js"></script>
+<script th:src="@{/js/catalogue-responsibility-workbook.js}" src="/js/catalogue-responsibility-workbook.js"></script>
 <script th:src="@{/js/catalogue-responsibility-editor.js}" src="/js/catalogue-responsibility-editor.js"></script>
 <script th:src="@{/js/architecture-admbw-coverage.js}" src="/js/architecture-admbw-coverage.js"></script>
 <script th:src="@{/js/architecture-admbw-preparation.js}" src="/js/architecture-admbw-preparation.js"></script>

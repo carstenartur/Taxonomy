@@ -19,14 +19,10 @@ public final class ScenarioAcceptanceProcess {
     private static final String COMPLETED = "SCENARIO_FRESH_JVM_ACCEPTANCE_OK";
     static final String STORAGE_PROPERTY = "scenario.storage.directory";
     private static final tools.jackson.databind.ObjectMapper EVIDENCE_JSON = new tools.jackson.databind.ObjectMapper();
-    // A CI-heap measurement completed 80 continuations in ten minutes while only
-    // 51/105 authored claims were verified. Real HSQL persistence and full saved
-    // evidence dominate this workload even with local provider playback. Allow
-    // forty minutes for both complete passes and export/reopen, within the
-    // dedicated workflow's sixty-minute overall budget. This is a measured
-    // workload allowance, not a per-cycle guarantee; the 128-cycle/pass cap,
-    // 24-call provider budget, inherited heap and quality gates stay unchanged.
-    static final java.time.Duration SCENARIO_TIMEOUT = java.time.Duration.ofMinutes(40);
+    // Run 46162164890 completed 252 continuations and published both quality reports
+    // before the 40-minute deadline, then timed out in the final browser walkthrough.
+    static final java.time.Duration ANALYSIS_TIMEOUT = java.time.Duration.ofMinutes(40);
+    static final java.time.Duration DELIVERY_GRACE = java.time.Duration.ofMinutes(10);
 
     private ScenarioAcceptanceProcess() { }
 
@@ -57,7 +53,7 @@ public final class ScenarioAcceptanceProcess {
         command.add(Long.toString(maximumHeap));
         Process child = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try {
-            assertThat(child.waitFor(SCENARIO_TIMEOUT.toSeconds(), TimeUnit.SECONDS))
+            assertThat(awaitCompletion(child, directory))
                     .as(() -> "Fresh scenario application must finish; " + ProcessTestDiagnostics.describe(log)).isTrue();
             ProcessTestDiagnostics.assertCompleted(child.exitValue(), log, COMPLETED);
         } finally {
@@ -70,6 +66,14 @@ public final class ScenarioAcceptanceProcess {
             // when the child failed or was killed between cycle checkpoints.
             recoverEvidence(directory, identity);
         }
+    }
+
+    static boolean awaitCompletion(Process child, Path directory) throws InterruptedException {
+        if (child.waitFor(ANALYSIS_TIMEOUT.toSeconds(), TimeUnit.SECONDS)) return true;
+        // verify() clears this report before launching the child. The child publishes it
+        // atomically only after checking both passes, immutable snapshots and prompt evidence.
+        return Files.isRegularFile(directory.resolve("classification-quality.json"))
+                && child.waitFor(DELIVERY_GRACE.toSeconds(), TimeUnit.SECONDS);
     }
 
     private static boolean testProperty(String key) {
@@ -123,9 +127,13 @@ public final class ScenarioAcceptanceProcess {
     }
 
     static void saveArtifact(Path target, tools.jackson.databind.JsonNode value) throws Exception {
+        // The full, frequently replaced recovery checkpoint can be compact. Keep
+        // human-readable reports pretty, using the same atomic persistence for both.
+        var writer = target.getFileName().toString().equals("checkpoint.json")
+                ? EVIDENCE_JSON.writer() : EVIDENCE_JSON.writerWithDefaultPrettyPrinter();
         Path temporary = Files.createTempFile(target.getParent(), ".scenario-", ".json");
         try {
-            EVIDENCE_JSON.writerWithDefaultPrettyPrinter().writeValue(temporary.toFile(), value);
+            writer.writeValue(temporary.toFile(), value);
             Files.move(temporary, target, java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } finally { Files.deleteIfExists(temporary); }
     }

@@ -1,5 +1,6 @@
 package com.taxonomy.dsl.command;
 
+import com.taxonomy.dsl.model.ArchitectureOrganization;
 import com.taxonomy.dsl.model.CatalogueReference;
 
 import java.util.Map;
@@ -110,6 +111,24 @@ public sealed interface ArchitectureCommand {
     }
     record DeleteOrganization(String id) implements ArchitectureCommand {}
     record SetCatalogueResponsibility(String code, String organizationId) implements ArchitectureCommand {}
+    /** One reviewed import. Existing directory entries are never overwritten by unit creation. */
+    record ImportCatalogueResponsibilities(List<ArchitectureOrganization> newOrganizations,
+                                           List<SetCatalogueResponsibility> assignments,
+                                           String expectedCatalogueRevision) implements ArchitectureCommand {
+        public static final int MAX_ROWS = 20_000;
+
+        public ImportCatalogueResponsibilities(List<ArchitectureOrganization> newOrganizations,
+                                              List<SetCatalogueResponsibility> assignments) {
+            this(newOrganizations, assignments, null);
+        }
+        public ImportCatalogueResponsibilities {
+            if (newOrganizations == null || assignments == null || newOrganizations.size() > MAX_ROWS
+                    || assignments.size() > MAX_ROWS)
+                throw new IllegalArgumentException("A catalogue responsibility import requires bounded lists of units and assignments");
+            newOrganizations = List.copyOf(newOrganizations);
+            assignments = List.copyOf(assignments);
+        }
+    }
     record UpsertRequirementMapping(String requirementIdentity, String elementId, String rationale,
                                     Map<String, String> exchangeProperties) implements ArchitectureCommand {
         public UpsertRequirementMapping { exchangeProperties = copyProperties(exchangeProperties); }
