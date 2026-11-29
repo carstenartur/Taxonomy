@@ -140,6 +140,7 @@ class MailAnalysisProcessorTest {
 
         var output = process("Architektur als SVG und Word", "Text und Anhang");
 
+        assertThat(output.summary()).contains("1 Element und 0 Beziehungen").doesNotContain("Katalogumfang", "neuen Durchlauf");
         assertThat(output.attachments()).extracting(MailAnalysisAttachment::filename)
                 .containsExactly("requirement-architecture.svg", "architecture-report.docx");
         verify(diagrams).buildCurrentDiagram(architecture, "de");
@@ -218,7 +219,8 @@ class MailAnalysisProcessorTest {
         assertThat(outcome.deliveredState()).isEqualTo(MailAnalysisQueue.State.PARTIAL);
         assertThat(outcome.attachments()).extracting(MailAnalysisAttachment::filename)
                 .containsExactly("architecture-report.docx", "architecture-report.json");
-        assertThat(outcome.summary()).contains("Teilstand", "PDF, Visio", "Belegzitat", "Wer gibt die Warnung frei?");
+        assertThat(outcome.summary()).contains("Teilstand", "PDF, Visio", "Belegzitat", "Wer gibt die Warnung frei?",
+                "0 Elementen und 0 Beziehungen", "1 von 3 bewertet", "2 ohne eigene Bewertung", "davon 2 offen oder blockiert");
         var json = new tools.jackson.databind.ObjectMapper().readTree(outcome.attachments().getLast().content());
         assertThat(json.get("scores").get("BP-1000").asDouble()).isEqualTo(84.0);
         assertThat(json.get("analysisNotes").toString()).contains("kein Architekturdiagramm", "Belegzitat", "Wer gibt die Warnung frei?");
@@ -253,6 +255,18 @@ class MailAnalysisProcessorTest {
             assertThat(word.getAllPictures()).isNotEmpty();
             assertThat(new org.apache.poi.xwpf.extractor.XWPFWordExtractor(word).getText()).contains("Warnen", "BP-1000");
         }
+        var skipped = new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN, null, null,
+                AnalysisCoverage.Descendants.UNASSESSED, "PARENT_NOT_RELEVANT");
+        result.setAnalysisCoverage(new AnalysisCoverage(Map.of(
+                "BP-1000", new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.RELEVANT, 84, 84,
+                        AnalysisCoverage.Descendants.PARTIAL, null),
+                "IP", new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN, null, null,
+                        AnalysisCoverage.Descendants.UNASSESSED, "FAILED:timeout"),
+                "UA-1000", skipped), 1, 2, 1));
+        var partial = realReports(500_000).process(JOB_ID, command, "Pegel und Warnungen", () -> true);
+        assertThat(partial.summary()).contains("1 von 3 bewertet", "2 ohne eigene Bewertung", "davon 1 offen oder blockiert",
+                "1 Element und 0 Beziehungen", "neuen Durchlauf").doesNotContain("Fachliche Rückfragen");
+
         result.setArchitectureView(null);
         command = new MailAnalysisCommand(MailAnalysisCommand.Mode.ARCHITECTURE, List.of(),
                 List.of(MailAnalysisCommand.Format.PDF, MailAnalysisCommand.Format.VISIO));
@@ -316,7 +330,7 @@ class MailAnalysisProcessorTest {
         var output = process("Entscheidungsbaum BP/CI", "Anforderung");
 
         assertThat(output.partial()).isTrue();
-        assertThat(output.summary()).contains("Teilstand", "Katalogbewertungen: 1", "Wer gibt die Warnung frei?",
+        assertThat(output.summary()).contains("Teilstand", "0 von 1 bewertet", "1 ohne eigene Bewertung", "davon 1 offen oder blockiert", "Wer gibt die Warnung frei?",
                 "eine neue E-Mail", "neuen Statuslink").doesNotContain("CLARIFICATION:");
         assertThat(result.getStatus()).isEqualTo("PARTIAL");
         assertThat(output.attachments()).extracting(MailAnalysisAttachment::filename).containsExactly("decision-tree.html");
@@ -351,7 +365,7 @@ class MailAnalysisProcessorTest {
                         AnalysisCoverage.Descendants.UNASSESSED, "FAILED:Endpoint endpoint returned a server error 502")), 0, 1, 1));
         assertThatThrownBy(() -> processor.process(JOB_ID, command, "Anforderung", () -> true))
                 .isInstanceOf(MailAnalysisProcessor.Rejected.class).hasMessageContaining("BP-1000")
-                .hasMessageContaining("Modellserver").hasMessageNotContaining("502");
+                .hasMessageContaining("Modellserver").hasMessageContaining("neuen Durchlauf").hasMessageNotContaining("502");
         verifyNoInteractions(diagrams, reports);
     }
 
