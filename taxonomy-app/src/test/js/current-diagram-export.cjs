@@ -767,3 +767,50 @@ test('architecture result cards use the frozen German title and preserve edits a
     assert.doesNotMatch(tree.innerHTML, /Rechnungswesen/);
     assert.equal(first.title, 'Accounting');
 });
+
+test('an empty analysis architecture keeps the review action and restores diagram controls for a populated result', () => {
+    function element() {
+        const classes = new Set();
+        return {
+            style: {}, classes, innerHTML: '', hidden: false,
+            classList: {toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); }},
+            appendChild(child) { child.parentElement = this; },
+            querySelectorAll() { return []; }
+        };
+    }
+    const ids = ['architectureViewPanel', 'architectureViewContent', 'architecturePlaceholder',
+        'architectureViewHeader', 'architectureOverviewNavigation', 'architectureNextStepsAction'];
+    const elements = Object.fromEntries(ids.map(id => [id, element()]));
+    const document = {documentElement: {lang: 'en'}, getElementById: id => elements[id] || null};
+    const window = {TaxonomyState: {}};
+    const i18n = {t: key => key, getLocale: () => 'en'};
+    const script = readFileSync(path.resolve(__dirname, '../../main/resources/static/js/core/taxonomy-scoring.js'), 'utf8');
+    vm.runInNewContext(script, {window, document, TaxonomyI18n: i18n, TaxonomyUtils: {escapeHtml: String}});
+    const render = window.TaxonomyScoring.renderArchitectureView;
+    const {architectureViewContent: content, architectureNextStepsAction: review,
+        architectureViewHeader: header, architectureOverviewNavigation: navigation} = elements;
+    const emptyView = {includedElements: [], includedRelationships: [], notes: ['Original note'], activeRules: ['filter'],
+        viewTitle: 'View'};
+    for (const [status, reason] of Object.entries({PARTIAL: 'partial', CANCELLED: 'cancelled', ERROR: 'failed',
+        IN_PROGRESS: 'running', COMPLETE: 'assessments'})) {
+        render({...emptyView, analysisStatus: status});
+        assert.ok(content.innerHTML.includes('impactmap.empty.' + reason));
+        assert.ok(content.innerHTML.includes('impactmap.empty.counts'));
+        assert.doesNotMatch(content.innerHTML, /Original note|archview-legend|impact-graph-toggle/);
+        assert.equal(review.parentElement, content);
+        assert.equal(navigation.hidden, true);
+        assert.equal(header.classes.has('d-none'), true);
+    }
+
+    render({...emptyView, includedElements: [{nodeCode: 'BP-1000', title: 'Portal', taxonomySheet: 'BP'}],
+        notes: ['Requirement-scoped relation proposals; not accepted into the active architecture. Confidence has not been calibrated.', 'Original note']});
+    assert.ok(content.innerHTML.includes('archview-legend'));
+    assert.ok(content.innerHTML.includes('impactmap.note.proposals'));
+    assert.ok(content.innerHTML.includes('Original note'));
+    assert.equal(header.classes.has('d-none'), false);
+    assert.equal(review.parentElement, navigation);
+    assert.equal(navigation.hidden, false);
+    render(null);
+    assert.equal(elements.architectureViewPanel.style.display, 'none');
+    assert.equal(elements.architecturePlaceholder.style.display, '');
+});
