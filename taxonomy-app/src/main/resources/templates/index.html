@@ -586,15 +586,15 @@
 
                 <div id="subtab-arch-overview">
                 <div class="view-help"><a th:replace="~{fragments/context-help :: button('USER_GUIDE', 'guide-section-7')}"></a></div>
-                <div class="d-flex flex-wrap gap-2 mb-3">
+                <div id="architectureOverviewNavigation" class="mb-3">
                     <a href="#analysisNextSteps" class="btn btn-outline-secondary" id="architectureNextStepsAction"
-                       th:text="#{analysis.guide.title}">Next steps</a>
+                       th:text="#{impactmap.review.analysis}">Review analysis result</a>
                 </div>
 
                 <!-- Architecture View Panel -->
                 <div id="architectureViewPanel" class="mb-3" style="display:none;">
                     <div class="card shadow-sm">
-                        <div class="card-header d-flex flex-wrap align-items-center gap-2">
+                        <div id="architectureViewHeader" class="card-header d-flex flex-wrap align-items-center gap-2">
                             <span class="fw-semibold" th:text="#{architecture.requirement.view.title}">Requirement Architecture View</span>
                             <div th:replace="~{fragments/architecture-diagram-controls :: lens('architectureLensAction', 'architectureSourceLensEnabled', 'architectureSourceLens')}"></div>
                         </div>

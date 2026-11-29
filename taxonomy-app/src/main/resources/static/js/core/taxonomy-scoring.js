@@ -1778,6 +1778,29 @@
         return html + '</details>';
     }
 
+    function architectureEmptyReason(status) {
+        switch (status) {
+        case 'PARTIAL': return 'impactmap.empty.partial';
+        case 'CANCELLED': return 'impactmap.empty.cancelled';
+        case 'ERROR':
+        case 'FAILED': return 'impactmap.empty.failed';
+        case 'IN_PROGRESS': return 'impactmap.empty.running';
+        default: return 'impactmap.empty.assessments';
+        }
+    }
+
+    function displayArchitectureNote(note) {
+        switch (note) {
+        case 'Requirement-scoped relation proposals; not accepted into the active architecture. Confidence has not been calibrated.':
+            return t('impactmap.note.proposals');
+        case 'No verified required relationships available; no score-product or catalogue-seed fallback was used.':
+            return t('impactmap.note.noRelations');
+        case 'RELATION_SEARCH_PARTIAL: see the analysis report for unassessed work, questions and budget limits.':
+            return t('impactmap.note.partial');
+        default: return note;
+        }
+    }
+
     function renderArchitectureView(view) {
         var summaryButton = document.getElementById('viewSummary');
         if (summaryButton) summaryButton.style.display = view ? '' : 'none';
@@ -1795,9 +1818,35 @@
         const oldGraph = document.getElementById('impactGraphView');
         if (typeof oldGraph?.__taxonomyImpactMapCleanup === 'function') oldGraph.__taxonomyImpactMapCleanup();
 
+        const elements = view ? displayArchitectureElements(view.includedElements || []) : [];
+        const relationships = view?.includedRelationships || [];
+        const empty = Array.isArray(view?.includedElements) && !elements.length && !relationships.length
+            && !(view.totalElements > 0 || view.totalRelationships > 0);
+        const navigation = document.getElementById('architectureOverviewNavigation');
+        const action = document.getElementById('architectureNextStepsAction');
+        document.getElementById('architectureViewHeader')?.classList.toggle('d-none', empty);
+        if (navigation && action) {
+            // Preserve the existing keyboard/focus handler when the result changes.
+            if (action.parentElement !== navigation) navigation.appendChild(action);
+            navigation.hidden = empty;
+            action.classList.toggle('btn-primary', empty);
+            action.classList.toggle('btn-outline-secondary', !empty);
+        }
+
         if (!view) {
             panel.style.display = 'none';
             if (placeholder) { placeholder.style.display = ''; }
+            return;
+        }
+
+        panel.style.display = '';
+        if (placeholder) placeholder.style.display = 'none';
+        if (empty) {
+            const reason = architectureEmptyReason(view.analysisStatus || S.lastAnalysisStatus);
+            content.innerHTML = '<h3 class="h5">' + escapeHtml(t('impactmap.empty.title')) + '</h3>'
+                + '<p class="small text-muted mb-2">' + escapeHtml(t('impactmap.empty.counts')) + '</p>'
+                + '<p>' + escapeHtml(t(reason)) + '</p>';
+            if (action) content.appendChild(action);
             return;
         }
 
@@ -1827,11 +1876,9 @@
         // Notes
         if (view.notes && view.notes.length > 0) {
             html += '<div class="alert alert-info py-1 px-2 small mb-2">' +
-                view.notes.map(n => escapeHtml(n)).join('<br>') + '</div>';
+                view.notes.map(n => escapeHtml(displayArchitectureNote(n))).join('<br>') + '</div>';
         }
 
-        const elements = displayArchitectureElements(view.includedElements || []);
-        const relationships = view.includedRelationships || [];
         const anchors = view.anchors || [];
 
         // ── Build element-to-sheet lookup ──
@@ -2120,8 +2167,6 @@
         }
 
         content.innerHTML = html;
-        panel.style.display = '';
-        if (placeholder) { placeholder.style.display = 'none'; }
 
         // The shared diagram also supports small results; the old force graph
         // needed three nodes but that restriction no longer applies.
