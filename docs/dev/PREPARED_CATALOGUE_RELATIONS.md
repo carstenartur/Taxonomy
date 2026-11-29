@@ -51,6 +51,8 @@ Detailed candidate review freezes the selected hypotheses and concrete node IDs 
 
 In FULL review, prepared pairs focus the existing target routes by source, relation type, direction and target root. Other routes retain the concrete candidate fallback. The model must ground a proposed relation in the original requirement and the strict verification pass must confirm the same claim. Generic catalogue evidence alone cannot satisfy a requirement quotation check, make a conditional relation mandatory, or produce an accepted architecture edge.
 
+For every nonempty catalogue condition, a positive answer must explicitly identify the hypothesis and condition index, establish applicability with an exact original-requirement quote, and give a rationale. VERIFY independently checks that same applicability claim. Missing support, an open condition or a contradicted condition leaves the relation unresolved. The assessed edge retains the full frozen hypothesis and the applicability assessments in `Decision.preparedEvidence`; both its structured evidence and projected explanation keep the original conditions. Requirement-specific conditions remain distinct from these catalogue conditions.
+
 Focused routes can leave other admitted targets unassessed for that specific type and direction. The result reports `PREPARED_ROUTE_SUBSET` with the omitted target IDs and retains incomplete progress. This is an intentional bounded review, not an exhaustive relation search or a claim of equal coverage with fewer calls. Ordinary analysis remains available with its established strategy.
 
 ## Project proposal review
@@ -82,6 +84,8 @@ The progress DTO includes `id`, `catalogueRevision`, `definitionFingerprint`, `p
 The existing application database stores preparations and indexed pair outcomes. Short transactions claim and checkpoint a batch. A claim token fences late workers after takeover; committed checkpoints are idempotent. A failed request keeps its pending pair subset available for retry.
 
 The retained source identity and full endpoint/context fingerprints prevent stale evidence reuse. A source revision change still permits reuse of an unchanged pair when all relevant content, definition and configuration fingerprints match; changed or new nodes participate in new candidate planning. No project-specific filtering is cached in the shared graph.
+
+The generation identity describes the configured provider/model and plugin settings. It cannot detect a remote server replacing weights behind an unchanged model name and endpoint. Give a changed served model a new configured identity when its earlier assessments should no longer be reused.
 
 Preparation records are classified as rebuildable catalogue data. A portable backup can rebuild them from retained inputs and a configured provider. An explicitly imported project proposal owns a copy of its evidence; accepting that proposal must not depend on the continued existence of the preparation cache. Restore compatibility remains governed by the existing supported-owner/database matrix.
 
