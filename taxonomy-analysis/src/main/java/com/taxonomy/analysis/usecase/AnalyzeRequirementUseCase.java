@@ -413,7 +413,7 @@ public class AnalyzeRequirementUseCase {
                 if ("SUCCESS".equals(result.getStatus()) && command.analysisScope().includesRelations()
                         && (requirementRelationSearch == null || !requirementRelationSearch.isEnabled())) {
                     // Preserve only the explicitly configured legacy path, never an error fallback.
-                    archView = architectureViewService.build(result.getScores(), command.businessText(),
+                    archView = architectureViewService.build(PartialArchitectureProjection.directArchitectureScores(result), command.businessText(),
                             maxNodes, result.getProvisionalRelations());
                 }
                 archView = PartialArchitectureProjection.complete(result, archView, maxNodes);
