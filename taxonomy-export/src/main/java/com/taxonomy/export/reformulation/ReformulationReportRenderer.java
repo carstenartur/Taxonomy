@@ -79,8 +79,6 @@ public final class ReformulationReportRenderer {
         boolean de = in.language().equals("de");
         section(out, t(in, "Originalanforderung", "Original requirement"), in.originalText());
         section(out, t(in, "Vollständiger Text dieses Stands", "Complete text of this record"), in.reviewedText());
-        if (!in.metadata().isEmpty()) out.add(new Block(2, t(in, "Gespeicherter Stand", "Saved revision")));
-        in.metadata().forEach((key, value) -> out.add(new Block(0, ReformulationReportLabels.metadata(de, key) + ": " + value)));
         if (!in.sections().isEmpty()) out.add(new Block(2, t(in, "Taxonomienahe Gliederung", "Taxonomy-aligned structure")));
         for (Section section : in.sections()) {
             out.add(new Block(3, section.id() + " — " + section.title()));
@@ -146,6 +144,8 @@ public final class ReformulationReportRenderer {
             out.add(new Block(0, ReformulationReportLabels.finding(f, de)));
             spans(out, in, f.sourceSpans());
         });
+        if (!in.metadata().isEmpty()) out.add(new Block(2, t(in, "Versionsnachweis", "Revision record")));
+        in.metadata().forEach((key, value) -> out.add(new Block(0, ReformulationReportLabels.metadataLine(de, key, value))));
         return List.copyOf(out);
     }
 

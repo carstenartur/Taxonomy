@@ -242,9 +242,26 @@ class ReformulationReportDocxReviewTest {
             default -> text(report, emptyGraph(List.of("Copilot reports were skipped because the retained analysis is partial or unavailable.")));
         };
         assertThat(result).contains("Aussage 1 – Menschliche Entscheidung", "Aussagen-ID: human-123", "noch nicht geprüft",
-                "Gespeichert von: Alice", "welche Aussagen der Originalanforderung", "NOT_SYNTHESIZED")
-                .doesNotContain("human-123 — HUMAN_DECISION", "UNREVIEWED", "Architektur []", "Source coverage has not been evaluated");
+                "Gespeichert von: Alice", "welche Aussagen der Originalanforderung")
+                .doesNotContain("UNMAPPED_SOURCE / NOT_SYNTHESIZED", "human-123 — HUMAN_DECISION", "UNREVIEWED", "Architektur []", "Source coverage has not been evaluated");
+        assertThat(result.indexOf("Prüfstatus: noch nicht geprüft")).isLessThan(result.indexOf("Gespeichert von: Alice"));
         if (format.equals("docx")) assertThat(result).contains("Deshalb wurden keine Copilot-Berichte erstellt.");
+    }
+
+    @Test void displaysKnownRelationshipWarningsInPlainLanguageAndRetainsUnknownText() throws Exception {
+        String partial = "RELATION_SEARCH_PARTIAL: 0/4096 evaluation attempts; 0 unfinished search batches.";
+        String root = "ROOT_SOURCE_UNRESOLVED IP: identify a concrete required contribution below this catalogue container.";
+        String custom = "ROOT_SOURCE_UNRESOLVED customer-defined text: keep verbatim.";
+        var architecture = new FrozenReformulationArchitecture(emptyGraph(List.of()).graph(),
+                Map.of("Status", "PARTIAL", "Index stale", "false"), List.of(), List.of(partial, root, custom),
+                false, List.of(), List.of());
+        var german = new ReformulationReportRenderer.Input("de", false, Map.of("Proposal", "saved-id"), "Quelle", "Entwurf",
+                List.of(), List.of(), List.of(), List.of(), new ValidationReport(List.of()), "{}");
+        String body = text(german, architecture);
+        assertThat(body).contains("Beziehungssuche unvollständig: 0/4096", "Offener Beitrag im Taxonomiebereich IP:",
+                custom, "Status: Analyse unvollständig", "Index veraltet: nein")
+                .doesNotContain("RELATION_SEARCH_PARTIAL:", "ROOT_SOURCE_UNRESOLVED IP:");
+        assertThat(body.indexOf("Beziehungssuche unvollständig:")).isLessThan(body.indexOf("Angebot: saved-id"));
     }
 
     @Test void emptyGraphStillDisplaysSavedGapInventory() throws Exception {
@@ -293,7 +310,7 @@ class ReformulationReportDocxReviewTest {
                 new DiagramLayout("LR", true)), Map.of("Includes provisional relations", "false"),
                 List.of(), List.of(), true, List.of(), List.of());
         assertThat(text(german, architecture)).contains("Übernommen am: 2026-01-01", "Quellversion: 3",
-                "Vorläufige Beziehungen enthalten: false", "Keine Prüfbefunde gespeichert")
+                "Vorläufige Beziehungen enthalten: nein", "Keine Prüfbefunde gespeichert")
                 .doesNotContain("Adopted at:", "Source version:", "Includes provisional relations:");
     }
 }

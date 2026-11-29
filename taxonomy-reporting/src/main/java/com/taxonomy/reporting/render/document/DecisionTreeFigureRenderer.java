@@ -14,6 +14,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /** Complete ordered trees at a fixed reading size. Large trees paginate; no evidence is elided. */
 public final class DecisionTreeFigureRenderer {
@@ -64,6 +65,22 @@ public final class DecisionTreeFigureRenderer {
             if (!page.isEmpty()) result.add(draw(rows.getFirst().code(), page, width, used, a3));
         }
         return List.copyOf(result);
+    }
+
+    /** Reflow a short, single-root overview at the current body width without shrinking its labels. */
+    Optional<Panel> inlineOverview(DecisionTreeOverview tree, String language, int width, double availableHeight) {
+        var rows = tree.rows();
+        double budget = Math.min(128, availableHeight / 4);
+        // Each printed row occupies at least 30 points, plus a 28-point header.
+        if (rows.isEmpty() || 28 + 30L * rows.size() > budget || rows.getFirst().depth() != 0
+                || rows.stream().skip(1).anyMatch(row -> row.depth() == 0)
+                || rows.stream().anyMatch(row -> width - 20L * row.depth() < 180))
+            return Optional.empty();
+        var lines = layout(rows, language, width);
+        int height = totalHeight(lines);
+        return height <= budget
+                ? Optional.of(draw(rows.getFirst().code(), lines, width, height, false))
+                : Optional.empty();
     }
 
     /** Portrait chapter panels use the same measured, unabridged labels at ten printed points. */

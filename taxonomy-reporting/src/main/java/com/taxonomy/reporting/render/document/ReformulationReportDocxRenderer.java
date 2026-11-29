@@ -41,13 +41,13 @@ public final class ReformulationReportDocxRenderer implements ReformulationDocxP
             contents.put("rf_validation", t(de, "Prüfung und übernommene Evidenz", "Validation and inherited evidence"));
             contents.put("architecture_figures", t(de, "Gespeicherte Architektur", "Saved architecture"));
             contents.put("architecture_evidence", t(de, "Architekturbeleg", "Architecture provenance"));
-            w.contents(contents);
+            contents.put("rf_record", t(de, "Versionsnachweis", "Revision record"));
+            w.contents(contents, 1);
             w.heading(t(de, "Original und Vorschlag", "Original and proposal"), 1, "rf_source");
             w.heading(t(de, "Originalanforderung", "Original requirement"), 2, null);
             w.sourceParagraphs(report.originalText());
             w.heading(t(de, "Vollständiger Vorschlagstext", "Complete proposed text"), 2, null);
             w.sourceParagraphs(report.reviewedText());
-            report.metadata().forEach((key, value) -> w.paragraph(ReformulationReportLabels.metadata(de, key) + ": " + value));
             w.heading(t(de, "Fragen und Antworten", "Questions and answers"), 1, "rf_questions");
             if (report.questions().isEmpty()) w.paragraph(t(de, "Keine Fragen gespeichert; dies bedeutet keine Freigabe.",
                     "No questions recorded; this does not imply approval."));
@@ -131,14 +131,15 @@ public final class ReformulationReportDocxRenderer implements ReformulationDocxP
                 sourceSpans(w, f.sourceSpans(), de);
             });
             // The raw archive remains in JSON export. Word presents the reviewable evidence above.
-            w.heading(t(de, "Gespeicherte Architektur — Kontext", "Saved architecture — context"), 1, null);
-            architecture.identity().forEach((key, value) -> w.paragraph(ReformulationReportLabels.metadata(de, key) + ": " + value));
-            w.paragraph(architecture.gapAnalysisAvailable()
+            boolean gapsSkipped = architecture.gaps().stream().anyMatch(value ->
+                    "Copilot reports were skipped because the analysis scope excludes taxonomy or relation work.".equals(value)
+                            || "Copilot reports were skipped because the retained analysis is partial or unavailable.".equals(value));
+            if (!gapsSkipped) w.paragraph(architecture.gapAnalysisAvailable()
                     ? t(de, "Lückenanalyse gespeichert", "Gap analysis recorded")
                     : t(de, "Lückenanalyse nicht verfügbar — nicht als lückenfrei zu interpretieren",
                             "Gap analysis unavailable — not evidence of completeness"));
             architecture.warnings().stream().distinct()
-                    .map(value -> com.taxonomy.export.GeneratedDiagnosticText.display(value, de)).forEach(w::paragraph);
+                    .map(value -> ReformulationReportLabels.diagnostic(value, de)).forEach(w::paragraph);
             architecture.elementDetails().forEach(w::paragraph);
             architecture.relationDetails().forEach(w::paragraph);
             var graph = architecture.graph();
@@ -158,37 +159,41 @@ public final class ReformulationReportDocxRenderer implements ReformulationDocxP
                 w.paragraph(t(de, "Kein Architekturgraph im ausgewählten Snapshot gespeichert.",
                         "No architecture graph recorded in the selected snapshot."));
                 if (architecture.gapAnalysisAvailable()) {
-                    w.heading(t(de, "Gespeicherte Lücken", "Saved gaps"), 2, null);
+                    w.heading(gapsSkipped ? t(de, "Lückenbewertung ausgesetzt", "Gap assessment skipped")
+                            : t(de, "Gespeicherte Lücken", "Saved gaps"), 2, null);
                     if (architecture.gaps().isEmpty()) w.paragraph(t(de, "Keine Lücken gespeichert.", "No gaps recorded."));
-                    else architecture.gaps().stream().map(value -> com.taxonomy.export.GeneratedDiagnosticText.display(value, de))
+                    else architecture.gaps().stream().map(value -> ReformulationReportLabels.diagnostic(value, de))
                             .forEach(w::paragraph);
                 }
                 w.heading(t(de, "Architekturbeleg", "Architecture provenance"), 1, "architecture_evidence");
                 w.paragraph("SHA-256: " + ArchitectureReportDocument.graphSha256(graph));
-                w.completeContents();
-                document.write(output);
-                return output.toByteArray();
+            } else {
+                var source = architecture.source();
+                var evidence = new ArchitectureReportDocument.SnapshotEvidence(
+                        source == null ? null : source.projectId(), source == null ? null : source.requirementId(),
+                        source == null ? null : source.versionId(), source == null ? null : source.versionNumber(),
+                        architecture.identity().get("Snapshot"), architecture.identity().get("Repository"),
+                        architecture.identity().get("Workspace"), architecture.identity().get("Analysis based-on branch"),
+                        architecture.identity().get("Analysis based-on commit"), source == null ? null : source.provider(),
+                        source == null ? null : source.model(), source == null ? null : source.taxonomyFingerprint(),
+                        ArchitectureReportDocument.graphSha256(graph));
+                var architectureDocument = ArchitectureReportDocuments.from(title, report.language(), report.originalText(),
+                        t(de, "Gespeicherte Architektur des Analysestands. Die Versionsangaben stehen am Ende des Berichts.",
+                                "Architecture saved with this analysis. Version details are at the end of this report."),
+                        t(de, "Historischer Stand; keine fachliche Freigabe.",
+                                "Historical record; no expert approval."),
+                        architecture.gapAnalysisAvailable() ? architecture.gaps().stream()
+                                .map(value -> ReformulationReportLabels.diagnostic(value, de)).toList()
+                                : List.of(t(de, "Nicht verfügbar", "Unavailable")), graph,
+                        new LayeredDiagramLayoutService().layout(graph), null, evidence);
+                new ArchitectureWordSectionRenderer().write(document, architectureDocument);
             }
-            var source = architecture.source();
-            var evidence = new ArchitectureReportDocument.SnapshotEvidence(
-                    source == null ? null : source.projectId(), source == null ? null : source.requirementId(),
-                    source == null ? null : source.versionId(), source == null ? null : source.versionNumber(),
-                    architecture.identity().get("Snapshot"), architecture.identity().get("Repository"),
-                    architecture.identity().get("Workspace"), architecture.identity().get("Analysis based-on branch"),
-                    architecture.identity().get("Analysis based-on commit"), source == null ? null : source.provider(),
-                    source == null ? null : source.model(), source == null ? null : source.taxonomyFingerprint(),
-                    ArchitectureReportDocument.graphSha256(graph));
-            var architectureDocument = ArchitectureReportDocuments.from(title, report.language(), report.originalText(),
-                    architecture.identity().entrySet().stream()
-                            .map(entry -> ReformulationReportLabels.metadata(de, entry.getKey()) + ": " + entry.getValue())
-                            .collect(java.util.stream.Collectors.joining("; ")),
-                    t(de, "Historischer Stand; keine fachliche Freigabe.",
-                            "Historical record; no expert approval."),
-                    architecture.gapAnalysisAvailable() ? architecture.gaps().stream()
-                            .map(value -> com.taxonomy.export.GeneratedDiagnosticText.display(value, de)).toList()
-                            : List.of(t(de, "Nicht verfügbar", "Unavailable")), graph,
-                    new LayeredDiagramLayoutService().layout(graph), null, evidence);
-            new ArchitectureWordSectionRenderer().write(document, architectureDocument);
+            w.heading(t(de, "Versionsnachweis", "Revision record"), 1, "rf_record");
+            report.metadata().forEach((key, value) -> w.paragraph(ReformulationReportLabels.metadataLine(de, key, value)).setSpacingAfter(0));
+            if (!architecture.identity().isEmpty()) {
+                w.heading(t(de, "Gespeicherter Analysestand", "Saved analysis record"), 2, null);
+                architecture.identity().forEach((key, value) -> w.paragraph(ReformulationReportLabels.metadataLine(de, key, value)).setSpacingAfter(0));
+            }
             w.completeContents();
             document.write(output);
             return output.toByteArray();
