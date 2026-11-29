@@ -22,6 +22,21 @@ class WorkingViewPdfRendererTest {
         }
     }
 
+    @Test void serverRunPdfRecordsUnassessedAndBlockedCountsSeparately() throws Exception {
+        var interrupted = new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN,
+                null, null, AnalysisCoverage.Descendants.UNASSESSED, "INTERRUPTED:Time limit");
+        var pruned = new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN,
+                null, null, AnalysisCoverage.Descendants.UNASSESSED, "ANCESTOR_NOT_RELEVANT");
+        var coverage = new AnalysisCoverage(Map.of("A", interrupted, "B", pruned), 0, 2, 1);
+        var source = new AnalysisDiagramSource("test-provider", "PARTIAL", null, null, coverage);
+
+        var bytes = new ArchitecturePdfRenderer().renderAnalysis(scene(2), source, Map.of(), Locale.GERMAN);
+        try (var document = Loader.loadPDF(bytes)) {
+            assertThat(new PDFTextStripper().getText(document))
+                    .contains("Ohne Bewertung: 2", "Davon offen, blockiert oder fehlgeschlagen: 1");
+        }
+    }
+
     @Test void originalNodeReasonsUseTheCompleteReadablePaginatedInventory() throws Exception {
         String reason = java.util.stream.IntStream.range(0, 120)
                 .mapToObj(index -> "Original evidence for this selected node remains visible in the exported document. PARAGRAPH-" + index + "-END.")

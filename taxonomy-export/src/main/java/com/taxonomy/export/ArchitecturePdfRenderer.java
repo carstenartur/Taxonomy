@@ -181,8 +181,19 @@ public final class ArchitecturePdfRenderer {
         var language = DiagramLanguage.from(locale);
         String origin = language.text("Server-side requirement analysis", "Serverseitige Anforderungsanalyse");
         var header = DiagramExportContext.analysis(source, requirement, locale).header();
+        String title = scene.title();
+        var notices = new ArrayList<String>();
+        if (source.coverage() != null && source.coverage().hasOpenEvaluations()) {
+            notices.addAll(source.summary(locale, scene.nodes().size(), scene.edges().size()));
+            String examples = DiagramProjectionService.openNodeCodes(source.coverage());
+            String suffix = " (" + examples + ")";
+            if (!examples.isEmpty() && title != null && title.endsWith(suffix)) {
+                title = title.substring(0, title.length() - suffix.length());
+                notices.add(language.text("Examples of open assessments: ", "Beispiele für offene Bewertungen: ") + examples);
+            }
+        }
         return renderScene(scene, document -> configureSource(document, scene, origin),
-                new Decoration(scene.title(), header, List.of(origin), List.of(), null), reasons, Map.of(), language);
+                new Decoration(title, header, List.of(origin), notices, null), reasons, Map.of(), language);
     }
 
     private static void requireScene(DiagramScene scene) {
