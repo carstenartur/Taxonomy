@@ -28,6 +28,7 @@ import com.taxonomy.analysis.usecase.AnalyzeRequirementUseCase;
 import com.taxonomy.architecture.decision.DecisionRationaleReportService;
 import com.taxonomy.architecture.service.ArchitectureReportService;
 import com.taxonomy.catalog.service.TaxonomyService;
+import com.taxonomy.dto.AnalysisCoverage;
 import com.taxonomy.dto.AnalysisMode;
 import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.AnalysisCopilotResult;
@@ -35,6 +36,8 @@ import com.taxonomy.dto.ArchitectureReport;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.export.ArchitecturePdfRenderer;
+import com.taxonomy.portfolio.service.PortfolioJsonCodec;
+import tools.jackson.databind.json.JsonMapper;
 import com.taxonomy.export.LayeredDiagramLayoutService;
 import com.taxonomy.export.service.ExportFacade;
 import com.taxonomy.export.service.ExportFormatExtensionRegistry;
@@ -85,7 +88,7 @@ class MailAnalysisProcessorTest {
             admission,
             settings, analysis, diagrams, new MailAnalysisRenderers(formats, reportFormats),
             mock(LayeredDiagramLayoutService.class), mock(ArchitecturePdfRenderer.class),
-            architectureReport, reports, "de", 10_000);
+            architectureReport, reports, new PortfolioJsonCodec(JsonMapper.builder().build()), "de", 10_000);
 
     @BeforeEach
     void setUp() {
@@ -196,7 +199,10 @@ class MailAnalysisProcessorTest {
     void separateDecisionRootsAreScoredWithoutRelationsAndPartialDeliveryIsMarked() {
         when(classifier.classify("Entscheidungsbaum BP/CI")).thenReturn(new MailAnalysisCommand(
                 MailAnalysisCommand.Mode.DECISION_TREE, List.of("BP-1000", "CI-1000"), List.of(MailAnalysisCommand.Format.HTML)));
-        AnalysisResult result = result("PARTIAL");
+        AnalysisResult result = result("SUCCESS");
+        result.setAnalysisCoverage(new AnalysisCoverage(Map.of("BP-1000",
+                new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN, null, null,
+                        AnalysisCoverage.Descendants.UNASSESSED, "CLARIFICATION:Wer gibt die Warnung frei?")), 0, 1, 1));
         admitAndReturn(result);
         var report = new DecisionRationaleReport("Baum", "de", "Anforderung", null, null, null, null, null, null,
                 null, null, null, null);
@@ -209,7 +215,9 @@ class MailAnalysisProcessorTest {
         var output = process("Entscheidungsbaum BP/CI", "Anforderung");
 
         assertThat(output.partial()).isTrue();
-        assertThat(output.summary()).contains("Teilstand");
+        assertThat(output.summary()).contains("Teilstand", "Katalogbewertungen: 1", "Wer gibt die Warnung frei?",
+                "eine neue E-Mail", "neuen Statuslink").doesNotContain("CLARIFICATION:");
+        assertThat(result.getStatus()).isEqualTo("PARTIAL");
         assertThat(output.attachments()).extracting(MailAnalysisAttachment::filename).containsExactly("decision-tree.html");
         var request = admitted;
         assertThat(request.includeArchitectureView()).isFalse();

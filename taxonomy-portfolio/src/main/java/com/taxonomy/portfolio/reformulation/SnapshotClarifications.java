@@ -15,10 +15,15 @@ import java.util.Objects;
 import java.util.stream.Stream;
 
 /** Human questions recorded by a completed analysis. Interrupted provider work is not a domain question. */
-record SnapshotClarifications(List<DecisionQuestion> questions, List<Section> sections) {
+public record SnapshotClarifications(List<DecisionQuestion> questions, List<Section> sections) {
     private static final String CLARIFICATION = "CLARIFICATION:";
     private static final DecisionQuestion.AnswerSchema TEXT =
             new DecisionQuestion.AnswerSchema(DecisionQuestion.AnswerSchema.Kind.TEXT, List.of(), null, null, null);
+
+    /** Human questions for the analysis owner, drawn from the same evidence as the questionnaire. */
+    public static List<String> recordedQuestions(AnalysisResult analysis, String operationId, PortfolioJsonCodec json) {
+        return from(analysis, operationId, json).questions().stream().map(DecisionQuestion::wording).distinct().toList();
+    }
 
     static SnapshotClarifications from(AnalysisResult analysis, String snapshot, PortfolioJsonCodec json) {
         var questions = new LinkedHashMap<String, DecisionQuestion>();

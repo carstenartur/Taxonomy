@@ -67,6 +67,11 @@ final class SmtpMailAnalysisDelivery implements MailAnalysisDelivery {
     }
 
     @Override
+    public void sendPartialResult(String recipient, String subject, String summary, List<MailAnalysisAttachment> attachments) {
+        send(recipient, "Taxonomy · Teilergebnis", subject, summary, attachments);
+    }
+
+    @Override
     public void sendFailure(String recipient, String subject, String message) {
         send(recipient, "Taxonomy · Auftrag fehlgeschlagen", subject, message, List.of());
     }
