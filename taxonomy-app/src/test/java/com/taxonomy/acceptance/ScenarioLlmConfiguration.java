@@ -35,7 +35,8 @@ public class ScenarioLlmConfiguration {
                     || !body.at("/messages/0/role").asText().equals("user")) {
                 playback.reject("Unexpected OpenAI-compatible request envelope");
             }
-            return withSuccess(playback.respond(body.at("/messages/0/content").asText()),
+            return withSuccess(playback.respond(body.at("/messages/0/content").asText(),
+                    body.at("/response_format/json_schema/name").asText("")),
                     MediaType.APPLICATION_JSON).createResponse(request);
         });
         return playback;
