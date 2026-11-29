@@ -76,13 +76,80 @@ public final class RelationSearchModel {
         }
     }
 
+    public enum Applicability { SATISFIED, OPEN, CONTRADICTED }
+
+    /** Index refers to the exact original catalogue condition in the frozen hypothesis. */
+    public record ConditionAssessment(int conditionIndex, Applicability disposition, String requirementQuote, String rationale) {
+        public ConditionAssessment {
+            if (conditionIndex < 0) throw new IllegalArgumentException("Negative condition index");
+            Objects.requireNonNull(disposition);
+            Objects.requireNonNull(requirementQuote);
+            required(rationale, "applicability rationale");
+            if (disposition == Applicability.SATISFIED) required(requirementQuote, "applicability requirement quote");
+        }
+
+        public boolean sameClaim(ConditionAssessment other) {
+            return conditionIndex == other.conditionIndex && disposition == other.disposition
+                    && requirementQuote.equals(other.requirementQuote);
+        }
+    }
+
+    /** Server-owned catalogue evidence and the requirement-specific assessment of each catalogue condition. */
+    public record PreparedEvidence(PreparedRelationGraph.Hypothesis hypothesis, List<ConditionAssessment> applicability) {
+        public PreparedEvidence {
+            Objects.requireNonNull(hypothesis);
+            applicability = List.copyOf(applicability);
+            if (applicability.size() != hypothesis.conditions().size())
+                throw new IllegalArgumentException("Each catalogue condition requires an assessment");
+            for (int i = 0; i < applicability.size(); i++) {
+                if (applicability.get(i).conditionIndex() != i) throw new IllegalArgumentException("Unordered condition evidence");
+            }
+        }
+
+        public boolean sameClaim(PreparedEvidence other) {
+            if (!hypothesis.equals(other.hypothesis)) return false;
+            for (int i = 0; i < applicability.size(); i++)
+                if (!applicability.get(i).sameClaim(other.applicability.get(i))) return false;
+            return true;
+        }
+    }
+
     /** Positive decisions retain required/optional/alternative semantics, never percentage shares. */
     public record Decision(String targetId, Outcome outcome, String contribution, String quote,
                            Necessity necessity, String condition, String alternativeGroup,
-                           String rationale, String question) { }
+                           String rationale, String question,
+                           @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+                           List<PreparedEvidence> preparedEvidence) {
+        public Decision {
+            preparedEvidence = preparedEvidence == null ? List.of() : List.copyOf(preparedEvidence);
+        }
+        public Decision(String targetId, Outcome outcome, String contribution, String quote, Necessity necessity,
+                        String condition, String alternativeGroup, String rationale, String question) {
+            this(targetId, outcome, contribution, quote, necessity, condition, alternativeGroup, rationale, question, List.of());
+        }
+        public boolean preparedConditionsSupportedBy(String original) {
+            return preparedEvidence.stream().flatMap(origin -> origin.applicability().stream())
+                    .allMatch(condition -> condition.disposition() == Applicability.SATISFIED
+                            && original != null && original.contains(condition.requirementQuote()));
+        }
+        public Decision withPreparedEvidence(List<PreparedEvidence> values) {
+            return new Decision(targetId, outcome, contribution, quote, necessity, condition, alternativeGroup, rationale, question, values);
+        }
+    }
 
     public record Edge(Contribution contribution, Node target, String type, Direction direction,
                        Decision evidence) {
+        public Edge {
+            if (evidence != null && !evidence.preparedEvidence().isEmpty()) {
+                String sourceCode = direction == Direction.OUTGOING ? contribution.source().id() : target.id();
+                String targetCode = direction == Direction.OUTGOING ? target.id() : contribution.source().id();
+                for (var origin : evidence.preparedEvidence()) {
+                    var h = origin.hypothesis();
+                    if (!type.equals(h.relationType()) || !sourceCode.equals(h.sourceCode()) || !targetCode.equals(h.targetCode()))
+                        throw new IllegalArgumentException("Catalogue evidence belongs to another directed relationship");
+                }
+            }
+        }
         public String sourceId() { return direction == Direction.OUTGOING ? contribution.source().id() : target.id(); }
         public String targetId() { return direction == Direction.OUTGOING ? target.id() : contribution.source().id(); }
     }

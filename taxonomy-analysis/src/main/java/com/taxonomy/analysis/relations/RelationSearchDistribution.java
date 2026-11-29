@@ -269,7 +269,7 @@ public final class RelationSearchDistribution {
             throw new IllegalArgumentException("Prepared candidates differ from the admitted catalogue or scope");
         var inline = plan.inlineReport();
         if (inline != null && (!RequirementRelationSearch.CANDIDATE_REVIEW_POLICY.equals(inline.policy())
-                || inline.result().edges().stream().anyMatch(edge -> !nodes.contains(edge.target()))
+                || inline.result().edges().stream().anyMatch(edge -> !nodes.contains(edge.target()) || !matchesPreparedEvidence(plan, edge))
                 || inline.result().trace().stream().anyMatch(trace -> !codes.contains(trace.targetId()))
                 || inline.result().unfinished().stream().anyMatch(work -> !codes.containsAll(work.targets()))))
             throw new IllegalArgumentException("Inline candidate evidence escaped the admitted cohort");
@@ -495,6 +495,15 @@ public final class RelationSearchDistribution {
         return new Schedule(ready, Map.copyOf(checked), reason, totalCalls);
     }
 
+    private static boolean matchesPreparedEvidence(Plan plan, Edge edge) {
+        var origins = edge.evidence().preparedEvidence();
+        var offered = RelationSearchProtocol.scopedHints(plan.options().preparedFocus(), edge.contribution().source().id(),
+                edge.type(), edge.direction(), Set.of(edge.target().id()));
+        return offered.equals(origins.stream().map(PreparedEvidence::hypothesis).toList())
+                && origins.stream().flatMap(origin -> origin.applicability().stream()).allMatch(
+                        condition -> condition.disposition() == Applicability.SATISFIED);
+    }
+
     private static void validateEvidence(Plan plan, WorkResult result) {
         Item item = plan.items().get(result.work().ordinal());
         Intent intent = intent(plan, item);
@@ -505,7 +514,7 @@ public final class RelationSearchDistribution {
             if (candidates != null && !candidates.contains(edge.target())
                     || !edge.contribution().equals(intent.contribution()) || !edge.type().equals(item.type())
                     || edge.direction() != item.direction() || !edge.target().root().equals(item.targetRoot().code())
-                    || edge.evidence().outcome() != Outcome.VERIFIED)
+                    || edge.evidence().outcome() != Outcome.VERIFIED || !matchesPreparedEvidence(plan, edge))
                 throw new IllegalArgumentException("Foreign relation evidence");
         }
         for (Trace trace : result.result().trace()) {

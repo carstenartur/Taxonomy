@@ -336,6 +336,8 @@ public final class RelationSearchEngine {
                 if (blank(d.contribution()) || blank(d.quote()) || !q.original().contains(d.quote()) || d.necessity() == null) {
                     invalid("Positive relation requires a scoped contribution and exact original evidence");
                 }
+                if (!d.preparedConditionsSupportedBy(q.original()))
+                    invalid("Positive relation requires an exact original quote supporting every catalogue condition");
                 if (!blank(d.question())) invalid("A positive decision with an open question must be unresolved");
                 if (d.necessity() == Necessity.ALTERNATIVE && blank(d.alternativeGroup())) invalid("Alternative requires an explicit choice group");
                 if (d.necessity() != Necessity.ALTERNATIVE && !blank(d.alternativeGroup())) invalid("Only alternatives may name a choice group");
@@ -352,6 +354,9 @@ public final class RelationSearchEngine {
     }
 
     private static boolean sameClaim(Decision a, Decision b) {
+        if (a.preparedEvidence().size() != b.preparedEvidence().size()) return false;
+        for (int i = 0; i < a.preparedEvidence().size(); i++)
+            if (!a.preparedEvidence().get(i).sameClaim(b.preparedEvidence().get(i))) return false;
         return Objects.equals(a.targetId(), b.targetId()) && Objects.equals(a.contribution(), b.contribution())
                 && Objects.equals(a.quote(), b.quote()) && a.necessity() == b.necessity()
                 && Objects.equals(a.condition(), b.condition()) && Objects.equals(a.alternativeGroup(), b.alternativeGroup());

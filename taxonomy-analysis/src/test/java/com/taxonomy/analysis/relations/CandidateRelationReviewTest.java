@@ -70,7 +70,7 @@ class CandidateRelationReviewTest {
         var baseline = prepare(engine, codes, roots, true, singletons);
         var baselineReport = execute(engine, baseline);
         observed.clear();
-        var focus = focus();
+        var focus = focus(List.of());
         var plan = prepare(engine, codes, roots, true, singletons.withFocus(focus));
         assertThat(plan.items()).extracting(RelationSearchDistribution.Item::type).contains("CONSUMES", "PRODUCES");
         assertThat(plan.items().getFirst().type()).isEqualTo("CONSUMES");
@@ -80,17 +80,20 @@ class CandidateRelationReviewTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> RelationSearchDistribution.validateCandidatePlan(replay,
                 new com.taxonomy.dto.CandidateCohort("catalogue", "CATALOGUE_LEXICAL", codes), com.taxonomy.dto.AnalysisScope.full()))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThat(observed).noneMatch(p -> p.contains("requires prior consent"));
+        assertThat(observed).noneMatch(p -> p.contains("input for the process"));
         var report = execute(engine, replay);
         assertThat(report.result().edges()).extracting(Edge::targetId).containsExactly(TARGET.id());
-        assertThat(report.result().edges()).isEqualTo(baselineReport.result().edges());
+        assertThat(report.result().edges().getFirst().evidence().withPreparedEvidence(List.of()))
+                .isEqualTo(baselineReport.result().edges().getFirst().evidence());
+        assertThat(report.result().edges().getFirst().evidence().preparedEvidence()).singleElement()
+                .satisfies(origin -> assertThat(origin.hypothesis()).isEqualTo(focus.hypotheses().getFirst()));
         assertThat(report.totalCalls()).isLessThan(baselineReport.totalCalls());
         System.out.printf("Candidate fixture logical requests: direct=%d prepared=%d verified=%d%n",
                 baselineReport.totalCalls(), report.totalCalls(), report.result().edges().size());
         assertThat(report.isSearchExhausted()).isFalse();
         assertThat(report.progress().unresolvedSearches()).isPositive();
         assertThat(report.warnings()).anyMatch(warning -> warning.contains(OTHER.id()));
-        assertThat(observed).filteredOn(p -> p.contains("requires prior consent"))
+        assertThat(observed).filteredOn(p -> p.contains("input for the process"))
                 .allMatch(p -> p.contains(READ) && !p.contains(OTHER.id())).hasSize(2);
         assertThat(report.result().edges().getFirst().evidence().quote()).isEqualTo(READ);
     }
@@ -150,6 +153,105 @@ class CandidateRelationReviewTest {
     }
 
     @Test
+    void missingConsentInTheRequirementCannotProduceAnUnqualifiedVerifiedEdge() {
+        var engine = engine(new ArrayList<>());
+        var plan = prepare(engine, List.of(SOURCE.id(), TARGET.id()), Set.of("BP", "IP"), true, OPTIONS.withFocus(focus()));
+        var report = execute(engine, plan);
+        assertThat(report.result().edges()).isEmpty();
+        assertThat(report.result().unfinished()).anyMatch(work -> work.question().contains("requires prior consent"));
+        assertThat(report.isSearchExhausted()).isFalse();
+    }
+
+    private static final String CONSENT = "The process reads evidence only with prior consent.";
+
+    private static final String GRANTED = "Prior consent has been granted. The process reads evidence.";
+
+    @Test
+    void projectedRequiredRelationshipRetainsTheFrozenOriginAndVerifiedCondition() {
+        var report = consentReport("GRANTED");
+        var ctx = new com.taxonomy.architecture.pipeline.ArchitectureViewContext(Map.of(), GRANTED, 10, List.of());
+        com.taxonomy.architecture.pipeline.EvidenceRelationProjection.apply(ctx, report);
+        assertThat(ctx.getRelationships()).singleElement().satisfies(relation -> {
+            assertThat(relation.getRequirementEvidence()).containsExactlyElementsOf(report.result().edges());
+            assertThat(relation.getPresenceReason()).contains("requires prior consent", "SATISFIED", "Prior consent has been granted");
+            assertThat(relation.getRequirementEvidence().getFirst().evidence().necessity()).isEqualTo(Necessity.REQUIRED);
+        });
+    }
+
+    @Test
+    void historicalDecisionsWithoutPreparedEvidenceKeepTheirOriginalWireForm() {
+        String original = """
+                {"targetId":"record","outcome":"VERIFIED","contribution":"evidence","quote":"evidence",
+                 "necessity":"REQUIRED","condition":"","alternativeGroup":"","rationale":"Verified","question":""}
+                """;
+        var decision = JSON.readValue(original, Decision.class);
+        assertThat(decision.preparedEvidence()).isEmpty();
+        assertThat(JSON.readTree(JSON.writeValueAsString(decision))).isEqualTo(JSON.readTree(original));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"LONG", "COMPACT"})
+    void verificationRetainsTheFrozenOriginAndGroundsItsConditionInTheOriginal(String verification) {
+        var report = consentReport(verification);
+        var saved = JSON.readValue(JSON.writeValueAsString(report), RelationSearchReport.class);
+        assertThat(saved.isSearchExhausted()).isTrue();
+        var edge = saved.result().edges().getFirst();
+        var evidence = edge.evidence();
+        assertThat(evidence.necessity()).isEqualTo(Necessity.OPTIONAL);
+        assertThat(evidence.condition()).isEqualTo("subject to the user's approval");
+        assertThat(evidence.preparedEvidence()).singleElement().satisfies(origin -> {
+            assertThat(origin.hypothesis()).isEqualTo(focus().hypotheses().getFirst());
+            assertThat(origin.applicability()).containsExactly(new ConditionAssessment(0, Applicability.SATISFIED,
+                    "only with prior consent", "The verification checks the stated consent prerequisite"));
+        });
+        assertThat(com.taxonomy.dto.RequirementRelationshipView.projectedEvidenceSummary(edge, false))
+                .contains("requires prior consent", "only with prior consent", "subject to the user's approval", "prep", "SATISFIED");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"OMITTED", "CHANGED_QUOTE", "INVENTED", "OPEN", "CONTRADICTED", "FOREIGN"})
+    void compactVerificationCannotIgnoreOrReplaceTheNavigationConditionResolution(String verification) {
+        var report = consentReport(verification);
+        assertThat(report.result().edges()).isEmpty();
+        assertThat(report.isSearchExhausted()).isFalse();
+        assertThat(report.result().unfinished()).isNotEmpty();
+    }
+
+    private static RelationSearchReport consentReport(String verification) {
+        boolean granted = verification.equals("GRANTED");
+        String original = granted ? GRANTED : CONSENT;
+        var engine = engine(prompt -> {
+            var question = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+            var answer = (tools.jackson.databind.node.ObjectNode) JSON.readTree(candidateAnswer(prompt));
+            if (!question.has("preparedCatalogueHypotheses")) return JSON.writeValueAsString(answer);
+            assertThat(question.path("preparedCatalogueHypotheses").get(0).path("hypothesisId").asString()).isEqualTo("h");
+            boolean verify = question.path("phase").asString().equals("VERIFY");
+            var decision = (tools.jackson.databind.node.ObjectNode) answer.path("decisions").get(0);
+            decision.put("necessity", granted ? "REQUIRED" : "OPTIONAL");
+            decision.put("condition", granted ? "" : "subject to the user's approval");
+            if (verify && !verification.equals("LONG")) {
+                decision.removeAll();
+                decision.put("targetId", TARGET.id()).put("outcome", "VERIFIED").put("question", "").put("rationale", "Verified");
+            }
+            if (!verify || !verification.equals("OMITTED")) {
+                String quote = verify && verification.equals("CHANGED_QUOTE") ? "prior consent" : "only with prior consent";
+                if (granted) quote = "Prior consent has been granted";
+                if (verify && verification.equals("INVENTED")) quote = "permission has already been granted";
+                String disposition = verify && Set.of("OPEN", "CONTRADICTED").contains(verification) ? verification : "SATISFIED";
+                decision.set("applicability", JSON.valueToTree(List.of(Map.of("hypothesisId",
+                        verify && verification.equals("FOREIGN") ? "another-hypothesis" : "h", "conditionIndex", 0,
+                        "disposition", disposition, "requirementQuote", quote, "rationale", verify
+                                ? "The verification checks the stated consent prerequisite" : "The requirement makes consent necessary"))));
+            }
+            return JSON.writeValueAsString(answer);
+        });
+        var plan = engine.prepareCandidates("consent", original, List.of(SOURCE.id(), TARGET.id()), Set.of("BP", "IP"),
+                List.of("frozen-source"), OPTIONS.withFocus(focus()), true, Set.of());
+        var frozen = JSON.readValue(JSON.writeValueAsString(plan), RelationSearchDistribution.Plan.class);
+        return execute(engine, frozen, original);
+    }
+
+    @Test
     void catalogueEvidenceCannotReplaceAnOriginalQuoteOrChangeTheVerifiedClaim() {
         var codes = List.of(SOURCE.id(), TARGET.id());
         for (boolean changeVerification : List.of(false, true)) {
@@ -165,7 +267,7 @@ class CandidateRelationReviewTest {
                     return response.replace(READ, TARGET.description());
                 return response;
             });
-            var baseline = prepare(engine, codes, Set.of("BP", "IP"), true, OPTIONS.withFocus(focus()));
+            var baseline = prepare(engine, codes, Set.of("BP", "IP"), true, OPTIONS.withFocus(focus(List.of())));
             var report = execute(engine, baseline);
             assertThat(report.result().edges()).isEmpty();
             assertThat(report.isSearchExhausted()).isFalse();
@@ -173,19 +275,25 @@ class CandidateRelationReviewTest {
         }
     }
 
-    private static PreparedRelationGraph.Focus focus() {
+    private static PreparedRelationGraph.Focus focus() { return focus(List.of("requires prior consent")); }
+
+    private static PreparedRelationGraph.Focus focus(List<String> conditions) {
         var hypothesis = new PreparedRelationGraph.Hypothesis("h", SOURCE.id(), null, TARGET.id(), null, "CONSUMES",
                 List.of(new PreparedRelationGraph.Evidence(SOURCE.id(), "descriptionEn", SOURCE.description()),
                         new PreparedRelationGraph.Evidence(TARGET.id(), "descriptionEn", TARGET.description())),
-                List.of("requires prior consent"), "input for the process", "prep", "catalogue", "model", "policy");
+                conditions, "input for the process", "prep", "catalogue", "model", "policy");
         return new PreparedRelationGraph.Focus("prep", "catalogue", false, List.of(hypothesis));
     }
 
     private static RelationSearchReport execute(RequirementRelationSearch engine, RelationSearchDistribution.Plan plan) {
+        return execute(engine, plan, READ);
+    }
+
+    private static RelationSearchReport execute(RequirementRelationSearch engine, RelationSearchDistribution.Plan plan, String original) {
         var effects = new ArrayList<RelationSearchDistribution.WorkResult>();
         for (var grants = RelationSearchDistribution.ready(plan, effects); !grants.isEmpty();
              grants = RelationSearchDistribution.ready(plan, effects)) {
-            for (var grant : grants) effects.add(engine.evaluate(READ, plan, grant));
+            for (var grant : grants) effects.add(engine.evaluate(original, plan, grant));
         }
         return RelationSearchDistribution.combine(plan, effects);
     }
@@ -303,6 +411,7 @@ class CandidateRelationReviewTest {
                     "", "", null, "", "", "Different record", ""))));
         }
         input.remove("preparedCatalogueHypotheses");
+        input.remove("proposedCatalogueApplicability");
         return answer("INPUT\n" + JSON.writeValueAsString(input));
     }
 
