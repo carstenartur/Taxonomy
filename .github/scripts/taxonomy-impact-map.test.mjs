@@ -390,8 +390,9 @@ test('maps immutable evidence and geometry into the common presentation contract
 // filtering, viewport and DOM behavior is covered by architecture-diagram tests
 // and native browser acceptance; this fixture verifies the source UI uses it.
 class UiElement {
-  constructor(tagName) {
+  constructor(tagName, ownerDocument) {
     this.tagName = tagName;
+    this.ownerDocument = ownerDocument;
     this.children = [];
     this.attributes = {};
     this.dataset = {};
@@ -401,7 +402,7 @@ class UiElement {
     this._text = '';
   }
   get textContent() { return this._text + this.children.map(child => child.textContent).join(''); }
-  set textContent(value) { this._text = String(value); this.children = []; }
+  set textContent(value) { this.replaceChildren(); this._text = String(value); }
   get classList() {
     const element = this;
     return {
@@ -415,13 +416,20 @@ class UiElement {
   }
   getAttribute(name) { return name === 'class' ? this.className : this.attributes[name] ?? null; }
   appendChild(child) { child.parent = this; this.children.push(child); return child; }
-  replaceChildren() { this.children = []; this._text = ''; }
+  replaceChildren() {
+    if (this.ownerDocument && this.descendants().includes(this.ownerDocument.activeElement)) this.ownerDocument.activeElement = null;
+    for (const child of this.children) child.parent = null;
+    this.children = [];
+    this._text = '';
+  }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); }
   descendants() { return this.children.flatMap(child => [child, ...child.descendants()]); }
-  querySelector(selector) {
-    return this.descendants().find(child => selector.startsWith('.')
-      ? child.classList.contains(selector.slice(1)) : child.tagName === selector) || null;
+  contains(element) { return this === element || this.descendants().includes(element); }
+  querySelectorAll(selector) {
+    return this.descendants().filter(child => selector.startsWith('.')
+      ? child.classList.contains(selector.slice(1)) : child.tagName === selector);
   }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
   addEventListener(type, handler) {
     if (!this.listeners.has(type)) this.listeners.set(type, new Set());
     this.listeners.get(type).add(handler);
@@ -430,7 +438,7 @@ class UiElement {
   fire(type, fields = {}) {
     for (const handler of this.listeners.get(type) || []) handler({type, target: this, ...fields});
   }
-  focus() { this.focused = true; }
+  focus() { this.focused = true; if (this.ownerDocument) this.ownerDocument.activeElement = this; }
 }
 
 function mountUi(input) {
@@ -438,11 +446,11 @@ function mountUi(input) {
   document.documentElement = new UiElement('html');
   document.events = [];
   document.createElement = tag => {
-    const element = new UiElement(tag);
+    const element = new UiElement(tag, document);
     element.requestFullscreen = () => { document.fullscreenElement = element; document.fire('fullscreenchange'); };
     return element;
   };
-  document.createElementNS = (_, tag) => new UiElement(tag);
+  document.createElementNS = (_, tag) => new UiElement(tag, document);
   document.exitFullscreen = () => { document.fullscreenElement = null; document.fire('fullscreenchange'); };
   document.dispatchEvent = event => { document.events.push(event); document.fire(event.type, event); };
   const container = new UiElement('div'), controllers = [], graphSelections = [], graphOpens = [];
@@ -489,7 +497,7 @@ function mountUi(input) {
     return container.descendants().find(element => element.tagName === 'button'
       && (element.getAttribute('aria-label') === label || element.textContent === label));
   }
-  return {...loaded, container, controllers, controller: result.diagram, result, graphSelections, graphOpens, nodes, edges, button};
+  return {...loaded, container, controllers, controller: result?.diagram, result, graphSelections, graphOpens, nodes, edges, button};
 }
 
 test('mounts one engine and delegates UI navigation, fitting, search and context commands', () => {
@@ -711,6 +719,44 @@ test('a preview refresh retains a selected relation when its endpoints fall belo
   assert.equal(diagram.getModel().nodes.length, 80);
   assert.equal(diagram.getModel().edges[0]?.id, 'stable-ab');
   assert.match(h.container.querySelector('.impact-map-details').textContent, /A ↔ B/);
+});
+
+test('empty preview snapshots keep the workbench and clear selection even while inactive', () => {
+  const h = mountUi({...previewFixture, nodes: [], edges: []});
+  assert.ok(h.result, 'an empty preview needs an updateable handle');
+  const diagram = h.result.diagram;
+  assert.equal(diagram.getModel().nodes.length, 0);
+  assert.deepEqual(diagram.calls, [], 'first fit waits for visible candidates');
+  h.result.update(previewFixture.nodes, previewFixture.edges);
+  assert.equal(diagram.getModel().nodes.length, 3);
+  diagram.emit({...diagram.getState(), selectedNodeId: 'A'});
+  h.result.setActive(false);
+  h.result.update([], []);
+  assert.equal(diagram.getModel().nodes.length, 0);
+  assert.equal(diagram.getState().selectedNodeId, null);
+  h.result.update(previewFixture.nodes, previewFixture.edges);
+  h.result.setActive(true);
+  assert.equal(diagram.getModel().nodes.length, 3);
+  assert.equal(diagram.getState().selectedNodeId, null);
+  assert.equal(h.controllers.length, 1);
+  assert.deepEqual(diagram.calls, [['fit'], ['setActive', false], ['setActive', true]]);
+  h.result.destroy();
+  assert.equal(h.container.children.length, 0);
+
+  const assessed = mountUi({nodes: [], edges: [], options: {}});
+  assert.equal(assessed.result, null);
+  assert.match(assessed.container.textContent, /No architecture elements/);
+});
+
+test('refreshing the selected relationship restores focus to its surviving inspector action', () => {
+  const h = mountUi(previewFixture), diagram = h.controller;
+  diagram.emit({...diagram.getState(), selectedEdgeId: 'stable-ab'});
+  h.button('Select target').focus();
+  h.result.update(previewFixture.nodes, [{...previewFixture.edges[0], previewEvidence: []}]);
+  assert.ok(h.document.activeElement === h.button('Select target'), 'the target action retains keyboard focus');
+  assert.doesNotMatch(h.container.querySelector('.impact-map-details').textContent, /Shared process/);
+  h.result.update(previewFixture.nodes, []);
+  assert.equal(h.document.activeElement, null, 'a removed action has no surviving control to focus');
 });
 
 test('preview queues hidden updates, retains omission counts and disposes its mounted workbench', () => {

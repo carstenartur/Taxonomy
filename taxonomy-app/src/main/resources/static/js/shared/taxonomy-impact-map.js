@@ -433,7 +433,7 @@
         }
 
         var normalizedNodes = normalizeNodes(nodes, options);
-        if (normalizedNodes.length === 0) {
+        if (!preview && normalizedNodes.length === 0) {
             container.appendChild(createElement('div', 'impact-map-empty', t('impactmap.empty')));
             return null;
         }
@@ -445,7 +445,7 @@
         var titleKey = preview ? 'analysis.preview.graphTitle' : 'impactmap.title';
         var descriptionKey = preview ? 'analysis.preview.graphDescription' : 'impactmap.description';
         var ariaKey = preview ? 'analysis.preview.graphAria' : 'impactmap.aria.diagram';
-        var active = options.active !== false, pending = true, rendered = false, destroyed = false;
+        var active = options.active !== false, pending = true, initialFitRequested = false, destroyed = false;
         var instanceId = 'taxonomy-impact-map-' + (++instanceSequence);
         var diagram = null;
         var currentView = null;
@@ -602,9 +602,10 @@
             list.appendChild(createElement('dd', '', value || '—'));
         }
 
-        function detailsButton(label, handler) {
-            var button = createElement('button', 'btn btn-sm btn-outline-primary', label);
+        function detailsButton(labelKey, handler, action) {
+            var button = createElement('button', 'btn btn-sm btn-outline-primary', t(labelKey));
             button.type = 'button';
+            button.dataset.impactMapAction = action || labelKey;
             button.addEventListener('click', handler);
             return button;
         }
@@ -642,15 +643,15 @@
             primary.appendChild(list);
 
             var actions = createElement('div', 'impact-map-detail-actions');
-            if (!preview) actions.appendChild(detailsButton(t('impactmap.open.graph'), function () {
+            if (!preview) actions.appendChild(detailsButton('impactmap.open.graph', function () {
                 if (window.TaxonomyGraph && window.TaxonomyGraph.openGraphExplorer) {
                     window.TaxonomyGraph.openGraphExplorer(node.id);
                 }
             }));
-            actions.appendChild(detailsButton(t(currentView.state.mode === 'focus' ? 'impactmap.unfocus' : 'impactmap.focus.element'), function () {
+            actions.appendChild(detailsButton(currentView.state.mode === 'focus' ? 'impactmap.unfocus' : 'impactmap.focus.element', function () {
                 if (currentView.state.mode === 'focus') diagram.unfocus();
                 else diagram.focus(node.id);
-            }));
+            }, 'focus-toggle'));
             primary.appendChild(actions);
             details.appendChild(primary);
 
@@ -669,6 +670,7 @@
                     var other = nodeById.get(otherId);
                     var button = createElement('button', 'impact-map-related-item');
                     button.type = 'button';
+                    button.dataset.impactMapAction = 'relation:' + edge.id;
                     var direction = edge.bidirectional ? '↔ ' : outgoing ? '→ ' : '← ';
                     button.appendChild(createElement(
                         'span',
@@ -742,10 +744,10 @@
             primary.appendChild(list);
 
             var actions = createElement('div', 'impact-map-detail-actions');
-            actions.appendChild(detailsButton(t('impactmap.select.source'), function () {
+            actions.appendChild(detailsButton('impactmap.select.source', function () {
                 selectRelatedNode(edge.source);
             }));
-            actions.appendChild(detailsButton(t('impactmap.select.target'), function () {
+            actions.appendChild(detailsButton('impactmap.select.target', function () {
                 selectRelatedNode(edge.target);
             }));
             primary.appendChild(actions);
@@ -796,6 +798,10 @@
         }
 
         function onDiagramChange(view) {
+            var sameSelection = currentView && currentView.state.selectedNodeId === view.state.selectedNodeId
+                && currentView.state.selectedEdgeId === view.state.selectedEdgeId;
+            var focusedAction = sameSelection && details.contains(document.activeElement)
+                ? document.activeElement.dataset.impactMapAction : null;
             currentView = view;
             var choices = view.model.nodes.slice().sort(rank).map(function (node) {
                 var label = preview ? [node.id, node.title, localCaption(node), assessmentCaption(node)].join(' · ')
@@ -824,6 +830,12 @@
             updateModeButtons();
             updateStatus();
             renderDetails();
+            if (focusedAction) {
+                var replacement = Array.from(details.querySelectorAll('button')).find(function (button) {
+                    return button.dataset.impactMapAction === focusedAction;
+                });
+                replacement?.focus({preventScroll: true});
+            }
             svg.setAttribute('aria-label', t(ariaKey, view.model.nodes.length, view.model.layers.length));
             if (!preview && publishedSelection !== view.state.selectedNodeId) {
                 publishedSelection = view.state.selectedNodeId;
@@ -915,7 +927,8 @@
             delete container.__taxonomyImpactMapCleanup;
         }
         function renderPending() {
-            if (!active || !pending) return;
+            // Empty preview snapshots clear selection even while the pane is hidden.
+            if (!pending || (!active && (!preview || normalizedNodes.length))) return;
             pending = false;
             if (slots) {
                 var layers = groupLayers(normalizedNodes);
@@ -928,8 +941,8 @@
                 });
             }
             diagram.render({ nodes: normalizedNodes, edges: normalizedEdges });
-            if (!rendered) {
-                rendered = true;
+            if (!initialFitRequested && normalizedNodes.length) {
+                initialFitRequested = true;
                 diagram.fit();
             }
         }
