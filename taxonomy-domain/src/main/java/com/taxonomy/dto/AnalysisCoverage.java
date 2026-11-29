@@ -57,7 +57,14 @@ public record AnalysisCoverage(Map<String, NodeAssessment> nodes, int assessedNo
             boolean german = language == AnalysisLanguage.GERMAN;
             String message = german ? "Für " + code + " liegt keine abgeschlossene Bewertung vor."
                     : "The assessment of " + code + " is incomplete.";
-            if (detail.contains("quote must occur verbatim")) {
+            if (detail.contains("PROMPT_BUDGET_EXCEEDED:")) {
+                message += german ? " Die Modellanfrage überschreitet die zulässige Eingabegröße. Neben dem Anforderungstext"
+                        + " zählen auch die Vorlage, Katalogdaten und das Antwortschema. Verringern Sie die für die Ausgabe"
+                        + " reservierte Tokenzahl oder wählen Sie ein Modell mit größerem Kontextfenster. Starten Sie dann die Bewertung erneut."
+                        : " The request exceeds the model’s input limit. The template, catalogue data and response schema"
+                        + " count towards that limit along with the requirement text. Reduce the number of tokens reserved"
+                        + " for output or choose a model with a larger context window, then retry the assessment.";
+            } else if (detail.contains("quote must occur verbatim")) {
                 message += german ? " Das vom Modell angegebene Belegzitat fehlt im ursprünglichen Anforderungstext."
                         : " The model's supporting quotation does not occur in the original requirement.";
             } else if (detail.contains("endpoint returned a server error")) {
