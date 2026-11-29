@@ -246,7 +246,7 @@ public class ExportApiController {
             var language = com.taxonomy.dto.DocumentLanguage.resolve(com.taxonomy.dto.DocumentLanguage.optionalOverride(locale),
                     null, org.springframework.context.i18n.LocaleContextHolder.getLocale());
             byte[] bytes = currentDiagramPdf.renderWorkingView(currentDiagramLayout.layout(diagram), ExportFacade.elementReasons(view),
-                    Map.of(), language);
+                    Map.of(), language, view.getOriginalRequirementText(), view.getAnalysisStatus());
             if (bytes == null || bytes.length == 0) throw new IllegalStateException("Empty architecture PDF");
             return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).cacheControl(CacheControl.noStore())
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"requirement-architecture.pdf\"")
@@ -284,6 +284,12 @@ public class ExportApiController {
             Map<String, Object> options = new HashMap<>();
             options.put("elementReasons", ExportFacade.elementReasons(view));
             if (locale != null && !locale.isBlank()) options.put("locale", locale);
+            if ("svg".equals(descriptor.id())) {
+                var contentLocale = com.taxonomy.dto.DocumentLanguage.resolve(com.taxonomy.dto.DocumentLanguage.optionalOverride(locale),
+                        null, org.springframework.context.i18n.LocaleContextHolder.getLocale());
+                options.put("diagramContext", com.taxonomy.export.DiagramExportContext.working(null,
+                        view.getOriginalRequirementText(), view.getAnalysisStatus(), contentLocale));
+            }
             if (VisioExportExtension.FORMAT_ID.equals(descriptor.id()) && view.getOriginalRequirementText() != null) {
                 options.put("originalRequirementText", view.getOriginalRequirementText());
             }

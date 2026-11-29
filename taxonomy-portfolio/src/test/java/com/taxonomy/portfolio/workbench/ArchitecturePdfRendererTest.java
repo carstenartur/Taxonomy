@@ -114,7 +114,7 @@ class ArchitecturePdfRendererTest {
             diagramReader.setStartPage(1);
             diagramReader.setEndPage(1);
             assertThat(diagramReader.getText(document)).contains(
-                    "Project P-001", "Requirement REQ-001", "Snapshot snapshot-17",
+                    "Project P-001", "Requirement REQ-001", "Snapshot snapshot-17", "Source requirement: Keep payments secure.",
                     "Provider GEMINI", "Branch feature-pdf", "Commit abcdef123456",
                     "Warnings: Review relation | Verify dependency",
                     "APP-1", "Payment application", "SVC-1", "Payment service", "USES");
@@ -132,7 +132,7 @@ class ArchitecturePdfRendererTest {
 
     private static SnapshotMetadata metadata() {
         return new SnapshotMetadata("P-001", "REQ-001", "snapshot-17", "GEMINI",
-                "feature-pdf", COMMIT, WARNINGS);
+                "feature-pdf", COMMIT, WARNINGS, null, "Keep payments secure.");
     }
 
     private static Projection projection(DiagramScene scene) {

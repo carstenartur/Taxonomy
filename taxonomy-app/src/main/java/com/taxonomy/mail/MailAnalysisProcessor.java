@@ -240,7 +240,7 @@ final class MailAnalysisProcessor {
             MailAnalysisAttachment file;
             switch (format.architectureRoute()) {
                 case ARCHITECTURE_PDF -> {
-                    byte[] bytes = pdf.renderAnalysis(layout.layout(diagram), source, reasons, locale);
+                    byte[] bytes = pdf.renderAnalysis(layout.layout(diagram), source, reasons, locale, requirementText);
                     file = new MailAnalysisAttachment("requirement-architecture.pdf", "application/pdf", bytes);
                 }
                 case REPORT -> {
