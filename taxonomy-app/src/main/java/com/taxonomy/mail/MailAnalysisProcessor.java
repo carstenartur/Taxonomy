@@ -24,7 +24,6 @@ import com.taxonomy.dto.AnalysisLanguage;
 import com.taxonomy.dto.AnalysisMode;
 import com.taxonomy.dto.AnalysisModelBinding;
 import com.taxonomy.dto.AnalysisResult;
-import com.taxonomy.reporting.render.decision.DecisionReportLabels;
 import com.taxonomy.dto.AnalysisScope;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.export.AnalysisDiagramSource;
@@ -35,6 +34,7 @@ import com.taxonomy.export.spi.ExportContext;
 import com.taxonomy.extension.api.report.ReportRenderContext;
 import com.taxonomy.identity.StableIdentityHash;
 import com.taxonomy.reporting.api.decision.DecisionReportOptions;
+import com.taxonomy.reporting.api.document.CatalogueCoverageSummary;
 import com.taxonomy.reporting.api.document.SiblingAssessmentReviewSummary;
 import com.taxonomy.shared.features.ConditionalOnFeature;
 import com.taxonomy.workspace.model.SystemRepository;
@@ -234,7 +234,7 @@ final class MailAnalysisProcessor {
         var coverage = recordedCoverage(result);
         String detail = coverage == null ? null : coverage.assessmentProblem(result.getRecovery(), language);
         if (detail != null) notes.add(detail);
-        if (coverage != null) notes.add(coverageSummary(coverage, de));
+        if (coverage != null) notes.add(CatalogueCoverageSummary.compact(coverage, de));
         if (openRelations) notes.add(de ? "Die Suche nach Beziehungen ist unvollständig." : "The relationship search is incomplete.");
         questions.forEach(q -> notes.add((de ? "Offene Frage: " : "Open question: ") + q));
         return notes;
@@ -246,9 +246,9 @@ final class MailAnalysisProcessor {
     }
 
     private static void appendAssessmentSummary(StringBuilder summary, AnalysisCoverage coverage, AnalysisResult result) {
-        if (coverage != null) summary.append("\n").append(coverageSummary(coverage, true));
+        if (coverage != null) summary.append("\n").append(CatalogueCoverageSummary.compact(coverage, true));
         else if (!result.getScores().isEmpty()) summary.append("\n").append(
-                new DecisionReportLabels("de").recordedScoresWithoutCatalogueScope(result.getScores().size()));
+                CatalogueCoverageSummary.recordedScoresWithoutCatalogueScope(result.getScores().size(), true));
         SiblingAssessmentReviewSummary.lines(result.activeSiblingAssessmentReviews(), true)
                 .forEach(line -> summary.append("\n").append(line));
     }
@@ -257,14 +257,6 @@ final class MailAnalysisProcessor {
         if (result.getAnalysisCoverage() != null) return result.getAnalysisCoverage();
         var view = result.getArchitectureView();
         return view == null ? null : view.getAnalysisCoverage();
-    }
-
-    private static String coverageSummary(AnalysisCoverage coverage, boolean german) {
-        String pattern = german
-                ? "Katalogumfang · %d von %d bewertet · %d ohne eigene Bewertung · davon %d offen oder blockiert."
-                : "Catalogue scope · %d of %d assessed · %d without an individual assessment · of those, %d open or blocked.";
-        return pattern.formatted(coverage.assessedNodes(), coverage.nodes().size(), coverage.unknownNodes(),
-                coverage.failedOrBlockedNodes());
     }
 
     private static String withQuestions(StringBuilder summary, List<String> questions) {

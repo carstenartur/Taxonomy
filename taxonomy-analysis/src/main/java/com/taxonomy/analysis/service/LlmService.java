@@ -80,6 +80,13 @@ public class LlmService {
         ScoreParseResult(Map<String, Double> scores, Map<String, String> reasons) {
             this(scores, reasons, null);
         }
+        List<SiblingAssessmentReview> siblingReviews(List<TaxonomyNode> nodes) {
+            if (nodeAssessments.isEmpty() || nodes.size() < 2) return List.of();
+            var candidates = nodes.stream().map(node -> new SiblingAssessmentReviews.Candidate(
+                    node.getCode(), node.getParentCode(), node.getDescriptionEn(), node.getDescriptionDe())).toList();
+            return SiblingAssessmentReviews.fromCompletion(candidates, scores, reasons, nodeAssessments);
+        }
+
         static ScoreParseResult empty(List<TaxonomyNode> nodes) {
             Map<String, Double> zeros = new HashMap<>();
             for (TaxonomyNode n : nodes) zeros.put(n.getCode(), 0d);
@@ -1277,8 +1284,7 @@ public class LlmService {
             recordProductScores(detail, parsed.scores(), products, minimumScore);
             detail.setReasons(parsed.reasons());
             detail.setNodeAssessments(parsed.nodeAssessments());
-            detail.setSiblingAssessmentReviews(SiblingAssessmentReviews.fromCompletion(products,
-                    parsed.scores(), parsed.reasons(), parsed.nodeAssessments()));
+            detail.setSiblingAssessmentReviews(parsed.siblingReviews(products));
             recordSuccess();
         } catch (AnalysisStoppedException stopped) {
             throw stopped;
@@ -1709,8 +1715,7 @@ public class LlmService {
                 detail.setReasons(parsed.reasons());
                 detail.setNodeAssessments(parsed.nodeAssessments());
                 if (singleCompletion && kind == ScoreAssessmentKind.CHILD_BUDGET)
-                    detail.setSiblingAssessmentReviews(SiblingAssessmentReviews.fromCompletion(nodes,
-                            parsed.scores(), parsed.reasons(), parsed.nodeAssessments()));
+                    detail.setSiblingAssessmentReviews(parsed.siblingReviews(nodes));
                 detail.setDiscrepancy(parsed.discrepancy());
                 detail.setRootAssessments(parsed.rootAssessments());
                 parsed.rootAssessments().values().stream().filter(RootAssessment::unresolved).findFirst()

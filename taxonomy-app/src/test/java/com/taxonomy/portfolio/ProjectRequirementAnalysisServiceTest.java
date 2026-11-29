@@ -113,6 +113,8 @@ class ProjectRequirementAnalysisServiceTest extends RetainedPortfolioCatalogue {
         var requirement = createRequirement(project.id(), context, "REQ-001", "Canonical requirement");
         when(analyzeRequirementUseCase.analyze(any(AnalyzeRequirementCommand.class))).thenAnswer(invocation -> {
             var result = successfulAnalysis(invocation.getArgument(0));
+            result.setAnalysisProviderId("MOCK");
+            result.setAnalysisModelName("taxonomy-deterministic-v1");
             var gaps = new GapAnalysisView(); gaps.setBusinessText("Canonical requirement");
             gaps.setNotes(List.of("Retained gap evidence"));
             var patterns = new PatternDetectionView(); patterns.setNotes(List.of("Retained pattern evidence"));
@@ -136,12 +138,17 @@ class ProjectRequirementAnalysisServiceTest extends RetainedPortfolioCatalogue {
     }
 
     @Test
-    void retainsThePublicModelAliasFromTheAdmittedProviderScope() {
+    void snapshotKeepsTheModelAliasRecordedByAnalysis() {
         var context = context("custom-model");
         var project = createProject(context);
         var requirement = createRequirement(project.id(), context, "REQ-MODEL", "Flood warning portal");
         when(analyzeRequirementUseCase.analyze(any(AnalyzeRequirementCommand.class)))
-                .thenAnswer(call -> new AnalyzeRequirementResult(successfulAnalysis(call.getArgument(0))));
+                .thenAnswer(call -> {
+                    var result = successfulAnalysis(call.getArgument(0));
+                    result.setAnalysisProviderId("CUSTOM_OPENAI");
+                    result.setAnalysisModelName("recorded-model-v3");
+                    return new AnalyzeRequirementResult(result);
+                });
 
         var job = analysisService.analyzeRequirement(project.id(), requirement.id(), "CUSTOM_OPENAI", 25,
                 "capture-custom-model", context.username(), context);
@@ -149,7 +156,7 @@ class ProjectRequirementAnalysisServiceTest extends RetainedPortfolioCatalogue {
         assertThat(job.status()).isEqualTo(AnalysisStatus.SUCCESS);
         var detail = analysisService.getSnapshot(project.id(), job.items().getFirst().snapshotId(), context.username(), context);
         assertThat(detail.summary().provider()).isEqualTo("CUSTOM_OPENAI");
-        assertThat(detail.summary().modelName()).isEqualTo("Qwen/Qwen2.5-1.5B-Instruct");
+        assertThat(detail.summary().modelName()).isEqualTo("recorded-model-v3");
     }
 
     @Test

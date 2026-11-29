@@ -1,6 +1,7 @@
 package com.taxonomy.reporting.render.decision;
 
 import com.taxonomy.dto.AnalysisCoverage;
+import com.taxonomy.reporting.api.document.CatalogueCoverageSummary;
 
 import java.util.Locale;
 
@@ -48,8 +49,7 @@ public final class DecisionReportLabels {
     }
 
     public String recordedScoresWithoutCatalogueScope(int scored) {
-        return (german ? "Katalogelemente mit gespeicherter Bewertung: %d. Der damalige Gesamtumfang ist nicht dokumentiert."
-                : "Catalogue elements with a recorded score: %d. The original catalogue size was not recorded.").formatted(scored);
+        return CatalogueCoverageSummary.recordedScoresWithoutCatalogueScope(scored, german);
     }
 
     public String reviewOpenCatalogueAssessments() {

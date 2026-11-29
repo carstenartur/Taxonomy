@@ -2,6 +2,7 @@ package com.taxonomy.analysis.usecase;
 
 import com.taxonomy.extension.api.llm.ProviderId;
 
+import com.taxonomy.analysis.dto.AiTargetDtos.AiTargetDescriptor;
 import com.taxonomy.analysis.service.AiPromptBudgetPolicy;
 import com.taxonomy.analysis.service.AnalysisRelationGenerator;
 import com.taxonomy.analysis.service.LlmProvider;
@@ -144,9 +145,9 @@ public class AnalyzeRequirementUseCase {
         if (clusterExecution == null) throw new IllegalStateException("Cluster execution is not configured");
         command = freezeGenerationContract(command);
         llmService.requireProviderAdmissible(command.provider(), command.provenance() != null);
-        promptBudgetPolicy.requireWithinBudget(command.businessText(), command.provider());
+        var target = promptBudgetPolicy.requireWithinBudget(command.businessText(), command.provider());
         // Root scoring, relation work and rendering have already been persisted when this returns.
-        return new AnalyzeRequirementResult(clusterExecution.execute(context, command, view, ignored -> { }));
+        return analysisResult(command, target, clusterExecution.execute(context, command, view, ignored -> { }));
     }
 
     private AnalyzeRequirementResult analyze(AnalyzeRequirementCommand command,
@@ -161,7 +162,7 @@ public class AnalyzeRequirementUseCase {
                 ? llmService.withProviderBinding(command.provider(), command.providerBinding()) : null) {
             llmService.requireProviderAdmissible(command.provider(), command.provenance() != null);
             applyProviderOverride(command.provider());
-            promptBudgetPolicy.requireWithinBudget(
+            var target = promptBudgetPolicy.requireWithinBudget(
                     command.businessText(), command.provider());
             // Exact read authority is captured once before any task and reported on the result.
             ViewContext viewContext = resolveViewContext(command);
@@ -235,12 +236,25 @@ public class AnalyzeRequirementUseCase {
             if (command.includeArchitectureView())
                 result.setCopilot(copilot.analyze(result, command.businessText()));
             result.setAnalysisDurationMillis(Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L));
-            return new AnalyzeRequirementResult(result);
+            return analysisResult(command, target, result);
         } finally {
             if (operation != null) operation.close();
             if (catalogueScope != null) catalogueScope.close();
             llmService.clearRequestProvider();
         }
+    }
+
+    private static AnalyzeRequirementResult analysisResult(AnalyzeRequirementCommand command,
+                                                            AiTargetDescriptor target, AnalysisResult result) {
+        // Keep an identity already recorded by the execution. Otherwise take the public identity
+        // resolved at this project's admission, before scoring.
+        if (command.provenance() != null && target != null && result != null
+                && (result.getAnalysisProviderId() == null || result.getAnalysisProviderId().isBlank())
+                && (result.getAnalysisModelName() == null || result.getAnalysisModelName().isBlank())) {
+            result.setAnalysisProviderId(target.provider());
+            result.setAnalysisModelName(target.publicModelId());
+        }
+        return new AnalyzeRequirementResult(result);
     }
 
     private AnalyzeRequirementCommand freezeGenerationContract(AnalyzeRequirementCommand command) {

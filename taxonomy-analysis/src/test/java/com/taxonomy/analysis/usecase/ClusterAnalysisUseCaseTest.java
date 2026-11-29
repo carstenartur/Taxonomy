@@ -90,6 +90,33 @@ class ClusterAnalysisUseCaseTest {
     }
 
     @Test
+    void clusteredProjectResultKeepsTheTargetAdmittedBeforeExecution() {
+        var usecase = new AnalyzeRequirementUseCase(llm, budget, null, null, null, views, null);
+        ReflectionTestUtils.setField(usecase, "clusterExecution", execution);
+        var project = new AnalyzeRequirementCommand("requirement", false, 8, "MOCK", "alice",
+                command.workspaceContext(), new AnalysisProvenance(1L, 2L, "snapshot", "portfolio:snapshot"),
+                command.analysisScope()).withAnalysisReasonLength(AnalysisReasonLength.STANDARD);
+        var context = AnalysisOperationContexts.create("project-analysis", project, view);
+        var providers = mock(LlmProviderConfig.class);
+        when(providers.isMockMode()).thenReturn(true);
+        var admittedTarget = new AiTargetCatalogService(providers).activeTarget();
+        when(budget.requireWithinBudget("requirement", "MOCK")).thenReturn(admittedTarget);
+        var result = new AnalysisResult();
+        when(execution.execute(eq(context), eq(project), same(view), any())).thenReturn(result);
+
+        var recorded = usecase.analyze(project, context, view).analysisResult();
+
+        assertThat(recorded.getAnalysisProviderId()).isEqualTo("MOCK");
+        assertThat(recorded.getAnalysisModelName()).isEqualTo("taxonomy-deterministic-v1");
+
+        result.setAnalysisProviderId("CUSTOM_OPENAI");
+        result.setAnalysisModelName("model-recorded-at-execution");
+        var retained = usecase.analyze(project, context, view).analysisResult();
+        assertThat(retained.getAnalysisProviderId()).isEqualTo("CUSTOM_OPENAI");
+        assertThat(retained.getAnalysisModelName()).isEqualTo("model-recorded-at-execution");
+    }
+
+    @Test
     void activeQuestionContinuationKeepsItsExistingCheckpointExecution() {
         var usecase = new AnalyzeRequirementUseCase(llm, budget, null, null, null, views, null);
         ReflectionTestUtils.setField(usecase, "clusterExecution", execution);
@@ -118,12 +145,14 @@ class ClusterAnalysisUseCaseTest {
         verifyNoMoreInteractions(llm);
     }
 
-    @Test
-    void deliveryResumesRetainedAnalysisWithoutCapturingSourceOrReadingProviderSettings() {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.NullAndEmptySource
+    void deliveryResumesRetainedAnalysisWithoutCapturingSourceOrReadingProviderSettings(String historicalModel) {
         var usecase = new AnalyzeRequirementUseCase(llm, budget, null, null, null, views, null);
         ReflectionTestUtils.setField(usecase, "clusterExecution", execution);
         var result = new AnalysisResult();
         result.setStatus("ERROR");
+        result.setAnalysisModelName(historicalModel);
         var central = new WorkspaceContext("mail-owner", null, "main", "primary");
         var centralResume = new ClusterAnalysisExecution.ResumeScope("mail-owner", "primary", null, "main");
         when(execution.resumeUnpublished("mail-existing", centralResume, command.businessText()))
@@ -131,6 +160,8 @@ class ClusterAnalysisUseCaseTest {
 
         assertThat(usecase.analyzeUnpublished("mail-existing", central, command.businessText(),
                 () -> { throw new AssertionError("An admitted operation must not be rebuilt"); }).analysisResult()).isSameAs(result);
+        assertThat(result.getAnalysisModelName()).isEqualTo(historicalModel);
+        assertThat(result.getAnalysisProviderId()).isNull();
         verifyNoInteractions(views, llm, budget);
     }
 
