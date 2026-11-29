@@ -23,6 +23,31 @@ public final class PartialArchitectureProjection {
         return complete(result, null, maxNodes, Objects.requireNonNull(evidenceProjection));
     }
 
+    /** Legacy callers may only seed the graph from scores that are compatible with retained passage evidence. */
+    static Map<String, Double> directArchitectureScores(AnalysisResult result) {
+        var scores = result.getScores();
+        var excluded = unsupportedDirectAnchors(result);
+        if (excluded.isEmpty()) return scores;
+        var admitted = new LinkedHashMap<>(scores);
+        admitted.keySet().removeAll(excluded);
+        return admitted;
+    }
+
+    private static Set<String> unsupportedDirectAnchors(AnalysisResult result) {
+        var excluded = new HashSet<String>();
+        result.getNodeAssessments().forEach((code, claims) -> {
+            if (claims.stream().noneMatch(PartialArchitectureProjection::supportsDirectAnchor)) excluded.add(code);
+        });
+        return excluded;
+    }
+
+    private static boolean supportsDirectAnchor(RequirementNodeAssessment claim) {
+        return claim.evidenceStatus() == RequirementNodeAssessment.EvidenceStatus.SUPPORTED
+                && claim.scope() != RequirementNodeAssessment.Scope.EXCLUDED
+                && claim.necessity() == RequirementNodeAssessment.Necessity.REQUIRED
+                && claim.condition().isBlank();
+    }
+
     private static RequirementArchitectureView complete(AnalysisResult result, RequirementArchitectureView view, int maxNodes,
                                                         Function<Set<String>, RequirementArchitectureView> evidenceProjection) {
         Objects.requireNonNull(result);
@@ -75,20 +100,24 @@ public final class PartialArchitectureProjection {
             retainedEndpoints.add(relation.getSourceCode());
             retainedEndpoints.add(relation.getTargetCode());
         });
+        // Independent source and relation evidence can retain a node even when its score cannot anchor it.
+        var unsupportedDirect = unsupportedDirectAnchors(result);
         var elements = new ArrayList<>(view.getIncludedElements() == null ? List.<RequirementElementView>of() : view.getIncludedElements());
         elements.removeIf(element -> !retainedEndpoints.contains(element.getNodeCode())
                 && (navigationContext.contains(element.getNodeCode())
-                || discardedEndpoints.contains(element.getNodeCode()) && element.getOrigin() == NodeOrigin.RELATION_EVIDENCE));
-        for (var element : elements) if (navigationContext.contains(element.getNodeCode())) {
+                || discardedEndpoints.contains(element.getNodeCode()) && element.getOrigin() == NodeOrigin.RELATION_EVIDENCE
+                || element.getOrigin() == NodeOrigin.DIRECT_SCORED && unsupportedDirect.contains(element.getNodeCode())));
+        for (var element : elements) if (navigationContext.contains(element.getNodeCode())
+                || element.getOrigin() == NodeOrigin.DIRECT_SCORED && unsupportedDirect.contains(element.getNodeCode())) {
             element.setAnchor(false);
             element.setSelectedForImpact(false);
         }
         var included = new HashSet<String>();
         elements.forEach(element -> included.add(element.getNodeCode()));
         // Typed score interpretation belongs to AnalysisResult, not to rendering.
-        var scores = result.getScores();
         var details = result.getScoreDetails();
-        var ranked = scores.entrySet().stream()
+        var ranked = result.getScores().entrySet().stream()
+                .filter(entry -> !unsupportedDirect.contains(entry.getKey()))
                 .filter(entry -> entry.getValue() != null && entry.getValue() > 0 && entry.getValue() <= 100)
                 .filter(entry -> details.get(entry.getKey()) != null
                         && details.get(entry.getKey()).effectiveRelevance() == entry.getValue())

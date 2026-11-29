@@ -6,6 +6,8 @@ import com.taxonomy.dto.RequirementAnchor;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.RequirementRelationshipView;
+import com.taxonomy.dto.RequirementNodeAssessment;
+import static com.taxonomy.dto.RequirementNodeAssessment.*;
 import com.taxonomy.dto.RelationOrigin;
 import com.taxonomy.dto.TaxonomyNodeDto;
 import org.junit.jupiter.api.Test;
@@ -156,6 +158,88 @@ class PartialArchitectureProjectionAnchorTest {
         assertThat(existing.getCatalogueTitles().de()).isEqualTo("Daten beschaffen");
         assertThat(view.getIncludedElements()).extracting(RequirementElementView::getTitle)
                 .containsExactlyInAnyOrder("Accounting", "My revised title");
+    }
+
+    @Test
+    void unresolvedRoleRemainsScoredAndBothOriginalQuestionsRemainAvailable() {
+        var code = "BR-1220";
+        var result = assessment(Map.of(code, 45d), List.of(node(code, "BR", "BR", 1, "Capability Sustainment Manager")));
+        var first = claim(EvidenceStatus.UNRESOLVED, Necessity.OPTIONAL, Scope.EXISTING_ENVIRONMENT, "", "Who decides?");
+        var second = claim(EvidenceStatus.UNRESOLVED, Necessity.OPTIONAL, Scope.EXISTING_ENVIRONMENT, "", "When is the decision shown?");
+        result.setNodeAssessments(Map.of(code, List.of(first, second)));
+
+        var direct = new RequirementElementView();
+        direct.setNodeCode(code);
+        direct.setOrigin(NodeOrigin.DIRECT_SCORED);
+        direct.setAnchor(true);
+        direct.setSelectedForImpact(true);
+        var view = new RequirementArchitectureView();
+        view.getIncludedElements().add(direct);
+        view.getAnchors().add(new RequirementAnchor(code, 45, "Previously selected by score"));
+
+        PartialArchitectureProjection.complete(result, view, 1);
+
+        assertThat(view.getIncludedElements()).isEmpty();
+        assertThat(view.getAnchors()).isEmpty();
+        assertThat(PartialArchitectureProjection.directArchitectureScores(result)).isEmpty();
+        assertThat(result.getScores()).containsEntry(code, 45d);
+        assertThat(result.getNodeAssessments().get(code)).extracting(RequirementNodeAssessment::question)
+                .containsExactly("Who decides?", "When is the decision shown?");
+    }
+
+    @Test
+    void optionsAndConflictsRemainInEvidenceAndNeverConsumeTheDirectAnchorBudget() {
+        var codes = List.of("BR-1", "BR-2", "BR-3", "BR-4", "BR-5", "BR-6", "BR-7");
+        var result = assessment(Map.of("BR-1", 99d, "BR-2", 98d, "BR-3", 97d, "BR-4", 96d,
+                "BR-5", 95d, "BR-6", 94d, "BR-7", 40d),
+                codes.stream().map(code -> node(code, "BR", "BR", 1, code)).toList());
+        var supported = claim(EvidenceStatus.SUPPORTED, Necessity.REQUIRED, Scope.DELIVERY, "", "");
+        var conflict = claim(EvidenceStatus.CONFLICT, Necessity.REQUIRED, Scope.DELIVERY, "", "");
+        result.setNodeAssessments(Map.of("BR-1", List.of(conflict),
+                "BR-2", List.of(claim(EvidenceStatus.SUPPORTED, Necessity.OPTIONAL, Scope.DELIVERY, "if selected", "")),
+                "BR-3", List.of(claim(EvidenceStatus.SUPPORTED, Necessity.ALTERNATIVE, Scope.DELIVERY, "if selected", "")),
+                "BR-4", List.of(claim(EvidenceStatus.OUT_OF_SCOPE, Necessity.REQUIRED, Scope.EXCLUDED, "", "")),
+                "BR-5", List.of(claim(EvidenceStatus.NOT_APPLICABLE, Necessity.CONTEXT, Scope.UNSPECIFIED, "", "")),
+                "BR-6", List.of(claim(EvidenceStatus.SUPPORTED, Necessity.REQUIRED, Scope.EXCLUDED, "", "")),
+                "BR-7", List.of(conflict, supported)));
+
+        var view = PartialArchitectureProjection.complete(result, null, 1);
+
+        assertThat(view.getAnchors()).extracting(RequirementAnchor::getNodeCode).containsExactly("BR-7");
+        assertThat(result.getNodeAssessments()).hasSize(7);
+        assertThat(result.getScores()).hasSize(7);
+        assertThat(view.getIncludedElements().getFirst().isSelectedForImpact()).isTrue();
+    }
+
+    @Test
+    void independentlyEvidencedSourceAndRelationRemainWithoutAScoreAnchor() {
+        var result = assessment(Map.of("IP-1018", 90d, "IP-1021", 60d), List.of(familyTree()));
+        var unresolved = claim(EvidenceStatus.UNRESOLVED, Necessity.OPTIONAL, Scope.EXISTING_ENVIRONMENT, "", "Who supplies it?");
+        result.setNodeAssessments(Map.of("IP-1018", List.of(unresolved), "IP-1021", List.of(unresolved)));
+        var view = new RequirementArchitectureView();
+        for (String code : List.of("IP-1018", "IP-1021")) {
+            var element = new RequirementElementView();
+            element.setNodeCode(code);
+            element.setOrigin(code.equals("IP-1018") ? NodeOrigin.REQUIREMENT_EVIDENCE : NodeOrigin.RELATION_EVIDENCE);
+            view.getIncludedElements().add(element);
+        }
+        var edge = new RequirementRelationshipView();
+        edge.setSourceCode("IP-1018");
+        edge.setTargetCode("IP-1021");
+        edge.setOrigin(RelationOrigin.LLM_SUPPORTED);
+        view.getIncludedRelationships().add(edge);
+
+        PartialArchitectureProjection.complete(result, view, 10);
+
+        assertThat(view.getIncludedElements()).hasSize(2);
+        assertThat(view.getIncludedRelationships()).containsExactly(edge);
+        assertThat(view.getAnchors()).isEmpty();
+    }
+
+    private static RequirementNodeAssessment claim(EvidenceStatus status, Necessity necessity, Scope scope,
+                                                    String condition, String question) {
+        return new RequirementNodeAssessment("Source passage", List.of(SubjectKind.ROLE), List.of(RequirementKind.FUNCTIONAL),
+                ContributionType.SUPPORTS, status, EvidenceBasis.EXPLICIT, necessity, scope, condition, "Rationale", question);
     }
 
     private static AnalysisResult assessment(Map<String, Double> scores, List<TaxonomyNodeDto> tree) {
