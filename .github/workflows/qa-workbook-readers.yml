@@ -1,0 +1,42 @@
+name: QA workbook reader
+on:
+  push:
+    branches: [qa/readers-excel-archi-20261129]
+    paths: [.github/workflows/qa-workbook-readers.yml, .github/workbook-reader-fixtures/**]
+permissions:
+  contents: read
+jobs:
+  calc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/workbook-reader-fixtures
+      - name: Install LibreOffice Calc and Poppler
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y libreoffice-calc poppler-utils fonts-liberation
+      - name: Open the three original downloads in Calc and render each sheet
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/{sheets,print}
+          soffice --version > evidence/reader.txt
+          sha256sum .github/workbook-reader-fixtures/*.xlsx > evidence/sha256.txt
+          p=$(mktemp -d)
+          soffice "-env:UserInstallation=file://$p" --headless --convert-to 'pdf:calc_pdf_Export:{"SinglePageSheets":{"type":"boolean","value":"true"}}' --outdir evidence/sheets .github/workbook-reader-fixtures/*.xlsx
+          soffice "-env:UserInstallation=file://$p" --headless --convert-to pdf --outdir evidence/print .github/workbook-reader-fixtures/*.xlsx
+          for name in de en before; do
+            pdfinfo "evidence/sheets/$name.pdf" > "evidence/sheets/$name-info.txt"
+            pdftotext -layout "evidence/sheets/$name.pdf" "evidence/sheets/$name.txt"
+            pdftoppm -png -r 125 "evidence/sheets/$name.pdf" "evidence/sheets/$name"
+            grep -F 'BP-1017' "evidence/sheets/$name.txt"
+          done
+          grep -F 'Arbeitsrevision' evidence/sheets/de.txt
+          grep -F 'Workspace revision' evidence/sheets/en.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: calc-original-excel-downloads
+          path: evidence
+          retention-days: 7
