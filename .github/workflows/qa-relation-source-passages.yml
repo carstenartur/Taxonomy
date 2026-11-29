@@ -1,0 +1,35 @@
+name: Verify two archived relation-source requests with native vLLM
+on:
+  push:
+    branches: ['qa/relation-source-passages-20261129']
+    paths: ['.github/relation-pair/run']
+permissions:
+  contents: read
+concurrency:
+  group: qa-two-archived-relation-sources-20261129
+  cancel-in-progress: false
+jobs:
+  pair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      QA_EVIDENCE: /tmp/relation-pair-evidence
+      QA_RUNTIME: /tmp/relation-pair-runtime
+      PYTHONUNBUFFERED: '1'
+      NO_PROXY: 127.0.0.1,localhost
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/relation-pair
+      - name: Start the pinned native CPU engine and check the model listing
+        run: bash .github/relation-pair/serve.sh
+      - name: Send each recorded payload once and preserve raw request and response
+        run: python3 .github/relation-pair/pair.py
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: original-relation-source-pair-native
+          path: /tmp/relation-pair-evidence
+          if-no-files-found: error
+          retention-days: 7
