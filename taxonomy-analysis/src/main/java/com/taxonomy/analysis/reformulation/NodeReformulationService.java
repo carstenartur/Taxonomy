@@ -12,7 +12,7 @@ import java.util.List;
 /** Uses the existing throttled, recording-aware, final-prompt-budgeted provider transport. */
 @Service
 public class NodeReformulationService {
-    private static final int RECONCILE_REPAIR_MESSAGE_LIMIT = 256;
+    private static final int REPAIR_MESSAGE_LIMIT = 256;
     private final LlmGatewayRegistry registry;
     private final LlmProviderConfig config;
     private final ReformulationPromptBuilder prompts;
@@ -41,7 +41,7 @@ public class NodeReformulationService {
             throw new IllegalStateException("PROVIDER_NOT_CONFIGURED: Generative provider required");
         var gateway = registry.getGatewayById(provider);
         java.util.function.Predicate<NodeSynthesisInput> fits = candidate -> {
-            try { gateway.validatePromptBudget(prompts.build(candidate, null)); return true; }
+            try { gateway.validatePromptBudget(nodeBudget(candidate)); return true; }
             catch (PromptBudgetExceededException tooLarge) { return false; }
         };
         if (fits.test(input)) return single(input);
@@ -55,12 +55,31 @@ public class NodeReformulationService {
         var summary = steps.execute("NODE_AGGREGATE", aggregate, NodeSynthesisResult.class, () -> single(aggregate));
         return grouping.combine(input, results, summary);
     }
+    private boolean structured(ReformulationBaseline baseline) {
+        var provider = config.getActiveProviderId();
+        return ReformulationCompletion.enabled(baseline) && (LlmProvider.OPENAI.id().equals(provider)
+                || LlmProvider.CUSTOM_OPENAI.id().equals(provider) && config.isCustomLlmStructuredOutputEnabled());
+    }
+    private String nodeBudget(NodeSynthesisInput input) {
+        if (!structured(input.baseline())) return prompts.build(input, null);
+        String prompt = prompts.build(input, "\u0000".repeat(REPAIR_MESSAGE_LIMIT));
+        return ReformulationCompletion.node(input, config.getMaxOutputTokens(config.getActiveProviderId()))
+                .budgetText(ReformulationCompletion.NODE_INSTRUCTION + prompt);
+    }
     private NodeSynthesisResult single(NodeSynthesisInput input) {
-        return call(errors->prompts.build(input,errors),raw->parser.parse(raw,input));
+        if (!structured(input.baseline()))
+            return call(errors -> prompts.build(input, errors), raw -> parser.parse(raw, input), null);
+        var options = ReformulationCompletion.node(input, config.getMaxOutputTokens(config.getActiveProviderId()));
+        return call(errors -> ReformulationCompletion.NODE_INSTRUCTION + prompts.build(input, errors),
+                raw -> parser.parseStructured(raw, input), options);
+    }
+    private LlmCompletionOptions reconcileOptions(ReconciliationInput input) {
+        return structured(input.baseline())
+                ? ReformulationCompletion.reconcile(input, config.getMaxOutputTokens(config.getActiveProviderId())) : null;
     }
     public ReconciliationResult reconcile(ReconciliationInput input) {
         var builder=new ReconcilePromptBuilder(json);var responses=new ReconcileResponseParser(json);
-        return call(errors->builder.build(input,errors),raw->responses.parse(raw,input));
+        return call(errors->builder.build(input,errors),raw->responses.parse(raw,input),reconcileOptions(input));
     }
     List<ReconciliationResult> reconcileBounded(ReconciliationInput input, ReformulationStepExecutor steps) {
         var builder = new ReconcilePromptBuilder(json);
@@ -68,10 +87,12 @@ public class NodeReformulationService {
         var gateway = registry.getGatewayById(config.getActiveProviderId());
         // A control character requires six JSON bytes. Reserve enough for the longest
         // permitted repair message, as well as its label, before admitting every view.
-        String repairReserve = "\u0000".repeat(RECONCILE_REPAIR_MESSAGE_LIMIT);
+        String repairReserve = "\u0000".repeat(REPAIR_MESSAGE_LIMIT);
         var plan = new BoundedReconciliation(json).plan(input, view -> {
             try {
-                gateway.validatePromptBudget(builder.build(view, repairReserve));
+                String prompt = builder.build(view, repairReserve);
+                var options = reconcileOptions(view.input());
+                gateway.validatePromptBudget(options == null ? prompt : options.budgetText(prompt));
                 return true;
             } catch (PromptBudgetExceededException tooLarge) {
                 return false;
@@ -80,16 +101,17 @@ public class NodeReformulationService {
         var reviews = new ArrayList<ReconciliationResult>();
         for (var view : plan.views()) {
             reviews.add(steps.execute("RECONCILE", view, ReconciliationResult.class, () ->
-                    call(errors -> builder.build(view, boundedRepairMessage(errors)), raw -> responses.parse(raw, view.input()))));
+                    call(errors -> builder.build(view, errors), raw -> responses.parse(raw, view.input()), reconcileOptions(view.input()))));
         }
         reviews.add(new ReconciliationResult(List.of(), java.util.Map.of(), List.of(plan.coverageFinding())));
         return List.copyOf(reviews);
     }
     private static String boundedRepairMessage(String error) {
-        return error == null || error.length() <= RECONCILE_REPAIR_MESSAGE_LIMIT ? error
+        return error == null || error.length() <= REPAIR_MESSAGE_LIMIT ? error
                 : "The previous response did not conform to the schema. Check all fields, references and evidence spans.";
     }
-    private <T> T call(java.util.function.Function<String,String> prompt,java.util.function.Function<String,T> response) {
+    private <T> T call(java.util.function.Function<String,String> prompt,java.util.function.Function<String,T> response,
+                       LlmCompletionOptions options) {
         if(TransactionSynchronizationManager.isActualTransactionActive()) throw new IllegalStateException("LLM_CALL_INSIDE_TRANSACTION");
         var provider=config.getActiveProviderId();String key=config.getApiKey(provider);
         if(provider.equals(LlmProvider.LOCAL_ONNX.id()) || !config.isProviderConfigured(provider) || config.isMockMode())
@@ -97,7 +119,10 @@ public class NodeReformulationService {
         var gateway=registry.getGatewayById(provider);String errors=null;
         for(int attempt=0;attempt<2;attempt++) {
             String raw;
-            try {raw=gateway.sendHttpRequest(prompt.apply(errors),key);}
+            try {
+                String request = prompt.apply(boundedRepairMessage(errors));
+                raw = options == null ? gateway.sendHttpRequest(request, key) : gateway.sendHttpRequest(request, key, options);
+            }
             catch(PromptBudgetExceededException tooLarge) {throw new IllegalStateException("INPUT_TOO_LARGE_FOR_PROVIDER",tooLarge);}
             if(raw==null) throw new IllegalStateException("PROVIDER_TRANSPORT_FAILED");
             try {

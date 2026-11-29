@@ -32,6 +32,7 @@ public class ReformulationPromptBuilder {
                 "reformulationPrompt", Objects.requireNonNullElseGet(templates.get(INTERACTIVE_PROMPT_VERSION),
                         ReformulationPromptBuilder::interactiveTemplate),
                 "reformulationPromptVersion", INTERACTIVE_PROMPT_VERSION,
+                "reformulationCompletionVersion", ReformulationCompletion.VERSION,
                 "reformulationSchemaVersion", INTERACTIVE_SCHEMA_VERSION,
                 "reconcilePrompt", Objects.requireNonNullElseGet(templates.get(ReconcilePromptBuilder.TEMPLATE_CODE),
                         ReconcilePromptBuilder::template),
