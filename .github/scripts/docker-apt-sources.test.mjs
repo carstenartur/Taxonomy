@@ -9,8 +9,9 @@ import {fileURLToPath} from 'node:url';
 const script = fileURLToPath(new URL('../../deploy/container/apt/ubuntu-archive.sh', import.meta.url));
 const primary = 'https://archive.ubuntu.com/ubuntu/';
 const secondary = 'https://mirrors.kernel.org/ubuntu/';
+const azure = 'https://azure.archive.ubuntu.com/ubuntu/';
 
-async function select(t, outcomes) {
+async function select(t, outcomes, candidates = [primary, secondary]) {
   const dir = await mkdtemp(path.join(tmpdir(), 'docker-ubuntu-archive-'));
   t.after(() => rm(dir, {recursive:true,force:true}));
   const bin = path.join(dir, 'bin');
@@ -49,8 +50,8 @@ esac
 `, {mode:0o755});
   const probeLog = path.join(dir, 'probes');
   await writeFile(probeLog, '');
-  const result = spawnSync('bash', ['-c','source "$1"; shopt -s nullglob; select_ubuntu_archive "$2" noble /test/ubuntu-keyring.gpg "$3" "$4"',
-    'test',script,dir,primary,secondary], {encoding:'utf8', timeout:10_000, env:{...process.env,PATH:bin+':'+process.env.PATH,
+  const result = spawnSync('bash', ['-c','source "$1"; shopt -s nullglob; select_ubuntu_archive "$2" noble /test/ubuntu-keyring.gpg "${@:3}"',
+    'test',script,dir,...candidates], {encoding:'utf8', timeout:10_000, env:{...process.env,PATH:bin+':'+process.env.PATH,
       PROBE_OUTCOMES:outcomes.join(' '),PROBE_LOG:probeLog}});
   assert.ifError(result.error);
   const records = (await readFile(probeLog,'utf8')).split('\n').filter(Boolean).map(record => record.split('\t'));
@@ -68,6 +69,10 @@ test('Docker uses a verified Canonical suite without retrying an unavailable sec
 test('Docker falls back once when Canonical cannot serve the signed suite', async t => {
   const result = await select(t, ['unavailable', 'verified']);
   assert.deepEqual(result, {code:0,selected:secondary,probes:[primary,secondary],retryNotices:0});
+});
+test('Docker accepts the Azure origin when both preceding archive servers are unreachable', async t => {
+  const result = await select(t, ['unavailable', 'unavailable', 'verified'], [primary, secondary, azure]);
+  assert.deepEqual(result, {code:0,selected:azure,probes:[primary,secondary,azure],retryNotices:0});
 });
 test('Docker recovers when Canonical serves a verified release in the second round', async t => {
   const result = await select(t, ['unavailable', 'unavailable', 'verified']);
@@ -115,7 +120,7 @@ test('Docker chooses a signed origin for every active suite in legacy and deb822
 select_ubuntu_archive() {
   echo "$2" >> "$PROBE_LOG"
   [[ "$2" != "$UNAVAILABLE" ]] || return 1
-  case "$2" in *-updates) printf %s "$5" ;; *) printf %s "$4" ;; esac
+  case "$2" in jammy-updates) printf %s "$6" ;; *-updates) printf %s "$5" ;; *) printf %s "$4" ;; esac
 }
 configure_ubuntu_archives "$2" /key "$3"`,'test',script,dir,secondary],
     {encoding:'utf8',env:{...process.env,PROBE_LOG:probes,UNAVAILABLE:unavailable}});
@@ -130,7 +135,7 @@ configure_ubuntu_archives "$2" /key "$3"`,'test',script,dir,secondary],
   const securityList = path.join(dir,'security.mirrors');
   assert.deepEqual((await readFile(archiveList,'utf8')).trim().split('\n').sort(),
     [primary+'\tsuite:noble', primary+'\tsuite:noble-backports',
-      secondary+'\tsuite:jammy-updates', secondary+'\tsuite:noble-updates'].sort());
+      azure+'\tsuite:jammy-updates', secondary+'\tsuite:noble-updates'].sort());
   assert.equal(await readFile(securityList,'utf8'), 'https://security.ubuntu.com/ubuntu/\tsuite:noble-security\n');
   assert.equal(await readFile(legacyPath,'utf8'),legacy.replace('http://archive.ubuntu.com/ubuntu/', 'mirror+file:'+archiveList)+ports);
   assert.equal(await readFile(deb822Path,'utf8'),
