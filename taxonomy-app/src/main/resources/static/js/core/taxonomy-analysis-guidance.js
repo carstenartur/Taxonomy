@@ -73,7 +73,9 @@
         var next = c.startPlan;
         var changedPlan = next && ['EXTEND','RELATIONS','CONFLICT','REVIEW','UNBOUND'].includes(next.kind)
             || next?.kind === 'NEW' && S.lastAnalyzedText != null && !c.stale;
-        var guidance = t(key);
+        var report = el('relationSearchReportPanel');
+        var opensReport = !c.recovery && report && !report.hidden;
+        var guidance = t(key === 'unfinished' && opensReport ? 'report' : key);
         if (!c.running && !c.unpersisted && !c.stale && c.ready && c.text.trim()) {
             if (S.lastAnalysisStatus || c.partial) guidance += ' ' + retainedArchitecture();
             if (changedPlan && next.message) guidance += ' ' + next.message;
@@ -95,7 +97,7 @@
         }
         el('analysisClarifyAction').hidden = !c.partial || c.running || c.stale;
         el('analysisClarifyAction').disabled = busy || !c.ready;
-        setText(el('analysisClarifyAction'), t(key === 'partial' ? 'clarify' : 'status'));
+        setText(el('analysisClarifyAction'), t(opensReport ? 'openReport' : key === 'partial' ? 'clarify' : 'status'));
         el('analysisReanalyzeAction').hidden = (!c.stale && !changedPlan) || c.running;
         el('analysisReanalyzeAction').disabled = busy || !c.ready || !c.text.trim();
         setText(el('analysisReanalyzeAction'), t(next && ['EXTEND','RELATIONS'].includes(next.kind) ? 'extend'
@@ -146,9 +148,11 @@
     el('analysisClarifyAction').addEventListener('click', function () {
         var c = condition(); if (busy || !c.ready || c.running || c.stale) return;
         if (c.recovery) { window.TaxonomyAnalysisRecovery.open(); return; }
-        setText(el('analysisNextStepText'), t(outcome(c)) + ' ' + retainedArchitecture());
         var report = el('relationSearchReportPanel');
         var target = report && !report.hidden ? report : el('statusArea');
+        var key = outcome(c);
+        var guidance = t(key === 'unfinished' && target && target === report ? 'report' : key);
+        setText(el('analysisNextStepText'), guidance + ' ' + retainedArchitecture());
         target?.scrollIntoView({block: 'nearest'});
         if (target) { target.tabIndex = -1; target.focus({preventScroll: true}); }
     });

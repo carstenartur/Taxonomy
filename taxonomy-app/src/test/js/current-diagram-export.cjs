@@ -422,7 +422,8 @@ for (const openSource of ['view', 'state']) {
 test('main SVG export posts the frozen architecture model instead of serializing the live viewport',async()=>{
     const f=fixture();const work=f.api.exportSvg();await Promise.resolve();
     assert.equal(f.requests[0].url,'/api/diagram/current/svg');
-    assert.deepEqual(JSON.parse(f.requests[0].options.body),f.state.currentArchView);
+    assert.deepEqual(JSON.parse(f.requests[0].options.body),{...f.state.currentArchView,originalRequirementText:'original'});
+    assert.equal(f.state.currentArchView.originalRequirementText,undefined);
     f.resolve({ok:true,redirected:false,headers:{get:()=> 'image/svg+xml'},
         text:async()=>'<svg xmlns="http://www.w3.org/2000/svg"><text>A</text></svg>'});
     assert.equal(await work,true);
