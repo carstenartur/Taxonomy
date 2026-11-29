@@ -7,6 +7,8 @@ import java.util.regex.Pattern;
 /** Display translations for recognized generated diagnostics, never for original reasons or quotes. */
 public final class GeneratedDiagnosticText {
     private static final Map<String, String> EXACT = Map.ofEntries(
+            Map.entry("Copilot reports were skipped because the analysis scope excludes taxonomy or relation work.",
+                    "Der gewählte Analyseumfang umfasst nicht die gesamte Taxonomie- und Beziehungsprüfung. Deshalb wurden keine Copilot-Berichte erstellt."),
             Map.entry("Copilot reports were skipped because the retained analysis is partial or unavailable.",
                     "Die gespeicherte Analyse war unvollständig oder nicht verfügbar. Deshalb wurden keine Copilot-Berichte erstellt."),
             Map.entry("Requirement-scoped relation proposals; not accepted into the active architecture. Confidence has not been calibrated.",

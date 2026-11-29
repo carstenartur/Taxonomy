@@ -72,9 +72,10 @@ public final class ArchitectureReportDocxRenderer {
             w.heading(labels.architectureTitle(), 0, null);
             w.heading(labels.requirement(), 1, null);
             w.requirementParagraphs(report.getBusinessText());
+            boolean skipped = ArchitectureReportTextRenderer.copilotSkipped(report);
             if (report.getCopilot() != null) {
                 w.paragraph("Copilot: " + labels.retainedCopilotStatus(report.getCopilot().state()));
-                report.getCopilot().notes().forEach(w::paragraph);
+                ArchitectureReportTextRenderer.copilotNotes(report, labels).forEach(w::paragraph);
             } else if (Boolean.TRUE.equals(retainedAnalysis)) {
                 w.paragraph(labels.retainedReportNotice());
             } else if (Boolean.FALSE.equals(retainedAnalysis)) {
@@ -94,15 +95,13 @@ public final class ArchitectureReportDocxRenderer {
                     w.columnWidths(anchors, 20, 17, 63);
                 }
             }
-            w.heading(labels.score(), 1, null);
-            w.table(
-                    List.of(labels.node(), labels.score()),
-                    report.getScores() == null
-                            ? List.of()
-                            : report.getScores().entrySet().stream()
-                                    .sorted(Map.Entry.comparingByKey())
-                                    .map(e -> List.of(e.getKey(), e.getValue() == null ? labels.notEvaluated() : e.getValue() + "%"))
-                                    .toList());
+            if (report.getScores() != null && !report.getScores().isEmpty()) {
+                w.heading(labels.score(), 1, null);
+                w.table(List.of(labels.node(), labels.score()), report.getScores().entrySet().stream()
+                        .sorted(Map.Entry.comparingByKey())
+                        .map(e -> List.of(e.getKey(), e.getValue() == null ? labels.notEvaluated() : e.getValue() + "%"))
+                        .toList());
+            }
             if (view != null
                     && view.getIncludedElements() != null
                     && !view.getIncludedElements().isEmpty()) {
@@ -163,7 +162,7 @@ public final class ArchitectureReportDocxRenderer {
                                 .toList());
             }
             var gaps = report.getGapAnalysis();
-            if (gaps != null) {
+            if (!skipped && gaps != null) {
                 w.heading(labels.gaps(), 1, null);
                 w.paragraph(labels.totalGaps() + ": " + gaps.getTotalGaps());
                 w.paragraph("Profile: " + gaps.getProfileId() + " @ " + gaps.getProfileVersion());
@@ -177,7 +176,7 @@ public final class ArchitectureReportDocxRenderer {
                 gaps.getNotes().forEach(w::paragraph);
             }
             var patterns = report.getPatternDetection();
-            if (patterns != null) {
+            if (!skipped && patterns != null) {
                 w.heading(labels.detectedPatterns(), 1, null);
                 patterns.getNotes().forEach(w::paragraph);
                 w.paragraph(labels.patternCoverage() + ": " + (patterns.getPatternCoverage() == null ? labels.notAssessed() : String.format(Locale.ROOT, "%.1f%%",
@@ -207,7 +206,7 @@ public final class ArchitectureReportDocxRenderer {
                 }
             }
             var recommendation = report.getRecommendation();
-            if (recommendation != null) {
+            if (!skipped && recommendation != null) {
                 w.heading(labels.recommendation(), 1, null);
                 recommendation.getReasoning().forEach(w::paragraph);
                 w.paragraph(labels.meanRelevance() + ": " + (recommendation.getMeanRelevance() == null ? labels.unknown() : String.format(Locale.ROOT, "%.1f%%", recommendation.getMeanRelevance())));
