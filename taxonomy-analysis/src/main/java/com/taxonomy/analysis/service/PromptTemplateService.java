@@ -34,7 +34,7 @@ public class PromptTemplateService {
 
     public static final String NODE_ASSESSMENT_POLICY = "requirement-node-assessment-v3";
     public static final String FUNCTIONAL_SCOPE_POLICY = "functional-necessity-v2";
-    public static final String ROOT_RELEVANCE_POLICY = "root-relevance-v3";
+    public static final String ROOT_RELEVANCE_POLICY = "root-relevance-v4";
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{[A-Z_]+\\}\\}");
 
@@ -200,6 +200,7 @@ public class PromptTemplateService {
         var templates = new TreeMap<>(effectiveTemplates());
         INDEPENDENT_CODES.forEach(templates::remove);
         templates.put(NODE_ASSESSMENT_POLICY, nodeAssessmentContract());
+        templates.put(ROOT_RELEVANCE_POLICY, rootRelevanceContract());
         if (includeRelationOverrides) {
             templates.put("relation-prompt-policy", RelationSearchProtocol.promptPolicyFingerprint());
         }
@@ -259,6 +260,9 @@ public class PromptTemplateService {
                 + "Do not reject a needed dependency merely because the requirement does not ask to implement that dependency again. "
                 + "RELEVANT requires a supported functional contribution, with a finite score greater than 0 and at most 100. "
                 + "IRRELEVANT requires an evidenced mismatch or exclusion, with score 0. "
+                + "Before excluding this domain, check every material clause, including assigned responsibility for decisions, "
+                + "operation or publication. Receiving an output alone does not assign a duty. Do not invent roles or relationships. "
+                + "Explain a zero against both the requested functions and any stated division of responsibility. "
                 + "If missing facts or unresolved implementation alternatives prevent that decision, use UNRESOLVED with score null and one concrete clarification question. "
                 + "Not unconditionally necessary does not mean irrelevant. Do not turn missing detail into a zero, an invented positive score or a confidence percentage. "
                 + "A supported broad contribution may be relevant while its particular technology remains unspecified; do not invent that technology. "
