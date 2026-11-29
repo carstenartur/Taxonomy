@@ -18,11 +18,14 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Stream;
+import java.util.regex.Pattern;
 
 import static com.taxonomy.mail.MailAnalysisCommand.Format;
 import static com.taxonomy.mail.MailAnalysisCommand.Mode;
@@ -37,6 +40,9 @@ public class MailAnalysisCommandClassifier {
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
     private static final Set<String> FIELDS = Set.of("mode", "taxonomyCodes", "exports");
     private static final String UNSUPPORTED = "UNSUPPORTED";
+    private static final Pattern EXPLICIT_ARCHITECTURE = Pattern.compile(
+            "(?iu)^(?:Gesamtarchitektur|Architektur|(?:overall |full )?architecture)\\s+(?:als|as|in)\\s+(.+)$");
+    private static final Pattern FORMAT_SEPARATOR = Pattern.compile("(?iu)\\s*(?:,\\s*(?:(?:und|and)\\s+)?|\\bund\\b|\\band\\b|&)\\s*");
     private static final int MAX_SUBJECT_LENGTH = 500;
     private static final int MAX_RESPONSE_LENGTH = 8_192;
     private final LlmService llm;
@@ -59,11 +65,37 @@ public class MailAnalysisCommandClassifier {
                 .filter(name -> name != null && !name.isBlank()).distinct().toList()));
         if (roots.isEmpty()) throw new IllegalStateException("No taxonomy is available for email analysis.");
         var formats = renderers.available();
+        // A literal list is already a user decision. Free-form requests use the configured classifier.
+        var explicit = explicitArchitecture(subject, formats);
+        if (explicit != null) return explicit;
         var response = llm.callLlmRaw(prompt(subject, roots, formats), options(roots.keySet(), formats));
         if (response == null || response.isBlank()) {
             throw new IllegalStateException("The configured AI provider could not classify the email subject.");
         }
         return parse(response, roots.keySet(), formats);
+    }
+
+    private static MailAnalysisCommand explicitArchitecture(String subject, AvailableFormats available) {
+        var match = EXPLICIT_ARCHITECTURE.matcher(subject.strip());
+        if (!match.matches()) return null;
+        var requested = new LinkedHashSet<Format>();
+        for (String token : FORMAT_SEPARATOR.split(match.group(1), -1)) {
+            String formatName = switch (token.strip().toUpperCase(Locale.ROOT)) {
+                case "WORD" -> "DOCX";
+                case "VSDX" -> "VISIO";
+                case "MD" -> "MARKDOWN";
+                default -> token.strip().toUpperCase(Locale.ROOT);
+            };
+            Format format;
+            try {
+                format = Format.valueOf(formatName);
+            } catch (IllegalArgumentException freeFormText) {
+                return null;
+            }
+            requested.add(format);
+        }
+        if (!available.architecture().containsAll(requested)) throw invalid();
+        return new MailAnalysisCommand(Mode.ARCHITECTURE, List.of(), List.copyOf(requested));
     }
 
     private String prompt(String subject, Map<String, List<String>> roots, AvailableFormats formats) {
