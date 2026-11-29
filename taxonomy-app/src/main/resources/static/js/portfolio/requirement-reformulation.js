@@ -7,7 +7,7 @@
     const api = window.TaxonomyPortfolioApi, project = Number(route[1]), requirement = Number(route[2]);
     const lang = (new URLSearchParams(location.search).get('lang') || document.documentElement.lang || 'en').startsWith('de') ? 'de' : 'en';
     const words = {
-        de: {usage:'Erfasste Anfrageversuche', usageUnrecorded:'Für diesen Lauf wurde noch keine Verbrauchserfassung gestartet.',
+        de: {showStatement:'Aussage anzeigen', modelValueReview:'Diese Angabe im Modellvorschlag mit dem Original oder einer bestätigten Antwort abgleichen', usage:'Erfasste Anfrageversuche', usageUnrecorded:'Für diesen Lauf wurde noch keine Verbrauchserfassung gestartet.',
             httpAttempts:'Vorgemerkte HTTP-Versuche', replays:'Wiedergaben ohne HTTP', pendingAttempts:'Versuche ohne gespeicherten Ausgang', retries:'Transportwiederholungen', httpErrors:'HTTP-Fehlerantworten', transportErrors:'Transportfehler', invalidUsage:'Ungültige Verbrauchsangaben',
             inputTokens:'Gemeldete Eingabetokens', outputTokens:'Gemeldete Ausgabetokens', totalTokens:'Gemeldete Gesamttokens', cachedInputTokens:'Gemeldete Cache-Tokens', reasoningTokens:'Gemeldete Reasoning-Tokens',
             unknownUsage:'ohne Angabe', reports:'Meldungen', usageLate:'Die Erfassung begann erst bei einer Wiederaufnahme. Frühere Anfragen sind nicht enthalten.',usageWarning:'Beginn ist kein Beleg für Empfang oder Abrechnung. Offene Ausgänge können noch laufend oder durch Absturz oder Speicherfehler ungeklärt sein. Fehlende Tokenangaben sind nicht null Verbrauch; es werden keine Kosten errechnet.',
@@ -37,7 +37,7 @@
             COMPLETED:'Abgeschlossen', NOT_STARTED:'Noch nicht gestartet',
             MODEL_ADDITION:'Modellergänzung', ORIGINAL:'Original', ADOPTED_SOURCE:'Übernommener Quelltext', CATALOGUE_INSPIRATION:'Kataloganregung', ARCHITECTURE_HYPOTHESIS:'Architekturhypothese', HUMAN_DECISION:'Menschliche Entscheidung',
             changeDecision:'Abweichende menschliche Entscheidung erfassen', applicable:'Bedingte Folgefrage', unavailable:'Erst bei passender Antwort auf die vorausgesetzte Frage beantworten.'},
-        en: {usage:'Recorded request attempts', usageUnrecorded:'Usage recording has not been started for this run.',
+        en: {showStatement:'Show statement', modelValueReview:'Check this value in the model suggestion against the original or a confirmed answer', usage:'Recorded request attempts', usageUnrecorded:'Usage recording has not been started for this run.',
             httpAttempts:'Admitted HTTP attempts', replays:'Replays without HTTP', pendingAttempts:'Attempts without a recorded outcome', retries:'Transport retries', httpErrors:'HTTP error responses', transportErrors:'Transport errors', invalidUsage:'Invalid usage metadata',
             inputTokens:'Reported input tokens', outputTokens:'Reported output tokens', totalTokens:'Reported total tokens', cachedInputTokens:'Reported cached tokens', reasoningTokens:'Reported reasoning tokens',
             unknownUsage:'unreported', reports:'reports', usageLate:'Recording started on a later execution attempt. Earlier requests are not included.',usageWarning:'Admission is not proof of receipt or billing. Pending outcomes may be in flight or unresolved after a crash or recording error. Missing token counts do not mean zero usage; no monetary cost is inferred.',
@@ -215,6 +215,21 @@
         const proposal=el('section',undefined,'reformulation-panel');proposal.dataset.panel='proposal';proposal.append(el('h3',t('proposal'),'h5'));
         const editor=el('textarea',undefined,'form-control');editor.dataset.reformulationEditor='';editor.setAttribute('aria-label',t('proposal'));editor.value=revision.text;
         proposal.append(editor,el('p',t('review'),'small text-body-secondary mt-2'));
+        const valueFindings=revision.validation.findings.filter(f=>f.code==='MODEL_VALUE_REVIEW');
+        const showValue=f=>el('p',t('modelValueReview')+' · '+f.message,'alert alert-warning py-2');
+        for(const finding of valueFindings){
+            const warning=showValue(finding);
+            for(const id of finding.statementIds){
+                const link=el('a',t('showStatement'),'ms-2');
+                link.href='#'+encodeURIComponent('statement-'+id);
+                link.addEventListener('click',()=>{
+                    const item=document.getElementById('statement-'+id);
+                    if(item){item.closest('details').open=true;item.focus();}
+                });
+                warning.append(link);
+            }
+            proposal.append(warning);
+        }
         const reason=el('input',undefined,'form-control');reason.dataset.rationale='';reason.value=t('defaultRationale');proposal.append(field(t('rationale'),reason));
         trackDraft('proposal', [editor,reason], () => ({text:editor.value,rationale:reason.value}),
             draft => {editor.value=draft.text;reason.value=draft.rationale;});
@@ -265,6 +280,7 @@
         const statements=el('details');statements.append(el('summary',t('additions')));revision.statements.forEach(s=>{
             const item=el('div',undefined,'border rounded p-3 my-2');item.id='statement-'+s.id;item.tabIndex=-1;
             item.append(el('strong',t(s.provenance)+(s.editingOrigin==='HUMAN'?' · '+t('HUMAN_DECISION'):'')),pre(s.wording));
+            valueFindings.filter(f=>f.statementIds.includes(s.id)).forEach(f=>item.append(showValue(f)));
             if(s.reviewState==='REJECTED')item.append(el('p',t('rejected'),'text-danger'));
             s.architectureLinks.forEach(id=>item.append(architectureLink(id)));
             s.questionDependencies.forEach(id=>{const a=el('a',t('questions')+' '+id,'me-2');a.href='#question-'+id;a.addEventListener('click',()=>changeView('questions',false));item.append(a);});

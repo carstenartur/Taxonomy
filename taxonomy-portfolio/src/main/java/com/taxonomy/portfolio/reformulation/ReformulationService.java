@@ -283,9 +283,14 @@ public class ReformulationService {
         if(previous.number()!=old.sourceRevision() || human) {
             entity.setPayload(json.write(state(old,"PARTIAL",human?"MANUAL_DRAFT_PROTECTED":"PROPOSAL_REVISION_CHANGED",null,document)));return;
         }
-        if(!hasClosedReferences(document,previous,json.read(proposal.getBaselinePayload(),ReformulationBaseline.class))) {
+        var baseline=json.read(proposal.getBaselinePayload(),ReformulationBaseline.class);
+        if(!hasClosedReferences(document,previous,baseline)) {
             entity.setPayload(json.write(state(old,"PARTIAL","INVALID_REFERENCE_CLOSURE",null,document)));return;
         }
+        var validation=ModelValueReview.update(document.validation(),baseline.originalText(),document.text(),
+                document.statements(),document.questions(),previous.answers());
+        document=new ReformulationDocument(document.text(),document.sections(),document.statements(),document.questions(),
+                validation,document.nodeResults(),document.reconciliation());
         proposal.advanceRevision();
         var revision=new Revision(proposal.getCurrentRevision(),previous.number(),document.text(),document.sections(),document.statements(),
                 document.questions(),previous.answers(),document.validation(),old.actor(),Instant.now(),"Generated requirement offer; not adopted or approved",ReformulationImpact.empty(),previous.variantOrigin());
@@ -389,8 +394,15 @@ public class ReformulationService {
         return proposal;
     }
     private Revision readRevision(ReformulationProposal proposal,long number) {
-        return json.read(revisions.findByProposalIdAndNumberAndScopeKey(proposal.getId(),number,proposal.getScopeKey())
+        var revision=json.read(revisions.findByProposalIdAndNumberAndScopeKey(proposal.getId(),number,proposal.getScopeKey())
                 .orElseThrow(()->PortfolioException.notFound("Proposal revision not found")).getPayload(),Revision.class);
+        var baseline=json.read(proposal.getBaselinePayload(),ReformulationBaseline.class);
+        var validation=ModelValueReview.update(revision.validation(),baseline.originalText(),revision.text(),
+                revision.statements(),revision.questions(),revision.answers());
+        if (validation.equals(revision.validation())) return revision;
+        return new Revision(revision.number(),revision.predecessor(),revision.text(),revision.sections(),revision.statements(),
+                revision.questions(),revision.answers(),validation,revision.actor(),revision.createdAt(),revision.rationale(),
+                revision.impact(),revision.variantOrigin());
     }
     private Proposal view(ReformulationProposal proposal) {
         return new Proposal(proposal.getId(),json.read(proposal.getBaselinePayload(),ReformulationBaseline.class),proposal.getCreatedBy(),proposal.getCreatedAt(),"SAVED",readRevision(proposal,proposal.getCurrentRevision()));
