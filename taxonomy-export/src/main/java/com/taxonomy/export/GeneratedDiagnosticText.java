@@ -7,6 +7,8 @@ import java.util.regex.Pattern;
 /** Display translations for recognized generated diagnostics, never for original reasons or quotes. */
 public final class GeneratedDiagnosticText {
     private static final Map<String, String> EXACT = Map.ofEntries(
+            Map.entry("Copilot reports were skipped because the retained analysis is partial or unavailable.",
+                    "Die gespeicherte Analyse war unvollständig oder nicht verfügbar. Deshalb wurden keine Copilot-Berichte erstellt."),
             Map.entry("Requirement-scoped relation proposals; not accepted into the active architecture. Confidence has not been calibrated.",
                     "Beziehungsvorschläge zur Anforderung wurden noch nicht in die aktive Architektur übernommen. Die Konfidenz wurde nicht kalibriert."),
             Map.entry("No verified required relationships available; no score-product or catalogue-seed fallback was used.",
@@ -46,6 +48,8 @@ public final class GeneratedDiagnosticText {
 
     private static Map<Pattern, String> formats() {
         var result = new LinkedHashMap<Pattern, String>();
+        result.put(Pattern.compile("Incomplete analysis for ([A-Za-z0-9_-]+): Failed to parse LLM response: Requirement quote must occur verbatim in the original analysed text"),
+                "Unvollständige Analyse für $1: Das vom Modell angegebene Zitat wurde im Anforderungstext nicht wörtlich gefunden.");
         result.put(Pattern.compile("RELATION_SEARCH_PARTIAL: (\\d+)/(\\d+) evaluation attempts; (\\d+) unfinished search batches\\. (\\d+) unassessed sources; (\\d+) pending and (\\d+) unresolved source/target searches\\.(.*)", Pattern.DOTALL),
                 "RELATION_SEARCH_PARTIAL: $1/$2 Bewertungsversuche; $3 nicht abgeschlossene Suchpakete. $4 unbewertete Quellen; $5 ausstehende und $6 ungeklärte Suchen nach Quell-/Zielpaaren.$7");
         result.put(Pattern.compile("RELATION_SEARCH_PARTIAL: (\\d+)/(\\d+) evaluation attempts; (\\d+) unfinished search batches\\.(.*)", Pattern.DOTALL),

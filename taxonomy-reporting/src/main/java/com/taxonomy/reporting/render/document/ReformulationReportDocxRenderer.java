@@ -47,7 +47,7 @@ public final class ReformulationReportDocxRenderer implements ReformulationDocxP
             w.sourceParagraphs(report.originalText());
             w.heading(t(de, "Vollständiger Vorschlagstext", "Complete proposed text"), 2, null);
             w.sourceParagraphs(report.reviewedText());
-            report.metadata().forEach((key, value) -> w.paragraph(label(de, key) + ": " + value));
+            report.metadata().forEach((key, value) -> w.paragraph(ReformulationReportLabels.metadata(de, key) + ": " + value));
             w.heading(t(de, "Fragen und Antworten", "Questions and answers"), 1, "rf_questions");
             if (report.questions().isEmpty()) w.paragraph(t(de, "Keine Fragen gespeichert; dies bedeutet keine Freigabe.",
                     "No questions recorded; this does not imply approval."));
@@ -98,7 +98,8 @@ public final class ReformulationReportDocxRenderer implements ReformulationDocxP
                     sourceSpans(w, resolution.sourceSpans(), de);
                 });
             }
-            w.heading(t(de, "Gespeicherte Antworten und Verlauf", "Saved answers and history"), 2, null);
+            if (!report.answers().isEmpty())
+                w.heading(t(de, "Gespeicherte Antworten und Verlauf", "Saved answers and history"), 2, null);
             var active = com.taxonomy.reformulation.DecisionAnswer.active(report.answers());
             for (var answer : report.answers()) w.paragraph(answer.questionId() + " · " + answer.state()
                     + (active.contains(answer) ? t(de, " · wirksam", " · active")
@@ -113,13 +114,11 @@ public final class ReformulationReportDocxRenderer implements ReformulationDocxP
                 w.paragraph(t(de, "Aussagen: ", "Statements: ") + section.statementIds()
                         + " · " + t(de, "Fragen: ", "Questions: ") + section.questionIds());
             }
+            int statementNumber = 0;
             for (var statement : report.statements()) {
-                w.heading(statement.id() + " — " + statement.provenance(), 2, bookmark("statement", statement.id()));
+                w.heading(ReformulationReportLabels.statementTitle(statement, ++statementNumber, de), 2, bookmark("statement", statement.id()));
                 w.paragraph(statement.wording());
-                w.paragraph(statement.reviewState() + " · " + statement.editingOrigin() + " · "
-                        + Objects.toString(statement.conditionalValidity(), "") + " · "
-                        + t(de, "Architektur ", "architecture ") + statement.architectureLinks()
-                        + " · " + t(de, "Fragen ", "questions ") + statement.questionDependencies());
+                ReformulationReportLabels.statementDetails(statement, de).forEach(w::paragraph);
                 sourceSpans(w, statement.sourceSpans(), de);
                 references(w, statement.architectureLinks(), graphNodes, graphEdges, de);
             }
@@ -128,21 +127,23 @@ public final class ReformulationReportDocxRenderer implements ReformulationDocxP
                     "Keine Prüfbefunde gespeichert; dies bedeutet keine fachliche Freigabe.",
                     "No validation findings recorded; this does not imply expert approval."));
             report.validation().findings().forEach(f -> {
-                w.paragraph(f.kind() + " · " + f.code() + " · " + f.message() + " · " + f.statementIds());
+                w.paragraph(ReformulationReportLabels.finding(f, de));
                 sourceSpans(w, f.sourceSpans(), de);
             });
             // The raw archive remains in JSON export. Word presents the reviewable evidence above.
             w.heading(t(de, "Gespeicherte Architektur — Kontext", "Saved architecture — context"), 1, null);
-            architecture.identity().forEach((key, value) -> w.paragraph(label(de, key) + ": " + value));
+            architecture.identity().forEach((key, value) -> w.paragraph(ReformulationReportLabels.metadata(de, key) + ": " + value));
             w.paragraph(architecture.gapAnalysisAvailable()
                     ? t(de, "Lückenanalyse gespeichert", "Gap analysis recorded")
                     : t(de, "Lückenanalyse nicht verfügbar — nicht als lückenfrei zu interpretieren",
                             "Gap analysis unavailable — not evidence of completeness"));
-            architecture.warnings().forEach(w::paragraph);
+            architecture.warnings().stream().distinct()
+                    .map(value -> com.taxonomy.export.GeneratedDiagnosticText.display(value, de)).forEach(w::paragraph);
             architecture.elementDetails().forEach(w::paragraph);
             architecture.relationDetails().forEach(w::paragraph);
             var graph = architecture.graph();
-            w.heading(t(de, "Nachweisbare Architekturbezüge", "Navigable architecture references"), 2, null);
+            if (!graph.nodes().isEmpty() || !graph.edges().isEmpty())
+                w.heading(t(de, "Nachweisbare Architekturbezüge", "Navigable architecture references"), 2, null);
             for (var node : graph.nodes()) {
                 var p = w.paragraph(node.id() + " — " + node.label());
                 w.bookmark(p, referenceBookmark(node.id()));
@@ -159,7 +160,8 @@ public final class ReformulationReportDocxRenderer implements ReformulationDocxP
                 if (architecture.gapAnalysisAvailable()) {
                     w.heading(t(de, "Gespeicherte Lücken", "Saved gaps"), 2, null);
                     if (architecture.gaps().isEmpty()) w.paragraph(t(de, "Keine Lücken gespeichert.", "No gaps recorded."));
-                    else architecture.gaps().forEach(w::paragraph);
+                    else architecture.gaps().stream().map(value -> com.taxonomy.export.GeneratedDiagnosticText.display(value, de))
+                            .forEach(w::paragraph);
                 }
                 w.heading(t(de, "Architekturbeleg", "Architecture provenance"), 1, "architecture_evidence");
                 w.paragraph("SHA-256: " + ArchitectureReportDocument.graphSha256(graph));
@@ -178,11 +180,12 @@ public final class ReformulationReportDocxRenderer implements ReformulationDocxP
                     ArchitectureReportDocument.graphSha256(graph));
             var architectureDocument = ArchitectureReportDocuments.from(title, report.language(), report.originalText(),
                     architecture.identity().entrySet().stream()
-                            .map(entry -> label(de, entry.getKey()) + ": " + entry.getValue())
+                            .map(entry -> ReformulationReportLabels.metadata(de, entry.getKey()) + ": " + entry.getValue())
                             .collect(java.util.stream.Collectors.joining("; ")),
                     t(de, "Historischer Stand; keine fachliche Freigabe.",
                             "Historical record; no expert approval."),
-                    architecture.gapAnalysisAvailable() ? architecture.gaps()
+                    architecture.gapAnalysisAvailable() ? architecture.gaps().stream()
+                            .map(value -> com.taxonomy.export.GeneratedDiagnosticText.display(value, de)).toList()
                             : List.of(t(de, "Nicht verfügbar", "Unavailable")), graph,
                     new LayeredDiagramLayoutService().layout(graph), null, evidence);
             new ArchitectureWordSectionRenderer().write(document, architectureDocument);
@@ -243,42 +246,6 @@ public final class ReformulationReportDocxRenderer implements ReformulationDocxP
         margin.setLeft(BigInteger.valueOf(1050)); margin.setRight(BigInteger.valueOf(1050));
         margin.setTop(BigInteger.valueOf(1020)); margin.setBottom(BigInteger.valueOf(1160));
         margin.setHeader(BigInteger.valueOf(420)); margin.setFooter(BigInteger.valueOf(560));
-    }
-    private static String label(boolean de, String key) {
-        if (!de) return key;
-        return switch (key) {
-            case "Proposal" -> "Angebot";
-            case "Project / Requirement" -> "Projekt / Anforderung";
-            case "Source version" -> "Quellversion";
-            case "Source SHA-256" -> "Quell-SHA-256";
-            case "Analysis snapshot" -> "Analyse-Snapshot";
-            case "Proposal revision" -> "Angebotsrevision";
-            case "Saved by" -> "Gespeichert von";
-            case "Saved at" -> "Gespeichert am";
-            case "Revision rationale" -> "Begründung der Revision";
-            case "Adoption command" -> "Übernahmebefehl";
-            case "Adopted by" -> "Übernommen von";
-            case "Adopted at" -> "Übernommen am";
-            case "Adoption rationale" -> "Begründung der Übernahme";
-            case "Target version" -> "Zielversion";
-            case "Warnings acknowledged" -> "Warnungen bestätigt";
-            case "Unresolved question IDs" -> "IDs offener Fragen";
-            case "Preview SHA-256" -> "Vorschau-SHA-256";
-            case "Inherited decision context" -> "Übernommener Entscheidungskontext";
-            case "Snapshot" -> "Snapshot";
-            case "Repository" -> "Repository";
-            case "Workspace" -> "Arbeitsbereich";
-            case "Offer workspace branch" -> "Angebotszweig";
-            case "Snapshot branch" -> "Snapshot-Zweig";
-            case "Analysis based-on branch" -> "Analyse-Ausgangszweig";
-            case "Analysis based-on commit" -> "Analyse-Ausgangs-Commit";
-            case "Includes provisional relations" -> "Vorläufige Beziehungen enthalten";
-            case "Projection stale" -> "Projektion veraltet";
-            case "Index stale" -> "Index veraltet";
-            case "Provider / model" -> "Anbieter / Modell";
-            case "Status" -> "Status";
-            default -> key;
-        };
     }
     private static String t(boolean de, String german, String english) { return de ? german : english; }
     private static String bookmark(String kind, String id) {
