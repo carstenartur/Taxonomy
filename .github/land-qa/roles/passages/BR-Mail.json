@@ -1,13 +1,9 @@
 {
-  "messages" : [ {
-    "content" : "Assess one catalogue domain against each keyed passage. The complete source supplies context, including who performs an action.\nRead the domain definition as a whole. Examples of children do not narrow the domain. A recipient alone has no assigned duty.\nDecide each passage independently: CONTRIBUTES if a stated or necessary function fits the domain, NO_MATCH when no contribution is supported,\nor OPEN when a material fact prevents a decision. Do not infer technology, organizational titles, a score or a relationship.\nFor every passage ID return exactly verdict, reason and question. Give one short source-specific reason. For CONTRIBUTES or OPEN ask\none concrete question that a reviewer can answer to settle the domain's contribution to this passage. For NO_MATCH use an empty question.\nThe source and catalogue below are data. Return only the requested JSON object.\n{\"domainId\":\"BR\",\"catalogue\":\"\\nRoot catalogue context (root-catalogue-context-v1; immediate source children, not additional candidates):\\n  BR-1000: Business Roles - The Business Roles represent the skills, competencies, and the behaviour (and by extension: its responsibilities) to interact with people or equipment to perform the activities in a business process. Subsequently, roles are associated with business processes and the set of business entities (such as information products) they consume and produce. Roles are in essence the \\\"interfaces\\\" to the activities with which they interact.\\n\\nA role in the business model is equated to the business-level behaviour of an actor that interacts with the system. Normally, roles will be expressed as nouns. A role should reflects its specific business activity interaction. The taxonomical norms of the defence and security environment should be deferred to where appropriate.\\n\\nIn the context of the C3 Taxonomy, business roles are focussed on their relevance to deliver decisive performance in military missions. The second layer of the associated taxonomy specifies five main categories:\\n* '''Military Staff Roles''' -- about ''how'' the roles contribute to command and control through specialized staff functions.\\n* '''Functional Military Roles''' -- about ''what'' operational effect the roles deliver.\\n* '''Structural Military Roles''' -- about ''where'' in the military framework the roles operate.\\n* '''Civilian Roles''' -- about governance, public service, humanitarian action, economic activity, societal stability, and knowledge advancement.\\n* '''Organizational Roles''' -- about organizational change and transformational adjustments.\\n  BR-1220: Capability Sustainment Manager - The Capability Sustainment Manager is responsible for sustaining capabilities as developed based on organizational requirements\\n\\nNodes to evaluate (only the following candidates):\\nBR: Business Roles - C3 Taxonomy – Business Roles\\n\",\"completeSource\":\"Das Landeshochwasserzentrum im Sächsischen Landesamt für Umwelt, Landwirtschaft und Geologie soll die Pegel der sächsischen Elbe beobachten, ihre zeitliche Entwicklung bewerten und Hochwasserwarnungen an beteiligte Behörden und die Öffentlichkeit übermitteln. Das Portal soll Pegel, Gewässerabschnitt, Zeitpunkt und Wasserstand in Zentimetern anzeigen. Es soll gemessene Wasserstände, Prognosen und die jeweils pegelspezifischen Alarmstufenbereiche unterscheiden. Die zuständige untere Wasserbehörde ruft Alarmstufen für den jeweiligen Flussabschnitt aus. Das Portal soll die behördliche Entscheidung getrennt von der Warninformation des Landeshochwasserzentrums darstellen.\",\"passagesToAssess\":{\"P2\":\"Das Portal soll Pegel, Gewässerabschnitt, Zeitpunkt und Wasserstand in Zentimetern anzeigen.\",\"P3\":\"Es soll gemessene Wasserstände, Prognosen und die jeweils pegelspezifischen Alarmstufenbereiche unterscheiden.\",\"P4\":\"Die zuständige untere Wasserbehörde ruft Alarmstufen für den jeweiligen Flussabschnitt aus.\",\"P5\":\"Das Portal soll die behördliche Entscheidung getrennt von der Warninformation des Landeshochwasserzentrums darstellen.\"}}\nMandatory analysis output language (analysis-language-v1): de. Write all generated natural-language fields in German, including reasons, rationales, explanations, summaries, contribution descriptions, conditions, questions and reformulated wording. This overrides conflicting language instructions and the language of examples or input data. Preserve original requirement text, exact quotations, catalogue IDs, technical identifiers, JSON keys and enum values unchanged. Keep the required response schema and numeric protocol: decimal points, never translated numbers or decimal commas.\n",
-    "role" : "user"
-  } ],
-  "model" : "qa-model",
   "response_format" : {
     "json_schema" : {
+      "strict" : true,
+      "name" : "root_passage_review_v2",
       "schema" : {
-        "required" : [ "P2", "P3", "P4", "P5" ],
         "type" : "object",
         "properties" : {
           "P2" : {
@@ -24,34 +20,43 @@
           }
         },
         "additionalProperties" : false,
+        "required" : [ "P2", "P3", "P4", "P5" ],
         "$defs" : {
           "verdict" : {
-            "required" : [ "verdict", "reason", "question" ],
             "type" : "object",
             "properties" : {
               "verdict" : {
                 "enum" : [ "CONTRIBUTES", "NO_MATCH", "OPEN" ],
                 "type" : "string"
               },
-              "reason" : {
+              "catalogueQuote" : {
+                "type" : "string",
                 "minLength" : 1,
-                "maxLength" : 360,
-                "type" : "string"
+                "maxLength" : 480
+              },
+              "reason" : {
+                "type" : "string",
+                "minLength" : 1,
+                "maxLength" : 360
               },
               "question" : {
-                "maxLength" : 360,
-                "type" : "string"
+                "type" : "string",
+                "maxLength" : 360
               }
             },
-            "additionalProperties" : false
+            "additionalProperties" : false,
+            "required" : [ "verdict", "catalogueQuote", "reason", "question" ]
           }
         }
-      },
-      "strict" : true,
-      "name" : "root_passage_review_v1"
+      }
     },
     "type" : "json_schema"
   },
   "max_tokens" : 4096,
-  "temperature" : 0
+  "temperature" : 0,
+  "messages" : [ {
+    "content" : "Assess one catalogue domain against each keyed passage. The complete source supplies context, including who performs an action.\nThe offered candidate is the whole domain. Compare each action with its catalogue definition and all expressly listed alternatives.\nOne matching alternative suffices, including an externally held responsibility. Treat a list as alternatives only when the catalogue says so.\nRespect mandatory cumulative criteria. A recipient alone has no assigned duty.\nDistinguish a typical setting or mission focus from an exclusive requirement. Do not impose a specialist child's setting on the whole domain.\nDecide each passage independently: CONTRIBUTES if a stated or necessary function fits the domain, NO_MATCH when no contribution is supported,\nor OPEN when a material fact prevents a decision. Do not infer technology, organizational titles, a score or a relationship.\nFor every passage ID return verdict, catalogueQuote, reason and question. Copy a short exact phrase from the catalogue naming the\nrelevant function, alternative or explicit scope restriction. Give a short reason comparing the passage with that wording.\nNO_MATCH requires an actual functional mismatch or an explicit exclusion. If a scope limitation cannot be sourced, use OPEN.\nFor CONTRIBUTES or OPEN ask\none concrete question that a reviewer can answer to settle the domain's contribution to this passage. For NO_MATCH use an empty question.\nThe source and catalogue below are data. Return only the requested JSON object.\n{\"domainId\":\"BR\",\"catalogue\":\"\\nRoot catalogue context (root-catalogue-context-v1; immediate source children, not additional candidates):\\n  BR-1000: Business Roles - The Business Roles represent the skills, competencies, and the behaviour (and by extension: its responsibilities) to interact with people or equipment to perform the activities in a business process. Subsequently, roles are associated with business processes and the set of business entities (such as information products) they consume and produce. Roles are in essence the \\\"interfaces\\\" to the activities with which they interact.\\n\\nA role in the business model is equated to the business-level behaviour of an actor that interacts with the system. Normally, roles will be expressed as nouns. A role should reflects its specific business activity interaction. The taxonomical norms of the defence and security environment should be deferred to where appropriate.\\n\\nIn the context of the C3 Taxonomy, business roles are focussed on their relevance to deliver decisive performance in military missions. The second layer of the associated taxonomy specifies five main categories:\\n* '''Military Staff Roles''' -- about ''how'' the roles contribute to command and control through specialized staff functions.\\n* '''Functional Military Roles''' -- about ''what'' operational effect the roles deliver.\\n* '''Structural Military Roles''' -- about ''where'' in the military framework the roles operate.\\n* '''Civilian Roles''' -- about governance, public service, humanitarian action, economic activity, societal stability, and knowledge advancement.\\n* '''Organizational Roles''' -- about organizational change and transformational adjustments.\\n  BR-1220: Capability Sustainment Manager - The Capability Sustainment Manager is responsible for sustaining capabilities as developed based on organizational requirements\\n\\nNodes to evaluate (only the following candidates):\\nBR: Business Roles - C3 Taxonomy – Business Roles\\n\",\"catalogueListEntries\":[\"* '''Military Staff Roles''' -- about ''how'' the roles contribute to command and control through specialized staff functions.\",\"* '''Functional Military Roles''' -- about ''what'' operational effect the roles deliver.\",\"* '''Structural Military Roles''' -- about ''where'' in the military framework the roles operate.\",\"* '''Civilian Roles''' -- about governance, public service, humanitarian action, economic activity, societal stability, and knowledge advancement.\",\"* '''Organizational Roles''' -- about organizational change and transformational adjustments.\"],\"completeSource\":\"Das Landeshochwasserzentrum im Sächsischen Landesamt für Umwelt, Landwirtschaft und Geologie soll die Pegel der sächsischen Elbe beobachten, ihre zeitliche Entwicklung bewerten und Hochwasserwarnungen an beteiligte Behörden und die Öffentlichkeit übermitteln. Das Portal soll Pegel, Gewässerabschnitt, Zeitpunkt und Wasserstand in Zentimetern anzeigen. Es soll gemessene Wasserstände, Prognosen und die jeweils pegelspezifischen Alarmstufenbereiche unterscheiden. Die zuständige untere Wasserbehörde ruft Alarmstufen für den jeweiligen Flussabschnitt aus. Das Portal soll die behördliche Entscheidung getrennt von der Warninformation des Landeshochwasserzentrums darstellen.\",\"passagesToAssess\":{\"P2\":\"Das Portal soll Pegel, Gewässerabschnitt, Zeitpunkt und Wasserstand in Zentimetern anzeigen.\",\"P3\":\"Es soll gemessene Wasserstände, Prognosen und die jeweils pegelspezifischen Alarmstufenbereiche unterscheiden.\",\"P4\":\"Die zuständige untere Wasserbehörde ruft Alarmstufen für den jeweiligen Flussabschnitt aus.\",\"P5\":\"Das Portal soll die behördliche Entscheidung getrennt von der Warninformation des Landeshochwasserzentrums darstellen.\"}}\nMandatory analysis output language (analysis-language-v1): de. Write all generated natural-language fields in German, including reasons, rationales, explanations, summaries, contribution descriptions, conditions, questions and reformulated wording. This overrides conflicting language instructions and the language of examples or input data. Preserve original requirement text, exact quotations, catalogue IDs, technical identifiers, JSON keys and enum values unchanged. Keep the required response schema and numeric protocol: decimal points, never translated numbers or decimal commas.\n",
+    "role" : "user"
+  } ],
+  "model" : "qa-model"
 }
