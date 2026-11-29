@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.TreeMap;
 
 /** Framework-free rendering of saved data. External strings are literal text, never markup. */
@@ -20,13 +21,28 @@ public final class ReformulationReportRenderer {
     public record Input(String language, boolean adoptionReceipt, boolean demo, Map<String, String> metadata,
             String originalText, String reviewedText, List<Section> sections, List<Statement> statements,
             List<DecisionQuestion> questions, List<DecisionAnswer> answers, ValidationReport validation,
-            String evidenceJson) {
+            String evidenceJson, Integer versionRequiringAnalysis) {
+        public Input(String language, boolean adoptionReceipt, boolean demo, Map<String, String> metadata,
+                String originalText, String reviewedText, List<Section> sections, List<Statement> statements,
+                List<DecisionQuestion> questions, List<DecisionAnswer> answers, ValidationReport validation,
+                String evidenceJson) {
+            this(language, adoptionReceipt, demo, metadata, originalText, reviewedText, sections, statements,
+                    questions, answers, validation, evidenceJson, null);
+        }
+
         public Input(String language, boolean adoptionReceipt, Map<String, String> metadata,
                 String originalText, String reviewedText, List<Section> sections, List<Statement> statements,
                 List<DecisionQuestion> questions, List<DecisionAnswer> answers, ValidationReport validation,
                 String evidenceJson) {
             this(language, adoptionReceipt, false, metadata, originalText, reviewedText, sections, statements,
                     questions, answers, validation, evidenceJson);
+        }
+
+        public Optional<String> reassessmentNotice() {
+            if (!adoptionReceipt || versionRequiringAnalysis == null) return Optional.empty();
+            return Optional.of(language.equals("de")
+                    ? "Bei der Übernahme war eine neue Analyse für Anforderungsversion " + versionRequiringAnalysis + " erforderlich."
+                    : "At adoption, requirement version " + versionRequiringAnalysis + " required a new analysis.");
         }
 
         public Input {
@@ -37,12 +53,15 @@ public final class ReformulationReportRenderer {
             answers = List.copyOf(answers); Objects.requireNonNull(validation);
         }
     }
-    private record Block(int level, String text) {}
+    private record Block(int level, String text, boolean emphasized) {
+        Block(int level, String text) { this(level, text, false); }
+    }
 
     public static String markdown(Input input) {
         StringBuilder output = new StringBuilder();
         for (Block block : blocks(input)) {
             if (block.level() > 0) output.append("#".repeat(block.level())).append(' ').append(heading(block.text())).append("\n\n");
+            else if (block.emphasized()) output.append("**").append(heading(block.text())).append("**\n\n");
             else output.append(fenced(block.text())).append("\n\n");
         }
         return output.append("## ").append(archiveTitle(input)).append("\n\n")
@@ -60,6 +79,10 @@ public final class ReformulationReportRenderer {
                 .append("h1{font-size:1.8rem}h2{border-top:1px solid;padding-top:1rem}")
                 .append("@media print{body{margin:0}pre{orphans:3;widows:3}}</style></head><body><main>\n");
         for (Block block : blocks(input)) {
+            if (block.emphasized()) {
+                output.append("<p><strong>").append(escape(block.text())).append("</strong></p>\n");
+                continue;
+            }
             String tag = block.level() == 0 ? "pre" : "h" + block.level();
             output.append('<').append(tag).append('>').append(escape(block.text()))
                     .append("</").append(tag).append(">\n");
@@ -76,6 +99,7 @@ public final class ReformulationReportRenderer {
                         "Documented adoption at the stated time. Not a claim about the currently active version or expert approval.")
                 : t(in, "Gespeicherte Vorschlagsrevision – keine Übernahmebestätigung. Spätere Entscheidungen sind nicht Teil dieses historischen Stands.",
                         "Saved proposal revision — not an adoption receipt. Later decisions are not part of this historical record.")));
+        in.reassessmentNotice().ifPresent(notice -> out.add(new Block(0, notice, true)));
         boolean de = in.language().equals("de");
         section(out, t(in, "Originalanforderung", "Original requirement"), in.originalText());
         section(out, t(in, "Vollständiger Text dieses Stands", "Complete text of this record"), in.reviewedText());
@@ -113,7 +137,7 @@ public final class ReformulationReportRenderer {
             for (DecisionQuestion.Discovery discovery : q.discoveries()) discovery(out, in, discovery);
             for (DecisionQuestion.Origin origin : q.origins()) {
                 out.add(new Block(0, t(in, "Ursprüngliche Frage: ", "Original question: ") + origin.id() + " — " + origin.wording()));
-                out.add(new Block(0, t(in, "Ursprungsstatus: ", "Origin state: ") + origin.state()
+                out.add(new Block(0, t(in, "Ursprungsstatus: ", "Origin state: ") + ReformulationReportLabels.questionState(origin.state(), de)
                         + "\n" + t(in, "Thema: ", "Subject: ") + origin.key().subject()
                         + "\n" + t(in, "Dimension: ", "Dimension: ") + origin.key().dimension()
                         + "\n" + t(in, "Geltungsbereich: ", "Scope: ") + origin.key().scope()
@@ -134,7 +158,7 @@ public final class ReformulationReportRenderer {
         for (DecisionAnswer answer : in.answers()) {
             out.add(new Block(3, answer.questionId() + " — " + (active.contains(answer)
                     ? t(in, "in diesem Stand wirksam", "active in this record") : t(in, "ersetzt", "superseded"))));
-            out.add(new Block(0, "ID: " + answer.id() + "\nStatus: " + answer.state()
+            out.add(new Block(0, "ID: " + answer.id() + "\nStatus: " + ReformulationReportLabels.questionState(answer.state(), de)
                     + "\n" + t(in, "Werte: ", "Values: ") + answer.values()
                     + "\n" + t(in, "Andere Antwort: ", "Other: ") + Objects.toString(answer.otherText(), "")
                     + "\n" + t(in, "Autor: ", "Author: ") + answer.author()

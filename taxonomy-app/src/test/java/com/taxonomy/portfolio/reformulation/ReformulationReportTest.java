@@ -264,21 +264,25 @@ class ReformulationReportTest extends ReformulationWorkflowFixture {
         var preview = adoptions.preview(project.id(), requirement.id(), proposal.id(), proposal.currentRevision().number(),
                 "architect", context);
         String command = UUID.randomUUID().toString();
-        adoptions.adopt(project.id(), requirement.id(), proposal.id(), proposal.currentRevision().number(),
+        var result = adoptions.adopt(project.id(), requirement.id(), proposal.id(), proposal.currentRevision().number(),
                 new ReformulationAdoptionDtos.ConfirmRequest(command, preview.content().id(), preview.hash(), true, true,
                         "Reviewed draft"), "architect", context);
         var receipt = mvc.perform(get(base() + "/" + proposal.id() + "/adoptions/" + command + "/export")
                 .param("format", "docx")).andExpect(status().isOk())
                 .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("adoption-" + command)))
                 .andReturn().getResponse();
+        assertThat(result.analysisNeedsRefresh()).isTrue();
+        String notice = "Bei der Übernahme war eine neue Analyse für Anforderungsversion " + result.targetVersionNumber() + " erforderlich.";
+        mvc.perform(get(base() + "/" + proposal.id() + "/adoptions/" + command + "/export").param("format", "html"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("<strong>" + notice + "</strong>")));
         var revision = mvc.perform(get(base() + "/" + proposal.id() + "/revisions/2/export")
                 .param("format", "docx")).andExpect(status().isOk()).andReturn().getResponse();
         try (var adopted = new XWPFDocument(new ByteArrayInputStream(receipt.getContentAsByteArray()));
              var saved = new XWPFDocument(new ByteArrayInputStream(revision.getContentAsByteArray()))) {
             assertThat(adopted.getParagraphs().stream().map(p -> p.getText()).toList())
-                    .anySatisfy(p -> assertThat(p).contains("Übernahmebeleg"));
+                    .contains(notice).anySatisfy(p -> assertThat(p).contains("Übernahmebeleg"));
             assertThat(saved.getParagraphs().stream().map(p -> p.getText()).toList())
-                    .anySatisfy(p -> assertThat(p).contains("nicht übernommen"));
+                    .doesNotContain(notice).anySatisfy(p -> assertThat(p).contains("nicht übernommen"));
         }
     }
 

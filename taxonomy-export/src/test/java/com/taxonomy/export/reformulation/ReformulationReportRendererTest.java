@@ -27,7 +27,7 @@ class ReformulationReportRendererTest {
             String heading = language.equals("de") ? "Vollständige strukturierte Evidenz" : "Complete structured evidence";
             for (var document : java.util.List.of(ReformulationReportRenderer.html(input), ReformulationReportRenderer.markdown(input))) {
                 String narrative = document.substring(0, document.indexOf(heading));
-                org.assertj.core.api.Assertions.assertThat(narrative).contains("BP-1000", "Recorded scope", "0.125%", "CONFLICT",
+                org.assertj.core.api.Assertions.assertThat(narrative).contains("BP-1000", "Recorded scope", "0.125%", language.equals("de") ? "widersprüchliche Antworten" : "conflicting answers",
                         "Captured origin consequence", "prerequisite-1", "follow-up-1",
                         language.equals("de") ? "Geschäftsprozesse" : "Business processes")
                         .doesNotContain("directParentContributions", "nameEn");
