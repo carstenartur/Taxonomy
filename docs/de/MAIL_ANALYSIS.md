@@ -4,7 +4,7 @@ Senden Sie die Anforderung als Nachrichtentext, als Anhang oder in beiden Formen
 
 | Beispielbetreff | Ergebnis |
 |---|---|
-| `Vollständige Architektur als PDF und ArchiMate` | Bewertung und Relationssuche über alle verfügbaren Teiltaxonomien. Die Mail enthält beide Architekturdateien. |
+| `Vollständige Architektur als PDF und ArchiMate` | Bewertung und Relationssuche über alle verfügbaren Teiltaxonomien. Liegt eine Zeichnung vor, enthält die Mail PDF und ArchiMate. |
 | `Entscheidungsbaum für Business Processes und Core Services als Word` | Entscheidungsauswertung für die Teiltaxonomien BP und CR. Die Mail enthält das Word-Dokument. |
 | `Entscheidungsbaum für alle Teiltaxonomien als HTML und Visio` | Entscheidungsauswertung für alle geladenen Teiltaxonomien. |
 | `Build the complete architecture and return HTML and Markdown reports` | Architekturbericht in den beiden angeforderten Formaten. |
@@ -15,6 +15,8 @@ Taxonomy wertet den Betreff mit den deutschen und englischen Namen des geladenen
 |---|---|---|
 | Vollständige Architektur | Diagramm als PDF, SVG, Visio, ArchiMate, Structurizr, Mermaid oder Sparx-EA-Austauschpaket. Architekturbericht als Word, HTML, Markdown oder JSON. | PDF |
 | Entscheidungsbaum | Entscheidungsbericht als HTML, Word, Visio, JSON oder PDF. | HTML mit der Standardinstallation |
+
+Bei einer unvollständigen Architekturanalyse kann Taxonomy gespeicherte Bewertungen oder Berichtsbefunde auch ohne Zeichnung versenden. Haben Sie beispielsweise PDF, Word, Visio und JSON bestellt, enthält die als Teilergebnis gekennzeichnete E-Mail in diesem Fall Word und JSON. Die Nachricht nennt PDF und Visio als fehlende Zeichnungen und führt gespeicherte Rückfragen auf. Eine reine Diagrammanfrage bleibt ohne Dateianhang, wenn kein Architekturdiagramm vorliegt.
 
 Mermaid benötigt das Mermaid-Plugin. PDF für Entscheidungsbäume setzt `taxonomy.reporting.visio-pdf.enabled=true` und den eingerichteten Visio-PDF-Konverter voraus. Taxonomy weist ein aus dem Betreff erzeugtes Kommando zurück, wenn es eine unbekannte Teiltaxonomie oder ein für diesen Auftrag nicht verfügbares Format enthält.
 

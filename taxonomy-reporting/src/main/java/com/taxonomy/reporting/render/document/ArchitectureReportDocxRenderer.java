@@ -72,6 +72,7 @@ public final class ArchitectureReportDocxRenderer {
             w.heading(labels.architectureTitle(), 0, null);
             w.heading(labels.requirement(), 1, null);
             w.requirementParagraphs(report.getBusinessText());
+            report.getAnalysisNotes().forEach(w::paragraph);
             boolean skipped = ArchitectureReportTextRenderer.copilotSkipped(report);
             if (report.getCopilot() != null) {
                 w.paragraph("Copilot: " + labels.retainedCopilotStatus(report.getCopilot().state()));

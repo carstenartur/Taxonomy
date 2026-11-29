@@ -79,7 +79,7 @@ public final class ArchitectureReportTextRenderer {
                     ? "Für diesen Stand sind keine Knotenbewertungen gespeichert. Die fachliche Abdeckung der Anforderung bleibt offen."
                     : "No taxonomy node scores were recorded. Coverage of the requirement remains undetermined.");
         }
-        if (copilotSkipped(report) && !showArchitectureCounts(report.getArchitectureView(), true)) {
+        if (report.getAnalysisNotes().isEmpty() && copilotSkipped(report) && !showArchitectureCounts(report.getArchitectureView(), true)) {
             notes.add(labels.german() ? "Für diesen Analysestand ist kein Architekturdiagramm gespeichert."
                     : "No architecture diagram was recorded for this analysis.");
         }
@@ -96,6 +96,9 @@ public final class ArchitectureReportTextRenderer {
         md.append("**").append(labels.generatedAt()).append(":** ").append(formatTimestamp(report.getGeneratedAt())).append("  \n");
         md.append("**").append(labels.requirement()).append(":** ").append(
                 report.getBusinessText() != null ? report.getBusinessText() : labels.unknown()).append("\n\n");
+        if (!report.getAnalysisNotes().isEmpty())
+            table(md, report.getAnalysisNotes().stream().map(List::of).toList(),
+                    labels.german() ? "Hinweise zum Teilstand" : "Partial analysis notes");
         boolean skipped = copilotSkipped(report);
         if (report.getCopilot() != null) {
             md.append("**Copilot:** ").append(labels.retainedCopilotStatus(report.getCopilot().state())).append("\n\n");
