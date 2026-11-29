@@ -9,7 +9,7 @@ model_url=http://127.0.0.1:18544/v1
 model_family=Qwen/Qwen2.5-1.5B-Instruct
 native_release=v0.34.0
 llama_release=b12843
-if (( $(awk '/MemTotal:/ {print $2}' /proc/meminfo) < 10000000 )); then
+if [[ ${QA_REQUIRE_NATIVE_15B:-false} != true ]] && (( $(awk '/MemTotal:/ {print $2}' /proc/meminfo) < 10000000 )); then
     model_family=Qwen/Qwen2.5-0.5B-Instruct
 fi
 export HF_HOME="$model_work/huggingface" HF_HUB_DISABLE_TELEMETRY=1 VLLM_NO_USAGE_STATS=1
@@ -64,7 +64,7 @@ start_native() {
     if ! grep -q -E 'avx512_bf16|amx_bf16' /proc/cpuinfo; then
         # Generic FP32 supports older hosted CPUs. Use the smaller model for sustained CPU decoding.
         dtype=float32
-        model_family=Qwen/Qwen2.5-0.5B-Instruct
+        if [[ ${QA_REQUIRE_NATIVE_15B:-false} != true ]]; then model_family=Qwen/Qwen2.5-0.5B-Instruct; fi
     fi
     native_stage=model-download
     model_revision=$(resolve_revision "$model_family") || return 1
@@ -74,7 +74,7 @@ start_native() {
     setsid env "${preload[@]}" VLLM_CPU_KVCACHE_SPACE=1 \
         "$model_work/venv/bin/vllm" serve "$model_family" --revision "$model_revision" \
         --served-model-name qa-model --host 127.0.0.1 --port 18544 --dtype "$dtype" \
-        --max-model-len 16384 --max-num-seqs 2 --enforce-eager \
+        --max-model-len 16384 --max-num-seqs "${QA_NATIVE_MAX_SEQS:-2}" --enforce-eager \
         >"$model_work/native-server.log" 2>&1 </dev/null &
     model_pid=$!
     await_inference || return 1
@@ -117,6 +117,13 @@ stop_failed_server() {
 }
 
 if ! start_native >"$model_work/native-install.log" 2>&1; then
+    if [[ ${QA_REQUIRE_NATIVE_15B:-false} == true ]]; then
+        stop_failed_server
+        printf '%s\n' "$native_stage" > "$model_evidence/native-failure-stage.txt"
+        tail -100 "$model_work/native-install.log" >"$model_evidence/native-install-tail.log"
+        if [[ -f "$model_work/native-server.log" ]]; then tail -100 "$model_work/native-server.log" >"$model_evidence/native-server-tail.log"; fi
+        exit 1
+    fi
     printf 'Native vLLM did not pass %s; attempting llama.cpp with real weights.\n' "$native_stage"
     stop_failed_server
     if ! start_fallback; then

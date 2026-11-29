@@ -1,0 +1,31 @@
+{
+  "method": "Vor dem Lauf festgelegter, hierarchisch abgeflachter Katalogausschnitt. Gleicher fachlicher Text über Projekt und Mail. Separate Datenbank und getrennte Mailboxen. Keine vorgegebenen Kanten oder Scores.",
+  "workbookSha256": "f01752644fda58be312a97226c6c9477669b0bde7c9d2dd464a69cab9eaa7bfd",
+  "originalCatalogueSha256": "000b695bcd09a2ec7aff889cf62b2f83929861a3f147eaa3c2b60e2bf77b7f9d",
+  "expectedCodes": [
+    "BP",
+    "BP-1017",
+    "BP-1911",
+    "IP",
+    "IP-1412",
+    "IP-1918",
+    "IP-2056",
+    "UA",
+    "UA-1580",
+    "UA-1604"
+  ],
+  "caseSha256": "4ecfad30916cef03f44c656ed45009e31ac40d6f57837f74063fbb8aedac6691",
+  "case": "Das Landeshochwasserzentrum im Sächsischen Landesamt für Umwelt, Landwirtschaft und Geologie soll die Pegel der sächsischen Elbe beobachten, ihre zeitliche Entwicklung bewerten und Hochwasserwarnungen an beteiligte Behörden und die Öffentlichkeit übermitteln. Das Portal soll Pegel, Gewässerabschnitt, Zeitpunkt und Wasserstand in Zentimetern anzeigen. Es soll gemessene Wasserstände, Prognosen und die jeweils pegelspezifischen Alarmstufenbereiche unterscheiden. Die zuständige untere Wasserbehörde ruft Alarmstufen für den jeweiligen Flussabschnitt aus. Das Portal soll die behördliche Entscheidung getrennt von der Warninformation des Landeshochwasserzentrums darstellen.",
+  "positiveCandidatesToReview": [
+    "BP-1017",
+    "IP-1412",
+    "IP-2056",
+    "UA-1580"
+  ],
+  "negativeControls": [
+    "BP-1911",
+    "IP-1918",
+    "UA-1604"
+  ],
+  "interpretation": "Vier fachlich benachbarte Kandidaten werden auf Belege, konkrete Beiträge und Domänengrenzen hin geprüft. Korrekte Ablehnung bleibt möglich, insbesondere bei militärisch/maritim geprägten Originaldefinitionen. Personalgewinnung, Reisebestätigung und Gehaltsabrechnung sind Negativkontrollen. Eine unbewertete Kontrolle ist kein korrekter Negativbefund. Bewertungs-, Beziehungs-, Export- und Zustellergebnisse werden getrennt erfasst."
+}

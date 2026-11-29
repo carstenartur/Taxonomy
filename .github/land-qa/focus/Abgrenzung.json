@@ -1,0 +1,57 @@
+{
+  "zweck": "Zusätzlicher Durchlauf mit reduziertem, vorab festgelegtem Suchraum; keine Aussage über die vollständige C3-Taxonomie.",
+  "original": "C3_Taxonomy_Catalogue_25AUG2025.xlsx",
+  "sha256": "000b695bcd09a2ec7aff889cf62b2f83929861a3f147eaa3c2b60e2bf77b7f9d",
+  "auswahl": "Drei Wurzeln, sieben originale vollständig beschriebene Katalogblätter. Darunter fachfremde Kontrollen für Personalgewinnung, Dienstreise und Gehaltsabrechnung. Original-IDs, UUIDs und Texte einschließlich Übersetzungen erhalten; die Blätter für diesen Test direkt ihrer Wurzel zugeordnet. Leeres Relationsblatt, keine vorgegebenen Bewertungen, keine vorgefertigten Architekturbeziehungen.",
+  "codes": [
+    {
+      "code": "BP-1017",
+      "title": "Acquire Data",
+      "sourceParent": "BP-1060",
+      "sourceLevel": "4",
+      "sourceUUID": "ab7733f3-2f04-4402-b110-cf71aac1824b"
+    },
+    {
+      "code": "BP-1911",
+      "title": "Recruitment and Retention",
+      "sourceParent": "BP-1500",
+      "sourceLevel": "5",
+      "sourceUUID": "4189bea5-57f8-41a8-9ef6-11537fee5760"
+    },
+    {
+      "code": "IP-2056",
+      "title": "METOC Alerts",
+      "sourceParent": "IP-2039",
+      "sourceLevel": "4",
+      "sourceUUID": "aafcc39e-b41e-46c7-85d9-af449b532c21"
+    },
+    {
+      "code": "IP-1412",
+      "title": "Public Information Situation Reports",
+      "sourceParent": null,
+      "sourceLevel": "1",
+      "sourceUUID": "4f452f9a-7f31-4cb1-8adb-55e63e6d6020"
+    },
+    {
+      "code": "IP-1918",
+      "title": "Travel Order Confirmation Reports",
+      "sourceParent": null,
+      "sourceLevel": "1",
+      "sourceUUID": "dfd23794-b438-4509-bb02-ee456ffd6ab1"
+    },
+    {
+      "code": "UA-1580",
+      "title": "Hydrographic Applications",
+      "sourceParent": "UA-1226",
+      "sourceLevel": "3",
+      "sourceUUID": "c9b90fd4-6ffe-4f5c-84a0-3dfbd37e49bd"
+    },
+    {
+      "code": "UA-1604",
+      "title": "Payroll Applications",
+      "sourceParent": "UA-1253",
+      "sourceLevel": "3",
+      "sourceUUID": "3d89931f-fca2-4bca-bd95-dfb1ffa138fd"
+    }
+  ]
+}

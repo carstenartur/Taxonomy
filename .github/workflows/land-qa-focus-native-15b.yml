@@ -1,0 +1,108 @@
+name: Saxony seven-leaf catalogue — native vLLM 1.5B
+on:
+  push:
+    branches: ['qa/landeshochwasser-20261129']
+    paths: ['.github/land-qa/run-focus-native-15b']
+permissions:
+  contents: read
+concurrency:
+  group: qa-saxony-frozen-seven-native-15b
+  cancel-in-progress: false
+jobs:
+  compare:
+    if: contains(github.event.head_commit.message, '[run-focus-native-15b]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 235
+    env:
+      QA_RUNTIME: /tmp/qa-native-focus-runtime
+      QA_EVIDENCE: /tmp/qa-native-focus-evidence
+      QA_REQUIRE_NATIVE_15B: 'true'
+      QA_NATIVE_MAX_SEQS: '1'
+      QA_CONTEXT: '16384'
+      QA_OUTPUT: '2800'
+      QA_FOCUS_MODEL_BASE: http://127.0.0.1:18546/v1
+      QA_FOCUS_HEAP: -Xmx900m
+      PYTHONUNBUFFERED: '1'
+      NO_PROXY: 127.0.0.1,localhost
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Freeze source and verify seven unchanged catalogue entries
+        run: |
+          umask 077
+          mkdir -p "$QA_RUNTIME" "$QA_EVIDENCE"
+          echo "QA_PRODUCT=$GITHUB_WORKSPACE/taxonomy-app/target" >> "$GITHUB_ENV"
+          git rev-parse HEAD > "$QA_EVIDENCE/source-sha.txt"
+          lscpu > "$QA_EVIDENCE/cpu.txt"
+          head -3 /proc/meminfo > "$QA_EVIDENCE/memory.txt"
+          awk '/MemTotal:/ {exit ($2 < 15000000)}' /proc/meminfo
+          python -m venv "$QA_RUNTIME/py"
+          "$QA_RUNTIME/py/bin/python" -m pip -q install openpyxl pillow pymupdf playwright
+          echo "$QA_RUNTIME/py/bin" >> "$GITHUB_PATH"
+          "$QA_RUNTIME/py/bin/python" .github/land-qa/focus/prepare.py
+          jq -n '{nativeVersion:"v0.34.0",expectedModel:"Qwen/Qwen2.5-1.5B-Instruct",contextLength:16384,outputLimit:2800,providerTimeoutSeconds:300,slots:1}' > "$QA_EVIDENCE/settings.json"
+      - name: Build Taxonomy as a complete application with its published features
+        run: ./mvnw -B -ntp -pl taxonomy-app -am -Dmaven.test.skip=true -Dcyclonedx.skip=true -Djacoco.skip=true -Dtaxonomy.frontend.skip=true package
+      - name: Launch only the pinned native engine and verify real inference
+        id: model
+        run: |
+          bash .github/land-qa/model.sh
+          jq -e '.nativeVllm == true and .version == "v0.34.0" and .model == "Qwen/Qwen2.5-1.5B-Instruct" and .contextLength >= 8192' "$QA_EVIDENCE/model/backend.json"
+          nohup python .github/land-qa/focus/wire.py > "$QA_RUNTIME/model-capture.log" 2>&1 </dev/null &
+      - name: Publish frozen inputs and real model evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: focus-15b-01-provenance
+          path: /tmp/qa-native-focus-evidence
+          retention-days: 7
+      - name: Start isolated loopback SMTP and IMAP with TLS
+        id: tls
+        if: always() && steps.model.outcome == 'success'
+        run: bash .github/land-qa/focus/start-mail.sh
+      - name: Start the independent project database and verify catalogue
+        id: project
+        if: always() && steps.tls.outcome == 'success'
+        run: bash .github/land-qa/focus/channel.sh project start
+      - name: Submit real project analysis and collect retained snapshot and documents
+        if: always() && steps.project.outcome == 'success'
+        timeout-minutes: 85
+        run: bash .github/land-qa/focus/channel.sh project exercise
+      - name: Release project workers and inspect outputs
+        if: always() && steps.project.outcome == 'success'
+        run: |
+          bash .github/land-qa/focus/channel.sh project stop
+          bash .github/land-qa/focus/channel.sh project review
+      - name: Publish portfolio results and first model replies
+        if: always() && steps.project.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: focus-15b-02-project
+          path: /tmp/qa-native-focus-evidence
+          retention-days: 7
+      - name: Verify identical catalogue in a fresh mail database
+        id: mail
+        if: always() && steps.tls.outcome == 'success'
+        run: bash .github/land-qa/focus/channel.sh mail start
+      - name: Submit requirement through SMTPS and verify actual IMAPS replies and files
+        if: always() && steps.mail.outcome == 'success'
+        timeout-minutes: 85
+        run: bash .github/land-qa/focus/channel.sh mail exercise
+      - name: Inspect delivered files and release mail workers
+        if: always() && steps.mail.outcome == 'success'
+        run: |
+          bash .github/land-qa/focus/channel.sh mail stop
+          bash .github/land-qa/focus/channel.sh mail review
+      - name: Publish observed native responses, coverage, documents and mail receipts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: focus-15b-03-final
+          path: /tmp/qa-native-focus-evidence
+          retention-days: 7
