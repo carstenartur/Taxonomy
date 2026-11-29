@@ -125,7 +125,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
     }
 
     public byte[] render(DecisionRationaleReport report) {
-        DecisionReportLabels labels = new DecisionReportLabels(report.languageTag());
+        DecisionReportLabels labels = DecisionReportLabels.forReport(report);
         try (XWPFDocument document = new XWPFDocument();
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             configurePage(document);
@@ -194,7 +194,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             if (options.showResponsibilities() && report.scope().decisionTree().responsibilitiesByCode().isEmpty())
                 writer.paragraph(labels.noResponsibilities());
             if (options.treeLayout() == DecisionReportOptions.TreeLayout.TABLE)
-                new DecisionTreeWordSectionRenderer().write(document, report.scope().decisionTree(), report.languageTag(), options.includes(DecisionReportOptions.Section.CHAPTERS), evidence.linkedReasonCodes());
+                new DecisionTreeWordSectionRenderer().write(document, report.scope().decisionTree(), labels, options.includes(DecisionReportOptions.Section.CHAPTERS), evidence.linkedReasonCodes());
             else new DecisionTreeLandscapeSection().write(document, report,
                     !shortCompact || architecture || !evidence.linkedReasonCodes().isEmpty(), evidence.includesFullReasons());
         }

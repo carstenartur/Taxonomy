@@ -17,7 +17,7 @@ public final class DecisionTreeLandscapeSection {
         write(doc, report, followingContent, false);
     }
     public void write(XWPFDocument doc, DecisionRationaleReport report, boolean followingContent, boolean reasonLinks) throws Exception {
-        var labels = new DecisionReportLabels(report.languageTag());
+        var labels = DecisionReportLabels.forReport(report);
         var writer = new WordDocumentWriter(doc, labels);
         var body = doc.getDocument().getBody();
         var original = body.isSetSectPr() ? (CTSectPr) body.getSectPr().copy() : portrait();

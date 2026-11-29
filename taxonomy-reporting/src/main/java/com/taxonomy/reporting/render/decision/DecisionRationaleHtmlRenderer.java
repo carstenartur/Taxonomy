@@ -79,7 +79,7 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
     }
 
     public String render(DecisionRationaleReport report) {
-        DecisionReportLabels labels = new DecisionReportLabels(report.languageTag());
+        DecisionReportLabels labels = DecisionReportLabels.forReport(report);
         StringBuilder html = new StringBuilder(64_000);
         html.append("<!doctype html><html lang=\"")
                 .append(attr(report.languageTag())).append("\"><head><meta charset=\"utf-8\">")
