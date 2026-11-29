@@ -2569,6 +2569,24 @@ test('live preview flushes a trimmed-equal pending word once and still debounces
     assert.equal(f.requests[2].payload.businessText,'Record collectio');
 });
 
+test('live preview ignores the delayed disclosure notification for an already handled checkbox change', async () => {
+    const f = livePreviewFixture();
+    await f.enable('');
+    await f.type('Reco',{inputType:'insertText',data:'o'});await f.clock.advance(20);
+    // A native details toggle is queued when the checkbox changes panel.open; it can arrive after typing begins.
+    await f.panel.fire('toggle');await f.clock.advance();
+    assert.deepEqual(f.requests.map(request => request.payload.businessText),[],
+        'the mirrored toggle must not flush an unrelated partial word');
+    await f.type('Records ',{inputType:'insertText',data:' '});await f.clock.advance();
+    assert.deepEqual(f.requests.map(request => request.payload.businessText),['Records']);
+    await f.type('Records  \n',{inputType:'insertLineBreak',data:null});await f.clock.advance(350);
+    assert.equal(f.requests.length,1);
+    f.panel.open = false;await f.panel.fire('toggle');
+    assert.equal(f.live.checked,false);
+    f.panel.open = true;await f.panel.fire('toggle');await f.clock.advance();
+    assert.equal(f.live.checked,true);assert.equal(f.requests.length,2,'a new manual opening still starts immediately');
+});
+
 test('live preview uses committed input boundaries including mobile line breaks, sentence punctuation and paste', async () => {
     const f = livePreviewFixture();
     await f.enable('');

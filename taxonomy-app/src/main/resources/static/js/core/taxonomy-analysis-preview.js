@@ -701,7 +701,12 @@
         refresh(false, !composing && committedBoundary(event));
     });
     live?.addEventListener('change', () => { panel.open = live.checked; refresh(false, true); });
-    panel.addEventListener('toggle', () => { if (live) live.checked = panel.open; refresh(false, true); });
+    panel.addEventListener('toggle', () => {
+        // The checkbox already handled this state; its delayed native notification must not flush later typing.
+        if (live && live.checked === panel.open) return;
+        if (live) live.checked = panel.open;
+        refresh(false, true);
+    });
     retry.addEventListener('click', () => refresh(true));
     document.addEventListener('taxonomy:page-activated', event => { page = event.detail.page; refresh(); });
     for (const name of ['taxonomy:analysis-selection-changed', 'taxonomy:analysis-draft-restored',
