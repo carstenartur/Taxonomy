@@ -51,10 +51,14 @@ public final class ReformulationReportDocxRenderer implements ReformulationDocxP
             w.heading(t(de, "Fragen und Antworten", "Questions and answers"), 1, "rf_questions");
             if (report.questions().isEmpty()) w.paragraph(t(de, "Keine Fragen gespeichert; dies bedeutet keine Freigabe.",
                     "No questions recorded; this does not imply approval."));
+            var active = com.taxonomy.reformulation.DecisionAnswer.active(report.answers());
+            var humanAnswers = ReformulationReportLabels.humanAnswers(active, de);
             var discoveryContexts = new LinkedHashMap<String, Integer>();
             for (var question : report.questions()) {
-                w.heading(question.id() + " — " + question.wording(), 2, bookmark("question", question.id()));
-                w.paragraph("Status: " + question.state());
+                w.heading(question.wording(), 2, bookmark("question", question.id()));
+                w.paragraph("Status: " + ReformulationReportLabels.questionState(question.state(), de));
+                humanAnswers.getOrDefault(question.id(), List.of()).forEach(w::paragraph);
+                w.paragraph(t(de, "Fragenkennung: ", "Question ID: ") + question.id());
                 answerSchema(w, question.answerSchema(), de);
                 w.paragraph(t(de, "Auswirkungen: ", "Consequences: ") + Objects.toString(question.consequences(), "")
                         + " · " + t(de, "Aussagen: ", "Statements: ") + question.affectedStatementIds()
@@ -100,7 +104,6 @@ public final class ReformulationReportDocxRenderer implements ReformulationDocxP
             }
             if (!report.answers().isEmpty())
                 w.heading(t(de, "Gespeicherte Antworten und Verlauf", "Saved answers and history"), 2, null);
-            var active = com.taxonomy.reformulation.DecisionAnswer.active(report.answers());
             for (var answer : report.answers()) w.paragraph(answer.questionId() + " · " + answer.state()
                     + (active.contains(answer) ? t(de, " · wirksam", " · active")
                             : t(de, " · ersetzt", " · superseded")) + " · " + answer.values()

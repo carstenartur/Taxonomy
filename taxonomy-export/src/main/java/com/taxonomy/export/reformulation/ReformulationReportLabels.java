@@ -1,15 +1,47 @@
 package com.taxonomy.export.reformulation;
 
 import com.taxonomy.export.GeneratedDiagnosticText;
+import com.taxonomy.reformulation.DecisionAnswer;
+import com.taxonomy.reformulation.DecisionQuestion;
 import com.taxonomy.reformulation.Statement;
 import com.taxonomy.reformulation.ValidationReport;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Reader-facing labels for frozen evidence. Authored statements and unrecognized findings stay verbatim. */
 public final class ReformulationReportLabels {
     private ReformulationReportLabels() {}
+
+    /** Show the saved human answer beside its question; superseded decisions remain in the audit history. */
+    public static Map<String, List<String>> humanAnswers(List<DecisionAnswer> active, boolean de) {
+        var byQuestion = new LinkedHashMap<String, List<String>>();
+        for (var answer : active) {
+            if (answer.state() != DecisionQuestion.State.ANSWERED) continue;
+            var values = new ArrayList<>(answer.values());
+            if (answer.otherText() != null && !answer.otherText().isBlank() && !values.contains(answer.otherText())) {
+                values.add(answer.otherText());
+            }
+            if (!values.isEmpty()) {
+                String label = de ? "Antwort von " : "Answer from ";
+                byQuestion.computeIfAbsent(answer.questionId(), ignored -> new ArrayList<>())
+                        .add(label + answer.author() + ": " + String.join(" · ", values));
+            }
+        }
+        return byQuestion;
+    }
+
+    public static String questionState(DecisionQuestion.State state, boolean de) {
+        return switch (state) {
+            case OPEN -> de ? "offen" : "open";
+            case ANSWERED -> de ? "beantwortet" : "answered";
+            case DEFERRED -> de ? "zurückgestellt" : "deferred";
+            case NOT_APPLICABLE -> de ? "nicht zutreffend" : "not applicable";
+            case CONFLICT -> de ? "widersprüchliche Antworten" : "conflicting answers";
+        };
+    }
 
     public static String statementTitle(Statement statement, int number, boolean de) {
         String provenance = switch (statement.provenance()) {

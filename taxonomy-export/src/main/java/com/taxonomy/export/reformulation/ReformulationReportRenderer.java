@@ -98,9 +98,13 @@ public final class ReformulationReportRenderer {
         }
         out.add(new Block(2, t(in, "Entscheidungsfragen", "Decision questions")));
         if (in.questions().isEmpty()) out.add(new Block(0, t(in, "Keine Fragen gespeichert. Dies ist keine fachliche Freigabe.", "No questions recorded. This does not mean expert approval.")));
+        var active = DecisionAnswer.active(in.answers());
+        var humanAnswers = ReformulationReportLabels.humanAnswers(active, de);
         for (DecisionQuestion q : in.questions()) {
-            out.add(new Block(3, q.id() + " — " + q.wording()));
-            out.add(new Block(0, "Status: " + q.state() + "\n" + t(in, "Geltungsbereich: ", "Scope: ") + q.key().scope()
+            out.add(new Block(3, q.wording()));
+            out.add(new Block(0, "Status: " + ReformulationReportLabels.questionState(q.state(), de)));
+            humanAnswers.getOrDefault(q.id(), List.of()).forEach(answer -> out.add(new Block(0, answer)));
+            out.add(new Block(0, t(in, "Fragenkennung: ", "Question ID: ") + q.id() + "\n" + t(in, "Geltungsbereich: ", "Scope: ") + q.key().scope()
                     + "\n" + answerSchema(in, q.answerSchema())
                     + "\n" + t(in, "Auswirkungen: ", "Consequences: ") + Objects.toString(q.consequences(), "")
                     + "\n" + t(in, "Vorausgesetzte Fragen: ", "Prerequisite questions: ") + q.prerequisites()
@@ -127,7 +131,6 @@ public final class ReformulationReportRenderer {
             }
         }
         if (!in.answers().isEmpty()) out.add(new Block(2, t(in, "Gespeicherte Antworten und Entscheidungsverlauf", "Recorded answers and decision history")));
-        var active = DecisionAnswer.active(in.answers());
         for (DecisionAnswer answer : in.answers()) {
             out.add(new Block(3, answer.questionId() + " — " + (active.contains(answer)
                     ? t(in, "in diesem Stand wirksam", "active in this record") : t(in, "ersetzt", "superseded"))));

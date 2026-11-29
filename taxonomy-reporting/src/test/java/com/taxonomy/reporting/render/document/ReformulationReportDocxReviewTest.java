@@ -4,12 +4,14 @@ import com.taxonomy.diagram.DiagramLayout;
 import com.taxonomy.diagram.DiagramModel;
 import com.taxonomy.export.reformulation.FrozenReformulationArchitecture;
 import com.taxonomy.export.reformulation.ReformulationReportRenderer;
+import com.taxonomy.reformulation.DecisionAnswer;
 import com.taxonomy.reformulation.DecisionQuestion;
 import com.taxonomy.reformulation.ValidationReport;
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.junit.jupiter.api.Test;
 import java.math.BigInteger;
+import java.time.Instant;
 
 import java.io.ByteArrayInputStream;
 import java.util.LinkedHashMap;
@@ -19,6 +21,29 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ReformulationReportDocxReviewTest {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"docx", "html", "markdown"})
+    void currentHumanAnswerIsReadableUnderTheQuestionBeforeItsTechnicalEvidence(String format) throws Exception {
+        var time = Instant.parse("2026-01-01T09:00:00Z");
+        var state = DecisionQuestion.State.ANSWERED;
+        var question = new DecisionQuestion("q-frozen", new DecisionQuestion.Key("data", "time", "global"),
+                "Wann wird aktualisiert?", List.of(), List.of(), new DecisionQuestion.AnswerSchema(
+                DecisionQuestion.AnswerSchema.Kind.TEXT, List.of(), null, null, null), List.of(), List.of(), "", state);
+        var first = new DecisionAnswer("a1", question.id(), "p", 1, List.of("Ursprünglicher Termin"),
+                state, "Fachstelle", time, "Erste Auskunft");
+        var correction = new DecisionAnswer("a2", question.id(), "p", 2, List.of("Bei bestätigter Meldung"),
+                state, "Fachstelle", time.plusSeconds(60), "Fachlich korrigiert", null, "ANSWER", List.of("a1"));
+        var report = new ReformulationReportRenderer.Input("de", true, Map.of(), "Original", "Neue Fassung",
+                List.of(), List.of(), List.of(question), List.of(first, correction), new ValidationReport(List.of()), "{}");
+        String rendered = switch (format) {
+            case "html" -> ReformulationReportRenderer.html(report);
+            case "markdown" -> ReformulationReportRenderer.markdown(report);
+            default -> text(report, emptyGraph(List.of()));
+        };
+        assertThat(rendered).containsSubsequence("Wann wird aktualisiert?", "Status: beantwortet",
+                "Antwort von Fachstelle: Bei bestätigter Meldung", "Fragenkennung: q-frozen", "Ursprünglicher Termin");
+    }
+
     @Test void capturedDiscoveryUsesTaxonomyLabelsAndPositionsRatherThanObjectSyntax() throws Exception {
         var key = new DecisionQuestion.Key("storage", "duration", "BP");
         var schema = new DecisionQuestion.AnswerSchema(DecisionQuestion.AnswerSchema.Kind.TEXT, List.of(), null, null, null);

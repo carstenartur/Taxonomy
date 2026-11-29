@@ -33,7 +33,7 @@ public final class ReformulationReportRendererChecks {
         String md=ReformulationReportRenderer.markdown(input("en",false,"text",List.of(q),List.of(one,two),List.of(),Map.of()));
         require(md.contains("superseded") && md.contains("active in this record") && md.contains("Browser") && md.contains("Terminal"),"Decision history erased");
         require(md.contains("Original question:") && md.contains("edge-7") && md.contains("old-q"),"Merged discovery origin lost");
-        int headingStart=md.indexOf("### q-1");
+        int headingStart=md.indexOf("### Question ");
         require(headingStart>=0,"Missing question heading");
         String heading=md.substring(headingStart,md.indexOf("\n\n",headingStart));
         require(!heading.contains("\n") && heading.contains("\\[link\\]"),"Heading text injects markup");
@@ -62,7 +62,7 @@ public final class ReformulationReportRendererChecks {
             String literalQuestion = question.wording().replace("~", "\\~");
             require(markdown.contains("### BP — " + literalTitle + "\n\n"),
                     "Section title can be interpreted as strikethrough instead of literal text");
-            require(markdown.contains("### q-tilde — " + literalQuestion + "\n\n"),
+            require(markdown.contains("### " + literalQuestion + "\n\n"),
                     "Question wording can be interpreted as strikethrough instead of literal text");
             require(ReformulationReportRenderer.html(report).contains(title), "HTML literal tildes changed");
             require(report.sections().getFirst().title().equals(title)
