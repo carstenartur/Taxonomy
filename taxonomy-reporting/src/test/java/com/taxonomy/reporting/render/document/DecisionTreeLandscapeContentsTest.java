@@ -29,6 +29,38 @@ class DecisionTreeLandscapeContentsTest {
     }
 
     @Test
+    void shortAutoTreeKeepsTheCurrentSectionAndNodeLinks() throws Exception {
+        var rows = List.of(row(0, "IP"), row(1, "IP-1000"));
+        try (var document = new XWPFDocument()) {
+            document.createParagraph().createRun().setText("Before");
+            new DecisionTreeLandscapeSection().write(document, report(rows), true);
+            document.createParagraph().createRun().setText("After");
+            assertEquals(1, document.getAllPictures().size());
+            String xml = document.getDocument().xmlText();
+            assertFalse(xml.contains("landscape"));
+            assertFalse(xml.contains("sectPr"));
+            assertTrue(xml.contains("IP-1000 (parent: IP)"));
+            assertTrue(xml.contains("decision_tree"));
+        }
+    }
+
+    @Test
+    void longWrappedLabelAndExplicitLandscapeKeepTheirPageSize() throws Exception {
+        var rows = List.of(row(0, "IP"), new DecisionTreeOverview.DecisionTreeRow(1, "IP-1000",
+                "Complete label ".repeat(90) + "END", null, DecisionRationaleReport.Disposition.NOT_EVALUATED, null, null));
+        try (var doc = new XWPFDocument()) {
+            new DecisionTreeLandscapeSection().write(doc, report(rows), false);
+            assertTrue(doc.getDocument().xmlText().contains("landscape"));
+        }
+        try (var doc = new XWPFDocument()) {
+            new DecisionTreeLandscapeSection().write(doc, report(List.of(row(0, "IP")),
+                    DecisionReportOptions.TreeLayout.A3_LANDSCAPE), false);
+            assertEquals("landscape", doc.getDocument().getBody().getSectPr().getPgSz().getOrient().toString());
+            assertEquals(new java.math.BigInteger("23811"), doc.getDocument().getBody().getSectPr().getPgSz().getW());
+        }
+    }
+
+    @Test
     void emptyTreeKeepsItsMainSectionHeading() throws Exception {
         try (var document = new XWPFDocument()) {
             new DecisionTreeLandscapeSection().write(document, report(List.of()), false);
@@ -55,9 +87,14 @@ class DecisionTreeLandscapeContentsTest {
     }
 
     private static DecisionRationaleReport report(List<DecisionTreeOverview.DecisionTreeRow> rows) {
+        return report(rows, DecisionReportOptions.TreeLayout.AUTO);
+    }
+
+    private static DecisionRationaleReport report(List<DecisionTreeOverview.DecisionTreeRow> rows,
+            DecisionReportOptions.TreeLayout layout) {
         var tree = new DecisionTreeOverview(rows, List.of());
         var options = new DecisionReportOptions(DecisionReportOptions.Profile.COMPACT, null,
-                DecisionReportOptions.Contents.SHORT, DecisionReportOptions.TreeLayout.AUTO, null);
+                DecisionReportOptions.Contents.SHORT, layout, null);
         var scope = new DecisionReportScope(null, null, List.of(), Set.of(), Set.of(), tree, options, false, false);
         return new DecisionRationaleReport("Report", "en", "Requirement",
                 DecisionRationaleReport.ReportStatus.DRAFT_INCOMPLETE, null, null,

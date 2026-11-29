@@ -183,11 +183,6 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             writer.paragraph(labels.analysisDuration() + ": " + labels.durationMillis(report.metadata().analysisDurationMillis()));
         }
         boolean architecture = options.includes(DecisionReportOptions.Section.ARCHITECTURE) && report.architecture() != null;
-        if (shortCompact) {
-            sourceNotice.stream().skip(4).forEach(writer::paragraph);
-            writer.paragraph(report.executiveSummary().methodologyNote());
-            if (options.includes(DecisionReportOptions.Section.TITLE_PAGE)) renderTitleEvidence(document, report, labels);
-        }
         com.taxonomy.reporting.render.document.RequirementEvidenceSection.writeWord(writer, report.nodeAssessments(),
                 report.scope().selectedNodeCodes(), labels);
         if (options.includes(DecisionReportOptions.Section.TREE)) {
@@ -200,6 +195,11 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         }
         if (options.includes(DecisionReportOptions.Section.CHAPTERS)) renderChapters(document, report, labels, evidence);
         evidence.writeReasons(document, labels);
+        if (shortCompact) {
+            sourceNotice.stream().skip(4).forEach(writer::paragraph);
+            writer.paragraph(report.executiveSummary().methodologyNote());
+            if (options.includes(DecisionReportOptions.Section.TITLE_PAGE)) renderTitleEvidence(document, report, labels);
+        }
         if (options.includes(DecisionReportOptions.Section.SUMMARY) && options.profile() != DecisionReportOptions.Profile.COMPACT)
             renderExecutiveSummary(document, report, labels);
         if (architecture) {
