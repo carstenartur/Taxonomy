@@ -60,10 +60,72 @@ jobs:
           name: seven-01-model-and-runner
           path: /tmp/taxonomy-seven-evidence
           retention-days: 7
+      - name: Generate a free-form case draft from the unchanged original requirement
+        if: ${{ !cancelled() && steps.model.outcome == 'success' }}
+        timeout-minutes: 8
+        run: python .github/land-qa/seven-draft.py
+      - name: Upload independent free-form draft and provenance
+        if: ${{ !cancelled() && steps.model.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seven-02-free-draft-and-source
+          path: /tmp/taxonomy-seven-evidence/free-draft
+          retention-days: 7
       - name: Prepare local SMTP and IMAP
+        if: ${{ !cancelled() && steps.model.outcome == 'success' }}
         id: tls
         run: bash .github/land-qa/mail-server.sh
+      - name: Start isolated mail application
+        id: mail
+        if: ${{ !cancelled() && steps.model.outcome == 'success' && steps.tls.outcome == 'success' }}
+        run: bash .github/land-qa/seven-channel.sh mail start
+      - name: Send real SMTPS request and inspect IMAPS retrieval of four requested formats
+        id: submit_mailcheck
+        if: ${{ !cancelled() && steps.mail.outcome == 'success' }}
+        run: python .github/land-qa/seven-progress.py start automatic-mail 4500 bash .github/land-qa/seven-channel.sh mail exec python .github/land-qa/mail-qa.py
+      - name: Capture actual SMTP receipt or initial submission
+        if: ${{ !cancelled() && steps.submit_mailcheck.outcome == 'success' }}
+        run: python .github/land-qa/seven-progress.py checkpoint automatic-mail 95
+      - name: Upload automatic-mail first-response evidence while its worker continues
+        if: ${{ !cancelled() && steps.submit_mailcheck.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seven-03-mail-receipt
+          path: |
+            /tmp/taxonomy-seven-evidence/mail
+            /tmp/taxonomy-seven-evidence/progress/automatic-mail-checkpoint.json
+          retention-days: 7
+      - name: Wait for automatic-mail and emit real provider and application counters
+        id: mailcheck
+        if: ${{ !cancelled() && steps.submit_mailcheck.outcome == 'success' }}
+        timeout-minutes: 78
+        run: python .github/land-qa/seven-progress.py finish automatic-mail
+      - name: Summarize delivered mail evidence
+        if: ${{ !cancelled() && steps.mail.outcome == 'success' }}
+        run: python .github/land-qa/seven-summary.py mail
+      - name: Upload SMTP receipt and original delivered attachments
+        if: ${{ !cancelled() && steps.mail.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seven-04-mail-and-original-attachments
+          path: /tmp/taxonomy-seven-evidence/mail
+          retention-days: 7
+      - name: Render and inspect externally delivered attachments
+        if: ${{ !cancelled() && steps.mail.outcome == 'success' }}
+        timeout-minutes: 12
+        run: bash .github/land-qa/seven-channel.sh mail exec bash .github/land-qa/exports.sh
+      - name: Upload rendered mail reports before the first portfolio inference
+        if: ${{ !cancelled() && steps.mail.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seven-04b-rendered-mail-reports
+          path: /tmp/taxonomy-seven-evidence/mail/exports
+          retention-days: 7
+      - name: Stop mail workers before portfolio inference
+        if: ${{ !cancelled() && steps.mail.outcome == 'success' }}
+        run: bash .github/land-qa/seven-channel.sh mail stop
       - name: Prepare Chromium
+        if: ${{ !cancelled() && steps.model.outcome == 'success' }}
         id: browser
         run: |
           python -m venv "$QA_RUNTIME/browser"
@@ -74,10 +136,30 @@ jobs:
         if: ${{ !cancelled() && steps.model.outcome == 'success' && steps.tls.outcome == 'success' }}
         run: bash .github/land-qa/seven-channel.sh portfolio start
       - name: Analyze and retain baseline with BP IP UA in full analysis mode
-        id: baseline
+        id: submit_baseline
         if: ${{ !cancelled() && steps.portfolio.outcome == 'success' }}
-        timeout-minutes: 49
-        run: bash .github/land-qa/seven-channel.sh portfolio exec python .github/land-qa/seven-portfolio.py baseline
+        run: python .github/land-qa/seven-progress.py start baseline 2850 bash .github/land-qa/seven-channel.sh portfolio exec python .github/land-qa/seven-portfolio.py baseline
+      - name: Capture first Java job and immutable source version
+        if: ${{ !cancelled() && steps.submit_baseline.outcome == 'success' }}
+        run: python .github/land-qa/seven-progress.py checkpoint baseline 95
+      - name: Upload baseline first-response evidence while its worker continues
+        if: ${{ !cancelled() && steps.submit_baseline.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seven-05-portfolio-admission
+          path: |
+            /tmp/taxonomy-seven-evidence/portfolio
+            /tmp/taxonomy-seven-evidence/progress/baseline-checkpoint.json
+          retention-days: 7
+      - name: Wait for baseline and emit real provider and application counters
+        id: baseline
+        if: ${{ !cancelled() && steps.submit_baseline.outcome == 'success' }}
+        timeout-minutes: 50
+        run: python .github/land-qa/seven-progress.py finish baseline
+      - name: Export original Java DOCX and HTML decision reports before reformulation
+        if: ${{ !cancelled() && steps.baseline.outcome == 'success' }}
+        timeout-minutes: 4
+        run: bash .github/land-qa/seven-channel.sh portfolio exec python .github/land-qa/seven-baseline-reports.py
       - name: Summarize baseline
         if: ${{ !cancelled() }}
         run: python .github/land-qa/seven-summary.py portfolio-original
@@ -85,7 +167,7 @@ jobs:
         if: ${{ !cancelled() && steps.portfolio.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: seven-02-portfolio-original
+          name: seven-06-portfolio-original
           path: /tmp/taxonomy-seven-evidence/portfolio
           retention-days: 7
       - name: Exercise actual reformulation, source-based human review and adoption
@@ -97,13 +179,30 @@ jobs:
         if: ${{ !cancelled() && steps.baseline.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: seven-03-reformulation
+          name: seven-07-reformulation
           path: /tmp/taxonomy-seven-evidence/portfolio/portfolio
           retention-days: 7
       - name: Analyze the newly adopted wording with BP IP UA
+        id: submit_revised
         if: ${{ !cancelled() && steps.review.outcome == 'success' }}
-        timeout-minutes: 49
-        run: bash .github/land-qa/seven-channel.sh portfolio exec python .github/land-qa/seven-portfolio.py revised
+        run: python .github/land-qa/seven-progress.py start revised 2850 bash .github/land-qa/seven-channel.sh portfolio exec python .github/land-qa/seven-portfolio.py revised
+      - name: Capture new Java job and adopted source version
+        if: ${{ !cancelled() && steps.submit_revised.outcome == 'success' }}
+        run: python .github/land-qa/seven-progress.py checkpoint revised 95
+      - name: Upload revised first-response evidence while its worker continues
+        if: ${{ !cancelled() && steps.submit_revised.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seven-08-revised-admission
+          path: |
+            /tmp/taxonomy-seven-evidence/portfolio
+            /tmp/taxonomy-seven-evidence/progress/revised-checkpoint.json
+          retention-days: 7
+      - name: Wait for revised and emit real provider and application counters
+        id: revised
+        if: ${{ !cancelled() && steps.submit_revised.outcome == 'success' }}
+        timeout-minutes: 50
+        run: python .github/land-qa/seven-progress.py finish revised
       - name: Capture retained workbench views
         if: ${{ !cancelled() && steps.portfolio.outcome == 'success' && steps.browser.outcome == 'success' }}
         timeout-minutes: 5
@@ -121,43 +220,34 @@ jobs:
         if: ${{ !cancelled() && steps.portfolio.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: seven-04-portfolio-and-exports
+          name: seven-09-portfolio-and-exports
           path: /tmp/taxonomy-seven-evidence/portfolio
           retention-days: 7
-      - name: Start isolated mail application
-        id: mail
-        if: ${{ !cancelled() && steps.model.outcome == 'success' && steps.tls.outcome == 'success' }}
-        run: bash .github/land-qa/seven-channel.sh mail start
-      - name: Send real SMTPS request and inspect IMAPS retrieval of four requested formats
-        id: mailcheck
-        if: ${{ !cancelled() && steps.mail.outcome == 'success' }}
-        timeout-minutes: 77
-        run: bash .github/land-qa/seven-channel.sh mail exec python .github/land-qa/mail-qa.py
-      - name: Summarize delivered mail evidence
-        if: ${{ !cancelled() && steps.mail.outcome == 'success' }}
-        run: python .github/land-qa/seven-summary.py mail
-      - name: Upload SMTP receipt and original delivered attachments
-        if: ${{ !cancelled() && steps.mail.outcome == 'success' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: seven-05-mail-and-original-attachments
-          path: /tmp/taxonomy-seven-evidence/mail
-          retention-days: 7
-      - name: Render and inspect externally delivered attachments
-        if: ${{ !cancelled() && steps.mail.outcome == 'success' }}
-        timeout-minutes: 12
-        run: bash .github/land-qa/seven-channel.sh mail exec bash .github/land-qa/exports.sh
-      - name: Stop mail workers before interactive inference
-        if: ${{ !cancelled() && steps.mail.outcome == 'success' }}
-        run: bash .github/land-qa/seven-channel.sh mail stop
       - name: Start isolated interactive application
         id: interactive
         if: ${{ !cancelled() && steps.model.outcome == 'success' && steps.tls.outcome == 'success' && steps.browser.outcome == 'success' }}
         run: bash .github/land-qa/seven-channel.sh interactive start
       - name: Exercise Chromium with sourced clarification and capture images
+        id: submit_interactive_run
         if: ${{ !cancelled() && steps.interactive.outcome == 'success' }}
+        run: python .github/land-qa/seven-progress.py start user-interface 2460 bash .github/land-qa/seven-channel.sh interactive exec "$QA_RUNTIME/browser/bin/python" .github/land-qa/browser.py
+      - name: Capture first browser observations and screenshots
+        if: ${{ !cancelled() && steps.submit_interactive_run.outcome == 'success' }}
+        run: python .github/land-qa/seven-progress.py checkpoint user-interface 95
+      - name: Upload user-interface first-response evidence while its worker continues
+        if: ${{ !cancelled() && steps.submit_interactive_run.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seven-10-browser-first-observations
+          path: |
+            /tmp/taxonomy-seven-evidence/interactive
+            /tmp/taxonomy-seven-evidence/progress/user-interface-checkpoint.json
+          retention-days: 7
+      - name: Wait for user-interface and emit real provider and application counters
+        id: interactive_run
+        if: ${{ !cancelled() && steps.submit_interactive_run.outcome == 'success' }}
         timeout-minutes: 44
-        run: bash .github/land-qa/seven-channel.sh interactive exec "$QA_RUNTIME/browser/bin/python" .github/land-qa/browser.py
+        run: python .github/land-qa/seven-progress.py finish user-interface
       - name: Render interactive exports and capture their visual state
         if: ${{ !cancelled() && steps.interactive.outcome == 'success' }}
         timeout-minutes: 12
@@ -174,6 +264,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: seven-06-complete-saxony-flood-portal
+          name: seven-11-complete-saxony-flood-portal
           path: /tmp/taxonomy-seven-evidence
           retention-days: 14
