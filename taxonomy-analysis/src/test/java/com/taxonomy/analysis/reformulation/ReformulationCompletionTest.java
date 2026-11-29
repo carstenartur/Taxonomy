@@ -30,11 +30,13 @@ class ReformulationCompletionTest {
         return new NodeReformulationService(registry, config, json);
     }
 
-    private NodeSynthesisInput frozen() {
+    private NodeSynthesisInput frozen() { return frozen("reformulation-structured-v1"); }
+    private NodeSynthesisInput frozen(String transport) {
         var prior = ReformulationResponseParserTest.input();
         var b = prior.baseline();
         var context = new TreeMap<>(b.frozenContext());
         context.putAll(ReformulationPromptBuilder.freezeInteractive(Map.of()));
+        context.put("reformulationCompletionVersion", transport);
         var baseline = new ReformulationBaseline(b.scope(), b.sourceVersionId(), b.originalText(),
                 b.originalTextHash(), b.snapshotId(), b.snapshotPayload(), context, b.language(), b.algorithmVersion());
         var source = new Statement("source-72763fa8afb26a132a6b07a6", b.originalText(), List.of(
@@ -105,6 +107,48 @@ class ReformulationCompletionTest {
         assertThatThrownBy(() -> parser.parseStructured(raw.replace("\"option\":\"Later\"", "\"option\":\"Custom\""), input))
                 .hasMessageContaining("Duplicate option meaning");
         assertThatThrownBy(() -> parser.parseStructured(raw + " explanation", input)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test void shortSingleSourceDraftPreservesTheActualOriginalAndOnlyAddsUnconfirmedModelContent() {
+        var input = frozen(ReformulationCompletion.VERSION);
+        var service = service(true);
+        String response = """
+                {"summary":"Portalwarnungen","suggestions":["Eine Warnung könnte den betroffenen Abschnitt nennen."],
+                 "questions":[{"subject":"Zuständigkeit","wording":"Wer darf eine Warnung veröffentlichen?",
+                               "decisionImpact":"Die Antwort bestimmt die Freigabeberechtigung."}]}
+                """;
+        when(gateway.sendHttpRequest(anyString(), isNull(), any())).thenReturn(response);
+        var result = service.synthesize(input);
+        var statement = result.statementProposals().getFirst();
+        assertThat(statement.provenance()).isEqualTo(Statement.Provenance.MODEL_ADDITION);
+        assertThat(statement.sourceSpans()).isEmpty();
+        assertThat(statement.reviewState()).isEqualTo("UNREVIEWED");
+        assertThat(result.preservedStatementIds()).containsExactly(input.directContributions().getFirst().id());
+        assertThat(result.questionProposals().getFirst().state()).isEqualTo(DecisionQuestion.State.OPEN);
+        assertThat(result.questionProposals().getFirst().affectedStatementIds()).isEqualTo(result.preservedStatementIds());
+        var options = ArgumentCaptor.forClass(LlmCompletionOptions.class);
+        verify(gateway).sendHttpRequest(contains(input.baseline().originalText()), isNull(), options.capture());
+        assertThat(options.getValue().schemaName()).isEqualTo("reformulation_short_source_v1");
+        assertThat(options.getValue().maxOutputTokens()).isEqualTo(1000);
+        assertThat(json.valueToTree(options.getValue().schema()).at("/properties/questions/maxItems").asInt()).isEqualTo(2);
+    }
+
+    @Test void compactBoundaryRejectsFabricatedProvenanceExcessItemsDuplicatesAndRepeatedSource() {
+        var input = frozen(ReformulationCompletion.VERSION);
+        var parser = new ReformulationResponseParser(json);
+        String empty = "{\"summary\":\"Portal\",\"suggestions\":[],\"questions\":[]}";
+        for (var invalid : List.of(empty.replace("\"suggestions\":[]", "\"suggestions\":[\"A\",\"B\",\"C\"]"),
+                empty.replace("\"suggestions\":[]", "\"suggestions\":[\"A\",\"A\"]"),
+                empty.replace("\"suggestions\":[]", "\"suggestions\":[" + json.writeValueAsString(input.baseline().originalText()) + "]"),
+                empty.replace("\"questions\":", "\"sourceSpans\":[],\"questions\":"),
+                empty.replace("\"summary\":", "\"summary\":\"first\",\"summary\":"))) {
+            assertThatThrownBy(() -> parser.parseCompact(invalid, input)).isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThat(CompactSourceReformulation.applies(frozen())).isFalse();
+        var complex = new NodeSynthesisInput(input.baseline(), input.nodeId(), input.parentId(), input.nodeDescription(),
+                input.sourceAnchors(), input.directContributions(), input.children(), Map.of("edge", "{}"), input.answers(),
+                input.openDecisions(), input.preservationContract());
+        assertThat(CompactSourceReformulation.applies(complex)).isFalse();
     }
 
     @Test void optedOutAndHistoricalRunsKeepTheirFrozenUnstructuredCall() {

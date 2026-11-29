@@ -13,6 +13,15 @@ public class ReformulationResponseParser {
     public NodeSynthesisResult parse(String response,NodeSynthesisInput input) {
         return parse(response, input, false);
     }
+    NodeSynthesisResult parseCompact(String raw, NodeSynthesisInput input) {
+        try {
+            var document = json.reader().with(tools.jackson.core.StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+                    .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(raw);
+            var full = CompactSourceReformulation.expand(document, input, json);
+            return parse(json.writeValueAsString(full), input);
+        } catch (IllegalArgumentException invalid) { throw invalid; }
+        catch (RuntimeException invalid) { throw new IllegalArgumentException("Invalid compact response JSON", invalid); }
+    }
     NodeSynthesisResult parseStructured(String response, NodeSynthesisInput input) {
         return parse(response, input, true);
     }

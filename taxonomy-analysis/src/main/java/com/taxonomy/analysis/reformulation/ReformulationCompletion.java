@@ -14,7 +14,8 @@ import java.util.function.Consumer;
 
 /** Frozen wire contract for providers that can constrain JSON before generation. */
 final class ReformulationCompletion {
-    static final String VERSION = "reformulation-structured-v1";
+    static final String VERSION = "reformulation-structured-v2";
+    private static final String PREVIOUS_VERSION = "reformulation-structured-v1";
     static final String NODE_INSTRUCTION = "Return one JSON object matching the supplied response format. "
             + "Copy the required preserved IDs. Do not repeat retained source contributions as new proposals. "
             + "For new questions encode optionMeanings as a list of {option, meaning} pairs. "
@@ -29,7 +30,8 @@ final class ReformulationCompletion {
     private ReformulationCompletion() { }
 
     static boolean enabled(ReformulationBaseline baseline) {
-        return VERSION.equals(baseline.frozenContext().get("reformulationCompletionVersion"));
+        String version = baseline.frozenContext().get("reformulationCompletionVersion");
+        return VERSION.equals(version) || PREVIOUS_VERSION.equals(version);
     }
 
     static LlmCompletionOptions node(NodeSynthesisInput in, int maxTokens) {
@@ -144,7 +146,7 @@ final class ReformulationCompletion {
     private static Map<String, Object> array(Map<String, Object> items) { return Map.of("type", "array", "items", items); }
     private static Map<String, Object> emptyArray(Map<String, Object> items) { return Map.of("type", "array", "items", items, "maxItems", 0); }
 
-    private static Map<String, Object> object(Consumer<Map<String, Object>> define) {
+    static Map<String, Object> object(Consumer<Map<String, Object>> define) {
         var fields = new LinkedHashMap<String, Object>();
         define.accept(fields);
         var schema = new LinkedHashMap<String, Object>();
