@@ -172,7 +172,7 @@ public final class RelationSearchProtocol {
                 ? Map.of("type", "string", "enum", source ? List.of(original) : List.of("", original))
                 : stringSchema(original.length());
         String phase = source ? "sources" : verify ? "verify" : "navigate";
-        var decisions = source ? sourceSelectionSchema(ids, quote) : targetDecisionSchema(ids, quote, verify);
+        var decisions = source ? sourceSelectionSchema(ids, quote) : targetDecisionSchema(input, ids, quote, verify);
         Map<String, Object> schema = objectSchema(Map.of(source ? "selections" : "decisions", Map.of(
                 "type", "array", "minItems", ids.size(), "maxItems", ids.size(), "items", decisions)));
         return new com.taxonomy.analysis.service.LlmCompletionOptions("relation_" + phase, schema, maxOutputTokens);
@@ -191,18 +191,62 @@ public final class RelationSearchProtocol {
         return Map.of("anyOf", List.of(objectSchema(explicit), objectSchema(reject), objectSchema(unresolved)));
     }
 
-    private static Map<String, Object> targetDecisionSchema(List<String> ids, Map<String, Object> quote, boolean verify) {
+    private static Map<String, Object> targetDecisionSchema(JsonNode input, List<String> ids, Map<String, Object> quote, boolean verify) {
+        var outcomes = verify ? List.of("VERIFIED", "REJECT", "UNRESOLVED") : List.of("DESCEND", "MATCH", "REJECT", "UNRESOLVED");
+        // The prompt contains precisely the hypotheses for this offered batch, including on retry and frozen worker replay.
+        Map<String, List<JsonNode>> conditioned = new LinkedHashMap<>();
+        String counterpart = "INCOMING".equals(input.path("direction").asString()) ? "sourceCode" : "targetCode";
+        for (var hint : input.path("preparedCatalogueHypotheses")) {
+            String target = hint.path(counterpart).asString();
+            if (ids.contains(target) && !hint.path("conditions").isEmpty())
+                conditioned.computeIfAbsent(target, unused -> new ArrayList<>()).add(hint);
+        }
+        if (conditioned.isEmpty()) return objectSchema(targetFields(ids, quote, verify, outcomes));
+
+        var variants = new ArrayList<Map<String, Object>>();
+        var ordinary = ids.stream().filter(id -> !conditioned.containsKey(id)).toList();
+        if (!ordinary.isEmpty()) variants.add(objectSchema(targetFields(ordinary, quote, verify, outcomes)));
+        // Providers can reject or leave a conditioned candidate open without making a positive applicability claim.
+        var nonpositive = verify ? List.of("REJECT", "UNRESOLVED") : List.of("REJECT", "UNRESOLVED", "DESCEND");
+        variants.add(objectSchema(targetFields(List.copyOf(conditioned.keySet()), quote, verify, nonpositive)));
+        for (var entry : conditioned.entrySet()) {
+            var fields = targetFields(List.of(entry.getKey()), quote, verify, outcomes);
+            fields.put("applicability", applicabilitySchema(entry.getValue(), input.path("original").asString().length()));
+            variants.add(objectSchema(fields));
+        }
+        return Map.of("anyOf", variants);
+    }
+
+    private static Map<String, Object> applicabilitySchema(List<JsonNode> hints, int originalLength) {
+        var variants = new ArrayList<Map<String, Object>>();
+        int count = 0;
+        for (var hint : hints) {
+            int conditions = hint.path("conditions").size();
+            count += conditions;
+            var properties = new LinkedHashMap<String, Object>();
+            properties.put("hypothesisId", Map.of("type", "string", "enum", List.of(hint.path("hypothesisId").asString())));
+            properties.put("conditionIndex", Map.of("type", "integer", "minimum", 0, "maximum", conditions - 1));
+            properties.put("disposition", Map.of("type", "string", "enum", List.of("SATISFIED", "OPEN", "CONTRADICTED")));
+            // An applicability quote can be an exact excerpt even when the original requirement is short.
+            properties.put("requirementQuote", stringSchema(originalLength));
+            properties.put("rationale", stringSchema(800));
+            variants.add(objectSchema(properties));
+        }
+        var items = variants.size() == 1 ? variants.getFirst() : Map.of("anyOf", variants);
+        return Map.of("type", "array", "minItems", count, "maxItems", count, "items", items);
+    }
+
+    private static Map<String, Object> targetFields(List<String> ids, Map<String, Object> quote, boolean verify, List<String> outcomes) {
         Map<String, Object> properties = new LinkedHashMap<>();
         properties.put("targetId", Map.of("type", "string", "enum", ids));
-        properties.put("outcome", Map.of("type", "string", "enum", verify ? List.of("VERIFIED", "REJECT", "UNRESOLVED")
-                : List.of("DESCEND", "MATCH", "REJECT", "UNRESOLVED")));
+        properties.put("outcome", Map.of("type", "string", "enum", outcomes));
         if (!verify) {
             properties.put("contribution", stringSchema(800)); properties.put("requirementQuote", quote);
             properties.put("necessity", Map.of("anyOf", List.of(Map.of("type", "string", "enum", List.of("REQUIRED", "OPTIONAL", "ALTERNATIVE")), Map.of("type", "null"))));
             properties.put("condition", stringSchema(400)); properties.put("alternativeGroup", stringSchema(200));
         }
         properties.put("rationale", stringSchema(800)); properties.put("question", stringSchema(800));
-        return objectSchema(properties);
+        return properties;
     }
 
     private static Map<String, Object> sourceFields(List<String> ids, String outcome) {
