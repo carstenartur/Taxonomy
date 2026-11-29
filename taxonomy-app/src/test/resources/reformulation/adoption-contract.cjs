@@ -17,7 +17,7 @@ const context=vm.createContext({window:{location:{pathname:'/'}},document,URLSea
 let previewResolve,confirmResolve,confirmFailure=false;
 const preview={hash:'b'.repeat(64),content:{id:'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',proposalId:'p',sourceVersionId:1,
  originalText:'Original <img src=x onerror=alert(1)>',currentRequirement:{currentVersionId:1,currentVersion:{text:'Current text'}},
- revision:{number:2,questions:[{id:'q',wording:'Browser oder Terminal?',state:'OPEN',answerSchema:{options:['Browser','Terminal']},discoveries:[{rationale:'Open in original'}]}]},
+ revision:{number:2, validation:{findings:[{code:'MODEL_VALUE_REVIEW',message:'750 cm',statementIds:['m']}]},questions:[{id:'q',wording:'Browser oder Terminal?',state:'OPEN',answerSchema:{options:['Browser','Terminal']},discoveries:[{rationale:'Open in original'}]}]},
  finalText:'Proposed text',warnings:['UNRESOLVED_QUESTIONS'],blockingReasons:[],unresolvedQuestionIds:['q']}};
 context.fetch=async(url,init)=>{requests.push({url,init});
  if(url.endsWith('/adoption-previews'))return new Promise(r=>{previewResolve=()=>r({ok:true,status:201,json:async()=>preview});});
@@ -64,7 +64,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  const knownWarnings=['UNRESOLVED_QUESTIONS','REVIEW_PENDING_EDITS_AND_DECISIONS','SOURCE_DIFFERS_FROM_CURRENT',
    'EXTERIOR_WHITESPACE_NORMALIZED','ADDITIONS_REQUIRE_REVIEW','NOT_SYNTHESIZED','SOURCE_ANSWER_CONFLICT',
    'STALE_FOLLOW_UP_CONTEXT','STATEMENT_TEXT_CONFLICT','SOURCE_FORMULATION_REVIEW','GROUPED_SYNTHESIS',
-   'STATEMENT_CHANGED_OR_LOST','INVALID_SOURCE_SPAN','UNCONFIRMED_ADDITION','ORIGINAL_NOT_VISIBLE',
+   'STATEMENT_CHANGED_OR_LOST','INVALID_SOURCE_SPAN','UNCONFIRMED_ADDITION','MODEL_VALUE_REVIEW','ORIGINAL_NOT_VISIBLE',
    'SEMANTIC_REVIEW_REQUIRED','MODEL_UNCOVERED','NO_TAXONOMY_MATCH','UNREVIEWED_GENERATION',
    'DUPLICATE_STATEMENT','DUPLICATE_QUESTION_REFERENCE','DUPLICATE_SECTION','UNKNOWN_QUESTION_REFERENCE',
    'UNKNOWN_DECISION_REFERENCE','UNKNOWN_SECTION_REFERENCE','UNKNOWN_ANSWER_REFERENCE',
@@ -79,6 +79,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
    assert(text(body).includes(language==='de'?'Ein Abschnitt verweist auf unbekannte Inhalte.':'A section refers to unknown content.'));
    assert(text(body).includes('UNKNOWN_RETAINED_CODE'));
    const displayedWarnings=all(body).filter(n=>n.tagName==='p').map(n=>n.textContent);
+   assert(displayedWarnings.some(message=>message.includes('750 cm') && message.includes(language==='de'?'Modellvorschlag':'model suggestion')));
    for(const code of knownWarnings)assert(!displayedWarnings.includes(code),language+' must explain '+code);
    assert(displayedWarnings.includes('constructor'),'Unknown values must remain exact text even when they name an object property');
    assert(text(body).includes(language==='de'?'Offen':'Open'));

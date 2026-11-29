@@ -27,6 +27,7 @@ window.TaxonomyReformulationAdoption = (function () {
             GROUPED_SYNTHESIS:'Zusammengefasste Teilergebnisse benötigen fachliche Prüfung.',
             STATEMENT_CHANGED_OR_LOST:'Eine zuvor eingefrorene Aussage wurde geändert oder fehlt.',
             INVALID_SOURCE_SPAN:'Ein Quellenverweis passt nicht zum eingefrorenen Original.',
+            MODEL_VALUE_REVIEW:'Angabe im Modellvorschlag mit dem Original oder einer bestätigten Antwort abgleichen.',
             UNCONFIRMED_ADDITION:'Eine zusätzliche Aussage ist noch nicht bestätigt.',
             ORIGINAL_NOT_VISIBLE:'Teile des Originals sind im Vorschlag nicht mehr sichtbar.',
             SEMANTIC_REVIEW_REQUIRED:'Eine fachliche Bedeutungsprüfung ist erforderlich.',
@@ -71,6 +72,7 @@ window.TaxonomyReformulationAdoption = (function () {
             GROUPED_SYNTHESIS:'Combined partial results need expert review.',
             STATEMENT_CHANGED_OR_LOST:'A previously frozen statement changed or is missing.',
             INVALID_SOURCE_SPAN:'A source reference does not match the frozen original.',
+            MODEL_VALUE_REVIEW:'Check the value in the model suggestion against the original or a confirmed answer.',
             UNCONFIRMED_ADDITION:'An added statement has not been confirmed.',
             ORIGINAL_NOT_VISIBLE:'Parts of the original are no longer visible in the proposal.',
             SEMANTIC_REVIEW_REQUIRED:'Expert semantic review is required.',
@@ -137,7 +139,13 @@ window.TaxonomyReformulationAdoption = (function () {
             const evidence=element('details');evidence.append(element('summary',words.evidence),
                 element('pre',JSON.stringify({sections:data.revision.sections,statements:data.revision.statements,answers:data.revision.answers,
                     questions:data.revision.questions,findings:data.revision.validation},null,2)));dialog.append(evidence);
-            if(data.warnings.length){dialog.append(element('h3',words.warnings));data.warnings.forEach(w=>dialog.append(element('p',displayCode(words,w))));}
+            if(data.warnings.length){
+                dialog.append(element('h3',words.warnings));
+                for(const code of new Set(data.warnings)){
+                    const values=code==='MODEL_VALUE_REVIEW' ? data.revision.validation.findings.filter(f=>f.code===code).map(f=>f.message) : [];
+                    dialog.append(element('p',[displayCode(words,code),...values].join(' · ')));
+                }
+            }
             if(data.blockingReasons.length){dialog.append(element('p',words.invalid),element('pre',data.blockingReasons.map(code=>displayCode(words,code)).join('\n')));}
             const acknowledged=checkBox(dialog,words.acknowledge,'warnings');acknowledged.checked=false;
             const confirmed=checkBox(dialog,words.confirmed,'confirmed');confirmed.checked=false;
