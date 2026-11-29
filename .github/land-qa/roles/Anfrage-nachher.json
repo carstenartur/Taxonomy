@@ -1,0 +1,731 @@
+{
+  "model": "qa-model",
+  "messages": [
+    {
+      "role": "user",
+      "content": "You assess the independent relevance of the offered C3 taxonomy root to the original business requirement.\nThis is one root assessment, not a distribution of a parent budget or a comparison with other roots.\nDecide whether this catalogue domain contributes to the requested function, including necessary enabling services supplied by existing infrastructure.\nUse RELEVANT for a supported contribution, IRRELEVANT for a supported exclusion, or UNRESOLVED when a material requirement fact is missing.\nA resolved score is an independent relevance percentage: RELEVANT uses a finite number greater than 0 and at most 100; IRRELEVANT uses 0.\nUNRESOLVED has score null and a concrete clarification question. It must never be represented as zero.\nAn intermediate positive value must stay intermediate. Do not force it to 100, and do not allocate a budget to an unresolved root.\n\nBusiness Requirement: Das Landeshochwasserzentrum im Sächsischen Landesamt für Umwelt, Landwirtschaft und Geologie soll die Pegel der sächsischen Elbe beobachten, ihre zeitliche Entwicklung bewerten und Hochwasserwarnungen an beteiligte Behörden und die Öffentlichkeit übermitteln. Das Portal soll Pegel, Gewässerabschnitt, Zeitpunkt und Wasserstand in Zentimetern anzeigen. Es soll gemessene Wasserstände, Prognosen und die jeweils pegelspezifischen Alarmstufenbereiche unterscheiden. Die zuständige untere Wasserbehörde ruft Alarmstufen für den jeweiligen Flussabschnitt aus. Das Portal soll die behördliche Entscheidung getrennt von der Warninformation des Landeshochwasserzentrums darstellen. Hochwasserstandsmeldungen bezogen auf einen Pegel sind beim Erreichen der dafür festgelegten Wasserstände zu kennzeichnen. Bei bestätigungspflichtigen Nachrichten soll das Portal den Zustellweg und den Status der Empfangsbestätigung für berechtigte Teilnehmende nachvollziehbar machen. Ein fester technischer Abrufrhythmus und ein zusätzlicher interner Freigabeschritt sind noch fachlich zu entscheiden.\n\nTaxonomy root: Business Roles\n\nRoot catalogue context (root-catalogue-context-v1; immediate source children, not additional candidates):\n  BR-1000: Business Roles - The Business Roles represent the skills, competencies, and the behaviour (and by extension: its responsibilities) to interact with people or equipment to perform the activities in a business process. Subsequently, roles are associated with business processes and the set of business entities (such as information products) they consume and produce. Roles are in essence the \"interfaces\" to the activities with which they interact.\n\nA role in the business model is equated to the business-level behaviour of an actor that interacts with the system. Normally, roles will be expressed as nouns. A role should reflects its specific business activity interaction. The taxonomical norms of the defence and security environment should be deferred to where appropriate.\n\nIn the context of the C3 Taxonomy, business roles are focussed on their relevance to deliver decisive performance in military missions. The second layer of the associated taxonomy specifies five main categories:\n* '''Military Staff Roles''' -- about ''how'' the roles contribute to command and control through specialized staff functions.\n* '''Functional Military Roles''' -- about ''what'' operational effect the roles deliver.\n* '''Structural Military Roles''' -- about ''where'' in the military framework the roles operate.\n* '''Civilian Roles''' -- about governance, public service, humanitarian action, economic activity, societal stability, and knowledge advancement.\n* '''Organizational Roles''' -- about organizational change and transformational adjustments.\n  BR-1220: Capability Sustainment Manager - The Capability Sustainment Manager is responsible for sustaining capabilities as developed based on organizational requirements\n\nNodes to evaluate (only the following candidates):\nBR: Business Roles - C3 Taxonomy – Business Roles\n\n\nRespond ONLY with a valid JSON object using EXACTLY these keys: BR\nEach value must be an object with EXACTLY \"status\", \"score\", \"reason\", \"question\", and \"assessments\" (see the passage evidence policy).\nThe status is \"RELEVANT\", \"IRRELEVANT\", or \"UNRESOLVED\". Give a nonempty reason connecting the original requirement to the catalogue.\nFor a resolved assessment, score is numeric (decimals allowed) and question is \"\". For UNRESOLVED, score is null and question asks for the missing fact.\nDo not include other keys or prose.\n\nNumeric contract: use JSON numbers with a decimal point, never a decimal comma, quoted number,\npercent sign or fraction expression. 0.5 means 0.5 percent, not 50 percent. Positive values may\nbe smaller than 1; do not round them to zero. Keep unrelated or unresolved work distinct.\n\nMandatory numeric output contract (decimal-percent-v2): this overrides older integer-only score instructions. Return JSON numbers with decimals allowed, between 0 and 100. Use a decimal point, not a comma or a percent sign in the number. 0.5 means 0.5%, not 50%. Do not round a positive contribution to zero. Explicit zero is negative evidence; missing or failed assessment is not zero.\nThis root is assessed independently, not normalized across taxonomy roots.\n\nFunctional scope policy (functional-necessity-v2): Judge meaning across languages. Scoped contributions may be requested or necessary without literal service names. Explain which requested function needs each using the catalogue. If an allowed implementation works without a contribution, it is not unconditionally required. Catalogue availability, customary design or generic usefulness is insufficient. Scope necessity to function, not vendor. Preserve exclusions, conditions, alternatives and open choices; missing information is not rejection. Keep schema and numeric rules. A requirement-to-node contribution or a score does not prove a directed architecture edge. Verify each edge's direction, function and conditions against its own evidence. Existing context and generated relation hypotheses are not new requirements.\n\nMandatory root relevance policy (root-relevance-v4): Assess whether this catalogue domain contributes to the requested function, including necessary enabling services. A contribution may be supplied by an existing, shared or externally operated service; relevance does not require building or owning a new service. Do not reject a needed dependency merely because the requirement does not ask to implement that dependency again. RELEVANT requires a supported functional contribution, with a finite score greater than 0 and at most 100. IRRELEVANT requires an evidenced mismatch or exclusion, with score 0. Before excluding this domain, check every material clause, including assigned responsibility for decisions, operation or publication. Receiving an output alone does not assign a duty. Do not invent roles or relationships. Explain a zero against both the requested functions and any stated division of responsibility. If missing facts or unresolved implementation alternatives prevent that decision, use UNRESOLVED with score null and one concrete clarification question. Not unconditionally necessary does not mean irrelevant. Do not turn missing detail into a zero, an invented positive score or a confidence percentage. A supported broad contribution may be relevant while its particular technology remains unspecified; do not invent that technology. For every typed root reply use exactly status, score, reason, question and assessments; give a nonempty reason (at most 2000 characters). For RELEVANT and IRRELEVANT set question to an empty string; for UNRESOLVED give a nonempty question (at most 1000 characters). The null score exception for UNRESOLVED overrides the numeric-only wording above. Do not infer a deployed relationship from a root score.\n\nMandatory decision reason policy (reason-length-v1): standard.\nThis policy governs every decision reason and overrides different length instructions or shorter illustrative examples above. Write 1–2 sentences per decision, at most 60 words, connecting the requirement to the decisive catalogue criterion and assigned relevance. Base the explanation only on supplied requirement and catalogue evidence; do not invent facts, fill gaps with assumptions, or add repetitive filler. An explicit zero needs a concrete reason for the mismatch; missing evidence is not proof of irrelevance. Keep all requested keys, numeric scoring rules and the required response format.\n\nMandatory passage evidence policy (requirement-node-assessment-v3).\nKeep each existing offered node ID and its score and reason. Add \"assessments\" to each node object,\nalongside its existing fields. This overrides any older response example that omits that field.\nUse [] if there is no meaningful passage to assess. Use up to 8 distinct claims and keep claims\nfor separate passages or different contributions separate. Give each claim exactly these keys:\n- requirementQuote: a verbatim substring of the original Business Requirement (up to 8000 characters).\n  Preserve spelling, punctuation, spacing and language. Never quote catalogue descriptions, generated\n  summaries or translations as requirement evidence. Use \"\" only for unresolved or neutral claims that assert no fact.\n  EXPLICIT evidence always requires a quote.\n- subjectKinds: one or more distinct values from PRODUCT, SERVICE, PROCESS, INFORMATION, ROLE, CAPABILITY, UNSPECIFIED.\n  Classify what the original passage is about. Its subject may differ from the offered catalogue node's kind.\n- requirementKinds: one or more distinct values from FUNCTIONAL, QUALITY, CONSTRAINT, ORGANIZATIONAL, CONTEXT, GOAL, UNSPECIFIED.\n- contributionType: choose the direction expressed in the original passage.\n  DIRECT_SUBJECT: the passage describes the node's own function or activity.\n  PROVIDES: the requested product or service supplies the node's function.\n  SUPPORTS: the request enables a downstream activity without specifying its execution.\n  REQUIRES: the requested outcome depends on the node's function.\n  CONSTRAINS: the passage limits the node's behaviour or permitted implementation.\n  UNDETERMINED: the passage does not establish how the request and the node relate.\n- evidenceStatus: SUPPORTED, UNRESOLVED, CONFLICT, NOT_APPLICABLE or OUT_OF_SCOPE.\n- evidenceBasis: EXPLICIT, INFERRED or UNSPECIFIED. This describes the relationship to this exact node,\n  not merely whether the quotation is explicit. Use INFERRED when moving from a stated outcome to a\n  possible implementation, a specialized workflow, an actor-facing application or an incident context.\n- necessity: REQUIRED, OPTIONAL, ALTERNATIVE, CONTEXT or UNDETERMINED.\n  REQUIRED can be conditional. An obligation triggered \"bei Bedarf in Abstimmung\" remains REQUIRED once\n  the condition applies. Record the condition. Use OPTIONAL when delivery is at the implementer's discretion.\n- scope: DELIVERY, EXISTING_ENVIRONMENT, UNSPECIFIED or EXCLUDED.\n- condition: the applicability condition, or \"\" when none (up to 1000 characters).\n- rationale: a concise nonempty explanation connecting the passage and the node (up to 2000 characters).\n- question: one concrete question for UNRESOLVED, \"\" for every other status (up to 1000 characters).\nSUPPORTED requires a quoted passage, a determined contribution and evidence basis. An inferred, indirect\ncontribution can be supported. A direct match can be unresolved. Supported OPTIONAL or ALTERNATIVE claims\nrequire a source-grounded applicability condition. Do not invent a condition or change the necessity to avoid one.\nIf the applicability of a possible option is unclear, record it as UNRESOLVED with the question that would settle it.\nCONFLICT requires a quoted passage and an explanation of the conflict.\nA shared or existing service may support delivery while remaining EXISTING_ENVIRONMENT. Avoid inferring\nrequested delivery from existing infrastructure, conditions, exclusions or implementation choices.\nBind necessity and delivery scope to the specific node contribution, not to the quoted obligation alone.\nA required outcome does not make every plausible supporting application or process a required deliverable.\nIdentify the matched subfunction in the rationale. Do not import other functions, actors, triggers or\nlifecycle obligations from the catalogue definition. For example, a traceable process does not by itself\nestablish a mandatory user-operated application; generic recovery does not establish an incident workflow.\nIf the source establishes only a possible implementation or downstream use, retain that limitation with\nINFERRED evidence, UNDETERMINED/CONTEXT necessity and UNSPECIFIED/EXISTING_ENVIRONMENT scope as appropriate.\nUse UNRESOLVED with a concrete question when that missing distinction affects the proposed requirement.\nInterpret necessity and evidence independently of the ranking score. Several contributions can all be REQUIRED.\nA low score is insufficient evidence of conflict. A node contribution does not verify an architecture edge.\n\nMandatory analysis output language (analysis-language-v1): de. Write all generated natural-language fields in German, including reasons, rationales, explanations, summaries, contribution descriptions, conditions, questions and reformulated wording. This overrides conflicting language instructions and the language of examples or input data. Preserve original requirement text, exact quotations, catalogue IDs, technical identifiers, JSON keys and enum values unchanged. Keep the required response schema and numeric protocol: decimal points, never translated numbers or decimal commas.\n"
+    }
+  ],
+  "max_tokens": 1280,
+  "temperature": 0,
+  "response_format": {
+    "json_schema": {
+      "strict": true,
+      "name": "root_assessment_v4",
+      "schema": {
+        "required": [
+          "BR"
+        ],
+        "type": "object",
+        "properties": {
+          "BR": {
+            "anyOf": [
+              {
+                "required": [
+                  "status",
+                  "score",
+                  "reason",
+                  "question",
+                  "assessments"
+                ],
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "RELEVANT"
+                    ],
+                    "type": "string"
+                  },
+                  "score": {
+                    "type": "number",
+                    "maximum": 100,
+                    "exclusiveMinimum": 0
+                  },
+                  "reason": {
+                    "maxLength": 2000,
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "question": {
+                    "enum": [
+                      ""
+                    ],
+                    "type": "string"
+                  },
+                  "assessments": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/passage"
+                    },
+                    "maxItems": 8
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "required": [
+                  "status",
+                  "score",
+                  "reason",
+                  "question",
+                  "assessments"
+                ],
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "IRRELEVANT"
+                    ],
+                    "type": "string"
+                  },
+                  "score": {
+                    "enum": [
+                      0
+                    ],
+                    "type": "number"
+                  },
+                  "reason": {
+                    "maxLength": 2000,
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "question": {
+                    "enum": [
+                      ""
+                    ],
+                    "type": "string"
+                  },
+                  "assessments": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/passage"
+                    },
+                    "maxItems": 8
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "required": [
+                  "status",
+                  "score",
+                  "reason",
+                  "question",
+                  "assessments"
+                ],
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "UNRESOLVED"
+                    ],
+                    "type": "string"
+                  },
+                  "score": {
+                    "type": "null"
+                  },
+                  "reason": {
+                    "maxLength": 2000,
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "question": {
+                    "maxLength": 1000,
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "assessments": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/passage"
+                    },
+                    "maxItems": 8
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "$defs": {
+          "requirementQuote": {
+            "maxLength": 8000,
+            "type": "string",
+            "minLength": 0
+          },
+          "quotedEvidence": {
+            "maxLength": 8000,
+            "type": "string",
+            "minLength": 1
+          },
+          "subjectKinds": {
+            "items": {
+              "enum": [
+                "PRODUCT",
+                "SERVICE",
+                "PROCESS",
+                "INFORMATION",
+                "ROLE",
+                "CAPABILITY",
+                "UNSPECIFIED"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 7,
+            "minItems": 1
+          },
+          "requirementKinds": {
+            "items": {
+              "enum": [
+                "FUNCTIONAL",
+                "QUALITY",
+                "CONSTRAINT",
+                "ORGANIZATIONAL",
+                "CONTEXT",
+                "GOAL",
+                "UNSPECIFIED"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 7,
+            "minItems": 1
+          },
+          "contributionType": {
+            "enum": [
+              "DIRECT_SUBJECT",
+              "PROVIDES",
+              "SUPPORTS",
+              "REQUIRES",
+              "CONSTRAINS",
+              "UNDETERMINED"
+            ],
+            "type": "string"
+          },
+          "supportedContribution": {
+            "enum": [
+              "DIRECT_SUBJECT",
+              "PROVIDES",
+              "SUPPORTS",
+              "REQUIRES",
+              "CONSTRAINS"
+            ],
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "DELIVERY",
+              "EXISTING_ENVIRONMENT",
+              "UNSPECIFIED",
+              "EXCLUDED"
+            ],
+            "type": "string"
+          },
+          "rationale": {
+            "maxLength": 2000,
+            "type": "string",
+            "minLength": 1
+          },
+          "passage": {
+            "anyOf": [
+              {
+                "required": [
+                  "requirementQuote",
+                  "evidenceStatus",
+                  "evidenceBasis",
+                  "necessity",
+                  "subjectKinds",
+                  "requirementKinds",
+                  "contributionType",
+                  "scope",
+                  "condition",
+                  "rationale",
+                  "question"
+                ],
+                "type": "object",
+                "properties": {
+                  "requirementQuote": {
+                    "$ref": "#/$defs/quotedEvidence"
+                  },
+                  "evidenceStatus": {
+                    "enum": [
+                      "SUPPORTED"
+                    ],
+                    "type": "string"
+                  },
+                  "evidenceBasis": {
+                    "enum": [
+                      "EXPLICIT",
+                      "INFERRED"
+                    ],
+                    "type": "string"
+                  },
+                  "necessity": {
+                    "enum": [
+                      "REQUIRED",
+                      "CONTEXT",
+                      "UNDETERMINED"
+                    ],
+                    "type": "string"
+                  },
+                  "subjectKinds": {
+                    "$ref": "#/$defs/subjectKinds"
+                  },
+                  "requirementKinds": {
+                    "$ref": "#/$defs/requirementKinds"
+                  },
+                  "contributionType": {
+                    "$ref": "#/$defs/supportedContribution"
+                  },
+                  "scope": {
+                    "$ref": "#/$defs/scope"
+                  },
+                  "condition": {
+                    "maxLength": 1000,
+                    "type": "string",
+                    "minLength": 0
+                  },
+                  "rationale": {
+                    "$ref": "#/$defs/rationale"
+                  },
+                  "question": {
+                    "enum": [
+                      ""
+                    ],
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "required": [
+                  "requirementQuote",
+                  "evidenceStatus",
+                  "evidenceBasis",
+                  "necessity",
+                  "subjectKinds",
+                  "requirementKinds",
+                  "contributionType",
+                  "scope",
+                  "condition",
+                  "rationale",
+                  "question"
+                ],
+                "type": "object",
+                "properties": {
+                  "requirementQuote": {
+                    "$ref": "#/$defs/quotedEvidence"
+                  },
+                  "evidenceStatus": {
+                    "enum": [
+                      "SUPPORTED"
+                    ],
+                    "type": "string"
+                  },
+                  "evidenceBasis": {
+                    "enum": [
+                      "EXPLICIT",
+                      "INFERRED"
+                    ],
+                    "type": "string"
+                  },
+                  "necessity": {
+                    "enum": [
+                      "OPTIONAL",
+                      "ALTERNATIVE"
+                    ],
+                    "type": "string"
+                  },
+                  "subjectKinds": {
+                    "$ref": "#/$defs/subjectKinds"
+                  },
+                  "requirementKinds": {
+                    "$ref": "#/$defs/requirementKinds"
+                  },
+                  "contributionType": {
+                    "$ref": "#/$defs/supportedContribution"
+                  },
+                  "scope": {
+                    "$ref": "#/$defs/scope"
+                  },
+                  "condition": {
+                    "maxLength": 1000,
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "rationale": {
+                    "$ref": "#/$defs/rationale"
+                  },
+                  "question": {
+                    "enum": [
+                      ""
+                    ],
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "required": [
+                  "requirementQuote",
+                  "evidenceStatus",
+                  "evidenceBasis",
+                  "necessity",
+                  "subjectKinds",
+                  "requirementKinds",
+                  "contributionType",
+                  "scope",
+                  "condition",
+                  "rationale",
+                  "question"
+                ],
+                "type": "object",
+                "properties": {
+                  "requirementQuote": {
+                    "$ref": "#/$defs/quotedEvidence"
+                  },
+                  "evidenceStatus": {
+                    "enum": [
+                      "CONFLICT"
+                    ],
+                    "type": "string"
+                  },
+                  "evidenceBasis": {
+                    "enum": [
+                      "EXPLICIT",
+                      "INFERRED",
+                      "UNSPECIFIED"
+                    ],
+                    "type": "string"
+                  },
+                  "necessity": {
+                    "enum": [
+                      "REQUIRED",
+                      "OPTIONAL",
+                      "ALTERNATIVE",
+                      "CONTEXT",
+                      "UNDETERMINED"
+                    ],
+                    "type": "string"
+                  },
+                  "subjectKinds": {
+                    "$ref": "#/$defs/subjectKinds"
+                  },
+                  "requirementKinds": {
+                    "$ref": "#/$defs/requirementKinds"
+                  },
+                  "contributionType": {
+                    "$ref": "#/$defs/contributionType"
+                  },
+                  "scope": {
+                    "$ref": "#/$defs/scope"
+                  },
+                  "condition": {
+                    "maxLength": 1000,
+                    "type": "string",
+                    "minLength": 0
+                  },
+                  "rationale": {
+                    "$ref": "#/$defs/rationale"
+                  },
+                  "question": {
+                    "enum": [
+                      ""
+                    ],
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "required": [
+                  "requirementQuote",
+                  "evidenceStatus",
+                  "evidenceBasis",
+                  "necessity",
+                  "subjectKinds",
+                  "requirementKinds",
+                  "contributionType",
+                  "scope",
+                  "condition",
+                  "rationale",
+                  "question"
+                ],
+                "type": "object",
+                "properties": {
+                  "requirementQuote": {
+                    "$ref": "#/$defs/quotedEvidence"
+                  },
+                  "evidenceStatus": {
+                    "enum": [
+                      "UNRESOLVED"
+                    ],
+                    "type": "string"
+                  },
+                  "evidenceBasis": {
+                    "enum": [
+                      "EXPLICIT"
+                    ],
+                    "type": "string"
+                  },
+                  "necessity": {
+                    "enum": [
+                      "REQUIRED",
+                      "OPTIONAL",
+                      "ALTERNATIVE",
+                      "CONTEXT",
+                      "UNDETERMINED"
+                    ],
+                    "type": "string"
+                  },
+                  "subjectKinds": {
+                    "$ref": "#/$defs/subjectKinds"
+                  },
+                  "requirementKinds": {
+                    "$ref": "#/$defs/requirementKinds"
+                  },
+                  "contributionType": {
+                    "$ref": "#/$defs/contributionType"
+                  },
+                  "scope": {
+                    "$ref": "#/$defs/scope"
+                  },
+                  "condition": {
+                    "maxLength": 1000,
+                    "type": "string",
+                    "minLength": 0
+                  },
+                  "rationale": {
+                    "$ref": "#/$defs/rationale"
+                  },
+                  "question": {
+                    "maxLength": 1000,
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "required": [
+                  "requirementQuote",
+                  "evidenceStatus",
+                  "evidenceBasis",
+                  "necessity",
+                  "subjectKinds",
+                  "requirementKinds",
+                  "contributionType",
+                  "scope",
+                  "condition",
+                  "rationale",
+                  "question"
+                ],
+                "type": "object",
+                "properties": {
+                  "requirementQuote": {
+                    "$ref": "#/$defs/requirementQuote"
+                  },
+                  "evidenceStatus": {
+                    "enum": [
+                      "UNRESOLVED"
+                    ],
+                    "type": "string"
+                  },
+                  "evidenceBasis": {
+                    "enum": [
+                      "INFERRED",
+                      "UNSPECIFIED"
+                    ],
+                    "type": "string"
+                  },
+                  "necessity": {
+                    "enum": [
+                      "REQUIRED",
+                      "OPTIONAL",
+                      "ALTERNATIVE",
+                      "CONTEXT",
+                      "UNDETERMINED"
+                    ],
+                    "type": "string"
+                  },
+                  "subjectKinds": {
+                    "$ref": "#/$defs/subjectKinds"
+                  },
+                  "requirementKinds": {
+                    "$ref": "#/$defs/requirementKinds"
+                  },
+                  "contributionType": {
+                    "$ref": "#/$defs/contributionType"
+                  },
+                  "scope": {
+                    "$ref": "#/$defs/scope"
+                  },
+                  "condition": {
+                    "maxLength": 1000,
+                    "type": "string",
+                    "minLength": 0
+                  },
+                  "rationale": {
+                    "$ref": "#/$defs/rationale"
+                  },
+                  "question": {
+                    "maxLength": 1000,
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "required": [
+                  "requirementQuote",
+                  "evidenceStatus",
+                  "evidenceBasis",
+                  "necessity",
+                  "subjectKinds",
+                  "requirementKinds",
+                  "contributionType",
+                  "scope",
+                  "condition",
+                  "rationale",
+                  "question"
+                ],
+                "type": "object",
+                "properties": {
+                  "requirementQuote": {
+                    "$ref": "#/$defs/quotedEvidence"
+                  },
+                  "evidenceStatus": {
+                    "enum": [
+                      "NOT_APPLICABLE",
+                      "OUT_OF_SCOPE"
+                    ],
+                    "type": "string"
+                  },
+                  "evidenceBasis": {
+                    "enum": [
+                      "EXPLICIT"
+                    ],
+                    "type": "string"
+                  },
+                  "necessity": {
+                    "enum": [
+                      "REQUIRED",
+                      "OPTIONAL",
+                      "ALTERNATIVE",
+                      "CONTEXT",
+                      "UNDETERMINED"
+                    ],
+                    "type": "string"
+                  },
+                  "subjectKinds": {
+                    "$ref": "#/$defs/subjectKinds"
+                  },
+                  "requirementKinds": {
+                    "$ref": "#/$defs/requirementKinds"
+                  },
+                  "contributionType": {
+                    "$ref": "#/$defs/contributionType"
+                  },
+                  "scope": {
+                    "$ref": "#/$defs/scope"
+                  },
+                  "condition": {
+                    "maxLength": 1000,
+                    "type": "string",
+                    "minLength": 0
+                  },
+                  "rationale": {
+                    "$ref": "#/$defs/rationale"
+                  },
+                  "question": {
+                    "enum": [
+                      ""
+                    ],
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "required": [
+                  "requirementQuote",
+                  "evidenceStatus",
+                  "evidenceBasis",
+                  "necessity",
+                  "subjectKinds",
+                  "requirementKinds",
+                  "contributionType",
+                  "scope",
+                  "condition",
+                  "rationale",
+                  "question"
+                ],
+                "type": "object",
+                "properties": {
+                  "requirementQuote": {
+                    "$ref": "#/$defs/requirementQuote"
+                  },
+                  "evidenceStatus": {
+                    "enum": [
+                      "NOT_APPLICABLE",
+                      "OUT_OF_SCOPE"
+                    ],
+                    "type": "string"
+                  },
+                  "evidenceBasis": {
+                    "enum": [
+                      "INFERRED",
+                      "UNSPECIFIED"
+                    ],
+                    "type": "string"
+                  },
+                  "necessity": {
+                    "enum": [
+                      "REQUIRED",
+                      "OPTIONAL",
+                      "ALTERNATIVE",
+                      "CONTEXT",
+                      "UNDETERMINED"
+                    ],
+                    "type": "string"
+                  },
+                  "subjectKinds": {
+                    "$ref": "#/$defs/subjectKinds"
+                  },
+                  "requirementKinds": {
+                    "$ref": "#/$defs/requirementKinds"
+                  },
+                  "contributionType": {
+                    "$ref": "#/$defs/contributionType"
+                  },
+                  "scope": {
+                    "$ref": "#/$defs/scope"
+                  },
+                  "condition": {
+                    "maxLength": 1000,
+                    "type": "string",
+                    "minLength": 0
+                  },
+                  "rationale": {
+                    "$ref": "#/$defs/rationale"
+                  },
+                  "question": {
+                    "enum": [
+                      ""
+                    ],
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    "type": "json_schema"
+  }
+}

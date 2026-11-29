@@ -1,0 +1,40 @@
+{
+  "source": "Das Landeshochwasserzentrum im Sächsischen Landesamt für Umwelt, Landwirtschaft und Geologie soll die Pegel der sächsischen Elbe beobachten, ihre zeitliche Entwicklung bewerten und Hochwasserwarnungen an beteiligte Behörden und die Öffentlichkeit übermitteln. Das Portal soll Pegel, Gewässerabschnitt, Zeitpunkt und Wasserstand in Zentimetern anzeigen. Es soll gemessene Wasserstände, Prognosen und die jeweils pegelspezifischen Alarmstufenbereiche unterscheiden. Die zuständige untere Wasserbehörde ruft Alarmstufen für den jeweiligen Flussabschnitt aus. Das Portal soll die behördliche Entscheidung getrennt von der Warninformation des Landeshochwasserzentrums darstellen.",
+  "entries": [
+    {
+      "code": "BP-1017",
+      "bezeichnung": "Acquire Data",
+      "definition": "The Acquire Data process focuses on identifying and obtaining the data necessary to support the problem at hand, and its approach should be tailored to your specific role and needs. To maximize the value of your data investment, start by examining what data you already have access to but may not be utilizing—often, valuable information is left behind by filtering processes. Adopting a policy of ABC (Adopt, Buy, Create) encourages using existing data sources—whether internal, open-access, or purchased—before resorting to creating new data from scratch.\n\nAdditionally, it's important to remove format limitations by considering both structured and unstructured or semi-structured data sources, broadening your data acquisition mindset. Identify gaps by asking what crucial data, if accessed, could significantly improve your processes and then actively seek it out. Engaging with a diverse range of publicly available sources can also enrich your data pool, and breaking down data silos by treating data as an enterprise asset ensures broader access and better integration across your organization."
+    },
+    {
+      "code": "BP-1911",
+      "bezeichnung": "Recruitment and Retention",
+      "definition": "Processes that attract and retain an appropriate and capable workforce. This requires a carefully planned strategy as well as activating the necessary programmes to stimulate workforce motivation and well-being."
+    },
+    {
+      "code": "IP-1412",
+      "bezeichnung": "Public Information Situation Reports",
+      "definition": "The Public Information Situation Report is used to standardize the method whereby commanders are kept continuously informed about the Public Information (PI) situation during periods of crisis, peace support operations and war."
+    },
+    {
+      "code": "IP-1918",
+      "bezeichnung": "Travel Order Confirmation Reports",
+      "definition": "The Travel Order Confirmation is a print of the official Travel Order document."
+    },
+    {
+      "code": "IP-2056",
+      "bezeichnung": "METOC Alerts",
+      "definition": "The METOC Alerts constitute information products that convey timely notifications issued to inform relevant command elements, units, or personnel of impending or ongoing threats, hazards, or significant operational developments. Those alerts convey operational, procedural and/or functional facts about meteorological or oceanographic observations, model and sensor outputs or (forecaster) assessments. Their format is predefined and contains at least information on the phenomenon, the affected region, the timeframe and the distribution time.\n\nMETOC alert messages are send out once a predefined threshold is reached. This is opposed to Tactical Decision Aids (TDAs), which are sent at predefined times.\n\nExamples are: wave height, windspeed/windshear, thunderstorm in vicinity of airfield, or a strong Space Weather event."
+    },
+    {
+      "code": "UA-1580",
+      "bezeichnung": "Hydrographic Applications",
+      "definition": "The Hydrographic Applications enable users to generate and manage hydrographic overlays, forecasts, observations and reports."
+    },
+    {
+      "code": "UA-1604",
+      "bezeichnung": "Payroll Applications",
+      "definition": "The Payroll Applications enable users to manage payment of salary, deductions, leave, expenses and benefits calculations."
+    }
+  ]
+}
