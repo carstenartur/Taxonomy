@@ -72,6 +72,54 @@ class DecisionTreeLandscapeContentsTest {
     }
 
     @Test
+    void autoKeepsShortGroupsTogetherOnEitherSideOfALargePaginatedRoot() throws Exception {
+        var rows = new ArrayList<>(List.of(row(0, "A"), row(0, "B"), row(0, "L")));
+        for (int child = 1; child <= 24; child++) rows.add(row(1, "L-" + child));
+        rows.add(row(0, "C"));
+        rows.add(row(0, "D"));
+        try (var doc = new XWPFDocument()) {
+            new DecisionTreeLandscapeSection().write(doc, report(rows), true);
+            assertEquals(List.of("portrait A B", "landscape L", "landscape L", "portrait C D"), treeSections(doc));
+            assertTrue(doc.getDocument().xmlText().contains("L-24 (parent: L)"));
+        }
+    }
+
+    @Test
+    void explicitPaperFormatsKeepSeparateRootsOnIndividualPages() throws Exception {
+        var rows = List.of(row(0, "A"), row(0, "B"), row(0, "C"));
+        for (var layout : List.of(DecisionReportOptions.TreeLayout.A4_LANDSCAPE,
+                DecisionReportOptions.TreeLayout.A3_LANDSCAPE)) {
+            try (var doc = new XWPFDocument()) {
+                new DecisionTreeLandscapeSection().write(doc, report(rows, layout), false);
+                assertEquals(List.of("landscape A", "landscape B", "landscape C"), treeSections(doc));
+                var width = layout == DecisionReportOptions.TreeLayout.A4_LANDSCAPE ? "16838" : "23811";
+                assertEquals(width, doc.getDocument().getBody().getSectPr().getPgSz().getW().toString());
+            }
+        }
+    }
+
+    private static List<String> treeSections(XWPFDocument doc) {
+        var result = new ArrayList<String>();
+        var roots = new ArrayList<String>();
+        for (var p : doc.getParagraphs()) {
+            for (var run : p.getRuns()) {
+                for (var drawing : run.getCTR().getDrawingList()) {
+                    var description = drawing.getInlineArray(0).getDocPr().getDescr();
+                    roots.add(description.substring(0, description.indexOf(':')));
+                }
+            }
+            var props = p.getCTP().getPPr();
+            if (props != null && props.isSetSectPr()) {
+                if (!roots.isEmpty()) result.add(props.getSectPr().getPgSz().getOrient() + " " + String.join(" ", roots));
+                roots.clear();
+            }
+        }
+        if (!roots.isEmpty()) result.add(doc.getDocument().getBody().getSectPr().getPgSz().getOrient()
+                + " " + String.join(" ", roots));
+        return result;
+    }
+
+    @Test
     void longWrappedLabelAndExplicitLandscapeKeepTheirPageSize() throws Exception {
         var rows = List.of(row(0, "IP"), new DecisionTreeOverview.DecisionTreeRow(1, "IP-1000",
                 "Complete label ".repeat(90) + "END", null, DecisionRationaleReport.Disposition.NOT_EVALUATED, null, null));
