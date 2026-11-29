@@ -2435,7 +2435,7 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                         {code:'CR',taxonomyRoot:'CR',nameEn:'Services',nameDe:'Dienste',score:null}];
                     for(const root of ['UA','CR'])for(let i=1;i<=8;i++)nodes.push({code:root+'-'+i,taxonomyRoot:root,parentCode:root,
                         nameEn:(root==='UA'?'Records application ':'Records service ')+i,nameDe:(root==='UA'?'Aktenanwendung ':'Aktendienst ')+i,
-                        score:96-i,sourceOrder:i,architectureCandidate:true,retrievalProvenance:'DIRECT'});
+                        score:i===8?(root==='UA'?0.04:0):96-i,sourceOrder:i,architectureCandidate:true,retrievalProvenance:'DIRECT'});
                     if(/archiv/i.test(payload.businessText))nodes.push({code:'CR-9',taxonomyRoot:'CR',parentCode:'CR',nameEn:'Archiving',nameDe:'Archivierung',
                         score:74,sourceOrder:9,architectureCandidate:true,retrievalProvenance:'DIRECT'});
                     nodes.push({code:'CR-10',taxonomyRoot:'CR',parentCode:'CR',nameEn:'Identity check',nameDe:'Identitätsprüfung',
@@ -2444,7 +2444,9 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                         relationships:[{sourceCode:'UA-1',targetCode:'CR-1',relationType:'USES',bidirectional:true,status:'accepted',provenance:'catalogue-fixture'}],
                         preparedFocus:{complete:true,hypotheses:[{id:'hyp-1',preparationId:'prep-1',sourceCode:'UA-1',targetCode:'CR-10',
                             relationType:'USES',rationale:'Identity evidence',conditions:['Only with consent'],
-                            evidence:[{code:'UA-1',field:'descriptionEn',quote:'Retain <records> exactly.'}]}]}};
+                            evidence:[{code:'UA-1',field:'descriptionEn',quote:'Retain <records> exactly.'}]},
+                            {id:'hyp-2',preparationId:'prep-1',sourceCode:'CR-1',targetCode:'UA-1',relationType:'SUPPORTS',
+                                rationale:'Service supports the application',conditions:[],evidence:[]}]}};
                     if(payload.businessText.trim()==='no-match') {
                         data.nodes=[];data.relationships=[];data.preparedFocus.hypotheses=[];
                     }
@@ -2469,13 +2471,25 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             await graph.locator('.impact-map-node[data-node-id="UA-1"]').waitFor();
             await page.waitForFunction(()=>document.querySelector('#analysisPreviewGraph .impact-map-workbench')?.dataset.fitState==='complete');
             assert.equal(await graph.isVisible(),true);assert.equal(await tree.isVisible(),false);
+            const tiny=locale==='de'?/<0,1\/100/:/<0\.1\/100/,unreviewed=locale==='de'?/Ungeprüft/:/Unreviewed/;
+            const tinyNode=graph.locator('.impact-map-node[data-node-id="UA-8"]');
+            assert.match(await tinyNode.textContent(),tiny);assert.match(await tinyNode.getAttribute('aria-label'),tiny);
+            assert.match(await graph.locator('.impact-map-node[data-node-id="CR-8"]').textContent(),/0\/100/);
+            const edgeLabels=graph.locator('.impact-map-edge-group[data-source="UA-1"][data-target="CR-1"] .impact-map-edge-label, .impact-map-edge-group[data-source="CR-1"][data-target="UA-1"] .impact-map-edge-label');
+            assert.equal(await edgeLabels.count(),2);
+            const firstLabel=await edgeLabels.nth(0).boundingBox(),secondLabel=await edgeLabels.nth(1).boundingBox();
+            assert.ok(firstLabel&&secondLabel);
+            assert.ok(firstLabel.x+firstLabel.width<=secondLabel.x || secondLabel.x+secondLabel.width<=firstLabel.x
+                || firstLabel.y+firstLabel.height<=secondLabel.y || secondLabel.y+secondLabel.height<=firstLabel.y,
+                'Parallel relationship captions must not overlap');
             await graph.locator('.impact-map-inspect-select').selectOption('CR-10');
             assert.doesNotMatch(await graph.locator('.impact-map-details').textContent(),/\b0%/);
             assert.match(await graph.locator('.impact-map-details').textContent(),locale==='de'?/ohne lokalen Trefferwert/i:/no local match score/i);
+            assert.match(await graph.locator('.impact-map-details').textContent(),unreviewed);
             await graph.locator('.impact-map-related-item').click();
             assert.match(await graph.locator('.impact-map-preview-evidence').textContent(),/Only with consent/);
             assert.equal(await graph.locator('blockquote').textContent(),'Retain <records> exactly.');
-            assert.equal(await graph.locator('.is-preview-prepared .impact-map-edge').evaluate(el=>getComputedStyle(el).strokeDasharray!=='none'),true);
+            assert.equal(await graph.locator('.is-preview-prepared .impact-map-edge').evaluateAll(paths=>paths.every(el=>getComputedStyle(el).strokeDasharray!=='none')),true);
             const both=graph.locator('.impact-map-edge-group[data-bidirectional="true"] .impact-map-edge');
             assert.ok(await both.getAttribute('marker-start'));assert.ok(await both.getAttribute('marker-end'));
             await graph.locator('.impact-map-inspect-select').selectOption('UA-1');
@@ -2485,8 +2499,11 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             await page.locator('#analysisPreviewLayersButton').click();
             assert.equal(await page.locator('#analysisPreviewComponents').isVisible(),true);
             assert.equal(await page.locator('#analysisPreviewComponents li').count(),17);
+            assert.match(await page.locator('#analysisPreviewComponents li[data-code="UA-8"]').textContent(),tiny);
+            assert.match(await page.locator('#analysisPreviewComponents li[data-code="CR-10"]').textContent(),unreviewed);
             await page.locator('#analysisPreviewTreeButton').click();await input.focus();
             assert.equal(await tree.isVisible(),true);
+            assert.match(await tree.getByText(locale==='de'?'Identitätsprüfung (CR-10)':'Identity check (CR-10)',{exact:true}).locator('..').textContent(),unreviewed);
             assert.equal(await page.evaluate(()=>window.previewCalls.length),1,'Changing views shares the current model without another request');
             const previousScroll=await tree.evaluate(el=>{el.scrollTop=40;return el.scrollTop;});
             await page.evaluate(()=>{window.holdPreview=true;});await page.keyboard.type('archive');
