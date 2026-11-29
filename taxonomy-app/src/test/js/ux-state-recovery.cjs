@@ -10,6 +10,116 @@ const source = name => readFileSync(path.join(resources, 'static/js', name), 'ut
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function deferred() { let resolve, reject; const promise = new Promise((yes, no) => {resolve = yes; reject = no;}); return {promise, resolve, reject}; }
 
+test('prepared relation neighbors remain visible without invented scores and retain inspectable conditions', async () => {
+    const f = dom(), timers = new Map(); let sequence = 0;
+    const input = f.element('textarea','businessText'); input.value = 'Transfer treatment records';
+    const panel = f.element('details','analysisPreview'); panel.open = true;
+    for (const id of ['Status','Results','Tree','Associations','Relationships','PreparedRelationships','Source','Retry','Components'])
+        f.element('div','analysisPreview' + id);
+    const prepared = {id:'hypothesis-1',preparationId:'preparation-1',catalogueRevision:'catalogue',
+        sourceCode:'UA-1',targetCode:'CR-1',relationType:'USES',rationale:'Identity verification is described.',
+        conditions:['When transferring records between organizations'],
+        evidence:[{code:'UA-1',field:'descriptionEn',quote:'Transfer records with authentication <check>'}]};
+    const data = {method:'CATALOGUE_LEXICAL',catalogueRevision:'catalogue',semanticRevision:4,nodes:[
+        {code:'UA',taxonomyRoot:'UA',parentCode:null,score:null,nameEn:'Applications',architectureCandidate:false},
+        {code:'UA-1',taxonomyRoot:'UA',parentCode:'UA',score:80,nameEn:'Treatment records',architectureCandidate:true,retrievalProvenance:'DIRECT'},
+        {code:'CR',taxonomyRoot:'CR',parentCode:null,score:null,nameEn:'Services',architectureCandidate:false},
+        {code:'CR-1',taxonomyRoot:'CR',parentCode:'CR',score:null,nameEn:'Authentication',architectureCandidate:true,retrievalProvenance:'PREPARED_RELATION'}
+    ],associations:[],relationships:[],preparedFocus:{preparationId:'preparation-1',catalogueRevision:'catalogue',complete:false,hypotheses:[prepared]}};
+    const imports = [];
+    const window = {location:{hash:'#analyze'},TaxonomyI18n:{t:(key,...values)=>[key,...values].join(' ')},
+        TaxonomyRoleSurface:{ready:Promise.resolve(),getContext:()=>({analysisExecutionAllowed:true,architectureMutationAllowed:true})},
+        TaxonomyAnalysisScope:{read:()=>({taxonomyRoots:['UA','CR']})},
+        TaxonomyArchitectureWorkflow:{getScope:()=>({repositoryId:'repo',workspaceId:'desk',branch:'draft'})},
+        TaxonomyArchitectureWorkspace:{ready:async()=>true},
+        TaxonomyArchitectureLifecycle:{ready:async()=>({}),selectedAnalysisModel:()=>({expectedSemanticRevision:4})},
+        AnalysisApi:{preparePreview:async()=>null,preview:async()=>data},
+        TaxonomyProposalsApi:{fromPrepared:async body=>{imports.push(body);return {ok:true,json:async()=>({id:5})};}}};
+    vm.runInNewContext(source('core/taxonomy-analysis-preview.js'),{window,document:f.document,AbortController,URLSearchParams,
+        setTimeout:fn=>(timers.set(++sequence,fn),sequence),clearTimeout:key=>timers.delete(key)});
+    await panel.fire('toggle');
+    for(const fn of timers.values()) fn(); timers.clear(); await tick(); await tick();
+    const graphCard = f.all.find(n=>n.tagName==='li' && n.dataset.code==='CR-1');
+    assert.ok(graphCard,'The prepared relationship adds a usable component even without a local match score');
+    assert.match(graphCard.children[1].textContent,/preparedOrigin/);
+    assert.doesNotMatch(graphCard.children[1].textContent,/localScore/);
+    assert.ok(f.all.some(n=>n.textContent==='When transferring records between organizations'));
+    assert.ok(f.all.some(n=>n.textContent===prepared.evidence[0].quote && n.innerHTML===''));
+    const importButton = f.all.find(n=>n.tagName==='button' && n.dataset.preparedHypothesis==='hypothesis-1');
+    assert.ok(importButton); await importButton.click();
+    assert.equal(imports.length,1);
+    assert.deepEqual(JSON.parse(JSON.stringify(imports[0])),{preparationId:'preparation-1',hypothesisId:'hypothesis-1',catalogueRevision:'catalogue'});
+    assert.match(f.document.getElementById('analysisPreviewStatus').textContent,/matched 2/);
+});
+
+function cataloguePreparationFixture(api) {
+    const f=dom();
+    for(const id of ['Panel','Status','Summary','Counts','Provider','SourceRoots','PerSource','Budget','Start','Resume','Stop','Refresh',
+        'Findings','Outcome','FindingsStatus','FindingsResults','FindingsMore'])
+        f.element(['Start','Resume','Stop','Refresh'].includes(id)?'button':id==='Panel'?'details':'div','cataloguePreparation'+id);
+    const el=id=>f.document.getElementById('cataloguePreparation'+id);
+    el('Budget').value='2'; el('PerSource').value='4'; el('SourceRoots').value=''; el('Provider').value='CUSTOM_OPENAI';
+    el('Outcome').value='SOURCE_CONFLICT';
+    const account={administrator:true};
+    const window={TaxonomyI18n:{t:(key,...values)=>[key,...values].join(' ')},
+        TaxonomyRoleSurface:{ready:Promise.resolve(),getContext:()=>account},TaxonomyCatalogueRelationsApi:api};
+    vm.runInNewContext(source('core/catalogue-relation-preparation.js'),{window,document:f.document,AbortController});
+    return {...f,el,window,account};
+}
+
+test('catalogue preparation honors the explicit request budget and resumes the same preparation', async()=>{
+    let advances=0, starts=0;
+    const state=()=>({id:'preparation-1',catalogueRevision:'catalogue',providerId:'CUSTOM_OPENAI',status:'READY',
+        totalPairs:20,completedPairs:advances*2,reusedPairs:0,logicalRequests:advances,outcomeCounts:{SUPPORTED:advances}});
+    const response=()=>({ok:true,status:200,json:async()=>state()});
+    const f=cataloguePreparationFixture({latest:async()=>response(),read:async()=>response(),
+        create:async()=>{starts++;return response();},advance:async()=>{advances++;return response();}});
+    await f.el('Start').click();
+    assert.equal(starts,1);assert.equal(advances,2);
+    assert.equal(f.el('Resume').disabled,false);
+    assert.match(f.el('Status').textContent,/budgetReached/);
+    assert.match(f.el('Summary').textContent,/4.*20/);
+    f.el('Budget').value='1';await f.el('Resume').click();
+    assert.equal(starts,1);assert.equal(advances,3,'Resume must advance the retained preparation');
+});
+
+test('catalogue preparation stops after an admitted batch and preserves failed work for retry', async()=>{
+    const pending=deferred(); let advances=0;
+    const state={id:'preparation-1',catalogueRevision:'catalogue',status:'READY',totalPairs:20,completedPairs:0,logicalRequests:0,outcomeCounts:{}};
+    const response=value=>({ok:true,status:200,json:async()=>value});
+    const api={latest:async()=>response(state),read:async()=>response(state),create:async()=>response(state),
+        advance:()=>{advances++;return pending.promise;}};
+    const f=cataloguePreparationFixture(api);
+    const running=f.el('Start').click();await tick();
+    assert.equal(advances,1);await f.el('Stop').click();
+    pending.resolve(response({...state,completedPairs:2,logicalRequests:1}));await running;
+    assert.equal(advances,1);assert.match(f.el('Status').textContent,/paused/);
+    api.advance=async()=>response({...state,status:'FAILED',completedPairs:2,logicalRequests:2,lastError:'Provider unavailable'});
+    await f.el('Resume').click();
+    assert.match(f.el('Status').textContent,/failed.*Provider unavailable/);
+    assert.equal(f.el('Resume').disabled,false);
+    f.account.administrator=false;await f.document.fire('taxonomy:roles-ready');
+    assert.equal(f.el('Start').disabled,true);assert.equal(f.el('Resume').disabled,true);
+});
+
+test('catalogue source conflict inspection reads saved evidence without submitting model work', async()=>{
+    let reads=0, advances=0;
+    const state={id:'preparation-1',catalogueRevision:'catalogue',status:'COMPLETE',totalPairs:1,completedPairs:1,logicalRequests:1,
+        outcomeCounts:{SOURCE_CONFLICT:1}};
+    const f=cataloguePreparationFixture({latest:async()=>({ok:true,status:200,json:async()=>state}),
+        advance:async()=>{advances++;throw Error('Inspection must be read-only');},
+        outcomes:async(id,outcome,offset)=>{
+            assert.equal(id,'preparation-1');assert.equal(outcome,'SOURCE_CONFLICT');assert.equal(offset,0);reads++;
+            return {ok:true,json:async()=>[{sourceCode:'IP-1527',targetCode:'BP-1709',outcome:'SOURCE_CONFLICT',
+                rationale:'Title and description disagree',conditions:[],evidence:[{code:'IP-1527',field:'descriptionEn',quote:'Sensor station <source>'}]}]};
+        }});
+    await f.el('Refresh').click();f.el('Findings').open=true;await f.el('Findings').fire('toggle');
+    assert.equal(reads,1);assert.equal(advances,0);
+    assert.ok(f.all.some(node=>node.textContent==='Title and description disagree'));
+    assert.ok(f.all.some(node=>node.textContent==='Sensor station <source>' && node.innerHTML===''));
+    assert.equal(f.el('FindingsMore').hidden,true);
+});
+
 test('German catalogue presentation survives nested and restored trees without altering their source evidence', () => {
     let language = 'de-DE';
     const window = {TaxonomyI18n: {getLocale: () => language}};

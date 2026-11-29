@@ -220,6 +220,9 @@
                                 <h2 id="analysisPreviewRelationshipsHeading" class="h6 mt-3" th:text="#{analysis.preview.recordedLinks}">Recorded relationships</h2>
                                 <p class="form-text" th:text="#{analysis.preview.recordedLinksHint}">These links come from the selected catalogue or model. Their relevance to this requirement is provisional.</p>
                                 <div id="analysisPreviewRelationships" class="analysis-preview-scroll" role="region" tabindex="0" aria-labelledby="analysisPreviewRelationshipsHeading"></div>
+                                <h2 id="analysisPreviewPreparedRelationshipsHeading" class="h6 mt-3" th:text="#{analysis.preview.preparedLinks}">Prepared catalogue hypotheses</h2>
+                                <p class="form-text" th:text="#{analysis.preview.preparedLinksHint}">These proposals reuse catalogue evidence. Detailed analysis checks whether they apply to this requirement.</p>
+                                <div id="analysisPreviewPreparedRelationships" class="analysis-preview-scroll" role="region" tabindex="0" aria-labelledby="analysisPreviewPreparedRelationshipsHeading"></div>
                                 <h2 id="analysisPreviewAssociationsHeading" class="h6 mt-3" th:text="#{analysis.preview.associations}">Shared vocabulary across taxonomies</h2>
                                 <p class="form-text" th:text="#{analysis.preview.associationHint}">Both entries match the requirement independently and share a title term found in the text.</p>
                                 <div id="analysisPreviewAssociations" class="analysis-preview-scroll" role="region" tabindex="0" aria-labelledby="analysisPreviewAssociationsHeading"></div>
@@ -1218,6 +1221,55 @@
             <div id="tab-admin" role="region" aria-labelledby="adminNavTab" class="tab-pane-content d-none">
                 <div class="view-help"><a th:replace="~{fragments/context-help :: button('USER_GUIDE', 'guide-section-21')}"></a></div>
 
+                <details id="cataloguePreparationPanel" class="mb-3" data-required-roles="ADMIN" hidden>
+                    <summary class="fw-semibold" th:text="#{catalogue.preparation.title}">Prepare catalogue relationships</summary>
+                    <div class="border rounded p-3 mt-2">
+                        <p th:text="#{catalogue.preparation.hint}">Prepare reusable proposals from the catalogue descriptions. Each batch uses the selected generative provider. The interactive preview reuses completed results.</p>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label" for="cataloguePreparationProvider" th:text="#{catalogue.preparation.provider}">Provider for a new preparation</label>
+                                <select id="cataloguePreparationProvider" class="form-select"><option value="" th:text="#{catalogue.preparation.activeProvider}">Active generative provider</option></select>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label class="form-label" for="cataloguePreparationBudget" th:text="#{catalogue.preparation.budget}">Maximum requests this run</label>
+                                <input id="cataloguePreparationBudget" class="form-control" type="number" min="1" max="100" value="10" aria-describedby="cataloguePreparationBudgetHint">
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label class="form-label" for="cataloguePreparationPerSource" th:text="#{catalogue.preparation.perSource}">Candidates per element</label>
+                                <input id="cataloguePreparationPerSource" class="form-control" type="number" min="1" max="12" value="6">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="cataloguePreparationSourceRoots" th:text="#{catalogue.preparation.sourceRoots}">Source taxonomies (optional)</label>
+                                <input id="cataloguePreparationSourceRoots" class="form-control" type="text" maxlength="512" placeholder="UA, CR" aria-describedby="cataloguePreparationRootsHint">
+                                <p id="cataloguePreparationRootsHint" class="form-text" th:text="#{catalogue.preparation.rootsHint}">Separate taxonomy codes with commas. Leave empty for all. Target elements can come from any permitted catalogue taxonomy; each analysis still respects its selected scope.</p>
+                            </div>
+                        </div>
+                        <p id="cataloguePreparationBudgetHint" class="form-text" th:text="#{catalogue.preparation.budgetHint}">The budget counts logical model requests. Transport retries may add attempts. Stop pauses after the admitted batch; completed results remain available. Resume retains the original catalogue and model configuration.</p>
+                        <div class="d-flex gap-2 flex-wrap mb-2">
+                            <button id="cataloguePreparationStart" type="button" class="btn btn-primary" disabled th:text="#{catalogue.preparation.start}">Start with these settings</button>
+                            <button id="cataloguePreparationResume" type="button" class="btn btn-outline-primary" disabled th:text="#{catalogue.preparation.resume}">Resume preparation</button>
+                            <button id="cataloguePreparationStop" type="button" class="btn btn-outline-secondary" disabled th:text="#{catalogue.preparation.stop}">Stop after this batch</button>
+                            <button id="cataloguePreparationRefresh" type="button" class="btn btn-outline-secondary" disabled th:text="#{catalogue.preparation.refresh}">Refresh status</button>
+                        </div>
+                        <p id="cataloguePreparationStatus" class="small mb-1" role="status" aria-live="polite"></p>
+                        <p id="cataloguePreparationSummary" class="small mb-1"></p>
+                        <p id="cataloguePreparationCounts" class="small mb-0"></p>
+                        <details id="cataloguePreparationFindings" class="mt-3">
+                            <summary th:text="#{catalogue.preparation.inspect}">Inspect saved assessments</summary>
+                            <label class="form-label mt-2" for="cataloguePreparationOutcome" th:text="#{catalogue.preparation.filter}">Assessment outcome</label>
+                            <select id="cataloguePreparationOutcome" class="form-select mb-2">
+                                <option value="SOURCE_CONFLICT" th:text="#{catalogue.preparation.outcome.SOURCE_CONFLICT}">Source conflict</option>
+                                <option value="INSUFFICIENT_EVIDENCE" th:text="#{catalogue.preparation.outcome.INSUFFICIENT_EVIDENCE}">Insufficient evidence</option>
+                                <option value="SUPPORTED" th:text="#{catalogue.preparation.outcome.SUPPORTED}">Supported hypothesis</option>
+                                <option value="UNSUPPORTED" th:text="#{catalogue.preparation.outcome.UNSUPPORTED}">Unsupported</option>
+                            </select>
+                            <p id="cataloguePreparationFindingsStatus" class="small" role="status" aria-live="polite"></p>
+                            <div id="cataloguePreparationFindingsResults"></div>
+                            <button id="cataloguePreparationFindingsMore" type="button" class="btn btn-sm btn-outline-secondary" hidden th:text="#{catalogue.preparation.moreFindings}">Load more</button>
+                        </details>
+                    </div>
+                </details>
+
                 <!-- Health Overview Dashboard -->
                 <details id="healthDashboard" class="mt-0">
                     <summary class="fw-semibold" style="cursor:pointer;" th:text="#{admin.health.title}">&#128154; Health Dashboard</summary>
@@ -1698,6 +1750,8 @@
 <script th:src="@{/js/api/search-api.js}"></script>
 <script th:src="@{/js/api/dsl-api.js}"></script>
 <script th:src="@{/js/api/proposals-api.js}"></script>
+<script th:src="@{/js/api/catalogue-relations-api.js}"></script>
+<script th:src="@{/js/core/catalogue-relation-preparation.js}"></script>
 <script th:src="@{/js/api/hypotheses-api.js}"></script>
 <script th:src="@{/js/api/relations-api.js}"></script>
 <script th:src="@{/js/api/workspace-api.js}" src="/js/api/workspace-api.js"></script>

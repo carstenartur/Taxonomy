@@ -10,6 +10,7 @@
     const tree = byId('analysisPreviewTree');
     const associations = byId('analysisPreviewAssociations');
     const relationships = byId('analysisPreviewRelationships');
+    const preparedRelationships = byId('analysisPreviewPreparedRelationships');
     const retry = byId('analysisPreviewRetry');
     const t = (key, ...args) => window.TaxonomyI18n.t('analysis.preview.' + key, ...args);
     let page = window.location.hash.slice(1) || 'analyze';
@@ -42,7 +43,7 @@
     function componentLayout(nodes, byCode, source) {
         if (!components) return;
         const groups = new Map();
-        const candidates = nodes.filter(node => node.architectureCandidate === true && node.score != null);
+        const candidates = nodes.filter(node => node.architectureCandidate === true);
         candidates.sort((a,b) => a.taxonomyRoot.localeCompare(b.taxonomyRoot)
             || (a.sourceOrder ?? Infinity) - (b.sourceOrder ?? Infinity) || a.code.localeCompare(b.code));
         for (const node of candidates) {
@@ -82,7 +83,8 @@
                     card.row.append(element('span',label(node),'d-block'), card.local, card.assessed);
                     group.cards.set(node.code,card);
                 }
-                card.local.textContent = t('localScore', decimal.format(node.score));
+                card.local.textContent = node.retrievalProvenance === 'PREPARED_RELATION'
+                    ? t('preparedOrigin') : node.score == null ? '' : t('localScore', decimal.format(node.score));
                 card.assessed.textContent = '';
                 assessedLabels.get(node.code).push(card.assessed);
                 position(group.list, card.row, index);
@@ -352,6 +354,8 @@
                 if (node.score != null) {
                     const score = node.score > 0 && node.score < 0.1 ? '<' + points.format(0.1) : points.format(node.score);
                     item.append(element('span', ' ' + t('localScore',score), 'analysis-preview-score'));
+                } else if (node.retrievalProvenance === 'PREPARED_RELATION') {
+                    item.append(element('small', ' ' + t('preparedOrigin'), 'text-body-secondary'));
                 }
                 item.append(assessmentLabel(node.code));
                 if (children.has(node.code)) item.append(list(node.code));
@@ -369,7 +373,7 @@
             throw new Error('Unsupported catalogue preview');
         }
         const nodes = roots.length ? data.nodes.filter(node => roots.includes(node.taxonomyRoot)) : data.nodes;
-        const count = nodes.filter(node => node.score != null).length;
+        const count = nodes.filter(node => node.score != null || node.architectureCandidate === true).length;
         retry.hidden = data.method !== 'CATALOGUE_LEXICAL';
         status.textContent = t(methods[data.method]) + ' ' + (count ? t('matched', count) : t('noMatches'));
         localStatus = status.textContent;
@@ -381,6 +385,7 @@
         const byCode = renderTree(nodes);
         componentLayout(nodes, byCode, data);
         renderRelationships(data.relationships || [], byCode);
+        renderPreparedRelationships(data.preparedFocus, byCode, confirmed);
         associations.replaceChildren();
         const pairs = data.associations.filter(pair => byCode.has(pair.sourceCode) && byCode.has(pair.targetCode));
         if (pairs.length) {
@@ -428,6 +433,53 @@
         else relationships.textContent = t('noRecordedLinks');
     }
 
+    function renderPreparedRelationships(focus, byCode, source) {
+        if (!preparedRelationships) return;
+        preparedRelationships.replaceChildren();
+        const hypotheses = focus?.hypotheses?.filter(edge => byCode.has(edge.sourceCode) && byCode.has(edge.targetCode)) || [];
+        if (!hypotheses.length) {preparedRelationships.textContent = t('noPreparedLinks'); return;}
+        preparedRelationships.append(element('p', t(focus.complete ? 'preparedComplete' : 'preparedPartial'), 'form-text'));
+        for (const hypothesis of hypotheses) {
+            const details = element('details', null, 'border rounded p-2 mb-2');
+            const key = 'mermaid.relation.' + hypothesis.relationType.toLowerCase().replaceAll('_','.');
+            const translated = window.TaxonomyI18n.t(key);
+            const type = translated && translated !== key ? translated : hypothesis.relationType;
+            details.append(element('summary', t('recordedLink', label(byCode.get(hypothesis.sourceCode)), type, '→',
+                label(byCode.get(hypothesis.targetCode)))));
+            details.append(element('p', hypothesis.rationale, 'small mt-2 mb-1'));
+            if (hypothesis.conditions?.length) {
+                details.append(element('strong', t('preparedConditions'), 'small'));
+                const conditions = element('ul', null, 'small');
+                hypothesis.conditions.forEach(condition => conditions.append(element('li', condition)));
+                details.append(conditions);
+            }
+            for (const evidence of hypothesis.evidence || []) {
+                details.append(element('small', evidence.code + ' · ' + t('evidenceField.' + evidence.field), 'text-body-secondary'));
+                details.append(element('blockquote', evidence.quote, 'small border-start ps-2 text-break'));
+            }
+            details.append(element('small', t('preparedRequirementCheck'), 'd-block text-body-secondary'));
+            if (window.TaxonomyRoleSurface?.getContext?.()?.architectureMutationAllowed === true && window.TaxonomyProposalsApi?.fromPrepared) {
+                const button = element('button', t('preparedImport'), 'btn btn-sm btn-outline-primary mt-2');
+                button.type = 'button'; button.dataset.preparedHypothesis = hypothesis.id;
+                const feedback = element('p', '', 'small mt-1 mb-0'); feedback.setAttribute('role','status');
+                button.addEventListener('click', async () => {
+                    if (button.disabled || source !== confirmed || !basisMatches(basis)) return;
+                    button.disabled = true;
+                    try {
+                        const response = await window.TaxonomyProposalsApi.fromPrepared({preparationId:hypothesis.preparationId,
+                            hypothesisId:hypothesis.id,catalogueRevision:hypothesis.catalogueRevision});
+                        if (!response.ok) throw new Error('HTTP ' + response.status);
+                        if (source === confirmed) feedback.textContent = t('preparedImported');
+                    } catch (_) {
+                        if (source === confirmed) {button.disabled = false; feedback.textContent = t('preparedImportFailed');}
+                    }
+                });
+                details.append(button, feedback);
+            }
+            preparedRelationships.append(details);
+        }
+    }
+
     function cancel() {
         if (!owner) clearDetail();
         generation++;
@@ -451,7 +503,7 @@
         }
         if (owner && confirmed && accountAllowed) {
             status.textContent = localStatus;
-            results.hidden = !confirmed.nodes.some(node => node.score != null);
+            results.hidden = !confirmed.nodes.some(node => node.score != null || node.architectureCandidate === true);
             return;
         }
         let scope;

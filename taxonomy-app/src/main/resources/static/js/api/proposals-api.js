@@ -55,6 +55,7 @@ window.TaxonomyProposalsApi = (function () {
     }, options); }
     return {
         fromHypothesis: function (payload, options) { return post('/from-hypothesis', payload, options); },
+        fromPrepared: function (payload, options) { return post('/from-prepared', payload, options); },
         bulk: function (payload) { return post('/bulk', payload); },
         propose: function (payload) { return post('/propose', payload); },
         list: function (status, options) { return domainRequest('/api/proposals' + (status === 'PENDING' ? '/pending' : ''), undefined, options); },

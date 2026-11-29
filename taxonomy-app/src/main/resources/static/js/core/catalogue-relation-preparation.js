@@ -1,0 +1,176 @@
+/* Catalogue preparation is an explicit, bounded sequence of durable batches. */
+(function () {
+    'use strict';
+    const byId = suffix => document.getElementById('cataloguePreparation' + suffix);
+    const panel = byId('Panel');
+    if (!panel) return;
+    const t = (key, ...args) => window.TaxonomyI18n.t('catalogue.preparation.' + key, ...args);
+    const api = window.TaxonomyCatalogueRelationsApi;
+    let current = null, busy = false, stop = false, denied = false;
+    let findingPreparation = null, findingOffset = 0, readingFindings = false, findingSequence = 0;
+
+    function allowed() { return !denied && window.TaxonomyRoleSurface?.getContext?.()?.administrator === true; }
+    function buttons() {
+        const access = allowed();
+        byId('Start').disabled = busy || !access;
+        byId('Resume').disabled = busy || !access || !current || current.status === 'COMPLETE';
+        byId('Refresh').disabled = busy || !access;
+        byId('Stop').disabled = !busy || stop;
+        for (const field of ['Provider','SourceRoots','PerSource','Budget']) byId(field).disabled = busy || !access;
+        panel.setAttribute('aria-busy', String(busy));
+    }
+
+    function render() {
+        byId('Summary').textContent = current ? t('progress', current.completedPairs, current.totalPairs,
+            current.reusedPairs || 0, current.logicalRequests || 0) : t('empty');
+        const counts = current?.outcomeCounts || {};
+        byId('Counts').textContent = current ? t('outcomes', counts.SUPPORTED || 0, counts.UNSUPPORTED || 0,
+            counts.INSUFFICIENT_EVIDENCE || 0, counts.SOURCE_CONFLICT || 0) : '';
+        if (findingPreparation !== current?.id) {
+            findingPreparation = current?.id; findingOffset = 0; findingSequence++;
+            byId('FindingsResults')?.replaceChildren();
+            if (byId('FindingsStatus')) byId('FindingsStatus').textContent = '';
+            if (byId('FindingsMore')) byId('FindingsMore').hidden = true;
+        }
+        buttons();
+    }
+
+    function node(tag, text, css) {
+        const element = document.createElement(tag);
+        if (text != null) element.textContent = text;
+        if (css) element.className = css;
+        return element;
+    }
+
+    async function loadFindings(more) {
+        if (!allowed() || !current || readingFindings || !api.outcomes) return;
+        const id = current.id, sequence = ++findingSequence;
+        const offset = more ? findingOffset : 0;
+        const results = byId('FindingsResults'), feedback = byId('FindingsStatus'), next = byId('FindingsMore');
+        readingFindings = true; next.disabled = true; feedback.textContent = t('loadingFindings');
+        try {
+            const response = await api.outcomes(id, byId('Outcome').value, offset);
+            if (!response.ok) throw Object.assign(new Error('HTTP ' + response.status),{status:response.status});
+            const entries = await response.json();
+            if (!allowed() || current?.id !== id || sequence !== findingSequence) return;
+            if (!Array.isArray(entries)) throw new Error(t('invalidResponse'));
+            if (!more) results.replaceChildren();
+            for (const entry of entries) {
+                const details = node('details',null,'border rounded p-2 mb-2');
+                details.append(node('summary', entry.sourceCode + ' → ' + entry.targetCode + ' · ' + t('outcome.' + entry.outcome)));
+                details.append(node('p',entry.rationale,'small mt-2'));
+                for (const condition of entry.conditions || []) details.append(node('p',condition,'small'));
+                for (const evidence of entry.evidence || []) {
+                    details.append(node('small', evidence.code + ' · '
+                        + window.TaxonomyI18n.t('analysis.preview.evidenceField.' + evidence.field)));
+                    details.append(node('blockquote',evidence.quote,'small border-start ps-2 text-break'));
+                }
+                results.append(details);
+            }
+            findingOffset = offset + entries.length;
+            next.hidden = entries.length < 25;
+            feedback.textContent = t(entries.length || more ? 'findingsLoaded' : 'noFindings', findingOffset);
+        } catch (error) {
+            if (current?.id === id && sequence === findingSequence) feedback.textContent = t('failed',error.message);
+        } finally {readingFindings = false; next.disabled = false;}
+    }
+
+    async function decode(response) {
+        if (response.status === 204) return null;
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            const error = new Error(body.message || body.detail || ('HTTP ' + response.status));
+            error.status = response.status;
+            throw error;
+        }
+        if (!body.id || !['READY','RUNNING','FAILED','COMPLETE'].includes(body.status))
+            throw new Error(t('invalidResponse'));
+        return body;
+    }
+
+    function showError(error) {
+        if ([401,403].includes(error.status)) {
+            denied = true; current = null;
+            byId('Status').textContent = t('permission');
+        } else {
+            byId('Status').textContent = t(error.status === 409 ? 'conflict' : 'failed', error.message || '');
+        }
+    }
+
+    function populateProviders() {
+        const select = byId('Provider'), selected = select.value;
+        const source = document.getElementById('providerSelect');
+        if (!source?.options?.length) return;
+        select.replaceChildren();
+        const automatic = document.createElement('option');
+        automatic.value = ''; automatic.textContent = t('activeProvider'); select.append(automatic);
+        for (const item of Array.from(source.options)) {
+            if (!item.value || ['LOCAL_ONNX','MANUAL','MOCK'].includes(item.value)) continue;
+            const option = document.createElement('option');
+            option.value = item.value; option.textContent = item.textContent; select.append(option);
+        }
+        const values = Array.from(select.options).map(item => item.value);
+        select.value = values.includes(selected) ? selected : values.includes(source.value) ? source.value : '';
+    }
+
+    async function refresh() {
+        if (busy || !allowed()) return;
+        busy = true; buttons(); byId('Status').textContent = t('loading');
+        try {
+            const loaded = await decode(current ? await api.read(current.id) : await api.latest());
+            if (!allowed()) return;
+            current = loaded;
+            byId('Status').textContent = current ? t('state.' + current.status) : t('empty');
+        } catch (error) { showError(error); }
+        finally { busy = false; render(); }
+    }
+
+    async function run(create) {
+        if (busy || !allowed() || (!create && !current)) return;
+        const budget = Number(byId('Budget').value), perSource = Number(byId('PerSource').value);
+        if (!Number.isInteger(budget) || budget < 1 || budget > 100
+                || (create && (!Number.isInteger(perSource) || perSource < 1 || perSource > 12))) {
+            byId('Status').textContent = t('invalidBudget'); return;
+        }
+        busy = true; stop = false; buttons();
+        let used = 0;
+        try {
+            if (create) {
+                byId('Status').textContent = t('creating');
+                const sourceRoots = [...new Set(byId('SourceRoots').value.split(/[\s,;]+/).filter(Boolean))];
+                current = await decode(await api.create({sourceRoots,perSource,provider:byId('Provider').value || null}));
+                if (!current) throw new Error(t('invalidResponse'));
+            }
+            while (used < budget && !stop && allowed() && current.status !== 'COMPLETE') {
+                byId('Status').textContent = t('running', used + 1, budget);
+                render();
+                current = await decode(await api.advance(current.id));
+                used++;
+                if (!current) throw new Error(t('invalidResponse'));
+                render();
+                if (current.status === 'FAILED') {
+                    byId('Status').textContent = t('failed', current.lastError || ''); return;
+                }
+            }
+            if (!allowed()) { current = null; byId('Status').textContent = t('permission'); }
+            else byId('Status').textContent = t(current.status === 'COMPLETE' ? 'complete' : stop ? 'paused' : 'budgetReached');
+        } catch (error) { showError(error); }
+        finally { busy = false; render(); }
+    }
+
+    byId('Start').addEventListener('click', () => run(true));
+    byId('Resume').addEventListener('click', () => run(false));
+    byId('Refresh').addEventListener('click', refresh);
+    byId('Stop').addEventListener('click', () => {stop = true; byId('Status').textContent = t('stopping'); buttons();});
+    byId('Findings')?.addEventListener('toggle', () => {if (byId('Findings').open) return loadFindings(false);});
+    byId('Outcome')?.addEventListener('change', () => loadFindings(false));
+    byId('FindingsMore')?.addEventListener('click', () => loadFindings(true));
+    panel.addEventListener('toggle', () => {if (panel.open) {populateProviders(); return refresh();}});
+    document.addEventListener('taxonomy:roles-ready', () => {
+        denied = false;
+        if (!allowed()) {stop = true; current = null; byId('Status').textContent = t('permission');}
+        render();
+    });
+    window.TaxonomyRoleSurface?.ready?.then(() => {render(); if (panel.open) refresh();});
+    render();
+}());
