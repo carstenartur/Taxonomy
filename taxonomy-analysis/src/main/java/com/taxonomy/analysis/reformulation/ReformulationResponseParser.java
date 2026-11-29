@@ -11,14 +11,21 @@ public class ReformulationResponseParser {
     private final ObjectMapper json;
     public ReformulationResponseParser(ObjectMapper json) { this.json=json; }
     public NodeSynthesisResult parse(String response,NodeSynthesisInput input) {
-        try { return checked(response,input); }
+        return parse(response, input, false);
+    }
+    NodeSynthesisResult parseStructured(String response, NodeSynthesisInput input) {
+        return parse(response, input, true);
+    }
+    private NodeSynthesisResult parse(String response, NodeSynthesisInput input, boolean structured) {
+        try { return checked(response,input,structured); }
         catch(IllegalArgumentException failure) { throw failure; }
         catch(RuntimeException failure) { throw new IllegalArgumentException("Invalid/truncated response JSON",failure); }
     }
-    private NodeSynthesisResult checked(String response,NodeSynthesisInput input) {
+    private NodeSynthesisResult checked(String response,NodeSynthesisInput input,boolean structured) {
         if(response==null || response.isBlank()) throw invalid("Empty response");
         JsonNode root=json.reader().with(tools.jackson.core.StreamReadFeature.STRICT_DUPLICATE_DETECTION).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(response);
         fields(root,"summary","statementProposals","preservedStatementIds","questionProposals","preservedQuestionIds","uncoveredSourceRefs","conflictCandidates");
+        if (structured) decodeOptionMeanings(root);
         Set<String> statementIds=new TreeSet<>(),questionIds=new TreeSet<>(),nodes=new TreeSet<>();
         var priorStatements=new ArrayList<Statement>();
         nodes.add(input.nodeId());if(input.parentId()!=null) nodes.add(input.parentId());
@@ -101,6 +108,21 @@ public class ReformulationResponseParser {
             conflicts.add(new ValidationReport.Finding(ValidationReport.Kind.valueOf(text(node,"kind")),text(node,"code"),text(node,"message"),refs(node,"statementIds",statementRefs),spans(node,"sourceSpans",input)));
         }
         return new NodeSynthesisResult(input.nodeId(),text(root,"summary"),statements,preservedStatements,questions,preservedQuestions,spans(root,"uncoveredSourceRefs",input),conflicts);
+    }
+    /** The strict provider schema has closed objects. Decode its label/meaning pairs before
+     * assigning stable IDs or applying the original typed-question and reference validators. */
+    private void decodeOptionMeanings(JsonNode root) {
+        for (var question : array(root, "questionProposals")) {
+            var schema = question.path("answerSchema");
+            var meanings = json.createObjectNode();
+            for (var entry : array(schema, "optionMeanings")) {
+                fields(entry, "option", "meaning");
+                String option = text(entry, "option");
+                if (meanings.has(option)) throw invalid("Duplicate option meaning");
+                meanings.put(option, text(entry, "meaning"));
+            }
+            ((tools.jackson.databind.node.ObjectNode)schema).set("optionMeanings", meanings);
+        }
     }
     private static boolean quotesContiguousSource(String wording, List<Statement.SourceSpan> spans, String source) {
         if (spans.isEmpty()) return false;
