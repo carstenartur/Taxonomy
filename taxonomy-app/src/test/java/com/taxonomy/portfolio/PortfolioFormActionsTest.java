@@ -23,7 +23,7 @@ class PortfolioFormActionsTest {
     @ValueSource(strings = {
             "review-confirmed", "review-rejected", "obsolete-mapping-decision", "other-tab-project-selection",
             "verbatim-human-review", "compare-snapshots", "compare-snapshot-read-failure", "obsolete-snapshot-comparison",
-            "compare-snapshots-de", "compare-oldest-snapshot", "propose-solutions", "save-solution-action",
+            "selected-snapshot-version", "compare-snapshots-de", "compare-oldest-snapshot", "propose-solutions", "save-solution-action",
             "product-created-preserves-draft", "first-product-enables-candidates", "labeled-coverage-fields",
             "inventory-setup", "inventory-labels-de", "inventory-labels-en", "snapshot-summary-dto",
             "solution-coverage-submit", "product-coverage-submit", "candidate-submit", "invalid-forms",

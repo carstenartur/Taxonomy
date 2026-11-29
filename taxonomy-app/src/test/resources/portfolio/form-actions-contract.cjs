@@ -211,12 +211,12 @@ const comparison = {id:'retained-comparison',createdAt:'2026-11-26T12:00:00Z',fi
   ]};
 
 async function boot({readOnly = false, empty = false, holdMutation, products = [product], account,
-  compare = async () => snapshotDiff, holdOtherProject, locale = 'en', inventoryComparisons = []} = {}) {
+  compare = async () => snapshotDiff, holdOtherProject, locale = 'en', inventoryComparisons = [], selectedSnapshotVersionIds, selectedSnapshot} = {}) {
   const document = new Document();
   document.documentElement.lang = locale;
   const writes = [], unexpected = [], dialogs = [], downloads = [];
   const candidate = {...productCandidate};
-  const portfolio = {project, metrics: {totalRequirements: empty ? 0 : 1}, requirements: empty ? [] : [requirement],
+  const portfolio = {project, metrics: {totalRequirements: empty ? 0 : 1}, requirements: empty ? [] : [{...requirement, currentAnalysisSnapshotId: selectedSnapshot}], selectedSnapshotVersionIds,
     solutions: [{...projectSolution, productCandidates: [candidate]}], conflicts: [], taxonomyNodes: []};
   const snapshot = {...mapping};
   const reads = new Map([
@@ -402,6 +402,19 @@ contracts.set('compare-snapshots', async () => {
   assert.match(diff.textContent, /Prompts changed: No/);
   assert.match(diff.textContent, /Provider changed: Yes/);
   assert.deepEqual(unexpected, []);
+});
+
+contracts.set('selected-snapshot-version', async () => {
+  for (const [source, locale, expected] of [
+    [101, 'en', 'Current snapshot'], [100, 'en', 'Earlier version · new analysis needed'],
+    [null, 'en', 'Saved snapshot · version unknown'], [undefined, 'de', 'Gespeicherter Snapshot · Versionsbezug unbekannt'],
+    [100, 'de', 'Frühere Version · neue Analyse erforderlich']
+  ]) {
+    const {document} = await boot({locale, selectedSnapshot: 'stored', selectedSnapshotVersionIds: source === undefined ? undefined : {9: source}});
+    const row = document.querySelector('#requirementsTable tbody tr');
+    assert.ok(row.textContent.includes(expected), row.textContent);
+    assert.equal(row.querySelectorAll('.portfolio-status-dot.success').length, source === 101 ? 1 : 0);
+  }
 });
 
 contracts.set('compare-snapshots-de', async () => {
