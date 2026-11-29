@@ -7,7 +7,7 @@
     var parameters = new URLSearchParams(window.location.search);
     var busy = false;
     function el(id) { return document.getElementById(id); }
-    function t(key) { return window.TaxonomyI18n.t('analysis.guide.' + key); }
+    function t(key, ...args) { return window.TaxonomyI18n.t('analysis.guide.' + key, ...args); }
     function url(path) { return window.TaxonomyI18n.resolveUrl?.(path) || path; }
     function scoped(path) {
         var query = new URLSearchParams();
@@ -44,19 +44,41 @@
             shared: session?.workspaceId === null,
             unpersisted: session?.workspaceId === null && meaningful,
             stale: S.lastAnalyzedText != null && text !== S.lastAnalyzedText,
-            partial: ['PARTIAL', 'ERROR', 'CANCELLED'].includes(S.lastAnalysisStatus)
+            partial: ['PARTIAL', 'ERROR', 'FAILED', 'CANCELLED'].includes(S.lastAnalysisStatus)
+                || Boolean(S.analysisCoverage?.failedOrBlockedNodes)
                 || recovery?.state === 'COMPLETED_WITH_GAPS' || (recovery?.openQuestions?.length || 0) > 0,
             recovery: Boolean(recovery && window.TaxonomyAnalysisRecovery?.open)};
     }
     function setText(node, value) { if (node.textContent !== value) node.textContent = value; }
+    function outcome(c) {
+        if (S.lastAnalysisStatus === 'CANCELLED' || S.analysisRecovery?.state === 'CANCELLED') return 'cancelled';
+        if (['FAILED', 'ERROR'].includes(S.lastAnalysisStatus)) return 'failed';
+        if (c.partial) {
+            var needsAnswer = S.analysisRecovery?.openQuestions?.some(q =>
+                !q.skipped && /^(ROOT|RELATION)_UNRESOLVED:/.test(q.error || ''));
+            return needsAnswer ? 'partial' : 'unfinished';
+        }
+        if (S.lastAnalysisStatus === 'SUCCESS') return 'complete';
+        return S.lastAnalysisStatus ? 'unverified' : 'empty';
+    }
+    function retainedArchitecture() {
+        var view = S.currentArchView;
+        if (!Array.isArray(view?.includedElements) || !Array.isArray(view?.includedRelationships)) return t('noView');
+        return t('inventory', view.includedElements.length, view.includedRelationships.length);
+    }
     function render() {
         var c = condition();
         var key = c.running ? 'running' : c.unpersisted ? 'workspace' : c.stale ? 'stale' : !c.text.trim() ? 'empty'
-            : !c.ready ? 'unavailable' : c.partial ? 'partial' : S.lastAnalysisStatus ? 'complete' : 'empty';
+            : !c.ready ? 'unavailable' : outcome(c);
         var next = c.startPlan;
         var changedPlan = next && ['EXTEND','RELATIONS','CONFLICT','REVIEW','UNBOUND'].includes(next.kind)
             || next?.kind === 'NEW' && S.lastAnalyzedText != null && !c.stale;
-        setText(el('analysisNextStepText'), !c.running && !c.unpersisted && c.ready && changedPlan ? next.message : t(key));
+        var guidance = t(key);
+        if (!c.running && !c.unpersisted && !c.stale && c.ready && c.text.trim()) {
+            if (S.lastAnalysisStatus || c.partial) guidance += ' ' + retainedArchitecture();
+            if (changedPlan && next.message) guidance += ' ' + next.message;
+        }
+        setText(el('analysisNextStepText'), guidance);
         var saved = requirementUrl();
         setText(el('analysisReformulationHint'), t(saved ? 'saved' : 'unsaved'));
         ['analysisReformulationAction'].forEach(function (id) {
@@ -73,6 +95,7 @@
         }
         el('analysisClarifyAction').hidden = !c.partial || c.running || c.stale;
         el('analysisClarifyAction').disabled = busy || !c.ready;
+        setText(el('analysisClarifyAction'), t(key === 'partial' ? 'clarify' : 'status'));
         el('analysisReanalyzeAction').hidden = (!c.stale && !changedPlan) || c.running;
         el('analysisReanalyzeAction').disabled = busy || !c.ready || !c.text.trim();
         setText(el('analysisReanalyzeAction'), t(next && ['EXTEND','RELATIONS'].includes(next.kind) ? 'extend'
@@ -123,7 +146,7 @@
     el('analysisClarifyAction').addEventListener('click', function () {
         var c = condition(); if (busy || !c.ready || c.running || c.stale) return;
         if (c.recovery) { window.TaxonomyAnalysisRecovery.open(); return; }
-        setText(el('analysisNextStepText'), t('report'));
+        setText(el('analysisNextStepText'), t(outcome(c)) + ' ' + retainedArchitecture());
         var report = el('relationSearchReportPanel');
         var target = report && !report.hidden ? report : el('statusArea');
         target?.scrollIntoView({block: 'nearest'});

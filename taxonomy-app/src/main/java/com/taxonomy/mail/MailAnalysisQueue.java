@@ -422,7 +422,9 @@ public final class MailAnalysisQueue implements ApplicationListener<ApplicationR
         sending = true;
         try {
             outcome = computed != null ? computed : read(outgoing, Outcome.class);
-            if (outcome.successful()) {
+            if (outcome.successful() && outcome.partial()) {
+                delivery.sendPartialResult(job.mail().sender(), job.mail().subject(), outcome.summary(), outcome.attachments());
+            } else if (outcome.successful()) {
                 delivery.sendResult(job.mail().sender(), job.mail().subject(), outcome.summary(), outcome.attachments());
             } else {
                 delivery.sendFailure(job.mail().sender(), job.mail().subject(), outcome.summary());

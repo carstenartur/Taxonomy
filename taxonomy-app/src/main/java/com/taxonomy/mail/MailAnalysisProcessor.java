@@ -30,6 +30,8 @@ import com.taxonomy.export.service.ExportFacade;
 import com.taxonomy.export.spi.ExportContext;
 import com.taxonomy.extension.api.report.ReportRenderContext;
 import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.portfolio.reformulation.SnapshotClarifications;
+import com.taxonomy.portfolio.service.PortfolioJsonCodec;
 import com.taxonomy.reporting.api.decision.DecisionReportOptions;
 import com.taxonomy.shared.features.ConditionalOnFeature;
 import com.taxonomy.workspace.model.SystemRepository;
@@ -61,6 +63,7 @@ final class MailAnalysisProcessor {
     static final class SourceUnavailable extends RuntimeException { }
 
     private final MailAnalysisCommandClassifier classifier;
+    private final PortfolioJsonCodec json;
     private final TaxonomyService taxonomies;
     private final SystemRepositoryService repositories;
     private final RepositoryMembershipService membership;
@@ -83,10 +86,11 @@ final class MailAnalysisProcessor {
             SelectedArchitectureAdmissionModel admission, AnalysisRuntimeSettings settings,
             AnalyzeRequirementUseCase analysis, ExportFacade diagrams, MailAnalysisRenderers renderers,
             LayeredDiagramLayoutService layout, ArchitecturePdfRenderer pdf,
-            ArchitectureReportService architectureReport, DecisionRationaleReportService reports,
+            ArchitectureReportService architectureReport, DecisionRationaleReportService reports, PortfolioJsonCodec json,
             @Value("${taxonomy.mail.queue.language:de}") String language,
             @Value("${taxonomy.mail.queue.max-result-bytes:15000000}") int maxResultBytes) {
         this.classifier = classifier;
+        this.json = json;
         this.taxonomies = taxonomies;
         this.repositories = repositories;
         this.membership = membership;
@@ -149,18 +153,52 @@ final class MailAnalysisProcessor {
         } catch (DataAccessException | CannotCreateTransactionException unavailable) {
             throw new SourceUnavailable();
         }
-        if (result.getScores() == null || result.getScores().isEmpty() || "ERROR".equals(result.getStatus())) {
+        if ("ERROR".equals(result.getStatus())) {
             throw new Rejected("Die Analyse hat keine exportierbaren Bewertungen geliefert.");
         }
-
+        var questions = SnapshotClarifications.recordedQuestions(result, operationId, json);
+        var view = result.getArchitectureView();
+        boolean missingArchitecture = architecture && (view == null || view.getIncludedElements() == null
+                || view.getIncludedElements().isEmpty());
+        if (missingArchitecture || result.getScores() == null || result.getScores().isEmpty()) {
+            String explanation = missingArchitecture ? "Die Analyse hat keine exportierbare Architektur geliefert."
+                    : "Die Analyse hat keine exportierbaren Bewertungen geliefert.";
+            if (questions.isEmpty()) throw new Rejected(explanation);
+            var message = new StringBuilder("Die Analyse liefert einen Teilstand. ").append(explanation)
+                    .append(" Diese Nachricht enthält keine Exportdateien.");
+            return new MailAnalysisQueue.Outcome(withQuestions(message, questions), List.of(), true, true);
+        }
+        var coverage = result.getAnalysisCoverage();
+        var search = result.getRelationSearchReport();
+        if (search == null && result.getArchitectureView() != null) search = result.getArchitectureView().getRelationSearchReport();
+        boolean openRelations = architecture && search != null && !search.isSearchExhausted();
+        boolean partial = !"SUCCESS".equals(result.getStatus()) || !questions.isEmpty() || openRelations
+                || coverage != null && coverage.hasOpenEvaluations();
+        if (partial && "SUCCESS".equals(result.getStatus())) {
+            result.setStatus("PARTIAL");
+            if (result.getArchitectureView() != null) result.getArchitectureView().setAnalysisStatus("PARTIAL");
+        }
         var attachments = architecture ? architectureFiles(command, result, requirementText)
                 : decisionFiles(command, result, requirementText, context);
-        boolean partial = !"SUCCESS".equals(result.getStatus())
-                || result.getAnalysisCoverage() != null && result.getAnalysisCoverage().hasOpenEvaluations();
-        String summary = partial
-                ? "Die Analyse enthält einen Teilstand. Offene Bewertungen oder Beziehungen können im Export gekennzeichnet sein."
-                : "Die Analyse ist abgeschlossen. Die angeforderten Exporte sind angehängt.";
-        return new MailAnalysisQueue.Outcome(summary, List.copyOf(attachments), true, partial);
+        StringBuilder summary = new StringBuilder(partial ? "Die Analyse liefert einen Teilstand."
+                : "Die Analyse ist abgeschlossen.");
+        summary.append(" Die angeforderten Exporte sind angehängt.");
+        if (coverage != null && coverage.hasOpenEvaluations()) {
+            summary.append("\nOffene oder blockierte Katalogbewertungen: ").append(coverage.failedOrBlockedNodes()).append('.');
+        }
+        if (openRelations) summary.append("\nDie Suche nach Beziehungen ist unvollständig.");
+        return new MailAnalysisQueue.Outcome(withQuestions(summary, questions), List.copyOf(attachments), true, partial);
+    }
+
+    private static String withQuestions(StringBuilder summary, List<String> questions) {
+        if (!questions.isEmpty()) {
+            int shown = Math.min(8, questions.size());
+            summary.append("\n\nFachliche Rückfragen (").append(shown).append(" von ").append(questions.size()).append("):");
+            for (int i = 0; i < shown; i++) summary.append("\n").append(i + 1).append(". ").append(questions.get(i));
+            summary.append("\n\nFür eine erneute Analyse senden Sie eine neue E-Mail mit dem ursprünglichen Auftrag im Betreff "
+                    + "und dem vollständigen, um Ihre Antworten ergänzten Anforderungstext. Sie erhalten einen neuen Statuslink.");
+        }
+        return summary.toString();
     }
 
     private SystemRepository primaryRepository(String actor) {
@@ -195,9 +233,6 @@ final class MailAnalysisProcessor {
 
     private List<MailAnalysisAttachment> architectureFiles(MailAnalysisCommand command, AnalysisResult result, String requirementText) {
         RequirementArchitectureView view = result.getArchitectureView();
-        if (view == null || view.getIncludedElements() == null || view.getIncludedElements().isEmpty()) {
-            throw new Rejected("Die Analyse hat keine exportierbare Architektur geliefert.");
-        }
         boolean exportDrawing = command.exports().stream()
                 .anyMatch(format -> format.architectureRoute() != MailAnalysisCommand.ArchitectureRoute.REPORT);
         var diagram = exportDrawing ? diagrams.buildCurrentDiagram(view, language.value()) : null;
@@ -216,7 +251,7 @@ final class MailAnalysisProcessor {
             MailAnalysisAttachment file;
             switch (format.architectureRoute()) {
                 case ARCHITECTURE_PDF -> {
-                    byte[] bytes = pdf.renderAnalysis(layout.layout(diagram), source, reasons, locale);
+                    byte[] bytes = pdf.renderAnalysis(layout.layout(diagram), source, reasons, locale, requirementText);
                     file = new MailAnalysisAttachment("requirement-architecture.pdf", "application/pdf", bytes);
                 }
                 case REPORT -> {

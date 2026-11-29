@@ -544,7 +544,7 @@ class MailAnalysisQueueTest {
             String token = queue.submit(FIRST).jobToken();
             queue.confirmReceipt(token);
             queue.processNext();
-            verify(delivery).sendResult(FIRST.sender(), FIRST.subject(), "Teilergebnis", List.of());
+            verify(delivery).sendPartialResult(FIRST.sender(), FIRST.subject(), "Teilergebnis", List.of());
             assertThat(queue.status(token).orElseThrow()).isEqualTo(
                     new MailAnalysisQueue.Status(MailAnalysisQueue.State.PARTIAL, null, 0, 1, 0, 0, true));
         } finally {
