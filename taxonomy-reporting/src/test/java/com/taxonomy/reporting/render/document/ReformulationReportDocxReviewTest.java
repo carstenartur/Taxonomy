@@ -226,6 +226,27 @@ class ReformulationReportDocxReviewTest {
         }
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"docx", "html", "markdown"})
+    void presentsHumanEditsAndPendingSourceReviewInGerman(String format) throws Exception {
+        var statement = new com.taxonomy.reformulation.Statement("human-123", "Fachliche Entscheidung", List.of(),
+                com.taxonomy.reformulation.Statement.Provenance.HUMAN_DECISION, List.of(), List.of(), null,
+                com.taxonomy.reformulation.Statement.EditingOrigin.HUMAN, "UNREVIEWED");
+        var validation = new ValidationReport(List.of(new ValidationReport.Finding(ValidationReport.Kind.UNMAPPED_SOURCE,
+                "NOT_SYNTHESIZED", "Source coverage has not been evaluated", List.of(), List.of())));
+        var report = new ReformulationReportRenderer.Input("de", false, Map.of("Saved by", "Alice"), "Original", "Vorschlag",
+                List.of(), List.of(statement), List.of(), List.of(), validation, "{}");
+        var result = switch (format) {
+            case "html" -> ReformulationReportRenderer.html(report);
+            case "markdown" -> ReformulationReportRenderer.markdown(report);
+            default -> text(report, emptyGraph(List.of("Copilot reports were skipped because the retained analysis is partial or unavailable.")));
+        };
+        assertThat(result).contains("Aussage 1 – Menschliche Entscheidung", "Aussagen-ID: human-123", "noch nicht geprüft",
+                "Gespeichert von: Alice", "welche Aussagen der Originalanforderung", "NOT_SYNTHESIZED")
+                .doesNotContain("human-123 — HUMAN_DECISION", "UNREVIEWED", "Architektur []", "Source coverage has not been evaluated");
+        if (format.equals("docx")) assertThat(result).contains("Deshalb wurden keine Copilot-Berichte erstellt.");
+    }
+
     @Test void emptyGraphStillDisplaysSavedGapInventory() throws Exception {
         assertThat(text(input(List.of()), emptyGraph(List.of("Saved unresolved gap"))))
                 .contains("No architecture graph recorded", "Saved unresolved gap");
