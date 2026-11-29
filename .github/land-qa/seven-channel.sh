@@ -9,6 +9,10 @@ export QA_RUNTIME="$base_runtime/$channel" QA_EVIDENCE="$QA_EVIDENCE/$channel"
 mkdir -p "$QA_RUNTIME" "$QA_EVIDENCE"
 case "$action" in
   start)
+    sha=$(git rev-parse HEAD)
+    jq -n --arg channel "$channel" --arg commit "$sha" --arg run "$GITHUB_RUN_ID" \
+      --arg attempt "$GITHUB_RUN_ATTEMPT" --arg repo "$GITHUB_REPOSITORY" \
+      '{channel:$channel,commit:$commit,actionsRun:$run,attempt:$attempt,repository:$repo}' > "$QA_EVIDENCE/source.json"
     for other in "$base_runtime"/*/app.pid; do
       if [[ -f "$other" ]] && kill -0 "$(cat "$other")" 2>/dev/null; then echo 'A previous channel application is still running.' >&2; exit 1; fi
     done
