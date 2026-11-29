@@ -60,7 +60,14 @@ public final class ArchitecturePdfRenderer {
             String commitSha,
             List<String> warnings,
             String analysisStatus,
-            String requirementText) {
+            String requirementText,
+            String modelName) {
+
+        public SnapshotMetadata(String projectKey, String requirementKey, String snapshotId, String provider,
+                                String branchName, String commitSha, List<String> warnings, String analysisStatus,
+                                String requirementText) {
+            this(projectKey, requirementKey, snapshotId, provider, branchName, commitSha, warnings, analysisStatus, requirementText, null);
+        }
 
         public SnapshotMetadata(String projectKey, String requirementKey, String snapshotId, String provider,
                                 String branchName, String commitSha, List<String> warnings, String analysisStatus) {

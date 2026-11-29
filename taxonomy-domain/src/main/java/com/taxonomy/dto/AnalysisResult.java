@@ -47,6 +47,11 @@ public class AnalysisResult {
 
     private String analysisOperationId;
     private String analysisProviderId;
+    /** Public model alias captured for a persisted analysis in its admitted provider scope. */
+    private String analysisModelName;
+
+    public String getAnalysisModelName() { return analysisModelName; }
+    public void setAnalysisModelName(String value) { analysisModelName = value; }
     public String getAnalysisOperationId() { return analysisOperationId; }
     public void setAnalysisOperationId(String value) { analysisOperationId = value; }
     public String getAnalysisProviderId() { return analysisProviderId; }
