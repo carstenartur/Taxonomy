@@ -64,6 +64,14 @@
         }
         return S.lastAnalysisStatus ? 'unverified' : 'empty';
     }
+    function timeoutGuidance() {
+        var pending = (S.analysisRecovery?.openQuestions || []).filter(q => !q.skipped);
+        if (!pending.length) return '';
+        var timeout = /\btimed out after (\d+)s\b/i;
+        var seconds = timeout.exec(pending[0].error || '')?.[1];
+        if (!seconds || !pending.every(q => timeout.exec(q.error || '')?.[1] === seconds)) return '';
+        return t('modelTimeout', seconds);
+    }
     function retainedArchitecture() {
         var view = S.currentArchView;
         if (!Array.isArray(view?.includedElements) || !Array.isArray(view?.includedRelationships)) return t('noView');
@@ -78,7 +86,8 @@
             || next?.kind === 'NEW' && S.lastAnalyzedText != null && !c.stale;
         var report = el('relationSearchReportPanel');
         var opensReport = !c.recovery && report && !report.hidden;
-        var guidance = t(key === 'unfinished' && opensReport ? 'report' : key);
+        var timedOut = key === 'unfinished' && timeoutGuidance();
+        var guidance = timedOut || t(key === 'unfinished' && opensReport ? 'report' : key);
         if (!c.running && !c.unpersisted && !c.stale && c.ready && c.text.trim()) {
             if (S.lastAnalysisStatus || c.partial) guidance += ' ' + retainedArchitecture();
             if (changedPlan && next.message) guidance += ' ' + next.message;
@@ -100,6 +109,10 @@
         }
         el('analysisClarifyAction').hidden = !c.partial || c.running || c.stale;
         el('analysisClarifyAction').disabled = busy || !c.ready;
+        el('analysisClarifyAction').classList.toggle('btn-primary', Boolean(timedOut));
+        el('analysisClarifyAction').classList.toggle('btn-outline-primary', !timedOut);
+        el('analysisReanalyzeAction').classList.toggle('btn-primary', !timedOut);
+        el('analysisReanalyzeAction').classList.toggle('btn-outline-primary', Boolean(timedOut));
         setText(el('analysisClarifyAction'), t(opensReport ? 'openReport' : key === 'partial' ? 'clarify' : 'status'));
         el('analysisReanalyzeAction').hidden = (!c.stale && !changedPlan) || c.running;
         el('analysisReanalyzeAction').disabled = busy || !c.ready || !c.text.trim();

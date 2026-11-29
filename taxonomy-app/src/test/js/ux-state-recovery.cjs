@@ -1961,6 +1961,21 @@ function guidanceFixture(search = '') {
     return {...f,window,state,calls};
 }
 
+test('a recorded model timeout gives the user a concrete cause and prioritizes the status action', () => {
+    const f = guidanceFixture();
+    f.window.TaxonomyI18n.t = (key, ...values) => [key, ...values].join(' ');
+    f.state.analysisRecovery.openQuestions = ['BP', 'IP', 'UA'].map(code => ({
+        nodes: [code], error: 'CUSTOM_OPENAI API call timed out after 30s. See preferences.'
+    }));
+    f.document.fire('taxonomy:view-rendered');
+    assert.match(f.document.getElementById('analysisNextStepText').textContent, /guide\.modelTimeout 30/);
+    assert.equal(f.document.getElementById('analysisClarifyAction').classList.contains('btn-primary'), true);
+    f.state.analysisRecovery.openQuestions.push({nodes: ['CI'], error: 'Model connection lost'});
+    f.document.fire('taxonomy:view-rendered');
+    assert.doesNotMatch(f.document.getElementById('analysisNextStepText').textContent, /modelTimeout/);
+    assert.equal(f.document.getElementById('analysisReanalyzeAction').classList.contains('btn-primary'), true);
+});
+
 test('completed scope guidance identifies what is actually available to review', () => {
     const f = guidanceFixture();
     f.state.analysisRecovery = null;
