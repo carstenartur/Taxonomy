@@ -12,7 +12,14 @@ const [source, sharedSource] = await Promise.all([
 // Mount the production adapter and observe its real shared-controller callback.
 // Drawing is outside this localization contract; preparation and layout stay real.
 async function workbench(messages, count, selection = { projectId:'1', snapshotId:'quantity-test' }) {
-    const elements = new Map();
+    class Option {
+        constructor(text, value) { this.text = text; this.value = value; }
+    }
+    const elements = new Map([['architectureLayer', Object.assign(element(), {
+        options: [new Option('Jump to layer', '')],
+        replaceChildren(...options) { this.options = options; },
+        add(option) { this.options.push(option); }
+    })]]);
     function element() {
         return { textContent: '', value: '', dataset: {}, style: {},
             classList: { add() {}, remove() {}, toggle() {} },
@@ -45,7 +52,7 @@ async function workbench(messages, count, selection = { projectId:'1', snapshotI
             return { projectId, snapshotId, workspaceId:source.workspaceId, elements: {}, relations: {}, warnings: [],
                 scene: { title: 'workbench.ui.elements', width: 1000, height: 420, nodes, edges } };
         } },
-        AbortController, CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options?.detail; } }
+        AbortController, Option, CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options?.detail; } }
     });
     vm.runInContext(sharedSource, context);
     let publish;

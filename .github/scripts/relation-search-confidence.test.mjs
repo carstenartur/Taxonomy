@@ -4,6 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 const i18nSource = await readFile(new URL('../../taxonomy-app/src/main/resources/static/js/taxonomy-i18n.js', import.meta.url), 'utf8');
 const utilsSource = await readFile(new URL('../../taxonomy-app/src/main/resources/static/js/shared/taxonomy-utils.js', import.meta.url), 'utf8');
+const savedEvidenceSource = await readFile(new URL('../../taxonomy-app/src/main/resources/static/js/portfolio/saved-evidence-perspectives.js', import.meta.url), 'utf8');
 const source = await readFile(new URL('../../taxonomy-app/src/main/resources/static/js/portfolio/requirement-detail.js', import.meta.url), 'utf8');
 function harness(scoped, language = 'en') {
   const elements = new Map();
@@ -20,6 +21,7 @@ function harness(scoped, language = 'en') {
   vm.runInNewContext(i18nSource, { window, document, fetch: async () => ({ ok: true, json: async () => ({}) }), CustomEvent: class {} });
   // Expose private rendering functions in the test closure; execute their unchanged production bodies.
   const instrumented = source.replace(/\}\)\(\);\s*$/, 'window.probe = { state, renderMappings, renderRelations, renderAnalysisSummary, renderClarificationAction, renderTasks, updateWorkbenchLink }; })();');
+  vm.runInNewContext(savedEvidenceSource, { window, URL });
   vm.runInNewContext(instrumented, { window, document, URL, URLSearchParams });
   window.probe.state.snapshotDetail = { analysis: scoped ? { relationSearchReport: {} } : {} };
   return { ...window.probe, elements };

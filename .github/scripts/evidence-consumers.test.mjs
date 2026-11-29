@@ -82,6 +82,7 @@ function detailHtml(detail, language = 'en') {
     const sandbox=vm.createContext({URL,URLSearchParams,document:{documentElement:{lang:language},addEventListener(){}},
         location:{pathname:'/projects/1/requirements/2',search:''},TaxonomyUtils:{escapeHtml},
         TaxonomyI18n:{getBasePath:()=>'',resolveUrl:v=>v,formatEnum:v=>v}});sandbox.window=sandbox;
+    vm.runInContext(source('portfolio/saved-evidence-perspectives.js'),sandbox);
     // Inspect the production renderer without changing its body or adding a production test hook.
     vm.runInContext(source('portfolio/requirement-detail.js').replace(/\}\)\(\);\s*$/,'window.renderResult = renderAnalysisSummary; })();'),sandbox);
     return sandbox.renderResult(detail);

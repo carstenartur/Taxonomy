@@ -16,6 +16,7 @@ const resources = process.env.TAXONOMY_TEST_RESOURCE_ROOT || path.join(repo, 'ta
 const scenario = 'taxonomy-tooling/src/test/resources/scenario-documents/complete-flood-v1';
 const cataloguePath = '.github/fixtures/flood-workspace-catalogue.json';
 const workbookPath = 'taxonomy-knowledge/src/main/resources/data/C3_Taxonomy_Catalogue_25AUG2025.xlsx';
+const bindingsPath = 'taxonomy-app/src/test/resources/scenarios/flood-information.json';
 const warmMounts = 5;
 const sizes = [20, 80, 300];
 const viewports = [{width: 1280, height: 900}, {width: 390, height: 844}];
@@ -42,11 +43,13 @@ async function workingTree() {
 
 async function loadScenario() {
     const files = ['architecture', 'decision', 'run'].map(name => `${scenario}/${name}.json.gz`);
-    const [architectureBytes, decisionBytes, runBytes, catalogueBytes, workbookBytes] = await Promise.all(
-        [...files, cataloguePath, workbookPath].map(readRepo));
+    const [architectureBytes, decisionBytes, runBytes, catalogueBytes, workbookBytes, bindingsBytes] = await Promise.all(
+        [...files, cataloguePath, workbookPath, bindingsPath].map(readRepo));
     const [architecture, decision, run] = [architectureBytes, decisionBytes, runBytes].map(bytes => JSON.parse(gunzipSync(bytes)));
     const catalogue = JSON.parse(catalogueBytes);
     assert.equal(catalogue.workbookSha256, digest(workbookBytes), 'Retained catalogue extract must match the workbook');
+    assert.equal(catalogue.bindingsSha256, digest(bindingsBytes), 'Referenced catalogue titles must match the retained source');
+    const bindings = JSON.parse(bindingsBytes).bindings;
     assert.equal(run.snapshotId, architecture.snapshotId);
     assert.equal(run.scenario, 'flood-information-v1');
     assert.equal(architecture.requirementKey, 'FLOOD-001');
@@ -59,6 +62,10 @@ async function loadScenario() {
     assert.equal(sceneCodes.length, 50);
     assert.equal(assessedCodes.length, 298);
     assert.ok(codes.every(code => Object.hasOwn(catalogue.rows, code)));
+    for (const code of codes) {
+        const name = catalogue.rows[code][0] ?? bindings[code];
+        assert.ok(typeof name === 'string' && name.trim(), `Missing retained catalogue title for ${code}`);
+    }
 
     const relationships = architecture.scene.edges.map(edge => {
         const {sourceId: sourceCode, targetId: targetCode, relationType, metadata} = edge;
@@ -73,15 +80,16 @@ async function loadScenario() {
             ...(rows.length ? {conditions} : {}), evidence: quotes.map(quote => ({code: 'FLOOD-001', field: 'Requirement text', quote}))};
     });
     assert.equal(relationships.length, 36);
-    const fixtureBytes = [architectureBytes, decisionBytes, runBytes, catalogueBytes, workbookBytes];
+    const fixtureBytes = [architectureBytes, decisionBytes, runBytes, catalogueBytes, workbookBytes, bindingsBytes];
     return {
         provenance: {run, retainedSceneElements: sceneCodes.length, retainedSceneRelationships: relationships.length,
             retainedScoreDetails: assessedCodes.length, fixtureOnlyUnassessed: extras,
-            sha256: Object.fromEntries([...files, cataloguePath, workbookPath].map((file, i) => [file, digest(fixtureBytes[i])]))},
+            sha256: Object.fromEntries([...files, cataloguePath, workbookPath, bindingsPath].map((file, i) => [file, digest(fixtureBytes[i])]))},
         workloads: sizes.map(size => {
             const inputCodes = codes.slice(0, size), included = new Set(inputCodes);
             const nodes = inputCodes.map((code, sourceOrder) => {
-                const [nameEn, parentCode] = catalogue.rows[code];
+                const [title, parentCode] = catalogue.rows[code];
+                const nameEn = title ?? bindings[code];
                 return {code, nameEn, parentCode, taxonomyRoot: code.split('-')[0], sourceOrder, architectureCandidate: true};
             });
             const assessments = Object.fromEntries(inputCodes.filter(code => Object.hasOwn(decision.scoreDetails, code))

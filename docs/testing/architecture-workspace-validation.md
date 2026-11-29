@@ -42,6 +42,8 @@ result. Counts from overlapping suites are intentionally not added together.
 | Final correction unit contracts through `JavascriptContractTest` | 235 passed | UX state recovery, saved evidence, shared diagram, requirement promotion and draft startup |
 | Final correction native browser callbacks | 41 passed | Shared diagram, saved layer navigation and print, saved evidence and persisted-history reauthorization |
 | Final correction Java/adoption tests | 23 passed | 14 admission-model cases, eight preview-controller cases and the existing unsaved-form/stale-read adoption contract |
+| Complete unit inventory after CI fixture repairs | 3,848 passed | Unfiltered Maven JavaScript/ownership inventory; all 45 fixture failures reproduced before repair |
+| Naming and mandatory architecture contracts | 230 passed | Five unchanged naming checks plus module graph, extraction, plugin boundary and selector synchronization |
 | `SharedApplicationChromeBrowserIT` | 61 passed | Real Thymeleaf application chrome at existing desktop/tablet/mobile viewport assertions |
 | `TaxonomyDesignTokenContractTest` | 2 passed | Shared view integration and design contracts |
 | Focused `PortfolioAnalysisCoverageRegressionTest` methods | 2 passed | Same-requirement comparison and rejection of a sibling requirement baseline |
@@ -60,21 +62,30 @@ repairs. The history case uses persisted lifecycle events inside Chromium with
 controlled server replies, including newly revoked snapshot access; it does not
 claim that an ordinary headless Back navigation entered the browser cache.
 
+The first hosted run exposed 45 additional failures in older isolated test
+fixtures: 11 lacked the native layer-selector API and 34 omitted the saved
+perspective dependency that the production template already loads. The four
+fixtures now model that surface and load the actual dependency; every assertion
+is retained. The complete 3,848-test unit inventory passes. The naming check also
+identified an original catalogue title duplicated in the new extract. Reusing
+the existing reference bindings preserves all 300 resolved title/parent pairs
+and passes the unchanged naming contract, with no policy exception added.
+
 ## Measured rendering
 
 The [raw result](benchmarks/2026-11-29-architecture-workspace.json) was captured
-at `2026-11-29T23:20:27.807Z` with Chromium 149.0.7827.55, Playwright 1.61.1 and
+at `2026-11-29T23:34:38.021Z` with Chromium 149.0.7827.55, Playwright 1.61.1 and
 Node 24.22.3 on Linux x64 / AMD EPYC 9V74. The [benchmark procedure][procedure]
 defines the timer boundaries, provenance, assertions and reproduction command.
 
 | Viewport | Input elements | Displayed cards | First-context render, ms | Warm median, ms | Warm maximum, ms |
 |---|---:|---:|---:|---:|---:|
-| 1280 × 900 | 20 | 20 | 137.9 | 52.8 | 58.9 |
-| 1280 × 900 | 80 | 80 | 82.8 | 52.1 | 63.7 |
-| 1280 × 900 | 300 | 80 | 85.6 | 53.5 | 55.6 |
-| 390 × 844 | 20 | 20 | 61.5 | 60.1 | 60.4 |
-| 390 × 844 | 80 | 80 | 91.6 | 49.5 | 52.4 |
-| 390 × 844 | 300 | 80 | 84.4 | 54.5 | 63.6 |
+| 1280 × 900 | 20 | 20 | 134.4 | 50.9 | 59.4 |
+| 1280 × 900 | 80 | 80 | 88.9 | 50.5 | 67.0 |
+| 1280 × 900 | 300 | 80 | 88.9 | 55.0 | 64.2 |
+| 390 × 844 | 20 | 20 | 58.6 | 59.5 | 59.8 |
+| 390 × 844 | 80 | 80 | 77.2 | 52.9 | 53.8 |
+| 390 × 844 | 300 | 80 | 81.8 | 54.4 | 60.5 |
 
 Each fresh sample starts after dependencies are loaded. Warm values describe
 five destroy/remount cycles in that case's page, not five independent machines.
@@ -89,12 +100,13 @@ claim that 300 cards are drawn or normally returned by the live preview endpoint
 Transport, retrieval, precomputation, inference, complete application startup
 and end-to-end typing latency are outside this component measurement.
 
-The final measurement ran on a clean, committed source tree. The raw record
-retains its Git revision and identical before/after working-tree digests, with
-zero changed files. All six renderer source assets are individually digest-bound
-and their hashes match the implementation being delivered; the record also
-binds the packaged D3 and Bootstrap assets. The retained result and this report
-were updated after the measurement, without changing those renderer assets.
+The final measurement ran while the seven CI fixture/loader/documentation
+repairs were present but not yet committed. Its before/after working-tree
+manifests are identical; no source changed during the run. All six renderer
+source assets are individually digest-bound and match the delivered code; they
+are unchanged from the preceding clean-tree measurement. The record also binds
+the packaged D3 and Bootstrap assets and the reused reference-title source.
+The retained result and this report were updated after the measurement.
 
 ## External comparison limits
 

@@ -82,6 +82,11 @@ directions and task semantics in R05 (warning consumption), R09 (SMS) and R10
 
 The compact [catalogue extract](../../.github/fixtures/flood-workspace-catalogue.json)
 contains titles and workbook parent cells from `C3_Taxonomy_Catalogue_25AUG2025.xlsx`.
+It reuses the 284 titles that exactly match the existing Flood reference's
+`bindings` map instead of duplicating those original catalogue terms. A null
+title cell means that explicit source reference; the loader verifies both source
+digests and requires every resolved title to be present. The other 16 titles
+remain in the extract. All 300 resolved title/parent pairs are unchanged.
 For the eight score records that represent roots, it uses the worksheet names
 and a null parent. Parent cells are retained as supplied by the workbook, since
 some runtime parent assignments, including `IP-2130`, are repaired by a separate
@@ -100,6 +105,8 @@ import json
 import openpyxl
 
 workbook = Path('taxonomy-knowledge/src/main/resources/data/C3_Taxonomy_Catalogue_25AUG2025.xlsx')
+bindings_path = Path('taxonomy-app/src/test/resources/scenarios/flood-information.json')
+bindings = json.loads(bindings_path.read_text(encoding='utf-8'))['bindings']
 scenario = Path('taxonomy-tooling/src/test/resources/scenario-documents/complete-flood-v1')
 with gzip.open(scenario / 'decision.json.gz', 'rt', encoding='utf-8') as source:
     codes = set(json.load(source)['scoreDetails'])
@@ -116,11 +123,16 @@ try:
 finally:
     with_workbook.close()
 assert rows.keys() == codes
+for code, row in rows.items():
+    if bindings.get(code) == row[0]:
+        row[0] = None  # Resolve this exact title from the retained source binding.
 entries = ',\n'.join(f'    {json.dumps(code)}: {json.dumps(row, ensure_ascii=False)}'
                       for code, row in sorted(rows.items()))
 sha = hashlib.sha256(workbook.read_bytes()).hexdigest()
 Path('.github/fixtures/flood-workspace-catalogue.json').write_text(
-    '{\n  "workbookSha256": ' + json.dumps(sha) + ',\n  "rows": {\n' + entries + '\n  }\n}\n',
+    '{\n  "workbookSha256": ' + json.dumps(sha)
+    + ',\n  "bindingsSha256": ' + json.dumps(hashlib.sha256(bindings_path.read_bytes()).hexdigest())
+    + ',\n  "rows": {\n' + entries + '\n  }\n}\n',
     encoding='utf-8',
 )
 ```
