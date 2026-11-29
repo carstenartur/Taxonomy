@@ -1,10 +1,12 @@
 package com.taxonomy.analysis.service;
 
+import com.taxonomy.dto.SiblingAssessmentReview;
 import com.taxonomy.extension.api.llm.ProviderId;
 
 import tools.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.AnalysisLanguage;
 import com.taxonomy.dto.AnalysisScope;
 import com.taxonomy.dto.AnalysisReasonLength;
 import com.taxonomy.dto.AnalysisCoverage;
@@ -488,6 +490,7 @@ public class LlmService {
         result.setProvider(getActiveProviderName());
         result.setDiscrepancies(run.allDiscrepancies);
         result.setProductCoverageGaps(run.productCoverageGaps);
+        result.setSiblingAssessmentReviews(run.siblingReviews);
         result.setWarnings(run.warnings);
 
         if (run.stop != null) {
@@ -521,6 +524,7 @@ public class LlmService {
         final Map<String, List<RequirementNodeAssessment>> nodeAssessments = new LinkedHashMap<>();
         final Map<String, String> allReasons = new LinkedHashMap<>();
         final Map<String, String> failedAssessments = new LinkedHashMap<>();
+        final List<SiblingAssessmentReview> siblingReviews = new ArrayList<>();
         final List<TaxonomyDiscrepancy> allDiscrepancies = new ArrayList<>();
         final List<ProductCoverageGap> productCoverageGaps = new ArrayList<>();
         final List<String> warnings = new ArrayList<>();
@@ -579,7 +583,7 @@ public class LlmService {
                 if (!level1Children.isEmpty()) {
                     analyzeNodesPropagating(
                             businessText, level1Children, run.allScores, run.allReasons, run.nodeAssessments,
-                            run.allDiscrepancies, run.productCoverageGaps, run.warnings, score,
+                            run.allDiscrepancies, run.productCoverageGaps, run.siblingReviews, run.warnings, score,
                             run.scoreContexts, run.failedAssessments, null);
                 }
             }
@@ -593,6 +597,7 @@ public class LlmService {
             run.allScores.putAll(stopped.partialScores());
             run.allReasons.putAll(stopped.partialReasons());
             run.nodeAssessments.putAll(stopped.partialNodeAssessments());
+            run.siblingReviews.addAll(stopped.partialSiblingReviews());
             run.allDiscrepancies.addAll(stopped.partialDiscrepancies());
             retainRootClarification(stopped.completedCallEvidence(), run.failedAssessments);
             run.warnings.add(stopped.getMessage());
@@ -650,7 +655,7 @@ public class LlmService {
                                           Map<String, List<RequirementNodeAssessment>> nodeAssessments,
                                           List<TaxonomyDiscrepancy> allDiscrepancies,
                                           List<ProductCoverageGap> productCoverageGaps,
-                                          List<String> warnings,
+                                          List<SiblingAssessmentReview> siblingReviews, List<String> warnings,
                                           double parentScore,
                                           Map<String, AnalysisScoreSemantics.NodeContext> scoreContexts,
                                           Map<String, String> failedAssessments,
@@ -670,6 +675,9 @@ public class LlmService {
         Map<String, Double> scores = detail.getScores();
         allScores.putAll(scores);
         nodeAssessments.putAll(detail.getNodeAssessments());
+        siblingReviews.addAll(detail.getSiblingAssessmentReviews());
+        for (var review : detail.getSiblingAssessmentReviews())
+            warnings.add(review.message(AnalysisLanguageContext.current() == AnalysisLanguage.GERMAN));
         if (detail.getReasons() != null) {
             allReasons.putAll(detail.getReasons());
         }
@@ -697,7 +705,7 @@ public class LlmService {
                             children.stream().map(TaxonomyNode::getCode).toList());
                     analyzeNodesPropagating(
                             businessText, children, allScores, allReasons, nodeAssessments,
-                            allDiscrepancies, productCoverageGaps, warnings, entry.getValue(), scoreContexts, failedAssessments, callback);
+                            allDiscrepancies, productCoverageGaps, siblingReviews, warnings, entry.getValue(), scoreContexts, failedAssessments, callback);
                 }
             }
         }
@@ -736,6 +744,7 @@ public class LlmService {
         List<TaxonomyDiscrepancy> allDiscrepancies = new ArrayList<>();
         List<ProductCoverageGap> productCoverageGaps = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
+        List<SiblingAssessmentReview> siblingReviews = new ArrayList<>();
         Map<String, String> openAssessments = new LinkedHashMap<>();
         try {
             for (int i = 0; i < roots.size(); i++) {
@@ -768,7 +777,7 @@ public class LlmService {
                         callback.onExpanding(root.getCode(),
                                 level1Children.stream().map(TaxonomyNode::getCode).toList());
                         analyzeNodesPropagating(businessText, level1Children, allScores, allReasons, nodeAssessments,
-                                allDiscrepancies, productCoverageGaps, warnings, rootScore, null, openAssessments, callback);
+                                allDiscrepancies, productCoverageGaps, siblingReviews, warnings, rootScore, null, openAssessments, callback);
                     }
                 }
             }
@@ -1182,6 +1191,8 @@ public class LlmService {
             recordProductScores(detail, parsed.scores(), products, minimumScore);
             detail.setReasons(parsed.reasons());
             detail.setNodeAssessments(parsed.nodeAssessments());
+            detail.setSiblingAssessmentReviews(SiblingAssessmentReviews.fromCompletion(products,
+                    parsed.scores(), parsed.reasons(), parsed.nodeAssessments()));
             recordSuccess();
         } catch (AnalysisStoppedException stopped) {
             throw stopped;
@@ -1588,12 +1599,14 @@ public class LlmService {
         }
 
         String rawText;
+        boolean singleCompletion = true;
         try {
             rawText = gateway.extractResponseText(apiResponseBody);
             detail.setRawResponse(rawText != null ? rawText : "");
         } catch (LlmIncompleteResponseException incomplete) {
             if (!"length".equals(incomplete.finishReason()) || kind != ScoreAssessmentKind.CHILD_BUDGET
                     || nodes.size() < 2) throw incomplete;
+            singleCompletion = false;
             rawText = recoverTruncatedChildren(detail, incomplete, gateway, provider, apiKey, businessText, nodes, prompt);
             detail.setDurationMs(System.currentTimeMillis() - start);
             if (rawText == null) {
@@ -1609,6 +1622,9 @@ public class LlmService {
                 detail.setScores(parsed.scores());
                 detail.setReasons(parsed.reasons());
                 detail.setNodeAssessments(parsed.nodeAssessments());
+                if (singleCompletion && kind == ScoreAssessmentKind.CHILD_BUDGET)
+                    detail.setSiblingAssessmentReviews(SiblingAssessmentReviews.fromCompletion(nodes,
+                            parsed.scores(), parsed.reasons(), parsed.nodeAssessments()));
                 detail.setDiscrepancy(parsed.discrepancy());
                 detail.setRootAssessments(parsed.rootAssessments());
                 parsed.rootAssessments().values().stream().filter(RootAssessment::unresolved).findFirst()

@@ -1,5 +1,6 @@
 package com.taxonomy.analysis.service;
 
+import com.taxonomy.dto.SiblingAssessmentReview;
 import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.LlmCallDetail;
 import com.taxonomy.dto.RequirementNodeAssessment;
@@ -26,6 +27,8 @@ public final class AnalysisStoppedException extends RuntimeException {
         return detail.getError() == null || detail.getError().isBlank()
                 || RootAssessmentEvidence.isClarification(detail) ? withPartial(detail) : this;
     }
+    private final List<SiblingAssessmentReview> partialSiblingReviews = new ArrayList<>();
+    public List<SiblingAssessmentReview> partialSiblingReviews() { return List.copyOf(partialSiblingReviews); }
     private final Map<String, Double> partialScores = new LinkedHashMap<>();
     private final Map<String, List<RequirementNodeAssessment>> partialNodeAssessments = new LinkedHashMap<>();
     private final Map<String, String> partialReasons = new LinkedHashMap<>();
@@ -47,6 +50,7 @@ public final class AnalysisStoppedException extends RuntimeException {
     public AnalysisStoppedException withPartial(LlmCallDetail detail) {
         if (detail.getScores() != null) detail.getScores().forEach(partialScores::putIfAbsent);
         detail.getNodeAssessments().forEach(partialNodeAssessments::putIfAbsent);
+        partialSiblingReviews.addAll(detail.getSiblingAssessmentReviews());
         if (detail.getReasons() != null) detail.getReasons().forEach(partialReasons::putIfAbsent);
         if (detail.getDiscrepancy() != null && !partialDiscrepancies.contains(detail.getDiscrepancy())) {
             partialDiscrepancies.add(detail.getDiscrepancy());
