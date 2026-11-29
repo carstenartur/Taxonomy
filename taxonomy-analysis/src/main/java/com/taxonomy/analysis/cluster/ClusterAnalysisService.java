@@ -47,6 +47,7 @@ public final class ClusterAnalysisService {
                     result = new AnalysisResult(stopped.partialScores(), List.of());
                     result.setReasons(stopped.partialReasons()); result.setDiscrepancies(stopped.partialDiscrepancies());
                     result.setNodeAssessments(stopped.partialNodeAssessments());
+                    result.setSiblingAssessmentReviews(stopped.partialSiblingReviews());
                 }
                 var warnings = new ArrayList<>(result.getWarnings());
                 if (!warnings.contains(reason)) warnings.add(reason);

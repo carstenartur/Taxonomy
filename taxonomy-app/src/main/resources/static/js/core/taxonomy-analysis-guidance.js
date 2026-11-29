@@ -7,7 +7,7 @@
     var parameters = new URLSearchParams(window.location.search);
     var busy = false;
     function el(id) { return document.getElementById(id); }
-    function t(key) { return window.TaxonomyI18n.t('analysis.guide.' + key); }
+    function t(key, ...args) { return window.TaxonomyI18n.t('analysis.guide.' + key, ...args); }
     function url(path) { return window.TaxonomyI18n.resolveUrl?.(path) || path; }
     function scoped(path) {
         var query = new URLSearchParams();
@@ -44,19 +44,56 @@
             shared: session?.workspaceId === null,
             unpersisted: session?.workspaceId === null && meaningful,
             stale: S.lastAnalyzedText != null && text !== S.lastAnalyzedText,
-            partial: ['PARTIAL', 'ERROR', 'CANCELLED'].includes(S.lastAnalysisStatus)
+            partial: ['PARTIAL', 'ERROR', 'FAILED', 'CANCELLED'].includes(S.lastAnalysisStatus)
+                || Boolean(S.analysisCoverage?.failedOrBlockedNodes)
                 || recovery?.state === 'COMPLETED_WITH_GAPS' || (recovery?.openQuestions?.length || 0) > 0,
             recovery: Boolean(recovery && window.TaxonomyAnalysisRecovery?.open)};
     }
     function setText(node, value) { if (node.textContent !== value) node.textContent = value; }
+    function outcome(c) {
+        if (S.lastAnalysisStatus === 'CANCELLED' && S.analysisRecovery?.state === 'RUNNING') return 'cancelPending';
+        if (S.lastAnalysisStatus === 'CANCELLED' || S.analysisRecovery?.state === 'CANCELLED') return 'cancelled';
+        if (['FAILED', 'ERROR'].includes(S.lastAnalysisStatus)) return 'failed';
+        if (c.partial) {
+            var needsAnswer = S.analysisRecovery?.openQuestions?.some(q =>
+                !q.skipped && /^(ROOT|RELATION)_UNRESOLVED:/.test(q.error || ''));
+            return needsAnswer ? 'partial' : 'unfinished';
+        }
+        if (S.lastAnalysisStatus === 'SUCCESS') {
+            if (S.lastAnalysisScope?.mode === 'TAXONOMIES_ONLY') return 'taxonomyComplete';
+            return S.currentArchView?.includedElements?.length ? 'complete' : 'completeWithoutArchitecture';
+        }
+        return S.lastAnalysisStatus ? 'unverified' : 'empty';
+    }
+    function timeoutGuidance() {
+        var pending = (S.analysisRecovery?.openQuestions || []).filter(q => !q.skipped);
+        if (!pending.length) return '';
+        var timeout = /\btimed out after (\d+)s\b/i;
+        var seconds = timeout.exec(pending[0].error || '')?.[1];
+        if (!seconds || !pending.every(q => timeout.exec(q.error || '')?.[1] === seconds)) return '';
+        return t('modelTimeout', seconds);
+    }
+    function retainedArchitecture() {
+        var view = S.currentArchView;
+        if (!Array.isArray(view?.includedElements) || !Array.isArray(view?.includedRelationships)) return t('noView');
+        return t('inventory', view.includedElements.length, view.includedRelationships.length);
+    }
     function render() {
         var c = condition();
         var key = c.running ? 'running' : c.unpersisted ? 'workspace' : c.stale ? 'stale' : !c.text.trim() ? 'empty'
-            : !c.ready ? 'unavailable' : c.partial ? 'partial' : S.lastAnalysisStatus ? 'complete' : 'empty';
+            : !c.ready ? 'unavailable' : outcome(c);
         var next = c.startPlan;
         var changedPlan = next && ['EXTEND','RELATIONS','CONFLICT','REVIEW','UNBOUND'].includes(next.kind)
             || next?.kind === 'NEW' && S.lastAnalyzedText != null && !c.stale;
-        setText(el('analysisNextStepText'), !c.running && !c.unpersisted && c.ready && changedPlan ? next.message : t(key));
+        var report = el('relationSearchReportPanel');
+        var opensReport = !c.recovery && report && !report.hidden;
+        var timedOut = key === 'unfinished' && timeoutGuidance();
+        var guidance = timedOut || t(key === 'unfinished' && opensReport ? 'report' : key);
+        if (!c.running && !c.unpersisted && !c.stale && c.ready && c.text.trim()) {
+            if (S.lastAnalysisStatus || c.partial) guidance += ' ' + retainedArchitecture();
+            if (changedPlan && next.message) guidance += ' ' + next.message;
+        }
+        setText(el('analysisNextStepText'), guidance);
         var saved = requirementUrl();
         setText(el('analysisReformulationHint'), t(saved ? 'saved' : 'unsaved'));
         ['analysisReformulationAction'].forEach(function (id) {
@@ -73,6 +110,11 @@
         }
         el('analysisClarifyAction').hidden = !c.partial || c.running || c.stale;
         el('analysisClarifyAction').disabled = busy || !c.ready;
+        el('analysisClarifyAction').classList.toggle('btn-primary', Boolean(timedOut));
+        el('analysisClarifyAction').classList.toggle('btn-outline-primary', !timedOut);
+        el('analysisReanalyzeAction').classList.toggle('btn-primary', !timedOut);
+        el('analysisReanalyzeAction').classList.toggle('btn-outline-primary', Boolean(timedOut));
+        setText(el('analysisClarifyAction'), t(opensReport ? 'openReport' : key === 'partial' ? 'clarify' : 'status'));
         el('analysisReanalyzeAction').hidden = (!c.stale && !changedPlan) || c.running;
         el('analysisReanalyzeAction').disabled = busy || !c.ready || !c.text.trim();
         setText(el('analysisReanalyzeAction'), t(next && ['EXTEND','RELATIONS'].includes(next.kind) ? 'extend'
@@ -123,9 +165,11 @@
     el('analysisClarifyAction').addEventListener('click', function () {
         var c = condition(); if (busy || !c.ready || c.running || c.stale) return;
         if (c.recovery) { window.TaxonomyAnalysisRecovery.open(); return; }
-        setText(el('analysisNextStepText'), t('report'));
         var report = el('relationSearchReportPanel');
         var target = report && !report.hidden ? report : el('statusArea');
+        var key = outcome(c);
+        var guidance = t(key === 'unfinished' && target && target === report ? 'report' : key);
+        setText(el('analysisNextStepText'), guidance + ' ' + retainedArchitecture());
         target?.scrollIntoView({block: 'nearest'});
         if (target) { target.tabIndex = -1; target.focus({preventScroll: true}); }
     });
@@ -133,8 +177,10 @@
         var c = condition(); if (busy || !c.ready || c.running || !c.text.trim()) return;
         el('analyzeBtn')?.click();
     });
-    el('architectureNextStepsAction')?.addEventListener('click', function (event) {
-        event.preventDefault(); window.navigateToPage?.('analyze');
+    el('architectureNextStepsAction')?.addEventListener('click', async function (event) {
+        if (typeof window.navigateToPage !== 'function') return;
+        event.preventDefault();
+        if (await window.navigateToPage('analyze') === false) return;
         root.scrollIntoView({block: 'nearest'});
         el('analysisNextStepsHeading').tabIndex = -1; el('analysisNextStepsHeading').focus({preventScroll: true});
     });

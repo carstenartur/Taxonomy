@@ -19,6 +19,12 @@ final class ArchiMateSnapshotMetadata {
     static ArchiMateExportMetadata from(Projection projection, DiagramModel graph, String graphSha256) {
         Map<String, ArchiMateProperty> properties = new LinkedHashMap<>();
         List<ArchiMateLoss> losses = new ArrayList<>();
+        var language = ArchitectureWorkbenchService.diagramLocale(projection, null);
+        var summary = projection.assessmentSummary(language, graph);
+        if (!summary.isEmpty()) {
+            put(properties, "analysisSummary", String.join("\n", summary));
+            put(properties, "analysisSummaryLanguage", "de".equals(language.getLanguage()) ? "de" : "en");
+        }
         String id = projection.snapshotId();
         put(properties, "snapshotId", id);
         put(properties, "snapshotStatus", projection.snapshotStatus());

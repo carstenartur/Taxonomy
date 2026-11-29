@@ -1,6 +1,10 @@
 package com.taxonomy.export.service;
 
 import com.taxonomy.diagram.DiagramModel;
+import com.taxonomy.diagram.DiagramLayout;
+import com.taxonomy.diagram.DiagramNode;
+import com.taxonomy.dto.AnalysisCoverage;
+import com.taxonomy.export.AnalysisDiagramSource;
 import com.taxonomy.analysis.service.LlmService;
 import com.taxonomy.architecture.service.RequirementArchitectureViewService;
 import com.taxonomy.dto.AnalysisResult;
@@ -94,6 +98,58 @@ class VisioWorkingViewMetadataTest {
         assertThat(properties.get("taxonomy.analysisStatus").value()).isEqualTo("PARTIAL");
         assertThat(properties.get("taxonomy.commit").value()).isEqualTo("a".repeat(40));
         assertThat(properties).doesNotContainKeys("taxonomy.snapshotId", "taxonomy.requirementVersionId");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"de", "en"})
+    void standaloneDrawingRepeatsRecordedCoverageOnDiagramEvidenceAndRequirementPages(String language) throws Exception {
+        var assessed = new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.RELEVANT, 85, 85,
+                AnalysisCoverage.Descendants.COMPLETE, null);
+        var failed = new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN, null, null,
+                AnalysisCoverage.Descendants.UNASSESSED, "FAILED:input");
+        var skipped = new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN, null, null,
+                AnalysisCoverage.Descendants.UNASSESSED, "PRUNED");
+        var view = new RequirementArchitectureView();
+        view.setAnalysisStatus("PARTIAL");
+        view.setAnalysisCoverage(new AnalysisCoverage(Map.of("IP", assessed, "BP", failed, "CR", skipped), 1, 2, 1));
+        var result = new AnalysisResult();
+        result.setArchitectureView(view);
+        var source = AnalysisDiagramSource.from(result);
+        var diagram = new DiagramModel("Portal", List.of(new DiagramNode("IP", "Report", "IP", .85,
+                true, 1, 1, true, null, false)), List.of(), new DiagramLayout("LR", false));
+        var adapter = new VisioExportExtension(new VisioDiagramService(), new VisioPackageBuilder());
+        byte[] bytes = adapter.export(new ExportContext(diagram, Map.of("locale", language,
+                "analysisSource", source, "originalRequirementText", "Flood warning portal",
+                "elementReasons", Map.of("IP", "Water level\nDirectly assessed relevance; this alone does not establish a relationship or required implementation.")))).bytes();
+        var visible = new java.util.ArrayList<String>();
+        try (var zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(bytes))) {
+            for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                if (!entry.getName().matches("visio/pages/page[0-9]+\\.xml")) continue;
+                var parser = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+                parser.setNamespaceAware(true);
+                var page = parser.newDocumentBuilder().parse(new java.io.ByteArrayInputStream(zip.readAllBytes()));
+                var texts = page.getElementsByTagNameNS("*", "Text");
+                var rendered = new StringBuilder();
+                for (int i = 0; i < texts.getLength(); i++) rendered.append(texts.item(i).getTextContent()).append(' ');
+                visible.add(rendered.toString().replaceAll("\\s+", " "));
+            }
+        }
+        assertThat(visible).hasSize(3).allSatisfy(text -> {
+            if (language.equals("de")) assertThat(text).contains("Teilergebnis", "Dargestellte Elemente: 1",
+                    "Beziehungen: 0", "Bewertete Katalogelemente: 1 von 3", "Ohne Bewertung: 2",
+                    "Davon offen, blockiert oder fehlgeschlagen: 1", "bleibt offen");
+            else assertThat(text).contains("Partial result", "Elements shown: 1", "Relationships: 0",
+                    "Catalogue elements assessed: 1 of 3", "Unassessed: 2", "Of these, open, blocked or failed: 1",
+                    "may be required");
+        });
+        assertThat(visible.get(1)).contains("Water level", language.equals("de")
+                ? "Beziehungen und Umsetzungsbedarf erfordern eigene Nachweise." : "Directly assessed relevance;");
+        result.setStatus("ERROR");
+        assertThat(AnalysisDiagramSource.from(result).summary(java.util.Locale.ENGLISH, 0, 0))
+                .contains("Analysis status: Failed");
+        assertThat(new AnalysisDiagramSource(null, "PARTIAL", null, null).summary(java.util.Locale.ENGLISH, 1, 0))
+                .noneMatch(line -> line.contains("Unassessed") || line.contains("assessed:"));
+        assertThat(new AnalysisDiagramSource(null, null, null, null).summary(java.util.Locale.ENGLISH, 1, 0)).isEmpty();
     }
 
     @ParameterizedTest

@@ -5,6 +5,7 @@ import com.taxonomy.portfolio.model.PortfolioTypes;
 import com.taxonomy.portfolio.model.RequirementAnalysisSnapshot;
 import com.taxonomy.portfolio.model.RequirementElementMapping;
 import com.taxonomy.portfolio.repository.RequirementAnalysisSnapshotRepository;
+import com.taxonomy.portfolio.repository.SelectedSnapshotVersion;
 import com.taxonomy.portfolio.repository.RequirementElementMappingRepository;
 import com.taxonomy.portfolio.repository.RequirementSolutionLinkRepository;
 import com.taxonomy.portfolio.repository.SolutionProductCandidateRepository;
@@ -20,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static com.taxonomy.portfolio.service.PortfolioReportService.Format;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,6 +37,8 @@ class PortfolioReportReadingTest {
     private static final String EVIDENCE = "Saved scope conflict <evidence>";
     private final JsonMapper json = JsonMapper.builder().build();
     private PortfolioReportService service;
+    private PortfolioAggregationService aggregation;
+    private RequirementAnalysisSnapshotRepository snapshots;
 
     @BeforeEach
     void setUp() {
@@ -42,7 +46,7 @@ class PortfolioReportReadingTest {
         var solutions = mock(SolutionPortfolioService.class);
         var conflicts = mock(ProjectConflictService.class);
         var mappings = mock(RequirementElementMappingRepository.class);
-        var snapshots = mock(RequirementAnalysisSnapshotRepository.class);
+        snapshots = mock(RequirementAnalysisSnapshotRepository.class);
         var project = new PortfolioDtos.ProjectView(9L, "PROJECT", "Excellent project title", "", null,
                 "reviewer", "workspace", null, null, null, null, CAPTURED, CAPTURED, 2, 0, 1);
         var first = requirement(1L, "REQ-ONE", "First requirement <retained>");
@@ -69,13 +73,30 @@ class PortfolioReportReadingTest {
             when(snapshot.getProvider()).thenReturn("MOCK");
             when(snapshot.getModelName()).thenReturn("fixture-model");
             when(snapshot.getTaxonomyFingerprint()).thenReturn(DIGEST);
-            when(snapshots.findById(item.currentAnalysisSnapshotId())).thenReturn(Optional.of(snapshot));
             when(snapshots.findByIdAndProjectIdAndScopeKey(item.currentAnalysisSnapshotId(), 9L, SCOPE))
                     .thenReturn(Optional.of(snapshot));
         }
-        var aggregation = new PortfolioAggregationService(projects, solutions, conflicts, mappings,
+        aggregation = new PortfolioAggregationService(projects, solutions, conflicts, mappings,
                 mock(RequirementSolutionLinkRepository.class), mock(SolutionProductCandidateRepository.class), snapshots, 30);
         service = new PortfolioReportService(aggregation, snapshots, json, mock(ProjectProductGapReviewService.class));
+    }
+
+    @Test
+    void selectedSnapshotVersionsAreScopedAndUnknownProvenanceDoesNotMarkANewVersionAnalyzed() {
+        var ids = Set.of("Snapshot-REQ-ONE", "Snapshot-REQ-TWO");
+        when(snapshots.findSelectedVersions(9L, SCOPE, ids)).thenReturn(List.of(
+                new SelectedSnapshotVersion("Snapshot-REQ-ONE", 1L, 10L, Instant.now()),
+                new SelectedSnapshotVersion("Snapshot-REQ-TWO", 2L, 12L, Instant.now())));
+        var portfolio = aggregation.build(9L, CONTEXT.username(), CONTEXT);
+        assertThat(portfolio.selectedSnapshotVersionIds()).containsExactlyInAnyOrderEntriesOf(java.util.Map.of(1L, 10L, 2L, 12L));
+        assertThat(portfolio.metrics().staleSnapshots()).isOne();
+
+        when(snapshots.findSelectedVersions(9L, SCOPE, ids)).thenReturn(List.of(
+                new SelectedSnapshotVersion("Snapshot-REQ-ONE", 9L, 11L, Instant.now()),
+                new SelectedSnapshotVersion("Snapshot-REQ-TWO", 2L, null, Instant.now())));
+        var unknown = aggregation.build(9L, CONTEXT.username(), CONTEXT);
+        assertThat(unknown.selectedSnapshotVersionIds()).isEmpty();
+        assertThat(unknown.metrics().staleSnapshots()).isEqualTo(2);
     }
 
     @Test

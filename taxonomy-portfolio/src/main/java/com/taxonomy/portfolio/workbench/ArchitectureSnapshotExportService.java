@@ -158,12 +158,10 @@ public class ArchitectureSnapshotExportService {
                 case ARCHIMATE_BUNDLE -> bundle(diagramExportService.prepareArchiMate(canonicalDiagram, ArchiMateSnapshotMetadata.from(projection, canonicalDiagram, graphFingerprint)));
                 case VISIO_VSDX ->
                         diagramExportService.exportAsVisio(canonicalDiagram, VisioSnapshotMetadata.from(projection, canonicalDiagram, graphFingerprint,
-                                visioExportContextService.create(projection.projectId(), projection.requirementId(), username))
-                                .withLanguage(ArchitectureWorkbenchService.diagramLocale(projection, language)));
+                                visioExportContextService.create(projection.projectId(), projection.requirementId(), username), language));
                 case VISIO_BUNDLE ->
                         diagramExportService.exportAsVisioBundle(canonicalDiagram, VisioSnapshotMetadata.from(projection, canonicalDiagram, graphFingerprint,
-                                visioExportContextService.create(projection.projectId(), projection.requirementId(), username))
-                                .withLanguage(ArchitectureWorkbenchService.diagramLocale(projection, language)));
+                                visioExportContextService.create(projection.projectId(), projection.requirementId(), username), language));
             };
         } catch (IllegalArgumentException exception) {
             throw new PortfolioException(

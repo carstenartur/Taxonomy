@@ -21,6 +21,32 @@ class SmallModelRelationRecoveryTest {
     private static final Node SECOND = new Node("UA-1605", "UA", "Time sheet", "Enter contracted hours worked", false);
 
     @Test
+    void structuredSourceResponsesCoupleQuestionsAndContributionsToTheOutcome() {
+        var prompt = RelationSearchProtocol.sourcePrompt(ORIGINAL, List.of(FIRST), Map.of());
+        var schema = JSON.valueToTree(RelationSearchProtocol.completionOptions(prompt, 800).schema());
+        var branches = schema.at("/properties/selections/items/anyOf");
+        assertEquals(3, branches.size());
+        for (var branch : branches) {
+            var fields = branch.get("properties");
+            var outcome = fields.at("/outcome/enum/0").asString();
+            assertEquals(FIRST.id(), fields.at("/nodeId/enum/0").asString());
+            assertEquals(5, branch.get("required").size());
+            if (outcome.equals("UNRESOLVED")) {
+                assertEquals(1, fields.at("/question/minLength").asInt());
+            } else {
+                assertEquals(List.of(""), fields.at("/question/enum").valueStream().map(JsonNode::asString).toList());
+            }
+            if (outcome.equals("EXPLICIT")) {
+                assertEquals(1, fields.at("/contributions/minItems").asInt());
+                assertEquals(4, fields.at("/contributions/maxItems").asInt());
+                assertTrue(fields.at("/contributions/items/properties").has("requirementQuote"));
+            } else {
+                assertEquals(0, fields.at("/contributions/maxItems").asInt());
+            }
+        }
+    }
+
+    @Test
     void correctsOnlyTheInvalidSiblingWithoutChargingItsSourceTwice() {
         List<String> sent = new ArrayList<>();
         var report = search(List.of(FIRST, SECOND), 2, 2, prompt -> {

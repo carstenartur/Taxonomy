@@ -458,6 +458,7 @@ public final class ClusterAnalysisBackupRestorer {
         var retained = command.retainedAnalysis();
         var scores = new LinkedHashMap<String, Double>(); var reasons = new LinkedHashMap<String, String>();
         var assessments = new LinkedHashMap<String, List<RequirementNodeAssessment>>();
+        var siblingReviews = new ArrayList<SiblingAssessmentReview>();
         var contexts = new LinkedHashMap<String, AnalysisScoreSemantics.NodeContext>(); var tree = new ArrayList<TaxonomyNodeDto>();
         var warnings = new ArrayList<String>(retained == null ? List.of() : retained.getWarnings());
         var discrepancies = new ArrayList<TaxonomyDiscrepancy>(); var gaps = new ArrayList<ProductCoverageGap>();
@@ -469,6 +470,7 @@ public final class ClusterAnalysisBackupRestorer {
             if (result == null) { warnings.add(work.root() + ": " + Objects.toString(work.failureReason(), INTERRUPTED) + "; no negative finding"); continue; }
             for (var score : result.getRawScores().entrySet()) require(scores.putIfAbsent(score.getKey(), score.getValue()) == null, "Conflicting archived root evidence");
             reasons.putAll(result.getReasons()); contexts.putAll(result.getScoreSemanticsContext());
+            siblingReviews.addAll(result.getSiblingAssessmentReviews());
             result.getNodeAssessments().forEach((code, values) ->
                     require(assessments.putIfAbsent(code, values) == null, "Conflicting archived requirement evidence"));
             if (result.getTree() != null) tree.addAll(result.getTree());
@@ -481,6 +483,7 @@ public final class ClusterAnalysisBackupRestorer {
         if (retained == null) {
             result.setReasons(reasons); result.setScoreSemanticsContext(contexts);
             result.setNodeAssessments(assessments);
+            result.setSiblingAssessmentReviews(siblingReviews);
             // Inputs retain their archived identity; target authority is remapped only after aggregation.
             result.setAnalysisCoverage(coverage.combine(archive.run().context().authority(), root -> read(
                     archive.inputs().stream().filter(input -> input.root().equals(root)).findFirst().orElseThrow().inputJson(),

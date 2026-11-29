@@ -24,6 +24,15 @@ class ScenarioJsonFingerprintTest {
         }
     }
 
+    @Test void orderedCheckpointSerializationRetainsItsPersistedFingerprint() {
+        var mapper = JSON.rebuild().enable(tools.jackson.databind.SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).build();
+        var input = new java.util.LinkedHashMap<String, Object>();
+        input.put("version", 3);
+        input.put("input", Map.of("source", "Quelle 🌊 水位 \uD800", "fraction", 1.25));
+        assertThat(com.taxonomy.identity.StableIdentityHash.sha256Utf8(writer -> mapper.writeValue(writer, input)))
+                .isEqualTo(com.taxonomy.identity.StableIdentityHash.sha256(mapper.writeValueAsString(input)));
+    }
+
     @Test void actualAuthoredFixtureAndAnyEvidenceMutationRemainBoundToTheSameFullContent() throws Exception {
         var fixture = ScenarioLlmPlayback.flood().fixture();
         String original = ScenarioLlmPlayback.sha256(fixture.toString());

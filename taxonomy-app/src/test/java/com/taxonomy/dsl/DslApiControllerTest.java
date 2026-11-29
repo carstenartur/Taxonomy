@@ -1,6 +1,8 @@
 package com.taxonomy.dsl;
 
 import com.taxonomy.testsupport.WithLocalTestUser;
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal;
+import com.taxonomy.versioning.service.DslOperationsFacade;
 import com.taxonomy.support.AnalysisCatalogueSourceFixture;
 import com.taxonomy.model.HypothesisStatus;
 import com.taxonomy.relations.model.RelationHypothesis;
@@ -18,6 +20,11 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import com.taxonomy.architecture.model.ArchitectureDslDocument;
@@ -113,6 +120,40 @@ class DslApiControllerTest implements AnalysisCatalogueSourceFixture {
         mockMvc.perform(post("/api/dsl/validate")
                         .contentType(MediaType.TEXT_PLAIN)
                         .content(dsl))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(true))
+                .andExpect(jsonPath("$.errors").isEmpty());
+    }
+
+    @Test
+    void foreignCatalogueRevisionReturnsActionableDiagnosticsAndCannotBeCommitted(
+            @Autowired CatalogueSourceJournal sources, @Autowired DslOperationsFacade operations) throws Exception {
+        String foreign = "42822c2e-edca-4f2a-8734-4545e6150a45";
+        String draft = """
+                meta {
+                  catalogueRevision: "%s";
+                  x-analysis-catalogue-revision: "historical-source";
+                }
+                element CP-1023 type Capability {
+                  title: "Imported working copy";
+                }
+                """;
+        var history = operations.getDslHistory("draft");
+        for (String endpoint : List.of("parse", "validate", "commit")) {
+            mockMvc.perform(post("/api/dsl/" + endpoint).param("lang", "de")
+                            .contentType(MediaType.TEXT_PLAIN).content(draft.formatted(foreign)))
+                    .andExpect(endpoint.equals("commit") ? status().isBadRequest() : status().isOk())
+                    .andExpect(jsonPath("$.valid").value(false))
+                    .andExpect(jsonPath("$.errors[0]").value(allOf(
+                            containsString(foreign), containsString("Zielarbeitskopie"),
+                            containsString("meta.catalogueRevision"))));
+        }
+        assertThat(operations.getDslHistory("draft")).isEqualTo(history);
+        mockMvc.perform(post("/api/dsl/validate").param("lang", "en")
+                        .contentType(MediaType.TEXT_PLAIN).content(draft.formatted(foreign)))
+                .andExpect(jsonPath("$.errors[0]").value(containsString("target working copy")));
+        mockMvc.perform(post("/api/dsl/validate").contentType(MediaType.TEXT_PLAIN)
+                        .content(draft.formatted(sources.current().id())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true))
                 .andExpect(jsonPath("$.errors").isEmpty());

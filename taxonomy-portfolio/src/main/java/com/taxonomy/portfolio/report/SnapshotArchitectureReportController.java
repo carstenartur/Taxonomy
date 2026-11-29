@@ -1,5 +1,6 @@
 package com.taxonomy.portfolio.report;
 
+import com.taxonomy.portfolio.service.PortfolioException;
 import com.taxonomy.reporting.render.document.ArchitectureReportDocxRenderer;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -48,6 +49,9 @@ public class SnapshotArchitectureReportController {
                         resolver.resolveCurrentUsername(),
                         resolver.resolveCurrentContext(),
                         locale);
+        if (source.architecture() == null) {
+            throw PortfolioException.conflict("No architecture view is available for this snapshot's analysis scope.");
+        }
         var evidence = source.architecture().evidence();
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())

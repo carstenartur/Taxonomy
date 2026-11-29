@@ -29,39 +29,71 @@ public final class DecisionTreeFigureRenderer {
 
     public List<Panel> render(DecisionTreeOverview tree, String language, TreeLayout layout) {
         var result = new ArrayList<Panel>();
+        for (var rows : rootGroups(tree)) result.addAll(landscapePanels(rows, language, layout));
+        return List.copyOf(result);
+    }
+
+    private List<Panel> landscapePanels(List<DecisionTreeRow> rows, String language, TreeLayout layout) {
+        var result = new ArrayList<Panel>();
+        if (rows.size() > 2000) throw new WordReportLayoutException(
+                "Tree " + rows.getFirst().code() + " exceeds the per-taxonomy figure budget of 2000 nodes. Choose the table layout.");
+        boolean a3 = layout == TreeLayout.A3_LANDSCAPE;
+        List<Line> lines = layout(rows, language, a3 ? 1070 : 720);
+        if (layout == TreeLayout.AUTO && totalHeight(lines) > 360) {
+            // Keep the wider, taller reading area for continuation pages too.
+            // Falling back to A4 for the longest roots creates avoidable sparse panels.
+            a3 = true;
+            lines = layout(rows, language, 1070);
+        }
+        int width = a3 ? 1070 : 720, budget = a3 ? 640 : 360;
+        if (layout != TreeLayout.AUTO && totalHeight(lines) > budget) throw new WordReportLayoutException(
+                "The complete tree " + rows.getFirst().code() + " does not fit on one readable "
+                        + (a3 ? "A3" : "A4") + " page. Choose Auto for continuation pages or A3 for more space.");
+        var page = new ArrayList<Line>();
+        int used = 28;
+        for (var line : lines) {
+            if (line.pageStart().height() + 28 > budget) throw new WordReportLayoutException(
+                    "A tree label is too long for a readable page. Choose the table layout.");
+            if (used + line.height() > budget && !page.isEmpty()) {
+                result.add(draw(rows.getFirst().code(), page, width, used, a3));
+                page = new ArrayList<>(); used = 28;
+            }
+            if (page.isEmpty()) line = line.pageStart();
+            page.add(line); used += line.height();
+        }
+        if (!page.isEmpty()) result.add(draw(rows.getFirst().code(), page, width, used, a3));
+        return List.copyOf(result);
+    }
+
+    private static List<List<DecisionTreeRow>> rootGroups(DecisionTreeOverview tree) {
         var roots = new ArrayList<List<DecisionTreeRow>>();
         for (var row : tree.rows()) {
             if (row.depth() == 0 || roots.isEmpty()) roots.add(new ArrayList<>());
             roots.getLast().add(row);
         }
-        for (var rows : roots) {
-            if (rows.size() > 2000) throw new WordReportLayoutException(
-                    "Tree " + rows.getFirst().code() + " exceeds the per-taxonomy figure budget of 2000 nodes. Choose the table layout.");
-            boolean a3 = layout == TreeLayout.A3_LANDSCAPE;
-            List<Line> lines = layout(rows, language, a3 ? 1070 : 720);
-            if (layout == TreeLayout.AUTO && totalHeight(lines) > 360) {
-                // Keep the wider, taller reading area for continuation pages too.
-                // Falling back to A4 for the longest roots creates avoidable sparse panels.
-                a3 = true;
-                lines = layout(rows, language, 1070);
-            }
-            int width = a3 ? 1070 : 720, budget = a3 ? 640 : 360;
-            if (layout != TreeLayout.AUTO && totalHeight(lines) > budget) throw new WordReportLayoutException(
-                    "The complete tree " + rows.getFirst().code() + " does not fit on one readable "
-                            + (a3 ? "A3" : "A4") + " page. Choose Auto for continuation pages or A3 for more space.");
-            var page = new ArrayList<Line>();
-            int used = 28;
-            for (var line : lines) {
-                if (line.pageStart().height() + 28 > budget) throw new WordReportLayoutException(
-                        "A tree label is too long for a readable page. Choose the table layout.");
-                if (used + line.height() > budget && !page.isEmpty()) {
-                    result.add(draw(rows.getFirst().code(), page, width, used, a3));
-                    page = new ArrayList<>(); used = 28;
+        return roots;
+    }
+
+    record WordPanel(Panel figure, boolean inline) {}
+
+    /** Choose the Word section per root so adjacent compact roots can share the document page. */
+    List<WordPanel> wordPanels(DecisionTreeOverview tree, String language, TreeLayout layout,
+                               int inlineWidth, double printableHeight) {
+        var groups = rootGroups(tree);
+        double budget = groups.size() == 1 ? Math.min(128, printableHeight / 4) : Math.min(224, printableHeight / 3);
+        var result = new ArrayList<WordPanel>();
+        for (var rows : groups) {
+            if (layout == TreeLayout.AUTO && rows.getFirst().depth() == 0
+                    && 28 + 30L * rows.size() <= budget
+                    && rows.stream().noneMatch(row -> inlineWidth - 20L * row.depth() < 180)) {
+                var lines = layout(rows, language, inlineWidth);
+                int height = totalHeight(lines);
+                if (height <= budget) {
+                    result.add(new WordPanel(draw(rows.getFirst().code(), lines, inlineWidth, height, false), true));
+                    continue;
                 }
-                if (page.isEmpty()) line = line.pageStart();
-                page.add(line); used += line.height();
             }
-            if (!page.isEmpty()) result.add(draw(rows.getFirst().code(), page, width, used, a3));
+            for (var panel : landscapePanels(rows, language, layout)) result.add(new WordPanel(panel, false));
         }
         return List.copyOf(result);
     }

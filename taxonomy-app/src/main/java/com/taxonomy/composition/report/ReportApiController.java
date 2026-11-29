@@ -9,6 +9,8 @@ import com.taxonomy.architecture.service.ArchitectureReportService;
 import com.taxonomy.dto.ArchitectureReport;
 import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.SiblingAssessmentReview;
+import com.taxonomy.dto.DirectArchitectureAnchors;
 import com.taxonomy.extension.api.report.ReportFormatDescriptor;
 import com.taxonomy.extension.api.report.ReportRenderContext;
 import com.taxonomy.extension.api.report.ReportRenderResult;
@@ -84,7 +86,13 @@ public class ReportApiController {
             AnalysisLanguage analysisLanguage,
             String language,
             AnalysisReference analysisReference,
-            Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
+            Map<String, List<RequirementNodeAssessment>> nodeAssessments,
+            List<SiblingAssessmentReview> siblingAssessmentReviews) {
+        public ReportRequest(Map<String, Double> scores, String businessText, Integer minScore,
+                Map<String, String> reasons, AnalysisLanguage analysisLanguage, String language,
+                AnalysisReference analysisReference, Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
+            this(scores, businessText, minScore, reasons, analysisLanguage, language, analysisReference, nodeAssessments, null);
+        }
         public ReportRequest(Map<String, Double> scores, String businessText, Integer minScore,
                 Map<String, String> reasons, AnalysisLanguage analysisLanguage, String language,
                 AnalysisReference analysisReference) {
@@ -182,9 +190,16 @@ public class ReportApiController {
     private PreparedReport prepareReport(ReportRequest request) {
         AnalysisReference reference = request.analysisReference();
         if (reference == null) {
-            ArchitectureReport report = reportService.generateReport(request.scores(), request.businessText(),
+            var scores = request.scores() == null ? Map.<String, Double>of() : request.scores();
+            var assessments = RequirementNodeAssessment.immutableMap(request.nodeAssessments());
+            var reviews = ReportAssessmentInput.activeReviews(request.siblingAssessmentReviews(), request.reasons(), assessments);
+            var directScores = DirectArchitectureAnchors.filterScores(scores, assessments, reviews);
+            ArchitectureReport report = reportService.generateReport(directScores, request.businessText(),
                     request.minScore() == null ? 0 : request.minScore());
-            report.setNodeAssessments(request.nodeAssessments());
+            report.setScores(scores);
+            report.setNodeReasons(request.reasons());
+            report.setNodeAssessments(assessments);
+            report.setSiblingAssessmentReviews(reviews);
             return new PreparedReport(report, request.reasons(), request.analysisLanguage());
         }
         WorkspaceContext scope = workspaceResolver.resolveCurrentContext();

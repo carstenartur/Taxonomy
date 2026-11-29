@@ -45,6 +45,30 @@ public class SavedAnalysis {
         nodeAssessments = RequirementNodeAssessment.immutableMap(values);
     }
 
+    private List<SiblingAssessmentReview> siblingAssessmentReviews = List.of();
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    public List<SiblingAssessmentReview> getSiblingAssessmentReviews() { return siblingAssessmentReviews; }
+
+    public void setSiblingAssessmentReviews(List<SiblingAssessmentReview> reviews) {
+        if (reviews == null) {
+            siblingAssessmentReviews = List.of();
+            return;
+        }
+        for (var review : reviews) {
+            if (review == null || !validReviewCode(review.parentCode())
+                    || review.nodeCodes().stream().anyMatch(code -> !validReviewCode(code)))
+                throw new IllegalArgumentException("Invalid sibling assessment identity");
+        }
+        // Keep the recorded finding even if a later manual edit distinguishes the nodes.
+        // Reports evaluate it against the current reasons and passage evidence.
+        siblingAssessmentReviews = reviews.stream().distinct().toList();
+    }
+
+    private static boolean validReviewCode(String code) {
+        return code.length() <= 256 && code.equals(code.strip());
+    }
+
     public void validateNodeAssessments() {
         nodeAssessments.forEach((code, assessments) -> {
             if (code.length() > 256 || !code.equals(code.strip()))

@@ -2,6 +2,8 @@ package com.taxonomy.reporting.render.document;
 
 import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.dto.RequirementNodeAssessment.EvidenceStatus;
+import com.taxonomy.dto.SiblingAssessmentReview;
+import com.taxonomy.reporting.api.document.SiblingAssessmentReviewSummary;
 import com.taxonomy.reporting.render.decision.DecisionReportLabels;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.springframework.web.util.HtmlUtils;
@@ -20,11 +22,13 @@ public final class RequirementEvidenceSection {
 
     public static void appendHtml(StringBuilder html,
             Map<String, List<RequirementNodeAssessment>> assessments, Collection<String> reportNodes,
-            DecisionReportLabels labels) {
+            List<SiblingAssessmentReview> reviews, DecisionReportLabels labels) {
         boolean german = labels.german();
         html.append("<section class=\"report-section requirement-evidence\"><h2>")
                 .append(title(german)).append("</h2><p>").append(summary(assessments, reportNodes, german)).append("</p>");
         if (!assessments.isEmpty()) html.append("<p>").append(reviewNotice(german)).append("</p>");
+        for (String line : SiblingAssessmentReviewSummary.lines(reviews, german))
+            html.append("<p>").append(escape(line)).append("</p>");
         assessments.forEach((code, claims) -> {
             html.append("<h3>").append(escape(code)).append("</h3>");
             for (var claim : claims) {
@@ -49,11 +53,12 @@ public final class RequirementEvidenceSection {
 
     public static void writeWord(WordDocumentWriter writer,
             Map<String, List<RequirementNodeAssessment>> assessments, Collection<String> reportNodes,
-            DecisionReportLabels labels) {
+            List<SiblingAssessmentReview> reviews, DecisionReportLabels labels) {
         boolean german = labels.german();
         writer.heading(title(german), 1, null);
         writer.paragraph(summary(assessments, reportNodes, german));
         if (!assessments.isEmpty()) writer.paragraph(reviewNotice(german));
+        SiblingAssessmentReviewSummary.lines(reviews, german).forEach(writer::paragraph);
         assessments.forEach((code, claims) -> {
             writer.heading(code, 2, null);
             for (var claim : claims) {
@@ -83,11 +88,11 @@ public final class RequirementEvidenceSection {
     private static String summary(Map<String, List<RequirementNodeAssessment>> assessments,
             Collection<String> reportNodes, boolean german) {
         if (assessments.isEmpty())
-            return german ? "Nicht beurteilt. Es wurden keine Anforderungsnachweise erfasst."
-                    : "Not assessed. No requirement evidence was recorded.";
-        long unassessed = reportNodes.stream().distinct().filter(code -> !assessments.containsKey(code)).count();
-        return german ? "Knoten mit erfassten Nachweisen: " + assessments.size() + " · Nicht beurteilt: " + unassessed
-                : "Nodes with recorded evidence: " + assessments.size() + " · Not assessed: " + unassessed;
+            return german ? "Es wurden keine Anforderungsnachweise erfasst."
+                    : "No requirement evidence was recorded.";
+        long withoutEvidence = reportNodes.stream().distinct().filter(code -> !assessments.containsKey(code)).count();
+        return german ? "Knoten mit erfassten Nachweisen: " + assessments.size() + " · Ohne erfassten Anforderungsnachweis: " + withoutEvidence
+                : "Nodes with recorded evidence: " + assessments.size() + " · Without recorded requirement evidence: " + withoutEvidence;
     }
 
     private static String reviewNotice(boolean german) {

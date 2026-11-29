@@ -738,6 +738,18 @@ public final class PortfolioDtos {
             List<ConflictView> conflicts,
             MatrixView requirementTaxonomyMatrix,
             MatrixView requirementSolutionMatrix,
-            MatrixView solutionProductMatrix) {
+            MatrixView solutionProductMatrix,
+            Map<Long, Long> selectedSnapshotVersionIds) {
+        public ProjectPortfolioView {
+            selectedSnapshotVersionIds = selectedSnapshotVersionIds == null ? Map.of() : Map.copyOf(selectedSnapshotVersionIds);
+        }
+
+        public ProjectPortfolioView(ProjectView project, PortfolioMetrics metrics, List<RequirementView> requirements,
+                                    List<AggregatedTaxonomyNode> taxonomyNodes, List<ProjectSolutionView> solutions,
+                                    List<ConflictView> conflicts, MatrixView requirementTaxonomyMatrix,
+                                    MatrixView requirementSolutionMatrix, MatrixView solutionProductMatrix) {
+            this(project, metrics, requirements, taxonomyNodes, solutions, conflicts, requirementTaxonomyMatrix,
+                    requirementSolutionMatrix, solutionProductMatrix, Map.of());
+        }
     }
 }

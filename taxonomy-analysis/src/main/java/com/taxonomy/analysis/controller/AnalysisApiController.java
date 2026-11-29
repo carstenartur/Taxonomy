@@ -788,12 +788,14 @@ public class AnalysisApiController {
         if (event instanceof AnalysisStreamEvent.Complete complete && complete.analysisDurationMillis() == null) {
             return new AnalysisStreamEvent.Complete(complete.status(), complete.allScores(), complete.warnings(),
                     complete.discrepancies(), complete.productCoverageGaps(), complete.allReasons(),
-                    Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L), complete.analysisCoverage(), complete.nodeAssessments());
+                    Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L), complete.analysisCoverage(), complete.nodeAssessments(),
+                    complete.siblingAssessmentReviews());
         }
         if (event instanceof AnalysisStreamEvent.Error error && error.analysisDurationMillis() == null) {
             return new AnalysisStreamEvent.Error(error.status(), error.errorMessage(), error.partialScores(),
                     error.warnings(), error.discrepancies(), error.productCoverageGaps(), error.partialReasons(),
-                    Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L), error.analysisCoverage(), error.nodeAssessments());
+                    Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L), error.analysisCoverage(), error.nodeAssessments(),
+                    error.siblingAssessmentReviews());
         }
         return event;
     }
@@ -803,13 +805,15 @@ public class AnalysisApiController {
         if (event instanceof AnalysisStreamEvent.Complete complete) {
             return new AnalysisStreamEvent.Error("ERROR", message, complete.allScores(), complete.warnings(),
                     complete.discrepancies(), complete.productCoverageGaps(), complete.allReasons(), complete.analysisDurationMillis(),
-                    complete.analysisCoverage(), complete.nodeAssessments());
+                    complete.analysisCoverage(), complete.nodeAssessments(),
+                    complete.siblingAssessmentReviews());
         }
         var error = (AnalysisStreamEvent.Error) event;
         String prior = error.errorMessage();
         return new AnalysisStreamEvent.Error("ERROR", prior == null || prior.isBlank() ? message : prior + " " + message,
                 error.partialScores(), error.warnings(), error.discrepancies(), error.productCoverageGaps(),
-                error.partialReasons(), error.analysisDurationMillis(), error.analysisCoverage(), error.nodeAssessments());
+                error.partialReasons(), error.analysisDurationMillis(), error.analysisCoverage(), error.nodeAssessments(),
+                error.siblingAssessmentReviews());
     }
 
     /** No catalogue lookup, derived-score fabrication, or retry of the failed mapper. */
@@ -818,6 +822,7 @@ public class AnalysisApiController {
         payload.put("rawScores", error.partialScores());
         payload.put("reasons", error.partialReasons() == null ? Map.of() : error.partialReasons());
         payload.put("nodeAssessments", error.nodeAssessments());
+        payload.put("siblingAssessmentReviews", error.siblingAssessmentReviews());
         payload.put("discrepancies", error.discrepancies());
         payload.put("productCoverageGaps", error.productCoverageGaps());
         payload.put("scoreSemanticsUnavailable", true);
@@ -850,13 +855,15 @@ public class AnalysisApiController {
             var terminal = run.finishAndGet(complete.status());
             return new AnalysisStreamEvent.Complete(terminal.resultStatus(), complete.allScores(),
                     terminal.warnings(complete.warnings()), complete.discrepancies(), complete.productCoverageGaps(),
-                    complete.allReasons(), complete.analysisDurationMillis(), complete.analysisCoverage(), complete.nodeAssessments());
+                    complete.allReasons(), complete.analysisDurationMillis(), complete.analysisCoverage(), complete.nodeAssessments(),
+                    complete.siblingAssessmentReviews());
         }
         if (event instanceof AnalysisStreamEvent.Error error) {
             var terminal = run.finishAndGet(error.status());
             return new AnalysisStreamEvent.Error(terminal.resultStatus(), terminal.message(error.errorMessage()),
                     error.partialScores(), terminal.warnings(error.warnings()), error.discrepancies(),
-                    error.productCoverageGaps(), error.partialReasons(), error.analysisDurationMillis(), error.analysisCoverage(), error.nodeAssessments());
+                    error.productCoverageGaps(), error.partialReasons(), error.analysisDurationMillis(), error.analysisCoverage(), error.nodeAssessments(),
+                error.siblingAssessmentReviews());
         }
         return event;
     }

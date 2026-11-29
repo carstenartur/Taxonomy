@@ -1,10 +1,12 @@
 package com.taxonomy.analysis.service;
 
+import com.taxonomy.dto.SiblingAssessmentReview;
 import com.taxonomy.extension.api.llm.ProviderId;
 
 import tools.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.AnalysisLanguage;
 import com.taxonomy.dto.AnalysisScope;
 import com.taxonomy.dto.AnalysisReasonLength;
 import com.taxonomy.dto.AnalysisCoverage;
@@ -16,6 +18,7 @@ import com.taxonomy.dto.TaxonomyDiscrepancy;
 import com.taxonomy.dto.TaxonomyNodeDto;
 import com.taxonomy.analysis.usecase.UnknownAnalysisProviderException;
 import com.taxonomy.analysis.assessment.ChildAssessmentContract;
+import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
 import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.service.CatalogueOverlayService;
 import org.slf4j.Logger;
@@ -77,6 +80,13 @@ public class LlmService {
         ScoreParseResult(Map<String, Double> scores, Map<String, String> reasons) {
             this(scores, reasons, null);
         }
+        List<SiblingAssessmentReview> siblingReviews(List<TaxonomyNode> nodes) {
+            if (nodeAssessments.isEmpty() || nodes.size() < 2) return List.of();
+            var candidates = nodes.stream().map(node -> new SiblingAssessmentReviews.Candidate(
+                    node.getCode(), node.getParentCode(), node.getDescriptionEn(), node.getDescriptionDe())).toList();
+            return SiblingAssessmentReviews.fromCompletion(candidates, scores, reasons, nodeAssessments);
+        }
+
         static ScoreParseResult empty(List<TaxonomyNode> nodes) {
             Map<String, Double> zeros = new HashMap<>();
             for (TaxonomyNode n : nodes) zeros.put(n.getCode(), 0d);
@@ -488,6 +498,7 @@ public class LlmService {
         result.setProvider(getActiveProviderName());
         result.setDiscrepancies(run.allDiscrepancies);
         result.setProductCoverageGaps(run.productCoverageGaps);
+        result.setSiblingAssessmentReviews(run.siblingReviews);
         result.setWarnings(run.warnings);
 
         if (run.stop != null) {
@@ -506,8 +517,8 @@ public class LlmService {
             result.setStatus("SUCCESS");
         }
 
-        if (!scope.legacyFull() || !run.failedAssessments.isEmpty() || (run.stop != null && plannedTree != null)) {
-            List<TaxonomyNodeDto> coverageTree = plannedTree == null ? rawTree : plannedTree;
+        List<TaxonomyNodeDto> coverageTree = plannedTree == null ? rawTree : plannedTree;
+        if (!coverageTree.isEmpty() || !scope.legacyFull() || !run.failedAssessments.isEmpty()) {
             result.setAnalysisCoverage(AnalysisCoverage.derive(scope.selectedTree(coverageTree), run.allScores,
                     result.getScores(), run.failedAssessments, run.stop == null ? null : "INTERRUPTED:" + run.stop.reason().name()));
         }
@@ -534,6 +545,7 @@ public class LlmService {
         final Map<String, List<RequirementNodeAssessment>> nodeAssessments = new LinkedHashMap<>();
         final Map<String, String> allReasons = new LinkedHashMap<>();
         final Map<String, String> failedAssessments = new LinkedHashMap<>();
+        final List<SiblingAssessmentReview> siblingReviews = new ArrayList<>();
         final List<TaxonomyDiscrepancy> allDiscrepancies = new ArrayList<>();
         final List<ProductCoverageGap> productCoverageGaps = new ArrayList<>();
         final List<String> warnings = new ArrayList<>();
@@ -592,7 +604,7 @@ public class LlmService {
                 if (!level1Children.isEmpty()) {
                     analyzeNodesPropagating(
                             businessText, level1Children, run.allScores, run.allReasons, run.nodeAssessments,
-                            run.allDiscrepancies, run.productCoverageGaps, run.warnings, score,
+                            run.allDiscrepancies, run.productCoverageGaps, run.siblingReviews, run.warnings, score,
                             run.scoreContexts, run.failedAssessments, null);
                 }
             }
@@ -606,6 +618,7 @@ public class LlmService {
             run.allScores.putAll(stopped.partialScores());
             run.allReasons.putAll(stopped.partialReasons());
             run.nodeAssessments.putAll(stopped.partialNodeAssessments());
+            run.siblingReviews.addAll(stopped.partialSiblingReviews());
             run.allDiscrepancies.addAll(stopped.partialDiscrepancies());
             retainRootClarification(stopped.completedCallEvidence(), run.failedAssessments);
             run.warnings.add(stopped.getMessage());
@@ -663,7 +676,7 @@ public class LlmService {
                                           Map<String, List<RequirementNodeAssessment>> nodeAssessments,
                                           List<TaxonomyDiscrepancy> allDiscrepancies,
                                           List<ProductCoverageGap> productCoverageGaps,
-                                          List<String> warnings,
+                                          List<SiblingAssessmentReview> siblingReviews, List<String> warnings,
                                           double parentScore,
                                           Map<String, AnalysisScoreSemantics.NodeContext> scoreContexts,
                                           Map<String, String> failedAssessments,
@@ -683,6 +696,9 @@ public class LlmService {
         Map<String, Double> scores = detail.getScores();
         allScores.putAll(scores);
         nodeAssessments.putAll(detail.getNodeAssessments());
+        siblingReviews.addAll(detail.getSiblingAssessmentReviews());
+        for (var review : detail.getSiblingAssessmentReviews())
+            warnings.add(review.message(AnalysisLanguageContext.current() == AnalysisLanguage.GERMAN));
         if (detail.getReasons() != null) {
             allReasons.putAll(detail.getReasons());
         }
@@ -710,7 +726,7 @@ public class LlmService {
                             children.stream().map(TaxonomyNode::getCode).toList());
                     analyzeNodesPropagating(
                             businessText, children, allScores, allReasons, nodeAssessments,
-                            allDiscrepancies, productCoverageGaps, warnings, entry.getValue(), scoreContexts, failedAssessments, callback);
+                            allDiscrepancies, productCoverageGaps, siblingReviews, warnings, entry.getValue(), scoreContexts, failedAssessments, callback);
                 }
             }
         }
@@ -749,6 +765,7 @@ public class LlmService {
         List<TaxonomyDiscrepancy> allDiscrepancies = new ArrayList<>();
         List<ProductCoverageGap> productCoverageGaps = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
+        List<SiblingAssessmentReview> siblingReviews = new ArrayList<>();
         Map<String, String> openAssessments = new LinkedHashMap<>();
         try {
             for (int i = 0; i < roots.size(); i++) {
@@ -781,11 +798,12 @@ public class LlmService {
                         callback.onExpanding(root.getCode(),
                                 level1Children.stream().map(TaxonomyNode::getCode).toList());
                         analyzeNodesPropagating(businessText, level1Children, allScores, allReasons, nodeAssessments,
-                                allDiscrepancies, productCoverageGaps, warnings, rootScore, null, openAssessments, callback);
+                                allDiscrepancies, productCoverageGaps, siblingReviews, warnings, rootScore, null, openAssessments, callback);
                     }
                 }
             }
 
+            callback.onSiblingAssessmentReviews(siblingReviews.stream().distinct().toList());
             callback.onComplete(warnings.isEmpty() ? "SUCCESS" : "PARTIAL", allScores, allReasons,
                     warnings, allDiscrepancies, productCoverageGaps,
                     streamingCoverage(scope, plannedTree, allScores, openAssessments, null), nodeAssessments);
@@ -794,8 +812,10 @@ public class LlmService {
             allReasons.putAll(stopped.partialReasons());
             nodeAssessments.putAll(stopped.partialNodeAssessments());
             allDiscrepancies.addAll(stopped.partialDiscrepancies());
+            siblingReviews.addAll(stopped.partialSiblingReviews());
             retainRootClarification(stopped.completedCallEvidence(), openAssessments);
             warnings.add(stopped.getMessage());
+            callback.onSiblingAssessmentReviews(siblingReviews.stream().distinct().toList());
             callback.onError("PARTIAL", stopped.getMessage(),
                     allScores, allReasons, warnings, allDiscrepancies, productCoverageGaps,
                     streamingCoverage(scope, plannedTree, allScores, openAssessments, "INTERRUPTED:" + stopped.reason().name()),
@@ -803,6 +823,7 @@ public class LlmService {
         } catch (Exception e) {
             AnalysisExecutionFailures.rethrow(e);
             log.error("Streaming analysis failed", e);
+            callback.onSiblingAssessmentReviews(siblingReviews.stream().distinct().toList());
             callback.onError("PARTIAL", "Analysis failed: " + e.getMessage(),
                     allScores, allReasons, warnings, allDiscrepancies, productCoverageGaps,
                     streamingCoverage(scope, plannedTree, allScores, openAssessments, "INTERRUPTED:FAILURE"), nodeAssessments);
@@ -811,7 +832,7 @@ public class LlmService {
 
     private AnalysisCoverage streamingCoverage(AnalysisScope scope, List<TaxonomyNodeDto> tree, Map<String, Double> scores,
                                                Map<String, String> open, String interruption) {
-        if (scope.legacyFull() && open.isEmpty() && interruption == null) return null;
+        if (tree.isEmpty() && scope.legacyFull() && open.isEmpty() && interruption == null) return null;
         var evidence = new AnalysisResult(scores, tree);
         return AnalysisCoverage.derive(tree, evidence.getRawScores(), evidence.getScores(), open, interruption);
     }
@@ -1070,6 +1091,10 @@ public class LlmService {
 
     private LlmCallDetail callLlmPropagatingDetailed(String businessText, List<TaxonomyNode> nodes,
                                                       double parentScore, ScoreAssessmentKind kind) {
+        if (kind == ScoreAssessmentKind.ROOT_RELEVANCE && !providerConfig.isMockMode()
+                && !providerConfig.isScenarioReplay(getActiveProviderId()) && !getActiveProviderId().equals(LlmProvider.LOCAL_ONNX.id())) {
+            return assessLiveRoot(businessText, nodes);
+        }
         if (!com.taxonomy.analysis.recovery.AnalysisCheckpointSession.active())
             return AnalysisRunControl.call(getActiveProviderName(), siblingScope(nodes),
                     () -> performLlmPropagatingDetailed(businessText, nodes, parentScore, null, kind));
@@ -1079,6 +1104,87 @@ public class LlmService {
                 getActiveProviderName(), nodes.stream().map(TaxonomyNode::getCode).toList(), prompt,
                 () -> AnalysisRunControl.call(getActiveProviderName(), siblingScope(nodes),
                         () -> performLlmPropagatingDetailed(businessText, nodes, parentScore, prompt, kind))));
+    }
+
+    private record InitialRootAssessment(LlmCallDetail detail, RootPassageReview review) { }
+
+    private LlmCallDetail assessLiveRoot(String source, List<TaxonomyNode> nodes) {
+        var root = nodes.getFirst();
+        String providerName = getActiveProviderName();
+        String catalogue = buildNodeListWithContext(nodes);
+        String prompt = promptTemplateService.renderRootPrompt(root.getCode(), source, catalogue);
+        boolean recordedRoot = isReplayActive() && recordReplayService.hasRecording(prompt);
+        var result = AnalysisCheckpointSession.evaluateRoot(providerName, List.of(root.getCode()), prompt, checkpoint -> {
+            var saved = checkpoint.initialResponse();
+            var initial = saved != null ? initialRoot(root.getCode(), source, saved, catalogue, recordedRoot)
+                    : AnalysisRunControl.call(providerName, root.getCode(), () -> {
+                        var detail = performLlmPropagatingDetailed(source, nodes, 100, prompt, ScoreAssessmentKind.ROOT_RELEVANCE);
+                        var reading = initialRoot(root.getCode(), source, detail, catalogue, recordedRoot);
+                        if (reading.review() != null) checkpoint.retainInitial(detail);
+                        return reading;
+                    }, reading -> reading.review() == null ? reading.detail() : pendingRootReview(reading.detail()));
+            if (initial.review() == null) return initial.detail();
+            return AnalysisRunControl.call(providerName, root.getCode(),
+                    () -> reviewRootPassages(initial, catalogue, root.getNameEn(), getActiveProviderId()));
+        });
+        return AnalysisRunControl.assessment(result);
+    }
+
+    private InitialRootAssessment initialRoot(String code, String source, LlmCallDetail detail, String catalogue, boolean recordedRoot) {
+        var review = hasError(detail) ? null : RootPassageReview.forExclusion(code, source,
+                detail.getRootAssessments().get(code), detail.getNodeAssessments().get(code));
+        // Preserve historical single-call recordings. A recorded paired assessment replays both wire responses.
+        if (review != null && recordedRoot && !recordReplayService.hasRecording(review.prompt(catalogue, objectMapper)))
+            review = null;
+        return new InitialRootAssessment(detail, review);
+    }
+
+    /** A provisional exclusion may be audited, but cannot count as a scored root on interruption. */
+    private static LlmCallDetail pendingRootReview(LlmCallDetail primary) {
+        var detail = AnalysisCheckpointSession.copy(primary);
+        detail.setScores(Map.of());
+        detail.setReasons(Map.of());
+        detail.setRootAssessments(Map.of());
+        return detail;
+    }
+
+    private LlmCallDetail reviewRootPassages(InitialRootAssessment initial, String catalogue, String domainName, ProviderId provider) {
+        var review = initial.review();
+        var primary = initial.detail();
+        var result = pendingRootReview(primary);
+        var prompt = review.prompt(catalogue, objectMapper);
+        result.setPrompt(joinReviewEvidence(primary.getPrompt(), prompt));
+        var gateway = gatewayRegistry.getGatewayById(provider);
+        long start = System.currentTimeMillis();
+        try {
+            String key = getApiKey(provider);
+            String body = provider.equals(LlmProvider.CUSTOM_OPENAI.id()) && providerConfig.isCustomLlmStructuredOutputEnabled()
+                    ? gateway.sendHttpRequest(prompt, key, review.options(providerConfig.getCustomLlmMaxOutputTokens()))
+                    : gateway.sendHttpRequest(prompt, key);
+            String raw = body == null ? null : gateway.extractResponseText(body);
+            result.setRawResponse(joinReviewEvidence(primary.getRawResponse(), raw));
+            if (raw == null || raw.isBlank()) throw new IllegalArgumentException("Missing root passage review response");
+            review.apply(review.read(raw, catalogue, domainName, responseParser), primary, result, domainName);
+            recordSuccess();
+        } catch (LlmRateLimitException | AnalysisStoppedException stopped) {
+            throw stopped;
+        } catch (RuntimeException failure) {
+            AnalysisExecutionFailures.rethrow(failure);
+            if (failure instanceof LlmIncompleteResponseException incomplete)
+                result.setRawResponse(joinReviewEvidence(primary.getRawResponse(), incomplete.rawText()));
+            result.setError("ROOT_REVIEW_INCOMPLETE: " + failure.getMessage());
+            recordFailure(result.getError());
+        }
+        result.setDurationMs(primary.getDurationMs() + System.currentTimeMillis() - start);
+        return result;
+    }
+
+    private static String joinReviewEvidence(String first, String review) {
+        var combined = new StringBuilder();
+        LlmDetailAccumulator.append(combined, first == null ? "" : first);
+        LlmDetailAccumulator.append(combined, "\n\n--- Root passage review ---\n");
+        LlmDetailAccumulator.append(combined, review == null ? "" : review);
+        return combined.toString();
     }
 
     private LlmCallDetail performProductBatchDetailed(
@@ -1195,6 +1301,7 @@ public class LlmService {
             recordProductScores(detail, parsed.scores(), products, minimumScore);
             detail.setReasons(parsed.reasons());
             detail.setNodeAssessments(parsed.nodeAssessments());
+            detail.setSiblingAssessmentReviews(parsed.siblingReviews(products));
             recordSuccess();
         } catch (AnalysisStoppedException stopped) {
             throw stopped;
@@ -1579,7 +1686,7 @@ public class LlmService {
         LlmGateway gateway = gatewayRegistry.getGatewayById(provider);
         String apiResponseBody;
         try {
-            apiResponseBody = sendAssessment(gateway, provider, prompt, apiKey, nodes, kind);
+            apiResponseBody = sendAssessment(gateway, provider, prompt, apiKey, nodes, kind, businessText);
         } catch (LlmTimeoutException e) {
             detail.setDurationMs(System.currentTimeMillis() - start);
             String errorMsg = e.getMessage();
@@ -1600,8 +1707,23 @@ public class LlmService {
             return detail;
         }
 
-        String rawText = gateway.extractResponseText(apiResponseBody);
-        detail.setRawResponse(rawText != null ? rawText : "");
+        String rawText;
+        boolean singleCompletion = true;
+        try {
+            rawText = gateway.extractResponseText(apiResponseBody);
+            detail.setRawResponse(rawText != null ? rawText : "");
+        } catch (LlmIncompleteResponseException incomplete) {
+            if (!"length".equals(incomplete.finishReason()) || kind != ScoreAssessmentKind.CHILD_BUDGET
+                    || nodes.size() < 2) throw incomplete;
+            singleCompletion = false;
+            rawText = recoverTruncatedChildren(detail, incomplete, gateway, provider, apiKey, businessText, nodes, prompt);
+            detail.setDurationMs(System.currentTimeMillis() - start);
+            if (rawText == null) {
+                detail.setScores(Map.of());
+                recordFailure(detail.getError());
+                return detail;
+            }
+        }
 
         if (rawText != null) {
             try {
@@ -1609,6 +1731,8 @@ public class LlmService {
                 detail.setScores(parsed.scores());
                 detail.setReasons(parsed.reasons());
                 detail.setNodeAssessments(parsed.nodeAssessments());
+                if (singleCompletion && kind == ScoreAssessmentKind.CHILD_BUDGET)
+                    detail.setSiblingAssessmentReviews(parsed.siblingReviews(nodes));
                 detail.setDiscrepancy(parsed.discrepancy());
                 detail.setRootAssessments(parsed.rootAssessments());
                 parsed.rootAssessments().values().stream().filter(RootAssessment::unresolved).findFirst()
@@ -1634,15 +1758,73 @@ public class LlmService {
         return detail;
     }
 
+    /** Reassemble a single allocation before checking evidence and normalizing the shared parent budget. */
+    private String recoverTruncatedChildren(LlmCallDetail detail, LlmIncompleteResponseException initial,
+            LlmGateway gateway, ProviderId provider, String apiKey, String source, List<TaxonomyNode> siblings,
+            String originalPrompt) {
+        int midpoint = (siblings.size() + 1) / 2;
+        var entries = new LinkedHashMap<String, Object>();
+        var prompts = new StringBuilder();
+        var replies = new StringBuilder("Initial response (output limit):\n");
+        LlmDetailAccumulator.append(prompts, originalPrompt);
+        LlmDetailAccumulator.append(replies, initial.rawText());
+        for (var group : List.of(siblings.subList(0, midpoint), siblings.subList(midpoint, siblings.size()))) {
+            var ids = group.stream().map(TaxonomyNode::getCode).toList();
+            String subset = String.join(", ", ids);
+            String partitionInstruction = "\n\nResponse partition: allocate the one parent budget across ALL "
+                    + "siblings above as originally requested. Return entries ONLY for these IDs: " + subset
+                    + ". Their subtotal may be less than the parent budget. Preserve the original evidence requirements.";
+            String prompt = originalPrompt + partitionInstruction;
+            com.taxonomy.analysis.recovery.AnalysisCheckpointSession.checkpoint();
+            var part = AnalysisRunControl.call(provider.value(), siblingScope(group),
+                    () -> readChildPartition(gateway, provider, apiKey, source, group, prompt));
+            LlmDetailAccumulator.append(prompts, partitionInstruction);
+            LlmDetailAccumulator.append(replies, "\n\n--- Response partition " + subset + " ---\n");
+            LlmDetailAccumulator.append(replies, part.getRawResponse());
+            detail.setPrompt(prompts.toString());
+            detail.setRawResponse(replies.toString());
+            if (hasError(part)) {
+                detail.setError("Incomplete sibling allocation (" + subset + "): " + part.getError());
+                return null;
+            }
+            try {
+                entries.putAll(responseParser.parseChildAssessment(part.getRawResponse(), ids, (id, value) -> value));
+            } catch (IllegalArgumentException invalid) {
+                detail.setError("Incomplete sibling allocation (" + subset + "): " + invalid.getMessage());
+                return null;
+            }
+        }
+        return objectMapper.writeValueAsString(entries);
+    }
+
+    private LlmCallDetail readChildPartition(LlmGateway gateway, ProviderId provider, String apiKey, String source,
+            List<TaxonomyNode> group, String prompt) {
+        var part = new LlmCallDetail();
+        part.setProvider(provider.value());
+        part.setPrompt(prompt);
+        part.setScores(Map.of());
+        part.setReasons(Map.of());
+        try {
+            String body = sendAssessment(gateway, provider, prompt, apiKey, group, ScoreAssessmentKind.CHILD_BUDGET, source);
+            String text = body == null ? null : gateway.extractResponseText(body);
+            part.setRawResponse(text == null ? "" : text);
+            if (text == null || text.isBlank()) part.setError("The provider returned no assessment text.");
+        } catch (LlmIncompleteResponseException incomplete) {
+            part.setRawResponse(incomplete.rawText());
+            part.setError(incomplete.getMessage());
+        }
+        return part;
+    }
+
     private String sendAssessment(LlmGateway gateway, ProviderId provider, String prompt, String apiKey,
-                                  List<TaxonomyNode> nodes, ScoreAssessmentKind kind) {
+                                  List<TaxonomyNode> nodes, ScoreAssessmentKind kind, String businessText) {
         if (!provider.equals(LlmProvider.CUSTOM_OPENAI.id()) || !providerConfig.isCustomLlmStructuredOutputEnabled()) {
             return gateway.sendHttpRequest(prompt, apiKey);
         }
         int outputTokens = providerConfig.getCustomLlmMaxOutputTokens();
         var options = kind == ScoreAssessmentKind.ROOT_RELEVANCE
-                ? AssessmentCompletion.forRoot(nodes.getFirst().getCode(), outputTokens)
-                : AssessmentCompletion.forChildren(nodes.stream().map(TaxonomyNode::getCode).toList(), outputTokens);
+                ? AssessmentCompletion.forRoot(nodes.getFirst().getCode(), businessText, outputTokens)
+                : AssessmentCompletion.forChildren(nodes.stream().map(TaxonomyNode::getCode).toList(), businessText, outputTokens);
         return gateway.sendHttpRequest(prompt, apiKey, options);
     }
 

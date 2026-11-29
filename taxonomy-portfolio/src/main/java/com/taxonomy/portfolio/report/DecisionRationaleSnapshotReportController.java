@@ -154,12 +154,11 @@ public class DecisionRationaleSnapshotReportController {
         DecisionReportOptions options = useDefault ? null
                 : new DecisionReportOptions(profile, taxonomyRoots, contents, treeLayout, sections, showResponsibilities, visio);
         boolean word = "docx".equals(format.id().strip().toLowerCase(Locale.ROOT));
-        if (options == null && !word && wordReportService != null) options = DecisionReportOptions.full();
+        // A general decision report may contain recorded assessments without a saved diagram.
+        if (options == null && wordReportService != null) options = DecisionReportOptions.full();
         DecisionRationaleReport report;
         if (options == null) {
-            report = word
-                    ? wordReportService.load(projectId, snapshotId, username, context, resolveLocale(language)).decision()
-                    : snapshotReportService.generate(projectId, snapshotId, username, context, resolveLocale(language));
+            report = snapshotReportService.generate(projectId, snapshotId, username, context, resolveLocale(language));
         } else if (options.includes(DecisionReportOptions.Section.ARCHITECTURE) && wordReportService != null) {
             report = (word
                     ? wordReportService.load(projectId, snapshotId, username, context, resolveLocale(language), options)

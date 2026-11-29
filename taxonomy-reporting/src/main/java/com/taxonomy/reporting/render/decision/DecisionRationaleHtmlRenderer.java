@@ -79,7 +79,7 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
     }
 
     public String render(DecisionRationaleReport report) {
-        DecisionReportLabels labels = new DecisionReportLabels(report.languageTag());
+        DecisionReportLabels labels = DecisionReportLabels.forReport(report);
         StringBuilder html = new StringBuilder(64_000);
         html.append("<!doctype html><html lang=\"")
                 .append(attr(report.languageTag())).append("\"><head><meta charset=\"utf-8\">")
@@ -133,7 +133,8 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
             else renderExecutiveSummary(html, report, labels, reasonCodes);
             html.append("</div>");
         }
-        RequirementEvidenceSection.appendHtml(html, report.nodeAssessments(), report.scope().selectedNodeCodes(), labels);
+        RequirementEvidenceSection.appendHtml(html, report.nodeAssessments(), report.scope().selectedNodeCodes(),
+                report.siblingAssessmentReviews(), labels);
         if (options.includes(DecisionReportOptions.Section.TREE)) renderTree(html, report, labels, reasonCodes, visibleTree);
         if (options.includes(DecisionReportOptions.Section.ARCHITECTURE) && report.architecture() != null) {
             var architecture = report.architecture();

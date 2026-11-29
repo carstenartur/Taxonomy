@@ -18,17 +18,45 @@ public record DiagramExportContext(List<String> header, List<String> warnings) {
         Objects.requireNonNull(source, "snapshot metadata");
         var language = DiagramLanguage.from(locale);
         var lines = new ArrayList<String>();
+        addRequirement(lines, source.requirementText(), language);
         lines.add(language.text("Project ", "Projekt ") + safe(source.projectKey())
                 + language.text(" · Requirement ", " · Anforderung ") + safe(source.requirementKey())
                 + " · Snapshot " + safe(source.snapshotId()));
         lines.add(language.text("Provider ", "Anbieter ") + safe(source.provider())
-                + " · Branch " + safe(source.branchName()));
-        lines.add("Commit " + safe(source.commitSha()));
+                + (source.modelName() == null ? "" : language.text(" · Model ", " · Modell ") + source.modelName())
+                + " · Branch " + safe(source.branchName()) + " · Commit " + safe(source.commitSha()));
         if (source.analysisStatus() != null && !source.analysisStatus().isBlank())
             lines.add(language.text("Recorded analysis status: ", "Gespeicherter Analysestatus: ")
                     + source.analysisStatus());
         return new DiagramExportContext(lines, source.warnings().stream()
                 .map(value -> GeneratedDiagnosticText.display(value, language.german())).toList());
+    }
+
+    public static DiagramExportContext working(String title, String requirement, String status, Locale locale) {
+        var language = DiagramLanguage.from(locale);
+        var lines = new ArrayList<String>();
+        addRequirement(lines, requirement, language);
+        if (status != null && !status.isBlank())
+            lines.add(language.text("Analysis status: ", "Analysestatus: ") + status);
+        lines.add(language.text("Client-provided working view; source authority has not been verified.",
+                "Vom Client übermittelte Arbeitsansicht. Die Herkunft ist ungeprüft."));
+        if (title != null && !title.isBlank()) lines.add(title);
+        return new DiagramExportContext(lines, List.of());
+    }
+
+    public static DiagramExportContext analysis(AnalysisDiagramSource source, String requirement, Locale locale) {
+        var language = DiagramLanguage.from(locale);
+        var header = new ArrayList<String>();
+        addRequirement(header, requirement, language);
+        header.add(language.text("Analysis status: ", "Analysestatus: ") + safe(source.status()));
+        if (source.provider() != null) header.add(language.text("Provider: ", "Anbieter: ") + source.provider());
+        if (source.branch() != null) header.add("Branch: " + source.branch() + " · Commit: " + safe(source.commit()));
+        return new DiagramExportContext(header, List.of());
+    }
+
+    private static void addRequirement(List<String> lines, String requirement, DiagramLanguage language) {
+        if (requirement != null && !requirement.isBlank())
+            lines.add(language.text("Source requirement: ", "Ausgangsanforderung: ") + requirement.strip());
     }
 
     public static DiagramExportContext canonical(String provenance, DiagramCanonicalEvidence evidence, Locale locale) {

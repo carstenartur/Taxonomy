@@ -26,7 +26,7 @@ class DiagramDisplayRegressionTest {
         String summary = "RELATION_SEARCH_PARTIAL: 24/24 evaluation attempts; 231 unfinished search batches. 42 unassessed sources; 298 pending and 2 unresolved source/target searches.";
         String question = "CI-1151: Which training records must remain available after completion?";
         var metadata = new ArchitecturePdfRenderer.SnapshotMetadata("QA-REPORT-FIXTURE", "REQ-RENDER-FIXTURE", "fixture-snapshot",
-                "MOCK", "fixture-branch", "a".repeat(40), List.of(summary, question), "PARTIAL");
+                "MOCK", "fixture-branch", "a".repeat(40), List.of(summary, question), "PARTIAL", "Separate observed levels from forecasts.");
         var canonical = new DiagramCanonicalEvidence("fixture-view", List.of(
                 new DiagramCanonicalEvidence.AnalysisSource("fixture-view", "fixture-snapshot", "PARTIAL")), Map.of());
         String provenance = "fixture-repository / fixture-workspace / fixture-branch\nCheckpoint " + "b".repeat(40);
@@ -37,7 +37,7 @@ class DiagramDisplayRegressionTest {
             String svg = new SvgDiagramRenderer().render(scene, context, Map.of("CI-1151", "Original stored evidence remains unchanged."), Map.of(), locale);
             String text = visible(svg);
             assertThat(text).contains("fixture-snapshot", "MOCK", "fixture-branch", "a".repeat(40), "PARTIAL", question,
-                    "24/24", "231", "42", "298", "Original stored evidence remains unchanged.");
+                    "24/24", "231", "42", "298", "Separate observed levels from forecasts.", "Original stored evidence remains unchanged.");
             assertThat(svg).contains("class=\"architecture-graph\" transform=\"translate(0,");
             for (var node : scene.nodes()) assertThat(svg).contains(String.format(Locale.ROOT,
                     "data-node-id=\"%s\" transform=\"translate(%.2f,%.2f)\"", node.id(), node.x(), node.y()));

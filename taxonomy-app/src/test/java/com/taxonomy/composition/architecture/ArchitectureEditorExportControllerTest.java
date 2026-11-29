@@ -9,6 +9,7 @@ import com.taxonomy.editor.ArchitectureEditorExportAdapter;
 import com.taxonomy.editor.ArchitectureEditorProjection;
 import com.taxonomy.editor.ArchitectureEditorService;
 import com.taxonomy.export.ArchitecturePdfRenderer;
+import com.taxonomy.export.VisioPackageBuilder;
 import com.taxonomy.extension.api.integration.AdmbwQeaExport;
 import com.taxonomy.extension.api.integration.IntegrationConnectorExtension;
 import com.taxonomy.extension.api.integration.IntegrationContracts.ExchangeFile;
@@ -19,6 +20,8 @@ import com.taxonomy.export.LayeredDiagramLayoutService;
 import com.taxonomy.export.SvgDiagramRenderer;
 import com.taxonomy.workspace.service.RepositoryContext;
 import com.taxonomy.workspace.service.WorkspaceResolver;
+import org.apache.poi.xdgf.usermodel.XDGFShape;
+import org.apache.poi.xdgf.usermodel.XmlVisioDocument;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -26,6 +29,8 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.io.ByteArrayInputStream;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -63,7 +68,7 @@ class ArchitectureEditorExportControllerTest {
                     new ArchitectureEditorExportAdapter(service, projection),
                     resolver,
                     new SvgDiagramRenderer(),
-                    new ArchitecturePdfRenderer(), catalog);
+                    new ArchitecturePdfRenderer(), catalog, new VisioPackageBuilder());
     private final RepositoryContext scope = RepositoryContext.workspace(
             "repo-a", "workspace-a", "draft", "alice");
 
@@ -398,6 +403,101 @@ class ArchitectureEditorExportControllerTest {
         var selected = exports.svg("repo-a","workspace-a","draft",null,1L,null,null,"analysis-view");
         assertThat(selected.getBody()).contains("Included title").doesNotContain("Outside title");
         assertThat(exports.svg("repo-a","workspace-a","draft",null,1L).getBody()).contains("Outside title");
+    }
+
+    @Test
+    void visioContainsOnlyTheSelectedCheckpointViewWithItsEditableRelationship() throws Exception {
+        when(resolver.resolveCurrentRepositoryContext()).thenReturn(scope);
+        String dsl = """
+                element capability type Capability {
+                  title: "Warn the population";
+                }
+                element delivery type System {
+                  title: "Warning service";
+                }
+                element outside type System {
+                  title: "Unrelated system";
+                }
+                relation capability REALIZED_BY delivery {
+                  status: accepted;
+                  provenance: "Reviewed at checkpoint";
+                  confidence: 0.83;
+                }
+                relation capability REALIZED_BY outside {
+                  status: proposed;
+                }
+                view reviewed {
+                  title: "Reviewed warnings";
+                  include: capability;
+                  include: delivery;
+                }
+                """;
+        when(service.read(scope, HEAD, null)).thenReturn(new ArchitectureEditorService.Document(
+                Context.of(scope, HEAD), dsl, "HISTORICAL", List.of(), List.of(), 0, null, "GIT_CHECKPOINT"));
+        var mvc = standaloneSetup(exports).build();
+        String path = "/api/architecture/editor.vsdx?repositoryId=repo-a&workspaceScopeKey=workspace-a&branch=draft";
+        var response = mvc.perform(get(path).param("commit", HEAD).param("viewId", "reviewed").locale(java.util.Locale.ENGLISH))
+                .andExpect(status().isOk()).andExpect(content().contentType("application/vnd.ms-visio.drawing"))
+                .andExpect(header().string("Content-Disposition", "attachment; filename=architecture.vsdx"))
+                .andExpect(header().string("Cache-Control", "no-store")).andExpect(header().string("ETag", "\"" + HEAD + "\""))
+                .andExpect(header().string("X-Taxonomy-Source", "GIT_CHECKPOINT")).andReturn().getResponse();
+        try (var drawing = new XmlVisioDocument(new ByteArrayInputStream(response.getContentAsByteArray()))) {
+            var properties = drawing.getProperties().getCustomProperties();
+            assertThat(properties.getProperty("taxonomy.commit").getLpwstr()).isEqualTo(HEAD);
+            assertThat(properties.getProperty("taxonomy.viewId").getLpwstr()).isEqualTo("reviewed");
+            assertThat(drawing.getPages()).hasSize(1);
+            var page = drawing.getPages().iterator().next();
+            assertThat(page.getName()).isEqualTo("Reviewed warnings");
+            Map<String, XDGFShape> shapes = new HashMap<>();
+            for (var shape : page.getContent().getTopLevelShapes()) {
+                var data = visioShapeData(shape);
+                assertThat(data).doesNotContainKeys("taxonomy.relevance", "taxonomy.depth");
+                assertThat(shapes.put(data.get("taxonomy.id"), shape)).isNull();
+            }
+            String relationId = "capability REALIZED_BY delivery";
+            assertThat(shapes).containsOnlyKeys("capability", "delivery", relationId);
+            assertThat(visioShapeData(shapes.get("capability"))).containsEntry("taxonomy.type", "Capability")
+                    .containsEntry("taxonomy.label", "Warn the population");
+            assertThat(visioShapeData(shapes.get("delivery"))).containsEntry("taxonomy.type", "System")
+                    .containsEntry("taxonomy.label", "Warning service");
+            var connector = shapes.get(relationId);
+            assertThat(visioShapeData(connector)).containsEntry("taxonomy.type", "REALIZED_BY")
+                    .containsEntry("taxonomy.sourceId", "capability").containsEntry("taxonomy.targetId", "delivery")
+                    .containsEntry("taxonomy.status", "accepted").containsEntry("taxonomy.confidence", "0.83")
+                    .containsEntry("taxonomy.provenance", "Reviewed at checkpoint");
+            assertThat(page.getContent().getConnections()).extracting(
+                    c -> c.getFromShape().getID(), c -> c.getFromCellName(), c -> c.getToShape().getID())
+                    .containsExactlyInAnyOrder(
+                            org.assertj.core.groups.Tuple.tuple(connector.getID(), "BeginX", shapes.get("capability").getID()),
+                            org.assertj.core.groups.Tuple.tuple(connector.getID(), "EndX", shapes.get("delivery").getID()));
+        }
+        mvc.perform(get(path).param("commit", HEAD).param("viewId", "unknown"))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.field").value("viewId"));
+    }
+
+    private static Map<String, String> visioShapeData(XDGFShape shape) {
+        var values = new HashMap<String, String>();
+        for (var section : shape.getXmlObject().getSectionList()) {
+            if (!"Property".equals(section.getN())) continue;
+            for (var row : section.getRowList()) {
+                var cells = new HashMap<String, String>();
+                row.getCellList().forEach(cell -> cells.put(cell.getN(), cell.getV()));
+                values.put(cells.get("Label"), cells.get("Value"));
+            }
+        }
+        return values;
+    }
+
+    @Test
+    void visioRequiresAnExactStandInTheAuthenticatedWorkspace() throws Exception {
+        when(resolver.resolveCurrentRepositoryContext()).thenReturn(scope);
+        var mvc = standaloneSetup(exports).build();
+        String path = "/api/architecture/editor.vsdx?repositoryId=repo-a&branch=draft";
+        mvc.perform(get(path).param("workspaceScopeKey", "workspace-a"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_COMMAND"));
+        mvc.perform(get(path).param("workspaceScopeKey", "workspace-b").param("commit", HEAD))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.field").value("context"));
+        verifyNoInteractions(service);
     }
 
     @Test

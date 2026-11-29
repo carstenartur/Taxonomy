@@ -59,7 +59,20 @@ public final class ArchitecturePdfRenderer {
             String branchName,
             String commitSha,
             List<String> warnings,
-            String analysisStatus) {
+            String analysisStatus,
+            String requirementText,
+            String modelName) {
+
+        public SnapshotMetadata(String projectKey, String requirementKey, String snapshotId, String provider,
+                                String branchName, String commitSha, List<String> warnings, String analysisStatus,
+                                String requirementText) {
+            this(projectKey, requirementKey, snapshotId, provider, branchName, commitSha, warnings, analysisStatus, requirementText, null);
+        }
+
+        public SnapshotMetadata(String projectKey, String requirementKey, String snapshotId, String provider,
+                                String branchName, String commitSha, List<String> warnings, String analysisStatus) {
+            this(projectKey, requirementKey, snapshotId, provider, branchName, commitSha, warnings, analysisStatus, null);
+        }
 
         public SnapshotMetadata(String projectKey, String requirementKey, String snapshotId,
                                 String provider, String branchName, String commitSha, List<String> warnings) {
@@ -139,13 +152,19 @@ public final class ArchitecturePdfRenderer {
 
     public byte[] renderWorkingView(DiagramScene scene, Map<String, String> nodeReasons,
                                     Map<String, Map<String, String>> relationReasons, Locale locale) {
+        return renderWorkingView(scene, nodeReasons, relationReasons, locale, null, null);
+    }
+
+    public byte[] renderWorkingView(DiagramScene scene, Map<String, String> nodeReasons,
+                                   Map<String, Map<String, String>> relationReasons, Locale locale,
+                                   String requirement, String status) {
         requireScene(scene);
         var language = DiagramLanguage.from(locale);
+        var context = DiagramExportContext.working(scene.title(), requirement, status, locale);
         String source = language.text("Client-provided working view", "Vom Client übermittelte Arbeitsansicht");
         return renderScene(scene, document -> configureSource(document, scene, source),
                 new Decoration(language.text("Requirement architecture - working view", "Anforderungsarchitektur - Arbeitsansicht"),
-                        List.of(language.text("Client-provided working view; source authority has not been verified.",
-                                "Vom Client übermittelte Arbeitsansicht. Die Herkunft ist ungeprüft."), scene.title()),
+                        context.header(),
                         List.of(language.text("Generated server layout | Client-provided working view | No re-analysis or persistence",
                                 "Serverlayout | Vom Client übermittelte Arbeitsansicht | Keine erneute Analyse oder Speicherung")),
                         List.of(), null), nodeReasons, relationReasons, language);
@@ -153,15 +172,28 @@ public final class ArchitecturePdfRenderer {
 
     /** A server-run assessment may be exported before it has been adopted as a project snapshot. */
     public byte[] renderAnalysis(DiagramScene scene, AnalysisDiagramSource source, Map<String, String> reasons, Locale locale) {
+        return renderAnalysis(scene, source, reasons, locale, null);
+    }
+
+    public byte[] renderAnalysis(DiagramScene scene, AnalysisDiagramSource source, Map<String, String> reasons,
+                                 Locale locale, String requirement) {
         requireScene(scene);
         var language = DiagramLanguage.from(locale);
         String origin = language.text("Server-side requirement analysis", "Serverseitige Anforderungsanalyse");
-        var header = new ArrayList<String>();
-        header.add(language.text("Analysis status: ", "Analysestatus: ") + safe(source.status()));
-        if (source.provider() != null) header.add(language.text("Provider: ", "Anbieter: ") + source.provider());
-        if (source.branch() != null) header.add("Branch: " + source.branch() + " · Commit: " + abbreviated(source.commit()));
+        var header = DiagramExportContext.analysis(source, requirement, locale).header();
+        String title = scene.title();
+        var notices = new ArrayList<String>();
+        if (source.coverage() != null && source.coverage().hasOpenEvaluations()) {
+            notices.addAll(source.summary(locale, scene.nodes().size(), scene.edges().size()));
+            String examples = DiagramProjectionService.openNodeCodes(source.coverage());
+            String suffix = " (" + examples + ")";
+            if (!examples.isEmpty() && title != null && title.endsWith(suffix)) {
+                title = title.substring(0, title.length() - suffix.length());
+                notices.add(language.text("Examples of open assessments: ", "Beispiele für offene Bewertungen: ") + examples);
+            }
+        }
         return renderScene(scene, document -> configureSource(document, scene, origin),
-                new Decoration(scene.title(), header, List.of(origin), List.of(), null), reasons, Map.of(), language);
+                new Decoration(title, header, List.of(origin), notices, null), reasons, Map.of(), language);
     }
 
     private static void requireScene(DiagramScene scene) {
@@ -631,11 +663,6 @@ public final class ArchitecturePdfRenderer {
             if (page.size() < capacity) page.add("");
         }
         return pages;
-    }
-
-    private static String abbreviated(String value) {
-        String normalized = safe(value);
-        return normalized.length() > 12 ? normalized.substring(0, 12) : normalized;
     }
 
     private static String safe(String value) {

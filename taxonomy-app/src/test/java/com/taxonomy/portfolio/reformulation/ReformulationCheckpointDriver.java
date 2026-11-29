@@ -65,7 +65,7 @@ public final class ReformulationCheckpointDriver {
                             Map.entry("wording", "Wer darf Zeitbuchungen korrigieren?"), Map.entry("rationale", "Im Original offen"),
                             Map.entry("affectedStatementIds", List.copyOf(statements)), Map.entry("sourceSpans", List.of()),
                             Map.entry("nodeIds", List.of("BP-A")), Map.entry("edgeIds", List.of()),
-                            Map.entry("answerSchema", json.readTree("{\"kind\":\"TEXT\",\"options\":[],\"unit\":null,\"minimum\":null,\"maximum\":null}")),
+                            Map.entry("answerSchema", ReformulationWorkerAnswers.textSchema(json)),
                             Map.entry("prerequisites", List.of()), Map.entry("consequences", "Rollenentscheidung"))) : List.of();
                     response = Map.of("summary", "Abschnitt " + node, "statementProposals", List.of(),
                             "preservedStatementIds", statements, "questionProposals", proposedQuestions,

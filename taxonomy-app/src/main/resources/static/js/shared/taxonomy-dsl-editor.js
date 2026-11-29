@@ -284,7 +284,8 @@
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 renderValidation(data);
-                showStatus(t('dsl.parsed', data.elements, data.relations), 'success');
+                if (data.valid === false) showStatus(t('dsl.invalid'), 'error');
+                else showStatus(t('dsl.parsed', data.elements, data.relations), 'success');
             })
             .catch(function (e) { if (e?.code === 'ABORTED') return; showStatus(t('dsl.parse.error', e.message), 'error'); });
     }
@@ -315,7 +316,7 @@
                 html += escapeHtml(' — ' + data.elements + ' elements, ' + data.relations + ' relations');
             }
         } else {
-            html = '<span class="text-danger">❌ Invalid</span><ul class="mb-0 mt-1">';
+            html = '<span class="text-danger">' + escapeHtml(t('dsl.invalid')) + '</span><ul class="mb-0 mt-1">';
             (data.errors || []).forEach(function (e) {
                 html += '<li class="text-danger small">' + escapeHtml(e) + '</li>';
             });

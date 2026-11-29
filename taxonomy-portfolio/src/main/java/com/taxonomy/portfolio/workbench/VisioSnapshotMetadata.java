@@ -17,13 +17,16 @@ final class VisioSnapshotMetadata {
     private VisioSnapshotMetadata() { }
 
     static VisioExportMetadata from(Projection projection, DiagramModel graph, String graphSha256) {
-        return from(projection, graph, graphSha256, null);
+        return from(projection, graph, graphSha256, null, null);
     }
 
     static VisioExportMetadata from(Projection projection, DiagramModel graph, String graphSha256,
-            VisioExportContextService.ExportContext context) {
+            VisioExportContextService.ExportContext context, java.util.Locale requestedLanguage) {
         Map<String, VisioProperty> properties = new LinkedHashMap<>();
         if (context != null) properties.putAll(context.documentProperties());
+        var language = ArchitectureWorkbenchService.diagramLocale(projection, requestedLanguage);
+        var summary = projection.assessmentSummary(language, graph);
+        if (!summary.isEmpty()) put(properties, "analysisSummary", String.join("\n", summary));
         List<VisioLoss> losses = new ArrayList<>();
         String id = projection.snapshotId();
         put(properties, "snapshotId", id);
@@ -124,7 +127,7 @@ final class VisioSnapshotMetadata {
                         "No recorded neutral relationship presence reason is exported; reviewed human rationale is retained."));
             }
         }
-        return new VisioExportMetadata(properties, elements, relations, losses);
+        return new VisioExportMetadata(properties, elements, relations, losses).withLanguage(language);
     }
 
     private static void put(Map<String, VisioProperty> properties, String name, Object value) {

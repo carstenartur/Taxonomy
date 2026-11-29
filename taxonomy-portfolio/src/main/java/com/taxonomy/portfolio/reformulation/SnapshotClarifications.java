@@ -1,5 +1,6 @@
 package com.taxonomy.portfolio.reformulation;
 
+import com.taxonomy.dto.AnalysisClarification;
 import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.TaxonomyNodeDto;
 import com.taxonomy.identity.StableIdentityHash;
@@ -12,49 +13,19 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.stream.Stream;
 
 /** Human questions recorded by a completed analysis. Interrupted provider work is not a domain question. */
 record SnapshotClarifications(List<DecisionQuestion> questions, List<Section> sections) {
-    private static final String CLARIFICATION = "CLARIFICATION:";
     private static final DecisionQuestion.AnswerSchema TEXT =
             new DecisionQuestion.AnswerSchema(DecisionQuestion.AnswerSchema.Kind.TEXT, List.of(), null, null, null);
 
     static SnapshotClarifications from(AnalysisResult analysis, String snapshot, PortfolioJsonCodec json) {
         var questions = new LinkedHashMap<String, DecisionQuestion>();
         if (analysis == null) return new SnapshotClarifications(List.of(), List.of());
-        analysis.getNodeAssessments().forEach((code, assessments) -> assessments.forEach(assessment -> {
-            if (assessment.evidenceStatus() != com.taxonomy.dto.RequirementNodeAssessment.EvidenceStatus.UNRESOLVED) return;
-            // Preserve claim-specific context and conditionality; the same wording can concern different passages.
-            add(questions, snapshot, "REQUIREMENT_CONTRIBUTION", List.of(code), assessment.question(),
-                    json.write(assessment), assessment.contributionType().name(), json);
-        }));
-        if (analysis.getAnalysisCoverage() != null) {
-            analysis.getAnalysisCoverage().nodes().forEach((code, assessment) -> {
-                var reason = assessment.reason();
-                if (reason != null && reason.startsWith(CLARIFICATION)) {
-                    // Historical snapshots retained the reason and question together. Keep their exact wording.
-                    add(questions, snapshot, "ROOT", List.of(code), reason.substring(CLARIFICATION.length()),
-                            "", "", json);
-                }
-            });
-        }
-        var report = analysis.getRelationSearchReport();
-        if (report == null && analysis.getArchitectureView() != null) report = analysis.getArchitectureView().getRelationSearchReport();
-        if (report != null) {
-            for (var source : report.sources()) {
-                add(questions, snapshot, "SOURCE", List.of(source.node().id()), source.question(),
-                        source.rationale(), "", json);
-            }
-            for (var work : report.result().unfinished()) {
-                if (!"UNRESOLVED".equals(work.reason()) && !"ENDPOINT_REFINEMENT".equals(work.reason())) continue;
-                var nodes = Stream.concat(Stream.of(work.sourceId()), work.targets().stream())
-                        .filter(Objects::nonNull).distinct().toList();
-                if (nodes.isEmpty()) continue;
-                add(questions, snapshot, work.reason(), nodes, work.question(),
-                        String.join(" · ", Objects.toString(work.type(), ""), Objects.toString(work.direction(), "")),
-                        Objects.toString(work.contributionKey(), ""), json);
-            }
+        for (var question : AnalysisClarification.from(analysis)) {
+            // Preserve the historical evidence bytes used in the stable IDs of claim-specific questions.
+            String context = question.assessment() == null ? question.context() : json.write(question.assessment());
+            add(questions, snapshot, question.kind(), question.nodes(), question.wording(), context, question.contribution(), json);
         }
         var byNode = new LinkedHashMap<String, List<String>>();
         questions.values().forEach(question -> question.discoveries().getFirst().nodeIds().forEach(node ->

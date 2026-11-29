@@ -1948,7 +1948,7 @@ function guidanceFixture(search = '') {
         'architectureNextStepsAction','analysisNextStepsHeading','analyzeBtn']) f.element('div',id);
     f.document.getElementById('businessText').value='Arbeitsschutz';
     const state={lastAnalyzedText:'Arbeitsschutz',lastAnalysisStatus:'PARTIAL',
-        analysisRecovery:{state:'COMPLETED_WITH_GAPS',openQuestions:[{key:'CI'}]}};
+        analysisRecovery:{state:'COMPLETED_WITH_GAPS',openQuestions:[{key:'CI',error:'ROOT_UNRESOLVED: Which unit approves?'}]}};
     const window={TaxonomyState:state, location:{search,assign:url=>calls.push(['navigate',url])},
         TaxonomyI18n:{t:key=>key,resolveUrl:path=>'/taxonomy'+path},
         TaxonomyArchitectureWorkspace:{open:async(kind,options)=>{calls.push(['architecture',kind,options||null]);return true;},
@@ -1961,9 +1961,57 @@ function guidanceFixture(search = '') {
     return {...f,window,state,calls};
 }
 
+test('local cancellation distinguishes an outstanding server stop from a confirmed cancellation', () => {
+    const f = guidanceFixture();
+    f.state.lastAnalysisStatus = 'CANCELLED';
+    f.state.analysisRecovery.state = 'RUNNING';
+    f.document.fire('taxonomy:view-rendered');
+    assert.match(f.document.getElementById('analysisNextStepText').textContent, /guide\.cancelPending /);
+    f.state.analysisRecovery.state = 'CANCELLED';
+    f.document.fire('taxonomy:view-rendered');
+    assert.match(f.document.getElementById('analysisNextStepText').textContent, /guide\.cancelled /);
+});
+
+test('a recorded model timeout gives the user a concrete cause and prioritizes the status action', () => {
+    const f = guidanceFixture();
+    f.window.TaxonomyI18n.t = (key, ...values) => [key, ...values].join(' ');
+    f.state.analysisRecovery.openQuestions = ['BP', 'IP', 'UA'].map(code => ({
+        nodes: [code], error: 'CUSTOM_OPENAI API call timed out after 30s. See preferences.'
+    }));
+    f.document.fire('taxonomy:view-rendered');
+    assert.match(f.document.getElementById('analysisNextStepText').textContent, /guide\.modelTimeout 30/);
+    assert.equal(f.document.getElementById('analysisClarifyAction').classList.contains('btn-primary'), true);
+    f.state.analysisRecovery.openQuestions.push({nodes: ['CI'], error: 'Model connection lost'});
+    f.document.fire('taxonomy:view-rendered');
+    assert.doesNotMatch(f.document.getElementById('analysisNextStepText').textContent, /modelTimeout/);
+    assert.equal(f.document.getElementById('analysisReanalyzeAction').classList.contains('btn-primary'), true);
+});
+
+test('completed scope guidance identifies what is actually available to review', () => {
+    const f = guidanceFixture();
+    f.state.analysisRecovery = null;
+    f.state.lastAnalysisStatus = 'SUCCESS';
+    f.window.TaxonomyI18n.t = (key, ...values) => [key, ...values].join(' ');
+    const message = () => {
+        f.document.fire('taxonomy:view-rendered');
+        return f.document.getElementById('analysisNextStepText').textContent;
+    };
+    assert.equal(message(), 'analysis.guide.completeWithoutArchitecture analysis.guide.noView');
+    f.state.currentArchView = {title: 'Saved view without recorded counts'};
+    assert.equal(message(), 'analysis.guide.completeWithoutArchitecture analysis.guide.noView');
+    f.state.currentArchView = {includedElements: [], includedRelationships: []};
+    assert.equal(message(), 'analysis.guide.completeWithoutArchitecture analysis.guide.inventory 0 0');
+    f.state.lastAnalysisScope = {mode: 'TAXONOMIES_ONLY'};
+    assert.match(message(), /guide\.taxonomyComplete /);
+    f.state.lastAnalysisScope.mode = 'FULL';
+    f.state.currentArchView.includedElements.push({nodeCode: 'IP-1000'});
+    assert.match(message(), /guide\.complete /);
+});
+
 test('partial analysis guides clarification and explicit project promotion with an in-page lens', async()=>{
     const f=guidanceFixture('?workspaceScopeKey=private-alice&branch=feature');
-    assert.equal(f.document.getElementById('analysisNextStepText').textContent,'analysis.guide.partial');
+    assert.equal(f.document.getElementById('analysisNextStepText').textContent,'analysis.guide.partial analysis.guide.noView');
+    assert.equal(f.document.getElementById('analysisClarifyAction').textContent,'analysis.guide.clarify');
     assert.equal(f.document.getElementById('analysisLensAction').href,'#architecture');
     await f.document.getElementById('analysisClarifyAction').fire('click');
     await f.document.getElementById('analysisReformulationAction').fire('click');
@@ -1983,6 +2031,26 @@ test('saved requirement navigation waits for successful draft saving and preserv
     f.window.TaxonomyAnalysisSession.saveNow=async()=>true;
     await button.fire('click');await tick();
     assert.deepEqual(f.calls,[['navigate','/taxonomy/projects/7/requirements/9?branch=review&snapshot=snapshot-4#reformulationOffers']]);
+});
+
+test('reviewing the architecture result waits for accepted navigation before moving keyboard focus', async () => {
+    for (const allowed of [true, false]) {
+        const f = guidanceFixture();
+        const link = f.document.getElementById('architectureNextStepsAction');
+        const heading = f.document.getElementById('analysisNextStepsHeading');
+        let resolveNavigation;
+        f.window.navigateToPage = page => {
+            assert.equal(page, 'analyze');
+            return new Promise(resolve => { resolveNavigation = resolve; });
+        };
+        link.focus();
+        const click = link.fire('click');
+        assert.equal(f.document.activeElement, link);
+        resolveNavigation(allowed);
+        await click;
+        await tick();
+        assert.equal(f.document.activeElement, allowed ? heading : link);
+    }
 });
 
 test('lens delegates the current analysis to its workspace without copying obsolete URL pins', async()=>{
@@ -2022,10 +2090,13 @@ test('stale, running and unresolved workspace states disable unsafe reformulatio
 
 test('partial imported evidence without recovery opens its retained report', async()=>{
     const f=guidanceFixture();f.state.analysisRecovery=null;
+    f.document.fire('taxonomy:view-rendered');
+    assert.equal(f.document.getElementById('analysisNextStepText').textContent,'analysis.guide.report analysis.guide.noView');
+    assert.equal(f.document.getElementById('analysisClarifyAction').textContent,'analysis.guide.openReport');
     await f.document.getElementById('analysisClarifyAction').fire('click');
     assert.equal(f.document.activeElement,f.document.getElementById('relationSearchReportPanel'));
     assert.deepEqual(f.calls,[]);
-    assert.equal(f.document.getElementById('analysisNextStepText').textContent,'analysis.guide.report');
+    assert.equal(f.document.getElementById('analysisNextStepText').textContent,'analysis.guide.report analysis.guide.noView');
 });
 
 test('shared lens navigation requires an empty evidence-free draft and needs no nonexistent draft endpoint',async()=>{
@@ -2133,7 +2204,8 @@ test('explicit cancellation releases guidance actions and records a partial resu
     context.cancelCurrentAnalysis();
     assert.equal(f.state.lastAnalysisStatus,'CANCELLED');
     assert.equal(f.document.getElementById('analysisLensAction').getAttribute('aria-disabled'),'false');
-    assert.equal(f.document.getElementById('analysisNextStepText').textContent,'analysis.guide.partial');
+    assert.equal(f.document.getElementById('analysisNextStepText').textContent,'analysis.guide.cancelled analysis.guide.noView');
+    assert.equal(f.document.getElementById('analysisClarifyAction').textContent,'analysis.guide.status');
 });
 
 test('reformulation promotion preserves draft evidence and stops before creation when saving fails', async()=>{

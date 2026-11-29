@@ -18,6 +18,14 @@ class AiTargetCatalogServiceTest {
         assertThat(catalog(model).describeProvider("EXAMPLE").targetId()).isEqualTo("example:" + expected);
     }
 
+    @Test void retainsOnlyConfiguredPublicAliasesForHandoff() {
+        assertThat(catalog("Qwen/Qwen2.5-1.5B-Instruct:cpu").describeProvider("EXAMPLE").publicModelId())
+                .isEqualTo("Qwen/Qwen2.5-1.5B-Instruct:cpu");
+        for (String model : List.of("a".repeat(161), "", "https://host/private", "../models/test", "/opt/model.gguf")) {
+            assertThat(catalog(model).describeProvider("EXAMPLE").publicModelId()).isNull();
+        }
+    }
+
     @Test void longInternalHyphenRunHasBoundedProcessingTime() {
         String model = "a" + "-".repeat(200_000) + "b";
         var catalog = catalog(model);

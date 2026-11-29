@@ -314,7 +314,7 @@ class ApiPermissionsSecurityTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "/api/architecture/editor.svg", "/api/architecture/editor.pdf", "/api/architecture/editor.admbw.json", "/api/architecture/editor/catalogue-responsibilities.xlsx", "/api/dsl/export",
+            "/api/architecture/editor.svg", "/api/architecture/editor.pdf", "/api/architecture/editor.vsdx", "/api/architecture/editor.admbw.json", "/api/architecture/editor/catalogue-responsibilities.xlsx", "/api/dsl/export",
             "/api/projects/git/export",
             "/api/projects/p/reports/docx",
             "/api/projects/p/snapshots/s/architecture-report/docx",
@@ -461,7 +461,7 @@ class ApiPermissionsSecurityTest {
                 "/api/export/mermaid", "/api/dsl/validate", "/api/admin/users", "/api/unclassified-write", "/api/account/me",
                 "/api/analyze-stream", "/api/analyze-node", "/api/workspace/external/push", "/api/workspace/external/full-sync",
                 "/api/workspace/create", "/api/workspace/copy", "/api/workspace/compare", "/api/workspace/unclassified",
-                "/api/projects/p/**", "/api/architecture/editor.svg", "/api/architecture/editor.pdf",
+                "/api/projects/p/**", "/api/architecture/editor.svg", "/api/architecture/editor.pdf", "/api/architecture/editor.vsdx",
                 "/api/architecture/editor.admbw.json", "/api/architecture/editor/catalogue-responsibilities.xlsx", "/api/architecture/editor.admbw.qea", "/api/architecture/editor.admbw.qea/preflight", "/api/dsl/export",
                 "/api/architecture/editor/admbw/operations/operation", "/api/architecture/editor/admbw/operations/operation/resume",
                 "/api/architecture/editor/change-sets/preview", "/api/architecture/editor/change-sets/accept",

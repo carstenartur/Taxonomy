@@ -85,6 +85,28 @@ class SavedScopeExchangeTest {
     }
 
     @Test
+    void portableScoresRetainRecordedSiblingReviewsAfterManualEditsAndAcceptOlderFiles() throws Exception {
+        var review = new SiblingAssessmentReview("BP", List.of("BP-A", "BP-B"));
+        var payload = new HashMap<String, Object>(Map.of("requirement", "Keep archive copies.", "provider", "RECORDED",
+                "scores", Map.of("BP-A", 70, "BP-B", 0), "reasons", Map.of("BP-A", "Reviewed", "BP-B", "Rejected")));
+        var http = MockMvcBuilders.standaloneSetup(controller()).build();
+        for (var reviews : List.of(List.<SiblingAssessmentReview>of(), List.of(review))) {
+            if (!reviews.isEmpty()) payload.put("siblingAssessmentReviews", reviews);
+            var exported = http.perform(post("/api/scores/export").contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsBytes(payload))).andExpect(status().isOk()).andReturn().getResponse();
+            assertThat(mapper.readTree(exported.getContentAsByteArray()).has("siblingAssessmentReviews"))
+                    .isEqualTo(!reviews.isEmpty());
+            var imported = http.perform(post("/api/scores/import").contentType(MediaType.APPLICATION_JSON)
+                    .content(exported.getContentAsByteArray())).andExpect(status().isOk()).andReturn().getResponse();
+            assertThat(mapper.readTree(imported.getContentAsByteArray()).get("siblingAssessmentReviews"))
+                    .isEqualTo(mapper.valueToTree(reviews));
+        }
+        payload.put("siblingAssessmentReviews", List.of(Map.of("parentCode", "BP", "nodeCodes", List.of("BP-A"))));
+        http.perform(post("/api/scores/export").contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsBytes(payload))).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void portableScoreFilesPreserveVerbatimNodeClaims() throws Exception {
         String quote = "  Keep archive copies.  ";
         var claim = new RequirementNodeAssessment(quote, List.of(RequirementNodeAssessment.SubjectKind.INFORMATION),

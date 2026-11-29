@@ -100,6 +100,11 @@ class SourceBootstrapBrowserContractTest {
     }
 
     @Test
+    void savedSnapshotWithoutDiagramLeavesElementInspectionInactive() throws Exception {
+        run("snapshot-empty");
+    }
+
+    @Test
     void leavingThePageDuringSnapshotPreparationDoesNotStartItsRead() throws Exception {
         run("snapshot-page-exit");
     }

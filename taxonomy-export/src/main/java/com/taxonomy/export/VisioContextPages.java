@@ -146,8 +146,24 @@ final class VisioContextPages {
         }
     }
 
+    static List<String> analysisSummary(VisioDocument document) {
+        String summary = value(document, "analysisSummary");
+        return summary == null ? List.of() : summary.lines().toList();
+    }
+
     private static ArrayList<String> contextLines(VisioDocument document) {
-        var lines = new ArrayList<String>();
+        var lines = new ArrayList<>(analysisSummary(document));
+        if (!lines.isEmpty() && value(document, "snapshotId") == null
+                && "Server-side requirement analysis.".equals(value(document, "requirementTextProvenance"))) {
+            lines.add(label(document, "requirementTextProvenance"));
+            if (value(document, "exportedAt") != null)
+                lines.add(text(document, "Export created: ", "Export erstellt am: ") + label(document, "exportedAt"));
+            if (value(document, "generatorName") != null)
+                lines.add(text(document, "Created with: ", "Erstellt mit: ") + label(document, "generatorName")
+                        + (value(document, "generatorVersion") == null ? "" : " " + label(document, "generatorVersion")));
+            if (value(document, "branch") != null) lines.add("Branch: " + label(document, "branch"));
+            return lines;
+        }
         lines.add(text(document, "Requirement: ", "Anforderung: ")
                 + label(document, "requirementKey") + " · " + label(document, "requirementTitle"));
         lines.add(text(document, "Project: ", "Projekt: ") + label(document, "projectKey")
@@ -244,7 +260,7 @@ final class VisioContextPages {
 
     static boolean hasContext(VisioDocument document) {
         Map<String, VisioProperty> values = document.getProperties();
-        return values.containsKey("taxonomy.requirementText") || values.containsKey("taxonomy.generatorName")
+        return values.containsKey("taxonomy.analysisSummary") || values.containsKey("taxonomy.requirementText") || values.containsKey("taxonomy.generatorName")
                 || values.containsKey("taxonomy.exportedBy");
     }
 

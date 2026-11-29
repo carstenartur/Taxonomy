@@ -40,6 +40,33 @@ class AnalysisReasonLengthPromptTest {
         }
     }
 
+    @Test
+    void rootExclusionChecksResponsibilitiesInTheWholeSourceEvenWithAnEditedTemplate() {
+        var prompts = new PromptTemplateService();
+        prompts.loadDefaults();
+        String requirement = "A portal displays safety notices. The operator prepares notices. "
+                + "A separate authority approves publication. Subscribers receive the notice.";
+        String policy = PromptTemplateService.rootRelevanceContract();
+        assertTrue(policy.contains("assigned responsibility for decisions, operation or publication"));
+        assertTrue(policy.contains("Receiving an output alone does not assign a duty"));
+        assertTrue(policy.contains("requested functions and any stated division of responsibility"));
+        assertFalse(policy.contains("BR"), "A responsibility clause can matter to any offered domain");
+
+        String custom = "Edited: {{BUSINESS_TEXT}} / {{EXPECTED_KEYS}} / {{NODE_LIST}}";
+        for (String domain : List.of("BR", "IP")) {
+            String prompt = prompts.renderRootPrompt(domain, requirement, "Original catalogue text");
+            assertTrue(prompt.contains(requirement));
+            assertTrue(prompt.contains(policy));
+        }
+        prompts.setTemplate("root-relevance", custom);
+        String prompt = prompts.renderRootPrompt("BR", requirement, "Original catalogue text");
+        assertTrue(prompt.startsWith("Edited: " + requirement + " / BR / Original catalogue text"));
+        assertTrue(prompt.contains(policy));
+        assertEquals(custom, prompts.getTemplate("root-relevance"));
+        assertEquals(policy, prompts.analysisFingerprintTemplates(true).get(PromptTemplateService.ROOT_RELEVANCE_POLICY));
+        assertFalse(prompts.renderPrompt("BR", requirement, "Child catalogue text", 70, "BR-1").contains(policy));
+    }
+
     @ParameterizedTest
     @EnumSource(AnalysisReasonLength.class)
     void capturedModeControlsRootCategoryProductAndLeafReasons(AnalysisReasonLength mode) {

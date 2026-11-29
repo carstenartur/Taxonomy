@@ -72,12 +72,15 @@ class CurrentDiagramPdfControllerTest {
     @Test void germanWorkingPdfTranslatesLabelsAndPreservesTheRecordedEvidence() throws Exception {
         var view = view(2);
         view.setViewTitle("archview.policy.title.defaultImpact");
+        view.setOriginalRequirementText("Hochwasserwarnungen für die sächsische Elbe bereitstellen.");
+        view.setAnalysisStatus("PARTIAL");
         var response = mvc().perform(post("/api/diagram/current/pdf").param("locale", "de")
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsBytes(view)))
                 .andExpect(status().isOk()).andReturn().getResponse();
         try (var pdf = Loader.loadPDF(response.getContentAsByteArray())) {
             assertThat(new PDFTextStripper().getText(pdf)).contains("Anforderungsarchitektur - Arbeitsansicht",
-                    "Architektur-Wirkungsansicht", "Exportinventar", "HTTP-ORIGINAL-QUOTE-END");
+                    "Architektur-Wirkungsansicht", "Exportinventar", "HTTP-ORIGINAL-QUOTE-END",
+                    "Ausgangsanforderung: Hochwasserwarnungen für die sächsische Elbe bereitstellen.", "PARTIAL");
         }
     }
 
@@ -95,7 +98,8 @@ class CurrentDiagramPdfControllerTest {
         var renderer = org.mockito.Mockito.mock(ArchitecturePdfRenderer.class);
         org.mockito.Mockito.doThrow(new IllegalStateException("PRIVATE_RENDERER_DETAIL"))
                 .when(renderer).renderWorkingView(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyMap(),
-                        org.mockito.ArgumentMatchers.anyMap(), org.mockito.ArgumentMatchers.any());
+                        org.mockito.ArgumentMatchers.anyMap(), org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         mvc(renderer).perform(post("/api/diagram/current/pdf").contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsBytes(view(2))))
                 .andExpect(status().isInternalServerError()).andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.error").value("The architecture PDF could not be created. The working state was not changed."));

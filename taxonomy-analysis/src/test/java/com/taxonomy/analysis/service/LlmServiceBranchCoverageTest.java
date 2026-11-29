@@ -252,6 +252,49 @@ class LlmServiceBranchCoverageTest {
         assertThat(result.getReasons()).containsEntry("IP-1011", "completed product rationale");
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void streamPreservesSiblingReviewInTerminalHttpPayload(boolean interruptedBeforeScoreEvent) {
+        var siblings = List.of(node("IP-A", "IP", "IP"), node("IP-B", "IP", "IP"));
+        when(taxonomyService.getRootNodes()).thenReturn(List.of(node("IP", null, "IP")));
+        when(taxonomyService.getChildrenOf("IP")).thenReturn(siblings);
+        String evaluation = """
+                {"score":50,"reason":"Common reason","assessments":[{"requirementQuote":"requirement",
+                 "subjectKinds":["SERVICE"],"requirementKinds":["FUNCTIONAL"],"contributionType":"SUPPORTS",
+                 "evidenceStatus":"SUPPORTED","evidenceBasis":"INFERRED","necessity":"REQUIRED",
+                 "scope":"EXISTING_ENVIRONMENT","condition":"","rationale":"Common evidence","question":""}]}
+                """;
+        String response = "{\"IP-A\":" + evaluation + ",\"IP-B\":" + evaluation + "}";
+        when(gateway.extractResponseText("root")).thenReturn("{\"IP\":100}");
+        when(gateway.extractResponseText("siblings")).thenReturn(response);
+        when(gateway.sendHttpRequest("rendered prompt", "test-key")).thenReturn("siblings");
+        var completed = service.analyzeSingleBatchDetailed("requirement", siblings, 100);
+        var reviews = List.of(new com.taxonomy.dto.SiblingAssessmentReview("IP", List.of("IP-A", "IP-B")));
+        assertThat(completed.getSiblingAssessmentReviews()).isEqualTo(reviews);
+        var responses = when(gateway.sendHttpRequest("rendered prompt", "test-key")).thenReturn("root");
+        if (interruptedBeforeScoreEvent) {
+            responses.thenThrow(new AnalysisStoppedException(AnalysisStoppedException.Reason.CANCELLED).withPartial(completed));
+        } else {
+            responses.thenReturn("siblings");
+        }
+        var useCase = new com.taxonomy.analysis.usecase.StreamRequirementAnalysisUseCase(service,
+                org.mockito.Mockito.mock(AiPromptBudgetPolicy.class));
+        var command = new com.taxonomy.analysis.usecase.StreamRequirementAnalysisCommand(
+                "requirement", null, java.util.Locale.ENGLISH);
+        var mapper = new com.taxonomy.analysis.controller.AnalysisSseEventMapper();
+        var events = new ArrayList<com.taxonomy.analysis.controller.AnalysisSseEventMapper.MappedEvent>();
+
+        useCase.stream(command, event -> events.add(mapper.map(event)));
+
+        var terminal = events.getLast();
+        assertThat(terminal.name()).isEqualTo(interruptedBeforeScoreEvent ? "error" : "complete");
+        assertThat(((Map<?, ?>) terminal.payload()).get("siblingAssessmentReviews")).isEqualTo(reviews);
+        if (!interruptedBeforeScoreEvent) {
+            assertThat(events).anyMatch(event -> "scores".equals(event.name())
+                    && reviews.equals(((Map<?, ?>) event.payload()).get("siblingAssessmentReviews")));
+        }
+    }
+
     @Test
     void ordinaryStreamingFailureRetainsReasonsFromCompletedRoots() {
         when(taxonomyService.getRootNodes()).thenReturn(new ArrayList<>(List.of(
@@ -355,6 +398,100 @@ class LlmServiceBranchCoverageTest {
         assertThat(detail.getError()).containsIgnoringCase("duplicate");
         assertThat(detail.getScores()).isEmpty();
         verify(gateway, never()).sendHttpRequest(anyString(), anyString());
+    }
+
+    @Test
+    void truncatedStructuredSiblingScoresUseTwoDisjointResponsesAndOneParentBudget() {
+        var custom = LlmProvider.CUSTOM_OPENAI.id();
+        when(providerConfig.getActiveProviderId()).thenReturn(custom);
+        when(providerConfig.getApiKey(custom)).thenReturn("pinned-key");
+        when(providerConfig.isCustomLlmStructuredOutputEnabled()).thenReturn(true);
+        when(providerConfig.getCustomLlmMaxOutputTokens()).thenReturn(1024);
+        when(gatewayRegistry.getGatewayById(custom)).thenReturn(gateway);
+        when(promptTemplateService.renderPrompt(anyString(), anyString(), anyString(), anyDouble(), anyString()))
+                .thenAnswer(call -> call.getArgument(1) + " | " + call.getArgument(2) + " | " + call.getArgument(4));
+        var groups = new ArrayList<Object>();
+        var prompts = new ArrayList<String>();
+        when(gateway.sendHttpRequest(anyString(), eq("pinned-key"), any(LlmCompletionOptions.class))).thenAnswer(call -> {
+            prompts.add(call.getArgument(0));
+            LlmCompletionOptions options = call.getArgument(2);
+            assertThat(options.maxOutputTokens()).isEqualTo(1024);
+            groups.add(options.schema().get("required"));
+            return "body-" + groups.size();
+        });
+        when(gateway.extractResponseText("body-1")).thenThrow(new LlmIncompleteResponseException("{truncated", "length"));
+        when(gateway.extractResponseText("body-2")).thenReturn("{\"IP-1\":{\"score\":1,\"reason\":\"A\"},\"IP-2\":2}");
+        when(gateway.extractResponseText("body-3")).thenReturn("{\"IP-3\":7,\"IP-4\":0}");
+        var nodes = List.of(node("IP-1","IP","IP"),node("IP-2","IP","IP"),node("IP-3","IP","IP"),node("IP-4","IP","IP"));
+
+        var detail = service.analyzeSingleBatchDetailed("Source evidence",nodes,100);
+        assertThat(detail.getError()).isNull();
+        assertThat(groups).containsExactly(List.of("IP-1","IP-2","IP-3","IP-4"), List.of("IP-1","IP-2"), List.of("IP-3","IP-4"));
+        assertThat(prompts).allSatisfy(prompt -> assertThat(prompt).contains("Source evidence","IP-1","IP-2","IP-3","IP-4"));
+        assertThat(prompts.subList(1,3)).allMatch(prompt -> prompt.startsWith(prompts.getFirst()));
+        assertThat(detail.getScores()).containsExactlyInAnyOrderEntriesOf(Map.of("IP-1",10d,"IP-2",20d,"IP-3",70d,"IP-4",0d));
+        assertThat(detail.getReasons()).containsEntry("IP-1","A");
+        assertThat(detail.getRawResponse()).contains("truncated","Response partition IP-1, IP-2","Response partition IP-3, IP-4");
+    }
+
+    @Test
+    void aSecondTruncationAndInvalidSourceEvidenceLeaveTheWholeAllocationOpen() {
+        var nodes = List.of(node("IP-1","IP","IP"),node("IP-2","IP","IP"));
+        when(gateway.sendHttpRequest(anyString(),eq("test-key"))).thenReturn("short","again","short","first","fabricated");
+        when(gateway.extractResponseText("short")).thenThrow(new LlmIncompleteResponseException("{}", "length"));
+        when(gateway.extractResponseText("again")).thenThrow(new LlmIncompleteResponseException("unfinished", "length"));
+        when(gateway.extractResponseText("first")).thenReturn("{\"IP-1\":10}");
+        when(gateway.extractResponseText("fabricated")).thenReturn("""
+                {"IP-2":{"score":90,"reason":"Unconfirmed","assessments":[{"requirementQuote":"invented wording",
+                "subjectKinds":["SERVICE"],"requirementKinds":["FUNCTIONAL"],"contributionType":"PROVIDES",
+                "evidenceStatus":"SUPPORTED","evidenceBasis":"EXPLICIT","necessity":"REQUIRED","scope":"DELIVERY",
+                "condition":"","rationale":"Unsupported","question":""}]}}
+                """);
+        var failed = service.analyzeSingleBatchDetailed("Actual source",nodes,100);
+        assertThat(failed.getScores()).isEmpty();
+        assertThat(failed.getError()).contains("IP-1","length");
+        verify(gateway, org.mockito.Mockito.times(2)).sendHttpRequest(anyString(), eq("test-key"));
+
+        var invalid = service.analyzeSingleBatchDetailed("Actual source",nodes,100);
+        assertThat(invalid.getScores()).isEmpty();
+        assertThat(invalid.getNodeAssessments()).isEmpty();
+        assertThat(invalid.getError()).isNotBlank();
+        verify(gateway, org.mockito.Mockito.times(5)).sendHttpRequest(anyString(), eq("test-key"));
+    }
+
+    @Test
+    void cancellationBetweenResponsePartitionsDoesNotPublishAnIncompleteParentAllocation() {
+        var registry = new AnalysisProgressRegistry(new org.springframework.core.env.StandardEnvironment());
+        var scope = new com.taxonomy.workspace.service.WorkspaceContext("user","ws","main","repo");
+        var a = node("IP-1","IP","IP");
+        var b = node("IP-2","IP","IP");
+        when(gateway.extractResponseText("original")).thenThrow(new LlmIncompleteResponseException("", "length"));
+        when(gateway.extractResponseText("part")).thenReturn("{\"IP-1\":10}");
+        try (var run = registry.open(null, "user", scope, null)) {
+            when(gateway.sendHttpRequest(anyString(),eq("test-key"))).thenAnswer(call -> {
+                String prompt = call.getArgument(0);
+                if (!prompt.contains("Response partition:")) return "original";
+                registry.cancel(run.id(), "user", scope);
+                return "part";
+            });
+            var stopped = org.assertj.core.api.Assertions.catchThrowableOfType(
+                    () -> service.analyzeSingleBatchDetailed("source",List.of(a,b),100),AnalysisStoppedException.class);
+            assertThat(stopped.reason()).isEqualTo(AnalysisStoppedException.Reason.CANCELLED);
+            assertThat(stopped.partialScores()).isEmpty();
+            verify(gateway, org.mockito.Mockito.times(2)).sendHttpRequest(anyString(), eq("test-key"));
+        }
+    }
+
+    @Test
+    void filteredAndSingletonResponsesDoNotTriggerSubdivision() {
+        when(gateway.sendHttpRequest(anyString(),eq("test-key"))).thenReturn("filtered", "single");
+        when(gateway.extractResponseText("filtered")).thenThrow(new LlmIncompleteResponseException("", "content_filter"));
+        when(gateway.extractResponseText("single")).thenThrow(new LlmIncompleteResponseException("", "length"));
+        var a=node("IP-1","IP","IP");
+        var b=node("IP-2","IP","IP");
+        assertThat(service.analyzeSingleBatchDetailed("source",List.of(a,b),100).getScores()).isEmpty();
+        assertThat(service.analyzeSingleBatchDetailed("source",List.of(a),100).getScores()).isEmpty();
+        verify(gateway, org.mockito.Mockito.times(2)).sendHttpRequest(anyString(), eq("test-key"));
     }
 
     @BeforeEach

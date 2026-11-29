@@ -236,7 +236,7 @@ test('workspaceId aliases are normalized before a retained dirty editor decides 
 async function mountedWorkspace(initialKind='analysis',loaderOnly=false,options={}){
     const events=new Map(),windowEvents=new Map(),nodes=new Map(),scopes=[],metadata=[],headers=[];let ready;
     const readyPromise=new Promise(resolve=>ready=resolve),loaderEvents=new Map();
-    const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,value:'',textContent:'',addEventListener(name,handler){this[name]=handler;}});return nodes.get(id);};
+    const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,value:'',textContent:'',dataset:{},addEventListener(name,handler){this[name]=handler;}});return nodes.get(id);};
     const document={getElementById:node,querySelector:selector=>selector==='script[data-taxonomy-analysis-session]'&&loaderOnly?{
         addEventListener:(name,callback)=>loaderEvents.set(name,callback),removeEventListener:(name)=>loaderEvents.delete(name)
     }:null,addEventListener:(name,callback)=>events.set(name,callback),dispatchEvent(){}};
@@ -291,6 +291,31 @@ test('the architecture toolbar waits for the currently selected snapshot before 
     await opening;
     assert.equal(workspace.getSource().snapshotId,'saved-B');
     assert.deepEqual(lens,['service','opened']);
+});
+test('the source lens suspends for an empty snapshot and reactivates for the next recorded diagram', async () => {
+    const displayed = [];
+    const f = await mountedWorkspace('analysis', false, {beforeMount(context) {
+        const data = context.document.getElementById('architectureSnapshotSource').dataset;
+        let current;
+        context.TaxonomyArchitectureSnapshot = {mount:() => ({
+            getSource:() => current, getData:() => null, getDiagram:() => null, suspend() {},
+            activate(source) {
+                current = source;
+                if (source.snapshotId === 'empty') data.emptySnapshot = 'true';
+                else delete data.emptySnapshot;
+            }
+        })};
+        context.TaxonomyArchitectureSourceLens = {create:() => ({
+            suspend() { displayed.push('suspended'); },
+            activate(source) { displayed.push(source.snapshotId || source.kind); }
+        })};
+    }});
+    await f.ready();
+    const workspace = f.context.TaxonomyArchitectureWorkspace;
+    for (const [snapshotId, expected] of [['recorded', 'recorded'], ['empty', 'suspended'], ['another', 'another']]) {
+        assert.equal(await workspace.open('snapshot', {source:{kind:'snapshot', snapshotId}}), true);
+        assert.equal(displayed.at(-1), expected);
+    }
 });
 for(const loaderOnly of [false,true])test('analysis waits for '+(loaderOnly?'the dynamic session loader':'the session readiness promise')+' before resolving its private source',async()=>{
     const fixture=await mountedWorkspace('analysis',loaderOnly);

@@ -200,14 +200,19 @@ class DecisionRationaleSnapshotReportTest {
                 List.of(RequirementKind.CONTEXT), ContributionType.SUPPORTS, EvidenceStatus.SUPPORTED,
                 EvidenceBasis.INFERRED, Necessity.CONTEXT, Scope.EXISTING_ENVIRONMENT, "",
                 "The recorded context supports operation.", "");
-        var assessments = Map.of("CP", List.of(claim));
+        var siblings = new com.taxonomy.dto.SiblingAssessmentReview("CP", List.of("first", "second", "third"));
+        var claims = List.of(claim);
+        var assessments = Map.of("first", claims, "second", claims, "third", claims);
+        var selectedAssessments = Map.of("first", claims, "second", claims);
+        analysis.setReasons(Map.of("first", "Recorded reason", "second", "Recorded reason", "third", "Recorded reason"));
         analysis.setNodeAssessments(assessments);
+        analysis.setSiblingAssessmentReviews(List.of(siblings));
         analysis.setAnalysisScope(new com.taxonomy.dto.AnalysisScope(java.util.Set.of("CP"), com.taxonomy.dto.AnalysisMode.TAXONOMIES_ONLY));
         analysis.setAnalysisCoverage(com.taxonomy.dto.AnalysisCoverage.derive(analysis.getTree(), analysis.getScores(), analysis.getScores(), Map.of()));
         when(jsonCodec.readField("analysis-json", "analysisScope", com.taxonomy.dto.AnalysisScope.class)).thenReturn(analysis.getAnalysisScope());
         analysis.setViewContext(new ViewContext(
                 "commit-a", "main", COMMIT_TIME, true, true, false));
-        DecisionRationaleReport expected = report(7).withNodeAssessments(assessments);
+        DecisionRationaleReport expected = report(7).withNodeAssessments(selectedAssessments);
 
         when(repository.findByIdAndProjectIdAndScopeKey(
                 eq("snapshot-1"), eq(41L), anyString()))
@@ -224,7 +229,10 @@ class DecisionRationaleSnapshotReportTest {
         assertThat(actual.requirement()).isEqualTo(expected.requirement());
         assertThat(actual.status()).isEqualTo(expected.status());
         assertThat(actual.scoreDetails()).containsKey("CP");
-        assertThat(actual.nodeAssessments()).isEqualTo(assessments);
+        assertThat(actual.nodeAssessments()).isEqualTo(selectedAssessments);
+        assertThat(actual.siblingAssessmentReviews()).containsExactly(
+                new com.taxonomy.dto.SiblingAssessmentReview("CP", List.of("first", "second")));
+        assertThat(actual.withNodeAssessments(Map.of("second", claims)).siblingAssessmentReviews()).isEmpty();
         assertThat(actual.metadata().analysisSnapshotFingerprintSha256())
                 .hasSize(64)
                 .isNotEqualTo(
@@ -241,6 +249,7 @@ class DecisionRationaleSnapshotReportTest {
                 com.taxonomy.dto.AnalysisModelBinding.class)).isEqualTo(model);
         assertThat(input.analysisScope()).isEqualTo(analysis.getAnalysisScope());
         assertThat(input.nodeAssessments()).isEqualTo(assessments);
+        assertThat(input.siblingAssessmentReviews()).isEmpty(); // Preserve the historical source fingerprint.
         assertThat(input.analysisReasonLength()).isEqualTo(com.taxonomy.dto.AnalysisReasonLength.DETAILED);
         assertThat(input.analysisCoverage()).isEqualTo(analysis.getAnalysisCoverage());
         assertThat(input.businessText()).isEqualTo("immutable requirement");
@@ -495,9 +504,9 @@ class DecisionRationaleSnapshotReportTest {
         var workspaceResolver = mock(WorkspaceResolver.class);
         var decision = SnapshotWordReportServiceTest.decision();
         var projection = SnapshotWordReportServiceTest.projection("Saved view", "commit-a");
-        when(decisions.generate(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH))
+        when(decisions.generate(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH, DecisionReportOptions.full()))
                 .thenReturn(decision);
-        when(workbench.load(41L, "snapshot-1", "auditor", CONTEXT)).thenReturn(projection);
+        when(workbench.loadIfPresent(41L, "snapshot-1", "auditor", CONTEXT)).thenReturn(Optional.of(projection));
         when(workspaceResolver.resolveCurrentContext()).thenReturn(CONTEXT);
         when(workspaceResolver.resolveCurrentUsername()).thenReturn("auditor");
 
@@ -533,7 +542,43 @@ class DecisionRationaleSnapshotReportTest {
         assertThat(response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION))
                 .isEqualTo("attachment; filename=\"taxonomy-decision-rationale-report-v7.docx\"");
         assertThat(response.getBody()).isEqualTo("frozen Word".getBytes(StandardCharsets.UTF_8));
-        verify(workbench).load(41L, "snapshot-1", "auditor", CONTEXT);
+        verify(workbench).loadIfPresent(41L, "snapshot-1", "auditor", CONTEXT);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"DEFAULT,de", "FULL,en", "STANDARD,de", "COMPACT,en"})
+    void writesRecordedDecisionsWithoutClaimingAMissingGraph(String requestedProfile, String language) throws Exception {
+        var profile = "DEFAULT".equals(requestedProfile) ? null : DecisionReportOptions.Profile.valueOf(requestedProfile);
+        var options = new DecisionReportOptions(profile, null, null, null, null);
+        var decisions = mock(DecisionRationaleSnapshotReportService.class);
+        var workbench = mock(ArchitectureWorkbenchService.class);
+        var resolver = mock(WorkspaceResolver.class);
+        when(resolver.resolveCurrentContext()).thenReturn(CONTEXT);
+        when(resolver.resolveCurrentUsername()).thenReturn("auditor");
+        var original = SnapshotWordReportServiceTest.decision(language);
+        var scope = original.scope();
+        var selected = original.withScope(new com.taxonomy.reporting.api.decision.DecisionReportScope(
+                scope.analysisScope(), scope.analysisCoverage(), scope.availableRoots(), scope.reportRoots(),
+                scope.selectedNodeCodes(), scope.decisionTree(), options, scope.analysisComplete(), scope.selectionComplete()));
+        when(decisions.generate(41L, "snapshot-1", "auditor", CONTEXT, Locale.forLanguageTag(language), options))
+                .thenReturn(selected);
+        when(workbench.loadIfPresent(41L, "snapshot-1", "auditor", CONTEXT)).thenReturn(Optional.empty());
+        var renderer = new com.taxonomy.reporting.render.decision.DecisionRationaleDocxRenderer(
+                new com.taxonomy.reporting.render.decision.DecisionChapterDiagramRenderer());
+        var controller = new DecisionRationaleSnapshotReportController(decisions, new ReportRendererRegistry(List.of(renderer)),
+                resolver, new SnapshotWordReportService(decisions, workbench));
+        var response = controller.export(41L, "snapshot-1", "docx", language, profile, null, null, null, null);
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        assertThat(response.getHeaders().getFirst("X-Taxonomy-Graph-SHA256")).isNull();
+        assertThat(response.getHeaders().getFirst("X-Taxonomy-Snapshot-Id")).isEqualTo("snapshot-1");
+        try (var file = new org.apache.poi.xwpf.usermodel.XWPFDocument(new java.io.ByteArrayInputStream(response.getBody()))) {
+            var content = new org.apache.poi.xwpf.extractor.XWPFWordExtractor(file).getText();
+            assertThat(content).contains("Saved conclusion");
+            String missing = "de".equals(language) ? "keine Architekturansicht verfügbar" : "No architecture view is available";
+            if (options.includes(DecisionReportOptions.Section.ARCHITECTURE)) assertThat(content).contains(missing);
+            else assertThat(content).doesNotContain(missing);
+        }
+        verify(workbench, never()).load(any(), any(), any(), any());
     }
 
     @Test

@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.TreeMap;
 
 /** Framework-free rendering of saved data. External strings are literal text, never markup. */
@@ -20,13 +21,28 @@ public final class ReformulationReportRenderer {
     public record Input(String language, boolean adoptionReceipt, boolean demo, Map<String, String> metadata,
             String originalText, String reviewedText, List<Section> sections, List<Statement> statements,
             List<DecisionQuestion> questions, List<DecisionAnswer> answers, ValidationReport validation,
-            String evidenceJson) {
+            String evidenceJson, Integer versionRequiringAnalysis) {
+        public Input(String language, boolean adoptionReceipt, boolean demo, Map<String, String> metadata,
+                String originalText, String reviewedText, List<Section> sections, List<Statement> statements,
+                List<DecisionQuestion> questions, List<DecisionAnswer> answers, ValidationReport validation,
+                String evidenceJson) {
+            this(language, adoptionReceipt, demo, metadata, originalText, reviewedText, sections, statements,
+                    questions, answers, validation, evidenceJson, null);
+        }
+
         public Input(String language, boolean adoptionReceipt, Map<String, String> metadata,
                 String originalText, String reviewedText, List<Section> sections, List<Statement> statements,
                 List<DecisionQuestion> questions, List<DecisionAnswer> answers, ValidationReport validation,
                 String evidenceJson) {
             this(language, adoptionReceipt, false, metadata, originalText, reviewedText, sections, statements,
                     questions, answers, validation, evidenceJson);
+        }
+
+        public Optional<String> reassessmentNotice() {
+            if (!adoptionReceipt || versionRequiringAnalysis == null) return Optional.empty();
+            return Optional.of(language.equals("de")
+                    ? "Bei der Übernahme war eine neue Analyse für Anforderungsversion " + versionRequiringAnalysis + " erforderlich."
+                    : "At adoption, requirement version " + versionRequiringAnalysis + " required a new analysis.");
         }
 
         public Input {
@@ -37,15 +53,19 @@ public final class ReformulationReportRenderer {
             answers = List.copyOf(answers); Objects.requireNonNull(validation);
         }
     }
-    private record Block(int level, String text) {}
+    private record Block(int level, String text, boolean emphasized) {
+        Block(int level, String text) { this(level, text, false); }
+    }
 
     public static String markdown(Input input) {
         StringBuilder output = new StringBuilder();
         for (Block block : blocks(input)) {
             if (block.level() > 0) output.append("#".repeat(block.level())).append(' ').append(heading(block.text())).append("\n\n");
+            else if (block.emphasized()) output.append("**").append(heading(block.text())).append("**\n\n");
             else output.append(fenced(block.text())).append("\n\n");
         }
-        return output.toString();
+        return output.append("## ").append(archiveTitle(input)).append("\n\n")
+                .append(fenced(input.evidenceJson())).append("\n\n").toString();
     }
 
     public static String html(Input input) {
@@ -59,11 +79,16 @@ public final class ReformulationReportRenderer {
                 .append("h1{font-size:1.8rem}h2{border-top:1px solid;padding-top:1rem}")
                 .append("@media print{body{margin:0}pre{orphans:3;widows:3}}</style></head><body><main>\n");
         for (Block block : blocks(input)) {
+            if (block.emphasized()) {
+                output.append("<p><strong>").append(escape(block.text())).append("</strong></p>\n");
+                continue;
+            }
             String tag = block.level() == 0 ? "pre" : "h" + block.level();
             output.append('<').append(tag).append('>').append(escape(block.text()))
                     .append("</").append(tag).append(">\n");
         }
-        return output.append("</main></body></html>\n").toString();
+        return output.append("<details><summary>").append(escape(archiveTitle(input))).append("</summary><pre>")
+                .append(escape(input.evidenceJson())).append("</pre></details>\n</main></body></html>\n").toString();
     }
 
     private static List<Block> blocks(Input in) {
@@ -74,10 +99,11 @@ public final class ReformulationReportRenderer {
                         "Documented adoption at the stated time. Not a claim about the currently active version or expert approval.")
                 : t(in, "Gespeicherte Vorschlagsrevision – keine Übernahmebestätigung. Spätere Entscheidungen sind nicht Teil dieses historischen Stands.",
                         "Saved proposal revision — not an adoption receipt. Later decisions are not part of this historical record.")));
-        in.metadata().forEach((key, value) -> out.add(new Block(0, key + ": " + value)));
+        in.reassessmentNotice().ifPresent(notice -> out.add(new Block(0, notice, true)));
+        boolean de = in.language().equals("de");
         section(out, t(in, "Originalanforderung", "Original requirement"), in.originalText());
         section(out, t(in, "Vollständiger Text dieses Stands", "Complete text of this record"), in.reviewedText());
-        out.add(new Block(2, t(in, "Taxonomienahe Gliederung", "Taxonomy-aligned structure")));
+        if (!in.sections().isEmpty()) out.add(new Block(2, t(in, "Taxonomienahe Gliederung", "Taxonomy-aligned structure")));
         for (Section section : in.sections()) {
             out.add(new Block(3, section.id() + " — " + section.title()));
             out.add(new Block(0, section.summary()));
@@ -87,21 +113,22 @@ public final class ReformulationReportRenderer {
                     + "\n" + t(in, "Fragen: ", "Questions: ") + section.questionIds()));
         }
         out.add(new Block(2, t(in, "Aussagen, Bedingungen und Herkunft", "Statements, conditions and provenance")));
+        int statementNumber = 0;
         for (Statement statement : in.statements()) {
-            out.add(new Block(3, statement.id() + " — " + statement.provenance()));
+            out.add(new Block(3, ReformulationReportLabels.statementTitle(statement, ++statementNumber, de)));
             out.add(new Block(0, statement.wording()));
-            out.add(new Block(0, t(in, "Prüfstatus: ", "Review: ") + statement.reviewState()
-                    + "\n" + t(in, "Bearbeitungsherkunft: ", "Editing origin: ") + statement.editingOrigin()
-                    + "\n" + t(in, "Bedingung: ", "Condition: ") + Objects.toString(statement.conditionalValidity(), "")
-                    + "\n" + t(in, "Architekturbezüge: ", "Architecture references: ") + statement.architectureLinks()
-                    + "\n" + t(in, "Fragen: ", "Questions: ") + statement.questionDependencies()));
+            out.add(new Block(0, String.join("\n", ReformulationReportLabels.statementDetails(statement, de))));
             spans(out, in, statement.sourceSpans());
         }
         out.add(new Block(2, t(in, "Entscheidungsfragen", "Decision questions")));
         if (in.questions().isEmpty()) out.add(new Block(0, t(in, "Keine Fragen gespeichert. Dies ist keine fachliche Freigabe.", "No questions recorded. This does not mean expert approval.")));
+        var active = DecisionAnswer.active(in.answers());
+        var humanAnswers = ReformulationReportLabels.humanAnswers(active, de);
         for (DecisionQuestion q : in.questions()) {
-            out.add(new Block(3, q.id() + " — " + q.wording()));
-            out.add(new Block(0, "Status: " + q.state() + "\n" + t(in, "Geltungsbereich: ", "Scope: ") + q.key().scope()
+            out.add(new Block(3, q.wording()));
+            out.add(new Block(0, "Status: " + ReformulationReportLabels.questionState(q.state(), de)));
+            humanAnswers.getOrDefault(q.id(), List.of()).forEach(answer -> out.add(new Block(0, answer)));
+            out.add(new Block(0, t(in, "Fragenkennung: ", "Question ID: ") + q.id() + "\n" + t(in, "Geltungsbereich: ", "Scope: ") + q.key().scope()
                     + "\n" + answerSchema(in, q.answerSchema())
                     + "\n" + t(in, "Auswirkungen: ", "Consequences: ") + Objects.toString(q.consequences(), "")
                     + "\n" + t(in, "Vorausgesetzte Fragen: ", "Prerequisite questions: ") + q.prerequisites()
@@ -110,7 +137,7 @@ public final class ReformulationReportRenderer {
             for (DecisionQuestion.Discovery discovery : q.discoveries()) discovery(out, in, discovery);
             for (DecisionQuestion.Origin origin : q.origins()) {
                 out.add(new Block(0, t(in, "Ursprüngliche Frage: ", "Original question: ") + origin.id() + " — " + origin.wording()));
-                out.add(new Block(0, t(in, "Ursprungsstatus: ", "Origin state: ") + origin.state()
+                out.add(new Block(0, t(in, "Ursprungsstatus: ", "Origin state: ") + ReformulationReportLabels.questionState(origin.state(), de)
                         + "\n" + t(in, "Thema: ", "Subject: ") + origin.key().subject()
                         + "\n" + t(in, "Dimension: ", "Dimension: ") + origin.key().dimension()
                         + "\n" + t(in, "Geltungsbereich: ", "Scope: ") + origin.key().scope()
@@ -127,12 +154,11 @@ public final class ReformulationReportRenderer {
                 spans(out, in, resolution.sourceSpans());
             }
         }
-        out.add(new Block(2, t(in, "Gespeicherte Antworten und Entscheidungsverlauf", "Recorded answers and decision history")));
-        var active = DecisionAnswer.active(in.answers());
+        if (!in.answers().isEmpty()) out.add(new Block(2, t(in, "Gespeicherte Antworten und Entscheidungsverlauf", "Recorded answers and decision history")));
         for (DecisionAnswer answer : in.answers()) {
             out.add(new Block(3, answer.questionId() + " — " + (active.contains(answer)
                     ? t(in, "in diesem Stand wirksam", "active in this record") : t(in, "ersetzt", "superseded"))));
-            out.add(new Block(0, "ID: " + answer.id() + "\nStatus: " + answer.state()
+            out.add(new Block(0, "ID: " + answer.id() + "\nStatus: " + ReformulationReportLabels.questionState(answer.state(), de)
                     + "\n" + t(in, "Werte: ", "Values: ") + answer.values()
                     + "\n" + t(in, "Andere Antwort: ", "Other: ") + Objects.toString(answer.otherText(), "")
                     + "\n" + t(in, "Autor: ", "Author: ") + answer.author()
@@ -142,12 +168,16 @@ public final class ReformulationReportRenderer {
         }
         out.add(new Block(2, t(in, "Prüfhinweise", "Validation findings")));
         in.validation().findings().forEach(f -> {
-            out.add(new Block(0, f.kind() + " / " + f.code() + "\n" + f.message()
-                    + "\n" + t(in, "Aussagen: ", "Statements: ") + f.statementIds()));
+            out.add(new Block(0, ReformulationReportLabels.finding(f, de)));
             spans(out, in, f.sourceSpans());
         });
-        section(out, t(in, "Vollständige strukturierte Evidenz", "Complete structured evidence"), in.evidenceJson());
+        if (!in.metadata().isEmpty()) out.add(new Block(2, t(in, "Versionsnachweis", "Revision record")));
+        in.metadata().forEach((key, value) -> out.add(new Block(0, ReformulationReportLabels.metadataLine(de, key, value))));
         return List.copyOf(out);
+    }
+
+    private static String archiveTitle(Input input) {
+        return t(input, "Vollständige strukturierte Evidenz", "Complete structured evidence");
     }
 
     private static void discovery(List<Block> out, Input in, DecisionQuestion.Discovery discovery) {

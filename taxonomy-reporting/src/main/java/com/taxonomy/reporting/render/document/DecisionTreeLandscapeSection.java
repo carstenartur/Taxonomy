@@ -17,26 +17,29 @@ public final class DecisionTreeLandscapeSection {
         write(doc, report, followingContent, false);
     }
     public void write(XWPFDocument doc, DecisionRationaleReport report, boolean followingContent, boolean reasonLinks) throws Exception {
-        var labels = new DecisionReportLabels(report.languageTag());
+        var labels = DecisionReportLabels.forReport(report);
         var writer = new WordDocumentWriter(doc, labels);
         var body = doc.getDocument().getBody();
         var original = body.isSetSectPr() ? (CTSectPr) body.getSectPr().copy() : portrait();
-        var panels = new DecisionTreeFigureRenderer().render(report.scope().decisionTree(), report.languageTag(), report.scope().options().treeLayout());
+        var tree = report.scope().decisionTree();
+        var layout = report.scope().options().treeLayout();
+        var renderer = new DecisionTreeFigureRenderer();
+        var panels = renderer.wordPanels(tree, report.languageTag(), layout,
+                writer.decisionFigureWidth(), writer.printableHeight());
         if (panels.isEmpty()) { writer.heading(labels.treeOverview(), 1, "decision_tree"); writer.paragraph(labels.notEvaluated()); return; }
         var seenRoots = new java.util.HashSet<String>();
         var evidence = new DecisionNodeEvidence(report);
+        boolean inLandscape = false;
         for (int i = 0; i < panels.size(); i++) {
-            var panel = panels.get(i);
-            if (!doc.getBodyElements().isEmpty()) finishSection(doc, body.isSetSectPr() ? body.getSectPr() : original);
-            var section = (CTSectPr) original.copy();
-            var size = section.isSetPgSz() ? section.getPgSz() : section.addNewPgSz();
-            size.setW(BigInteger.valueOf(panel.a3() ? 23811 : 16838));
-            size.setH(BigInteger.valueOf(panel.a3() ? 16838 : 11906)); size.setOrient(STPageOrientation.LANDSCAPE);
-            var margins = section.isSetPgMar() ? section.getPgMar() : section.addNewPgMar();
-            margins.setLeft(BigInteger.valueOf(900)); margins.setRight(BigInteger.valueOf(900));
-            margins.setTop(BigInteger.valueOf(900)); margins.setBottom(BigInteger.valueOf(900));
-            if (section.isSetType()) section.getType().setVal(STSectionMark.NEXT_PAGE);
-            body.setSectPr(section);
+            var placement = panels.get(i);
+            var panel = placement.figure();
+            if (!placement.inline()) {
+                startLandscapePage(doc, body, original, panel.a3());
+            } else if (inLandscape) {
+                finishSection(doc, body.getSectPr());
+                body.setSectPr(original);
+            }
+            inLandscape = !placement.inline();
             // SHORT contents includes outline level 1; additional roots and continuation
             // panels remain available at level 2 without expanding that short overview.
             var heading = writer.heading(labels.treeOverview() + " · " + panel.rootCode() + " · " + (i + 1) + "/" + panels.size(), i == 0 ? 1 : 2, i == 0 ? "decision_tree" : null);
@@ -61,8 +64,22 @@ public final class DecisionTreeLandscapeSection {
                 }
             }
         }
-        if (followingContent) { finishSection(doc, body.getSectPr()); body.setSectPr(original); }
+        if (inLandscape && followingContent) { finishSection(doc, body.getSectPr()); body.setSectPr(original); }
     }
+    private void startLandscapePage(XWPFDocument doc, CTBody body, CTSectPr original, boolean a3) {
+        if (!doc.getBodyElements().isEmpty()) finishSection(doc, body.isSetSectPr() ? body.getSectPr() : original);
+        var section = (CTSectPr) original.copy();
+        var size = section.isSetPgSz() ? section.getPgSz() : section.addNewPgSz();
+        size.setW(BigInteger.valueOf(a3 ? 23811 : 16838));
+        size.setH(BigInteger.valueOf(a3 ? 16838 : 11906));
+        size.setOrient(STPageOrientation.LANDSCAPE);
+        var margins = section.isSetPgMar() ? section.getPgMar() : section.addNewPgMar();
+        margins.setLeft(BigInteger.valueOf(900)); margins.setRight(BigInteger.valueOf(900));
+        margins.setTop(BigInteger.valueOf(900)); margins.setBottom(BigInteger.valueOf(900));
+        if (section.isSetType()) section.getType().setVal(STSectionMark.NEXT_PAGE);
+        body.setSectPr(section);
+    }
+
     private void finishSection(XWPFDocument doc, CTSectPr section) {
         var p = doc.getParagraphs().isEmpty() ? doc.createParagraph() : doc.getParagraphs().getLast();
         // A table may be the last body element; its trailing paragraph owns the break.

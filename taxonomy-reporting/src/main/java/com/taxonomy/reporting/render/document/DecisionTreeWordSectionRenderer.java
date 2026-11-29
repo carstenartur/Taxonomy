@@ -20,7 +20,11 @@ public final class DecisionTreeWordSectionRenderer {
                 .collect(java.util.stream.Collectors.toSet()) : java.util.Set.of());
     }
     public void write(XWPFDocument document, DecisionTreeOverview tree, String language, boolean chapterLinks, java.util.Set<String> reasonCodes) {
-        var labels = new DecisionReportLabels(language);
+        write(document, tree, new DecisionReportLabels(language), chapterLinks, reasonCodes);
+    }
+
+    public void write(XWPFDocument document, DecisionTreeOverview tree, DecisionReportLabels labels,
+                      boolean chapterLinks, java.util.Set<String> reasonCodes) {
         var writer = new WordDocumentWriter(document, labels);
         writer.heading(labels.treeOverview(), 1, "decision_tree");
         writer.caption(labels.treeOverview(), false);

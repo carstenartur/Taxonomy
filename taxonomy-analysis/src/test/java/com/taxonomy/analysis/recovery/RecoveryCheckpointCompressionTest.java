@@ -112,16 +112,17 @@ class RecoveryCheckpointCompressionTest {
                 em.persist(q); return null;
             });
         }
-        AnalysisCheckpointSession.Store sessionStore() {
+        AnalysisCheckpointSession.Store sessionStore() { return sessionStore(claim()); }
+        AnalysisCheckpointSession.Store sessionStore(AnalysisContinuationStore.Claim active) {
             return new AnalysisCheckpointSession.Store() {
                 @Override public AnalysisCheckpointSession.Checkpoint prepare(AnalysisCheckpointSession.Question question) {
-                    return transaction(em -> store(em).prepare(claim(), question));
+                    return transaction(em -> store(em).prepare(active, question));
                 }
                 @Override public void finish(AnalysisCheckpointSession.Question question, String state, LlmCallDetail detail) {
-                    transaction(em -> { store(em).finish(claim(), question, state, detail); return null; });
+                    transaction(em -> { store(em).finish(active, question, state, detail); return null; });
                 }
                 @Override public void checkActive() {
-                    assertEquals("RUNNING", transaction(em -> store(em).state(claim())));
+                    assertEquals("RUNNING", transaction(em -> store(em).state(active)));
                 }
             };
         }
@@ -155,6 +156,70 @@ class RecoveryCheckpointCompressionTest {
         detail.setScores(Map.of("BP", .125)); detail.setReasons(Map.of("BP", "Original assessment with fractional relevance"));
         detail.setRawResponse("Original raw reply: \"quoted\" \\ line\nÄöü 😀\uD800 end");
         return detail;
+    }
+
+    @Test void rootReviewRetainsInitialWireEvidenceInOneUnfinishedQuestionAcrossSessions() {
+        try (var db = new Database()) {
+            String prompt = "Check the full original requirement.";
+            var question = new AnalysisCheckpointSession.Question(
+                    AnalysisCheckpointSession.digest(AnalysisPercentages.POLICY, "ROOT_RELEVANCE", "BP"),
+                    AnalysisCheckpointSession.digest(AnalysisPercentages.POLICY, "MOCK", prompt), "MOCK", List.of("BP"), prompt);
+            var first = detail(prompt);
+            first.setRawResponse("First wire response with exact punctuation.");
+            first.setScores(Map.of("BP", 0d));
+            first.setRootAssessments(Map.of("BP", new RootAssessment(RootAssessment.Status.IRRELEVANT, 0d, "No specific contribution.", "")));
+            try (var session = new AnalysisCheckpointSession(db.sessionStore())) {
+                var stop = assertThrows(AnalysisStoppedException.class, () ->
+                        AnalysisCheckpointSession.evaluateRoot("MOCK", List.of("BP"), prompt, review -> {
+                            assertNull(review.initialResponse());
+                            review.retainInitial(first);
+                            assertThrows(IllegalStateException.class, () -> review.retainInitial(first));
+                            // The observer may have just seen the transport's independent second vote.
+                            throw new AnalysisStoppedException(AnalysisStoppedException.Reason.TIME_LIMIT)
+                                    .withCompletedCall(detail("independent second vote"));
+                        }));
+                assertTrue(stop.partialScores().isEmpty());
+                assertNull(stop.completedCallEvidence());
+            }
+            assertEquals("ATTEMPT", db.stored(question).state());
+            var pending = db.transaction(em -> db.store(em).prepare(db.claim(), question));
+            assertEquals(0, pending.detail().getScores().size());
+            assertEquals(first.getRawResponse(), pending.detail().getRawResponse());
+            assertEquals(1L, db.transaction(em -> em.createQuery(
+                    "select count(q) from AnalysisQuestionCheckpoint q", Long.class).getSingleResult()).longValue());
+
+            db.transaction(em -> { db.store(em).interrupted(db.claim()); return null; });
+            var stopped = db.stored(question);
+            assertEquals("FAILED", stopped.state());
+            assertEquals("PAUSED", stopped.runState());
+            var request = new com.taxonomy.dto.AnalysisRequest();
+            request.setContinuationId(db.id);
+            request.setContinuationVersion(stopped.version());
+            request.setContinuationAction("RETRY");
+            request.setContinuationQuestion(question.key());
+            var resumedClaim = db.transaction(em -> db.store(em).begin(request, SCOPE, "0".repeat(64), List.of()));
+
+            try (var resumed = new AnalysisCheckpointSession(db.sessionStore(resumedClaim))) {
+                var finalResult = AnalysisCheckpointSession.evaluateRoot("MOCK", List.of("BP"), prompt, review -> {
+                    assertEquals(first.getScores(), review.initialResponse().getScores());
+                    assertEquals(first.getRootAssessments(), review.initialResponse().getRootAssessments());
+                    assertEquals(first.getRawResponse(), review.initialResponse().getRawResponse());
+                    var combined = detail(prompt);
+                    combined.setScores(Map.of());
+                    combined.setRootAssessments(Map.of("BP", new RootAssessment(RootAssessment.Status.UNRESOLVED, null,
+                            "Two evaluations disagree.", "What operational contribution is required?")));
+                    combined.setError("ROOT_UNRESOLVED: What operational contribution is required?");
+                    combined.setRawResponse("First and second wire responses");
+                    return combined;
+                });
+                assertTrue(finalResult.getScores().isEmpty());
+                assertEquals("CLARIFICATION", db.stored(question).state());
+                var replay = AnalysisCheckpointSession.evaluateRoot("MOCK", List.of("BP"), prompt,
+                        review -> { throw new AssertionError("Finalized pair must not be repeated on replay"); });
+                assertEquals(finalResult.getRawResponse(), replay.getRawResponse());
+                assertEquals(finalResult.getRootAssessments(), replay.getRootAssessments());
+            }
+        }
     }
 
     @Test void localSuccessUsesOneFreshStateReadAfterFinishing() {

@@ -280,9 +280,16 @@ class ArchitectureWorkbenchServiceTest {
                         summary(), analysis, null, null, null, List.of(), List.of()));
 
         assertThatThrownBy(() -> service.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT))
-                .isInstanceOf(PortfolioException.class)
-                .hasMessageContaining("no persisted architecture view")
-                .hasMessageContaining("Architecture View enabled");
+                .isInstanceOfSatisfying(MissingSnapshotArchitecture.class, empty -> {
+                    var response = new com.taxonomy.portfolio.controller.PortfolioExceptionHandler()
+                            .handlePortfolioException(empty);
+                    assertThat(response.getStatusCode().value()).isEqualTo(409);
+                    assertThat(response.getBody().getProperties())
+                            .containsEntry("code", "SNAPSHOT_ARCHITECTURE_EMPTY")
+                            .containsEntry("projectId", PROJECT_ID).containsEntry("requirementId", REQUIREMENT_ID)
+                            .containsEntry("snapshotId", SNAPSHOT_ID).containsEntry("snapshotStatus", AnalysisStatus.SUCCESS);
+                })
+                .hasMessageContaining("no persisted architecture view");
     }
 
     @Test

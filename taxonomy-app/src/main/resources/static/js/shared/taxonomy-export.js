@@ -273,6 +273,7 @@
             scores: scores || {},
             reasons: reasons || {},
             nodeAssessments: nodeAssessments,
+            siblingAssessmentReviews: window.TaxonomyState?.currentSiblingAssessmentReviews || [],
             provider: provider || '',
             copilot: window.TaxonomyState?.currentCopilot || null,
             modelBinding: window.TaxonomyState?.currentModelBinding || null,
@@ -534,7 +535,7 @@
             var exportView = Object.assign({}, state.currentArchView);
             // Legacy working views lack source text. Use the captured analysis baseline,
             // never a later edited textarea; this remains client-provided working data.
-            if (/\/visio$/.test(url) && typeof exportView.originalRequirementText !== 'string') {
+            if (/\/(visio|pdf|svg)$/.test(url) && typeof exportView.originalRequirementText !== 'string') {
                 exportView.originalRequirementText = state.lastAnalyzedText;
             }
             var sourceUuids = retainedCatalogueUuids.get(state.currentArchView);

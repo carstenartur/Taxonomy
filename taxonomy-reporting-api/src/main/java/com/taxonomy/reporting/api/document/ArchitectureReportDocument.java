@@ -2,6 +2,8 @@ package com.taxonomy.reporting.api.document;
 
 import com.taxonomy.diagram.*;
 import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.SiblingAssessmentReview;
+import com.taxonomy.dto.AnalysisCoverage;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -29,7 +31,31 @@ public record ArchitectureReportDocument(
         SnapshotEvidence evidence,
         Map<String, String> nodeReasons,
         Map<String, Map<String, String>> relationReasons,
-        Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
+        Map<String, List<RequirementNodeAssessment>> nodeAssessments,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        AnalysisCoverage analysisCoverage,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        List<SiblingAssessmentReview> siblingAssessmentReviews) {
+
+    public ArchitectureReportDocument(String title, String languageTag, String requirement, String scope,
+            String recommendation, List<String> unresolvedGaps, DiagramModel diagram, DiagramScene scene,
+            List<ElementRow> elements, List<RelationRow> relations, List<LegendEntry> legend,
+            DecisionTreeOverview decisionTree, SnapshotEvidence evidence, Map<String, String> nodeReasons,
+            Map<String, Map<String, String>> relationReasons, Map<String, List<RequirementNodeAssessment>> nodeAssessments,
+            AnalysisCoverage analysisCoverage) {
+        this(title, languageTag, requirement, scope, recommendation, unresolvedGaps, diagram, scene,
+                elements, relations, legend, decisionTree, evidence, nodeReasons, relationReasons, nodeAssessments,
+                analysisCoverage, List.of());
+    }
+
+    public ArchitectureReportDocument(String title, String languageTag, String requirement, String scope,
+            String recommendation, List<String> unresolvedGaps, DiagramModel diagram, DiagramScene scene,
+            List<ElementRow> elements, List<RelationRow> relations, List<LegendEntry> legend,
+            DecisionTreeOverview decisionTree, SnapshotEvidence evidence, Map<String, String> nodeReasons,
+            Map<String, Map<String, String>> relationReasons, Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
+        this(title, languageTag, requirement, scope, recommendation, unresolvedGaps, diagram, scene,
+                elements, relations, legend, decisionTree, evidence, nodeReasons, relationReasons, nodeAssessments, null);
+    }
 
     /** Older callers retain their captured graph without inventing missing explanation evidence. */
     public ArchitectureReportDocument(String title, String languageTag, String requirement, String scope,
@@ -58,20 +84,34 @@ public record ArchitectureReportDocument(
                 elements, relations, legend, decisionTree, evidence, nodeReasons, relationReasons, Map.of());
     }
 
+    public ArchitectureReportDocument withSiblingAssessmentReviews(List<SiblingAssessmentReview> reviews) {
+        return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,
+                unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence,
+                nodeReasons, relationReasons, nodeAssessments, analysisCoverage, reviews);
+    }
+
+    public ArchitectureReportDocument withAnalysisCoverage(AnalysisCoverage value) {
+        return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,
+                unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence,
+                nodeReasons, relationReasons, nodeAssessments, value, siblingAssessmentReviews);
+    }
+
     public ArchitectureReportDocument withNodeAssessments(Map<String, List<RequirementNodeAssessment>> assessments) {
         return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,
                 unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence,
-                nodeReasons, relationReasons, assessments);
+                nodeReasons, relationReasons, assessments, analysisCoverage, siblingAssessmentReviews);
     }
 
     public ArchitectureReportDocument withNodeReasons(Map<String, String> reasons) {
         return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,
-                unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence, reasons, relationReasons, nodeAssessments);
+                unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence, reasons, relationReasons,
+                nodeAssessments, analysisCoverage, siblingAssessmentReviews);
     }
 
     public ArchitectureReportDocument withRelationReasons(Map<String, Map<String, String>> reasons) {
         return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,
-                unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence, nodeReasons, reasons, nodeAssessments);
+                unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence, nodeReasons, reasons,
+                nodeAssessments, analysisCoverage, siblingAssessmentReviews);
     }
     public record ElementRow(
             String id,
@@ -141,6 +181,7 @@ public record ArchitectureReportDocument(
         }
         relationReasons = Map.copyOf(selectedReasons);
         nodeAssessments = RequirementNodeAssessment.immutableMap(nodeAssessments);
+        siblingAssessmentReviews = siblingAssessmentReviews == null ? List.of() : List.copyOf(siblingAssessmentReviews);
         if (evidence == null || !graphSha256(diagram).equals(evidence.graphSha256()))
             throw new IllegalArgumentException(
                     "Frozen graph digest disagrees with source evidence");

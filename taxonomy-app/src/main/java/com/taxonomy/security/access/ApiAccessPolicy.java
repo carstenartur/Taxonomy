@@ -186,7 +186,7 @@ public final class ApiAccessPolicy {
         add(rules, "GET", ARCHITECTURE_READ, "/api/projects/*/snapshots/*/decision-report/formats");
         add(rules, "GET", ANALYSIS_READ, "/api/projects/*/snapshots/*/decision-report/options");
         // Downloads must precede both saved-analysis reads and the generic architecture read fallback.
-        add(rules, "GET", INTEGRATION_EXPORT, "/api/architecture/editor.svg", "/api/architecture/editor.pdf",
+        add(rules, "GET", INTEGRATION_EXPORT, "/api/architecture/editor.svg", "/api/architecture/editor.pdf", "/api/architecture/editor.vsdx",
                 "/api/architecture/editor.admbw.json", "/api/architecture/editor/catalogue-responsibilities.xlsx",
                 "/api/dsl/export", "/api/dsl/project/catalogue-source", "/api/projects/git/export", "/api/projects/*/reports/*",
                 "/api/projects/*/snapshots/*/architecture-report/docx",

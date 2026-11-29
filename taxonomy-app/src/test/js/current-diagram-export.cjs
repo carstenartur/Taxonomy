@@ -64,6 +64,22 @@ test('portable JSON exports source-bound unresolved evidence without inventing a
     assert.deepEqual(JSON.parse(await f.downloads[0].text()).nodeAssessments, f.state.currentNodeAssessments);
 });
 
+test('portable JSON submits the recorded sibling review alongside its original evaluations', async () => {
+    const f = fixture(null);
+    const group = {parentCode: 'IP', nodeCodes: ['IP-1', 'IP-2']};
+    const scores = {'IP-1': 25, 'IP-2': 25};
+    const claim = {requirementQuote: 'original', evidenceStatus: 'SUPPORTED'};
+    f.state.currentNodeAssessments = {'IP-1': [claim], 'IP-2': [claim]};
+    f.state.currentSiblingAssessmentReviews = [group];
+    f.api.exportJson(scores, {'IP-1': 'same reason', 'IP-2': 'same reason'}, 'original', 'LOCAL');
+    const body = JSON.parse(f.requests[0].options.body);
+    assert.deepEqual(body.nodeAssessments, f.state.currentNodeAssessments);
+    assert.deepEqual(body.siblingAssessmentReviews, [group]);
+    f.resolve({ok: true, json: async () => body});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(JSON.parse(await f.downloads[0].text()).siblingAssessmentReviews, [group]);
+});
+
 for (const empty of [{}, {BP: []}]) test('portable JSON still rejects empty score and assessment evidence ' + JSON.stringify(empty), () => {
     const f = fixture(null);
     f.state.currentScores = {};
@@ -422,7 +438,8 @@ for (const openSource of ['view', 'state']) {
 test('main SVG export posts the frozen architecture model instead of serializing the live viewport',async()=>{
     const f=fixture();const work=f.api.exportSvg();await Promise.resolve();
     assert.equal(f.requests[0].url,'/api/diagram/current/svg');
-    assert.deepEqual(JSON.parse(f.requests[0].options.body),f.state.currentArchView);
+    assert.deepEqual(JSON.parse(f.requests[0].options.body),{...f.state.currentArchView,originalRequirementText:'original'});
+    assert.equal(f.state.currentArchView.originalRequirementText,undefined);
     f.resolve({ok:true,redirected:false,headers:{get:()=> 'image/svg+xml'},
         text:async()=>'<svg xmlns="http://www.w3.org/2000/svg"><text>A</text></svg>'});
     assert.equal(await work,true);
@@ -765,4 +782,52 @@ test('architecture result cards use the frozen German title and preserve edits a
     assert.match(tree.innerHTML, /Accounting/);
     assert.doesNotMatch(tree.innerHTML, /Rechnungswesen/);
     assert.equal(first.title, 'Accounting');
+});
+
+test('an empty analysis architecture keeps the review action and restores diagram controls for a populated result', () => {
+    function element() {
+        const classes = new Set();
+        return {
+            style: {}, classes, innerHTML: '', hidden: false,
+            classList: {toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); }},
+            appendChild(child) { child.parentElement = this; },
+            querySelectorAll() { return []; }
+        };
+    }
+    const ids = ['architectureViewPanel', 'architectureViewContent', 'architecturePlaceholder',
+        'architectureViewHeader', 'architectureOverviewNavigation', 'architectureNextStepsAction'];
+    const elements = Object.fromEntries(ids.map(id => [id, element()]));
+    const document = {documentElement: {lang: 'en'}, getElementById: id => elements[id] || null};
+    const window = {TaxonomyState: {}};
+    const i18n = {t: key => key, getLocale: () => 'en'};
+    const script = readFileSync(path.resolve(__dirname, '../../main/resources/static/js/core/taxonomy-scoring.js'), 'utf8');
+    vm.runInNewContext(script, {window, document, TaxonomyI18n: i18n, TaxonomyUtils: {escapeHtml: String}});
+    const render = window.TaxonomyScoring.renderArchitectureView;
+    const {architectureViewContent: content, architectureNextStepsAction: review,
+        architectureViewHeader: header, architectureOverviewNavigation: navigation} = elements;
+    const emptyView = {includedElements: [], includedRelationships: [], notes: ['Original note'], activeRules: ['filter'],
+        viewTitle: 'View'};
+    for (const [status, reason] of Object.entries({PARTIAL: 'partial', CANCELLED: 'cancelled', ERROR: 'failed',
+        IN_PROGRESS: 'running', COMPLETE: 'assessments'})) {
+        render({...emptyView, analysisStatus: status});
+        assert.ok(content.innerHTML.includes('impactmap.empty.' + reason));
+        assert.ok(content.innerHTML.includes('impactmap.empty.counts'));
+        assert.match(content.innerHTML, /<details[^>]*><summary>impactmap.empty.notes<\/summary><div>Original note<\/div><\/details>/);
+        assert.doesNotMatch(content.innerHTML, /archview-legend|impact-graph-toggle/);
+        assert.equal(review.parentElement, content);
+        assert.equal(navigation.hidden, true);
+        assert.equal(header.classes.has('d-none'), true);
+    }
+
+    render({...emptyView, includedElements: [{nodeCode: 'BP-1000', title: 'Portal', taxonomySheet: 'BP'}],
+        notes: ['Requirement-scoped relation proposals; not accepted into the active architecture. Confidence has not been calibrated.', 'Original note']});
+    assert.ok(content.innerHTML.includes('archview-legend'));
+    assert.ok(content.innerHTML.includes('impactmap.note.proposals'));
+    assert.ok(content.innerHTML.includes('Original note'));
+    assert.equal(header.classes.has('d-none'), false);
+    assert.equal(review.parentElement, navigation);
+    assert.equal(navigation.hidden, false);
+    render(null);
+    assert.equal(elements.architectureViewPanel.style.display, 'none');
+    assert.equal(elements.architecturePlaceholder.style.display, '');
 });

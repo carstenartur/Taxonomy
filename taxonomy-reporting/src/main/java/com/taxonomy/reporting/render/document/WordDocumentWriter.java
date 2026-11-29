@@ -303,7 +303,7 @@ public final class WordDocumentWriter {
         return sectionValue("width", 612) - sectionValue("left", 81) - sectionValue("right", 81);
     }
 
-    private double printableHeight() {
+    double printableHeight() {
         return sectionValue("height", 792) - sectionValue("top", 72) - sectionValue("bottom", 72);
     }
 

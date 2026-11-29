@@ -8,6 +8,7 @@ import com.taxonomy.editor.ArchitectureEditorExportAdapter;
 import com.taxonomy.editor.ArchitectureEditorProjection;
 import com.taxonomy.editor.ArchitectureEditorService;
 import com.taxonomy.export.ArchitecturePdfRenderer;
+import com.taxonomy.export.VisioPackageBuilder;
 import com.taxonomy.export.LayeredDiagramLayoutService;
 import com.taxonomy.export.SvgDiagramRenderer;
 import com.taxonomy.extension.api.plugin.ExtensionCatalog;
@@ -67,7 +68,7 @@ class HistoricalCatalogueExportLanguageTest {
                 List.of(), List.of(), 0, null, "GIT_CHECKPOINT");
         when(service.read(scope, COMMIT, null)).thenReturn(document);
         var exports = new ArchitectureEditorExportController(new ArchitectureEditorExportAdapter(service, projection),
-                resolver, new SvgDiagramRenderer(), new ArchitecturePdfRenderer(), mock(ExtensionCatalog.class));
+                resolver, new SvgDiagramRenderer(), new ArchitecturePdfRenderer(), mock(ExtensionCatalog.class), new VisioPackageBuilder());
         var mvc = standaloneSetup(exports).build();
         var germanSvg = mvc.perform(request("svg", Locale.GERMANY)).andExpect(status().isOk()).andReturn().getResponse();
         assertThat(germanSvg.getContentAsString()).contains("Rechnungswesen", "Edited title").doesNotContain("Daten beschaffen");

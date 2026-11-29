@@ -97,9 +97,14 @@ public class ArchitectureWorkbenchService {
         if (architectureView == null
                 || architectureView.getIncludedElements() == null
                 || architectureView.getIncludedElements().isEmpty()) {
-            if (optional && analysis != null && (architectureView == null
-                    || architectureView.getIncludedRelationships() == null
-                    || architectureView.getIncludedRelationships().isEmpty())) return null;
+            boolean noRelationships = architectureView == null || architectureView.getIncludedRelationships() == null
+                    || architectureView.getIncludedRelationships().isEmpty();
+            if (analysis != null && noRelationships) {
+                if (optional) return null;
+                if (architectureView == null || architectureView.getTotalElements() == 0 && architectureView.getTotalRelationships() == 0) {
+                    throw new MissingSnapshotArchitecture(snapshot.summary());
+                }
+            }
             throw PortfolioException.conflict(
                     "Snapshot " + snapshotId
                             + " contains no persisted architecture view. "
@@ -201,7 +206,8 @@ public class ArchitectureWorkbenchService {
                 new ArrayList<>(warnings), new ArchitectureWorkbenchDtos.SnapshotProvenance(
                         snapshot.summary().requirementVersionId(), snapshot.summary().taxonomyFingerprint(),
                         context.repositoryId(), version.createdBy(), version.createdAt(), recordedReplay,
-                        analysis.getAnalysisLanguage()), policyTitleKey, persistedTitle, nodeReasons);
+                        analysis.getAnalysisLanguage()), policyTitleKey, persistedTitle, nodeReasons,
+                com.taxonomy.export.AnalysisDiagramSource.from(analysis));
     }
 
     @Transactional(readOnly = true)

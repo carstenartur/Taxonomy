@@ -18,7 +18,7 @@
             const sourceGeneration = generation, saved = {};
             for (const key of ['currentRawScores','currentEffectiveScores','currentScores','currentScoreDetails',
                 'currentProductSuitabilityScores','scoreSemanticsVersion','currentScoreSemanticsWarnings','lastAnalysisDurationMillis',
-                'lastAnalysisStatus','activeAnalysisLanguage']) saved[key] = S[key];
+                'lastAnalysisStatus','activeAnalysisLanguage','currentSiblingAssessmentReviews']) saved[key] = S[key];
             saved.currentReasons = Object.assign({}, S.currentReasons);
             saved.currentNodeAssessments = Object.assign({}, S.currentNodeAssessments);
             entry.restoreSource = () => {
@@ -72,20 +72,21 @@
             return (hash >>> 0).toString(16).padStart(8, '0');
         }).join('');
     }
-    function nodeEvidence(raw, effective, displayed, reasons, assessments) {
+    function nodeEvidence(raw, effective, displayed, reasons, assessments, siblingReviews) {
         var fields = [raw || {}, effective || {}, displayed || {}, reasons || {}];
         if (Object.keys(assessments || {}).length) fields.push(assessments);
+        if (siblingReviews?.length) fields.push(siblingReviews);
         return evidenceChecksum(JSON.stringify(fields.map(function (values) {
             return Object.keys(values).sort().map(function (key) { return [key, values[key]]; });
         })));
     }
     function resultNodeEvidence(result) {
         var effective = result.effectiveScores || result.scores || {};
-        return nodeEvidence(result.rawScores || result.scores, effective, result.scores || effective, result.reasons, result.nodeAssessments);
+        return nodeEvidence(result.rawScores || result.scores, effective, result.scores || effective, result.reasons, result.nodeAssessments, result.siblingAssessmentReviews);
     }
     function currentNodeEvidence() {
         var effective = S.currentEffectiveScores || S.currentScores || {};
-        return nodeEvidence(S.currentRawScores, effective, S.currentScores || effective, S.currentReasons, S.currentNodeAssessments);
+        return nodeEvidence(S.currentRawScores, effective, S.currentScores || effective, S.currentReasons, S.currentNodeAssessments, S.currentSiblingAssessmentReviews);
     }
     function requestedScope(request) { return request.taxonomyRequestedScope || request.analysisScope; }
     function evidenceScope(context) {
@@ -362,6 +363,7 @@
         S.currentScoreSemanticsWarnings = result.scoreSemanticsWarnings || [];
         S.currentReasons = result.reasons || {};
         S.currentNodeAssessments = result.nodeAssessments || {};
+        S.currentSiblingAssessmentReviews = result.siblingAssessmentReviews || [];
         S.currentDiscrepancies = result.discrepancies || [];
         S.currentProductCoverageGaps = result.productCoverageGaps || [];
         // A temporary response without a view does not erase the accepted same-scope

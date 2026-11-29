@@ -39,7 +39,8 @@ public final class ArchitectureReportDocxRenderer {
             writer.contents(navigation);
             new ArchitectureWordSectionRenderer().write(document, report);
             RequirementEvidenceSection.writeWord(writer, report.nodeAssessments(),
-                    report.elements().stream().map(ArchitectureReportDocument.ElementRow::id).toList(), labels);
+                    report.elements().stream().map(ArchitectureReportDocument.ElementRow::id).toList(),
+                    report.siblingAssessmentReviews(), labels);
             writer.completeContents();
             document.write(output);
             return output.toByteArray();
@@ -72,9 +73,19 @@ public final class ArchitectureReportDocxRenderer {
             w.heading(labels.architectureTitle(), 0, null);
             w.heading(labels.requirement(), 1, null);
             w.requirementParagraphs(report.getBusinessText());
+            report.getAnalysisNotes().forEach(w::paragraph);
+            var view = report.getArchitectureView();
+            var coverage = report.getAnalysisCoverage();
+            if (coverage != null) {
+                w.paragraph(labels.catalogueAssessmentCoverage(coverage));
+                if (coverage.hasOpenEvaluations()) w.paragraph(labels.reviewOpenCatalogueAssessments());
+            } else if (report.getScores() != null && !report.getScores().isEmpty()) {
+                w.paragraph(labels.recordedScoresWithoutCatalogueScope(report.getScores().size()));
+            }
+            boolean skipped = ArchitectureReportTextRenderer.copilotSkipped(report);
             if (report.getCopilot() != null) {
                 w.paragraph("Copilot: " + labels.retainedCopilotStatus(report.getCopilot().state()));
-                report.getCopilot().notes().forEach(w::paragraph);
+                ArchitectureReportTextRenderer.copilotNotes(report, labels).forEach(w::paragraph);
             } else if (Boolean.TRUE.equals(retainedAnalysis)) {
                 w.paragraph(labels.retainedReportNotice());
             } else if (Boolean.FALSE.equals(retainedAnalysis)) {
@@ -82,8 +93,7 @@ public final class ArchitectureReportDocxRenderer {
             } else {
                 w.paragraph(labels.reportSourceUnspecified());
             }
-            var view = report.getArchitectureView();
-            if (view != null) {
+            if (ArchitectureReportTextRenderer.showArchitectureCounts(view, skipped)) {
                 w.heading(labels.architectureSummary(), 1, null);
                 w.table(List.of(labels.metric(), labels.value()), ArchitectureReportTextRenderer.architectureCounts(view, labels));
                 if (!view.getAnchors().isEmpty()) {
@@ -94,15 +104,13 @@ public final class ArchitectureReportDocxRenderer {
                     w.columnWidths(anchors, 20, 17, 63);
                 }
             }
-            w.heading(labels.score(), 1, null);
-            w.table(
-                    List.of(labels.node(), labels.score()),
-                    report.getScores() == null
-                            ? List.of()
-                            : report.getScores().entrySet().stream()
-                                    .sorted(Map.Entry.comparingByKey())
-                                    .map(e -> List.of(e.getKey(), e.getValue() == null ? labels.notEvaluated() : e.getValue() + "%"))
-                                    .toList());
+            if (report.getScores() != null && !report.getScores().isEmpty()) {
+                w.heading(labels.score(), 1, null);
+                w.table(List.of(labels.node(), labels.score()), report.getScores().entrySet().stream()
+                        .sorted(Map.Entry.comparingByKey())
+                        .map(e -> List.of(e.getKey(), e.getValue() == null ? labels.notEvaluated() : e.getValue() + "%"))
+                        .toList());
+            }
             if (view != null
                     && view.getIncludedElements() != null
                     && !view.getIncludedElements().isEmpty()) {
@@ -112,12 +120,9 @@ public final class ArchitectureReportDocxRenderer {
                 var scene = new LayeredDiagramLayoutService().layout(graph);
                 var plan = new ArchitectureFigurePlanner().plan(graph, scene);
                 w.heading(labels.architectureOverview(), 1, null);
-                w.paragraph(labels.relationKeyNotice());
+                if (!graph.edges().isEmpty()) w.paragraph(labels.relationKeyNotice());
                 var renderer = new ArchitectureFigureRenderer();
-                var panels = new ArrayList<ArchitectureFigurePlanner.Panel>();
-                panels.add(plan.overview());
-                panels.addAll(plan.details());
-                for (var panel : panels) {
+                for (var panel : plan.figures()) {
                     var figure = renderer.render(panel, language);
                     w.architecturePicture(figure, panel.overview());
                     w.caption(figure.caption(), true);
@@ -141,7 +146,7 @@ public final class ArchitectureReportDocxRenderer {
                 ArchitectureWordSectionRenderer.writeResponsibilities(w, labels, graph);
             }
             RequirementEvidenceSection.writeWord(w, report.getNodeAssessments(),
-                    report.getScores() == null ? Set.of() : report.getScores().keySet(), labels);
+                    report.getScores() == null ? Set.of() : report.getScores().keySet(), report.getSiblingAssessmentReviews(), labels);
             if (nodeReasons != null && !nodeReasons.isEmpty()) {
                 w.heading(labels.recordedNodeReasons(), 1, null);
                 nodeReasons.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
@@ -163,7 +168,7 @@ public final class ArchitectureReportDocxRenderer {
                                 .toList());
             }
             var gaps = report.getGapAnalysis();
-            if (gaps != null) {
+            if (!skipped && gaps != null) {
                 w.heading(labels.gaps(), 1, null);
                 w.paragraph(labels.totalGaps() + ": " + gaps.getTotalGaps());
                 w.paragraph("Profile: " + gaps.getProfileId() + " @ " + gaps.getProfileVersion());
@@ -177,7 +182,7 @@ public final class ArchitectureReportDocxRenderer {
                 gaps.getNotes().forEach(w::paragraph);
             }
             var patterns = report.getPatternDetection();
-            if (patterns != null) {
+            if (!skipped && patterns != null) {
                 w.heading(labels.detectedPatterns(), 1, null);
                 patterns.getNotes().forEach(w::paragraph);
                 w.paragraph(labels.patternCoverage() + ": " + (patterns.getPatternCoverage() == null ? labels.notAssessed() : String.format(Locale.ROOT, "%.1f%%",
@@ -207,7 +212,7 @@ public final class ArchitectureReportDocxRenderer {
                 }
             }
             var recommendation = report.getRecommendation();
-            if (recommendation != null) {
+            if (!skipped && recommendation != null) {
                 w.heading(labels.recommendation(), 1, null);
                 recommendation.getReasoning().forEach(w::paragraph);
                 w.paragraph(labels.meanRelevance() + ": " + (recommendation.getMeanRelevance() == null ? labels.unknown() : String.format(Locale.ROOT, "%.1f%%", recommendation.getMeanRelevance())));

@@ -14,6 +14,7 @@ import com.taxonomy.dto.AnalysisScoreDetail;
 import com.taxonomy.dto.AnalysisScoreSemantics;
 import com.taxonomy.dto.ProductCoverageGap;
 import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.SiblingAssessmentReview;
 import com.taxonomy.dto.TaxonomyDiscrepancy;
 import com.taxonomy.dto.ViewContext;
 import com.taxonomy.extension.api.report.ReportFormatDescriptor;
@@ -131,9 +132,26 @@ public class DecisionRationaleReportController {
             com.taxonomy.dto.AnalysisReasonLength analysisReasonLength,
             com.taxonomy.dto.AnalysisLanguage analysisLanguage, com.taxonomy.dto.AnalysisModelBinding modelBinding,
             Boolean liveResponsibilities,
-            Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
+            Map<String, List<RequirementNodeAssessment>> nodeAssessments,
+            List<SiblingAssessmentReview> siblingAssessmentReviews) {
         public DecisionReportRequest {
             scores = scores == null ? Map.of() : scores;
+        }
+
+        public DecisionReportRequest(Map<String, Double> scores, Map<String, Double> rawScores,
+                Map<String, Double> effectiveScores, Map<String, AnalysisScoreDetail> scoreDetails,
+                Map<String, Double> productSuitabilityScores, Integer scoreSemanticsVersion,
+                Map<String, String> reasons, String businessText, String provider, String analysisStatus,
+                List<TaxonomyDiscrepancy> discrepancies, List<ProductCoverageGap> productCoverageGaps,
+                String language, Long analysisDurationMillis, com.taxonomy.dto.AnalysisCoverage analysisCoverage,
+                AnalysisScope analysisScope, DecisionReportOptions exportOptions,
+                com.taxonomy.dto.AnalysisReasonLength analysisReasonLength, com.taxonomy.dto.AnalysisLanguage analysisLanguage,
+                com.taxonomy.dto.AnalysisModelBinding modelBinding, Boolean liveResponsibilities,
+                Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
+            this(scores, rawScores, effectiveScores, scoreDetails, productSuitabilityScores, scoreSemanticsVersion,
+                    reasons, businessText, provider, analysisStatus, discrepancies, productCoverageGaps, language,
+                    analysisDurationMillis, analysisCoverage, analysisScope, exportOptions, analysisReasonLength,
+                    analysisLanguage, modelBinding, liveResponsibilities, nodeAssessments, null);
         }
 
         public DecisionReportRequest(Map<String, Double> scores, Map<String, Double> rawScores,
@@ -390,7 +408,8 @@ public class DecisionRationaleReportController {
                 scoreDetails, request.analysisDurationMillis()).withRecordedReasons(request.reasons())
                 .withScope(request.analysisScope(), request.analysisCoverage())
                 .withAnalysisReasonLength(request.analysisReasonLength())
-                .withNodeAssessments(request.nodeAssessments());
+                .withNodeAssessments(request.nodeAssessments(), ReportAssessmentInput.activeReviews(
+                        request.siblingAssessmentReviews(), request.reasons(), request.nodeAssessments()));
         DecisionRationaleReport report;
         if (options != null && options.showResponsibilities()) {
             report = reportService.generate(input, context, viewContext, locale, options,

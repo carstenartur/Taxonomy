@@ -4,6 +4,7 @@ import com.taxonomy.dto.AnalysisCoverage;
 import com.taxonomy.dto.LlmCallDetail;
 import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.dto.ProductCoverageGap;
+import com.taxonomy.dto.SiblingAssessmentReview;
 import com.taxonomy.dto.TaxonomyDiscrepancy;
 
 import java.util.List;
@@ -37,9 +38,19 @@ public sealed interface AnalysisStreamEvent
                     Map<String, String> allReasons,
                     Long analysisDurationMillis,
                     AnalysisCoverage analysisCoverage,
-                    Map<String, List<RequirementNodeAssessment>> nodeAssessments) implements AnalysisStreamEvent {
+                    Map<String, List<RequirementNodeAssessment>> nodeAssessments,
+                    List<SiblingAssessmentReview> siblingAssessmentReviews) implements AnalysisStreamEvent {
         public Complete {
             nodeAssessments = RequirementNodeAssessment.immutableMap(nodeAssessments);
+            siblingAssessmentReviews = siblingAssessmentReviews == null ? List.of() : List.copyOf(siblingAssessmentReviews);
+        }
+
+        public Complete(String status, Map<String, Double> allScores, List<String> warnings,
+                        List<TaxonomyDiscrepancy> discrepancies, List<ProductCoverageGap> productCoverageGaps,
+                        Map<String, String> allReasons, Long analysisDurationMillis, AnalysisCoverage analysisCoverage,
+                        Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
+            this(status, allScores, warnings, discrepancies, productCoverageGaps, allReasons, analysisDurationMillis,
+                    analysisCoverage, nodeAssessments, List.of());
         }
 
         public Complete(String status, Map<String, Double> allScores, List<String> warnings,
@@ -75,9 +86,20 @@ public sealed interface AnalysisStreamEvent
                  Map<String, String> partialReasons,
                  Long analysisDurationMillis,
                  AnalysisCoverage analysisCoverage,
-                 Map<String, List<RequirementNodeAssessment>> nodeAssessments) implements AnalysisStreamEvent {
+                 Map<String, List<RequirementNodeAssessment>> nodeAssessments,
+                 List<SiblingAssessmentReview> siblingAssessmentReviews) implements AnalysisStreamEvent {
         public Error {
             nodeAssessments = RequirementNodeAssessment.immutableMap(nodeAssessments);
+            siblingAssessmentReviews = siblingAssessmentReviews == null ? List.of() : List.copyOf(siblingAssessmentReviews);
+        }
+
+        public Error(String status, String errorMessage, Map<String, Double> partialScores,
+                     List<String> warnings, List<TaxonomyDiscrepancy> discrepancies,
+                     List<ProductCoverageGap> productCoverageGaps, Map<String, String> partialReasons,
+                     Long analysisDurationMillis, AnalysisCoverage analysisCoverage,
+                     Map<String, List<RequirementNodeAssessment>> nodeAssessments) {
+            this(status, errorMessage, partialScores, warnings, discrepancies, productCoverageGaps, partialReasons,
+                    analysisDurationMillis, analysisCoverage, nodeAssessments, List.of());
         }
 
         public Error(String status, String errorMessage, Map<String, Double> partialScores,

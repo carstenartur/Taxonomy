@@ -39,12 +39,25 @@ public final class ChildAnalysisReceipt {
                 var source = source(stored, operationId);
                 JsonNode result = stored.path("result");
                 allowed(result, Set.of("scores", "reasons", "prompt", "rawResponse", "provider", "durationMs", "error",
-                        "analysisOperationId", "analysisProviderId", "analysisReasonLength", "analysisLanguage", "nodeAssessments"));
+                        "analysisOperationId", "analysisProviderId", "analysisReasonLength", "analysisLanguage", "nodeAssessments",
+                        "siblingAssessmentReviews"));
                 if (!result.path("scores").isObject() || !result.path("reasons").isObject()
                         || !result.path("durationMs").isIntegralNumber() || !result.path("prompt").isString()
                         || !result.path("rawResponse").isString() || !result.path("prompt").asString().isEmpty()
                         || !result.path("rawResponse").asString().isEmpty()) throw invalid();
                 validateNodeAssessments(result);
+                var reviews = result.path("siblingAssessmentReviews");
+                if (!reviews.isMissingNode()) {
+                    if (!reviews.isArray()) throw invalid();
+                    for (var review : reviews) {
+                        allowed(review, Set.of("parentCode", "nodeCodes"));
+                        if (!source.nodeCode().equals(review.path("parentCode").asString(""))
+                                || !review.path("nodeCodes").isArray()) throw invalid();
+                        for (var code : review.path("nodeCodes")) {
+                            if (!code.isString() || !result.path("nodeAssessments").has(code.asString())) throw invalid();
+                        }
+                    }
+                }
                 var node = JSON.treeToValue(result, AnalyzeNodeChildrenResult.class);
                 if (node.scores().values().stream().anyMatch(score -> !com.taxonomy.dto.AnalysisPercentages.valid(score))
                         || node.durationMs() < 0 || node.analysisOperationId() == null || node.analysisProviderId() == null

@@ -37,6 +37,7 @@ public class ArchitecturePdfRenderer {
                 projection.branchName(),
                 projection.commitSha(),
                 projection.warnings(),
-                projection.snapshotStatus() == null ? null : projection.snapshotStatus().name());
+                projection.snapshotStatus() == null ? null : projection.snapshotStatus().name(),
+                projection.requirementText(), projection.modelName());
     }
 }

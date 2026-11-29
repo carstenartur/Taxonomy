@@ -24,8 +24,10 @@ class ChildAnalysisReceiptTest {
         var assessment = new RequirementNodeAssessment("input", List.of(SubjectKind.SERVICE), List.of(RequirementKind.FUNCTIONAL),
                 ContributionType.SUPPORTS, EvidenceStatus.SUPPORTED, EvidenceBasis.INFERRED,
                 Necessity.REQUIRED, Scope.DELIVERY, "", "The service supports the function.", "");
-        var node = new AnalyzeNodeChildrenResult(Map.of("child", 91d), Map.of("child","because"), "", "", "Gemini", 7,
-                null, id, "GEMINI", AnalysisReasonLength.SHORT, AnalysisLanguage.GERMAN, Map.of("child", List.of(assessment)));
+        var node = new AnalyzeNodeChildrenResult(Map.of("child", 50d, "peer", 50d), Map.of("child", "because", "peer", "because"), "", "", "Gemini", 7,
+                null, id, "GEMINI", AnalysisReasonLength.SHORT, AnalysisLanguage.GERMAN,
+                Map.of("child", List.of(assessment), "peer", List.of(assessment)),
+                List.of(new com.taxonomy.dto.SiblingAssessmentReview("CP", List.of("child", "peer"))));
         var pin = new Binding("GEMINI", null, AnalysisReasonLength.SHORT, AnalysisLanguage.GERMAN, RequirementReference.adHoc("input"));
         var stored = json.valueToTree(new AnalysisNodeReceipts.BoundNode(node, pin, new AnalysisNodeReceipts.Source("CP", hash, null)));
         ChildAnalysisReceipt.validate("NODE_CHILDREN", id, stored);
@@ -37,6 +39,16 @@ class ChildAnalysisReceiptTest {
         assertThat(moved.path("result").path("analysisOperationId").asString()).isEqualTo(target);
         assertThat(moved.path("result").path("nodeAssessments").path("child").path(0).path("requirementQuote").asString())
                 .isEqualTo("input");
+        var restoredReviews = moved.path("result").path("siblingAssessmentReviews");
+        assertThat(restoredReviews).isEqualTo(json.valueToTree(node.siblingAssessmentReviews()));
+        var group = (tools.jackson.databind.node.ObjectNode) restoredReviews.path(0);
+        group.put("parentCode", "other");
+        assertThatThrownBy(() -> ChildAnalysisReceipt.validate("NODE_CHILDREN", target, moved)).isInstanceOf(IllegalArgumentException.class);
+        group.put("parentCode", "CP");
+        var historical = (tools.jackson.databind.node.ObjectNode) stored.deepCopy();
+        ((tools.jackson.databind.node.ObjectNode) historical.path("result")).remove("siblingAssessmentReviews");
+        ChildAnalysisReceipt.validate("NODE_CHILDREN", id, historical);
+        assertThat(json.treeToValue(historical.path("result"), AnalyzeNodeChildrenResult.class).siblingAssessmentReviews()).isEmpty();
         var tamperedAssessment = (tools.jackson.databind.node.ObjectNode) moved.path("result")
                 .path("nodeAssessments").path("child").path(0);
         tamperedAssessment.put("prompt", "private wire data");

@@ -122,7 +122,8 @@ public class DecisionRationaleSnapshotReportService {
         DecisionRationaleReport report = options == null
                 ? reportService.generate(input, workspaceContext, historicalViewContext, effectiveLocale)
                 : reportService.generate(input, workspaceContext, historicalViewContext, effectiveLocale, options);
-        return scoreSemanticsAdapter.adapt(report, scoreDetails, effectiveLocale);
+        return scoreSemanticsAdapter.adapt(report.withSiblingAssessmentReviews(analysis.activeSiblingAssessmentReviews()),
+                scoreDetails, effectiveLocale);
     }
 
     /** Optional provenance for the export dialog; historical absence remains unknown. */

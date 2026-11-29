@@ -45,6 +45,19 @@ public record MailAnalysisCommand(Mode mode, List<String> taxonomyCodes, List<Fo
             this.decisionId = decisionId;
         }
 
+        String displayName() {
+            return switch (this) {
+                case VISIO -> "Visio";
+                case ARCHIMATE -> "ArchiMate";
+                case STRUCTURIZR -> "Structurizr";
+                case MERMAID -> "Mermaid";
+                case SPARX -> "Sparx EA";
+                case DOCX -> "Word";
+                case MARKDOWN -> "Markdown";
+                default -> name();
+            };
+        }
+
         ArchitectureRoute architectureRoute() { return architectureRoute; }
         String architectureId() { return name().toLowerCase(Locale.ROOT); }
         String decisionId() { return decisionId; }

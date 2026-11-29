@@ -3,6 +3,7 @@ package com.taxonomy.portfolio.reformulation;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import com.taxonomy.portfolio.dto.PortfolioDtos.RequirementView;
+import com.taxonomy.reformulation.ValidationReport;
 import java.time.Instant;
 import java.util.List;
 
@@ -12,8 +13,19 @@ public final class ReformulationAdoptionDtos {
     public record PreviewContent(String id, String proposalId, long sourceVersionId, String originalText,
             String analysisSnapshotId, RequirementView currentRequirement, long requirementRowVersion,
             ReformulationDtos.Revision revision, String finalText, List<String> warnings,
-            List<String> blockingReasons, List<String> unresolvedQuestionIds, String actor, Instant createdAt) {
-        public PreviewContent { warnings=List.copyOf(warnings); blockingReasons=List.copyOf(blockingReasons); unresolvedQuestionIds=List.copyOf(unresolvedQuestionIds); }
+            List<String> blockingReasons, List<String> unresolvedQuestionIds, String actor, Instant createdAt,
+            List<ValidationReport.Finding> historicalFindings) {
+        public PreviewContent {
+            warnings=List.copyOf(warnings); blockingReasons=List.copyOf(blockingReasons); unresolvedQuestionIds=List.copyOf(unresolvedQuestionIds);
+            historicalFindings=historicalFindings == null ? List.of() : List.copyOf(historicalFindings);
+        }
+        public PreviewContent(String id, String proposalId, long sourceVersionId, String originalText,
+                String analysisSnapshotId, RequirementView currentRequirement, long requirementRowVersion,
+                ReformulationDtos.Revision revision, String finalText, List<String> warnings,
+                List<String> blockingReasons, List<String> unresolvedQuestionIds, String actor, Instant createdAt) {
+            this(id,proposalId,sourceVersionId,originalText,analysisSnapshotId,currentRequirement,requirementRowVersion,
+                    revision,finalText,warnings,blockingReasons,unresolvedQuestionIds,actor,createdAt,List.of());
+        }
     }
     public record Preview(PreviewContent content, String hash) {}
     @Schema(name = "ReformulationAdoptionConfirmation", description = "Explicit confirmation of an immutable reviewed preview")
