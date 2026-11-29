@@ -90,6 +90,12 @@
 </div>
 <div id="architectureAlert" class="alert alert-danger m-3 d-none" role="alert" tabindex="0"></div>
 
+<section id="snapshotEmptyState" class="card card-body m-3 d-none" aria-labelledby="snapshotEmptyTitle">
+    <h2 id="snapshotEmptyTitle" class="h5" th:text="#{workbench.empty.title}">No diagram saved for this analysis</h2>
+    <p id="snapshotEmptyOutcome"></p>
+    <a id="snapshotEmptyRequirement" class="btn btn-primary align-self-start" th:text="#{workbench.empty.review}">Review saved analysis</a>
+</section>
+
 <main class="workbench-grid">
     <section class="workbench-canvas-panel" aria-labelledby="architectureTitle">
         <div class="workbench-heading">

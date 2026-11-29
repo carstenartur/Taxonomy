@@ -97,9 +97,14 @@ public class ArchitectureWorkbenchService {
         if (architectureView == null
                 || architectureView.getIncludedElements() == null
                 || architectureView.getIncludedElements().isEmpty()) {
-            if (optional && analysis != null && (architectureView == null
-                    || architectureView.getIncludedRelationships() == null
-                    || architectureView.getIncludedRelationships().isEmpty())) return null;
+            boolean noRelationships = architectureView == null || architectureView.getIncludedRelationships() == null
+                    || architectureView.getIncludedRelationships().isEmpty();
+            if (analysis != null && noRelationships) {
+                if (optional) return null;
+                if (architectureView == null || architectureView.getTotalElements() == 0 && architectureView.getTotalRelationships() == 0) {
+                    throw new MissingSnapshotArchitecture(snapshot.summary());
+                }
+            }
             throw PortfolioException.conflict(
                     "Snapshot " + snapshotId
                             + " contains no persisted architecture view. "
