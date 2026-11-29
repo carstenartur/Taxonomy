@@ -1,6 +1,6 @@
 # Flood scenario: independent functional architecture reference
 
-Historical review record: status statements and verification counts below describe their recorded reference/corpus revisions, not present acceptance. The present repair retains the full scenario and quality gates with a measured 40-minute child / 60-minute workflow allowance. Exact-head CI determines current acceptance; these historical results do not claim full scenario completion.
+Historical review record: status statements and verification counts below describe their recorded reference/corpus revisions, not present acceptance. The present repair retains the full scenario and quality gates with a 40-minute analysis deadline and up to ten more minutes for delivery verification once both analysis passes have been checked. The workflow allows 75 minutes including compilation, the other acceptance tests and evidence collection. Exact-head CI determines current acceptance; these historical results do not claim full scenario completion.
 
 ## Purpose and authority
 

@@ -6,7 +6,8 @@ import vm from 'node:vm';
 
 const sourceRoot = new URL('../../taxonomy-app/src/main/resources/static/js/', import.meta.url);
 const scripts = await Promise.all([
-    'architecture-organization-directory.js', 'api/architecture-editor-api.js', 'catalogue-responsibility-editor.js'
+    'architecture-organization-directory.js', 'api/architecture-editor-api.js',
+    'catalogue-responsibility-workbook.js', 'catalogue-responsibility-editor.js'
 ].map(async file => [file, await readFile(new URL(file, sourceRoot), 'utf8')]));
 const drain = () => new Promise(resolve => setImmediate(resolve));
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -27,7 +28,7 @@ async function fixture() {
             append(child) { this.children.push(child); },
             add(child) { this.children.push(child); },
             get selectedOptions() { return this.children.filter(child => child.value === this.value); },
-            reportValidity:() => true, focus() {}};
+            removeAttribute(key) { delete this[key]; }, reportValidity:() => true, focus() {}};
     }
     function element(id) {
         if (!nodes.has(id)) nodes.set(id, makeElement());
@@ -43,7 +44,7 @@ async function fixture() {
     const context = vm.createContext({document, URLSearchParams, crypto:{randomUUID},
         Option:class {constructor(textContent, value) {this.textContent = textContent; this.value = value;}},
         location:new URL('https://example.test/'), addEventListener() {}, confirm:() => true,
-        TaxonomyI18n:{t:key => key},
+        TaxonomyI18n:{t:key => key, resolveUrl:path => path},
         TaxonomyArchitectureWorkspace:{analysisScope:async () => copy(scope)},
         // Tree drawing is unrelated to the command contract; selection still enters the real controller.
         TaxonomyResponsibilityTree:{create({onSelect}) {selectBranch = onSelect; return {render() {}, reset() {}};}},

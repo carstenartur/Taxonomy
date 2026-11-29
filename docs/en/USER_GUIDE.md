@@ -93,6 +93,17 @@ Accepted editor changes are durable operations with their own undo/redo history.
 Use **Create checkpoint/version** to record a Git version. The element and history
 lists scroll independently and can be focused with the keyboard.
 
+Open **Catalogue responsibilities** in the analysis view to import or export Excel assignments.
+The export writes one row per direct assignment. Descendants continue to inherit their parent's
+responsibility when you reimport the workbook.
+
+Choose an `.xlsx` file to see a preview of the first worksheet. Select the taxonomy ID column
+and the organizational unit column, then indicate whether the first row contains headings.
+For example, `bp-1000 Business process` matches `BP-1000`. Use a unique organization name,
+an existing organization ID, or a path such as `Administration / Personnel`. Review the
+proposed new units and any row errors before applying all changes together. Empty organization
+cells are skipped.
+
 <a id="analysis-requirement-promotion"></a>
 ## Save an analysis as a project requirement
 

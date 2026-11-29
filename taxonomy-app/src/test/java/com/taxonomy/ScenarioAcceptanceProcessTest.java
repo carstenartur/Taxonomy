@@ -47,6 +47,20 @@ class ScenarioAcceptanceProcessTest {
         assertFalse(forwarded(key + ".secret"), "Only the exact property name may be forwarded");
     }
 
+    @Test
+    void onlyCompletedAnalysisReceivesTimeForDeliveryChecks(@org.junit.jupiter.api.io.TempDir Path directory)
+            throws Exception {
+        var child = Mockito.mock(Process.class);
+        var seconds = java.util.concurrent.TimeUnit.SECONDS;
+        long grace = ScenarioAcceptanceProcess.DELIVERY_GRACE.toSeconds();
+        Mockito.when(child.waitFor(grace, seconds)).thenReturn(true);
+        assertFalse(ScenarioAcceptanceProcess.awaitCompletion(child, directory));
+        Mockito.verify(child, Mockito.never()).waitFor(grace, seconds);
+        java.nio.file.Files.writeString(directory.resolve("classification-quality.json"), "{}");
+        assertTrue(ScenarioAcceptanceProcess.awaitCompletion(child, directory));
+        Mockito.verify(child).waitFor(grace, seconds);
+    }
+
     private static boolean forwarded(String key) throws Exception {
         var selector = ScenarioAcceptanceProcess.class.getDeclaredMethod("testProperty", String.class);
         selector.setAccessible(true);

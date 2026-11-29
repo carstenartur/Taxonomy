@@ -78,6 +78,19 @@ Angenommene Editoränderungen werden als Operationen mit eigener Undo-/Redo-Hist
 gespeichert. **Checkpoint/Version erstellen** hält eine Git-Version fest.
 Element- und Historienlisten sind separat scrollbar und per Tastatur erreichbar.
 
+**Katalogzuständigkeiten** in der Analyseansicht enthält den **Excel-Import und -Export**.
+Der Export schreibt jede direkte Zuordnung in eine Zeile. Untergeordnete Taxonomieelemente
+erben ihre Zuständigkeit beim Wiedereinlesen weiterhin vom übergeordneten Element.
+
+Wählen Sie zum Import eine `.xlsx`-Datei. Die Vorschau zeigt das erste Tabellenblatt.
+Wählen Sie dort die Spalte mit der Taxonomie-ID und die Spalte mit dem Organisationselement
+und geben Sie an, ob die erste Zeile eine Überschrift enthält. Eine Zelle wie
+`bp-1000 Geschäftsprozess` bezeichnet `BP-1000`. Für Organisationen können Sie einen
+eindeutigen Namen, eine vorhandene Organisations-ID oder einen Pfad wie
+`Verwaltung / Personal` verwenden. Die Prüfung zeigt neue Organisationselemente und
+meldet Fehler mit der Zeilennummer. Mit der Bestätigung werden alle Änderungen gemeinsam
+übernommen. Leere Organisationszellen überspringt der Import.
+
 **Übernahme dieses Snapshots prüfen** startet die ausdrückliche Übernahme einer
 eingefrorenen Analyse. Erstellen Sie bei Bedarf eine private Arbeitskopie und wählen
 Sie **Snapshot-Übernahme prüfen**. Die Vorschau zeigt Quelle, Zielrevision sowie

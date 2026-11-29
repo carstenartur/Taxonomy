@@ -1,0 +1,171 @@
+package com.taxonomy.editor;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.taxonomy.dsl.model.CanonicalArchitectureModel;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dsl.model.CatalogueDefinitionResolver;
+import com.taxonomy.dsl.model.CatalogueDefinitionResolver.Node;
+import com.taxonomy.export.LayeredDiagramLayoutService;
+import com.taxonomy.workspace.service.RepositoryContext;
+import com.taxonomy.workspace.service.WorkspaceResolver;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
+
+class CatalogueResponsibilityWorkbookHttpTest {
+    private static final String BASE = "/api/architecture/editor";
+    private static final String DIRECTORY = BASE + "/catalogue-responsibilities";
+    private static final String SCOPE = "?repositoryId=repo-a&workspaceScopeKey=workspace-a&branch=draft";
+    private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    private static final String INITIAL_ETAG = "\"workspace-revision-0\"";
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final String SOURCE = """
+            organization office {
+              title: "Fachbereich";
+            }
+            catalogueResponsibility BP-1000 {
+              organization: office;
+            }
+            """;
+
+    @Test
+    void exportsPreviewsAndAcceptsAssignmentsInOneRevisionAndRejectsAStaleWorkbook() throws Exception {
+        var scope = RepositoryContext.workspace("repo-a", "workspace-a", "draft", "alice");
+        var previousSecurity = SecurityContextHolder.getContext();
+        try (var fixture = new EditorPersistenceFixture("jdbc:hsqldb:mem:responsibilities-" + UUID.randomUUID())) {
+            var auth = SecurityContextHolder.createEmptyContext();
+            auth.setAuthentication(UsernamePasswordAuthenticationToken.authenticated("alice", "unused",
+                    AuthorityUtils.createAuthorityList("ROLE_ARCHITECT")));
+            SecurityContextHolder.setContext(auth);
+            var resolver = mock(WorkspaceResolver.class);
+            when(resolver.resolveCurrentRepositoryContext()).thenReturn(scope);
+            when(resolver.resolveCurrentRepositoryContextForRead()).thenReturn(scope);
+            fixture.repositories.resolveRepository(scope).commitDsl("draft", SOURCE, "alice", "Initial assignment");
+            fixture.service.setCatalogueDefinitionResolver(new CatalogueDefinitionResolver() {
+                @Override public CatalogueDefinition forModel(CanonicalArchitectureModel model) { return CatalogueDefinition.standard(); }
+                @Override public List<Node> catalogueNodes(CanonicalArchitectureModel model) {
+                    return List.of(new Node("BP-1000", "BP", null, "Business process", null, 1),
+                            new Node("IP-1000", "IP", null, "Information product", null, 2));
+                }
+            });
+            var controller = new ArchitectureEditorController(fixture.service,
+                    new ArchitectureEditorProjection(new LayeredDiagramLayoutService()), resolver);
+            var mvc = standaloneSetup(controller).build();
+
+            byte[] initial = export(mvc);
+            assertThat(assignments(initial)).containsEntry("BP-1000", "Fachbereich");
+            var context = JSON.readTree(mvc.perform(get(DIRECTORY + SCOPE)).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsByteArray()).required("context");
+            byte[] edited = edit(initial, "Informationsdienst");
+            mvc.perform(upload("inspect", context, edited)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.columnCount").value(3))
+                    .andExpect(jsonPath("$.rows[2].cells[2]").value("ip-1000 – Informationsprodukt"));
+
+            mvc.perform(upload("preview", context, edited).param("idColumn", "1")
+                            .param("organizationColumn", "0").param("header", "true"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.issues.length()").value(2))
+                    .andExpect(jsonPath("$.command").isEmpty());
+            var reviewed = preview(mvc, context, edited);
+            var stale = preview(mvc, context, edit(initial, "Veraltetes Referat"));
+            assertThat(fixture.journal.read(scope)).isNull();
+            assertThat(assignments(export(mvc))).isEqualTo(assignments(initial));
+
+            mvc.perform(post(BASE + "/commands" + SCOPE).header(HttpHeaders.IF_MATCH, INITIAL_ETAG)
+                            .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsBytes(reviewed)))
+                    .andExpect(status().is2xxSuccessful()).andExpect(jsonPath("$.context.revision").value(1));
+            mvc.perform(post(BASE + "/commands" + SCOPE).header(HttpHeaders.IF_MATCH, INITIAL_ETAG)
+                            .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsBytes(stale)))
+                    .andExpect(status().isPreconditionFailed());
+            var document = fixture.service.read(scope, null);
+            assertThat(document.history()).hasSize(1);
+            assertThat(document.dsl()).contains("Informationsdienst").doesNotContain("Veraltetes Referat");
+            var reexported = export(mvc);
+            assertThat(assignments(reexported)).containsExactlyInAnyOrderEntriesOf(
+                    Map.of("BP-1000", "Fachbereich", "IP-1000", "Informationsdienst"));
+            var current = JSON.valueToTree(document.context());
+            mvc.perform(upload("preview", current, reexported).param("idColumn", "0")
+                            .param("organizationColumn", "1").param("header", "true"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.changed").value(0))
+                    .andExpect(jsonPath("$.unchanged").value(2)).andExpect(jsonPath("$.command").isEmpty());
+        } finally {
+            SecurityContextHolder.setContext(previousSecurity);
+        }
+    }
+
+    private static byte[] export(MockMvc mvc) throws Exception {
+        return mvc.perform(get(DIRECTORY + ".xlsx" + SCOPE)).andExpect(status().isOk())
+                .andExpect(content().contentType(XLSX)).andReturn().getResponse().getContentAsByteArray();
+    }
+
+    private static JsonNode preview(MockMvc mvc, JsonNode context, byte[] workbook) throws Exception {
+        var response = mvc.perform(upload("preview", context, workbook).param("idColumn", "2")
+                        .param("organizationColumn", "0").param("header", "true"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.issues").isEmpty())
+                .andExpect(jsonPath("$.changed").value(1)).andExpect(jsonPath("$.unchanged").value(1))
+                .andReturn().getResponse();
+        return JSON.readTree(response.getContentAsByteArray()).required("command");
+    }
+
+    private static MockMultipartHttpServletRequestBuilder upload(String action, JsonNode context, byte[] workbook)
+            throws IOException {
+        return multipart(DIRECTORY + "/workbook/" + action + SCOPE)
+                .file(new MockMultipartFile("file", "zuständigkeiten.xlsx", XLSX, workbook))
+                .file(new MockMultipartFile("context", "context.json", MediaType.APPLICATION_JSON_VALUE,
+                        JSON.writeValueAsBytes(context)))
+                .header(HttpHeaders.IF_MATCH, "\"workspace-revision-" + context.required("revision").asLong() + "\"");
+    }
+
+    private static Map<String, String> assignments(byte[] bytes) throws IOException {
+        try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
+            var sheet = workbook.getSheetAt(0);
+            var assignments = new LinkedHashMap<String, String>();
+            for (var row : sheet) {
+                if (row.getRowNum() > 0 && row.getCell(1) != null && !row.getCell(1).getStringCellValue().isEmpty()) {
+                    assignments.put(row.getCell(0).getStringCellValue(), row.getCell(1).getStringCellValue());
+                }
+            }
+            return assignments;
+        }
+    }
+
+    private static byte[] edit(byte[] exported, String newOwner) throws IOException {
+        var existingOwner = assignments(exported).get("BP-1000");
+        try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(exported)); var output = new ByteArrayOutputStream()) {
+            var sheet = workbook.getSheetAt(0);
+            for (int i = sheet.getLastRowNum(); i >= 0; i--) sheet.removeRow(sheet.getRow(i));
+            for (var values : List.of(List.of("Organisation", "Bemerkung", "Taxonomieelement"),
+                    List.of(existingOwner, "Bestehender Eintrag", "bp-1000 Geschäftsprozess"),
+                    List.of(newOwner, "Neu zuordnen", "ip-1000 – Informationsprodukt"))) {
+                var row = sheet.createRow(sheet.getPhysicalNumberOfRows());
+                for (int i = 0; i < values.size(); i++) row.createCell(i).setCellValue(values.get(i));
+            }
+            workbook.write(output);
+            return output.toByteArray();
+        }
+    }
+}

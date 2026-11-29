@@ -79,7 +79,9 @@ public class ArchitectureEditorService implements ArchitectureCommandPort, Works
 
     private ArchitectureDslCommands transformer(String source) {
         var model = new ArchitectureDslCommands().model(source);
-        return new ArchitectureDslCommands(catalogues.forModel(model), code -> catalogues.assignmentTarget(model, code));
+        // Most editor commands do not need the assignment catalogue. Capture its generation on first lookup.
+        var targets = org.springframework.util.function.SingletonSupplier.of(() -> catalogues.assignmentTargets(model));
+        return new ArchitectureDslCommands(catalogues.forModel(model), code -> targets.obtain().apply(code));
     }
 
     List<com.taxonomy.dsl.model.CatalogueDefinitionResolver.Node> catalogueNodes(
@@ -1241,6 +1243,17 @@ public class ArchitectureEditorService implements ArchitectureCommandPort, Works
                 case SetCatalogueResponsibility assignment -> {
                     parts.add(assignment.code());
                     parts.add(Objects.toString(assignment.organizationId(), ""));
+                }
+                case ImportCatalogueResponsibilities batch -> {
+                    parts.add(batch.expectedCatalogueRevision());
+                    parts.add(Integer.toString(batch.newOrganizations().size()));
+                    for (var unit : batch.newOrganizations()) {
+                        parts.add(unit.id()); parts.add(unit.title()); parts.add(unit.parentId());
+                    }
+                    parts.add(Integer.toString(batch.assignments().size()));
+                    for (var assignment : batch.assignments()) {
+                        parts.add(assignment.code()); parts.add(Objects.toString(assignment.organizationId(), ""));
+                    }
                 }
                 case SetArchitecturePackagePlacements p -> {
                     p.placements().forEach(v -> { parts.add(v.kind().name()); parts.add(v.memberId()); parts.add(v.parentPackageId()); parts.add(Integer.toString(v.position())); });
