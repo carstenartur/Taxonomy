@@ -155,6 +155,8 @@ def run(page):
     observe("human-refinement",state=read_state(page))
     screenshot(page,"04-praezisierter-auftrag",page.locator('#businessText'))
     start_run(page,refined,"05-praezisierte-analyse",int(os.environ.get("QA_REFINED_RUN_SECONDS","360")))
+    review_panel=visible(page,"#analysisNextSteps")
+    if review_panel: review_panel.screenshot(path=str(out/"public-review-ergebnis.png"),timeout=12000)
     captured=page.evaluate("""() => {
       const s=window.TaxonomyState||{}, selected=['currentArchView','lastAnalyzedText','currentScores','currentReasons',
       'lastAnalysisStatus','analysisOperationId','currentRelationSearchReport','lastAnalysisScope','lastAnalysisLanguage','lastAnalysisProvider'];
@@ -167,7 +169,6 @@ def run(page):
     target=page.locator('#tab-architecture')
     if target.count() and target.is_visible():
         screenshot(page,"06-architektur-desktop",target)
-        target.screenshot(path=str(out/"public-review-architecture.png"),timeout=12000)
         observe("architecture-desktop",visibleText=target.inner_text()[:2300],state=read_state(page))
         page.set_viewport_size({"width":390,"height":844})
         screenshot(page,"07-architektur-mobil",target)

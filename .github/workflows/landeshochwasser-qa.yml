@@ -32,6 +32,7 @@ jobs:
           umask 077
           mkdir -p "$QA_RUNTIME" "$QA_EVIDENCE"/{interactive,exports,portfolio,mail,model}
           git rev-parse HEAD >"$QA_EVIDENCE/checkout.txt"
+          cp .github/land-qa/Pruefmassstab.md "$QA_EVIDENCE/"
       - name: Build the application
         run: ./mvnw -B -ntp -pl taxonomy-app -am -Dmaven.test.skip=true -Dcyclonedx.skip=true -Djacoco.skip=true -Dtaxonomy.frontend.skip=true package
       - name: Start the local model
