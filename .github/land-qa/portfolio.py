@@ -114,9 +114,14 @@ def initialize():
 def snapshot(label, pid, rid, version):
     project = f"/api/projects/{pid}"
     requirement = project + f"/requirements/{rid}"
-    job = call("POST", requirement + "/analyses", {"provider": "CUSTOM_OPENAI", "analysisLanguage": "de",
+    request = {"provider": "CUSTOM_OPENAI", "analysisLanguage": "de",
                "maxArchitectureNodes": 25, "requirementVersionId": version,
-               "idempotencyKey": KEY + "-" + label + "-" + str(version)})
+               "idempotencyKey": KEY + "-" + label + "-" + str(version)}
+    roots = os.environ.get("QA_PORTFOLIO_ROOTS", "").split()
+    if roots:
+        request["model"] = {"scope": {"taxonomyRoots": roots, "mode": "FULL"}}
+    save(label + "-admission", request)
+    job = call("POST", requirement + "/analyses", request)
     ident = job["id"]
     save(label + "-job", job)
     limit = time.monotonic() + int(os.environ.get("QA_PORTFOLIO_JOB_SECONDS", "720"))
@@ -133,6 +138,8 @@ def snapshot(label, pid, rid, version):
     save("portfolio-" + label, coords)
     detail = save(label + "-snapshot", call("GET", project + "/snapshots/" + sid))
     summary = detail["summary"]
+    if roots and sorted(roots) != sorted(detail["analysis"]["analysisScope"]["taxonomyRoots"]):
+        raise ValueError("Persisted catalogue root selection differs from the explicitly requested scope")
     if (summary["id"], summary["projectId"], summary["requirementId"], summary["requirementVersionId"], summary["jobId"]) != (sid, pid, rid, version, ident):
         raise ValueError("Returned snapshot/version/job identifiers differ from the requested input")
     endpoint = project + "/architecture-workbench/" + sid

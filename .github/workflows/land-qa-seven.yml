@@ -1,0 +1,179 @@
+name: Saxony flood portal supplementary 7B acceptance
+on:
+  push:
+    branches: ['qa/landeshochwasser-20261129']
+    paths: ['.github/land-qa/run-seven']
+permissions:
+  contents: read
+concurrency:
+  group: qa-saxony-flood-7b-20261129
+  cancel-in-progress: false
+jobs:
+  exercise:
+    if: contains(github.event.head_commit.message, '[run-land-seven]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    env:
+      QA_RUNTIME: /tmp/taxonomy-seven-runtime
+      QA_EVIDENCE: /tmp/taxonomy-seven-evidence
+      QA_PORTFOLIO_ROOTS: 'BP IP UA'
+      QA_PORTFOLIO_JOB_SECONDS: '2740'
+      QA_PORTFOLIO_REFORMULATION_SECONDS: '560'
+      QA_MAIL_TIMEOUT: '4500'
+      QA_MAIL_REQUIREMENT_FILE: .github/land-qa/seven-case.txt
+      QA_FIRST_RUN_SECONDS: '740'
+      QA_REFINED_RUN_SECONDS: '1560'
+      TAXONOMY_LLM_TIMEOUT_SECONDS: '300'
+      TAXONOMY_LLM_RPM: '60'
+      TAXONOMY_PORTFOLIO_ANALYSIS_CLAIM_TIMEOUT_SECONDS: '4200'
+      SPRING_APPLICATION_JSON: >-
+        {"taxonomy.analysis.relations.hierarchical.max-calls":24,"taxonomy.analysis.relations.hierarchical.max-total-calls":24,
+        "taxonomy.llm.max-concurrent-requests":1,"taxonomy.llm.maximum-queue-wait-seconds":900,
+        "taxonomy.analysis.max-concurrent-jobs":1,"taxonomy.analysis.max-concurrent-jobs-per-user":1}
+      PYTHONUNBUFFERED: '1'
+      NO_PROXY: 127.0.0.1,localhost
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Record runner and case
+        run: |
+          umask 077
+          mkdir -p "$QA_RUNTIME" "$QA_EVIDENCE/model"
+          git rev-parse HEAD > "$QA_EVIDENCE/checkout.txt"
+          cp .github/land-qa/{Pruefmassstab.md,seven-case.txt} "$QA_EVIDENCE/"
+          jq -n --argjson cpu "$(nproc)" --argjson memoryKiB "$(awk '/MemTotal/ {print $2}' /proc/meminfo)" --argjson diskKiB "$(df -Pk "$QA_RUNTIME" | awk 'NR==2 {print $4}')" --arg repo "$GITHUB_REPOSITORY" '{cpu:$cpu,memoryKiB:$memoryKiB,freeDiskKiB:$diskKiB,repo:$repo,scope:{portfolio:["BP","IP","UA"],interactive:["BP","IP","UA"],mail:"complete official catalogue"},relationsBudget:24,maximumProviderRequestsAtOnce:1,timeoutPerRequestSeconds:300}' > "$QA_EVIDENCE/runner.json"
+      - name: Build Taxonomy
+        run: ./mvnw -B -ntp -pl taxonomy-app -am -Dmaven.test.skip=true -Dcyclonedx.skip=true -Djacoco.skip=true -Dtaxonomy.frontend.skip=true package
+      - name: Start real 7B inference
+        id: model
+        run: bash .github/land-qa/seven-model.sh && python .github/land-qa/seven-summary.py model
+      - name: Upload model and runner evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seven-01-model-and-runner
+          path: /tmp/taxonomy-seven-evidence
+          retention-days: 7
+      - name: Prepare local SMTP and IMAP
+        id: tls
+        run: bash .github/land-qa/mail-server.sh
+      - name: Prepare Chromium
+        id: browser
+        run: |
+          python -m venv "$QA_RUNTIME/browser"
+          "$QA_RUNTIME/browser/bin/pip" -q install playwright
+          "$QA_RUNTIME/browser/bin/python" -m playwright install --with-deps chromium
+      - name: Start portfolio database and application
+        id: portfolio
+        if: ${{ !cancelled() && steps.model.outcome == 'success' && steps.tls.outcome == 'success' }}
+        run: bash .github/land-qa/seven-channel.sh portfolio start
+      - name: Analyze and retain baseline with BP IP UA in full analysis mode
+        id: baseline
+        if: ${{ !cancelled() && steps.portfolio.outcome == 'success' }}
+        timeout-minutes: 49
+        run: bash .github/land-qa/seven-channel.sh portfolio exec python .github/land-qa/seven-portfolio.py baseline
+      - name: Summarize baseline
+        if: ${{ !cancelled() }}
+        run: python .github/land-qa/seven-summary.py portfolio-original
+      - name: Upload original retained result
+        if: ${{ !cancelled() && steps.portfolio.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seven-02-portfolio-original
+          path: /tmp/taxonomy-seven-evidence/portfolio
+          retention-days: 7
+      - name: Exercise actual reformulation, source-based human review and adoption
+        id: review
+        if: ${{ !cancelled() && steps.baseline.outcome == 'success' }}
+        timeout-minutes: 17
+        run: bash .github/land-qa/seven-channel.sh portfolio exec python .github/land-qa/seven-portfolio.py review
+      - name: Upload reformulation and adoption records
+        if: ${{ !cancelled() && steps.baseline.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seven-03-reformulation
+          path: /tmp/taxonomy-seven-evidence/portfolio/portfolio
+          retention-days: 7
+      - name: Analyze the newly adopted wording with BP IP UA
+        if: ${{ !cancelled() && steps.review.outcome == 'success' }}
+        timeout-minutes: 49
+        run: bash .github/land-qa/seven-channel.sh portfolio exec python .github/land-qa/seven-portfolio.py revised
+      - name: Capture retained workbench views
+        if: ${{ !cancelled() && steps.portfolio.outcome == 'success' && steps.browser.outcome == 'success' }}
+        timeout-minutes: 5
+        run: bash .github/land-qa/seven-channel.sh portfolio exec "$QA_RUNTIME/browser/bin/python" .github/land-qa/seven-screens.py
+      - name: Render actual portfolio exports
+        if: ${{ !cancelled() && steps.portfolio.outcome == 'success' }}
+        timeout-minutes: 12
+        run: bash .github/land-qa/seven-channel.sh portfolio exec bash .github/land-qa/exports.sh
+      - name: Finish portfolio workers and summarize retained results
+        if: ${{ !cancelled() && steps.portfolio.outcome == 'success' }}
+        run: |
+          bash .github/land-qa/seven-channel.sh portfolio stop
+          python .github/land-qa/seven-summary.py portfolio-final
+      - name: Upload portfolio and rendered outputs
+        if: ${{ !cancelled() && steps.portfolio.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seven-04-portfolio-and-exports
+          path: /tmp/taxonomy-seven-evidence/portfolio
+          retention-days: 7
+      - name: Start isolated mail application
+        id: mail
+        if: ${{ !cancelled() && steps.model.outcome == 'success' && steps.tls.outcome == 'success' }}
+        run: bash .github/land-qa/seven-channel.sh mail start
+      - name: Send real SMTPS request and inspect IMAPS retrieval of four requested formats
+        id: mailcheck
+        if: ${{ !cancelled() && steps.mail.outcome == 'success' }}
+        timeout-minutes: 77
+        run: bash .github/land-qa/seven-channel.sh mail exec python .github/land-qa/mail-qa.py
+      - name: Summarize delivered mail evidence
+        if: ${{ !cancelled() && steps.mail.outcome == 'success' }}
+        run: python .github/land-qa/seven-summary.py mail
+      - name: Upload SMTP receipt and original delivered attachments
+        if: ${{ !cancelled() && steps.mail.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seven-05-mail-and-original-attachments
+          path: /tmp/taxonomy-seven-evidence/mail
+          retention-days: 7
+      - name: Render and inspect externally delivered attachments
+        if: ${{ !cancelled() && steps.mail.outcome == 'success' }}
+        timeout-minutes: 12
+        run: bash .github/land-qa/seven-channel.sh mail exec bash .github/land-qa/exports.sh
+      - name: Stop mail workers before interactive inference
+        if: ${{ !cancelled() && steps.mail.outcome == 'success' }}
+        run: bash .github/land-qa/seven-channel.sh mail stop
+      - name: Start isolated interactive application
+        id: interactive
+        if: ${{ !cancelled() && steps.model.outcome == 'success' && steps.tls.outcome == 'success' && steps.browser.outcome == 'success' }}
+        run: bash .github/land-qa/seven-channel.sh interactive start
+      - name: Exercise Chromium with sourced clarification and capture images
+        if: ${{ !cancelled() && steps.interactive.outcome == 'success' }}
+        timeout-minutes: 44
+        run: bash .github/land-qa/seven-channel.sh interactive exec "$QA_RUNTIME/browser/bin/python" .github/land-qa/browser.py
+      - name: Render interactive exports and capture their visual state
+        if: ${{ !cancelled() && steps.interactive.outcome == 'success' }}
+        timeout-minutes: 12
+        run: bash .github/land-qa/seven-channel.sh interactive exec bash .github/land-qa/exports.sh
+      - name: Finish interactive workers and record outcome
+        if: ${{ !cancelled() && steps.interactive.outcome == 'success' }}
+        run: |
+          bash .github/land-qa/seven-channel.sh interactive stop
+          python .github/land-qa/seven-summary.py interactive
+      - name: Assess completeness across all channels
+        if: ${{ !cancelled() }}
+        run: python .github/land-qa/seven-verdict.py
+      - name: Upload consolidated case evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seven-06-complete-saxony-flood-portal
+          path: /tmp/taxonomy-seven-evidence
+          retention-days: 14

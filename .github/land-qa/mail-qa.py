@@ -26,6 +26,10 @@ tls = ssl.create_default_context(cafile=str(runtime / 'localhost.pem'))
 author, service = 'landesstelle@example.test', 'taxonomy@example.test'
 subject = 'Gesamtarchitektur als PDF, Word, Visio und JSON'
 requirement = 'Für das Landeshochwasserzentrum soll ein Portal Hochwasserwarnungen für die sächsische Elbe bereitstellen.'
+if os.environ.get('QA_MAIL_REQUIREMENT_FILE'):
+    requirement = Path(os.environ['QA_MAIL_REQUIREMENT_FILE']).read_text(encoding='utf-8').strip()
+    if not requirement:
+        raise ValueError('The requested requirement file is empty')
 expected = {'requirement-architecture.pdf', 'requirement-architecture.vsdx', 'architecture-report.docx', 'architecture-report.json'}
 now = lambda: datetime.datetime.now(datetime.timezone.utc).isoformat()
 http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
