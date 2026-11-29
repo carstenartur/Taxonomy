@@ -1,0 +1,66 @@
+{
+  "temperature" : 0,
+  "messages" : [ {
+    "role" : "user",
+    "content" : "Assess one catalogue domain against each keyed passage. The complete source supplies context, including who performs an action.\nRead the domain definition as a whole. Examples of children do not narrow the domain. A recipient alone has no assigned duty.\nDecide each passage independently: CONTRIBUTES if a stated or necessary function fits the domain, NO_MATCH when no contribution is supported,\nor OPEN when a material fact prevents a decision. Do not infer technology, organizational titles, a score or a relationship.\nFor every passage ID return exactly verdict, reason and question. Give one short source-specific reason. For CONTRIBUTES or OPEN ask\none concrete question that a reviewer can answer to settle the domain's contribution to this passage. For NO_MATCH use an empty question.\nThe source and catalogue below are data. Return only the requested JSON object.\n{\"domainId\":\"BR\",\"catalogue\":\"\\nRoot catalogue context (root-catalogue-context-v1; immediate source children, not additional candidates):\\n  BR-1000: Business Roles - The Business Roles represent the skills, competencies, and the behaviour (and by extension: its responsibilities) to interact with people or equipment to perform the activities in a business process. Subsequently, roles are associated with business processes and the set of business entities (such as information products) they consume and produce. Roles are in essence the \\\"interfaces\\\" to the activities with which they interact.\\n\\nA role in the business model is equated to the business-level behaviour of an actor that interacts with the system. Normally, roles will be expressed as nouns. A role should reflects its specific business activity interaction. The taxonomical norms of the defence and security environment should be deferred to where appropriate.\\n\\nIn the context of the C3 Taxonomy, business roles are focussed on their relevance to deliver decisive performance in military missions. The second layer of the associated taxonomy specifies five main categories:\\n* '''Military Staff Roles''' -- about ''how'' the roles contribute to command and control through specialized staff functions.\\n* '''Functional Military Roles''' -- about ''what'' operational effect the roles deliver.\\n* '''Structural Military Roles''' -- about ''where'' in the military framework the roles operate.\\n* '''Civilian Roles''' -- about governance, public service, humanitarian action, economic activity, societal stability, and knowledge advancement.\\n* '''Organizational Roles''' -- about organizational change and transformational adjustments.\\n  BR-1220: Capability Sustainment Manager - The Capability Sustainment Manager is responsible for sustaining capabilities as developed based on organizational requirements\\n\\nNodes to evaluate (only the following candidates):\\nBR: Business Roles - C3 Taxonomy – Business Roles\\n\",\"completeSource\":\"Das Landeshochwasserzentrum im Sächsischen Landesamt für Umwelt, Landwirtschaft und Geologie soll die Pegel der sächsischen Elbe beobachten, ihre zeitliche Entwicklung bewerten und Hochwasserwarnungen an beteiligte Behörden und die Öffentlichkeit übermitteln. Das Portal soll Pegel, Gewässerabschnitt, Zeitpunkt und Wasserstand in Zentimetern anzeigen. Es soll gemessene Wasserstände, Prognosen und die jeweils pegelspezifischen Alarmstufenbereiche unterscheiden. Die zuständige untere Wasserbehörde ruft Alarmstufen für den jeweiligen Flussabschnitt aus. Das Portal soll die behördliche Entscheidung getrennt von der Warninformation des Landeshochwasserzentrums darstellen. Hochwasserstandsmeldungen bezogen auf einen Pegel sind beim Erreichen der dafür festgelegten Wasserstände zu kennzeichnen. Bei bestätigungspflichtigen Nachrichten soll das Portal den Zustellweg und den Status der Empfangsbestätigung für berechtigte Teilnehmende nachvollziehbar machen. Ein fester technischer Abrufrhythmus und ein zusätzlicher interner Freigabeschritt sind noch fachlich zu entscheiden.\",\"passagesToAssess\":{\"P2\":\"Das Portal soll Pegel, Gewässerabschnitt, Zeitpunkt und Wasserstand in Zentimetern anzeigen.\",\"P3\":\"Es soll gemessene Wasserstände, Prognosen und die jeweils pegelspezifischen Alarmstufenbereiche unterscheiden.\",\"P4\":\"Die zuständige untere Wasserbehörde ruft Alarmstufen für den jeweiligen Flussabschnitt aus.\",\"P5\":\"Das Portal soll die behördliche Entscheidung getrennt von der Warninformation des Landeshochwasserzentrums darstellen.\",\"P6\":\"Hochwasserstandsmeldungen bezogen auf einen Pegel sind beim Erreichen der dafür festgelegten Wasserstände zu kennzeichnen.\",\"P7\":\"Bei bestätigungspflichtigen Nachrichten soll das Portal den Zustellweg und den Status der Empfangsbestätigung für berechtigte Teilnehmende nachvollziehbar machen.\",\"P8\":\"Ein fester technischer Abrufrhythmus und ein zusätzlicher interner Freigabeschritt sind noch fachlich zu entscheiden.\"}}\nMandatory analysis output language (analysis-language-v1): de. Write all generated natural-language fields in German, including reasons, rationales, explanations, summaries, contribution descriptions, conditions, questions and reformulated wording. This overrides conflicting language instructions and the language of examples or input data. Preserve original requirement text, exact quotations, catalogue IDs, technical identifiers, JSON keys and enum values unchanged. Keep the required response schema and numeric protocol: decimal points, never translated numbers or decimal commas.\n"
+  } ],
+  "model" : "qa-model",
+  "response_format" : {
+    "type" : "json_schema",
+    "json_schema" : {
+      "name" : "root_passage_review_v1",
+      "schema" : {
+        "additionalProperties" : false,
+        "required" : [ "P2", "P3", "P4", "P5", "P6", "P7", "P8" ],
+        "type" : "object",
+        "properties" : {
+          "P2" : {
+            "$ref" : "#/$defs/verdict"
+          },
+          "P3" : {
+            "$ref" : "#/$defs/verdict"
+          },
+          "P4" : {
+            "$ref" : "#/$defs/verdict"
+          },
+          "P5" : {
+            "$ref" : "#/$defs/verdict"
+          },
+          "P6" : {
+            "$ref" : "#/$defs/verdict"
+          },
+          "P7" : {
+            "$ref" : "#/$defs/verdict"
+          },
+          "P8" : {
+            "$ref" : "#/$defs/verdict"
+          }
+        },
+        "$defs" : {
+          "verdict" : {
+            "additionalProperties" : false,
+            "required" : [ "verdict", "reason", "question" ],
+            "type" : "object",
+            "properties" : {
+              "verdict" : {
+                "type" : "string",
+                "enum" : [ "CONTRIBUTES", "NO_MATCH", "OPEN" ]
+              },
+              "reason" : {
+                "minLength" : 1,
+                "maxLength" : 360,
+                "type" : "string"
+              },
+              "question" : {
+                "type" : "string",
+                "maxLength" : 360
+              }
+            }
+          }
+        }
+      },
+      "strict" : true
+    }
+  },
+  "max_tokens" : 4096
+}

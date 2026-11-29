@@ -1,0 +1,38 @@
+name: Saxony responsibility evidence coverage
+on:
+  push:
+    branches: ['qa/landeshochwasser-20261129']
+    paths: ['.github/land-qa/roles/passages/run']
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    if: contains(github.event.head_commit.message, '[run-role-evidence]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 43
+    env:
+      QA_RUNTIME: /tmp/taxonomy-passage-test
+      QA_EVIDENCE: /tmp/taxonomy-passage-results
+      NO_PROXY: 127.0.0.1,localhost
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Start pinned model from the preceding mail and paired run
+        run: bash .github/land-qa/seven-model.sh
+      - name: Evaluate uncovered clauses in the actual mail requirement
+        run: python .github/land-qa/roles/passages/assess.py BR-Mail
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: passage-01-reviewed-mail-role
+          path: /tmp/taxonomy-passage-results
+          retention-days: 7
+      - name: Evaluate adopted V3 and the original unrelated-domain control
+        run: python .github/land-qa/roles/passages/assess.py BR-V3 CI-Mail
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: passage-02-all-model-decisions
+          path: /tmp/taxonomy-passage-results
+          retention-days: 7
