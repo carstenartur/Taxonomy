@@ -1,16 +1,68 @@
 package com.taxonomy.export;
 
+import com.taxonomy.dto.AnalysisCoverage;
 import com.taxonomy.dto.AnalysisResult;
 
+import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
 /** Source information for diagrams projected directly from a server-side assessment. */
-public record AnalysisDiagramSource(String provider, String status, String branch, String commit) {
+public record AnalysisDiagramSource(String provider, String status, String branch, String commit, AnalysisCoverage coverage) {
+    public AnalysisDiagramSource(String provider, String status, String branch, String commit) {
+        this(provider, status, branch, commit, null);
+    }
+
     public static AnalysisDiagramSource from(AnalysisResult result) {
         var model = result.getModelBinding();
         var view = result.getViewContext();
         String branch = model != null ? model.branch() : view != null ? view.basedOnBranch() : null;
         String commit = model != null ? model.commit() : view != null ? view.basedOnCommit() : null;
-        String status = result.getAnalysisCoverage() != null && result.getAnalysisCoverage().hasOpenEvaluations()
-                ? "PARTIAL" : result.getStatus();
-        return new AnalysisDiagramSource(result.getProvider(), status, branch, commit);
+        var architecture = result.getArchitectureView();
+        var coverage = result.getAnalysisCoverage();
+        if (coverage == null && architecture != null) coverage = architecture.getAnalysisCoverage();
+        String status = result.getStatus();
+        if (status == null && architecture != null) status = architecture.getAnalysisStatus();
+        if (coverage != null && coverage.hasOpenEvaluations() && (status == null || "SUCCESS".equals(status))) status = "PARTIAL";
+        return new AnalysisDiagramSource(result.getProvider(), status, branch, commit, coverage);
+    }
+
+    /** Human-readable extent of the actual drawing and its source assessment. */
+    public List<String> summary(Locale locale, int elements, int relationships) {
+        if ((status == null || status.isBlank()) && coverage == null) return List.of();
+        Locale language = locale == null ? Locale.ENGLISH : locale;
+        boolean de = Locale.GERMAN.getLanguage().equals(language.getLanguage());
+        var count = NumberFormat.getIntegerInstance(language);
+        var lines = new ArrayList<String>();
+        if (status != null && !status.isBlank()) {
+            String label = switch (status) {
+                case "PARTIAL", "COMPLETED_WITH_GAPS" -> de ? "Teilergebnis" : "Partial result";
+                case "SUCCESS", "COMPLETED" -> de ? "Abgeschlossen" : "Completed";
+                case "ERROR", "FAILED" -> de ? "Fehlgeschlagen" : "Failed";
+                case "CANCELLED" -> de ? "Abgebrochen" : "Cancelled";
+                case "IN_PROGRESS", "RUNNING" -> de ? "In Bearbeitung" : "In progress";
+                case "PENDING", "QUEUED" -> de ? "Ausstehend" : "Pending";
+                case "PAUSED" -> de ? "Pausiert" : "Paused";
+                case "STOPPED" -> de ? "Angehalten" : "Stopped";
+                default -> status;
+            };
+            lines.add((de ? "Analysestand: " : "Analysis status: ") + label);
+        }
+        lines.add((de ? "Dargestellte Elemente: " : "Elements shown: ") + count.format(elements)
+                + (de ? " · Beziehungen: " : " · Relationships: ") + count.format(relationships));
+        if (coverage != null) {
+            lines.add((de ? "Bewertete Katalogelemente: " : "Catalogue elements assessed: ") + count.format(coverage.assessedNodes())
+                    + (de ? " von " : " of ") + count.format(coverage.nodes().size())
+                    + (de ? " · Ohne Bewertung: " : " · Unassessed: ") + count.format(coverage.unknownNodes()));
+            if (coverage.hasOpenEvaluations()) lines.add((de ? "Davon offen, blockiert oder fehlgeschlagen: "
+                    : "Of these, open, blocked or failed: ") + count.format(coverage.failedOrBlockedNodes()));
+        }
+        if ("PARTIAL".equals(status) || "COMPLETED_WITH_GAPS".equals(status)
+                || coverage != null && coverage.hasOpenEvaluations()) {
+            lines.add(de ? "Welche weiteren Elemente oder Beziehungen fachlich erforderlich sind, bleibt offen."
+                    : "Further elements or relationships may be required.");
+        }
+        return List.copyOf(lines);
     }
 }

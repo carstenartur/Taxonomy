@@ -6,6 +6,11 @@ import java.util.regex.Pattern;
 
 /** Display translations for recognized generated diagnostics, never for original reasons or quotes. */
 public final class GeneratedDiagnosticText {
+    private static final Pattern DIRECT_ASSESSMENT_NOTICE = Pattern.compile("(?m)^" + Pattern.quote(
+            "Directly assessed relevance; this alone does not establish a relationship or required implementation.") + "$");
+    private static final Pattern SCOPED_CONTRIBUTION_HEADING = Pattern.compile("(?m)^" + Pattern.quote(
+            "Requirement-scoped contribution proposals:"));
+
     private static final Map<String, String> EXACT = Map.ofEntries(
             Map.entry("Copilot reports were skipped because the analysis scope excludes taxonomy or relation work.",
                     "Der gewählte Analyseumfang umfasst nicht die gesamte Taxonomie- und Beziehungsprüfung. Deshalb wurden keine Copilot-Berichte erstellt."),
@@ -34,6 +39,14 @@ public final class GeneratedDiagnosticText {
             if (match.matches()) return match.replaceFirst(format.getValue());
         }
         return value;
+    }
+
+    /** Localize the generated notices while preserving the stored contribution and quotes. */
+    public static String nodeReason(String value, boolean german) {
+        if (!german || value == null) return value;
+        String localized = DIRECT_ASSESSMENT_NOTICE.matcher(value).replaceAll(
+                "Diese Bewertung betrifft ausschließlich die Relevanz. Beziehungen und Umsetzungsbedarf erfordern eigene Nachweise.");
+        return SCOPED_CONTRIBUTION_HEADING.matcher(localized).replaceAll("Beitragsvorschläge zur Anforderung:");
     }
 
     /** Call only when the source explicitly identifies a deterministic fallback reason. */

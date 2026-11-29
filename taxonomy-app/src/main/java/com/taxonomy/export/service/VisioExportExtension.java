@@ -69,10 +69,14 @@ public class VisioExportExtension implements ExportFormatExtension {
         String originalText = context.options().get("originalRequirementText") instanceof String text ? text : null;
         String locale = context.options().get("locale") instanceof String configured ? configured : null;
         var language = DocumentLanguage.resolve(DocumentLanguage.optionalOverride(locale), null, LocaleContextHolder.getLocale());
-        VisioDocument document = visioDiagramService.convert(context.diagram(),
-                new VisioExportMetadata(VisioWorkingViewMetadata.document(originalText, workingViewMetadata,
-                                context.options().get("analysisSource") instanceof AnalysisDiagramSource analysis ? analysis : null),
-                        elements, Map.of(), VisioExportMetadata.unbound().losses()).withLanguage(language));
+        var analysis = context.options().get("analysisSource") instanceof AnalysisDiagramSource source ? source : null;
+        var properties = VisioWorkingViewMetadata.document(originalText, workingViewMetadata, analysis);
+        if (analysis != null) {
+            var summary = analysis.summary(language, context.diagram().nodes().size(), context.diagram().edges().size());
+            if (!summary.isEmpty()) properties.put("taxonomy.analysisSummary", VisioProperty.text(String.join("\n", summary)));
+        }
+        VisioDocument document = visioDiagramService.convert(context.diagram(), new VisioExportMetadata(properties,
+                elements, Map.of(), VisioExportMetadata.unbound().losses()).withLanguage(language));
         try {
             return new ExportResult(visioPackageBuilder.build(document));
         } catch (IOException e) {
