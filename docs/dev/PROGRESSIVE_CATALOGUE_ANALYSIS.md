@@ -6,7 +6,13 @@ Administrators can also [prepare additional evidence-backed catalogue relationsh
 
 ## Using the preview
 
-Open **Preview changes to the requirement** in the Analyze page, select the required sub-taxonomies, and enter the requirement. Local suggestions refresh after a 300 ms input pause. The preview contains substantive components, their unscored ancestor paths, and typed relationships already recorded in the selected catalogue or architecture model. Shared title terms are shown separately as vocabulary associations.
+Enable **Show the decision tree while typing** directly below the requirement field in the Analyze page, select the required sub-taxonomies, and enter the requirement. Opening **Preview changes to the requirement** enables the same mode; closing it or switching the control off stops the preview. The mode is off by default.
+
+Space, Enter, sentence-ending punctuation and paste refresh the local preview immediately, without the ordinary input debounce. Other edits, including deletion, update after a 300 ms pause. A 150 ms minimum between actual preview starts coalesces rapid input to its latest value; repeated trailing whitespace does not repeat an unchanged request. Intermediate IME composition text is withheld until composition commits. These are scheduling intervals, not a promise that retrieval and rendering finish within that time.
+
+The preview contains substantive components, their unscored ancestor paths, and typed relationships already recorded in the selected catalogue or architecture model. Shared title terms are shown separately as vocabulary associations. While the same-context text changes, the previous tree stays visible with an updating notice; its old assessed labels and import/detail actions immediately lose authority. Caret position and tree scroll are preserved. Empty text, closing the preview, or changing the account, project, model or selected roots clears the previous display.
+
+Typing uses the local catalogue preview and does not invoke a generative model. Its response time still depends on source readiness, optional embedding inference and transport. Opening an empty preview starts preparation before the first requirement is submitted.
 
 Select a generative provider for **Run detailed analysis for this version**. The optional **Automatically refine after a pause** control is unchecked by default. When enabled, it waits 1.5 seconds after a successful current preview and checks provider availability before starting. An embedding-only `LOCAL_ONNX` provider cannot perform this review. A configured vLLM endpoint can use the existing `CUSTOM_OPENAI` transport.
 

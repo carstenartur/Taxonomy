@@ -32,16 +32,20 @@
 
 **Interfaces:** Optional checkbox `analysisPreviewLive` with explanatory element `analysisPreviewLiveHint`; existing `analysisPreview`, API and lifecycle interfaces remain. Translation keys `analysis.preview.live`, `analysis.preview.liveHint`, `analysis.preview.updating` are owned by root.
 
-- [ ] Add failing behavioral regressions for the Review Focus and exact timing/duplication contract.
-- [ ] Implement boundary/composition scheduling and shared checkbox/disclosure state.
-- [ ] Retain same-context provisional display while clearing stale assessment/action authority; preserve source fences and scroll/focus.
-- [ ] Run selected JS regressions, inspect failures, commit only owned files and report.
+- [x] Add failing behavioral regressions for the Review Focus and exact timing/duplication contract.
+- [x] Implement boundary/composition scheduling and shared checkbox/disclosure state.
+- [x] Retain same-context provisional display while clearing stale assessment/action authority; preserve source fences and scroll/focus.
+- [x] Run selected JS regressions, inspect failures, commit only owned files and report.
 
 ## Task 2: Discoverable control, browser verification and delivery
 
 **Files:** `taxonomy-app/src/main/resources/templates/index.html`, EN/DE messages, optional focused CSS, `.github/scripts/analysis-ux.browser.test.mjs`, `docs/dev/PROGRESSIVE_CATALOGUE_ANALYSIS.md`.
 
-- [ ] Add the visible, accessible checkbox and concise bilingual hint beside the requirement input.
-- [ ] Exercise EN/DE native input, tree updates, retained display, caret and responsive layout with the real template/scripts.
-- [ ] Run existing Maven JS ownership gate, inspect screenshots, and obtain an independent scoped review.
-- [ ] Update existing PR #1620 with one bounded feature increment and current verification. Preserve the dedicated checkout; inspect current CI without unrelated changes or redundant builds.
+- [x] Add the visible, accessible checkbox and concise bilingual hint beside the requirement input.
+- [x] Exercise EN/DE native input, tree updates, retained display, caret and responsive layout with the real template/scripts.
+- [x] Run existing Maven JS ownership gate, inspect screenshots, and obtain an independent scoped review.
+- [x] Prepare the bounded increment and current verification for existing PR #1620. Preserve the dedicated checkout and publish its exact tested tree; inspect current CI without unrelated changes or redundant builds.
+
+## Verified result
+
+The final gate passed 190 Maven-owned JavaScript cases and 12 native-browser cases. A delayed disclosure event race was reproduced, repaired and independently reviewed; the UX file now passes 114 cases. The separately reviewed prior CI inventory repair passes all 36 architecture rules. See `docs/testing/progressive-catalogue-analysis.md` for the exact checks and model/latency limits. Delivery targets the existing feature branch and PR; it does not merge or deploy the application.

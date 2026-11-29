@@ -207,6 +207,13 @@
                         </label>
                         <textarea id="businessText" class="form-control mb-3" rows="7"
                                   th:placeholder="#{analyze.placeholder}" placeholder="Example: We need a company-wide system for recording working hours.&#10;&#10;Demo without AI: Enter &quot;produktdemo&quot; and select &quot;Analyze with AI&quot;."></textarea>
+                        <div id="analysisPreviewLiveControl" class="form-check form-switch mb-3"
+                             data-taxonomy-feature="analysis architecture" hidden>
+                            <input id="analysisPreviewLive" class="form-check-input" type="checkbox" role="switch"
+                                   autocomplete="off" aria-controls="analysisPreview" aria-describedby="analysisPreviewLiveHint">
+                            <label for="analysisPreviewLive" class="form-check-label" th:text="#{analysis.preview.live}">Show the decision tree while typing</label>
+                            <div id="analysisPreviewLiveHint" class="form-text" th:text="#{analysis.preview.liveHint}">Space, Enter and sentence endings refresh the local preview immediately. Other edits update after a short pause.</div>
+                        </div>
                         <details id="analysisPreview" class="mb-3" data-taxonomy-feature="analysis architecture" hidden>
                             <summary class="fw-semibold" th:text="#{analysis.preview.title}">Preview changes to the requirement</summary>
                             <p class="form-text" th:text="#{analysis.preview.hint}">As you type, the preview ranks entries in the selected taxonomies. Scores are provisional and stay outside the saved analysis. Even explicitly excluded topics can score highly.</p>

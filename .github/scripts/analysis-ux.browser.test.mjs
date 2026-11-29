@@ -1534,7 +1534,7 @@ async function applicationMessages(locale) {
         const source = await readFile(path.join(resources,'i18n',file),'utf8');
         for (const line of source.split('\n')) {
             const entry = line.match(/^([^#!\s][^=]*)=(.*)$/);
-            if (entry) messages[entry[1]] = entry[2];
+            if (entry) messages[entry[1]] = entry[2].replace(/\\u([0-9a-f]{4})/gi,(_,hex)=>String.fromCharCode(parseInt(hex,16)));
         }
     }
     return messages;
@@ -2390,6 +2390,89 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
             if(process.env.TAXONOMY_UI_OUTPUT_ROOT) {
                 const directory=path.join(process.env.TAXONOMY_UI_OUTPUT_ROOT,'prepared-catalogue');await mkdir(directory,{recursive:true});
                 await page.screenshot({path:path.join(directory,`prepared-${locale}-${width}.png`),fullPage:true});
+            }
+        } finally {await page.close();}
+    });
+}
+
+for (const locale of ['en','de']) for (const width of [390,1180]) {
+    test(`live decision preview follows committed typing in ${locale} at ${width}px`, async () => {
+        const page=await browser.newPage({viewport:{width,height:900}}),errors=[];
+        page.on('pageerror',error=>errors.push(error.message));
+        try {
+            await page.route('http://live-preview.fixture/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html></html>'}));
+            await page.goto('http://live-preview.fixture/');
+            const template=await readFile(path.join(resources,'templates/index.html'),'utf8');
+            const begin=template.indexOf('<label for="businessText"'),preview=template.indexOf('<details id="analysisPreview"');
+            const markup=template.slice(begin,template.indexOf('</details>',preview)+10);
+            await page.setContent(`<html lang="${locale}"><body><main class="container-fluid p-3"><div class="card"><div class="card-body">${markup}</div></div></main></body></html>`);
+            const bootstrap=execFileSync('unzip',['-p',path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(),'.m2/repository'),
+                'org/webjars/npm/bootstrap/5.3.8/bootstrap-5.3.8.jar'),'META-INF/resources/webjars/bootstrap/5.3.8/dist/css/bootstrap.min.css'],{encoding:'utf8'});
+            await page.addStyleTag({content:bootstrap});await page.addStyleTag({path:path.join(resources,'static/css/taxonomy.css')});
+            await page.evaluate(({messages})=>{
+                window.TaxonomyI18n={t:(key,...args)=>(messages[key]||key).replace(/\{(\d+)\}/g,(_,i)=>args[i])};
+                for(const el of document.querySelectorAll('[th\\:text]'))el.textContent=TaxonomyI18n.t(el.getAttribute('th:text').slice(2,-1));
+                window.TaxonomyRoleSurface={ready:Promise.resolve(),getContext:()=>({username:'writer',analysisExecutionAllowed:true,architectureMutationAllowed:false})};
+                window.TaxonomyAnalysisScope={read:()=>({taxonomyRoots:['UA','CR'],mode:'FULL'})};
+                window.TaxonomyArchitectureWorkflow={getScope:()=>({repositoryId:'catalogue',workspaceId:'private',branch:'draft'})};
+                window.TaxonomyArchitectureWorkspace={ready:async()=>true};
+                window.TaxonomyArchitectureLifecycle={ready:async()=>({}),selectedAnalysisModel:()=>({expectedSemanticRevision:3})};
+                window.previewCalls=[];window.generativeCalls=0;window.holdPreview=false;window.releasePreview=null;
+                window.startAnalysis=()=>{window.generativeCalls++;};
+                window.AnalysisApi={preparePreview:async()=>{},preview:async(payload)=>{
+                    window.previewCalls.push(payload.businessText);
+                    const nodes=[{code:'UA',taxonomyRoot:'UA',nameEn:'Applications',nameDe:'Anwendungen',score:null},
+                        {code:'CR',taxonomyRoot:'CR',nameEn:'Services',nameDe:'Dienste',score:null}];
+                    for(const root of ['UA','CR'])for(let i=1;i<=8;i++)nodes.push({code:root+'-'+i,taxonomyRoot:root,parentCode:root,
+                        nameEn:(root==='UA'?'Records application ':'Records service ')+i,nameDe:(root==='UA'?'Aktenanwendung ':'Aktendienst ')+i,
+                        score:96-i,sourceOrder:i,architectureCandidate:true,retrievalProvenance:'DIRECT'});
+                    if(/archiv/i.test(payload.businessText))nodes.push({code:'CR-9',taxonomyRoot:'CR',parentCode:'CR',nameEn:'Archiving',nameDe:'Archivierung',
+                        score:74,sourceOrder:9,architectureCandidate:true,retrievalProvenance:'DIRECT'});
+                    const data={method:'CATALOGUE_HYBRID',catalogueRevision:'catalogue-1',semanticRevision:3,nodes,associations:[],relationships:[]};
+                    if(window.holdPreview)return new Promise(resolve=>{window.releasePreview=()=>{window.holdPreview=false;window.releasePreview=null;resolve(data);};});
+                    return data;
+                }};
+                document.getElementById('analysisPreview').hidden=false;
+                document.getElementById('analysisPreviewLiveControl').hidden=false;
+            },{messages:await applicationMessages(locale)});
+            await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-analysis-preview.js')});
+            const toggle=page.locator('#analysisPreviewLive'),input=page.locator('#businessText'),tree=page.locator('#analysisPreviewTree');
+            assert.equal(await toggle.isChecked(),false);assert.equal(await page.locator('#analysisPreview').evaluate(el=>el.open),false);
+            await toggle.check();assert.equal(await page.locator('#analysisPreview').evaluate(el=>el.open),true);
+            await input.focus();await page.keyboard.type(locale==='de'?'Akten':'Records');await page.keyboard.press('Space');
+            await page.waitForFunction(()=>window.previewCalls.length===1 && !document.getElementById('analysisPreviewResults').hidden);
+            assert.equal(await input.evaluate(el=>document.activeElement===el && el.selectionStart===el.value.length),true);
+            await page.keyboard.press('Space');await page.keyboard.press('Enter');await page.waitForTimeout(350);
+            const boundaryCalls=await page.evaluate(()=>window.previewCalls);
+            assert.equal(boundaryCalls.length,1,`Repeated trailing whitespace must not repeat the query: ${JSON.stringify(boundaryCalls)}`);
+            const previousScroll=await tree.evaluate(el=>{el.scrollTop=40;return el.scrollTop;});
+            await page.evaluate(()=>{window.holdPreview=true;});await page.keyboard.type('archive');
+            assert.equal(await page.locator('#analysisPreviewResults').isVisible(),true,'Keep the last provisional tree visible while updating');
+            await page.keyboard.press('Space');await page.waitForFunction(()=>typeof window.releasePreview==='function');
+            assert.equal(await page.locator('#analysisPreviewResults').getAttribute('aria-busy'),'true');
+            assert.equal(await page.locator('#analysisPreviewRefine').isDisabled(),true);
+            assert.equal(await tree.evaluate(el=>el.scrollTop),previousScroll);
+            await page.evaluate(()=>window.releasePreview());await page.waitForFunction(()=>document.getElementById('analysisPreviewTree').textContent.includes('CR-9'));
+            assert.equal(await tree.evaluate(el=>el.scrollTop),previousScroll);
+            assert.equal(await input.evaluate(el=>document.activeElement===el && el.selectionStart===el.value.length),true);
+            for(const [word,key] of [['audit','.'],['service','Enter']]){
+                const before=await page.evaluate(()=>window.previewCalls.length);
+                await page.keyboard.type(word);await page.keyboard.press(key);
+                await page.waitForFunction(n=>window.previewCalls.length===n+1 && document.getElementById('analysisPreviewResults').getAttribute('aria-busy')!=='true',before);
+            }
+            await toggle.uncheck();assert.equal(await page.locator('#analysisPreview').evaluate(el=>el.open),false);
+            const paused=await page.evaluate(()=>window.previewCalls.length);
+            await input.focus();await page.keyboard.type(' paused.');await page.waitForTimeout(350);
+            assert.equal(await page.evaluate(()=>window.previewCalls.length),paused);
+            await page.locator('#analysisPreview > summary').click();
+            await page.waitForFunction(()=>document.getElementById('analysisPreviewLive').checked);
+            await page.waitForFunction(()=>!document.getElementById('analysisPreviewResults').hidden);
+            await input.focus();
+            assert.equal(await page.evaluate(()=>window.generativeCalls),0);
+            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);
+            if(process.env.TAXONOMY_UI_OUTPUT_ROOT){
+                const directory=path.join(process.env.TAXONOMY_UI_OUTPUT_ROOT,'live-decision-preview');await mkdir(directory,{recursive:true});
+                await page.screenshot({path:path.join(directory,`live-${locale}-${width}.png`),fullPage:true});
             }
         } finally {await page.close();}
     });

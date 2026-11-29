@@ -2,6 +2,25 @@
 
 Verification date: 2026-11-29. The initial progressive-preview base was `6e20f282d9b3bc64e6b84923be7aece0d4fb715b`. The prepared-relationship increment incorporates main at `3837fd19c316d4b24177bbe28d27211b24382dcf`.
 
+## Live decision preview verification
+
+The live-typing increment extends published base `2eb37369699e227e539cc6a52f707cf5ef06db37`. The optional switch below the requirement field mirrors the preview disclosure. Committed word/sentence boundaries flush pending input; other edits use 300 ms debounce, and actual preview starts are separated by at least 150 ms. A retained same-context tree is marked updating while prior assessment and action authority are revoked.
+
+The final Maven/JUnit JavaScript gate passed **190 tests**, with zero failures, errors or skips, across state recovery, navigation/poll lifecycle and localization. The UX file contains **114 passing cases**, including eleven added live-preview regressions. They cover trimmed-equal whitespace, Enter/punctuation/paste, deletion, asynchronous source readiness, burst coalescing, IME, stale responses, retained DOM and hard source/permission clears.
+
+The native-browser gate passed **12 cases**: four new live-typing cases and eight existing progressive/prepared-preview regressions, in EN/DE at 390 and 1180 pixels. Actual template, styles, messages and controller scripts verify switch/disclosure synchronization, requirement-dependent tree replacement, retained scroll, caret/focus, disabled stale refinement, zero generative calls, and responsive layout without overflow or page errors. The API fixture supplies deterministic responses; it does not measure deployed retrieval or model latency. Screenshots were inspected, including German property-escape decoding in the fixture.
+
+```bash
+node --test --test-name-pattern='progressive architecture keeps|prepared catalogue evidence and bounded preparation|live decision preview follows committed typing' \
+  .github/scripts/analysis-ux.browser.test.mjs
+```
+
+Native verification exposed a delayed disclosure event that could flush a partial word after enabling the switch. A deterministic regression reproduced an unwanted `Reco` request at 20 ms. The repaired handler acknowledges an already mirrored disclosure state without flushing subsequent typing, while preserving immediate manual opening. The independent scoped review reran that regression and found no remaining correctness issue. The Maven and 12-case browser gates above ran after this repair.
+
+Two existing PR CI contracts were also corrected: the ONNX integration expectation now matches the production `CATALOGUE_HYBRID` method, and exactly ten reviewed dependency inventory entries describe the approved catalogue implementation. The focused architecture reactor passed **36 tests**, with zero failures, errors or skips. The ONNX test compiled; its model bundle was unavailable locally, so real-model execution remains with CI. See the [reviewed dependency rationale](../superpowers/specs/2026-11-29-prepared-catalogue-relations-design.md#reviewed-dependency-inventory).
+
+The scheduling intervals are not end-to-end latency guarantees. These checks establish interaction, request ownership and isolation; live ONNX/vLLM timing and real requirement quality still need deployment measurements.
+
 ## Prepared relationship verification
 
 The preparation workflow uses the production MVC endpoint, LlmService, OpenAI-compatible HTTP gateway and HSQL persistence against a deterministic local HTTP server. The fixture exercises a malformed first response, durable failure and retry, bounded input/output admission, model-configuration drift, and unchanged pair reuse under a changed catalogue revision without another generation call. It verifies transport and state behavior; the server supplies test replies and runs no model weights.
