@@ -135,10 +135,12 @@ def answer_questions(proposal, path):
     for question in proposal["currentRevision"].get("questions", [])[:12]:
         if question.get("state") != "OPEN":
             continue
-        prompt = str(question.get("question") or question.get("text") or question.get("prompt") or "").lower()
+        prompt = str(question.get("wording") or "").lower()
         schema = question.get("answerSchema") or {}
         answer = None
-        if schema.get("kind") == "TEXT":
+        other = next((name for name, meaning in (schema.get("optionMeanings") or {}).items() if meaning == "OTHER"), None)
+        free_text_option = schema.get("kind") in ("MULTIPLE_CHOICE", "SINGLE_CHOICE") and other
+        if schema.get("kind") == "TEXT" or free_text_option:
             if any(s in prompt for s in ("zuständig", "verantwort", "akteur", "rolle", "behörd")):
                 answer = "Das LHWZ warnt. Die zuständige untere Wasserbehörde ruft Alarmstufen flussabschnittsweise aus."
             elif any(s in prompt for s in ("zielgrupp", "empfänger", "nutzer")):
@@ -148,7 +150,9 @@ def answer_questions(proposal, path):
         if not answer:
             results.append({"question": question.get("id"), "outcome": "unanswered", "reason": "No directly supported text answer"})
             continue
-        body = {"questionId": question["id"], "action": "ANSWER", "values": [answer], "rationale": REASON}
+        body = {"questionId": question["id"], "action": "ANSWER", "values": [other if free_text_option else answer], "rationale": REASON}
+        if free_text_option:
+            body["otherText"] = answer
         rev = proposal["currentRevision"]["number"]
         try:
             proposal = call("POST", path + "/answers", body, rev)
