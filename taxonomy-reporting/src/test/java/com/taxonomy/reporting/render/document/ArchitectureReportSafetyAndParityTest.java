@@ -150,6 +150,26 @@ class ArchitectureReportSafetyAndParityTest {
     }
 
     @Test
+    void skippedReportsPublishNoPlaceholderGapTotalsOrRepeatedDiagnostics() throws Exception {
+        String note = "Copilot reports were skipped because the retained analysis is partial or unavailable.";
+        var report = fixture();
+        report.setLanguageTag("de"); report.setScores(Map.of());
+        var gaps = new GapAnalysisView(); gaps.getNotes().add(note);
+        var patterns = new PatternDetectionView(); patterns.getNotes().add(note);
+        var recommendation = new ArchitectureRecommendation(); recommendation.getNotes().add(note);
+        report.setGapAnalysis(gaps); report.setPatternDetection(patterns); report.setRecommendation(recommendation);
+        report.setCopilot(new AnalysisCopilotResult(2, "SKIPPED_PARTIAL", gaps, patterns, recommendation, List.of(note)));
+        var renderer = new ArchitectureReportTextRenderer();
+        try (var doc = new XWPFDocument(new ByteArrayInputStream(new ArchitectureReportDocxRenderer().render(report)));
+                var word = new XWPFWordExtractor(doc)) {
+            for (String output : List.of(word.getText(), renderer.renderHtml(report), renderer.renderMarkdown(report))) {
+                assertThat(output).containsOnlyOnce("Deshalb wurden keine Copilot-Berichte erstellt.")
+                        .contains("Analyse unvollständig", "Die fachliche Abdeckung der Anforderung bleibt offen.").doesNotContain("Lücken insgesamt", "Profile: null", "Evidence: null", note);
+            }
+        }
+    }
+
+    @Test
     void htmlEscapesRequirementAndTableValuesBeforeFormatting() {
         var report = fixture();
         report.setBusinessText("Literal <svg onload=\"window.__qa_marker=1\"></svg> & <requirement> **bold** `**literal** <code>`");
