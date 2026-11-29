@@ -75,7 +75,7 @@ public final class ReformulationProcessRecoveryDriver {
                             Map.entry("wording", "Wer darf Zeitbuchungen korrigieren?"), Map.entry("rationale", "Im Original nicht festgelegt"),
                             Map.entry("affectedStatementIds", List.copyOf(statements)), Map.entry("sourceSpans", List.of()),
                             Map.entry("nodeIds", List.of(node)), Map.entry("edgeIds", List.of()),
-                            Map.entry("answerSchema", json.readTree("{\"kind\":\"TEXT\",\"options\":[],\"unit\":null,\"minimum\":null,\"maximum\":null}")),
+                            Map.entry("answerSchema", ReformulationWorkerAnswers.textSchema(json)),
                             Map.entry("prerequisites", List.of()), Map.entry("consequences", "Rollenentscheidung offen"))) : List.of();
                     content = Map.of("summary", "Teilanforderung " + node, "statementProposals", List.of(),
                             "preservedStatementIds", statements, "questionProposals", additions, "preservedQuestionIds", questions,

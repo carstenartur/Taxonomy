@@ -52,12 +52,10 @@ public final class ReformulationGroupCheckpointDriver {
                     child.path("questionProposals").forEach(q -> qids.add(q.path("id").asText()));
                     child.path("preservedQuestionIds").forEach(q -> qids.add(q.asText()));
                 });
-                var schema = new LinkedHashMap<String,Object>();
-                schema.put("kind", "TEXT"); schema.put("options", List.of()); schema.put("unit", null); schema.put("minimum", null); schema.put("maximum", null);
                 var question = Map.ofEntries(Map.entry("subject", "time"), Map.entry("dimension", "group-clarification"), Map.entry("scope", "BP"),
                         Map.entry("wording", "Klärung für " + String.join(",", sids)), Map.entry("rationale", "Zusätzliche Details sind Vorschläge"),
                         Map.entry("affectedStatementIds", sids), Map.entry("sourceSpans", List.of()), Map.entry("nodeIds", List.of("BP")),
-                        Map.entry("edgeIds", List.of()), Map.entry("answerSchema", schema), Map.entry("prerequisites", List.of()),
+                        Map.entry("edgeIds", List.of()), Map.entry("answerSchema", ReformulationWorkerAnswers.textSchema(json)), Map.entry("prerequisites", List.of()),
                         Map.entry("consequences", "Fachliche Ergänzungen prüfen"));
                 var response = Map.of("summary", "Terminalerfassung", "statementProposals", List.of(), "preservedStatementIds", sids,
                         "questionProposals", List.of(question), "preservedQuestionIds", qids, "uncoveredSourceRefs", List.of(), "conflictCandidates", List.of());

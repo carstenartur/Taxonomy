@@ -65,7 +65,7 @@ public final class ReformulationUsageWorkerChecks {
                     var question = Map.ofEntries(Map.entry("subject", "time"), Map.entry("dimension", "correction"), Map.entry("scope", node),
                             Map.entry("wording", "Wer darf Buchungen korrigieren?"), Map.entry("rationale", "Nicht im Original festgelegt"),
                             Map.entry("affectedStatementIds", ids), Map.entry("sourceSpans", List.of()), Map.entry("nodeIds", List.of(node)), Map.entry("edgeIds", List.of()),
-                            Map.entry("answerSchema", json.readTree("{\"kind\":\"TEXT\",\"options\":[],\"unit\":null,\"minimum\":null,\"maximum\":null}")), Map.entry("prerequisites", List.of()), Map.entry("consequences", "Rollen klären"));
+                            Map.entry("answerSchema", ReformulationWorkerAnswers.textSchema(json)), Map.entry("prerequisites", List.of()), Map.entry("consequences", "Rollen klären"));
                     content = Map.of("summary", "Terminalerfassung", "statementProposals", List.of(), "preservedStatementIds", ids,
                             "questionProposals", List.of(question), "preservedQuestionIds", List.of(), "uncoveredSourceRefs", List.of(), "conflictCandidates", List.of());
                 }
