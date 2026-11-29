@@ -153,7 +153,7 @@ class ArchitectureReportSafetyAndParityTest {
     void skippedReportsPublishNoPlaceholderGapTotalsOrRepeatedDiagnostics() throws Exception {
         String note = "Copilot reports were skipped because the retained analysis is partial or unavailable.";
         var report = fixture();
-        report.setLanguageTag("de"); report.setScores(Map.of());
+        report.setLanguageTag("de"); report.setScores(Map.of()); report.setArchitectureView(new RequirementArchitectureView());
         var gaps = new GapAnalysisView(); gaps.getNotes().add(note);
         var patterns = new PatternDetectionView(); patterns.getNotes().add(note);
         var recommendation = new ArchitectureRecommendation(); recommendation.getNotes().add(note);
@@ -164,7 +164,7 @@ class ArchitectureReportSafetyAndParityTest {
                 var word = new XWPFWordExtractor(doc)) {
             for (String output : List.of(word.getText(), renderer.renderHtml(report), renderer.renderMarkdown(report))) {
                 assertThat(output).containsOnlyOnce("Deshalb wurden keine Copilot-Berichte erstellt.")
-                        .contains("Analyse unvollständig", "Die fachliche Abdeckung der Anforderung bleibt offen.").doesNotContain("Lücken insgesamt", "Profile: null", "Evidence: null", note);
+                        .contains("Analyse unvollständig", "Die fachliche Abdeckung der Anforderung bleibt offen.", "kein Architekturdiagramm gespeichert").doesNotContain("Lücken insgesamt", "Profile: null", "Evidence: null", note);
             }
         }
     }
