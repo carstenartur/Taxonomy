@@ -52,6 +52,13 @@ public class ArchitectureReport {
         nodeAssessments = RequirementNodeAssessment.immutableMap(values);
     }
 
+    private AnalysisCoverage analysisCoverage;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public AnalysisCoverage getAnalysisCoverage() {
+        return analysisCoverage != null || architectureView == null ? analysisCoverage : architectureView.getAnalysisCoverage();
+    }
+    public void setAnalysisCoverage(AnalysisCoverage value) { analysisCoverage = value; }
+
     private RequirementArchitectureView architectureView;
     private GapAnalysisView gapAnalysis;
     private PatternDetectionView patternDetection;

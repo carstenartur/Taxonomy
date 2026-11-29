@@ -19,10 +19,12 @@ import com.taxonomy.architecture.decision.DecisionRationaleScoreSemanticsAdapter
 import com.taxonomy.architecture.service.ArchitectureReportService;
 import com.taxonomy.catalog.service.TaxonomyService;
 import com.taxonomy.dto.AnalysisClarification;
+import com.taxonomy.dto.AnalysisCoverage;
 import com.taxonomy.dto.AnalysisLanguage;
 import com.taxonomy.dto.AnalysisMode;
 import com.taxonomy.dto.AnalysisModelBinding;
 import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.reporting.render.decision.DecisionReportLabels;
 import com.taxonomy.dto.AnalysisScope;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.export.AnalysisDiagramSource;
@@ -152,7 +154,7 @@ final class MailAnalysisProcessor {
             throw new SourceUnavailable();
         }
         var questions = AnalysisClarification.from(result).stream().map(AnalysisClarification::wording).distinct().toList();
-        var coverage = result.getAnalysisCoverage();
+        var coverage = recordedCoverage(result);
         var assessmentProblem = coverage == null ? null : coverage.assessmentProblem(result.getRecovery(), AnalysisLanguage.GERMAN);
         var view = result.getArchitectureView();
         boolean missingArchitecture = architecture && (view == null || view.getIncludedElements() == null
@@ -178,9 +180,13 @@ final class MailAnalysisProcessor {
                     : "Die Analyse hat keine exportierbaren Bewertungen geliefert.").append(drawingNotice);
             if (missingArchitecture && !reportEvidence)
                 summary.append(" Es liegen keine auswertbaren Bewertungen oder Berichtsbefunde vor.");
+            appendCoverage(summary, coverage, result.getScores().size());
             if (assessmentProblem != null) summary.append(" ").append(assessmentProblem);
             if (openRelations) summary.append(" Die Suche nach Beziehungen ist unvollständig.");
-            if (questions.isEmpty()) throw new Rejected(summary.toString());
+            if (questions.isEmpty()) {
+                if (coverage != null && coverage.hasOpenEvaluations()) appendAssessmentRetry(summary);
+                throw new Rejected(summary.toString());
+            }
             summary.insert(0, "Die Analyse liefert einen Teilstand. ").append(" Diese Nachricht enthält keine Exportdateien.");
             return new MailAnalysisQueue.Outcome(withQuestions(summary, questions), List.of(), true, true);
         }
@@ -198,11 +204,24 @@ final class MailAnalysisProcessor {
             summary.append(" Die angeforderten Berichte sind angehängt. Für diesen Analysestand ist kein Architekturdiagramm gespeichert.")
                     .append(drawingNotice);
         } else summary.append(" Die angeforderten Exporte sind angehängt.");
-        if (assessmentProblem != null) summary.append("\n").append(assessmentProblem);
-        if (coverage != null && coverage.hasOpenEvaluations()) {
-            summary.append("\nOffene oder blockierte Katalogbewertungen: ").append(coverage.failedOrBlockedNodes()).append('.');
+        if (architecture) {
+            int elements = missingArchitecture ? 0 : view.getIncludedElements().size();
+            int relationships = missingArchitecture || view.getIncludedRelationships() == null
+                    ? 0 : view.getIncludedRelationships().size();
+            summary.append("\nArchitekturstand mit ").append(elements).append(elements == 1 ? " Element" : " Elementen")
+                    .append(" und ").append(relationships).append(relationships == 1 ? " Beziehung." : " Beziehungen.");
         }
+        appendCoverage(summary, coverage, result.getScores().size());
+        if (assessmentProblem != null) summary.append("\n").append(assessmentProblem);
         if (openRelations) summary.append("\nDie Suche nach Beziehungen ist unvollständig.");
+        if (partial && questions.isEmpty()) {
+            if (openRelations) summary.append(" Prüfen Sie die Beziehungen vor der fachlichen Freigabe.");
+            if (coverage != null && coverage.hasOpenEvaluations()) {
+                appendAssessmentRetry(summary);
+            } else if (missingArchitecture) {
+                summary.append("\nPrüfen Sie die Zuordnungen im beigefügten Bericht, bevor Sie sie als Architektur übernehmen.");
+            }
+        }
         return new MailAnalysisQueue.Outcome(withQuestions(summary, questions), List.copyOf(attachments), true, partial);
     }
 
@@ -211,15 +230,37 @@ final class MailAnalysisProcessor {
         var notes = new ArrayList<String>();
         notes.add(de ? "Teilstand: Für diesen Analysestand ist kein Architekturdiagramm gespeichert."
                 : "Partial result: no architecture diagram was recorded for this analysis.");
-        var coverage = result.getAnalysisCoverage();
+        var coverage = recordedCoverage(result);
         String detail = coverage == null ? null : coverage.assessmentProblem(result.getRecovery(), language);
         if (detail != null) notes.add(detail);
-        if (coverage != null && coverage.hasOpenEvaluations())
-            notes.add((de ? "Offene oder blockierte Katalogbewertungen: " : "Open or blocked catalogue assessments: ")
-                    + coverage.failedOrBlockedNodes() + ".");
+        if (coverage != null) notes.add(coverageSummary(coverage, de));
         if (openRelations) notes.add(de ? "Die Suche nach Beziehungen ist unvollständig." : "The relationship search is incomplete.");
         questions.forEach(q -> notes.add((de ? "Offene Frage: " : "Open question: ") + q));
         return notes;
+    }
+
+    private static void appendAssessmentRetry(StringBuilder summary) {
+        summary.append("\nLassen Sie die offenen Bewertungen prüfen. Für einen neuen Durchlauf senden Sie"
+                + " den vollständigen Anforderungstext erneut. Im Betreff können Sie die zu prüfenden Teiltaxonomien eingrenzen.");
+    }
+
+    private static void appendCoverage(StringBuilder summary, AnalysisCoverage coverage, int scoreCount) {
+        if (coverage != null) summary.append("\n").append(coverageSummary(coverage, true));
+        else if (scoreCount > 0) summary.append("\n").append(new DecisionReportLabels("de").recordedScoresWithoutCatalogueScope(scoreCount));
+    }
+
+    private static AnalysisCoverage recordedCoverage(AnalysisResult result) {
+        if (result.getAnalysisCoverage() != null) return result.getAnalysisCoverage();
+        var view = result.getArchitectureView();
+        return view == null ? null : view.getAnalysisCoverage();
+    }
+
+    private static String coverageSummary(AnalysisCoverage coverage, boolean german) {
+        String pattern = german
+                ? "Katalogumfang · %d von %d bewertet · %d ohne eigene Bewertung · davon %d offen oder blockiert."
+                : "Catalogue scope · %d of %d assessed · %d without an individual assessment · of those, %d open or blocked.";
+        return pattern.formatted(coverage.assessedNodes(), coverage.nodes().size(), coverage.unknownNodes(),
+                coverage.failedOrBlockedNodes());
     }
 
     private static String withQuestions(StringBuilder summary, List<String> questions) {
@@ -327,7 +368,7 @@ final class MailAnalysisProcessor {
         var input = new DecisionRationaleReportService.DecisionAnalysisInput(requirementText, result.getEffectiveScores(),
                 reasons, result.getProvider(), result.getStatus(), result.getDiscrepancies(), result.getProductCoverageGaps(),
                 scope.selectedTree(result.getTree()), null, details, result.getAnalysisDurationMillis())
-                .withRecordedReasons(result.getReasons()).withScope(scope, result.getAnalysisCoverage())
+                .withRecordedReasons(result.getReasons()).withScope(scope, recordedCoverage(result))
                 .withAnalysisReasonLength(result.getAnalysisReasonLength())
                 .withNodeAssessments(result.getNodeAssessments());
         var options = new DecisionReportOptions(DecisionReportOptions.Profile.COMPACT, scope.taxonomyRoots(),

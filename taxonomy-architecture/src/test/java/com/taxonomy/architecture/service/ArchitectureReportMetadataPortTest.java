@@ -14,6 +14,26 @@ import static org.mockito.Mockito.*;
 
 class ArchitectureReportMetadataPortTest {
     @Test
+    void retainedReportKeepsRecordedCoverageSeparateFromTheOptionalDiagram() {
+        var service = new ArchitectureReportService(null, null, null, null, null, null, null);
+        var result = new com.taxonomy.dto.AnalysisResult(java.util.Map.of("IP", 75), java.util.List.of());
+        var view = new com.taxonomy.dto.RequirementArchitectureView();
+        view.setIncludedElements(java.util.List.of());
+        result.setArchitectureView(view);
+        assertThat(service.generateRetainedReport(result, "Original").getAnalysisCoverage()).isNull();
+        var root = new com.taxonomy.dto.TaxonomyNodeDto();
+        root.setCode("IP"); root.setTaxonomyRoot("IP");
+        var coverage = com.taxonomy.dto.AnalysisCoverage.derive(java.util.List.of(root), result.getRawScores(),
+                result.getScores(), java.util.Map.of(), null);
+        result.setAnalysisCoverage(coverage);
+        var report = service.generateRetainedReport(result, "Original");
+        assertThat(report.getAnalysisCoverage()).isEqualTo(coverage);
+        assertThat(view.getAnalysisCoverage()).isNull();
+        result.setArchitectureView(null);
+        assertThat(service.generateRetainedReport(result, "Original").getAnalysisCoverage()).isEqualTo(coverage);
+    }
+
+    @Test
     void reportUsesAllMetadataFieldsAndResolvesThemForEveryReport() {
         var views = mock(RequirementArchitectureViewService.class);
         var view = mock(RequirementArchitectureView.class);
