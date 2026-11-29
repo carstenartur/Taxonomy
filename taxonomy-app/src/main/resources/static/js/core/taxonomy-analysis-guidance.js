@@ -51,6 +51,7 @@
     }
     function setText(node, value) { if (node.textContent !== value) node.textContent = value; }
     function outcome(c) {
+        if (S.lastAnalysisStatus === 'CANCELLED' && S.analysisRecovery?.state === 'RUNNING') return 'cancelPending';
         if (S.lastAnalysisStatus === 'CANCELLED' || S.analysisRecovery?.state === 'CANCELLED') return 'cancelled';
         if (['FAILED', 'ERROR'].includes(S.lastAnalysisStatus)) return 'failed';
         if (c.partial) {

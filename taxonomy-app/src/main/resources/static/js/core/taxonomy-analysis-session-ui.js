@@ -265,8 +265,9 @@
         if (['IN_PROGRESS', 'RUNNING', 'QUEUED'].includes(S.lastAnalysisStatus)) {
             S.lastAnalysisStatus = 'CANCELLED';
         }
-        showActionAlert('warning', text('analysisCancelledTitle'),
-            text('analysisCancelledBody'), [], 'analysis-cancelled');
+        var awaitingStop = S.analysisRecovery?.state === 'RUNNING';
+        showActionAlert('warning', text(awaitingStop ? 'analysisCancelPendingTitle' : 'analysisCancelledTitle'),
+            text(awaitingStop ? 'analysisCancelPendingBody' : 'analysisCancelledBody'), [], 'analysis-cancelled');
         document.dispatchEvent(new CustomEvent('taxonomy:analysis-cancelled'));
         queueSave(0);
         updateAnalysisLifecycleControls();

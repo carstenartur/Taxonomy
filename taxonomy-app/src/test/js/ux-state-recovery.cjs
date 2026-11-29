@@ -1961,6 +1961,17 @@ function guidanceFixture(search = '') {
     return {...f,window,state,calls};
 }
 
+test('local cancellation distinguishes an outstanding server stop from a confirmed cancellation', () => {
+    const f = guidanceFixture();
+    f.state.lastAnalysisStatus = 'CANCELLED';
+    f.state.analysisRecovery.state = 'RUNNING';
+    f.document.fire('taxonomy:view-rendered');
+    assert.match(f.document.getElementById('analysisNextStepText').textContent, /guide\.cancelPending /);
+    f.state.analysisRecovery.state = 'CANCELLED';
+    f.document.fire('taxonomy:view-rendered');
+    assert.match(f.document.getElementById('analysisNextStepText').textContent, /guide\.cancelled /);
+});
+
 test('a recorded model timeout gives the user a concrete cause and prioritizes the status action', () => {
     const f = guidanceFixture();
     f.window.TaxonomyI18n.t = (key, ...values) => [key, ...values].join(' ');
