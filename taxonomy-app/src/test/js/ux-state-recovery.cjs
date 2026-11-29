@@ -2030,6 +2030,26 @@ test('saved requirement navigation waits for successful draft saving and preserv
     assert.deepEqual(f.calls,[['navigate','/taxonomy/projects/7/requirements/9?branch=review&snapshot=snapshot-4#reformulationOffers']]);
 });
 
+test('reviewing the architecture result waits for accepted navigation before moving keyboard focus', async () => {
+    for (const allowed of [true, false]) {
+        const f = guidanceFixture();
+        const link = f.document.getElementById('architectureNextStepsAction');
+        const heading = f.document.getElementById('analysisNextStepsHeading');
+        let resolveNavigation;
+        f.window.navigateToPage = page => {
+            assert.equal(page, 'analyze');
+            return new Promise(resolve => { resolveNavigation = resolve; });
+        };
+        link.focus();
+        const click = link.fire('click');
+        assert.equal(f.document.activeElement, link);
+        resolveNavigation(allowed);
+        await click;
+        await tick();
+        assert.equal(f.document.activeElement, allowed ? heading : link);
+    }
+});
+
 test('lens delegates the current analysis to its workspace without copying obsolete URL pins', async()=>{
     for (const search of ['', '?workspaceScopeKey=obsolete&branch=review']) {
         const f=guidanceFixture(search);

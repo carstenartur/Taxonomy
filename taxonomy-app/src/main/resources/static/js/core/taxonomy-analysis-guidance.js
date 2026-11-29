@@ -177,8 +177,10 @@
         var c = condition(); if (busy || !c.ready || c.running || !c.text.trim()) return;
         el('analyzeBtn')?.click();
     });
-    el('architectureNextStepsAction')?.addEventListener('click', function (event) {
-        event.preventDefault(); window.navigateToPage?.('analyze');
+    el('architectureNextStepsAction')?.addEventListener('click', async function (event) {
+        if (typeof window.navigateToPage !== 'function') return;
+        event.preventDefault();
+        if (await window.navigateToPage('analyze') === false) return;
         root.scrollIntoView({block: 'nearest'});
         el('analysisNextStepsHeading').tabIndex = -1; el('analysisNextStepsHeading').focus({preventScroll: true});
     });
