@@ -96,7 +96,10 @@ public class RequirementRelationSearchService {
                     : AnalysisCheckpointSession.sourceCohortSize();
             if (cohort == 0) cohort = configuredBudget.maxSources();
             policy = new RequirementRelationSearch.BudgetPolicy(configuredBudget.maxCalls(), configuredBudget.maxTotalCalls(),
-                    spent, configuredBudget.autoContinue(), configuredBudget.maxSources(), configuredBudget.maxWorkItems(), cohort);
+                    spent, configuredBudget.autoContinue(), configuredBudget.maxSources(), configuredBudget.maxWorkItems(), cohort,
+                    previous != null && !previous.policy().contains("/fair-intents-v1/")
+                            ? RequirementRelationSearch.BatchSchedule.FAIR_COHORTS_ORDERED_DESCENT
+                            : RequirementRelationSearch.BatchSchedule.FAIR_INTENTS_ORDERED_DESCENT_V1);
         }
         var frozen = new RelationSearchBudgetSettings.Snapshot(policy.callsPerSlice(), policy.maxTotalCalls(),
                 policy.automatic(), policy.sourcesPerSlice(), policy.workItemsPerSlice());
@@ -261,8 +264,9 @@ public class RequirementRelationSearchService {
                     templates.sources(), templates.navigate(), templates.verify());
         }
         var language = com.taxonomy.analysis.service.AnalysisLanguageContext.current();
-        return language == null ? fingerprint : fingerprint + "/"
+        if (language != null) fingerprint += "/"
                 + com.taxonomy.analysis.service.AnalysisLanguageContext.POLICY + "/" + language.value();
+        return fingerprint + RelationRecoveryPolicy.FAIR_INTENT_SCHEDULE_SUFFIX;
     }
 
     public String scoringPolicyFingerprint(String provider) { return llm.recoveryPolicyFingerprint(provider); }

@@ -439,7 +439,8 @@ public class AnalysisContinuationService {
         if (cohort == 0) cohort = budget.maxSources();
         cohort = store.freezeRelationSourceCohort(claim, cohort);
         return new RequirementRelationSearch.BudgetPolicy(budget.maxCalls(), budget.maxTotalCalls(), store.relationCallsSpent(claim),
-                budget.autoContinue(), budget.maxSources(), budget.maxWorkItems(), cohort);
+                budget.autoContinue(), budget.maxSources(), budget.maxWorkItems(), cohort,
+                compatible == null ? RequirementRelationSearch.BatchSchedule.FAIR_COHORTS_ORDERED_DESCENT : compatible.batchSchedule());
     }
     /** Authorized read-only evidence lookup; ordinary recovery reads retain their existing expiry lifecycle. */
     public AnalysisContinuationStore.Snapshot readEvidence(String id, String username, WorkspaceContext scope) {

@@ -49,6 +49,12 @@ Mindestens einen Nachlade-/Wiederaufnahmefall während B oder G prüfen. Fortset
 
 Ein lediglich reservierter Snapshot-Bezeichner im laufenden Job ist noch kein gespeichertes Ergebnis. Erst ein erfolgreicher, passend autorisierter Snapshot-Lesezugriff belegt seine Verfügbarkeit. Ein überstandener früherer Fehlerzeitpunkt beweist wiederum noch keinen vollständigen Durchlauf.
 
+### Fachliche Breite bei begrenztem Budget
+
+Mindestens einen Fall mit zwei unabhängigen Quellen, mehreren Beiträgen und Beziehungstypen sowie einem langen ersten Teilbaum verwenden. Innerhalb eines kleinen dokumentierten Call-Budgets muss neben konkreter Arbeit am ersten Pfad auch die weitere Quelle erreicht werden. Die unabhängige Verifikation eines bereits vorgeschlagenen Matches behält Vorrang. Offene Beiträge und Suchrichtungen dürfen bei Budgetende oder Abbruch nicht verschwinden; eine breitere Suche ist noch kein Nachweis vollständiger Pfade.
+
+Frische Läufe verwenden die versionierte Planung `FAIR_INTENTS_ORDERED_DESCENT_V1`. Historische Journale behalten ihren eingefrorenen Scheduler. Die eng begrenzte Kompatibilität des Relations-Fingerprints ersetzt keine Prüfung von Providerartefakt, Konfiguration, Katalog oder Anforderung. Insbesondere kann ein neu gebauter Provider-JAR trotz gleicher Modellkennung nicht stillschweigend einen alten Lauf übernehmen. Für einen Vergleich alter und neuer Planung jeweils Build, Planversion, echte Calls, bestätigte Beziehungen, offene Arbeit und unabhängige Fachkriterien erfassen; eine bestandene Scheduler-Regression allein belegt keine schnellere oder bessere fertige Architektur.
+
 ## 3. Fachliche Bewertung und Gleichwertigkeit
 
 Für jedes `oracle`-Kriterium genau einen Status vergeben: `ERFÜLLT`, `TEILWEISE`, `NICHT_ERFÜLLT`, `NICHT_PRÜFBAR`. Modell- oder Exportvalidität ist eine separate Bewertung. Ein Katalogscore ist weder Erfüllungsgrad noch Wahrscheinlichkeit einer richtigen Architektur.
