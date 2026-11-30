@@ -1,6 +1,10 @@
 package com.taxonomy.export;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taxonomy.diagram.DiagramCanonicalEvidence;
+import com.taxonomy.diagram.DiagramModel;
+import com.taxonomy.diagram.DiagramRelationMetadata;
+import com.taxonomy.dto.RelationOrigin;
 import com.taxonomy.diagram.DiagramScene;
 import com.taxonomy.diagram.DiagramSceneEdge;
 import com.taxonomy.diagram.DiagramSceneNode;
@@ -32,6 +36,74 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class DiagramEdgeRoutingTest {
+    @Test void recordedWqwCaptionsRemainVisibleAndClearOfAllForeignStrokesInEitherOrder() throws Exception {
+        var mapper = new ObjectMapper();
+        DiagramModel graph;
+        try (var input = getClass().getResourceAsStream("/archimate-v4/wqw-initial-geometry.json")) {
+            graph = mapper.treeToValue(mapper.readTree(input).get("diagram"), DiagramModel.class);
+        }
+        var layout = new LayeredDiagramLayoutService().layout(graph);
+        var proposed = new DiagramRelationMetadata(null, RelationOrigin.LLM_SUPPORTED, null, null, null, null, null, List.of());
+        var edges = layout.edges().stream().map(e -> new DiagramSceneEdge(e.id(), e.sourceId(), e.targetId(),
+                e.relationType(), e.relevance(), e.relationCategory(), e.sourceX(), e.sourceY(), e.targetX(),
+                e.targetY(), proposed)).toList();
+        assertThat(edges).hasSize(29);
+        for (var order : List.of(edges, edges.reversed())) {
+            var scene = new DiagramScene(layout.title(), layout.width(), layout.height(), layout.direction(), layout.nodes(), order);
+            String svg = new SvgDiagramRenderer().render(scene, Map.of(), Map.of(), Locale.GERMAN);
+            var paths = svgPaths(svg);
+            var doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new InputSource(new StringReader(svg)));
+            var groups = doc.getElementsByTagName("g");
+            var captionBoxes = new ArrayList<Rectangle2D>();
+            int owner = 0;
+            for (int g = 0; g < groups.getLength(); g++) {
+                var group = (Element) groups.item(g);
+                if (!"architecture-edge".equals(group.getAttribute("class"))) continue;
+                var edge = order.get(owner);
+                assertThat(group.getAttribute("data-edge-id")).isEqualTo(edge.id());
+                assertDirectedClear(paths.get(owner), scene, edge);
+                var labels = group.getElementsByTagName("text");
+                var caption = new StringBuilder();
+                for (int l = 0; l < labels.getLength(); l++) {
+                    var label = (Element) labels.item(l);
+                    caption.append(label.getTextContent()).append(' ');
+                    var metrics = new Font("Arial", Font.PLAIN, 11).getStringBounds(label.getTextContent(),
+                            new FontRenderContext(null, true, true));
+                    double x = Double.parseDouble(label.getAttribute("x")), y = Double.parseDouble(label.getAttribute("y"));
+                    double width = Double.parseDouble(label.getAttribute("textLength"));
+                    var box = new Rectangle2D.Double(x - width / 2, y + metrics.getY(), width, metrics.getHeight());
+                    assertCaptionClearsCards(scene, box);
+                    for (var previous : captionBoxes) {
+                        if (box.getMinY() >= previous.getMaxY() || box.getMaxY() <= previous.getMinY()) continue;
+                        double gap = Math.max(box.getMinX() - previous.getMaxX(), previous.getMinX() - box.getMaxX());
+                        // Centers and textLength are each rounded to hundredths in the SVG.
+                        assertThat(gap).as("readable separation beside %s", edge.id()).isGreaterThanOrEqualTo(4 - .015);
+                    }
+                    captionBoxes.add(box);
+                    // Even the outer candidate band stays within two measured lines of its own path.
+                    double reach = 2 * box.height + 4.02;
+                    var nearby = new Rectangle2D.Double(box.x - reach, box.y - reach,
+                            box.width + 2 * reach, box.height + 2 * reach);
+                    var ownPath = paths.get(owner);
+                    assertThat(java.util.stream.IntStream.range(1, ownPath.size()).anyMatch(i -> nearby.intersectsLine(
+                            ownPath.get(i-1).x, ownPath.get(i-1).y, ownPath.get(i).x, ownPath.get(i).y)))
+                            .as("caption stays beside %s", edge.id()).isTrue();
+                    for (int other = 0; other < paths.size(); other++) {
+                        var path = paths.get(other);
+                        var ink = .6 + .9 * Math.max(0, order.get(other).relevance());
+                        var clear = new Rectangle2D.Double(box.x - ink, box.y - ink, box.width + 2 * ink, box.height + 2 * ink);
+                        for (int i = 1; i < path.size(); i++)
+                            assertThat(clear.intersectsLine(path.get(i-1).x, path.get(i-1).y, path.get(i).x, path.get(i).y))
+                                    .as("%s crosses %s label %s", order.get(other).id(), edge.id(), label.getTextContent()).isFalse();
+                    }
+                }
+                assertThat(caption.toString()).contains(edge.relationType(), "KI-Vorschlag");
+                owner++;
+            }
+            assertThat(owner).isEqualTo(29);
+        }
+    }
+
     @Test void retainedA1SvgShowsTheDirectedConnectorInFrontOfNoCard() throws Exception {
         var scene = a1(0, 1458);
         var svg = new SvgDiagramRenderer().render(scene);

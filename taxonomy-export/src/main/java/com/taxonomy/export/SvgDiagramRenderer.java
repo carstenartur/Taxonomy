@@ -6,8 +6,6 @@ import com.taxonomy.diagram.DiagramSceneEdge;
 import org.apache.commons.text.StringEscapeUtils;
 
 import java.awt.Font;
-import java.awt.font.FontRenderContext;
-import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -76,8 +74,11 @@ public class SvgDiagramRenderer {
         var markers = new LinkedHashMap<String, String>();
         var detours = new LinkedHashMap<DiagramSceneEdge, DiagramEdgeRouting.Detour>();
         var routedColors = new HashSet<String>();
-        var routing = new DiagramEdgeRouting(scene);
-        for (var edge : scene.edges()) {
+        var sortedEdges = scene.edges().stream().sorted(java.util.Comparator.comparing(DiagramSceneEdge::id,
+                java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder()))).toList();
+        var routing = new DiagramEdgeRouting(new DiagramScene(scene.title(), scene.width(), scene.height(),
+                scene.direction(), scene.nodes(), sortedEdges));
+        for (var edge : sortedEdges) {
             String color = theme.relationshipStroke(edge.relationType(), proposed(edge, canonical));
             markers.computeIfAbsent(color, ignored -> "arrow-" + (markers.size() + 1));
             var detour = routing.detourForLine(edge);
@@ -158,14 +159,17 @@ public class SvgDiagramRenderer {
                     theme.canvasText("#334155"), headerLinesText.get(line));
         // Keep all node/edge coordinates and routing unchanged inside one translated graph group.
         svg.append("<g class=\"architecture-graph\" transform=\"translate(0,").append(number(graphOffset)).append(")\">\n");
-        var captionFont = font(11, false);
-        var captionContext = new FontRenderContext(null, true, true);
-        var metrics = captionFont.getLineMetrics("Ag", captionContext);
-        var captions = new ArrayList<Rectangle2D>();
-        for (var edge : scene.edges()) {
-            double strokeWidth = 1.2 + Math.max(0, edge.relevance()) * 1.8;
+        var captions = new SvgEdgeCaptions(scene, detours, font(11, false));
+        var edgeLabels = new LinkedHashMap<DiagramSceneEdge, List<SvgEdgeCaptions.Label>>();
+        for (var edge : sortedEdges) {
             String status = canonical == null ? DiagramPresentation.relationshipStatus(edge.metadata(), language.german())
                     : DiagramPresentation.canonicalRelationshipStatus(canonical, edge.id(), language);
+            String kind = edge.relationType() == null || edge.relationType().isBlank()
+                    ? language.text("Relationship", "Beziehung") : edge.relationType();
+            edgeLabels.put(edge, captions.place(edge, detours.get(edge), kind, status));
+        }
+        for (var edge : scene.edges()) {
+            double strokeWidth = SvgEdgeCaptions.strokeWidth(edge);
             var details = canonical == null ? DiagramPresentation.relationshipDetails(edge.metadata(), language.german())
                     : DiagramPresentation.canonicalRelationshipDetails(canonical, edge.id(), language);
             boolean proposed = proposed(edge, canonical);
@@ -194,24 +198,8 @@ public class SvgDiagramRenderer {
             svg.append("<metadata><relationship xmlns=\"urn:taxonomy:diagram\">");
             metadataValue(svg, "provenance", canonical == null ? edge.metadata() : canonical.relationships().get(edge.id()));
             svg.append("</relationship></metadata>\n");
-            var anchors = DiagramEdgeRouting.captionAnchors(edge, detour);
-            if (detour == null) {
-                // SVG markers scale with the stroke. Keep the text clear of their full height.
-                double markerClearance = 4 * strokeWidth + 2;
-                double above = -Math.max(15, markerClearance + metrics.getDescent());
-                double below = Math.max(23, markerClearance + metrics.getAscent());
-                String kind = edge.relationType() == null || edge.relationType().isBlank()
-                        ? language.text("Relationship", "Beziehung") : edge.relationType();
-                drawCaption(svg, scene, anchors, kind, captionFont, captionContext, theme, captions, above, below);
-                drawCaption(svg, scene, anchors, status, captionFont, captionContext, theme, captions, below, above);
-            } else {
-                if (!drawCaption(svg, scene, anchors, edge.relationType() + " · " + status,
-                        captionFont, captionContext, theme, captions, -6, 16, -18, 28)) {
-                    drawCaption(svg, scene, anchors, edge.relationType(), captionFont, captionContext,
-                            theme, captions, -6, 16, -18, 28);
-                    drawCaption(svg, scene, anchors, status, captionFont, captionContext, theme, captions, 16, -6, 28, -18);
-                }
-            }
+            for (var label : edgeLabels.get(edge))
+                text(svg, label.x(), label.baseline(), "middle", 11, false, theme.canvasText("#394150"), label.text());
             svg.append("</g></a>\n");
         }
         for (var node : scene.nodes()) {
@@ -279,28 +267,6 @@ public class SvgDiagramRenderer {
             }
         }
         return svg.append("</svg>\n").toString();
-    }
-
-    private static boolean drawCaption(StringBuilder svg, DiagramScene scene, List<DiagramEdgeRouting.Point> anchors,
-            String label, Font font, FontRenderContext context, ExportTheme theme, List<Rectangle2D> occupied, double... offsets) {
-        String caption = DiagramTextWrapper.wrapMeasured(label, font, 210, 1, "").getFirst();
-        var glyphs = font.getStringBounds(caption, context);
-        for (var anchor : anchors) {
-            for (double offset : offsets) {
-                double baseline = anchor.y() + offset;
-                var box = new Rectangle2D.Double(anchor.x() - glyphs.getWidth() / 2, baseline + glyphs.getY(),
-                        glyphs.getWidth(), glyphs.getHeight());
-                if (box.getMinX() < 0 || box.getMaxX() > scene.width() || box.getMinY() < 0 || box.getMaxY() > scene.height()
-                        || occupied.stream().anyMatch(box::intersects)
-                        || scene.nodes().stream().anyMatch(node -> box.intersects(node.x(), node.y(), node.width(), node.height())))
-                    continue;
-                text(svg, anchor.x(), baseline, "middle", 11, false, theme.canvasText("#394150"), caption);
-                occupied.add(box);
-                return true;
-            }
-        }
-        // The hyperlink still points to the full relationship label and status in the inventory.
-        return false;
     }
 
     private static boolean proposed(com.taxonomy.diagram.DiagramSceneEdge edge, DiagramCanonicalEvidence canonical) {

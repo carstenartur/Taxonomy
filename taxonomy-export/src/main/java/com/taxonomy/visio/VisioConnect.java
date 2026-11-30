@@ -19,6 +19,12 @@ public class VisioConnect {
     public VisioTextBox getTextBox() { return textBox; }
     public void setTextBox(VisioTextBox textBox) { this.textBox = textBox; }
 
+    public VisioTextBox textBoxOrDefault(VisioConnectionPoints.Route route) {
+        if (textBox != null || route.sideClearance() == null) return textBoxOrDefault(route.endpoints());
+        var ends = route.endpoints();
+        return new VisioTextBox(relationType, route.sideLaneX(), (ends.source().y() + ends.target().y()) / 2, 2, .5);
+    }
+
     public VisioTextBox textBoxOrDefault(VisioConnectionPoints.Endpoints endpoints) {
         if (textBox != null) return textBox;
         return new VisioTextBox(relationType, (endpoints.source().x() + endpoints.target().x()) / 2,

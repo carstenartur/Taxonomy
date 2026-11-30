@@ -340,8 +340,8 @@ class ReformulationSynthesisTest extends RetainedPortfolioCatalogue {
     }
 
     @Test void sourceResolvedDecisionAndNewDiscoveryPublishWithStablePriorIdentityAndFrozenRunPrompt() throws Exception {
-        String nodeCode = "reformulation-node-v3";
-        String reconcileCode = "reformulation-reconcile";
+        String nodeCode = "reformulation-node-v4";
+        String reconcileCode = "reformulation-reconcile-v4";
         String nodePrompt = "Reviewed synthesis instructions.\n" + prompts.getDefaultTemplate(nodeCode);
         String reconcilePrompt = "Reviewed reconciliation instructions.\n" + prompts.getDefaultTemplate(reconcileCode);
         ReformulationDtos.Proposal proposal;

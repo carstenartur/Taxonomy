@@ -274,13 +274,16 @@ class PromptTemplateTests {
 
     @Test
     void historicalPromptDefaultsRemainReadableOutsideTheEditor() throws Exception {
-        assertThat(promptTemplateService.getAllTemplateCodes()).contains("reformulation-node", "reformulation-reconcile-v2");
+        assertThat(promptTemplateService.getAllTemplateCodes()).contains("reformulation-node", "reformulation-node-v3",
+                "reformulation-reconcile-v2", "reformulation-reconcile");
         assertThat(promptTemplateService.getDefaultTemplate("reformulation-node"))
                 .isEqualTo(PromptTemplateService.shippedTemplate("reformulation-node"));
         mockMvc.perform(get("/api/prompts")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.code=='reformulation-node-v3')]").isNotEmpty())
-                .andExpect(jsonPath("$[?(@.code=='reformulation-reconcile')]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.code=='reformulation-node-v4')]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.code=='reformulation-reconcile-v4')]").isNotEmpty())
                 .andExpect(jsonPath("$[?(@.code=='requirement-intake')]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.code=='reformulation-node-v3')]").isEmpty())
+                .andExpect(jsonPath("$[?(@.code=='reformulation-reconcile')]").isEmpty())
                 .andExpect(jsonPath("$[?(@.code=='reformulation-node')]").isEmpty())
                 .andExpect(jsonPath("$[?(@.code=='reformulation-reconcile-v2')]").isEmpty());
         mockMvc.perform(get("/api/prompts/reformulation-node"))

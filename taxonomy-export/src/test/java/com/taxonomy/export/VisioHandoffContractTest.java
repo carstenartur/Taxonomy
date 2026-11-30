@@ -385,21 +385,31 @@ class VisioHandoffContractTest {
             var expected = bytes(expectedBundle.get("diagram.vsdx"));
             var actual = bytes(actualBundle.get("diagram.vsdx"));
             // The revised card spacing also resizes the opening view and the evidence/requirement pages.
-            // Pin their complete native bytes while retaining the original fixture as the independent model baseline.
+            // Pages 1, 2 and 4 also identify the displayed requirement version as its ID.
+            // Pin complete bytes while retaining the original fixture as the independent model baseline.
             var layoutDigests = Map.of(
                     "visio/windows.xml", "2073d5ed8404d59857dc7b1c1e20d736ae3ea81bb108aa3c09a3e7fa1054e8f4",
                     "visio/pages/pages.xml", "0662680f118f37deb8742b972e75221f9b9699f6f829f91b3af98d277b3efa97",
-                    "visio/pages/page1.xml", "6ce1ea8b5241cbc1a788b7830d1f51d46da09adf31b3847c743ed7334c303a0b",
-                    "visio/pages/page2.xml", "ef4c70f7526b771a816cc02e5f8b45591a9f320bbb1666b554ffba397d87a1da",
+                    "visio/pages/page1.xml", "bb9824f432d419c4e5fe5cc11fc4129d1c18f05407096faa88f1ca48f3b434b0",
+                    "visio/pages/page2.xml", "2491cb4c8f9cdfa5732bb7821bb95e835ce43b6fbd9009d1edbe8cad7d25ab55",
                     "visio/pages/page3.xml", "435e3a989855fb80a2fad69607ac62f65ec987e513675cfc8398dd9353dff682",
-                    "visio/pages/page4.xml", "e50b2ec18e8637d8ebd74ff23186d4d5b853fdc3c5cf02907fdd9a2f787def61");
+                    "visio/pages/page4.xml", "8b9def848a477249abc5f4a62c18924fdf30f10ee7c2e1ba5f34db8e65d25eb3");
             assertEquals(expected.keySet(), actual.keySet());
             assertTrue(actual.keySet().containsAll(layoutDigests.keySet()));
             for (var entry : expected.entrySet()) {
                 String part = entry.getKey();
                 if (layoutDigests.containsKey(part))
                     assertEquals(layoutDigests.get(part), VisioHandoffProfile.sha256(actual.get(part)), part);
-                else
+                else if (part.equals("taxonomy/manifest.json")) {
+                    var handoff = JSON.readTree(entry.getValue());
+                    updateReviewedVersionLabels(handoff);
+                    // Retain the fixture's exact JSON encoding, including the native Unicode labels.
+                    byte[] reviewed = new String(entry.getValue(), StandardCharsets.UTF_8)
+                            .replace("Project: DEMO | Requirement version: 12", "Project: DEMO | Requirement version ID: 12")
+                            .getBytes(StandardCharsets.UTF_8);
+                    assertEquals(handoff, JSON.readTree(reviewed), part);
+                    assertArrayEquals(reviewed, actual.get(part), part);
+                } else
                     assertArrayEquals(entry.getValue(), actual.get(part), part);
             }
             for (int page = 1; page <= 4; page++) {
@@ -408,9 +418,22 @@ class VisioHandoffContractTest {
                         shapeData(new String(actual.get(part), StandardCharsets.UTF_8)), part);
             }
             var expectedManifest = JSON.readTree(expectedBundle.get("manifest.json"));
+            updateReviewedVersionLabels(expectedManifest.get("handoff"));
             ((com.fasterxml.jackson.databind.node.ObjectNode) expectedManifest.get("artifact"))
                     .put("sha256", VisioHandoffProfile.sha256(actualBundle.get("diagram.vsdx")));
             assertEquals(expectedManifest, JSON.readTree(actualBundle.get("manifest.json")));
+        }
+    }
+
+    /** The pre-ID-label fixture has exactly three reviewed context panels. Leave every other field intact. */
+    private static void updateReviewedVersionLabels(JsonNode handoff) {
+        String before = "Project: DEMO | Requirement version: 12\n";
+        String after = "Project: DEMO | Requirement version ID: 12\n";
+        for (String path : List.of("/pages/0/shapes/3", "/pages/1/shapes/2", "/pages/3/shapes/0")) {
+            var panel = (com.fasterxml.jackson.databind.node.ObjectNode) handoff.at(path);
+            String label = panel.get("label").textValue();
+            assertTrue(label.contains(before), path);
+            panel.put("label", label.replace(before, after));
         }
     }
 

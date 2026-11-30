@@ -12,6 +12,67 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class VisioImpactCaptionLayoutTest {
+    @Test void wqwDetailKeepsTheFullR1CaptionAnchoredToTheDetour() throws Exception {
+        var document = new VisioDiagramService().convert(wqwGraph());
+        var page = document.getPages().stream().filter(p -> p.isRelationshipDetail()
+                && p.getConnects().stream().anyMatch(c -> c.getFromShape().equals("18") && c.getToShape().equals("30")))
+                .findFirst().orElseThrow();
+        var link = page.getConnects().stream().filter(c -> c.getFromShape().equals("18") && c.getToShape().equals("30"))
+                .findFirst().orElseThrow();
+        var from = page.getShapes().stream().filter(s -> s.getId().equals("18")).findFirst().orElseThrow();
+        var to = page.getShapes().stream().filter(s -> s.getId().equals("30")).findFirst().orElseThrow();
+        var box = link.getTextBox();
+        assertThat(box.text()).contains("R1", "N18 → N30");
+        assertThat(box.y()).isBetween(Math.min(from.getY(), to.getY()), Math.max(from.getY(), to.getY()));
+        for (var card : page.getShapes()) {
+            var bounds = new java.awt.geom.Rectangle2D.Double(card.getX() - card.getWidth()/2,
+                    card.getY() - card.getHeight()/2, card.getWidth(), card.getHeight());
+            assertThat(bounds.intersects(box.x() - box.width()/2, box.y() - box.height()/2, box.width(), box.height()))
+                    .as("R1 detail caption covers Sheet%s", card.getId()).isFalse();
+        }
+        var route = new com.taxonomy.visio.VisioConnectionPoints.Columns(page.getShapes()).route(link, from, to);
+        assertThat(route.sideClearance()).isNotNull();
+        assertThat(box.x()).isEqualTo(route.sideLaneX());
+        assertThat(route.endpoints().source().side()).isEqualTo(route.endpoints().target().side());
+    }
+
+    @Test void wqwDetailCaptionsClearLaterRailLabelsOnAllEightPages() throws Exception {
+        var pages = new VisioDiagramService().convert(wqwGraph()).getPages().stream()
+                .filter(com.taxonomy.visio.VisioPage::isRelationshipDetail).toList();
+        assertThat(pages).hasSize(8);
+        var collisions = new ArrayList<String>();
+        for (var page : pages) {
+            var links = page.getConnects();
+            for (int i = 0; i < links.size(); i++) {
+                var a = links.get(i).getTextBox();
+                var box = new java.awt.geom.Rectangle2D.Double(a.x() - a.width()/2, a.y() - a.height()/2,
+                        a.width(), a.height());
+                for (var later : links.subList(i + 1, links.size())) {
+                    var b = later.getTextBox();
+                    if (box.intersects(b.x() - b.width()/2, b.y() - b.height()/2, b.width(), b.height()))
+                        collisions.add(a.text().lines().findFirst().orElseThrow() + " / " + b.text().lines().findFirst().orElseThrow());
+                }
+            }
+        }
+        var page4 = pages.stream().filter(p -> p.getConnects().stream().anyMatch(c ->
+                c.getFromShape().equals("13") && c.getToShape().equals("45"))).findFirst().orElseThrow();
+        var r5 = page4.getConnects().stream().filter(c -> c.getFromShape().equals("13") && c.getToShape().equals("45"))
+                .findFirst().orElseThrow();
+        var from = page4.getShapes().stream().filter(card -> card.getId().equals("13")).findFirst().orElseThrow();
+        var to = page4.getShapes().stream().filter(card -> card.getId().equals("45")).findFirst().orElseThrow();
+        var route = new com.taxonomy.visio.VisioConnectionPoints.Columns(page4.getShapes()).route(r5, from, to);
+        assertThat(r5.getTextBox().text()).contains("R5", "N13 → N45");
+        assertThat(r5.getTextBox().x()).isEqualTo(route.sideLaneX());
+        assertThat(collisions).as("WQW detail captions, including page 4 R5/R6 and R5/R7").isEmpty();
+    }
+
+    private static DiagramModel wqwGraph() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        try (var input = VisioImpactCaptionLayoutTest.class.getResourceAsStream("/archimate-v4/wqw-initial-geometry.json")) {
+            return mapper.treeToValue(mapper.readTree(input).get("diagram"), DiagramModel.class);
+        }
+    }
+
     @Test void sparseOverviewRoutesPastInterveningCardAndKeepsTheCaptionOnEachStroke() throws Exception {
         var graph = new DiagramModel("Records", List.of(new DiagramNode("BP", "Process", "Business Processes", .8, true, 1),
                 new DiagramNode("IP", "Record", "Information Products", .7, false, 2),

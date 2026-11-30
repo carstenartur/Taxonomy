@@ -1,7 +1,9 @@
 package com.taxonomy.analysis.reformulation;
 
 import com.taxonomy.analysis.service.LlmCompletionOptions;
+import com.taxonomy.analysis.service.PromptTemplateService;
 import com.taxonomy.reformulation.NodeSynthesisInput;
+import com.taxonomy.reformulation.ReformulationBaseline;
 import com.taxonomy.reformulation.Statement;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -21,6 +23,7 @@ final class CompactSourceReformulation {
             + "For each question explain which decision its answer would change. Use empty lists where the source leaves no such issue. "
             + "Return only summary, suggestions and questions as specified by the response format. Do not copy IDs, quotes or offsets.";
     private static final String DEFAULT_TEMPLATE = ReformulationPromptBuilder.interactiveTemplate();
+    private static final String V3_TEMPLATE = PromptTemplateService.shippedTemplate("reformulation-node-v3");
     private static final String GERMAN = """
             Sie befragen die Fachseite zu einem konkreten Auftrag. Schreiben Sie auf Deutsch.
             Zusammenfassung: Nennen Sie in einem Satz das im Auftrag verlangte Ergebnis.
@@ -69,8 +72,19 @@ final class CompactSourceReformulation {
                 && input.sourceAnchors().equals(source.sourceSpans());
     }
 
-    static boolean usesDefaultTemplate(com.taxonomy.reformulation.ReformulationBaseline baseline) {
-        return DEFAULT_TEMPLATE.equals(baseline.frozenContext().get("reformulationPrompt"));
+    static boolean usesDefaultTemplate(ReformulationBaseline baseline) {
+        boolean current = ReformulationPromptBuilder.INTERACTIVE_PROMPT_VERSION.equals(
+                baseline.frozenContext().get("reformulationPromptVersion"));
+        return (current ? DEFAULT_TEMPLATE : V3_TEMPLATE).equals(baseline.frozenContext().get("reformulationPrompt"));
+    }
+
+    static String responsibilityGuidance(boolean german) {
+        return german ? "\nWeist der Auftrag der Architektur die verantwortliche Funktion, Abhängigkeiten, Umsetzung oder Nachweise zu, "
+                + "bleibt die Wahl bei der Architektur. Fragen an die Fachseite betreffen offene Ziele, Berechtigungen, erwartete Last, "
+                + "Betriebsbedingungen oder verbindliche externe Schnittstellen. Lassen Sie fehlende Antworten offen."
+                : "\nIf the source assigns the responsible function, dependencies, mechanism or evidence to architecture, "
+                + "leave those choices to architecture. Ask the business owner about missing goals, permissions, expected workload, "
+                + "operating conditions or binding external interfaces. Leave unknown answers open.";
     }
 
     static String prompt(NodeSynthesisInput input, String error, ObjectMapper json, ReformulationPromptBuilder full) {
@@ -82,7 +96,10 @@ final class CompactSourceReformulation {
         data.put("catalogueNode", input.nodeId());
         data.put("catalogueContext", input.nodeDescription());
         data.put(german ? "Auftrag" : "Requirement", input.baseline().originalText());
-        return (german ? GERMAN : ENGLISH) + language + "\n" + json.writeValueAsString(data)
+        boolean current = ReformulationPromptBuilder.INTERACTIVE_PROMPT_VERSION.equals(
+                input.baseline().frozenContext().get("reformulationPromptVersion"));
+        return (german ? GERMAN : ENGLISH) + (current ? responsibilityGuidance(german) : "")
+                + language + "\n" + json.writeValueAsString(data)
                 + (error == null ? "" : "\nVALIDATION_ERRORS: " + json.writeValueAsString(error));
     }
 

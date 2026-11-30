@@ -10,7 +10,7 @@ import java.util.Objects;
 public class ReformulationPromptBuilder {
     public static final String PROMPT_VERSION="reformulation-node-v1";
     public static final String SCHEMA_VERSION="reformulation-response-v1";
-    public static final String INTERACTIVE_PROMPT_VERSION="reformulation-node-v3";
+    public static final String INTERACTIVE_PROMPT_VERSION="reformulation-node-v4";
     public static final String INTERACTIVE_SCHEMA_VERSION="reformulation-response-v2";
     /** Part of the checkpoint identity: old lossy prompt results must not be reused as v2 results. */
     public static final String INPUT_ENCODING_VERSION = "reformulation-input-recorded-assessments-v8";
@@ -24,7 +24,7 @@ public class ReformulationPromptBuilder {
     private final ObjectMapper json;
     public ReformulationPromptBuilder(ObjectMapper json) { this.json=json; }
     public static String template() {return readTemplate("/prompts/reformulation-node.txt");}
-    public static String interactiveTemplate() {return readTemplate("/prompts/reformulation-node-v3.txt");}
+    public static String interactiveTemplate() {return readTemplate("/prompts/" + INTERACTIVE_PROMPT_VERSION + ".txt");}
 
     /** Capture both phases of a new interactive proposal from the same effective template snapshot. */
     public static Map<String, String> freezeInteractive(Map<String, String> templates) {

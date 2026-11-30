@@ -33,7 +33,7 @@ final class VisioPresentation {
             Map<String, VisioShape> pageNodes = new HashMap<>();
             page.getShapes().forEach(shape -> pageNodes.put(shape.getId(), shape));
             var occupied = new Occupancy();
-            var columns = options != null || !dense ? new VisioConnectionPoints.Columns(page.getShapes()) : null;
+            var columns = new VisioConnectionPoints.Columns(page.getShapes());
             for (var shape : page.getShapes()) {
                 // A container's interior is intentionally occupied by members;
                 // only its title blocks captions. Avoid huge spatial bucket
@@ -69,8 +69,8 @@ final class VisioPresentation {
                     height = text.contains("\n") ? .46 : .30;
                 }
                 var from = pageNodes.get(connect.getFromShape()); var to = pageNodes.get(connect.getToShape());
-                var route = columns == null ? null : columns.route(connect, from, to);
-                Box position = route != null && (options != null || route.lowerClearance() != null)
+                var route = options != null || !dense || from.getX() == to.getX() ? columns.route(connect, from, to) : null;
+                Box position = route != null && (options != null || route.lowerClearance() != null || route.sideClearance() != null)
                         ? placeOnRoute(occupied, route, width, height) : null;
                 if (position == null) position = place(occupied, from, to, width, height);
                 if (position == null) {
@@ -109,8 +109,9 @@ final class VisioPresentation {
         var start = route.endpoints().source();
         var end = route.endpoints().target();
         double dx = end.x() - start.x(), dy = end.y() - start.y();
-        for (double fraction : new double[]{.5, .30, .70, .15, .85}) {
+        for (double fraction : new double[]{.5, .30, .70, .25, .75, .15, .85}) {
             double x = start.x() + dx * (route.gutterFraction() == null ? fraction : route.gutterFraction());
+            if (route.sideClearance() != null) x = route.sideLaneX();
             double y = route.lowerClearance() == null ? start.y() + dy * fraction : route.lowerLaneY();
             var candidate = new Box(x, y, width, height);
             if (candidate.left() >= .1 && candidate.bottom() >= .1 && !occupied.intersects(candidate)) return candidate;
@@ -179,6 +180,15 @@ final class VisioPresentation {
                 var shape = new VisioShape(source.getId(), text, x, y, 3.2, 1.4, source.getType(), source.isAnchor());
                 shape.getProperties().putAll(source.getProperties()); page.getShapes().add(shape); row++;
             }
+            var occupied = new Occupancy();
+            var detailNodes = new HashMap<String, VisioShape>();
+            for (var card : page.getShapes()) {
+                detailNodes.put(card.getId(), card);
+                occupied.add(new Box(card.getX(), card.getY(), card.getWidth(), card.getHeight()));
+            }
+            var columns = new VisioConnectionPoints.Columns(page.getShapes());
+            var routedCaptions = new ArrayList<Box>();
+            var railLinks = new ArrayList<VisioConnect>();
             row = 0;
             for (var source : batch) {
                 var connect = new VisioConnect(source.getFromShape(), source.getToShape(), source.getRelationType());
@@ -190,17 +200,43 @@ final class VisioPresentation {
                 String text = key(source) + "  " + direction + "\n" + type
                         + (source.getProperties().containsKey("taxonomy.provenanceStatus") ? "\n"
                         + statusLabel(source.getProperties().get("taxonomy.provenanceStatus").value(), german) : "");
-                connect.setTextBox(compact ? new VisioTextBox(text, 5.1, compactRow + .65, 2.5, .85)
-                        : new VisioTextBox(text, 11.3, 10 - row * 1.65, 5.2, 1.25));
+                Box caption = compact ? new Box(5.1, compactRow + .65, 2.5, .85)
+                        : new Box(11.3, 10 - row * 1.65, 5.2, 1.25);
+                var route = columns.route(connect, detailNodes.get(connect.getFromShape()), detailNodes.get(connect.getToShape()));
+                var onRoute = route.sideClearance() == null ? null
+                        : placeOnRoute(occupied, route, caption.width(), caption.height());
+                if (onRoute == null) {
+                    railLinks.add(connect);
+                } else {
+                    caption = onRoute;
+                    occupied.add(caption);
+                    routedCaptions.add(caption);
+                }
+                connect.setTextBox(new VisioTextBox(text, caption.x(), caption.y(), caption.width(), caption.height()));
                 connect.getProperties().put("taxonomy.captionDisposition", VisioProperty.text(shortened(sourceType, type) ? "TYPE_TRUNCATED" : "READABLE_DETAIL"));
                 page.getConnects().add(connect); row++;
             }
+            clearDetailRail(railLinks, routedCaptions);
             if (excerpt != null) page.getShapes().add(excerpt);
             shapes += addedShapes; connectors += batch.size(); covered += batch.size();
             VisioContainers.fit(page);
             document.getPages().add(page); diagramPages++;
         }
         updateDetailCoverage(document, "page/node/connector capacity");
+    }
+
+    /** Keep fixed labels aligned while allowing an exterior connector caption to extend into their rail. */
+    private static void clearDetailRail(List<VisioConnect> railLinks, List<Box> routedCaptions) {
+        if (routedCaptions.isEmpty()) return;
+        boolean overlaps = railLinks.stream().map(VisioConnect::getTextBox)
+                .map(box -> new Box(box.x(), box.y(), box.width(), box.height()))
+                .anyMatch(rail -> routedCaptions.stream().anyMatch(rail::intersects));
+        if (!overlaps) return;
+        double left = routedCaptions.stream().mapToDouble(box -> box.x() + box.width() / 2).max().orElseThrow() + .15;
+        for (var link : railLinks) {
+            var box = link.getTextBox();
+            link.setTextBox(new VisioTextBox(box.text(), left + box.width() / 2, box.y(), box.width(), box.height()));
+        }
     }
 
     static void updateDetailCoverage(VisioDocument document, String capacity) {

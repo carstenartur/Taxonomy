@@ -35,9 +35,17 @@ public final class VisioConnectionPoints {
         public double length() { return Math.hypot(target.x() - source.x(), target.y() - source.y()); }
     }
 
-    /** A route can bend at a column gutter or run beneath the lower endpoint. */
-    public record Route(Endpoints endpoints, Double gutterFraction, Double lowerClearance) {
-        public Route(Endpoints endpoints, Double gutterFraction) { this(endpoints, gutterFraction, null); }
+    /** Native orthogonal lanes expressed relative to the glued endpoints. */
+    public record Route(Endpoints endpoints, Double gutterFraction, Double lowerClearance, Double sideClearance) {
+        public Route(Endpoints endpoints, Double gutterFraction) { this(endpoints, gutterFraction, null, null); }
+        public Route(Endpoints endpoints, Double gutterFraction, Double lowerClearance) {
+            this(endpoints, gutterFraction, lowerClearance, null);
+        }
+        public double sideLaneX() {
+            double x = sideClearance > 0 ? Math.max(endpoints.source().x(), endpoints.target().x())
+                    : Math.min(endpoints.source().x(), endpoints.target().x());
+            return x + sideClearance;
+        }
         public double lowerLaneY() {
             return Math.min(endpoints.source().y(), endpoints.target().y()) - lowerClearance;
         }
@@ -65,6 +73,27 @@ public final class VisioConnectionPoints {
             double left = Math.min(source.getX(), target.getX());
             double right = Math.max(source.getX(), target.getX());
             var leftColumn = columns.get(left);
+            if (left == right && source != target && leftColumn != null
+                    && !VisioNativeShape.isContainer(source) && !VisioNativeShape.isContainer(target)
+                    && leftColumn.obstructs(direct.endpoints(), source, target)) {
+                // Use the gutter alongside the full column, including siblings wider than the endpoints.
+                for (var side : List.of(Side.RIGHT, Side.LEFT)) {
+                    boolean rightward = side == Side.RIGHT;
+                    double boundary = left + (rightward ? leftColumn.halfWidth : -leftColumn.halfWidth);
+                    var neighbor = rightward ? columns.higherEntry(left) : columns.lowerEntry(left);
+                    double clearance = .4;
+                    if (neighbor != null) {
+                        double gap = Math.abs(neighbor.getKey() - left) - leftColumn.halfWidth - neighbor.getValue().halfWidth;
+                        if (gap <= 0) continue;
+                        clearance = Math.min(clearance, gap / 2);
+                    }
+                    var ends = new Endpoints(point(source, side), point(target, side));
+                    double lane = boundary + (rightward ? clearance : -clearance);
+                    double port = rightward ? Math.max(ends.source().x(), ends.target().x())
+                            : Math.min(ends.source().x(), ends.target().x());
+                    return new Route(ends, null, null, lane - port);
+                }
+            }
             if (sparse && left < right && source.getY() == target.getY() && leftColumn != null
                     && columns.containsKey(right) && !VisioNativeShape.isContainer(source) && !VisioNativeShape.isContainer(target)) {
                 var span = columns.subMap(left, true, right, true).values();

@@ -39,10 +39,12 @@ public class PromptTemplateService {
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{[A-Z_]+\\}\\}");
 
     private static final Logger log = LoggerFactory.getLogger(PromptTemplateService.class);
-    private static final Set<String> HISTORICAL_CODES = Set.of("reformulation-node", "reformulation-reconcile-v2");
+    private static final Set<String> HISTORICAL_CODES = Set.of(
+            "reformulation-node", "reformulation-node-v3", "reformulation-reconcile-v2", "reformulation-reconcile");
     private static final Set<String> RELATION_CODES = Set.of("relation-sources", "relation-navigate", "relation-verify");
     private static final Set<String> INDEPENDENT_CODES = Set.of(
-            "requirement-intake", "architecture-dialogue", "architecture-focus", "mail-analysis-command");
+            "requirement-intake", "architecture-dialogue", "architecture-focus", "mail-analysis-command",
+            "reformulation-node-v4", "reformulation-reconcile-v4");
 
     /**
      * Categorizes prompt templates into logical families.
@@ -74,8 +76,8 @@ public class PromptTemplateService {
         m.put("extract-default", "Document Extraction (General)");
         m.put("extract-regulation", "Document Extraction (Regulations)");
         m.put("reg-map-default", "Regulation \u2192 Architecture Mapping");
-        m.put("reformulation-node-v3", "Requirement Reformulation");
-        m.put("reformulation-reconcile", "Reformulation Reconciliation");
+        m.put("reformulation-node-v4", "Requirement Reformulation");
+        m.put("reformulation-reconcile-v4", "Reformulation Reconciliation");
         m.put("requirement-intake", "Requirement Reuse Review");
         m.put("relation-sources", "Relation Search (Sources)");
         m.put("relation-navigate", "Relation Search (Navigation)");

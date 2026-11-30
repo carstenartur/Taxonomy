@@ -1,6 +1,7 @@
 package com.taxonomy.analysis.reformulation;
 
 import com.taxonomy.analysis.service.LlmCompletionOptions;
+import com.taxonomy.analysis.service.PromptTemplateService;
 import com.taxonomy.reformulation.*;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.DeserializationFeature;
@@ -14,6 +15,7 @@ import static com.taxonomy.analysis.reformulation.ReformulationCompletion.object
  * against the original and retain unanswered questions for their responsible human. */
 final class CompactSourceReview {
     private static final String DEFAULT_PROMPT = ReconcilePromptBuilder.template();
+    private static final String V3_PROMPT = PromptTemplateService.shippedTemplate(ReconcilePromptBuilder.V3_TEMPLATE_CODE);
     private final ReconciliationInput input;
     private final ObjectMapper json;
     private final Map<String, List<String>> statementRefs = new LinkedHashMap<>();
@@ -35,8 +37,10 @@ final class CompactSourceReview {
 
     static boolean applies(ReconciliationInput in) {
         var b = in.baseline();
+        String defaultPrompt = ReconcilePromptBuilder.PROMPT_VERSION.equals(b.frozenContext().get("reconcilePromptVersion"))
+                ? DEFAULT_PROMPT : V3_PROMPT;
         if (!ReformulationCompletion.VERSION.equals(b.frozenContext().get("reformulationCompletionVersion"))
-                || !CompactSourceReformulation.usesDefaultTemplate(b) || !DEFAULT_PROMPT.equals(b.frozenContext().get("reconcilePrompt"))
+                || !CompactSourceReformulation.usesDefaultTemplate(b) || !defaultPrompt.equals(b.frozenContext().get("reconcilePrompt"))
                 || b.frozenContext().containsKey("inheritedDecisionContext") || b.frozenContext().containsKey("adoptedLineage")
                 || b.originalText().length() > CompactSourceReformulation.MAX_SOURCE || in.round() != 1
                 || in.sections().size() != 1 || !in.sections().getFirst().children().isEmpty()
@@ -62,7 +66,8 @@ final class CompactSourceReview {
     }
 
     String prompt(String error) {
-        String instruction = "de".equals(input.baseline().language())
+        boolean german = "de".equals(input.baseline().language());
+        String instruction = german
                 ? "Prüfen Sie die offenen Fragen und ungeprüften Ergänzungen anhand des Originalauftrags. "
                 + "Nennen Sie höchstens zwei konkrete Punkte, die die Fachseite prüfen sollte. "
                 + "Achten Sie insbesondere auf angenommene Zuständigkeiten, Zeitvorgaben oder Fragen, deren Antwort bereits im Original steht. "
@@ -73,6 +78,11 @@ final class CompactSourceReview {
                 + "concrete issues for the business owner, especially assumed responsibilities, timing or questions already answered "
                 + "by the original. Select the record to review by its ID. Return an empty list if none. There are no human "
                 + "answers or additional sources. Draft statements are not evidence. Respond in English using the JSON schema.";
+        if (ReconcilePromptBuilder.PROMPT_VERSION.equals(input.baseline().frozenContext().get("reconcilePromptVersion"))) {
+            instruction += CompactSourceReformulation.responsibilityGuidance(german) + (german
+                    ? " Markieren Sie eine Frage zu einer delegierten Entscheidung anhand ihrer ID zur Architekturprüfung."
+                    : " Flag a question about a delegated decision by its ID for architecture review.");
+        }
         return instruction + input.baseline().frozenContext().getOrDefault("analysisLanguageContract", "")
                 + "\nDATA\n" + json.writeValueAsString(Map.of("original", input.baseline().originalText(), "records", records))
                 + (error == null ? "" : "\nVALIDATION_ERRORS: " + json.writeValueAsString(error));
@@ -102,8 +112,11 @@ final class CompactSourceReview {
                         || !observation.isString() || observation.asString().isBlank()
                         || observation.asString().codePointCount(0, observation.asString().length()) > 240)
                     throw new IllegalArgumentException("Expected a supplied recordId and short observation");
+                String message = observation.asString();
+                if (ReconcilePromptBuilder.PROMPT_VERSION.equals(input.baseline().frozenContext().get("reconcilePromptVersion")))
+                    message = "[" + record.asString() + "] " + message;
                 findings.add(new ValidationReport.Finding(ValidationReport.Kind.SEMANTIC_REVIEW, "MODEL_DRAFT_REVIEW",
-                        observation.asString(), statementRefs.get(record.asString()), List.of()));
+                        message, statementRefs.get(record.asString()), List.of()));
             }
             return new ReconciliationResult(List.of(), Map.of(), List.copyOf(findings));
         } catch (IllegalArgumentException invalid) { throw invalid; }
