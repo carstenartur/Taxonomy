@@ -89,3 +89,17 @@ The claim now follows the configured analysis limit plus the existing five-minut
 The terminal failure also exposed a normal-start no-op: with unchanged inputs and `force=false`, the enabled full-analysis button returned the same failed idempotent operation. The UI now offers a clearly labelled new analysis for failed/cancelled executions without any usable snapshot, describes the additional calls/time/costs, and sends `force=true` only on that deliberate click. Existing uncertainty, cancellation and in-flight locks remain in force. Eleven new regression failures were reproduced before the fix; the focused run now passes 133 tests. Reusing uncertain or incompatible journal answers was not introduced. Fresh model work and the failed attempts will be accounted for separately.
 
 R4 started on the rebuilt application at 07:48 UTC. The WQW case exercised the explicit restart button and created a distinct operation; a browser harness response observer missed the request because of its URL suffix, so the existing operation was reconciled read-only instead of submitting it twice. Its new-cycle start uses the observed server job creation timestamp, with no invented first-feedback duration. The other two cases were started through the ordinary API and acknowledged in 201 ms and 173 ms. All three retained their original intake and failed-attempt evidence. Full architecture completion, refinement/adoption, reference comparison, and actual exported-artifact validation remain pending.
+
+## R9 continuation after execution-environment loss
+
+The user explicitly requested another attempt. The published R8 tree is restored at `afa6442568e6547a666e93feb77cf2f098cc2c4b`. Evidence checkpoint v7 is immutable and remains the authority for historical results; its database/runtime and pending source changes were not retained. The next run uses new project/operation identities and fresh model responses. Historical elapsed time remains in the ledger.
+
+- [x] Reconstruct and regression-test precise source-version labels and conditional OTHER-answer controls. R9: 100 focused/adjacent Node cases and four standalone contracts pass; independent source review passed; actual rebuilt UI verification remains separate.
+- [ ] Reconstruct versioned reformulation guidance that keeps delegated architectural decisions out of stakeholder questions, preserving frozen v3 behavior.
+- [ ] Reproduce and fix SVG foreign-edge/caption and Visio same-column/card collisions, retaining editable connectors and relationship evidence.
+- [ ] Rebuild through Maven on Java 25, then verify fixes independently before starting inference.
+- [ ] Establish an application-supported backup/export or coherent stopped-state checkpoint and verify a restore before the first long run. Keep transient credentials out of the evidence deliverable.
+- [ ] Start fresh reference workflows, retaining the complete production catalogue and explicit quality/termination conditions; do not treat resource/budget termination as successful completion.
+- [ ] Complete requirements refinement, adoption, final architecture, actual view/export review and reference/standards assessment for all three cases.
+
+Ruling: independent source areas may be implemented in parallel with exclusive file ownership; root alone owns Git integration and JVM/runtime scheduling. This minimizes recovery time without concurrent edits to shared files or concurrent heavy JVM workloads.

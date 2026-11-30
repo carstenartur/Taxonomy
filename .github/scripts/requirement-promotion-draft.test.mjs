@@ -25,7 +25,8 @@ function detailStartup({holdOffers=false,forbidden=false,copilot=false,probe=fal
       add(...names){names.forEach(name=>values.add(name));},remove(...names){names.forEach(name=>values.delete(name));},
       contains:name=>values.has(name),toggle(name,force){if(force)values.add(name);else values.delete(name);},[Symbol.iterator]:()=>values.values()},
       append(...children){this.children.push(...children);},appendChild(child){this.append(child);return child;},
-      replaceChildren(...children){this.children=children;},focus(){},remove(){this.removed=true;},reportValidity:()=>true,
+      replaceChildren(...children){this.children=children;},focus(){},remove(){this.removed=true;},
+      reportValidity(){return this.disabled || (!this.validationMessage && (!this.required || !!this.value));},
       setCustomValidity(message){this.validationMessage=message;},
       addEventListener(type,listener){if(!events.has(type))events.set(type,[]);events.get(type).push(listener);},
       fire(type,target=this){return Promise.all((events.get(type)||[]).map(listener=>listener({preventDefault(){},target})));},
@@ -46,8 +47,11 @@ function detailStartup({holdOffers=false,forbidden=false,copilot=false,probe=fal
     if(id.startsWith('application') || id==='architectureWorkspace' || id==='projectFilter' || id==='importMain' || id==='matrixMain' || id==='reportsMain')return null;
     return nodes.get(id)||node(id);
   };
-  const document={readyState:'loading',documentElement:{lang:locale},head:{appendChild(){}},getElementById:get,
+  const document={readyState:'loading',documentElement:{lang:locale},head:{appendChild(){}},
+    getElementById:id=>id==='reformulationProgress'
+      ? get('reformulationList').querySelectorAll('*').find(n=>n.id===id) || null : get(id),
     body:node('body','body'),querySelector:selector=>selector.startsWith('meta')?null:node(),querySelectorAll:selector=>selector==='#textPane h2'?[node(),node()]:[],createElement:tag=>node('',tag),
+    createTextNode:text=>({textContent:text}),
     addEventListener(type,listener){if(!listeners.has(type))listeners.set(type,[]);listeners.get(type).push(listener);},
     dispatchEvent(event){if(event.type==='taxonomy-api-auth-failure')auth.push(event);for(const listener of listeners.get(event.type)||[])listener(event);}};
   const window={location:{pathname:route,search,href:'https://example.test'+route+search,origin:'https://example.test'},
@@ -875,6 +879,199 @@ for (const locale of ['de','en']) {
     assert.equal(h.requests.some(request=>request.init.method==='POST'),false);
   });
 }
+
+for (const [locale, source, unknown, target] of [
+  ['de','Quellversion','unbekannt','Übernahme dokumentiert. Zielversion: '],
+  ['en','Source version','unknown','Adoption recorded. Target version: ']
+]) test(`${locale} reformulation resolves source versions and keeps the adopted version after a concurrent edit`,async()=>{
+  let currentVersion={id:12,versionNumber:2,text:'Current'};
+  let adoption;
+  const h=detailStartup({locale,reformulationOnly:true,lifecycleFetch:async url=>{
+    const {pathname}=url;
+    const offerId=pathname.includes('/pending')?'pending':pathname.includes('/adopted')?'adopted':'offer';
+    const sourceVersionId={offer:8,pending:9,adopted:10}[offerId];
+    const snapshotId=offerId+'-snapshot';
+    if(pathname.endsWith('/requirements/11'))return Response.json({id:11,projectId:7,currentVersionId:currentVersion.id,currentVersion});
+    if(pathname.endsWith('/snapshots'))return Response.json([{id:'offer-snapshot',requirementVersionId:8,requirementVersionNumber:1,status:'SUCCESS'}]);
+    if(pathname.endsWith('/reformulations'))return Response.json(['offer','pending','adopted'].map(id=>({id,currentRevision:1})));
+    if(pathname.endsWith('/status'))return Response.json({proposal:{id:offerId,sourceVersionId,snapshotId,currentRevision:1},
+      runs:[{id:'run',proposalId:offerId,status:'PARTIAL'}]});
+    if(pathname.endsWith('/progress'))return Response.json({runId:'run',sourceVersionId,sourceRevision:1,
+      status:'PARTIAL',runCheckpointCount:0,proposalCheckpointCount:0,createdAt:'2026-11-30T12:00:00Z',items:[]});
+    if(pathname.endsWith('/usage'))return Response.json({runId:'run',recorded:false});
+    return Response.json({id:offerId,baseline:{originalText:'Original',sourceVersionId,snapshotId},
+      currentRevision:{number:1,text:'Draft',questions:[],statements:[],answers:[],validation:{findings:[]}}});
+  }});
+  h.window.TaxonomyReformulationAdoption={open:options=>{adoption=options;}};
+  await settleStartup();
+  const host=h.get('reformulationList');
+  const showProgress=()=>h.get('reformulationRuns').querySelector('[data-reformulation-progress-open="run"]').fire('click');
+  const expectSource=reference=>{
+    assert.equal(host.children.find(n=>n.textContent.startsWith(source+' '))?.textContent.split(' · ')[0],source+' '+reference);
+    assert.equal(h.document.getElementById('reformulationProgress').children.find(n=>n.textContent.startsWith(source+': '))?.textContent.split(' · ')[0],source+': '+reference);
+  };
+  await showProgress();
+  expectSource('1');
+
+  const selectOffer=id=>{
+    const select=host.querySelector('select');
+    select.value=id;
+    return select.fire('change');
+  };
+  await selectOffer('pending');
+  await showProgress();
+  expectSource(unknown+' (ID 9)');
+
+  const refresh=()=>host.children.find(n=>n.className==='reformulation-controls').querySelectorAll('button').at(-1).fire('click');
+  currentVersion={id:9,text:'Version metadata incomplete'};
+  await refresh();
+  expectSource(unknown+' (ID 9)');
+  currentVersion={...currentVersion,versionNumber:3};
+  await refresh();
+  expectSource('3');
+
+  const adopt=host.querySelector('[data-panel="proposal"]').querySelectorAll('button').find(n=>n.textContent===(locale==='de'?'Übernahme prüfen…':'Review adoption…'));
+  await adopt.fire('click');
+  assert.equal(adoption.resolveVersionNumber?.(9),3);
+  assert.equal(adoption.resolveVersionNumber?.(10),undefined);
+  currentVersion={id:11,versionNumber:5,text:'Concurrent edit after adoption'};
+  await adoption.onAdopted({proposalId:'pending',proposalRevision:1,targetVersionId:10,targetVersionNumber:4});
+  assert.equal(h.get('reformulationStatus').textContent,target+'4');
+  expectSource('3');
+  await selectOffer('adopted');
+  await showProgress();
+  expectSource('4');
+  assert.equal(h.requests.filter(request=>request.pathname.endsWith('/snapshots')).length,1);
+  assert.equal(h.requests.filter(request=>request.pathname.endsWith('/versions')).length,0);
+  assert.equal(h.requests.filter(request=>request.pathname.endsWith('/requirements/11')).length,7);
+});
+
+function reformulationQuestionStartup(kind, {options=[],optionMeanings={},answers=[],locale='en',sourceResolutions=[]}={}) {
+  let currentVersion={id:44,versionNumber:1,text:'Original'};
+  const question={id:'decision',wording:'Example decision?',state:answers.length?'ANSWERED':'OPEN',
+    discoveries:[],affectedStatementIds:[],consequences:'',sourceResolutions,
+    answerSchema:{kind,options,optionMeanings,unit:null,minimum:null,maximum:null,applicability:[]}};
+  const offer={id:'offer',baseline:{originalText:'Original',sourceVersionId:44},currentRevision:{
+    number:1,text:'Draft',questions:[question],statements:[],answers,validation:{findings:[]}}};
+  const h=detailStartup({locale,reformulationOnly:true,lifecycleFetch:async url=>{
+    if(url.pathname.endsWith('/requirements/11'))return Response.json({id:11,projectId:7,currentVersionId:currentVersion.id,currentVersion});
+    if(url.pathname.endsWith('/reformulations/offer/answers')){
+      offer.currentRevision.number++;
+      return Response.json(offer);
+    }
+    if(url.pathname.endsWith('/reformulations/offer/status'))return Response.json({
+      proposal:{id:'offer',sourceVersionId:44,currentRevision:offer.currentRevision.number},runs:[]});
+    if(url.pathname.endsWith('/reformulations/offer'))return Response.json(offer);
+  }});
+  const host=h.get('reformulationList');
+  return {...h,
+    question:()=>host.querySelector('[data-panel="questions"]').children.find(n=>n.id==='question-decision'),
+    refresh:()=>{
+      currentVersion={id:45,versionNumber:2,text:'New current version'};
+      return host.children.find(n=>n.className==='reformulation-controls').querySelectorAll('button').at(-1).fire('click');
+    },
+    savedAnswers:()=>h.requests.filter(request=>request.pathname.endsWith('/answers')).map(request=>JSON.parse(request.init.body))
+  };
+}
+
+for(const [kind,inputTag,value] of [['TEXT','textarea','Other'],['NUMBER','input','2.5'],['BOOLEAN','select','false']])
+  test(`${kind} reformulation answers have no Other explanation or API field`,async()=>{
+    const h=reformulationQuestionStartup(kind);
+    await settleStartup();
+    const question=h.question();
+    assert.equal(question.querySelector('[data-other-answer]'),null);
+    const answer=question.querySelectorAll(inputTag).find(node=>node['aria-label']==='Example decision?');
+    answer.value=value;
+    await answer.fire('input');
+    await question.querySelectorAll('button').find(n=>n.textContent==='Save answer').fire('click');
+    assert.deepEqual(h.savedAnswers(),[{questionId:'decision',action:'ANSWER',values:[value],rationale:'Deliberate proposal edit'}]);
+  });
+
+for(const [option,optionMeanings] of [['Other method',{}],['Other',{Other:'VALUE'}]])
+  test(`ordinary reformulation choice "${option}" needs no Other explanation`,async()=>{
+    const h=reformulationQuestionStartup('SINGLE_CHOICE',{options:[option,'Standard'],optionMeanings});
+    await settleStartup();
+    const question=h.question();
+    assert.equal(question.querySelector('[data-other-answer]'),null);
+    const choice=question.querySelectorAll('input').find(n=>n.value===option);
+    choice.checked=true;
+    await choice.fire('change');
+    await question.querySelectorAll('button').find(n=>n.textContent==='Save answer').fire('click');
+    assert.deepEqual(h.savedAnswers(),[{questionId:'decision',action:'ANSWER',values:[option],rationale:'Deliberate proposal edit'}]);
+  });
+
+test('explicit Other in a multiple choice requires nonblank text before saving selections',async()=>{
+  const h=reformulationQuestionStartup('MULTIPLE_CHOICE',{options:['Standard','Custom'],optionMeanings:{Custom:'OTHER'}});
+  await settleStartup();
+  const question=h.question();
+  const other=question.querySelector('[data-other-answer]');
+  const field=question.querySelectorAll('label').find(n=>n.querySelector('[data-other-answer]'));
+  assert.ok(other);
+  assert.equal(field.hidden,true);
+  assert.equal(other.disabled,true);
+  assert.equal(other.required,false);
+  const standard=question.querySelectorAll('input').find(n=>n.value==='Standard');
+  const custom=question.querySelectorAll('input').find(n=>n.value==='Custom');
+  const save=question.querySelectorAll('button').find(n=>n.textContent==='Save answer');
+  standard.checked=true;
+  custom.checked=true;
+  await custom.fire('input');
+  assert.equal(field.hidden,false);
+  assert.equal(other.disabled,false);
+  assert.equal(other.required,true);
+  other.value='  ';
+  await other.fire('input');
+  await save.fire('click');
+  assert.deepEqual(h.savedAnswers(),[]);
+  other.value='Custom implementation';
+  await other.fire('input');
+  await save.fire('click');
+  assert.deepEqual(h.savedAnswers(),[{questionId:'decision',action:'ANSWER',values:['Standard','Custom'],
+    otherText:'Custom implementation',rationale:'Deliberate proposal edit'}]);
+});
+
+test('German legacy Other restores prior evidence and dormant draft text across selection and refresh',async()=>{
+  const h=reformulationQuestionStartup('SINGLE_CHOICE',{locale:'de',options:['Standard','SoNsTiGeS'],
+    sourceResolutions:[{values:['Standard'],rationale:'Aus Original'}],
+    answers:[{id:'previous-answer',questionId:'decision',state:'ANSWERED',values:['SoNsTiGeS'],
+      otherText:'Frühere Erläuterung',author:'Reviewer',occurredAt:'2026-11-30',rationale:'Frühere Entscheidung'}]});
+  await settleStartup();
+  let question=h.question();
+  let other=question.querySelector('[data-other-answer]');
+  assert.equal(other.value,'Frühere Erläuterung');
+  assert.equal(other.required,true);
+  const choose=(q,value)=>{
+    const choices=q.querySelectorAll('input').filter(n=>n.type==='radio');
+    choices.forEach(n=>{n.checked=n.value===value;});
+    return choices.find(n=>n.checked).fire('change');
+  };
+  other.value='Neue Erläuterung';
+  await other.fire('input');
+  await choose(question,'Standard');
+  assert.equal(other.disabled,true);
+  assert.equal(other.required,false);
+  await h.refresh();
+  question=h.question();
+  other=question.querySelector('[data-other-answer]');
+  assert.equal(other.disabled,true);
+  assert.equal(other.value,'Neue Erläuterung');
+  assert.ok(question.querySelectorAll('p').some(n=>n.textContent.includes('Frühere Erläuterung')));
+  assert.ok(question.querySelectorAll('p').some(n=>n.textContent.includes('Aus Original')));
+  await choose(question,'SoNsTiGeS');
+  assert.equal(other.required,true);
+  assert.equal(other.value,'Neue Erläuterung');
+  await choose(question,'Standard');
+  await question.querySelectorAll('button').find(n=>n.textContent==='Antwort speichern').fire('click');
+  question=h.question();
+  await question.querySelectorAll('button').find(n=>n.textContent==='Noch offen / zurückstellen').fire('click');
+  question=h.question();
+  await question.querySelectorAll('button').find(n=>n.textContent==='Nicht anwendbar').fire('click');
+  assert.deepEqual(h.savedAnswers(),[
+    {questionId:'decision',action:'ANSWER',values:['Standard'],rationale:'Frühere Entscheidung'},
+    {questionId:'decision',action:'DEFER',values:[],rationale:'Frühere Entscheidung'},
+    {questionId:'decision',action:'NOT_APPLICABLE',values:[],rationale:'Frühere Entscheidung'}
+  ]);
+});
 
 for (const locale of ['de','en']) test(`${locale} Copilot distinguishes manual readiness from autopilot configuration and permission`,async()=>{
   const reason='Autopilot is disabled. Set TAXONOMY_AI_AUTOPILOT_ENABLED=true to opt in.';
