@@ -47,6 +47,9 @@ result. Counts from overlapping suites are intentionally not added together.
 | `SharedApplicationChromeBrowserIT` after the mobile toolbar repair | 61 passed | Entire real Thymeleaf chrome class rerun; existing desktop/tablet/mobile viewport limits retained and layer selector included in the 44 px touch-target check |
 | `TaxonomyDesignTokenContractTest` | 2 passed | Shared view integration and design contracts |
 | `CompleteCopilotResultUiContractTest` after the navigation-contract update | 6 passed | Snapshot selection is awaited before either destination tab is shown; both evidence-return and ordinary result routes retained |
+| `SourceBootstrapBrowserContractTest` after the native-select fixture update | 33 passed | Seven snapshot-startup failures reproduced before repair; every existing source, hydration, cancellation and evidence assertion retained |
+| Complete core unit batch selection with the existing CI shard profile | 331 passed | Includes the final native-select matcher correction and all 33 source-bootstrap cases; no failures, errors or skips |
+| Previously blocked core feature batch selection | 469 application tests passed | The same Maven selection also passed 19 matching architecture-module cases; no failures, errors or skips in either module |
 | Focused `PortfolioAnalysisCoverageRegressionTest` methods | 2 passed | Same-requirement comparison and rejection of a sibling requirement baseline |
 | Native analysis UX after the high-zoom layout correction | 105 passed | Existing Chromium callbacks, including English/German live workspaces at 390, 781 and 1180 CSS px |
 | Native saved-evidence cases after the CodeQL fixture repair | 8 passed | Existing saved-perspective, comparison, context and persisted-history assertions |
@@ -119,6 +122,33 @@ policy. Aggregate coverage was skipped on that failed hosted attempt; a new
 complete hosted run remains required. The renderer assets and retained timing
 fixture below are unaffected by these workbench-style and test-contract repairs.
 
+The subsequent [core run][source-bootstrap-failure] passed the six navigation
+contracts and reached the next, 331-test unit batch. That batch exposed seven
+snapshot cases in `SourceBootstrapBrowserContractTest`: its older VM fixture
+created the layer selector without native `options`, `add`, an `Option`
+constructor or the template's initial option. The workbench therefore failed
+before its protected snapshot read. The unchanged 33-case owner reproduced all
+seven failures locally. Its fixture now keeps option children from the actual
+templates and models the native operations used by the controller. Attribute
+matching distinguishes literal HTML attributes from Thymeleaf expressions.
+Production code and every existing assertion are unchanged. The final local
+331-test selection uses the original `ci-app-test-shards-core` profile and passes
+without failures, errors or skips, including all 33 source-bootstrap cases.
+The previously blocked feature selection then passes all 469 application tests
+and 19 matching architecture-module tests with that same profile.
+
+A preliminary local selection without that CI profile also admitted the
+separate five-case `DatabaseSetupBrowserTest`; four cases stopped at its missing
+local-driver preflight. That expanded selection is not counted as a successful
+batch. The corrected selection uses the workflow's existing shard boundaries.
+
+On the hosted `ca604887` run, all seven application shards and all six UI groups
+passed. This includes all 307 browser-shard tests, the 61 chrome cases and all
+six snapshot-navigation contracts. The source-bootstrap fixture was the only
+remaining test failure; the final Maven lane gate failed consequently and
+aggregate coverage was skipped. A complete hosted run with this fixture repair
+is still required. Its renderer assets and retained measurements are unchanged.
+
 ## Measured rendering
 
 The [raw result](benchmarks/2026-11-29-architecture-workspace.json) was captured
@@ -171,3 +201,4 @@ separate representative workload evaluation.
 
 [mobile-workbench-failure]: https://github.com/carstenartur/Taxonomy/actions/runs/46327559059/job/141550102591
 [core-contract-failure]: https://github.com/carstenartur/Taxonomy/actions/runs/46327559059/job/141550052551
+[source-bootstrap-failure]: https://github.com/carstenartur/Taxonomy/actions/runs/46332186968/job/141564485823
