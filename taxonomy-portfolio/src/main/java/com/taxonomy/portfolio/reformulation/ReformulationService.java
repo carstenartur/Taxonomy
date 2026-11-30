@@ -115,6 +115,17 @@ public class ReformulationService {
         var requirement=projects.requireRequirement(projectId,requirementId,actor,context);
         return proposals.findSummaries(projectId, requirementId, requirement.getScopeKey());
     }
+    /** Small read for polling; source evidence is loaded only when the detail view is requested. */
+    @Transactional(readOnly=true)
+    public ProposalStatus status(Long projectId, Long requirementId, String id, String actor, WorkspaceContext context) {
+        var requirement = projects.requireRequirement(projectId, requirementId, actor, context);
+        String scope = requirement.getScopeKey();
+        var summary = proposals.findSummary(id, projectId, requirementId, scope)
+                .orElseThrow(() -> PortfolioException.notFound("Reformulation proposal not found"));
+        var observed = runs.findPayloadsByProposalIdAndScopeKey(id, scope).stream()
+                .map(payload -> json.read(payload, Run.class)).sorted(Comparator.comparing(Run::createdAt)).toList();
+        return new ProposalStatus(summary, observed);
+    }
     @Transactional(readOnly=true)
     public Revision revision(Long projectId,Long requirementId,String id,long number,String actor,WorkspaceContext context) {
         return readRevision(require(projectId,requirementId,id,actor,context,false),number);

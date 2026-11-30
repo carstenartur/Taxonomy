@@ -256,6 +256,9 @@ window.TaxonomyPortfolioApi = (function () {
         getReformulation: function (projectId, requirementId, id) {
             return getJson(requirementPath(projectId, requirementId) + '/reformulations/' + encodeURIComponent(id));
         },
+        getReformulationStatus: function (projectId, requirementId, id) {
+            return getJson(requirementPath(projectId, requirementId) + '/reformulations/' + encodeURIComponent(id) + '/status');
+        },
         getReformulationRevision: function (projectId, requirementId, id, revision) {
             return getJson(requirementPath(projectId, requirementId) + '/reformulations/' + encodeURIComponent(id) + '/revisions/' + revision);
         },

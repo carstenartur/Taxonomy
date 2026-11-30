@@ -22,21 +22,32 @@ class ReformulationCheckpointStore {
     }
     Optional<String> lookup(ReformulationProposal proposal, String kind, String fingerprint) {
         validate(kind, fingerprint);
-        return checkpoints.findByIdAndProposalIdAndScopeKey(key(proposal, kind, fingerprint), proposal.getId(), proposal.getScopeKey())
-                .map(ReformulationNodeCheckpoint::getResultPayload);
+        return lookup(proposal.getId(), proposal.getScopeKey(), kind, fingerprint);
+    }
+    Optional<String> lookup(String proposalId, String scopeKey, String kind, String fingerprint) {
+        validate(kind, fingerprint);
+        return checkpoints.findPayloadByIdAndProposalIdAndScopeKey(key(proposalId, scopeKey, kind, fingerprint), proposalId, scopeKey);
     }
     String complete(ReformulationProposal proposal, String runId, String kind, String fingerprint, String payload) {
         validate(kind, fingerprint);
-        if (payload == null || payload.isBlank() || payload.getBytes(StandardCharsets.UTF_8).length > MAX_RESULT_BYTES)
-            throw PortfolioException.validation("CHECKPOINT_RESULT_TOO_LARGE_OR_EMPTY");
-        var previous = lookup(proposal, kind, fingerprint);
+        validateResult(payload);
+        return complete(proposal.getId(), proposal.getScopeKey(), runId, kind, fingerprint, payload);
+    }
+    String complete(String proposalId, String scopeKey, String runId, String kind, String fingerprint, String payload) {
+        validate(kind, fingerprint);
+        validateResult(payload);
+        var previous = lookup(proposalId, scopeKey, kind, fingerprint);
         if (previous.isPresent()) return previous.get();
-        checkpoints.saveAndFlush(new ReformulationNodeCheckpoint(key(proposal, kind, fingerprint), proposal.getId(), proposal.getScopeKey(),
+        checkpoints.saveAndFlush(new ReformulationNodeCheckpoint(key(proposalId, scopeKey, kind, fingerprint), proposalId, scopeKey,
                 runId, kind, fingerprint, payload, Instant.now()));
         return payload;
     }
-    private String key(ReformulationProposal proposal, String kind, String fingerprint) {
-        return StableIdentityHash.sha256(json.write(List.of(proposal.getScopeKey(), proposal.getId(), kind, fingerprint)));
+    private String key(String proposalId, String scopeKey, String kind, String fingerprint) {
+        return StableIdentityHash.sha256(json.write(List.of(scopeKey, proposalId, kind, fingerprint)));
+    }
+    private static void validateResult(String payload) {
+        if (payload == null || payload.isBlank() || payload.getBytes(StandardCharsets.UTF_8).length > MAX_RESULT_BYTES)
+            throw PortfolioException.validation("CHECKPOINT_RESULT_TOO_LARGE_OR_EMPTY");
     }
     private static void validate(String kind, String fingerprint) {
         if (kind == null || !Set.of("NODE", "RECONCILE", "REWORD", "NODE_GROUP", "NODE_AGGREGATE").contains(kind)

@@ -14,10 +14,11 @@ function element(tag, text) {
 async function verify(language) {
     const target = element('div');
     const generate = element('button');
-    const proposal = {id: 'offer-a', currentRevision: {number: 7, text: 'Saved wording'}};
+    const proposal = {id: 'offer-a', baseline: {sourceVersionId:3, snapshotId:'snapshot-a',
+        scope:{projectId:10,requirementId:20}}, currentRevision: {number: 7, text: 'Saved wording'}};
     const requests = [];
     // Include legacy concurrent runs outside the last-three display window. All must be cancellable.
-    let runs = Array.from({length: 5}, (_, n) => ({id:'run-'+n, status: n===0 || n===4 ? 'RUNNING' : 'FAILED'}));
+    let runs = Array.from({length: 5}, (_, n) => ({id:'run-'+n, proposalId:'offer-a', status: n===0 || n===4 ? 'RUNNING' : 'FAILED'}));
     const sandbox = {
         offer: proposal, currentRequirement: {currentVersionId: 3}, mutationInFlight: false,
         readGeneration: 0, timer: null, project: 10, requirement: 20, lang:language,
@@ -27,8 +28,9 @@ async function verify(language) {
         refreshProgress: async () => {}, // Progress reads have their own real-adapter contract.
         announce() {}, perform: fn => fn(), render: () => assert.fail('Cancelling a run must not re-render away unsaved text'),
         api: {
-            async listReformulationRuns() {return runs;},
-            async getReformulation() {return proposal;}, async getRequirement() {return {currentVersionId:3};},
+            async getReformulationStatus() {return {proposal:{id:'offer-a',sourceVersionId:3,snapshotId:'snapshot-a',currentRevision:7},runs};},
+            async getReformulation() {assert.fail('Unchanged cancellation status must not reload the immutable proposal');},
+            async getRequirement() {return {id:20,projectId:10,currentVersionId:3};},
             async updateReformulation(...args) {
                 requests.push(args);
                 assert.deepEqual(args.slice(0,5), [10,20,'offer-a','synthesis-runs/run-0/cancel',7]);

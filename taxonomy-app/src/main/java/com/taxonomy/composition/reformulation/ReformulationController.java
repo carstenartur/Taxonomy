@@ -56,6 +56,15 @@ public class ReformulationController {
         var proposal=service.get(projectId,requirementId,proposalId,resolver.resolveCurrentUsername(),resolver.resolveCurrentContext());
         return ResponseEntity.ok().eTag(Long.toString(proposal.currentRevision().number())).body(proposal);
     }
+    @GetMapping("/{proposalId}/status") @Operation(summary = "Observe proposal revision and synthesis runs",
+            description = "Returns scoped proposal metadata and retained runs without loading or returning the immutable baseline. Read the full proposal when its revision advances. Observation never starts synthesis or adopts text.")
+    @ApiResponse(responseCode = "200", description = "Current proposal metadata and runs")
+    public ResponseEntity<ProposalStatus> status(@PathVariable Long projectId, @PathVariable Long requirementId,
+                                                @PathVariable String proposalId) {
+        var status = service.status(projectId, requirementId, proposalId,
+                resolver.resolveCurrentUsername(), resolver.resolveCurrentContext());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(status);
+    }
     @GetMapping("/{proposalId}/revisions/{revision}") @Operation(summary = "Read an immutable proposal revision",
             description = "Returns the numbered historical revision of an authorized proposal without changing its current revision or the original requirement.")
     @ApiResponse(responseCode = "200", description = "Operation completed")

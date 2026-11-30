@@ -220,7 +220,7 @@ public final class ApiAccessPolicy {
         for (String method : List.of("POST", "PUT", "DELETE")) add(rules, method, ANALYSIS_RUN, "/api/analysis-drafts/**");
         // An unadopted reformulation is an analysis draft; adoption remains a business edit below.
         String proposals = "/api/projects/*/requirements/*/reformulations";
-        add(rules, "GET", ANALYSIS_READ, proposals, proposals + "/*", proposals + "/*/revisions/*",
+        add(rules, "GET", ANALYSIS_READ, proposals, proposals + "/*", proposals + "/*/status", proposals + "/*/revisions/*",
                 proposals + "/*/synthesis-runs", proposals + "/*/synthesis-runs/**");
         add(rules, "POST", ANALYSIS_RUN, proposals, proposals + "/*/revisions", proposals + "/*/answers",
                 proposals + "/*/statements/*", proposals + "/*/variants", proposals + "/*/synthesis-runs",

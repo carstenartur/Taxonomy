@@ -30,6 +30,7 @@
             candidate:'Änderungsvorschlag – geschützte Bearbeitung bleibt erhalten', useCandidate:'Kandidat in den Editor laden (danach Entwurf speichern)', candidateLoaded:'Kandidat in den Editor geladen. Erst „Entwurf speichern“ ändert das Angebot.', current:'Aktuell gespeicherter Text', candidateText:'Neuer Kandidat',
             older:'Dieses Angebot basiert auf einer älteren Quellversion.', noQuestions:'Keine Fragen erfasst. Dies ist keine fachliche Freigabe.',
             loading:'Wird geladen…', working:'Wird verarbeitet…', dirty:'Ungespeicherte Bearbeitung bleibt erhalten.', failed:'Aktion fehlgeschlagen: ',
+            statusMismatch:'Der gelesene Status passt nicht zur gewählten Quelle oder Revision. Bitte die Seite neu laden.',
             referenceUnavailable:'Der Bezug ist im eingefrorenen Snapshot nicht vorhanden.', architecture:'Architekturbezug', findings:'Konflikte und Quellabdeckung', true:'Ja', false:'Nein', refresh:'Status aktualisieren',
             OPEN:'Offen', ANSWERED:'Beantwortet', DEFERRED:'Zurückgestellt', NOT_APPLICABLE:'Nicht anwendbar', CONFLICT:'Konflikt',
             PENDING:'Ausstehend', QUEUED:'In Warteschlange', RUNNING:'Wird ausgeführt', SUCCESS:'Erfolgreich',
@@ -60,6 +61,7 @@
             candidate:'Candidate change – protected edit remains in place', useCandidate:'Load candidate into editor (then save draft)', candidateLoaded:'Candidate loaded into the editor. Only “Save draft” changes the proposal.', current:'Currently saved text', candidateText:'New candidate',
             older:'This offer is based on an older source version.', noQuestions:'No questions recorded. This does not mean expert approval.',
             loading:'Loading…', working:'Working…', dirty:'Unsaved edit has been preserved.', failed:'Action failed: ',
+            statusMismatch:'The observed status does not match the selected source or revision. Please reload the page.',
             referenceUnavailable:'This reference is not present in the frozen snapshot.', architecture:'Architecture reference', findings:'Conflicts and source coverage', true:'Yes', false:'No', refresh:'Refresh status',
             OPEN:'Open', ANSWERED:'Answered', DEFERRED:'Deferred', NOT_APPLICABLE:'Not applicable', CONFLICT:'Conflict',
             PENDING:'Pending', QUEUED:'Queued', RUNNING:'Running', SUCCESS:'Successful',
@@ -464,12 +466,38 @@
         clearTimeout(timer);if(!offer)return;
         if(mutationInFlight){timer=setTimeout(()=>perform(refreshRuns),1500);return;}
         const selected=offer.id, generation=++readGeneration;
-        const runs=await api.listReformulationRuns(project,requirement,selected);
-        if(offer.id!==selected || generation!==readGeneration)return;
+        const baseline=offer.baseline;
+        const current=()=>offer?.id===selected && generation===readGeneration;
+        const observe=async promise=>{try{return await promise;}catch(error){if(current())throw error;return null;}};
+        const state=await observe(api.getReformulationStatus(project,requirement,selected));
+        if(!current())return;
+        const summary=state?.proposal, runs=state?.runs;
+        if(summary?.id!==selected || summary.sourceVersionId!==baseline.sourceVersionId || summary.snapshotId!==baseline.snapshotId
+                || !Number.isSafeInteger(summary.currentRevision) || summary.currentRevision<1 || !Array.isArray(runs)
+                || runs.some(run=>!run || run.proposalId!==selected
+                    || (run.resultRevision!=null && (!Number.isSafeInteger(run.resultRevision) || run.resultRevision<1))))
+            throw new Error(t('statusMismatch'));
+        // Summary and run rows may straddle a commit under READ_COMMITTED. A published
+        // run revision remains authoritative even when the earlier summary read is older.
+        const requiredRevision=runs.reduce((revision,run)=>Math.max(revision,run.resultRevision || 0),summary.currentRevision);
+        const needsDetail=requiredRevision>offer.currentRevision.number;
         const previousVersion=currentRequirement?.currentVersionId;
-        const [latest, active]=await Promise.all([api.getReformulation(project,requirement,selected),api.getRequirement(project,requirement)]);
-        if(offer.id!==selected || generation!==readGeneration)return;currentRequirement=active;
-        const advanced=latest.currentRevision.number>offer.currentRevision.number;
+        const observed=await observe(Promise.all([
+            needsDetail ? api.getReformulation(project,requirement,selected) : null,
+            api.getRequirement(project,requirement)]));
+        if(!current())return;
+        const [latest, active]=observed;
+        if(active?.id!==requirement || active.projectId!==project)throw new Error(t('statusMismatch'));
+        if(needsDetail && !latest)throw new Error(t('statusMismatch'));
+        if(latest && (latest.id!==selected || latest.baseline?.sourceVersionId!==baseline.sourceVersionId
+                || latest.baseline.snapshotId!==baseline.snapshotId || latest.baseline.originalText!==baseline.originalText
+                || latest.baseline.originalTextHash!==baseline.originalTextHash
+                || latest.baseline.scope?.projectId!==project || latest.baseline.scope?.requirementId!==requirement
+                || ['repositoryId','workspaceId','branch'].some(key=>latest.baseline.scope?.[key]!==baseline.scope?.[key])
+                || !Number.isSafeInteger(latest.currentRevision?.number) || latest.currentRevision.number<requiredRevision))
+            throw new Error(t('statusMismatch'));
+        currentRequirement=active;
+        const advanced=!!latest && latest.currentRevision.number>offer.currentRevision.number;
         if(advanced)offer=latest;
         if(advanced || previousVersion!==active.currentVersionId)render();
         const target=document.getElementById('reformulationRuns');target.replaceChildren();

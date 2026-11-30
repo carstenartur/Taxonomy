@@ -40,4 +40,8 @@ public final class ReformulationDtos {
         public Run {reconcileContext=reconcileContext==null?java.util.Map.of():java.util.Map.copyOf(reconcileContext);}
     }
     public record Proposal(String id,ReformulationBaseline baseline,String creator,Instant createdAt,String status,Revision currentRevision) {}
+    /** Observation envelope; immutable source archives are available through the existing detail endpoint. */
+    public record ProposalStatus(ProposalSummary proposal, List<Run> runs) {
+        public ProposalStatus { runs = List.copyOf(runs); }
+    }
 }
