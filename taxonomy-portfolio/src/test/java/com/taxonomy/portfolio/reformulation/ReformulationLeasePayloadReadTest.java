@@ -4,9 +4,7 @@ import com.taxonomy.identity.StableIdentityHash;
 import com.taxonomy.portfolio.model.*;
 import com.taxonomy.portfolio.repository.*;
 import com.taxonomy.portfolio.service.*;
-import com.taxonomy.reformulation.ReformulationBaseline;
-import com.taxonomy.reformulation.Statement;
-import com.taxonomy.reformulation.ValidationReport;
+import com.taxonomy.reformulation.*;
 import com.taxonomy.workspace.service.WorkspaceContext;
 import jakarta.persistence.EntityManager;
 import org.hibernate.SessionFactory;
@@ -65,6 +63,118 @@ class ReformulationLeasePayloadReadTest {
                     .as("One full detail read needs one validated archive, not separate copies for identity, DTO and revision review")
                     .hasValue(1);
         }
+    }
+
+    @Test
+    void saveDraftDecodesTheBaselineOnceAndRetainsTheCompleteResponse() {
+        try (var f = new Fixture(true)) {
+            assertThat(f.baselinePayload.length()).isGreaterThan(2_000_000);
+            var previous = f.appendReviewableRevision();
+            var baseline = f.mapper.readValue(f.baselinePayload, ReformulationBaseline.class);
+            String text = previous.text() + "\n\nHuman clarification.";
+            f.resetReads();
+
+            var actual = f.proposals.saveDraft(f.projectId, f.requirementId, "proposal", 2,
+                    new ReformulationDtos.SaveDraftRequest(text, "Clarify the reviewed wording"), "owner", f.context);
+
+            var human = actual.currentRevision().statements().getLast();
+            assertThat(human.id()).startsWith("human-");
+            assertThat(human).isEqualTo(new Statement(human.id(), text, List.of(), Statement.Provenance.HUMAN_DECISION,
+                    List.of(), List.of(), null, Statement.EditingOrigin.HUMAN, "UNREVIEWED"));
+            var expected = new ReformulationDtos.Revision(3, 2L, text, previous.sections(),
+                    List.of(previous.statements().getFirst(), human), previous.questions(), previous.answers(),
+                    reviewedValidation(), "owner", actual.currentRevision().createdAt(), "Clarify the reviewed wording",
+                    new ReformulationImpact(List.of("model-value"), List.of("CP"), List.of("review-question"),
+                            List.of("edge-retained"), true), previous.variantOrigin());
+            assertThat(actual).isEqualTo(new ReformulationDtos.Proposal("proposal", baseline, "owner",
+                    Instant.parse("2026-11-30T00:00:00Z"), "SAVED", expected));
+            assertThat(actual.currentRevision().createdAt()).isAfter(previous.createdAt());
+            f.transaction(em -> {
+                var rows = em.createQuery("select r.payload from ReformulationRevision r where r.proposalId='proposal' order by r.number", String.class)
+                        .getResultList();
+                assertThat(rows).hasSize(3);
+                assertThat(f.mapper.readValue(rows.get(1), ReformulationDtos.Revision.class)).isEqualTo(previous);
+                assertThat(f.mapper.readValue(rows.get(2), ReformulationDtos.Revision.class)).isEqualTo(expected);
+                assertThat(em.find(ReformulationProposal.class, "proposal").getCurrentRevision()).isEqualTo(3);
+                assertThat(em.createQuery("select count(v) from ProjectRequirementVersion v", Long.class).getSingleResult()).isEqualTo(2);
+            });
+            assertThat(f.storedBaseline()).isEqualTo(f.baselinePayload);
+            assertThat(f.json.fullBaselineReads)
+                    .as("Saving one draft reuses its validated frozen archive for review, impact and the full response")
+                    .hasValue(1);
+        }
+    }
+
+    @Test
+    void revisionReadDecodesTheBaselineOnceAndRetainsHistoricalContent() {
+        try (var f = new Fixture(true)) {
+            var previous = f.appendReviewableRevision();
+            f.transaction(em -> {
+                em.find(ReformulationProposal.class, "proposal").advanceRevision();
+                var later = new ReformulationDtos.Revision(3, 2L, "Later wording", List.of(), List.of(), List.of(), List.of(),
+                        new ValidationReport(List.of()), "owner", Instant.now(), "A later revision");
+                em.persist(new ReformulationRevision("proposal", f.scope, 3, f.json.write(later)));
+            });
+            f.resetReads();
+
+            var actual = f.proposals.revision(f.projectId, f.requirementId, "proposal", 2, "owner", f.context);
+
+            assertThat(actual).isEqualTo(new ReformulationDtos.Revision(2, 1L, previous.text(), previous.sections(),
+                    previous.statements(), previous.questions(), previous.answers(), reviewedValidation(), "owner",
+                    previous.createdAt(), previous.rationale(), previous.impact(), previous.variantOrigin()));
+            assertThat(f.storedBaseline()).isEqualTo(f.baselinePayload);
+            f.transaction(em -> {
+                assertThat(em.find(ReformulationProposal.class, "proposal").getCurrentRevision()).isEqualTo(3);
+                var payload = em.createQuery("select r.payload from ReformulationRevision r where r.proposalId='proposal' and r.number=2", String.class)
+                        .getSingleResult();
+                assertThat(f.mapper.readValue(payload, ReformulationDtos.Revision.class)).isEqualTo(previous);
+            });
+            assertThat(f.json.fullBaselineReads)
+                    .as("Historical revision review uses the same frozen archive that passed identity validation")
+                    .hasValue(1);
+        }
+    }
+
+    @Test
+    void draftAndRevisionReadsRetainAuthorizationPreconditionsAndBaselineValidation() {
+        try (var f = new Fixture(false)) {
+            var request = new ReformulationDtos.SaveDraftRequest("Human draft", "Deliberate edit");
+            assertThatThrownBy(() -> f.proposals.saveDraft(f.projectId, f.requirementId, "proposal", 0, request, "owner", f.context))
+                    .isInstanceOf(ReformulationPreconditionException.class);
+            for (var invalid : Arrays.asList(null, new ReformulationDtos.SaveDraftRequest(" ", "Rationale"),
+                    new ReformulationDtos.SaveDraftRequest("Text", " "), new ReformulationDtos.SaveDraftRequest("Text", "x".repeat(1001)))) {
+                assertThatThrownBy(() -> f.proposals.saveDraft(f.projectId, f.requirementId, "proposal", 1, invalid, "owner", f.context))
+                        .isInstanceOf(PortfolioException.class);
+            }
+            var foreign = new WorkspaceContext("owner", "another-workspace", "draft", "repository");
+            assertThatThrownBy(() -> f.proposals.saveDraft(f.projectId, f.requirementId, "proposal", 1, request, "owner", foreign))
+                    .isInstanceOf(PortfolioException.class);
+            assertThatThrownBy(() -> f.proposals.revision(f.projectId, f.requirementId, "proposal", 1, "owner", foreign))
+                    .isInstanceOf(PortfolioException.class);
+            assertThatThrownBy(() -> f.proposals.saveDraft(f.projectId, f.requirementId + 1, "proposal", 1, request, "owner", f.context))
+                    .isInstanceOf(PortfolioException.class);
+            assertThatThrownBy(() -> f.proposals.revision(f.projectId, f.requirementId + 1, "proposal", 1, "owner", f.context))
+                    .isInstanceOf(PortfolioException.class);
+            assertThatThrownBy(() -> f.proposals.revision(f.projectId, f.requirementId, "proposal", 99, "owner", f.context))
+                    .isInstanceOf(PortfolioException.class).hasMessage("Proposal revision not found");
+            var malformed = (ObjectNode) f.mapper.readTree(f.baselinePayload);
+            malformed.put("sourceVersionId", f.sourceVersionId + 1);
+            f.replaceBaseline(f.mapper.writeValueAsString(malformed));
+            assertThatThrownBy(() -> f.proposals.saveDraft(f.projectId, f.requirementId, "proposal", 1, request, "owner", f.context))
+                    .isInstanceOf(PortfolioException.class).hasMessage("Stored reformulation baseline does not match proposal identity");
+            assertThatThrownBy(() -> f.proposals.revision(f.projectId, f.requirementId, "proposal", 1, "owner", f.context))
+                    .isInstanceOf(PortfolioException.class).hasMessage("Stored reformulation baseline does not match proposal identity");
+            f.transaction(em -> {
+                assertThat(em.find(ReformulationProposal.class, "proposal").getCurrentRevision()).isEqualTo(1);
+                assertThat(em.createQuery("select count(r) from ReformulationRevision r", Long.class).getSingleResult()).isEqualTo(1);
+            });
+        }
+    }
+
+    private static ValidationReport reviewedValidation() {
+        return new ValidationReport(List.of(
+                new ValidationReport.Finding(ValidationReport.Kind.CONFLICT, "RETAINED_FINDING", "Retain prior review", List.of(), List.of()),
+                new ValidationReport.Finding(ValidationReport.Kind.SEMANTIC_REVIEW, "MODEL_VALUE_REVIEW", "99.95 %", List.of("model-value"), List.of())));
     }
 
     @Test
@@ -435,6 +545,35 @@ class ReformulationLeasePayloadReadTest {
             var revision = new ReformulationDtos.Revision(1, null, ORIGINAL, List.of(), List.of(), List.of(), List.of(),
                     new ValidationReport(List.of()), "owner", now, "Original draft");
             em.persist(new ReformulationRevision("proposal", scope, 1, json.write(revision)));
+        }
+
+        ReformulationDtos.Revision appendReviewableRevision() {
+            Instant at = Instant.parse("2026-11-30T00:01:00Z");
+            String wording = "Availability is 99.95 %.";
+            var statement = new Statement("model-value", wording, List.of(), Statement.Provenance.MODEL_ADDITION,
+                    List.of(), List.of("review-question"), null, Statement.EditingOrigin.MODEL, "UNREVIEWED");
+            var question = new DecisionQuestion("review-question", new DecisionQuestion.Key("review", "method", "CP"),
+                    "Review method?", List.of(), List.of("model-value"),
+                    new DecisionQuestion.AnswerSchema(DecisionQuestion.AnswerSchema.Kind.TEXT, List.of(), null, null, null),
+                    List.of(), List.of(), "Retain audit", DecisionQuestion.State.ANSWERED);
+            var answer = new DecisionAnswer("answer", "review-question", "proposal", 2, List.of("Manual audit"),
+                    DecisionQuestion.State.ANSWERED, "owner", at, "Explicit review method");
+            var revision = new ReformulationDtos.Revision(2, 1L, ORIGINAL + "\n\n" + wording,
+                    List.of(new Section("CP", "CP", "Capabilities", "Retained section", List.of(), List.of("model-value"), List.of("review-question"))),
+                    List.of(statement), List.of(question), List.of(answer),
+                    new ValidationReport(List.of(new ValidationReport.Finding(ValidationReport.Kind.CONFLICT,
+                            "RETAINED_FINDING", "Retain prior review", List.of(), List.of()))),
+                    "owner", at, "Reviewable revision", new ReformulationImpact(List.of(), List.of(), List.of(), List.of("edge-retained"), false),
+                    new ReformulationDtos.VariantOrigin("origin-proposal", 7));
+            transaction(em -> {
+                var requirement = em.find(ProjectRequirement.class, requirementId);
+                var next = new ProjectRequirementVersion(requirement, 2, wording, StableIdentityHash.sha256(wording),
+                        "Changed active requirement", "owner", at, null, null, null, null, null, null);
+                em.persist(next); em.flush(); requirement.pointToVersion(next.getId(), at);
+                em.find(ReformulationProposal.class, "proposal").advanceRevision();
+                em.persist(new ReformulationRevision("proposal", scope, 2, json.write(revision)));
+            });
+            return revision;
         }
 
         void resetReads() { factory.getStatistics().clear(); json.fullBaselineReads.set(0); }

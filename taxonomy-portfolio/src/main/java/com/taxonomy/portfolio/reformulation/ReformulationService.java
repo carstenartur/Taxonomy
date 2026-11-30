@@ -129,27 +129,29 @@ public class ReformulationService {
     }
     @Transactional(readOnly=true)
     public Revision revision(Long projectId,Long requirementId,String id,long number,String actor,WorkspaceContext context) {
-        return readRevision(require(projectId,requirementId,id,actor,context,false),number);
+        var validated=requireValidated(projectId,requirementId,id,actor,context,false);
+        return readRevision(validated.proposal(),number,validated.baseline());
     }
     @Transactional
     public Proposal saveDraft(Long projectId,Long requirementId,String id,long expectedRevision,SaveDraftRequest request,String actor,WorkspaceContext context) {
-        var proposal=require(projectId,requirementId,id,actor,context,true);
+        var validated=requireValidated(projectId,requirementId,id,actor,context,true);
+        var proposal=validated.proposal();
         if(proposal.getCurrentRevision()!=expectedRevision) throw new ReformulationPreconditionException();
         if(request==null || request.text()==null || request.text().isBlank() || request.rationale()==null || request.rationale().isBlank())
             throw PortfolioException.validation("Draft text and rationale are required");
         if(request.rationale().length()>1000) throw PortfolioException.validation("Rationale exceeds 1000 characters");
-        var previous=readRevision(proposal,proposal.getCurrentRevision());
+        var previous=readRevision(proposal,proposal.getCurrentRevision(),validated.baseline());
         proposal.advanceRevision();
         var statements=new ArrayList<>(previous.statements());
         statements.add(new Statement("human-"+UUID.randomUUID(),request.text(),List.of(),Statement.Provenance.HUMAN_DECISION,
                 List.of(),List.of(),null,Statement.EditingOrigin.HUMAN,"UNREVIEWED"));
         var editQuestion=new DecisionQuestion("document-edit",new DecisionQuestion.Key("document","edit","GLOBAL"),"Human document edit",List.of(),
                 previous.statements().stream().map(Statement::id).toList(),new DecisionQuestion.AnswerSchema(DecisionQuestion.AnswerSchema.Kind.TEXT,List.of(),null,null,null),List.of(),List.of(),"Recheck all sections",DecisionQuestion.State.ANSWERED);
-        var impact=ReformulationQuestionService.impact(previous,editQuestion,json.read(proposal.getBaselinePayload(),ReformulationBaseline.class));
+        var impact=ReformulationQuestionService.impact(previous,editQuestion,validated.baseline());
         var revision=new Revision(proposal.getCurrentRevision(),previous.number(),request.text(),previous.sections(),statements,
                 previous.questions(),previous.answers(),previous.validation(),PortfolioScope.username(actor,context),Instant.now(),request.rationale(),impact,previous.variantOrigin());
         revisions.save(new ReformulationRevision(proposal.getId(),proposal.getScopeKey(),revision.number(),json.write(revision)));
-        return view(proposal);
+        return view(proposal,validated.baseline());
     }
     @Transactional
     public Proposal answer(Long projectId,Long requirementId,String id,long expected,AnswerRequest request,String actor,WorkspaceContext context) {
