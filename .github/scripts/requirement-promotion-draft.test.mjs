@@ -13,8 +13,9 @@ const lifecycleApiSource=await readFile(new URL('../../taxonomy-app/src/main/res
 const lifecycleSource=await readFile(new URL('../../taxonomy-app/src/main/resources/static/js/shared/architecture-lifecycle.js',import.meta.url),'utf8');
 afterEach(()=>canonicalFixture.dispose());
 
-function detailStartup({holdOffers=false,forbidden=false,copilot=false,probe=false,lifecycleFetch=null,route='/projects/7/requirements/11',locale='en',reformulationOnly=false}={}) {
+function detailStartup({holdOffers=false,forbidden=false,copilot=false,probe=false,lifecycleFetch=null,route='/projects/7/requirements/11',locale='en',reformulationOnly=false,intersectionObserver=false,search='?lang='+locale+'&proposal=offer'}={}) {
   const nodes=new Map(),listeners=new Map(),windowListeners=new Map(),requests=[],auth=[],all=[];
+  const observers=[];
   let finishLifecycle,finishOffers;
   const lifecycle=new Promise(resolve=>{finishLifecycle=resolve;});
   const offersGate=new Promise(resolve=>{finishOffers=resolve;});
@@ -34,8 +35,9 @@ function detailStartup({holdOffers=false,forbidden=false,copilot=false,probe=fal
       querySelectorAll(selector){
         const descendants=this.children.flatMap(child=>[child,...(child.querySelectorAll?.('*')||[])]);
         if(selector==='*')return descendants;
-        const key=selector.match(/^\[data-([a-z-]+)\]$/)?.[1]?.replace(/-([a-z])/g,(_,letter)=>letter.toUpperCase());
-        return key?descendants.filter(child=>child.dataset?.[key]!==undefined):descendants.filter(child=>child.tagName===selector.toUpperCase());
+        const data=selector.match(/^\[data-([a-z-]+)(?:="([^"]*)")?\]$/);
+        const key=data?.[1]?.replace(/-([a-z])/g,(_,letter)=>letter.toUpperCase());
+        return key?descendants.filter(child=>child.dataset?.[key]!==undefined && (data[2]===undefined || child.dataset[key]===data[2])):descendants.filter(child=>child.tagName===selector.toUpperCase());
       },querySelector(selector){return this.querySelectorAll(selector)[0]||null;}};
     if(id)nodes.set(id,value);all.push(value);
     return value;
@@ -48,11 +50,17 @@ function detailStartup({holdOffers=false,forbidden=false,copilot=false,probe=fal
     body:node('body','body'),querySelector:selector=>selector.startsWith('meta')?null:node(),querySelectorAll:selector=>selector==='#textPane h2'?[node(),node()]:[],createElement:tag=>node('',tag),
     addEventListener(type,listener){if(!listeners.has(type))listeners.set(type,[]);listeners.get(type).push(listener);},
     dispatchEvent(event){if(event.type==='taxonomy-api-auth-failure')auth.push(event);for(const listener of listeners.get(event.type)||[])listener(event);}};
-  const window={location:{pathname:route,search:'?lang='+locale+'&proposal=offer',href:'https://example.test'+route+'?lang='+locale+'&proposal=offer',origin:'https://example.test'},
+  const window={location:{pathname:route,search,href:'https://example.test'+route+search,origin:'https://example.test'},
     addEventListener(type,listener){if(!windowListeners.has(type))windowListeners.set(type,[]);windowListeners.get(type).push(listener);},
     TaxonomyI18n:{t:key=>key,ready:async()=>{},resolveUrl:path=>path,getBasePath:()=>'',getLocale:()=>locale,formatEnum:String},
     TaxonomyUtils:{escapeHtml:String},TaxonomyRequirementCopilot:{},TaxonomyArchitectureLifecycle:{ready:()=>lifecycle}};
-  const requirement={id:11,requirementKey:'REQ',title:'Requirement',currentVersionId:44,currentVersion:{id:44,versionNumber:1,text:'Original'},status:'APPROVED',reviewStatus:'CONFIRMED'};
+  if(intersectionObserver)window.IntersectionObserver=class {
+    constructor(callback,options){this.callback=callback;this.options=options;this.targets=[];this.disconnected=false;observers.push(this);}
+    observe(target){this.targets.push(target);}
+    disconnect(){this.disconnected=true;}
+    deliver(isIntersecting){this.callback(this.targets.map(target=>({target,isIntersecting})));}
+  };
+  const requirement={id:11,projectId:7,requirementKey:'REQ',title:'Requirement',currentVersionId:44,currentVersion:{id:44,versionNumber:1,text:'Original'},status:'APPROVED',reviewStatus:'CONFIRMED'};
   const offer={id:'offer',baseline:{originalText:'Original',sourceVersionId:44},currentRevision:{number:1,text:'Retained draft',questions:[],statements:[],validation:{findings:[]}}};
   const context=canonicalFixture.install({window,document,location:window.location,fetch:async(input,init)=>{
     const pathname=new URL(String(input),window.location.href).pathname;
@@ -69,6 +77,7 @@ function detailStartup({holdOffers=false,forbidden=false,copilot=false,probe=fal
       :pathname==='/api/projects/7'?{id:7,projectKey:'P',title:'Project'}
       :pathname.endsWith('/requirements/11')?requirement
       :pathname.endsWith('/portfolio')?{solutions:[]}
+      :pathname.endsWith('/reformulations/offer/status')?{proposal:{id:'offer',sourceVersionId:44,currentRevision:1},runs:[]}
       :pathname.endsWith('/reformulations/offer')?offer
       :pathname.endsWith('/reformulations')?[{id:'offer',currentRevision:1}]:[];
     return Response.json(value);
@@ -79,12 +88,121 @@ function detailStartup({holdOffers=false,forbidden=false,copilot=false,probe=fal
   if(reformulationOnly)window.TaxonomyRequirementDetail={whenReady:async()=>{}};
   for(const [source,name] of components)vm.runInContext(source,context,{filename:name});
   if(copilot)vm.runInContext(copilotSource,context,{filename:'requirement-copilot.js'});
-  return {window,context,document,requests,auth,get,all,
+  return {window,context,document,requests,auth,get,all,observers,
     start:()=>Promise.all((listeners.get('DOMContentLoaded')||[]).map(listener=>listener({}))),
     releaseLifecycle(){window.TaxonomyAppChrome.updateContext({architecture:{repositoryId:'repository-a',branch:'draft',modelStand:'initial'}});finishLifecycle(null);},
     releaseOffers:()=>finishOffers(),pagehide(){for(const listener of windowListeners.get('pagehide')||[])listener({});}};
 }
 const settleStartup=async()=>{for(let i=0;i<6;i++)await new Promise(resolve=>setImmediate(resolve));};
+
+for(const locale of ['de','en'])test(`${locale}: lazy reformulation waits below the fold and starts only once near its real section`,async()=>{
+  const h=detailStartup({locale,intersectionObserver:true,search:'?lang='+locale,holdOffers:true});
+  const pending=h.start();h.releaseLifecycle();await pending;await settleStartup();
+  assert.equal(h.requests.some(value=>value.pathname.includes('/reformulations')),false,'The below-fold editor must not start the full frozen proposal read');
+  assert.equal(h.observers.length,1);
+  const observer=h.observers[0];assert.equal(observer.targets[0],h.get('reformulationOffers'));
+  assert.equal(observer.options.rootMargin,'300px 0px');
+  const load=h.get('reformulationStart').querySelector('button');assert.ok(load);assert.equal(load.disabled,false);
+  assert.match(load.textContent,locale==='de'?/Angebote laden/:/Load offers/);
+  observer.deliver(false);await settleStartup();assert.equal(h.requests.some(value=>value.pathname.includes('/reformulations')),false);
+  observer.deliver(true);observer.deliver(true);const click=load.fire('click');await settleStartup();
+  assert.equal(observer.disconnected,true);
+  assert.equal(h.requests.filter(value=>value.pathname.endsWith('/reformulations')).length,1);
+  assert.equal(h.requests.filter(value=>value.pathname.endsWith('/reformulations/offer')).length,0);
+  h.releaseOffers();await click;await settleStartup();
+  assert.equal(h.requests.filter(value=>value.pathname.endsWith('/reformulations/offer')).length,1);
+  assert.equal(h.get('reformulationList').querySelector('[data-reformulation-editor]').value,'Retained draft');
+});
+
+test('lazy reformulation preserves immediate explicit proposal deep links and the no-observer fallback',async()=>{
+  for(const options of [{intersectionObserver:true},{search:'?lang=en'}]){
+    const h=detailStartup({...options,reformulationOnly:true});await settleStartup();
+    assert.equal(h.requests.filter(value=>value.pathname.endsWith('/reformulations/offer')).length,1);
+    assert.equal(h.observers.length,0);
+  }
+});
+
+test('lazy reformulation observes the populated layout rather than a visible empty template before readiness',async()=>{
+  const h=detailStartup({intersectionObserver:true,search:'?lang=en'});
+  const pending=h.start();await settleStartup();
+  // Before detail readiness, empty text/snapshot placeholders put the section near the viewport.
+  h.observers.forEach(observer=>observer.deliver(true));await settleStartup();
+  assert.equal(h.requests.length,0,'The initial route hydration is still pending');
+  h.releaseLifecycle();await pending;await settleStartup();
+  // The real long requirement is now populated and moves the section well below the viewport.
+  h.observers.at(-1).deliver(false);await settleStartup();
+  assert.equal(h.requests.some(value=>value.pathname.includes('/reformulations')),false,
+    'Transient visibility of the empty template must not reserve a later full proposal read');
+  h.observers.at(-1).deliver(true);await settleStartup();
+  assert.equal(h.requests.filter(value=>value.pathname.endsWith('/reformulations/offer')).length,1);
+});
+
+test('lazy reformulation can be opened explicitly without scrolling or creating an offer',async()=>{
+  const h=detailStartup({intersectionObserver:true,search:'?lang=en',reformulationOnly:true});await settleStartup();
+  assert.equal(h.requests.length,0);
+  await h.get('reformulationStart').querySelector('button').fire('click');await settleStartup();
+  assert.equal(h.requests.filter(value=>value.pathname.endsWith('/reformulations/offer')).length,1);
+  assert.equal(h.requests.some(value=>value.init.method==='POST'),false);
+});
+
+test('lazy reformulation shows a failed initialization and permits an explicit read-only retry',async()=>{
+  let reads=0;
+  const h=detailStartup({intersectionObserver:true,search:'?lang=en',reformulationOnly:true,lifecycleFetch:async url=>{
+    if(url.pathname.endsWith('/reformulations'))return ++reads===1?Response.json({detail:'Offer read unavailable'},{status:503}):Response.json([]);
+  }});await settleStartup();
+  assert.equal(reads,0);h.observers[0].deliver(true);await settleStartup();
+  assert.match(h.get('reformulationStatus').textContent,/Offer read unavailable/);
+  const retry=h.get('reformulationStart').querySelector('button');assert.ok(retry);assert.equal(retry.disabled,false);
+  await retry.fire('click');await settleStartup();
+  assert.equal(reads,2);assert.equal(h.get('reformulationStatus').textContent,'');
+  assert.equal(h.get('reformulationOffers')['aria-busy'],'false');
+});
+
+test('lazy reformulation retry preserves edits entered before an initial status failure',async()=>{
+  let finishStatus;
+  const h=detailStartup({intersectionObserver:true,search:'?lang=en',reformulationOnly:true,lifecycleFetch:async url=>{
+    if(url.pathname.endsWith('/reformulations/offer/status'))return new Promise(resolve=>{finishStatus=resolve;});
+  }});
+  await settleStartup();
+  h.observers[0].deliver(true);await settleStartup();
+  const editor=h.get('reformulationList').querySelector('[data-reformulation-editor]');
+  editor.value='Authored while the first status read is pending';await editor.fire('input');
+  finishStatus(Response.json({detail:'Status unavailable'},{status:503}));await settleStartup();
+  assert.match(h.get('reformulationStatus').textContent,/Status unavailable/);
+  await h.get('reformulationStart').querySelector('button').fire('click');await settleStartup();
+  assert.equal(h.requests.filter(value=>value.pathname.endsWith('/reformulations/offer')).length,1);
+  assert.equal(h.get('reformulationList').querySelector('[data-reformulation-editor]'),editor);
+  assert.equal(editor.value,'Authored while the first status read is pending');
+  assert.match(h.get('reformulationStatus').textContent,/Unsaved edit has been preserved/);
+});
+
+test('lazy reformulation ignores visibility after detail readiness was invalidated',async()=>{
+  const h=detailStartup({intersectionObserver:true,search:'?lang=en'});
+  const pending=h.start();h.releaseLifecycle();await pending;await settleStartup();h.pagehide();
+  h.observers[0].deliver(true);await settleStartup();
+  assert.equal(h.requests.some(value=>value.pathname.includes('/reformulations')),false);
+  assert.doesNotMatch(h.get('reformulationStatus').textContent,/failed|superseded/i);
+});
+
+test('lazy reformulation snapshot clarification starts the deferred editor before its explicit creation',async()=>{
+  const makeOffer=id=>({id,baseline:{originalText:'Original',sourceVersionId:44,snapshotId:id==='offer'?'old-snapshot':'selected-snapshot',frozenContext:{questionSource:'ANALYSIS_SNAPSHOT'}},currentRevision:{number:1,text:'Retained draft',questions:[],statements:[],validation:{findings:[]}}});
+  const h=detailStartup({intersectionObserver:true,search:'?lang=en',reformulationOnly:true,lifecycleFetch:async(url,init)=>{
+    if(url.pathname.endsWith('/requirements/11'))return Response.json({id:11,projectId:7,currentVersionId:44});
+    if(url.pathname.endsWith('/reformulations') && init.method==='POST')return Response.json(makeOffer('offer-new'));
+    if(url.pathname.endsWith('/reformulations/offer'))return Response.json(makeOffer('offer'));
+    if(url.pathname.endsWith('/status')){const id=url.pathname.split('/').at(-2),p=makeOffer(id);return Response.json({proposal:{id,sourceVersionId:44,snapshotId:p.baseline.snapshotId,currentRevision:1},runs:[]});}
+  }});
+  h.context.history={replaceState(){}};await settleStartup();assert.equal(h.requests.length,0);
+  const clarify=h.get('explicitClarify');clarify.dataset={clarifySnapshot:'selected-snapshot',sourceVersion:'44'};clarify.isConnected=true;
+  h.document.dispatchEvent({type:'click',target:clarify});await settleStartup();
+  const full=h.requests.findIndex(value=>value.pathname.endsWith('/reformulations/offer'));
+  const create=h.requests.findIndex(value=>value.pathname.endsWith('/reformulations') && value.init.method==='POST');
+  assert.ok(full>=0 && create>full);
+  assert.deepEqual(JSON.parse(h.requests[create].init.body),{snapshotId:'selected-snapshot',sourceVersionId:44,includeAnalysisQuestions:true});
+  assert.equal(h.get('reformulationList').querySelector('[data-panel="questions"]').dataset.active,'true');
+  assert.equal(h.get('reformulationStatus').textContent,'Questions');
+  assert.equal(h.observers[0].disconnected,true);
+});
 
 function detailTabViewport(h, left, right) {
   const tabs = h.get('detailTabs');
@@ -735,8 +853,8 @@ for (const locale of ['de','en']) {
       NOT_STARTED:['Noch nicht gestartet','Not started'],ORIGINAL_SNAPSHOT_STATUS:['ORIGINAL_SNAPSHOT_STATUS','ORIGINAL_SNAPSHOT_STATUS']};
     const h=detailStartup({locale,reformulationOnly:true,lifecycleFetch:async url=>{
       if(url.pathname.endsWith('/snapshots'))return Response.json(Object.keys(labels).map(status=>({id:'saved-'+status,requirementVersionNumber:2,requirementVersionId:45,status})));
-      if(url.pathname.endsWith('/synthesis-runs'))return Response.json([{id:'run-unknown',status:'ORIGINAL_RUN_STATUS'},
-        {id:'run-completed',status:'COMPLETED'},{id:'run-1',status:'PARTIAL',failureCode:'ORIGINAL_UNKNOWN_EVIDENCE'}]);
+      if(url.pathname.endsWith('/reformulations/offer/status'))return Response.json({proposal:{id:'offer',sourceVersionId:44,currentRevision:1},runs:[{id:'run-unknown',proposalId:'offer',status:'ORIGINAL_RUN_STATUS'},
+        {id:'run-completed',proposalId:'offer',status:'COMPLETED'},{id:'run-1',proposalId:'offer',status:'PARTIAL',failureCode:'ORIGINAL_UNKNOWN_EVIDENCE'}]});
     }});
     await settleStartup();
     for(const [code,names]of Object.entries(labels))assert.equal(h.get('reformulationStart').querySelectorAll('option')

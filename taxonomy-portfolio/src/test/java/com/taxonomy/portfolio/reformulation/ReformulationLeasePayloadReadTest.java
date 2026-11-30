@@ -5,6 +5,7 @@ import com.taxonomy.portfolio.model.*;
 import com.taxonomy.portfolio.repository.*;
 import com.taxonomy.portfolio.service.*;
 import com.taxonomy.reformulation.ReformulationBaseline;
+import com.taxonomy.reformulation.Statement;
 import com.taxonomy.reformulation.ValidationReport;
 import com.taxonomy.workspace.service.WorkspaceContext;
 import jakarta.persistence.EntityManager;
@@ -44,6 +45,63 @@ import static org.assertj.core.api.Assertions.*;
 class ReformulationLeasePayloadReadTest {
     private static final String ORIGINAL = "Retain the source requirement and its evidence.";
     private static final String FINGERPRINT = "a".repeat(64);
+
+    @Test
+    void fullGetDecodesTheBaselineOnceAndRetainsTheCompleteResponse() {
+        try (var f = new Fixture(true)) {
+            assertThat(f.baselinePayload.length()).isGreaterThan(2_000_000);
+            var baseline = f.mapper.readValue(f.baselinePayload, ReformulationBaseline.class);
+            var created = Instant.parse("2026-11-30T00:00:00Z");
+            var revision = new ReformulationDtos.Revision(1, null, ORIGINAL, List.of(), List.of(), List.of(), List.of(),
+                    new ValidationReport(List.of()), "owner", created, "Original draft");
+            var expected = new ReformulationDtos.Proposal("proposal", baseline, "owner", created, "SAVED", revision);
+            f.resetReads();
+
+            var actual = f.proposals.get(f.projectId, f.requirementId, "proposal", "owner", f.context);
+
+            assertThat(actual).isEqualTo(expected);
+            assertThat(f.storedBaseline()).isEqualTo(f.baselinePayload);
+            assertThat(f.json.fullBaselineReads)
+                    .as("One full detail read needs one validated archive, not separate copies for identity, DTO and revision review")
+                    .hasValue(1);
+        }
+    }
+
+    @Test
+    void fullGetReviewsModelValuesAgainstTheFrozenOriginalEvenWhenTheCurrentRequirementChanges() {
+        try (var f = new Fixture(false)) {
+            String wording = "Availability is 99.95 %.";
+            var statement = new Statement("model-value", wording, List.of(), Statement.Provenance.MODEL_ADDITION,
+                    List.of(), List.of(), null, Statement.EditingOrigin.MODEL, "UNREVIEWED");
+            f.transaction(em -> {
+                var requirement = em.find(ProjectRequirement.class, f.requirementId);
+                var next = new ProjectRequirementVersion(requirement, 2, wording, StableIdentityHash.sha256(wording),
+                        "New requirement", "owner", Instant.now(), null, null, null, null, null, null);
+                em.persist(next); em.flush(); requirement.pointToVersion(next.getId(), Instant.now());
+                em.find(ReformulationProposal.class, "proposal").advanceRevision();
+                var revision = new ReformulationDtos.Revision(2, 1L, ORIGINAL + "\n\n" + wording, List.of(),
+                        List.of(statement), List.of(), List.of(), new ValidationReport(List.of()),
+                        "owner", Instant.now(), "Model proposal");
+                em.persist(new ReformulationRevision("proposal", f.scope, 2, f.json.write(revision)));
+            });
+
+            var detail = f.proposals.get(f.projectId, f.requirementId, "proposal", "owner", f.context);
+
+            assertThat(detail.baseline().sourceVersionId()).isEqualTo(f.sourceVersionId);
+            assertThat(detail.baseline().originalText()).isEqualTo(ORIGINAL);
+            assertThat(detail.currentRevision().number()).isEqualTo(2);
+            assertThat(detail.currentRevision().validation().findings()).singleElement().satisfies(finding -> {
+                assertThat(finding.code()).isEqualTo("MODEL_VALUE_REVIEW");
+                assertThat(finding.message()).isEqualTo("99.95 %");
+                assertThat(finding.statementIds()).containsExactly("model-value");
+            });
+            assertThatThrownBy(() -> f.proposals.get(f.projectId, f.requirementId + 1, "proposal", "owner", f.context))
+                    .isInstanceOf(PortfolioException.class);
+            var foreign = new WorkspaceContext("owner", "another-workspace", "draft", "repository");
+            assertThatThrownBy(() -> f.proposals.get(f.projectId, f.requirementId, "proposal", "owner", foreign))
+                    .isInstanceOf(PortfolioException.class);
+        }
+    }
 
     @Test
     void heartbeatsAndProviderAdmissionDoNotHydrateOrDecodeTheFullFrozenProposal() {
@@ -139,6 +197,9 @@ class ReformulationLeasePayloadReadTest {
             };
             f.replaceBaseline(broken);
             var before = f.ownership();
+            assertThatThrownBy(() -> f.proposals.get(f.projectId, f.requirementId, "proposal", "owner", f.context))
+                    .isInstanceOf(PortfolioException.class)
+                    .hasMessage("Stored reformulation baseline does not match proposal identity");
             assertThatThrownBy(() -> f.recovery.heartbeat(f.claim)).isInstanceOf(PortfolioException.class)
                     .hasMessage("Stored reformulation baseline does not match proposal identity");
             assertThat(f.ownership()).isEqualTo(before);
@@ -166,6 +227,9 @@ class ReformulationLeasePayloadReadTest {
             }
             f.replaceBaseline(f.mapper.writeValueAsString(malformed));
             var ownership = f.ownership();
+            assertThatThrownBy(() -> f.proposals.get(f.projectId, f.requirementId, "proposal", "owner", f.context))
+                    .isInstanceOf(PortfolioException.class)
+                    .hasMessage("Stored reformulation baseline does not match proposal identity");
             assertThatThrownBy(() -> f.recovery.heartbeat(f.claim))
                     .isInstanceOf(PortfolioException.class)
                     .hasMessage("Stored reformulation baseline does not match proposal identity");

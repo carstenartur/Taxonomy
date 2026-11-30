@@ -29,7 +29,7 @@
             sourceAnswer:'Durch Original beantwortet', sourceConflict:'Widerspruch: Original und menschliche Entscheidung bleiben erhalten.',
             candidate:'Änderungsvorschlag – geschützte Bearbeitung bleibt erhalten', useCandidate:'Kandidat in den Editor laden (danach Entwurf speichern)', candidateLoaded:'Kandidat in den Editor geladen. Erst „Entwurf speichern“ ändert das Angebot.', current:'Aktuell gespeicherter Text', candidateText:'Neuer Kandidat',
             older:'Dieses Angebot basiert auf einer älteren Quellversion.', noQuestions:'Keine Fragen erfasst. Dies ist keine fachliche Freigabe.',
-            loading:'Wird geladen…', working:'Wird verarbeitet…', dirty:'Ungespeicherte Bearbeitung bleibt erhalten.', failed:'Aktion fehlgeschlagen: ',
+            loading:'Wird geladen…', loadOffers:'Angebote laden', deferred:'Angebote werden geladen, sobald dieser Bereich sichtbar wird. Sie können sie auch jetzt laden.', working:'Wird verarbeitet…', dirty:'Ungespeicherte Bearbeitung bleibt erhalten.', failed:'Aktion fehlgeschlagen: ',
             statusMismatch:'Der gelesene Status passt nicht zur gewählten Quelle oder Revision. Bitte die Seite neu laden.',
             referenceUnavailable:'Der Bezug ist im eingefrorenen Snapshot nicht vorhanden.', architecture:'Architekturbezug', findings:'Konflikte und Quellabdeckung', true:'Ja', false:'Nein', refresh:'Status aktualisieren',
             OPEN:'Offen', ANSWERED:'Beantwortet', DEFERRED:'Zurückgestellt', NOT_APPLICABLE:'Nicht anwendbar', CONFLICT:'Konflikt',
@@ -60,7 +60,7 @@
             sourceAnswer:'Answered by original', sourceConflict:'Conflict: source and human decision remain available.',
             candidate:'Candidate change – protected edit remains in place', useCandidate:'Load candidate into editor (then save draft)', candidateLoaded:'Candidate loaded into the editor. Only “Save draft” changes the proposal.', current:'Currently saved text', candidateText:'New candidate',
             older:'This offer is based on an older source version.', noQuestions:'No questions recorded. This does not mean expert approval.',
-            loading:'Loading…', working:'Working…', dirty:'Unsaved edit has been preserved.', failed:'Action failed: ',
+            loading:'Loading…', loadOffers:'Load offers', deferred:'Offers load when this section comes into view. You can also load them now.', working:'Working…', dirty:'Unsaved edit has been preserved.', failed:'Action failed: ',
             statusMismatch:'The observed status does not match the selected source or revision. Please reload the page.',
             referenceUnavailable:'This reference is not present in the frozen snapshot.', architecture:'Architecture reference', findings:'Conflicts and source coverage', true:'Yes', false:'No', refresh:'Refresh status',
             OPEN:'Open', ANSWERED:'Answered', DEFERRED:'Deferred', NOT_APPLICABLE:'Not applicable', CONFLICT:'Conflict',
@@ -530,11 +530,11 @@
         const start=document.getElementById('reformulationStart'),select=el('select',undefined,'form-select');select.id='reformulationSnapshot';
         snapshots.forEach(snapshot=>{const option=el('option','v'+snapshot.requirementVersionNumber+' · '+snapshot.id+' · '+t(snapshot.status));option.value=snapshot.id;select.append(option);});
         const requested=new URLSearchParams(location.search).get('snapshot');if(snapshots.some(s=>s.id===requested))select.value=requested;
-        const create=button(t('create'),()=>transition(()=>{
+        const create=button(t('create'),async()=>{await ensureStarted();await transition(()=>{
             const snapshot=snapshots.find(s=>s.id===select.value);if(!snapshot)throw new Error(t('noSnapshot'));
             return api.createReformulation(project,requirement,{sourceVersionId:snapshot.requirementVersionId,snapshotId:snapshot.id});
-        }));
-        start.append(field(t('snapshot'),select),create);
+        });});
+        start.replaceChildren(field(t('snapshot'),select),create);
         if(!snapshots.length) {
             select.disabled=true;create.disabled=true;
             const hint=el('p',t('noSnapshot'),'small text-body-secondary mb-0');
@@ -548,16 +548,47 @@
         render();if(offer)await refreshRuns();else announce('');
     }
     window.addEventListener('beforeunload',event=>{if(hasDrafts() || mutationInFlight){event.preventDefault();event.returnValue='';}});
-    const initialized = (async () => {
-        if (window.TaxonomyRequirementDetail?.whenReady) await window.TaxonomyRequirementDetail.whenReady();
-        await start();
-    })();
-    initialized.catch(error => { if (error.code !== 'ABORTED') announce(t('failed') + error.message); });
+    const section=document.getElementById('reformulationOffers') || host;
+    const startControls=document.getElementById('reformulationStart');
+    const loadOffers=button(t('loadOffers'),()=>ensureStarted());
+    loadOffers.disabled=false;
+    document.getElementById('reformulationHeading').textContent=t('heading');
+    startControls.append(loadOffers);announce(t('deferred'));
+    let initialized, startObserver;
+    function ensureStarted() {
+        if(initialized)return initialized;
+        startObserver?.disconnect();
+        loadOffers.disabled=true;section.setAttribute('aria-busy','true');announce(t('loading'));
+        // Observer, explicit load and snapshot clarification share this attempt.
+        // A failed read can be retried deliberately, while authored drafts remain protected.
+        initialized=(async()=>{
+            requireCleanTransition();
+            if(window.TaxonomyRequirementDetail?.whenReady)await window.TaxonomyRequirementDetail.whenReady();
+            await start();
+        })();
+        initialized.then(()=>section.setAttribute('aria-busy','false'),error=>{
+            initialized=undefined;section.setAttribute('aria-busy','false');
+            if(error.code==='ABORTED')return;
+            loadOffers.disabled=false;startControls.replaceChildren(loadOffers);
+            announce(t('failed')+error.message);
+        });
+        return initialized;
+    }
+    if(new URLSearchParams(location.search).get('proposal') || typeof window.IntersectionObserver!=='function')ensureStarted();
+    else (async()=>{
+        // Observe the populated detail layout, not its temporarily empty placeholders.
+        if(window.TaxonomyRequirementDetail?.whenReady)await window.TaxonomyRequirementDetail.whenReady();
+        if(initialized)return;
+        startObserver=new window.IntersectionObserver(entries=>{
+            if(entries.some(entry=>entry.target===section && entry.isIntersecting))ensureStarted();
+        },{rootMargin:'300px 0px',threshold:0});
+        startObserver.observe(section);
+    })().catch(error=>{if(error.code!=='ABORTED')announce(t('failed')+error.message);});
     document.addEventListener('click', event => {
         const button = event.target.closest('[data-clarify-snapshot]');
         if (!button) return;
         perform(async () => {
-            await initialized;
+            await ensureStarted();
             await window.TaxonomyRequirementDetail.whenReady();
             if (!button.isConnected) return;
             const snapshotId = button.dataset.clarifySnapshot;

@@ -108,7 +108,8 @@ public class ReformulationService {
     }
     @Transactional(readOnly=true)
     public Proposal get(Long projectId,Long requirementId,String id,String actor,WorkspaceContext context) {
-        return view(require(projectId,requirementId,id,actor,context,false));
+        var validated=requireValidated(projectId,requirementId,id,actor,context,false);
+        return view(validated.proposal(),validated.baseline());
     }
     @Transactional(readOnly=true)
     public List<ProposalSummary> list(Long projectId,Long requirementId,String actor,WorkspaceContext context) {
@@ -387,6 +388,10 @@ public class ReformulationService {
         revisions.save(new ReformulationRevision(proposal.getId(),proposal.getScopeKey(),number,json.write(revision)));
     }
     private ReformulationProposal require(Long projectId,Long requirementId,String id,String actor,WorkspaceContext context,boolean lock) {
+        return requireValidated(projectId,requirementId,id,actor,context,lock).proposal();
+    }
+    private record ValidatedProposal(ReformulationProposal proposal,ReformulationBaseline baseline) {}
+    private ValidatedProposal requireValidated(Long projectId,Long requirementId,String id,String actor,WorkspaceContext context,boolean lock) {
         projects.requireRequirement(projectId,requirementId,actor,context);
         String scope=PortfolioScope.key(actor,context);
         var proposal=(lock?proposals.lockScoped(id,projectId,requirementId,scope):proposals.findByIdAndProjectIdAndRequirementIdAndScopeKey(id,projectId,requirementId,scope))
@@ -402,12 +407,14 @@ public class ReformulationService {
         if(baseline==null || !expected.equals(baseline.scope()) || !Objects.equals(proposal.getSourceVersionId(),baseline.sourceVersionId())
                 || !Objects.equals(proposal.getSnapshotId(),baseline.snapshotId()))
             throw PortfolioException.conflict("Stored reformulation baseline does not match proposal identity");
-        return proposal;
+        return new ValidatedProposal(proposal,baseline);
     }
     private Revision readRevision(ReformulationProposal proposal,long number) {
+        return readRevision(proposal,number,json.read(proposal.getBaselinePayload(),ReformulationBaseline.class));
+    }
+    private Revision readRevision(ReformulationProposal proposal,long number,ReformulationBaseline baseline) {
         var revision=json.read(revisions.findByProposalIdAndNumberAndScopeKey(proposal.getId(),number,proposal.getScopeKey())
                 .orElseThrow(()->PortfolioException.notFound("Proposal revision not found")).getPayload(),Revision.class);
-        var baseline=json.read(proposal.getBaselinePayload(),ReformulationBaseline.class);
         var validation=ModelValueReview.update(revision.validation(),baseline.originalText(),revision.text(),
                 revision.statements(),revision.questions(),revision.answers());
         if (validation.equals(revision.validation())) return revision;
@@ -416,6 +423,9 @@ public class ReformulationService {
                 revision.impact(),revision.variantOrigin());
     }
     private Proposal view(ReformulationProposal proposal) {
-        return new Proposal(proposal.getId(),json.read(proposal.getBaselinePayload(),ReformulationBaseline.class),proposal.getCreatedBy(),proposal.getCreatedAt(),"SAVED",readRevision(proposal,proposal.getCurrentRevision()));
+        return view(proposal,json.read(proposal.getBaselinePayload(),ReformulationBaseline.class));
+    }
+    private Proposal view(ReformulationProposal proposal,ReformulationBaseline baseline) {
+        return new Proposal(proposal.getId(),baseline,proposal.getCreatedBy(),proposal.getCreatedAt(),"SAVED",readRevision(proposal,proposal.getCurrentRevision(),baseline));
     }
 }
