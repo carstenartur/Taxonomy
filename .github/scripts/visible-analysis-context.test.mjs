@@ -84,30 +84,44 @@ test('lifecycle exposes only the active selected context and hides it on suspend
     context.TaxonomyArchitectureLifecycle.suspend();
     assert.equal(context.TaxonomyArchitectureLifecycle.selectedContext(),null);
 });
-async function workspaceFixture(savedSource=A) {
+async function workspaceFixture(savedSource=A,initialPage='#architecture',pin=A) {
     const handlers=new Map(), nodes=new Map(), owners={};let current={},scope={},suspended=false;
     const runtime={workspaceId:B.workspaceScopeKey,analysisGeneration:0};
     const node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,value:'',textContent:'',addEventListener(){}});return nodes.get(id);};
-    const context=vm.createContext({URL,URLSearchParams,console,location:new URL('https://fixture.test/?architectureSource=working#architecture'),
+    const overview = {context:savedSource,source:'GIT_CHECKPOINT'};
+    function observeCheckpoint() {
+        owners.working = {architecture:savedSource};
+        return overview;
+    }
+    const query = new URLSearchParams({architectureSource:'working',repositoryId:pin.repositoryId,
+        workspaceId:pin.workspaceScopeKey,branch:pin.branch,commit:pin.commit});
+    const context=vm.createContext({URL,URLSearchParams,console,location:new URL('https://fixture.test/?'+query+initialPage),
         document:{getElementById:node,querySelector:()=>null,addEventListener:(name,cb)=>handlers.set(name,cb),dispatchEvent(){}},
         CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail;}},history:{},
         TaxonomyI18n:{ready:async()=>{},t:key=>key,resolveUrl:value=>value},
         __TaxonomyAnalysisSessionContext:{runtime},
         TaxonomyAnalysisSession:{whenInitialized:async()=>true,state:()=>runtime},
         TaxonomyArchitectureLifecycleApi:{overview:async()=>({context:B})},
-        TaxonomyArchitectureLifecycle:{ready:async()=>({context:A}),selectedContext:()=>suspended?null:A,suspend:()=>suspended=true},
+        TaxonomyArchitectureLifecycle:{ready:async()=>initialPage === '#graph' ? null : observeCheckpoint(),
+            refresh:async(source,commit,accept)=>{
+                assert.deepEqual(plain(source),{kind:'working',...pin,workspaceId:pin.workspaceScopeKey});
+                assert.equal(commit,pin.commit);
+                return accept(overview) ? observeCheckpoint() : null;
+            },selectedContext:()=>suspended?null:savedSource,suspend:()=>suspended=true},
         fetch:async url=>{throw new Error('Unexpected request: '+url);}});
     context.window=context;context.addEventListener=()=>{};
     context.history.replaceState=context.history.pushState=(_a,_b,url)=>context.location=new URL(url,context.location);
     context.TaxonomyAppChrome={getContext:()=>current,updateContext:(value,owner)=>owners[owner]=value,
         activateContext:owner=>current=owners[owner]||{},refreshNavigation(){}};
     context.TaxonomyArchitectureWorkflow={getScope:()=>scope,replaceScope:value=>scope=value};
-    context.TaxonomyArchitectureEditor={mount:()=>({activate:async()=>{owners.working={architecture:savedSource};},suspend(){},canLeave:()=>true,
-        getSource:()=>({...savedSource,kind:'working'}),getData:()=>null,getDiagram:()=>null})};
+    let mounted = 0;
+    context.TaxonomyArchitectureEditor={mount:()=>{mounted++;return {activate:async()=>{owners.working={architecture:savedSource};},suspend(){},canLeave:()=>true,
+        getSource:()=>({...savedSource,kind:'working'}),getData:()=>null,getDiagram:()=>null};}};
     canonicalFixture.install(context,['api/analysis-api.js']);
     vm.runInContext(src('shared/architecture-workspace.js'),context);
-    assert.equal(await context.TaxonomyArchitectureWorkspace.ready(),true);
-    return {context,page:async page=>{
+    const ready = await context.TaxonomyArchitectureWorkspace.ready();
+    if (initialPage === '#architecture') assert.equal(ready,true);
+    return {context,ready,mounted:()=>mounted,page:async page=>{
         const url=new URL(context.location.href);url.hash=page;
         context.history.replaceState(null,'',url);
         handlers.get('taxonomy:page-activated')({detail:{page}});await settle();
@@ -144,4 +158,22 @@ test('useSelectedModel opens the existing working selector without certifying an
 test('repeated Graph activation preserves only the explicitly visible saved selection',async()=>{
     const f=await workspaceFixture();await f.page('graph');await f.page('graph');
     assert.deepEqual(plain(await f.context.AnalysisApi.captureContext()),A);
+});
+
+test('a direct Graph entry keeps the exact authorized checkpoint selected without opening the editor',async()=>{
+    const f=await workspaceFixture(A,'#graph');
+    assert.equal(f.ready,true);
+    assert.equal(f.mounted(),0);
+    assert.deepEqual(plain(await f.context.AnalysisApi.captureContext()),A);
+    assert.equal(f.context.location.hash,'#graph');
+    assert.equal(f.context.location.searchParams.get('commit'),A.commit);
+});
+
+test('a direct Graph entry fails closed if lifecycle returns a different checkpoint',async()=>{
+    const f=await workspaceFixture(B,'#graph');
+    assert.equal(f.ready,false);
+    assert.equal(f.mounted(),0);
+    assert.equal(f.context.location.hash,'#graph');
+    assert.equal(f.context.location.searchParams.get('commit'),A.commit);
+    await assert.rejects(()=>f.context.AnalysisApi.captureContext());
 });

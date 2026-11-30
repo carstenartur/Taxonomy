@@ -130,7 +130,10 @@ test('only a matching authorized empty snapshot replaces the diagram with a scop
         return {dataset: {}, addEventListener() {}, replaceChildren() {}, value: '', setAttribute() {},
             classList: {add: key => classes.add(key), remove: key => classes.delete(key), contains: key => classes.has(key)}};
     }
-    const controls = new Map();
+    const controls = new Map([['#architectureLayer', Object.assign(element(), {
+        options: [{value: ''}],
+        replaceChildren(...options) { this.options = options; }
+    })]]);
     const root = element();
     root.querySelector = selector => {
         if (selector === '#architectureExportOptions') return null;

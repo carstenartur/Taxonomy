@@ -812,7 +812,7 @@ class SharedApplicationChromeBrowserIT {
                 return {innerWidth,innerHeight,canvas,details,header:rect('.taxonomy-app-chrome'),
                     valid:document.documentElement.scrollWidth<=innerWidth+1 && (desktop
                         ? canvas.height>=innerHeight*.5 && canvas.bottom<=innerHeight+1 && details.bottom<=innerHeight+1
-                        : canvas.top<=innerHeight*.7 && [...document.querySelectorAll('.architecture-control,.architecture-toggle,.architecture-search')]
+                        : canvas.top<=innerHeight*.7 && [...document.querySelectorAll('.architecture-control,.architecture-toggle,.architecture-search,#architectureLayer')]
                             .filter(e=>!e.hidden).every(e=>e.getBoundingClientRect().height>=44))};
                 """);
         if (!Boolean.TRUE.equals(geometry.get("valid"))) {

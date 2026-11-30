@@ -46,6 +46,8 @@ class TaxonomyDesignTokenContractTest {
     void cssAndGraphRenderingConsumeSemanticTokensInsteadOfDuplicatingLayerHexValues() throws Exception {
         String css = resource("/static/css/taxonomy.css");
         String graph = resource("/static/js/shared/taxonomy-graph.js");
+        String impactMap = resource("/static/js/shared/taxonomy-impact-map.js");
+        String diagram = resource("/static/js/shared/architecture-diagram.js");
         String scoring = resource("/static/js/core/taxonomy-scoring.js");
 
         assertThat(css)
@@ -62,14 +64,14 @@ class TaxonomyDesignTokenContractTest {
                 .contains("@media print");
 
         assertThat(graph)
-                .contains("GRAPH_NODE_COLOR_TOKENS")
-                .contains("function resolveGraphNodeColorPalette()")
-                .contains("var styles = getComputedStyle(document.documentElement)")
-                .contains("Missing or invalid required taxonomy color token")
-                .contains("getNodeColor(d.sheet, nodeColorPalette)")
-                .doesNotContain("var GRAPH_NODE_COLORS =")
-                .doesNotContain("'Capabilities': '#4A90D9'")
-                .doesNotContain("rgb(75, 85, 99)");
+                .contains("window.TaxonomyImpactMap.render(")
+                .doesNotContain("'Capabilities': '#4A90D9'");
+        assertThat(impactMap)
+                .contains("diagramApi.taxonomyPalette()")
+                .contains("palette.layer(node.sheet)");
+        assertThat(diagram)
+                .contains("getComputedStyle(document.documentElement)")
+                .contains("'--taxonomy-layer-' + layer + '-surface'");
 
         assertThat(scoring)
                 .doesNotContain("icon: '🔵'")

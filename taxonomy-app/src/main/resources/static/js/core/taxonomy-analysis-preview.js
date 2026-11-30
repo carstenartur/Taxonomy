@@ -28,19 +28,100 @@
     const layersButton = byId('analysisPreviewLayersButton'), treeButton = byId('analysisPreviewTreeButton');
     const graphFallback = byId('analysisPreviewGraphFallback');
     let previewModel, graphOwner, graphSource, graphModel, graphActive = false, architectureMode = 'graph';
+    const question = byId('analysisPreviewQuestion'), questionStatus = byId('analysisPreviewQuestionStatus');
+    const impactNode = byId('analysisPreviewImpactNode'), impactAction = byId('analysisPreviewImpact');
+    let displayedModel, displayedBasis, displayedQuestion, activeRoots = [];
+    const previewHome = panel.parentElement, previewNext = panel.nextSibling, workspaceHost = byId('analysisPreviewHost');
+    const advanced = byId('analysisAdvancedControls');
+    let workspaceActive = false, advancedWasOpen = Boolean(advanced?.open);
     const assessedLabels = new Map();
     const componentGroups = new Map();
     const pendingImports = new Set();
+    const preparedImportStates = new Map();
     let layoutSource;
     const decimal = new Intl.NumberFormat(document.documentElement.lang, {maximumFractionDigits:1});
     const localScore = value => t('localScore', window.TaxonomyPreviewModel.formatLocalScore(value, decimal));
     const unreviewed = node => node.architectureCandidate === true ? t('reviewUnassessed') : '';
 
     function assessmentLabel(node, span = element('span', '', 'analysis-preview-assessed d-inline-block ms-2')) {
-        span.textContent = unreviewed(node);
+        const assessed = node.architectureCandidate && previewModel?.includedElements.find(item => item.nodeCode === node.code);
+        span.textContent = assessed?.assessmentLabel || (assessed?.assessedRelevance != null
+            ? t('assessed', decimal.format(assessed.assessedRelevance * 100)) : unreviewed(node));
         if (!assessedLabels.has(node.code)) assessedLabels.set(node.code, []);
         assessedLabels.get(node.code).push(span);
         return span;
+    }
+
+    function syncWorkspace() {
+        if (!workspaceHost || !previewHome) return;
+        const enabled = panel.open && !panel.hidden && page === 'analyze';
+        if (enabled === workspaceActive) return;
+        const focused = panel.contains(document.activeElement) ? document.activeElement : null;
+        workspaceActive = enabled;
+        document.body.classList.toggle('analysis-live-workspace', enabled);
+        workspaceHost.hidden = !enabled;
+        if (enabled) {
+            advancedWasOpen = Boolean(advanced?.open);
+            if (advanced) advanced.open = false;
+            workspaceHost.append(panel);
+        } else {
+            previewHome.insertBefore(panel, previewNext?.parentNode === previewHome ? previewNext : null);
+            if (advanced) advanced.open = advancedWasOpen;
+        }
+        focused?.focus({preventScroll:true});
+    }
+
+    function projection() {
+        if (!previewModel) return null;
+        const selected = question?.value || 'overview';
+        if (displayedBasis !== previewModel || displayedQuestion !== selected) {
+            displayedModel = window.TaxonomyPreviewModel.perspective(previewModel, selected);
+            displayedBasis = previewModel; displayedQuestion = selected;
+        }
+        const counts = displayedModel.perspective;
+        if (questionStatus) questionStatus.textContent = t('questionCounts', counts.nodes, counts.totalNodes,
+            counts.relationships, counts.totalRelationships)
+            + (selected === 'open' && counts.unknownAssessments ? ' ' + t('unknownAssessments', counts.unknownAssessments) : '')
+            + (selected === 'conditions' && counts.unknownConditions ? ' ' + t('unknownConditions', counts.unknownConditions) : '')
+            + (selected === 'conditions' && !counts.complete ? ' ' + t('conditionsPartial') : '')
+            + (selected !== 'overview' && !counts.nodes ? ' ' + t('questionEmpty') : '');
+        return displayedModel;
+    }
+
+    function updateImpactAction() {
+        if (impactAction) impactAction.disabled = confirmed?.publishedCheckpoint !== true || !confirmed.commit || !basisMatches(basis) || !impactNode?.value
+            || !window.TaxonomyGraph?.openForNode;
+    }
+
+    function renderOtherQuestions(model) {
+        if (impactNode) {
+            const selected = impactNode.value;
+            impactNode.replaceChildren();
+            const empty = element('option', t('chooseImpactOrigin')); empty.value = '';
+            impactNode.append(empty);
+            for (const node of model.includedElements) {
+                const option = element('option', node.title + ' (' + node.nodeCode + ')'); option.value = node.nodeCode;
+                impactNode.append(option);
+            }
+            impactNode.value = model.includedElements.some(node => node.nodeCode === selected) ? selected : '';
+            updateImpactAction();
+            const status = byId('analysisPreviewImpactStatus');
+            if (status) status.textContent = (confirmed?.publishedCheckpoint !== true || !confirmed.commit) ? t('impactNeedsVersion') : '';
+        }
+        updateSavedLink();
+    }
+
+    function updateSavedLink() {
+        const saved = byId('analysisPreviewSavedChanges');
+        if (saved) {
+            const context = window.TaxonomyAppChrome?.getContext?.();
+            const project = context?.project?.id, requirement = context?.requirement?.id;
+            const path = /^\d+$/.test(String(project)) && /^\d+$/.test(String(requirement))
+                ? '/projects/' + project + '/requirements/' + requirement : '/projects';
+            const url = new URL(window.TaxonomyI18n.resolveUrl?.(path) || path, window.location.href);
+            url.searchParams.set('lang', window.TaxonomyI18n.getLocale?.() || document.documentElement.lang || 'en');
+            saved.href = window.TaxonomyArchitectureWorkflow?.scopeUrl?.(url.href) || url.href;
+        }
     }
 
     function position(parent, child, index) {
@@ -130,20 +211,21 @@
             button?.classList.toggle('btn-outline-secondary', !selected);
         }
         if (graphFallback) graphFallback.hidden = available || showTree;
-        if (!previewModel) return;
-        if (graphOwner && graphSource !== previewModel.sourceKey) destroyGraph();
+        const view = projection();
+        if (!view) return;
+        if (graphOwner && graphSource !== view.sourceKey) destroyGraph();
         if (!graphOwner && visible) {
-            graphOwner = window.TaxonomyImpactMap.render(graph, previewModel.includedElements,
-                previewModel.includedRelationships, {preview:true});
-            graphSource = previewModel.sourceKey;
-            graphModel = previewModel;
+            graphOwner = window.TaxonomyImpactMap.render(graph, view.includedElements,
+                view.includedRelationships, {preview:true, layoutNodes:previewModel.includedElements});
+            graphSource = view.sourceKey;
+            graphModel = view;
             graphActive = true;
         }
         if (!graphOwner) return;
         if (graphActive && !visible) { graphOwner.setActive(false); graphActive = false; }
-        if (graphModel !== previewModel) {
-            graphOwner.update(previewModel.includedElements, previewModel.includedRelationships);
-            graphModel = previewModel;
+        if (graphModel !== view) {
+            graphOwner.update(view.includedElements, view.includedRelationships, {layoutNodes:previewModel.includedElements});
+            graphModel = view;
         }
         if (!graphActive && visible) { graphOwner.setActive(true); graphActive = true; }
     }
@@ -168,14 +250,19 @@
         const prior = owner; owner = null; prior?.abort();
         for (const pending of pendingImports) pending.abort();
         pendingImports.clear();
+        for (const [key, state] of preparedImportStates) {
+            if (state.phase === 'pending') preparedImportStates.delete(key);
+        }
         confirmed = null;
+        updateImpactAction();
         for (const node of previewModel?.nodes || []) {
             for (const span of assessedLabels.get(node.code) || []) span.textContent = unreviewed(node);
         }
         assessedLabels.clear();
-        if (previewModel?.includedElements.some(node => node.assessmentLabel != null || node.assessedRelevance != null)) {
+        if (previewModel?.includedElements.some(node => node.assessmentState !== 'UNREVIEWED')) {
             previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, {});
-            presentArchitecture();
+            if (question?.value && question.value !== 'overview') renderProjection();
+            else presentArchitecture();
         }
         for (const button of preparedRelationships?.querySelectorAll('button') || []) button.disabled = true;
         if (action) { action.disabled = true; action.hidden = true; }
@@ -285,7 +372,7 @@
         cancelAutomatic();
         attemptedBasis = basis;
         const source = confirmed, selected = basis, lifetime = new AbortController();
-        const candidates = source.nodes.map(node => ({node, labels:assessedLabels.get(node.code) || []}));
+        const candidates = source.nodes;
         let operation, cancelRun, finishRecovered, canonicalView, accepted = false, terminal = false, awaitingReview = false;
         const job = {
             signal:lifetime.signal,
@@ -337,7 +424,8 @@
                 let reviewedCount = 0;
                 const assessments = {};
                 if (update.status === 'IN_PROGRESS') refinement.textContent = t('running', providerLabel());
-                for (const {node, labels} of candidates) {
+                for (const node of candidates) {
+                    const labels = assessedLabels.get(node.code) || [];
                     if (reviewed) {
                         const review = node.architectureCandidate && reviewed.get(node.code);
                         if (review) reviewedCount++;
@@ -345,7 +433,8 @@
                             : review.contributions.length ? 'reviewSupported' : 'reviewRejected')
                             : unreviewed(node);
                         for (const span of labels) span.textContent = caption;
-                        assessments[node.code] = {label:caption};
+                        assessments[node.code] = {label:caption, state:!review ? 'UNREVIEWED'
+                            : review.question?.trim() ? 'QUESTIONED' : review.contributions.length ? 'SUPPORTED' : 'REJECTED'};
                         continue;
                     }
                     let score = update.scores?.[node.code];
@@ -358,12 +447,14 @@
                         if (detail?.kind !== kind || (detail.parentCode ?? null) !== (node.parentCode ?? null)
                             || detail.effectiveRelevance !== score) score = null;
                     }
-                    for (const span of labels) span.textContent = Number.isFinite(score) ? t('assessed',decimal.format(score)) : unreviewed(node);
-                    if (Number.isFinite(score)) assessments[node.code] = {relevance:score / 100};
+                    const validScore = Number.isFinite(score) && score >= 0 && score <= 100;
+                    for (const span of labels) span.textContent = validScore ? t('assessed',decimal.format(score)) : unreviewed(node);
+                    if (validScore) assessments[node.code] = {relevance:score / 100,state:'ASSESSED'};
                 }
                 if (previewModel) {
                     previewModel = window.TaxonomyPreviewModel.withAssessments(previewModel, assessments);
-                    presentArchitecture();
+                    if (question?.value && question.value !== 'overview') renderProjection();
+                    else presentArchitecture();
                 }
                 if (update.status === 'IN_PROGRESS') return;
                 terminal = true; accepted = true;
@@ -451,10 +542,11 @@
         previewModel = window.TaxonomyPreviewModel.create(data, {roots, textVersion:generation,
             sourceKey:JSON.stringify([currentContext(),data.catalogueRevision,data.commit,data.semanticRevision]),
             language:document.documentElement.lang});
+        activeRoots = roots;
         const nodes = previewModel.nodes;
         const count = nodes.filter(node => node.score != null || node.architectureCandidate === true).length;
         retry.hidden = data.method !== 'CATALOGUE_LEXICAL';
-        status.textContent = t(methods[data.method]) + ' ' + (count ? t('matched', count) : t('noMatches'));
+        status.textContent = t('method.' + methods[data.method]) + ' · ' + (count ? t('matched', count) : t('noMatches'));
         localStatus = status.textContent;
         results.hidden = !count;
         results.setAttribute('aria-busy', 'false');
@@ -466,14 +558,22 @@
             return;
         }
         actionStatus();
+        renderProjection();
+    }
+
+    function renderProjection() {
+        const view = projection();
+        if (!view) return;
+        assessedLabels.clear();
         const scroll = [tree, components].filter(Boolean).map(region => [region, region.scrollTop, region.scrollLeft]);
-        const byCode = renderTree(nodes);
-        componentLayout(nodes, byCode, data);
-        renderRelationships(previewModel.relationships, byCode);
-        renderPreparedRelationships(previewModel.preparedFocus, byCode, confirmed);
+        const byCode = renderTree(view.nodes);
+        componentLayout(view.nodes, byCode, view);
+        renderRelationships(view.relationships, byCode);
+        renderPreparedRelationships(view.preparedFocus, byCode, confirmed);
+        renderOtherQuestions(view);
         presentArchitecture();
         associations.replaceChildren();
-        const pairs = previewModel.associations;
+        const pairs = view.associations;
         if (pairs.length) {
             const list = element('ul', null, 'ps-3 mb-0');
             for (const pair of pairs) {
@@ -484,14 +584,14 @@
             }
             associations.append(list);
         } else {
-            associations.textContent = t(roots.length === 1 ? 'singleRoot' : 'noAssociations');
+            associations.textContent = t(activeRoots.length === 1 ? 'singleRoot' : 'noAssociations');
         }
-        const revision = data.catalogueRevision;
+        const revision = view.catalogueRevision;
         const source = [t('catalogue', /^[0-9a-f]{64}$/.test(revision) ? revision.slice(0,12) : revision)];
-        if (data.commit) source.push(t('commit', data.commit.slice(0, 12)));
-        if (data.semanticRevision != null) source.push(t('revision', data.semanticRevision));
+        if (view.commit) source.push(t('commit', view.commit.slice(0, 12)));
+        if (view.semanticRevision != null) source.push(t('revision', view.semanticRevision));
         byId('analysisPreviewSource').textContent = source.join(' · ');
-        byId('analysisPreviewSource').title = [revision,data.commit].filter(Boolean).join(' · ');
+        byId('analysisPreviewSource').title = [revision,view.commit].filter(Boolean).join(' · ');
         for (const [region, top, left] of scroll) {
             if (top != null) region.scrollTop = top;
             if (left != null) region.scrollLeft = left;
@@ -527,6 +627,14 @@
         if (!preparedRelationships) return;
         preparedRelationships.replaceChildren();
         const hypotheses = focus?.hypotheses?.filter(edge => byCode.has(edge.sourceCode) && byCode.has(edge.targetCode)) || [];
+        const importKey = hypothesis => JSON.stringify([previewModel?.sourceKey,
+            hypothesis.preparationId, hypothesis.id, hypothesis.catalogueRevision]);
+        const displayedImports = new Set(hypotheses.map(importKey));
+        for (const [key, state] of preparedImportStates) {
+            if (displayedImports.has(key)) continue;
+            if (state.phase === 'idle') preparedImportStates.delete(key);
+            else state.present = null;
+        }
         if (!hypotheses.length) {preparedRelationships.textContent = t('noPreparedLinks'); return;}
         preparedRelationships.append(element('p', t(focus.complete ? 'preparedComplete' : 'preparedPartial'), 'form-text'));
         for (const hypothesis of hypotheses) {
@@ -550,19 +658,35 @@
             details.append(element('small', t('preparedRequirementCheck'), 'd-block text-body-secondary'));
             if (window.TaxonomyRoleSurface?.getContext?.()?.architectureMutationAllowed === true && window.TaxonomyProposalsApi?.fromPrepared) {
                 const button = element('button', t('preparedImport'), 'btn btn-sm btn-outline-primary mt-2');
-                button.type = 'button'; button.dataset.preparedHypothesis = hypothesis.id;
+                button.type = 'button'; button.dataset.preparedHypothesis = hypothesis.id; button.disabled = !source;
                 const feedback = element('p', '', 'small mt-1 mb-0'); feedback.setAttribute('role','status');
+                const key = importKey(hypothesis);
+                let state = preparedImportStates.get(key);
+                if (!state) { state = {phase:'idle'}; preparedImportStates.set(key, state); }
+                // A perspective can replace the controls while the same import is
+                // pending. The request publishes to the currently mounted controls.
+                state.present = () => {
+                    button.disabled = !source || source !== confirmed || !basisMatches(basis)
+                        || state.phase === 'pending' || state.phase === 'done';
+                    feedback.textContent = state.phase === 'done' ? t('preparedImported')
+                        : state.phase === 'pending' ? t('preparedImporting')
+                        : state.phase === 'failed' ? t('preparedImportFailed') : '';
+                };
+                state.present();
                 button.addEventListener('click', async () => {
-                    if (button.disabled || source !== confirmed || !basisMatches(basis)) return;
-                    button.disabled = true;
+                    if (!source || button.disabled || source !== confirmed || !basisMatches(basis)
+                        || preparedImportStates.get(key) !== state || state.phase === 'pending' || state.phase === 'done') return;
+                    state.phase = 'pending'; state.present();
                     const lifetime = new AbortController(); pendingImports.add(lifetime);
+                    const current = () => !lifetime.signal.aborted && preparedImportStates.get(key) === state
+                        && source === confirmed && basisMatches(basis);
                     try {
                         const response = await window.TaxonomyProposalsApi.fromPrepared({preparationId:hypothesis.preparationId,
                             hypothesisId:hypothesis.id,catalogueRevision:hypothesis.catalogueRevision}, {signal:lifetime.signal});
                         if (!response.ok) throw new Error('HTTP ' + response.status);
-                        if (source === confirmed) feedback.textContent = t('preparedImported');
+                        if (current()) { state.phase = 'done'; state.present?.(); }
                     } catch (_) {
-                        if (source === confirmed) {button.disabled = false; feedback.textContent = t('preparedImportFailed');}
+                        if (current()) { state.phase = 'failed'; state.present?.(); }
                     } finally {pendingImports.delete(lifetime);}
                 });
                 details.append(button, feedback);
@@ -577,11 +701,16 @@
         if (byId('analysisPreviewSource')) byId('analysisPreviewSource').title = '';
         componentGroups.clear();
         layoutSource = null;
+        if (questionStatus) questionStatus.textContent = '';
+        impactNode?.replaceChildren();
+        if (byId('analysisPreviewImpactStatus')) byId('analysisPreviewImpactStatus').textContent = '';
+        updateImpactAction();
     }
 
     function clearDisplay() {
         destroyGraph();
-        previewModel = admittedContext = null;
+        preparedImportStates.clear();
+        previewModel = displayedModel = displayedBasis = displayedQuestion = admittedContext = null;
         results.hidden = true;
         results.setAttribute('aria-busy', 'false');
         clearResultRegions();
@@ -606,6 +735,7 @@
     }
 
     function refresh(force, immediate) {
+        syncWorkspace();
         const text = input.value.trim();
         let nextBasis, context;
         try { context = currentContext(); nextBasis = JSON.stringify([text, context]); } catch (_) { nextBasis = null; }
@@ -754,6 +884,28 @@
     });
     treeButton?.addEventListener('click', () => { architectureMode = 'tree'; presentArchitecture(); });
     layersButton?.addEventListener('click', () => { architectureMode = 'layers'; presentArchitecture(); });
+    question?.addEventListener('change', renderProjection);
+    impactNode?.addEventListener('change', updateImpactAction);
+    impactAction?.addEventListener('click', async () => {
+        updateImpactAction();
+        if (impactAction.disabled) return;
+        const selected = basis, code = impactNode.value;
+        const expectedContext = {...window.TaxonomyArchitectureWorkflow.getScope(), commit:confirmed.commit};
+        impactAction.disabled = true;
+        try {
+            await window.TaxonomyGraph.openForNode(code, {mode:'enriched',expectedContext,trigger:impactAction});
+        } catch (_) {
+            if (basisMatches(selected)) byId('analysisPreviewImpactStatus').textContent = t('impactFailed');
+        } finally { updateImpactAction(); }
+    });
+    panel.querySelector?.('.analysis-preview-input-link')?.addEventListener('click', event => {
+        event.preventDefault(); input.focus(); input.scrollIntoView({block:'nearest'});
+    });
+    byId('analysisWorkspacePreviewJump')?.addEventListener('click', () => {
+        const region = architectureMode === 'tree' ? tree : graph && !graph.hidden ? graph : components;
+        region?.scrollIntoView({block:'start'});
+        (region?.querySelector('svg') || region)?.focus({preventScroll:true});
+    });
     action?.addEventListener('click', beginDetail);
     autoRefine?.addEventListener('change', () => {
         if (autoRefine.checked) actionStatus();
@@ -785,18 +937,19 @@
     });
     live?.addEventListener('change', () => { panel.open = live.checked; refresh(false, true); });
     panel.addEventListener('toggle', () => {
+        syncWorkspace();
         // The checkbox already handled this state; its delayed native notification must not flush later typing.
         if (live && live.checked === panel.open) return;
         if (live) live.checked = panel.open;
         refresh(false, true);
     });
     retry.addEventListener('click', () => refresh(true));
-    document.addEventListener('taxonomy:page-activated', event => { page = event.detail.page; refresh(); });
+    document.addEventListener('taxonomy:page-activated', event => { page = event.detail.page; updateSavedLink(); refresh(); });
     for (const name of ['taxonomy:analysis-selection-changed', 'taxonomy:analysis-draft-restored',
         'taxonomy:analysis-source-ready', 'taxonomy:repository-context-changed']) {
         document.addEventListener(name, () => refresh());
     }
-    document.addEventListener('taxonomy:entity-context-changed', () => refresh());
+    document.addEventListener('taxonomy:entity-context-changed', () => { updateSavedLink(); refresh(); });
     window.addEventListener?.('pagehide', () => cancel());
 
     document.addEventListener('taxonomy:roles-ready', () => {

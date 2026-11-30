@@ -37,7 +37,7 @@ function events(target = {}) {
 
 function element(tag = 'div') {
     const classes = new Set(), attributes = new Map();
-    return events({tagName: tag.toUpperCase(), dataset: {}, children: [], style: {},
+    const node = events({tagName: tag.toUpperCase(), dataset: {}, children: [], style: {},
         value: '', textContent: '', innerHTML: '', hidden: false, disabled: false,
         classList: {add: (...values) => values.forEach(value => classes.add(value)),
             remove: (...values) => values.forEach(value => classes.delete(value)),
@@ -67,6 +67,17 @@ function element(tag = 'div') {
         get firstChild() {return this.children[0] || null;},
         get lastChild() {return this.children.at(-1) || null;}
     });
+    if (node.tagName === 'SELECT') {
+        Object.defineProperty(node, 'options', {
+            get() {return this.children.filter(child => child.tagName === 'OPTION');}
+        });
+        node.add = function (option) {this.append(option);};
+    }
+    return node;
+}
+
+function Option(text = '', value = text) {
+    return Object.assign(element('option'), {text: String(text), textContent: String(text), value: String(value)});
 }
 
 function fixture(page, fetcher, {lifecycle = false} = {}) {
@@ -82,6 +93,12 @@ function fixture(page, fetcher, {lifecycle = false} = {}) {
         for (const match of text.matchAll(/<label\b[^>]*for="([^"]+)"/gi)) labels.set(match[1], element('label'));
         for (const match of text.matchAll(/<([a-z][\w-]*)\b[^>]*\bid="([^"]+)"/gi)) {
             nodes.set(match[2], element(match[1]));
+        }
+        // Retain the actual placeholder/options used by native select controls.
+        for (const select of text.matchAll(/<select\b[^>]*\sid="([^"]+)"[^>]*>([\s\S]*?)<\/select>/gi)) {
+            for (const option of select[2].matchAll(/<option\b[^>]*\svalue="([^"]*)"[^>]*>([^<]*)<\/option>/gi)) {
+                nodes.get(select[1]).add(new Option(option[2], option[1]));
+            }
         }
     }
     const skipLink = /class="[^"]*\bskip-link\b/.test(templateMarkup) ? element('a') : null;
@@ -123,7 +140,7 @@ function fixture(page, fetcher, {lifecycle = false} = {}) {
         : 'https://example.test/taxonomy/?architectureSource=snapshot&projectId=1&snapshotId=snapshot-A'
           + '&repositoryId=repository-A&workspaceId=workspace-A&workspaceScopeKey=workspace-A&branch=draft#architecture';
     const context = events({document, location: new URL(href), console, URL, URLSearchParams,
-        Headers, Request, Response, AbortController, DOMException, Blob, Error, Promise,
+        Headers, Request, Response, AbortController, DOMException, Blob, Error, Promise, Option,
         CustomEvent: class {constructor(type, options) {this.type = type; this.detail = options?.detail;}},
         crypto: require('node:crypto').webcrypto,
         FormData: class {constructor(form) {this.values = Object.entries(form.fields);}

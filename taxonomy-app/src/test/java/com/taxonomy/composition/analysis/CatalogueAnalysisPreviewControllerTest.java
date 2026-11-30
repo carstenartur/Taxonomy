@@ -64,6 +64,7 @@ class CatalogueAnalysisPreviewControllerTest {
         var first = result.getBody();
         assertThat(first.catalogueRevision()).isEqualTo(REVISION);
         assertThat(first.commit()).isEqualTo(COMMIT);
+        assertThat(first.publishedCheckpoint()).isTrue();
         assertThat(first.method()).isEqualTo("CATALOGUE_LEXICAL");
         assertThat(first.nodes()).extracting(CatalogueAnalysisPreview.Node::code).containsExactly("BP", "BP-1");
         assertThat(first.nodes().getFirst().score()).isNull();
@@ -112,6 +113,9 @@ class CatalogueAnalysisPreviewControllerTest {
         var first = controller.preview(new CatalogueAnalysisPreview.Request("permits", Set.of("BP"), COMMIT, 1L)).getBody();
         var second = controller.preview(new CatalogueAnalysisPreview.Request("permits", Set.of("BP"), COMMIT, 2L)).getBody();
         assertThat(List.of(first.semanticRevision(), second.semanticRevision())).containsExactly(1L, 2L);
+
+        assertThat(first.publishedCheckpoint()).isFalse();
+        assertThat(second.publishedCheckpoint()).isFalse();
 
         ArgumentCaptor<List<RootCatalogueSnapshot>> snapshots = ArgumentCaptor.captor();
         verify(semantic, times(2)).scores(any(), snapshots.capture(), eq("permits"));

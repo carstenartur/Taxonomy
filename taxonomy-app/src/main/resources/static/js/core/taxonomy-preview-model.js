@@ -24,6 +24,7 @@
             title: (String(options.language || 'en').toLowerCase().startsWith('de')
                 ? node.nameDe || node.nameEn : node.nameEn || node.nameDe) || node.code,
             localMatchScore: numeric(node.score, 100), assessedRelevance: null, assessmentLabel: null,
+            assessmentState: 'UNREVIEWED',
             retrievalProvenance: node.retrievalProvenance || 'DIRECT', sourceOrder: node.sourceOrder
         }));
         const candidates = new Set(includedElements.map(node => node.nodeCode));
@@ -48,12 +49,61 @@
             includedElements, includedRelationships: [...edges.values()]});
     }
 
+    const assessmentStates = new Set(['UNREVIEWED','QUESTIONED','SUPPORTED','REJECTED','ASSESSED']);
     function withAssessments(model, assessments) {
         return freeze({...model, includedElements: model.includedElements.map(node => {
             const assessment = Object.hasOwn(assessments, node.nodeCode) ? assessments[node.nodeCode] : null;
             return {...node, assessmentLabel: assessment?.label || null,
+                assessmentState: !assessment ? 'UNREVIEWED' : assessmentStates.has(assessment.state) ? assessment.state : 'UNKNOWN',
                 assessedRelevance: numeric(assessment?.relevance, 1)};
         })});
     }
-    window.TaxonomyPreviewModel = Object.freeze({create, withAssessments, formatLocalScore});
+
+    // These questions change only the admitted presentation. They never retrieve,
+    // assess or infer a relationship, and never widen the selected taxonomies.
+    function perspective(model, question = 'overview') {
+        const id = ['overview','open','conditions'].includes(question) ? question : 'overview';
+        const conditionState = edge => {
+            const evidence = edge.previewEvidence || [];
+            if (evidence.some(item => (Array.isArray(item.conditions) ? item.conditions : [item.condition])
+                .some(value => typeof value === 'string' && value.trim()))) return 'CONDITIONAL';
+            return evidence.length && evidence.every(item => Array.isArray(item.conditions) && item.conditions.every(value => typeof value === 'string')
+                || typeof item.condition === 'string') ? 'EMPTY' : 'UNKNOWN';
+        };
+        const edges = model.includedRelationships;
+        const conditional = new Set(edges.filter(edge => conditionState(edge) === 'CONDITIONAL').map(edge => edge.id));
+        const endpoints = new Set(edges.filter(edge => conditional.has(edge.id)).flatMap(edge => [edge.sourceCode,edge.targetCode]));
+        const elements = model.includedElements.filter(node => id === 'overview'
+            || id === 'open' && ['UNREVIEWED','QUESTIONED'].includes(node.assessmentState)
+            || id === 'conditions' && endpoints.has(node.nodeCode));
+        const codes = new Set(elements.map(node => node.nodeCode));
+        const includedRelationships = edges.filter(edge => codes.has(edge.sourceCode) && codes.has(edge.targetCode)
+            && (id !== 'conditions' || conditional.has(edge.id)));
+        const identity = edge => JSON.stringify([edge.sourceCode,edge.targetCode,edge.relationType,edge.bidirectional === true]);
+        const admittedEdges = new Set(includedRelationships.map(identity));
+        const admittedEdge = edge => admittedEdges.has(identity(edge));
+        const paths = new Set(codes), byCode = new Map(model.nodes.map(node => [node.code,node]));
+        for (const code of codes) {
+            const visited = new Set([code]);
+            let parent = byCode.get(code)?.parentCode;
+            while (parent && byCode.has(parent) && !visited.has(parent)) {
+                paths.add(parent); visited.add(parent); parent = byCode.get(parent).parentCode;
+            }
+        }
+        return freeze({...model,
+            nodes: id === 'overview' ? model.nodes : model.nodes.filter(node => paths.has(node.code)).map(node =>
+                codes.has(node.code) ? node : {...node, architectureCandidate:false, score:null, perspectiveContext:true}),
+            includedElements:elements, includedRelationships,
+            relationships:model.relationships.filter(admittedEdge),
+            preparedFocus:model.preparedFocus ? {...model.preparedFocus,
+                hypotheses:model.preparedFocus.hypotheses.filter(admittedEdge)} : null,
+            associations:id === 'overview' ? model.associations : model.associations.filter(pair => codes.has(pair.sourceCode) && codes.has(pair.targetCode)),
+            perspective:{id, nodes:elements.length, totalNodes:model.includedElements.length,
+                relationships:includedRelationships.length, totalRelationships:edges.length,
+                unknownAssessments:model.includedElements.filter(node => node.assessmentState === 'UNKNOWN').length,
+                unknownConditions:edges.filter(edge => conditionState(edge) === 'UNKNOWN').length,
+                complete:model.preparedFocus?.complete === true}
+        });
+    }
+    window.TaxonomyPreviewModel = Object.freeze({create, withAssessments, perspective, formatLocalScore});
 }());

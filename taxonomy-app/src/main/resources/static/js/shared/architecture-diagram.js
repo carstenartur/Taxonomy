@@ -57,17 +57,22 @@
             });
         }
         else {
-            text(group, prefix + '-node-code', 12, 19, node.id, node.textColor);
+            var dense = node.dense;
+            text(group, prefix + '-node-code', 12, dense ? 16 : 19, node.id, node.textColor);
             var scoreWidth = node.scoreWidth || 58;
-            group.appendChild(element('rect', { 'class': prefix + '-node-score-pill', x: node.width - scoreWidth - 8, y: 7, width: scoreWidth, height: 22, rx: 11, fill: node.scoreFill }));
-            text(group, prefix + '-node-score', node.width - 8 - scoreWidth / 2, 22, node.score, node.textColor).setAttribute('text-anchor', 'middle');
-            (node.titleLines || []).forEach(function (line, index) { text(group, prefix + '-node-title', 12, 43 + index * 15, line, node.textColor); });
+            group.appendChild(element('rect', { 'class': prefix + '-node-score-pill', x: node.width - scoreWidth - 8, y: dense ? 4 : 7,
+                width: scoreWidth, height: dense ? 18 : 22, rx: 11, fill: node.scoreFill }));
+            text(group, prefix + '-node-score', node.width - 8 - scoreWidth / 2, dense ? 17 : 22, node.score, node.textColor).setAttribute('text-anchor', 'middle');
+            var titleLines = dense ? compactCaption(node.label || node.id, node.width - 32, node.responsibleUnit ? 1 : 2) : node.titleLines || [];
+            titleLines.forEach(function (line, index) {
+                text(group, prefix + '-node-title', 12, (dense ? 36 : 43) + index * 15, line, node.textColor);
+            });
             text(group, prefix + '-node-meta', 12, node.metaY === undefined ? node.height - 8 : node.metaY, node.meta, node.textColor);
             if (node.hotspot) text(group, prefix + '-hotspot-mark', node.width - 13, 80, '⚠', '#b42318').setAttribute('text-anchor', 'end');
         }
         if (node.responsibleUnit) {
             var unit = node.responsibleUnit;
-            var y = node.compact ? 53 : 60;
+            var y = node.compact ? 53 : node.dense ? 51 : 60;
             group.appendChild(element('circle', { cx: 16, cy: y - 4, r: 4, fill: unit.color, stroke: node.textColor }));
             var name = Array.from(unit.name);
             var caption = name.length > 28 ? name.slice(0, 27).join('') + '…' : unit.name;
@@ -436,6 +441,7 @@ window.TaxonomyArchitectureDiagram.create = function (svg, options) {
     var model = { nodes: [], edges: [], layers: [], bounds: null, nodeIds: new Set(), omitted: 0 };
     var nodeElements = new Map(), edgeElements = new Map(), drawnNodes = [];
     var transform = d3.zoomTransform(svg), focusViewport = null, lens = { enabled: false, states: {}, suggestions: [] };
+    var captionScreenScale = 1;
     var onRegion = options.onRegion, onSuggestion = options.onSuggestion;
     var active = true, destroyed = false, hasScene = false, autoFit = false, pendingFit = null, lastFitSettings = {};
     var drawFrame = null, resizeFrame = null, fitFrame = null, fitGeneration = 0;
@@ -476,9 +482,22 @@ window.TaxonomyArchitectureDiagram.create = function (svg, options) {
         return { width: viewport.fixedWidth || Math.max(viewport.minimumWidth, size.width || viewport.fallbackWidth),
             height: viewport.fixedHeight || Math.max(viewport.minimumHeight, size.height || viewport.fallbackHeight) };
     }
+    function screenScale() {
+        var matrix = svg.getScreenCTM();
+        return matrix ? Math.min(Math.hypot(matrix.a, matrix.b), Math.hypot(matrix.c, matrix.d)) || 1 : 1;
+    }
+    function updateCaptionVisibility() {
+        if (!presentation.minimumEdgeCaptionPixels) return;
+        var pixels = presentation.edgeCaptionSize * transform.k * captionScreenScale;
+        canvas.classList.toggle('has-unreadable-captions', pixels < presentation.minimumEdgeCaptionPixels);
+    }
     function updateViewBox() {
         var size = viewportSize(), value = '0 0 ' + size.width + ' ' + size.height;
         if (svg.getAttribute('viewBox') !== value) svg.setAttribute('viewBox', value);
+        if (presentation.minimumEdgeCaptionPixels) {
+            captionScreenScale = screenScale();
+            updateCaptionVisibility();
+        }
     }
     function reportFit(value, scale) { if (options.onFitState) options.onFitState(value, scale); }
     function cancelScheduledFit() {
@@ -498,6 +517,7 @@ window.TaxonomyArchitectureDiagram.create = function (svg, options) {
             if (destroyed) return;
             if (event.sourceEvent) markUserControlled();
             transform = event.transform; canvas.setAttribute('transform', transform.toString());
+            updateCaptionVisibility();
             if (limits.cull && active && drawFrame === null) drawFrame = requestAnimationFrame(function () { drawFrame = null; draw(true); });
         });
     selection.call(zoom).on('dblclick.zoom', null);
@@ -694,11 +714,26 @@ window.TaxonomyArchitectureDiagram.create = function (svg, options) {
         if (options.onSummary) options.onSummary(drawnNodes.length, scene.nodes.length);
     }
     function readableFrame(node) {
-        var matrix = svg.getScreenCTM(), size = viewportSize();
-        var screenScale = matrix ? Math.min(Math.hypot(matrix.a, matrix.b), Math.hypot(matrix.c, matrix.d)) || 1 : 1;
-        var padding = Math.min(10 / screenScale, size.height / 4);
-        return { padding: padding, scale: Math.max(zoom.scaleExtent()[0], Math.min(viewport.maximumScale, 1 / screenScale,
+        var size = viewportSize(), scale = screenScale();
+        var padding = Math.min(10 / scale, size.height / 4);
+        var titleScale = viewport.readableTitlePixels ? viewport.readableTitlePixels / (node.titleFontSize || 12) : 1;
+        return { padding: padding, scale: Math.max(zoom.scaleExtent()[0], Math.min(viewport.maximumScale, titleScale / scale,
             (size.width - 2 * padding) / node.width, (size.height - 2 * padding) / node.height)) };
+    }
+    function centeredFrame(node, scale, padding) {
+        var size = viewportSize(), bounds = model.bounds;
+        function offset(nodeCenter, length, sceneStart, sceneLength) {
+            var centered = length / 2 - nodeCenter * scale;
+            if (padding === undefined) return centered;
+            var extent = sceneLength * scale;
+            if (extent <= length - 2 * padding) return (length - extent) / 2 - sceneStart * scale;
+            var minimum = length - padding - (sceneStart + sceneLength) * scale;
+            var maximum = padding - sceneStart * scale;
+            return Math.max(minimum, Math.min(maximum, centered));
+        }
+        return { scale: scale,
+            x: offset(node.x + node.width / 2, size.width, bounds.x, bounds.width),
+            y: offset(node.y + node.height / 2, size.height, bounds.y, bounds.height) };
     }
     function fitTransform(settings) {
         var size = viewportSize();
@@ -714,6 +749,14 @@ window.TaxonomyArchitectureDiagram.create = function (svg, options) {
         }
         var fit = common.calculateFitTransform(model.bounds, size, { padding: viewport.fitPadding,
             minimumScale: viewport.extendMinimumForFit ? Number.EPSILON : viewport.minimumScale, maximumScale: viewport.fitMaximumScale });
+        if (settings.initial && viewport.readableTitlePixels && model.nodes.length) {
+            var preferred = model.nodes.find(function (node) { return node.id === state.selectedNodeId; })
+                || (options.rankNodes ? model.nodes.slice().sort(options.rankNodes)[0] : model.nodes[0]);
+            if (fit.scale * screenScale() * (preferred.titleFontSize || 12) < viewport.readableTitlePixels) {
+                var readable = readableFrame(preferred);
+                return centeredFrame(preferred, readable.scale, readable.padding);
+            }
+        }
         if (viewport.fitAlignment === 'start') { fit.x = viewport.fitPadding - model.bounds.x * fit.scale; fit.y = viewport.fitPadding - model.bounds.y * fit.scale; }
         return fit;
     }
@@ -744,13 +787,30 @@ window.TaxonomyArchitectureDiagram.create = function (svg, options) {
         }
         fitFrame = requestAnimationFrame(measureAndFit);
     }
+    function moveToFrame(frame) {
+        markUserControlled();
+        applyTransform(d3.zoomIdentity.translate(frame.x, frame.y).scale(frame.scale), !compact);
+    }
     function centerOnNode(id) {
+        if (!active || destroyed) return;
         var node = model.nodes.find(function (value) { return value.id === id; });
         if (!node) return;
-        var size = viewportSize(), scale = compact ? readableFrame(node).scale : Math.max(0.9, Math.min(1.55, Math.max(transform.k, 1.05)));
-        markUserControlled();
-        applyTransform(d3.zoomIdentity.translate(size.width / 2 - (node.x + node.width / 2) * scale,
-            size.height / 2 - (node.y + node.height / 2) * scale).scale(scale), !compact);
+        var scale = compact || behavior.readableNavigation ? readableFrame(node).scale : Math.max(0.9, Math.min(1.55, Math.max(transform.k, 1.05)));
+        moveToFrame(centeredFrame(node, scale));
+    }
+    function frameLayer(key) {
+        if (!active || destroyed) return;
+        var first = model.nodes.reduce(function (best, node) {
+            var layer = node.layerKey ?? node.sheet;
+            return layer === key && (!best || node.y < best.y) ? node : best;
+        }, null);
+        if (!first) return;
+        var frame = readableFrame(first);
+        moveToFrame(centeredFrame(first, frame.scale, frame.padding));
+    }
+    function fitNavigation() {
+        if (behavior.readableNavigation) fit({initial: true});
+        else fit();
     }
     function setState(patch, settings) {
         if (destroyed) return;
@@ -772,7 +832,7 @@ window.TaxonomyArchitectureDiagram.create = function (svg, options) {
             focusViewport = null;
             if (previousViewport) restoreViewport(previousViewport);
         }
-        if (settings && settings.fit) fit();
+        if (settings && settings.fit) fitNavigation();
     }
     function select(id, edgeId, settings) {
         if (destroyed) return;
@@ -787,13 +847,13 @@ window.TaxonomyArchitectureDiagram.create = function (svg, options) {
         if (!state.selectedNodeId) return;
         if (!focusViewport) focusViewport = captureViewport();
         state.mode = 'focus'; state.focusedNodeId = state.selectedNodeId; rebuild();
-        if (behavior.focus === 'neighbors') fit(); else centerOnNode(state.selectedNodeId);
+        if (behavior.focus === 'neighbors') fitNavigation(); else centerOnNode(state.selectedNodeId);
     }
     function unfocus() {
         if (destroyed) return;
         var prior = focusViewport;
         state.mode = 'overview'; state.focusedNodeId = null; focusViewport = null; rebuild();
-        if (prior) restoreViewport(prior); else fit();
+        if (prior) restoreViewport(prior); else fitNavigation();
     }
     function onKeyDown(event) {
         if (!active || destroyed || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -848,7 +908,7 @@ window.TaxonomyArchitectureDiagram.create = function (svg, options) {
         setSearch: function (value) { if (!destroyed) { state.searchQuery = String(value || ''); interactionStyles(); notify(); } },
         setContext: function (value) { setState({ showContext: Boolean(value) }, { fit: true }); },
         getState: snapshot, getModel: copyModel, matchingNodeIds: matchingNodeIds,
-        focus: focus, unfocus: unfocus, fit: fit,
+        focus: focus, unfocus: unfocus, fit: fit, frameLayer: frameLayer,
         zoom: function (factor) { if (!destroyed && Number.isFinite(factor) && factor > 0) { markUserControlled(); selection.call(zoom.scaleBy, factor); } },
         captureViewport: captureViewport, restoreViewport: restoreViewport,
         captureSession: function () {

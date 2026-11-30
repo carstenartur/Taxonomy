@@ -12,6 +12,12 @@
     var nodeQuery = 'upstream';
     var selectionPending = false;
     var selectedNodeCode = null;
+    var resultContext = null;
+    var viewer = null;
+    var diagramVisible = false;
+    var opening = null;
+    var returnSource = null;
+    var urlEntry = readUrlEntry();
 
     var escapeHtml = TaxonomyUtils.escapeHtml;
 
@@ -33,6 +39,10 @@
     // also prevents an older response from restoring a result after switching.
     function clearResults() {
         resultSequence += 1;
+        resultContext = null;
+        viewer?.destroy();
+        viewer = null;
+        diagramVisible = false;
         selectedNodeCode = null;
         selectionPending = false;
         ['graphResultsArea', 'requirementImpactResults', 'graphResultContext'].forEach(function (id) {
@@ -70,6 +80,12 @@
         return sequence === resultSequence;
     }
 
+    function setResultContext(sequence, context) {
+        if (!isCurrentResult(sequence)) return false;
+        resultContext = context;
+        return true;
+    }
+
     function showGraphLoading() {
         var area = document.getElementById('graphResultsArea');
         var content = document.getElementById('graphResultsContent');
@@ -100,14 +116,16 @@
         return [value.repositoryId, workspace, value.branch, value.commitId || value.commit];
     }
 
+    function sameEvidenceContext(expected, actual) {
+        var first = evidenceTuple(expected), second = evidenceTuple(actual);
+        return Boolean(first && second && first.every(function (value, index) {
+            return typeof value === 'string' && (index === 1 || value.length > 0) && value === second[index];
+        }));
+    }
+
     async function isCurrentEvidence(context, evidence) {
         try {
-            var current = evidenceTuple(await AnalysisApi.captureContext());
-            var expected = evidenceTuple(context), returned = evidenceTuple(evidence);
-            return Boolean(current && expected && returned && expected.every(function (value, index) {
-                return typeof value === 'string' && (index === 1 || value.length > 0)
-                    && value === current[index] && value === returned[index];
-            }));
+            return sameEvidenceContext(context, evidence) && sameEvidenceContext(context, await AnalysisApi.captureContext());
         } catch (error) { return false; }
     }
 
@@ -145,6 +163,7 @@
     }
 
     function relevanceBadge(relevance) {
+        if (!Number.isFinite(relevance)) return escapeHtml(t('graph.evidence.notRecorded'));
         var pct = (relevance * 100).toFixed(0);
         var cls = 'bg-secondary';
         if (relevance >= 0.7) cls = 'bg-success';
@@ -153,6 +172,7 @@
     }
 
     function hopBadge(hop) {
+        if (!Number.isFinite(hop)) return escapeHtml(t('graph.evidence.notRecorded'));
         if (hop === 0) return '<span class="badge bg-dark">' + escapeHtml(t('graph.badge.origin')) + '</span>';
         return '<span class="badge bg-light text-dark border">' + escapeHtml(t('graph.badge.hop', hop)) + '</span>';
     }
@@ -207,283 +227,72 @@
             '<div class="graph-stat-label">' + escapeHtml(label) + '</div></div></div>';
     }
 
-    // ── Force-Directed Graph ─────────────────────────────────────────────────
+    // ── Shared Graph Explorer surface ────────────────────────────────────────
 
-    var GRAPH_NODE_COLOR_TOKENS = {
-        'Capabilities': '--taxonomy-layer-cap-surface',
-        'CP': '--taxonomy-layer-cap-surface',
-        'Business Processes': '--taxonomy-layer-proc-surface',
-        'Business Roles': '--taxonomy-layer-proc-surface',
-        'BP': '--taxonomy-layer-proc-surface',
-        'BR': '--taxonomy-layer-proc-surface',
-        'Services': '--taxonomy-layer-svc-surface',
-        'COI Services': '--taxonomy-layer-svc-surface',
-        'Core Services': '--taxonomy-layer-svc-surface',
-        'CI': '--taxonomy-layer-svc-surface',
-        'CR': '--taxonomy-layer-svc-surface',
-        'Applications': '--taxonomy-layer-app-surface',
-        'User Applications': '--taxonomy-layer-app-surface',
-        'UA': '--taxonomy-layer-app-surface',
-        'Information Products': '--taxonomy-layer-info-surface',
-        'IP': '--taxonomy-layer-info-surface',
-        'Communications Services': '--taxonomy-layer-comm-surface',
-        'CO': '--taxonomy-layer-comm-surface',
-        'Systems': '--taxonomy-layer-system-surface',
-        'Components': '--taxonomy-layer-component-surface'
-    };
-
-    var APQC_LEVEL_COLORS = {
-        'Category':     '#1B4F72',
-        'ProcessGroup': '#2E86C1',
-        'Process':      '#5DADE2',
-        'Activity':     '#AED6F1',
-        'Task':         '#D6EAF8'
-    };
-
-    function resolveGraphNodeColorPalette() {
-        var styles = getComputedStyle(document.documentElement);
-        var tokenNames = new Set(Object.values(GRAPH_NODE_COLOR_TOKENS));
-        tokenNames.add('--taxonomy-layer-default-surface');
-        var palette = {};
-        tokenNames.forEach(function (token) {
-            var value = styles.getPropertyValue(token).trim();
-            if (!/^#[0-9a-fA-F]{6}$/.test(value)) {
-                throw new Error('Missing or invalid required taxonomy color token: ' + token);
-            }
-            palette[token] = value;
-        });
-        return palette;
+    function isGraphPageVisible() {
+        var pane = document.getElementById('tab-graph');
+        return Boolean(pane && !pane.hidden && !pane.classList.contains('d-none'));
     }
 
-    function getNodeColor(taxonomySheet, palette) {
-        var token = GRAPH_NODE_COLOR_TOKENS[taxonomySheet]
-            || '--taxonomy-layer-default-surface';
-        var value = palette[token];
-        if (!value) {
-            throw new Error('Unresolved required taxonomy color token: ' + token);
-        }
-        return value;
+    function setQueryOrigin(code) {
+        var input = document.getElementById('graphNodeInput');
+        if (input) input.value = code;
     }
 
-    var GRAPH_MAX_HEIGHT = 400;
-    var GRAPH_MIN_HEIGHT = 250;
-    var GRAPH_HEIGHT_PER_NODE = 25;
-
-    /**
-     * Render a D3 force-directed graph from graph explorer data.
-     * @param {HTMLElement} container - DOM element to render into
-     * @param {Array} nodes - Array of {nodeCode, title, taxonomySheet, hopDistance, relevance}
-     * @param {Array} edges - Array of {sourceCode, targetCode, relationType}
-     * @param {string} originCode - The origin node code
-     */
-    function renderForceGraph(container, nodes, edges, originCode) {
-        if (typeof d3 === 'undefined' || !nodes || nodes.length === 0) return;
-
-        var nodeColorPalette = resolveGraphNodeColorPalette();
-        var width = container.clientWidth || 500;
-        var height = Math.min(GRAPH_MAX_HEIGHT, Math.max(GRAPH_MIN_HEIGHT, nodes.length * GRAPH_HEIGHT_PER_NODE));
-
-        // Neighbour and impact lists deliberately exclude the query origin from their counts.
-        // Keep it as an endpoint in the diagram so the first traversed edges remain visible.
-        var nodeMap = new Map();
-        nodes.forEach(function (n) {
-            if (!nodeMap.has(n.nodeCode)) nodeMap.set(n.nodeCode, n);
-        });
-        if (originCode && !nodeMap.has(originCode)) nodeMap.set(originCode, {nodeCode: originCode});
-        var nodeList = Array.from(nodeMap.values());
-
-        // Build D3-compatible data
-        var d3Nodes = nodeList.map(function (n) {
-            return {
-                id: n.nodeCode,
-                title: n.title || n.nodeCode,
-                sheet: n.taxonomySheet || n.taxonomyRoot || '',
-                hop: n.hopDistance || 0,
-                relevance: n.relevance || 0,
-                isOrigin: n.nodeCode === originCode
-            };
-        });
-
-        var nodeIdSet = new Set(d3Nodes.map(function (n) { return n.id; }));
-        var d3Links = (edges || []).filter(function (e) {
-            return nodeIdSet.has(e.sourceCode) && nodeIdSet.has(e.targetCode);
-        }).map(function (e) {
-            return { source: e.sourceCode, target: e.targetCode, type: e.relationType };
-        });
-
-        // SVG setup
-        var svg = d3.select(container)
-            .append('div').attr('class', 'force-graph-container')
-            .append('svg')
-            .attr('width', width)
-            .attr('height', height)
-            .attr('viewBox', [0, 0, width, height].join(' '));
-
-        // Arrow markers
-        svg.append('defs').append('marker')
-            .attr('id', 'arrowhead')
-            .attr('viewBox', '-0 -5 10 10')
-            .attr('refX', 20)
-            .attr('refY', 0)
-            .attr('orient', 'auto')
-            .attr('markerWidth', 6)
-            .attr('markerHeight', 6)
-            .append('path')
-            .attr('d', 'M 0,-5 L 10,0 L 0,5')
-            .attr('fill', '#999');
-
-        var simulation = d3.forceSimulation(d3Nodes)
-            .force('link', d3.forceLink(d3Links).id(function (d) { return d.id; }).distance(80))
-            .force('charge', d3.forceManyBody().strength(-200))
-            .force('center', d3.forceCenter(width / 2, height / 2))
-            .force('collision', d3.forceCollide().radius(25));
-
-        // Links
-        var link = svg.append('g')
-            .selectAll('line')
-            .data(d3Links)
-            .join('line')
-            .attr('stroke', '#999')
-            .attr('stroke-opacity', 0.6)
-            .attr('stroke-width', 1.5)
-            .attr('marker-end', 'url(#arrowhead)');
-        link.append('title').text(function (edge) {
-            return edge.source.id + ' → ' + edge.target.id + ' (' + edge.type + ')';
-        });
-
-        // Link labels
-        var linkLabel = svg.append('g')
-            .selectAll('text')
-            .data(d3Links)
-            .join('text')
-            .attr('font-size', '8px')
-            .attr('fill', '#888')
-            .attr('text-anchor', 'middle')
-            .text(function (d) { return d.type; });
-
-        // Nodes
-        var node = svg.append('g')
-            .selectAll('g')
-            .data(d3Nodes)
-            .join('g')
-            .call(d3.drag()
-                .on('start', function (event, d) {
-                    if (!event.active) simulation.alphaTarget(0.3).restart();
-                    d.fx = d.x;
-                    d.fy = d.y;
-                })
-                .on('drag', function (event, d) {
-                    d.fx = event.x;
-                    d.fy = event.y;
-                })
-                .on('end', function (event, d) {
-                    if (!event.active) simulation.alphaTarget(0);
-                    d.fx = null;
-                    d.fy = null;
-                }));
-
-        node.append('circle')
-            .attr('r', function (d) { return d.isOrigin ? 12 : 8 + (d.relevance * 4); })
-            .attr('fill', function (d) { return getNodeColor(d.sheet, nodeColorPalette); })
-            .attr('stroke', function (d) { return d.isOrigin ? '#000' : '#fff'; })
-            .attr('stroke-width', function (d) { return d.isOrigin ? 3 : 1.5; })
-            .style('cursor', 'pointer');
-
-        node.append('text')
-            .attr('dx', 14)
-            .attr('dy', 4)
-            .attr('font-size', '10px')
-            .attr('fill', '#333')
-            .text(function (d) { return d.id; });
-
-        // Tooltip on hover
-        node.append('title')
-            .text(function (d) {
-                if (d.isOrigin) return t('graph.result.node', d.id);
-                return d.id + ' — ' + d.title + '\nSheet: ' + d.sheet +
-                    '\nRelevance: ' + (d.relevance * 100).toFixed(0) + '%' +
-                    '\nHop: ' + d.hop;
-            });
-
-        // Click to set node input
-        node.on('click', function (event, d) {
-            var input = document.getElementById('graphNodeInput');
-            if (input) input.value = d.id;
-        });
-
-        simulation.on('tick', function () {
-            link
-                .attr('x1', function (d) { return d.source.x; })
-                .attr('y1', function (d) { return d.source.y; })
-                .attr('x2', function (d) { return d.target.x; })
-                .attr('y2', function (d) { return d.target.y; });
-
-            linkLabel
-                .attr('x', function (d) { return (d.source.x + d.target.x) / 2; })
-                .attr('y', function (d) { return (d.source.y + d.target.y) / 2; });
-
-            node.attr('transform', function (d) {
-                d.x = Math.max(15, Math.min(width - 15, d.x));
-                d.y = Math.max(15, Math.min(height - 15, d.y));
-                return 'translate(' + d.x + ',' + d.y + ')';
-            });
-        });
-
-        // Legend
-        var legendDiv = d3.select(container.querySelector('.force-graph-container'))
-            .append('div').attr('class', 'force-graph-legend');
-
-        var usedSheets = new Set(d3Nodes.map(function (n) { return n.sheet; }));
-        usedSheets.forEach(function (sheet) {
-            if (sheet) {
-                legendDiv.append('span').attr('class', 'force-graph-legend-item')
-                    .html('<span class="force-graph-legend-dot" style="background:' +
-                        getNodeColor(sheet, nodeColorPalette) + '"></span> ' + sheet);
-            }
-        });
-        legendDiv.append('span').attr('class', 'force-graph-legend-item')
-            .html('<span class="force-graph-legend-dot" style="background:#000;border:2px solid #000;width:10px;height:10px;"></span> Origin');
+    function explorerNodes(nodes, originCode) {
+        // The traversal excludes the origin from its counts. Keep the endpoint
+        // in the picture with no invented catalogue metadata or relevance.
+        if (!originCode || nodes.some(function (node) { return node.nodeCode === originCode; })) return nodes;
+        return nodes.concat({nodeCode:originCode, hopDistance:0, relevance:null, displayOnlyOrigin:true});
     }
 
-    /**
-     * Wrap graph results with a toggle for Graph/Table view.
-     */
     function wrapWithGraphToggle(nodes, edges, originCode, tableHtml, evidence) {
         var content = document.getElementById('graphResultsContent');
         if (!content) return;
 
-        var hasNodes = nodes && nodes.length > 0;
-        var canDraw = hasNodes && typeof d3 !== 'undefined';
-        var toggleHtml = canDraw ? '<div class="graph-view-toggle">' +
-            '<button type="button" aria-pressed="true" aria-controls="graphViewGraph" class="btn btn-sm btn-primary graph-toggle-btn" data-mode="graph">🔗 ' +
-            escapeHtml(t('graph.view.diagram')) + '</button>' +
-            '<button type="button" aria-pressed="false" aria-controls="graphViewTable" class="btn btn-sm btn-outline-secondary graph-toggle-btn" data-mode="table">📊 ' +
-            escapeHtml(t('graph.view.table')) + '</button></div>' : '';
-
+        var hasNodes = nodes.length > 0;
+        var canDraw = hasNodes && typeof window.TaxonomyImpactMap?.render === 'function';
+        var evidenceHtml = renderEvidence(evidence);
         var emptyHtml = !hasNodes ? '<div class="alert alert-info py-1 px-2 small" role="status">' +
             escapeHtml(t('graph.empty')) + '</div>' : '';
-        content.innerHTML = renderEvidence(evidence) + emptyHtml + toggleHtml +
-            (canDraw ? '<div id="graphViewGraph"></div>' : '') +
-            '<div id="graphViewTable"' + (canDraw ? ' style="display:none;"' : '') + '>' + tableHtml + '</div>';
+        var toggleHtml = canDraw ? '<div class="graph-view-toggle">' +
+            '<button type="button" aria-pressed="true" aria-controls="graphViewGraph" class="btn btn-sm btn-primary graph-toggle-btn" data-mode="graph">' +
+            escapeHtml(t('graph.view.diagram')) + '</button>' +
+            '<button type="button" aria-pressed="false" aria-controls="graphViewTable" class="btn btn-sm btn-outline-secondary graph-toggle-btn" data-mode="table">' +
+            escapeHtml(t('graph.view.table')) + '</button></div><div id="graphViewGraph"></div>' : '';
+        var table = '<div id="graphViewTable">' + tableHtml + '</div>';
+        content.innerHTML = evidenceHtml + emptyHtml + toggleHtml + (canDraw
+            ? '<div id="graphViewTable" style="display:none;">' + tableHtml + '</div>' : table);
 
-        if (canDraw) renderForceGraph(document.getElementById('graphViewGraph'), nodes, edges, originCode);
-
-        // Toggle buttons
-        content.querySelectorAll('.graph-toggle-btn').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                var mode = btn.dataset.mode;
-                var graphDiv = document.getElementById('graphViewGraph');
-                var tableDiv = document.getElementById('graphViewTable');
-                if (graphDiv) graphDiv.style.display = mode === 'graph' ? '' : 'none';
-                if (tableDiv) tableDiv.style.display = mode === 'table' ? '' : 'none';
-                content.querySelectorAll('.graph-toggle-btn').forEach(function (b) {
-                    b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
-                    b.classList.toggle('btn-primary', b.dataset.mode === mode);
-                    b.classList.toggle('btn-outline-secondary', b.dataset.mode !== mode);
-                });
+        if (canDraw) {
+            var graphDiv = document.getElementById('graphViewGraph');
+            var sequence = resultSequence;
+            viewer = window.TaxonomyImpactMap.render(graphDiv, explorerNodes(nodes, originCode), edges, {
+                explorer:true, originCode:originCode, active:isGraphPageVisible(),
+                onUseAsOrigin:function (code) { if (isCurrentResult(sequence)) setQueryOrigin(code); }
             });
-        });
-
+            diagramVisible = Boolean(viewer);
+            if (viewer) {
+                var tableDiv = document.getElementById('graphViewTable');
+                var buttons = content.querySelectorAll('.graph-toggle-btn');
+                buttons.forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        diagramVisible = btn.dataset.mode === 'graph';
+                        graphDiv.style.display = diagramVisible ? '' : 'none';
+                        tableDiv.style.display = diagramVisible ? 'none' : '';
+                        viewer.setActive(diagramVisible && isGraphPageVisible());
+                        buttons.forEach(function (button) {
+                            var active = button === btn;
+                            button.setAttribute('aria-pressed', String(active));
+                            button.classList.toggle('btn-primary', active);
+                            button.classList.toggle('btn-outline-secondary', !active);
+                        });
+                    });
+                });
+            } else {
+                content.innerHTML = evidenceHtml + table;
+            }
+        }
         attachNodeLinks();
     }
 
@@ -543,11 +352,16 @@
 
     // ── API calls ─────────────────────────────────────────────────────────────
 
-    async function fetchGraphData(request, label, callback) {
+    async function fetchGraphData(request, label, callback, expectedContext) {
         var sequence = resultSequence;
         try {
             var context = await AnalysisApi.captureContext();
             if (!isCurrentResult(sequence)) return;
+            if (expectedContext && !sameEvidenceContext(expectedContext, context)) {
+                showGraphError(t('graph.evidence.changed'));
+                return;
+            }
+            if (!setResultContext(sequence, context)) return;
             var data = await request(context);
             if (!isCurrentResult(sequence)) return;
             var current = await isCurrentEvidence(context, data.evidence);
@@ -559,22 +373,22 @@
         }
     }
 
-    function fetchUpstream(nodeCode, maxHops, callback) {
+    function fetchUpstream(nodeCode, maxHops, callback, expectedContext) {
         return fetchGraphData(function (context) { return AnalysisApi.graphUpstream(nodeCode, maxHops, context); },
-            t('graph.label.upstream'), callback);
+            t('graph.label.upstream'), callback, expectedContext);
     }
-    function fetchDownstream(nodeCode, maxHops, callback) {
+    function fetchDownstream(nodeCode, maxHops, callback, expectedContext) {
         return fetchGraphData(function (context) { return AnalysisApi.graphDownstream(nodeCode, maxHops, context); },
-            t('graph.label.downstream'), callback);
+            t('graph.label.downstream'), callback, expectedContext);
     }
-    function fetchFailureImpact(nodeCode, maxHops, callback) {
+    function fetchFailureImpact(nodeCode, maxHops, callback, expectedContext) {
         return fetchGraphData(function (context) { return AnalysisApi.graphFailureImpact(nodeCode, maxHops, context); },
-            t('graph.label.failure'), callback);
+            t('graph.label.failure'), callback, expectedContext);
     }
 
     // ── Event handlers ────────────────────────────────────────────────────────
 
-    function onUpstreamClick() {
+    function onUpstreamClick(event, expectedContext) {
         nodeQuery = 'upstream';
         selectionPending = false;
         var code = getNodeCode();
@@ -586,10 +400,10 @@
             var allNodes = data.neighbors || [];
             var edges = data.traversedRelationships || [];
             wrapWithGraphToggle(allNodes, edges, data.originNodeCode, tableHtml, data.evidence);
-        });
+        }, expectedContext);
     }
 
-    function onDownstreamClick() {
+    function onDownstreamClick(event, expectedContext) {
         nodeQuery = 'downstream';
         selectionPending = false;
         var code = getNodeCode();
@@ -601,10 +415,10 @@
             var allNodes = data.neighbors || [];
             var edges = data.traversedRelationships || [];
             wrapWithGraphToggle(allNodes, edges, data.originNodeCode, tableHtml, data.evidence);
-        });
+        }, expectedContext);
     }
 
-    function onFailureClick() {
+    function onFailureClick(event, expectedContext) {
         nodeQuery = 'failure';
         selectionPending = false;
         var code = getNodeCode();
@@ -616,16 +430,14 @@
             var allNodes = (data.directlyAffected || []).concat(data.indirectlyAffected || []);
             var edges = data.traversedRelationships || [];
             wrapWithGraphToggle(allNodes, edges, data.failedNodeCode, tableHtml, data.evidence);
-        });
+        }, expectedContext);
     }
 
     function attachNodeLinks() {
         document.querySelectorAll('.graph-node-link').forEach(function (link) {
             link.addEventListener('click', function (e) {
                 e.preventDefault();
-                var code = this.dataset.code;
-                var input = document.getElementById('graphNodeInput');
-                if (input) input.value = code;
+                setQueryOrigin(this.dataset.code);
             });
         });
     }
@@ -634,10 +446,7 @@
     // scrolling, or moving keyboard focus away from the taxonomy diagram.
     function refreshSelectedNode() {
         if (!selectionPending) return;
-        if (nodeQuery === 'downstream') onDownstreamClick();
-        else if (nodeQuery === 'failure') onFailureClick();
-        else if (nodeQuery === 'enriched') window.TaxonomyAnalysis.runEnrichedFailureImpact();
-        else onUpstreamClick();
+        queryFor(nodeQuery)?.();
     }
 
     function selectNode(code) {
@@ -649,23 +458,155 @@
         clearResults();
         selectedNodeCode = code;
         selectionPending = true;
-        var pane = document.getElementById('tab-graph');
-        if (pane && !pane.classList.contains('d-none') && !pane.hidden) refreshSelectedNode();
+        if (isGraphPageVisible() && !opening) refreshSelectedNode();
     }
 
-    // ── Open Graph Explorer for a specific node (called from taxonomy tree) ──
+    // ── Explicit Graph entry and source return ────────────────────────────────
+
+    function queryFor(mode) {
+        switch (mode) {
+            case 'upstream': return onUpstreamClick;
+            case 'downstream': return onDownstreamClick;
+            case 'failure': return onFailureClick;
+            case 'enriched': return window.TaxonomyAnalysis?.runEnrichedFailureImpact;
+            default: return null;
+        }
+    }
+
+    function showSourceReturn(source) {
+        returnSource = source;
+        var container = document.getElementById('graphSourceReturn');
+        if (!container) return;
+        container.replaceChildren();
+        container.hidden = !source;
+        if (!source) return;
+        var action = document.createElement(source.href ? 'a' : 'button');
+        action.className = 'btn btn-sm btn-outline-secondary';
+        action.textContent = t('graph.entry.return');
+        if (source.href) action.href = source.href;
+        else {
+            action.type = 'button';
+            action.addEventListener('click', async function () {
+                var accepted = await window.navigateToPage?.(source.page);
+                if (accepted !== true || returnSource !== source) return;
+                showSourceReturn(null);
+                if (window.TaxonomyAppChrome?.restoreFocus) window.TaxonomyAppChrome.restoreFocus(source.trigger);
+                else source.trigger?.focus();
+            });
+        }
+        container.appendChild(action);
+    }
+
+    async function openForNode(nodeCode, options) {
+        options = options || {};
+        var mode = options.mode ?? 'upstream', query = queryFor(mode);
+        var code = typeof nodeCode === 'string' ? nodeCode.trim() : '';
+        var input = document.getElementById('graphNodeInput');
+        if (!input || !query) return false;
+        var page = window.location?.hash.slice(1) || 'analyze';
+        var trigger = options.trigger || document.activeElement;
+        var ticket = {};
+        opening = ticket;
+        try {
+            // Capture before an asynchronous editor guard can change the scope.
+            var pin = options.expectedContext;
+            if (code && !pin) {
+                try { pin = await AnalysisApi.captureContext(); } catch (error) { pin = null; }
+                if (opening !== ticket || (window.location?.hash.slice(1) || 'analyze') !== page) return false;
+            }
+            if (page !== 'graph') {
+                var accepted = await window.navigateToPage?.('graph');
+                if (accepted !== true || opening !== ticket) return false;
+                showSourceReturn({page:page, trigger:trigger});
+            }
+            if (!isGraphPageVisible()) return false;
+            var sequence = resultSequence;
+            selectionPending = false;
+            setQueryOrigin(code);
+            var panel = document.getElementById('graphExplorerPanel');
+            if (panel) panel.scrollIntoView({behavior:'smooth', block:'start'});
+            input.focus({preventScroll:true});
+            if (!code) {
+                beginResult('node', code, mode);
+                showGraphError(t('graph.enter.code'));
+                return false;
+            }
+            if (!pin || !await isCurrentEvidence(pin, pin)) {
+                if (opening === ticket && isCurrentResult(sequence) && isGraphPageVisible()) {
+                    beginResult('node', code, mode);
+                    showGraphError(t(pin ? 'graph.evidence.changed' : 'analysis.evidence.selectVersion'));
+                }
+                return false;
+            }
+            if (opening !== ticket || !isCurrentResult(sequence) || !isGraphPageVisible()) return false;
+            query(null, pin);
+            return true;
+        } catch (error) {
+            return false;
+        } finally {
+            if (opening === ticket) opening = null;
+        }
+    }
 
     function openGraphExplorer(nodeCode) {
-        selectionPending = false;
-        if (typeof window.navigateToPage === 'function') window.navigateToPage('graph');
-        var input = document.getElementById('graphNodeInput');
-        if (input) input.value = typeof nodeCode === 'string' ? nodeCode.trim() : '';
+        return openForNode(nodeCode);
+    }
 
-        // Reveal the page before scrolling or measuring the graph's layout.
-        var panel = document.getElementById('graphExplorerPanel');
-        if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        if (input) input.focus({ preventScroll: true });
-        onUpstreamClick();
+    function exactUrlScope(query) {
+        if (['repositoryId','workspaceId','workspaceScopeKey','branch'].some(function (key) {
+            return query.getAll(key).length > 1;
+        })) return null;
+        var repositoryId = query.get('repositoryId'), workspaceId = query.get('workspaceId'), branch = query.get('branch');
+        var workspaceScopeKey = query.get('workspaceScopeKey');
+        if (!repositoryId || repositoryId !== repositoryId.trim() || workspaceId === null || workspaceId !== workspaceId.trim()
+                || !branch || branch !== branch.trim() || (workspaceScopeKey !== null && workspaceScopeKey !== (workspaceId || '__shared__'))) return null;
+        return {repositoryId:repositoryId, workspaceId:workspaceId, branch:branch};
+    }
+
+    function readUrlEntry() {
+        if (window.location?.hash !== '#graph') return null;
+        var url = new URL(window.location.href), query = url.searchParams;
+        if (!query.has('graphNode') && !query.has('graphMode') && !query.has('graphReturn')) return null;
+        var expected = exactUrlScope(query), code = query.get('graphNode')?.trim(), mode = query.get('graphMode');
+        var commit = query.get('commit');
+        if (!expected || !code || query.get('architectureSource') !== 'working' || query.has('revision') || !/^[a-f0-9]{40}$/.test(commit || '')
+                || ['commit','graphNode','graphMode','graphReturn','architectureSource'].some(function (key) {
+                    return query.getAll(key).length > 1;
+                })) return {};
+        expected.commit = commit;
+        var href;
+        if (query.get('graphReturn')) {
+            try {
+                var target = new URL(query.get('graphReturn'), url);
+                var base = window.TaxonomyI18n?.getBasePath?.() || '';
+                var detailPath = target.pathname.startsWith(base + '/') && target.pathname.slice(base.length);
+                var returnScope = exactUrlScope(target.searchParams);
+                if (target.origin === url.origin && /^\/projects\/\d+\/requirements\/\d+$/.test(detailPath)
+                        && returnScope?.repositoryId === expected.repositoryId && returnScope.workspaceId === expected.workspaceId
+                        && returnScope.branch === expected.branch) href = target.pathname + target.search + target.hash;
+            } catch (error) { /* Invalid return URL. */ }
+        }
+        return {code:code, mode:mode, expectedContext:expected, href:href};
+    }
+
+    async function openUrlEntry() {
+        if (!urlEntry || !isGraphPageVisible()) return;
+        var entry = urlEntry;
+        urlEntry = null;
+        if (entry.href) showSourceReturn({href:entry.href});
+        var sequence = resultSequence;
+        try {
+            var ready = await window.TaxonomyArchitectureWorkspace?.ready();
+            if (!isGraphPageVisible() || !isCurrentResult(sequence)) return;
+            if (ready !== false && entry.expectedContext && queryFor(entry.mode)) {
+                await openForNode(entry.code, entry);
+                return;
+            }
+        } catch (error) {
+            if (!isGraphPageVisible() || !isCurrentResult(sequence)) return;
+        }
+        beginResult('node', entry.code);
+        showGraphError(t('graph.evidence.changed'));
     }
 
     // ── Full-detail modal ─────────────────────────────────────────────────────
@@ -717,6 +658,14 @@
     }
 
     // ── APQC Hierarchy ───────────────────────────────────────────────────────
+
+    var APQC_LEVEL_COLORS = {
+        'Category':     '#1B4F72',
+        'ProcessGroup': '#2E86C1',
+        'Process':      '#5DADE2',
+        'Activity':     '#AED6F1',
+        'Task':         '#D6EAF8'
+    };
 
     function getApqcLevelColor(level) {
         return APQC_LEVEL_COLORS[level] || '#6c757d';
@@ -871,26 +820,37 @@
         if (downBtn) downBtn.addEventListener('click', onDownstreamClick);
         if (failBtn) failBtn.addEventListener('click', onFailureClick);
         if (apqcCheckbox) apqcCheckbox.addEventListener('change', onApqcFilterChange);
+        openUrlEntry();
     });
-    document.addEventListener('taxonomy:analysis-invalidated', function () {
-        selectionPending = false;
-        clearResults();
-    });
-    ['taxonomy:lifecycle-changed', 'taxonomy:architecture-reconciled', 'taxonomy:architecture-source-changed'].forEach(function (event) {
+    ['taxonomy:analysis-invalidated', 'taxonomy:lifecycle-changed', 'taxonomy:architecture-reconciled'].forEach(function (event) {
         document.addEventListener(event, clearResults);
     });
+    document.addEventListener('taxonomy:architecture-source-changed', function (event) {
+        if (!sameEvidenceContext(resultContext, event.detail?.source)) clearResults();
+    });
+    document.addEventListener('taxonomy:entity-context-changed', function (event) {
+        if (resultContext && !sameEvidenceContext(resultContext, event.detail?.architecture)) clearResults();
+    });
+    document.addEventListener('taxonomy:repository-context-changed', function (event) {
+        if (event.detail?.selectionChanged) clearResults();
+    });
     document.addEventListener('taxonomy:page-activated', function (event) {
-        if (event.detail?.page === 'graph') refreshSelectedNode();
+        var visible = event.detail?.page === 'graph';
+        viewer?.setActive(visible && diagramVisible);
+        if (visible && !opening) refreshSelectedNode();
     });
 
     // ── Public API ────────────────────────────────────────────────────────────
     window.TaxonomyGraph = {
         renderEvidence: renderEvidence,
         isCurrentEvidence: isCurrentEvidence,
+        sameEvidenceContext: sameEvidenceContext,
         beginResult: beginResult,
         isCurrentResult: isCurrentResult,
+        setResultContext: setResultContext,
         clearResults: clearResults,
         openGraphExplorer: openGraphExplorer,
+        openForNode: openForNode,
         selectNode: selectNode,
         populateNodeSuggestions: populateNodeSuggestions,
         fetchUpstream: fetchUpstream,

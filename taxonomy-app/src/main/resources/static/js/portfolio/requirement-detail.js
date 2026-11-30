@@ -11,6 +11,8 @@
     const requirementId = Number(match[2]);
     const locale = (new URLSearchParams(window.location.search).get('lang')
         || document.documentElement.lang || 'en').toLowerCase().startsWith('de') ? 'de' : 'en';
+    const evidence = window.TaxonomySavedEvidencePerspectives;
+    const route = {projectId, requirementId};
     const state = {
         project: null,
         requirement: null,
@@ -19,11 +21,16 @@
         selectedVersion: null,
         selectedSnapshot: null,
         snapshotDetail: null,
+        snapshotContext: null,
         portfolio: null,
         account: null,
         busy: 0,
         readGeneration: 0,
         snapshotGeneration: 0,
+        comparisonGeneration: 0,
+        loadingSnapshot: false,
+        perspective: 'overview',
+        affectedElement: '',
         readError: null,
         versionFormDirty: false
     };
@@ -42,6 +49,7 @@
             decisions: 'Decisions', solutions: 'Solutions & products', currentText: 'Current requirement text',
             source: 'Original source fragment', noSource: 'No source fragment is recorded.',
             noVersions: 'No versions are available.', noSnapshots: 'No analysis snapshots are available.',
+            chooseSnapshot: 'Choose an analysis snapshot.', snapshotUnavailable: 'This snapshot is unavailable for the selected requirement.',
             noMappings: 'No taxonomy mappings are available.', noRelations: 'No relation mappings are available.',
             noSolutions: 'No solution is currently linked to this requirement.',
             versionCreated: 'A new immutable version was created.', analysisQueued: 'Analysis was queued.',
@@ -96,7 +104,37 @@
             relationTasks: 'search tasks complete', relationUnresolved: 'unresolved', relationPending: 'pending',
             relationPartial: 'Further search work or domain questions remain open. Saved answers are retained. Budget consumption does not measure completed work.',
             relationExhausted: 'Search tasks were processed under the configured search policy. This is not a completeness proof; all relationships remain proposals.',
-            broadComparison: 'This large changed block is shown as a complete replacement. Every line is retained for review.'
+            broadComparison: 'This large changed block is shown as a complete replacement. Every line is retained for review.',
+            savedEvidence: 'Saved architecture evidence', overview: 'Overview',
+            openAssessments: 'Which assessments are open?', conditionalRelations: 'Which relationships have conditions?',
+            snapshotChanges: 'What changed?', unknownReview: 'Review status unknown',
+            noneOpenReview: 'No saved mappings are marked as proposed or unreviewed.',
+            noConditionReport: 'Relationship search evidence was not recorded. Conditions are unknown.',
+            noRecordedCondition: 'No relationship in this report has a recorded condition.',
+            unknownConditions: 'Relationships with no recorded condition',
+            unknownReportStatus: 'The completeness of this relationship search is unknown.',
+            contributionCondition: 'Contribution condition', evaluationCondition: 'Evaluation condition',
+            preparedCondition: 'Catalogue condition', requirementQuote: 'Requirement quote',
+            contributionQuote: 'Contribution quote', evaluationQuote: 'Evaluation quote',
+            catalogueSource: 'Saved catalogue hypothesis', catalogueRevision: 'Catalogue revision',
+            preparationId: 'Preparation', applicability: 'Applicability', unknown: 'Unknown',
+            modelFingerprint: 'Model fingerprint', policyFingerprint: 'Policy fingerprint',
+            alternativeGroup: 'Alternative group', necessity: 'Necessity', reportOutcome: 'Evaluation outcome',
+            chooseBaseline: 'Choose an earlier snapshot', compareSnapshots: 'Compare snapshots',
+            noBaseline: 'No earlier snapshot is available in this requirement, workspace and branch.',
+            comparisonUnavailable: 'This comparison is unavailable.',
+            comparisonIncomplete: 'At least one snapshot may contain incomplete evidence. The comparison shows recorded differences.',
+            savedEvidenceIncomplete: 'The snapshot may contain incomplete evidence.',
+            addedElements: 'Elements added', removedElements: 'Elements removed',
+            addedRelations: 'Directed relationships added', removedRelations: 'Directed relationships removed',
+            scoreChanges: 'Assessment changes', effectiveScore: 'Effective score', rawScore: 'Raw score',
+            scoreKind: 'Score kind', parentScore: 'Parent and score',
+            basisChanges: 'Changes to the analysis basis', taxonomyBasis: 'Taxonomy', promptBasis: 'Prompts',
+            changed: 'Changed', noArchitectureChanges: 'No recorded element, relationship or assessment changes.',
+            affectedRequirements: 'Find affected requirements', affectedElement: 'Saved element',
+            chooseAffected: 'Choose an element',
+            chooseAffectedElement: 'Choose a saved element to look up affected requirements.',
+            affectedSourceUnavailable: 'The exact saved repository, workspace, branch or Git checkpoint is unavailable.'
         },
         de: {
             loading: 'Wird geladen…', matrices: 'Matrizen',
@@ -111,6 +149,7 @@
             decisions: 'Entscheidungen', solutions: 'Lösungen & Produkte', currentText: 'Aktueller Anforderungstext',
             source: 'Ursprüngliches Quellfragment', noSource: 'Es ist kein Quellfragment hinterlegt.',
             noVersions: 'Es sind keine Versionen verfügbar.', noSnapshots: 'Es sind keine Analyse-Snapshots verfügbar.',
+            chooseSnapshot: 'Einen Analyse-Snapshot auswählen.', snapshotUnavailable: 'Dieser Snapshot ist für die ausgewählte Anforderung nicht verfügbar.',
             noMappings: 'Es sind keine Taxonomiezuordnungen verfügbar.', noRelations: 'Es sind keine Beziehungszuordnungen verfügbar.',
             noSolutions: 'Dieser Anforderung ist derzeit keine Lösung zugeordnet.',
             versionCreated: 'Eine neue unveränderliche Version wurde angelegt.', analysisQueued: 'Die Analyse wurde eingereiht.',
@@ -165,23 +204,82 @@
             relationTasks: 'Suchaufträge abgeschlossen', relationUnresolved: 'ungeklärt', relationPending: 'ausstehend',
             relationPartial: 'Weitere Sucharbeit oder fachliche Fragen sind offen. Gespeicherte Antworten bleiben erhalten. Der Budgetverbrauch misst nicht die erledigte Arbeit.',
             relationExhausted: 'Die Suchaufträge wurden nach der eingestellten Suchstrategie bearbeitet. Das ist kein Vollständigkeitsnachweis; alle Beziehungen bleiben Vorschläge.',
-            broadComparison: 'Dieser große Änderungsblock wird vollständig als Ersetzung angezeigt. Alle Zeilen bleiben für die Prüfung erhalten.'
+            broadComparison: 'Dieser große Änderungsblock wird vollständig als Ersetzung angezeigt. Alle Zeilen bleiben für die Prüfung erhalten.',
+            savedEvidence: 'Gespeicherte Architekturevidenz', overview: 'Übersicht',
+            openAssessments: 'Welche Bewertungen sind offen?', conditionalRelations: 'Welche Beziehungen haben Bedingungen?',
+            snapshotChanges: 'Was hat sich geändert?', unknownReview: 'Prüfstatus unbekannt',
+            noneOpenReview: 'Keine gespeicherte Zuordnung ist als vorgeschlagen oder ungeprüft gekennzeichnet.',
+            noConditionReport: 'Zur Beziehungssuche wurde keine Evidenz gespeichert. Die Bedingungen sind unbekannt.',
+            noRecordedCondition: 'Für keine Beziehung in diesem Bericht wurde eine Bedingung gespeichert.',
+            unknownConditions: 'Beziehungen ohne gespeicherte Bedingung',
+            unknownReportStatus: 'Die Vollständigkeit dieser Beziehungssuche ist unbekannt.',
+            contributionCondition: 'Bedingung des Beitrags', evaluationCondition: 'Bedingung der Bewertung',
+            preparedCondition: 'Katalogbedingung', requirementQuote: 'Anforderungszitat',
+            contributionQuote: 'Beitragszitat', evaluationQuote: 'Bewertungszitat',
+            catalogueSource: 'Gespeicherte Kataloghypothese', catalogueRevision: 'Katalogrevision',
+            preparationId: 'Vorbereitung', applicability: 'Anwendbarkeit', unknown: 'Unbekannt',
+            modelFingerprint: 'Modellfingerabdruck', policyFingerprint: 'Richtlinienfingerabdruck',
+            alternativeGroup: 'Alternativgruppe', necessity: 'Notwendigkeit', reportOutcome: 'Bewertungsergebnis',
+            chooseBaseline: 'Früheren Snapshot auswählen', compareSnapshots: 'Snapshots vergleichen',
+            noBaseline: 'Für dieselbe Anforderung, denselben Arbeitsbereich und denselben Branch ist kein früherer Snapshot verfügbar.',
+            comparisonUnavailable: 'Dieser Vergleich ist nicht verfügbar.',
+            comparisonIncomplete: 'Mindestens ein Snapshot kann unvollständige Evidenz enthalten. Der Vergleich zeigt die gespeicherten Unterschiede.',
+            savedEvidenceIncomplete: 'Der Snapshot kann unvollständige Evidenz enthalten.',
+            addedElements: 'Hinzugefügte Elemente', removedElements: 'Entfernte Elemente',
+            addedRelations: 'Hinzugefügte gerichtete Beziehungen', removedRelations: 'Entfernte gerichtete Beziehungen',
+            scoreChanges: 'Bewertungsänderungen', effectiveScore: 'Effektiver Score', rawScore: 'Rohscore',
+            scoreKind: 'Scoretyp', parentScore: 'Übergeordnetes Element und Score',
+            basisChanges: 'Änderungen der Analysegrundlage', taxonomyBasis: 'Taxonomie', promptBasis: 'Prompts',
+            changed: 'Geändert', noArchitectureChanges: 'Keine gespeicherten Änderungen an Elementen, Beziehungen oder Bewertungen.',
+            affectedRequirements: 'Betroffene Anforderungen finden', affectedElement: 'Gespeichertes Element',
+            chooseAffected: 'Ein Element auswählen',
+            chooseAffectedElement: 'Ein gespeichertes Element auswählen, um betroffene Anforderungen zu suchen.',
+            affectedSourceUnavailable: 'Das genaue Repository, der Arbeitsbereich, der Branch oder der Git-Stand des Snapshots ist nicht verfügbar.'
         }
     };
 
-    let resolveReady, rejectReady, readinessContext;
-    let pageActive = true;
-    const readiness = new Promise((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
-    // The primary page can fail before any optional add-on requests readiness.
-    readiness.catch(() => {});
-    window.addEventListener?.('pagehide', () => { pageActive = false; rejectReady(superseded()); });
-    document.addEventListener('DOMContentLoaded', initialize);
+    let pageActive = true, eventsWired = false, suspendedSelection;
+    let readinessContext, readiness = newReadiness();
+
+    function newReadiness() {
+        let resolve, reject;
+        const promise = new Promise((accept, fail) => { resolve = accept; reject = fail; });
+        // The primary page can fail before any optional add-on requests readiness.
+        promise.catch(() => {});
+        return {promise, resolve, reject};
+    }
+
+    function currentScope() {
+        const scope = window.TaxonomyArchitectureWorkflow?.getScope?.() || {};
+        return JSON.stringify([scope.repositoryId, scope.workspaceId, scope.workspaceScopeKey, scope.branch]);
+    }
+
+    window.addEventListener?.('pagehide', event => {
+        pageActive = false;
+        readiness.reject(superseded());
+        state.readGeneration++;
+        state.snapshotGeneration++;
+        state.comparisonGeneration++;
+        if (!event.persisted) return;
+        suspendedSelection ??= {summary: state.selectedSnapshot, element: state.affectedElement, scope: currentScope()};
+        state.snapshotContext = null;
+        state.loadingSnapshot = false;
+        state.snapshots = [];
+        renderSnapshots();
+    });
+    window.addEventListener?.('pageshow', event => {
+        if (!event.persisted || pageActive) return;
+        pageActive = true;
+        readiness = newReadiness();
+        initialize(suspendedSelection);
+    });
+    document.addEventListener('DOMContentLoaded', () => initialize());
     // Read-only adoption refresh must not reset the separate new-version form.
     // The parsed route is shared so page add-ons never re-implement route parsing.
     window.TaxonomyRequirementDetail = {
         route: Object.freeze({projectId: projectId, requirementId: requirementId}),
-        whenReady: () => readiness.then(route => {
-            if (!pageActive || window.location.pathname !== pathname || !readinessContext()) throw superseded();
+        whenReady: () => readiness.promise.then(route => {
+            if (!pageActive || window.location.pathname !== pathname || !readinessContext?.()) throw superseded();
             return route;
         }),
         refreshAfterAdoption: () => loadAll(true)
@@ -189,33 +287,47 @@
 
     function t(key) { return (text[locale] && text[locale][key]) || text.en[key] || key; }
 
-    async function initialize() {
+    async function initialize(resume) {
+        const ready = readiness;
+        const current = () => pageActive && ready === readiness && window.location.pathname === pathname
+            && (!resume || resume.scope === currentScope());
         try {
             await window.TaxonomyI18n.ready();
             await window.TaxonomyArchitectureLifecycle?.ready?.();
-            if (!pageActive || window.location.pathname !== pathname) throw superseded();
+            if (!current()) throw superseded();
             window.TaxonomyAppChrome?.updateContext({project: {id: projectId}});
-            translateSurface();
-            wireEvents();
-            await loadAll();
-            if (state.readError) throw state.readError;
-            if (state.project?.id !== projectId || state.requirement?.id !== requirementId) {
-                throw new Error('The selected requirement detail is unavailable');
+            if (!eventsWired) {
+                translateSurface();
+                wireEvents();
+                eventsWired = true;
             }
-            const requestedSnapshot = new URLSearchParams(window.location.search).get('snapshot');
-            if (requestedSnapshot) {
-                await selectSnapshot(requestedSnapshot);
-                activateDetailTab('analyses-tab');
+            await loadAll(Boolean(resume), {preserveVersionSelection: Boolean(resume)});
+            if (!current()) throw superseded();
+            if (state.readError) throw state.readError;
+            const parameters = new URLSearchParams(window.location.search);
+            const requestedSnapshot = parameters.get('snapshot');
+            if (resume?.summary) {
+                const authorized = evidence.authorizedSnapshot(state.snapshots, requestedSnapshot, route);
+                if (!evidence.sameSnapshot(authorized, resume.summary)) throw new Error(t('snapshotUnavailable'));
+                await selectSnapshot(authorized.id, resume.element);
+                if (!state.snapshotContext?.()) throw superseded();
+            } else if (requestedSnapshot) {
+                const returnedToEvidence = window.location.hash === '#savedEvidenceQuestions';
+                await selectSnapshot(requestedSnapshot, returnedToEvidence ? parameters.get('element') : null);
+                activateDetailTab(returnedToEvidence ? 'architecture-tab' : 'analyses-tab');
+                if (returnedToEvidence && state.snapshotDetail) document.getElementById('affectedElement')?.focus();
             } else if (state.snapshots.length) {
                 await selectSnapshot(state.snapshots[0].id);
             }
             if (state.readError) throw state.readError;
-            if (!pageActive || window.location.pathname !== pathname) throw superseded();
+            if (!current()) throw superseded();
             readinessContext = window.TaxonomyApiClient.captureContext();
-            resolveReady(window.TaxonomyRequirementDetail.route);
+            ready.resolve(window.TaxonomyRequirementDetail.route);
         } catch (error) {
-            rejectReady(error);
-            if (!state.readError && error.code !== 'ABORTED') showError(error);
+            ready.reject(error);
+            if (current() && !state.readError && error.code !== 'ABORTED') showError(error);
+        } finally {
+            if (current()) suspendedSelection = null;
         }
     }
 
@@ -292,7 +404,35 @@
         });
         document.getElementById('snapshotList').addEventListener('click', event => {
             const button = event.target.closest('[data-snapshot-id]');
-            if (button) selectSnapshot(button.dataset.snapshotId);
+            if (button && pageActive && !suspendedSelection) selectSnapshot(button.dataset.snapshotId);
+        });
+        const questions = document.getElementById('savedEvidenceQuestions');
+        ['taxonomy:entity-context-changed', 'taxonomy:repository-context-changed',
+            'taxonomy:architecture-source-changed', 'taxonomy-api-auth-failure'].forEach(event => {
+            document.addEventListener(event, revokeStaleSnapshotContext);
+        });
+        questions.addEventListener('click', event => {
+            const button = event.target.closest('[data-evidence-perspective]');
+            if (button) showSavedPerspective(button.dataset.evidencePerspective);
+            if (event.target.closest('#affectedRequirements') && !state.snapshotContext?.()) {
+                event.preventDefault();
+                revokeStaleSnapshotContext();
+            }
+        });
+        questions.addEventListener('change', event => {
+            if (event.target.id === 'affectedElement') {
+                state.affectedElement = event.target.value;
+                updateAffectedRequirements();
+            } else if (event.target.id === 'snapshotBaseline') {
+                state.comparisonGeneration++;
+                document.getElementById('snapshotComparisonResult').textContent = '';
+                document.getElementById('compareSnapshots').disabled = !event.target.value;
+            }
+        });
+        questions.addEventListener('submit', event => {
+            if (event.target.id !== 'snapshotComparison') return;
+            event.preventDefault();
+            compareSavedSnapshots();
         });
         document.getElementById('snapshotDetail').addEventListener('click', event => {
             const button = event.target.closest('[data-decision-report-format]');
@@ -320,6 +460,7 @@
                 api().getAccount()
             ]);
             if (generation !== state.readGeneration) return;
+            if (project?.id !== projectId || requirement?.id !== requirementId) throw new Error(t('failed'));
             Object.assign(state, { project, requirement, versions, snapshots, portfolio, account });
             const retainedVersion = preserveVersionSelection
                 && versions.find(version => version.id === state.selectedVersion?.id);
@@ -537,11 +678,18 @@
     function renderSnapshots() {
         const list = document.getElementById('snapshotList');
         list.textContent = '';
-        if (!state.snapshots.length) {
-            state.snapshotDetail = state.selectedSnapshot = null;
+        const authorized = evidence.authorizedSnapshot(state.snapshots, state.selectedSnapshot?.id, route);
+        if (!evidence.sameSnapshot(authorized, state.selectedSnapshot)) {
+            const hadDetail = Boolean(state.snapshotDetail);
+            state.snapshotDetail = state.selectedSnapshot = state.snapshotContext = null;
+            if (hadDetail) window.TaxonomyAppChrome?.updateContext({source: null});
+            state.affectedElement = '';
             updateWorkbenchLink(null);
+            renderEmpty(document.getElementById('snapshotDetail'), t(state.snapshots.length ? 'chooseSnapshot' : 'noSnapshots'));
+        }
+        renderArchitecture();
+        if (!state.snapshots.length) {
             renderEmpty(list, t('noSnapshots'));
-            renderEmpty(document.getElementById('snapshotDetail'), t('noSnapshots'));
             return;
         }
         state.snapshots.forEach(snapshot => {
@@ -560,32 +708,47 @@
         });
     }
 
-    async function selectSnapshot(id) {
+    async function selectSnapshot(id, restoredElement = null) {
         const generation = ++state.snapshotGeneration;
+        const read = state.readGeneration;
+        const context = window.TaxonomyApiClient.captureContext();
+        const authorized = evidence.authorizedSnapshot(state.snapshots, id, route);
+        const isCurrent = () => pageActive && window.location.pathname === pathname && context()
+            && generation === state.snapshotGeneration && read === state.readGeneration;
+        state.loadingSnapshot = true;
+        renderSavedQuestions();
         setBusy(true);
         try {
+            if (!authorized) throw new Error(t('snapshotUnavailable'));
+            if (!isCurrent()) return;
             const detail = await api().getSnapshot(projectId, id);
-            if (!pageActive || generation !== state.snapshotGeneration) return;
-            if (String(detail.summary.id) !== String(id) || Number(detail.summary.requirementId) !== requirementId) {
-                throw new Error(t('failed'));
+            if (!isCurrent()) return;
+            if (!evidence.sameSnapshot(authorized, detail?.summary)) throw new Error(t('failed'));
+            if (state.selectedSnapshot?.id !== id || restoredElement) {
+                state.affectedElement = savedElements(detail).includes(restoredElement) ? restoredElement : '';
             }
+            state.loadingSnapshot = false;
             state.selectedSnapshot = detail.summary;
             state.snapshotDetail = detail;
             const url = new URL(window.location.href);
             url.searchParams.set('snapshot', id);
+            if (!state.affectedElement) url.searchParams.delete('element');
             url.searchParams.set('lang', locale);
             history.replaceState(null, '', window.TaxonomyArchitectureWorkflow?.scopeUrl?.(url.href) || url);
-            renderSnapshots();
             renderSnapshotDetail();
-            renderArchitecture();
+            renderSnapshots();
             renderDecisions();
             renderTasks();
         } catch (error) {
-            if (generation === state.snapshotGeneration && pageActive) {
+            if (isCurrent()) {
                 state.readError = error;
                 if (error.code !== 'ABORTED') showError(error);
             }
         } finally {
+            if (generation === state.snapshotGeneration && pageActive && state.loadingSnapshot) {
+                state.loadingSnapshot = false;
+                renderSavedQuestions();
+            }
             setBusy(false);
         }
     }
@@ -595,12 +758,15 @@
         const detail = state.snapshotDetail;
         if (!detail) return renderEmpty(target, t('noSnapshots'));
         const summary = detail.summary;
-        updateWorkbenchLink(detail);
+        // Publishing the newly admitted snapshot changes the context this page captures.
+        state.snapshotContext = null;
         window.TaxonomyAppChrome?.updateContext({source:{projectId:summary.projectId,projectKey:state.project.projectKey,
             requirementId:summary.requirementId,requirementKey:summary.requirementKey || (String(summary.requirementId) === String(state.requirement.id) ? state.requirement.requirementKey : null),snapshotId:summary.id,
             requirementVersionId:summary.requirementVersionId,requirementVersion:summary.requirementVersionNumber,
             repositoryId:window.TaxonomyArchitectureWorkflow?.getScope()?.repositoryId,
             workspaceId:summary.workspaceId ?? '',workspaceScopeKey:summary.workspaceId || '__shared__',branch:summary.branchName}});
+        state.snapshotContext = window.TaxonomyApiClient.captureContext();
+        updateWorkbenchLink(detail);
         target.classList.add('portfolio-snapshot-detail');
         target.innerHTML = `<div class="d-flex flex-wrap justify-content-between gap-2 align-items-start">`
             + `<h2 class="h4 mb-1">${escapeHtml(t('snapshot'))} v${summary.requirementVersionNumber}</h2>`
@@ -660,8 +826,7 @@
         const workflow = window.TaxonomyArchitectureWorkflow;
         const semantic = binding?.modelSource === 'WORKSPACE_REVISION';
         // A working revision may have a Git parent that does not contain its bytes.
-        const published = binding?.modelSource === 'GIT_CHECKPOINT' || (semantic
-            && ['RESOLVED', 'BRIEF_UNASSIGNED', 'PROFILE_UNRESOLVED'].includes(binding.state));
+        const published = evidence.hasPublishedCheckpoint(binding);
         const checkpoint = published ? workflow?.checkpointUrl?.(binding) : null;
         const modelLink = checkpoint || (semantic ? workflow?.modelRevisionUrl?.(binding) : null);
         const modelLabel = checkpoint ? t('impactCommit') + ' ' + binding.commit.slice(0, 12)
@@ -981,15 +1146,294 @@
 
     function renderArchitecture() {
         const detail = state.snapshotDetail;
-        const mappings = detail && detail.elementMappings || [];
-        const relations = detail && detail.relationMappings || [];
         const summary = document.getElementById('architectureSummary');
+        if (!detail || !state.snapshotContext?.()) {
+            summary.hidden = false;
+            for (const id of ['mappingTable', 'relationTable']) {
+                const table = document.getElementById(id);
+                table.hidden = true;
+                table.textContent = '';
+            }
+            renderEmpty(summary, t(state.snapshots.length ? 'chooseSnapshot' : 'noSnapshots'));
+            renderSavedQuestions();
+            return;
+        }
+        const mappings = asArray(detail.elementMappings);
+        const relations = asArray(detail.relationMappings);
         summary.innerHTML = `<div class="row row-cols-2 row-cols-md-4 g-2">`
             + metric(t('node'), mappings.length) + metric(t('relation'), relations.length)
             + metric(t('review'), mappings.filter(m => m.reviewStatus === 'CONFIRMED').length)
             + metric(t('open'), mappings.filter(m => m.reviewStatus === 'PROPOSED').length) + '</div>';
         renderMappings(mappings);
         renderRelations(relations);
+        renderSavedQuestions();
+    }
+
+    const perspectives = {overview: 'overview', open: 'openAssessments', conditional: 'conditionalRelations', changes: 'snapshotChanges'};
+
+    function snapshotLabel(snapshot) {
+        return `v${snapshot.requirementVersionNumber} · ${formatDate(snapshot.createdAt)}`;
+    }
+
+    function savedElements(detail) {
+        return [...new Set(asArray(detail.elementMappings).concat(asArray(detail.analysis?.architectureView?.includedElements))
+            .map(element => element?.nodeCode).filter(code => typeof code === 'string' && code.trim()))];
+    }
+
+    function revokeStaleSnapshotContext() {
+        if (!state.snapshotContext || state.snapshotContext()) return;
+        state.snapshotContext = null;
+        state.snapshotGeneration++;
+        state.comparisonGeneration++;
+        state.loadingSnapshot = false;
+        state.affectedElement = '';
+        updateWorkbenchLink(null);
+        renderArchitecture();
+    }
+
+    function renderSavedQuestions() {
+        const target = document.getElementById('savedEvidenceQuestions');
+        const detail = state.snapshotDetail;
+        target.hidden = !detail || !state.snapshotContext?.() || state.loadingSnapshot;
+        target.querySelector('#affectedRequirements')?.removeAttribute('href');
+        target.textContent = '';
+        if (target.hidden) return;
+        const buttons = Object.entries(perspectives).map(([key, label]) =>
+            `<button type="button" class="btn btn-sm btn-outline-primary" data-evidence-perspective="${key}">`
+            + `${escapeHtml(t(label))}</button>`).join('');
+        const elements = savedElements(detail);
+        target.innerHTML = `<h2 id="savedEvidenceHeading" class="h5">${escapeHtml(t('savedEvidence'))}</h2>`
+            + `<p class="small text-body-secondary mb-2">${escapeHtml(snapshotLabel(detail.summary))}</p>`
+            + `<div class="d-flex flex-wrap gap-2" role="group" aria-labelledby="savedEvidenceHeading">${buttons}</div>`
+            + '<div id="savedEvidenceResult" class="mt-3"></div>'
+            + '<div class="d-flex flex-wrap align-items-end gap-2 border-top pt-3">'
+            + `<div><label for="affectedElement" class="form-label small mb-1">${escapeHtml(t('affectedElement'))}</label>`
+            + `<select id="affectedElement" class="form-select form-select-sm" aria-describedby="affectedEvidenceHint"${elements.length ? '' : ' disabled'}>`
+            + `<option value="">${escapeHtml(t('chooseAffected'))}</option>`
+            + elements.map(code => `<option value="${escapeHtml(code)}">${escapeHtml(code)}</option>`).join('')
+            + `</select></div><a id="affectedRequirements" class="btn btn-sm btn-outline-secondary" hidden>${escapeHtml(t('affectedRequirements'))}</a></div>`
+            + '<p id="affectedEvidenceHint" class="small text-body-secondary mb-0 mt-2" aria-live="polite"></p>';
+        document.getElementById('affectedElement').value = elements.includes(state.affectedElement) ? state.affectedElement : '';
+        showSavedPerspective(state.perspective);
+        updateAffectedRequirements();
+    }
+
+    function showSavedPerspective(perspective) {
+        if (!Object.hasOwn(perspectives, perspective) || !state.snapshotContext?.() || state.loadingSnapshot) return;
+        state.perspective = perspective;
+        state.comparisonGeneration++;
+        const questions = document.getElementById('savedEvidenceQuestions');
+        questions.querySelectorAll('[data-evidence-perspective]').forEach(button => {
+            const active = button.dataset.evidencePerspective === perspective;
+            button.setAttribute('aria-pressed', String(active));
+            button.classList.toggle('active', active);
+        });
+        ['architectureSummary', 'mappingTable', 'relationTable'].forEach(id => {
+            document.getElementById(id).hidden = perspective !== 'overview';
+        });
+        const target = document.getElementById('savedEvidenceResult');
+        target.hidden = perspective === 'overview';
+        const detail = state.snapshotDetail;
+        if (perspective === 'open') target.innerHTML = renderOpenAssessments(detail);
+        else if (perspective === 'conditional') target.innerHTML = renderConditionalRelations(detail);
+        else if (perspective === 'changes') target.innerHTML = renderComparisonForm(detail.summary);
+        else target.textContent = '';
+    }
+
+    function updateAffectedRequirements() {
+        const link = document.getElementById('affectedRequirements');
+        const hint = document.getElementById('affectedEvidenceHint');
+        const detail = state.snapshotDetail;
+        const elements = savedElements(detail);
+        const url = state.snapshotContext?.() && evidence.affectedRequirementsUrl({
+            selected: detail.summary, binding: detail.analysis?.modelBinding, elements, code: state.affectedElement,
+            appRoot: applicationUrl('/'), returnUrl: window.location.href,
+            workbenchUrl: window.TaxonomyArchitectureWorkflow?.workbenchUrl(projectId, detail.summary.id)
+        });
+        link.hidden = !url;
+        if (url) link.href = url;
+        else link.removeAttribute('href');
+        hint.textContent = url ? '' : t(state.affectedElement ? 'affectedSourceUnavailable'
+            : elements.length ? 'chooseAffectedElement' : 'noMappings');
+        hint.hidden = !!url;
+    }
+
+    function renderOpenAssessments(detail) {
+        const {openElements, openRelations, unknownElements, unknownRelations} = evidence.reviewEvidence(detail);
+        const renderElement = item => `<code>${escapeHtml(item.nodeCode)}</code> ${escapeHtml(item.nodeTitle || '')}`;
+        const renderRelation = item => directedRelation(item.sourceCode, item.targetCode, item.relationType);
+        const list = (elements, relations, recorded) => `<ul class="mb-2">`
+            + elements.map(item => `<li>${renderElement(item)}${recorded ? ` · ${escapeHtml(humanize(item.reviewStatus))}` : ''}</li>`).join('')
+            + relations.map(item => `<li>${renderRelation(item)}${recorded ? ` · ${escapeHtml(humanize(item.reviewStatus))}` : ''}</li>`).join('')
+            + '</ul>';
+        return (detail.summary.status !== 'SUCCESS' ? questionNote('savedEvidenceIncomplete') : '')
+            + (openElements.length || openRelations.length ? list(openElements, openRelations, true) : questionNote('noneOpenReview'))
+            + (unknownElements.length || unknownRelations.length
+                ? `<h3 class="h6">${escapeHtml(t('unknownReview'))}</h3>${list(unknownElements, unknownRelations, false)}` : '');
+    }
+
+    function renderConditionalRelations(detail) {
+        const {report, partial, known, unknown} = evidence.conditionalEvidence(detail);
+        const status = report ? (partial ? 'relationPartial' : report.searchExhausted === true ? 'relationExhausted' : 'unknownReportStatus')
+            : 'noConditionReport';
+        let html = questionNote(status);
+        if (!report) return html + (partial ? questionNote('savedEvidenceIncomplete') : '');
+        const notes = [report.stopReason, ...asArray(report.warnings)].filter(note => typeof note === 'string' && note.trim());
+        if (notes.length) html += `<ul class="small">${notes.map(note => `<li>${literalEvidence(note)}</li>`).join('')}</ul>`;
+        const rows = values => `<ul class="list-unstyled">${values.map(renderConditionalRow).join('')}</ul>`;
+        return html + (known.length ? rows(known)
+            : questionNote(Array.isArray(report.result?.edges) ? 'noRecordedCondition' : 'noConditionReport'))
+            + (unknown.length ? `<details class="mb-2"><summary>${escapeHtml(t('unknownConditions'))} (${unknown.length})</summary>`
+                + rows(unknown) + '</details>' : '');
+    }
+
+    function renderConditionalRow({edge, sourceCode, targetCode, contributionCondition, evaluationCondition, prepared}) {
+        const contribution = edge.contribution, evaluation = edge.evidence;
+        return `<li class="border-bottom py-2"><strong>${directedRelation(sourceCode, targetCode, edge.type)}</strong>`
+            + '<dl class="portfolio-card-meta small mt-2 mb-1">'
+            + evidenceField('contributionCondition', contributionCondition) + evidenceField('evaluationCondition', evaluationCondition)
+            + evidenceField('contributionQuote', contribution?.quote) + evidenceField('evaluationQuote', evaluation?.quote)
+            + evidenceField('necessity', evaluation?.necessity) + evidenceField('alternativeGroup', evaluation?.alternativeGroup)
+            + evidenceField('reportOutcome', evaluation?.outcome) + '</dl>'
+            + prepared.map(renderPreparedRelation).join('') + '</li>';
+    }
+
+    function renderPreparedRelation(prepared) {
+        const hypothesis = prepared?.hypothesis;
+        if (!hypothesis) return '';
+        const conditions = asArray(hypothesis.conditions).map((condition, index) => {
+            const assessment = asArray(prepared.applicability).find(value => value?.conditionIndex === index);
+            return evidenceField('preparedCondition', condition)
+                + evidenceField('applicability', assessment?.disposition || t('unknown'))
+                + evidenceField('requirementQuote', assessment?.requirementQuote);
+        }).join('');
+        const citations = asArray(hypothesis.evidence).filter(item => item?.quote).map(item =>
+            `<li><code>${escapeHtml(item.code || '')}</code> ${escapeHtml(item.field || '')} <q>${literalEvidence(item.quote)}</q></li>`).join('');
+        return '<div class="border rounded p-2 mt-2 small"><dl class="portfolio-card-meta mb-1">'
+            + evidenceField('catalogueSource', hypothesis.id) + evidenceField('catalogueRevision', hypothesis.catalogueRevision)
+            + evidenceField('preparationId', hypothesis.preparationId) + evidenceField('modelFingerprint', hypothesis.modelFingerprint)
+            + evidenceField('policyFingerprint', hypothesis.policyFingerprint) + conditions + '</dl>'
+            + (citations ? `<ul class="mb-0">${citations}</ul>` : '') + '</div>';
+    }
+
+    function directedRelation(source, target, type) {
+        return `<code>${escapeHtml(source || t('unknown'))}</code> → <code>${escapeHtml(target || t('unknown'))}</code>`
+            + ` · ${escapeHtml(type || t('unknown'))}`;
+    }
+
+    function questionNote(key) {
+        return `<p class="small text-body-secondary mb-2">${escapeHtml(t(key))}</p>`;
+    }
+
+    function literalEvidence(value) {
+        return `<span class="portfolio-evidence">${escapeHtml(value)}</span>`;
+    }
+
+    function evidenceField(label, value) {
+        return typeof value === 'string' && value.trim()
+            ? `<dt>${escapeHtml(t(label))}</dt><dd>${literalEvidence(value)}</dd>` : '';
+    }
+
+    function renderComparisonForm(selected) {
+        const baselines = evidence.baselines(state.snapshots, selected, route);
+        if (!baselines.length) return questionNote('noBaseline');
+        return '<form id="snapshotComparison" class="d-flex flex-wrap gap-2 align-items-end mb-3">'
+            + `<div><label for="snapshotBaseline" class="form-label small mb-1">${escapeHtml(t('baseline'))}</label>`
+            + '<select id="snapshotBaseline" class="form-select form-select-sm" required>'
+            + `<option value="">${escapeHtml(t('chooseBaseline'))}</option>`
+            + baselines.map(item => `<option value="${escapeHtml(item.id)}">${escapeHtml(snapshotLabel(item))}`
+                + ` · ${escapeHtml(humanize(item.status))} · ${escapeHtml(item.id.slice(0, 8))}</option>`).join('')
+            + `</select></div><button type="submit" id="compareSnapshots" class="btn btn-sm btn-primary" disabled>${escapeHtml(t('compareSnapshots'))}</button></form>`
+            + '<div id="snapshotComparisonResult" aria-live="polite"></div>';
+    }
+
+    async function compareSavedSnapshots() {
+        const target = document.getElementById('snapshotComparisonResult');
+        const baseline = document.getElementById('snapshotBaseline');
+        const button = document.getElementById('compareSnapshots');
+        const baselineId = baseline.value;
+        const detail = state.snapshotDetail;
+        const context = window.TaxonomyApiClient.captureContext();
+        const snapshot = state.snapshotGeneration, read = state.readGeneration;
+        const comparison = ++state.comparisonGeneration;
+        const isCurrent = () => pageActive && window.location.pathname === pathname && context() && state.snapshotContext?.()
+            && target.isConnected && !state.loadingSnapshot && state.snapshotDetail === detail && state.perspective === 'changes'
+            && snapshot === state.snapshotGeneration && read === state.readGeneration
+            && comparison === state.comparisonGeneration && baseline.value === baselineId;
+        if (!detail || !isCurrent()) {
+            target.textContent = t('comparisonUnavailable');
+            return;
+        }
+        button.disabled = true;
+        target.textContent = t('loading');
+        try {
+            const result = await evidence.compare({snapshots: state.snapshots, selected: detail.summary,
+                projectId, requirementId, baselineId, isCurrent,
+                request: (project, requirement, newer, older) => api().compareRequirementAnalyses(project, requirement, newer, older)});
+            if (!isCurrent()) return;
+            target.innerHTML = result ? renderSnapshotComparison(result, detail) : questionNote('comparisonUnavailable');
+        } catch (error) {
+            if (isCurrent()) target.textContent = error.code === 'ABORTED' ? t('comparisonUnavailable') : error.message || t('failed');
+        } finally {
+            if (target.isConnected && comparison === state.comparisonGeneration) {
+                button.disabled = !baseline.value;
+                if (!isCurrent()) target.textContent = '';
+            }
+        }
+    }
+
+    function renderSnapshotComparison({baseline, diff}, detail) {
+        const selected = detail.summary;
+        const partial = baseline.status !== 'SUCCESS' || selected.status !== 'SUCCESS' || evidence.conditionalEvidence(detail).partial;
+        const changes = [
+            ['addedElements', diff.addedElements, code => `<code>${escapeHtml(code)}</code>`],
+            ['removedElements', diff.removedElements, code => `<code>${escapeHtml(code)}</code>`],
+            ['addedRelations', diff.addedRelations, comparisonRelation],
+            ['removedRelations', diff.removedRelations, comparisonRelation]
+        ];
+        const rows = changes.map(([label, values, format]) => asArray(values).length
+            ? `<h3 class="h6">${escapeHtml(t(label))} (${values.length})</h3><ul>`
+                + values.map(value => `<li>${format(value)}</li>`).join('') + '</ul>' : '').join('');
+        const scores = renderScoreChanges(diff.scoreChanges);
+        const basis = [
+            ['taxonomyBasis', baseline.taxonomyFingerprint, selected.taxonomyFingerprint, diff.taxonomyFingerprintChanged],
+            ['promptBasis', baseline.promptFingerprint, selected.promptFingerprint, diff.promptFingerprintChanged],
+            ['provider', baseline.provider, selected.provider, diff.providerChanged],
+            ['model', baseline.modelName, selected.modelName, baseline.modelName !== selected.modelName]
+        ];
+        const flags = basis.map(([label, before, after, changed]) => {
+            const known = typeof before === 'string' && before.trim() && typeof after === 'string' && after.trim();
+            const flag = known && typeof changed === 'boolean' ? (changed ? 'changed' : 'unchanged') : 'unknown';
+            return `<dt>${escapeHtml(t(label))}</dt><dd>${escapeHtml(t(flag))}</dd>`;
+        }).join('');
+        return `<p class="small mb-2">${escapeHtml(snapshotLabel(baseline))} → ${escapeHtml(snapshotLabel(selected))}</p>`
+            + (partial ? questionNote('comparisonIncomplete') : '')
+            + (rows || scores ? rows + scores : questionNote('noArchitectureChanges'))
+            + `<h3 class="h6">${escapeHtml(t('basisChanges'))}</h3><dl class="portfolio-card-meta mb-0">${flags}</dl>`;
+    }
+
+    function comparisonRelation(signature) {
+        const parts = typeof signature === 'string' ? signature.split('|') : [];
+        if (parts.length !== 4) return `<code>${escapeHtml(signature)}</code>`;
+        const [source, type, target, origin] = parts;
+        return `${directedRelation(source, target, type)} · <code>${escapeHtml(origin)}</code>`;
+    }
+
+    function renderScoreChanges(changes) {
+        const entries = Object.entries(changes || {});
+        if (!entries.length) return '';
+        const value = score => Number.isFinite(score) ? `${score}%` : t('unknown');
+        const kind = type => type ? humanize(type) : t('unknown');
+        const parent = (code, score) => code ? `${code} (${value(score)})` : (Number.isFinite(score) ? value(score) : t('unknown'));
+        const pair = (before, after) => `<td>${escapeHtml(before)} → ${escapeHtml(after)}</td>`;
+        const rows = entries.map(([code, change]) => `<tr><th scope="row"><code>${escapeHtml(code)}</code></th>`
+            + pair(value(change.oldScore), value(change.newScore)) + pair(value(change.oldRawScore), value(change.newRawScore))
+            + pair(kind(change.oldKind), kind(change.newKind))
+            + pair(parent(change.oldParentCode, change.oldParentScore), parent(change.newParentCode, change.newParentScore)) + '</tr>').join('');
+        return `<div class="table-responsive"><table class="table table-sm"><caption class="caption-top">${escapeHtml(t('scoreChanges'))}</caption>`
+            + '<thead><tr>' + ['node', 'effectiveScore', 'rawScore', 'scoreKind', 'parentScore']
+                .map(label => `<th scope="col">${escapeHtml(t(label))}</th>`).join('')
+            + `</tr></thead><tbody>${rows}</tbody></table></div>`;
     }
 
     function metric(label, value) {

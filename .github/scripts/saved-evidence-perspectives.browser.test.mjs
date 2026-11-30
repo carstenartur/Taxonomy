@@ -1,0 +1,343 @@
+import test, {after, before} from 'node:test';
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {readFile} from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {chromium} from 'playwright';
+import {installBrowserApiFixture} from './canonical-browser-fixture.mjs';
+
+const resources = process.env.TAXONOMY_TEST_RESOURCE_ROOT || path.resolve('taxonomy-app/src/main/resources');
+const origin = 'http://taxonomy.fixture';
+const base = '/app';
+const detailPath = base + '/projects/4/requirements/12';
+const sourceQuery = '?repositoryId=repo&workspaceId=team&branch=draft&lang=en';
+const projectApi = '/api/projects/4';
+const requirementApi = projectApi + '/requirements/12';
+const selectedCommit = 'a'.repeat(40);
+let browser, template, bootstrapCss, bootstrapScript;
+
+before(async () => {
+    template = await readFile(path.join(resources, 'templates/requirement-detail.html'), 'utf8');
+    const jar = path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(), '.m2/repository'),
+        'org/webjars/npm/bootstrap/5.3.8/bootstrap-5.3.8.jar');
+    const bootstrapAsset = name => execFileSync('unzip', ['-p', jar,
+        'META-INF/resources/webjars/bootstrap/5.3.8/dist/' + name], {encoding: 'utf8'});
+    bootstrapCss = process.env.BOOTSTRAP_CSS ? await readFile(process.env.BOOTSTRAP_CSS, 'utf8') : bootstrapAsset('css/bootstrap.min.css');
+    bootstrapScript = bootstrapAsset('js/bootstrap.bundle.min.js');
+    browser = await chromium.launch({headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE || undefined,
+        args: ['--no-sandbox', '--disable-dev-shm-usage']});
+});
+
+after(async () => { await browser?.close(); });
+
+function summary(id, day, overrides = {}) {
+    return {id, projectId: 4, requirementId: 12, requirementVersionNumber: 2, status: 'SUCCESS',
+        workspaceId: 'team', branchName: 'draft', commitSha: selectedCommit, taxonomyFingerprint: 'tax',
+        promptFingerprint: 'prompt', provider: 'MOCK', modelName: 'model', createdAt: `2026-11-${day}T12:00:00Z`, ...overrides};
+}
+
+const selected = summary('selected', 29, {status: 'PARTIAL', taxonomyFingerprint: 'new-tax'});
+const first = summary('first', 27);
+const second = summary('second', 28);
+const options = [selected, second, summary('foreign-workspace', 28, {workspaceId: 'other'}), first];
+const proposal = {nodeCode: 'AP-1', nodeTitle: 'Process', reviewStatus: 'PROPOSED'};
+const unknown = {nodeCode: 'CP-7', nodeTitle: 'Unknown review'};
+const complete = {nodeCode: 'TP-1', nodeTitle: 'Confirmed review', reviewStatus: 'CONFIRMED'};
+const mappings = [proposal, unknown, complete];
+const report = {searchExhausted: false, stopReason: 'pause reason', result: {edges: [
+    {direction: 'INCOMING', type: 'USES', contribution: {source: {id: 'AP-1'}, condition: ' when offline ',
+        quote: 'Exact requirement quote'}, target: {id: 'CP-7'}, evidence: {condition: '<requires budget>',
+        preparedEvidence: [{hypothesis: {id: 'frozen-hyp', preparationId: 'frozen-plan', catalogueRevision: 'frozen-revision',
+            conditions: ['offsite'], evidence: [{code: 'CP-7', field: 'description', quote: 'Exact frozen catalogue quote'}]},
+        applicability: [{conditionIndex: 0, disposition: 'OPEN'}]}]}},
+    {direction: 'OUTGOING', type: 'READS', contribution: {source: {id: 'AP-1'}, text: 'If guessed'}, target: {id: 'TP-5'}}
+]}};
+
+function deferred() {
+    let resolve;
+    const promise = new Promise(accept => { resolve = accept; });
+    return {promise, resolve};
+}
+
+function comparison(olderSnapshotId, node) {
+    return {olderSnapshotId, newerSnapshotId: 'selected', addedElements: [node], removedElements: ['TP-2'],
+        addedRelations: ['CP-3|USES|AP-1|PROPOSED'], removedRelations: [],
+        scoreChanges: {'AP-1': {oldScore: null, newScore: 0, oldKind: null, newKind: 'ROOT_RELEVANCE'}},
+        taxonomyFingerprintChanged: true, promptFingerprintChanged: false, providerChanged: false};
+}
+
+async function fixture(width) {
+    const page = await browser.newPage({viewport: {width, height: 850}});
+    page.setDefaultTimeout(5000);
+    const errors = [], reads = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const comparisons = new Map();
+    function holdComparison(id) {
+        const exchange = {request: deferred(), response: deferred()};
+        comparisons.set(id, exchange);
+        return exchange;
+    }
+    await page.route(origin + '/**', async route => {
+        const url = new URL(route.request().url());
+        if (url.pathname === detailPath) return route.fulfill({contentType: 'text/html', body: '<!doctype html><html></html>'});
+        const requestPath = url.pathname.slice(base.length);
+        if (!requestPath.startsWith('/api/')) return route.fulfill({status: 404});
+        const bodies = new Map([
+            [projectApi, {id: 4, projectKey: 'PROJECT', title: 'Portfolio'}],
+            [requirementApi, {id: 12, requirementKey: 'REQ', title: 'Architecture request'}],
+            [requirementApi + '/versions', []], [requirementApi + '/snapshots', options],
+            [projectApi + '/portfolio', {}], ['/api/account/me', {}]
+        ]);
+        if (bodies.has(requestPath)) return route.fulfill({json: bodies.get(requestPath)});
+        if (requestPath === projectApi + '/snapshots/diff') {
+            const older = url.searchParams.get('older'), request = comparisons.get(older);
+            if (!request) return route.fulfill({status: 400});
+            request.request.resolve({newer: url.searchParams.get('newer'), workspace: url.searchParams.get('workspaceId')});
+            return route.fulfill({json: await request.response.promise});
+        }
+        if (requestPath.startsWith(projectApi + '/snapshots/')) {
+            const id = requestPath.split('/').at(-1);
+            reads.push(id);
+            const item = options.find(candidate => candidate.id === id);
+            if (!item) return route.fulfill({status: 404});
+            const analysis = {modelBinding: {repositoryId: 'repo', workspaceScopeKey: 'team', branch: 'draft',
+                commit: selectedCommit, semanticRevision: 8, modelSource: 'WORKSPACE_REVISION',
+                state: item === first ? 'MODEL_UNCOMMITTED' : 'BRIEF_UNASSIGNED'}, architectureView: {includedElements: mappings, includedRelationships: []}};
+            if (item === selected) analysis.relationSearchReport = report;
+            return route.fulfill({json: {summary: item, elementMappings: mappings, relationMappings: [], analysis}});
+        }
+        return route.fulfill({status: 404});
+    });
+
+    async function open(address = detailPath + sourceQuery) {
+        await page.goto(new URL(address, origin).href);
+        const markup = await page.evaluate(html => {
+            const parsed = new DOMParser().parseFromString(html, 'text/html');
+            parsed.querySelectorAll('script').forEach(node => node.remove());
+            return '<!DOCTYPE html>' + parsed.documentElement.outerHTML;
+        }, template);
+        await page.setContent(markup);
+        await page.addStyleTag({content: bootstrapCss});
+        await page.addStyleTag({path: path.join(resources, 'static/css/taxonomy-portfolio.css')});
+        await page.addScriptTag({content: bootstrapScript});
+        await page.evaluate(base => {
+            window.TaxonomyI18n = {ready: async () => {}, getBasePath: () => base,
+                resolveUrl: url => url.startsWith(base + '/') ? url : base + url,
+                getLocale: () => 'en', formatEnum: value => value || '—'};
+            const context = {};
+            window.TaxonomyAppChrome = {getContext: () => context, updateContext(value) {
+                Object.assign(context, value);
+                document.dispatchEvent(new CustomEvent('taxonomy:entity-context-changed', {detail: context}));
+            }, setStatus() {}};
+        }, base);
+        await installBrowserApiFixture(page, resources);
+        for (const script of ['shared/taxonomy-utils.js', 'shared/architecture-workflow.js', 'api/portfolio-api.js',
+            'portfolio/saved-evidence-perspectives.js', 'portfolio/requirement-detail.js']) {
+            await page.addScriptTag({path: path.join(resources, 'static/js', script)});
+        }
+        await page.evaluate(() => document.dispatchEvent(new Event('DOMContentLoaded')));
+    }
+
+    async function cleanup() {
+        for (const [id, request] of comparisons) request.response.resolve(comparison(id, 'CLEANUP'));
+        await page.close();
+        assert.deepEqual(errors, []);
+    }
+    return {page, open, reads, holdComparison, cleanup};
+}
+
+for (const width of [1240, 390]) {
+    test(`saved evidence keeps typed reviews, exact conditions and the scoped element at ${width}px`, async () => {
+        const {page, open, reads, cleanup} = await fixture(width);
+        try {
+            await open();
+            await page.locator('#architecture-tab').click();
+            const questions = page.locator('#savedEvidenceQuestions');
+            const result = questions.locator('#savedEvidenceResult');
+            await questions.getByRole('button', {name: 'Which assessments are open?'}).click();
+            assert.match(await result.innerText(), /AP-1 Process · PROPOSED/);
+            assert.match(await result.innerText(), /Review status unknown[\s\S]*CP-7/);
+            assert.doesNotMatch(await result.innerText(), /Confirmed review/);
+            await questions.getByRole('button', {name: 'Which relationships have conditions?'}).click();
+            assert.match(await result.innerText(), /CP-7 → AP-1 · USES[\s\S]*<requires budget>[\s\S]*Exact frozen catalogue quote/);
+            assert.match(await result.innerText(), /remain open[\s\S]*frozen-revision[\s\S]*Relationships with no recorded condition \(1\)/);
+            assert.doesNotMatch(await result.innerText(), /If guessed/);
+            const affected = questions.getByRole('link', {name: 'Find affected requirements'});
+            assert.equal(await affected.isVisible(), false);
+            await questions.getByLabel('Saved element').selectOption('CP-7');
+            const graph = new URL(await affected.getAttribute('href'), origin);
+            assert.equal(graph.hash, '#graph');
+            assert.equal(graph.searchParams.get('commit'), selectedCommit);
+            assert.equal(graph.searchParams.get('graphMode'), 'enriched');
+            assert.equal(graph.searchParams.get('workspaceId'), 'team');
+            assert.equal(graph.searchParams.get('graphNode'), 'CP-7');
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+            await open(graph.searchParams.get('graphReturn'));
+            await questions.getByLabel('Saved element').waitFor();
+            assert.equal(await questions.getByLabel('Saved element').inputValue(), 'CP-7');
+            await open(detailPath + sourceQuery + '&snapshot=unlisted');
+            await page.locator('#detailError').waitFor();
+            assert.deepEqual(reads, ['selected', 'selected']);
+        } finally { await cleanup(); }
+    });
+}
+
+test('comparison filters unauthorized choices and ignores late baseline and context responses', async () => {
+    const {page, open, holdComparison, cleanup} = await fixture(1200);
+    try {
+        await open();
+        await page.locator('#architecture-tab').click();
+        await page.getByRole('button', {name: 'What changed?'}).click();
+        const baseline = page.getByLabel('Baseline');
+        const result = page.locator('#snapshotComparisonResult');
+        const compare = page.getByRole('button', {name: 'Compare snapshots'});
+        assert.deepEqual(await baseline.locator('option').evaluateAll(elements => elements.map(option => option.value)), ['', 'second', 'first']);
+        const olderExchange = holdComparison('first');
+        const laterExchange = holdComparison('second');
+        await baseline.selectOption('first');
+        await compare.click();
+        assert.deepEqual(await olderExchange.request.promise, {newer: 'selected', workspace: 'team'});
+        await baseline.selectOption('second');
+        await compare.click();
+        assert.deepEqual(await laterExchange.request.promise, {newer: 'selected', workspace: 'team'});
+        const firstResponse = page.waitForResponse(response => new URL(response.url()).searchParams.get('older') === 'first');
+        olderExchange.response.resolve(comparison('first', 'STALE-ELEMENT'));
+        await firstResponse;
+        laterExchange.response.resolve(comparison('second', 'CHANGED-ELEMENT'));
+        await result.getByText('CHANGED-ELEMENT', {exact: true}).waitFor();
+        assert.doesNotMatch(await result.innerText(), /STALE-ELEMENT/);
+        assert.match(await result.innerText(), /CP-3 → AP-1 · USES/);
+        assert.match(await result.innerText(), /Unknown → 0%/);
+        assert.match(await result.innerText(), /Taxonomy\s+Changed/);
+        assert.match(await result.innerText(), /incomplete evidence/);
+        const contextExchange = holdComparison('second');
+        await compare.click();
+        await contextExchange.request.promise;
+        const canceled = page.waitForEvent('requestfailed', {
+            predicate: request => new URL(request.url()).searchParams.get('older') === 'second'
+        });
+        await page.evaluate(() => TaxonomyAppChrome.updateContext({requirement: {id: 100}}));
+        contextExchange.response.resolve(comparison('second', 'WRONG-CONTEXT-ELEMENT'));
+        await canceled;
+        assert.equal(await page.locator('#savedEvidenceQuestions').isVisible(), false);
+        assert.equal(await result.count(), 0);
+    } finally { await cleanup(); }
+});
+
+test('persisted return reacquires the selected snapshot, preserves the version draft and fences prior comparisons', async () => {
+    const {page, open, reads, holdComparison, cleanup} = await fixture(1200);
+    try {
+        await open(detailPath + sourceQuery + '&snapshot=second');
+        await page.locator('#architecture-tab').click();
+        await page.getByRole('button', {name: 'What changed?'}).click();
+        await page.getByLabel('Saved element').selectOption('CP-7');
+        await page.locator('#versionText').evaluate(field => {
+            field.value = 'Unsubmitted version';
+            field.dispatchEvent(new Event('input', {bubbles: true}));
+        });
+        const exchange = holdComparison('first');
+        await page.getByLabel('Baseline').selectOption('first');
+        await page.getByRole('button', {name: 'Compare snapshots'}).click();
+        await exchange.request.promise;
+        const gate = deferred();
+        const refreshing = page.waitForRequest(request => new URL(request.url()).pathname === base + requirementApi + '/snapshots');
+        await page.route('**/requirements/12/snapshots*', async route => {
+            await gate.promise; await route.fallback();
+        });
+        await page.evaluate(() => {
+            window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted:true}));
+            window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}));
+        });
+        try {
+            assert.equal(await page.locator('#savedEvidenceQuestions').isVisible(), false);
+        } finally { gate.resolve(); }
+        await refreshing;
+        const questions = page.locator('#savedEvidenceQuestions');
+        await questions.waitFor();
+        assert.equal(await questions.getByLabel('Saved element').inputValue(), 'CP-7');
+        await questions.getByRole('button', {name: 'Which assessments are open?'}).click();
+        assert.equal(await questions.getByRole('button', {name: 'Which assessments are open?'}).getAttribute('aria-pressed'), 'true');
+        exchange.response.resolve({...comparison('first', 'PRE-DEPARTURE'), newerSnapshotId:'second'});
+        assert.equal(await page.locator('#versionText').inputValue(), 'Unsubmitted version');
+        assert.deepEqual(reads, ['second', 'second']);
+        assert.equal(await page.getByText('PRE-DEPARTURE').count(), 0);
+        await page.evaluate(() => TaxonomyRequirementDetail.whenReady());
+    } finally { await cleanup(); }
+});
+
+test('a persisted return rejects a snapshot removed from the freshly authorized list', async () => {
+    const {page, open, reads, cleanup} = await fixture(1200);
+    try {
+        await open(detailPath + sourceQuery + '&snapshot=second');
+        await page.locator('#architecture-tab').click();
+        await page.getByLabel('Saved element').selectOption('CP-7');
+        await page.route('**/requirements/12/snapshots*', route => route.fulfill({json: [first]}));
+        await page.evaluate(() => {
+            window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted:true}));
+            window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}));
+        });
+        await page.locator('#detailError').waitFor();
+        assert.equal(await page.locator('#savedEvidenceQuestions').isVisible(), false);
+        assert.deepEqual(reads, ['second']);
+        await page.locator('#analyses-tab').click();
+        await page.locator('[data-snapshot-id=first]').click();
+        await page.locator('#architecture-tab').click();
+        await page.getByLabel('Saved element').selectOption('CP-7');
+        assert.equal(await page.locator('#affectedRequirements').getAttribute('href'), null);
+        assert.deepEqual(reads, ['second', 'first']);
+    } finally { await cleanup(); }
+});
+
+test('a repository change removes completed diff evidence and revokes the scoped Graph href', async () => {
+    const {page, open, holdComparison, cleanup} = await fixture(1200);
+    try {
+        await open();
+        await page.locator('#architecture-tab').click();
+        await page.getByLabel('Saved element').selectOption('CP-7');
+        const questions = page.locator('#savedEvidenceQuestions');
+        const graph = questions.getByRole('link', {name: 'Find affected requirements'});
+        assert.match(await graph.getAttribute('href'), /graphNode=CP-7/);
+        await page.getByRole('button', {name: 'What changed?'}).click();
+        const exchange = holdComparison('first');
+        await page.getByLabel('Baseline').selectOption('first');
+        await page.getByRole('button', {name: 'Compare snapshots'}).click();
+        exchange.response.resolve(comparison('first', 'OLD-CONTEXT-ELEMENT'));
+        await questions.getByText('OLD-CONTEXT-ELEMENT', {exact: true}).waitFor();
+        const retainedHref = await graph.evaluate(link => {
+            TaxonomyArchitectureWorkflow.replaceScope({...TaxonomyArchitectureWorkflow.getScope(), repositoryId: 'other'});
+            document.dispatchEvent(new CustomEvent('taxonomy:repository-context-changed'));
+            return link.getAttribute('href');
+        });
+        assert.equal(retainedHref, null);
+        assert.equal(await questions.isVisible(), false);
+        assert.equal(await questions.getByText('OLD-CONTEXT-ELEMENT', {exact: true}).count(), 0);
+    } finally { await cleanup(); }
+});
+
+for (const [locale, question, compareLabel, unchanged, basisHeading, changedBasis] of [
+    ['en', 'What changed?', 'Compare snapshots', /No recorded element, relationship or assessment changes/,
+        'Changes to the analysis basis', /Taxonomy\s+Changed/],
+    ['de', 'Was hat sich geändert?', 'Snapshots vergleichen', /Keine gespeicherten Änderungen an Elementen, Beziehungen oder Bewertungen/,
+        'Änderungen der Analysegrundlage', /Taxonomie\s+Geändert/]
+]) {
+    test(`a basis-only comparison retains its change in ${locale}`, async () => {
+        const {page, open, holdComparison, cleanup} = await fixture(1200);
+        try {
+            await open(detailPath + sourceQuery.replace('lang=en', 'lang=' + locale));
+            await page.locator('#architecture-tab').click();
+            await page.getByRole('button', {name: question}).click();
+            const exchange = holdComparison('first');
+            await page.getByLabel('Baseline').selectOption('first');
+            await page.getByRole('button', {name: compareLabel}).click();
+            exchange.response.resolve({olderSnapshotId: 'first', newerSnapshotId: 'selected',
+                addedElements: [], removedElements: [], addedRelations: [], removedRelations: [], scoreChanges: {},
+                taxonomyFingerprintChanged: true, promptFingerprintChanged: false, providerChanged: false});
+            const result = page.locator('#snapshotComparisonResult');
+            await result.getByRole('heading', {name: basisHeading}).waitFor();
+            const text = await result.innerText();
+            assert.match(text, changedBasis);
+            assert.match(text, unchanged);
+        } finally { await cleanup(); }
+    });
+}

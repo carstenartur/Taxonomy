@@ -485,7 +485,7 @@ function mountUi(input) {
         getScene: () => scene,
         matchingNodeIds: () => view.matches,
       };
-      for (const command of ['select', 'focus', 'unfocus', 'fit', 'zoom', 'setSearch', 'setContext', 'setActive', 'destroy']) {
+      for (const command of ['select', 'focus', 'unfocus', 'fit', 'zoom', 'frameLayer', 'setSearch', 'setContext', 'setActive', 'destroy']) {
         controller[command] = (...args) => calls.push([command, ...args]);
       }
       controllers.push(controller);
@@ -516,7 +516,7 @@ test('mounts one engine and delegates UI navigation, fitting, search and context
   assert.equal(h.button('Focus').disabled, true);
   assert.equal(h.container.querySelector('.impact-map-details').getAttribute('aria-live'), 'polite');
   assert.equal(h.container.querySelector('.impact-map-status').getAttribute('role'), 'status');
-  assert.deepEqual(diagram.calls, [['fit']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(diagram.calls)), [['fit', {initial: true}]]);
   diagram.calls.length = 0;
 
   const search = h.container.querySelector('.impact-map-search');
@@ -542,12 +542,12 @@ test('mounts one engine and delegates UI navigation, fitting, search and context
   assert.equal(state.showContext, true, 'UI commands do not mutate a second controller state');
   h.button('Zoom in').fire('click');
   h.button('Zoom out').fire('click');
-  h.button('Fit').fire('click');
+  h.button('Fit whole scene').fire('click');
   h.button('Overview').fire('click');
   assert.deepEqual(diagram.calls.splice(0), [['zoom', 1.25], ['zoom', 0.8], ['fit'], ['unfocus']]);
   h.button('Fullscreen').fire('click');
   assert.equal(h.document.fullscreenElement, h.container.querySelector('.impact-map-workbench'));
-  assert.deepEqual(diagram.calls.pop(), ['fit']);
+  assert.deepEqual(JSON.parse(JSON.stringify(diagram.calls.pop())), ['fit', {initial: true}]);
   h.button('Exit fullscreen').fire('click');
   assert.equal(h.document.fullscreenElement, null);
 
@@ -744,7 +744,7 @@ test('same-source updates retain occupied coordinates and refresh the selected i
   h.result.update([{...c, nodeCode: 'D', sourceOrder: 0}, b, a], previewFixture.edges);
   assert.deepEqual([position('A'), position('B'), position('D')], previous);
   assert.equal(h.controllers.length, 1);
-  assert.deepEqual(diagram.calls, [['fit']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(diagram.calls)), [['fit', {initial: true}]]);
   assert.match(inspect.children.find(option => option.value === 'B').textContent, /Unreviewed/);
 });
 
@@ -776,7 +776,7 @@ test('empty preview snapshots keep the workbench and clear selection even while 
   assert.equal(diagram.getModel().nodes.length, 3);
   assert.equal(diagram.getState().selectedNodeId, null);
   assert.equal(h.controllers.length, 1);
-  assert.deepEqual(diagram.calls, [['fit'], ['setActive', false], ['setActive', true]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(diagram.calls)), [['fit', {initial: true}], ['setActive', false], ['setActive', true]]);
   h.result.destroy();
   assert.equal(h.container.children.length, 0);
 
@@ -811,10 +811,92 @@ test('preview queues hidden updates, retains omission counts and disposes its mo
   h.result.destroy();
   assert.deepEqual(h.container.children, []);
   assert.equal(h.document.listeners.get('fullscreenchange').size, 0);
-  assert.deepEqual(diagram.calls, [['fit'], ['setActive', false], ['setActive', true], ['destroy']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(diagram.calls)), [['fit', {initial: true}], ['setActive', false], ['setActive', true], ['destroy']]);
 });
 
-test('the historical 20/16/7 workload exposes fit-scale glyph sizes at 781 pixels', () => {
+test('Explorer keeps the display origin, hop distance and exact directed relation evidence distinct', () => {
+  const origins = [];
+  const h = mountUi({options: {explorer: true, originCode: 'A', onUseAsOrigin: code => origins.push(code)}, nodes: [
+    {nodeCode: 'Z', title: 'The returned element', taxonomySheet: 'CR', relevance: 0, hopDistance: null, includedBecause: 'Exact reason',
+      nodeEvidence: {source: 'SELECTED_RELATION_ENDPOINT', commitId: 'node-revision', presentInSelectedModel: false}},
+    {nodeCode: 'B', title: 'Another element', taxonomySheet: 'UA', relevance: null, hopDistance: 2},
+  ], edges: [
+    {relationId: 21, sourceCode: 'Z', targetCode: 'A', relationType: 'USES', propagatedRelevance: 0, hopDistance: 1,
+      evidence: {commitId: 'edge-revision', causationId: 'decision-21', provenance: 'MANUAL', status: 'ACCEPTED', confidence: 0}},
+    {relationId: 22, sourceCode: 'Z', targetCode: 'A', relationType: 'USES', propagatedRelevance: null, hopDistance: 1},
+    {sourceCode: 'Z', targetCode: 'A', relationType: 'USES', propagatedRelevance: null, hopDistance: 1,
+      evidence: {commitId: 'other-revision'}},
+    {sourceCode: 'Z', targetCode: 'A', relationType: 'USES', propagatedRelevance: null, hopDistance: 1,
+      evidence: {commitId: 'third-revision'}},
+  ]});
+  const diagram = h.controller;
+  const scene = diagram.getScene();
+  const origin = scene.nodes.find(node => node.id === 'A');
+  const returned = scene.nodes.find(node => node.id === 'Z');
+  assert.equal(origin.relevance, null);
+  assert.equal(origin.hopDistance, 0);
+  assert.equal(origin.nodeEvidence, null);
+  assert.equal(returned.relevance, 0);
+  assert.equal(returned.hopDistance, null);
+  assert.equal(returned.nodeEvidence.presentInSelectedModel, false);
+  assert.equal(diagram.getModel().edges.length, 4);
+  const [first, second, third, fourth] = diagram.getModel().edges;
+  assert.equal(first.id, 'relation:21');
+  assert.equal(first.source, 'Z');
+  assert.equal(first.target, 'A');
+  assert.equal(first.propagatedRelevance, 0);
+  assert.equal(second.propagatedRelevance, null);
+  assert.equal(first.hopDistance, 1);
+  assert.notEqual(third.id, fourth.id);
+  assert.notEqual(first.path, second.path);
+
+  const layerSelect = h.container.querySelector('.impact-map-layer-select');
+  assert.equal(layerSelect.getAttribute('aria-label'), 'Jump to layer');
+  assert.ok(layerSelect.children.some(option => option.value === 'UA'));
+  layerSelect.value = 'UA';
+  layerSelect.fire('change');
+  assert.deepEqual(diagram.calls.at(-1), ['frameLayer', 'UA']);
+
+  const details = h.container.querySelector('.impact-map-details');
+  diagram.emit({...diagram.getState(), selectedNodeId: 'A'});
+  assert.match(details.textContent, /Display-only query origin/);
+  assert.doesNotMatch(details.textContent, /0%|Local match/);
+  diagram.emit({...diagram.getState(), selectedNodeId: 'Z'});
+  for (const value of ['0%', 'Exact reason', 'node-revision', 'No', 'Not recorded']) {
+    assert.ok(details.querySelectorAll('dd').some(field => field.textContent === value), value);
+  }
+  h.container.querySelector('.impact-map-related-item').fire('click');
+  assert.deepEqual(diagram.calls.at(-1), ['select', null, 'relation:21']);
+  diagram.emit({...diagram.getState(), selectedNodeId: null, selectedEdgeId: first.id});
+  for (const value of ['Z → A', 'edge-revision', 'decision-21', 'MANUAL', 'ACCEPTED', '0%', 'Hop 1']) {
+    assert.ok(details.textContent.includes(value), value);
+  }
+  diagram.emit({...diagram.getState(), selectedNodeId: null, selectedEdgeId: second.id});
+  assert.doesNotMatch(details.textContent, /0%|edge-revision|decision-21/);
+  assert.match(details.textContent, /Not recorded/);
+  assert.deepEqual(h.graphSelections, []);
+  assert.deepEqual(h.graphOpens, []);
+  assert.deepEqual(h.document.events, []);
+  assert.deepEqual(origins, []);
+  diagram.emit({...diagram.getState(), selectedNodeId: 'Z', selectedEdgeId: null});
+  h.button('Use as query origin').fire('click');
+  assert.deepEqual(origins, ['Z']);
+});
+
+test('live perspective filters retain compact card positions from the admitted universe', () => {
+  const full = previewFixture.nodes;
+  const relevant = full.slice(1);
+  const h = mountUi({...previewFixture, nodes: relevant, edges: [], options: {preview: true, layoutNodes: full}});
+  const initial = h.controller.getModel().nodes.map(({id, x, y, height}) => [id, x, y, height]);
+  assert.ok(initial.every(([, , , height]) => height < 86));
+  h.result.update(full, previewFixture.edges, {layoutNodes: full});
+  const overview = h.controller.getModel().nodes.filter(node => node.id !== 'A').map(({id, x, y, height}) => [id, x, y, height]);
+  assert.deepEqual(overview, initial);
+  h.result.update(relevant, [], {layoutNodes: full});
+  assert.deepEqual(h.controller.getModel().nodes.map(({id, x, y, height}) => [id, x, y, height]), initial);
+});
+
+test('the historical 20/16/7 workload still fits its whole scene at 781 pixels', () => {
   const {api} = loadApi();
   const fixture = JSON.parse(readFileSync(new URL(
     '../../taxonomy-app/src/test/resources/ui/seven-layer-impact-map.json', import.meta.url), 'utf8'));
@@ -825,10 +907,6 @@ test('the historical 20/16/7 workload exposes fit-scale glyph sizes at 781 pixel
   const fit = api.calculateFitTransform(scene.bounds, {width: 781, height: 620}, {
     padding: 34, minimumScale: 0.01, maximumScale: 1.25
   });
-  const css = readFileSync(new URL(
-    '../../taxonomy-app/src/main/resources/static/css/taxonomy-impact-map.css', import.meta.url), 'utf8');
-  const baseTitle = Number(css.match(/\.impact-map-node-title\s*\{\s*font-size:\s*([\d.]+)px/)[1]);
-  const fitted = {scale: fit.scale, titlePx: baseTitle * fit.scale,
-    cardWidthPx: scene.nodes[0].width * fit.scale, cardHeightPx: scene.nodes[0].height * fit.scale};
-  assert.ok(fitted.titlePx > 0 && Number.isFinite(fitted.cardWidthPx), JSON.stringify(fitted));
+  assert.ok(fit.scale < 0.5, 'the fixture requires a zoomed-out full-scene view');
+  assert.ok(fit.left >= 33 && fit.right <= 748 && fit.top >= 33 && fit.bottom <= 587);
 });

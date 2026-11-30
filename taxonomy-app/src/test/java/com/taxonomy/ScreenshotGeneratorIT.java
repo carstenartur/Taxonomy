@@ -1435,9 +1435,15 @@ class ScreenshotGeneratorIT {
         Assertions.assertTrue(evidence.getText().contains(graphFixtureCommitId));
         Assertions.assertTrue(evidence.getText().contains("screenshot-graph"));
         var diagram = driver.findElement(By.id("graphViewGraph"));
-        Assertions.assertTrue(diagram.findElements(By.cssSelector("svg line title")).stream()
-                        .anyMatch(title -> ("CR-1047 → " + origin + " (SUPPORTS)").equals(title.getDomProperty("textContent"))),
-                "The diagram must draw the saved direct relation to the selected node");
+        Assertions.assertTrue(diagram.findElement(By.cssSelector(".impact-map-search")).isDisplayed());
+        Assertions.assertFalse(diagram.findElements(By.cssSelector(".impact-map-node[data-node-id='" + origin + "']")).isEmpty(),
+                "The shared diagram must include the query origin");
+        var incoming = By.cssSelector(".impact-map-edge-group[data-source='CR-1047'][data-target='" + origin + "'] .impact-map-edge-hit title");
+        Assertions.assertTrue(diagram.findElements(incoming).stream()
+                        .map(title -> title.getDomProperty("textContent").lines().toList())
+                        .anyMatch(lines -> lines.size() >= 2 && lines.get(0).equals("CR-1047 → " + origin)
+                                && lines.get(1).equals("SUPPORTS")),
+                "The shared diagram must draw the original source-to-target relation to the selected node");
     }
 
     @Test

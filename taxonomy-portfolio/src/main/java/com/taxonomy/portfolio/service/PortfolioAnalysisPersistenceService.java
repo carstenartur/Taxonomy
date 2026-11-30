@@ -614,6 +614,9 @@ public class PortfolioAnalysisPersistenceService {
                 .findByIdAndProjectIdAndScopeKey(newerSnapshotId, projectId, scopeKey)
                 .orElseThrow(() -> PortfolioException.notFound(
                         "Analysis snapshot not found: " + newerSnapshotId));
+        if (!Objects.equals(older.getRequirementId(), newer.getRequirementId())) {
+            throw PortfolioException.validation("Analysis snapshots must belong to the same requirement");
+        }
         AnalysisResult olderAnalysis = jsonCodec.read(
                 older.getAnalysisPayload(), AnalysisResult.class);
         AnalysisResult newerAnalysis = jsonCodec.read(

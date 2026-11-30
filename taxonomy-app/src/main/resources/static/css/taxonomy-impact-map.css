@@ -193,6 +193,15 @@
     opacity: 0.48;
 }
 
+.impact-map-layer-select {
+    flex: 0 1 11rem;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 2.1rem;
+    padding-block: 0.32rem;
+    font-size: 0.8rem;
+}
+
 .impact-map-status {
     flex: 1 0 100%;
     min-height: 1.1rem;
@@ -223,6 +232,11 @@
 
 .impact-map-canvas svg:active {
     cursor: grabbing;
+}
+
+.impact-map-workbench.is-preview .impact-map-canvas {
+    --impact-map-canvas-height: clamp(300px, 46vh, 520px);
+    min-height: 300px;
 }
 
 .impact-map-layer-column {
@@ -282,6 +296,10 @@
     pointer-events: none;
 }
 
+.impact-map-viewport.has-unreadable-captions .impact-map-edge-label {
+    visibility: hidden;
+}
+
 .impact-map-node {
     cursor: pointer;
     outline: none;
@@ -338,6 +356,10 @@
     pointer-events: none;
 }
 
+.impact-map-node.is-dense .impact-map-node-title {
+    font-size: 14px;
+}
+
 .impact-map-node-meta {
     font-size: 9px;
     opacity: 0.82;
@@ -386,6 +408,10 @@
     align-items: center;
     color: var(--bs-secondary-color, #6c757d);
     font-size: 0.8rem;
+}
+
+.impact-map-workbench.is-preview .impact-map-details {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
 }
 
 .impact-map-detail-heading {
@@ -497,6 +523,7 @@
     border: 0;
     border-radius: 0;
     background: var(--bs-body-bg, #fff);
+    overflow: auto;
 }
 
 #architectureViewPanel:fullscreen .impact-map-canvas,
@@ -539,12 +566,9 @@
         font-size: 0.68rem;
     }
 
-    .impact-map-button .impact-map-button-label.optional {
-        display: none;
-    }
-
     .impact-map-button,
-    .impact-map-toggle {
+    .impact-map-toggle,
+    .impact-map-layer-select {
         min-height: 2.25rem;
     }
 }

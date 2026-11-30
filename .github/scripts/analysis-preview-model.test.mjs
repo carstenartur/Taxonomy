@@ -78,3 +78,58 @@ test('prepared edges and vocabulary cannot escape the selected endpoint cohort',
     assert.equal(model.relationships.length,0);assert.equal(model.preparedFocus.hypotheses.length,0);
     assert.equal(model.associations.length,0);
 });
+
+test('open assessments use typed status, preserve unknowns and revoke a former zero assessment',()=>{
+    const {api,data,options}=fixture(),model=api.create(data,{...options,roots:[]});
+    const reviewed=api.withAssessments(model,{
+        'UA-1':{state:'REJECTED',label:'Unreviewed is only a translation',relevance:0},
+        'CR-1':{state:'QUESTIONED',label:'Needs a decision'},
+        'IP-1':{state:'unexpected',label:'Supported',relevance:0.8}
+    });
+    const open=api.perspective(reviewed,'open');
+    assert.deepEqual(Array.from(open.includedElements,n=>n.nodeCode),['CR-1']);
+    assert.equal(open.perspective.unknownAssessments,1);
+    assert.equal(open.perspective.totalNodes,3);
+    assert.equal(open.sourceKey,model.sourceKey);
+    const stale=api.perspective(api.withAssessments(reviewed,{}),'open');
+    assert.equal(stale.includedElements.length,3);
+    assert.ok(stale.includedElements.every(n=>n.assessmentState==='UNREVIEWED'));
+    assert.equal(reviewed.includedElements[0].assessedRelevance,0);
+});
+
+test('conditional perspective keeps exact directed evidence, endpoints and tree ancestry within scope',()=>{
+    const {api,data,options}=fixture();
+    data.relationships.push({sourceCode:'CR-1',targetCode:'UA-1',relationType:'USES',conditions:[]});
+    const model=api.create(data,options),view=api.perspective(model,'conditions');
+    assert.deepEqual(Array.from(view.nodes,n=>n.code),['UA','UA-1','CR-1']);
+    assert.equal(view.includedRelationships.length,1);
+    assert.equal(view.includedRelationships[0].sourceCode,'UA-1');
+    assert.equal(view.includedRelationships[0].targetCode,'CR-1');
+    assert.equal(view.includedRelationships[0].previewEvidence.length,2);
+    assert.equal(view.preparedFocus.hypotheses[0].conditions[0],'Only with consent');
+    assert.equal(view.perspective.complete,false);
+    assert.ok(Object.isFrozen(view));
+    assert.equal(model.includedRelationships.length,2,'Choosing a perspective must not mutate admitted evidence');
+    assert.equal(api.perspective(api.create(data,{...options,roots:['UA']}),'conditions').includedElements.length,0);
+});
+
+test('missing conditions differ from explicitly empty conditions and do not become a false match',()=>{
+    const {api,data,options}=fixture();
+    data.preparedFocus.hypotheses=[];
+    data.relationships.push({sourceCode:'CR-1',targetCode:'UA-1',relationType:'USES',conditions:['  ']});
+    const view=api.perspective(api.create(data,options),'conditions');
+    assert.equal(view.includedElements.length,0);
+    assert.equal(view.includedRelationships.length,0);
+    assert.equal(view.perspective.unknownConditions,1);
+    assert.equal(view.perspective.totalRelationships,2);
+});
+
+test('a reviewed candidate needed as an ancestor stays a path wrapper in the open perspective',()=>{
+    const {api,data,options}=fixture();
+    data.nodes.push({code:'UA-2',parentCode:'UA-1',taxonomyRoot:'UA',nameEn:'Child',architectureCandidate:true,score:12});
+    const model=api.withAssessments(api.create(data,options),{'UA-1':{state:'SUPPORTED'}});
+    const view=api.perspective(model,'open');
+    assert.ok(view.nodes.some(n=>n.code==='UA-1' && !n.architectureCandidate && n.perspectiveContext));
+    assert.ok(!view.includedElements.some(n=>n.nodeCode==='UA-1'));
+    assert.ok(view.includedElements.some(n=>n.nodeCode==='UA-2'));
+});

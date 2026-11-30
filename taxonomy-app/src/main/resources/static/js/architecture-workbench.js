@@ -126,6 +126,7 @@
             const responsibilityLabel = unit ? t('views.diagram.responsibleUnit', unit.name) : '';
             const relevance = nodeRelevanceText(node, t);
             return Object.assign({}, node, {
+                layerKey: String(node.layer),
                 context: node.context === undefined ? !node.anchor : Boolean(node.context),
                 searchText: [node.id, node.label, node.type].join(' ') + (unit ? ' ' + unit.name : ''),
                 prefix: 'architecture',
@@ -136,6 +137,7 @@
                     + (unit ? ' · ' + responsibilityLabel : ''),
                 score: (node.anchor ? '★ ' : '') + relevance,
                 scoreFill: common.rgba(textColor, textColor === '#ffffff' ? 0.18 : 0.12),
+                titleFontSize: 13,
                 titleLines: common.wrapLabel(node.label, 32, unit ? 1 : 2),
                 responsibleUnit: unit,
                 meta: (node.anchor ? t('workbench.ui.directMatch') : t('workbench.ui.hop', hops.get(node.id))) + ' · ' + node.type,
@@ -190,6 +192,8 @@
             edges: edges,
             layers: groups.map(function (layer) {
                 return {
+                    key: String(layer.number),
+                    fullLabel: layer.label,
                     x: layer.x,
                     y: frame.y,
                     width: layer.width,
@@ -249,6 +253,8 @@
     const overviewButton = el('architectureOverview');
     const focusButton = el('architectureFocus');
     const fitButton = el('fitArchitecture');
+    const layerSelect = el('architectureLayer');
+    let listedLayers;
     const zoomInButton = el('zoomArchitectureIn');
     const zoomOutButton = el('zoomArchitectureOut');
     const fullscreenButton = el('fullscreenArchitecture');
@@ -309,6 +315,7 @@
             clearSearch,
             contextCheckbox,
             overviewButton,
+            layerSelect,
             focusButton,
             fitButton,
             zoomInButton,
@@ -423,6 +430,19 @@
             'workbench.ui.detail.layer', 'workbench.ui.layers');
     }
 
+    function updateLayerNavigation(layers) {
+        const choices = layers.map(layer => [layer.key, layer.fullLabel]);
+        const identity = JSON.stringify(choices);
+        if (identity !== listedLayers) {
+            const previous = layerSelect.value;
+            layerSelect.replaceChildren(layerSelect.options[0]);
+            for (const [key, label] of choices) layerSelect.add(new Option(label, key));
+            layerSelect.value = choices.some(([key]) => key === previous) ? previous : '';
+            listedLayers = identity;
+        }
+        layerSelect.disabled = !layers.length;
+    }
+
     function onDiagramChange(view) {
         if (!active || !projection) return;
         const state = view.state;
@@ -434,6 +454,7 @@
         focusButton.disabled = !state.selectedNodeId;
         updateVisibleStatus(view);
         updateKpis(view.model);
+        updateLayerNavigation(view.model.layers);
 
         const selectedNode = nodeById.get(state.selectedNodeId);
         const selectedEdge = edgeById.get(state.selectedEdgeId);
@@ -509,9 +530,10 @@
             viewport: {
                 minimumWidth: 320, minimumHeight: 300, fallbackWidth: 900, fallbackHeight: 540,
                 minimumScale: 0.2, maximumScale: 4, fitPadding: 34, fitMaximumScale: 1.35,
-                extendMinimumForFit: true
+                extendMinimumForFit: true, readableTitlePixels: 12
             },
             behavior: { focus: 'neighbors', clearOnBackground: true },
+            rankNodes: function (left, right) { return Number(Boolean(right.anchor)) - Number(Boolean(left.anchor)); },
             layout: layoutScene,
             onChange: onDiagramChange,
             onFitState: function (fitState, scale) {
@@ -534,7 +556,7 @@
         diagramController.render(scene, initialState);
         pendingState = null;
         if (session) diagramController.restoreSession(Object.assign({}, session, { state: initialState }));
-        else diagramController.fit();
+        else diagramController.fit({initial: true});
         setExportsEnabled(true);
         publishContext();
         setStatus(t('workbench.ui.loaded', scene.nodes.length, scene.edges.length));
@@ -571,6 +593,9 @@
         if (!state.selectedNodeId) return;
         if (state.mode === 'focus') diagramController.unfocus();
         else diagramController.focus();
+    });
+    layerSelect.addEventListener('change', function () {
+        if (active && layerSelect.value) diagramController?.frameLayer(layerSelect.value);
     });
     fitButton.addEventListener('click', function () {
         if (active) diagramController?.fit();
@@ -649,6 +674,7 @@
     function setExportsEnabled(enabled) {
         // The print adapter observes Fit readiness before cloning the source SVG.
         fitButton.disabled = !enabled;
+        layerSelect.disabled = !enabled || layerSelect.options.length < 2;
         ['downloadArchitectureSvg','downloadArchitecturePdf','downloadArchitectureWord','downloadDecisionWord','downloadArchitectureArchiMate','downloadArchitectureVisio',
             'downloadSourceCoverage','sourceCoverageCheckpoint'].forEach(function(id) { if(el(id))el(id).disabled=!enabled; });
     }
@@ -731,6 +757,7 @@
         diagramController = null;
         window.TaxonomySnapshotDiagram = null;
         clearDetails();
+        updateLayerNavigation([]);
         setExportsEnabled(false);
         alertBox.classList.add('d-none');
         delete body.dataset.emptySnapshot;

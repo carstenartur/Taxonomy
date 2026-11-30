@@ -1724,21 +1724,22 @@ const graphEvidence = {...selectedGraphContext,commitId:selectedGraphContext.com
     readinessState:'READY',snapshotRelationCount:1,queryPolicy:'git-present-weighted-bfs-v1',requestedMaxHops:2,effectiveMaxHops:2,
     minimumRelevance:.1,hopDecay:.8,anchorHighThreshold:70,anchorLowThreshold:50,minimumAnchors:1,
     relationTypeWeights:{SUPPORTS:.8},completeness:'COMPLETE_WITHIN_QUERY_POLICY'};
-function impactFixture() {
+function impactFixture({location, deferReady = false} = {}) {
     const f = dom(), requests = [], ready = [];
+    let selected = selectedGraphContext;
     const addListener = f.document.addEventListener;
     f.document.addEventListener = (name, listener) => name === 'DOMContentLoaded'
         ? ready.push(listener) : addListener(name, listener);
     for (const id of ['graphResultContext', 'graphResultsArea', 'graphResultsContent', 'requirementImpactResults',
         'businessText', 'graphNodeInput', 'graphMaxHops', 'graphUpstreamBtn', 'graphDownstreamBtn',
-        'graphFailureBtn', 'graphEnrichedFailureBtn', 'requirementImpactBtn']) f.element('div', id);
+        'graphFailureBtn', 'graphEnrichedFailureBtn', 'requirementImpactBtn', 'graphSourceReturn']) f.element('div', id);
     f.document.getElementById('graphNodeInput').value = 'CP.1';
     f.document.getElementById('graphMaxHops').value = '2';
     function request(kind, options) {const gate = deferred(); requests.push({kind, options, ...gate}); return gate.promise;}
-    const window = {TaxonomyState: {currentScores: {'CP.1': 82}}, _getCurrentScores: () => ({'CP.1': 82})};
-    window.TaxonomyAppChrome = {getContext:()=>({architecture:{...selectedGraphContext}})};
-    window.TaxonomyArchitectureLifecycle = {ready:async()=>({context:{...selectedGraphContext}}),
-        selectedContext:()=>({...selectedGraphContext})};
+    const window = {location,TaxonomyState: {currentScores: {'CP.1': 82}}, _getCurrentScores: () => ({'CP.1': 82})};
+    window.TaxonomyAppChrome = {getContext:()=>({architecture:{...selected}})};
+    window.TaxonomyArchitectureLifecycle = {ready:async()=>({context:{...selected}}),
+        selectedContext:()=>({...selected})};
     const context = vm.createContext({window, document: f.document,
         TaxonomyI18n: {t: (key, ...args) => [key, ...args].join(' ')},
         TaxonomyUtils: {escapeHtml: value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')},
@@ -1762,27 +1763,28 @@ function impactFixture() {
     for (const name of ['shared/taxonomy-graph.js', 'relations/taxonomy-relations.js', 'core/taxonomy-analysis.js']) {
         vm.runInContext(source(name), context);
     }
-    ready.forEach(listener => listener());
-    return {...f, window, context, requests, area: f.document.getElementById('requirementImpactResults'),
-        graph: f.document.getElementById('graphResultsContent')};
+    const boot = () => ready.forEach(listener => listener());
+    if (!deferReady) boot();
+    return {...f, window, context, requests, boot, selectContext: value => {selected = value;},
+        area: f.document.getElementById('requirementImpactResults'), graph: f.document.getElementById('graphResultsContent')};
 }
 
-function graphEntryFixture() {
-    const f = impactFixture();
+function graphEntryFixture(location = new URL('https://example.test/#analyze')) {
+    const f = impactFixture({location,deferReady:true});
     for (const id of ['leftPanel', 'rightPanel', 'tab-analyze', 'tab-architecture', 'tab-graph', 'graphExplorerPanel']) f.element('div', id);
     f.document.getElementById('tab-graph').classList.add('d-none');
-    f.window.location = new URL('https://example.test/#analyze');
     f.window.addEventListener = () => {};
     f.context.history = {replaceState: (state, title, hash) => {f.window.location.hash = hash;}};
     f.context.CustomEvent = class {constructor(type, init) {this.type = type; this.detail = init.detail;}};
     const template = readFileSync(path.join(resources, 'templates/index.html'), 'utf8');
     vm.runInContext(template.match(/<!-- Page Navigation Script -->\s*<script>([\s\S]*?)<\/script>/)[1], f.context);
+    f.boot();
     return f;
 }
 
 test('opening a graph reveals its page, focuses the selected code and starts an upstream query', async () => {
     const f = graphEntryFixture();
-    f.window.TaxonomyGraph.openGraphExplorer(' BP-1040 ');
+    assert.equal(await f.window.TaxonomyGraph.openGraphExplorer(' BP-1040 '), true);
     assert.equal(f.window.location.hash, '#graph');
     assert.equal(f.document.getElementById('tab-graph').classList.contains('d-none'), false);
     assert.equal(f.document.getElementById('tab-analyze').classList.contains('d-none'), true);
@@ -1804,7 +1806,7 @@ test('graph entry exposes invalid input and backend failures instead of an empty
             observedError = error;
             throw error;
         })};
-    f.window.TaxonomyGraph.openGraphExplorer('  ');
+    assert.equal(await f.window.TaxonomyGraph.openGraphExplorer('  '), false);
     assert.equal(f.requests.length, 0);
     assert.match(f.graph.innerHTML, /role="alert".*graph.enter.code/);
     f.window.TaxonomyGraph.openGraphExplorer('CP.1'); await tick();
@@ -1831,6 +1833,162 @@ test('graph results show their table directly when the diagram renderer is unava
     await tick();
     assert.match(f.graph.innerHTML, /<div id="graphViewTable">.*CP\.1/s);
     assert.doesNotMatch(f.graph.innerHTML, /graph-toggle-btn|graphViewGraph|graph\.empty/);
+});
+
+test('guarded Graph entry waits for permission and restores the source trigger on explicit return', async () => {
+    const f = graphEntryFixture();
+    const activation = deferred();
+    const navigate = f.window.navigateToPage;
+    const trigger = f.element('button', 'previewAffectedRequirements');
+    trigger.focus();
+    f.window.TaxonomyArchitectureWorkspace = {isActive:()=>true,getSource:()=>({kind:'analysis'}),canLeave:()=>activation.promise,restoreUrl:()=>{}};
+    const denied = f.window.TaxonomyGraph.openForNode('BP-1040', {mode:'enriched'});
+    await tick();
+    assert.equal(f.window.location.hash, '#analyze');
+    assert.equal(f.requests.length, 0);
+    activation.resolve(false);
+    assert.equal(await denied, false);
+    assert.equal(f.document.activeElement, trigger);
+    assert.equal(f.document.getElementById('graphNodeInput').value, 'CP.1');
+
+    f.window.TaxonomyArchitectureWorkspace.isActive = () => false;
+    assert.equal(await f.window.TaxonomyGraph.openForNode('BP-1040', {mode:'enriched'}), true);
+    await tick();
+    assert.equal(f.window.location.hash, '#graph');
+    assert.deepEqual(f.requests.map(request=>request.kind), ['enriched']);
+    assert.deepEqual(f.requests[0].options.context, selectedGraphContext);
+    const back = f.document.getElementById('graphSourceReturn');
+    assert.equal(back.hidden, false);
+    f.window.navigateToPage = () => Promise.resolve(false);
+    await back.children[0].click();
+    assert.equal(f.window.location.hash, '#graph');
+    assert.equal(back.hidden, false);
+    f.window.navigateToPage = navigate;
+    await back.children[0].click();
+    assert.equal(f.window.location.hash, '#analyze');
+    assert.equal(f.document.activeElement, trigger);
+    assert.equal(back.hidden, true);
+});
+
+test('a scope change while the Graph navigation guard is pending blocks the query', async () => {
+    const f = graphEntryFixture();
+    const approval = deferred();
+    f.window.TaxonomyArchitectureWorkspace = {isActive:()=>true,getSource:()=>({kind:'analysis'}),canLeave:()=>approval.promise,restoreUrl:()=>{}};
+    const opening = f.window.TaxonomyGraph.openForNode('BP-1040', {mode:'enriched'});
+    await tick();
+    f.selectContext({...selectedGraphContext,commit:'b'.repeat(40)});
+    approval.resolve(true);
+    assert.equal(await opening, false);
+    await tick();
+    assert.equal(f.requests.length, 0);
+    assert.match(f.graph.innerHTML, /graph\.evidence\.changed/);
+});
+
+test('completed enriched Graph correlations are cleared when the visible source changes', async () => {
+    const f = graphEntryFixture();
+    assert.equal(await f.window.TaxonomyGraph.openForNode('BP-1040', {mode:'enriched'}), true);
+    await tick();
+    f.requests[0].resolve({failedNodeCode:'BP-1040', riskScore:null, totalAffected:1,
+        affectedRequirements:['REQ-AFFECTED'], uncorrelatedElementIds:['BP-1016'], evidence:graphEvidence});
+    await tick();
+    assert.match(f.graph.innerHTML, /REQ-AFFECTED/);
+    assert.match(f.graph.innerHTML, /BP-1016/);
+    const heading = f.document.getElementById('graphResultContext');
+    assert.match(heading.innerHTML, /BP-1040/);
+
+    await f.document.fire('taxonomy:entity-context-changed', {detail:{architecture:{...selectedGraphContext,title:'Renamed'}}});
+    assert.match(f.graph.innerHTML, /REQ-AFFECTED/);
+    assert.match(heading.innerHTML, /BP-1040/);
+
+    const next = {...selectedGraphContext,commit:'b'.repeat(40)};
+    f.selectContext(next);
+    await f.document.fire('taxonomy:entity-context-changed', {detail:{architecture:next}});
+    assert.equal(f.graph.innerHTML, '');
+    assert.equal(heading.innerHTML, '');
+    assert.equal(f.document.getElementById('graphResultsArea').style.display, 'none');
+});
+
+test('enriched Graph transport rejects a source change after entry validation', async () => {
+    const f = graphEntryFixture();
+    const actualApi = f.window.AnalysisApi;
+    let captures = 0;
+    f.context.AnalysisApi = f.window.AnalysisApi = {...actualApi, captureContext:async () => {
+        if (++captures === 3) f.selectContext({...selectedGraphContext,commit:'b'.repeat(40)});
+        return actualApi.captureContext();
+    }};
+    assert.equal(await f.window.TaxonomyGraph.openForNode('BP-1040', {mode:'enriched'}), true);
+    await tick();
+    assert.equal(f.requests.length, 0);
+    assert.match(f.graph.innerHTML, /graph\.evidence\.changed/);
+});
+
+test('saved Graph handoff reads the exact visible checkpoint and keeps the scoped return route', async () => {
+    const source = '/projects/4/requirements/7?snapshot=older&repositoryId=authored-fixture&workspaceId=&branch=reviewed#savedEvidenceQuestions';
+    const query = new URLSearchParams({architectureSource:'working',repositoryId:'authored-fixture',workspaceId:'',
+        branch:'reviewed',commit:selectedGraphContext.commit,graphNode:'BP-1040',graphMode:'enriched',graphReturn:source});
+    const f = graphEntryFixture(new URL('https://example.test/?' + query + '#graph'));
+    await tick();
+    assert.equal(f.requests.length, 1);
+    assert.equal(f.requests[0].kind, 'enriched');
+    assert.equal(f.requests[0].options.code, 'BP-1040');
+    assert.deepEqual(f.requests[0].options.context, selectedGraphContext);
+    assert.equal(f.document.getElementById('graphSourceReturn').children[0].href, source);
+});
+
+test('a mismatched saved Graph commit cannot query the currently active source', async () => {
+    const query = new URLSearchParams({architectureSource:'working',repositoryId:'authored-fixture',workspaceId:'',
+        branch:'reviewed',commit:'b'.repeat(40),graphNode:'BP-1040',graphMode:'enriched',graphReturn:'https://example.com/'});
+    const f = graphEntryFixture(new URL('https://example.test/?' + query + '#graph'));
+    await tick();
+    assert.equal(f.requests.length, 0);
+    assert.match(f.graph.innerHTML, /graph\.evidence\.changed/);
+    assert.equal(f.document.getElementById('graphSourceReturn').children.length, 0);
+});
+
+test('Explorer forwards direction and evidence while diagram and table switches suspend one viewer', async () => {
+    const f = graphEntryFixture();
+    const graph = f.element('div', 'graphViewGraph'), table = f.element('div', 'graphViewTable');
+    const graphButton = f.element('button'), tableButton = f.element('button');
+    graphButton.dataset.mode = 'graph'; tableButton.dataset.mode = 'table';
+    f.graph.querySelectorAll = selector => selector === '.graph-toggle-btn' ? [graphButton,tableButton] : [];
+    const renders = [], lifecycle = [];
+    f.window.TaxonomyImpactMap = {render(container, nodes, edges, options) {
+        renders.push({container,nodes,edges,options});
+        return {setActive(active){lifecycle.push(active);},destroy(){lifecycle.push('destroyed');}};
+    }};
+    const node = {nodeCode:'CP.1',title:'Snapshot title',taxonomySheet:'Capabilities',relevance:0,hopDistance:1,
+        includedBecause:'Observed traversal',nodeEvidence:{source:'SELECTED_MODEL',commitId:selectedGraphContext.commit,presentInSelectedModel:true}};
+    const edge = {sourceCode:'CP.1',targetCode:'BP-1040',relationType:'SUPPORTS',propagatedRelevance:null,hopDistance:1,
+        evidence:{commitId:selectedGraphContext.commit,causationId:'event-1',provenance:'PROJECTED',status:'ACCEPTED',confidence:0}};
+    await f.window.TaxonomyGraph.openGraphExplorer('BP-1040');
+    await tick();
+    f.requests[0].resolve({originNodeCode:'BP-1040',direction:'UPSTREAM',maxHops:2,totalNeighbors:1,totalRelationships:1,
+        neighbors:[node],traversedRelationships:[edge],evidence:graphEvidence});
+    await tick();
+    assert.equal(renders.length, 1);
+    assert.equal(renders[0].container, graph);
+    assert.equal(renders[0].options.explorer, true);
+    assert.equal(renders[0].options.active, true);
+    assert.equal(renders[0].options.originCode, 'BP-1040');
+    assert.deepEqual(JSON.parse(JSON.stringify(renders[0].nodes)), [node,
+        {nodeCode:'BP-1040',hopDistance:0,relevance:null,displayOnlyOrigin:true}]);
+    assert.deepEqual(JSON.parse(JSON.stringify(renders[0].edges)), [edge]);
+    assert.match(f.graph.innerHTML, /graph-relevance-badge">0%/);
+    assert.match(f.graph.innerHTML, /graph.evidence.notRecorded/);
+    assert.equal(f.document.getElementById('graphNodeInput').value, 'BP-1040');
+    renders[0].options.onUseAsOrigin('CP.1');
+    assert.equal(f.document.getElementById('graphNodeInput').value, 'CP.1');
+    assert.equal(f.requests.length, 1);
+    await tableButton.click();
+    assert.equal(graph.style.display, 'none');
+    assert.equal(table.style.display, '');
+    await graphButton.click();
+    await f.document.fire('taxonomy:page-activated', {detail:{page:'analyze'}});
+    await f.document.fire('taxonomy:page-activated', {detail:{page:'graph'}});
+    assert.equal(renders.length, 1);
+    assert.deepEqual(lifecycle, [false,true,false,true]);
+    await f.document.fire('taxonomy:analysis-invalidated');
+    assert.deepEqual(lifecycle, [false,true,false,true,'destroyed']);
 });
 
 test('graph entry keeps a later empty result visible when an older query finishes', async () => {
@@ -2068,7 +2226,7 @@ test('READY disagreement allows one automatic relation refresh per user load and
 
 test('taxonomy selection updates the visible graph without navigating or stealing keyboard focus', async () => {
     const f = graphEntryFixture();
-    f.window.TaxonomyGraph.openGraphExplorer('CP.1');
+    await f.window.TaxonomyGraph.openGraphExplorer('CP.1');
     f.document.getElementById('graphMaxHops').value = '3';
     await f.document.getElementById('graphDownstreamBtn').fire('click');
     const diagram = f.element('svg'); diagram.focus();
@@ -2105,7 +2263,7 @@ test('selection while graph is hidden defers its query until graph activation', 
 
 test('graph selection follows the active result rather than unsent input and retries after invalidation', async()=>{
     const f=graphEntryFixture();
-    f.window.TaxonomyGraph.openGraphExplorer('CP.1');
+    await f.window.TaxonomyGraph.openGraphExplorer('CP.1');
     f.document.getElementById('graphNodeInput').value='BP-1040';
     f.window.TaxonomyGraph.selectNode('BP-1040'); await tick();
     assert.equal(f.requests.at(-1).options.code,'BP-1040');
@@ -2481,7 +2639,7 @@ function livePreviewFixture(withGraph = false, locale = 'de') {
     const input = f.element('textarea','businessText'), panel = f.element('details','analysisPreview');
     const live = f.element('input','analysisPreviewLive');
     for (const id of ['Status','Results','Tree','Associations','Relationships','PreparedRelationships','Source','Retry',
-        'Components','Refine','Refinement','ArchitectureLink','AutoRefine','Graph','GraphButton','LayersButton','TreeButton','GraphFallback'])
+        'Impact','ImpactNode','ImpactStatus','Components','Refine','Refinement','ArchitectureLink','AutoRefine','Graph','GraphButton','LayersButton','TreeButton','GraphFallback'])
         f.element(['Refine','Retry'].includes(id) ? 'button' : id === 'AutoRefine' ? 'input' : 'div','analysisPreview' + id);
     const el = suffix => f.document.getElementById('analysisPreview' + suffix);
     el('Results').hidden = true;
@@ -2541,6 +2699,24 @@ function livePreviewFixture(withGraph = false, locale = 'de') {
         resolve: async (request, value = data) => { request.resolve(value);await tick(); },
         fireWindow: async name => { for (const fn of events.get(name) || []) await fn(); }};
 }
+
+test('live affected requirements only opens a published checkpoint, even when drafts have the same parent', async () => {
+    for (const publishedCheckpoint of [false, undefined, true]) {
+        const f = livePreviewFixture();
+        f.data.commit = 'a'.repeat(40);
+        f.data.publishedCheckpoint = publishedCheckpoint;
+        const queries = [];
+        f.window.TaxonomyGraph = {openForNode: (...args) => queries.push(args)};
+        await f.enable('Initial'); await f.resolve(f.requests[0]);
+        f.el('ImpactNode').value = 'BP-1';
+        await f.el('ImpactNode').fire('change');
+        assert.equal(f.el('Impact').disabled, publishedCheckpoint !== true);
+        await f.el('Impact').click();
+        assert.equal(queries.length, publishedCheckpoint === true ? 1 : 0);
+        if (queries.length) assert.equal(queries[0][1].expectedContext.commit, f.data.commit);
+        assert.equal(f.requests.length, 1);
+    }
+});
 
 for (const [locale, belowThreshold] of [['en', '<0.1'], ['de', '<0,1']]) {
     test(`${locale} Tree and Layers keep small positive local matches distinct from zero and missing scores`, async () => {

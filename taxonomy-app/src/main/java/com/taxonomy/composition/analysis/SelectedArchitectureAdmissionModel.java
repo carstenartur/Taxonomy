@@ -131,7 +131,7 @@ public class SelectedArchitectureAdmissionModel implements AnalysisAdmissionMode
                 validRules ? brief.excludedRelationTypes() : Set.of(), profileProblem,
                 execution.map(AppliedGeneration::revision).orElse(null), responsibilities);
         return new PreviewAdmission(binding, includeRelations && definition != null
-                ? projectRelations(parsed, definition) : List.of());
+                ? projectRelations(parsed, definition) : List.of(), version.published());
     }
 
     private static List<ProjectRelation> projectRelations(DocumentAst parsed, CatalogueDefinition definition) {

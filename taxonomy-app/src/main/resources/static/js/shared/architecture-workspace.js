@@ -108,7 +108,9 @@
     window.TaxonomyArchitectureWorkspaceController = Object.freeze({create:create, parseSource:parseSource, urlFor:urlFor});
     var root = document.getElementById('architectureWorkspace');
     if (!root) return;
-    var initial = parseSource(new URL(window.location.href)), editor, snapshot, lens, dialogue, workspace;
+    var initialUrl = new URL(window.location.href);
+    var initial = parseSource(initialUrl), editor, snapshot, lens, dialogue, workspace;
+    var initialGraphPin = pinnedGraphSource(initialUrl, initial);
     var initialScope = Object.assign({}, window.TaxonomyArchitectureWorkflow?.getScope?.());
     var analysisScope = initial.kind === 'analysis' ? Object.assign({},initialScope) : {};
     if (initial.kind === 'analysis') ['repositoryId','workspaceId','workspaceScopeKey','branch','projectId','requirementId','requirementVersionId'].forEach(function (key) {
@@ -358,6 +360,36 @@
             .catch(function (error) { report(error); return false; });
         return sourceActivation;
     }
+    function pinnedGraphSource(url, source) {
+        if (url.hash !== '#graph' || source.kind !== 'working') return null;
+        var query = url.searchParams;
+        if (['architectureSource','repositoryId','workspaceId','workspaceScopeKey','branch','commit','revision'].some(function (key) {
+            return query.getAll(key).length > 1;
+        }) || query.has('revision') || !/^[a-f0-9]{40}$/.test(source.commit || '')
+                || !source.repositoryId || source.repositoryId.trim() !== source.repositoryId
+                || !source.branch || source.branch.trim() !== source.branch) return null;
+        var workspace = selectedWorkspaceId(source);
+        if (typeof workspace !== 'string' || workspace.trim() !== workspace
+                || source.workspaceScopeKey !== (workspace || '__shared__')) return null;
+        return source;
+    }
+    function sameGraphPin(first, second) {
+        return ['repositoryId','workspaceScopeKey','branch','commit'].every(function (key) { return first[key] === second[key]; })
+            && selectedWorkspaceId(first) === selectedWorkspaceId(second);
+    }
+    async function activatePinnedGraph() {
+        // The integrated editor is present even on Graph, so lifecycle startup
+        // waits for an editor observation. Establish the pinned stand by reading it.
+        var observed = await window.TaxonomyArchitectureLifecycle?.refresh(initialGraphPin, initialGraphPin.commit, function (value) {
+            return value.source === 'GIT_CHECKPOINT' && value.context && sameGraphPin(value.context, initialGraphPin);
+        });
+        if (sourceActivation) return awaitSelectedSource(sourceActivation);
+        var target = new URL(location.href);
+        var pin = pinnedGraphSource(target, parseSource(target));
+        if (!observed || !pin || !sameGraphPin(pin, initialGraphPin)) return false;
+        activateSavedModel(pin, 'graph');
+        return true;
+    }
     function activateSavedModel(source, page) {
         analysisGeneration++;
         window.TaxonomyArchitectureWorkflow?.replaceScope(source);
@@ -493,6 +525,7 @@
             initialReady = initializeSource().then(function (confirmed) {
                 if (confirmed === false) return false;
                 if (!refreshRetained && sourceActivation) return awaitSelectedSource(sourceActivation);
+                if (!refreshRetained && initialGraphPin && location.hash === '#graph') return activatePinnedGraph();
                 // Workspace recovery confirms the independent retained analysis
                 // scope without reopening or replacing a visible editor draft.
                 if (!refreshRetained && (location.hash === '#architecture'
