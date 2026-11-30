@@ -40,12 +40,13 @@ result. Counts from overlapping suites are intentionally not added together.
 | Integrated JavaScript contracts before final review | 330 passed | 328 selected callbacks plus two source-ownership checks: preview model, Graph/Impact Map, lifecycle, evidence, localization and workbench contracts |
 | Integrated native browser callbacks before final review | 145 passed | Analysis UX, shared diagrams, saved evidence perspectives and cold checkpoint handoff |
 | Final correction unit contracts through `JavascriptContractTest` | 235 passed | UX state recovery, saved evidence, shared diagram, requirement promotion and draft startup |
-| Final correction native browser callbacks | 41 passed | Shared diagram, saved layer navigation and print, saved evidence and persisted-history reauthorization |
+| Native shared and saved-view callbacks after final UI repairs | 41 passed | Rerun for shared diagrams, saved layer navigation and print, saved evidence and persisted-history reauthorization |
 | Final correction Java/adoption tests | 23 passed | 14 admission-model cases, eight preview-controller cases and the existing unsaved-form/stale-read adoption contract |
 | Complete unit inventory after CI fixture repairs | 3,848 passed | Unfiltered Maven JavaScript/ownership inventory; all 45 fixture failures reproduced before repair |
 | Naming and mandatory architecture contracts | 230 passed | Five unchanged naming checks plus module graph, extraction, plugin boundary and selector synchronization |
-| `SharedApplicationChromeBrowserIT` | 61 passed | Real Thymeleaf application chrome at existing desktop/tablet/mobile viewport assertions |
+| `SharedApplicationChromeBrowserIT` after the mobile toolbar repair | 61 passed | Entire real Thymeleaf chrome class rerun; existing desktop/tablet/mobile viewport limits retained and layer selector included in the 44 px touch-target check |
 | `TaxonomyDesignTokenContractTest` | 2 passed | Shared view integration and design contracts |
+| `CompleteCopilotResultUiContractTest` after the navigation-contract update | 6 passed | Snapshot selection is awaited before either destination tab is shown; both evidence-return and ordinary result routes retained |
 | Focused `PortfolioAnalysisCoverageRegressionTest` methods | 2 passed | Same-requirement comparison and rejection of a sibling requirement baseline |
 | Native analysis UX after the high-zoom layout correction | 105 passed | Existing Chromium callbacks, including English/German live workspaces at 390, 781 and 1180 CSS px |
 | Native saved-evidence cases after the CodeQL fixture repair | 8 passed | Existing saved-perspective, comparison, context and persisted-history assertions |
@@ -97,6 +98,27 @@ assertions unchanged. No CodeQL rule, baseline or policy exception was changed.
 The application assets and retained renderer measurement are unchanged by this
 fixture-only repair.
 
+The later complete [browser application shard][mobile-workbench-failure] found
+one mobile saved-workbench layout failure: at 390 × 844, the new layer selector
+put the canvas top at 597.703125 px, exceeding the existing 590.8 px limit. The
+unchanged test reproduced the exact geometry locally. Mobile toolbar gaps now
+use 4 px and vertical padding 8 px, while all labels remain visible. The layer
+selector also gets the same 44 px minimum height as the other touch controls.
+The browser assertion now includes that selector without changing the existing
+70% canvas-position or 44 px target-size limits. All 61 chrome cases and both
+design-token contracts passed after the repair, followed by the 41 shared and
+saved-view browser callbacks.
+
+The [core reactor][core-contract-failure] separately found an obsolete static
+source expectation for the previous single-argument snapshot-selection call.
+Its replacement retains the returned element, both tab destinations and all
+visible-navigation assertions, and adds an explicit selection-before-activation
+order assertion. The six-test owner reproduced one failure before this update
+and passed all six cases afterward. Neither repair changes a verification
+policy. Aggregate coverage was skipped on that failed hosted attempt; a new
+complete hosted run remains required. The renderer assets and retained timing
+fixture below are unaffected by these workbench-style and test-contract repairs.
+
 ## Measured rendering
 
 The [raw result](benchmarks/2026-11-29-architecture-workspace.json) was captured
@@ -146,3 +168,6 @@ separate representative workload evaluation.
 [procedure]: architecture-view-benchmark.md
 
 [codeql-fixture]: https://github.com/carstenartur/Taxonomy/actions/runs/46326653860/job/141546896548
+
+[mobile-workbench-failure]: https://github.com/carstenartur/Taxonomy/actions/runs/46327559059/job/141550102591
+[core-contract-failure]: https://github.com/carstenartur/Taxonomy/actions/runs/46327559059/job/141550052551

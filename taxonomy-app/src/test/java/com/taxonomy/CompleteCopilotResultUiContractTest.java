@@ -74,11 +74,17 @@ class CompleteCopilotResultUiContractTest {
                 "src/main/resources/static/js/portfolio/requirement-detail.js"));
         String session = Files.readString(Path.of(
                 "src/test/java/com/taxonomy/CompleteCopilotSessionIT.java"));
+        String snapshotSelection = "await selectSnapshot(requestedSnapshot, "
+                + "returnedToEvidence ? parameters.get('element') : null);";
+        String tabActivation = "activateDetailTab(returnedToEvidence ? 'architecture-tab' : 'analyses-tab');";
 
         assertThat(detail)
-                .contains("await selectSnapshot(requestedSnapshot);")
-                .contains("activateDetailTab('analyses-tab');")
+                .contains("const returnedToEvidence = window.location.hash === '#savedEvidenceQuestions';")
+                .contains(snapshotSelection, tabActivation)
                 .contains("window.bootstrap.Tab.getOrCreateInstance(trigger).show();");
+        assertThat(detail.indexOf(snapshotSelection))
+                .as("Snapshot data loads before either destination tab is shown")
+                .isLessThan(detail.indexOf(tabActivation));
         int methodStart = session.indexOf(
                 "private static void openSelectedSnapshotThroughVisibleAnalysisControls(long projectId)");
         int methodEnd = session.indexOf(
