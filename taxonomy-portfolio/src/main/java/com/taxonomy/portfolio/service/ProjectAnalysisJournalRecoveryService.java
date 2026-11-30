@@ -41,6 +41,7 @@ public class ProjectAnalysisJournalRecoveryService {
     private final PortfolioJsonCodec json;
     private final String transport;
     private final TransactionTemplate rollbackCleanup;
+    private final TransactionTemplate journalObservation;
 
     public ProjectAnalysisJournalRecoveryService(ProjectPortfolioService projects, PortfolioAnalysisPersistenceService persistence,
             RequirementAnalysisJobRepository jobs, RequirementAnalysisJobItemRepository items,
@@ -53,6 +54,8 @@ public class ProjectAnalysisJournalRecoveryService {
         this.journals = journals; this.json = json; this.transport = transport;
         rollbackCleanup = new TransactionTemplate(transactions);
         rollbackCleanup.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        journalObservation = new TransactionTemplate(transactions);
+        journalObservation.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     @Transactional
@@ -63,7 +66,10 @@ public class ProjectAnalysisJournalRecoveryService {
         String limitation = ownerProblem(username, context, owner);
         if (limitation != null) return unavailable(item, limitation);
         AnalysisContinuationStore.Snapshot source;
-        try { source = source(item, context); }
+        // A worker may have been interrupted before creating its journal. The
+        // store's expected 404 must not mark this enclosing observation rollback-only.
+        // Keep admission/claim lookups in their existing joined transactions.
+        try { source = journalObservation.execute(status -> source(item, context)); }
         catch (ResponseStatusException absent) {
             if (absent.getStatusCode().value() != 404) throw absent;
             return unavailable(item, "This attempt has no retained local question journal; ordinary retry remains available");

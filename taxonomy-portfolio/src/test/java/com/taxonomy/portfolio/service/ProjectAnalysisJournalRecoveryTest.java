@@ -31,6 +31,36 @@ class ProjectAnalysisJournalRecoveryTest {
     @TempDir Path database;
 
     @Test
+    void interruptionBeforeJournalCreationReturnsUnavailableWithoutRollingBackTheObservation() throws Exception {
+        try (var f = fixture()) {
+            var queued = f.service.enqueueProject(f.projectId, new AnalyzeProjectRequest(
+                    List.of(f.requirementId), false, "CUSTOM_OPENAI", 100, "lost-before-journal"), "owner", f.scope);
+            f.queue.clear();
+            var work = f.workQueue.pending(queued.id(), f.projectId, PortfolioScope.key("owner", f.scope)).getFirst();
+            assertThat(f.current(queued).items().getFirst().status()).isEqualTo(AnalysisStatus.RUNNING);
+
+            var observed = f.service.getRecovery(queued.id(), f.projectId, work.itemId(), "owner", f.scope);
+
+            assertThat(observed.available()).isFalse();
+            assertThat(observed.queued()).isFalse();
+            assertThat(observed.continuationId()).isNull();
+            assertThat(observed.actions()).isEmpty();
+            assertThat(observed.reason()).contains("no retained local question journal", "ordinary retry");
+            assertThat(observed.requirementVersionId()).isEqualTo(work.requirementVersionId());
+            assertThat(observed.attempt()).isEqualTo(1);
+            assertThat(f.current(queued).items().getFirst().attempt()).isEqualTo(1);
+            assertThat(f.current(queued).items().getFirst().snapshotId()).isNull();
+            assertThat(f.classifications).hasValue(0);
+            assertThat(f.prompts).isEmpty();
+            assertThat(f.queue).isEmpty();
+            assertThat(f.service.listSnapshots(f.projectId, f.requirementId, "owner", f.scope)).isEmpty();
+            String journalId = ProjectAnalysisContinuationService.journalId(PortfolioScope.key("owner", f.scope),
+                    queued.id(), work.itemId(), work.requirementVersionId(), 1);
+            assertThat(f.journals.originalRequest(journalId, f.scope)).isEmpty();
+        }
+    }
+
+    @Test
     void expiredInitialAttemptReusesPaidAnswersAndPublishesItsOriginalRequirement() throws Exception {
         try (var f = fixture()) {
             var lost = strand(f, "lost-initial", false);

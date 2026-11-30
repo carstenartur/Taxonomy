@@ -914,8 +914,10 @@
     }
 
     function refreshCurrentProject(projectId) {
-        const storedProject = Number(window.localStorage.getItem('taxonomy.portfolio.projectId')) || null;
-        if (!storedProject || (projectId && projectId !== storedProject)) return;
+        // Persisted preferences can precede source hydration or belong to another tab.
+        // Only the project's actual page selection may receive a background refresh.
+        const selectedProject = Number(document.getElementById('projectWorkspace')?.dataset.projectId) || null;
+        if (!selectedProject || (projectId && projectId !== selectedProject)) return;
         const refresh = document.getElementById('refreshPortfolioBtn');
         if (refresh && !refresh.disabled) refresh.click();
     }
