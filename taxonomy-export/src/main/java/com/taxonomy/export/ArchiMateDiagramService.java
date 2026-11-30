@@ -79,7 +79,7 @@ public class ArchiMateDiagramService {
         Map<String, List<String>> organizations = buildOrganizations(model.nodes());
         Set<String> reversed = relationships.stream().filter(r -> ArchiMateExchangeProfile.reversedEndpoints(ArchiMateExchangeProfile.VERSION, r))
                 .map(ArchiMateRelationship::id).collect(Collectors.toSet());
-        ArchiMateView view = buildView(model, elementIds, reversed);
+        ArchiMateView view = buildView(model, elementIds, reversed, losses);
         Map<String, ArchiMateProperty> properties = new LinkedHashMap<>();
         properties.put("taxonomy.mappingProfile", ArchiMateProperty.text(ArchiMateExchangeProfile.VERSION));
         properties.put("taxonomy.exporterVersion", ArchiMateProperty.text("archimate-writer-v4"));
@@ -196,7 +196,8 @@ public class ArchiMateDiagramService {
         return organizations;
     }
 
-    private ArchiMateView buildView(DiagramModel model, Set<String> elementIds, Set<String> reversed) {
+    private ArchiMateView buildView(DiagramModel model, Set<String> elementIds, Set<String> reversed,
+                                    List<ArchiMateLoss> losses) {
         Map<Integer, List<DiagramNode>> layerGroups = new TreeMap<>();
         for (DiagramNode node : model.nodes()) {
             if (node.container()) continue;
@@ -248,15 +249,41 @@ public class ArchiMateDiagramService {
                 ? connection.targetNodeId() : connection.sourceNodeId())));
 
         String viewName = model.title() != null ? model.title() : "Architecture View";
-        return new ArchiMateView("layered", viewName, viewNodes, routeConnections(viewNodes, viewConnections));
+        var labels = new HashMap<String, String>();
+        model.edges().forEach(edge -> labels.put(edge.id(), edge.relationType()));
+        var routed = routeConnections(viewNodes, viewConnections, labels);
+        if (!routed.crowdedIds().isEmpty()) {
+            // A reserved caption consumes corridor space as well as a route track.
+            // Retry once with that extra width only when the original layout did
+            // not fit. Ordinary small models retain their original coordinates.
+            int extraGap = (int) Math.ceil(Math.min(MAX_NODE_WIDTH, labels.values().stream()
+                    .mapToDouble(DiagramEdgeRouting::nativeCaptionWidth).max().orElse(0)));
+            if (extraGap > 0) {
+                var columns = new TreeMap<Integer, Integer>();
+                viewNodes.forEach(node -> columns.computeIfAbsent(node.x(), ignored -> columns.size()));
+                viewNodes = viewNodes.stream().map(node -> new ArchiMateViewNode(node.id(), node.elementId(),
+                        node.x() + columns.get(node.x()) * extraGap, node.y(), node.w(), node.h(), node.label(),
+                        node.r(), node.g(), node.b(), node.lineWidth())).toList();
+                routed = routeConnections(viewNodes, viewConnections, labels);
+            }
+        }
+        for (String id : routed.crowdedIds()) {
+            losses.add(new ArchiMateLoss("relationship", id, "layout", "APPROXIMATED",
+                    "Bounded native routing could not satisfy every label and track clearance constraint; "
+                            + "inspect this connector in the consuming tool."));
+        }
+        return new ArchiMateView("layered", viewName, viewNodes, routed.connections());
     }
 
-    private static List<ArchiMateViewConnection> routeConnections(List<ArchiMateViewNode> viewNodes,
-                                                                  List<ArchiMateViewConnection> connections) {
+    private record RoutedConnections(List<ArchiMateViewConnection> connections, List<String> crowdedIds) { }
+
+    private static RoutedConnections routeConnections(List<ArchiMateViewNode> viewNodes,
+                                                                  List<ArchiMateViewConnection> connections,
+                                                                  Map<String, String> labels) {
         // Testing candidate paths against every card is useful on ordinary views.
         // Keep conversion bounded for the largest permitted exchange graphs.
         if (connections.isEmpty() || (long) viewNodes.size() * connections.size() > MAX_ROUTING_NODE_EDGE_PAIRS) {
-            return connections;
+            return new RoutedConnections(connections, List.of());
         }
         var cards = viewNodes.stream().map(node -> new DiagramSceneNode(node.id(), node.label(), null, 0,
                 false, 0, 0, false, null, false, node.x(), node.y(), node.w(), node.h())).toList();
@@ -266,7 +293,7 @@ public class ArchiMateDiagramService {
             var target = byId.get(connection.targetNodeId());
             var sourceX = source.x() <= target.x() ? source.x() + source.width() : source.x();
             var targetX = source.x() >= target.x() ? target.x() + target.width() : target.x();
-            return new DiagramSceneEdge(connection.id(), source.id(), target.id(), null, 0, null,
+            return new DiagramSceneEdge(connection.id(), source.id(), target.id(), labels.get(connection.relationshipId()), 0, null,
                     sourceX, source.y() + source.height() / 2, targetX, target.y() + target.height() / 2);
         }).toList();
         double width = cards.stream().mapToDouble(card -> card.x() + card.width()).max().orElseThrow() + MARGIN;
@@ -275,7 +302,7 @@ public class ArchiMateDiagramService {
         // label tracks and unrelated vertical legs distinct; other renderers use the
         // shared router's original compact policy.
         var routing = new DiagramEdgeRouting(new DiagramScene(null, width, height, "LR", cards, edges),
-                NATIVE_LABEL_TRACK_SPACING, true);
+                NATIVE_LABEL_TRACK_SPACING, true, true);
         var result = new ArrayList<ArchiMateViewConnection>(connections.size());
         for (int i = 0; i < connections.size(); i++) {
             var connection = connections.get(i);
@@ -291,7 +318,7 @@ public class ArchiMateDiagramService {
             result.add(new ArchiMateViewConnection(connection.id(), connection.relationshipId(), connection.sourceNodeId(),
                     connection.targetNodeId(), bends));
         }
-        return result;
+        return new RoutedConnections(result, routing.crowdedRouteIds());
     }
 
     private static int nodeWidth(String label) {

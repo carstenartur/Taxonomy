@@ -171,6 +171,18 @@ position, size, fill color, line width, labels, connection membership and ordere
 bendpoints. Nested view nodes, arbitrary vendor extensions, multilingual value lists, language tags other than the emitted `en`, and
 foreign view constructs are outside this declared reader profile.
 
+Native routing reserves a conservative envelope for the consumer's middle-segment
+relationship label. Later paths avoid earlier labels, and later labels avoid
+earlier paths. If the initial corridor cannot satisfy the label and track
+clearances, conversion widens the columns once and retries the bounded search.
+Small models that already fit retain their coordinates. An unresolved searched
+connector receives a separate `relationship` / `layout` / `APPROXIMATED` loss;
+this does not replace its type-mapping evidence or change its semantic endpoints.
+The existing routing bypass above 20,000 node-connection pairs remains unverified
+and does not produce these fallback losses. Absence of a layout loss therefore
+does not establish collision freedom for such large diagrams or all consumer
+font metrics.
+
 Every output is generated with StAX and validated against the complete pinned
 model/view/diagram XSD set **before any bytes are returned**. Required concrete
 `xsi:type` attributes appear on abstract node and connection declarations;
