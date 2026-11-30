@@ -152,6 +152,22 @@ Ein unterbrochener Portfolio-Worker kann bereits gültige Modellantworten gespei
 
 Mindestens einen echten gespeicherten Entwurf als Regression verwenden. Beziehungen über ihre vollständigen Schlüssel nachzählen; übereinander liegende oder weggelassene Etiketten sind auch dann Fehler, wenn die XML-Struktur alle Beziehungen enthält. Zweck, Quelle, Vollständigkeit, wichtigste Ergebnisse und offene Arbeit müssen vor umfangreichen Verzeichnissen auffindbar sein. Unbekannte Relevanz ist als nicht bewertet darzustellen; ein gespeicherter Wert von null Prozent bleibt davon unterscheidbar. Ein Layoutproblem eines benannten Importprogramms darf nicht ohne Prüfung des ursprünglichen Artefakts dem Exporter zugerechnet werden.
 
+### Große Anforderungsüberarbeitungen und Statuswechsel
+
+Eine Überarbeitung mit großem eingefrorenem Katalog und mehreren unabhängig gescopten Fragen ergänzen. Ein kleiner Ausgangstext allein ist kein kleiner Verarbeitungskontext: Snapshot, Beziehungsbelege, Frageherkunft und frühere Ergebnisse gehören zur tatsächlich zu prüfenden Eingabe.
+
+| Probe | Erwartetes Verhalten / Nachweis |
+| --- | --- |
+| Alle Abschnitte referenzieren dieselbe vollständige Originalaussage | Der Originaltext bleibt erhalten. Seine gemeinsame ID macht fachfremde Fragen nicht automatisch zu lokalen Fragen jedes Abschnitts. Explizite Section-Zuordnung, exakter lokaler Scope, Aliase, Statement-Abhängigkeiten, globale Fragen, Voraussetzungen und Anwendbarkeitsbedingungen bleiben erhalten. |
+| Ein einzelner Abschnitt muss nach dem Gesamtvergleich überarbeitet werden | Tatsächliche Promptzeichen, UTF-8-Bytes und Tokenbudget einschließlich Schema/Reserve prüfen. Aus dem lokalen Prompt ausgelassene Fragen und Belege bleiben unverändert im Gesamtdokument. Relevante unteilbare Evidenz darf nicht still gekürzt werden. |
+| Fehler erst nach mehreren gespeicherten Teilantworten | Der Run steht auf `FAILED`; Partials bleiben als Partials lesbar. Keine erfolgreiche Proposalrevision oder Anforderungsübernahme vortäuschen. Einen neuen Lauf erst nach Lesen der vorhandenen Runliste auslösen und seine Build-/Providerbindung gesondert aufzeichnen. |
+| Unveränderter laufender Vorschlag | Statusabfrage und vollständiges Detail getrennt messen. Wiederholtes Polling überträgt nur Metadaten und Runzustände; unveränderte Archive werden nicht alle 1,5 Sekunden erneut geladen. Entwurf und ungespeicherte Eingaben bleiben erhalten. |
+| Abschluss zwischen zwei Datenbank-Leseoperationen | Auch bei alter Summary-Revision und bereits neuer `resultRevision` muss die Oberfläche die abgeschlossene Revision laden, bevor sie das Polling beendet. |
+| Runzustand ändert sich ohne neue Proposalrevision | Ein HTTP-Validator, der nur die Proposalrevision abbildet, darf die neue Statusantwort nicht fälschlich als unverändert behandeln. |
+| Herzschlag, Providerfreigabe und Checkpoint | Große Archive nicht unnötig als vollständige Entities/Objektgraphen laden. Scope-, Quell-, Hash-, Revisions-, Dispatch-, Owner-/Epoch- und echte Zeilensperrprüfungen müssen dieselben unzulässigen Zugriffe zurückweisen. Beschädigte übersprungene JSON-Strings ebenfalls zurückweisen. |
+
+Bei regulären Budgetzyklen Callbudget, Gesamtbudget und automatische Fortsetzung getrennt festhalten. Ein Stop mit `CALL_BUDGET`, `TOTAL_CALL_BUDGET`, `SOURCE_LIMIT` oder `WORK_LIMIT` kann einen lesbaren, ausdrücklich unvollständigen Zwischenentwurf mit regulärem Fortsetzungsweg liefern. Die tatsächliche kooperative Analysis-Zeitgrenze ist `taxonomy.analysis.runtime.maximum-duration-seconds`; die ähnlich benannte Copilot-Wartefrist beendet den Analyseworker nicht. Bestehende Claims behalten ihre eingefrorenen Grenzen.
+
 ## 5. Unveränderlicher Stand und Exportprüfung
 
 Die Prüfeinheit umfasst Projekt, Anforderung, Anforderungsversion, Analyse/Operation, Snapshot, Repository, Workspace, Branch/Commit, Katalogfingerprint und Exportprofil, soweit das erklärte Produktprofil diese Felder liefert. Fehlende historische Felder ausdrücklich als fehlend erfassen; keine aktuellen Werte nachtragen.
