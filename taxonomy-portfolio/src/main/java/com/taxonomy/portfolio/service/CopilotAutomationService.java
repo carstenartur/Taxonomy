@@ -735,7 +735,8 @@ public class CopilotAutomationService {
             case RUNNING -> completed == total
                     ? "Copilot is finalizing the recorded analysis results."
                     : "Copilot is analyzing the requirement (" + completed + "/" + total
-                            + " passes complete).";
+                            + " passes complete). If execution was interrupted, check the item's journal recovery; "
+                            + "a live claim must expire and uncertain provider attempts need an explicit decision.";
             case SUCCESS -> "Full analysis is complete and ready for human review.";
             case PARTIAL -> "Analysis completed with partial results; review warnings and failed passes.";
             case FAILED -> "All Copilot passes failed. The persisted jobs can be retried safely.";

@@ -17,6 +17,8 @@ import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisJobView;
 import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisContinuationView;
 import com.taxonomy.portfolio.dto.PortfolioDtos.AnalyzeProjectRequest;
 import com.taxonomy.portfolio.dto.PortfolioDtos.ContinueAnalysisRequest;
+import com.taxonomy.portfolio.dto.PortfolioDtos.RecoverAnalysisRequest;
+import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisJournalRecoveryView;
 import com.taxonomy.portfolio.dto.PortfolioDtos.SnapshotDetail;
 import com.taxonomy.portfolio.dto.SnapshotSelection;
 import com.taxonomy.portfolio.dto.PortfolioDtos.SnapshotDiff;
@@ -60,11 +62,15 @@ public class ProjectRequirementAnalysisService {
     private final int maximumBatchRequirements;
     private final long claimTimeoutSeconds;
     private ProjectAnalysisContinuationService budgetContinuations;
+    private ProjectAnalysisJournalRecoveryService journalRecoveries;
 
     @org.springframework.beans.factory.annotation.Autowired
     void budgetContinuations(ProjectAnalysisContinuationService service) {
         this.budgetContinuations = service;
     }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void journalRecoveries(ProjectAnalysisJournalRecoveryService service) { this.journalRecoveries = service; }
 
     public ProjectRequirementAnalysisService(
             ProjectPortfolioService projectService,
@@ -258,6 +264,25 @@ public class ProjectRequirementAnalysisService {
         return requireContinuations().read(jobId, projectId, itemId, username, context);
     }
 
+    public AnalysisJournalRecoveryView getRecovery(String jobId, Long projectId, Long itemId,
+            String username, WorkspaceContext context) {
+        return requireJournalRecoveries().read(jobId, projectId, itemId, username, context, admitOwner(username, context));
+    }
+
+    public AnalysisJobView enqueueRecovery(String jobId, Long projectId, Long itemId,
+            RecoverAnalysisRequest request, String username, WorkspaceContext context) {
+        var owner = admitOwner(username, context);
+        requireJournalRecoveries().prepare(jobId, projectId, itemId, request, username, context, owner);
+        var prepared = persistenceService.getJob(jobId, projectId, username, context);
+        dispatch(jobId, projectId, username, context, owner);
+        return prepared;
+    }
+
+    private ProjectAnalysisJournalRecoveryService requireJournalRecoveries() {
+        if (journalRecoveries == null) throw PortfolioException.conflict("Portfolio journal recovery is unavailable");
+        return journalRecoveries;
+    }
+
     /** One explicit action authorizes one further ordinary, bounded worker attempt. */
     public AnalysisJobView enqueueContinuation(String jobId, Long projectId, Long itemId,
             ContinueAnalysisRequest request, String username, WorkspaceContext context) {
@@ -395,104 +420,130 @@ public class ProjectRequirementAnalysisService {
         if (job.analysisLanguage() != null) promptFingerprint = com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest(
                 promptFingerprint, com.taxonomy.analysis.service.AnalysisLanguageContext.POLICY, job.analysisLanguage().value());
 
+        if (journalRecoveries != null) {
+            for (String receipt : journalRecoveries.pending(jobId, projectId, scopeKey)) {
+                // beginPortfolio opens the journal on this worker thread. Its claim and the
+                // new portfolio attempt commit together before executeWork can call a provider.
+                try (var providerScope = llmService.withProviderBinding(job.provider(), job.providerBinding());
+                     var language = com.taxonomy.analysis.service.AnalysisLanguageContext.open(job.analysisLanguage())) {
+                    var recovered = journalRecoveries.claim(receipt, job, username, context, admittedModel, owner);
+                    if (recovered != null) executeWork(recovered.work(), job, username, context, owner, admittedModel,
+                            taxonomyFingerprint, promptFingerprint, recovered.execution());
+                } catch (Exception rejected) {
+                    journalRecoveries.rejected(receipt, jobId, projectId, scopeKey, rejected.getMessage());
+                    LOGGER.info("Portfolio recovery admission rejected for receipt {}", receipt);
+                }
+            }
+        }
         List<PortfolioAnalysisWorkQueue.WorkItem> workItems = claimPendingItems(jobId, projectId, scopeKey);
         if (workItems.isEmpty()) {
             return reconcileJobState(jobId, projectId, username, context, scopeKey);
         }
         for (PortfolioAnalysisWorkQueue.WorkItem workItem : workItems) {
-            String snapshotId = UUID.randomUUID().toString();
-            String analysisSessionId = "portfolio:" + snapshotId;
-            long startedAt = System.nanoTime();
-            try (var providerScope = llmService.withProviderBinding(job.provider(), job.providerBinding());
-                 var languageScope = com.taxonomy.analysis.service.AnalysisLanguageContext.open(job.analysisLanguage())) {
-                // A rejection after dispatch belongs to this claim's normal failure and reconciliation path.
-                persistenceService.requireRetainedProviderBinding(workItem.projectId(), workItem.jobId(), job.provider(),
-                        List.of(new ProjectProviderBinding.Target(workItem.requirementId(), workItem.requirementVersionId())),
-                        username, context);
-                AnalyzeRequirementCommand command = new AnalyzeRequirementCommand(
-                                workItem.requirementText(),
-                                true,
-                                job.maxArchitectureNodes(),
-                                job.provider(),
-                                username,
-                                context,
-                                new AnalysisProvenance(
-                                        projectId,
-                                        workItem.requirementId(),
-                                        snapshotId,
-                                        analysisSessionId, workItem.requirementVersionId(),
-                                        workItem.jobId(), workItem.itemId(), workItem.attempt()),
-                                admittedModel == null ? com.taxonomy.dto.AnalysisScope.full() : admittedModel.scope(),
-                                job.providerBinding())
-                                .withAnalysisReasonLength(job.analysisReasonLength() == null
-                                        ? com.taxonomy.dto.AnalysisReasonLength.STANDARD : job.analysisReasonLength())
-                                .withAnalysisLanguage(job.analysisLanguage())
-                                .withModelBinding(admittedModel);
-                AnalysisResult analysis;
-                // Close the question journal before optional snapshot enrichment. Only
-                // the actual classification/relation procedure owns these checkpoints.
-                try (var continuation = budgetContinuations == null ? null
-                        : budgetContinuations.begin(workItem, job, username, context, admittedModel, owner)) {
-                    if (continuation != null && continuation.replay() != null) {
-                        analysis = continuation.replay();
-                    } else {
-                        analysis = analyzeRequirementUseCase.analyze(continuation == null
-                                ? command : continuation.bind(command)).analysisResult();
-                        if (continuation != null) {
-                            if (owner != null) budgetContinuations.checkOwner(owner, username, context);
-                            analysis = continuation.complete(analysis);
-                        }
-                    }
-                }
-                if (analysis == null || analysis.getScores() == null
-                        || "ERROR".equalsIgnoreCase(analysis.getStatus())) {
-                    throw new IllegalStateException(analysis != null && analysis.getErrorMessage() != null
-                            ? analysis.getErrorMessage() : "Analysis produced no usable scores");
-                }
-
-                AnalysisCopilotResult copilot = analysis.getCopilot();
-                if (copilot == null) {
-                    // Historical/local producers may not have a report yet. Use their
-                    // retained evidence, never a newer global catalogue or model call.
-                    copilot = copilotService.analyze(analysis, workItem.requirementText());
-                    analysis.setCopilot(copilot);
-                }
-                GapAnalysisView gaps = copilot.gaps();
-                PatternDetectionView patterns = copilot.patterns();
-                ArchitectureRecommendation recommendation = copilot.recommendation();
-                long durationMs = (System.nanoTime() - startedAt) / 1_000_000L;
-                if (owner != null) budgetContinuations.checkOwner(owner, username, context);
-                claimPersistenceService.persistSnapshot(
-                        workItem,
-                        snapshotId,
-                        analysisSessionId,
-                        analysis,
-                        gaps,
-                        patterns,
-                        recommendation,
-                        analysis.getAnalysisProviderId() != null ? analysis.getAnalysisProviderId() : job.provider(),
-                        analysis.getAnalysisModelName(),
-                        promptFingerprint,
-                        admittedModel == null ? taxonomyFingerprint
-                                : com.taxonomy.dto.TaxonomyDataFingerprint.sha256(analysis.getTree()),
-                        username,
-                        context,
-                        durationMs);
-            } catch (Exception failure) {
-                try {
-                    claimPersistenceService.failItem(workItem, failure);
-                } catch (PortfolioException claimFailure) {
-                    if (claimFailure.getKind() != PortfolioException.Kind.CONFLICT) {
-                        throw claimFailure;
-                    }
-                    LOGGER.info(
-                            "Discarded late result for analysis item {} attempt {} because its claim is no longer active",
-                            workItem.itemId(),
-                            workItem.attempt());
-                }
-            }
+            executeWork(workItem, job, username, context, owner, admittedModel, taxonomyFingerprint, promptFingerprint, null);
         }
         return reconcileJobState(jobId, projectId, username, context, scopeKey);
+    }
+
+    private void executeWork(PortfolioAnalysisWorkQueue.WorkItem workItem, AnalysisJobView job,
+            String username, WorkspaceContext context, AnalysisOwner owner, com.taxonomy.dto.AnalysisModelBinding admittedModel,
+            String taxonomyFingerprint, String promptFingerprint,
+            com.taxonomy.analysis.recovery.AnalysisContinuationService.Execution recovered) {
+        Long projectId = workItem.projectId();
+        String snapshotId = UUID.randomUUID().toString();
+        String analysisSessionId = "portfolio:" + snapshotId;
+        long startedAt = System.nanoTime();
+        // The guard also closes an already admitted recovery if provider/owner validation
+        // fails before the inner journal scope. Execution.close is idempotent.
+        try (var recoveryGuard = recovered;
+             var providerScope = llmService.withProviderBinding(job.provider(), job.providerBinding());
+             var languageScope = com.taxonomy.analysis.service.AnalysisLanguageContext.open(job.analysisLanguage())) {
+            // A rejection after dispatch belongs to this claim's normal failure and reconciliation path.
+            persistenceService.requireRetainedProviderBinding(workItem.projectId(), workItem.jobId(), job.provider(),
+                    List.of(new ProjectProviderBinding.Target(workItem.requirementId(), workItem.requirementVersionId())),
+                    username, context);
+            AnalyzeRequirementCommand command = new AnalyzeRequirementCommand(
+                            workItem.requirementText(),
+                            true,
+                            job.maxArchitectureNodes(),
+                            job.provider(),
+                            username,
+                            context,
+                            new AnalysisProvenance(
+                                    projectId,
+                                    workItem.requirementId(),
+                                    snapshotId,
+                                    analysisSessionId, workItem.requirementVersionId(),
+                                    workItem.jobId(), workItem.itemId(), workItem.attempt()),
+                            admittedModel == null ? com.taxonomy.dto.AnalysisScope.full() : admittedModel.scope(),
+                            job.providerBinding())
+                            .withAnalysisReasonLength(job.analysisReasonLength() == null
+                                    ? com.taxonomy.dto.AnalysisReasonLength.STANDARD : job.analysisReasonLength())
+                            .withAnalysisLanguage(job.analysisLanguage())
+                            .withModelBinding(admittedModel);
+            AnalysisResult analysis;
+            // Close the question journal before optional snapshot enrichment. Only
+            // the actual classification/relation procedure owns these checkpoints.
+            try (var continuation = recovered != null ? recovered : budgetContinuations == null ? null
+                    : budgetContinuations.begin(workItem, job, username, context, admittedModel, owner)) {
+                if (continuation != null && continuation.replay() != null) {
+                    analysis = continuation.replay();
+                } else {
+                    analysis = analyzeRequirementUseCase.analyze(continuation == null
+                            ? command : continuation.bind(command)).analysisResult();
+                    if (continuation != null) {
+                        if (owner != null) budgetContinuations.checkOwner(owner, username, context);
+                        analysis = continuation.complete(analysis);
+                    }
+                }
+            }
+            if (analysis == null || analysis.getScores() == null
+                    || "ERROR".equalsIgnoreCase(analysis.getStatus())) {
+                throw new IllegalStateException(analysis != null && analysis.getErrorMessage() != null
+                        ? analysis.getErrorMessage() : "Analysis produced no usable scores");
+            }
+
+            AnalysisCopilotResult copilot = analysis.getCopilot();
+            if (copilot == null) {
+                // Historical/local producers may not have a report yet. Use their
+                // retained evidence, never a newer global catalogue or model call.
+                copilot = copilotService.analyze(analysis, workItem.requirementText());
+                analysis.setCopilot(copilot);
+            }
+            GapAnalysisView gaps = copilot.gaps();
+            PatternDetectionView patterns = copilot.patterns();
+            ArchitectureRecommendation recommendation = copilot.recommendation();
+            long durationMs = (System.nanoTime() - startedAt) / 1_000_000L;
+            if (owner != null) budgetContinuations.checkOwner(owner, username, context);
+            claimPersistenceService.persistSnapshot(
+                    workItem,
+                    snapshotId,
+                    analysisSessionId,
+                    analysis,
+                    gaps,
+                    patterns,
+                    recommendation,
+                    analysis.getAnalysisProviderId() != null ? analysis.getAnalysisProviderId() : job.provider(),
+                    analysis.getAnalysisModelName(),
+                    promptFingerprint,
+                    admittedModel == null ? taxonomyFingerprint
+                            : com.taxonomy.dto.TaxonomyDataFingerprint.sha256(analysis.getTree()),
+                    username,
+                    context,
+                    durationMs);
+        } catch (Exception failure) {
+            try {
+                claimPersistenceService.failItem(workItem, failure);
+            } catch (PortfolioException claimFailure) {
+                if (claimFailure.getKind() != PortfolioException.Kind.CONFLICT) {
+                    throw claimFailure;
+                }
+                LOGGER.info(
+                        "Discarded late result for analysis item {} attempt {} because its claim is no longer active",
+                        workItem.itemId(),
+                        workItem.attempt());
+            }
+        }
     }
 
     private List<PortfolioAnalysisWorkQueue.WorkItem> claimPendingItems(String jobId, Long projectId, String scopeKey) {

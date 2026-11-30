@@ -153,24 +153,43 @@ public final class ArchitectureFigureRenderer {
             // evidence.
             if (!panel.overview()) {
                 var captions = new ArrayList<Rectangle2D>();
+                var connectorInk = figureEdges.stream()
+                        .map(edge -> new BasicStroke(5).createStrokedShape(edge.path())).toList();
                 g.setFont(new Font("SansSerif", Font.BOLD, 20));
-                for (var edge : figureEdges) {
+                for (int edgeIndex = 0; edgeIndex < figureEdges.size(); edgeIndex++) {
+                    var edge = figureEdges.get(edgeIndex);
                     String key = edge.edge().id();
                     int keyWidth = g.getFontMetrics().stringWidth(key);
                     if (keyWidth > 120) continue;
-                    double x = edge.labelX();
-                    for (int offset : edge.detoured() ? new int[]{0, 28} : new int[]{0}) {
-                        double y = edge.labelY() + offset;
-                        var labelBounds = new Rectangle2D.Double(x - keyWidth / 2.0 - 3, y - 18, keyWidth + 6, 24);
-                        if (!bounds.contains(labelBounds) || captions.stream().anyMatch(labelBounds::intersects)
-                                || scene.nodes().stream().anyMatch(node ->
-                                        labelBounds.intersects(node.x(), node.y(), node.width(), node.height()))) continue;
-                        g.setColor(Color.WHITE);
-                        g.fill(labelBounds);
-                        g.setColor(new Color(0x334155));
-                        g.drawString(key, (float) (x - keyWidth / 2.0), (float) y);
-                        captions.add(labelBounds);
-                        break;
+                    boolean placed = false;
+                    // A crossing midpoint or a nearby card must not silently remove the key.
+                    // Search along this actual routed path and on both sides of the connector.
+                    for (var anchor : captionAnchors(edge)) {
+                        for (int offset : new int[]{-8, 20, 0}) {
+                            double x = anchor.x, y = anchor.y + offset;
+                            var labelBounds = new Rectangle2D.Double(x - keyWidth / 2.0 - 3, y - 18, keyWidth + 6, 24);
+                            var clearance = new Rectangle2D.Double(labelBounds.x - 4, labelBounds.y - 4,
+                                    labelBounds.width + 8, labelBounds.height + 8);
+                            if (!bounds.contains(labelBounds) || captions.stream().anyMatch(clearance::intersects)
+                                    || scene.nodes().stream().anyMatch(node ->
+                                            labelBounds.intersects(node.x(), node.y(), node.width(), node.height()))) continue;
+                            boolean coversAnotherConnector = false;
+                            for (int other = 0; other < connectorInk.size(); other++) {
+                                if (other != edgeIndex && connectorInk.get(other).intersects(labelBounds)) {
+                                    coversAnotherConnector = true;
+                                    break;
+                                }
+                            }
+                            if (coversAnotherConnector) continue;
+                            g.setColor(Color.WHITE);
+                            g.fill(labelBounds);
+                            g.setColor(new Color(0x334155));
+                            g.drawString(key, (float) (x - keyWidth / 2.0), (float) y);
+                            captions.add(labelBounds);
+                            placed = true;
+                            break;
+                        }
+                        if (placed) break;
                     }
                 }
             }
@@ -228,6 +247,38 @@ public final class ArchitectureFigureRenderer {
 
     private record FigureEdge(DiagramSceneEdge edge, Shape path, double targetX, double targetY,
                               double angle, double labelX, double labelY, boolean detoured) { }
+
+    private static List<Point2D.Double> captionAnchors(FigureEdge edge) {
+        var points = new ArrayList<Point2D.Double>();
+        var coordinates = new double[6];
+        for (var iterator = edge.path().getPathIterator(null, .5); !iterator.isDone(); iterator.next()) {
+            int kind = iterator.currentSegment(coordinates);
+            if (kind == PathIterator.SEG_MOVETO || kind == PathIterator.SEG_LINETO)
+                points.add(new Point2D.Double(coordinates[0], coordinates[1]));
+        }
+        var anchors = new ArrayList<Point2D.Double>();
+        anchors.add(new Point2D.Double(edge.labelX(), edge.labelY() + (edge.detoured() ? 8 : 0)));
+        double length = 0;
+        for (int i = 1; i < points.size(); i++) length += points.get(i - 1).distance(points.get(i));
+        // Try the centre first, then alternate towards either end. Bounded independently of
+        // curve flattening and graph size; positions stay on the actual connector.
+        for (int step = 0; step < 19; step++) {
+            double fraction = .5 + (step % 2 == 0 ? 1 : -1) * ((step + 1) / 2) * .045;
+            double remaining = length * fraction;
+            for (int i = 1; i < points.size(); i++) {
+                var a = points.get(i - 1);
+                var b = points.get(i);
+                double segment = a.distance(b);
+                if (segment > 0 && remaining <= segment) {
+                    double at = remaining / segment;
+                    anchors.add(new Point2D.Double(a.x + (b.x - a.x) * at, a.y + (b.y - a.y) * at));
+                    break;
+                }
+                remaining -= segment;
+            }
+        }
+        return anchors;
+    }
 
     private static FigureEdge figureEdge(DiagramSceneEdge edge, DiagramScene scene, DiagramEdgeRouting routing) {
         var curve = curve(edge, scene);

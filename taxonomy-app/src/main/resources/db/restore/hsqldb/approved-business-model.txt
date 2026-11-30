@@ -37,6 +37,7 @@ com.taxonomy.interop.persistence.IntegrationPublicationEntity
 com.taxonomy.interop.persistence.IntegrationPublishAttemptEntity
 com.taxonomy.interop.persistence.IntegrationPublishItemEntity
 com.taxonomy.portfolio.model.ArchitectureProject
+com.taxonomy.portfolio.model.PortfolioAnalysisRecoveryReceipt
 com.taxonomy.portfolio.model.ProductCatalogEntry
 com.taxonomy.portfolio.model.ProductGapReview
 com.taxonomy.portfolio.model.ProductTaxonomyCoverage

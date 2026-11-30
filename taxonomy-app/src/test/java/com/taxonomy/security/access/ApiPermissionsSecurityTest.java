@@ -267,6 +267,7 @@ class ApiPermissionsSecurityTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "/api/projects/p/analysis-jobs/j/items/i/continue",
+            "/api/projects/p/analysis-jobs/j/items/i/recover",
             "/api/projects/p/copilot-operations/o/cancel",
             "/api/projects/p/requirements/r/reformulations",
             "/api/projects/p/requirements/r/reformulations/f/synthesis-runs",

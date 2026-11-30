@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
@@ -45,11 +46,22 @@ import java.util.stream.Stream;
  *   &lt;temp dir&gt;/llm-recordings-manifest&lt;N&gt;/
  *     manifest.json          — runtime index (mutable, NOT committed)
  * </pre>
+ *
+ * <p>Storage operations are serialized across service instances in this JVM.
+ * Each JSON file is published by an atomic replacement in its own directory,
+ * so independent readers see a complete old or new file. This requires a file
+ * system supporting atomic moves; there is no non-atomic fallback. The gate
+ * does not coordinate separate JVMs sharing a configured directory, and a
+ * recording plus its manifest entry is not a multi-file crash transaction.</p>
  */
 @Service
 public class LlmRecordReplayService {
 
     private static final Logger log = LoggerFactory.getLogger(LlmRecordReplayService.class);
+
+    // One gate covers payloads, manifest read/modify/write and pruning, including
+    // separate service instances using the same directory. No network work runs here.
+    private static final Object STORAGE_LOCK = new Object();
 
     private final Path recordingsDir;
     private final Path manifestDir;
@@ -61,7 +73,7 @@ public class LlmRecordReplayService {
     private final boolean pruneMode;
     private final boolean pruneDeleteMode;
 
-    /** Hashes replayed during this JVM run — used for pruning. */
+    /** Hashes replayed through this service instance — used for pruning. */
     private final Set<String> replayedHashes = ConcurrentHashMap.newKeySet();
 
     public LlmRecordReplayService(
@@ -123,7 +135,9 @@ public class LlmRecordReplayService {
 
     /** A legacy recording may predate a separately recorded follow-up assessment. */
     boolean hasRecording(String prompt) {
-        return Files.isRegularFile(recordingsDir.resolve(hashPrompt(prompt) + ".json"));
+        synchronized (STORAGE_LOCK) {
+            return Files.isRegularFile(recordingsDir.resolve(hashPrompt(prompt) + ".json"));
+        }
     }
 
     /**
@@ -136,23 +150,25 @@ public class LlmRecordReplayService {
         String hash = hashPrompt(prompt);
         Path file = recordingsDir.resolve(hash + ".json");
 
-        if (!Files.exists(file)) {
-            return Optional.empty();
-        }
+        synchronized (STORAGE_LOCK) {
+            if (!Files.exists(file)) {
+                return Optional.empty();
+            }
 
-        try {
-            LlmRecordingEntry entry = mapper.readValue(file.toFile(), LlmRecordingEntry.class);
-            replayedHashes.add(hash);
+            try {
+                LlmRecordingEntry entry = mapper.readValue(file.toFile(), LlmRecordingEntry.class);
+                replayedHashes.add(hash);
 
-            // Update lastUsed in manifest (best-effort)
-            updateManifestLastUsed(hash);
+                // Update lastUsed in manifest (best-effort)
+                updateManifestLastUsed(hash);
 
-            log.info("LLM REPLAY — returning recorded response for hash {} (recorded at {})",
-                    hash, entry.recordedAt());
-            return Optional.of(entry.responseBody());
-        } catch (Exception e) {
-            log.warn("Failed to read LLM recording {}: {}", file, e.getMessage());
-            return Optional.empty();
+                log.info("LLM REPLAY — returning recorded response for hash {} (recorded at {})",
+                        hash, entry.recordedAt());
+                return Optional.of(entry.responseBody());
+            } catch (Exception e) {
+                log.warn("Failed to read LLM recording {}: {}", file, e.getMessage());
+                return Optional.empty();
+            }
         }
     }
 
@@ -171,57 +187,61 @@ public class LlmRecordReplayService {
         LlmRecordingEntry entry = new LlmRecordingEntry(
                 hash, prompt, rawResponse, provider, now, testOrigin, now);
 
-        try {
-            Files.createDirectories(recordingsDir);
-            Path file = recordingsDir.resolve(hash + ".json");
-            mapper.writeValue(file.toFile(), entry);
-            log.info("LLM RECORD — saved recording {} for provider {} ({})",
-                    hash, provider, testOrigin);
+        synchronized (STORAGE_LOCK) {
+            try {
+                Files.createDirectories(recordingsDir);
+                Path file = recordingsDir.resolve(hash + ".json");
+                writeAtomically(file, entry);
+                log.info("LLM RECORD — saved recording {} for provider {} ({})",
+                        hash, provider, testOrigin);
 
-            updateManifest(hash, now);
-        } catch (IOException e) {
-            log.error("Failed to write LLM recording for hash {}: {}", hash, e.getMessage(), e);
+                updateManifest(hash, now);
+            } catch (IOException e) {
+                log.error("Failed to write LLM recording for hash {}: {}", hash, e.getMessage(), e);
+            }
         }
     }
 
     /**
-     * Marks recordings that were never replayed in this JVM run as stale.
+     * Marks recordings never replayed through this service instance as stale.
      * If {@code llm.prune.delete=true}, stale recordings are deleted.
      */
     public void pruneUnused() {
         if (!pruneMode && !pruneDeleteMode) return;
 
-        Path manifestFile = manifestDir.resolve("manifest.json");
-        if (!Files.exists(manifestFile)) return;
+        synchronized (STORAGE_LOCK) {
+            Path manifestFile = manifestDir.resolve("manifest.json");
+            if (!Files.exists(manifestFile)) return;
 
-        try {
-            ManifestData manifest = mapper.readValue(manifestFile.toFile(), ManifestData.class);
-            int staleCount = 0;
-            List<String> toDelete = new ArrayList<>();
+            try {
+                ManifestData manifest = mapper.readValue(manifestFile.toFile(), ManifestData.class);
+                int staleCount = 0;
+                List<String> toDelete = new ArrayList<>();
 
-            for (Map.Entry<String, ManifestEntry> e : manifest.recordings.entrySet()) {
-                if (!replayedHashes.contains(e.getKey())) {
-                    e.getValue().stale = true;
-                    staleCount++;
-                    if (pruneDeleteMode) {
-                        toDelete.add(e.getKey());
+                for (Map.Entry<String, ManifestEntry> e : manifest.recordings.entrySet()) {
+                    if (!replayedHashes.contains(e.getKey())) {
+                        e.getValue().stale = true;
+                        staleCount++;
+                        if (pruneDeleteMode) {
+                            toDelete.add(e.getKey());
+                        }
                     }
                 }
-            }
 
-            // Delete stale files
-            for (String hash : toDelete) {
-                Path file = recordingsDir.resolve(hash + ".json");
-                Files.deleteIfExists(file);
-                manifest.recordings.remove(hash);
-                log.info("LLM PRUNE — deleted stale recording {}", hash);
-            }
+                // Delete stale files
+                for (String hash : toDelete) {
+                    Path file = recordingsDir.resolve(hash + ".json");
+                    Files.deleteIfExists(file);
+                    manifest.recordings.remove(hash);
+                    log.info("LLM PRUNE — deleted stale recording {}", hash);
+                }
 
-            mapper.writeValue(manifestFile.toFile(), manifest);
-            log.info("LLM PRUNE — {} stale recordings{}", staleCount,
-                    pruneDeleteMode ? " (deleted)" : " (marked)");
-        } catch (Exception e) {
-            log.error("Failed to prune LLM recordings: {}", e.getMessage(), e);
+                writeAtomically(manifestFile, manifest);
+                log.info("LLM PRUNE — {} stale recordings{}", staleCount,
+                        pruneDeleteMode ? " (deleted)" : " (marked)");
+            } catch (Exception e) {
+                log.error("Failed to prune LLM recordings: {}", e.getMessage(), e);
+            }
         }
     }
 
@@ -245,6 +265,7 @@ public class LlmRecordReplayService {
 
     // ── Manifest management ───────────────────────────────────────────────────
 
+    /** Caller holds STORAGE_LOCK across the associated recording operation. */
     private void updateManifest(String hash, String now) {
         Path manifestFile = manifestDir.resolve("manifest.json");
         ManifestData manifest;
@@ -261,12 +282,13 @@ public class LlmRecordReplayService {
             entry.stale = false;
             manifest.recordings.put(hash, entry);
 
-            mapper.writeValue(manifestFile.toFile(), manifest);
+            writeAtomically(manifestFile, manifest);
         } catch (Exception e) {
             log.warn("Failed to update manifest: {}", e.getMessage());
         }
     }
 
+    /** Caller holds STORAGE_LOCK across the recording read and this update. */
     private void updateManifestLastUsed(String hash) {
         Path manifestFile = manifestDir.resolve("manifest.json");
         if (!Files.exists(manifestFile)) return;
@@ -277,10 +299,21 @@ public class LlmRecordReplayService {
             if (entry != null) {
                 entry.lastUsed = Instant.now().toString();
                 entry.stale = false;
-                mapper.writeValue(manifestFile.toFile(), manifest);
+                writeAtomically(manifestFile, manifest);
             }
         } catch (Exception e) {
             log.warn("Failed to update manifest lastUsed for {}: {}", hash, e.getMessage());
+        }
+    }
+
+    private void writeAtomically(Path target, Object value) throws IOException {
+        Path pending = Files.createTempFile(target.toAbsolutePath().getParent(),
+                "." + target.getFileName() + ".", ".tmp");
+        try {
+            mapper.writeValue(pending.toFile(), value);
+            Files.move(pending, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(pending);
         }
     }
 

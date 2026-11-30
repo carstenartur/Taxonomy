@@ -16,6 +16,8 @@ Nur `cases[i].requirement.text` wird als ursprüngliche Anforderung in die Anwen
 
 Der [Assistant Completion Relay](../dev/assistant-completion-relay.md) darf echte Anwendungsprompts an einen isolierten Antwortgeber transportieren. Dieser erhält weder die unabhängige Referenz noch vorgefertigte Antworten. Ein solcher Lauf prüft Transport, Orchestrierung, Verarbeitung und das beobachtete Antwortverhalten. Er misst **keine vLLM-Geschwindigkeit und keine Inferenzleistung eines lokal angegebenen Modellnamens**. Fehlender Modellzugang bleibt eine dokumentierte Grenze.
 
+Bei mehreren Antwortgebern werden Anfragen exklusiv beansprucht und Antworten atomar veröffentlicht. Ein Wechsel des antwortenden Modells oder der Worker-Zuordnung erhält einen Zeitstempel und eigene Herkunftskennungen. Ein gemischter Assistant-Lauf darf nicht als Benchmark eines einzelnen unveränderten Modells ausgewiesen werden. Eine korrigierte, noch nicht veröffentlichte Antwort ist von einer bereits ausgelieferten und anschließend durch die Anwendung abgelehnten Antwort zu unterscheiden.
+
 ## 2. Ablauf je Referenzfall
 
 | Schritt | Aktion | Zu sichernder Nachweis / Erfolgskriterium |
@@ -34,6 +36,18 @@ Der [Assistant Completion Relay](../dev/assistant-completion-relay.md) darf echt
 Die Übernahme in F ist ein fachlicher UI-Schritt im autorisierten Testablauf, keine zusätzliche Erlaubnisanfrage an den Auftraggeber. Neue fachliche Festlegungen dürfen nur aus dokumentierten Antworten entstehen. Eine unbeantwortete Frage darf nicht als Zustimmung oder angenommener Zahlenwert erscheinen. Abgelehnte Vorschläge und Abbruch müssen den bisherigen Anforderungstext erhalten.
 
 Mindestens einen Nachlade-/Wiederaufnahmefall während B oder G prüfen. Fortsetzungen gehören zur ursprünglichen Operation, werden aber mit eigenen Zeitgrenzen und Snapshots protokolliert. Budgetende, Teilanalyse, Fehler, Abbruch und fachlich vollständiges Ergebnis sind unterschiedliche Zustände.
+
+### Wiederaufnahme und lange Ausführungen
+
+| Situation | Erwartetes Verhalten | Konkreter Nachweis |
+| --- | --- | --- |
+| Laufende Analyse, Reload | Derselbe Vorgang bleibt ausgewählt; konkurrierende Startaktionen bleiben gesperrt. | Operation-ID vor/nach Reload, zugehöriger Job/Item/Attempt, tatsächliche Bedienelemente |
+| Unklare Start-/Fortsetzungsantwort | Zuerst den vorhandenen Vorgang lesen; keine automatische neue Analyse. | Ausgelöster Request, beobachtete Antwort oder Verbindungsstörung, anschließende reine Lesezugriffe |
+| Fehlgeschlagen/abgebrochen ohne nutzbaren Snapshot | Eine ausdrücklich gewählte neue Vollanalyse erzeugt einen neuen Vorgang und erklärt zusätzliche Modellaufrufe. | Alte/neue Operation-ID; alter Vorgang bleibt bei null abgeschlossenen Ergebnisdurchläufen |
+| Lange konfigurierte Laufzeit | Die Ausführungsberechtigung endet nicht vor dem konfigurierten Arbeitsbudget; abgelaufene oder ersetzte Berechtigungen bleiben ungültig. | Native Frist-/Fencing-Regression; bei einem tatsächlich langen Lauf fortgesetzte Arbeit über die frühere Fehlergrenze hinaus |
+| Begrenzt gespeicherte Teilanalyse | Gespeicherte Ergebnisse, offene Arbeit und normale Fortsetzung bleiben unterscheidbar. | Tatsächlicher PARTIAL-Snapshot, Fortsetzungskennung und unveränderte Herkunft bereits bewerteter Arbeit |
+
+Ein lediglich reservierter Snapshot-Bezeichner im laufenden Job ist noch kein gespeichertes Ergebnis. Erst ein erfolgreicher, passend autorisierter Snapshot-Lesezugriff belegt seine Verfügbarkeit. Ein überstandener früherer Fehlerzeitpunkt beweist wiederum noch keinen vollständigen Durchlauf.
 
 ## 3. Fachliche Bewertung und Gleichwertigkeit
 
@@ -64,6 +78,8 @@ Eine Gleichwertigkeitsaussage benennt den Fall, die erfüllten Kriterien, offene
 | Download / Fremdrendering | Beginn der Übertragung / Rendererstart | Vollständige Bytes / fertig erzeugte Ansichten |
 
 Serverabschluss und UI-Abschluss zusätzlich getrennt erfassen, soweit beobachtbar. Menschliche Lese-/Antwortzeit zwischen Stufen separat ausweisen; sie ist keine Analysezeit. Ein abgebrochener oder begrenzter Lauf ist eine zensierte Beobachtung, keine erfolgreiche Dauer. Für jeden Messwert Anzahl und Rohsamples ausweisen; aus einem Lauf keine p95 ableiten.
+
+Eine passive Statusaufzeichnung darf ausschließlich lesen. Pollintervall und Zeitpunkt der ersten Terminalbeobachtung gehören ins Protokoll; eine Beobachtung ist kein millisekundengenauer Serverabschluss. Die erste tatsächlich bedienbare Ergebnisansicht wird vor den nachfolgenden Filter-, Export- und Mobilprüfungen erfasst. Wiederholte Inspektionen überschreiben diesen ersten Zeitstempel nicht. Ist der Browser erst nach dem Serverabschluss geöffnet worden, bleibt diese Beobachtungsverzögerung sichtbar.
 
 Für eine Stufe `[s,e]` gilt:
 
@@ -113,6 +129,23 @@ Zusätzlich die im Build angebotenen Perspektiven (z. B. Übersicht, offene Bewe
 - Tastaturreihenfolge, sichtbaren Fokus, zugängliche Namen, Auswahlzustände, Statusansagen, Dialogfokus/Rückgabe und Touchbedienung prüfen. Farbe allein darf Zustand oder Richtung nicht erklären.
 - Screenshot, tatsächlichen Viewport, Quelle, Filter, Selektionszustand und Zeitstempel zusammen sichern. Ein Screenshot ersetzt keine Funktions- oder vollständige WCAG-Prüfung.
 
+### Wiederaufnahme vor dem ersten Snapshot
+
+Ein unterbrochener Portfolio-Worker kann bereits gültige Modellantworten gespeichert haben, obwohl noch kein Architektur-Snapshot existiert. Dieser Fall erhält eine eigene Probe; eine neue Vollanalyse oder `retry-failed` belegt keine Wiederverwendung.
+
+1. Den gewöhnlichen Worker nach mindestens zwei akzeptierten Antworten und während einer weiteren Modellanfrage unterbrechen. Bereits akzeptierte Prompt-Hashes, Versuch, Anforderungsversion, Providerartefakt, Modellstand und Journal-ID sichern. Keine gespeicherten Antworten oder Ablaufzeiten verändern.
+2. Solange die serverseitige Ausführungsberechtigung gültig ist, muss `GET .../analysis-jobs/{job}/items/{item}/recovery` die Übernahme verweigern. Eine lange Laufzeit allein berechtigt nicht zur Übernahme.
+3. Nach regulärem Ablauf den Wiederherstellungsbereich ausdrücklich öffnen und den gespeicherten Stand prüfen. Der reine Statusabruf darf keine Modellanfrage und keinen neuen Portfolio-Versuch auslösen.
+4. Für Modellfragen mit unbekanntem Ausgang getrennt `RETRY` und `SKIP` durchspielen. Ohne explizite Auswahl bleibt die Mutation gesperrt. Eine Wiederholung darf zusätzliche Kosten verursachen; Überspringen muss die Lücke im Ergebnis erhalten.
+5. `POST .../recover` bindet Entscheidung und Version an denselben gespeicherten Auftrag. Der Worker muss bereits akzeptierte Antworten verwenden, nur genehmigte offene Arbeit ausführen und den Snapshot im ursprünglichen Portfolio-Auftrag speichern. Eine inzwischen neu angelegte Anforderungsversion darf nicht stillschweigend verwendet werden.
+6. Die Antwort auf einen angenommenen POST im Testtransport verlieren lassen. Danach ausschließlich den bekannten Vorgang lesen. Keine automatische Wiederholung des Befehls; Fortschritt und gegebenenfalls erforderlicher expliziter Abschluss des Copilot-Vorgangs müssen sichtbar werden.
+7. Erneuten Absturz nach angenommener Übergabe, fremde Anforderung/Version/Workspace, überholte Journalversion, Modell-/Providerwechsel, parallelen Abbruch und entzogene Berechtigungen prüfen. Veraltete Browserantworten dürfen keinen anderen Vorgang umschreiben oder dessen Aktionen freigeben.
+8. Die ursprüngliche Wandzeit einschließlich Unterbrechung weiterführen. Aktive Bearbeitungszeit, Ausfall-/Wartezeit und Modell-Relay-Zeit zusätzlich getrennt ausweisen. Ein portables Backup darf keine automatische kostenpflichtige Wiederaufnahme auslösen; nach einer Wiederherstellung ist eine neue explizite Entscheidung erforderlich.
+
+### Berichte mit tatsächlichen dichten Ergebnissen
+
+Mindestens einen echten gespeicherten Entwurf als Regression verwenden. Beziehungen über ihre vollständigen Schlüssel nachzählen; übereinander liegende oder weggelassene Etiketten sind auch dann Fehler, wenn die XML-Struktur alle Beziehungen enthält. Zweck, Quelle, Vollständigkeit, wichtigste Ergebnisse und offene Arbeit müssen vor umfangreichen Verzeichnissen auffindbar sein. Unbekannte Relevanz ist als nicht bewertet darzustellen; ein gespeicherter Wert von null Prozent bleibt davon unterscheidbar. Ein Layoutproblem eines benannten Importprogramms darf nicht ohne Prüfung des ursprünglichen Artefakts dem Exporter zugerechnet werden.
+
 ## 5. Unveränderlicher Stand und Exportprüfung
 
 Die Prüfeinheit umfasst Projekt, Anforderung, Anforderungsversion, Analyse/Operation, Snapshot, Repository, Workspace, Branch/Commit, Katalogfingerprint und Exportprofil, soweit das erklärte Produktprofil diese Felder liefert. Fehlende historische Felder ausdrücklich als fehlend erfassen; keine aktuellen Werte nachtragen.
@@ -122,7 +155,7 @@ Die Prüfeinheit umfasst Projekt, Anforderung, Anforderungsversion, Analyse/Oper
 3. Download wirklich ausführen; URL, Status, MIME-Typ, Größe, Dateiname, SHA-256, Manifest, Profil und Source-ID prüfen. HTML-Fehlerseite mit erfolgreichem Dateinamen ist kein Export.
 4. Unterstützte Formate inventarisieren: SVG/PNG/PDF, Visio, ArchiMate, Mermaid/Structurizr, DOT/Mermaid-Baum, CSV/JSON, Berichte MD/HTML/DOCX sowie angebotene Snapshot-/Sparx-Pakete. Fehlende Plugins als Einschränkung erfassen.
 5. Datenformate parsen; IDs, Endpunkte, Richtung, Bedingungen, Evidenz und ausdrücklich erklärte Verluste mit genau demselben gespeicherten Stand vergleichen. Layout-Hash und semantischen Hash nicht gleichsetzen.
-6. ArchiMate-Manifest gegen XML und Mappingprofil prüfen. `USES`/`DEPENDS_ON` zu Serving sowie `PART_OF` zu Composition benötigen die erklärte Richtungsumkehr; Access behält aktive Struktur/Verhalten als Quelle und passives Objekt als Ziel, Lesen/Schreiben als Qualifikation.
+6. ArchiMate-Manifest gegen XML und das tatsächlich deklarierte Mappingprofil prüfen. `USES`/`DEPENDS_ON` zu Serving sowie `PART_OF` zu Composition benötigen die erklärte Richtungsumkehr; Access behält aktive Struktur/Verhalten als Quelle und passives Objekt als Ziel, Lesen/Schreiben als Qualifikation. Ab Profil v4 wird ein intern passiv formuliertes `Capability REALIZES TechnologyService` als native `TechnologyService → Capability`-Realization exportiert. Die ursprünglichen kanonischen Endpunkte bleiben in der Herkunft erhalten. Ungültige native Typkombinationen werden weiterhin ausdrücklich als gerichtete Association approximiert. Historische v2/v3-Dateien anhand ihrer eigenen Profilregeln prüfen, nicht umdeuten.
 7. DOCX/PDF/Visio/SVG in einem benannten verfügbaren Verbraucher rendern und visuell prüfen: lesbare Texte, Seitenumbrüche, Legende, Pfeile, abgeschnittene Inhalte und leere Seiten. Nicht gestartete Zielprogramme bleiben ungeprüft.
 8. Rundlauf nur in getrennten Teststand importieren und Profilverluste bewerten. Eigener Parserfolg beweist keine unabhängige Toolkompatibilität; Teilprofile sind kein verlustfreies Backup.
 
@@ -132,7 +165,7 @@ Details zum vorhandenen Austauschvertrag: [ArchiMate Exchange profile](../dev/AR
 
 | Bezug | Gepinnte Prüfbasis | Grenze der Aussage |
 | --- | --- | --- |
-| ArchiMate | Sprachsemantik 3.2 / C226 (2022); vorhandenes Exportprofil `taxonomy-archimate-3.1-v3` gesondert erfassen | Zulässige gerichtete Typkombinationen zusätzlich zum XML-Schema; keine Behauptung, 3.2 sei die neueste Ausgabe |
+| ArchiMate | Sprachsemantik 3.2 / C226 (2022); Exportprofil v2/v3/v4 anhand des Manifests gesondert erfassen | Zulässige gerichtete Typkombinationen zusätzlich zum XML-Schema; keine Behauptung, 3.2 sei die neueste Ausgabe |
 | Austausch | ArchiMate Model Exchange File Format C19C (2019), XML 3.1 | Namespace `.../3.0/` bedeutet nicht Sprachversion 3.0; Mapping-/Verlustbericht gehört zur Prüfung |
 | Architekturbeschreibung | ISO/IEC/IEEE 42010:2022 | Stakeholder, Perspektiven, Concerns, Aspekte, Views/Viewpoints, Korrespondenzen und Entscheidungsbegründungen prüfen; kein technischer Eignungsnachweis |
 | NATO | NAFv4.1, Dokumentversion 2026.03; eingesetztes NISP-Profil gesondert benennen | NAFv4-Anleitung von 2025 und aktuelle Frameworkfassung nicht stillschweigend gleichsetzen |

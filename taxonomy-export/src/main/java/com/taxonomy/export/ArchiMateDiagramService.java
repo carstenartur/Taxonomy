@@ -47,6 +47,7 @@ public class ArchiMateDiagramService {
     private static final int LABEL_LINE_HEIGHT = 17;
     private static final int LAYER_GAP = 144;
     private static final int ROW_GAP = 48;
+    private static final int NATIVE_LABEL_TRACK_SPACING = 24;
     private static final int MARGIN = 40;
     private static final int MAX_ROUTING_NODE_EDGE_PAIRS = 20_000;
     private static final Pattern LABEL_WORD = Pattern.compile("\\S+");
@@ -81,7 +82,7 @@ public class ArchiMateDiagramService {
         ArchiMateView view = buildView(model, elementIds, reversed);
         Map<String, ArchiMateProperty> properties = new LinkedHashMap<>();
         properties.put("taxonomy.mappingProfile", ArchiMateProperty.text(ArchiMateExchangeProfile.VERSION));
-        properties.put("taxonomy.exporterVersion", ArchiMateProperty.text("archimate-writer-v3"));
+        properties.put("taxonomy.exporterVersion", ArchiMateProperty.text("archimate-writer-v4"));
         properties.put("taxonomy.idProfile", ArchiMateProperty.text("length-prefixed-utf8-hex-v1"));
         properties.put("taxonomy.scoreSemantics", ArchiMateProperty.text("relevance in [0,1]; anchor and impact are separate selection flags"));
         if (model.layout() != null) {
@@ -207,10 +208,13 @@ public class ArchiMateDiagramService {
         int x = MARGIN;
         for (List<DiagramNode> layerNodes : layerGroups.values()) {
             int y = MARGIN;
-            int layerWidth = 0;
+            // One outside corridor per column. A narrow card's port must not route
+            // vertically through a wider neighbour in the same native column.
+            int layerWidth = layerNodes.stream().mapToInt(node ->
+                    nodeWidth(Objects.requireNonNullElse(node.label(), node.id()))).max().orElse(MIN_NODE_WIDTH);
             for (DiagramNode node : layerNodes) {
                 String sizingLabel = Objects.requireNonNullElse(node.label(), node.id());
-                int width = nodeWidth(sizingLabel);
+                int width = layerWidth;
                 int height = nodeHeight(sizingLabel, width);
                 int[] color = toColor(node.type());
                 int lineWidth = node.anchor() ? 3 : 1;
@@ -224,7 +228,6 @@ public class ArchiMateDiagramService {
                         color[0], color[1], color[2],
                         lineWidth));
                 y += height + ROW_GAP;
-                layerWidth = Math.max(layerWidth, width);
             }
             x += layerWidth + LAYER_GAP;
         }
@@ -268,7 +271,11 @@ public class ArchiMateDiagramService {
         }).toList();
         double width = cards.stream().mapToDouble(card -> card.x() + card.width()).max().orElseThrow() + MARGIN;
         double height = cards.stream().mapToDouble(card -> card.y() + card.height()).max().orElseThrow() + MARGIN;
-        var routing = new DiagramEdgeRouting(new DiagramScene(null, width, height, "LR", cards, edges));
+        // Native consumers place full relationship names on these paths. Keep their
+        // label tracks and unrelated vertical legs distinct; other renderers use the
+        // shared router's original compact policy.
+        var routing = new DiagramEdgeRouting(new DiagramScene(null, width, height, "LR", cards, edges),
+                NATIVE_LABEL_TRACK_SPACING, true);
         var result = new ArrayList<ArchiMateViewConnection>(connections.size());
         for (int i = 0; i < connections.size(); i++) {
             var connection = connections.get(i);

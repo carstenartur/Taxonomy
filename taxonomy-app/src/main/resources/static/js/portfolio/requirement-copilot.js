@@ -27,6 +27,7 @@
     let consecutivePollFailures = 0;
     let continuationGeneration = 0;
     let decisionExportGeneration = 0;
+    let journalRecovery = null;
 
     const copy = {
         en: {
@@ -140,6 +141,15 @@
         try {
             if (window.TaxonomyRequirementDetail?.whenReady) await window.TaxonomyRequirementDetail.whenReady();
             detailReady = true;
+            const recoverySurface = document.getElementById('copilotJournalRecovery');
+            if (recoverySurface) journalRecovery = window.TaxonomyPortfolioRecovery?.attach({
+                element: recoverySurface, projectId, requirementId, locale, api: window.TaxonomyPortfolioApi,
+                allowed: () => architectureMutationAllowed && analysisExecutionAllowed
+                    && !resuming && !cancelling && !statusUncertain
+                    && !['CANCELLED', 'CANCELLING'].includes(activeOperation?.status),
+                onRecovered: () => resume(true),
+                onObserved: observeRecoveredOperation
+            });
             const [status, latest, account] = await Promise.all([
                 api().status(),
                 api().latest(projectId, requirementId),
@@ -208,6 +218,7 @@
                     <p id="copilotRecoveryHint" class="small text-body-secondary mt-2 mb-2"></p>
                     <button id="copilotResume" type="button" class="btn btn-outline-primary" disabled
                             aria-describedby="copilotRecoveryHint">Resume processing</button>
+                    <div id="copilotJournalRecovery"></div>
                 </details>
                 <p id="copilotReviewBoundary" class="small text-body-secondary mt-3 mb-0"></p>
                 <div id="copilotOperation" class="border rounded p-3 mt-3 d-none" role="status" aria-live="polite"
@@ -356,8 +367,10 @@
         }
     }
 
-    async function resume() {
-        if (!activeOperationId || !resumeAllowed()) return;
+    async function resume(recovered = false) {
+        const admittedRecovery = recovered === true && architectureMutationAllowed && analysisExecutionAllowed
+            && !resuming && !cancelling && !statusUncertain;
+        if (!activeOperationId || !(admittedRecovery || resumeAllowed())) return;
         stopPolling();
         resuming = true;
         let superseded = false;
@@ -390,6 +403,23 @@
         } finally {
             resuming = false;
             if (!superseded) setControls(Boolean(activeOperation && !terminal.has(activeOperation.status)));
+        }
+    }
+
+    async function observeRecoveredOperation() {
+        const operationId = activeOperationId;
+        if (!operationId) return;
+        try {
+            const operation = await api().get(projectId, operationId);
+            if (activeOperationId !== operationId) return;
+            lastServerContact = new Date();
+            renderOperation(operation);
+            if (terminal.has(operation.status)) handleTerminal(operation);
+            else startPolling(operationId);
+        } catch (error) {
+            if (error?.code === 'ABORTED' || activeOperationId !== operationId) return;
+            renderReconnect(error, ++consecutivePollFailures);
+            startPolling(operationId);
         }
     }
 
@@ -547,6 +577,7 @@
         renderProgress(displayed, phase);
         renderResultAction(operation);
         renderContinuationActions(operation);
+        journalRecovery?.update(operation);
 
         setControls(!terminal.has(operation.status));
         announce(message + ' ' + operation.completedPasses
@@ -769,20 +800,24 @@
             button.disabled = busy || !analysisExecutionAllowed || button.dataset.continuationAvailable !== 'true';
         });
         updateRecoveryControls();
+        journalRecovery?.update(activeOperation);
         window.TaxonomyRequirementDetail?.setCopilotBusy?.(busy);
         spinner?.classList.toggle('d-none', !busy);
     }
 
     function recoveryAvailable() {
         if (!architectureMutationAllowed || !analysisExecutionAllowed || !activeOperation || cancelling || statusUncertain) return false;
-        if (newRunRequired()) return false;
+        if (newRunRequired() && (activeOperation.status === 'CANCELLED'
+                || !(activeOperation.jobs || []).some(job => (job.items || []).some(item =>
+                    item.requirementId === requirementId && !item.snapshotId
+                        && ['RUNNING', 'PENDING', 'FAILED'].includes(item.status))))) return false;
         const status = activeOperation.status;
         return (active.has(status) && status !== 'CANCELLING') || status === 'FAILED' || status === 'PARTIAL'
             || (status === 'SUCCESS' && !activeOperation.selectedSnapshotId);
     }
 
     function resumeAllowed() {
-        return recoveryAvailable() && !resuming
+        return recoveryAvailable() && !newRunRequired() && !resuming
             && !(controlsBusy && terminal.has(activeOperation.status))
             && document.getElementById('copilotRecovery')?.open === true;
     }

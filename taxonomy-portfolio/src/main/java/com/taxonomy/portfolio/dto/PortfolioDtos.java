@@ -252,6 +252,23 @@ public final class PortfolioDtos {
             String reason) {
     }
 
+    /** A reviewed decision for the original journal, never replacement source/model/provider input. */
+    public record RecoverAnalysisRequest(int attempt, Long requirementVersionId, String continuationId,
+            Long continuationVersion, String action, List<String> questions) {
+        public RecoverAnalysisRequest { questions = questions == null ? List.of() : List.copyOf(questions); }
+    }
+
+    /** Checking recovery never admits provider work or takes over an unexpired journal claim. */
+    public record AnalysisJournalRecoveryView(Long itemId, int attempt, Long requirementVersionId,
+            String continuationId, Long continuationVersion, String state, boolean available,
+            boolean queued, String reason, List<String> actions,
+            List<com.taxonomy.dto.AnalysisRecoveryView.OpenQuestion> questions) {
+        public AnalysisJournalRecoveryView {
+            actions = List.copyOf(actions);
+            questions = List.copyOf(questions);
+        }
+    }
+
     public record AnalysisJobView(
             String id,
             Long projectId,

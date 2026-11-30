@@ -3,7 +3,7 @@
 Taxonomy exports the selected persisted architecture graph through **ArchiMate
 Exchange 3.1**, using the unchanged namespace
 `http://www.opengroup.org/xsd/archimate/3.0/`. The executable profile is
-[`taxonomy-archimate-3.1-v3`](../../taxonomy-export/src/main/resources/archimate/profile-v3.tsv).
+[`taxonomy-archimate-3.1-v4`](../../taxonomy-export/src/main/resources/archimate/profile-v4.tsv).
 This is an experimental model projection. It is not standards-certified, a
 lossless replacement for canonical persistence, or a certified handoff to a named
 architecture product. [Issue #967](https://github.com/carstenartur/Taxonomy/issues/967)
@@ -60,9 +60,13 @@ the license for the endpoint rules are included with the resource.
 Taxonomy retains the original relationship type in `taxonomy.type`. When a
 native mapping is allowed, the report records `MAPPED`. `USES` and `DEPENDS_ON`
 project to provider-to-consumer Serving, and `PART_OF` to whole-to-part
-Composition. These three projections reverse the native edge and every
+Composition. In v4, the passive Taxonomy `REALIZES` (the capability **is realized
+by** the service) projects to native Realization from the realizing service to
+the realized capability. These projections reverse the native edge and every
 corresponding view connection, including its bendpoints. The reader restores
-the original Taxonomy order. `PRODUCES` writes Access with qualifier Write and
+the original Taxonomy order and retains the original scoped relationship evidence.
+The active `FULFILLS` and `IMPLEMENTS` projections keep their native endpoint order.
+`PRODUCES` writes Access with qualifier Write and
 `CONSUMES` writes Read if their endpoints admit Access.
 
 When the primary mapping is unavailable for a particular pair, Taxonomy checks
@@ -73,9 +77,48 @@ example, Capability using TechnologyService takes this path. BusinessProcess
 using TechnologyService can use Serving in the reverse direction. Unknown
 source types or pairs without a declared projection fail export.
 
-The reader continues to accept `taxonomy-archimate-3.1-v2` with its original
-type mapping and ordering. Existing v2 files and installed-product evidence
-keep their historical meaning.
+The reader continues to accept `taxonomy-archimate-3.1-v2` and
+`taxonomy-archimate-3.1-v3` with their original type mappings, endpoint rules,
+ordering and loss reports. Existing files and installed-product evidence keep
+their historical meaning.
+
+### v4 delta and migration boundary
+
+The canonical [`RelationType.REALIZES`](../../taxonomy-domain/src/main/java/com/taxonomy/model/RelationType.java)
+and [`RelationMetamodel`](../../taxonomy-dsl/src/main/java/com/taxonomy/dsl/validation/RelationMetamodel.java) retain the passive
+Capability-to-Core-Service (`CP → CR`) direction. The neutral export also supports
+the declared service category mappings; this does not add legal authoring pairs
+to the canonical metamodel. Mermaid labels now state “is realized by” / “wird
+realisiert durch” while keeping the original directed edge.
+
+| Export profile | Passive Capability → TechnologyService input |
+| --- | --- |
+| v2 | Historical same-direction native Realization; retained when reading/re-exporting v2, without claiming endpoint-matrix conformance |
+| v3 | Same-direction directed Association with an `APPROXIMATED` loss because the primary native direction is unavailable |
+| v4 | TechnologyService → Capability native Realization, allowed by the pinned directed matrix; `MAPPED` with the direction transformation explained |
+
+The v4 TSV retains the same 100 directed endpoint rules as v3. It changes the
+profile identifier and the `REALIZES` projection rationale; only native
+Realization for `REALIZES` gains the new reversal. An unavailable typed pair
+still becomes a directed Association in original Taxonomy order with its
+`APPROXIMATED` loss. A native type being permitted is a type-level validation;
+it does not certify that the architecture is complete or that a proposed
+relationship has been approved.
+
+New exports from canonical diagrams declare `taxonomy-archimate-3.1-v4` and
+`archimate-writer-v4`. Reading an existing v2/v3 artifact does not upgrade it.
+Re-exporting its typed exchange model preserves the old profile and loss report.
+To obtain v4 semantics, explicitly project the canonical graph into a new export;
+changing an old XML profile marker alone is not a migration. Its XML and ZIP
+artifact hashes will change, while canonical relationship IDs, endpoint order,
+source evidence and semantic graph identity remain unchanged.
+
+The generic exchange codec also restores the original endpoints for explicitly
+declared workbench v4 artifacts. Foreign/unversioned models retain their existing
+generic mapping behavior. This change does not alter the XML 3.1 schema, the
+ArchiMate 3.2 language matrix, the generic codec profile version, or the Sparx
+exchange profiles. Historical v2/v3 installed-consumer evidence is not v4
+consumer acceptance; that remains a separate validation step.
 
 | Scope | Standard exchange representation |
 | --- | --- |
@@ -124,8 +167,8 @@ model ID; display names, scores, input ordering and layout do not affect it.
 The typed model supports up to 32 views. Conversion creates a layered view and,
 when it selects a nonempty proper subset, an anchor/impact view. Flat organization
 groups organize elements by their original type. Supported layout includes node
-position, size, fill color, line width, labels and connection membership. Nested
-view nodes, bendpoints, arbitrary vendor extensions, multilingual value lists, language tags other than the emitted `en`, and
+position, size, fill color, line width, labels, connection membership and ordered
+bendpoints. Nested view nodes, arbitrary vendor extensions, multilingual value lists, language tags other than the emitted `en`, and
 foreign view constructs are outside this declared reader profile.
 
 Every output is generated with StAX and validated against the complete pinned

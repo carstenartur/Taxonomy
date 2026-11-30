@@ -360,6 +360,20 @@ window.TaxonomyPortfolioApi = (function () {
                     continuationVersion: decision.continuationVersion
                 }, options);
         },
+        getAnalysisRecovery: function (projectId, jobId, itemId, options) {
+            return getJson(projectPath(projectId) + '/analysis-jobs/'
+                + encodeURIComponent(String(jobId)) + '/items/'
+                + positiveInteger(itemId, 'itemId') + '/recovery', options);
+        },
+        recoverAnalysis: function (projectId, jobId, itemId, decision, options) {
+            return sendJson(projectPath(projectId) + '/analysis-jobs/'
+                + encodeURIComponent(String(jobId)) + '/items/'
+                + positiveInteger(itemId, 'itemId') + '/recover', 'POST', {
+                    attempt: decision.attempt, requirementVersionId: decision.requirementVersionId,
+                    continuationId: decision.continuationId, continuationVersion: decision.continuationVersion,
+                    action: decision.action, questions: decision.questions
+                }, options);
+        },
         analyzeRequirement: function (projectId, requirementId, body) {
             return sendJsonResponse(
                 requirementPath(projectId, requirementId) + '/analyses', 'POST', Object.assign({analysisLanguage: window.TaxonomyContentLanguage?.analysis()}, body));

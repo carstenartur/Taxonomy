@@ -64,7 +64,8 @@ class ArchiMateRoundtripTest {
         var next = view.nodes().get(1);
         var target = view.nodes().getLast();
         assertEquals(title, longName.label());
-        assertTrue(longName.w() > next.w());
+        assertEquals(longName.w(), next.w(), "One column keeps a clear outside routing corridor beside every card");
+        assertTrue(longName.w() > target.w(), "The long title still receives more width than the short-label column");
         assertTrue(longName.h() > next.h());
         assertTrue(next.y() > longName.y() + longName.h());
         assertTrue(target.x() - longName.x() - longName.w() >= 100);

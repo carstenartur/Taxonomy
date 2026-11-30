@@ -20,6 +20,7 @@ function dom() {
             appendChild(child) {this.children.push(child); return child;},
             replaceChildren(...children) {this.children = children;},
             addEventListener(name, fn) {listeners.set(name, fn);},
+            fire(name) {return listeners.get(name)?.({target: this});},
             click() {return this.disabled ? Promise.resolve() : listeners.get('click')?.({target: this});},
             focus() {},
             querySelectorAll(selector) {
@@ -50,10 +51,11 @@ async function uiFixture(options = {}) {
     for (const id of ['requirementCopilotCard', 'copilotRun', 'copilotRunSpinner', 'copilotCancel', 'copilotResume', 'copilotProfile',
         'copilotForce', 'copilotError', 'copilotPolicy', 'copilotOperation', 'copilotOperationStatus',
         'copilotOperationPhase', 'copilotOperationMessage', 'copilotResultActions', 'copilotSelectedSnapshot',
-        'copilotOpenResult', 'copilotContinuationActions', 'requirementLive']) d.element('div', id);
+        'copilotOpenResult', 'copilotContinuationActions', 'copilotRecovery', 'requirementLive']) d.element('div', id);
     d.nodes.get('copilotResume').disabled = true;
-    d.nodes.get('copilotResume').classList.add('d-none');
+    d.nodes.get('copilotRecovery').open = false;
     let current = operation(options.restoredStatus || 'PARTIAL');
+    if (options.noSelectedSnapshot) current.selectedSnapshotId = null;
     const window = {location: {pathname: '/projects/41/requirements/7', search: '?lang=' + language,
         href: 'http://localhost/projects/41/requirements/7?lang=' + language, replace: url => redirects.push(String(url))},
         TaxonomyUtils: {escapeHtml: value => String(value)},
@@ -101,6 +103,7 @@ async function uiFixture(options = {}) {
     vm.runInNewContext(source('portfolio/requirement-copilot.js'), {window, document: d.document, URL, URLSearchParams});
     await tick(); await tick();
     return {...d, requests, timers, redirects, window,
+        openRecovery: () => {d.nodes.get('copilotRecovery').open = true; return d.nodes.get('copilotRecovery').fire('toggle');},
         buttons: () => d.nodes.get('copilotContinuationActions').querySelectorAll('button')};
 }
 
@@ -123,6 +126,8 @@ test('restoring and polling an unfinished operation never resumes it until an ex
     const f = await uiFixture({restoredStatus: 'PENDING'});
     assert.deepEqual(f.requests, []);
     const resume = f.nodes.get('copilotResume');
+    assert.equal(resume.disabled, true, 'Recovery must be deliberately opened before a resume command');
+    await f.openRecovery();
     assert.equal(resume.disabled, false);
     assert.equal(resume.classList.contains('d-none'), false);
     f.timers.shift().fn(); await tick();
@@ -141,6 +146,7 @@ for (const [name, account] of [
 ]) {
     test(`restored operations keep resume disabled for ${name}`, async () => {
         const f = await uiFixture({restoredStatus: 'PENDING', account});
+        await f.openRecovery();
         assert.equal(f.nodes.get('copilotResume').disabled, true);
         assert.equal(f.nodes.get('copilotRun').disabled, true);
         assert.equal(f.nodes.get('copilotCancel').disabled, !account.analysisExecutionAllowed);
@@ -150,6 +156,7 @@ for (const [name, account] of [
     });
     test(`a completed operation keeps new runs disabled for ${name}`, async () => {
         const f = await uiFixture({restoredStatus: 'SUCCESS', account});
+        await f.openRecovery();
         assert.equal(f.nodes.get('copilotRun').disabled, true);
         assert.equal(f.nodes.get('copilotResume').disabled, true);
         await f.nodes.get('copilotResume').click();
@@ -158,7 +165,8 @@ for (const [name, account] of [
 }
 
 test('explicit resume remains available for interrupted terminal processing after the current manual policy changes', async () => {
-    const f = await uiFixture({restoredStatus: 'SUCCESS', manualCopilotReady: false});
+    const f = await uiFixture({restoredStatus: 'SUCCESS', manualCopilotReady: false, noSelectedSnapshot: true});
+    await f.openRecovery();
     assert.equal(f.nodes.get('copilotRun').disabled, true);
     assert.equal(f.nodes.get('copilotResume').disabled, false);
     await f.nodes.get('copilotResume').click(); await tick();
@@ -183,6 +191,7 @@ test('a viewer can inspect retained partial evidence without an enabled model co
 
 test('an uncertain resume response only observes the operation and never repeats the POST', async () => {
     const f = await uiFixture({restoredStatus: 'PENDING', lostResumeResponse: true});
+    await f.openRecovery();
     await f.nodes.get('copilotResume').click(); await tick();
     for (let attempt = 0; attempt < 3; attempt++) {
         f.timers.shift()?.fn(); await tick();
@@ -507,6 +516,7 @@ for (const failure of ['HTTP failure', 'connection failure']) {
 
 test('an obsolete Copilot resume response never triggers uncertain-status observation or repaints an error', async () => {
     const f = await uiFixture({restoredStatus: 'PENDING', abortedResumeResponse: true});
+    await f.openRecovery();
     const before = f.nodes.get('copilotError').textContent;
     await f.nodes.get('copilotResume').click(); await tick();
     assert.equal(f.requests.filter(request => request.method === 'POST').length, 1);

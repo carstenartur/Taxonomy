@@ -30,14 +30,17 @@ public final class ArchitectureReportDocxRenderer {
             document.getProperties().getCoreProperties().setTitle(report.title());
             document.getProperties().getCoreProperties().setSubjectProperty(report.requirement());
             writer.heading(report.title(), 0, null);
+            writer.beginContentsScope();
+            var sections = new ArchitectureWordSectionRenderer();
+            sections.writeIntroduction(document, report);
             var navigation = new LinkedHashMap<String, String>();
             navigation.put("architecture_requirement", labels.requirement());
             navigation.put("architecture_figures", labels.architectureOverview());
             navigation.put("architecture_elements", labels.elements());
             navigation.put("architecture_relations", labels.relations());
             navigation.put("architecture_evidence", labels.provenance());
-            writer.contents(navigation);
-            new ArchitectureWordSectionRenderer().write(document, report);
+            writer.contents(navigation, 1);
+            sections.writeDetails(document, report);
             RequirementEvidenceSection.writeWord(writer, report.nodeAssessments(),
                     report.elements().stream().map(ArchitectureReportDocument.ElementRow::id).toList(),
                     report.siblingAssessmentReviews(), labels);

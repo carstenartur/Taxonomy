@@ -152,7 +152,9 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
             html.append("<table><thead><tr><th>").append(text(labels.node())).append("</th><th>")
                     .append(text(labels.titleLabel())).append("</th><th>").append(text(labels.score())).append("</th></tr></thead><tbody>");
             architecture.elements().forEach(e -> html.append("<tr><td>").append(text(e.id())).append("</td><td>")
-                    .append(text(e.title())).append("</td><td>").append(percent(e.relevance() * 100)).append("</td></tr>"));
+                    .append(text(e.title())).append("</td><td>")
+                    .append(e.relevance() == null ? text(labels.notEvaluated()) : percent(e.relevance() * 100))
+                    .append("</td></tr>"));
             html.append("</tbody></table><ul>");
             architecture.relations().forEach(e -> html.append("<li>").append(text(e.sourceId())).append(" → ").append(text(e.targetId())).append(" · ").append(text(e.type())).append("</li>"));
             html.append("</ul>");

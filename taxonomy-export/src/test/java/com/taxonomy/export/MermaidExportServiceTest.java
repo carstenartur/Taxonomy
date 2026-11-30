@@ -91,7 +91,7 @@ class MermaidExportServiceTest {
     }
 
     @Test
-    void edgesAreRenderedWithRelationType() {
+    void passiveRealizesLabelKeepsTheCanonicalCapabilityToServiceDirection() {
         var node1 = new DiagramNode("CP-1023", "Cap A", "Capabilities", 0.8, false, 1);
         var node2 = new DiagramNode("CR-1047", "Service B", "Core Services", 0.7, false, 3);
         var edge = new DiagramEdge("e1", "CP-1023", "CR-1047", "REALIZES", 0.75);
@@ -100,7 +100,8 @@ class MermaidExportServiceTest {
 
         String result = service.export(model);
 
-        assertTrue(result.contains("CP_1023 -->|realizes| CR_1047"));
+        assertTrue(result.contains("CP_1023 -->|is realized by| CR_1047"));
+        assertFalse(result.contains("CR_1047 -->"));
     }
 
     @Test
@@ -313,7 +314,7 @@ class MermaidExportServiceTest {
         String result = service.exportShowcase(model);
 
         // Edge should be re-routed from CP→CR to CP-1023→CR-1047 with localized label
-        assertTrue(result.contains("CP_1023 -->|realizes| CR_1047"),
+        assertTrue(result.contains("CP_1023 -->|is realized by| CR_1047"),
                 "Edge should be re-routed through leaf nodes");
         assertFalse(result.contains("CP -->|"),
                 "Original root-based edge should not appear");
@@ -350,7 +351,7 @@ class MermaidExportServiceTest {
         String result = service.exportShowcase(model);
 
         // Count occurrences of the re-routed edge (now lowercase label)
-        int count = result.split("CP_1023 -->\\|realizes\\| CR_1047", -1).length - 1;
+        int count = result.split("CP_1023 -->\\|is realized by\\| CR_1047", -1).length - 1;
         assertEquals(1, count, "Deduplicated edges should appear only once");
     }
 
@@ -379,7 +380,9 @@ class MermaidExportServiceTest {
 
         String result = service.export(model, MermaidLabels.german());
 
-        assertTrue(result.contains("realisiert"), "German relation label expected");
+        assertTrue(result.contains("CP_1023 -->|wird realisiert durch| CR_1047"),
+                "The German passive label must retain the capability-to-service arrow");
+        assertFalse(result.contains("CR_1047 -->"));
     }
 
     @Test
@@ -428,7 +431,7 @@ class MermaidExportServiceTest {
     void mermaidLabelsEnglishDefaults() {
         MermaidLabels labels = MermaidLabels.english();
         assertEquals("Capabilities", labels.layerLabel("Capabilities"));
-        assertEquals("realizes", labels.relationLabel("REALIZES"));
+        assertEquals("is realized by", labels.relationLabel("REALIZES"));
         assertEquals("depends on", labels.relationLabel("DEPENDS_ON"));
         assertEquals("★", labels.anchorMarker());
         assertEquals("⚠", labels.hotspotMarker());
@@ -439,7 +442,7 @@ class MermaidExportServiceTest {
         MermaidLabels labels = MermaidLabels.german();
         assertEquals("F\u00e4higkeiten", labels.layerLabel("Capabilities"));
         assertEquals("Gesch\u00e4ftsprozesse", labels.layerLabel("Business Processes"));
-        assertEquals("realisiert", labels.relationLabel("REALIZES"));
+        assertEquals("wird realisiert durch", labels.relationLabel("REALIZES"));
         assertEquals("unterst\u00fctzt", labels.relationLabel("SUPPORTS"));
     }
 

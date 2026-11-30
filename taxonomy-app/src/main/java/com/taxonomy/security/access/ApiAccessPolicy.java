@@ -205,6 +205,7 @@ public final class ApiAccessPolicy {
                 "/api/analysis-runs/*/cancel", "/api/analysis-continuations/*/cancel", "/api/architecture/lifecycle/intake-review",
                 "/api/import/preview/**", "/api/projects/*/analyses", "/api/projects/*/requirements/*/analyses",
                 "/api/projects/*/analysis-jobs/*/retry-failed", "/api/projects/*/analysis-jobs/*/items/*/continue",
+                "/api/projects/*/analysis-jobs/*/items/*/recover",
                 "/api/projects/*/copilot-operations/*/cancel");
         for (String path : List.of("/api/projects/*/requirements/*/copilot", "/api/projects/*/autopilot/run",
                 "/api/projects/*/copilot-operations/*/resume")) {

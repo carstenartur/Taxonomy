@@ -24,9 +24,11 @@ class ArchiMateWorkbenchEndpointsTest {
     private final ArchiMateExchangeCodec codec = new ArchiMateExchangeCodec();
 
     @ParameterizedTest
-    @CsvSource({"USES,Serving", "DEPENDS_ON,Serving", "PART_OF,Composition"})
-    void genericImportAndBasedExportPreserveOppositeCanonicalAndNativeDirections(String taxonomyType, String nativeType) {
-        byte[] original = model("User Applications", "User Applications", taxonomyType);
+    @CsvSource({"USES,User Applications,User Applications,Serving", "DEPENDS_ON,User Applications,User Applications,Serving",
+            "PART_OF,User Applications,User Applications,Composition", "REALIZES,Capabilities,Core Services,Realization"})
+    void genericImportAndBasedExportPreserveOppositeCanonicalAndNativeDirections(
+            String taxonomyType, String consumerType, String providerType, String nativeType) {
+        byte[] original = model(consumerType, providerType, taxonomyType);
         var imported = codec.read(original, "first", true);
         var relation = imported.relations().getFirst();
         assertEquals(nativeType, relation.type());
@@ -49,9 +51,11 @@ class ArchiMateWorkbenchEndpointsTest {
                 ExchangeXml.semantic(reread.attributes().get(name))));
     }
 
-    @Test
-    void conflictingWorkbenchAndGenericTypeTagsCannotSilentlyChangeCanonicalDirection() {
-        var input = codec.read(model("Business Processes", "Core Services", "USES"), null, true);
+    @ParameterizedTest
+    @CsvSource({"Business Processes,USES,SUPPORTS", "Capabilities,REALIZES,FULFILLS"})
+    void conflictingWorkbenchAndGenericTypeTagsCannotSilentlyChangeCanonicalDirection(
+            String consumerType, String taxonomyType, String conflictingType) {
+        var input = codec.read(model(consumerType, "Core Services", taxonomyType), null, true);
         var returned = ExchangeXml.parse(codec.write(input));
         var typeDefinition = ExchangeXml.all(returned, ArchiMateExchangeCodec.NS, "propertyDefinition").stream()
                 .filter(definition -> "Taxonomy.RelationType".equals(ExchangeXml.text(definition, "name")))
@@ -60,14 +64,17 @@ class ArchiMateWorkbenchEndpointsTest {
         var property = ExchangeXml.children(ExchangeXml.child(relationship, "properties")).stream()
                 .filter(candidate -> typeDefinition.equals(candidate.getAttribute("propertyDefinitionRef")))
                 .findFirst().orElseThrow();
-        ExchangeXml.child(property, "value").setTextContent("SUPPORTS");
+        ExchangeXml.child(property, "value").setTextContent(conflictingType);
         assertEquals("RELATION_DIRECTION_CONFLICT", assertThrows(ExchangeFormatException.class,
                 () -> codec.read(ExchangeXml.write(returned), null, true)).code());
     }
 
-    @Test
-    void basedWriteRejectsRetargetingThatContradictsTheRetainedViewConnection() {
-        var original = codec.read(model("Business Processes", "Core Services", "USES"), null, true);
+    @ParameterizedTest
+    @ValueSource(strings = {"taxonomy-archimate-3.1-v3", "taxonomy-archimate-3.1-v4"})
+    void basedWriteRejectsRetargetingThatContradictsTheRetainedViewConnection(String profile) {
+        byte[] input = new String(model("Business Processes", "Core Services", "USES"), StandardCharsets.UTF_8)
+                .replace(ArchiMateExchangeProfile.VERSION, profile).getBytes(StandardCharsets.UTF_8);
+        var original = codec.read(input, null, true);
         var relation = original.relations().getFirst();
         var edited = new Relation(relation.id(), relation.type(), relation.target(), relation.source(),
                 relation.attributes(), relation.extensions());
@@ -100,6 +107,19 @@ class ArchiMateWorkbenchEndpointsTest {
         var returned = first(ExchangeXml.parse(codec.write(imported)), "relationship");
         assertEquals(relation.source(), returned.getAttribute("source"));
         assertEquals(relation.target(), returned.getAttribute("target"));
+    }
+
+    @Test
+    void historicalV3StillRestoresItsProviderToConsumerServingDirection() {
+        byte[] input = new String(model("Business Processes", "Core Services", "USES"), StandardCharsets.UTF_8)
+                .replace(ArchiMateExchangeProfile.VERSION, "taxonomy-archimate-3.1-v3")
+                .getBytes(StandardCharsets.UTF_8);
+        var relation = codec.read(input, null, true).relations().getFirst();
+        assertEquals(ArchiMateIds.id("element", "consumer"), relation.source());
+        assertEquals(ArchiMateIds.id("element", "provider"), relation.target());
+        var returned = first(ExchangeXml.parse(codec.write(codec.read(input, null, true))), "relationship");
+        assertEquals(relation.target(), returned.getAttribute("source"));
+        assertEquals(relation.source(), returned.getAttribute("target"));
     }
 
     private static byte[] model(String consumerType, String providerType, String taxonomyType) {

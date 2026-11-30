@@ -34,13 +34,30 @@ class ArchiMateInteropFixtureTest {
     @Test
     void committedFixtureIsGeneratedByTheCurrentSerializerAndRoundTrips() throws Exception {
         byte[] expected;
-        try (var input = getClass().getResourceAsStream("/archimate-v3/model.archimate.xml")) {
+        try (var input = getClass().getResourceAsStream("/archimate-v4/model.archimate.xml")) {
             assertNotNull(input);
             expected = input.readAllBytes();
         }
         assertArrayEquals(expected, fixture());
         var reader = new ArchiMateExchangeReader();
         assertEquals(ArchiMateRoundtripTest.representative(), reader.toDiagram(reader.read(expected)));
+    }
+
+    @Test
+    void historicalV3FixtureRetainsItsOriginalApproximationAndLossReport() throws Exception {
+        var reader = new ArchiMateExchangeReader();
+        try (var input = getClass().getResourceAsStream("/archimate-v3/model.archimate.xml")) {
+            assertNotNull(input);
+            byte[] original = input.readAllBytes();
+            var model = reader.read(original);
+            assertEquals("taxonomy-archimate-3.1-v3", model.properties().get("taxonomy.mappingProfile").value());
+            var relation = model.relationships().getFirst();
+            assertEquals("Association", relation.archiMateType());
+            assertTrue(model.losses().stream().anyMatch(loss -> loss.id().equals(relation.id())
+                    && "APPROXIMATED".equals(loss.kind())));
+            assertEquals(ArchiMateRoundtripTest.representative(), reader.toDiagram(model));
+            assertArrayEquals(original, new ArchiMateXmlExporter().export(model));
+        }
     }
 
     @Test
