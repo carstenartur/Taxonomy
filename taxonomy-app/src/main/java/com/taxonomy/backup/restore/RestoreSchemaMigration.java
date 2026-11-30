@@ -59,7 +59,7 @@ public final class RestoreSchemaMigration {
             configuration.setProperty("hibernate.hbm2ddl.auto","validate");
             configuration.setProperty("hibernate.jpa_callbacks.enabled","false");
             configuration.setProperty("hibernate.search.enabled","false");
-            configuration.setPhysicalNamingStrategy(new org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy());
+            configuration.setPhysicalNamingStrategy(new org.hibernate.boot.model.naming.PhysicalNamingStrategySnakeCaseImpl());
             for(var type:model) { checkpoint.check(); configuration.addAnnotatedClass(type); }
             StagedJgitSchemaMigration.configureModel(configuration);
             factory=configuration.buildSessionFactory(); checkpoint.check(); return factory;

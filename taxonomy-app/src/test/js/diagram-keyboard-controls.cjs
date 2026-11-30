@@ -184,6 +184,21 @@ for (const canvas of [false, true]) test(`${canvas ? 'Canvas' : 'SVG'} fit uses 
         'The fitted content uses the 680px visible surface with a 16px gutter at each edge');
 });
 
+test('fit keeps wide content inside the diagram when the scrollport includes card padding', () => {
+    const f = fixture(); measuredDiagramViewport(f);
+    // The 500px scrollport has 16px of card padding on each side.
+    f.container.clientWidth = 468;
+    f.container.getBoundingClientRect = () => ({left: 36, right: 504, top: 100, bottom: 3220});
+    f.surface.getBoundingClientRect = () => ({left: 36, right: 2036, top: 220, bottom: 3220});
+    const calls = [];
+    f.helpers.zoom(f.container, f.surface, {call(...args) {calls.push(args);}}, {transform() {}},
+        () => ({x: 0, y: 0, width: 1000, height: 100}));
+    f.container.children[0].children[2].listeners.click();
+    const fitted = calls[0][1];
+    assert.equal(fitted.x, 16);
+    assert.equal(fitted.x + 1000 * fitted.k, f.container.clientWidth - 16);
+});
+
 test('fit and zoom target the visible scrolled diagram rather than its off-screen origin', () => {
     const f = fixture(); measuredDiagramViewport(f, {scrolled: true});
     const calls = [];

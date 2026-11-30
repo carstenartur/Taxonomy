@@ -134,6 +134,43 @@ class BuildCacheWorkflowContractTest {
                 "github.ref == 'refs/heads/main'", "github.event_name == 'push'", "Cache entries found:", "Rejected artifact restorations:");
         assertThat(application).doesNotContain("maven-build-cache-app-v2-", "maven-build-cache-app-v3-${{ github.sha }}");
     }
+    @Test void applicationCacheSummaryCountsOnlyMavenCacheEvents(@TempDir Path fixture) throws Exception {
+        String workflow = Files.readString(root().resolve(".github/workflows/ci-cd.yml"));
+        int step = workflow.indexOf("      - name: Record Maven cache effectiveness\n");
+        int command = workflow.indexOf("        run: |\n", step) + "        run: |\n".length();
+        int nextStep = workflow.indexOf("\n      - name:", command);
+        Path summary = fixture.resolve("summary");
+        Files.writeString(fixture.resolve("application-package.log"), """
+                [INFO] Attempting to restore project com.taxonomy:taxonomy-dsl from build cache
+                [INFO] Found cached build, restoring com.taxonomy:taxonomy-dsl from cache by checksum 05d9810e3901efd4
+                [INFO] Skipping plugin execution (cached): compiler:compile
+                [INFO] Attempting to restore project com.taxonomy:taxonomy-templates from build cache
+                [INFO] Local build was not found by checksum 27b0522037ffe475 for com.taxonomy:taxonomy-templates
+                [INFO] Cache is explicitly disabled on project level for com.taxonomy:taxonomy-app
+                [INFO] --- dependency:3.11.0:tree (write-packaged-dependency-policy-tree) @ taxonomy-app ---
+                [INFO] Skipping plugin execution
+                """);
+        ProcessBuilder process = new ProcessBuilder("bash", "-e", "-c", workflow.substring(command, nextStep))
+                .directory(fixture.toFile()).redirectErrorStream(true).redirectOutput(fixture.resolve("log").toFile());
+        process.environment().put("RUNNER_TEMP", fixture.toString());
+        process.environment().put("GITHUB_STEP_SUMMARY", summary.toString());
+        process.environment().put("CACHE_EXACT_HIT", "true");
+        process.environment().put("CACHE_MATCHED_KEY", "fixture-cache-archive");
+        Process build = process.start();
+        assertThat(build.waitFor(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(build.exitValue()).isZero();
+        assertThat(Files.readAllLines(summary)).contains(
+                "Exact archive hit: true; restored key: fixture-cache-archive",
+                "Cache lookup attempts: 2", "Cache entries found: 1", "Cache checksum misses: 1",
+                "Project cache disable events: 1", "Rejected artifact restorations: 0", "Cached plugin executions: 1");
+
+        Files.delete(fixture.resolve("application-package.log"));
+        Files.delete(summary);
+        Process unavailable = process.start();
+        assertThat(unavailable.waitFor(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(unavailable.exitValue()).isZero();
+        assertThat(Files.readString(summary)).contains("Maven packaging log unavailable.").doesNotContain("Cache lookup attempts:");
+    }
     @Test void deliveryAndReleaseExportBothGraphsWithoutNewPrivileges() throws Exception {
         for (String name : List.of("delivery", "deploy-release")) {
             String workflow = Files.readString(root().resolve(".github/workflows/" + name + ".yml"));

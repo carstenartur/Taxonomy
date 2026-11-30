@@ -161,12 +161,21 @@ jobs:
           CACHE_EXACT_HIT: ${{ steps.application-cache.outputs.cache-hit }}
           CACHE_MATCHED_KEY: ${{ steps.application-cache.outputs.cache-matched-key }}
         run: |
+          log="$RUNNER_TEMP/application-package.log"
+          count_cache_events() { grep -Fc "$1" "$log" || true; }
           {
             echo '### Maven application cache'
             echo "Exact archive hit: ${CACHE_EXACT_HIT:-false}; restored key: ${CACHE_MATCHED_KEY:-none}"
-            echo "Cache entries found: $(grep -c 'Found cached build' "$RUNNER_TEMP/application-package.log" || true)"
-            echo "Rejected artifact restorations: $(grep -c 'Cannot restore project artifacts' "$RUNNER_TEMP/application-package.log" || true)"
-            echo "Cached plugin executions: $(grep -c 'Skipping plugin execution' "$RUNNER_TEMP/application-package.log" || true)"
+            if [[ -f "$log" ]]; then
+              echo "Cache lookup attempts: $(count_cache_events 'Attempting to restore project')"
+              echo "Cache entries found: $(count_cache_events 'Found cached build, restoring')"
+              echo "Cache checksum misses: $(count_cache_events 'Local build was not found by checksum')"
+              echo "Project cache disable events: $(count_cache_events 'Cache is explicitly disabled on project level')"
+              echo "Rejected artifact restorations: $(count_cache_events 'Cannot restore project artifacts')"
+              echo "Cached plugin executions: $(count_cache_events 'Skipping plugin execution (cached):')"
+            else
+              echo 'Maven packaging log unavailable.'
+            fi
             du -sh "$HOME/.m2/build-cache" 2>/dev/null || true
             echo 'Packaging cache only; authoritative test lanes always execute freshly.'
           } >> "$GITHUB_STEP_SUMMARY"

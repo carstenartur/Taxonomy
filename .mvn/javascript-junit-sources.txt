@@ -112,6 +112,7 @@ taxonomy-app/src/test/js/project-analysis-continuation.cjs
 taxonomy-app/src/test/js/portfolio-journal-recovery.cjs
 taxonomy-app/src/test/js/ux-state-recovery.cjs
 taxonomy-app/src/test/js/requirement-evidence.cjs
+taxonomy-app/src/test/js/reformulation-status-polling.cjs
 taxonomy-app/src/test/js/contextual-help.cjs
 
 .github/scripts/analysis-snapshot-adoption.test.mjs

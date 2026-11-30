@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 const execute = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const out = path.join(root, 'target/interoperability-products');
+const workbenchProfile = 'taxonomy-archimate-3.1-v4';
 const report = { schemaVersion: 2, sourceCommit: process.env.GITHUB_SHA, executedAt: new Date().toISOString(), results: [], status: 'running' };
 await mkdir(out, { recursive: true });
 await writeFile(path.join(out, 'execution.log'), '');
@@ -116,7 +117,9 @@ try {
     const workbenchXml = path.join(out, 'workbench-model.archimate.xml');
     const workbenchReturned = path.join(out, 'archi-workbench-returned.xml');
     await rm(workbenchReturned, { force: true });
-    await workbenchProbe('export', workbenchBundle, workbenchXml);
+    const workbenchExport = await workbenchProbe('export', workbenchBundle, workbenchXml);
+    if (!workbenchExport.split('\n').includes(`WORKBENCH_EXPORT_PROFILE ${workbenchProfile}`))
+      throw new Error(`Export probe did not report the expected Workbench export profile ${workbenchProfile}`);
     await run('xvfb-run', ['-a', executables[0], '-nosplash', '-consoleLog', '-application', 'com.archimatetool.commandline.app',
       '-data', path.join(out, 'archi-workbench-workspace'), '--abortOnException', '--xmlexchange.import', workbenchXml, '--xmlexchange.export', workbenchReturned]);
     const workbenchComparison = await workbenchProbe('compare', workbenchXml, workbenchReturned);
@@ -124,7 +127,7 @@ try {
       throw new Error('Workbench comparison did not execute the expected bounded return profile');
     const workbenchLossLine = workbenchComparison.split('\n').find(line => line.startsWith('PRODUCT_MAPPING_LOSSES '));
     if (!workbenchLossLine) throw new Error('Workbench product comparison did not return its transformation report');
-    report.results.push({ product: 'Archi', version: archiVersion, releaseSha256: archiSha, profile: 'taxonomy-archimate-3.1-v3',
+    report.results.push({ product: 'Archi', version: archiVersion, releaseSha256: archiSha, profile: workbenchProfile,
       direction: 'Taxonomy workbench bundle -> Archi -> bounded original-bound return reader and semantic comparison',
       returnProfile: 'taxonomy-archi-5.10-return-v1', fixture: 'authored frozen workbench projection',
       bundleSha256: await digest(workbenchBundle), inputSha256: await digest(workbenchXml), outputSha256: await digest(workbenchReturned),
@@ -138,7 +141,7 @@ try {
       limitations: ['Archi 5.10.0 converts number/boolean declarations to string. This is a bounded import/export check with recorded losses, not preservation of the typed Taxonomy profile; the strict reader still rejects the returned type-erased contract. The separate original-bound return profile requires exact unchanged semantic content, records every transformation and does not certify semantic editing or relation application.',
         'Bounded authored projection; no live analysis, authorization, independent consumer or Visio acceptance is implied.'] });
   } catch (error) {
-    for (const profile of ['archimate-3.1/1', 'taxonomy-archimate-3.1-v3']) {
+    for (const profile of ['archimate-3.1/1', workbenchProfile]) {
       if (!report.results.some(result => result.product === 'Archi' && result.profile === profile))
         report.results.push({ product: 'Archi', profile, result: 'failed', failure: error.message });
     }

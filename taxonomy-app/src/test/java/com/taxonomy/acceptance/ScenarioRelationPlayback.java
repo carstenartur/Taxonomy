@@ -1,5 +1,7 @@
 package com.taxonomy.acceptance;
 
+import com.taxonomy.analysis.service.PromptTemplateService;
+import com.taxonomy.dto.QuestionOwner;
 import com.taxonomy.dto.RelationSearchModel.Contribution;
 import com.taxonomy.dto.RelationSearchModel.Decision;
 import com.taxonomy.dto.RelationSearchModel.Direction;
@@ -10,6 +12,7 @@ import com.taxonomy.dto.RelationSearchModel.Phase;
 import com.taxonomy.dto.RelationSearchModel.Query;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -104,12 +107,13 @@ final class ScenarioRelationPlayback {
     }
 
     Reply respond(String prompt) {
-        int inputOffset = prompt.indexOf("INPUT\n");
+        int inputOffset = prompt.lastIndexOf("INPUT\n");
         require(prompt.startsWith(PREFIX) && inputOffset >= 0, "Unknown relation protocol");
+        boolean ownsQuestions = prompt.substring(0, inputOffset).contains(PromptTemplateService.questionOwnershipContract());
         JsonNode input = JSON.readTree(prompt.substring(inputOffset + 6));
         require(original.equals(input.path("original").asString()), "Unknown scenario requirement");
         if (input.has("nodes")) {
-            List<Map<String, Object>> selections = new ArrayList<>();
+            List<ObjectNode> selections = new ArrayList<>();
             Set<String> ids = new TreeSet<>();
             for (JsonNode node : input.get("nodes")) {
                 String id = node.path("id").asString();
@@ -119,7 +123,7 @@ final class ScenarioRelationPlayback {
                 require(!strictSources || !scoped.isEmpty() || sourceRejections.containsKey(id),
                         "Missing source response: " + id);
                 extracted.merge(id, 1, Integer::sum);
-                selections.add(Map.of("nodeId", id, "outcome", scoped.isEmpty() ? "REJECT" : "EXPLICIT",
+                ObjectNode selection = JSON.valueToTree(Map.of("nodeId", id, "outcome", scoped.isEmpty() ? "REJECT" : "EXPLICIT",
                         "contributions", scoped.stream().map(contribution -> Map.of(
                                 "text", contribution.path("text").asString(), "requirementQuote", contribution.path("quote").asString(),
                                 "condition", contribution.path("condition").asString())).toList(),
@@ -128,33 +132,77 @@ final class ScenarioRelationPlayback {
                                 : String.join(" ", scoped.stream().map(part -> part.path("rationale").asString(
                                         "The original quote requests this bounded functional contribution.")).distinct().toList()),
                         "question", ""));
+                addQuestionOwner(selection, ownsQuestions, false);
+                selections.add(selection);
             }
             return new Reply("relation:EXTRACT:" + String.join(",", ids), JSON.writeValueAsString(Map.of("selections", selections)));
         }
+        JsonNode wrapperInput = input.get("conditionalWrapper");
+        if (wrapperInput != null) ((ObjectNode) input).remove("conditionalWrapper");
         Query query = JSON.treeToValue(input, Query.class);
         Contribution contribution = query.contribution();
         JsonNode known = knownContribution(contribution);
         require(known != null, "Unknown source contribution");
+        Node wrapper = wrapperInput == null ? null : conditionalWrapper(query, wrapperInput);
         List<Decision> decisions = new ArrayList<>();
         Set<String> ids = new TreeSet<>();
         for (Node node : query.candidates()) {
             require(offeredIds.contains(node.id()) && ids.add(node.id()), "Unknown or repeated target: " + node.id());
             decisions.add(decision(query, node));
         }
-        List<Object> response = new ArrayList<>();
-        for (var decision : decisions) {
-            if (query.phase() == Phase.VERIFY) {
-                response.add(Map.of("targetId", decision.targetId(), "outcome", decision.outcome(),
-                        "rationale", decision.rationale(), "question", decision.question()));
+        var response = JSON.createObjectNode();
+        if (wrapper != null) {
+            ids.add(wrapper.id());
+            var root = decisions.getFirst();
+            response.set("rootDecision", navigationDecision(root, ownsQuestions));
+            if (root.outcome() == Outcome.DESCEND || root.outcome() == Outcome.MATCH) {
+                response.set("wrapperDecision", navigationDecision(decision(query, wrapper), ownsQuestions));
             } else {
-                var value = (tools.jackson.databind.node.ObjectNode) JSON.valueToTree(decision);
-                value.set("requirementQuote", value.remove("quote"));
-                response.add(value);
+                response.putNull("wrapperDecision");
+            }
+        } else {
+            var answers = response.putArray("decisions");
+            for (var decision : decisions) {
+                if (query.phase() == Phase.VERIFY) {
+                    ObjectNode value = JSON.valueToTree(Map.of("targetId", decision.targetId(), "outcome", decision.outcome(),
+                            "rationale", decision.rationale(), "question", decision.question()));
+                    addQuestionOwner(value, ownsQuestions, decision.outcome() == Outcome.UNRESOLVED);
+                    answers.add(value);
+                } else {
+                    answers.add(navigationDecision(decision, ownsQuestions));
+                }
             }
         }
         return new Reply("relation:" + query.phase() + ":" + contribution.source().id() + ":" + query.type()
                 + ":" + query.direction() + ":" + known.path("contributionId").asString("default")
-                + ":" + String.join(",", ids), JSON.writeValueAsString(Map.of("decisions", response)));
+                + ":" + String.join(",", ids), JSON.writeValueAsString(response));
+    }
+
+    private Node conditionalWrapper(Query query, JsonNode wrapperInput) {
+        require(query.phase() == Phase.NAVIGATE && query.candidates().size() == 1 && wrapperInput.isObject(),
+                "Conditional navigation requires one virtual root and a structural wrapper");
+        Node root = query.candidates().getFirst();
+        Node wrapper = JSON.treeToValue(wrapperInput, Node.class);
+        require(root.container() && root.id().equals(root.root()) && wrapper.container()
+                        && root.root().equals(wrapper.root()) && !root.id().equals(wrapper.id())
+                        && offeredIds.contains(wrapper.id()),
+                "Unknown conditional wrapper for " + root.id() + ": " + wrapper.id());
+        return wrapper;
+    }
+
+    private static ObjectNode navigationDecision(Decision decision, boolean ownsQuestions) {
+        var value = (ObjectNode) JSON.valueToTree(decision);
+        value.set("requirementQuote", value.remove("quote"));
+        addQuestionOwner(value, ownsQuestions, decision.outcome() == Outcome.UNRESOLVED);
+        return value;
+    }
+
+    private static void addQuestionOwner(ObjectNode value, boolean ownsQuestions, boolean unresolved) {
+        if (ownsQuestions) {
+            // The authored open question asks for the identity of the external F5 input.
+            if (unresolved) value.put("questionOwner", QuestionOwner.REQUIREMENT_AUTHOR.name());
+            else value.putNull("questionOwner");
+        }
     }
 
     void verifyCoverage(int repetitions) {

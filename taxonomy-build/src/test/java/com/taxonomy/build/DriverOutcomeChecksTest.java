@@ -13,14 +13,23 @@ class DriverOutcomeChecksTest {
       """);
   assertThrows(AssertionError.class,()->InteroperabilityProductsIT.validateOutcomes(report));
  }
- @Test void eachProductProfileHasAnIndependentRequiredOutcome() throws Exception {
+ @Test void previousWorkbenchReportCannotCertifyCurrentExport() throws Exception {
   var report=new ObjectMapper().readTree("""
       {"status":"passed","results":[
         {"product":"StrictDoc","profile":"reqif-1.2/1","result":"passed"},
         {"product":"Archi","profile":"archimate-3.1/1","result":"passed"},
         {"product":"Archi","profile":"taxonomy-archimate-3.1-v3","result":"passed"}]}
       """);
-  assertEquals(Set.of("StrictDoc/reqif-1.2/1","Archi/archimate-3.1/1","Archi/taxonomy-archimate-3.1-v3"),
+  assertThrows(AssertionError.class,()->InteroperabilityProductsIT.validateOutcomes(report));
+ }
+ @Test void eachProductProfileHasAnIndependentRequiredOutcome() throws Exception {
+  var report=new ObjectMapper().readTree("""
+      {"status":"passed","results":[
+        {"product":"StrictDoc","profile":"reqif-1.2/1","result":"passed"},
+        {"product":"Archi","profile":"archimate-3.1/1","result":"passed"},
+        {"product":"Archi","profile":"taxonomy-archimate-3.1-v4","result":"passed"}]}
+      """);
+  assertEquals(Set.of("StrictDoc/reqif-1.2/1","Archi/archimate-3.1/1","Archi/taxonomy-archimate-3.1-v4"),
       InteroperabilityProductsIT.validateOutcomes(report).keySet());
  }
  @Test void acceptsEveryScenarioExactlyOnce() throws Exception {

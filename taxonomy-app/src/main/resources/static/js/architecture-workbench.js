@@ -281,7 +281,8 @@
     function showEmptySnapshot(error, source) {
         const detail = error?.responseBody;
         if (error?.status !== 409 || detail?.code !== 'SNAPSHOT_ARCHITECTURE_EMPTY'
-                || String(detail.projectId) !== String(source.projectId) || detail.snapshotId !== source.snapshotId
+                || !Number.isSafeInteger(detail.projectId) || detail.projectId < 1
+                || String(detail.projectId) !== source.projectId || detail.snapshotId !== source.snapshotId
                 || !Number.isSafeInteger(detail.requirementId) || detail.requirementId < 1
                 || (source.requirementId != null && String(detail.requirementId) !== String(source.requirementId))) return false;
         const emptyState = el('snapshotEmptyState');
@@ -292,10 +293,16 @@
         const state = Object.prototype.hasOwnProperty.call(destinations, detail.snapshotStatus)
             ? destinations[detail.snapshotStatus] : 'unknown';
         const outcome = t('workbench.empty.' + state);
-        const path = '/projects/' + encodeURIComponent(source.projectId) + '/requirements/' + detail.requirementId
-            + '?snapshot=' + encodeURIComponent(detail.snapshotId);
-        const link = window.TaxonomyI18n.resolveUrl?.(path) || path;
-        el('snapshotEmptyRequirement').href = window.TaxonomyArchitectureWorkflow?.scopeUrl?.(link) || link;
+        // Fix the navigation origin before adding identifiers from the conflict response.
+        const link = new URL(window.location.origin);
+        const path = '/projects/' + detail.projectId + '/requirements/' + detail.requirementId;
+        link.pathname = (window.TaxonomyI18n.getBasePath?.() || '') + path;
+        link.searchParams.set('snapshot', source.snapshotId);
+        const scope = window.TaxonomyArchitectureWorkflow?.getScope?.();
+        for (const key of ['workspaceId', 'repositoryId', 'branch', 'workspaceScopeKey']) {
+            if (scope?.[key] != null) link.searchParams.set(key, scope[key]);
+        }
+        el('snapshotEmptyRequirement').href = link.href;
         el('snapshotEmptyOutcome').textContent = outcome;
         emptyState.classList.remove('d-none');
         body.dataset.emptySnapshot = 'true';

@@ -257,8 +257,11 @@
                     clip.top = Math.max(clip.top, controls.bottom);
                 }
             }
+            // A padded scrollport can extend past the diagram host. Keep its visible
+            // origin when scrolled, but never count that extra padding as diagram space.
             return {x: clip.left - rect.left, y: clip.top - rect.top,
-                width: Math.max(0, clip.right - clip.left), height: Math.max(0, clip.bottom - clip.top)};
+                width: Math.max(0, Math.min(container.clientWidth, clip.right - clip.left)),
+                height: Math.max(0, clip.bottom - clip.top)};
         }
         function scale(factor) {
             var visible = viewport();
