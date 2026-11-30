@@ -80,6 +80,14 @@ window.TaxonomyCopilotProgress = (function () {
         state.element.appendChild(item);
     }
 
+    function duration(milliseconds) {
+        const seconds = Math.floor(milliseconds / 1000);
+        if (seconds < 60) return seconds + ' s';
+        const minutes = Math.floor(seconds / 60);
+        if (minutes < 60) return minutes + ' min ' + seconds % 60 + ' s';
+        return Math.floor(minutes / 60) + ' h ' + minutes % 60 + ' min ' + seconds % 60 + ' s';
+    }
+
     function render(state) {
         const t = labels[state.locale];
         state.element.replaceChildren();
@@ -93,9 +101,10 @@ window.TaxonomyCopilotProgress = (function () {
         const phase = relationStep
             ? relation.step === 'FINISHED' ? 'relationsFinished' : relation.step : snapshot.phase;
         line(state, (state.terminal ? t.last : t.phase) + ': ' + (t[phase] || t.observing), true);
-        if (text(snapshot.node)) line(state, t.node + ': ' + snapshot.node);
+        if (text(snapshot.node) && snapshot.node !== 'RELATION_SEARCH') line(state, t.node + ': ' + snapshot.node);
         if (relation?.current) {
-            line(state, text(relation.current.sourceId) + ' → ' + text(relation.current.targetRoot));
+            const source = text(relation.current.sourceId), target = text(relation.current.targetRoot);
+            if (source || target) line(state, source && target ? source + ' → ' + target : source || target);
         }
         const nodes = snapshot.nodeProgress;
         if (nodes) {
@@ -119,7 +128,7 @@ window.TaxonomyCopilotProgress = (function () {
             if (relation && snapshot.phase === 'LLM_REQUEST') line(state, t.waiting);
         }
         if (Number.isFinite(snapshot.elapsedMillis) && snapshot.elapsedMillis >= 0) {
-            line(state, t.duration + ': ' + Math.floor(snapshot.elapsedMillis / 1000) + ' s');
+            line(state, t.duration + ': ' + duration(snapshot.elapsedMillis));
         }
     }
 

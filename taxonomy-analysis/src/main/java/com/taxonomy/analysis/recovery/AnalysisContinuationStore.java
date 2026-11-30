@@ -7,6 +7,8 @@ import com.taxonomy.exchange.backup.PortableJsonPayloads;
 import com.taxonomy.workspace.service.WorkspaceContext;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
@@ -24,13 +26,33 @@ public class AnalysisContinuationStore {
     // The existing stored result quota is unchanged. Expansion is independently bounded
     // to the existing continuation archive document quota, including duplicate view evidence.
     static final int MAX_RESULT_CHARACTERS = 24_000_000;
-    // Must exceed the existing evaluator's 30 minute active-work limit. No automatic replay on expiry.
-    private static final long CLAIM_MILLIS = 35 * 60 * 1000L;
+    private static final String RUNTIME_PROPERTY = "taxonomy.analysis.runtime.maximum-duration-seconds";
+    private static final long DEFAULT_RUNTIME_SECONDS = 1800L;
+    private static final long SETTLEMENT_GRACE_MILLIS = 5 * 60 * 1000L;
     private final EntityManager em;
     private final ObjectMapper mapper;
     private final AnalysisCheckpointPayloadCodec payloads;
+    private final long claimMillis;
+
+    @Autowired
+    public AnalysisContinuationStore(EntityManager em, ObjectMapper mapper, Environment environment) {
+        this(em, mapper, environment.getProperty(RUNTIME_PROPERTY, Long.class, DEFAULT_RUNTIME_SECONDS));
+    }
+
     public AnalysisContinuationStore(EntityManager em, ObjectMapper mapper) {
+        this(em, mapper, DEFAULT_RUNTIME_SECONDS);
+    }
+
+    private AnalysisContinuationStore(EntityManager em, ObjectMapper mapper, long maximumDurationSeconds) {
+        if (maximumDurationSeconds < 1
+                || maximumDurationSeconds > (Long.MAX_VALUE - SETTLEMENT_GRACE_MILLIS) / 1000L) {
+            throw new IllegalArgumentException(RUNTIME_PROPERTY + " must be a positive, representable duration");
+        }
         this.em = em; this.mapper = mapper; this.payloads = new AnalysisCheckpointPayloadCodec(mapper);
+        // The runtime guard owns the work deadline. Retain the existing five-minute
+        // settlement window after that configured limit, rather than assuming 30 minutes.
+        // This is a fixed admission deadline: checkpoints do not prolong a claim.
+        this.claimMillis = maximumDurationSeconds * 1000L + SETTLEMENT_GRACE_MILLIS;
     }
     public record Claim(String id, String token, AnalysisResult completedResult, RelationSearchReport previousRelations,
                         AnalysisResult retainedAnalysis) {
@@ -194,7 +216,8 @@ public class AnalysisContinuationStore {
             }
         }
         run.state = "RUNNING"; run.claimToken = UUID.randomUUID().toString();
-        run.claimUntil = System.currentTimeMillis() + CLAIM_MILLIS; run.updatedAt = System.currentTimeMillis();
+        long now = System.currentTimeMillis();
+        run.claimUntil = Math.addExact(now, claimMillis); run.updatedAt = now;
         em.flush();
         var previous = readResult(run);
         var savedRequest = mapper.readValue(run.requestJson, AnalysisRequest.class);

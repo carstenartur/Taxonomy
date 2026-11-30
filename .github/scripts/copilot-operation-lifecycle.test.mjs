@@ -469,7 +469,7 @@ for (const status of ['PENDING', 'RUNNING']) {
   });
 }
 
-for (const status of ['FAILED', 'PARTIAL']) {
+for (const status of ['PARTIAL']) {
   test(`${status} saved work with remaining passes stays explicitly recoverable and keeps its diagnostic`, async () => {
     const message = 'ORIGINAL_PASS_ERROR: retained work remains';
     const operation = savedOperation({ status, message, completedPasses: 1 });
@@ -486,6 +486,73 @@ for (const status of ['FAILED', 'PARTIAL']) {
     await f.nodes('copilotResume').fire('click');
     assert.deepEqual(f.requests, [{ kind: 'resume', projectId: 7, operationId: 'retained-operation' }]);
     assert.equal(f.nodes('copilotOperation').getAttribute('data-operation-status'), 'RUNNING');
+  });
+}
+
+for (const [status, locale, profile, passes] of [
+  ['FAILED', 'de', 'FULL', 1], ['FAILED', 'en', 'STANDARD', 1],
+  ['CANCELLED', 'de', 'EXHAUSTIVE', 2], ['CANCELLED', 'en', 'FULL', 1]
+]) {
+  test(`${locale} ${status} without a result offers an explicit new paid analysis instead of reusing the terminal operation`, async () => {
+    const operation = savedOperation({status, profile: 'FULL', verificationPasses: 1, completedPasses: 0});
+    operation.jobs[0].status = operation.jobs[0].items[0].status = status;
+    const f = requirementFixture({operation, locale});
+    const starts = [];
+    let finishStart;
+    f.window.TaxonomyCopilotApi.start = async (projectId, requirementId, request) => {
+      starts.push({projectId, requirementId, request});
+      await new Promise(resolve => {finishStart = resolve;});
+      // The normal idempotent API retains terminal work unless the caller explicitly requests a new run.
+      return request.force ? savedOperation({operationId: 'new-paid-operation', profile, verificationPasses: passes}) : operation;
+    };
+    await f.initialize();
+    assert.equal(starts.length, 0, 'Merely observing a failed or cancelled operation must not repeat provider work');
+    f.nodes('copilotProfile').value = profile;
+    f.nodes('copilotForce').checked = false;
+    const label = f.nodes('copilotRunLabel').textContent;
+    const hint = f.nodes('copilotNewRunHint').textContent;
+    const describedBy = f.nodes('copilotRun').getAttribute('aria-describedby');
+    const started = f.nodes('copilotRun').fire('click');
+    await f.nodes('copilotRun').fire('click');
+    assert.equal(starts.length, 1, 'A second click while the new run is being admitted must not create another paid run');
+    finishStart(); await started;
+    assert.equal(f.nodes('copilotOperation').getAttribute('data-operation-id'), 'new-paid-operation',
+      'The explicit new-run action must not return to the unchanged idempotent terminal operation');
+    assert.equal(starts[0].request.force, true);
+    assert.equal(starts[0].request.profile, profile);
+    assert.equal(starts[0].request.verificationPasses, passes);
+    assert.equal(starts[0].request.proposeSolutions, profile !== 'STANDARD');
+    assert.equal(label, locale === 'de' ? 'Neue Vollanalyse starten' : 'Start a new full analysis');
+    assert.match(hint, locale === 'de' ? /erneute KI-Aufrufe.*Kosten/ : /new AI calls.*costs/);
+    assert.match(describedBy, /copilotNewRunHint/);
+    assert.equal(f.nodes('copilotRunLabel').textContent, locale === 'de' ? 'Vollanalyse starten' : 'Run full analysis');
+    assert.equal(f.nodes('copilotNewRunHint').classList.contains('d-none'), true);
+    assert.equal(f.nodes('copilotRun').disabled, true);
+  });
+}
+
+test('failed work without a saved result cannot offer the terminal no-op as processing recovery', async () => {
+  const f = requirementFixture({operation: savedOperation({status: 'FAILED', completedPasses: 0, jobs: []})});
+  await f.initialize();
+  assert.equal(f.nodes('copilotRecovery').classList.contains('d-none'), true);
+  f.nodes('copilotRecovery').open = true; await f.nodes('copilotRecovery').fire('toggle');
+  await f.nodes('copilotResume').fire('click');
+  assert.equal(f.requests.filter(request => request.kind === 'resume').length, 0);
+});
+
+for (const status of ['PENDING', 'RUNNING', 'PARTIAL', 'SUCCESS', 'FAILED', 'CANCELLED']) {
+  test(`${status} with retained result evidence does not implicitly authorize a forced new analysis`, async () => {
+    const operation = savedOperation({status, completedPasses: 1});
+    operation.jobs[0].status = status;
+    operation.jobs[0].items[0].status = 'PARTIAL';
+    operation.jobs[0].items[0].snapshotId = 'retained-partial-snapshot';
+    const f = requirementFixture({operation}); await f.initialize();
+    assert.equal(f.nodes('copilotRunLabel').textContent, 'Vollanalyse starten');
+    assert.equal(f.nodes('copilotNewRunHint').classList.contains('d-none'), true);
+    await f.nodes('copilotRun').fire('click');
+    const starts = f.requests.filter(request => request.kind === 'start');
+    assert.equal(starts.length, ['PENDING', 'RUNNING'].includes(status) ? 0 : 1);
+    if (starts.length) assert.equal(starts[0].request.force, false);
   });
 }
 
@@ -651,7 +718,7 @@ for (const observedStatus of ['RUNNING', 'PARTIAL']) {
   });
 }
 
-for (const observedStatus of ['RUNNING', 'PARTIAL']) {
+for (const observedStatus of ['RUNNING', 'PARTIAL', 'FAILED']) {
   test(`an open cancel request keeps mutation controls locked through a concurrent ${observedStatus} poll`, async () => {
     const f = requirementFixture(); await f.initialize();
     let finishCancel;

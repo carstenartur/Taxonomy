@@ -33,6 +33,8 @@
             PENDING: 'Pending', RUNNING: 'Running', SUCCESS: 'Successful', PARTIAL: 'Partial result',
             FAILED: 'Failed', CANCELLED: 'Cancelled', CANCELLING: 'Cancelling', RECONNECTING: 'Reconnecting',
             title: 'Copilot full analysis', run: 'Run full analysis', cancel: 'Cancel', resume: 'Resume processing',
+            newRun: 'Start a new full analysis',
+            newRunHint: 'Starts a new analysis with the selected profile. This requires new AI calls and may incur additional costs and processing time.',
             resumeHint: 'Resume interrupted processing with this operation’s saved settings.',
             recovery: 'Processing interrupted?',
             recoveryHint: 'During normal processing, wait for the result. After an interruption, the saved status may still show pending or running. Resume only to recover that same operation with its saved settings. Status observation continues automatically.',
@@ -74,6 +76,8 @@
             FAILED: 'Fehlgeschlagen', CANCELLED: 'Abgebrochen', CANCELLING: 'Wird abgebrochen',
             RECONNECTING: 'Verbindung wird wiederhergestellt',
             title: 'Copilot-Vollanalyse', run: 'Vollanalyse starten', cancel: 'Abbrechen', resume: 'Verarbeitung fortsetzen',
+            newRun: 'Neue Vollanalyse starten',
+            newRunHint: 'Startet eine neue Analyse mit dem gewählten Profil. Dafür sind erneute KI-Aufrufe erforderlich; zusätzliche Kosten und Bearbeitungszeit können entstehen.',
             resumeHint: 'Unterbrochene Verarbeitung mit den gespeicherten Einstellungen dieses Vorgangs fortsetzen.',
             recovery: 'Verarbeitung unterbrochen?',
             recoveryHint: 'Warten Sie bei laufender Verarbeitung auf das Ergebnis. Nach einer Unterbrechung kann der gespeicherte Status weiterhin ausstehend oder laufend anzeigen. Setzen Sie nur zur Wiederherstellung denselben Vorgang mit seinen gespeicherten Einstellungen fort. Der Status wird weiterhin automatisch abgefragt.',
@@ -198,6 +202,7 @@
                         <button id="copilotCancel" type="button" class="btn btn-outline-danger" disabled>Cancel</button>
                     </div>
                 </div>
+                <p id="copilotNewRunHint" class="small text-body-secondary mt-2 mb-0 d-none"></p>
                 <details id="copilotRecovery" class="mt-3 d-none">
                     <summary id="copilotRecoveryHeading">Processing interrupted?</summary>
                     <p id="copilotRecoveryHint" class="small text-body-secondary mt-2 mb-2"></p>
@@ -243,6 +248,7 @@
     function translate() {
         setText('copilotHeading', t('title'));
         setText('copilotRunLabel', t('run'));
+        setText('copilotNewRunHint', t('newRunHint'));
         setText('copilotCancel', t('cancel'));
         setText('copilotResume', t('resume'));
         setText('copilotRecoveryHeading', t('recovery'));
@@ -289,7 +295,7 @@
             const operation = await api().start(projectId, requirementId, {
                 profile: profile,
                 verificationPasses: profile === 'EXHAUSTIVE' ? 2 : 1,
-                force: Boolean(document.getElementById('copilotForce')?.checked),
+                force: newRunRequired() || Boolean(document.getElementById('copilotForce')?.checked),
                 proposeSolutions: profile !== 'STANDARD',
                 proposeProducts: profile !== 'STANDARD'
             });
@@ -728,6 +734,13 @@
         document.getElementById('copilotReconnect')?.classList.add('d-none');
     }
 
+    function newRunRequired() {
+        if (!activeOperation || !['FAILED', 'CANCELLED'].includes(activeOperation.status)
+                || activeOperation.selectedSnapshotId) return false;
+        return !(activeOperation.jobs || []).some(job =>
+            (job.items || []).some(item => item.snapshotId));
+    }
+
     function setControls(running) {
         const run = document.getElementById('copilotRun');
         const spinner = document.getElementById('copilotRunSpinner');
@@ -736,9 +749,17 @@
         const cancelButton = document.getElementById('copilotCancel');
         const busy = running || resuming || cancelling || statusUncertain;
         controlsBusy = busy;
+        const newRun = newRunRequired() && !resuming && !cancelling && !statusUncertain;
+        setText('copilotRunLabel', t(newRun ? 'newRun' : 'run'));
+        document.getElementById('copilotNewRunHint')?.classList.toggle('d-none', !newRun);
         if (run) {
             run.disabled = busy || !manualCopilotReady;
             run.setAttribute('aria-busy', busy ? 'true' : 'false');
+            const descriptions = (run.getAttribute?.('aria-describedby') || '').split(/\s+/)
+                .filter(id => id && id !== 'copilotNewRunHint');
+            if (newRun) descriptions.push('copilotNewRunHint');
+            if (descriptions.length) run.setAttribute('aria-describedby', descriptions.join(' '));
+            else run.removeAttribute('aria-describedby');
         }
         if (profile) profile.disabled = busy || !manualCopilotReady;
         if (force) force.disabled = busy || !manualCopilotReady;
@@ -754,6 +775,7 @@
 
     function recoveryAvailable() {
         if (!architectureMutationAllowed || !analysisExecutionAllowed || !activeOperation || cancelling || statusUncertain) return false;
+        if (newRunRequired()) return false;
         const status = activeOperation.status;
         return (active.has(status) && status !== 'CANCELLING') || status === 'FAILED' || status === 'PARTIAL'
             || (status === 'SUCCESS' && !activeOperation.selectedSnapshotId);
