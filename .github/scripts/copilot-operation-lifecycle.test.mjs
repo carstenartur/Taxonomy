@@ -397,6 +397,16 @@ test('a routine message with an unrecognized additional diagnostic is not trunca
   assert.equal(f.nodes('copilotOperationMessage').textContent, message);
 });
 
+test('a read-only user receives running guidance without a reference to a hidden recovery control', async () => {
+  const message = 'Copilot is analyzing the requirement (0/2 passes complete). If execution was interrupted, check the item\'s journal recovery; a live claim must expire and uncertain provider attempts need an explicit decision.';
+  const f = requirementFixture({account: {architectureMutationAllowed: false, analysisExecutionAllowed: false},
+    operation: savedOperation({status: 'RUNNING', message})});
+  await f.initialize();
+  assert.match(f.nodes('copilotOperationMessage').textContent, /später zurückkehren/);
+  assert.doesNotMatch(f.nodes('copilotOperationMessage').textContent, /Verarbeitung unterbrochen\?|Wiederherstellungsoptionen/);
+  assert.equal(f.nodes('copilotRecovery').classList.contains('d-none'), true);
+});
+
 for (const status of ['RUNNING', 'PARTIAL', 'FAILED']) {
   test(`saved requirement preserves an unknown ${status} diagnostic verbatim`, async () => {
     const message = 'PROVIDER_NEW_CODE: unrecognized provider explanation <retained>';

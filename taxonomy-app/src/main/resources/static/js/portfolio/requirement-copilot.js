@@ -57,7 +57,8 @@
             partialPhase: 'Completed with partial results', failedPhase: 'Failed', cancelledPhase: 'Cancelled',
             queuedMessage: 'Copilot is queued ({completed}/{total} passes complete).',
             scoringMessage: 'Copilot is analyzing the requirement ({completed}/{total} passes complete).',
-            runningRecoveryHint: 'You can leave this page and return later. If processing was interrupted, use “Processing interrupted?” to review the recovery options.',
+            runningReturnHint: 'You can leave this page and return later.',
+            runningRecoveryHint: 'If processing was interrupted, use “Processing interrupted?” to review the recovery options.',
             finalizingMessage: 'Copilot is finalizing the recorded analysis results.',
             successMessage: 'Full analysis is complete and ready for human review.',
             partialMessage: 'Analysis completed with partial results; review warnings and failed passes.',
@@ -101,7 +102,8 @@
             partialPhase: 'Mit Teilergebnissen abgeschlossen', failedPhase: 'Fehlgeschlagen', cancelledPhase: 'Abgebrochen',
             queuedMessage: 'Copilot wartet auf die Analyse ({completed}/{total} Durchläufe abgeschlossen).',
             scoringMessage: 'Copilot analysiert die Anforderung ({completed}/{total} Durchläufe abgeschlossen).',
-            runningRecoveryHint: 'Sie können diese Seite verlassen und später zurückkehren. Bei einer Unterbrechung prüfen Sie die Wiederherstellungsoptionen unter „Verarbeitung unterbrochen?“.',
+            runningReturnHint: 'Sie können diese Seite verlassen und später zurückkehren.',
+            runningRecoveryHint: 'Bei einer Unterbrechung prüfen Sie die Wiederherstellungsoptionen unter „Verarbeitung unterbrochen?“.',
             finalizingMessage: 'Copilot schließt die Verarbeitung der gespeicherten Analyseergebnisse ab.',
             successMessage: 'Die Vollanalyse ist abgeschlossen und zur menschlichen Prüfung bereit.',
             partialMessage: 'Die Analyse wurde mit Teilergebnissen abgeschlossen. Prüfen Sie Warnungen und fehlgeschlagene Durchläufe.',
@@ -539,7 +541,8 @@
         const recoverySuffix = " If execution was interrupted, check the item's journal recovery; "
             + 'a live claim must expire and uncertain provider attempts need an explicit decision.';
         if (message === counts(copy.en.scoringMessage) + recoverySuffix) {
-            return counts(t('scoringMessage')) + ' ' + t('runningRecoveryHint');
+            return counts(t('scoringMessage')) + ' ' + t('runningReturnHint')
+                + (recoveryAvailable() ? ' ' + t('runningRecoveryHint') : '');
         }
         const key = ['queuedMessage', 'scoringMessage', 'finalizingMessage', 'successMessage',
             'partialMessage', 'failedMessage', 'cancelledMessage']

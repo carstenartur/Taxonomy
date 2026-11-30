@@ -407,6 +407,123 @@ function portfolioContinuationFixture(postResponse, observedResponse) {
         click: () => vm.runInContext('onJobAction(event)', context)};
 }
 
+function renderJobCard(job, {projectId = job.projectId, expanded = false} = {}) {
+    const d = dom(), portfolio = source('portfolio/taxonomy-portfolio-async.js');
+    const details = d.element();
+    const document = {...d.document, createElement(tag) {
+        const node = d.element(tag);
+        if (tag === 'article') node.querySelector = selector => selector === '.job-details' ? details : null;
+        return node;
+    }};
+    const context = vm.createContext({document, locale: 'de', Date,
+        terminalStatuses: new Set(['SUCCESS', 'PARTIAL', 'FAILED', 'CANCELLED']), pendingRetries: new Set()});
+    vm.runInContext([
+        productionSection(portfolio, '    const maximumRenderedItems = ', '    const jobs = '),
+        productionSection(portfolio, '    const messages = ', '    restoreJobs();'),
+        productionSection(portfolio, '    function m(key)', '    function createPortfolioFetchAdapter('),
+        productionSection(portfolio, '    function renderJob(', '    async function onJobAction('),
+        productionSection(portfolio, '    function countItemStatuses(', '    function announceTerminal('),
+        productionSection(portfolio, '    function formatDate(', '})();')
+    ].join('\n'), context);
+    const before = JSON.stringify(job);
+    const card = context.renderJob({job, projectId, url: '/saved-job', expanded});
+    assert.equal(JSON.stringify(job), before, 'Rendering must not change the authoritative job');
+    return {html: card.innerHTML, details};
+}
+
+function renderedJob(job) {
+    return renderJobCard(job).html;
+}
+
+test('a running job identifies its requirement and human version and does not imply measurable time progress', () => {
+    const html = renderedJob({id: 'opaque-job', projectId: 41, status: 'RUNNING', totalItems: 1,
+        successfulItems: 0, items: [{requirementKey: 'WQW-001', requirementVersionId: 83, requirementVersionNumber: 2, status: 'RUNNING'}]});
+    const heading = html.match(/<h3[^>]*>(.*?)<\/h3>/s)[1];
+    assert.match(heading, /WQW-001.*Version 2.*Laufend/);
+    assert.doesNotMatch(heading, /opaque-job|83/);
+    assert.match(html, /Projekt #41/, 'The job centre can contain entries from different projects');
+    const progress = html.match(/<div class="progress mt-2"[^>]*>/)[0];
+    assert.doesNotMatch(progress, /aria-valuenow/);
+    assert.match(progress, /aria-valuetext="0 \/ 1 Anforderungen mit Analyseergebnis/);
+    assert.match(html, /progress-bar-striped progress-bar-animated/);
+});
+
+test('a multi-requirement job keeps completion counts separate from an unknown remaining duration', () => {
+    const html = renderedJob({id: 'batch-job', projectId: 41, status: 'RUNNING', totalItems: 3,
+        successfulItems: 0, items: [{status: 'SUCCESS', snapshotId: 'snapshot-1'}, {status: 'RUNNING'}, {status: 'PENDING'}]});
+    assert.match(html.match(/<h3[^>]*>(.*?)<\/h3>/s)[1], /3 Anforderungen/);
+    assert.match(html, /1 \/ 3 Anforderungen mit Analyseergebnis/);
+    assert.doesNotMatch(html.match(/<div class="progress mt-2"[^>]*>/)[0], /aria-valuenow/);
+});
+
+test('a terminal job reports completed work without ongoing animation', () => {
+    const html = renderedJob({id: 'done-job', projectId: 41, status: 'SUCCESS', totalItems: 2,
+        successfulItems: 2, items: [{status: 'SUCCESS', snapshotId: 'snapshot-1'}, {status: 'SUCCESS', snapshotId: 'snapshot-2'}]});
+    assert.match(html, /2 \/ 2 Anforderungen mit Analyseergebnis/);
+    assert.match(html.match(/<div class="progress mt-2"[^>]*>/)[0], /aria-valuenow="100"/);
+    assert.doesNotMatch(html, /progress-bar-animated/);
+});
+
+test('a terminal empty job shows its status without a progress measure', () => {
+    const html = renderedJob({id: 'empty-job', projectId: 41, status: 'CANCELLED', totalItems: 0, items: []});
+    assert.doesNotMatch(html, /Analyse wird vorbereitet|progress-bar-animated/);
+    assert.match(html, /Abgebrochen/);
+    assert.doesNotMatch(html, /role="progressbar"/);
+});
+
+test('a terminal batch reserves 100 percent for a result on every requirement', () => {
+    const items = Array.from({length: 199}, (_, index) => ({status: 'SUCCESS', snapshotId: 'snapshot-' + index}));
+    items.push({status: 'FAILED'});
+    const html = renderedJob({id: 'large-job', projectId: 41, status: 'PARTIAL', totalItems: 200, items});
+    assert.match(html, /199 \/ 200 Anforderungen mit Analyseergebnis/);
+    assert.match(html, /aria-valuenow="99"/);
+    assert.doesNotMatch(html, />100%/);
+});
+
+test('expanded legacy job details use the validated project identity from the job entry', () => {
+    const job = {id: 'legacy-job', provider: 'MANUAL', status: 'CANCELLED', totalItems: 0, items: []};
+    const {html, details} = renderJobCard(job, {projectId: 41, expanded: true});
+    assert.match(html, /Projekt #41/);
+    assert.match(details.children[0].textContent, /legacy-job.*Projekt #41.*MANUAL/);
+});
+
+test('retrying failed items ignores stale job counters and never counts pending attempts as results', () => {
+    const html = renderedJob({id: 'retry-job', projectId: 41, status: 'RUNNING', totalItems: 2,
+        failedItems: 2, items: [{status: 'PENDING'}, {status: 'RUNNING'}]});
+    assert.match(html, /0 \/ 2 Anforderungen mit Analyseergebnis/);
+});
+
+test('cancelled items do not count as analysis results and retained partial results remain visible', () => {
+    for (const withResult of [false, true]) {
+        const html = renderedJob({id: 'cancelled-job', projectId: 41, status: 'CANCELLED', totalItems: 2,
+            successfulItems: 0, partialItems: 0, items: [withResult ? {status: 'PARTIAL', snapshotId: 'retained'} : {status: 'CANCELLED'}, {status: 'CANCELLED'}]});
+        assert.ok(html.includes(`${withResult ? 1 : 0} / 2 Anforderungen mit Analyseergebnis`));
+        assert.match(html, withResult ? /aria-valuenow="50"/ : /aria-valuenow="0"/);
+        assert.doesNotMatch(html, /aria-valuenow="100"|progress-bar-animated/);
+    }
+});
+
+test('a successful item without a retained snapshot is not presented as an available result', () => {
+    const html = renderedJob({id: 'legacy-job', projectId: 41, status: 'SUCCESS', totalItems: 1,
+        successfulItems: 1, items: [{status: 'SUCCESS', snapshotId: null}]});
+    assert.match(html, /0 \/ 1 Anforderungen mit Analyseergebnis/);
+});
+
+test('an incomplete item list leaves the result count unknown instead of trusting stale aggregate counters', () => {
+    const html = renderedJob({id: 'legacy-job', projectId: 41, status: 'RUNNING', totalItems: 2,
+        successfulItems: 2, items: [{status: 'PENDING'}]});
+    assert.match(html, /Ergebnisstand der Einträge nicht verfügbar/);
+    assert.doesNotMatch(html, /2 \/ 2 Anforderungen mit Analyseergebnis/);
+});
+
+test('a missing human version never falls back to a database version ID in the job title', () => {
+    const html = renderedJob({id: 'saved-job', projectId: 41, status: 'RUNNING', totalItems: 1,
+        items: [{requirementKey: '<unsafe>', requirementVersionId: 83, status: 'RUNNING'}]});
+    const heading = html.match(/<h3[^>]*>(.*?)<\/h3>/s)[1];
+    assert.match(heading, /&lt;unsafe&gt;/);
+    assert.doesNotMatch(heading, /Version|83|<unsafe>/);
+});
+
 const invalidContinuationResponses = [
     ['interrupted JSON body', ({failedBody}) => failedBody()],
     ['malformed JSON', () => new Response('{"id":', {status: 202})],
