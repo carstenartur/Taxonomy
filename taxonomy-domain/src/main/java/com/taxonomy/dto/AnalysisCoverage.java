@@ -1,5 +1,6 @@
 package com.taxonomy.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.*;
 
 /** Own assessment and completeness of descendants are intentionally separate axes. */
@@ -7,11 +8,22 @@ public record AnalysisCoverage(Map<String, NodeAssessment> nodes, int assessedNo
                                int unknownNodes, int failedOrBlockedNodes) {
     public enum State { RELEVANT, NOT_RELEVANT, UNKNOWN }
     public enum Descendants { COMPLETE, PARTIAL, UNASSESSED }
+    static final String CLARIFICATION = "CLARIFICATION:";
+
+    /** A traversal finding before it is projected onto the scored catalogue tree. */
+    public record Diagnostic(String reason, QuestionOwner questionOwner) {
+        public Diagnostic(String reason) { this(reason, null); }
+    }
+
     public record NodeAssessment(State state, Double score, Double effectiveRelevance,
-                                 Descendants descendants, String reason) {
+                                 Descendants descendants, String reason,
+                                 @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner) {
         public NodeAssessment(State state, Number score, Number effectiveRelevance, Descendants descendants, String reason) {
             this(state, score == null ? null : AnalysisPercentages.require(score),
-                    effectiveRelevance == null ? null : AnalysisPercentages.require(effectiveRelevance), descendants, reason);
+                    effectiveRelevance == null ? null : AnalysisPercentages.require(effectiveRelevance), descendants, reason, null);
+        }
+        public NodeAssessment(State state, Double score, Double effectiveRelevance, Descendants descendants, String reason) {
+            this(state, score, effectiveRelevance, descendants, reason, null);
         }
         public NodeAssessment {
             if (state == null || descendants == null || (reason != null && reason.length() > 4096))
@@ -21,6 +33,8 @@ public record AnalysisCoverage(Map<String, NodeAssessment> nodes, int assessedNo
                     || (state == State.NOT_RELEVANT && (score == null || score != 0))
                     || (effectiveRelevance != null && !AnalysisPercentages.valid(effectiveRelevance)))
                 throw new IllegalArgumentException("Assessment state and score disagree");
+            if (questionOwner != null && (state != State.UNKNOWN || reason == null || !reason.startsWith(CLARIFICATION)))
+                throw new IllegalArgumentException("Only a semantic coverage gap has a question owner");
         }
     }
     public AnalysisCoverage {
@@ -35,8 +49,9 @@ public record AnalysisCoverage(Map<String, NodeAssessment> nodes, int assessedNo
     }
     private static boolean unresolved(String reason) {
         return reason != null && (reason.startsWith("FAILED:") || reason.startsWith("LEFT_OPEN:")
-                || reason.startsWith("CLARIFICATION:") || reason.startsWith("BLOCKED_BY:") || reason.startsWith("INTERRUPTED:"));
+                || reason.startsWith(CLARIFICATION) || reason.startsWith("BLOCKED_BY:") || reason.startsWith("INTERRUPTED:"));
     }
+
     public boolean hasOpenEvaluations() { return failedOrBlockedNodes > 0; }
 
     /** A primary scoring gap that requires its own retry or decision, before downstream relation work. */
@@ -89,6 +104,13 @@ public record AnalysisCoverage(Map<String, NodeAssessment> nodes, int assessedNo
     public static AnalysisCoverage derive(List<TaxonomyNodeDto> tree, Map<String, ? extends Number> raw,
                                          Map<String, ? extends Number> effective, Map<String, String> failed,
                                          String interruption) {
+        var diagnostics = new HashMap<String, Diagnostic>();
+        failed.forEach((code, reason) -> diagnostics.put(code, new Diagnostic(reason)));
+        return deriveWithDiagnostics(tree, raw, effective, diagnostics, interruption);
+    }
+
+    public static AnalysisCoverage deriveWithDiagnostics(List<TaxonomyNodeDto> tree, Map<String, ? extends Number> raw,
+            Map<String, ? extends Number> effective, Map<String, Diagnostic> failed, String interruption) {
         if (interruption != null && !interruption.startsWith("INTERRUPTED:"))
             throw new IllegalArgumentException("An unfinished traversal requires an explicit interruption reason");
         Map<String, NodeAssessment> nodes = new TreeMap<>();
@@ -101,19 +123,21 @@ public record AnalysisCoverage(Map<String, NodeAssessment> nodes, int assessedNo
     }
     private record Visited(boolean complete, boolean anyAssessed) { }
     private static Visited visit(TaxonomyNodeDto node, Map<String, Double> raw,
-                                 Map<String, Double> effective, Map<String, String> failed,
+                                 Map<String, Double> effective, Map<String, Diagnostic> failed,
                                  String blockedBy, boolean pruned, String interruption, Map<String, NodeAssessment> out) {
         String code = node.getCode();
         if (out.containsKey(code)) throw new IllegalArgumentException("Duplicate catalogue node " + code);
         Double value = raw.get(code);
-        String ownFailure = failed.get(code);
+        Diagnostic diagnostic = failed.get(code);
+        String ownFailure = diagnostic == null ? null : diagnostic.reason();
         String reason = value != null ? null : ownFailure != null ? ownFailure
                 : blockedBy != null ? "BLOCKED_BY:" + blockedBy
                 : pruned ? "NOT_VISITED_PARENT_EXCLUDED"
                 : interruption != null ? interruption : "NOT_EVALUATED";
         State state = value == null ? State.UNKNOWN : value > 0 ? State.RELEVANT : State.NOT_RELEVANT;
+        QuestionOwner owner = value == null && diagnostic != null ? diagnostic.questionOwner() : null;
         boolean allChildren = true, anyChildren = false;
-        out.put(code, new NodeAssessment(state, value, effective.get(code), Descendants.UNASSESSED, reason));
+        out.put(code, new NodeAssessment(state, value, effective.get(code), Descendants.UNASSESSED, reason, owner));
         for (TaxonomyNodeDto child : node.getChildren() == null ? List.<TaxonomyNodeDto>of() : node.getChildren()) {
             var visit = visit(child, raw, effective, failed,
                     ownFailure != null || (reason != null && reason.startsWith("INTERRUPTED:")) ? code : blockedBy,
@@ -122,7 +146,7 @@ public record AnalysisCoverage(Map<String, NodeAssessment> nodes, int assessedNo
         }
         Descendants descendants = allChildren ? Descendants.COMPLETE
                 : anyChildren ? Descendants.PARTIAL : Descendants.UNASSESSED;
-        out.put(code, new NodeAssessment(state, value, effective.get(code), descendants, reason));
+        out.put(code, new NodeAssessment(state, value, effective.get(code), descendants, reason, owner));
         return new Visited((value != null || pruned) && ownFailure == null && blockedBy == null && allChildren,
                 value != null || anyChildren);
     }

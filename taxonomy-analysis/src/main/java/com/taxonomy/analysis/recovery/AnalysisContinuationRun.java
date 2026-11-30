@@ -23,6 +23,8 @@ public class AnalysisContinuationRun {
     @Column(nullable = false, length = 32) String state;
     @Column(name = "claim_token", length = 36) String claimToken;
     @Column(name = "claim_until", nullable = false) long claimUntil;
+    // Null preserves the original static deadline and distributed ownership semantics.
+    @Column(name = "local_lease_until") Long localLeaseUntil;
     @Column(name = "updated_at", nullable = false) long updatedAt;
     @Column(name = "payload_characters", nullable = false) long payloadCharacters;
     // Null identifies a pre-ledger journal whose saved relation report supplies its first baseline.

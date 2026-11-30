@@ -32,9 +32,11 @@ import java.util.regex.Pattern;
 @Service
 public class PromptTemplateService {
 
-    public static final String NODE_ASSESSMENT_POLICY = "requirement-node-assessment-v3";
-    public static final String FUNCTIONAL_SCOPE_POLICY = "functional-necessity-v2";
-    public static final String ROOT_RELEVANCE_POLICY = "root-relevance-v4";
+    public static final String NODE_ASSESSMENT_POLICY = "requirement-node-assessment-v4";
+    public static final String FUNCTIONAL_SCOPE_POLICY = "functional-necessity-v3";
+    public static final String ROOT_RELEVANCE_POLICY = "root-relevance-v5";
+
+    public static final String QUESTION_OWNERSHIP_POLICY = "architecture-question-ownership-v1";
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{[A-Z_]+\\}\\}");
 
@@ -266,11 +268,11 @@ public class PromptTemplateService {
                 + "Before excluding this domain, check every material clause, including assigned responsibility for decisions, "
                 + "operation or publication. Receiving an output alone does not assign a duty. Do not invent roles or relationships. "
                 + "Explain a zero against both the requested functions and any stated division of responsibility. "
-                + "If missing facts or unresolved implementation alternatives prevent that decision, use UNRESOLVED with score null and one concrete clarification question. "
+                + "If an unresolved material fact prevents that decision even at the broad supported functional level, use UNRESOLVED with score null and one scoped question for its owner. "
                 + "Not unconditionally necessary does not mean irrelevant. Do not turn missing detail into a zero, an invented positive score or a confidence percentage. "
                 + "A supported broad contribution may be relevant while its particular technology remains unspecified; do not invent that technology. "
-                + "For every typed root reply use exactly status, score, reason, question and assessments; give a nonempty reason (at most 2000 characters). "
-                + "For RELEVANT and IRRELEVANT set question to an empty string; for UNRESOLVED give a nonempty question (at most 1000 characters). "
+                + "For every typed root reply use exactly status, score, reason, question, questionOwner and assessments; give a nonempty reason (at most 2000 characters). "
+                + "For RELEVANT and IRRELEVANT set question to an empty string and questionOwner to null; for UNRESOLVED give a nonempty question (at most 1000 characters) and its owner. "
                 + "The null score exception for UNRESOLVED overrides the numeric-only wording above. "
                 + "Do not infer a deployed relationship from a root score.\n";
     }
@@ -285,7 +287,21 @@ public class PromptTemplateService {
                 + "missing information is not rejection. Keep schema and numeric rules. "
                 + "A requirement-to-node contribution or a score does not prove a directed architecture edge. "
                 + "Verify each edge's direction, function and conditions against its own evidence. "
-                + "Existing context and generated relation hypotheses are not new requirements.\n";
+                + "Existing context and generated relation hypotheses are not new requirements.\n"
+                + questionOwnershipContract();
+    }
+
+    public static String questionOwnershipContract() {
+        return """
+                Decision ownership policy (%s).
+                When the original assigns functions, dependencies, mechanics or proof to architecture, retain the stated obligation and its conditions.
+                Assess a necessary function at the most specific supported functional scope even when its implementation can vary.
+                A concrete product, component split, technical mechanism or catalogue endpoint remains a design choice unless the original establishes it.
+                Use REQUIREMENT_AUTHOR only for material facts, binding external constraints, authority or intent that the author must supply.
+                Use ARCHITECTURE for choices about design, technical responsibility, verification of the design or refinement of its catalogue mapping.
+                For mixed uncertainty, ask the author only about the missing binding fact that would constrain the design.
+                Record the typed questionOwner on each unresolved question. Give questionOwner as null on every settled decision.
+                """.formatted(QUESTION_OWNERSHIP_POLICY);
     }
 
     static String nodeAssessmentContract() {
@@ -321,10 +337,11 @@ public class PromptTemplateService {
                 - condition: the applicability condition, or "" when none (up to 1000 characters).
                 - rationale: a concise nonempty explanation connecting the passage and the node (up to 2000 characters).
                 - question: one concrete question for UNRESOLVED, "" for every other status (up to 1000 characters).
+                - questionOwner: REQUIREMENT_AUTHOR or ARCHITECTURE for UNRESOLVED, null otherwise. Apply the decision ownership policy.
                 SUPPORTED requires a quoted passage, a determined contribution and evidence basis. An inferred, indirect
                 contribution can be supported. A direct match can be unresolved. Supported OPTIONAL or ALTERNATIVE claims
                 require a source-grounded applicability condition. Do not invent a condition or change the necessity to avoid one.
-                If the applicability of a possible option is unclear, record it as UNRESOLVED with the question that would settle it.
+                If uncertainty about a possible option materially affects this claim, record it as UNRESOLVED with the question that its owner can settle.
                 CONFLICT requires a quoted passage and an explanation of the conflict.
                 A shared or existing service may support delivery while remaining EXISTING_ENVIRONMENT. Avoid inferring
                 requested delivery from existing infrastructure, conditions, exclusions or implementation choices.

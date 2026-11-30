@@ -54,6 +54,25 @@ class RelationRecoveryPolicyTest {
     }
 
     @Test
+    void savedRelationPolicySelectsOnlyTheExactPreviousTemplateVariant() {
+        var editor = new com.taxonomy.analysis.service.PromptTemplateService();
+        ReflectionTestUtils.setField(service, "promptTemplates", editor);
+        var fresh = service.captureRelationTemplates();
+        var ownerOnly = fresh.withoutConditionalRootNavigation();
+        var legacy = ownerOnly.withoutQuestionOwnership();
+        String legacyHash = AnalysisCheckpointSession.digest(service.recoveryPolicyFingerprint(legacy));
+        String ownerHash = AnalysisCheckpointSession.digest(service.recoveryPolicyFingerprint(ownerOnly));
+        assertThat(service.captureRelationTemplates(legacyHash)).isEqualTo(legacy);
+        assertThat(service.captureRelationTemplates(ownerHash)).isEqualTo(ownerOnly);
+        assertThat(service.captureRelationTemplates(null)).isEqualTo(fresh);
+
+        editor.setTemplate("relation-sources", "Changed source meaning.");
+        var changed = service.captureRelationTemplates(legacyHash);
+        assertThat(changed).isEqualTo(service.captureRelationTemplates());
+        assertThat(service.compatibleRecoveryPolicy(legacyHash, service.recoveryPolicyFingerprint(changed))).isNull();
+    }
+
+    @Test
     void previousAnswerPolicyCannotReplayUnderHierarchySpecificity() {
         String previous = previousPolicy(true, null, null) + "/"
                 + com.taxonomy.analysis.service.PromptTemplateService.FUNCTIONAL_SCOPE_POLICY;

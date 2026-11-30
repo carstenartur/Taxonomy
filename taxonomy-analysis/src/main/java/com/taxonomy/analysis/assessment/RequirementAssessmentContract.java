@@ -1,6 +1,7 @@
 package com.taxonomy.analysis.assessment;
 
 import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.QuestionOwner;
 import com.taxonomy.dto.RequirementNodeAssessment.*;
 import static com.taxonomy.dto.RequirementNodeAssessment.MAX_PER_NODE;
 
@@ -31,20 +32,24 @@ public final class RequirementAssessmentContract {
 
         var assessments = new LinkedHashSet<RequirementNodeAssessment>();
         for (Object value : values) {
-            if (!(value instanceof Map<?, ?> object) || !object.keySet().equals(FIELDS))
+            if (!(value instanceof Map<?, ?> object) || !object.keySet().containsAll(FIELDS)
+                    || object.size() != FIELDS.size() + (object.containsKey("questionOwner") ? 1 : 0))
                 throw new IllegalArgumentException("Node assessment fields do not match the evidence contract");
+            var status = enumValue(object.get("evidenceStatus"), "evidenceStatus", EvidenceStatus.class);
+            var owner = object.containsKey("questionOwner")
+                    ? QuestionOwner.fromWire(object.get("questionOwner"), status == EvidenceStatus.UNRESOLVED) : null;
             var assessment = new RequirementNodeAssessment(
                     text(object.get("requirementQuote"), "requirementQuote"),
                     kinds(object, "subjectKinds", SubjectKind.class),
                     kinds(object, "requirementKinds", RequirementKind.class),
                     enumValue(object.get("contributionType"), "contributionType", ContributionType.class),
-                    enumValue(object.get("evidenceStatus"), "evidenceStatus", EvidenceStatus.class),
+                    status,
                     enumValue(object.get("evidenceBasis"), "evidenceBasis", EvidenceBasis.class),
                     enumValue(object.get("necessity"), "necessity", Necessity.class),
                     enumValue(object.get("scope"), "scope", Scope.class),
                     text(object.get("condition"), "condition"),
                     text(object.get("rationale"), "rationale"),
-                    text(object.get("question"), "question"));
+                    text(object.get("question"), "question"), owner);
             if (!assessments.add(assessment)) throw new IllegalArgumentException("Duplicate node assessment");
         }
         return List.copyOf(assessments);

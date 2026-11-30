@@ -246,7 +246,21 @@ public class RequirementRelationSearchService {
     public RelationSearchProtocol.Templates captureRelationTemplates() {
         if (!enabled || promptTemplates == null) return RelationSearchProtocol.Templates.DEFAULT;
         var captured = RelationSearchProtocol.Templates.capture(promptTemplates.effectiveTemplates());
-        return captured == null ? RelationSearchProtocol.Templates.DEFAULT : captured;
+        return (captured == null ? RelationSearchProtocol.Templates.DEFAULT : captured)
+                .withQuestionOwnership().withConditionalRootNavigation();
+    }
+
+    /** Reconstruct only previously shipped protocol variants that match the entire saved relation policy. */
+    public RelationSearchProtocol.Templates captureRelationTemplates(String savedHash) {
+        var current = captureRelationTemplates();
+        if (savedHash == null || current == null) return current;
+        var beforePairing = current.withoutConditionalRootNavigation();
+        var beforeOwnership = beforePairing.withoutQuestionOwnership();
+        for (var candidate : new LinkedHashSet<>(List.of(current, beforePairing, beforeOwnership))) {
+            if (compatibleRecoveryPolicy(savedHash, recoveryPolicyFingerprint(candidate)) != null) return candidate;
+        }
+        // The caller retains the normal exact authority check if no shipped variant matches.
+        return current;
     }
 
     public String recoveryPolicyFingerprint(RelationSearchProtocol.Templates templates) {
@@ -258,7 +272,7 @@ public class RequirementRelationSearchService {
                 + "/max-depth=" + maxDepth + "/standard-batch=" + (batchSize == null ? 10 : batchSize)
                 + "/standard-prompt=" + (maxPromptCharacters == null ? 120_000 : maxPromptCharacters)
                 + "/batch-override=" + batchSize + "/prompt-override=" + maxPromptCharacters
-                + "/" + RelationSearchProtocol.promptPolicyFingerprint();
+                + "/" + RelationSearchProtocol.promptPolicyFingerprint(templates);
         if (templates != null && !RelationSearchProtocol.Templates.DEFAULT.equals(templates)) {
             fingerprint += "/relation-templates-v1=" + AnalysisCheckpointSession.digest(
                     templates.sources(), templates.navigate(), templates.verify());

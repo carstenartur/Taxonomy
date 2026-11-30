@@ -2,6 +2,7 @@ package com.taxonomy.analysis.relations;
 
 import com.taxonomy.analysis.assessment.ChildAssessmentContract;
 import java.util.*;
+import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import static com.taxonomy.dto.RelationSearchModel.*;
 
@@ -14,6 +15,15 @@ public final class RelationSearchEngine {
     private final boolean externalBudget;
     private final int maxPromptCharacters;
     private final ToIntFunction<Query> requestCharacters;
+    private final WrapperEvaluator wrapperEvaluator;
+
+    @FunctionalInterface
+    interface WrapperEvaluator {
+        WrapperEvaluation evaluate(Query root, Query wrapper);
+    }
+
+    /** The wrapper's answer becomes effective only at its ordinary queued turn. */
+    record WrapperEvaluation(Decision root, Supplier<Decision> wrapper) { }
 
     public interface Observer {
         default void started(Query query, int depth) { }
@@ -36,6 +46,11 @@ public final class RelationSearchEngine {
     }
     RelationSearchEngine(Catalogue catalogue, Evaluator evaluator, Runnable checkpoint, Observer observer,
                          boolean externalBudget, int maxPromptCharacters, ToIntFunction<Query> requestCharacters) {
+        this(catalogue, evaluator, checkpoint, observer, externalBudget, maxPromptCharacters, requestCharacters, null);
+    }
+    RelationSearchEngine(Catalogue catalogue, Evaluator evaluator, Runnable checkpoint, Observer observer,
+                         boolean externalBudget, int maxPromptCharacters, ToIntFunction<Query> requestCharacters,
+                         WrapperEvaluator wrapperEvaluator) {
         this.catalogue = Objects.requireNonNull(catalogue);
         this.evaluator = Objects.requireNonNull(evaluator);
         this.checkpoint = Objects.requireNonNull(checkpoint);
@@ -43,6 +58,7 @@ public final class RelationSearchEngine {
         this.externalBudget = externalBudget;
         this.maxPromptCharacters = maxPromptCharacters;
         this.requestCharacters = Objects.requireNonNull(requestCharacters);
+        this.wrapperEvaluator = wrapperEvaluator;
     }
 
     /** Malformed provider output is distinct from a negative semantic decision. */
@@ -101,6 +117,7 @@ public final class RelationSearchEngine {
             final Intent intent;
             final Deque<Work> queue = new ArrayDeque<>();
             final Map<String, Unfinished> refinementGaps = new LinkedHashMap<>();
+            final Map<Work, Supplier<Decision>> wrapperAnswers = new HashMap<>();
             boolean incomplete;
             Seed(Intent intent) { this.intent = intent; }
         }
@@ -137,7 +154,7 @@ public final class RelationSearchEngine {
                 List<Decision> decisions;
                 try {
                     observer.started(q, work.depth());
-                    decisions = validate(q, evaluator.evaluate(q));
+                    decisions = validate(q, evaluate(work));
                 } catch (com.taxonomy.analysis.recovery.AnalysisCheckpointSession.DeferredException deferred) {
                     issue(q, deferred.getMessage(), ""); drain(deferred.getMessage()); break;
                 } catch (InvalidResponseException invalid) {
@@ -168,7 +185,8 @@ public final class RelationSearchEngine {
                     switch (decision.outcome()) {
                         case REJECT -> { /* Pruned by policy; trace retains the negative assessment. */ }
                         case UNRESOLVED -> addUnfinished(new Unfinished(q.contribution().source().id(),
-                                q.type(), q.direction(), List.of(node.id()), unfinishedReason(decision.question()), decision.question(), contributionKey, node.root()));
+                                q.type(), q.direction(), List.of(node.id()), unfinishedReason(decision.question()),
+                                decision.question(), contributionKey, node.root(), decision.questionOwner()));
                         case MATCH -> enqueue(q.contribution(), q.type(), q.direction(), Phase.VERIFY,
                                 List.of(node), decision, work.depth(), work.path());
                         case VERIFIED -> {
@@ -310,6 +328,50 @@ public final class RelationSearchEngine {
 
         private List<Decision> validate(Query q, List<Decision> response) {
             return validateResponse(q, response);
+        }
+
+        private List<Decision> evaluate(Work work) {
+            Query query = work.query();
+            var wrapperAnswer = activeSeed.wrapperAnswers.remove(work);
+            if (wrapperAnswer != null) {
+                Decision accepted = wrapperAnswer.get();
+                if (accepted != null) return List.of(accepted);
+            }
+            if (wrapperEvaluator != null && work.depth() == 0 && limits.maxDepth() > 0
+                    && query.phase() == Phase.NAVIGATE && query.candidates().size() == 1) {
+                Node root = query.candidates().getFirst();
+                if (root.container() && root.id().equals(root.root())) {
+                    var combined = evaluateRootAndWrapper(work, root);
+                    if (combined != null) return List.of(combined);
+                }
+            }
+            return evaluator.evaluate(query);
+        }
+
+        private Decision evaluateRootAndWrapper(Work work, Node root) {
+            List<Node> children;
+            try {
+                children = List.copyOf(catalogue.children(root));
+                validateCandidates(children);
+            } catch (com.taxonomy.analysis.service.AnalysisStoppedException stopped) {
+                throw stopped;
+            } catch (RuntimeException unavailable) {
+                com.taxonomy.analysis.service.AnalysisExecutionFailures.rethrow(unavailable);
+                // The ordinary descent owns catalogue failures if the root is actually entered.
+                return null;
+            }
+            if (children.size() != 1 || !ConditionalRootNavigation.isRootWithWrapper(root, children.getFirst())) return null;
+            Query query = work.query();
+            var wrapperQuery = new Query(query.original(), query.contribution(), query.type(), query.direction(),
+                    Phase.NAVIGATE, children, null);
+            var combined = wrapperEvaluator.evaluate(query, wrapperQuery);
+            if (combined == null) return null;
+            if (combined.wrapper() != null && (combined.root().outcome() == Outcome.DESCEND || combined.root().outcome() == Outcome.MATCH)) {
+                var path = new HashSet<>(work.path());
+                path.add(root.id());
+                activeSeed.wrapperAnswers.put(new Work(wrapperQuery, work.depth() + 1, Set.copyOf(path)), combined.wrapper());
+            }
+            return combined.root();
         }
 
         private void interrupt(Work current, RuntimeException stopped) {

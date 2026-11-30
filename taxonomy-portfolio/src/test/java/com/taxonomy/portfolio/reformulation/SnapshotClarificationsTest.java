@@ -2,9 +2,12 @@ package com.taxonomy.portfolio.reformulation;
 
 import com.taxonomy.dto.AnalysisCoverage;
 import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.QuestionOwner;
 import com.taxonomy.dto.RelationSearchModel.Direction;
 import com.taxonomy.dto.RelationSearchModel.Result;
 import com.taxonomy.dto.RelationSearchModel.Unfinished;
+import com.taxonomy.dto.RelationSearchModel.Node;
+import com.taxonomy.dto.RelationSearchModel.SourceAssessment;
 import com.taxonomy.dto.RelationSearchReport;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.portfolio.service.PortfolioJsonCodec;
@@ -84,6 +87,54 @@ class SnapshotClarificationsTest {
         assertThat(discovery.sourceSpans()).extracting(com.taxonomy.reformulation.Statement.SourceSpan::exactText)
                 .containsExactly(context + question, question);
         assertThat(result.sections()).hasSize(3).allMatch(section -> section.taxonomyCode().isEmpty());
+    }
+
+    @Test void keepsCatalogueRefinementInRelationEvidenceInsteadOfTheAuthorQuestionnaire() {
+        var result = new AnalysisResult();
+        var refinement = new Unfinished("BP-5", "USES", Direction.OUTGOING, List.of("IP"),
+                "ENDPOINT_REFINEMENT", "Which catalogue counterpart performs this function?", "claim-a", "IP");
+        var bindingInterface = new Unfinished("BP-5", "USES", Direction.OUTGOING, List.of("IP-7"),
+                "UNRESOLVED", "Which existing interchange format must be used?", "claim-b", "IP",
+                QuestionOwner.REQUIREMENT_AUTHOR);
+        var designRelationship = new Unfinished("BP-5", "USES", Direction.OUTGOING, List.of("IP-8"),
+                "UNRESOLVED", "Which component will call the formatter?", "claim-c", "IP", QuestionOwner.ARCHITECTURE);
+        var architectureSource = new SourceAssessment(new Node("CR-1", "CR", "Service", "", false),
+                List.of(), "A deployment choice.", "Which component should package the service?", QuestionOwner.ARCHITECTURE);
+        var report = new RelationSearchReport(1, "test", "test", List.of(architectureSource),
+                new Result(List.of(), List.of(refinement, bindingInterface, designRelationship), List.of(), 1, 1, 1),
+                1, 5, 1, List.of(), "");
+        result.setRelationSearchReport(report);
+        var json = new PortfolioJsonCodec(JsonMapper.builder().build());
+        assertThat(SnapshotClarifications.from(result, "snapshot", json).questions())
+                .extracting(DecisionQuestion::wording).containsExactly(bindingInterface.question());
+        assertThat(result.getRelationSearchReport().result().unfinished())
+                .containsExactly(refinement, bindingInterface, designRelationship);
+        assertThat(result.getRelationSearchReport().sources()).containsExactly(architectureSource);
+    }
+
+    @Test void preservesRecordedOwnersThroughJsonAndOnlyOffersTheAuthorQuestion() {
+        var mapper = JsonMapper.builder().build();
+        String fixture = """
+                {
+                  "analysisCoverage":{"nodes":{
+                    "CR":{"state":"UNKNOWN","descendants":"UNASSESSED",
+                      "reason":"CLARIFICATION:Which platform performs the function?","questionOwner":"ARCHITECTURE"},
+                    "IP":{"state":"UNKNOWN","descendants":"UNASSESSED",
+                      "reason":"CLARIFICATION:Which existing interchange format is mandatory?","questionOwner":"REQUIREMENT_AUTHOR"},
+                    "BP":{"state":"UNKNOWN","descendants":"UNASSESSED",
+                      "reason":"CLARIFICATION:Which historical form was meant?"}},
+                    "assessedNodes":0,"unknownNodes":3,"failedOrBlockedNodes":3}
+                }
+                """;
+        var original = mapper.readValue(fixture, AnalysisResult.class);
+        var copy = mapper.readValue(mapper.writeValueAsString(original), AnalysisResult.class);
+        var json = new PortfolioJsonCodec(mapper);
+        assertThat(SnapshotClarifications.from(copy, "snapshot", json).questions())
+                .extracting(DecisionQuestion::wording)
+                .containsExactlyInAnyOrder("Which existing interchange format is mandatory?", "Which historical form was meant?");
+        assertThat(copy.getAnalysisCoverage().nodes()).isEqualTo(original.getAnalysisCoverage().nodes());
+        assertThat(copy.getAnalysisCoverage().nodes().get("CR").reason())
+                .isEqualTo("CLARIFICATION:Which platform performs the function?");
     }
 
     private static AnalysisCoverage.NodeAssessment unknown(String reason) {

@@ -1,5 +1,7 @@
 package com.taxonomy.portfolio.service;
 
+import com.taxonomy.analysis.recovery.AnalysisContinuationService;
+import com.taxonomy.analysis.recovery.AnalysisContinuationStore.LocalClaimLost;
 import com.taxonomy.analysis.service.LlmService;
 import com.taxonomy.analysis.usecase.AnalyzeRequirementCommand;
 import com.taxonomy.analysis.usecase.AnalyzeRequirementUseCase;
@@ -448,11 +450,12 @@ public class ProjectRequirementAnalysisService {
     private void executeWork(PortfolioAnalysisWorkQueue.WorkItem workItem, AnalysisJobView job,
             String username, WorkspaceContext context, AnalysisOwner owner, com.taxonomy.dto.AnalysisModelBinding admittedModel,
             String taxonomyFingerprint, String promptFingerprint,
-            com.taxonomy.analysis.recovery.AnalysisContinuationService.Execution recovered) {
+            AnalysisContinuationService.Execution recovered) {
         Long projectId = workItem.projectId();
         String snapshotId = UUID.randomUUID().toString();
         String analysisSessionId = "portfolio:" + snapshotId;
         long startedAt = System.nanoTime();
+        AnalysisContinuationService.Execution continuation = recovered;
         // The guard also closes an already admitted recovery if provider/owner validation
         // fails before the inner journal scope. Execution.close is idempotent.
         try (var recoveryGuard = recovered;
@@ -484,16 +487,18 @@ public class ProjectRequirementAnalysisService {
             AnalysisResult analysis;
             // Close the question journal before optional snapshot enrichment. Only
             // the actual classification/relation procedure owns these checkpoints.
-            try (var continuation = recovered != null ? recovered : budgetContinuations == null ? null
-                    : budgetContinuations.begin(workItem, job, username, context, admittedModel, owner)) {
-                if (continuation != null && continuation.replay() != null) {
-                    analysis = continuation.replay();
+            if (continuation == null && budgetContinuations != null) {
+                continuation = budgetContinuations.begin(workItem, job, username, context, admittedModel, owner);
+            }
+            try (var execution = continuation) {
+                if (execution != null && execution.replay() != null) {
+                    analysis = execution.replay();
                 } else {
-                    analysis = analyzeRequirementUseCase.analyze(continuation == null
-                            ? command : continuation.bind(command)).analysisResult();
-                    if (continuation != null) {
+                    analysis = analyzeRequirementUseCase.analyze(execution == null
+                            ? command : execution.bind(command)).analysisResult();
+                    if (execution != null) {
                         if (owner != null) budgetContinuations.checkOwner(owner, username, context);
-                        analysis = continuation.complete(analysis);
+                        analysis = execution.complete(analysis);
                     }
                 }
             }
@@ -532,6 +537,11 @@ public class ProjectRequirementAnalysisService {
                     context,
                     durationMs);
         } catch (Exception failure) {
+            if (failure instanceof LocalClaimLost || continuation != null && !continuation.canSettlePortfolioFailure()) {
+                LOGGER.info("Analysis item {} attempt {} remains available for journal recovery after losing settlement authority",
+                        workItem.itemId(), workItem.attempt());
+                return;
+            }
             try {
                 claimPersistenceService.failItem(workItem, failure);
             } catch (PortfolioException claimFailure) {

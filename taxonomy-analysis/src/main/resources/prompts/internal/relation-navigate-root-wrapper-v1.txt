@@ -1,0 +1,7 @@
+Conditional root and wrapper navigation, version 1.
+Assess only the offered virtual root in INPUT.candidates for rootDecision. Keep its assessment independent of the wrapper.
+If rootDecision is DESCEND, assess INPUT.conditionalWrapper independently under the same relation, direction and original requirement.
+If a container MATCH requests refinement, also assess INPUT.conditionalWrapper independently.
+An irrelevant or unresolved root has no wrapper assessment. Set wrapperDecision to null in that case.
+Apply the ordinary navigation fields and evidence rules independently to each decision. Neither container may establish an edge.
+For this exchange, return only one object with rootDecision and wrapperDecision. Use the exact ID of the relevant offered node in each slot.

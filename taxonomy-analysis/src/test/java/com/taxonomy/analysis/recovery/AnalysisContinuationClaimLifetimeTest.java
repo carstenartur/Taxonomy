@@ -1,6 +1,7 @@
 package com.taxonomy.analysis.recovery;
 
 import com.taxonomy.dto.AnalysisRequest;
+import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.LlmCallDetail;
 import com.taxonomy.workspace.service.WorkspaceContext;
 import jakarta.persistence.EntityManager;
@@ -14,6 +15,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.env.MapPropertySource;
+import org.springframework.orm.jpa.JpaTransactionManager;
+import org.springframework.orm.jpa.SharedEntityManagerCreator;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -21,6 +25,11 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -96,6 +105,193 @@ class AnalysisContinuationClaimLifetimeTest {
                 .isEqualTo("keep this answer");
     }
 
+    @Test void aNewLocalWorkerCannotPublishAfterItsHardDeadlineBeforeRecoveryChecks() {
+        var claim = beginLocal(60L);
+        ageClaim(claim, Duration.ofMinutes(7));
+        var lateResult = new AnalysisResult(Map.of(), List.of());
+        lateResult.setStatus("SUCCESS");
+
+        assertConflict(() -> transaction(em -> store(em, 60L).complete(claim, lateResult, List.of())));
+    }
+
+    @Test void aHeartbeatRenewsAnInFlightProviderRequestWithoutChangingReviewRevision() throws Exception {
+        var claim = beginLocal(10_800L);
+        var pending = question("slow-provider");
+        prepare(claim, pending, 10_800L);
+        updateClaim(claim, row -> row.localLeaseUntil = System.currentTimeMillis() + 15_000L);
+        var before = transaction(em -> em.find(AnalysisContinuationRun.class, claim.id()));
+        var renewed = new CountDownLatch(1);
+        try (var heartbeat = new AnalysisContinuationHeartbeat(pulse -> {
+            boolean alive = renew(pulse);
+            if (alive) renewed.countDown();
+            return alive;
+        }, Duration.ofMillis(20))) {
+            heartbeat.watch(claim);
+            assertThat(renewed.await(5, TimeUnit.SECONDS)).isTrue();
+            var after = transaction(em -> em.find(AnalysisContinuationRun.class, claim.id()));
+            assertThat(after.localLeaseUntil).isGreaterThan(before.localLeaseUntil);
+            assertThat(after.claimUntil).isEqualTo(before.claimUntil);
+            assertThat(after.version).isEqualTo(before.version);
+            finish(claim, pending, "arrived after a renewal", 10_800L);
+            var result = new AnalysisResult(Map.of(), List.of());
+            result.setStatus("SUCCESS");
+            var settled = transaction(em -> store(em, 10_800L).complete(claim, result, List.of()));
+            assertThat(settled.getRecovery().state()).isEqualTo("COMPLETED");
+            assertThat(renew(claim)).isFalse();
+        }
+    }
+
+    @Test void aBlockedRenewalDoesNotStarveAnotherClaimOrStartDuplicateRenewals() {
+        var blocked = beginLocal(10_800L);
+        var healthy = beginLocal(10_800L);
+        var entered = new CountDownLatch(1);
+        var stopped = new CountDownLatch(1);
+        var healthyPulses = new CountDownLatch(2);
+        var blockedCalls = new AtomicInteger();
+        var neverOpens = new CountDownLatch(1);
+        try (var heartbeat = new AnalysisContinuationHeartbeat(claim -> {
+            if (blocked.token().equals(claim.token())) {
+                blockedCalls.incrementAndGet();
+                entered.countDown();
+                try {
+                    neverOpens.await();
+                } catch (InterruptedException wrapped) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    stopped.countDown();
+                }
+                return false;
+            }
+            boolean alive = renew(claim);
+            if (alive) healthyPulses.countDown();
+            return alive;
+        }, Duration.ofMillis(20))) {
+            heartbeat.watch(blocked);
+            assertThat(await(entered, 5_000)).isTrue();
+            heartbeat.watch(healthy);
+            assertThat(await(healthyPulses, 5_000)).isTrue();
+            assertThat(blockedCalls).hasValue(1);
+        }
+        assertThat(await(stopped, 5_000)).isTrue();
+    }
+
+    @Test void theLeaseStartsHeartbeatingAfterCommitEvenWhileWorkWaitsForAdmission() {
+        var manager = new JpaTransactionManager(factory);
+        var transactions = new TransactionTemplate(manager);
+        var store = new AnalysisContinuationStore(SharedEntityManagerCreator.createSharedEntityManager(factory), MAPPER);
+        var pulse = new CountDownLatch(1);
+        try (var heartbeat = new AnalysisContinuationHeartbeat(claim -> {
+            pulse.countDown();
+            return renew(claim);
+        }, Duration.ofMillis(20))) {
+            var service = new AnalysisContinuationService(store, null, null, null, MAPPER, heartbeat);
+            var execution = new AtomicReference<AnalysisContinuationService.Execution>();
+            try {
+                transactions.executeWithoutResult(status -> {
+                    var request = request(UUID.randomUUID().toString());
+                    execution.set(service.new Execution(store.beginLocal(request, SCOPE, "0".repeat(64), List.of())));
+                    assertThat(await(pulse, 120)).isFalse();
+                });
+                assertThat(await(pulse, 5_000)).isTrue();
+            } finally {
+                if (execution.get() != null)
+                    transactions.executeWithoutResult(status -> execution.get().close());
+            }
+        }
+    }
+
+    @Test void missedHeartbeatFencesProviderReplyAndCompletionBeforeAnyRecoveryRead() {
+        var claim = beginLocal(10_800L);
+        var accepted = question("retained-answer");
+        prepare(claim, accepted, 10_800L);
+        finish(claim, accepted, "retained evidence", 10_800L);
+        var pending = question("lost-provider-request");
+        prepare(claim, pending, 10_800L);
+        updateClaim(claim, row -> row.localLeaseUntil = 1L);
+
+        assertThat(renew(claim)).isFalse();
+        String state = transaction(em -> store(em, 10_800L).state(claim));
+        assertThat(state).isEqualTo("CANCELLED");
+        assertThatThrownBy(() -> prepare(claim, question("never-admitted"), 10_800L))
+                .isInstanceOf(AnalysisContinuationStore.LocalClaimLost.class);
+        assertThatThrownBy(() -> finish(claim, pending, "late answer", 10_800L))
+                .isInstanceOf(AnalysisContinuationStore.LocalClaimLost.class);
+        assertThatThrownBy(() -> transaction(em -> {
+            store(em, 10_800L).beforeRelationCall(claim, 10); return null;
+        })).isInstanceOf(AnalysisContinuationStore.LocalClaimLost.class);
+        assertThatThrownBy(() -> transaction(em -> store(em, 10_800L).complete(claim, new AnalysisResult(), List.of())))
+                .isInstanceOf(AnalysisContinuationStore.LocalClaimLost.class);
+
+        var observed = transaction(em -> store(em, 10_800L).read(claim.id(), SCOPE));
+        assertThat(observed.recovery().state()).isEqualTo("PAUSED");
+        assertThat(observed.recovery().completedCalls()).isEqualTo(1);
+        assertThat(observed.recovery().openQuestions()).singleElement().satisfies(question -> {
+            assertThat(question.key()).isEqualTo(pending.key());
+            assertThat(question.outcomeUncertain()).isTrue();
+        });
+        assertThat(transaction(em -> store(em, 10_800L).detail(claim.id(), accepted.key(), SCOPE)).getRawResponse())
+                .isEqualTo("retained evidence");
+    }
+
+    @Test void renewalCannotGoBeyondTheHardDeadlineOrRestoreAnExpiredClaim() {
+        var claim = beginLocal(10_800L);
+        long hardDeadline = System.currentTimeMillis() + 50_000L;
+        updateClaim(claim, row -> {
+            row.claimUntil = hardDeadline;
+            row.localLeaseUntil = hardDeadline - 10_000L;
+        });
+        assertThat(renew(claim)).isTrue();
+        var capped = transaction(em -> em.find(AnalysisContinuationRun.class, claim.id()));
+        assertThat(capped.localLeaseUntil).isEqualTo(hardDeadline);
+        updateClaim(claim, row -> row.claimUntil = 1L);
+        assertThat(renew(claim)).isFalse();
+        assertThat(transaction(em -> em.find(AnalysisContinuationRun.class, claim.id())).localLeaseUntil)
+                .isEqualTo(hardDeadline);
+    }
+
+    @Test void aSuccessorAndCancellationFenceOldLocalWorkersAndTheirHeartbeats() {
+        var old = beginLocal(10_800L);
+        updateClaim(old, row -> row.localLeaseUntil = 1L);
+        var stopped = transaction(em -> store(em, 10_800L).read(old.id(), SCOPE));
+        var request = request(old.id());
+        request.setContinuationVersion(stopped.recovery().version());
+        request.setContinuationAction("CONTINUE");
+        var successor = transaction(em -> store(em, 10_800L).beginLocal(request, SCOPE, "0".repeat(64), List.of()));
+        assertThat(successor.token()).isNotEqualTo(old.token());
+        assertThat(renew(old)).isFalse();
+        boolean interrupted = transaction(em -> store(em, 10_800L).interruptLocal(old));
+        assertThat(interrupted).isFalse();
+        var successorHeartbeat = new CountDownLatch(1);
+        try (var heartbeat = new AnalysisContinuationHeartbeat(pulse -> {
+            boolean alive = renew(pulse);
+            if (alive && successor.token().equals(pulse.token())) successorHeartbeat.countDown();
+            return alive;
+        }, Duration.ofMillis(200))) {
+            heartbeat.watch(successor);
+            heartbeat.watch(old);
+            assertThat(await(successorHeartbeat, 5_000)).isTrue();
+        }
+        updateClaim(successor, row -> row.localLeaseUntil = 1L);
+        var cancelled = transaction(em -> store(em, 10_800L).cancel(old.id(), SCOPE));
+        assertThat(cancelled.recovery().state()).isEqualTo("CANCELLED");
+        assertThat(renew(successor)).isFalse();
+        assertThatThrownBy(() -> transaction(em -> store(em, 10_800L).complete(successor, new AnalysisResult(), List.of())))
+                .isInstanceOf(AnalysisContinuationStore.LocalClaimLost.class);
+    }
+
+    @Test void anExistingStaticClaimKeepsItsDeadlineAndRemainsProtectedAfterRestart() {
+        var legacy = begin(10_800L);
+        ageClaim(legacy, Duration.ofMinutes(36));
+        var before = transaction(em -> em.find(AnalysisContinuationRun.class, legacy.id()));
+        assertThat(before.localLeaseUntil).isNull();
+        assertThat(renew(legacy)).isFalse();
+        var sameRun = transaction(em -> store(em, 60L).read(legacy.id(), SCOPE));
+        assertThat(sameRun.recovery().state()).isEqualTo("RUNNING");
+        var after = transaction(em -> em.find(AnalysisContinuationRun.class, legacy.id()));
+        assertThat(after.claimUntil).isEqualTo(before.claimUntil);
+        assertThat(after.version).isEqualTo(before.version);
+    }
+
     @Test void aLongerClaimCannotRestoreCancelledProviderAuthority() {
         var claim = begin(10_800L);
         var pending = question("pending-at-cancel");
@@ -148,6 +344,28 @@ class AnalysisContinuationClaimLifetimeTest {
     private static AnalysisContinuationStore.Claim begin(long seconds) {
         var request = request(UUID.randomUUID().toString());
         return transaction(em -> store(em, seconds).begin(request, SCOPE, "0".repeat(64), List.of()));
+    }
+
+    private static AnalysisContinuationStore.Claim beginLocal(long seconds) {
+        var request = request(UUID.randomUUID().toString());
+        return transaction(em -> store(em, seconds).beginLocal(request, SCOPE, "0".repeat(64), List.of()));
+    }
+
+    private static boolean await(CountDownLatch latch, long milliseconds) {
+        try {
+            return latch.await(milliseconds, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(interrupted);
+        }
+    }
+
+    private static boolean renew(AnalysisContinuationStore.Claim claim) {
+        return transaction(em -> new AnalysisContinuationStore(em, MAPPER).renewLocal(claim));
+    }
+
+    private static void updateClaim(AnalysisContinuationStore.Claim claim, Consumer<AnalysisContinuationRun> update) {
+        transaction(em -> { update.accept(em.find(AnalysisContinuationRun.class, claim.id())); return null; });
     }
 
     private static AnalysisRequest request(String id) {

@@ -14,6 +14,8 @@ import com.taxonomy.dto.*;
 import com.taxonomy.workspace.service.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 import java.util.Objects;
@@ -29,6 +31,7 @@ public class AnalysisContinuationService {
     }
 
     private final AnalysisContinuationStore store;
+    private final AnalysisContinuationHeartbeat heartbeat;
     private final TaxonomyService catalogue;
     private final LlmService llm;
     private final WorkspaceManager workspaces;
@@ -45,9 +48,17 @@ public class AnalysisContinuationService {
     private LlmProviderConfig providers;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.taxonomy.analysis.cluster.ClusterAnalysisStore clusterStore;
+    /** Standalone construction has no application-owned scheduler and uses the static claim path. */
     public AnalysisContinuationService(AnalysisContinuationStore store, TaxonomyService catalogue,
             LlmService llm, WorkspaceManager workspaces, ObjectMapper mapper) {
+        this(store, catalogue, llm, workspaces, mapper, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    AnalysisContinuationService(AnalysisContinuationStore store, TaxonomyService catalogue,
+            LlmService llm, WorkspaceManager workspaces, ObjectMapper mapper, AnalysisContinuationHeartbeat heartbeat) {
         this.store = store; this.catalogue = catalogue; this.llm = llm; this.workspaces = workspaces; this.mapper = mapper;
+        this.heartbeat = heartbeat;
     }
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private WorkspaceViewContextReadPort views;
@@ -227,7 +238,7 @@ public class AnalysisContinuationService {
                 AnalysisEvidenceFingerprint.digestJson(mapper, tree));
     }
     private void validateAuthority(Authority saved, java.util.List<TaxonomyNodeDto> tree) {
-        validateAuthority(saved, tree, currentRelationFingerprint());
+        validateAuthority(saved, tree, captureRelationPolicy(saved).fingerprint());
     }
     private RelationRecoveryPolicy.Compatible validateAuthority(Authority saved, java.util.List<TaxonomyNodeDto> tree,
             String relationFingerprint) {
@@ -249,9 +260,10 @@ public class AnalysisContinuationService {
     private String currentRelationFingerprint() {
         return relations == null ? "" : relations.recoveryPolicyFingerprint();
     }
-    private RelationPromptPolicy captureRelationPolicy() {
+    private RelationPromptPolicy captureRelationPolicy(Authority saved) {
         if (relations == null) return new RelationPromptPolicy(null, "");
-        var templates = relations.captureRelationTemplates();
+        var templates = saved == null ? relations.captureRelationTemplates()
+                : relations.captureRelationTemplates(saved.relationPolicy());
         return new RelationPromptPolicy(templates, relations.recoveryPolicyFingerprint(templates));
     }
     private RelationRecoveryPolicy.Compatible relationPolicy(Authority saved, String current) {
@@ -375,10 +387,12 @@ public class AnalysisContinuationService {
                  var language = AnalysisLanguageContext.open(frozen.getAnalysisLanguage())) {
             // A claim may authorize execution only after its server-captured authority matches.
             // Standalone local callers without a provider envelope bind their policy in this scope.
-            var relation = captureRelationPolicy();
+            var relation = captureRelationPolicy(authority);
             var compatible = validateAuthority(authority == null
                     ? authority(frozen.getProvider(), binding, tree, relation.fingerprint()) : authority, tree, relation.fingerprint());
-            var claim = store.begin(frozen, scope, signature(frozen, tree, compatible), tree);
+            String signature = signature(frozen, tree, compatible);
+            var claim = heartbeat == null ? store.begin(frozen, scope, signature, tree)
+                    : store.beginLocal(frozen, scope, signature, tree);
             return new Execution(claim, null, frozen, binding, scope, captureBudgetPolicy(claim, compatible), relation.templates());
         }
     }
@@ -396,7 +410,7 @@ public class AnalysisContinuationService {
         try (var ignored = providers.withRequestProvider(provider, pluginBinding);
              var reasons = AnalysisReasonContext.open(frozen.getAnalysisReasonLength());
                  var language = AnalysisLanguageContext.open(frozen.getAnalysisLanguage())) {
-            var relation = captureRelationPolicy();
+            var relation = captureRelationPolicy(authority);
             var compatible = validateAuthority(authority == null
                     ? authority(provider, pluginBinding, tree, relation.fingerprint()) : authority, tree, relation.fingerprint());
             String signature = signature(frozen, tree, compatible);
@@ -490,8 +504,9 @@ public class AnalysisContinuationService {
             RelationRecoveryPolicy.Compatible compatible) {
         try (var reasons = AnalysisReasonContext.open(request.getAnalysisReasonLength());
                  var language = AnalysisLanguageContext.open(request.getAnalysisLanguage())) {
-        var relationPolicy = compatible == null ? relationPolicy(request.getContinuationAuthority() == null ? null
-                : mapper.readValue(request.getContinuationAuthority(), Authority.class), currentRelationFingerprint()) : compatible;
+        var saved = request.getContinuationAuthority() == null ? null
+                : mapper.readValue(request.getContinuationAuthority(), Authority.class);
+        var relationPolicy = compatible == null ? relationPolicy(saved, captureRelationPolicy(saved).fingerprint()) : compatible;
         String legacy = AnalysisEvidenceFingerprint.digestJson(mapper, new String[]{"resumable-scoring-v1", request.getBusinessText(),
                 Boolean.toString(request.isIncludeArchitectureView()), String.valueOf(request.getMaxArchitectureNodes()),
                 llm.recoveryPolicyFingerprint(request.getProvider())}, tree,
@@ -530,6 +545,8 @@ public class AnalysisContinuationService {
         private final AnalysisContinuationStore.Claim claim;
         private final AnalysisCheckpointSession session;
         private boolean completed;
+        private boolean closed;
+        private boolean interruptionAuthorized;
         private final AnalysisContinuationBinding distributedBinding;
         private final AnalysisRequest frozenRequest;
         private final WorkspaceContext workspace;
@@ -560,6 +577,14 @@ public class AnalysisContinuationService {
                 public RequirementRelationSearch.BudgetPolicy relationBudget() { return relationBudget; }
                 public int relationCallsSpent() { return store.relationCallsSpent(claim); }
                 public void beforeRelationCall(int maximum) { store.beforeRelationCall(claim, maximum); }
+                public boolean supportsDerivedRelationEvidence() { return true; }
+                public boolean hasRelationEvidence(AnalysisCheckpointSession.Question question) {
+                    return store.hasRelationEvidence(claim, question, null);
+                }
+                public boolean adoptRelationEvidence(AnalysisCheckpointSession.Question parent, AnalysisCheckpointSession.Question child,
+                        String parentDigest, LlmCallDetail detail) {
+                    return store.adoptRelationEvidence(claim, parent, child, parentDigest, detail, null);
+                }
                 public void supersedeEvidence(String kind, String provider, java.util.function.Predicate<AnalysisCheckpointSession.Question> covered) {
                     store.supersedeEvidence(claim, kind, provider, covered, null);
                 }
@@ -578,7 +603,22 @@ public class AnalysisContinuationService {
                     if ("PAUSED".equals(state)) throw new AnalysisStoppedException(AnalysisStoppedException.Reason.AWAITING_DECISION);
                 }
             }, templates);
+            watchAfterCommit();
         }
+
+        private void watchAfterCommit() {
+            if (!claim.renewable()) return;
+            if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+                heartbeat.watch(claim);
+                return;
+            }
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCommit() {
+                    if (!closed && !completed) heartbeat.watch(claim);
+                }
+            });
+        }
+
         public AnalysisContinuationBinding binding() { return distributedBinding; }
         public AnalysisLanguage analysisLanguage() {
             return frozenRequest == null ? null : frozenRequest.getAnalysisLanguage();
@@ -596,13 +636,27 @@ public class AnalysisContinuationService {
         public AnalysisResult replay() { return claim.completedResult(); }
         public AnalysisResult complete(AnalysisResult result) {
             AnalysisResult completedResult = store.completeWithFallback(claim, result, () -> treeFor(frozenRequest, workspace));
-            completed = true; return completedResult;
+            completed = true;
+            if (claim.renewable()) heartbeat.unwatch(claim);
+            return completedResult;
         }
+
+        /** Only an authorized settlement may turn the exact running portfolio item into a failure. */
+        public boolean canSettlePortfolioFailure() {
+            return !claim.renewable() || completed || interruptionAuthorized;
+        }
+
         @Override public void close() {
+            if (closed) return;
+            closed = true;
+            if (claim.renewable()) heartbeat.unwatch(claim);
             if (session != null) session.close();
             if (!completed && claim.completedResult() == null) {
-                String operation = distributedBinding == null ? null : store.boundOperation(claim.id());
-                if (operation == null || !store.owns(claim, operation)) store.interrupted(claim);
+                if (claim.renewable()) interruptionAuthorized = store.interruptLocal(claim);
+                else {
+                    String operation = distributedBinding == null ? null : store.boundOperation(claim.id());
+                    if (operation == null || !store.owns(claim, operation)) store.interrupted(claim);
+                }
             }
         }
     }

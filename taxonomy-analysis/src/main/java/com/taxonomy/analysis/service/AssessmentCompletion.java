@@ -9,13 +9,14 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import com.taxonomy.dto.QuestionOwner;
 
 import static com.taxonomy.dto.RequirementNodeAssessment.*;
 
 /** Constrains the generated decision shape without supplying any application scores. */
 final class AssessmentCompletion {
-    static final String ROOT_SCHEMA = "root_assessment_v4";
-    static final String CHILD_SCHEMA = "child_assessments_v4";
+    static final String ROOT_SCHEMA = "root_assessment_v5";
+    static final String CHILD_SCHEMA = "child_assessments_v5";
 
     private static final int MAX_ENUMERATED_SOURCE_LENGTH = 1024;
     private static final int MAX_ENUMERATED_SENTENCES = 12;
@@ -55,6 +56,7 @@ final class AssessmentCompletion {
         fields.put("score", score);
         fields.put("reason", Map.of("type", "string", "minLength", 1, "maxLength", 2000));
         fields.put("question", question);
+        fields.put("questionOwner", questionOwner(status == Status.UNRESOLVED));
         fields.put("assessments", passages());
         return object(fields);
     }
@@ -114,7 +116,12 @@ final class AssessmentCompletion {
         fields.put("rationale", ref("rationale"));
         fields.put("question", statuses.contains(EvidenceStatus.UNRESOLVED)
                 ? text(1, MAX_QUESTION_LENGTH) : Map.of("type", "string", "enum", List.of("")));
+        fields.put("questionOwner", questionOwner(statuses.contains(EvidenceStatus.UNRESOLVED)));
         return object(fields);
+    }
+
+    static Map<String, Object> questionOwner(boolean unresolved) {
+        return unresolved ? enumeration(QuestionOwner.class) : Map.of("type", "null");
     }
 
     private static Map<String, Object> ref(String field) {

@@ -50,11 +50,16 @@ final class MockRelationReplies {
             return JSON.writeValueAsString(Map.of("selections", selections));
         }
         List<Map<String, Object>> decisions = new ArrayList<>();
+        boolean paired = query.has("conditionalWrapper");
+        var offered = new ArrayList<JsonNode>();
+        query.path("candidates").forEach(offered::add);
+        if (paired) offered.add(query.get("conditionalWrapper"));
+        boolean ownership = prompt.substring(0, input).contains(PromptTemplateService.questionOwnershipContract());
         String source = query.path("contribution").path("source").path("id").asString();
         List<String> path = SOURCE.equals(source) && "OUTGOING".equals(query.path("direction").asString())
                 ? PATHS.getOrDefault(query.path("type").asString(), List.of()) : List.of();
         boolean verify = "VERIFY".equals(query.path("phase").asString());
-        for (JsonNode node : query.path("candidates")) {
+        for (JsonNode node : offered) {
             String id = node.path("id").asString();
             boolean match = !path.isEmpty() && id.equals(path.getLast());
             String contribution = LABEL + ": " + ("CONSUMES".equals(query.path("type").asString())
@@ -74,13 +79,21 @@ final class MockRelationReplies {
             decision.put("targetId", id);
             decision.put("outcome", outcome);
             decision.put("contribution", match ? contribution : "");
-            decision.put("quote", match ? original : "");
+            decision.put(paired ? "requirementQuote" : "quote", match ? original : "");
             decision.put("necessity", match ? "REQUIRED" : null);
             decision.put("condition", "");
             decision.put("alternativeGroup", "");
             decision.put("rationale", LABEL + ": " + outcome);
             decision.put("question", "");
+            if (ownership) decision.put("questionOwner", null);
             decisions.add(decision);
+        }
+        if (paired) {
+            var root = decisions.getFirst();
+            var response = new LinkedHashMap<String, Object>();
+            response.put("rootDecision", root);
+            response.put("wrapperDecision", List.of("DESCEND", "MATCH").contains(root.get("outcome")) ? decisions.get(1) : null);
+            return JSON.writeValueAsString(response);
         }
         return JSON.writeValueAsString(Map.of("decisions", decisions));
     }

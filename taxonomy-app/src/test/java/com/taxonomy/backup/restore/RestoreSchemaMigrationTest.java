@@ -44,7 +44,7 @@ class RestoreSchemaMigrationTest {
         for (String table : List.of("scoped_requirement_coverage", "requirement_coverage", "branch_graph_vector_generation", "source_artifact", "source_version", "source_fragment", "user_workspace", "app_user", "app_principal", "principal_binding", "backup_capability_grant", "git_packs", "workspace_git_reflog_provenance", "workspace_publication_operation", "workspace_publication_decision", "analysis_cluster_call", "analysis_cluster_attempt", "inventory_comparison", "inventory_assertion", "inventory_observation", "inventory_review", "inventory_mapping", "interop_file"))
             assertThat(rows.queryForObject("select count(*) from " + table, Long.class)).as(table).isZero();
         assertThat(rows.queryForObject("select count(*) from principal_installation", Long.class)).isEqualTo(1);
-        assertThat(rows.queryForObject("select count(*) from \"restore_business_schema_history\" where \"success\"=true", Long.class)).isEqualTo(39);
+        assertThat(rows.queryForObject("select count(*) from \"restore_business_schema_history\" where \"success\"=true", Long.class)).isEqualTo(40);
         for (String table : List.of("branch_adoption_rule", "branch_adoption_event", "repository_ref_rule"))
             assertThat(rows.queryForObject("select count(*) from " + table, Long.class)).as(table).isZero();
         assertFileExportSchema(target);
@@ -74,6 +74,27 @@ class RestoreSchemaMigrationTest {
         assertThat(rows.queryForObject("select count(*) from portfolio_analysis_recovery", Long.class)).isZero();
         migrateBusinessSchema(target, "39");
         assertThat(rows.queryForList(history)).isEqualTo(after);
+    }
+
+    @Test void localLeaseMigrationPreservesAnAlreadyRunningStaticClaimAndItsRevision() {
+        var target = database();
+        migrateBusinessSchema(target, "1");
+        PrincipalSchemaMigration.migrate(target);
+        migrateBusinessSchema(target, "39");
+        var rows = new JdbcTemplate(target);
+        rows.execute("""
+                insert into analysis_continuation (id, username, workspace_id, branch_name, repository_id,
+                    input_hash, request_json, state, claim_token, claim_until, updated_at, payload_characters, row_version)
+                values ('legacy-journal', 'owner', 'workspace', 'main', 'repository',
+                    'original-signature', '{"businessText":"retained requirement"}', 'RUNNING', 'legacy-token', 11100000, 42, 64, 7)
+                """);
+        String authority = "select state, claim_token, claim_until, updated_at, row_version from analysis_continuation where id='legacy-journal'";
+        var before = rows.queryForMap(authority);
+
+        migrateBusinessSchema(target, "40");
+
+        assertThat(rows.queryForMap(authority)).isEqualTo(before);
+        assertThat(rows.queryForObject("select local_lease_until from analysis_continuation where id='legacy-journal'", Long.class)).isNull();
     }
 
     @Test void membershipPrincipalMigrationPreservesTheExistingGenerationWithoutInferringItsActors() {

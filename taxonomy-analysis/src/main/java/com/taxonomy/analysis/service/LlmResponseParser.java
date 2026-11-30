@@ -11,6 +11,7 @@ import tools.jackson.databind.DeserializationFeature;
 import java.math.BigDecimal;
 import com.taxonomy.dto.TaxonomyDiscrepancy;
 import com.taxonomy.dto.RootAssessment;
+import com.taxonomy.dto.QuestionOwner;
 import com.taxonomy.catalog.model.TaxonomyNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -244,6 +245,7 @@ public class LlmResponseParser {
     private LlmService.ScoreParseResult typedRootAssessment(String code, Map<?, ?> object, String originalRequirement) {
         var fields = new HashSet<>(object.keySet());
         fields.remove("assessments");
+        boolean hasOwner = fields.remove("questionOwner");
         if (!fields.equals(ROOT_FIELDS)
                 || !(object.get("status") instanceof String status)
                 || !(object.get("reason") instanceof String reason)
@@ -253,7 +255,9 @@ public class LlmResponseParser {
         if (value != null && !(value instanceof Number))
             throw new IllegalArgumentException("A root assessment score must be a JSON number or null when unresolved");
         Double score = value == null ? null : com.taxonomy.dto.AnalysisPercentages.require((Number) value);
-        var assessment = new RootAssessment(RootAssessment.Status.valueOf(status), score, reason, question);
+        var decision = RootAssessment.Status.valueOf(status);
+        var owner = hasOwner ? QuestionOwner.fromWire(object.get("questionOwner"), decision == RootAssessment.Status.UNRESOLVED) : null;
+        var assessment = new RootAssessment(decision, score, reason, question, owner);
         var nodeAssessments = RequirementAssessmentContract.decode(object, originalRequirement);
         return new LlmService.ScoreParseResult(assessment.unresolved() ? Map.of() : Map.of(code, score),
                 Map.of(code, assessment.reason()), null, Map.of(code, assessment), Map.of(code, nodeAssessments));

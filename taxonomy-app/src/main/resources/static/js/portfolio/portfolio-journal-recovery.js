@@ -12,6 +12,12 @@
             queued: 'Die Fortsetzung wurde angenommen. Der Fortschritt wird im bestehenden Vorgang angezeigt.',
             empty: 'Für diese Anforderung gibt es keinen unterbrochenen Analyseschritt ohne Snapshot.',
             unavailable: 'Eine Fortsetzung ist für diesen gespeicherten Stand nicht verfügbar.',
+            retainedClaimActive: 'Der Server hat den vorherigen Lauf noch nicht zur Wiederherstellung freigegeben. Prüfen Sie den gespeicherten Stand später erneut.',
+            noRetainedJournal: 'Für diesen Versuch gibt es keinen gespeicherten lokalen Fragenstand. Prüfen Sie die normale Wiederholungsfunktion.',
+            savedSnapshot: 'Für diesen Analyseschritt gibt es bereits ein gespeichertes Ergebnis. Prüfen Sie dort die angebotene Fortsetzung.',
+            cancelledJob: 'Der Analysejob wurde abgebrochen.',
+            cancelledJournal: 'Der ursprüngliche Analysestand wurde abgebrochen.',
+            recoveryDecisionQueued: 'Die geprüfte Wiederherstellung ist vorgemerkt und wurde noch nicht gestartet.',
             lost: 'Die Antwort auf die Fortsetzung ist ausgeblieben. Der gespeicherte Status wird geprüft; der Befehl wird nicht automatisch wiederholt.',
             pass: 'Prüfdurchlauf', attempts: 'Versuche', failed: 'Der Analysestand konnte nicht geprüft werden.'
         },
@@ -32,6 +38,18 @@
 
     function attach(options) {
         const text = words[options.locale === 'de' ? 'de' : 'en'];
+        function recoveryReason(reason) {
+            if (options.locale !== 'de') return reason || text.unavailable;
+            const routineReasons = {
+                'The retained worker claim has not expired; observe it and check recovery again after ordinary claim expiry': 'retainedClaimActive',
+                'This attempt has no retained local question journal; ordinary retry remains available': 'noRetainedJournal',
+                'This item has a saved snapshot; use its snapshot continuation decision': 'savedSnapshot',
+                'The analysis job was cancelled': 'cancelledJob',
+                'The original journal was cancelled': 'cancelledJournal',
+                'A reviewed recovery decision is queued; no replacement worker has been admitted yet': 'recoveryDecisionQueued'
+            };
+            return text[routineReasons[reason]] || reason || text.unavailable;
+        }
         const root = options.element;
         let current = null, identity = '', generation = 0, busy = false, departed = false, authenticationInvalidated = false;
         let candidates = [], actions = [], controller = null;
@@ -98,7 +116,7 @@
                 row.append(node('p', text.unavailable, 'small mb-0')); return false;
             }
             if (!decision.available || decision.queued) {
-                row.append(node('p', decision?.queued ? text.queued : decision?.reason || text.unavailable, 'small mb-0'));
+                row.append(node('p', decision?.queued ? text.queued : recoveryReason(decision?.reason), 'small mb-0'));
                 return decision.queued === true;
             }
             const selected = new Map();

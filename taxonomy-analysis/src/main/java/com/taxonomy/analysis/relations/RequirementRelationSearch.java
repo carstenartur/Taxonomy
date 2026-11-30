@@ -239,7 +239,8 @@ public final class RequirementRelationSearch {
                     throw new IllegalStateException("CATALOGUE_ROOT_MISMATCH: child belongs to another taxonomy");
                 }
                 return children;
-            }, protocol::evaluateRecovering, checkpoint, plan, true, options.maxPromptCharacters(), protocol::decisionRequestCharacters);
+            }, protocol::evaluateRecovering, checkpoint, plan, true, options.maxPromptCharacters(), protocol::decisionRequestCharacters,
+                    selected == null ? protocol.wrapperEvaluator(budget::canStartTarget) : null);
             result = engine.search(original, intents, l, options.hasOrderedBatches(), options.hasFairIntents());
         } catch (RelationSearchEngine.InterruptedSearchException interrupted) {
             result = interrupted.partialResult();
@@ -301,7 +302,7 @@ public final class RequirementRelationSearch {
                     || !revisited.contains(List.of(question.contributionKey(), target))).toList();
             if (!targets.isEmpty()) {
                 retained.add(new Unfinished(question.sourceId(), question.type(), question.direction(), targets,
-                        question.reason(), question.question(), question.contributionKey(), question.targetRoot()));
+                        question.reason(), question.question(), question.contributionKey(), question.targetRoot(), question.questionOwner()));
                 if (question.targetRoot() == null) retainedLegacySources.add(question.sourceId());
             }
         }
@@ -472,7 +473,9 @@ public final class RequirementRelationSearch {
             if (children.stream().anyMatch(child -> !child.root().equals(work.targetRoot().code())))
                 throw new IllegalStateException("CATALOGUE_ROOT_MISMATCH: child belongs to another taxonomy");
             return children;
-        }, protocol::evaluateRecovering, checkpoint, progress, true, plan.options().maxPromptCharacters(), protocol::decisionRequestCharacters);
+        }, protocol::evaluateRecovering, checkpoint, progress, true, plan.options().maxPromptCharacters(), protocol::decisionRequestCharacters,
+                reviewsCandidates(plan.options()) ? null : protocol.wrapperEvaluator(
+                        () -> calls[0] < work.maxCalls() && calls[0] < work.maxWorkItems()));
         Result result = new Result(List.of(), List.of(), List.of(), 0, 0, 0);
         String stop = "";
         try {
@@ -691,6 +694,9 @@ public final class RequirementRelationSearch {
             newSources.clear(); sourceLimitReached = false; sourceCalls = 0;
             sourceAllowance = sourceCallAllowance(options.limits().maxCalls() - calls);
         }
+        boolean canStartTarget() {
+            return calls < options.limits().maxCalls() && newWork < options.limits().maxWorkItems();
+        }
         String complete(Step step, List<String> nodes, String prompt) {
             if (calls >= options.limits().maxCalls()) throw new AnalysisCheckpointSession.DeferredException(callBudgetReason(options));
             if (step == Step.SOURCES && sourceCalls >= sourceAllowance) {
@@ -743,6 +749,25 @@ public final class RequirementRelationSearch {
         }
         public void checkActive() { }
         public RelationSearchReport previousRelations() { return previous; }
+        public boolean supportsDerivedRelationEvidence() { return true; }
+        public boolean hasRelationEvidence(AnalysisCheckpointSession.Question question) { return answers.containsKey(question.key()); }
+        public boolean adoptRelationEvidence(AnalysisCheckpointSession.Question parent, AnalysisCheckpointSession.Question child,
+                String parentDigest, com.taxonomy.dto.LlmCallDetail detail) {
+            var saved = answers.get(parent.key());
+            if (saved == null || !"SUCCESS".equals(saved.state())
+                    || !parentDigest.equals(AnalysisCheckpointSession.digest(saved.detail().getRawResponse())))
+                throw new IllegalStateException("The retained navigation exchange no longer authorizes the wrapper decision");
+            var provenance = new com.taxonomy.dto.LlmCallDetail.DerivedRelationEvidence(parent.key(), parentDigest);
+            var existing = answers.get(child.key());
+            if (existing != null) return existing.detail() != null && Set.of("SUCCESS", "CLARIFICATION").contains(existing.state())
+                    && provenance.equals(existing.detail().getDerivedRelationEvidence())
+                    && Objects.equals(existing.detail().getRawResponse(), detail.getRawResponse());
+            var retained = AnalysisCheckpointSession.copy(detail);
+            retained.setDerivedRelationEvidence(provenance);
+            answers.put(child.key(), new AnalysisCheckpointSession.Checkpoint(child,
+                    retained.getError() == null ? "SUCCESS" : "CLARIFICATION", retained, false));
+            return true;
+        }
     }
 
     private List<Node> targetRoots(CandidateSelection selected) {

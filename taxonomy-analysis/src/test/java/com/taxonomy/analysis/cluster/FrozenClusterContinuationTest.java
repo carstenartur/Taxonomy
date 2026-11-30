@@ -48,6 +48,30 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Real frozen worker and durable continuation authority; provider exchanges are deterministic fixtures. */
 class FrozenClusterContinuationTest {
     @Test
+    void retainedRootShardKeepsDesignOwnershipAndItsPlainDiagnostic() {
+        var root = new TaxonomyNodeDto();
+        root.setCode("CR"); root.setTaxonomyRoot("CR");
+        var other = new TaxonomyNodeDto();
+        other.setCode("IP"); other.setTaxonomyRoot("IP");
+        var retained = new AnalysisResult(Map.of(), List.of(root, other));
+        var design = new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN, null, null,
+                AnalysisCoverage.Descendants.COMPLETE, "CLARIFICATION:Which component performs the handoff?",
+                QuestionOwner.ARCHITECTURE);
+        var legacy = new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN, null, null,
+                AnalysisCoverage.Descendants.COMPLETE, "CLARIFICATION:Which form is mandatory?");
+        retained.setAnalysisCoverage(new AnalysisCoverage(Map.of("CR", design, "IP", legacy), 0, 2, 2));
+        var store = new ClusterAnalysisStore(mock(jakarta.persistence.EntityManager.class),
+                mock(org.springframework.transaction.PlatformTransactionManager.class), new ObjectMapper(),
+                mock(com.taxonomy.analysis.dispatch.AnalysisDispatchService.class));
+        AnalysisResult shard = ReflectionTestUtils.invokeMethod(store, "retainedRoot", retained, "CR");
+        assertThat(shard.getAnalysisCoverage().nodes()).containsExactlyEntriesOf(Map.of("CR", design));
+        assertThat(shard.getStatus()).isEqualTo("PARTIAL");
+        assertThat(AnalysisClarification.from(shard)).isEmpty();
+        assertThat(AnalysisClarification.from(retained)).extracting(AnalysisClarification::wording)
+                .containsExactly("Which form is mandatory?");
+    }
+
+    @Test
     void selectedCandidateSourceReviewPersistsAQuotedDeepNodeWithoutNumericScoringOrTargetWork() {
         var mapper = new ObjectMapper();
         var text = "The reviewer reads specialist evidence.";

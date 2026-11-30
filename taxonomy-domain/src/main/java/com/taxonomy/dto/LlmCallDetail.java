@@ -20,6 +20,16 @@ public class LlmCallDetail {
     private String error;
     private TaxonomyDiscrepancy discrepancy;
     private Map<String, RootAssessment> rootAssessments = Map.of();
+    private DerivedRelationEvidence derivedRelationEvidence;
+
+    /** Identifies the original retained exchange behind a separately adopted logical decision. */
+    public record DerivedRelationEvidence(String parentQuestionKey, String parentResponseDigest) {
+        public DerivedRelationEvidence {
+            if (parentQuestionKey == null || !parentQuestionKey.matches("R[a-f0-9]{63}")
+                    || parentResponseDigest == null || !parentResponseDigest.matches("[a-f0-9]{64}"))
+                throw new IllegalArgumentException("Derived relation evidence requires exact parent identities");
+        }
+    }
 
     public LlmCallDetail() {}
 
@@ -68,6 +78,10 @@ public class LlmCallDetail {
 
     public TaxonomyDiscrepancy getDiscrepancy() { return discrepancy; }
     public void setDiscrepancy(TaxonomyDiscrepancy discrepancy) { this.discrepancy = discrepancy; }
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public DerivedRelationEvidence getDerivedRelationEvidence() { return derivedRelationEvidence; }
+    public void setDerivedRelationEvidence(DerivedRelationEvidence evidence) { derivedRelationEvidence = evidence; }
 
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
     public Map<String, RootAssessment> getRootAssessments() { return rootAssessments; }

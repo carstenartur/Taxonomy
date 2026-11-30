@@ -5,6 +5,7 @@ import com.taxonomy.analysis.service.LlmService;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.taxonomy.dto.RelationSearchModel.*;
 
@@ -43,6 +44,25 @@ public final class MockRelationProtocolContract {
     }
     public static void testOtherRawMockCallsRemainUnchanged() throws Exception {
         check(mockService().callLlmRaw("unrelated raw task").equals("[]"), "Only the explicitly identified relation protocol is handled");
+    }
+    public static void testMockUsesConditionalNavigationWithSeparateRootAndWrapperDecisions() throws Exception {
+        var llm = mockService();
+        var calls = new AtomicInteger();
+        var templates = RelationSearchProtocol.Templates.DEFAULT.withQuestionOwnership().withConditionalRootNavigation();
+        var protocol = new RelationSearchProtocol((step, nodes, prompt) -> {
+            calls.incrementAndGet();
+            return llm.callLlmRaw(prompt);
+        }, "MOCK", (step, ids) -> { }, 16_000, templates);
+        var scope = new Contribution(APPLICATION, "Demonstration", ORIGINAL, "");
+        var root = new Query(ORIGINAL, scope, "CONSUMES", Direction.OUTGOING, Phase.NAVIGATE,
+                List.of(new Node("IP", "IP", "Information Products", "", true)), null);
+        var wrapper = new Query(ORIGINAL, scope, "CONSUMES", Direction.OUTGOING, Phase.NAVIGATE,
+                List.of(new Node("IP-1000", "IP", "Products", "", true)), null);
+        var reply = protocol.wrapperEvaluator(() -> true).evaluate(root, wrapper);
+        check(calls.get() == 1 && reply.root().outcome() == Outcome.DESCEND,
+                "A valid composite mock reply requires one exchange");
+        check(reply.wrapper() != null && reply.wrapper().get().outcome() == Outcome.DESCEND,
+                "The conditional wrapper has its own mock decision");
     }
     private static LlmService mockService() throws Exception {
         var config = new LlmProviderConfig(null);

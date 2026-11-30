@@ -174,6 +174,20 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
                     continuations.beforeRelationCall(claim, maximum);
                 });
             }
+            public boolean supportsDerivedRelationEvidence() { return true; }
+            public boolean hasRelationEvidence(com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Question question) {
+                return Boolean.TRUE.equals(tx.execute(status -> {
+                    diagnosticAuthority(task, input.deliveryAttempt());
+                    return continuations.hasRelationEvidence(claim, question, questionOwner);
+                }));
+            }
+            public boolean adoptRelationEvidence(com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Question parent,
+                    com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Question child, String parentDigest, LlmCallDetail detail) {
+                return Boolean.TRUE.equals(tx.execute(status -> {
+                    diagnosticAuthority(task, input.deliveryAttempt());
+                    return continuations.adoptRelationEvidence(claim, parent, child, parentDigest, detail, questionOwner);
+                }));
+            }
         });
     }
     public ClusterAnalysisDiagnostics.Session diagnostics(AnalysisTaskMessage task) { return diagnostics.session(task); }
@@ -855,11 +869,12 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
         result.setSiblingAssessmentReviews(retained.getSiblingAssessmentReviews().stream()
                 .filter(review -> codes.contains(review.parentCode()) && codes.containsAll(review.nodeCodes())).toList());
         result.setAnalysisScope(new AnalysisScope(Set.of(root), AnalysisMode.TAXONOMIES_ONLY));
-        var missing = new LinkedHashMap<String, String>();
+        var missing = new LinkedHashMap<String, AnalysisCoverage.Diagnostic>();
         if (retained.getAnalysisCoverage() != null) retained.getAnalysisCoverage().nodes().forEach((code, assessment) -> {
-            if (codes.contains(code) && assessment.state() == AnalysisCoverage.State.UNKNOWN) missing.put(code, assessment.reason());
+            if (codes.contains(code) && assessment.state() == AnalysisCoverage.State.UNKNOWN)
+                missing.put(code, new AnalysisCoverage.Diagnostic(assessment.reason(), assessment.questionOwner()));
         });
-        result.setAnalysisCoverage(AnalysisCoverage.derive(tree, raw, result.getScores(), missing, null));
+        result.setAnalysisCoverage(AnalysisCoverage.deriveWithDiagnostics(tree, raw, result.getScores(), missing, null));
         result.setStatus(result.getAnalysisCoverage().hasOpenEvaluations() ? "PARTIAL" : "SUCCESS");
         return result;
     }

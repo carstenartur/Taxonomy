@@ -108,6 +108,39 @@ class ProjectAnalysisJournalRecoveryTest {
     }
 
     @Test
+    void expiredLocalWorkerCannotFailThePortfolioItemAfterAnUnrelatedProviderException() throws Exception {
+        try (var f = fixture(); var context = new org.springframework.context.annotation.AnnotationConfigApplicationContext()) {
+            Class<?> heartbeat = Class.forName("com.taxonomy.analysis.recovery.AnalysisContinuationHeartbeat");
+            context.getBeanFactory().registerSingleton("analysisContinuationStore", f.journals);
+            context.register(heartbeat);
+            context.refresh();
+            ReflectionTestUtils.setField(f.continuation, "heartbeat", context.getBean(heartbeat));
+            var job = f.service.enqueueProject(f.projectId, new AnalyzeProjectRequest(
+                    List.of(f.requirementId), false, "CUSTOM_OPENAI", 100, "expired-provider-failure"), "owner", f.scope);
+            var item = job.items().getFirst();
+            String journalId = ProjectAnalysisContinuationService.journalId(PortfolioScope.key("owner", f.scope),
+                    job.id(), item.id(), item.requirementVersionId(), item.attempt());
+            doAnswer(call -> {
+                f.transaction(em -> assertThat(em.createQuery("update AnalysisContinuationRun r set r.localLeaseUntil=1 where r.id=:id")
+                        .setParameter("id", journalId).executeUpdate()).isEqualTo(1));
+                throw new IllegalStateException("Provider disconnected after worker authority expired");
+            }).when(f.llm).analyzeWithBudget(ProjectAnalysisBudgetContinuationTest.Fixture.TEXT);
+
+            f.runQueued();
+
+            var retained = f.current(job);
+            assertThat(retained.status()).isEqualTo(AnalysisStatus.RUNNING);
+            assertThat(retained.items()).singleElement().satisfies(original -> {
+                assertThat(original.status()).isEqualTo(AnalysisStatus.RUNNING);
+                assertThat(original.snapshotId()).isNull();
+                assertThat(original.attempt()).isEqualTo(item.attempt());
+            });
+            assertThat(f.service.getRecovery(job.id(), f.projectId, item.id(), "owner", f.scope).actions())
+                    .containsExactly("CONTINUE");
+        }
+    }
+
+    @Test
     void exactTenantVersionAndOriginalJournalAreRequired() throws Exception {
         try (var f = fixture()) {
             var lost = strand(f, "scope", false);

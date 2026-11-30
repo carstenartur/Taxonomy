@@ -45,6 +45,21 @@ public final class RecoveryCheckpointPersistenceProbe {
                 throw new com.taxonomy.analysis.service.AnalysisStoppedException(
                         com.taxonomy.analysis.service.AnalysisStoppedException.Reason.AWAITING_DECISION);
         }
+        public boolean supportsDerivedRelationEvidence() { return true; }
+        public boolean hasRelationEvidence(AnalysisCheckpointSession.Question question) {
+            return db.transaction(em -> db.store(em).hasRelationEvidence(claim, question, owner));
+        }
+        public boolean adoptRelationEvidence(AnalysisCheckpointSession.Question parent, AnalysisCheckpointSession.Question child,
+                String parentDigest, LlmCallDetail detail) {
+            return db.transaction(em -> db.store(em).adoptRelationEvidence(claim, parent, child, parentDigest, detail, owner));
+        }
+        public int attempts(String key) {
+            return db.transaction(em -> em.find(AnalysisQuestionCheckpoint.class, db.id + ":" + key).attempts);
+        }
+        public int reportedCompletedCalls() {
+            return db.transaction(em -> db.store(em).read(db.id,
+                    new WorkspaceContext("owner", "workspace", "draft", "repository")).recovery().completedCalls());
+        }
         public void supersedeEvidence(String kind, String provider, java.util.function.Predicate<AnalysisCheckpointSession.Question> covered) {
             db.transaction(em -> { db.store(em).supersedeEvidence(claim, kind, provider, covered, owner); return null; });
         }

@@ -41,6 +41,19 @@ class RequirementAssessmentParserTest {
     }
 
     @Test
+    void retainsTheQuestionOwnerWithoutChangingPassageEvidence() throws Exception {
+        String ownedOpen = OPEN.replace("\"question\":", "\"questionOwner\":\"ARCHITECTURE\",\"question\":");
+        var claims = parse(response(CLAIM + "," + ownedOpen), SOURCE).nodeAssessments().get("BP");
+        assertEquals("Use the existing archive.", claims.getFirst().requirementQuote());
+        assertEquals(EvidenceBasis.INFERRED, claims.getFirst().evidenceBasis());
+        assertEquals("ARCHITECTURE", JSON.valueToTree(claims.getLast()).path("questionOwner").asString());
+        assertEquals("Which tape library is used?", claims.getLast().question());
+        assertThrows(IllegalArgumentException.class, () -> parse(response(ownedOpen.replace("ARCHITECTURE", "SOMEONE")), SOURCE));
+        assertThrows(IllegalArgumentException.class, () -> parse(response(CLAIM.replace("\"question\":",
+                "\"questionOwner\":\"REQUIREMENT_AUTHOR\",\"question\":")), SOURCE));
+    }
+
+    @Test
     void conflictAndNeutralStatesAreIndependentOfScore() throws Exception {
         String conflict = CLAIM.replace("SUPPORTED", "CONFLICT");
         String neutral = CLAIM.replace("SUPPORTED", "OUT_OF_SCOPE")
