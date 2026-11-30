@@ -18,8 +18,7 @@ const selectedCommit = 'a'.repeat(40);
 let browser, template, bootstrapCss, bootstrapScript;
 
 before(async () => {
-    template = (await readFile(path.join(resources, 'templates/requirement-detail.html'), 'utf8'))
-        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+    template = await readFile(path.join(resources, 'templates/requirement-detail.html'), 'utf8');
     const jar = path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(), '.m2/repository'),
         'org/webjars/npm/bootstrap/5.3.8/bootstrap-5.3.8.jar');
     const bootstrapAsset = name => execFileSync('unzip', ['-p', jar,
@@ -113,7 +112,12 @@ async function fixture(width) {
 
     async function open(address = detailPath + sourceQuery) {
         await page.goto(new URL(address, origin).href);
-        await page.setContent(template);
+        const markup = await page.evaluate(html => {
+            const parsed = new DOMParser().parseFromString(html, 'text/html');
+            parsed.querySelectorAll('script').forEach(node => node.remove());
+            return '<!DOCTYPE html>' + parsed.documentElement.outerHTML;
+        }, template);
+        await page.setContent(markup);
         await page.addStyleTag({content: bootstrapCss});
         await page.addStyleTag({path: path.join(resources, 'static/css/taxonomy-portfolio.css')});
         await page.addScriptTag({content: bootstrapScript});

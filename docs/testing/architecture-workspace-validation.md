@@ -48,6 +48,7 @@ result. Counts from overlapping suites are intentionally not added together.
 | `TaxonomyDesignTokenContractTest` | 2 passed | Shared view integration and design contracts |
 | Focused `PortfolioAnalysisCoverageRegressionTest` methods | 2 passed | Same-requirement comparison and rejection of a sibling requirement baseline |
 | Native analysis UX after the high-zoom layout correction | 105 passed | Existing Chromium callbacks, including English/German live workspaces at 390, 781 and 1180 CSS px |
+| Native saved-evidence cases after the CodeQL fixture repair | 8 passed | Existing saved-perspective, comparison, context and persisted-history assertions |
 | Component benchmark through `JavascriptContractTest` | 1 passed | Six cases, each with one fresh-context sample and five warm remounts |
 
 The two ownership-scope reviews found and prompted regressions for cold Graph
@@ -86,6 +87,15 @@ axe check; a Java-heap-bounded retry stalled later in the flow and was stopped.
 Those are partial layout observations, not complete high-zoom profile passes.
 The 105 existing native analysis UX callbacks subsequently passed. Complete
 role-state acceptance is assessed by the hosted run for this PR.
+
+The [push-triggered CodeQL scan][codeql-fixture] also found two high-severity
+findings in the saved-evidence browser fixture's regex-based script removal.
+That fixture now parses the checked-in template into a detached HTML document
+and removes script elements structurally before mounting it and loading the
+explicit test dependencies. All eight existing native cases pass with their
+assertions unchanged. No CodeQL rule, baseline or policy exception was changed.
+The application assets and retained renderer measurement are unchanged by this
+fixture-only repair.
 
 ## Measured rendering
 
@@ -134,3 +144,5 @@ and export contracts. Architecture quality and end-to-end model latency need
 separate representative workload evaluation.
 
 [procedure]: architecture-view-benchmark.md
+
+[codeql-fixture]: https://github.com/carstenartur/Taxonomy/actions/runs/46326653860/job/141546896548
