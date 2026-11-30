@@ -250,7 +250,6 @@
                             <input id="analysisPreviewLive" class="form-check-input" type="checkbox" role="switch"
                                    autocomplete="off" aria-controls="analysisPreview" aria-describedby="analysisPreviewLiveHint">
                             <label for="analysisPreviewLive" class="form-check-label" th:text="#{analysis.preview.live}">Live preview while typing</label>
-                            <div id="analysisPreviewLiveHint" class="form-text" th:text="#{analysis.preview.liveHint}">Space, Enter and sentence endings refresh the local preview immediately. Other edits update after a short pause.</div>
                         </div>
                         <button id="analysisWorkspacePreviewJump" type="button" class="btn btn-sm btn-outline-secondary mb-2"
                                 th:text="#{analysis.preview.jumpToView}">Show architecture</button>
@@ -320,6 +319,7 @@
                                     th:text="#{analysis.preview.openArchitecture}">View assessed architecture</button>
                             <details class="mt-2 analysis-preview-help">
                                 <summary class="small" th:text="#{analysis.preview.help}">How to interpret the preview</summary>
+                                <div id="analysisPreviewLiveHint" class="form-text" th:text="#{analysis.preview.liveHint}">Space, Enter and sentence endings refresh the local preview immediately. Other edits update after a short pause.</div>
                                 <p class="form-text mb-1" th:text="#{analysis.preview.hint}">As you type, the preview ranks entries in the selected taxonomies. Scores are provisional and stay outside the saved analysis. Even explicitly excluded topics can score highly.</p>
                                 <p class="form-text mb-0" th:text="#{analysis.preview.componentHint}">Local matches rank the components. At its start, detailed analysis selects candidates for this text and reviews their contributions and relationships.</p>
                             </details>

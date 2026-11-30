@@ -47,6 +47,7 @@ result. Counts from overlapping suites are intentionally not added together.
 | `SharedApplicationChromeBrowserIT` | 61 passed | Real Thymeleaf application chrome at existing desktop/tablet/mobile viewport assertions |
 | `TaxonomyDesignTokenContractTest` | 2 passed | Shared view integration and design contracts |
 | Focused `PortfolioAnalysisCoverageRegressionTest` methods | 2 passed | Same-requirement comparison and rejection of a sibling requirement baseline |
+| Native analysis UX after the high-zoom layout correction | 105 passed | Existing Chromium callbacks, including English/German live workspaces at 390, 781 and 1180 CSS px |
 | Component benchmark through `JavascriptContractTest` | 1 passed | Six cases, each with one fresh-context sample and five warm remounts |
 
 The two ownership-scope reviews found and prompted regressions for cold Graph
@@ -71,21 +72,36 @@ identified an original catalogue title duplicated in the new extract. Reusing
 the existing reference bindings preserves all 300 resolved title/parent pairs
 and passes the unchanged naming contract, with no policy exception added.
 
+The hosted 400% profile then exposed a page-height regression after successful
+analysis: 6,298 px at a 360 × 250 effective viewport exceeded the existing
+25-viewport limit. The live-update instructions now live in the existing
+preview help disclosure, with their text, ID and accessible description
+reference preserved. The obsolete rule hiding that help text in live mode was
+removed. The two-file source review approved the change without altering any
+viewport, font size, assertion, threshold or default analysis-option state.
+
+Both local canonical-profile attempts passed that layout gate at 5,853 px
+(23.412 viewports). The first later crashed Chromium during the analysis-error
+axe check; a Java-heap-bounded retry stalled later in the flow and was stopped.
+Those are partial layout observations, not complete high-zoom profile passes.
+The 105 existing native analysis UX callbacks subsequently passed. Complete
+role-state acceptance is assessed by the hosted run for this PR.
+
 ## Measured rendering
 
 The [raw result](benchmarks/2026-11-29-architecture-workspace.json) was captured
-at `2026-11-29T23:34:38.021Z` with Chromium 149.0.7827.55, Playwright 1.61.1 and
+at `2026-11-30T00:01:58.614Z` with Chromium 149.0.7827.55, Playwright 1.61.1 and
 Node 24.22.3 on Linux x64 / AMD EPYC 9V74. The [benchmark procedure][procedure]
 defines the timer boundaries, provenance, assertions and reproduction command.
 
 | Viewport | Input elements | Displayed cards | First-context render, ms | Warm median, ms | Warm maximum, ms |
 |---|---:|---:|---:|---:|---:|
-| 1280 × 900 | 20 | 20 | 134.4 | 50.9 | 59.4 |
-| 1280 × 900 | 80 | 80 | 88.9 | 50.5 | 67.0 |
-| 1280 × 900 | 300 | 80 | 88.9 | 55.0 | 64.2 |
-| 390 × 844 | 20 | 20 | 58.6 | 59.5 | 59.8 |
-| 390 × 844 | 80 | 80 | 77.2 | 52.9 | 53.8 |
-| 390 × 844 | 300 | 80 | 81.8 | 54.4 | 60.5 |
+| 1280 × 900 | 20 | 20 | 123.5 | 54.9 | 59.6 |
+| 1280 × 900 | 80 | 80 | 94.9 | 52.2 | 52.8 |
+| 1280 × 900 | 300 | 80 | 91.4 | 54.1 | 59.0 |
+| 390 × 844 | 20 | 20 | 67.1 | 59.3 | 60.3 |
+| 390 × 844 | 80 | 80 | 83.5 | 50.9 | 52.8 |
+| 390 × 844 | 300 | 80 | 128.2 | 52.8 | 54.3 |
 
 Each fresh sample starts after dependencies are loaded. Warm values describe
 five destroy/remount cycles in that case's page, not five independent machines.
@@ -100,13 +116,13 @@ claim that 300 cards are drawn or normally returned by the live preview endpoint
 Transport, retrieval, precomputation, inference, complete application startup
 and end-to-end typing latency are outside this component measurement.
 
-The final measurement ran while the seven CI fixture/loader/documentation
-repairs were present but not yet committed. Its before/after working-tree
-manifests are identical; no source changed during the run. All six renderer
-source assets are individually digest-bound and match the delivered code; they
-are unchanged from the preceding clean-tree measurement. The record also binds
-the packaged D3 and Bootstrap assets and the reused reference-title source.
-The retained result and this report were updated after the measurement.
+The final measurement ran with the two template and stylesheet layout repairs
+present but not yet committed. Its before/after working-tree manifests are
+identical; no source changed during the run. All six loaded application assets
+are individually digest-bound and match the delivered code, including the
+corrected stylesheet. The record also binds the packaged D3 and Bootstrap
+assets and the reused reference-title source. The retained result and this
+report were updated after the measurement.
 
 ## External comparison limits
 

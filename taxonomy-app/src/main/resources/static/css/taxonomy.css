@@ -2171,7 +2171,6 @@ body.analysis-live-workspace #analysisRequirementCard {
     max-height: calc(100dvh - 5.5rem);
     overflow: auto;
 }
-body.analysis-live-workspace #analysisPreviewLiveHint { display: none; }
 body.analysis-live-workspace #businessText { min-height: 9rem; }
 @media (max-width: 991.98px) {
     body.analysis-live-workspace #analysisLiveWorkspace { grid-template-columns: minmax(0, 1fr); gap: 0; }
