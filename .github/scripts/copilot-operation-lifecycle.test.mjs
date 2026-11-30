@@ -379,6 +379,24 @@ test('German finalization uses localized routine text with all recorded passes c
     'Completed passes do not make still-active result finalization determinate');
 });
 
+test('the current running message localizes its recovery guidance without exposing worker terminology', async () => {
+  const message = 'Copilot is analyzing the requirement (0/2 passes complete). If execution was interrupted, check the item\'s journal recovery; a live claim must expire and uncertain provider attempts need an explicit decision.';
+  const f = requirementFixture({ operation: savedOperation({ status: 'RUNNING', message, jobs: [] }) });
+  await f.initialize();
+  assert.match(f.nodes('copilotOperationMessage').textContent, /Copilot analysiert die Anforderung \(0\/2 Durchläufe abgeschlossen\)/);
+  assert.match(f.nodes('copilotOperationMessage').textContent, /Verarbeitung unterbrochen/);
+  assert.doesNotMatch(f.nodes('copilotOperationMessage').textContent, /live claim|journal recovery|If execution/);
+  assert.equal(f.nodes('copilotOperation').getAttribute('data-operation-status'), 'RUNNING');
+  assert.equal(f.requests.filter(request => request.kind === 'resume').length, 0);
+});
+
+test('a routine message with an unrecognized additional diagnostic is not truncated during localization', async () => {
+  const message = 'Copilot is analyzing the requirement (0/2 passes complete). PROVIDER_NEW_CODE: retain this diagnostic.';
+  const f = requirementFixture({ operation: savedOperation({ status: 'RUNNING', message, jobs: [] }) });
+  await f.initialize();
+  assert.equal(f.nodes('copilotOperationMessage').textContent, message);
+});
+
 for (const status of ['RUNNING', 'PARTIAL', 'FAILED']) {
   test(`saved requirement preserves an unknown ${status} diagnostic verbatim`, async () => {
     const message = 'PROVIDER_NEW_CODE: unrecognized provider explanation <retained>';

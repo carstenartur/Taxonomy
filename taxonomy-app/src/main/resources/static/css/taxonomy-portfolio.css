@@ -60,6 +60,12 @@
     min-block-size: 24px;
 }
 
+/* Short review states should keep whole words; the table can scroll on narrow screens. */
+#requirementsTable .taxonomy-entity-status {
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
 .portfolio-actions .btn {
     white-space: nowrap;
 }

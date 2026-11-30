@@ -137,6 +137,9 @@ Zusätzlich die im Build angebotenen Perspektiven (z. B. Übersicht, offene Bewe
 - Analyse, Präzisierung und Download abbrechen. Späte Antworten dürfen nach Abbruch oder Quellenwechsel keinen anderen Zustand überschreiben; Doppelklick darf keine unbemerkte Doppelaktion auslösen.
 - HTTP 400/401/403/404/409/422/429/5xx und Verbindungsabbruch dort prüfen, wo der Endpunkt sie unterstützt. Reale Fehler und kontrollierte Transportfehler im Bericht unterscheiden. Keine Erfolgsmeldung bei fehlerhafter Antwort.
 - Bei 390 × 844 sowie mindestens 1280 × 900 CSS-Pixeln prüfen; 200-/400-Prozent-Zoom gesondert erfassen. Inhalte und Aktionen bleiben erreichbar, Überlagerungen und horizontales Seitenoverflow sind Befunde.
+- Kurze Statuswörter in der Projektübersicht bleiben als ganze Wörter lesbar. Auf schmalen Geräten darf die Tabelle innerhalb ihres eigenen Containers scrollen; die gesamte Seite darf dadurch nicht breiter werden.
+- Tatsächliche Servermeldungen laufender Vorgänge in Deutsch und Englisch prüfen, einschließlich neuer Hinweise zur Wiederherstellung. Bekannte Routinehinweise werden verständlich übersetzt; unbekannte Diagnosen und Fehlercodes bleiben unverändert. Eine Übersetzung darf weder den Serverstatus noch die Freigabe einer Wiederaufnahme verändern.
+- Eine automatische Aktualisierung nach Jobabschluss betrifft nur das im Dokument tatsächlich ausgewählte Projekt. Veraltete gespeicherte Projektpräferenzen sowie ein anderes geöffnetes Projekt dürfen keine Aktualisierung auslösen.
 - Tastaturreihenfolge, sichtbaren Fokus, zugängliche Namen, Auswahlzustände, Statusansagen, Dialogfokus/Rückgabe und Touchbedienung prüfen. Farbe allein darf Zustand oder Richtung nicht erklären.
 - Screenshot, tatsächlichen Viewport, Quelle, Filter, Selektionszustand und Zeitstempel zusammen sichern. Ein Screenshot ersetzt keine Funktions- oder vollständige WCAG-Prüfung.
 

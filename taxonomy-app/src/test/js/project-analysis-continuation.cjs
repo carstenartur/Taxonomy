@@ -329,12 +329,12 @@ for (const [name, selectedProject, disabled, expectedRefreshes] of [
 ]) {
     test(`terminal portfolio job refresh respects ${name}`, () => {
         const d = dom(), refresh = d.element('button', 'refreshPortfolioBtn');
+        d.element('section', 'projectWorkspace').dataset.projectId = selectedProject || '';
         let refreshes = 0;
         refresh.disabled = disabled;
         refresh.addEventListener('click', () => {refreshes++;});
-        const window = {localStorage: {getItem(key) {
-            assert.equal(key, 'taxonomy.portfolio.projectId');
-            return selectedProject;
+        const window = {localStorage: {getItem() {
+            assert.fail('A background refresh must use the hydrated page selection, not a persisted preference');
         }}};
         const context = vm.createContext({window, document: d.document});
         vm.runInContext(productionSection(source('portfolio/taxonomy-portfolio-async.js'),
