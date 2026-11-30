@@ -1,0 +1,169 @@
+# Referenzarchitekturen: wiederverwendbares Testdrehbuch
+
+**Status:** Prüfvorschrift, kein Ausführungsbericht. Ein Ergebnis gilt erst mit einem zugehörigen Laufprotokoll und gespeicherter Evidenz. Die drei ausführbaren Fälle stehen in [reference-architecture-cases.json](reference-architecture-cases.json). Die Quelle beschreibt ein Referenzmuster; zusätzliche Testannahmen sind gesondert gekennzeichnet.
+
+Nur `cases[i].requirement.text` wird als ursprüngliche Anforderung in die Anwendung eingegeben. `oracle`, Quellen, Erwartungsfunktionen und Prüfkriterien bleiben vom antwortenden Modell getrennt. Der Prüfer erhält sie erst zur Auswertung. Ein identischer Graph oder bestimmte Katalog-IDs sind nicht vorgeschrieben.
+
+## 1. Vorbereitung und Nachvollziehbarkeit
+
+1. Git-Commit, Tree-ID und Änderungen des tatsächlich gestarteten Builds festhalten; Baseline und spätere Korrektur getrennt kennzeichnen. Dieses Drehbuch setzt keinen erfolgreichen Build voraus.
+2. Anwendung, vollständigen produktiven Katalog und aktivierte Module/Plugins inventarisieren. Katalogfingerprint, Profilversionen, Sprache, Umfang, Budgets, Parallelität, Verifikationsläufe und Embedding-Konfiguration speichern.
+3. Testkonto und isoliertes Projekt verwenden. Für jeden Fall eine neue Anforderung anlegen; keine Ergebnisse, Scores, Architekturbeziehungen oder Erfolgszustände in die laufende Anwendung injizieren.
+4. Anbieter, Modellkennung, Sampling-Einstellungen, Transportmodus, Java-/Browserversion, Betriebssystem, CPU/RAM und Ressourcenlimits protokollieren. Geheimnisse aus Protokollen entfernen.
+5. Anforderungsdatei und tatsächlich eingegebenen UTF-8-Text hashen. Quell-URLs, Abrufdatum, Dokumentversion und gegebenenfalls lokal gesicherte Quelldatei mit Hash festhalten; veränderliche Webseiten nicht als unveränderliche Fassung behandeln.
+6. UTC-Zeit für Zuordnung und monotone Zeit für Dauern erfassen. Browser, Server und Relay über Operation-/Request-IDs korrelieren; Zeitachsen nur bei nachgewiesener Synchronisation zusammenführen.
+7. Netzwerk-/Konsolenfehler, tatsächliche Requests und Antworten, Statuswechsel und Downloads sichern. Unbekannte oder nicht erreichte Schritte erhalten `NICHT_AUSGEFÜHRT`, nicht `BESTANDEN`.
+
+Der [Assistant Completion Relay](../dev/assistant-completion-relay.md) darf echte Anwendungsprompts an einen isolierten Antwortgeber transportieren. Dieser erhält weder die unabhängige Referenz noch vorgefertigte Antworten. Ein solcher Lauf prüft Transport, Orchestrierung, Verarbeitung und das beobachtete Antwortverhalten. Er misst **keine vLLM-Geschwindigkeit und keine Inferenzleistung eines lokal angegebenen Modellnamens**. Fehlender Modellzugang bleibt eine dokumentierte Grenze.
+
+## 2. Ablauf je Referenzfall
+
+| Schritt | Aktion | Zu sichernder Nachweis / Erfolgskriterium |
+| --- | --- | --- |
+| A | `requirement.text` unverändert erfassen und speichern | Fall-ID, Projekt-/Anforderungs-ID, Version V1, Text-Hash; kein Oracle-Text in der Eingabe |
+| B | Erste Analyse mit dokumentiertem Profil starten | Operation-ID, tatsächliche Prompts/Antworten, Fortschritt, Abbruchmöglichkeit und Rohzeiten |
+| C | Ergebnis vollständig öffnen | Terminalstatus, Abdeckung und ausgelassene Arbeit unterscheiden; gespeicherten Snapshot S1 separat abrufen |
+| D | Klärung/Präzisierung aus dem Ergebnis starten | Fragen, Änderungsvorschlag und Bezug auf V1 sichern; fachliche Lücken konkret benennen |
+| E | Fragen anhand des vorhandenen Falltexts beantworten | Nicht festgelegte Last, Fristen oder Produkte ausdrücklich offen lassen; `unansweredQuestions` als offene Entscheidungen erhalten |
+| F | Präzisierung prüfen und ausdrücklich übernehmen | Vergleich V1/V2; wer wann welchen Text akzeptiert hat; ein Vorschlag allein darf V1 nicht überschreiben |
+| G | Neu analysieren | Request muss V2 referenzieren; eigenständige Operation und Snapshot S2; V1/S1 bleiben abrufbar |
+| H | Quellen/Ansichten/Exporte prüfen | Abschnitt 4 und 5; keine Vermischung von S1, S2 und Arbeitsarchitektur |
+| I | Unabhängig bewerten | Funktionen, fachliche Pfade und Qualitätskriterien gegen das Oracle; konkrete Evidenz je Kriterium |
+| J | Befund korrigieren und betroffenes Verhalten wiederholen | Vorher-/Nachher-Evidenz getrennt; neue IDs und Buildbindung; keine rückwirkende Änderung des alten Ergebnisses |
+
+Die Übernahme in F ist ein fachlicher UI-Schritt im autorisierten Testablauf, keine zusätzliche Erlaubnisanfrage an den Auftraggeber. Neue fachliche Festlegungen dürfen nur aus dokumentierten Antworten entstehen. Eine unbeantwortete Frage darf nicht als Zustimmung oder angenommener Zahlenwert erscheinen. Abgelehnte Vorschläge und Abbruch müssen den bisherigen Anforderungstext erhalten.
+
+Mindestens einen Nachlade-/Wiederaufnahmefall während B oder G prüfen. Fortsetzungen gehören zur ursprünglichen Operation, werden aber mit eigenen Zeitgrenzen und Snapshots protokolliert. Budgetende, Teilanalyse, Fehler, Abbruch und fachlich vollständiges Ergebnis sind unterschiedliche Zustände.
+
+## 3. Fachliche Bewertung und Gleichwertigkeit
+
+Für jedes `oracle`-Kriterium genau einen Status vergeben: `ERFÜLLT`, `TEILWEISE`, `NICHT_ERFÜLLT`, `NICHT_PRÜFBAR`. Modell- oder Exportvalidität ist eine separate Bewertung. Ein Katalogscore ist weder Erfüllungsgrad noch Wahrscheinlichkeit einer richtigen Architektur.
+
+- Eine Funktion kann durch mehrere Elemente erfüllt werden; ein Element kann mehrere Funktionen tragen. Die Zuordnung muss mit Verhalten, Daten und Schnittstellen belegt sein.
+- Ein fachlicher Pfad darf Zwischenstationen enthalten. Er muss die geforderte Richtung und Wirkung erhalten; bloße Erreichbarkeit über unbestimmte Assoziationen genügt nicht.
+- Die Richtung eines fachlichen Nutzungsaufrufs ist nicht automatisch die Richtung einer ArchiMate-Beziehung: `Serving` verläuft vom Anbieter zum Nutzer.
+- Alle obligatorischen Pfade einzeln bewerten. Viele passende Knoten dürfen einen fehlenden Restore-, Rückgriffs- oder Ergebnisweg nicht ausgleichen.
+- Optionale Ergänzungen sind zulässig, wenn sie als solche erkennbar sind. Unbelegte Produktbindungen, rechtliche Garantien und erfundene Leistungswerte sind Befunde.
+- Bedingungen und Alternativen wortgetreu erhalten. Fehlender Nachweis, ausdrücklich null bewerteter Beitrag und nicht bewerteter Beitrag bleiben unterscheidbar.
+- Ein Architekturentwurf kann einen Wiederherstellungs- oder Skalierungsnachweis vorsehen; die tatsächlich erreichten Betriebswerte benötigen gesonderte Laufzeitprüfungen.
+
+Eine Gleichwertigkeitsaussage benennt den Fall, die erfüllten Kriterien, offene Entscheidungen und Grenzen. Layout-, Namens- und Knotenzahlgleichheit werden nicht verlangt. Stichworttreffer dienen ausschließlich zum Auffinden möglicher Evidenz.
+
+## 4. Zeitmessung und UI-Matrix
+
+### Messgrenzen
+
+| Messgröße | Start | Ende |
+| --- | --- | --- |
+| Erstanalyse / Neuanalyse | Benutzeraktion, die den Analyse-Request auslöst | Beobachteter Terminalzustand und zugehörige bedienbare Ergebnisanzeige |
+| Erste nutzbare Information | Dieselbe Startaktion | Erstes fachlich interpretierbares Ergebnis; Ladeindikator zählt nicht |
+| Präzisierung | Absenden der Klärungsaktion | Nutzbarer Vorschlag mit Fragen, Bedingungen und Herkunft |
+| Übernahme | Bestätigung des geprüften Vorschlags | Gespeicherte V2 und sichtbare Versionsbestätigung |
+| Ansichtswechsel | Auslösender Klick/Tastendruck | Erwarteter DOM-/Layoutzustand und zwei Animationsframes |
+| Exporterzeugung | Absenden des Exportauftrags | Bereitstehende vollständige Antwort/Datei |
+| Download / Fremdrendering | Beginn der Übertragung / Rendererstart | Vollständige Bytes / fertig erzeugte Ansichten |
+
+Serverabschluss und UI-Abschluss zusätzlich getrennt erfassen, soweit beobachtbar. Menschliche Lese-/Antwortzeit zwischen Stufen separat ausweisen; sie ist keine Analysezeit. Ein abgebrochener oder begrenzter Lauf ist eine zensierte Beobachtung, keine erfolgreiche Dauer. Für jeden Messwert Anzahl und Rohsamples ausweisen; aus einem Lauf keine p95 ableiten.
+
+Für eine Stufe `[s,e]` gilt:
+
+```text
+wall = e - s
+relayWait = Dauer(Vereinigung aller Relay-Warteintervalle geschnitten mit [s,e])
+wallMinusRelay = wall - relayWait
+```
+
+Ein Relay-Intervall beginnt mit der registrierten Anfrage und endet mit angenommener Antwort, Fehler oder Abbruch. Offene Intervalle werden am Stufenende abgeschnitten und als unvollständig markiert. Überlappende Intervalle zuerst sortieren und zusammenführen; ihre Einzeldauern dürfen nicht zur Gesamtwartezeit addiert werden. Dieselbe Regel gilt für überlappende Stufen oder weitere Wartekategorien. `wallMinusRelay` enthält weiterhin Netzwerk-, Server-, Browser- und andere Wartezeit und ist weder CPU-Zeit noch Inferenzzeit. Einzelrequest-Latenzen dürfen daneben als eigene Verteilung berichtet werden.
+
+### Quellenmodi der Architektur
+
+Die drei Werte sind in `index.html` am Selektor `architectureSource` deklariert. Die Matrix behauptet keine Unterstützung jeder Darstellung für jede Quelle.
+
+| Quelle | Erforderliche Prüfung | Schutz vor Verwechslung |
+| --- | --- | --- |
+| `analysis` – aktuelle Analyse | Ohne Lauf, laufend, teilweise, vollständig, fehlerhaft und nach Texteingabe prüfen | Änderung der Anforderung entzieht veralteten Ergebnissen ihre aktuelle Autorität |
+| `snapshot` – gespeicherte Analyse | S1/S2 gezielt laden, Direktlink, Reload und Zurücknavigation prüfen | Ausgewählte unveränderliche Version, Herkunft und Berechtigungen stimmen überein |
+| `working` – Arbeitsarchitektur | Arbeitsstand öffnen, Vorschlag prüfen/übernehmen, erneut laden | Entwurf/Revision/Checkpoint von Analyse-Snapshot und veröffentlichtem Stand unterscheiden |
+
+In jedem Modus wechseln, zurückkehren und Auswahl/Fokus kontrollieren. Fehlender Snapshot, gelöschte Quelle und entzogenes Zugriffsrecht dürfen weder alte Daten noch alte Exportlinks als gültig anzeigen. Bei nicht angebotener Kombination Ursache und `NICHT_ANWENDBAR` dokumentieren.
+
+### Acht Visualisierungsflächen
+
+Die sechs Katalogdarstellungen und die zwei Architektur-/Graphflächen sind getrennte UI-Flächen. Katalogdarstellungen sind nicht automatisch Projektionen eines gespeicherten Architektur-Snapshots.
+
+| Nr. | Darstellung / Einstieg | Konkrete Prüfung |
+| --- | --- | --- |
+| 1 | Liste (`viewList`) | Hierarchie, Expand/Collapse, Namen, Beschreibungen und unbekannte gegenüber null bewerteten Beiträgen |
+| 2 | Tabs (`viewTabs`) | Taxonomiewechsel, Auswahl und Ergebnisbindung bleiben erhalten |
+| 3 | Sunburst (`viewSunburst`) | Zoom, Relevanzfilter, Tooltip/Tastaturzugang, lesbare Detailalternative |
+| 4 | Baum (`viewTree`) | Wurzelauswahl, Kontextvorfahren, lange Labels und Fokuserhalt |
+| 5 | Entscheidung (`viewDecision`) | Erkennbare Bewertung/Entscheidungsgrundlage, Bedingungen und Begründung |
+| 6 | Zusammenfassung (`viewSummary`) | Nur verfügbare Analyse darstellen; Vollständigkeit und offene Arbeit erklären |
+| 7 | Architekturdiagramm / Impact Map | Quelle, gerichtete Beziehungen, Filter/Fokus/Schichten und Detailnachweise; aktuelle, gespeicherte und Arbeitsansicht getrennt prüfen |
+| 8 | Graph Explorer | Ursprung, Suchrichtung/Hops, Graph-/Tabellenwechsel, Rücksprung und nachvollziehbarer leerer Befund |
+
+Zusätzlich die im Build angebotenen Perspektiven (z. B. Übersicht, offene Bewertungen, bedingte Beziehungen, Versionsvergleich) inventarisieren. Ein Perspektivwechsel darf keine neue Modellbewertung auslösen, sofern die UI ihn als reine Darstellung anbietet. Modell, zugelassene Projektion und aktuell sichtbarer Ausschnitt getrennt zählen.
+
+### Zustände, Fehler und Barrierefreiheit
+
+- Für alle anwendbaren Flächen leer, dünn besetzt, dicht, lange deutsche Texte und fehlende Evidenz prüfen. Jede Leermeldung nennt einen passenden nächsten Schritt.
+- Analyse, Präzisierung und Download abbrechen. Späte Antworten dürfen nach Abbruch oder Quellenwechsel keinen anderen Zustand überschreiben; Doppelklick darf keine unbemerkte Doppelaktion auslösen.
+- HTTP 400/401/403/404/409/422/429/5xx und Verbindungsabbruch dort prüfen, wo der Endpunkt sie unterstützt. Reale Fehler und kontrollierte Transportfehler im Bericht unterscheiden. Keine Erfolgsmeldung bei fehlerhafter Antwort.
+- Bei 390 × 844 sowie mindestens 1280 × 900 CSS-Pixeln prüfen; 200-/400-Prozent-Zoom gesondert erfassen. Inhalte und Aktionen bleiben erreichbar, Überlagerungen und horizontales Seitenoverflow sind Befunde.
+- Tastaturreihenfolge, sichtbaren Fokus, zugängliche Namen, Auswahlzustände, Statusansagen, Dialogfokus/Rückgabe und Touchbedienung prüfen. Farbe allein darf Zustand oder Richtung nicht erklären.
+- Screenshot, tatsächlichen Viewport, Quelle, Filter, Selektionszustand und Zeitstempel zusammen sichern. Ein Screenshot ersetzt keine Funktions- oder vollständige WCAG-Prüfung.
+
+## 5. Unveränderlicher Stand und Exportprüfung
+
+Die Prüfeinheit umfasst Projekt, Anforderung, Anforderungsversion, Analyse/Operation, Snapshot, Repository, Workspace, Branch/Commit, Katalogfingerprint und Exportprofil, soweit das erklärte Produktprofil diese Felder liefert. Fehlende historische Felder ausdrücklich als fehlend erfassen; keine aktuellen Werte nachtragen.
+
+1. S1 und S2 einschließlich semantischem Graph-Hash festhalten. Änderungen an Arbeitsarchitektur, Bezeichnungen, Filtern oder aktueller Anforderung dürfen S1 nicht nachträglich verändern.
+2. Vor jedem Export Quelle und Umfang notieren: vollständiger Snapshot, Auswahl oder sichtbare Ansicht. Teilmengen brauchen eine erkennbare Auswahlregel; unterschiedliche Umfänge sind keine identischen Graphen.
+3. Download wirklich ausführen; URL, Status, MIME-Typ, Größe, Dateiname, SHA-256, Manifest, Profil und Source-ID prüfen. HTML-Fehlerseite mit erfolgreichem Dateinamen ist kein Export.
+4. Unterstützte Formate inventarisieren: SVG/PNG/PDF, Visio, ArchiMate, Mermaid/Structurizr, DOT/Mermaid-Baum, CSV/JSON, Berichte MD/HTML/DOCX sowie angebotene Snapshot-/Sparx-Pakete. Fehlende Plugins als Einschränkung erfassen.
+5. Datenformate parsen; IDs, Endpunkte, Richtung, Bedingungen, Evidenz und ausdrücklich erklärte Verluste mit genau demselben gespeicherten Stand vergleichen. Layout-Hash und semantischen Hash nicht gleichsetzen.
+6. ArchiMate-Manifest gegen XML und Mappingprofil prüfen. `USES`/`DEPENDS_ON` zu Serving sowie `PART_OF` zu Composition benötigen die erklärte Richtungsumkehr; Access behält aktive Struktur/Verhalten als Quelle und passives Objekt als Ziel, Lesen/Schreiben als Qualifikation.
+7. DOCX/PDF/Visio/SVG in einem benannten verfügbaren Verbraucher rendern und visuell prüfen: lesbare Texte, Seitenumbrüche, Legende, Pfeile, abgeschnittene Inhalte und leere Seiten. Nicht gestartete Zielprogramme bleiben ungeprüft.
+8. Rundlauf nur in getrennten Teststand importieren und Profilverluste bewerten. Eigener Parserfolg beweist keine unabhängige Toolkompatibilität; Teilprofile sind kein verlustfreies Backup.
+
+Details zum vorhandenen Austauschvertrag: [ArchiMate Exchange profile](../dev/ARCHIMATE_EXCHANGE_PROFILE.md) und [kontextbezogene Exporte](contextual-exports.md).
+
+## 6. Standardprofile und Grenzen
+
+| Bezug | Gepinnte Prüfbasis | Grenze der Aussage |
+| --- | --- | --- |
+| ArchiMate | Sprachsemantik 3.2 / C226 (2022); vorhandenes Exportprofil `taxonomy-archimate-3.1-v3` gesondert erfassen | Zulässige gerichtete Typkombinationen zusätzlich zum XML-Schema; keine Behauptung, 3.2 sei die neueste Ausgabe |
+| Austausch | ArchiMate Model Exchange File Format C19C (2019), XML 3.1 | Namespace `.../3.0/` bedeutet nicht Sprachversion 3.0; Mapping-/Verlustbericht gehört zur Prüfung |
+| Architekturbeschreibung | ISO/IEC/IEEE 42010:2022 | Stakeholder, Perspektiven, Concerns, Aspekte, Views/Viewpoints, Korrespondenzen und Entscheidungsbegründungen prüfen; kein technischer Eignungsnachweis |
+| NATO | NAFv4.1, Dokumentversion 2026.03; eingesetztes NISP-Profil gesondert benennen | NAFv4-Anleitung von 2025 und aktuelle Frameworkfassung nicht stillschweigend gleichsetzen |
+| Bundeswehr | ADMBw 2026.05, soweit genau dieses Profil geprüft wird | Stereotypen, Beziehungen, Tagged Values und Sichten prüfen; generisches XMI ist kein ADMBw-Nachweis |
+| Aktenaufbewahrung | Bundesarchiv-Leitfaden Januar 2026; TR-ESOR-Hauptdokument laut Deckblatt 1.3 vom 21.10.2024 | Fachlicher Benchmark, keine Rechts- oder TR-ESOR-Zertifizierung; xdomea-Version projektspezifisch abstimmen |
+
+Offizielle Grundlagen: [ISO 42010](https://www.iso.org/standard/74393.html), [öffentliche Normvorschau](https://webstore.ansi.org/preview-pages/iso/preview_iso%2Biec%2Bieee%2B42010-2022.pdf), [NAFv4.1](https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/NATO-Architecture-Framework-v4-1-en.pdf), [NAFv4-ArchiMate-Anleitung](https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/2504-NAFv4-ArchiMate.pdf), [NISP Baseline 16 vom 05.09.2024](https://nhqc3s.hq.nato.int/apps/nisp/NISP_Baseline_16_Catalogue_5SEP2024_enclosure_only.pdf), [Bundeswehr Methode Architektur](https://www.bundeswehr.de/de/organisation/ausruestung-baainbw/vergabe/methode-architektur).
+
+Die Normvorschau ist keine vollständige Klauselprüfung. NISP Baseline 16 belegt eine konkrete Version, nicht automatisch die neueste. Die ADMBw-PDF-URL enthält `2024-06`, obwohl das gelesene Deckblatt `2026.05` nennt; bei TR-ESOR unterscheiden sich ebenfalls URL-Name und Deckblatt. Inhalt und Hash sind maßgeblich. Fallbezogene Quellen stehen vollständig in der JSON-Datei.
+
+## 7. Vorlage für Laufbericht und Befunde
+
+```text
+Lauf-ID / Fall-ID / Datum / Prüfer:
+Build-Commit / Tree / Änderungen / Katalogfingerprint:
+Umgebung / Provider / echtes Modell oder Relay / Konfiguration:
+V1-ID + Text-Hash / V2-ID + Text-Hash / Übernahmebeleg:
+Operationen / S1 / S2 / Workspace / Branch / Commit:
+Stufe: Start, Ende, wall_ms, relay_wait_union_ms, wall_minus_relay_ms
+Rohintervalle / Clock-Basis / zensierte oder fehlende Messungen:
+Oracle: Kriterium, Status, Element-/Pfad-Evidenz, Begründung:
+UI: Quelle, Darstellung, Zustand, Viewport, Interaktion, Befund:
+Export: Format, Quelle/Umfang, Hash, Manifest, Parser/Renderer, Verluste:
+Offene Fragen / nicht ausgeführte Prüfungen / Zugriffsgrenzen:
+
+Befund-ID / Priorität / betroffene Fall- und Kriteriums-IDs:
+Vorbedingung und minimale Reproduktionsschritte:
+Erwartetes Verhalten / tatsächlich beobachtetes Verhalten:
+Operation, Request, Screenshot oder Artefakt mit Zeit und Hash:
+Ursache / Korrektur-Commit / betroffene Regression:
+Wiederholung: Build, neue Operation, Ergebnis, verbleibende Grenze:
+```
+
+Abschluss erst nach expliziter Abdeckung aller ausgeführten Schritte. Nicht gestartete Fälle, Quellenmodi, Ansichten, Zielprogramme und Standardprüfungen einzeln benennen. Ein begrenzter erfolgreicher Lauf darf als solcher berichtet werden; er rechtfertigt weder allgemeine Modellqualität noch Zertifizierung oder Produktionsleistung.

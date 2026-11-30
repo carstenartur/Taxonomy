@@ -12,7 +12,19 @@ public record AnalysisProvenance(
         Long requirementId,
         String snapshotId,
         String analysisSessionId,
-        Long requirementVersionId) {
+        Long requirementVersionId,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        String portfolioJobId,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        Long portfolioItemId,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        Integer portfolioAttempt) {
+
+    /** Historical and ad-hoc observations have no exact Portfolio claim binding. */
+    public AnalysisProvenance(Long projectId, Long requirementId, String snapshotId, String analysisSessionId,
+            Long requirementVersionId) {
+        this(projectId, requirementId, snapshotId, analysisSessionId, requirementVersionId, null, null, null);
+    }
 
     public AnalysisProvenance(Long projectId, Long requirementId, String snapshotId, String analysisSessionId) {
         this(projectId, requirementId, snapshotId, analysisSessionId, null);

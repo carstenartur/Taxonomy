@@ -1,0 +1,75 @@
+# Reference architecture QA implementation plan
+
+> For agentic workers: use the existing execution and debugging workflows. The user has authorized the complete review, defect correction and reusable test script; routine implementation decisions do not require another approval.
+
+**Goal:** Exercise real requirement intake, analysis, refinement, saved architecture views and exports against independent public reference cases; correct reproduced defects and retain reusable acceptance criteria.
+
+**Architecture:** Use the complete production catalogue and a separately running packaged application on the pinned baseline. The existing `InteractiveCompletionRelay` transports actual prompts to an isolated assistant responder; reference criteria are withheld from that responder. Use normal authenticated browser and HTTP interfaces, immutable snapshots and the existing Maven tests.
+
+**Tech stack:** Java 25, Maven, Spring Boot, HSQLDB file profile, Chromium/Playwright for the live inspection, LibreOffice and Poppler for independent rendering.
+
+**Spec:** User request dated 2026-11-30; reusable case specification and acceptance script in `docs/testing/reference-architecture-playbook.md`.
+
+## Global constraints
+
+- Pin the baseline to `d507868c077b077e9fc76dcc34901583a866bf5d`; record the tested fix commit separately.
+- Retain the complete catalogue, original requirement versions, actual prompts/responses, operation identities, snapshots and timings.
+- Do not inject scores, successful states, reference graphs or view HTML into the live application.
+- Do not describe assistant relay timings as vLLM inference performance.
+- Evaluate explicit standard versions and implemented profiles; no unsupported certification claim.
+- Reuse Maven and existing product modules; scratch session tooling is not a new production dependency.
+- Test semantic defects with focused regression cases before fixing them; visually recheck presentation changes.
+
+## Review focus
+
+1. A short or ambiguous requirement must retain unknown decisions instead of acquiring invented obligations.
+2. A completed job with missing evidence must explain what exists and what the user should do next.
+3. A refined version must be the version analyzed and exported, while its original stays retrievable.
+4. Every view/export must identify the same snapshot, directed relationships and evidence scope.
+5. Mobile, long labels, sparse graphs and empty results must retain readable controls and useful guidance.
+
+## Tasks
+
+- [x] Recover reusable local tooling and create an isolated current-main worktree.
+- [x] Build the current packaged application with all six feature modules and the external Mermaid plugin.
+- [x] Define independent public reference cases, explicit assumptions, required functions and forbidden unsupported additions.
+- [ ] Run fresh live sessions through initial analysis, refinement/adoption and final analysis; measure stage and endpoint waiting times.
+- [ ] Inspect all applicable saved-result views, responsive layouts, guidance, accessible control names and export formats.
+- [ ] Reproduce each finding, identify its cause, add the smallest meaningful regression and fix it.
+- [ ] Repeat affected live actions and render actual document exports; compare functional coverage and directed relationships to each reference.
+- [ ] Run the relevant native Maven verification and one independent final code review.
+- [ ] Publish a reviewable PR and deliver the reusable test script plus measured findings and limitations.
+
+## Evidence ledger
+
+- Baseline build: offline Maven reactor package, 20 modules successful, 22.038 seconds. Tests intentionally deferred to the verification tasks; this is build evidence only.
+- Environment: initial workspace disk full; isolated worktree and runtime moved to available local space without deleting historical QA evidence.
+- Runtime choices: one application, private file database, complete catalogue, no mock/replay, local embeddings disabled. Record processor/heap settings with performance evidence.
+
+## Added finding: exact progress for a persisted requirement analysis
+
+The live WQW-001 baseline still displayed `0 / 1` completed passes after more than ten minutes. Its existing authorized `/api/analysis-runs` observation already contained 103 assessed catalogue nodes, 782 excluded nodes, 1,687 open nodes and the active `CR-1038` request. The requirement Copilot did not consume this observation. Pass completion is not node, relationship or call progress.
+
+The reserved snapshot UUID exists only in the executing worker until snapshot persistence. A running job item therefore cannot be safely joined to a live run using its final `snapshotId`; requirement/version/time matching is ambiguous when separate forced jobs analyze the same version.
+
+- [x] Reproduce the missing binding with a regression that compares progress provenance against the real persisted job/item/attempt before snapshot persistence, including retry and independent-job cases.
+- [x] Add optional `portfolioJobId`, `portfolioItemId` and `portfolioAttempt` to analysis provenance, retaining historical constructors and JSON compatibility. Populate them from the admitted WorkItem without a schema migration.
+- [x] Add a separate passive requirement progress module. Read only the existing authorized observation endpoint and require an exact project/requirement/version/job/item/attempt match. Never infer missing or ambiguous bindings.
+- [x] Show observed phases, current node, catalogue coverage, relationship work and logical assessment-call counts in German/English. Do not turn model relevance scores or budgets into completion percentages or provider-usage measurements.
+- [x] Bound polling; fence stale responses and workspace/operation changes; stop on terminal operations, authorization failure and page departure. Preserve only previously matched observations as explicitly labelled last observations.
+- [x] Run executable browser-module regressions and an independent targeted review: 32 progress tests and 277 integrated JavaScript tests pass. The review reproduced and then verified fixes for selected-source scoping, sequence preservation through missing observations, external authorization failure, terminal aborts and explicit waiting/error phases.
+- [x] Complete the focused native regressions: 8 ProjectRequirementAnalysisService tests, 14 AnalysisProgressRegistry tests, 9 AnalysisProgressController tests and 32 JavaScript contract cases all pass in the Maven reactor (63 cases, no failures/errors, 49.596 seconds, completed 2026-11-30 04:45:23 UTC).
+- [x] Inspect the integrated production view. The R3 desktop and 390-pixel mobile browser show an exactly bound current node, catalogue counts, active calls and elapsed observation time. Historical active runs without the new binding retain honest unavailable detail. Local live observations do not become durable checkpoints through this UI change.
+
+Verification resource limits were material: the initial 384 MiB Maven compile was interrupted after prolonged test compilation (exit 130); a 768 MiB Maven retry compiled successfully but received an external SIGKILL when its 600 MiB Spring test JVM started (exit 137). Neither attempt is a passing test result. The final successful run reused the completed compilation with a 192 MiB Maven parent and a 600 MiB test JVM, each limited to two processors. The initial backend RED assertion, the review's JavaScript RED cases and each resource-limited attempt remain separate from the final GREEN log in the QA evidence directory.
+
+## Live-run recovery and additional verified corrections
+
+- The initial WQW analysis and the first three-case attempt were externally killed before snapshot completion. The second interruption occurred without concurrent Maven work, so Maven concurrency alone does not explain the failures. Both attempts are retained as interrupted; neither counts as a completed reference case.
+- The application now runs with a 320 MiB Java heap, bounded direct/metaspace/code-cache settings and three normal portfolio workers. The assistant relay has a 32 MiB heap. The browser opens only for each QA command and is released while idle; browser commands have a separate watchdog and process observations. These are test-environment settings, not changes to production defaults.
+- Copilot completion counts now require actual completed analysis results. Both an unstarted cancelled item and the interrupted WQW item retain zero completed passes. The focused native run passed 38 tests.
+- Resume uncertainty and an in-flight cancellation retain the mutation lock independently of an older or newly polled operation state. The independent reviewer reran both original race reproductions and all 122 focused JavaScript cases successfully; a related combined run passed 225 cases.
+- The actual R3 browser confirmed disabled competing analysis controls during execution, German routine status messages, exact progress binding, and no horizontal page overflow at 390 pixels.
+- Diagram fitting and view-switch scroll isolation have focused regressions (92 cases) and related coverage (564 cases). A Chromium target crash during the first live fit probe remains separately recorded. A stepwise real-browser retest completed in 3.354 seconds with no page errors: fit took 50 ms and all subsequent geometry reads took 1–4 ms. This does not support a deterministic fit/observer loop; no speculative source change was added for that crash.
+
+Overlapping test totals above describe separate executions and must not be summed as unique tests. Final reference quality, refinement/adoption, saved-result visual review, exports and end-to-end timings remain pending until their real outcomes are recorded.

@@ -19,6 +19,9 @@
     let architectureMutationAllowed = false;
     let analysisExecutionAllowed = false;
     let resuming = false;
+    let cancelling = false;
+    let statusUncertain = false;
+    let controlsBusy = false;
     let lastAnnouncement = null;
     let lastServerContact = null;
     let consecutivePollFailures = 0;
@@ -27,8 +30,12 @@
 
     const copy = {
         en: {
+            PENDING: 'Pending', RUNNING: 'Running', SUCCESS: 'Successful', PARTIAL: 'Partial result',
+            FAILED: 'Failed', CANCELLED: 'Cancelled', CANCELLING: 'Cancelling', RECONNECTING: 'Reconnecting',
             title: 'Copilot full analysis', run: 'Run full analysis', cancel: 'Cancel', resume: 'Resume processing',
             resumeHint: 'Resume interrupted processing with this operation’s saved settings.',
+            recovery: 'Processing interrupted?',
+            recoveryHint: 'During normal processing, wait for the result. After an interruption, the saved status may still show pending or running. Resume only to recover that same operation with its saved settings. Status observation continues automatically.',
             permission: 'Business editing and analysis execution permissions are required.',
             manualUnavailable: 'Manual full analysis is not ready. Check the configured AI provider and its availability.',
             autopilotDisabled: 'Autopilot is disabled. Automatic execution must be enabled explicitly in the deployment configuration.',
@@ -45,6 +52,13 @@
             scoring: 'The current verification pass is being evaluated', finalizing: 'Selecting and enriching the best immutable result',
             completedPhase: 'Completed and ready for review',
             partialPhase: 'Completed with partial results', failedPhase: 'Failed', cancelledPhase: 'Cancelled',
+            queuedMessage: 'Copilot is queued ({completed}/{total} passes complete).',
+            scoringMessage: 'Copilot is analyzing the requirement ({completed}/{total} passes complete).',
+            finalizingMessage: 'Copilot is finalizing the recorded analysis results.',
+            successMessage: 'Full analysis is complete and ready for human review.',
+            partialMessage: 'Analysis completed with partial results; review warnings and failed passes.',
+            failedMessage: 'All Copilot passes failed. The persisted jobs can be retried safely.',
+            cancelledMessage: 'Copilot was cancelled. Completed immutable snapshots remain available.',
             reconnecting: 'The server status cannot currently be reached. The analysis has not been declared failed; Taxonomy is reconnecting.',
             reconnectAttempt: 'Reconnect attempt', cancelling: 'Cancellation requested. Waiting for the authoritative terminal state…',
             retryStatus: 'Retry status connection now', openResult: 'Open result',
@@ -56,8 +70,13 @@
             exportSuccess: 'Export created', exportFailed: 'Export failed', exportCancelled: 'Export cancelled', bytes: 'bytes'
         },
         de: {
+            PENDING: 'Ausstehend', RUNNING: 'Wird ausgeführt', SUCCESS: 'Erfolgreich', PARTIAL: 'Teilergebnis',
+            FAILED: 'Fehlgeschlagen', CANCELLED: 'Abgebrochen', CANCELLING: 'Wird abgebrochen',
+            RECONNECTING: 'Verbindung wird wiederhergestellt',
             title: 'Copilot-Vollanalyse', run: 'Vollanalyse starten', cancel: 'Abbrechen', resume: 'Verarbeitung fortsetzen',
             resumeHint: 'Unterbrochene Verarbeitung mit den gespeicherten Einstellungen dieses Vorgangs fortsetzen.',
+            recovery: 'Verarbeitung unterbrochen?',
+            recoveryHint: 'Warten Sie bei laufender Verarbeitung auf das Ergebnis. Nach einer Unterbrechung kann der gespeicherte Status weiterhin ausstehend oder laufend anzeigen. Setzen Sie nur zur Wiederherstellung denselben Vorgang mit seinen gespeicherten Einstellungen fort. Der Status wird weiterhin automatisch abgefragt.',
             permission: 'Berechtigungen für fachliche Bearbeitung und Analyseausführung sind erforderlich.',
             manualUnavailable: 'Die manuelle Vollanalyse ist nicht bereit. Prüfen Sie das konfigurierte KI-Ziel und seine Verfügbarkeit.',
             autopilotDisabled: 'Autopilot ist deaktiviert. Automatische Ausführung muss in der Bereitstellungskonfiguration ausdrücklich aktiviert werden.',
@@ -74,6 +93,13 @@
             scoring: 'Der aktuelle Prüfdurchlauf wird bewertet', finalizing: 'Das beste unveränderliche Ergebnis wird ausgewählt und ergänzt',
             completedPhase: 'Abgeschlossen und zur Prüfung bereit',
             partialPhase: 'Mit Teilergebnissen abgeschlossen', failedPhase: 'Fehlgeschlagen', cancelledPhase: 'Abgebrochen',
+            queuedMessage: 'Copilot wartet auf die Analyse ({completed}/{total} Durchläufe abgeschlossen).',
+            scoringMessage: 'Copilot analysiert die Anforderung ({completed}/{total} Durchläufe abgeschlossen).',
+            finalizingMessage: 'Copilot schließt die Verarbeitung der gespeicherten Analyseergebnisse ab.',
+            successMessage: 'Die Vollanalyse ist abgeschlossen und zur menschlichen Prüfung bereit.',
+            partialMessage: 'Die Analyse wurde mit Teilergebnissen abgeschlossen. Prüfen Sie Warnungen und fehlgeschlagene Durchläufe.',
+            failedMessage: 'Alle Copilot-Durchläufe sind fehlgeschlagen. Die gespeicherten Aufträge können sicher erneut versucht werden.',
+            cancelledMessage: 'Copilot wurde abgebrochen. Abgeschlossene unveränderliche Snapshots bleiben verfügbar.',
             reconnecting: 'Der Serverstatus ist momentan nicht erreichbar. Die Analyse wurde nicht als fehlgeschlagen erklärt; Taxonomy stellt die Verbindung wieder her.',
             reconnectAttempt: 'Wiederverbindungsversuch', cancelling: 'Abbruch angefordert. Warten auf den autoritativen Endzustand…',
             retryStatus: 'Statusverbindung jetzt erneut versuchen', openResult: 'Ergebnis öffnen',
@@ -102,6 +128,7 @@
         document.getElementById('copilotRun')?.addEventListener('click', start);
         document.getElementById('copilotCancel')?.addEventListener('click', cancel);
         document.getElementById('copilotResume')?.addEventListener('click', resume);
+        document.getElementById('copilotRecovery')?.addEventListener('toggle', updateRecoveryControls);
         document.getElementById('copilotRetryStatus')?.addEventListener('click', retryStatusConnection);
         document.addEventListener('click', interceptDecisionReportExport, true);
 
@@ -169,9 +196,14 @@
                             <span id="copilotRunLabel">Run full analysis</span>
                         </button>
                         <button id="copilotCancel" type="button" class="btn btn-outline-danger" disabled>Cancel</button>
-                        <button id="copilotResume" type="button" class="btn btn-outline-primary d-none" disabled>Resume processing</button>
                     </div>
                 </div>
+                <details id="copilotRecovery" class="mt-3 d-none">
+                    <summary id="copilotRecoveryHeading">Processing interrupted?</summary>
+                    <p id="copilotRecoveryHint" class="small text-body-secondary mt-2 mb-2"></p>
+                    <button id="copilotResume" type="button" class="btn btn-outline-primary" disabled
+                            aria-describedby="copilotRecoveryHint">Resume processing</button>
+                </details>
                 <p id="copilotReviewBoundary" class="small text-body-secondary mt-3 mb-0"></p>
                 <div id="copilotOperation" class="border rounded p-3 mt-3 d-none" role="status" aria-live="polite"
                      data-operation-surface="copilot">
@@ -187,6 +219,7 @@
                         <div id="copilotProgressBar" class="progress-bar progress-bar-striped progress-bar-animated"></div>
                     </div>
                     <div id="copilotOperationProgress" class="small text-body-secondary mt-1"></div>
+                    <div id="copilotDetailedProgress" class="small mt-2" aria-live="polite"></div>
                     <div id="copilotResultActions"
                          class="d-none flex-wrap justify-content-between align-items-center gap-2 mt-3 p-2 border rounded bg-body-tertiary">
                         <span id="copilotSelectedSnapshot" class="small text-body-secondary"></span>
@@ -212,6 +245,8 @@
         setText('copilotRunLabel', t('run'));
         setText('copilotCancel', t('cancel'));
         setText('copilotResume', t('resume'));
+        setText('copilotRecoveryHeading', t('recovery'));
+        setText('copilotRecoveryHint', t('recoveryHint'));
         document.getElementById('copilotResume')?.setAttribute('title', t('resumeHint'));
         setText('copilotProfileLabel', t('profile'));
         setText('copilotProfileStandard', t('standard'));
@@ -229,6 +264,7 @@
         markControl('copilotRun', 'run-full-analysis', 'operation');
         markControl('copilotCancel', 'cancel-full-analysis', 'cancel');
         markControl('copilotResume', 'resume-full-analysis', 'operation');
+        markControl('copilotRecovery', 'recover-interrupted-operation', 'toggle');
         markControl('copilotRetryStatus', 'retry-status-connection', 'operation');
         markControl('copilotOpenResult', 'open-selected-result', 'navigation');
     }
@@ -241,7 +277,9 @@
     }
 
     async function start() {
-        if (!manualCopilotReady) return;
+        if (!manualCopilotReady || controlsBusy) return;
+        const recovery = document.getElementById('copilotRecovery');
+        if (recovery) recovery.open = false;
         stopPolling();
         setControls(true);
         clearError();
@@ -268,9 +306,12 @@
     }
 
     async function cancel() {
-        if (!activeOperationId || !analysisExecutionAllowed || resuming) return;
+        if (!activeOperationId || !analysisExecutionAllowed || resuming || cancelling || statusUncertain
+                || !activeOperation || terminal.has(activeOperation.status)) return;
+        cancelling = true;
+        let superseded = false;
         clearError();
-        renderLocalState('CANCELLING', t('cancelling'));
+        renderOperation(activeOperation, false);
         setControls(true);
         try {
             const operation = await api().cancel(projectId, activeOperationId);
@@ -284,15 +325,33 @@
                 startPolling(activeOperationId);
             }
         } catch (error) {
-            if (error?.code === 'ABORTED') return;
+            if (error?.code === 'ABORTED') {superseded = true; return;}
             showError(error);
-            if (activeOperation && !terminal.has(activeOperation.status)) startPolling(activeOperationId);
+            // A lost response may already have cancelled work. Reconcile without repeating the command.
+            try {
+                const current = await api().get(projectId, activeOperationId);
+                lastServerContact = new Date();
+                renderOperation(current);
+                if (terminal.has(current.status)) {
+                    stopPolling();
+                    handleTerminal(current);
+                } else startPolling(current.operationId);
+            } catch (statusError) {
+                if (statusError?.code === 'ABORTED') {superseded = true; return;}
+                renderReconnect(statusError, ++consecutivePollFailures);
+                startPolling(activeOperationId);
+            }
+        } finally {
+            cancelling = false;
+            if (!superseded) {
+                if (!statusUncertain) renderOperation(activeOperation, false);
+                else setControls(Boolean(activeOperation && !terminal.has(activeOperation.status)));
+            }
         }
     }
 
     async function resume() {
-        if (!activeOperationId || !architectureMutationAllowed || !analysisExecutionAllowed
-                || activeOperation?.status === 'CANCELLED' || resuming) return;
+        if (!activeOperationId || !resumeAllowed()) return;
         stopPolling();
         resuming = true;
         let superseded = false;
@@ -302,6 +361,8 @@
         try {
             const operation = await api().resume(projectId, activeOperationId);
             lastServerContact = new Date();
+            const recovery = document.getElementById('copilotRecovery');
+            if (recovery) recovery.open = false;
             renderOperation(operation);
             if (terminal.has(operation.status)) handleTerminal(operation);
             else startPolling(operation.operationId);
@@ -432,37 +493,60 @@
             || unique[0] || t('failed');
     }
 
-    function renderOperation(operation) {
+    function localizedOperationMessage(operation) {
+        const message = primaryOperationMessage(operation);
+        const counts = value => value.replace('{completed}', String(operation.completedPasses))
+            .replace('{total}', String(operation.verificationPasses));
+        // Only known routine messages are translated. Provider diagnostics and error codes stay verbatim.
+        const key = ['queuedMessage', 'scoringMessage', 'finalizingMessage', 'successMessage',
+            'partialMessage', 'failedMessage', 'cancelledMessage']
+            .find(key => counts(copy.en[key]) === message);
+        return key ? counts(t(key)) : message;
+    }
+
+    function renderOperation(operation, authoritative = true) {
         if (!operation) return;
-        activeOperationId = operation.operationId;
-        activeOperation = operation;
+        if (authoritative) {
+            if (activeOperationId !== operation.operationId) {
+                const recovery = document.getElementById('copilotRecovery');
+                if (recovery) recovery.open = false;
+            }
+            activeOperationId = operation.operationId;
+            activeOperation = operation;
+            statusUncertain = false;
+            hideReconnect();
+        }
+        const displayed = cancelling && !terminal.has(operation.status)
+            ? Object.assign({}, operation, {status: 'CANCELLING', message: t('cancelling')}) : operation;
         const panel = document.getElementById('copilotOperation');
         panel?.classList.remove('d-none');
         panel?.setAttribute('data-operation-id', operation.operationId || '');
-        panel?.setAttribute('data-operation-status', operation.status || '');
+        panel?.setAttribute('data-operation-status', displayed.status || '');
 
-        const status = String(operation.status || '');
-        const message = primaryOperationMessage(operation);
+        const status = String(displayed.status || '');
+        const message = localizedOperationMessage(displayed);
         if (panel) {
             panel.setAttribute('role', status === 'FAILED' ? 'alert' : 'status');
             panel.setAttribute('aria-live', status === 'FAILED' ? 'assertive' : 'polite');
         }
         if (status === 'FAILED') clearError();
-        setText('copilotOperationStatus', humanize(status));
+        setText('copilotOperationStatus', t(status) || '—');
         setText('copilotOperationMessage', message);
         setText('copilotOperationProvider', t('provider') + ': ' + (operation.provider || '—'));
         setText('copilotOperationId', t('operation') + ': ' + (operation.operationId || '—'));
         setText('copilotLastContact', t('lastContact') + ': ' + formatTime(lastServerContact));
 
-        const phase = operationPhase(operation);
+        const phase = operationPhase(displayed);
         setText('copilotOperationPhase', t('phase') + ': ' + phase.label);
-        renderProgress(operation, phase);
+        renderProgress(displayed, phase);
         renderResultAction(operation);
         renderContinuationActions(operation);
 
         setControls(!terminal.has(operation.status));
         announce(message + ' ' + operation.completedPasses
             + '/' + operation.verificationPasses);
+        if (authoritative) window.TaxonomyCopilotProgress?.update?.({operation,
+            element: document.getElementById('copilotDetailedProgress'), locale});
     }
 
     function renderResultAction(operation) {
@@ -521,8 +605,9 @@
             button.type = 'button';
             button.className = 'btn btn-sm btn-outline-primary';
             button.textContent = t('continueAnalysis') + ' · ' + t('continuePass') + ' ' + candidate.pass;
-            button.disabled = !analysisExecutionAllowed || decision?.available !== true;
+            button.disabled = controlsBusy || !analysisExecutionAllowed || decision?.available !== true;
             button.dataset.sessionControl = 'continue-analysis-pass';
+            button.dataset.continuationAvailable = decision?.available === true ? 'true' : 'false';
             button.dataset.sessionTestOutcome = 'operation';
             button.dataset.jobId = candidate.job.id;
             button.dataset.itemId = candidate.item.id;
@@ -539,7 +624,7 @@
     }
 
     async function continueAnalysis(candidate, decision) {
-        if (!analysisExecutionAllowed || !decision?.available || activeOperation?.status !== 'PARTIAL') return;
+        if (controlsBusy || !analysisExecutionAllowed || !decision?.available || activeOperation?.status !== 'PARTIAL') return;
         ++continuationGeneration;
         document.getElementById('copilotContinuationActions')?.querySelectorAll('button')
             .forEach(button => { button.disabled = true; });
@@ -572,16 +657,6 @@
                 startPolling(activeOperationId);
             }
         }
-    }
-
-    function renderLocalState(status, message) {
-        const operation = Object.assign({}, activeOperation || {}, {
-            operationId: activeOperationId,
-            status: status,
-            message: message
-        });
-        activeOperation = operation;
-        renderOperation(operation);
     }
 
     function operationPhase(operation) {
@@ -620,20 +695,21 @@
         } else {
             progress.setAttribute('aria-valuemin', '0');
             progress.setAttribute('aria-valuemax', '100');
-            progress.setAttribute('aria-valuenow', String(terminal.has(operation.status) ? 100 : percentage));
+            progress.setAttribute('aria-valuenow', String(percentage));
             progress.removeAttribute('aria-valuetext');
             bar.className = 'progress-bar';
-            bar.style.width = (terminal.has(operation.status) ? 100 : percentage) + '%';
+            bar.style.width = percentage + '%';
         }
         setText('copilotOperationProgress', completed + ' / ' + total + ' ' + t('pass'));
     }
 
     function renderReconnect(error, attempt) {
+        statusUncertain = true;
         const panel = document.getElementById('copilotOperation');
         panel?.classList.remove('d-none');
         panel?.setAttribute('data-operation-status', 'RECONNECTING');
-        setText('copilotOperationStatus', 'Reconnecting');
-        setText('copilotOperationPhase', t('phase') + ': RECONNECTING');
+        setText('copilotOperationStatus', t('RECONNECTING'));
+        setText('copilotOperationPhase', t('phase') + ': ' + t('RECONNECTING'));
         setText('copilotOperationMessage', t('reconnecting'));
         setText('copilotLastContact', t('lastContact') + ': ' + formatTime(lastServerContact));
         const reconnect = document.getElementById('copilotReconnect');
@@ -658,24 +734,47 @@
         const profile = document.getElementById('copilotProfile');
         const force = document.getElementById('copilotForce');
         const cancelButton = document.getElementById('copilotCancel');
-        const resumeButton = document.getElementById('copilotResume');
-        const busy = running || resuming;
+        const busy = running || resuming || cancelling || statusUncertain;
+        controlsBusy = busy;
         if (run) {
-            run.disabled = running || !manualCopilotReady || resuming;
+            run.disabled = busy || !manualCopilotReady;
             run.setAttribute('aria-busy', busy ? 'true' : 'false');
         }
         if (profile) profile.disabled = busy || !manualCopilotReady;
         if (force) force.disabled = busy || !manualCopilotReady;
         if (cancelButton) cancelButton.disabled = !analysisExecutionAllowed || !activeOperation
-            || terminal.has(activeOperation.status) || resuming;
+            || terminal.has(activeOperation.status) || resuming || cancelling || statusUncertain;
+        document.getElementById('copilotContinuationActions')?.querySelectorAll('button').forEach(button => {
+            button.disabled = busy || !analysisExecutionAllowed || button.dataset.continuationAvailable !== 'true';
+        });
+        updateRecoveryControls();
+        window.TaxonomyRequirementDetail?.setCopilotBusy?.(busy);
+        spinner?.classList.toggle('d-none', !busy);
+    }
+
+    function recoveryAvailable() {
+        if (!architectureMutationAllowed || !analysisExecutionAllowed || !activeOperation || cancelling || statusUncertain) return false;
+        const status = activeOperation.status;
+        return (active.has(status) && status !== 'CANCELLING') || status === 'FAILED' || status === 'PARTIAL'
+            || (status === 'SUCCESS' && !activeOperation.selectedSnapshotId);
+    }
+
+    function resumeAllowed() {
+        return recoveryAvailable() && !resuming
+            && !(controlsBusy && terminal.has(activeOperation.status))
+            && document.getElementById('copilotRecovery')?.open === true;
+    }
+
+    function updateRecoveryControls() {
+        const recovery = document.getElementById('copilotRecovery');
+        const resumeButton = document.getElementById('copilotResume');
+        const available = recoveryAvailable();
+        recovery?.classList.toggle('d-none', !available);
+        if (recovery && !available) recovery.open = false;
         if (resumeButton) {
-            const available = architectureMutationAllowed && analysisExecutionAllowed
-                && activeOperation && activeOperation.status !== 'CANCELLED';
-            resumeButton.classList.toggle('d-none', !available);
-            resumeButton.disabled = !available || resuming;
+            resumeButton.disabled = !resumeAllowed();
             resumeButton.setAttribute('aria-busy', resuming ? 'true' : 'false');
         }
-        spinner?.classList.toggle('d-none', !busy);
     }
 
     function showError(error, focus = true) {
@@ -875,11 +974,6 @@
     function setText(id, value) {
         const element = document.getElementById(id);
         if (element) element.textContent = value;
-    }
-
-    function humanize(value) {
-        return String(value || '—').toLowerCase().replaceAll('_', ' ')
-            .replace(/\b\w/g, character => character.toUpperCase());
     }
 
     function formatTime(value) {

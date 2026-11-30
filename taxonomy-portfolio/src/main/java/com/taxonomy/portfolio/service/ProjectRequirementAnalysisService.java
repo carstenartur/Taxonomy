@@ -420,7 +420,8 @@ public class ProjectRequirementAnalysisService {
                                         projectId,
                                         workItem.requirementId(),
                                         snapshotId,
-                                        analysisSessionId, workItem.requirementVersionId()),
+                                        analysisSessionId, workItem.requirementVersionId(),
+                                        workItem.jobId(), workItem.itemId(), workItem.attempt()),
                                 admittedModel == null ? com.taxonomy.dto.AnalysisScope.full() : admittedModel.scope(),
                                 job.providerBinding())
                                 .withAnalysisReasonLength(job.analysisReasonLength() == null

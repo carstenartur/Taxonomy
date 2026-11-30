@@ -778,3 +778,69 @@ test('Copilot preserves an unknown server policy explanation as text',async()=>{
   assert.match(h.get('copilotPolicy').innerHTML,/Original provider explanation/);
   assert.match(h.get('copilotRun').title,/permissions/);
 });
+
+test('a running requirement Copilot disables separate version analysis until its authoritative terminal state', async () => {
+  let operation = { operationId: 'active-copilot', projectId: 7, requirementId: 11,
+    status: 'RUNNING', verificationPasses: 2, completedPasses: 0, provider: 'CUSTOM_OPENAI',
+    selectedSnapshotId: null, message: 'Copilot is analyzing the requirement (0/2 passes complete).',
+    jobs: [{id: 'pass-1', status: 'RUNNING', items: []}] };
+  const timers = [];
+  const h = detailStartup({ copilot: true, lifecycleFetch: async url => {
+    if (url.pathname === '/api/ai-automation') return Response.json({manualCopilotReady: true, autopilotReady: false});
+    if (url.pathname === '/api/account/me') return Response.json({architectureMutationAllowed: true, analysisExecutionAllowed: true});
+    if (url.pathname.endsWith('/copilot/latest') || url.pathname.endsWith('/copilot-operations/active-copilot')) {
+      return Response.json(operation);
+    }
+    if (url.pathname.endsWith('/analyses')) return new Response(null, {status: 202});
+  }});
+  h.window.setTimeout = callback => {timers.push(callback); return timers.length;};
+  const started = h.start(); h.releaseLifecycle(); await started; await settleStartup();
+  const action = h.get('reanalyzeRequirement');
+  assert.equal(action.disabled, true);
+  await action.fire('click');
+  assert.equal(h.requests.filter(request => request.pathname.endsWith('/analyses')).length, 0);
+  await h.window.TaxonomyRequirementDetail.refreshAfterAdoption();
+  assert.equal(action.disabled, true, 'Refreshing saved requirement data must preserve the active-operation gate');
+  operation = {...operation, status: 'PARTIAL', completedPasses: 1, jobs: []};
+  assert.equal(timers.length, 1);
+  timers.shift()(); await settleStartup();
+  assert.equal(action.disabled, false);
+  await action.fire('click');
+  const starts = h.requests.filter(request => request.pathname.endsWith('/analyses'));
+  assert.equal(starts.length, 1);
+  assert.equal(JSON.parse(starts[0].init.body).requirementVersionId, 44,
+    'Once the Copilot is terminal, the selected requirement version remains independently analyzable');
+});
+
+test('uncertain recovery of a partial Copilot keeps the real separate version-analysis action blocked', async () => {
+  const operation = {operationId: 'uncertain-copilot', projectId: 7, requirementId: 11, status: 'PARTIAL',
+    verificationPasses: 2, completedPasses: 1, provider: 'CUSTOM_OPENAI', selectedSnapshotId: null,
+    message: 'Analysis completed with partial results; review warnings and failed passes.', jobs: []};
+  let canObserve = false;
+  const timers = [];
+  const h = detailStartup({copilot: true, lifecycleFetch: async url => {
+    if (url.pathname === '/api/ai-automation') return Response.json({manualCopilotReady: true, autopilotReady: false});
+    if (url.pathname === '/api/account/me') return Response.json({architectureMutationAllowed: true, analysisExecutionAllowed: true});
+    if (url.pathname.endsWith('/copilot/latest')) return Response.json(operation);
+    if (url.pathname.endsWith('/copilot-operations/uncertain-copilot/resume')) {
+      return Response.json({detail: 'Recovery response lost'}, {status: 502});
+    }
+    if (url.pathname.endsWith('/copilot-operations/uncertain-copilot')) {
+      return canObserve ? Response.json(operation) : Response.json({detail: 'Status unavailable'}, {status: 503});
+    }
+    if (url.pathname.endsWith('/analyses')) return new Response(null, {status: 202});
+  }});
+  h.window.setTimeout = callback => {timers.push(callback); return timers.length;};
+  const started = h.start(); h.releaseLifecycle(); await started; await settleStartup();
+  h.get('copilotRecovery').open = true; await h.get('copilotRecovery').fire('toggle');
+  await h.get('copilotResume').fire('click');
+  assert.equal(h.get('copilotOperation')['data-operation-status'], 'RECONNECTING');
+  assert.equal(h.get('reanalyzeRequirement').disabled, true);
+  await h.get('reanalyzeRequirement').fire('click');
+  assert.equal(h.requests.filter(request => request.pathname.endsWith('/analyses')).length, 0);
+  canObserve = true;
+  timers.shift()(); await settleStartup();
+  assert.equal(h.get('reanalyzeRequirement').disabled, false);
+  await h.get('reanalyzeRequirement').fire('click');
+  assert.equal(h.requests.filter(request => request.pathname.endsWith('/analyses')).length, 1);
+});

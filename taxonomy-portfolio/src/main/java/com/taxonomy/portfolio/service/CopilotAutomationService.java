@@ -540,7 +540,7 @@ public class CopilotAutomationService {
                 .sorted(Comparator.comparingInt(entry -> entry.key().pass()))
                 .toList();
         List<AnalysisJobView> jobs = ordered.stream().map(JobWithKey::job).toList();
-        int completed = (int) jobs.stream().filter(job -> isTerminal(job.status())).count();
+        int completed = (int) jobs.stream().filter(CopilotAutomationService::hasAnalysisResult).count();
         Set<String> snapshots = new LinkedHashSet<>();
         for (AnalysisJobView job : jobs) {
             job.items().stream().map(AnalysisJobItemView::snapshotId)
@@ -717,6 +717,16 @@ public class CopilotAutomationService {
                 || status == AnalysisStatus.PARTIAL
                 || status == AnalysisStatus.FAILED
                 || status == AnalysisStatus.CANCELLED;
+    }
+
+    /** A stopped attempt is not a completed verification pass without an analysis result. */
+    private static boolean hasAnalysisResult(AnalysisJobView job) {
+        if (job.status() == AnalysisStatus.SUCCESS || job.status() == AnalysisStatus.PARTIAL) return true;
+        // Cancellation after an item was durably completed keeps that result archived.
+        // In-flight continuations may carry an older snapshot, so require a terminal item too.
+        return isTerminal(job.status()) && job.items().stream().anyMatch(item ->
+                item.snapshotId() != null
+                        && (item.status() == AnalysisStatus.SUCCESS || item.status() == AnalysisStatus.PARTIAL));
     }
 
     private static String message(AnalysisStatus status, int completed, int total) {

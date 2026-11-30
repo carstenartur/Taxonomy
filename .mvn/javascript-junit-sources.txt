@@ -116,6 +116,7 @@ taxonomy-app/src/test/js/contextual-help.cjs
 .github/scripts/analysis-snapshot-adoption.test.mjs
 .github/scripts/requirement-intake.test.mjs
 .github/scripts/requirement-promotion-draft.test.mjs
+.github/scripts/requirement-copilot-progress.test.mjs
 .github/scripts/architecture-diagram.test.mjs
 .github/scripts/architecture-diagram.browser.test.mjs
 .github/scripts/architecture-workspace.test.mjs

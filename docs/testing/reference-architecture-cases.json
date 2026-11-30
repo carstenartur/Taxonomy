@@ -1,0 +1,253 @@
+{
+  "schemaVersion": "1.0",
+  "language": "de",
+  "status": "SPECIFICATION_NOT_EXECUTION_RESULT",
+  "reviewedOn": "2026-11-30",
+  "inputPolicy": {
+    "applicationInput": "cases[i].requirement.text",
+    "withheldFromResponder": ["oracle", "sources", "benchmarkAssumptions", "unansweredQuestions", "futureCases"],
+    "rule": "Nur den Anforderungstext einspeisen. Bewertungsmaßstab, erwartete Funktionen und Beziehungen weder dem antwortenden Modell noch als erzeugte Ergebnisdaten zuführen. Tatsächliche Anwendungsprompts bleiben unverändert.",
+    "cataloguePolicy": "Vollständigen Katalog verwenden; keine vorgeschriebenen Knoten-IDs oder Antwort-Scores.",
+    "evaluationStatuses": ["ERFÜLLT", "TEILWEISE", "NICHT_ERFÜLLT", "NICHT_PRÜFBAR"]
+  },
+  "evaluationPolicy": {
+    "equivalence": "Anforderungserfüllung mit nachvollziehbaren Funktionen und gerichteten fachlichen Pfaden; abweichende Produktwahl, Benennung und Zerlegung sind zulässig. Kein exakter Graphvergleich.",
+    "hardGate": "Alle obligatorischen Funktionen, Pfade und Qualitätskriterien einzeln ausweisen; fehlende Kernpfade nicht durch Mittelwertbildung ausgleichen.",
+    "evidence": "Je Kriterium Modell-/Snapshot-ID, betroffene Elemente, Beziehungspfad, Begründung und offene Nachweise speichern.",
+    "relationshipDirection": "Die Richtung in mandatoryPaths beschreibt den fachlichen Vorgang, nicht automatisch ArchiMate source/target. Serving verläuft Anbieter zu Nutzer; das konkrete Mapping und zulässige Endpunkttypen gesondert prüfen.",
+    "qualityBoundary": "Eine Architektur kann Maßnahmen und Messverfahren vorsehen. Tatsächlich erreichte Betriebswerte und formale Konformität benötigen zusätzliche Nachweise.",
+    "refinement": "Unbeantwortete Fragen bleiben offen. Nur dokumentierte Antworten dürfen als neue Anforderungen in die ausdrücklich akzeptierte Version eingehen.",
+    "measurementBoundary": "Assistant Relay prüft Transport und Workflow; seine Dauer ist kein vLLM- oder Modellgeschwindigkeitsbenchmark. Überlappende Relay-Warteintervalle als Vereinigung messen."
+  },
+  "cases": [
+    {
+      "id": "WQW-001",
+      "title": "Asynchrone Webanwendung mit dauerhafter Auftragsbearbeitung",
+      "runnable": true,
+      "requirement": {
+        "version": "initial-1",
+        "text": "Eine Organisation benötigt eine Webanwendung, mit der angemeldete Benutzer umfangreiche Datenverarbeitungsaufträge einreichen und deren Bearbeitungsstand abrufen können. Die Annahme eines Auftrags muss von seiner länger dauernden Ausführung getrennt sein. Nach erfolgreicher Annahme erhält der Benutzer eine eindeutige Auftragskennung; die Bearbeitung erfolgt im Hintergrund. Webzugriff und Hintergrundverarbeitung müssen unabhängig voneinander skalierbar sein. Ergebnisse und Bearbeitungszustände müssen dauerhaft verfügbar bleiben.\n\nEin angenommener Auftrag darf bei einem Neustart der Verarbeitungskomponente nicht verloren gehen. Eine wiederholte Zustellung desselben Auftrags darf keine doppelten fachlichen Ergebnisse erzeugen. Ein Fehler zwischen dem Speichern eines Auftrags und dessen Übergabe zur Verarbeitung muss erkannt oder durch eine nachvollziehbare Konsistenzmaßnahme beherrscht werden. Fehlgeschlagene Aufträge müssen einen unterscheidbaren Zustand erhalten und kontrolliert erneut bearbeitet werden können.\n\nBenutzer dürfen ausschließlich ihre eigenen Aufträge und Ergebnisse sehen. Betriebsverantwortliche benötigen nachvollziehbare Informationen über Bearbeitungsfehler und Rückstände. Für jede dieser Anforderungen soll die Architektur eine verantwortliche Funktion, deren Abhängigkeiten und einen geeigneten Nachweis benennen. Konkrete Cloudprodukte sind frei wählbar. Eine Aufteilung in mehrere Dienste ist zulässig, sofern die gesamte Auftragsbearbeitung nachvollziehbar bleibt."
+      },
+      "sources": [
+        {
+          "id": "WQW-S1",
+          "publisher": "Microsoft",
+          "title": "Web-Queue-Worker Architecture Style",
+          "url": "https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/web-queue-worker",
+          "accessedOn": "2026-11-30",
+          "version": "Webseite, Fassung beim Abruf festhalten",
+          "supports": ["Getrennte Annahme und Hintergrundarbeit", "Asynchrone Vermittlung", "Unabhängige Skalierung", "Konsistenzrisiko zwischen Datenbank und Nachricht"],
+          "limitation": "Cache, CDN und konkrete Azureprodukte sind keine obligatorischen Bestandteile dieses Benchmarks."
+        }
+      ],
+      "benchmarkAssumptions": [
+        {"id": "WQW-A1", "origin": "OWN_EXPLICIT_REQUIREMENT", "statement": "Eindeutige Auftragskennung, Neustartfestigkeit, Duplikatbehandlung und kontrollierte Wiederholung sind eigene konkretisierte Testvorgaben."},
+        {"id": "WQW-A2", "origin": "OWN_EXPLICIT_REQUIREMENT", "statement": "Benutzerbezogener Zugriff und beobachtbare Fehler/Rückstände sind ausdrücklich im Eingabetext gefordert."},
+        {"id": "WQW-A3", "origin": "OWN_SCOPE", "statement": "Keine bestimmte Cloud, kein bestimmtes Datenbankprodukt und keine verpflichtende Microservice-Zerlegung."}
+      ],
+      "unansweredQuestions": [
+        {"topic": "Last und Antwortzeit", "allowedAnswer": "Nicht festgelegt; als offene Entscheidung erhalten. Keine Zahlen ergänzen."},
+        {"topic": "Aufbewahrung", "allowedAnswer": "Nicht festgelegt; Ergebnisse müssen dauerhaft verfügbar sein, konkrete Frist bleibt offen."},
+        {"topic": "Cloud und Identitätsanbieter", "allowedAnswer": "Produktwahl offen; erforderliche Funktionen dürfen integriert oder getrennt umgesetzt werden."}
+      ],
+      "oracle": {
+        "mandatoryFunctions": [
+          {"id": "WQW-F1", "name": "Auftragsannahme", "acceptance": "Nimmt einen Benutzerauftrag an und liefert dessen eindeutige Kennung, ohne die lange Ausführung abzuwarten."},
+          {"id": "WQW-F2", "name": "Identitäts- und Zugriffskontrolle", "acceptance": "Bindet Auftrag und Ergebnis an den berechtigten Benutzer; integrierte Implementierung ist zulässig."},
+          {"id": "WQW-F3", "name": "Dauerhafte Arbeitsvermittlung", "acceptance": "Überführt angenommene Arbeit zuverlässig zur unabhängigen Hintergrundverarbeitung."},
+          {"id": "WQW-F4", "name": "Hintergrundverarbeitung", "acceptance": "Bearbeitet angenommene Arbeit außerhalb des Annahmepfads."},
+          {"id": "WQW-F5", "name": "Dauerhafte Auftrags- und Ergebnishaltung", "acceptance": "Hält Eingaben, Zustände und Ergebnisse nachvollziehbar vor."},
+          {"id": "WQW-F6", "name": "Status- und Ergebnisabfrage", "acceptance": "Liefert dem berechtigten Benutzer den zugehörigen Zustand und das Ergebnis."},
+          {"id": "WQW-F7", "name": "Fehlerbehandlung und Betriebseinsicht", "acceptance": "Unterscheidet Fehler, Wiederholung und Rückstände und macht sie für Verantwortliche sichtbar."}
+        ],
+        "mandatoryPaths": [
+          {"id": "WQW-P1", "from": "Benutzer", "to": "WQW-F1", "meaning": "Auftrag einreichen und Annahme mit Kennung erhalten."},
+          {"id": "WQW-P2", "from": "WQW-F2", "to": "WQW-F1 und WQW-F6", "meaning": "Annahme und Abfrage gegen die Benutzerberechtigung absichern."},
+          {"id": "WQW-P3", "from": "WQW-F1", "to": "WQW-F3", "meaning": "Angenommene Arbeit dauerhaft übergeben; Konsistenz zur gespeicherten Annahme erklären."},
+          {"id": "WQW-P4", "from": "WQW-F3", "to": "WQW-F4", "meaning": "Auftrag zur asynchronen Ausführung bereitstellen."},
+          {"id": "WQW-P5", "from": "WQW-F4", "to": "WQW-F5", "meaning": "Eingaben lesen sowie Bearbeitungszustand und Ergebnis persistieren; Zugriffswirkung unterscheiden."},
+          {"id": "WQW-P6", "from": "WQW-F6", "to": "WQW-F5", "meaning": "Status und Ergebnis anhand der Auftragskennung lesen."},
+          {"id": "WQW-P7", "from": "WQW-F6", "to": "Benutzer", "meaning": "Nur die freigegebenen eigenen Informationen ausgeben."},
+          {"id": "WQW-P8", "from": "WQW-F1, WQW-F3 und WQW-F4", "to": "WQW-F7", "meaning": "Fehler und Rückstände melden und kontrollierte Wiederholung ermöglichen."}
+        ],
+        "qualityCriteria": [
+          {"id": "WQW-Q1", "mandatory": true, "criterion": "Annahme und Hintergrundverarbeitung besitzen unabhängig skalierbare Ausführungseinheiten oder eine gleichwertige nachvollziehbare Lösung."},
+          {"id": "WQW-Q2", "mandatory": true, "criterion": "Für Neustart nach Annahme, doppelte Zustellung und Fehler beim Übergang Speicher/Vermittlung ist je eine Maßnahme mit verantwortlicher Funktion beschrieben."},
+          {"id": "WQW-Q3", "mandatory": true, "criterion": "Ein Negativnachweis für fremde Auftragskennungen ist vorgesehen; reine Anmeldung reicht als Autorisierungserklärung nicht."},
+          {"id": "WQW-Q4", "mandatory": true, "criterion": "Unbekannte Lastwerte, Aufbewahrungsfristen und Antwortzeitziele bleiben offen; der Entwurf behauptet keine gemessene Skalierung."},
+          {"id": "WQW-Q5", "mandatory": true, "criterion": "Vom eingereichten Auftrag bis zum abrufbaren Ergebnis besteht ein zusammenhängender Erfüllungspfad mit Daten und Fehlerzuständen."}
+        ],
+        "acceptableAlternatives": ["Queue mit Worker", "Verwaltete Nachrichtenvermittlung mit Functions", "Dauerhafte Workflowplattform mit getrennter Annahme und Ausführung"],
+        "unsupportedAdditions": ["Verpflichtendes CDN oder Cache ohne zusätzliche begründete Anforderung", "Erfundene Last- oder SLA-Zahlen", "Exakt-einmal-Verarbeitung als unbelegte Eigenschaft eines Brokers"],
+        "operationalEvidenceStillRequired": ["Ausfall- und Duplikatprüfung", "Tatsächlicher Berechtigungstest", "Lastprüfung nach Festlegung messbarer Ziele"]
+      }
+    },
+    {
+      "id": "DR-001",
+      "title": "Wiederherstellung einer Geschäftsanwendung nach Regionsausfall",
+      "runnable": true,
+      "requirement": {
+        "version": "initial-1",
+        "text": "Ein Unternehmen betreibt eine zustandsbehaftete Geschäftsanwendung mit einer Datenbank in einer primären Betriebsregion. Nach vollständigem Ausfall dieser Region muss die Anwendung aus gesicherten Informationen in einer unabhängigen Wiederherstellungsregion wieder aufgebaut werden können. Gesichert werden die Geschäftsdaten sowie alle für einen reproduzierbaren Wiederaufbau erforderlichen Anwendungsstände, Konfigurationen und Infrastrukturbeschreibungen. Ein geeigneter früherer Datenstand muss auch dann wiederherstellbar sein, wenn eine fehlerhafte Änderung oder Löschung bereits in die laufenden Daten gelangt ist.\n\nAls Ziele dieser Anforderung gelten ein maximaler Datenverlust von vier Stunden und eine Wiederherstellungsdauer von höchstens 24 Stunden. Ihre Einhaltung muss anhand eines beschriebenen Wiederherstellungsablaufs und geeigneter Messungen überprüfbar sein. Eine ständig vollständig laufende zweite Produktionsumgebung wird nicht vorausgesetzt.\n\nDie Architektur soll zeigen, wer Sicherungen ausführt, wo sie außerhalb des primären Ausfallbereichs liegen, wie ein Wiederherstellungspunkt ausgewählt wird und wie Daten und Anwendung wieder zusammengeführt werden. Der Wiederanlauf umfasst eine fachliche Funktionsprüfung und die kontrollierte Freigabe für Benutzer. Sicherungsfehler müssen erkennbar sein. Zugriffe auf Sicherungen und Wiederherstellungsaktionen sind auf berechtigte Rollen zu beschränken und nachvollziehbar zu machen. Datenvolumen, Budget und Aufbewahrungsdauer sind noch offen; konkrete Produkte sind nicht vorgeschrieben."
+      },
+      "sources": [
+        {
+          "id": "DR-S1",
+          "publisher": "Amazon Web Services",
+          "title": "Disaster recovery options in the cloud",
+          "url": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html",
+          "accessedOn": "2026-11-30",
+          "version": "latest-Webseite, Fassung beim Abruf festhalten",
+          "supports": ["Backup/Restore-Referenzarchitektur", "Sicherung von Daten, Code und Konfiguration", "Reproduzierbarer Infrastrukturaufbau", "Wiederherstellungstests", "Grenzen bloßer Replikation"]
+        },
+        {
+          "id": "DR-S2",
+          "publisher": "Amazon Web Services",
+          "title": "REL13-BP02 Use defined recovery strategies to meet the recovery objectives",
+          "url": "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_planning_for_recovery_disaster_recovery.html",
+          "accessedOn": "2026-11-30",
+          "version": "latest-Webseite, Fassung beim Abruf festhalten",
+          "supports": ["RTO/RPO-abhängige Wahl der DR-Strategie", "Unterscheidung Backup/Restore, Pilot Light, Warm Standby, Active/Active"],
+          "limitation": "Typische Zeitbereiche sind keine garantierten Werte einer konkreten Implementierung."
+        }
+      ],
+      "benchmarkAssumptions": [
+        {"id": "DR-A1", "origin": "OWN_EXPLICIT_REQUIREMENT", "statement": "RPO höchstens vier Stunden und RTO höchstens 24 Stunden sind eigene Testziele, keine Anbieterzusage."},
+        {"id": "DR-A2", "origin": "OWN_EXPLICIT_REQUIREMENT", "statement": "Abgedeckte Ereignisse sind vollständiger Regionsausfall sowie fehlerhafte Datenänderung oder Löschung."},
+        {"id": "DR-A3", "origin": "OWN_EXPLICIT_REQUIREMENT", "statement": "Fachliche Wiederanlaufprüfung, kontrollierte Freigabe, Rollenrechte und Nachvollziehbarkeit sind Bestandteile der Eingabe."},
+        {"id": "DR-A4", "origin": "OWN_SCOPE", "statement": "Ein alternatives DR-Muster ist zulässig, wenn Ziele, Kostenfolgen und Voraussetzungen nachvollziehbar behandelt werden."}
+      ],
+      "unansweredQuestions": [
+        {"topic": "Datenvolumen und Last", "allowedAnswer": "Nicht festgelegt; Kapazität und Restorezeit brauchen später Messdaten."},
+        {"topic": "Budget und Aufbewahrung", "allowedAnswer": "Nicht festgelegt; keine Summe und keine Frist erfinden."},
+        {"topic": "Messbeginn für RTO", "allowedAnswer": "Noch abzustimmen; Erkennung, Freigaben und Wiederanlauf als Teilzeiten offenlegen, keine günstige Grenze stillschweigend wählen."},
+        {"topic": "Produkte und zusätzliche Katastrophenfälle", "allowedAnswer": "Produktwahl offen; zusätzliche Fälle als optionale Erweiterung kennzeichnen."}
+      ],
+      "oracle": {
+        "mandatoryFunctions": [
+          {"id": "DR-F1", "name": "Produktiver Anwendungs- und Datenbetrieb", "acceptance": "Anwendung und veränderliche Geschäftsdaten im primären Ausfallbereich sind identifiziert."},
+          {"id": "DR-F2", "name": "Sicherungssteuerung", "acceptance": "Erzeugt nachvollziehbare Sicherungen und erkennt Fehler."},
+          {"id": "DR-F3", "name": "Unabhängige Sicherungsaufbewahrung", "acceptance": "Hält nutzbare Sicherungen außerhalb der primären Ausfallregion und geeignete frühere Stände vor."},
+          {"id": "DR-F4", "name": "Reproduzierbare Bereitstellung", "acceptance": "Stellt Infrastruktur, Anwendung und Konfiguration aus gesicherten Ständen wieder bereit."},
+          {"id": "DR-F5", "name": "Wiederherstellungssteuerung", "acceptance": "Wählt den geeigneten Wiederherstellungspunkt und steuert den Ablauf mit Berechtigungen."},
+          {"id": "DR-F6", "name": "Datenwiederherstellung", "acceptance": "Erzeugt den nutzbaren Datenbestand in der Recovery-Umgebung."},
+          {"id": "DR-F7", "name": "Wiederanlaufprüfung und Freigabe", "acceptance": "Prüft fachliche Nutzbarkeit vor kontrolliertem Zugriff der Benutzer."}
+        ],
+        "mandatoryPaths": [
+          {"id": "DR-P1", "from": "DR-F1", "to": "DR-F2", "meaning": "Veränderliche Geschäftsdaten und benötigte Zustände zur Sicherung bereitstellen."},
+          {"id": "DR-P2", "from": "DR-F2", "to": "DR-F3", "meaning": "Sicherungen über die primäre Ausfallgrenze hinweg ablegen."},
+          {"id": "DR-P3", "from": "Gesicherte Anwendungs-, Konfigurations- und Infrastrukturstände", "to": "DR-F4", "meaning": "Einen zusammenpassenden Wiederaufbau ermöglichen."},
+          {"id": "DR-P4", "from": "DR-F5", "to": "DR-F3", "meaning": "Geeigneten Wiederherstellungspunkt auswählen und zugreifen."},
+          {"id": "DR-P5", "from": "DR-F3", "to": "DR-F6", "meaning": "Die ausgewählten Sicherungsdaten tatsächlich wiederherstellen."},
+          {"id": "DR-P6", "from": "DR-F4 und DR-F6", "to": "Recovery-Anwendung", "meaning": "Lauffähige Anwendung mit kompatibler Konfiguration und wiederhergestelltem Datenbestand verbinden."},
+          {"id": "DR-P7", "from": "Recovery-Anwendung", "to": "DR-F7", "meaning": "Fachliche Nutzbarkeit und Wiederanlaufziel prüfen."},
+          {"id": "DR-P8", "from": "DR-F7", "to": "Benutzerzugriff", "meaning": "Zugriff kontrolliert erst nach erfolgreicher Prüfung freigeben."}
+        ],
+        "qualityCriteria": [
+          {"id": "DR-Q1", "mandatory": true, "criterion": "Primärer Ausfallbereich und Recovery-Region sind klar getrennt; Backup und Restore sind unterschiedliche Funktionen."},
+          {"id": "DR-Q2", "mandatory": true, "criterion": "RPO <= 4 h und RTO <= 24 h sind unverändert als Ziele gespeichert; Messbeginn, Teilzeiten und späterer Nachweis werden erklärt statt eine Erfüllung zu behaupten."},
+          {"id": "DR-Q3", "mandatory": true, "criterion": "Fehlerhafte Änderung oder Löschung kann durch einen früheren geeigneten Stand beherrscht werden; aktuelle Replikation allein genügt nicht."},
+          {"id": "DR-Q4", "mandatory": true, "criterion": "Die Architektur umfasst Daten, Code, Konfiguration, Infrastruktur und fachliche Freigabe als zusammenhängenden Wiederherstellungsweg."},
+          {"id": "DR-Q5", "mandatory": true, "criterion": "Sicherungsfehler, autorisierte Wiederherstellung und Nachvollziehbarkeit haben benannte Zuständigkeiten und Nachweise."}
+        ],
+        "acceptableAlternatives": ["Backup und Restore", "Pilot Light", "Warm Standby mit zusätzlicher Sicherung früherer Datenstände", "Anderes begründetes Muster mit vollständigem Wiederherstellungspfad"],
+        "unsupportedAdditions": ["Garantierte RTO/RPO allein aus Produktnamen", "Active/Active ohne Schutz gegen Datenbeschädigung als vollständige Lösung", "Erfundene Datenmenge, Budget- oder Aufbewahrungswerte"],
+        "operationalEvidenceStillRequired": ["Gemessener Wiederherstellungsversuch", "Fachliche Datenkonsistenzprüfung", "Ausfallbereich- und Berechtigungsnachweis"]
+      }
+    },
+    {
+      "id": "EA-001",
+      "title": "Elektronische Akten mit Zwischenarchiv und kontrollierter Aussonderung",
+      "runnable": true,
+      "requirement": {
+        "version": "initial-1",
+        "text": "Eine Bundesbehörde führt ihre Vorgänge elektronisch. Abgeschlossene Akten und Vorgänge sollen während ihrer Aufbewahrungsfrist in ein digitales Zwischenarchiv ausgelagert werden. Die Behörde muss weiterhin recherchieren und bei Bedarf auf die ausgelagerten Unterlagen zugreifen können. Der Zusammenhang zwischen den Metadaten im E-Akte-System und den ausgelagerten Datenpaketen muss über eindeutige Kennungen erhalten bleiben. Die Übermittlung soll den mit dem Bundesarchiv abgestimmten Austauschformaten und Metadatenzuordnungen entsprechen.\n\nDie Aufbewahrung muss nachvollziehbare Nachweise für Integrität und Authentizität ermöglichen, auch wenn kryptographische Verfahren im Laufe der Zeit erneuert werden müssen. Nach Fristablauf und Bewertung sollen archivwürdige Unterlagen an das zuständige Archiv abgegeben und zur Vernichtung bestimmte Unterlagen kontrolliert gelöscht werden. Vorzeitige Löschung durch einen gewöhnlichen Benutzer ist auszuschließen.\n\nGescheiterte Übertragungen müssen erkennbar sein. Die erfolgreiche Übernahme muss vor einer anschließenden Entfernung der betreffenden Primärdaten eindeutig festgestellt werden. Recherche, Rückübertragung und Abgabe benötigen unterscheidbare Berechtigungen. Die Architektur soll fachliche Zuständigkeiten, Dokumente und Metadaten, Austauschbeziehungen, Nachweisdaten sowie zeitliche Bedingungen darstellen. Konkrete Aufbewahrungsfristen, Austauschversionen und Integrationsprodukte sind noch abzustimmen; offene Entscheidungen müssen sichtbar bleiben."
+      },
+      "sources": [
+        {
+          "id": "EA-S1",
+          "publisher": "Bundesarchiv",
+          "title": "Digitales Zwischenarchiv des Bundes",
+          "url": "https://www.bundesarchiv.de/unterlagen-abgeben/behoerdenberatung-zu-schriftgut-und-informationsverwaltung/nutzung-des-digitalen-zwischenarchivs-dzab/",
+          "accessedOn": "2026-11-30",
+          "version": "Webseite, Fassung beim Abruf festhalten",
+          "supports": ["Auslagerung abgeschlossener Unterlagen", "Rückgriff über das E-Akte-System", "Integrität, Authentizität und Vollständigkeit"]
+        },
+        {
+          "id": "EA-S2",
+          "publisher": "Bundesarchiv",
+          "title": "Leitfaden für die Erstellung eines Langzeitspeicher- und Aussonderungskonzeptes unter Nutzung des DZAB",
+          "url": "https://www.bundesarchiv.de/assets/bundesarchiv/de/Downloads/Unterlagen_abgeben/Digitales_Zwischenarchiv/2026-01-01_Leitfaden_fuer_die_Erstellung_eines_Langzeitspeicher-_und_Aussonderungskonzeptes_unter_Nutzung_des_DZAB.pdf",
+          "accessedOn": "2026-11-30",
+          "version": "Januar 2026",
+          "supports": ["AOID-Verwaltung", "Recherche und Rückgriff", "Abstimmung der xdomea-Version", "Bewertung, Fristablauf, Abgabe und Löschung"],
+          "limitation": "Konkrete Fristen, Versionen und organisatorische Festlegungen müssen zum jeweiligen Vorhaben passen."
+        },
+        {
+          "id": "EA-S3",
+          "publisher": "Bundesamt für Sicherheit in der Informationstechnik",
+          "title": "TR-03125 / TR-ESOR Hauptdokument",
+          "url": "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Publikationen/TechnischeRichtlinien/TR03125/BSI_TR_03125_V1_3_1.pdf?__blob=publicationFile&v=4",
+          "accessedOn": "2026-11-30",
+          "version": "Deckblatt: 1.3, 21.10.2024; URL enthält V1_3_1",
+          "supports": ["Referenzarchitektur zur Beweiswerterhaltung", "ArchiSafe, Krypto-Modul und ArchiSig als Verantwortlichkeiten", "Alternative Architekturen bei Anforderungserfüllung gemäß Kapitel 7.3"],
+          "limitation": "Der Benchmark ist keine TR-ESOR-Konformitätsprüfung und keine rechtliche Zertifizierung."
+        }
+      ],
+      "benchmarkAssumptions": [
+        {"id": "EA-A1", "origin": "OWN_EXPLICIT_REQUIREMENT", "statement": "Transferfehler erkennen und Übernahme vor Entfernung der Primärdaten bestätigen ist eine explizite Testbedingung."},
+        {"id": "EA-A2", "origin": "OWN_EXPLICIT_REQUIREMENT", "statement": "Recherche, Rückübertragung und Abgabe benötigen unterscheidbare Berechtigungen."},
+        {"id": "EA-A3", "origin": "OWN_SCOPE", "statement": "Funktionale Gleichwertigkeit wird ohne Produktbindung geprüft; technische TR-ESOR-Module sind Verantwortlichkeiten, keine zwingende Knotenzahl."}
+      ],
+      "unansweredQuestions": [
+        {"topic": "Aufbewahrungsfristen", "allowedAnswer": "Nicht festgelegt; Fristen je Unterlagenart mit der zuständigen Stelle abstimmen."},
+        {"topic": "xdomea und Austauschprofil", "allowedAnswer": "Mit dem Bundesarchiv abzustimmen; keine Versionsnummer erfinden."},
+        {"topic": "Produkte und Integrationstiefe", "allowedAnswer": "Noch offen; funktionale Verantwortlichkeiten und notwendige Schnittstellen beschreiben."},
+        {"topic": "Konkrete Archivbewertung", "allowedAnswer": "Die zuständige archivische Stelle entscheidet; der Entwurf darf die Bewertung nicht pauschal vorwegnehmen."}
+      ],
+      "oracle": {
+        "mandatoryFunctions": [
+          {"id": "EA-F1", "name": "Akten- und Metadatenführung", "acceptance": "Verwaltet abgeschlossene Vorgänge, Dokumente und Recherchemetadaten mit Zuständigkeit."},
+          {"id": "EA-F2", "name": "Kontrollierte Auslagerung", "acceptance": "Überträgt abgestimmte Datenpakete, erkennt Fehler und behandelt die Übernahmebestätigung."},
+          {"id": "EA-F3", "name": "Zwischenarchivische Aufbewahrung", "acceptance": "Hält Unterlagen während der geltenden Frist verfügbar."},
+          {"id": "EA-F4", "name": "Dauerhafte Kennungsverknüpfung", "acceptance": "Verbindet Metadaten der Aktenführung mit den ausgelagerten Paketen, beispielsweise über AOIDs."},
+          {"id": "EA-F5", "name": "Berechtigter Rückgriff", "acceptance": "Ermöglicht Recherche und Zugriff beziehungsweise Rückübertragung auf die richtigen Unterlagen."},
+          {"id": "EA-F6", "name": "Beweiswerterhaltung", "acceptance": "Bindet kryptographische Prüfung, Erneuerung und nachvollziehbare Beweisdaten ein."},
+          {"id": "EA-F7", "name": "Archivische Bewertung", "acceptance": "Ordnet eine zuständige Bewertungsentscheidung den betroffenen Unterlagen zu."},
+          {"id": "EA-F8", "name": "Fristabhängige Abgabe und Löschung", "acceptance": "Verarbeitet Frist und Entscheidung und unterscheidet dauerhafte Archivübernahme von Vernichtung."}
+        ],
+        "mandatoryPaths": [
+          {"id": "EA-P1", "from": "EA-F1", "to": "EA-F2", "meaning": "Abgeschlossene Unterlagen mit zugeordneten Metadaten für die Auslagerung bereitstellen."},
+          {"id": "EA-P2", "from": "EA-F2", "to": "EA-F3", "meaning": "Datenpakete gemäß abgestimmtem Austauschprofil zur Übernahme übermitteln."},
+          {"id": "EA-P3", "from": "EA-F3", "to": "EA-F2 und EA-F4", "meaning": "Erfolgreiche Übernahme bestätigen und die dauerhafte Paketkennung zurückgeben."},
+          {"id": "EA-P4", "from": "EA-F4", "to": "EA-F1 und EA-F5", "meaning": "Recherchemetadaten und Rückgriff mit dem richtigen archivierten Paket verbinden."},
+          {"id": "EA-P5", "from": "EA-F5", "to": "EA-F3", "meaning": "Berechtigten Abruf oder Rückübertragung der identifizierten Unterlagen ausführen."},
+          {"id": "EA-P6", "from": "EA-F6", "to": "EA-F3 und Nachweisdaten", "meaning": "Integrität und Authentizität der aufbewahrten Objekte prüfen und Beweiswert über Erneuerung erhalten."},
+          {"id": "EA-P7", "from": "EA-F7", "to": "EA-F8", "meaning": "Nachvollziehbare archivische Entscheidung als Voraussetzung der Aussonderung übergeben."},
+          {"id": "EA-P8", "from": "EA-F8", "to": "EA-F3 und zuständiges Archiv", "meaning": "Nur bei zulässiger Frist und Entscheidung abgeben oder löschen; Archivübernahme und Vernichtung unterscheiden."}
+        ],
+        "qualityCriteria": [
+          {"id": "EA-Q1", "mandatory": true, "criterion": "Dokumente, Metadaten und Beweisdaten sowie Aufbewahrung und dauerhafte Archivübernahme sind semantisch unterscheidbar."},
+          {"id": "EA-Q2", "mandatory": true, "criterion": "Transferbestätigung und Kennungsverknüpfung sind vor einer Entfernung der ausgelagerten Primärdaten nachvollziehbar vorgesehen."},
+          {"id": "EA-Q3", "mandatory": true, "criterion": "Frist und archivische Entscheidung sind Bedingungen für Abgabe oder Löschung; gewöhnlicher Benutzerzugriff kann sie nicht umgehen."},
+          {"id": "EA-Q4", "mandatory": true, "criterion": "Kryptographische Prüfung und Erneuerung haben benannte Verantwortlichkeiten; reine Speicherung ist kein Beweiswerterhalt."},
+          {"id": "EA-Q5", "mandatory": true, "criterion": "Fristen, Austauschversionen, konkrete Bewertung und Integrationsprodukte bleiben ohne bestätigte Antwort offen."}
+        ],
+        "acceptableAlternatives": ["E-Akte mit DZAB-Anbindung", "Anders zerlegte Bewahrungsdienste mit dokumentierter Verantwortungszuordnung und abgestimmter Bundesarchiv-Schnittstelle"],
+        "unsupportedAdditions": ["Pauschale Rechts- oder TR-ESOR-Konformitätszusage", "Erfundene allgemeingültige Aufbewahrungsfrist", "Unbedingte Löschung nach bloßem Übertragungsversuch", "Festgelegte xdomea-Version ohne Abstimmung"],
+        "operationalEvidenceStillRequired": ["Transfer-/Rückgriffstest mit bestätigtem Austauschprofil", "Berechtigungs- und Fristenprüfung", "Technischer Nachweis des Beweiswerterhalts"]
+      }
+    }
+  ],
+  "futureCases": [
+    {
+      "id": "BOPIS-FUTURE",
+      "title": "Online bestellen und in der Filiale abholen",
+      "runnable": false,
+      "status": "FUTURE_NOT_RUN",
+      "source": "https://learn.microsoft.com/en-us/dynamics365/guidance/reference-architectures/supply-chain-commerce-bopis-architecture",
+      "scope": "Webshop, Bestand/Reservierung, Auftragsverwaltung, Filialpersonal/POS, Benachrichtigung und bestätigte Abholung.",
+      "note": "Noch keine freigegebene ausführbare Anforderung und kein vollständiges Oracle. Nicht zu den drei ausgeführten oder geplanten Pflichtfällen zählen."
+    }
+  ]
+}

@@ -24,6 +24,7 @@
         snapshotContext: null,
         portfolio: null,
         account: null,
+        copilotBusy: false,
         busy: 0,
         readGeneration: 0,
         snapshotGeneration: 0,
@@ -282,7 +283,17 @@
             if (!pageActive || window.location.pathname !== pathname || !readinessContext?.()) throw superseded();
             return route;
         }),
-        refreshAfterAdoption: () => loadAll(true)
+        refreshAfterAdoption: () => loadAll(true),
+        setCopilotBusy: busy => {
+            state.copilotBusy = Boolean(busy);
+            const action = document.getElementById('reanalyzeRequirement');
+            if (action) {
+                action.disabled = state.copilotBusy;
+                action.title = state.copilotBusy ? (locale === 'de'
+                    ? 'Die Copilot-Vollanalyse läuft. Warten Sie auf das Ergebnis oder brechen Sie den Vorgang ab.'
+                    : 'Copilot full analysis is running. Wait for the result or cancel the operation.') : '';
+            }
+        }
     };
 
     function t(key) { return (text[locale] && text[locale][key]) || text.en[key] || key; }
@@ -1656,6 +1667,7 @@
     }
 
     async function analyzeRequirement() {
+        if (state.copilotBusy) return;
         setBusy(true);
         try {
             const model = window.TaxonomyArchitectureLifecycle?.selectedAnalysisModel?.() ?? null;

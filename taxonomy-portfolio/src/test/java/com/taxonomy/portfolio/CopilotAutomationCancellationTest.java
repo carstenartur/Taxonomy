@@ -24,6 +24,8 @@ import com.taxonomy.portfolio.service.ProjectRequirementAnalysisService;
 import com.taxonomy.workspace.service.WorkspaceContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -127,6 +129,7 @@ class CopilotAutomationCancellationTest {
                 projectId, operationId, context.username(), context);
 
         assertThat(result.status()).isEqualTo(AnalysisStatus.CANCELLED);
+        assertThat(result.completedPasses()).isEqualTo(1);
         assertThat(result.selectedSnapshotId()).isNull();
         assertThat(service.resumeOperation(projectId, operationId, context.username(), context).status())
                 .isEqualTo(AnalysisStatus.CANCELLED);
@@ -137,5 +140,33 @@ class CopilotAutomationCancellationTest {
                 resultPersistenceService,
                 completionService,
                 coordinator);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = AnalysisStatus.class, names = {"CANCELLED", "FAILED"})
+    void stoppingWithoutAnAnalysisResultDoesNotCompleteAVerificationPass(AnalysisStatus status) {
+        String operationId = "b".repeat(64);
+        WorkspaceContext context = new WorkspaceContext("architect", "ws-architect", "draft");
+        CopilotOperationKey key = new CopilotOperationKey(false, operationId, 1, 1,
+                AnalysisAutomationProfile.STANDARD, false, false);
+        AnalysisJobItemView item = new AnalysisJobItemView(11L, 7L, "REQ-001", 9L, 1,
+                status, null, 1, null, Instant.now(), null);
+        AnalysisJobView job = new AnalysisJobView("job-unstarted", 41L, status, key.value(),
+                "CUSTOM_OPENAI", 50, context.username(), context.workspaceId(),
+                Instant.now(), null, Instant.now(), 1, 0, 0,
+                status == AnalysisStatus.FAILED ? 1 : 0, null, List.of(item));
+        RequirementView requirement = org.mockito.Mockito.mock(RequirementView.class);
+        when(analysisService.listJobsForOperation(41L, operationId, context.username(), context))
+                .thenReturn(List.of(job));
+        when(projectService.getRequirement(41L, 7L, context.username(), context))
+                .thenReturn(requirement);
+        when(policy.costPolicy()).thenReturn(AiCostPolicy.METERED);
+
+        CopilotOperationView result = service.getOperation(41L, operationId, context.username(), context);
+
+        assertThat(result.status()).isEqualTo(status);
+        assertThat(result.completedPasses()).isZero();
+        assertThat(result.selectedSnapshotId()).isNull();
+        verifyNoInteractions(resultSelector, resultPersistenceService, completionService, coordinator);
     }
 }
