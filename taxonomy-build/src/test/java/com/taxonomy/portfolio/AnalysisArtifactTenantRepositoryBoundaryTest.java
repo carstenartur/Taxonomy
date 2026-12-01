@@ -63,7 +63,8 @@ class AnalysisArtifactTenantRepositoryBoundaryTest {
                 StandardCharsets.UTF_8);
 
         assertThat(source)
-                .contains("findCurrentMappingsForProject(projectId, scopeKey)")
+                .contains("findCurrentPortfolioMappingsForProject(projectId, scopeKey)")
+                .doesNotContain("findCurrentPortfolioMappingsForProject(projectId)")
                 .doesNotContain("findCurrentMappingsForProject(projectId)");
     }
 

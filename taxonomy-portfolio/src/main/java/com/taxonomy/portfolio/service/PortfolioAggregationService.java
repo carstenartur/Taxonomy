@@ -12,9 +12,9 @@ import com.taxonomy.portfolio.model.PortfolioTypes.ActionStatus;
 import com.taxonomy.portfolio.model.PortfolioTypes.ConflictStatus;
 import com.taxonomy.portfolio.model.PortfolioTypes.ProductSelectionStatus;
 import com.taxonomy.portfolio.model.PortfolioTypes.ReviewStatus;
-import com.taxonomy.portfolio.model.RequirementElementMapping;
 import com.taxonomy.portfolio.model.RequirementSolutionLink;
 import com.taxonomy.portfolio.model.SolutionProductCandidate;
+import com.taxonomy.portfolio.repository.CurrentPortfolioElementMappingRow;
 import com.taxonomy.portfolio.repository.RequirementAnalysisSnapshotRepository;
 import com.taxonomy.portfolio.repository.SelectedSnapshotVersion;
 import com.taxonomy.portfolio.repository.RequirementElementMappingRepository;
@@ -91,7 +91,8 @@ public class PortfolioAggregationService {
                 throw PortfolioException.notFound("Requirement not found in project: " + requirementId);
             }
         }
-        List<RequirementElementMapping> mappings = elementRepository.findCurrentMappingsForProject(projectId);
+        List<CurrentPortfolioElementMappingRow> mappings = elementRepository
+                .findCurrentPortfolioMappingsForProject(projectId, PortfolioScope.key(username, context));
         List<ProjectSolutionView> solutions = solutionService.listProjectSolutions(
                 projectId, username, context);
         List<ConflictView> conflicts = conflictService.list(projectId, username, context);
@@ -99,7 +100,7 @@ public class PortfolioAggregationService {
         List<SolutionProductCandidate> productCandidates = productCandidateRepository.findByProjectId(projectId);
 
         if (requirementId != null) {
-            mappings = mappings.stream().filter(mapping -> requirementId.equals(mapping.getSnapshot().getRequirementId())).toList();
+            mappings = mappings.stream().filter(mapping -> requirementId.equals(mapping.requirementId())).toList();
             solutions = solutions.stream().filter(solution -> solution.requirements().stream()
                     .anyMatch(link -> requirementId.equals(link.requirementId())))
                     .map(solution -> scopeSolution(solution, requirementId)).toList();
@@ -139,36 +140,36 @@ public class PortfolioAggregationService {
     }
 
     private List<AggregatedTaxonomyNode> aggregateTaxonomy(
-            List<RequirementElementMapping> mappings) {
-        Map<String, List<RequirementElementMapping>> byNode = mappings.stream()
+            List<CurrentPortfolioElementMappingRow> mappings) {
+        Map<String, List<CurrentPortfolioElementMappingRow>> byNode = mappings.stream()
                 .collect(Collectors.groupingBy(
-                        RequirementElementMapping::getNodeCode,
+                        CurrentPortfolioElementMappingRow::nodeCode,
                         LinkedHashMap::new,
                         Collectors.toList()));
         return byNode.entrySet().stream()
                 .map(entry -> {
-                    List<RequirementElementMapping> nodeMappings = entry.getValue();
-                    RequirementElementMapping first = nodeMappings.get(0);
+                    List<CurrentPortfolioElementMappingRow> nodeMappings = entry.getValue();
+                    CurrentPortfolioElementMappingRow first = nodeMappings.get(0);
                     Set<String> requirementKeys = nodeMappings.stream()
-                            .map(mapping -> mapping.getSnapshot().getRequirement().getRequirementKey())
+                            .map(CurrentPortfolioElementMappingRow::requirementKey)
                             .collect(Collectors.toCollection(TreeSet::new));
                     Set<String> snapshotIds = nodeMappings.stream()
-                            .map(mapping -> mapping.getSnapshot().getId())
+                            .map(CurrentPortfolioElementMappingRow::snapshotId)
                             .collect(Collectors.toCollection(TreeSet::new));
                     Map<ActionStatus, Integer> actions = new EnumMap<>(ActionStatus.class);
-                    for (RequirementElementMapping mapping : nodeMappings) {
-                        actions.merge(mapping.getActionStatus(), 1, Integer::sum);
+                    for (CurrentPortfolioElementMappingRow mapping : nodeMappings) {
+                        actions.merge(mapping.actionStatus(), 1, Integer::sum);
                     }
                     double average = nodeMappings.stream()
-                            .mapToDouble(RequirementElementMapping::getRelevance)
+                            .mapToDouble(CurrentPortfolioElementMappingRow::relevance)
                             .average().orElse(0.0);
                     double maximum = nodeMappings.stream()
-                            .mapToDouble(RequirementElementMapping::getDirectScore)
+                            .mapToDouble(CurrentPortfolioElementMappingRow::directScore)
                             .max().orElse(0);
                     return new AggregatedTaxonomyNode(
                             entry.getKey(),
-                            first.getNodeTitle(),
-                            first.getTaxonomyRoot(),
+                            first.nodeTitle(),
+                            first.taxonomyRoot(),
                             requirementKeys.size(),
                             average,
                             maximum,
@@ -251,17 +252,17 @@ public class PortfolioAggregationService {
     }
 
     private MatrixView requirementTaxonomyMatrix(List<RequirementView> requirements,
-                                                 List<RequirementElementMapping> mappings) {
+                                                 List<CurrentPortfolioElementMappingRow> mappings) {
         List<String> rows = requirements.stream().map(RequirementView::requirementKey).toList();
-        List<String> columns = mappings.stream().map(RequirementElementMapping::getNodeCode)
+        List<String> columns = mappings.stream().map(CurrentPortfolioElementMappingRow::nodeCode)
                 .distinct().sorted().toList();
         Map<String, Map<String, Double>> values = initializeRows(rows);
-        for (RequirementElementMapping mapping : mappings) {
-            String requirementKey = mapping.getSnapshot().getRequirement().getRequirementKey();
-            double value = mapping.getDirectScore() > 0
-                    ? mapping.getDirectScore() : mapping.getRelevance() * 100.0;
+        for (CurrentPortfolioElementMappingRow mapping : mappings) {
+            String requirementKey = mapping.requirementKey();
+            double value = mapping.directScore() > 0
+                    ? mapping.directScore() : mapping.relevance() * 100.0;
             values.computeIfAbsent(requirementKey, ignored -> new LinkedHashMap<>())
-                    .merge(mapping.getNodeCode(), value, Math::max);
+                    .merge(mapping.nodeCode(), value, Math::max);
         }
         return immutableMatrix(rows, columns, values);
     }

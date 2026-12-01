@@ -41,6 +41,25 @@ public interface RequirementElementMappingRepository
     List<CurrentElementMappingReadRow> findCurrentProposalInputsForProject(
             @Param("projectId") Long projectId, @Param("scopeKey") String scopeKey);
 
+    @Query("""
+            select new com.taxonomy.portfolio.repository.CurrentPortfolioElementMappingRow(
+                mapping.snapshotId, snapshot.requirementId, requirement.requirementKey,
+                mapping.nodeCode, mapping.nodeTitle, mapping.taxonomyRoot,
+                mapping.directScore, mapping.relevance, mapping.confidence, mapping.mappingOrigin,
+                mapping.reviewStatus, mapping.actionStatus, mapping.actionEvidence,
+                mapping.decisionBy, mapping.decisionAt, mapping.decisionComment)
+              from RequirementElementMapping mapping
+              join mapping.snapshot snapshot
+              join snapshot.requirement requirement
+             where snapshot.projectId = :projectId
+               and snapshot.scopeKey = :scopeKey and mapping.scopeKey = :scopeKey
+               and requirement.scopeKey = :scopeKey
+               and requirement.currentAnalysisSnapshotId = snapshot.id
+             order by requirement.requirementKey, mapping.taxonomyRoot, mapping.nodeCode
+            """)
+    List<CurrentPortfolioElementMappingRow> findCurrentPortfolioMappingsForProject(
+            @Param("projectId") Long projectId, @Param("scopeKey") String scopeKey);
+
     List<RequirementElementMapping>
             findBySnapshotIdAndScopeKeyOrderByTaxonomyRootAscNodeCodeAsc(
                     String snapshotId, String scopeKey);
