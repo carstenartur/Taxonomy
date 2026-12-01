@@ -110,6 +110,16 @@ public final class RelationSearchProtocol {
 
         boolean usesCompactInstructions() { return Boolean.TRUE.equals(compactInstructions); }
 
+        Templates withCompactNavigationDefault() {
+            return navigate != null ? this : new Templates(sources, CompactRelationInstructions.compactNavigation(), verify,
+                    questionOwnership, conditionalRootNavigation, compactInstructions);
+        }
+
+        Templates withoutCompactNavigationDefault() {
+            return !CompactRelationInstructions.compactNavigation().equals(navigate) ? this
+                    : new Templates(sources, null, verify, questionOwnership, conditionalRootNavigation, compactInstructions);
+        }
+
         static Templates capture(Map<String, String> effective) {
             var changed = new Templates(override(effective.get("relation-sources"), SOURCES_TASK),
                     override(effective.get("relation-navigate"), NAVIGATE_TASK),

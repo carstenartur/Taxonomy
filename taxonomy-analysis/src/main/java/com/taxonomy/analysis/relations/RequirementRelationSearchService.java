@@ -247,17 +247,24 @@ public class RequirementRelationSearchService {
         if (!enabled || promptTemplates == null) return RelationSearchProtocol.Templates.DEFAULT;
         var captured = RelationSearchProtocol.Templates.capture(promptTemplates.effectiveTemplates());
         return (captured == null ? RelationSearchProtocol.Templates.DEFAULT : captured)
-                .withQuestionOwnership().withConditionalRootNavigation().withCompactInstructions();
+                .withQuestionOwnership().withConditionalRootNavigation().withCompactInstructions().withCompactNavigationDefault();
     }
 
     /** Reconstruct only previously shipped protocol variants that match the entire saved relation policy. */
     public RelationSearchProtocol.Templates captureRelationTemplates(String savedHash) {
         var current = captureRelationTemplates();
         if (savedHash == null || current == null) return current;
-        var beforeCompaction = current.withoutCompactInstructions();
-        var beforePairing = beforeCompaction.withoutConditionalRootNavigation();
-        var beforeOwnership = beforePairing.withoutQuestionOwnership();
-        for (var candidate : new LinkedHashSet<>(List.of(current, beforeCompaction, beforePairing, beforeOwnership))) {
+        var candidates = new LinkedHashSet<>(List.of(current, current.withoutCompactNavigationDefault()));
+        // Keep both bodies: a historical authored override may equal the new
+        // default while still belonging to a full-instruction protocol variant.
+        for (var navigation : List.copyOf(candidates)) {
+            var beforeCompaction = navigation.withoutCompactInstructions();
+            var beforePairing = beforeCompaction.withoutConditionalRootNavigation();
+            candidates.add(beforeCompaction);
+            candidates.add(beforePairing);
+            candidates.add(beforePairing.withoutQuestionOwnership());
+        }
+        for (var candidate : candidates) {
             if (compatibleRecoveryPolicy(savedHash, recoveryPolicyFingerprint(candidate)) != null) return candidate;
         }
         // The caller retains the normal exact authority check if no shipped variant matches.
