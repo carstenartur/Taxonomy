@@ -1,5 +1,6 @@
 package com.taxonomy.acceptance;
 
+import com.taxonomy.analysis.relations.RelationSearchProtocol;
 import com.taxonomy.analysis.service.PromptTemplateService;
 import com.taxonomy.dto.QuestionOwner;
 import com.taxonomy.dto.RelationSearchModel.Contribution;
@@ -24,7 +25,6 @@ import java.util.TreeSet;
 
 /** Authored test responses at the raw LLM boundary; never a second search implementation. */
 final class ScenarioRelationPlayback {
-    static final String PREFIX = "You assess requirement-scoped architectural relationships. Protocol: relation-downwalk-v1.\n";
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private final String original;
     private final Set<String> offeredIds = new HashSet<>();
@@ -108,7 +108,7 @@ final class ScenarioRelationPlayback {
 
     Reply respond(String prompt) {
         int inputOffset = prompt.lastIndexOf("INPUT\n");
-        require(prompt.startsWith(PREFIX) && inputOffset >= 0, "Unknown relation protocol");
+        require(RelationSearchProtocol.hasRelationPromptHeader(prompt) && inputOffset >= 0, "Unknown relation protocol");
         boolean ownsQuestions = prompt.substring(0, inputOffset).contains(PromptTemplateService.questionOwnershipContract());
         JsonNode input = JSON.readTree(prompt.substring(inputOffset + 6));
         require(original.equals(input.path("original").asString()), "Unknown scenario requirement");

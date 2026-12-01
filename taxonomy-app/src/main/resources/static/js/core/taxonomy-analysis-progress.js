@@ -697,6 +697,7 @@
         // without announcing the entire catalogue again on every progress event.
         work.setAttribute('aria-live', 'off');
         var expandedTaxonomies = true;
+        var taxonomyDisclosureChosen = false;
         var lastWorkSignature = null;
         var taxonomyOrder = [];
         var lastNodeProgress = null;
@@ -738,6 +739,14 @@
             lastWorkSignature = signature;
             var oldDetails = document.getElementById('analysisTaxonomyProgressDetails');
             if (oldDetails) expandedTaxonomies = oldDetails.open;
+            // At strong reflow, terminal detail rows must not push the result far
+            // below the overall measures. Native disclosure keeps every row available;
+            // a user's explicit choice always takes precedence over this default.
+            if (!taxonomyDisclosureChosen
+                    && ['COMPLETED', 'PARTIAL', 'ERROR', 'CANCELLED'].indexOf(snapshot.status) >= 0
+                    && window.matchMedia?.('(max-width: 480px) and (max-height: 320px)').matches) {
+                expandedTaxonomies = false;
+            }
             var focusedSummary = document.activeElement?.id === 'analysisTaxonomyProgressToggle';
             work.replaceChildren();
             work.setAttribute('data-run-status', snapshot.status || '');
@@ -793,6 +802,7 @@
                 var details = node('details'); details.id = 'analysisTaxonomyProgressDetails'; details.open = expandedTaxonomies;
                 var summary = node('summary', text('Fortschritt je Teiltaxonomie', 'Progress by taxonomy'));
                 summary.id = 'analysisTaxonomyProgressToggle';
+                summary.addEventListener('click', function () { taxonomyDisclosureChosen = true; });
                 details.append(summary);
                 var parts = node('div', undefined, 'analysis-taxonomy-progress');
                 if (!taxonomyOrder.length) taxonomyOrder = (window.TaxonomyState?.taxonomyData || []).map(function (root) { return root.code; });

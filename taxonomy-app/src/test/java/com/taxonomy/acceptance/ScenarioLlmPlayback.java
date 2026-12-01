@@ -1,5 +1,6 @@
 package com.taxonomy.acceptance;
 
+import com.taxonomy.analysis.relations.RelationSearchProtocol;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.cfg.JsonNodeFeature;
@@ -181,7 +182,7 @@ public final class ScenarioLlmPlayback {
                 accepted(new Call(reply.id(), sha256(prompt), sha256(body), prompt, body), promptIndex);
                 return body;
             }
-            if (prompt.startsWith(ScenarioRelationPlayback.PREFIX)) {
+            if (RelationSearchProtocol.hasRelationPromptHeader(prompt)) {
                 var reply = relationPlayback.respond(prompt);
                 String body = envelope(reply.content());
                 accepted(new Call(reply.id(), sha256(prompt), sha256(body), prompt, body), promptIndex);
@@ -244,7 +245,11 @@ public final class ScenarioLlmPlayback {
             int at = prompt.indexOf(marker);
             if (at >= 0) return json.readTree(prompt.substring(at + marker.length()).split("\\nVALIDATION_ERRORS", 2)[0]).at("/baseline/originalText").asText();
         }
-        if (prompt.startsWith(ScenarioRelationPlayback.PREFIX)) return json.readTree(prompt.substring(prompt.indexOf("INPUT\n") + 6)).path("original").asText();
+        if (RelationSearchProtocol.hasRelationPromptHeader(prompt)) {
+            int input = prompt.lastIndexOf("INPUT\n");
+            require(input >= 0, "Unknown relation protocol");
+            return json.readTree(prompt.substring(input + 6)).path("original").asText();
+        }
         return unique(REQUIREMENT, prompt, "requirement");
     }
     public synchronized void reject(String reason) {

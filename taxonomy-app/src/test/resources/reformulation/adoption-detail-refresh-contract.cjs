@@ -30,7 +30,7 @@ const elements = new Map([
     ...['matrixLink', 'requirementKey', 'requirementStatus',
         'requirementReview', 'requirementHeading', 'requirementMeta'].map(id => [id, {}])
 ]);
-const pending = [], contextUpdates = [];
+const pending = [], contextUpdates = [], decisionVersions = [];
 const state = {busy: 0, readGeneration: 0, versionFormDirty: false,
     versionDraftBase: {projectId: 1, requirementId: 2, requirementVersionId: 6, contentHash: 'opened-base'}};
 const api = () => ({
@@ -58,6 +58,7 @@ const context = vm.createContext({
     applicationUrl: path => path,
     humanize: value => value,
     renderVersions: () => {}, renderSnapshots: () => {}, renderTasks: () => {},
+    renderDecisions: () => decisionVersions.push(state.requirement.currentVersion.id),
     renderSolutions: () => {}, applyCapabilities: () => {}
 });
 
@@ -89,6 +90,7 @@ function requirement(id, value) {
     assert.equal(state.requirement.currentVersion.id, 7);
     assert.equal(state.versionDraftBase.requirementVersionId, 6, 'Read-only refresh must retain the opened draft base');
     assert.equal(contextUpdates.at(-1).requirement.versionId, 7);
+    assert.deepEqual(decisionVersions, [7], 'Read-only refresh must render decisions for the accepted version');
 
     const old = vm.runInContext('loadAll(true)', context), oldResolve = pending.shift();
     const next = vm.runInContext('loadAll(true)', context), nextResolve = pending.shift();
@@ -99,6 +101,7 @@ function requirement(id, value) {
     assert.equal(renders, 2);
     assert.equal(contextUpdates.length, 2, 'Late reads must not relabel the shared requirement identity');
     assert.equal(contextUpdates.at(-1).requirement.versionId, 9);
+    assert.deepEqual(decisionVersions, [7, 9], 'Late reads must not render decisions for the superseded version');
     assert.equal(state.busy, 0);
 
     const clean = vm.runInContext('loadAll(false)', context);
@@ -110,6 +113,7 @@ function requirement(id, value) {
     assert.equal(fields.get('sourceOriginal').value, 'persisted source');
     assert.equal(renders, 3);
     assert.equal(state.versionDraftBase.requirementVersionId, 10);
+    assert.deepEqual(decisionVersions, [7, 9, 10], 'A clean load must also refresh decisions for its persisted version');
     assert.equal(state.busy, 0);
     assert.match(text, /refreshAfterAdoption:\s*\(\)\s*=>\s*loadAll\(true\)/,
         'Read-only refresh must be exposed to adoption');

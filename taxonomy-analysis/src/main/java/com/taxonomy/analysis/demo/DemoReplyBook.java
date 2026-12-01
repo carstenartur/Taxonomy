@@ -1,5 +1,6 @@
 package com.taxonomy.analysis.demo;
 
+import com.taxonomy.analysis.relations.RelationSearchProtocol;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -24,7 +25,6 @@ import java.util.regex.Pattern;
  */
 public final class DemoReplyBook {
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    static final String RELATION_PREFIX = "You assess requirement-scoped architectural relationships. Protocol: relation-downwalk-v1.\n";
     private static final String NODE_MARKER = "\nINPUT_DATA_JSON\n";
     private static final String RECONCILE_MARKER = "\nRECONCILIATION_DATA_JSON\n";
     private static final String ROOT_MARKER = "This is one root assessment";
@@ -47,7 +47,7 @@ public final class DemoReplyBook {
 
     public String reply(String prompt) {
         if (prompt == null || prompt.isBlank()) throw failure(DemoReplayException.Code.UNKNOWN_PROMPT, "empty prompt");
-        if (prompt.startsWith(RELATION_PREFIX)) return relation(prompt);
+        if (RelationSearchProtocol.hasRelationPromptHeader(prompt)) return relation(prompt);
         int reconcile = prompt.lastIndexOf(RECONCILE_MARKER);
         if (reconcile >= 0) return reconcile(payload(prompt, reconcile + RECONCILE_MARKER.length()));
         int node = prompt.lastIndexOf(NODE_MARKER);
@@ -153,6 +153,15 @@ public final class DemoReplyBook {
         JsonNode query = JSON.readTree(prompt.substring(input + 6));
         String original = query.path("original").asString();
         requireAnalysisIteration(original);
+        var options = RelationSearchProtocol.completionOptions(prompt, 1);
+        String schemaName = options.schemaName();
+        boolean paired = "relation_navigate_root_wrapper_v1".equals(schemaName);
+        boolean ownsQuestions = schemaName.endsWith("_v2");
+        if (paired) {
+            // Paired requests keep the same schema name for both ownership variants.
+            ownsQuestions = JSON.valueToTree(options.schema()).at("/properties/rootDecision/anyOf/0/properties").has("questionOwner");
+        }
+        String quoteField = ownsQuestions || paired ? "requirementQuote" : "quote";
         if (query.has("nodes")) {
             var selections = new ArrayList<Map<String, Object>>();
             for (JsonNode node : query.path("nodes")) {
@@ -160,7 +169,7 @@ public final class DemoReplyBook {
                 var own = iteration.relations().stream().filter(r -> r.source().equals(id)).toList();
                 var contributions = new ArrayList<Map<String, Object>>();
                 new LinkedHashSet<>(own.stream().map(DemoScenario.Relation::contribution).toList())
-                        .forEach(text -> contributions.add(Map.of("text", text, "quote", original, "condition", "")));
+                        .forEach(text -> contributions.add(Map.of("text", text, quoteField, original, "condition", "")));
                 var selection = new LinkedHashMap<String, Object>();
                 selection.put("nodeId", id);
                 selection.put("outcome", contributions.isEmpty() ? "REJECT" : "EXPLICIT");
@@ -169,6 +178,7 @@ public final class DemoReplyBook {
                         ? "Szenario-Antwort: keine Beziehung aus diesem Element vorgesehen."
                         : "Szenario-Antwort: Beziehungsquelle laut Szenario.");
                 selection.put("question", "");
+                if (ownsQuestions) selection.put("questionOwner", null);
                 selections.add(selection);
             }
             return JSON.writeValueAsString(Map.of("selections", selections));
@@ -180,37 +190,53 @@ public final class DemoReplyBook {
         var relevant = outgoing ? iteration.relations().stream()
                 .filter(r -> r.source().equals(source) && r.type().equals(type)
                         && (text.isEmpty() || r.contribution().equals(text))).toList() : List.<DemoScenario.Relation>of();
-        boolean verify = "VERIFY".equals(query.path("phase").asString());
+        if (paired) {
+            var root = relationDecision(query, relevant, query.at("/candidates/0/id").asString(), original, quoteField, ownsQuestions);
+            boolean descend = "DESCEND".equals(root.get("outcome")) || "MATCH".equals(root.get("outcome"));
+            var reply = new LinkedHashMap<String, Object>();
+            reply.put("rootDecision", root);
+            reply.put("wrapperDecision", descend ? relationDecision(query, relevant,
+                    query.at("/conditionalWrapper/id").asString(), original, quoteField, ownsQuestions) : null);
+            return JSON.writeValueAsString(reply);
+        }
         var decisions = new ArrayList<Map<String, Object>>();
         for (JsonNode node : query.path("candidates")) {
-            String id = node.path("id").asString();
-            var target = relevant.stream().filter(r -> r.target().equals(id)).findFirst().orElse(null);
-            boolean match = target != null;
-            if (verify && match) {
-                JsonNode proposal = query.path("proposal");
-                match = id.equals(proposal.path("targetId").asString())
-                        && target.contribution().equals(proposal.path("contribution").asString())
-                        && original.equals(proposal.path("quote").asString())
-                        && "REQUIRED".equals(proposal.path("necessity").asString())
-                        && proposal.path("condition").asString().isEmpty()
-                        && proposal.path("alternativeGroup").asString().isEmpty();
-            }
-            boolean descend = !verify && !match && relevant.stream()
-                    .anyMatch(r -> r.path().subList(0, r.path().size() - 1).contains(id));
-            String outcome = match ? (verify ? "VERIFIED" : "MATCH") : descend ? "DESCEND" : "REJECT";
-            var decision = new LinkedHashMap<String, Object>();
-            decision.put("targetId", id);
-            decision.put("outcome", outcome);
+            decisions.add(relationDecision(query, relevant, node.path("id").asString(), original, quoteField, ownsQuestions));
+        }
+        return JSON.writeValueAsString(Map.of("decisions", decisions));
+    }
+
+    private static Map<String, Object> relationDecision(JsonNode query, List<DemoScenario.Relation> relevant,
+            String id, String original, String quoteField, boolean ownsQuestions) {
+        boolean verify = "VERIFY".equals(query.path("phase").asString());
+        var target = relevant.stream().filter(r -> r.target().equals(id)).findFirst().orElse(null);
+        boolean match = target != null;
+        if (verify && match) {
+            JsonNode proposal = query.path("proposal");
+            match = id.equals(proposal.path("targetId").asString())
+                    && target.contribution().equals(proposal.path("contribution").asString())
+                    && original.equals(proposal.path("quote").asString())
+                    && "REQUIRED".equals(proposal.path("necessity").asString())
+                    && proposal.path("condition").asString().isEmpty()
+                    && proposal.path("alternativeGroup").asString().isEmpty();
+        }
+        boolean descend = !verify && !match && relevant.stream()
+                .anyMatch(r -> r.path().subList(0, r.path().size() - 1).contains(id));
+        String outcome = match ? (verify ? "VERIFIED" : "MATCH") : descend ? "DESCEND" : "REJECT";
+        var decision = new LinkedHashMap<String, Object>();
+        decision.put("targetId", id);
+        decision.put("outcome", outcome);
+        if (!verify || !ownsQuestions) {
             decision.put("contribution", match ? target.contribution() : "");
-            decision.put("quote", match ? original : "");
+            decision.put(quoteField, match ? original : "");
             decision.put("necessity", match ? "REQUIRED" : null);
             decision.put("condition", "");
             decision.put("alternativeGroup", "");
-            decision.put("rationale", "Szenario-Antwort: " + outcome);
-            decision.put("question", "");
-            decisions.add(decision);
         }
-        return JSON.writeValueAsString(Map.of("decisions", decisions));
+        decision.put("rationale", "Szenario-Antwort: " + outcome);
+        decision.put("question", "");
+        if (ownsQuestions) decision.put("questionOwner", null);
+        return decision;
     }
 
     // ── Reformulation ────────────────────────────────────────────────────────

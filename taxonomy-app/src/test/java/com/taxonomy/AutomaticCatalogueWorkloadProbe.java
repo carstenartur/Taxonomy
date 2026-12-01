@@ -82,7 +82,7 @@ public final class AutomaticCatalogueWorkloadProbe implements AutoCloseable {
         setup = hook(setup, PORTFOLIO + "ProjectRequirementAnalysisService", method("executePendingItems", 5).and(isPrivate()), Worker.class);
         setup = hook(setup, PORTFOLIO + "PortfolioAnalysisWorkQueue", method("pending", 3), Won.class);
         setup = hook(setup, PORTFOLIO + "PortfolioAnalysisClaimPersistenceService", method("persistSnapshot", 14), Persist.class);
-        setup = hook(setup, RECOVERY + "AnalysisContinuationStore", method("begin", 4), Begin.class);
+        setup = hook(setup, RECOVERY + "AnalysisContinuationStore", method("beginLocal", 4).and(isPublic()), Begin.class);
         setup = hook(setup, RELATIONS + "RequirementRelationSearch", method("search", 5).and(isPrivate()), Search.class);
         setup = hook(setup, RELATIONS + "RequirementRelationSearch", method("searchWithSourceContinuation", 5).and(isPrivate()), Count.class);
         setup = hook(setup, RELATIONS + "RequirementRelationSearch$Budget", method("nextSourceCohort", 0), Count.class);

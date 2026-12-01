@@ -3,8 +3,11 @@ package com.taxonomy.acceptance;
 import com.taxonomy.analysis.relations.RelationSearchDistribution;
 import com.taxonomy.analysis.relations.RelationSearchProtocol;
 import com.taxonomy.analysis.relations.RequirementRelationSearch;
+import com.taxonomy.analysis.relations.RequirementRelationSearchService;
+import com.taxonomy.analysis.service.PromptTemplateService;
 import com.taxonomy.dto.QuestionOwner;
 import com.taxonomy.relations.service.RelationCompatibilityMatrix;
+import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -88,8 +91,14 @@ public final class RelationScenarioPlaybackContract {
     }
 
     public static void testPairedNavigationLeavesEnoughCallsToVerifyThePicture() throws Exception {
+        var historical = new RelationSearchProtocol.Templates(null, null, null, true, true);
+        verifyPairedNavigation(historical);
+        verifyPairedNavigation(currentTemplates());
+    }
+
+    private static void verifyPairedNavigation(RelationSearchProtocol.Templates templates) throws Exception {
         var playback = ScenarioLlmPlayback.flood();
-        var result = pairedPictureWalk(playback, "CONSUMES", 5);
+        var result = pictureWalk(playback, APPLICATION, "F1:", "CONSUMES", 5, templates);
         var reply = pairedReply(playback);
         check(reply.at("/rootDecision/targetId").asString().equals(ROOT.id())
                         && reply.at("/wrapperDecision/targetId").asString().equals(WRAPPER.id()),
@@ -114,6 +123,32 @@ public final class RelationScenarioPlaybackContract {
             for (var row : rows) check(row.path("questionOwner").isNull(), "Settled reply requires explicit null ownership for " + schema);
         }
         check(exercised.equals(ordinarySchemas), "The walk must exercise every ordinary current reply shape");
+    }
+
+    static RelationSearchProtocol.Templates currentTemplates() {
+        var service = new RequirementRelationSearchService(null, null, null, null);
+        ReflectionTestUtils.setField(service, "promptTemplates", new PromptTemplateService());
+        return service.captureRelationTemplates();
+    }
+
+    public static void testCompactRelationRequestUsesTheExplicitlyAdoptedBaseline() throws Exception {
+        var playback = new ScenarioLlmPlayback(ReformulationScenarioCorpus.flood());
+        var adopted = original(playback) + "\n\nExplicitly adopted wording.";
+        playback.registerAdoptedSource(adopted);
+        var source = new Node("BP-1017", "BP", "Information Acquisition", "", false);
+        String prompt = ReflectionTestUtils.invokeMethod(RelationSearchProtocol.class, "sourcePrompt",
+                adopted, List.of(source), Map.of(), currentTemplates());
+        var schema = RelationSearchProtocol.completionOptions(prompt, 4096).schemaName();
+        check(prompt.startsWith("Relation ownership v2\n") && schema.equals("relation_sources_v2"),
+                "The adopted source must exercise the current captured prompt and schema");
+
+        playback.respond(prompt, schema);
+        check(playback.failures().isEmpty() && playback.calls().size() == 1 && playback.prompts().equals(List.of(prompt)),
+                "The adopted exchange must be accepted and visible in the parent evidence");
+        var selection = responseBody(playback.calls().getFirst()).at("/selections/0");
+        check(selection.path("nodeId").asString().equals(source.id()) && selection.path("outcome").asString().equals("EXPLICIT")
+                        && selection.path("questionOwner").isNull(),
+                "The adopted relation source must keep its authored and ownership-aware answer");
     }
 
     public static void testPairedRejectedRootDoesNotAssessTheWrapper() throws Exception {
@@ -149,6 +184,12 @@ public final class RelationScenarioPlaybackContract {
 
     private static RelationSearchDistribution.WorkResult pictureWalk(ScenarioLlmPlayback playback, Node source,
                                                                       String quotePrefix, String type, int targetCalls) {
+        return pictureWalk(playback, source, quotePrefix, type, targetCalls,
+                new RelationSearchProtocol.Templates(null, null, null, true, true));
+    }
+
+    private static RelationSearchDistribution.WorkResult pictureWalk(ScenarioLlmPlayback playback, Node source,
+            String quotePrefix, String type, int targetCalls, RelationSearchProtocol.Templates templates) {
         var original = original(playback);
         var awareness = new Node("IP-1005", "IP", "Situational Awareness Information Products", "", true);
         var pictures = new Node("IP-1102", "IP", "Recognized Pictures", "", true);
@@ -160,10 +201,10 @@ public final class RelationScenarioPlaybackContract {
             public List<Node> children(Node node) { return children.getOrDefault(node, List.of()); }
         };
         var search = new RequirementRelationSearch(catalogue, new RelationCompatibilityMatrix(),
-                prompt -> JSON.readTree(playback.respond(prompt)).at("/choices/0/message/content").asString(), () -> { });
+                prompt -> JSON.readTree(playback.respond(prompt, RelationSearchProtocol.completionOptions(prompt, 4096).schemaName()))
+                        .at("/choices/0/message/content").asString(), () -> { });
         var options = new RequirementRelationSearch.Options(new Limits(targetCalls + 1, 6, 8, 8), 1, 16_000, null,
-                RequirementRelationSearch.BatchSchedule.FAIR_COHORTS_ORDERED_DESCENT,
-                new RelationSearchProtocol.Templates(null, null, null, true, true));
+                RequirementRelationSearch.BatchSchedule.FAIR_COHORTS_ORDERED_DESCENT, templates);
         var plan = search.prepare("flood-picture", original, Map.of(source.id(), 90), List.of("flood-source"), options, true);
         var item = plan.items().stream().filter(candidate -> candidate.type().equals(type) && candidate.direction() == Direction.OUTGOING
                 && plan.sources().get(candidate.sourceIndex()).contributions().get(candidate.contributionIndex()).quote().startsWith(quotePrefix))
@@ -215,7 +256,8 @@ public final class RelationScenarioPlaybackContract {
         protocol.evaluate(new Query(original, source, "CONSUMES", Direction.OUTGOING, Phase.VERIFY, List.of(PICTURE), proposal));
         check(playback.calls().size() == 3, "Extraction, navigation and verification are separate real protocol exchanges");
         for (var call : playback.calls()) {
-            check(call.prompt().startsWith(ScenarioRelationPlayback.PREFIX) && call.prompt().contains(original),
+            check(call.prompt().startsWith("You assess requirement-scoped architectural relationships. Protocol: relation-downwalk-v1.\n")
+                            && call.prompt().contains(original),
                     "The full original and actual relation prompt must be retained");
             check(!call.response().isBlank(), "A response hash alone cannot support domain review");
             check(call.promptSha256().equals(ScenarioLlmPlayback.sha256(call.prompt()))

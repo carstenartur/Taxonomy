@@ -2115,7 +2115,7 @@ public class LlmService {
     public String callLlmRaw(String prompt, LlmCompletionOptions options) {
         if (providerConfig.isMockMode()) {
             recordSuccess();
-            return MockRelationReplies.reply(prompt);
+            return MockRelationReplies.reply(prompt, options);
         }
 
         ProviderId provider = getActiveProviderId();

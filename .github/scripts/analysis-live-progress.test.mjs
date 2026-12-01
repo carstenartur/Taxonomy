@@ -896,6 +896,61 @@ test('live updates retain keyboard disclosure state and focus and refresh locali
     f.monitor.stop();
 });
 
+for (const status of ['COMPLETED', 'PARTIAL', 'ERROR', 'CANCELLED']) {
+    test(`${status} keeps overall progress visible and defaults taxonomy details closed in a short reflow viewport`, async () => {
+        let value = { ...snapshot(), nodeProgress: coverage(), relationProgress: relationshipWork() };
+        const f = fixture(async () => response(value), 'workspace-a', true);
+        f.window.matchMedia = () => ({ matches: true });
+        await f.step(0);
+        assert.equal(f.elements.get('analysisTaxonomyProgressDetails').open, true,
+            'Running work still shows every taxonomy initially');
+        f.elements.get('analysisTaxonomyProgressToggle').focus();
+        value = { ...value, sequence: 2, status };
+        await f.step(1000);
+        const details = f.elements.get('analysisTaxonomyProgressDetails');
+        assert.equal(details.open, false, 'Terminal detail rows do not dominate a short reflow viewport');
+        assert.equal(details.tag, 'details');
+        assert.equal(f.elements.get('analysisTaxonomyProgressToggle').tag, 'summary');
+        assert.equal(f.document.activeElement, f.elements.get('analysisTaxonomyProgressToggle'));
+        assert.equal(workBar(f, 'nodes').getAttribute('value'), '7');
+        assert.equal(workBar(f, 'relations').getAttribute('value'), '4');
+        assert.ok(!descendants(details).includes(workBar(f, 'nodes')),
+            'The overall node measure remains outside the disclosure');
+        assert.ok(!descendants(details).includes(workBar(f, 'relations')),
+            'The overall relationship measure remains outside the disclosure');
+        assert.ok(descendants(details).includes(workBar(f, 'nodes', 'BP')),
+            'Per-taxonomy evidence remains available through the native disclosure');
+        assert.equal(f.elements.get('analysisWorkProgress').getAttribute('data-run-status'), status);
+        f.monitor.stop();
+    });
+}
+
+for (const chosenOpen of [false, true]) {
+    test(`an explicit taxonomy disclosure choice ${chosenOpen} survives terminal reflow and a label refresh`, async () => {
+        let value = { ...snapshot(), nodeProgress: coverage() };
+        const f = fixture(async () => response(value), 'workspace-a', true);
+        f.window.matchMedia = () => ({ matches: true });
+        await f.step(0);
+        const details = f.elements.get('analysisTaxonomyProgressDetails');
+        const summary = f.elements.get('analysisTaxonomyProgressToggle');
+        // Native keyboard activation dispatches click before changing details.open.
+        summary.listeners?.get('click')?.(); details.open = false;
+        details.listeners.get('toggle')();
+        if (chosenOpen) {
+            summary.listeners?.get('click')?.(); details.open = true;
+            details.listeners.get('toggle')();
+        }
+        summary.focus();
+        f.document.documentElement.lang = 'de';
+        value = { ...value, sequence: 2, status: 'PARTIAL' };
+        await f.step(1000);
+        assert.equal(f.elements.get('analysisTaxonomyProgressDetails').open, chosenOpen);
+        assert.equal(f.document.activeElement, f.elements.get('analysisTaxonomyProgressToggle'));
+        assert.match(f.elements.get('analysisTaxonomyProgressToggle').textContent, /Teiltaxonomie/);
+        f.monitor.stop();
+    });
+}
+
 for (const status of ['ERROR', 'CANCELLED', 'PARTIAL']) {
     test(`${status} retains incomplete relationship work without showing successful completion`, async () => {
         const f = fixture(async () => response({ ...snapshot(1, status), relationProgress: { ...relationshipWork(), step: 'PAUSED' } }), 'workspace-a', true);

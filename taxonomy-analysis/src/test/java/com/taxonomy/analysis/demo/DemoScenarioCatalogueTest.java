@@ -1,7 +1,14 @@
 package com.taxonomy.analysis.demo;
 
+import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
+import com.taxonomy.analysis.relations.RelationSearchProtocol;
+import com.taxonomy.analysis.relations.RequirementRelationSearch;
+import com.taxonomy.analysis.relations.RequirementRelationSearchService;
+import com.taxonomy.analysis.service.PromptTemplateService;
 import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.service.CatalogueOverlayService;
+import com.taxonomy.dto.LlmCallDetail;
+import com.taxonomy.dto.RelationSearchModel.Limits;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -10,6 +17,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.test.util.ReflectionTestUtils;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.*;
@@ -18,6 +27,7 @@ import static org.assertj.core.api.Assertions.*;
 
 /** The scenario is checked against the application's actual catalogue workbook and overlay. */
 class DemoScenarioCatalogueTest {
+    private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Map<String, TaxonomyNode> NODES = new TreeMap<>();
     private static final Map<String, List<String>> CHILDREN = new TreeMap<>();
     private static final Map<String, String> SHEETS = Map.of(
@@ -105,28 +115,54 @@ class DemoScenarioCatalogueTest {
                 .hasMessageContaining("DEMO_SCENARIO_CATALOGUE_MISMATCH").hasMessageContaining("UA-1605 is not a catalogue child of UA-1253");
     }
 
+    @Test void historicalRelationSourceKeepsItsOriginalWireFields() {
+        var book = new DemoReplyBook(scenario, "R0");
+        var source = scalar(NODES.get(scenario.iteration("R0").relations().getFirst().source()));
+        String legacy = ReflectionTestUtils.invokeMethod(RelationSearchProtocol.class, "sourcePrompt",
+                scenario.r0Text(), List.of(source), Map.of());
+        var selection = JSON.readTree(book.reply(legacy)).at("/selections/0");
+        assertThat(selection.propertyNames()).containsExactlyInAnyOrder("nodeId", "outcome", "contributions", "rationale", "question");
+        assertThat(selection.at("/contributions/0/quote").asString()).isEqualTo(scenario.r0Text());
+        assertThat(selection.at("/contributions/0").propertyNames()).containsExactlyInAnyOrder("text", "quote", "condition");
+    }
+
     /** Small batches complete through continuation without increasing the per-run allowance. */
     @Test void relationSearchContinuesWithinDefaultBudgetForEveryIteration() {
-        var catalogue = new com.taxonomy.analysis.relations.RequirementRelationSearch.InputCatalogue() {
+        var limits = new Limits(24, 8, 3, 512);
+        verifyContinuation(catalogue(false), new RequirementRelationSearch.Options(limits, 32), false);
+        var service = new RequirementRelationSearchService(null, null, null, null);
+        ReflectionTestUtils.setField(service, "promptTemplates", new PromptTemplateService());
+        var options = new RequirementRelationSearch.Options(limits, 32, 16_000, null,
+                RequirementRelationSearch.BatchSchedule.FAIR_INTENTS_ORDERED_DESCENT_V1, service.captureRelationTemplates());
+        verifyContinuation(catalogue(true), options, true);
+    }
+
+    private static RequirementRelationSearch.InputCatalogue catalogue(boolean structuralWrappers) {
+        return new RequirementRelationSearch.InputCatalogue() {
             @Override public com.taxonomy.dto.RelationSearchModel.Node find(String id) {
-                return Optional.ofNullable(NODES.get(id)).map(DemoScenarioCatalogueTest::scalar).orElse(null);
+                return Optional.ofNullable(NODES.get(id)).map(node -> scalar(node, structuralWrappers)).orElse(null);
             }
             @Override public List<com.taxonomy.dto.RelationSearchModel.Node> roots() {
                 return DemoScenario.ROOTS.stream().map(this::find).toList();
             }
             @Override public List<com.taxonomy.dto.RelationSearchModel.Node> children(com.taxonomy.dto.RelationSearchModel.Node node) {
                 return CHILDREN.getOrDefault(node.id(), List.of()).stream().map(NODES::get)
-                        .sorted(Comparator.comparing(TaxonomyNode::getNameEn)).map(DemoScenarioCatalogueTest::scalar).toList();
+                        .sorted(Comparator.comparing(TaxonomyNode::getNameEn)).map(child -> scalar(child, structuralWrappers)).toList();
             }
         };
-        var options = new com.taxonomy.analysis.relations.RequirementRelationSearch.Options(
-                new com.taxonomy.dto.RelationSearchModel.Limits(24, 8, 3, 512), 32);
+    }
+
+    private void verifyContinuation(RequirementRelationSearch.InputCatalogue catalogue, RequirementRelationSearch.Options options,
+                                    boolean structured) {
         for (var iteration : scenario.iterations().values()) {
             var book = new DemoReplyBook(scenario, iteration.name());
             String text = iteration.name().equals("R0") ? scenario.r0Text()
                     : scenario.r0Text() + "\n" + String.join("\n", scenario.r1RequiredPhrases());
             var saved = new LinkedHashMap<String, com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Checkpoint>();
             var previous = new java.util.concurrent.atomic.AtomicReference<com.taxonomy.dto.RelationSearchReport>();
+            var schemas = new TreeSet<String>();
+            var schemaMismatches = new TreeSet<String>();
+            var derivedEvidence = new HashSet<String>();
             var journal = new com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Store() {
                 public com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Checkpoint prepare(
                         com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Question question) {
@@ -140,6 +176,24 @@ class DemoScenarioCatalogueTest {
                 }
                 public void checkActive() { }
                 public com.taxonomy.dto.RelationSearchReport previousRelations() { return previous.get(); }
+                public boolean supportsDerivedRelationEvidence() { return structured; }
+                public boolean hasRelationEvidence(AnalysisCheckpointSession.Question question) {
+                    var checkpoint = saved.get(question.key());
+                    return checkpoint != null && "SUCCESS".equals(checkpoint.state());
+                }
+                public boolean adoptRelationEvidence(AnalysisCheckpointSession.Question parent,
+                        AnalysisCheckpointSession.Question child, String parentDigest, LlmCallDetail detail) {
+                    var accepted = saved.get(parent.key());
+                    assertThat(accepted.state()).isEqualTo("SUCCESS");
+                    assertThat(AnalysisCheckpointSession.digest(accepted.detail().getRawResponse())).isEqualTo(parentDigest);
+                    assertThat(RelationSearchProtocol.matchesDerivedWrapper(parent.prompt(), child.prompt(),
+                            accepted.detail().getRawResponse(), detail.getRawResponse(), detail.getError())).isTrue();
+                    var derived = AnalysisCheckpointSession.copy(detail);
+                    derived.setDerivedRelationEvidence(new LlmCallDetail.DerivedRelationEvidence(parent.key(), parentDigest));
+                    saved.putIfAbsent(child.key(), new AnalysisCheckpointSession.Checkpoint(child, "SUCCESS", derived, false));
+                    derivedEvidence.add(child.key());
+                    return true;
+                }
             };
             int calls = 0;
             for (int pass = 0; pass < 16; pass++) {
@@ -147,7 +201,16 @@ class DemoScenarioCatalogueTest {
                 try (var session = new com.taxonomy.analysis.recovery.AnalysisCheckpointSession(journal)) {
                     previous.set(new com.taxonomy.analysis.relations.RequirementRelationSearch(catalogue,
                             new com.taxonomy.relations.service.RelationCompatibilityMatrix(), prompt -> {
-                        actualCalls.incrementAndGet(); return book.reply(prompt);
+                        actualCalls.incrementAndGet();
+                        String reply = book.reply(prompt);
+                        if (structured) {
+                            assertThat(prompt).startsWith("Relation ownership v2\n");
+                            var completion = RelationSearchProtocol.completionOptions(prompt, 4096);
+                            schemas.add(completion.schemaName());
+                            if (!matchesSchema(JSON.valueToTree(completion.schema()), JSON.readTree(reply)))
+                                schemaMismatches.add(completion.schemaName());
+                        }
+                        return reply;
                     }, () -> { }).search(text, iteration.declaredScores(), options));
                 }
                 assertThat(previous.get().totalCalls()).isEqualTo(actualCalls.get()).isLessThanOrEqualTo(24);
@@ -164,11 +227,44 @@ class DemoScenarioCatalogueTest {
                     .map(e -> e.sourceId() + " " + e.type() + " " + e.targetId()).toList();
             for (var relation : iteration.relations())
                 assertThat(edges).contains(relation.source() + " " + relation.type() + " " + relation.target());
+            if (structured) {
+                assertThat(schemaMismatches).as("Replay replies outside their requested strict schemas for %s", iteration.name()).isEmpty();
+                assertThat(schemas).containsExactlyInAnyOrder("relation_sources_v2", "relation_navigate_v2",
+                        "relation_verify_v2", "relation_navigate_root_wrapper_v1");
+                assertThat(derivedEvidence).as("Retained wrapper decisions for %s", iteration.name()).isNotEmpty();
+            }
         }
     }
 
+    /** The schema subset emitted by the actual relation completion options for this authored corpus. */
+    private static boolean matchesSchema(JsonNode schema, JsonNode value) {
+        if (schema.has("anyOf")) return schema.path("anyOf").valueStream().anyMatch(variant -> matchesSchema(variant, value));
+        if (schema.has("enum") && schema.path("enum").valueStream().noneMatch(value::equals)) return false;
+        return switch (schema.path("type").asString()) {
+            case "object" -> value.isObject() && !schema.path("additionalProperties").asBoolean(true)
+                    && value.propertyNames().equals(new HashSet<>(schema.path("required").valueStream().map(JsonNode::asString).toList()))
+                    && value.properties().stream().allMatch(field -> matchesSchema(schema.path("properties").path(field.getKey()), field.getValue()));
+            case "array" -> value.isArray() && value.size() >= schema.path("minItems").asInt(0)
+                    && value.size() <= schema.path("maxItems").asInt(Integer.MAX_VALUE)
+                    && value.valueStream().allMatch(item -> matchesSchema(schema.path("items"), item));
+            case "string" -> value.isString() && value.asString().codePointCount(0, value.asString().length()) >= schema.path("minLength").asInt(0)
+                    && value.asString().codePointCount(0, value.asString().length()) <= schema.path("maxLength").asInt(Integer.MAX_VALUE);
+            case "null" -> value.isNull();
+            default -> false;
+        };
+    }
+
     private static com.taxonomy.dto.RelationSearchModel.Node scalar(TaxonomyNode node) {
+        return scalar(node, false);
+    }
+
+    private static com.taxonomy.dto.RelationSearchModel.Node scalar(TaxonomyNode node, boolean structuralWrappers) {
+        // The imported catalogue wires CR-1000 below virtual CR; the sole
+        // umbrella is navigation-only in the current relation catalogue.
+        boolean wrapper = structuralWrappers && node.getTaxonomyRoot().equals(node.getParentCode())
+                && CHILDREN.getOrDefault(node.getTaxonomyRoot(), List.of()).equals(List.of(node.getCode()))
+                && CHILDREN.containsKey(node.getCode());
         return new com.taxonomy.dto.RelationSearchModel.Node(node.getCode(), node.getTaxonomyRoot(), node.getNameEn(),
-                node.getDescriptionEn(), node.getParentCode() == null || node.getParentCode().isBlank());
+                node.getDescriptionEn(), wrapper || node.getParentCode() == null || node.getParentCode().isBlank());
     }
 }
