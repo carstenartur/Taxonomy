@@ -9,6 +9,10 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
@@ -21,11 +25,14 @@ import java.util.zip.Inflater;
 public final class AnalysisCheckpointPayloadCodec {
     private static final int MAX_CHARACTERS = 2_000_000;
     // A bounded two-byte representation plus GZIP/Base64 overhead can exceed
-    // its decoded character count. This is a parser bound, not a run budget.
+    // its decoded character count. UTF-8 is selected only when it makes that
+    // representation smaller. This is a parser bound, not a run budget.
     private static final int MAX_ENCODED_CHARACTERS = 5_500_000;
     private static final String LAYOUT_FORMAT = "analysis-question-payload-v1";
     private static final String FULL_FORMAT = "gzip-utf16be-v1";
     private static final String REFERENCE_FORMAT = "gzip-utf16be-json-prompt-ref-v1";
+    private static final String UTF8_FULL_FORMAT = "gzip-utf8-v2";
+    private static final String UTF8_REFERENCE_FORMAT = "gzip-utf8-json-prompt-ref-v2";
     private static final Set<String> FULL_FIELDS = Set.of("format", "characters", "sha256", "data");
     private static final Set<String> REFERENCE_FIELDS = Set.of("format", "characters", "sha256", "data",
             "remainderCharacters", "promptOffset");
@@ -68,7 +75,8 @@ public final class AnalysisCheckpointPayloadCodec {
         if (!layout.encoded()) { bounded(stored); return stored; }
         JsonNode envelope = payload(stored);
         fields(envelope, FULL_FIELDS);
-        if (!FULL_FORMAT.equals(text(envelope, "format"))) throw invalid();
+        String format = text(envelope, "format");
+        if (!FULL_FORMAT.equals(format) && !UTF8_FULL_FORMAT.equals(format)) throw invalid();
         return decodeFull(envelope);
     }
 
@@ -90,11 +98,11 @@ public final class AnalysisCheckpointPayloadCodec {
         if (!layout.encoded()) { bounded(storedDetail); return storedDetail; }
         JsonNode envelope = payload(storedDetail);
         String format = text(envelope, "format");
-        if (FULL_FORMAT.equals(format)) {
+        if (FULL_FORMAT.equals(format) || UTF8_FULL_FORMAT.equals(format)) {
             fields(envelope, FULL_FIELDS);
             return decodeFull(envelope);
         }
-        if (!REFERENCE_FORMAT.equals(format)) throw invalid();
+        if (!REFERENCE_FORMAT.equals(format) && !UTF8_REFERENCE_FORMAT.equals(format)) throw invalid();
         fields(envelope, REFERENCE_FIELDS);
         int characters = count(envelope, "characters");
         int remainderCharacters = count(envelope, "remainderCharacters");
@@ -105,7 +113,7 @@ public final class AnalysisCheckpointPayloadCodec {
         // future DTO properties, map ordering, score normalization or Jackson settings.
         String token = quoteV1(fullPrompt, characters - remainderCharacters);
         if (remainderCharacters + token.length() != characters) throw invalid();
-        String remainder = inflateUnits(text(envelope, "data"), remainderCharacters);
+        String remainder = inflatePayload(envelope, remainderCharacters);
         String original = remainder.substring(0, offset) + token + remainder.substring(offset);
         verify(envelope, original);
         return original;
@@ -113,16 +121,48 @@ public final class AnalysisCheckpointPayloadCodec {
 
     private String decodeFull(JsonNode envelope) {
         int characters = count(envelope, "characters");
-        String original = inflateUnits(text(envelope, "data"), characters);
+        String original = inflatePayload(envelope, characters);
         verify(envelope, original);
         return original;
     }
 
     private LinkedHashMap<String, Object> envelope(String format, String original, String payload) {
+        String data = compressUnits(payload);
+        // Never replace an unpaired Java surrogate with a Unicode replacement character.
+        // Valid Unicode may use a smaller encoding; the original UTF-16 unit count and
+        // digest stay authoritative for both formats and for mixed-version references.
+        if (isUnicode(payload)) {
+            String utf8 = compressUtf8(payload);
+            String utf8Format = FULL_FORMAT.equals(format) ? UTF8_FULL_FORMAT : UTF8_REFERENCE_FORMAT;
+            if (utf8.length() + utf8Format.length() < data.length() + format.length()) {
+                format = utf8Format;
+                data = utf8;
+            }
+        }
         var value = new LinkedHashMap<String, Object>();
         value.put("format", format); value.put("characters", original.length());
-        value.put("sha256", hash(original)); value.put("data", compressUnits(payload));
+        value.put("sha256", hash(original)); value.put("data", data);
         return value;
+    }
+
+    private static boolean isUnicode(String value) {
+        for (int index = 0; index < value.length(); index++) {
+            char unit = value.charAt(index);
+            if (Character.isHighSurrogate(unit)) {
+                if (++index == value.length() || !Character.isLowSurrogate(value.charAt(index))) return false;
+            } else if (Character.isLowSurrogate(unit)) return false;
+        }
+        return true;
+    }
+
+    private static String inflatePayload(JsonNode envelope, int characters) {
+        String format = text(envelope, "format");
+        String data = text(envelope, "data");
+        return switch (format) {
+            case FULL_FORMAT, REFERENCE_FORMAT -> inflateUnits(data, characters);
+            case UTF8_FULL_FORMAT, UTF8_REFERENCE_FORMAT -> inflateUtf8(data, characters);
+            default -> throw invalid();
+        };
     }
 
     private JsonNode payload(String stored) {
@@ -243,6 +283,14 @@ public final class AnalysisCheckpointPayloadCodec {
         } catch (IOException failure) { throw invalid(); }
     }
 
+    private static String compressUtf8(String value) {
+        try {
+            var bytes = new ByteArrayOutputStream();
+            try (var gzip = new GZIPOutputStream(bytes)) { gzip.write(value.getBytes(StandardCharsets.UTF_8)); }
+            return Base64.getEncoder().encodeToString(bytes.toByteArray());
+        } catch (IOException failure) { throw invalid(); }
+    }
+
     @FunctionalInterface private interface Bytes { void accept(byte[] bytes, int offset, int length) throws IOException; }
 
     private static void writeUnits(String value, Bytes destination) throws IOException {
@@ -293,6 +341,43 @@ public final class AnalysisCheckpointPayloadCodec {
                     || crc.getValue() != littleEndian(compressed, footer)) throw invalid();
             return new String(result);
         } catch (DataFormatException malformed) { throw invalid(); }
+        finally { inflater.end(); }
+    }
+
+    private static String inflateUtf8(String base64, int characters) {
+        if (base64.length() > MAX_ENCODED_CHARACTERS) throw invalid();
+        byte[] compressed;
+        try { compressed = Base64.getDecoder().decode(base64); }
+        catch (IllegalArgumentException malformed) { throw invalid(); }
+        // Keep V1's exact single-member GZIP contract. A Unicode scalar uses at most
+        // three UTF-8 bytes per Java code unit (a supplementary scalar uses four for two).
+        if (compressed.length < 20 || (compressed[0] & 255) != 31 || (compressed[1] & 255) != 139
+                || compressed[2] != 8 || compressed[3] != 0) throw invalid();
+        int footer = compressed.length - 8;
+        long byteCount = littleEndian(compressed, footer + 4);
+        if (byteCount < characters || byteCount > (long) characters * 3) throw invalid();
+        byte[] result = new byte[(int) byteCount];
+        byte[] buffer = new byte[8192];
+        var crc = new CRC32(); var inflater = new Inflater(true);
+        int total = 0;
+        try {
+            inflater.setInput(compressed, 10, footer - 10);
+            while (!inflater.finished()) {
+                int read = inflater.inflate(buffer);
+                if ((long) total + read > byteCount) throw invalid();
+                System.arraycopy(buffer, 0, result, total, read);
+                total += read; crc.update(buffer, 0, read);
+                if (read == 0 && !inflater.finished()) throw invalid();
+            }
+            if (inflater.getRemaining() != 0 || total != byteCount
+                    || crc.getValue() != littleEndian(compressed, footer)) throw invalid();
+            String decoded = StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(result)).toString();
+            if (decoded.length() != characters) throw invalid();
+            return decoded;
+        } catch (DataFormatException | CharacterCodingException malformed) { throw invalid(); }
         finally { inflater.end(); }
     }
 
