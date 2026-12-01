@@ -514,6 +514,7 @@
         renderCurrentText(preserveVersionForm);
         renderVersions();
         renderSnapshots();
+        renderDecisions();
         renderTasks();
         renderSolutions();
         applyCapabilities();

@@ -662,7 +662,8 @@ test('a later unadopted body does not displace the actual freshly adopted respon
           repositoryId: repository, workspaceId: workspace, branch: 'draft', locale: 'en' },
         sourceObservation: { documentEpoch: oldEpoch, url: sourceUrl,
           scope: { repositoryId: repository, workspaceId: workspace, workspaceScopeKey: workspace, branch: 'draft' },
-          projectId: '1', job: { url: jobUrl, heading: 'f41d287c-653 · Successful',
+          projectId: '1', job: { url: jobUrl, heading: 'REQ-ADOPT · Version 1 · Successful',
+            identity: `Job ID: ${jobId} · Project #1 · AI target: GEMINI`,
             item: { key: 'REQ-ADOPT', status: 'Successful', snapshot: '48777a08-962' }, warnings: 0 } }
       },
       events: [
@@ -733,10 +734,39 @@ test('a later unadopted body does not displace the actual freshly adopted respon
     input.navigation.declaration.jobStatus = 'PARTIAL'; input.navigation.declaration.itemStatus = 'PARTIAL';
     const job = input.reads[0].payload;
     job.status = 'PARTIAL'; job.items[0].status = 'PARTIAL'; job.successfulItems = 0; job.partialItems = 1;
-    input.navigation.sourceObservation.job.heading = 'f41d287c-653 · Partial';
+    input.navigation.sourceObservation.job.heading = 'REQ-ADOPT · Version 1 · Partial';
     input.navigation.sourceObservation.job.item.status = 'Partial';
     input.reads[1].payload.snapshotStatus = 'PARTIAL'; input.observation.snapshot.data.snapshotStatus = 'PARTIAL';
     assertProven(input);
+  });
+
+  test('the rendered human version is bound to the original job body independently of the database ID', () => {
+    const input = fixture();
+    input.reads[0].payload.items[0].requirementVersionNumber = 2;
+    input.navigation.sourceObservation.job.heading = 'REQ-ADOPT · Version 2 · Successful';
+    assertProven(input);
+    input.navigation.sourceObservation.job.heading = 'REQ-ADOPT · Version 1 · Successful';
+    assert.equal(classifyPortfolioSnapshotPollCancellation(input), null);
+  });
+
+  test('a missing human version never promotes the database ID into a version number', () => {
+    const input = fixture();
+    delete input.reads[0].payload.items[0].requirementVersionNumber;
+    input.navigation.sourceObservation.job.heading = 'REQ-ADOPT · Successful';
+    assertProven(input);
+    input.navigation.sourceObservation.job.heading = 'REQ-ADOPT · Version 1 · Successful';
+    assert.equal(classifyPortfolioSnapshotPollCancellation(input), null);
+  });
+
+  test('a batch heading retains the selected source item and exact full job identity', () => {
+    const input = fixture();
+    input.reads[0].payload.totalItems = 2;
+    input.reads[0].payload.items.push({requirementId:2,requirementKey:'REQ-OTHER',requirementVersionId:2,
+      requirementVersionNumber:1,status:'SUCCESS',snapshotId:'other-snapshot',attempt:1});
+    input.navigation.sourceObservation.job.heading = '2 requirements · Successful';
+    assertProven(input);
+    input.navigation.sourceObservation.job.heading = 'REQ-ADOPT · Version 1 · Successful';
+    assert.equal(classifyPortfolioSnapshotPollCancellation(input), null);
   });
 
   test('destination JSON may finish after navigation commits when the verified render adopts that same body', () => {
@@ -820,7 +850,14 @@ test('a later unadopted body does not displace the actual freshly adopted respon
     ['another source observation URL', x => { x.navigation.sourceObservation.url = destinationUrl; }],
     ['another selected project', x => { x.navigation.sourceObservation.projectId = '2'; }],
     ['another rendered source job', x => { x.navigation.sourceObservation.job.url += '-other'; }],
-    ['a rendered queued job', x => { x.navigation.sourceObservation.job.heading = 'f41d287c-653 · Queued'; }],
+    ['a rendered queued job', x => { x.navigation.sourceObservation.job.heading = 'REQ-ADOPT · Version 1 · Queued'; }],
+    ['a stale job-ID heading', x => { x.navigation.sourceObservation.job.heading = 'f41d287c-653 · Successful'; }],
+    ['a different rendered human version', x => { x.navigation.sourceObservation.job.heading = 'REQ-ADOPT · Version 2 · Successful'; }],
+    ['missing visible full job identity', x => { delete x.navigation.sourceObservation.job.identity; }],
+    ['a truncated visible job ID', x => { x.navigation.sourceObservation.job.identity = 'Job ID: f41d287c-653 · Project #1 · AI target: GEMINI'; }],
+    ['another visible job ID', x => { x.navigation.sourceObservation.job.identity = 'Job ID: another-job · Project #1 · AI target: GEMINI'; }],
+    ['another visible job project', x => { x.navigation.sourceObservation.job.identity = `Job ID: ${jobId} · Project #2 · AI target: GEMINI`; }],
+    ['another visible provider', x => { x.navigation.sourceObservation.job.identity = `Job ID: ${jobId} · Project #1 · AI target: CUSTOM_OPENAI`; }],
     ['a different rendered requirement', x => { x.navigation.sourceObservation.job.item.key = 'REQ-OTHER'; }],
     ['a different rendered item status', x => { x.navigation.sourceObservation.job.item.status = 'Partial'; }],
     ['a different rendered snapshot', x => { x.navigation.sourceObservation.job.item.snapshot = 'other'; }],

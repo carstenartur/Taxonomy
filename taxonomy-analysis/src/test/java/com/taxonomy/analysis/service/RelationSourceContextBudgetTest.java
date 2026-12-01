@@ -5,11 +5,13 @@ import com.taxonomy.analysis.relations.RelationSearchEngine;
 import com.taxonomy.analysis.relations.RequirementRelationSearch;
 import com.taxonomy.analysis.relations.RequirementRelationSearchService;
 import com.taxonomy.catalog.model.TaxonomyNode;
+import com.taxonomy.dto.AnalysisLanguage;
 import com.taxonomy.relations.service.RelationCompatibilityMatrix;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -167,6 +169,43 @@ class RelationSourceContextBudgetTest {
         assertThat(budget).as("Full prompt plus response schema and UTF-8 for %s %s %s", source, target, phase)
                 .isLessThanOrEqualTo(16_000);
         assertPromptEvidence(query, prompt);
+    }
+
+    @ParameterizedTest
+    @EnumSource(AnalysisLanguage.class)
+    void ownedScenarioNavigationRetainsAllEvidenceWithinTheOriginalLimit(AnalysisLanguage requestedLanguage) {
+        // The current scenario reached this singleton after source extraction and
+        // stopped before sending it: the owned prompt plus schema needed 16,517 bytes.
+        // Earlier budget cases used the historical templates without question ownership.
+        var contribution = new Contribution(scalar("IP-1116"),
+                "Represent the understandable environmental situation using already published water observations "
+                        + "and affected-area information, retaining source and observation time. This is a bounded "
+                        + "catalogue analogue for the displayed view, not an assertion that the incoming observation "
+                        + "batch is itself a formally recognised picture.",
+                "F1: Give residents and public authorities an understandable view of published flood warnings, "
+                        + "affected areas and water observations, including source and observation time.", "");
+        var query = new Query(ORIGINAL, contribution, "CONSUMES", Direction.INCOMING,
+                Phase.NAVIGATE, List.of(scalar("BP-1017")), null);
+        var service = new RequirementRelationSearchService(TaxonomyHierarchyContextTest.catalogue, null, null, null);
+        ReflectionTestUtils.setField(service, "promptTemplates", new PromptTemplateService());
+        var current = service.captureRelationTemplates();
+        String prompt, historical;
+        try (var language = AnalysisLanguageContext.open(requestedLanguage)) {
+            prompt = ReflectionTestUtils.invokeMethod(RelationSearchProtocol.class,
+                    "decisionPrompt", query, Map.of(), current, null);
+            historical = ReflectionTestUtils.invokeMethod(RelationSearchProtocol.class,
+                    "decisionPrompt", query, Map.of(), new RelationSearchProtocol.Templates(null, null, null, true, true), null);
+        }
+        if (requestedLanguage == AnalysisLanguage.ENGLISH)
+            assertThat(RelationSearchProtocol.requestCharacters(historical)).as("Captured full-instruction request").isEqualTo(16_517);
+        assertThat(input(prompt)).isEqualTo(input(historical));
+        assertThat(RelationSearchProtocol.completionOptions(prompt, 1))
+                .isEqualTo(RelationSearchProtocol.completionOptions(historical, 1));
+        assertThat(RelationSearchProtocol.completionOptions(prompt, 1).schemaName()).isEqualTo("relation_navigate_v2");
+        assertPromptEvidence(query, prompt);
+        assertThat(RelationSearchProtocol.requestCharacters(prompt))
+                .as("Current typed ownership retains every catalogue byte inside the admitted singleton envelope")
+                .isLessThanOrEqualTo(16_000);
     }
 
     @Test void extractionKeepsFullSourceHierarchyButLaterPhasesUseOnlyItsAssessedRepresentation() {

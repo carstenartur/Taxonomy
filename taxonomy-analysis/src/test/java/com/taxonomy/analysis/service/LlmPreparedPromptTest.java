@@ -12,6 +12,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -184,7 +185,14 @@ class LlmPreparedPromptTest {
         when(config.getActiveProviderName()).thenReturn("GEMINI");
         when(config.getApiKey(LlmProvider.GEMINI.id())).thenReturn(KEY);
         var gatewayRegistry = mock(LlmGatewayRegistry.class);
-        var gateway = rejecting(new IllegalStateException(PRIVATE_ERROR));
+        var transmitted = new AtomicReference<String>();
+        var delegate = mock(LlmGateway.class);
+        when(delegate.providerName()).thenReturn("GEMINI");
+        when(delegate.sendHttpRequest(anyString(), anyString())).thenAnswer(invocation -> {
+            transmitted.set(invocation.getArgument(0));
+            throw new IllegalStateException(PRIVATE_ERROR);
+        });
+        var gateway = new PromptBudgetEnforcingLlmGateway(delegate, mock(AiPromptBudgetPolicy.class));
         when(gatewayRegistry.getGatewayById(LlmProvider.GEMINI.id())).thenReturn(gateway);
         var templates = new PromptTemplateService();
         templates.setTemplate("IP", "Requirement:\n{{BUSINESS_TEXT}}\nReturn {{EXPECTED_KEYS}}.\n{{NODE_LIST}}");
@@ -204,7 +212,19 @@ class LlmPreparedPromptTest {
                     "The service's constructed prompt must survive an escaping provider failure");
             assertTrue(retained.prompt().contains(catalogueContext),
                     "Prepared diagnostics must preserve the catalogue context sent to the provider");
-            assertEquals(retained.prompt().length(), retained.promptLength());
+            String actualPrompt = transmitted.get();
+            assertNotNull(actualPrompt, "The real service prompt must reach the provider boundary");
+            assertEquals(actualPrompt.length(), retained.promptLength());
+            assertEquals(actualPrompt.length() > AnalysisProgressRegistry.MAX_TEXT, retained.truncated());
+            assertEquals(Math.min(actualPrompt.length(), AnalysisProgressRegistry.MAX_TEXT), retained.prompt().length());
+            if (retained.truncated()) {
+                String marker = "\n[truncated]";
+                assertTrue(retained.prompt().endsWith(marker));
+                assertTrue(actualPrompt.startsWith(retained.prompt().substring(0, retained.prompt().length() - marker.length())),
+                        "Bounded diagnostics must retain the exact transmitted prefix");
+            } else {
+                assertEquals(actualPrompt, retained.prompt());
+            }
             assertEquals("IllegalStateException", retained.error());
             assertEquals("", retained.response());
         }

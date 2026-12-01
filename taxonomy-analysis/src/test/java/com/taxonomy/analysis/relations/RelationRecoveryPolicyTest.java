@@ -58,7 +58,7 @@ class RelationRecoveryPolicyTest {
         var editor = new com.taxonomy.analysis.service.PromptTemplateService();
         ReflectionTestUtils.setField(service, "promptTemplates", editor);
         var fresh = service.captureRelationTemplates();
-        var ownerOnly = fresh.withoutConditionalRootNavigation();
+        var ownerOnly = new RelationSearchProtocol.Templates(null, null, null, true, null);
         var legacy = ownerOnly.withoutQuestionOwnership();
         String legacyHash = AnalysisCheckpointSession.digest(service.recoveryPolicyFingerprint(legacy));
         String ownerHash = AnalysisCheckpointSession.digest(service.recoveryPolicyFingerprint(ownerOnly));

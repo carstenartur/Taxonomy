@@ -247,16 +247,17 @@ public class RequirementRelationSearchService {
         if (!enabled || promptTemplates == null) return RelationSearchProtocol.Templates.DEFAULT;
         var captured = RelationSearchProtocol.Templates.capture(promptTemplates.effectiveTemplates());
         return (captured == null ? RelationSearchProtocol.Templates.DEFAULT : captured)
-                .withQuestionOwnership().withConditionalRootNavigation();
+                .withQuestionOwnership().withConditionalRootNavigation().withCompactInstructions();
     }
 
     /** Reconstruct only previously shipped protocol variants that match the entire saved relation policy. */
     public RelationSearchProtocol.Templates captureRelationTemplates(String savedHash) {
         var current = captureRelationTemplates();
         if (savedHash == null || current == null) return current;
-        var beforePairing = current.withoutConditionalRootNavigation();
+        var beforeCompaction = current.withoutCompactInstructions();
+        var beforePairing = beforeCompaction.withoutConditionalRootNavigation();
         var beforeOwnership = beforePairing.withoutQuestionOwnership();
-        for (var candidate : new LinkedHashSet<>(List.of(current, beforePairing, beforeOwnership))) {
+        for (var candidate : new LinkedHashSet<>(List.of(current, beforeCompaction, beforePairing, beforeOwnership))) {
             if (compatibleRecoveryPolicy(savedHash, recoveryPolicyFingerprint(candidate)) != null) return candidate;
         }
         // The caller retains the normal exact authority check if no shipped variant matches.

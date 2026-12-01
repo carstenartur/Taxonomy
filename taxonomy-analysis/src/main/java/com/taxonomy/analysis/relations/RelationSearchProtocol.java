@@ -49,20 +49,22 @@ public final class RelationSearchProtocol {
 
     /** Identity of the mandatory guidance and shipped phase instructions. */
     public static String promptPolicyFingerprint() {
-        return promptPolicyFingerprint(Templates.DEFAULT.withQuestionOwnership().withConditionalRootNavigation());
+        return promptPolicyFingerprint(Templates.DEFAULT.withQuestionOwnership().withConditionalRootNavigation().withCompactInstructions());
     }
 
     static String promptPolicyFingerprint(Templates templates) {
         String fingerprint = templates != null && templates.ownsQuestions() ? PROMPT_POLICY_FINGERPRINT + "/"
                 + PromptTemplateService.QUESTION_OWNERSHIP_POLICY + "=" + AnalysisCheckpointSession.digest(OWNERSHIP_INSTRUCTIONS)
                 : PROMPT_POLICY_FINGERPRINT;
-        return templates != null && templates.pairsRootAndWrapper() ? fingerprint + "/" + ConditionalRootNavigation.fingerprint() : fingerprint;
+        if (templates != null && templates.pairsRootAndWrapper()) fingerprint += "/" + ConditionalRootNavigation.fingerprint();
+        return templates != null && templates.usesCompactInstructions()
+                ? fingerprint + "/" + CompactRelationInstructions.fingerprint() : fingerprint;
     }
 
     /** Only changed instructions are retained in a frozen relation plan. */
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Templates(String sources, String navigate, String verify, Boolean questionOwnership,
-                            Boolean conditionalRootNavigation) {
+                            Boolean conditionalRootNavigation, Boolean compactInstructions) {
         static final Templates DEFAULT = new Templates(null, null, null);
 
         public Templates(String sources, String navigate, String verify) {
@@ -73,25 +75,40 @@ public final class RelationSearchProtocol {
             this(sources, navigate, verify, questionOwnership, null);
         }
 
+        public Templates(String sources, String navigate, String verify, Boolean questionOwnership,
+                         Boolean conditionalRootNavigation) {
+            this(sources, navigate, verify, questionOwnership, conditionalRootNavigation, null);
+        }
+
         Templates withQuestionOwnership() {
-            return new Templates(sources, navigate, verify, true, conditionalRootNavigation);
+            return new Templates(sources, navigate, verify, true, conditionalRootNavigation, compactInstructions);
         }
 
         boolean ownsQuestions() { return Boolean.TRUE.equals(questionOwnership); }
 
         public Templates withoutQuestionOwnership() {
-            return new Templates(sources, navigate, verify, null, conditionalRootNavigation);
+            return new Templates(sources, navigate, verify, null, conditionalRootNavigation, compactInstructions);
         }
 
         Templates withConditionalRootNavigation() {
-            return new Templates(sources, navigate, verify, questionOwnership, true);
+            return new Templates(sources, navigate, verify, questionOwnership, true, compactInstructions);
         }
 
         boolean pairsRootAndWrapper() { return Boolean.TRUE.equals(conditionalRootNavigation); }
 
         public Templates withoutConditionalRootNavigation() {
-            return new Templates(sources, navigate, verify, questionOwnership, null);
+            return new Templates(sources, navigate, verify, questionOwnership, null, compactInstructions);
         }
+
+        Templates withCompactInstructions() {
+            return new Templates(sources, navigate, verify, questionOwnership, conditionalRootNavigation, true);
+        }
+
+        Templates withoutCompactInstructions() {
+            return new Templates(sources, navigate, verify, questionOwnership, conditionalRootNavigation, null);
+        }
+
+        boolean usesCompactInstructions() { return Boolean.TRUE.equals(compactInstructions); }
 
         static Templates capture(Map<String, String> effective) {
             var changed = new Templates(override(effective.get("relation-sources"), SOURCES_TASK),
@@ -167,7 +184,7 @@ public final class RelationSearchProtocol {
     }
 
     private static String sourcePrompt(String original, List<Node> nodes, Map<String, String> errors, Templates templates) {
-        return PREAMBLE + com.taxonomy.analysis.service.AnalysisLanguageContext.promptContract()
+        return preamble(templates) + languageInstructions(templates)
                 + FUNCTIONAL_SCOPE + ownershipInstructions(templates) + instruction(templates.sources(), SOURCES_TASK)
                 + "INPUT\n" + JSON.writeValueAsString(input(original, nodes, errors));
     }
@@ -207,7 +224,8 @@ public final class RelationSearchProtocol {
         JsonNode input = JSON.readTree(prompt.substring(marker + 6));
         boolean source = input.has("nodes");
         boolean verify = !source && "VERIFY".equals(input.path("phase").asString());
-        boolean ownership = prompt.substring(0, marker).contains(OWNERSHIP_INSTRUCTIONS);
+        boolean ownership = prompt.substring(0, marker).contains(OWNERSHIP_INSTRUCTIONS)
+                || prompt.startsWith(CompactRelationInstructions.OWNED_PREFIX);
         List<String> ids = new ArrayList<>();
         input.get(source ? "nodes" : "candidates").forEach(node -> ids.add(node.get("id").asString()));
         String original = input.get("original").asString();
@@ -295,8 +313,20 @@ public final class RelationSearchProtocol {
                 Arrays.stream(QuestionOwner.values()).map(Enum::name).toList()) : Map.of("type", "null");
     }
 
+    private static String preamble(Templates templates) {
+        return (templates.ownsQuestions() && templates.usesCompactInstructions()
+                ? CompactRelationInstructions.OWNED_PREFIX : "") + PREAMBLE;
+    }
+
     private static String ownershipInstructions(Templates templates) {
-        return templates.ownsQuestions() ? OWNERSHIP_INSTRUCTIONS : "";
+        return templates.ownsQuestions()
+                ? templates.usesCompactInstructions() ? CompactRelationInstructions.ownership() : OWNERSHIP_INSTRUCTIONS
+                : "";
+    }
+
+    private static String languageInstructions(Templates templates) {
+        return templates.usesCompactInstructions() ? CompactRelationInstructions.language()
+                : com.taxonomy.analysis.service.AnalysisLanguageContext.promptContract();
     }
 
     private static Map<String, Object> applicabilitySchema(List<JsonNode> hints, int originalLength) {
@@ -456,12 +486,13 @@ public final class RelationSearchProtocol {
             }
         }
         if (!errors.isEmpty()) input.put("validationErrors", errors);
-        return PREAMBLE + com.taxonomy.analysis.service.AnalysisLanguageContext.promptContract()
+        return preamble(templates) + languageInstructions(templates)
                 + FUNCTIONAL_SCOPE + ownershipInstructions(templates) + relationMeaning(query.type()) + "\n"
                 + "Source context policy: relation-source-context-v1. Ancestors do not broaden the assessed contribution. Candidates keep full context.\n"
                 + "OUTGOING = source contribution -> candidate. "
                 + "INCOMING = candidate -> source contribution. Apply this also during VERIFY.\n"
-                + task + "validationErrors lists entries to correct.\nINPUT\n"
+                + task + (templates.usesCompactInstructions() && errors.isEmpty() ? "" : "validationErrors lists entries to correct.\n")
+                + "INPUT\n"
                 + JSON.writeValueAsString(input);
     }
 

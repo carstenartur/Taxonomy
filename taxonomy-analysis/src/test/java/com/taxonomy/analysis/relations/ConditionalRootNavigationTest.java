@@ -2,7 +2,10 @@ package com.taxonomy.analysis.relations;
 
 import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
 import com.taxonomy.analysis.recovery.RecoveryCheckpointPersistenceProbe;
+import com.taxonomy.analysis.service.AnalysisLanguageContext;
 import com.taxonomy.analysis.service.LlmIncompleteResponseException;
+import com.taxonomy.analysis.service.PromptTemplateService;
+import com.taxonomy.dto.AnalysisLanguage;
 import com.taxonomy.dto.LlmCallDetail;
 import com.taxonomy.dto.QuestionOwner;
 import com.taxonomy.dto.RelationSearchModel.Contribution;
@@ -14,6 +17,7 @@ import com.taxonomy.dto.RelationSearchModel.Outcome;
 import com.taxonomy.dto.RelationSearchModel.Phase;
 import com.taxonomy.dto.RelationSearchModel.Query;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -125,6 +129,67 @@ class ConditionalRootNavigationTest {
         assertEquals(4, result.visitedBatches());
         assertEquals(leaf, result.edges().getFirst().target());
         assertTrue(result.searchExhausted());
+    }
+
+    @Test
+    void compactPairedEvidenceReplaysWithExactProvenanceAndStillVerifiesTheConcreteEndpoint() {
+        Node leaf = new Node("AREA-LEAF", "AREA", "Retention Service", "Concrete retention capability.", false);
+        var service = new RequirementRelationSearchService(null, null, null, null);
+        ReflectionTestUtils.setField(service, "promptTemplates", new PromptTemplateService());
+        var current = service.captureRelationTemplates();
+        assertTrue(current.usesCompactInstructions());
+        var phases = new java.util.ArrayList<String>();
+        try (var language = AnalysisLanguageContext.open(AnalysisLanguage.ENGLISH);
+             var journal = new RecoveryCheckpointPersistenceProbe.Journal("RELATION_ANALYSIS:AREA")) {
+            for (int delivery = 0; delivery < 2; delivery++) {
+                var restored = JSON.readValue(JSON.writeValueAsString(current), RelationSearchProtocol.Templates.class);
+                var protocol = new RelationSearchProtocol((step, nodes, prompt) -> {
+                    phases.add(step.name());
+                    var options = RelationSearchProtocol.completionOptions(prompt, 512);
+                    if (prompt.contains("\"conditionalWrapper\":")) {
+                        assertEquals("relation_navigate_root_wrapper_v1", options.schemaName());
+                        var properties = JSON.valueToTree(options.schema()).path("properties");
+                        assertOwnedTargetSchema(properties.path("rootDecision"));
+                        assertOwnedTargetSchema(properties.path("wrapperDecision").path("anyOf").get(0));
+                        var root = decision(ROOT.id(), "DESCEND", "");
+                        var wrapper = decision(WRAPPER.id(), "DESCEND", "");
+                        root.put("questionOwner", null);
+                        wrapper.put("questionOwner", null);
+                        return JSON.writeValueAsString(Map.of("rootDecision", root, "wrapperDecision", wrapper));
+                    }
+                    assertEquals(List.of(leaf.id()), nodes);
+                    assertEquals("relation_" + step.name().toLowerCase(java.util.Locale.ROOT) + "_v2", options.schemaName());
+                    var finding = decision(leaf.id(), step == com.taxonomy.dto.RelationSearchProgress.Step.VERIFY ? "VERIFIED" : "MATCH", "");
+                    finding.put("contribution", "Retain the records");
+                    finding.put("requirementQuote", ORIGINAL);
+                    finding.put("necessity", "REQUIRED");
+                    finding.put("questionOwner", null);
+                    return JSON.writeValueAsString(Map.of("decisions", List.of(finding)));
+                }, "MOCK", (step, nodes) -> { }, 16_000, restored);
+                try (var session = new AnalysisCheckpointSession(journal)) {
+                    var result = search(protocol, () -> { }, delivery == 0, node -> node.equals(ROOT) ? List.of(WRAPPER)
+                            : node.equals(WRAPPER) ? List.of(leaf) : List.of());
+                    assertEquals(4, result.visitedBatches());
+                    assertEquals(leaf, result.edges().getFirst().target());
+                    assertTrue(result.searchExhausted());
+                }
+            }
+            assertEquals(List.of("NAVIGATE", "NAVIGATE", "VERIFY"), phases);
+            assertEquals(3, journal.reportedCompletedCalls());
+            var checkpoints = journal.checkpoints().values();
+            var parent = checkpoints.stream().filter(saved -> saved.question().nodes().equals(List.of(ROOT.id()))).findFirst().orElseThrow();
+            var child = checkpoints.stream().filter(saved -> saved.question().nodes().equals(List.of(WRAPPER.id()))).findFirst().orElseThrow();
+            assertEquals("SUCCESS", child.state());
+            assertEquals(0, journal.attempts(child.question().key()));
+            assertEquals(parent.question().key(), child.detail().getDerivedRelationEvidence().parentQuestionKey());
+            assertEquals(AnalysisCheckpointSession.digest(parent.detail().getRawResponse()),
+                    child.detail().getDerivedRelationEvidence().parentResponseDigest());
+            assertTrue(RelationSearchProtocol.matchesDerivedWrapper(parent.question().prompt(), child.question().prompt(),
+                    parent.detail().getRawResponse(), child.detail().getRawResponse(), child.detail().getError()));
+            assertEquals(2, checkpoints.stream().filter(saved -> saved.question().nodes().equals(List.of(leaf.id()))).count());
+            checkpoints.stream().filter(saved -> saved.question().nodes().equals(List.of(leaf.id())))
+                    .forEach(saved -> assertNull(saved.detail().getDerivedRelationEvidence()));
+        }
     }
 
     @Test
@@ -293,6 +358,15 @@ class ConditionalRootNavigationTest {
     private static ConditionalRootNavigation.Reply decode(Map<String, Object> reply) {
         return ConditionalRootNavigation.decode(JSON.valueToTree(reply), query(ROOT), query(WRAPPER),
                 (query, raw) -> new RelationSearchProtocol(prompt -> raw).evaluate(query).getFirst());
+    }
+
+    private static void assertOwnedTargetSchema(tools.jackson.databind.JsonNode schema) {
+        var variants = schema.path("anyOf");
+        assertEquals(2, variants.size());
+        variants.forEach(variant -> assertTrue(variant.path("required").toString().contains("questionOwner")));
+        assertEquals(JSON.valueToTree(Map.of("type", "null")), variants.get(0).path("properties").path("questionOwner"));
+        assertEquals(JSON.valueToTree(Map.of("type", "string", "enum", List.of("REQUIREMENT_AUTHOR", "ARCHITECTURE"))),
+                variants.get(1).path("properties").path("questionOwner"));
     }
 
     private static Query query(Node candidate) {

@@ -108,7 +108,8 @@ class RelationSearchPerformanceTest {
                 referencePrompts.add(prompt); return answer(prompt);
             }, () -> {}, "TEST").searchWithSourceContinuation(ORIGINAL, Map.of(SOURCE.id(), 1d),
                     new RequirementRelationSearch.Options(new Limits(4096, 8, 3, 4096), 128, 16_000,
-                            new RequirementRelationSearch.BudgetPolicy(256, 4096, 0, true, 128, 4096, 128)));
+                            new RequirementRelationSearch.BudgetPolicy(256, 4096, 0, true, 128, 4096, 128,
+                                    RequirementRelationSearch.BatchSchedule.FAIR_INTENTS_ORDERED_DESCENT_V1)));
             assertEquals(referencePrompts, prompts, "prompts and evaluation order");
             assertEquals(normalize(reference), normalize(actual), "all evidence except elapsed time");
             assertEquals(expectedCalls, actual.totalCalls());
