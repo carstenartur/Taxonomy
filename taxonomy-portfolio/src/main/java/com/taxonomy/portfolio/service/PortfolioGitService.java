@@ -29,8 +29,8 @@ import com.taxonomy.portfolio.model.PortfolioTypes.RequirementType;
 import com.taxonomy.portfolio.model.PortfolioTypes.ReviewStatus;
 import com.taxonomy.portfolio.model.ProjectRequirement;
 import com.taxonomy.portfolio.model.ProjectRequirementVersion;
-import com.taxonomy.portfolio.model.RequirementElementMapping;
 import com.taxonomy.portfolio.repository.ArchitectureProjectRepository;
+import com.taxonomy.portfolio.repository.CurrentPortfolioElementMappingRow;
 import com.taxonomy.portfolio.repository.ProjectRequirementRepository;
 import com.taxonomy.portfolio.repository.ProjectRequirementVersionRepository;
 import com.taxonomy.portfolio.repository.RequirementElementMappingRepository;
@@ -455,7 +455,7 @@ public class PortfolioGitService {
             List<ProjectRequirement> requirements = requirementRepository
                     .findByProjectIdAndScopeKeyOrderByRequirementKeyAsc(
                             project.getId(), scopeKey);
-            Map<Long, List<RequirementElementMapping>> mappingsByRequirement =
+            Map<Long, List<CurrentPortfolioElementMappingRow>> mappingsByRequirement =
                     mappingsByRequirement(project.getId(), scopeKey);
             for (ProjectRequirement requirement : requirements) {
                 List<ProjectRequirementVersion> versions = versions(requirement, scopeKey, selection);
@@ -509,22 +509,22 @@ public class PortfolioGitService {
                         "x-review-status", name(requirement.getReviewStatus()),
                         "x-owner", requirement.getOwnerUsername())));
 
-                for (RequirementElementMapping mapping : mappingsByRequirement
+                for (CurrentPortfolioElementMappingRow mapping : mappingsByRequirement
                         .getOrDefault(requirement.getId(), List.of())) {
                     result.add(block("mapping",
-                            List.of(canonicalId, "->", mapping.getNodeCode()), properties(
-                                    "score", com.taxonomy.dto.AnalysisPercentages.canonical(mapping.getDirectScore()),
-                                    "source", mapping.getSnapshot().getId(),
+                            List.of(canonicalId, "->", mapping.nodeCode()), properties(
+                                    "score", com.taxonomy.dto.AnalysisPercentages.canonical(mapping.directScore()),
+                                    "source", mapping.snapshotId(),
                                     MANAGED_PROPERTY, "true",
-                                    "x-relevance", Double.toString(mapping.getRelevance()),
-                                    "x-confidence", Double.toString(mapping.getConfidence()),
-                                    "x-origin", name(mapping.getMappingOrigin()),
-                                    "x-review-status", name(mapping.getReviewStatus()),
-                                    "x-action-status", name(mapping.getActionStatus()),
-                                    "x-evidence", mapping.getActionEvidence(),
-                                    "x-decision-by", mapping.getDecisionBy(),
-                                    "x-decision-at", string(mapping.getDecisionAt()),
-                                    "x-decision-comment", mapping.getDecisionComment())));
+                                    "x-relevance", Double.toString(mapping.relevance()),
+                                    "x-confidence", Double.toString(mapping.confidence()),
+                                    "x-origin", name(mapping.mappingOrigin()),
+                                    "x-review-status", name(mapping.reviewStatus()),
+                                    "x-action-status", name(mapping.actionStatus()),
+                                    "x-evidence", mapping.actionEvidence(),
+                                    "x-decision-by", mapping.decisionBy(),
+                                    "x-decision-at", string(mapping.decisionAt()),
+                                    "x-decision-comment", mapping.decisionComment())));
                 }
             }
         }
@@ -544,12 +544,12 @@ public class PortfolioGitService {
                 .sorted(Comparator.comparingInt(ProjectRequirementVersion::getVersionNumber)).toList();
     }
 
-    private Map<Long, List<RequirementElementMapping>> mappingsByRequirement(
+    private Map<Long, List<CurrentPortfolioElementMappingRow>> mappingsByRequirement(
             Long projectId, String scopeKey) {
-        Map<Long, List<RequirementElementMapping>> result = new HashMap<>();
-        for (RequirementElementMapping mapping : elementMappingRepository
-                .findCurrentMappingsForProject(projectId, scopeKey)) {
-            Long requirementId = mapping.getSnapshot().getRequirement().getId();
+        Map<Long, List<CurrentPortfolioElementMappingRow>> result = new HashMap<>();
+        for (CurrentPortfolioElementMappingRow mapping : elementMappingRepository
+                .findCurrentPortfolioMappingsForProject(projectId, scopeKey)) {
+            Long requirementId = mapping.requirementId();
             result.computeIfAbsent(requirementId, ignored -> new ArrayList<>()).add(mapping);
         }
         return result;

@@ -3,7 +3,7 @@ package com.taxonomy.portfolio.service;
 import com.taxonomy.portfolio.dto.PortfolioDtos;
 import com.taxonomy.portfolio.model.PortfolioTypes;
 import com.taxonomy.portfolio.model.RequirementAnalysisSnapshot;
-import com.taxonomy.portfolio.model.RequirementElementMapping;
+import com.taxonomy.portfolio.repository.CurrentPortfolioElementMappingRow;
 import com.taxonomy.portfolio.repository.RequirementAnalysisSnapshotRepository;
 import com.taxonomy.portfolio.repository.SelectedSnapshotVersion;
 import com.taxonomy.portfolio.repository.RequirementElementMappingRepository;
@@ -62,8 +62,7 @@ class PortfolioReportReadingTest {
                 mapping(first, "BR-1000", "Evaluated zero", 0, 0),
                 mapping(second, "BP-1000", "Shared & scored", 83, .83),
                 mapping(second, "CP-1023", "Only in the other requirement", 42, .42));
-        when(mappings.findCurrentMappingsForProject(9L)).thenReturn(mappingRows);
-        when(mappings.findCurrentMappingsForProject(9L, SCOPE)).thenReturn(mappingRows);
+        when(mappings.findCurrentPortfolioMappingsForProject(9L, SCOPE)).thenReturn(mappingRows);
         for (var item : List.of(first, second)) {
             var snapshot = mock(RequirementAnalysisSnapshot.class, RETURNS_DEEP_STUBS);
             when(snapshot.getId()).thenReturn(item.currentAnalysisSnapshotId());
@@ -144,19 +143,11 @@ class PortfolioReportReadingTest {
                 CAPTURED, CAPTURED, version);
     }
 
-    private static RequirementElementMapping mapping(PortfolioDtos.RequirementView requirement, String id,
+    private static CurrentPortfolioElementMappingRow mapping(PortfolioDtos.RequirementView requirement, String id,
             String title, double score, double relevance) {
-        var mapping = mock(RequirementElementMapping.class, RETURNS_DEEP_STUBS);
-        when(mapping.getNodeCode()).thenReturn(id);
-        when(mapping.getNodeTitle()).thenReturn(title);
-        when(mapping.getTaxonomyRoot()).thenReturn(id.substring(0, 2));
-        when(mapping.getSnapshot().getId()).thenReturn(requirement.currentAnalysisSnapshotId());
-        when(mapping.getSnapshot().getRequirementId()).thenReturn(requirement.id());
-        when(mapping.getSnapshot().getRequirement().getId()).thenReturn(requirement.id());
-        when(mapping.getSnapshot().getRequirement().getRequirementKey()).thenReturn(requirement.requirementKey());
-        when(mapping.getActionStatus()).thenReturn(PortfolioTypes.ActionStatus.UNDECIDED);
-        when(mapping.getDirectScore()).thenReturn(score);
-        when(mapping.getRelevance()).thenReturn(relevance);
-        return mapping;
+        return new CurrentPortfolioElementMappingRow(requirement.currentAnalysisSnapshotId(), requirement.id(),
+                requirement.requirementKey(), id, title, id.substring(0, 2), score, relevance, 0,
+                PortfolioTypes.MappingOrigin.DIRECT, PortfolioTypes.ReviewStatus.PROPOSED,
+                PortfolioTypes.ActionStatus.UNDECIDED, null, null, null, null);
     }
 }
