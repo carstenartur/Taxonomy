@@ -50,7 +50,7 @@ public final class RestoreSchemaMigration {
             var bound=bound(candidate,target);
             checkpoint.check(); var business=business(bound); business.validate();
             var applied=business.info().applied();
-            if(!Arrays.stream(applied).map(migration->migration.getVersion().toString()).toList().equals(List.of("1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","27","32","32.1","32.2","32.3","32.4","32.5","33","34","35","36","37","38")))
+            if(!Arrays.stream(applied).map(migration->migration.getVersion().toString()).toList().equals(List.of("1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","27","32","32.1","32.2","32.3","32.4","32.5","33","34","35","36","37","38","39","40")))
                 throw new IOException("Staged restore schema validation failed");
             // Structural proof rejects unsupported triggers/views before any factory can import rows.
             TargetSchemaEvidence.inspect(bound,checkpoint);
@@ -59,7 +59,7 @@ public final class RestoreSchemaMigration {
             configuration.setProperty("hibernate.hbm2ddl.auto","validate");
             configuration.setProperty("hibernate.jpa_callbacks.enabled","false");
             configuration.setProperty("hibernate.search.enabled","false");
-            configuration.setPhysicalNamingStrategy(new org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy());
+            configuration.setPhysicalNamingStrategy(new org.hibernate.boot.model.naming.PhysicalNamingStrategySnakeCaseImpl());
             for(var type:model) { checkpoint.check(); configuration.addAnnotatedClass(type); }
             StagedJgitSchemaMigration.configureModel(configuration);
             factory=configuration.buildSessionFactory(); checkpoint.check(); return factory;

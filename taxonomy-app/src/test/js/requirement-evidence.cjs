@@ -69,3 +69,37 @@ test('an assessment without a source passage does not invent a requirement aspec
     const html = api.html({nodeAssessments:{BP:[claim({requirementQuote:'',evidenceStatus:'NOT_APPLICABLE',subjectKinds:['PROCESS']})]}}, {locale:'en'});
     assert.doesNotMatch(html, /<p class="small">Recorded aspects:/);
 });
+
+test('architecture questions remain visible with their recorded owner without enabling the author questionnaire', () => {
+    const api = renderer();
+    const data = {nodeAssessments:{CR:[claim({evidenceStatus:'UNRESOLVED',
+        question:'Which <component> implements recovery?', questionOwner:'ARCHITECTURE'})]}};
+    const html = api.html(data, {locale:'de'});
+    assert.match(html, /Which &lt;component&gt; implements recovery\?/);
+    assert.match(html, /Zuständig für die Klärung/);
+    assert.match(html, />Architektur</);
+    assert.equal(api.questions(data).length, 1);
+    assert.equal(api.hasAuthorQuestions(data), false);
+    data.nodeAssessments.CR[0].questionOwner = 'REQUIREMENT_AUTHOR';
+    assert.equal(api.hasAuthorQuestions(data), true);
+    delete data.nodeAssessments.CR[0].questionOwner;
+    assert.equal(api.hasAuthorQuestions(data), true);
+});
+
+test('author eligibility follows typed root, source and relationship questions and preserves legacy unknowns', () => {
+    const api = renderer();
+    const root = {reason:'CLARIFICATION: Which boundary is binding?', questionOwner:'ARCHITECTURE'};
+    const source = {question:'Which existing interface is mandatory?', questionOwner:'ARCHITECTURE'};
+    const work = {reason:'UNRESOLVED', question:'Which role approves access?', questionOwner:'ARCHITECTURE'};
+    const data = {analysisCoverage:{nodes:{CR:root}}, relationSearchReport:{sources:[source], result:{unfinished:[work]}}};
+    assert.equal(api.hasAuthorQuestions(data), false);
+    delete root.questionOwner;
+    assert.equal(api.hasAuthorQuestions(data), true);
+    root.questionOwner = 'ARCHITECTURE'; source.questionOwner = 'REQUIREMENT_AUTHOR';
+    assert.equal(api.hasAuthorQuestions(data), true);
+    source.questionOwner = 'ARCHITECTURE'; work.questionOwner = 'REQUIREMENT_AUTHOR';
+    assert.equal(api.hasAuthorQuestions(data), true);
+    work.reason = 'ENDPOINT_REFINEMENT';
+    assert.equal(api.hasAuthorQuestions(data), false);
+    assert.equal(api.hasAuthorQuestions({}), false);
+});

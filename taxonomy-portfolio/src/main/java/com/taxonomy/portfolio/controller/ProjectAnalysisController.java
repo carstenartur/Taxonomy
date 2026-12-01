@@ -5,6 +5,8 @@ import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisJobView;
 import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisContinuationView;
 import com.taxonomy.portfolio.dto.PortfolioDtos.AnalyzeProjectRequest;
 import com.taxonomy.portfolio.dto.PortfolioDtos.ContinueAnalysisRequest;
+import com.taxonomy.portfolio.dto.PortfolioDtos.RecoverAnalysisRequest;
+import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisJournalRecoveryView;
 import com.taxonomy.portfolio.dto.PortfolioDtos.ElementMappingView;
 import com.taxonomy.portfolio.dto.PortfolioDtos.RelationMappingView;
 import com.taxonomy.portfolio.dto.PortfolioDtos.ReviewElementMappingRequest;
@@ -156,6 +158,25 @@ public class ProjectAnalysisController {
             @RequestBody ContinueAnalysisRequest request) {
         RequestScope scope = scope();
         return accepted(projectId, analysisService.enqueueContinuation(jobId, projectId, itemId,
+                request, scope.username(), scope.context()));
+    }
+
+    @GetMapping("/analysis-jobs/{jobId}/items/{itemId}/recovery")
+    @Operation(summary = "Check recovery of an interrupted initial analysis",
+            description = "Checks the exact item and its original question journal. A live journal claim is never taken over. Returns the current revision and explicit question decisions without making provider calls; elapsed claims receive the normal uncertain-outcome bookkeeping.")
+    public AnalysisJournalRecoveryView getRecovery(@PathVariable Long projectId,
+            @PathVariable String jobId, @PathVariable Long itemId) {
+        RequestScope scope = readScope();
+        return analysisService.getRecovery(jobId, projectId, itemId, scope.username(), scope.context());
+    }
+
+    @PostMapping("/analysis-jobs/{jobId}/items/{itemId}/recover")
+    @Operation(summary = "Queue an explicit recovery decision for retained analysis questions",
+            description = "Requires the original item attempt, immutable requirement version, journal identity and reviewed journal revision. CONTINUE, RETRY or SKIP preserves accepted answers; uncertain provider attempts require an explicit question selection. A new portfolio attempt and journal claim are acquired atomically on the worker before any provider call. Model, provider and source text cannot be replaced by this request.")
+    public ResponseEntity<AnalysisJobView> recoverAnalysis(@PathVariable Long projectId,
+            @PathVariable String jobId, @PathVariable Long itemId, @RequestBody RecoverAnalysisRequest request) {
+        RequestScope scope = scope();
+        return accepted(projectId, analysisService.enqueueRecovery(jobId, projectId, itemId,
                 request, scope.username(), scope.context()));
     }
 

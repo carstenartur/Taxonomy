@@ -43,7 +43,7 @@ function fixture(canvas = false) {
         surface.listeners.keydown({key, target, preventDefault() {prevented = true;}, stopPropagation() {stopped = true;}});
         return {prevented, stopped};
     }
-    return {document, container, surface, entries, nav, key, activations, changes, graphSelections, helpers: context.window.testHelpers};
+    return {document, window: context.window, container, surface, entries, nav, key, activations, changes, graphSelections, helpers: context.window.testHelpers};
 }
 
 test('SVG nodes form one tab stop and keyboard navigation reaches every visible node', () => {
@@ -155,6 +155,72 @@ test('fit includes a tall visible taxonomy instead of clipping it at the old ten
     f.container.children[0].children[2].listeners.click();
     assert.equal(calls[0][1].k, 0.046);
     assert.equal(calls[0][1].y + 8000 * calls[0][1].k, 384);
+});
+
+function measuredDiagramViewport(f, {scrolled = false, windowHeight = 1000} = {}) {
+    const rectangle = (left, top, width, height) => ({left, top, right: left + width, bottom: top + height, width, height});
+    const viewport = {parentElement: null, clientWidth: 500, clientHeight: 800, clientLeft: 0, clientTop: 0,
+        getBoundingClientRect: () => rectangle(20, 100, 500, 800)};
+    const toolbar = {getBoundingClientRect: () => rectangle(20, 100, 500, 120)};
+    Object.assign(f.window, {innerWidth: 1200, innerHeight: windowHeight,
+        getComputedStyle: node => node === viewport
+            ? {overflowX: 'auto', overflowY: 'auto'} : {overflowX: 'visible', overflowY: 'visible'}});
+    Object.assign(f.container, {parentElement: viewport, clientWidth: 500,
+        getBoundingClientRect: () => rectangle(20, 100, 500, 3120),
+        querySelector: selector => selector === '.tax-diagram-controls' ? toolbar : null});
+    Object.assign(f.surface, {parentElement: f.container,
+        getBoundingClientRect: () => rectangle(scrolled ? -180 : 20, scrolled ? -280 : 220, 2000, 3000)});
+}
+
+for (const canvas of [false, true]) test(`${canvas ? 'Canvas' : 'SVG'} fit uses the measured visible area below its toolbar`, () => {
+    const f = fixture(canvas); measuredDiagramViewport(f);
+    const calls = [];
+    f.helpers.zoom(f.container, f.surface, {call(...args) {calls.push(args);}}, {scaleBy() {}, transform() {}},
+        () => ({x: 0, y: 0, width: 200, height: 1000}), canvas);
+    f.container.children[0].children[2].listeners.click();
+    const fitted = calls[0][1];
+    assert.deepEqual({x: fitted.x, y: fitted.y, k: fitted.k}, {x: 16, y: 16, k: 0.648});
+    assert.equal(220 + fitted.y + 1000 * fitted.k, 884,
+        'The fitted content uses the 680px visible surface with a 16px gutter at each edge');
+});
+
+test('fit keeps wide content inside the diagram when the scrollport includes card padding', () => {
+    const f = fixture(); measuredDiagramViewport(f);
+    // The 500px scrollport has 16px of card padding on each side.
+    f.container.clientWidth = 468;
+    f.container.getBoundingClientRect = () => ({left: 36, right: 504, top: 100, bottom: 3220});
+    f.surface.getBoundingClientRect = () => ({left: 36, right: 2036, top: 220, bottom: 3220});
+    const calls = [];
+    f.helpers.zoom(f.container, f.surface, {call(...args) {calls.push(args);}}, {transform() {}},
+        () => ({x: 0, y: 0, width: 1000, height: 100}));
+    f.container.children[0].children[2].listeners.click();
+    const fitted = calls[0][1];
+    assert.equal(fitted.x, 16);
+    assert.equal(fitted.x + 1000 * fitted.k, f.container.clientWidth - 16);
+});
+
+test('fit and zoom target the visible scrolled diagram rather than its off-screen origin', () => {
+    const f = fixture(); measuredDiagramViewport(f, {scrolled: true});
+    const calls = [];
+    f.helpers.zoom(f.container, f.surface, {call(...args) {calls.push(args);}}, {scaleBy() {}, transform() {}},
+        () => ({x: 0, y: 0, width: 200, height: 1000}));
+    const buttons = f.container.children[0].children;
+    buttons[2].listeners.click();
+    const fitted = calls[0][1];
+    assert.deepEqual({x: fitted.x, y: fitted.y, k: fitted.k}, {x: 216, y: 516, k: 0.648});
+    buttons[0].listeners.click();
+    assert.deepEqual(Array.from(calls[1][2]), [450, 840],
+        'Zoom is centered in the visible surface, accounting for both scroll axes and the sticky toolbar');
+});
+
+test('fit respects the browser viewport when the local scroll area extends below the window', () => {
+    const f = fixture(); measuredDiagramViewport(f, {windowHeight: 600});
+    const calls = [];
+    f.helpers.zoom(f.container, f.surface, {call(...args) {calls.push(args);}}, {scaleBy() {}, transform() {}},
+        () => ({x: 0, y: 0, width: 200, height: 1000}));
+    f.container.children[0].children[2].listeners.click();
+    assert.equal(calls[0][1].k, 0.348);
+    assert.equal(220 + calls[0][1].y + 1000 * calls[0][1].k, 584);
 });
 
 for (const canvas of [false, true]) test(`intentional ${canvas ? 'Canvas' : 'SVG'} selection reaches the graph without replay on render`, () => {

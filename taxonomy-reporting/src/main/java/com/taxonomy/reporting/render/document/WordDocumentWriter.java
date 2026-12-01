@@ -19,6 +19,7 @@ public final class WordDocumentWriter {
     private final int paragraphSpacingAfter;
     private XWPFTable contentsTable;
     private int contentsDepth;
+    private int contentsStart = -1;
 
     public WordDocumentWriter(XWPFDocument document, DecisionReportLabels labels) {
         this(document, labels, 100);
@@ -106,6 +107,11 @@ public final class WordDocumentWriter {
         contents(sections, 3);
     }
 
+    /** Include a report introduction before navigation, while excluding an earlier template cover. */
+    public void beginContentsScope() {
+        contentsStart = document.getBodyElements().size();
+    }
+
     /** Ready-to-read internal navigation; no client-side field calculation is required. */
     public void contents(Map<String, String> sections, int outlineDepth) {
         if (outlineDepth < 1 || outlineDepth > 3)
@@ -130,11 +136,11 @@ public final class WordDocumentWriter {
     public void completeContents() {
         if (contentsTable == null) return;
         while (contentsTable.getNumberOfRows() > 1) contentsTable.removeRow(1);
-        boolean inReport = false;
         int generated = 0;
-        for (var element : document.getBodyElements()) {
-            if (element == contentsTable) { inReport = true; continue; }
-            if (!inReport || !(element instanceof XWPFParagraph paragraph)) continue;
+        var body = document.getBodyElements();
+        int first = contentsStart >= 0 ? contentsStart : body.indexOf(contentsTable) + 1;
+        for (var element : body.subList(first, body.size())) {
+            if (!(element instanceof XWPFParagraph paragraph)) continue;
             String style = paragraph.getStyle();
             if (style == null || !style.matches("Heading[1-3]")) continue;
             int level = Integer.parseInt(style.substring(7));

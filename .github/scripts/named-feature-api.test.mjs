@@ -287,6 +287,117 @@ test('portfolio startup reads the selected source only after lifecycle initializ
   assert.equal(new Headers(requests[0].init.headers).get('X-Taxonomy-Workspace-Id'),'resolved-workspace');
 });
 
+async function bootPortfolioCompletion({selectedProjectId = null} = {}) {
+  const hydration = deferred(), requests = [], pageErrors = [], clickResults = [], nodes = new Map();
+  function element() {
+    const listeners = new Map(), classes = new Set(), attributes = new Map();
+    return {value: '', textContent: '', innerHTML: '', dataset: {}, children: [], disabled: false,
+      classList: {add: value => classes.add(value), remove: value => classes.delete(value),
+        contains: value => classes.has(value),
+        toggle(value, force) {const enabled = force ?? !classes.has(value); if (enabled) classes.add(value); else classes.delete(value);}},
+      addEventListener(type, listener) {listeners.set(type, [...listeners.get(type) || [], listener]);},
+      fire(type) {return (listeners.get(type) || []).map(listener => listener({target: this, currentTarget: this, preventDefault() {}}));},
+      click() {
+        if (this.disabled) return;
+        // Native click() ignores listener promises. Observe their rejection here
+        // as the browser's pageerror, without creating a Node unhandled rejection.
+        for (const result of this.fire('click')) {
+          clickResults.push(Promise.resolve(result).catch(error => pageErrors.push(error.message)));
+        }
+      },
+      setAttribute: (key, value) => attributes.set(key, value), getAttribute: key => attributes.get(key),
+      removeAttribute: key => attributes.delete(key), scrollIntoView() {},
+      append(...values) {this.children.push(...values);}, appendChild(value) {this.children.push(value);},
+      replaceChildren(...values) {this.children = values;}};
+  }
+  const template = await readFile(new URL('../../taxonomy-app/src/main/resources/templates/projects.html', import.meta.url), 'utf8');
+  for (const match of template.matchAll(/\bid="([^"]+)"/g)) nodes.set(match[1], element());
+  nodes.get('projectWorkspace').classList.add('d-none');
+  const project = selectedProjectId ? {id: selectedProjectId, projectKey: 'SELECTED', title: 'Selected project', status: 'ACTIVE'} : null;
+  const job = {id: 'restored-job', projectId: 3, status: 'RUNNING', items: []};
+  const jobUrl = 'https://taxonomy.example/taxonomy/api/projects/3/analysis-jobs/restored-job';
+  const app = boot(async (url, init) => {
+    const path = new URL(url, 'https://taxonomy.example').pathname.replace('/taxonomy', '');
+    requests.push({path, method: init.method || 'GET'});
+    if (path === '/api/projects/3/analysis-jobs/restored-job') return Response.json({...job, status: 'CANCELLED'});
+    if (path === '/api/projects') return Response.json(project ? [project] : []);
+    if (path === `/api/projects/${selectedProjectId}/portfolio`) return Response.json({project, metrics: {}});
+    if (path === '/api/products') return Response.json([]);
+    throw new Error('Unexpected fixture request: ' + path);
+  }, {nodes, search: '?lang=de'});
+  app.stored.set('taxonomy.portfolio.projectId', '3');
+  app.stored.set('taxonomy.portfolio.analysisJobs.v2', JSON.stringify([{url: jobUrl, projectId: 3, job}]));
+  app.window.TaxonomyI18n.ready = () => Promise.resolve();
+  app.window.TaxonomyI18n.formatEnum = value => value;
+  app.window.TaxonomyArchitectureLifecycle = {ready: () => hydration.promise};
+  const query = app.document.querySelector, queried = new Map();
+  app.document.querySelector = selector => {
+    if (query(selector)) return query(selector);
+    if (!queried.has(selector)) queried.set(selector, element());
+    return queried.get(selector);
+  };
+  app.document.createElement = element;
+  vm.runInContext(sources.get('portfolio/taxonomy-portfolio-async.js').replace(/\}\)\(\);\s*$/,
+    'window.portfolioCompletionFixture = {pollActiveJobs};})();'), app.context);
+  vm.runInContext(sources.get('portfolio/taxonomy-portfolio.js').replace(/\}\)\(\);\s*$/,
+    'window.portfolioStartupFixture = {initialize,state};})();'), app.context);
+  return {...app, hydration, requests, pageErrors, main: app.window.portfolioStartupFixture,
+    async completeRestoredJob() {
+      app.window.portfolioCompletionFixture.pollActiveJobs();
+      const poll = [...app.timers.values()].find(timer => timer.delay === 50);
+      assert.ok(poll, 'A restored RUNNING job must be observed during page startup');
+      await poll.callback();
+      await Promise.all(clickResults);
+    }};
+}
+
+for (const phase of ['pending source initialization', 'an initialized empty project list']) {
+test(`portfolio background completion is safe with ${phase}`, async () => {
+  const app = await bootPortfolioCompletion();
+  const started = app.main.initialize();
+  if (phase === 'an initialized empty project list') {
+    app.hydration.resolve({context: {workspaceId: 'workspace-a'}});
+    assert.equal(await started, true);
+  }
+  await app.completeRestoredJob();
+  app.hydration.resolve({context: {workspaceId: 'workspace-a'}});
+  assert.equal(await started, true);
+  assert.equal(app.main.state.selectedProjectId, null);
+  assert.deepEqual(app.pageErrors, [], 'Automatic job completion must not reject through a synthetic Refresh click');
+  assert.deepEqual(app.requests.map(({path}) => path).sort(), [
+    '/api/projects', '/api/projects/3/analysis-jobs/restored-job'
+  ], 'The durable job observation and source listing remain available without a selected project');
+});
+}
+
+for (const [description, selectedProjectId, storedProjectId, refreshes] of [
+  ['the selected project', 3, 3, 1],
+  ['the selected project after another tab changes the preference', 3, 4, 1],
+  ['a different project despite a matching stored preference', 4, 3, 0]
+]) {
+test(`portfolio background completion refreshes only ${description}`, async () => {
+  const app = await bootPortfolioCompletion({selectedProjectId});
+  app.hydration.resolve({context: {workspaceId: 'workspace-a'}});
+  assert.equal(await app.main.initialize(), true, app.nodes.get('portfolioError').textContent);
+  assert.equal(app.nodes.get('projectWorkspace').dataset.projectId, String(selectedProjectId));
+  const portfolioReads = () => app.requests.filter(({path}) => path.endsWith('/portfolio')).length;
+  assert.equal(portfolioReads(), 1);
+  app.stored.set('taxonomy.portfolio.projectId', String(storedProjectId));
+  await app.completeRestoredJob();
+  assert.deepEqual(app.pageErrors, []);
+  assert.equal(portfolioReads(), 1 + refreshes);
+});
+}
+
+test('portfolio background completion guard preserves explicit command validation', async () => {
+  const app = await bootPortfolioCompletion();
+  app.hydration.resolve({context: {workspaceId: 'workspace-a'}});
+  assert.equal(await app.main.initialize(), true);
+  const [refresh] = app.nodes.get('refreshPortfolioBtn').fire('click');
+  await assert.rejects(refresh, {message: 'Bitte zuerst ein Projekt auswählen.'});
+  assert.deepEqual(app.requests.map(({path}) => path), ['/api/projects']);
+});
+
 for (const [description, search, usesDefault] of [
   ['no pins', '', true],
   ['only repository and branch pins', '?repositoryId=ready-repository&branch=draft', true],

@@ -1,0 +1,428 @@
+package com.taxonomy.portfolio.service;
+
+import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
+import com.taxonomy.analysis.recovery.AnalysisContinuationService;
+import com.taxonomy.analysis.recovery.AnalysisContinuationStore;
+import com.taxonomy.analysis.service.LlmCompletionOptions;
+import com.taxonomy.analysis.usecase.AnalyzeRequirementCommand;
+import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.portfolio.dto.PortfolioDtos.*;
+import com.taxonomy.portfolio.model.*;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+
+import static com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.when;
+
+/** Actual SQL/journal claims and the normal portfolio worker; crashes are injected only in this fixture. */
+class ProjectAnalysisJournalRecoveryTest {
+    @TempDir Path database;
+
+    @Test
+    void interruptionBeforeJournalCreationReturnsUnavailableWithoutRollingBackTheObservation() throws Exception {
+        try (var f = fixture()) {
+            var queued = f.service.enqueueProject(f.projectId, new AnalyzeProjectRequest(
+                    List.of(f.requirementId), false, "CUSTOM_OPENAI", 100, "lost-before-journal"), "owner", f.scope);
+            f.queue.clear();
+            var work = f.workQueue.pending(queued.id(), f.projectId, PortfolioScope.key("owner", f.scope)).getFirst();
+            assertThat(f.current(queued).items().getFirst().status()).isEqualTo(AnalysisStatus.RUNNING);
+
+            var observed = f.service.getRecovery(queued.id(), f.projectId, work.itemId(), "owner", f.scope);
+
+            assertThat(observed.available()).isFalse();
+            assertThat(observed.queued()).isFalse();
+            assertThat(observed.continuationId()).isNull();
+            assertThat(observed.actions()).isEmpty();
+            assertThat(observed.reason()).contains("no retained local question journal", "ordinary retry");
+            assertThat(observed.requirementVersionId()).isEqualTo(work.requirementVersionId());
+            assertThat(observed.attempt()).isEqualTo(1);
+            assertThat(f.current(queued).items().getFirst().attempt()).isEqualTo(1);
+            assertThat(f.current(queued).items().getFirst().snapshotId()).isNull();
+            assertThat(f.classifications).hasValue(0);
+            assertThat(f.prompts).isEmpty();
+            assertThat(f.queue).isEmpty();
+            assertThat(f.service.listSnapshots(f.projectId, f.requirementId, "owner", f.scope)).isEmpty();
+            String journalId = ProjectAnalysisContinuationService.journalId(PortfolioScope.key("owner", f.scope),
+                    queued.id(), work.itemId(), work.requirementVersionId(), 1);
+            assertThat(f.journals.originalRequest(journalId, f.scope)).isEmpty();
+        }
+    }
+
+    @Test
+    void expiredInitialAttemptReusesPaidAnswersAndPublishesItsOriginalRequirement() throws Exception {
+        try (var f = fixture()) {
+            var lost = strand(f, "lost-initial", false);
+            expire(f, lost);
+            var decision = recovery(f, lost);
+            assertThat(decision.available()).as(decision.reason()).isTrue();
+            assertThat(decision.actions()).contains("CONTINUE");
+            assertThat(f.classifications).hasValue(1);
+            f.transaction(em -> {
+                var requirement = em.find(ProjectRequirement.class, f.requirementId);
+                var next = f.version(requirement, 2);
+                em.persist(next); em.flush(); requirement.pointToVersion(next.getId(), Instant.now());
+            });
+            var accepted = recover(f, lost, request(decision, "CONTINUE", List.of()));
+            assertThat(accepted.status()).isEqualTo(AnalysisStatus.PENDING);
+            assertThat(f.current(lost.job()).items().getFirst().attempt()).isEqualTo(1);
+            assertThat(f.classifications).hasValue(1);
+            f.runQueued();
+            var completed = f.current(lost.job());
+            assertThat(completed.status()).as(completed.errorSummary()).isEqualTo(AnalysisStatus.PARTIAL);
+            assertThat(completed.items().getFirst().attempt()).isEqualTo(2);
+            var snapshot = f.snapshot(completed);
+            assertThat(snapshot.summary().requirementVersionId()).isEqualTo(lost.work().requirementVersionId());
+            assertThat(snapshot.analysis().getRecovery().id()).isEqualTo(lost.claim().id());
+            assertThat(f.classifications).as("Accepted classification is replayed without another provider call").hasValue(1);
+            assertThat(f.prompts).isNotEmpty().allSatisfy(prompt -> assertThat(prompt)
+                    .contains(ProjectAnalysisBudgetContinuationTest.Fixture.TEXT).doesNotContain("retains access history"));
+        }
+    }
+
+    @Test
+    void healthyJournalIsNotTakenOverBecauseThePortfolioItemIsOld() throws Exception {
+        try (var f = fixture()) {
+            var lost = strand(f, "still-owned", false);
+            var view = recovery(f, lost);
+            assertThat(view.state()).isEqualTo("RUNNING");
+            assertThat(view.available()).isFalse();
+            assertThat(view.reason()).contains("claim", "expired");
+            assertThat(view.actions()).isEmpty();
+            assertThatThrownBy(() -> recover(f, lost, request(view, "CONTINUE", List.of())))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining("claim");
+            assertThat(f.current(lost.job()).items().getFirst().attempt()).isEqualTo(1);
+            assertThat(f.classifications).hasValue(1);
+        }
+    }
+
+    @Test
+    void expiredLocalWorkerCannotFailThePortfolioItemAfterAnUnrelatedProviderException() throws Exception {
+        try (var f = fixture(); var context = new org.springframework.context.annotation.AnnotationConfigApplicationContext()) {
+            Class<?> heartbeat = Class.forName("com.taxonomy.analysis.recovery.AnalysisContinuationHeartbeat");
+            context.getBeanFactory().registerSingleton("analysisContinuationStore", f.journals);
+            context.register(heartbeat);
+            context.refresh();
+            ReflectionTestUtils.setField(f.continuation, "heartbeat", context.getBean(heartbeat));
+            var job = f.service.enqueueProject(f.projectId, new AnalyzeProjectRequest(
+                    List.of(f.requirementId), false, "CUSTOM_OPENAI", 100, "expired-provider-failure"), "owner", f.scope);
+            var item = job.items().getFirst();
+            String journalId = ProjectAnalysisContinuationService.journalId(PortfolioScope.key("owner", f.scope),
+                    job.id(), item.id(), item.requirementVersionId(), item.attempt());
+            doAnswer(call -> {
+                f.transaction(em -> assertThat(em.createQuery("update AnalysisContinuationRun r set r.localLeaseUntil=1 where r.id=:id")
+                        .setParameter("id", journalId).executeUpdate()).isEqualTo(1));
+                throw new IllegalStateException("Provider disconnected after worker authority expired");
+            }).when(f.llm).analyzeWithBudget(ProjectAnalysisBudgetContinuationTest.Fixture.TEXT);
+
+            f.runQueued();
+
+            var retained = f.current(job);
+            assertThat(retained.status()).isEqualTo(AnalysisStatus.RUNNING);
+            assertThat(retained.items()).singleElement().satisfies(original -> {
+                assertThat(original.status()).isEqualTo(AnalysisStatus.RUNNING);
+                assertThat(original.snapshotId()).isNull();
+                assertThat(original.attempt()).isEqualTo(item.attempt());
+            });
+            assertThat(f.service.getRecovery(job.id(), f.projectId, item.id(), "owner", f.scope).actions())
+                    .containsExactly("CONTINUE");
+        }
+    }
+
+    @Test
+    void exactTenantVersionAndOriginalJournalAreRequired() throws Exception {
+        try (var f = fixture()) {
+            var lost = strand(f, "scope", false);
+            expire(f, lost);
+            var view = recovery(f, lost);
+            var other = new WorkspaceContext("owner", "foreign-workspace", "draft", "repository");
+            assertThatThrownBy(() -> f.service.getRecovery(lost.job().id(), f.projectId, lost.work().itemId(), "owner", other))
+                    .isInstanceOf(PortfolioException.class);
+            assertThatThrownBy(() -> f.service.enqueueRecovery(lost.job().id(), f.projectId, lost.work().itemId(),
+                    request(view, "CONTINUE", List.of()), "owner", other)).isInstanceOf(PortfolioException.class);
+            assertThatThrownBy(() -> recover(f, lost, new RecoverAnalysisRequest(view.attempt(), Long.MAX_VALUE,
+                    view.continuationId(), view.continuationVersion(), "CONTINUE", List.of())))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining("identity");
+            assertThatThrownBy(() -> recover(f, lost, new RecoverAnalysisRequest(view.attempt(), view.requirementVersionId(),
+                    "00000000-0000-0000-0000-000000000000", view.continuationVersion(), "CONTINUE", List.of())))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining("identity");
+            assertThatThrownBy(() -> recover(f, lost, new RecoverAnalysisRequest(view.attempt(), view.requirementVersionId(),
+                    view.continuationId(), view.continuationVersion() - 1, "CONTINUE", List.of())))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining("revision");
+            assertThat(f.classifications).hasValue(1);
+            assertThat(f.queue).isEmpty();
+        }
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"RETRY", "SKIP"})
+    void interruptedProviderAttemptNeedsAnExplicitDecisionAndStaleWorkersLoseBothFences(String action) throws Exception {
+        try (var f = fixture()) {
+            var lost = strand(f, "uncertain", true);
+            expire(f, lost);
+            var view = recovery(f, lost);
+            assertThat(view.state()).isEqualTo("PAUSED");
+            assertThat(view.questions()).singleElement().satisfies(question -> assertThat(question.outcomeUncertain()).isTrue());
+            assertThat(view.actions()).doesNotContain("CONTINUE").contains("RETRY", "SKIP");
+            assertThatThrownBy(() -> recover(f, lost, request(view, "CONTINUE", List.of())))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining("decision");
+            assertThatThrownBy(() -> recover(f, lost, request(view, "SKIP", List.of())))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining("question");
+            String key = view.questions().getFirst().key();
+            recover(f, lost, request(view, action, List.of(key)));
+            f.runQueued();
+            var completed = f.current(lost.job());
+            assertThat(completed.items().getFirst().snapshotId()).isNotNull();
+            assertThat(f.questionState(lost.claim().id(), key)).isEqualTo("SKIP".equals(action) ? "SKIPPED" : "SUCCESS");
+            assertThat(f.classifications).hasValue(1);
+            assertThat(f.prompts).as("Accepted relationship answers are also replayed without provider calls").doesNotHaveDuplicates();
+            assertThat(f.snapshot(completed).analysis().getRelationSearchReport().budget().spentCalls())
+                    .as("The uncertain original call stays charged in the cumulative journal ledger")
+                    .isEqualTo(f.prompts.size() + 1);
+            assertThatThrownBy(() -> f.journals.complete(lost.claim(), new AnalysisResult(), f.tree))
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                    .hasMessageContaining("superseded");
+            assertThatThrownBy(() -> f.claims.persistSnapshot(lost.work(), java.util.UUID.randomUUID().toString(),
+                    "stale-session", new AnalysisResult(), null, null, null, "CUSTOM_OPENAI", null, "prompt", "tree",
+                    "owner", f.scope, 1L)).isInstanceOf(PortfolioException.class).hasMessageContaining("no longer active");
+            assertThat(f.service.listSnapshots(f.projectId, f.requirementId, "owner", f.scope)).hasSize(1);
+        }
+    }
+
+    @Test
+    void queuedRecoverySurvivesRestartWithoutChangingTheCopilotPassIdentity() throws Exception {
+        try (var f = fixture()) {
+            String operation = "c".repeat(64);
+            var key = new CopilotOperationKey(false, operation, 1, 1, AnalysisAutomationProfile.EXHAUSTIVE, false, false);
+            var lost = strand(f, key.value(), false);
+            assertThat(f.copilot.getOperation(f.projectId, operation, "owner", f.scope).status()).isEqualTo(AnalysisStatus.RUNNING);
+            expire(f, lost);
+            var view = recovery(f, lost);
+            recover(f, lost, request(view, "CONTINUE", List.of()));
+            assertThat(recovery(f, lost).queued()).isTrue();
+            f.restart();
+            f.service.enqueueRetryFailed(lost.job().id(), f.projectId, "owner", f.scope);
+            f.runQueued();
+            var completed = f.current(lost.job());
+            assertThat(completed.id()).isEqualTo(lost.job().id());
+            assertThat(completed.idempotencyKey()).isEqualTo(key.value());
+            assertThat(completed.items().getFirst().attempt()).isEqualTo(2);
+            assertThat(f.snapshot(completed).analysis().getRecovery().id()).isEqualTo(lost.claim().id());
+            assertThat(f.classifications).hasValue(1);
+            var observed = f.copilot.resumeOperation(f.projectId, operation, "owner", f.scope);
+            assertThat(observed.jobs()).singleElement().satisfies(job -> assertThat(job.id()).isEqualTo(lost.job().id()));
+            assertThat(observed.status()).isEqualTo(AnalysisStatus.PARTIAL);
+        }
+    }
+
+    @Test
+    void changedProviderPolicyRejectsHandoffBeforeTheAttemptOrPaidJournalAdvances() throws Exception {
+        try (var f = fixture()) {
+            var lost = strand(f, "provider-change", false);
+            expire(f, lost);
+            recover(f, lost, request(recovery(f, lost), "CONTINUE", List.of()));
+            when(f.llm.recoveryPolicyFingerprint(any())).thenReturn("changed-provider-policy");
+            f.runQueued();
+            assertThat(f.current(lost.job()).items().getFirst().attempt()).isEqualTo(1);
+            assertThat(f.current(lost.job()).items().getFirst().snapshotId()).isNull();
+            assertThat(f.classifications).hasValue(1);
+            assertThat(recovery(f, lost).reason()).containsIgnoringCase("policy");
+        }
+    }
+
+    @Test
+    void anotherJournalDecisionInvalidatesTheQueuedRevisionWithoutTakingItsWorkerClaim() throws Exception {
+        try (var f = fixture()) {
+            var lost = strand(f, "revision-race", false);
+            expire(f, lost);
+            var view = recovery(f, lost);
+            recover(f, lost, request(view, "CONTINUE", List.of()));
+            var saved = f.journals.read(lost.claim().id(), f.scope).request();
+            saved.setContinuationAction("CONTINUE"); saved.setContinuationVersion(view.continuationVersion());
+            try (var separatelyAdmitted = f.continuation.beginPortfolio(saved, "owner", f.scope, 100,
+                    f.binding, f.service.admitOwner("owner", f.scope))) {
+                f.runQueued();
+                assertThat(f.current(lost.job()).items().getFirst().attempt()).isEqualTo(1);
+                assertThat(f.current(lost.job()).items().getFirst().snapshotId()).isNull();
+                assertThat(f.classifications).hasValue(1);
+                assertThat(recovery(f, lost).reason()).contains("revision");
+            }
+        }
+    }
+
+    @Test
+    void substitutedFrozenSourceTextIsRejectedBeforeRecoveryAdmission() throws Exception {
+        try (var f = fixture()) {
+            var lost = strand(f, "source-mismatch", false);
+            expire(f, lost);
+            var saved = f.journals.read(lost.claim().id(), f.scope).request();
+            saved.setBusinessText("A different requirement must never be substituted for retained paid work.");
+            // Corrupt retained source metadata to prove the boundary rejects it, not a caller-controlled request.
+            f.transaction(em -> assertThat(em.createQuery("update AnalysisContinuationRun r set r.requestJson=:request where r.id=:id")
+                    .setParameter("request", f.json.writeValueAsString(saved)).setParameter("id", lost.claim().id())
+                    .executeUpdate()).isEqualTo(1));
+            var view = recovery(f, lost);
+            assertThat(view.available()).isFalse();
+            assertThat(view.reason()).contains("original requirement");
+            assertThatThrownBy(() -> recover(f, lost, request(view, "CONTINUE", List.of())))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining("original requirement");
+            assertThat(f.classifications).hasValue(1);
+        }
+    }
+
+    @Test
+    void substitutedFrozenModelCannotBeAdoptedByTheOriginalPortfolioJob() throws Exception {
+        try (var f = fixture()) {
+            var lost = strand(f, "model-mismatch", false);
+            expire(f, lost);
+            var saved = f.journals.read(lost.claim().id(), f.scope).request();
+            saved.setModelBinding(new com.taxonomy.dto.AnalysisModelBinding(
+                    com.taxonomy.dto.AnalysisModelBinding.State.RESOLVED, "repository", "owned-workspace", "draft",
+                    "a".repeat(40), 2L, "PROJECT_DSL", "b".repeat(64), "catalogue-v1", "1", java.util.Set.of("BP", "IP"),
+                    com.taxonomy.dto.AnalysisScope.full(), "another-model", java.util.Map.of(), List.of(), java.util.Set.of(), null));
+            f.transaction(em -> assertThat(em.createQuery("update AnalysisContinuationRun r set r.requestJson=:request where r.id=:id")
+                    .setParameter("request", f.json.writeValueAsString(saved)).setParameter("id", lost.claim().id())
+                    .executeUpdate()).isEqualTo(1));
+            var view = recovery(f, lost);
+            assertThat(view.available()).isFalse();
+            assertThatThrownBy(() -> recover(f, lost, request(view, "CONTINUE", List.of())))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining("model");
+            assertThat(f.current(lost.job()).items().getFirst().attempt()).isEqualTo(1);
+            assertThat(f.classifications).hasValue(1);
+        }
+    }
+
+    @Test
+    void aSecondCrashFindsTheValidatedOriginalJournalInsteadOfDerivingANewOne() throws Exception {
+        try (var f = fixture()) {
+            var lost = strand(f, "second-crash", false);
+            expire(f, lost);
+            var firstDecision = recovery(f, lost);
+            var queued = recover(f, lost, request(firstDecision, "CONTINUE", List.of()));
+            f.queue.clear();
+            var handoff = f.journalRecovery.claim(PortfolioAnalysisRecoveryReceipt.id(lost.work().itemId(), 2),
+                    queued, "owner", f.scope, f.binding, f.service.admitOwner("owner", f.scope));
+            var secondClaim = (AnalysisContinuationStore.Claim) ReflectionTestUtils.getField(handoff.execution(), "claim");
+            ((AnalysisCheckpointSession) ReflectionTestUtils.getField(handoff.execution(), "session")).close();
+            var twiceLost = new Stranded(f.current(lost.job()), handoff.work(), secondClaim);
+            expire(f, twiceLost);
+            var secondDecision = recovery(f, twiceLost);
+            assertThat(secondDecision.attempt()).isEqualTo(2);
+            assertThat(secondDecision.continuationId()).isEqualTo(firstDecision.continuationId());
+            recover(f, twiceLost, request(secondDecision, "CONTINUE", List.of()));
+            f.runQueued();
+            var completed = f.current(lost.job());
+            assertThat(completed.items().getFirst().attempt()).isEqualTo(3);
+            assertThat(f.snapshot(completed).analysis().getRecovery().id()).isEqualTo(firstDecision.continuationId());
+            assertThat(f.classifications).hasValue(1);
+        }
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"ROLLBACK", "COMMIT_FAILURE"})
+    void aFailedHandoffTransactionClearsItsWorkerJournalBeforeTheThreadCanBeReused(String failure) throws Exception {
+        try (var f = fixture()) {
+            var lost = strand(f, "handoff-transaction", false);
+            expire(f, lost);
+            var decision = recovery(f, lost);
+            var queued = recover(f, lost, request(decision, "CONTINUE", List.of()));
+            f.queue.clear();
+            var execution = new java.util.concurrent.atomic.AtomicReference<AnalysisContinuationService.Execution>();
+            Runnable admit = () -> new org.springframework.transaction.support.TransactionTemplate(f.transactions)
+                    .executeWithoutResult(status -> {
+                        var claimed = f.journalRecovery.claim(PortfolioAnalysisRecoveryReceipt.id(lost.work().itemId(), 2),
+                                queued, "owner", f.scope, f.binding, f.service.admitOwner("owner", f.scope));
+                        execution.set(claimed.execution());
+                        assertThat(AnalysisCheckpointSession.active()).isTrue();
+                        if ("ROLLBACK".equals(failure)) status.setRollbackOnly();
+                        else org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                                new org.springframework.transaction.support.TransactionSynchronization() {
+                                    @Override public void beforeCommit(boolean readOnly) {
+                                        throw new IllegalStateException("Injected failure after the handoff method returned");
+                                    }
+                                });
+                    });
+            try {
+                if ("ROLLBACK".equals(failure)) admit.run();
+                else assertThatThrownBy(admit::run).isInstanceOf(IllegalStateException.class)
+                        .hasMessageContaining("after the handoff method returned");
+                assertThat(AnalysisCheckpointSession.active())
+                        .as("A rolled-back handoff must not leak its journal into the next task on this worker thread")
+                        .isFalse();
+                assertThat(f.current(lost.job()).items().getFirst().attempt()).isEqualTo(1);
+                assertThat(recovery(f, lost).queued()).isTrue();
+                var retained = f.journals.read(lost.claim().id(), f.scope).recovery();
+                assertThat(retained.version()).isEqualTo(decision.continuationVersion());
+                assertThat(retained.state()).isEqualTo(decision.state());
+                assertThat(f.classifications).hasValue(1);
+            } finally {
+                // Also isolate the expected RED run from later tests before the completion guard exists.
+                if (execution.get() != null) execution.get().close();
+            }
+        }
+    }
+
+    private ProjectAnalysisBudgetContinuationTest.Fixture fixture() throws Exception {
+        return new ProjectAnalysisBudgetContinuationTest.Fixture(database);
+    }
+
+    private record Stranded(AnalysisJobView job, PortfolioAnalysisWorkQueue.WorkItem work,
+                            AnalysisContinuationStore.Claim claim) { }
+
+    private Stranded strand(ProjectAnalysisBudgetContinuationTest.Fixture f, String key, boolean uncertain) {
+        var queued = f.service.enqueueProject(f.projectId, new AnalyzeProjectRequest(
+                List.of(f.requirementId), false, "CUSTOM_OPENAI", 100, key), "owner", f.scope);
+        f.queue.clear();
+        var work = f.workQueue.pending(queued.id(), f.projectId, PortfolioScope.key("owner", f.scope)).getFirst();
+        var current = f.current(queued);
+        AnalysisContinuationService.Execution abandoned = f.portfolioContinuations.begin(work, current, "owner", f.scope,
+                f.binding, f.service.admitOwner("owner", f.scope));
+        f.llm.analyzeWithBudget(ProjectAnalysisBudgetContinuationTest.Fixture.TEXT);
+        if (uncertain) {
+            var calls = new java.util.concurrent.atomic.AtomicInteger();
+            doAnswer(call -> {
+                if (calls.incrementAndGet() == 3) throw new SimulatedProcessLoss();
+                return f.answer(call.getArgument(0));
+            }).when(f.llm).callLlmRaw(anyString(), any(LlmCompletionOptions.class));
+            assertThatThrownBy(() -> f.useCase.analyze(abandoned.bind(new AnalyzeRequirementCommand(
+                    work.requirementText(), true, 100, "CUSTOM_OPENAI", "owner", f.scope, null))))
+                    .isInstanceOf(SimulatedProcessLoss.class);
+            assertThat(f.prompts).hasSize(2);
+            doAnswer(call -> f.answer(call.getArgument(0))).when(f.llm).callLlmRaw(anyString(), any(LlmCompletionOptions.class));
+        }
+        var claim = (AnalysisContinuationStore.Claim) ReflectionTestUtils.getField(abandoned, "claim");
+        // A process crash loses thread-local scope without invoking Execution.close/interrupted.
+        ((AnalysisCheckpointSession) ReflectionTestUtils.getField(abandoned, "session")).close();
+        return new Stranded(current, work, claim);
+    }
+
+    private static final class SimulatedProcessLoss extends Error { }
+
+    private void expire(ProjectAnalysisBudgetContinuationTest.Fixture f, Stranded lost) {
+        // Deterministic test clock fault injection only; production never edits claim deadlines.
+        f.transaction(em -> assertThat(em.createQuery("update AnalysisContinuationRun r set r.claimUntil=0 where r.id=:id")
+                .setParameter("id", lost.claim().id()).executeUpdate()).isEqualTo(1));
+    }
+
+    private AnalysisJournalRecoveryView recovery(ProjectAnalysisBudgetContinuationTest.Fixture f, Stranded lost) {
+        return f.service.getRecovery(lost.job().id(), f.projectId, lost.work().itemId(), "owner", f.scope);
+    }
+
+    private AnalysisJobView recover(ProjectAnalysisBudgetContinuationTest.Fixture f, Stranded lost, RecoverAnalysisRequest request) {
+        return f.service.enqueueRecovery(lost.job().id(), f.projectId, lost.work().itemId(), request, "owner", f.scope);
+    }
+
+    private RecoverAnalysisRequest request(AnalysisJournalRecoveryView view, String action, List<String> questions) {
+        return new RecoverAnalysisRequest(view.attempt(), view.requirementVersionId(), view.continuationId(),
+                view.continuationVersion(), action, questions);
+    }
+}

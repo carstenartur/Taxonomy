@@ -38,4 +38,11 @@ class BackupCoverageInventoryTest {
             assertThat(c.rule()).isEqualTo(BackupStorageRule.EXTERNAL_DEPENDENCY);
         });
     }
+
+    @Test void restoredEvidenceDoesNotRecreateAQueuedPaidRecoveryCommand() throws Exception {
+        assertThat(BackupCoverageInventory.load().categories()).anySatisfy(c -> {
+            assertThat(c.id()).isEqualTo("com.taxonomy.portfolio.model.PortfolioAnalysisRecoveryReceipt");
+            assertThat(c.rule()).isEqualTo(BackupStorageRule.TRANSIENT);
+        });
+    }
 }

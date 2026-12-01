@@ -36,6 +36,9 @@
             filterLabel: 'Filter analysis jobs by status',
             filterAll: 'All statuses',
             jobProject: 'Project',
+            jobId: 'Job ID', provider: 'AI target', version: 'Version', requirements: 'requirements',
+            completionCount: '{completed} / {total} requirements with an analysis result', preparingJob: 'Preparing the analysis',
+            resultCountUnavailable: 'Item result status unavailable',
             jobResponseInvalid: 'The response belongs to a different job or project.',
             retryFailed: 'Retry failed items',
             continueAnalysis: 'Continue analysis',
@@ -87,6 +90,9 @@
             filterLabel: 'Analysejobs nach Status filtern',
             filterAll: 'Alle Status',
             jobProject: 'Projekt',
+            jobId: 'Vorgangskennung', provider: 'KI-Ziel', version: 'Version', requirements: 'Anforderungen',
+            completionCount: '{completed} / {total} Anforderungen mit Analyseergebnis', preparingJob: 'Analyse wird vorbereitet',
+            resultCountUnavailable: 'Ergebnisstand der Einträge nicht verfügbar',
             jobResponseInvalid: 'Die Antwort gehört zu einem anderen Auftrag oder Projekt.',
             retryFailed: 'Fehlgeschlagene Einträge wiederholen',
             continueAnalysis: 'Analyse fortsetzen',
@@ -667,14 +673,20 @@
         const headingId = 'job-' + String(job.id).replace(/[^A-Za-z0-9_-]/g, '-');
         wrapper.setAttribute('aria-labelledby', headingId);
         const counts = countItemStatuses(job.items || []);
+        const total = Number(job.totalItems || (job.items || []).length || 0);
+        const completed = resultItems(job);
+        const active = !terminalStatuses.has(job.status);
+        const completion = total > 0 ? completed === null ? m('resultCountUnavailable')
+            : m('completionCount').replace('{completed}', String(completed)).replace('{total}', String(total))
+            : active ? m('preparingJob') : '';
+        const progress = !active && total > 0 && completed !== null ? progressPercent(completed, total) : null;
         wrapper.innerHTML = '<div class="d-flex flex-wrap justify-content-between align-items-start gap-2">'
-            + '<div><h3 id="' + headingId + '" class="h6 mb-1"><code>'
-            + escapeHtml(String(job.id).slice(0, 12)) + '</code> · '
+            + '<div><h3 id="' + headingId + '" class="h6 mb-1">'
+            + escapeHtml(jobTitle(job)) + ' · '
             + escapeHtml(statusLabel(job.status)) + '</h3>'
             + '<div class="small text-body-secondary">'
             + escapeHtml(m('jobProject')) + ' #' + escapeHtml(String(entry.projectId)) + ' · '
-            + escapeHtml(formatDate(job.createdAt)) + ' · '
-            + escapeHtml(job.provider || '—') + '</div></div>'
+            + escapeHtml(formatDate(job.startedAt || job.createdAt)) + '</div></div>'
             + '<div class="d-flex flex-wrap gap-2">'
             + '<button type="button" class="btn btn-sm btn-outline-secondary job-toggle" '
             + 'aria-expanded="' + String(Boolean(entry.expanded)) + '">'
@@ -685,21 +697,40 @@
                     + escapeHtml(m('retryFailed')) + '</button>' : '')
             + '</div></div>'
             + '<div class="mt-2">' + statusPills(counts) + '</div>'
-            + '<div class="progress mt-2" role="progressbar" aria-valuemin="0" aria-valuemax="100" '
-            + 'aria-valuenow="' + progressPercent(job) + '" aria-label="'
-            + escapeHtml(m('jobsTitle')) + '"><div class="progress-bar" style="width:'
-            + progressPercent(job) + '%">' + progressPercent(job) + '%</div></div>'
+            + (active || progress !== null ? '<div class="progress mt-2" role="progressbar" aria-labelledby="' + headingId + '" '
+                + (active ? 'aria-valuetext="' + escapeHtml(completion + ' · ' + statusLabel(job.status)) + '"'
+                    : 'aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + progress + '"')
+                + '><div class="progress-bar' + (active ? ' progress-bar-striped progress-bar-animated' : '')
+                + '" style="width:' + (active ? 100 : progress) + '%">' + (active ? '' : progress + '%') + '</div></div>' : '')
+            + (completion ? '<div class="small text-body-secondary mt-1">' + escapeHtml(completion) + '</div>' : '')
             + (entry.lastPollError ? '<div class="small text-warning mt-2">'
                 + escapeHtml(entry.lastPollError) + '</div>' : '')
             + '<div class="job-details mt-3 ' + (entry.expanded ? '' : 'd-none') + '"></div>';
-        if (entry.expanded) renderJobDetails(wrapper.querySelector('.job-details'), job);
+        if (entry.expanded) renderJobDetails(wrapper.querySelector('.job-details'), job, entry.projectId);
         return wrapper;
     }
 
-    function renderJobDetails(target, job) {
+    function jobTitle(job) {
+        const items = job.items || [], total = Number(job.totalItems || items.length || 0);
+        if (total === 1 && items.length === 1) {
+            const item = items[0], version = item.requirementVersionNumber;
+            return (item.requirementKey || m('requirement'))
+                + (Number.isSafeInteger(version) && version > 0 ? ' · ' + m('version') + ' ' + version : '');
+        }
+        return total > 0 ? total + ' ' + m('requirements') : m('jobsTitle');
+    }
+
+    function renderJobDetails(target, job, projectId) {
+        const diagnostic = document.createElement('p');
+        diagnostic.className = 'small text-body-secondary text-break mb-2';
+        diagnostic.textContent = m('jobId') + ': ' + job.id + ' · ' + m('jobProject') + ' #' + projectId
+            + ' · ' + m('provider') + ': ' + (job.provider || '—');
+        target.appendChild(diagnostic);
         const items = (job.items || []).slice(0, maximumRenderedItems);
         if (items.length === 0) {
-            target.textContent = '—';
+            const empty = document.createElement('p');
+            empty.textContent = '—';
+            target.appendChild(empty);
             return;
         }
         const table = document.createElement('div');
@@ -855,13 +886,19 @@
             }).join('') || '<span class="text-body-secondary">—</span>';
     }
 
-    function progressPercent(job) {
+    function progressPercent(results, total) {
+        return results === total ? 100 : Math.min(99, Math.round(results * 100 / total));
+    }
+
+    function resultItems(job) {
         const total = Number(job.totalItems || (job.items || []).length || 0);
-        if (total === 0) return terminalStatuses.has(job.status) ? 100 : 0;
-        const complete = Number(job.successfulItems || 0) + Number(job.partialItems || 0)
-            + Number(job.failedItems || 0)
-            + (job.items || []).filter(function (item) { return item.status === 'CANCELLED'; }).length;
-        return Math.max(0, Math.min(100, Math.round(complete * 100 / total)));
+        // Summary counters are updated at batch reconciliation, not at every
+        // item commit or retry. The ordinary job projection supplies all items.
+        if (!Array.isArray(job.items) || job.items.length !== total) return null;
+        return job.items.filter(function (item) {
+            return ['SUCCESS', 'PARTIAL'].includes(item.status)
+                && typeof item.snapshotId === 'string' && item.snapshotId.trim().length > 0;
+        }).length;
     }
 
     function statusClass(status) {
@@ -914,8 +951,10 @@
     }
 
     function refreshCurrentProject(projectId) {
-        const storedProject = Number(window.localStorage.getItem('taxonomy.portfolio.projectId')) || null;
-        if (!storedProject || (projectId && projectId !== storedProject)) return;
+        // Persisted preferences can precede source hydration or belong to another tab.
+        // Only the project's actual page selection may receive a background refresh.
+        const selectedProject = Number(document.getElementById('projectWorkspace')?.dataset.projectId) || null;
+        if (!selectedProject || (projectId && projectId !== selectedProject)) return;
         const refresh = document.getElementById('refreshPortfolioBtn');
         if (refresh && !refresh.disabled) refresh.click();
     }

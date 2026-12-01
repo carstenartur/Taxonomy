@@ -14,6 +14,7 @@
             PRODUCT:'Product', SERVICE:'Service', PROCESS:'Process', INFORMATION:'Information', ROLE:'Role', CAPABILITY:'Capability',
             FUNCTIONAL:'Functional', QUALITY:'Quality', CONSTRAINT:'Constraint', ORGANIZATIONAL:'Organizational', GOAL:'Goal',
             quote:'Original passage', rationale:'Interpretation', question:'Open question', condition:'Condition', kinds:'Recorded aspects',
+            questionOwner:'Responsible for clarification', ARCHITECTURE:'Architecture', REQUIREMENT_AUTHOR:'Requirement author',
             classified:'Nodes with recorded assessments', missing:'Scored nodes without assessment metadata', relation:'Contribution', basis:'Basis', necessity:'Necessity', scope:'Scope', details:'Inspect recorded passages'
         },
         de: {
@@ -25,6 +26,7 @@
             PRODUCT:'Produkt', SERVICE:'Service', PROCESS:'Prozess', INFORMATION:'Information', ROLE:'Rolle', CAPABILITY:'Fähigkeit',
             FUNCTIONAL:'Funktional', QUALITY:'Qualität', CONSTRAINT:'Randbedingung', ORGANIZATIONAL:'Organisatorisch', GOAL:'Ziel',
             quote:'Originalpassage', rationale:'Interpretation', question:'Offene Frage', condition:'Bedingung', kinds:'Erfasste Aspekte',
+            questionOwner:'Zuständig für die Klärung', ARCHITECTURE:'Architektur', REQUIREMENT_AUTHOR:'Anforderungsautor',
             classified:'Knoten mit aufgezeichneter Beurteilung', missing:'Bewertete Knoten ohne Beurteilungsmetadaten', relation:'Beitrag', basis:'Belegart', necessity:'Verbindlichkeit', scope:'Umfang', details:'Aufgezeichnete Passagen prüfen'
         }
     };
@@ -41,6 +43,18 @@
         return Object.entries(analysis?.nodeAssessments || {}).flatMap(([code, claims]) => array(claims)
             .filter(claim => claim?.evidenceStatus === 'UNRESOLVED' && typeof claim.question === 'string' && claim.question.trim())
             .map(claim => ({code, question:claim.question, requirementQuote:claim.requirementQuote || '', rationale:claim.rationale || ''})));
+    }
+    function hasAuthorQuestions(analysis) {
+        const eligible = item => item?.questionOwner !== 'ARCHITECTURE'
+            && typeof item?.question === 'string' && item.question.trim().length > 0;
+        const report = analysis?.relationSearchReport ?? analysis?.architectureView?.relationSearchReport;
+        return Object.values(analysis?.nodeAssessments || {}).some(claims => array(claims)
+            .some(claim => claim?.evidenceStatus === 'UNRESOLVED' && eligible(claim)))
+            || Object.values(analysis?.analysisCoverage?.nodes || {}).some(node => node?.questionOwner !== 'ARCHITECTURE'
+                && typeof node?.reason === 'string' && node.reason.startsWith('CLARIFICATION:')
+                && node.reason.slice('CLARIFICATION:'.length).trim().length > 0)
+            || array(report?.sources).some(eligible)
+            || array(report?.result?.unfinished).some(work => work?.reason === 'UNRESOLVED' && eligible(work));
     }
     function badge(value, text) {
         return '<span class="requirement-evidence-status text-bg-' + (colors[value] || 'secondary')
@@ -85,6 +99,11 @@
                     result += '<div class="requirement-evidence-' + key + ' mt-2"><strong>' + escape(t[key]) + '</strong>'
                         + (key === 'quote' ? '<blockquote>' : '<p>') + escape(v) + (key === 'quote' ? '</blockquote>' : '</p>') + '</div>';
                 });
+                if (typeof claim.question === 'string' && claim.question.trim()
+                        && ['REQUIREMENT_AUTHOR', 'ARCHITECTURE'].includes(claim.questionOwner)) {
+                    result += '<p class="small text-body-secondary mb-0">' + escape(t.questionOwner) + ': <span>'
+                        + escape(t[claim.questionOwner]) + '</span></p>';
+                }
                 result += '</article>';
             });
             result += '</details>';
@@ -113,7 +132,7 @@
         scheduled = true;
         queueMicrotask(() => { scheduled = false; refresh(); });
     }
-    window.TaxonomyRequirementEvidence = {html, status, questions, refresh:schedule};
+    window.TaxonomyRequirementEvidence = {html, status, questions, hasAuthorQuestions, refresh:schedule};
     if (typeof document !== 'undefined' && document.addEventListener) {
         ['taxonomy:view-rendered','taxonomy:analysis-progress','taxonomy:analysis-invalidated','taxonomy:analysis-evidence-imported',
             'taxonomy:analysis-draft-restored','taxonomy:analysis-draft-reset'].forEach(name => document.addEventListener(name, schedule));

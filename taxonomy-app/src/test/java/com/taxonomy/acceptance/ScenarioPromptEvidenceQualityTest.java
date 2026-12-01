@@ -3,6 +3,7 @@ package com.taxonomy.acceptance;
 import com.taxonomy.analysis.relations.RelationSearchProtocol;
 import com.taxonomy.analysis.service.PromptTemplateService;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -41,6 +42,23 @@ class ScenarioPromptEvidenceQualityTest {
         var report = verify(catalogue(), calls(), snapshots());
         assertThat(report.get("outcome")).isEqualTo("PASS");
         assertThat(report.get("classificationCandidateAssessments")).isEqualTo(2);
+    }
+
+    @Test void acceptsCurrentCompactExtractionAsRelationEvidence() {
+        var calls = calls();
+        var extraction = calls.get(2);
+        var source = new Node("BP-1017", "BP", "Data Acquisition", BP_DESCRIPTION + BP_CONTEXT, false, BP_COMPACT);
+        String prompt = ReflectionTestUtils.invokeMethod(RelationSearchProtocol.class, "sourcePrompt", ORIGINAL,
+                List.of(source), Map.of(), RelationScenarioPlaybackContract.currentTemplates());
+        var body = JSON.readTree(extraction.response());
+        var message = (ObjectNode) body.at("/choices/0/message");
+        var reply = JSON.readTree(message.path("content").asString());
+        ((ObjectNode) reply.at("/selections/0")).putNull("questionOwner");
+        message.put("content", JSON.writeValueAsString(reply));
+        calls.set(2, call(extraction.ruleId(), prompt, JSON.writeValueAsString(body)));
+
+        assertThat(prompt).startsWith("Relation ownership v2\n");
+        assertThat(verify(catalogue(), calls, snapshots()).get("outcome")).isEqualTo("PASS");
     }
 
     @Test void originalUmbrellaNavigatesWithoutBecomingAnEndpoint() {

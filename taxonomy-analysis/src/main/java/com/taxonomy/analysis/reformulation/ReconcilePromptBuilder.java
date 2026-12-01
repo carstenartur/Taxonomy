@@ -6,11 +6,13 @@ import java.nio.charset.StandardCharsets;
 import java.io.IOException;
 import java.util.*;
 public class ReconcilePromptBuilder {
-    public static final String PROMPT_VERSION="reformulation-reconcile-v3", SCHEMA_VERSION="reconcile-response-v1";
-    static final String TEMPLATE_CODE = "reformulation-reconcile";
+    public static final String PROMPT_VERSION="reformulation-reconcile-v4", SCHEMA_VERSION="reconcile-response-v1";
+    static final String TEMPLATE_CODE = PROMPT_VERSION;
+    static final String V3_TEMPLATE_CODE = "reformulation-reconcile";
+    private static final String V3_PROMPT_VERSION = "reformulation-reconcile-v3";
     /** Frozen v1 proposals keep their exact original node-context encoding (no compaction). */
     static final String LEGACY_PROMPT_VERSION="reformulation-reconcile-v1";
-    private static final String PREVIOUS_PROMPT_VERSION="reformulation-reconcile-v2";
+    private static final String V2_PROMPT_VERSION="reformulation-reconcile-v2";
     private static final String CONTEXT_DICTIONARY_INSTRUCTION =
             "\nInput encoding: each discovery contextRef refers to the exact full context string "
             + "in discoveryContextTable inside this SAME RECONCILIATION_DATA_JSON. Resolve these references "
@@ -48,9 +50,19 @@ public class ReconcilePromptBuilder {
         else {
             // The recovery fingerprint includes this contract even for completed Phase A nodes.
             // A retry of a proposal frozen with the former node contract keeps those identities.
-            boolean priorNodeContract = "reformulation-node-v2".equals(archived.get("reformulationPromptVersion"));
-            frozen = priorNodeContract ? template("/prompts/reformulation-reconcile-v2.txt") : template();
-            version = archived.getOrDefault("reconcilePromptVersion", priorNodeContract ? PREVIOUS_PROMPT_VERSION : PROMPT_VERSION);
+            String nodeVersion = archived.getOrDefault("reformulationPromptVersion", "");
+            version = archived.getOrDefault("reconcilePromptVersion", switch (nodeVersion) {
+                case "reformulation-node-v2" -> V2_PROMPT_VERSION;
+                case "reformulation-node-v1", "reformulation-node-v3" -> V3_PROMPT_VERSION;
+                default -> PROMPT_VERSION;
+            });
+            String code = switch (version) {
+                case PROMPT_VERSION, V2_PROMPT_VERSION -> version;
+                case V3_PROMPT_VERSION -> V3_TEMPLATE_CODE;
+                // Older archives with a version label but no text used the node contract to pick the body.
+                default -> "reformulation-node-v2".equals(nodeVersion) ? V2_PROMPT_VERSION : V3_TEMPLATE_CODE;
+            };
+            frozen = template("/prompts/" + code + ".txt");
         }
         return Map.of("reconcilePrompt", frozen, "reconcilePromptVersion", version,
                 "reconcileSchemaVersion", archived.getOrDefault("reconcileSchemaVersion", SCHEMA_VERSION));

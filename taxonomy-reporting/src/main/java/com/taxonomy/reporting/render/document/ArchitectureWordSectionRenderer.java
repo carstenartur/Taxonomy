@@ -15,6 +15,12 @@ import java.util.*;
 /** The same architecture evidence is embedded in both snapshot Word reports. */
 public final class ArchitectureWordSectionRenderer {
     public void write(XWPFDocument document, ArchitectureReportDocument report) throws Exception {
+        writeIntroduction(document, report);
+        writeDetails(document, report);
+    }
+
+    /** State the captured purpose, provisional conclusion and limitations before navigation. */
+    public void writeIntroduction(XWPFDocument document, ArchitectureReportDocument report) {
         var labels = new DecisionReportLabels(report.languageTag());
         var writer = new WordDocumentWriter(document, labels);
         writer.properties(report);
@@ -33,6 +39,11 @@ public final class ArchitectureWordSectionRenderer {
                                 : report.unresolvedGaps())
                         .stream().map(value -> com.taxonomy.export.GeneratedDiagnosticText.display(value, labels.german()))
                         .map(List::of).toList());
+    }
+
+    public void writeDetails(XWPFDocument document, ArchitectureReportDocument report) throws Exception {
+        var labels = new DecisionReportLabels(report.languageTag());
+        var writer = new WordDocumentWriter(document, labels);
         writer.heading(labels.architectureOverview(), 1, "architecture_figures");
         if (!report.diagram().title().equals(report.title()))
             writer.paragraph(report.diagram().title());

@@ -167,7 +167,7 @@ final class VisioContextPages {
         lines.add(text(document, "Requirement: ", "Anforderung: ")
                 + label(document, "requirementKey") + " · " + label(document, "requirementTitle"));
         lines.add(text(document, "Project: ", "Projekt: ") + label(document, "projectKey")
-                + text(document, " | Requirement version: ", " | Anforderungsversion: ") + label(document, "requirementVersionId"));
+                + text(document, " | Requirement version ID: ", " | ID der Anforderungsversion: ") + label(document, "requirementVersionId"));
         lines.add(text(document, "Version author: ", "Autor der Version: ") + label(document, "requirementVersionCreatedBy")
                 + text(document, " | Version created: ", " | Version erstellt am: ") + label(document, "requirementVersionCreatedAt"));
         lines.add(text(document, "Analysis created: ", "Analyse erstellt am: ")

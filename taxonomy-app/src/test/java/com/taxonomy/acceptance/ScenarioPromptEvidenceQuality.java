@@ -89,13 +89,13 @@ public final class ScenarioPromptEvidenceQuality {
     private void request(ScenarioLlmPlayback.Call call) {
         assertThat(call.promptSha256()).as("Actual prompt fingerprint").isEqualTo(ScenarioLlmPlayback.sha256(call.prompt()));
         assertThat(call.responseSha256()).as("Actual response fingerprint").isEqualTo(ScenarioLlmPlayback.sha256(call.response()));
-        if (call.prompt().startsWith(ScenarioRelationPlayback.PREFIX)) relation(call);
+        if (RelationSearchProtocol.hasRelationPromptHeader(call.prompt())) relation(call);
         else classification(call);
     }
 
     private void relation(ScenarioLlmPlayback.Call call) {
         String prompt = call.prompt();
-        int marker = prompt.indexOf("INPUT\n");
+        int marker = prompt.lastIndexOf("INPUT\n");
         assertThat(marker).as("Relation input boundary").isGreaterThanOrEqualTo(0);
         String instructions = prompt.substring(0, marker);
         JsonNode input = JSON.readTree(prompt.substring(marker + 6));

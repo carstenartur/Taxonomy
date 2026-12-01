@@ -156,9 +156,7 @@ public class ProjectAnalysisContinuationService {
         request.setResumable(true);
         if (work.continuationSnapshotId() == null) {
             // Stable for the claimed attempt, distinct across retries and independent passes.
-            String identity = String.join("\n", scope, work.jobId(), work.itemId().toString(),
-                    work.requirementVersionId().toString(), Integer.toString(work.attempt()));
-            request.setContinuationId(UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)).toString());
+            request.setContinuationId(journalId(scope, work.jobId(), work.itemId(), work.requirementVersionId(), work.attempt()));
             request.setContinuationAction("START");
         } else {
             var snapshot = requireSnapshot(item, work.continuationSnapshotId());
@@ -361,6 +359,12 @@ public class ProjectAnalysisContinuationService {
                 .orElseThrow(() -> PortfolioException.notFound("Analysis item not found: " + itemId));
     }
 
+    /** Stable per original claimed attempt; explicit recovery is the only cross-attempt handoff. */
+    static String journalId(String scope, String jobId, Long itemId, Long versionId, int attempt) {
+        String identity = String.join("\n", scope, jobId, itemId.toString(), versionId.toString(), Integer.toString(attempt));
+        return UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
     private SnapshotReference requireSnapshot(RequirementAnalysisJobItem item, String snapshotId) {
         var snapshot = snapshots.findReferenceByIdAndProjectIdAndScopeKey(snapshotId, item.getProjectId(), item.getScopeKey())
                 .orElseThrow(() -> PortfolioException.notFound("Analysis snapshot not found"));
@@ -400,7 +404,7 @@ public class ProjectAnalysisContinuationService {
                 .orElseThrow(() -> PortfolioException.notFound("Analysis snapshot not found")).inputs();
     }
 
-    private void rejectCancelledOperation(RequirementAnalysisJobItem item) {
+    void rejectCancelledOperation(RequirementAnalysisJobItem item) {
         if (cancelledOperation(item)) throw PortfolioException.conflict("The Copilot operation was cancelled");
     }
 }

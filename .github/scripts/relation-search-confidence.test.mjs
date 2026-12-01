@@ -5,6 +5,7 @@ import vm from 'node:vm';
 const i18nSource = await readFile(new URL('../../taxonomy-app/src/main/resources/static/js/taxonomy-i18n.js', import.meta.url), 'utf8');
 const utilsSource = await readFile(new URL('../../taxonomy-app/src/main/resources/static/js/shared/taxonomy-utils.js', import.meta.url), 'utf8');
 const savedEvidenceSource = await readFile(new URL('../../taxonomy-app/src/main/resources/static/js/portfolio/saved-evidence-perspectives.js', import.meta.url), 'utf8');
+const requirementEvidenceSource = await readFile(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-requirement-evidence.js', import.meta.url), 'utf8');
 const source = await readFile(new URL('../../taxonomy-app/src/main/resources/static/js/portfolio/requirement-detail.js', import.meta.url), 'utf8');
 function harness(scoped, language = 'en') {
   const elements = new Map();
@@ -22,10 +23,29 @@ function harness(scoped, language = 'en') {
   // Expose private rendering functions in the test closure; execute their unchanged production bodies.
   const instrumented = source.replace(/\}\)\(\);\s*$/, 'window.probe = { state, renderMappings, renderRelations, renderAnalysisSummary, renderClarificationAction, renderTasks, updateWorkbenchLink }; })();');
   vm.runInNewContext(savedEvidenceSource, { window, URL });
+  vm.runInNewContext(requirementEvidenceSource, { window });
   vm.runInNewContext(instrumented, { window, document, URL, URLSearchParams });
   window.probe.state.snapshotDetail = { analysis: scoped ? { relationSearchReport: {} } : {} };
   return { ...window.probe, elements };
 }
+
+test('the saved-snapshot action excludes architecture-only questions and catalogue refinement', () => {
+  const h = harness(false, 'de');
+  h.state.account = {architectureMutationAllowed:true};
+  const summary = {id:'snapshot-design', requirementVersionId:1};
+  const variants = [
+    {nodeAssessments:{CR:[{evidenceStatus:'UNRESOLVED', question:'Which component?', questionOwner:'ARCHITECTURE'}]}},
+    {analysisCoverage:{nodes:{CR:{reason:'CLARIFICATION: Which catalogue domain?', questionOwner:'ARCHITECTURE'}}}},
+    {relationSearchReport:{sources:[{question:'Which dependency?', questionOwner:'ARCHITECTURE'}]}},
+    {relationSearchReport:{result:{unfinished:[{reason:'UNRESOLVED', question:'Which design?', questionOwner:'ARCHITECTURE'}]}}},
+    {relationSearchReport:{result:{unfinished:[{reason:'ENDPOINT_REFINEMENT', question:'Which catalogue endpoint?'}]}}}
+  ];
+  for (const analysis of variants) assert.equal(h.renderClarificationAction({summary, analysis}), '');
+  const author = {analysisCoverage:{nodes:{CR:{reason:'CLARIFICATION: Which binding interface?', questionOwner:'REQUIREMENT_AUTHOR'}}}};
+  assert.match(h.renderClarificationAction({summary, analysis:author}), /data-clarify-snapshot/);
+  h.state.versions = [{id:1, decisionSectionPresent:true}];
+  assert.match(h.renderClarificationAction({summary, analysis:{}}), /data-clarify-snapshot/);
+});
 test('scoped element evidence does not display relevance-derived confidence', () => {
   const h = harness(true); h.renderMappings([{ nodeCode: 'source', directScore: 95, relevance: 0.2, confidence: 0.8 }]);
   const html = h.elements.get('mappingTable').innerHTML; assert.doesNotMatch(html, /80%/); assert.match(html, /<td>—<\/td>/);

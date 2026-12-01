@@ -321,7 +321,7 @@ final class PortfolioContextBrowserChecks {
         select("portfolioJobFilter", "PENDING");
         Map<?, ?> pending = jobState("qa-pending");
         checks.assertThat((String) pending.get("text")).contains("Wartend");
-        checks.assertThat(pending.get("progress")).isEqualTo("0");
+        assertIndeterminateProgress(checks, pending, "0 / 2 Anforderungen mit Analyseergebnis · Wartend");
         select("portfolioJobFilter", "FAILED");
         Map<?, ?> failed = jobState("qa-failed");
         checks.assertThat((String) failed.get("text")).contains("Fehlgeschlagen", "Projekt #" + PROJECT_A);
@@ -336,7 +336,7 @@ final class PortfolioContextBrowserChecks {
         viewport(1366, 768);
 
         select("portfolioJobFilter", "RUNNING");
-        checks.assertThat(jobState("qa-running").get("progress")).isEqualTo("50");
+        assertIndeterminateProgress(checks, jobState("qa-running"), "1 / 2 Anforderungen mit Analyseergebnis · Laufend");
         visible("portfolioJobFilter"); visible("portfolioJobCenterHelp"); hidden("portfolioBusy");
         // Observe all requests in the existing bounded discovery sequence
         // before exercising a later failure and recovery through detail polls.
@@ -357,7 +357,11 @@ final class PortfolioContextBrowserChecks {
                 .as("A running job becoming terminal leaves an honest filtered-empty state")
                 .isEqualTo("Keine Analysejobs mit diesem Status.");
         select("portfolioJobFilter", "SUCCESS");
-        checks.assertThat((String) jobState("qa-running").get("text"))
+        Map<?, ?> completed = jobState("qa-running");
+        checks.assertThat(completed.get("progress")).isEqualTo("100");
+        checks.assertThat(completed.get("progressMin")).isEqualTo("0");
+        checks.assertThat(completed.get("progressMax")).isEqualTo("100");
+        checks.assertThat((String) completed.get("text"))
                 .as("A successful poll clears an obsolete connection warning").doesNotContain("HTTP 503");
         screenshot("jobs-poll-recovered");
         select("portfolioJobFilter", "");
@@ -559,6 +563,14 @@ final class PortfolioContextBrowserChecks {
                 """, "#portfolioJobList .portfolio-job[data-job-url$='/" + id + "']")));
     }
 
+    private static void assertIndeterminateProgress(SoftAssertions checks, Map<?, ?> job, String accessibleText) {
+        checks.assertThat(job.get("progressVisible")).as("Active work retains a visible progress indicator").isEqualTo(true);
+        checks.assertThat(job.get("progress")).as("Active work must not claim a completion percentage").isNull();
+        checks.assertThat(job.get("progressMin")).isNull();
+        checks.assertThat(job.get("progressMax")).isNull();
+        checks.assertThat(job.get("progressText")).isEqualTo(accessibleText);
+    }
+
     private Map<?, ?> jobState(String id) {
         // Polling replaces job articles. Read each rendered state atomically
         // instead of holding an element reference across an unrelated poll.
@@ -567,6 +579,8 @@ final class PortfolioContextBrowserChecks {
                 if(!job || !job.getClientRects().length) return null;
                 const progress=job.querySelector('[role="progressbar"]'), retry=job.querySelector('.job-retry');
                 return {text:job.innerText,progress:progress?.getAttribute('aria-valuenow'),
+                    progressMin:progress?.getAttribute('aria-valuemin'),progressMax:progress?.getAttribute('aria-valuemax'),
+                    progressText:progress?.getAttribute('aria-valuetext'),
                     progressVisible:!!progress?.getClientRects().length,retryVisible:!!retry?.getClientRects().length,
                     details:job.querySelector('.job-details')?.innerText};
                 """, "#portfolioJobList .portfolio-job[data-job-url$='/" + id + "']"));

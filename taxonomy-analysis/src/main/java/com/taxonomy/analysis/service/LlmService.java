@@ -519,7 +519,7 @@ public class LlmService {
 
         List<TaxonomyNodeDto> coverageTree = plannedTree == null ? rawTree : plannedTree;
         if (!coverageTree.isEmpty() || !scope.legacyFull() || !run.failedAssessments.isEmpty()) {
-            result.setAnalysisCoverage(AnalysisCoverage.derive(scope.selectedTree(coverageTree), run.allScores,
+            result.setAnalysisCoverage(AnalysisCoverage.deriveWithDiagnostics(scope.selectedTree(coverageTree), run.allScores,
                     result.getScores(), run.failedAssessments, run.stop == null ? null : "INTERRUPTED:" + run.stop.reason().name()));
         }
         return result;
@@ -544,7 +544,7 @@ public class LlmService {
         final Map<String, AnalysisScoreSemantics.NodeContext> scoreContexts = new LinkedHashMap<>();
         final Map<String, List<RequirementNodeAssessment>> nodeAssessments = new LinkedHashMap<>();
         final Map<String, String> allReasons = new LinkedHashMap<>();
-        final Map<String, String> failedAssessments = new LinkedHashMap<>();
+        final Map<String, AnalysisCoverage.Diagnostic> failedAssessments = new LinkedHashMap<>();
         final List<SiblingAssessmentReview> siblingReviews = new ArrayList<>();
         final List<TaxonomyDiscrepancy> allDiscrepancies = new ArrayList<>();
         final List<ProductCoverageGap> productCoverageGaps = new ArrayList<>();
@@ -642,20 +642,20 @@ public class LlmService {
     }
 
     private void recordUnassessed(List<TaxonomyNode> nodes, LlmCallDetail detail,
-                                         Map<String, String> failures) {
+                                         Map<String, AnalysisCoverage.Diagnostic> failures) {
         if (failures == null || !hasError(detail)) return;
         if (retainRootClarification(detail, failures)) return;
         String reason = "FAILED:" + detail.getError();
         if (reason.length() > 4096) reason = reason.substring(0, 4096);
         for (TaxonomyNode node : nodes) {
-            if (!detail.getScores().containsKey(node.getCode())) failures.put(node.getCode(), reason);
+            if (!detail.getScores().containsKey(node.getCode()))
+                failures.put(node.getCode(), new AnalysisCoverage.Diagnostic(reason));
         }
     }
 
-    private static boolean retainRootClarification(LlmCallDetail detail, Map<String, String> open) {
+    private static boolean retainRootClarification(LlmCallDetail detail, Map<String, AnalysisCoverage.Diagnostic> open) {
         if (detail == null || open == null || !RootAssessmentEvidence.isClarification(detail)) return false;
-        detail.getRootAssessments().forEach((code, assessment) -> open.put(code,
-                "CLARIFICATION:" + assessment.reason() + " " + assessment.question()));
+        detail.getRootAssessments().forEach((code, assessment) -> open.put(code, assessment.coverageDiagnostic()));
         return true;
     }
 
@@ -679,7 +679,7 @@ public class LlmService {
                                           List<SiblingAssessmentReview> siblingReviews, List<String> warnings,
                                           double parentScore,
                                           Map<String, AnalysisScoreSemantics.NodeContext> scoreContexts,
-                                          Map<String, String> failedAssessments,
+                                          Map<String, AnalysisCoverage.Diagnostic> failedAssessments,
                                           AnalysisEventCallback callback) {
         if (nodes == null || nodes.isEmpty()) return;
         if (scoreContexts != null) captureScoreContexts(nodes, scoreContexts);
@@ -766,7 +766,7 @@ public class LlmService {
         List<ProductCoverageGap> productCoverageGaps = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
         List<SiblingAssessmentReview> siblingReviews = new ArrayList<>();
-        Map<String, String> openAssessments = new LinkedHashMap<>();
+        Map<String, AnalysisCoverage.Diagnostic> openAssessments = new LinkedHashMap<>();
         try {
             for (int i = 0; i < roots.size(); i++) {
                 TaxonomyNode root = roots.get(i);
@@ -831,10 +831,10 @@ public class LlmService {
     }
 
     private AnalysisCoverage streamingCoverage(AnalysisScope scope, List<TaxonomyNodeDto> tree, Map<String, Double> scores,
-                                               Map<String, String> open, String interruption) {
+                                               Map<String, AnalysisCoverage.Diagnostic> open, String interruption) {
         if (tree.isEmpty() && scope.legacyFull() && open.isEmpty() && interruption == null) return null;
         var evidence = new AnalysisResult(scores, tree);
-        return AnalysisCoverage.derive(tree, evidence.getRawScores(), evidence.getScores(), open, interruption);
+        return AnalysisCoverage.deriveWithDiagnostics(tree, evidence.getRawScores(), evidence.getScores(), open, interruption);
     }
 
     /**
@@ -1002,6 +1002,8 @@ public class LlmService {
                     recoveryProviderPolicyFingerprint(requestedProvider), PromptTemplateService.childAllocationContract(100),
                     PromptTemplateService.functionalScopeContract(),
                     PromptTemplateService.rootRelevanceContract(),
+                    PromptTemplateService.nodeAssessmentContract(),
+                    RootPassageReview.INSTRUCTIONS,
                     TaxonomyService.ROOT_ASSESSMENT_CONTEXT_POLICY,
                     AnalysisReasonContext.POLICY,
                     AnalysisReasonContext.current().value());
@@ -2113,7 +2115,7 @@ public class LlmService {
     public String callLlmRaw(String prompt, LlmCompletionOptions options) {
         if (providerConfig.isMockMode()) {
             recordSuccess();
-            return MockRelationReplies.reply(prompt);
+            return MockRelationReplies.reply(prompt, options);
         }
 
         ProviderId provider = getActiveProviderId();

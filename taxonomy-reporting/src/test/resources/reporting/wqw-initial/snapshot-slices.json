@@ -1,0 +1,861 @@
+{
+  "source": {
+    "caseId": "WQW-001",
+    "stage": "initial",
+    "snapshotId": "896aa877-5608-4fbd-84da-657c2b8ce193",
+    "exportSha256": "be16ceec44084c60ee685b9d248dbed905f3ccb816b0015fea0d885b143b3653",
+    "note": "Reduced renderer regression inputs from a real PARTIAL export; not completed benchmark results or provider responses."
+  },
+  "figureSlices": [
+    {
+      "title": "Architekturbericht",
+      "nodes": [
+        {
+          "id": "CP-1023",
+          "label": "Communication and Information System Capabilities",
+          "type": "Capabilities",
+          "relevance": 0.8,
+          "anchor": false,
+          "layer": 1,
+          "depth": 2,
+          "selectedForImpact": true,
+          "parentId": null,
+          "container": false,
+          "catalogueUuid": "4726e390-d42b-4dc4-bc4a-a259045fd10d"
+        },
+        {
+          "id": "CR-1091",
+          "label": "Infrastructure Storage Services",
+          "type": "Core Services",
+          "relevance": 0.17,
+          "anchor": false,
+          "layer": 3,
+          "depth": 3,
+          "selectedForImpact": true,
+          "parentId": "CR-1047",
+          "container": false,
+          "catalogueUuid": "76e67c8a-1d55-44a7-b9f5-0dc0893bdb66"
+        },
+        {
+          "id": "CR-1130",
+          "label": "Web Hosting Services",
+          "type": "Core Services",
+          "relevance": 0.1,
+          "anchor": false,
+          "layer": 3,
+          "depth": 4,
+          "selectedForImpact": true,
+          "parentId": "CR-1131",
+          "container": false,
+          "catalogueUuid": "06d559b4-1bdf-40cc-904f-4e745a170f24"
+        },
+        {
+          "id": "CP-1122",
+          "label": "IT Services Capabilities",
+          "type": "Capabilities",
+          "relevance": 0.35,
+          "anchor": false,
+          "layer": 1,
+          "depth": 3,
+          "selectedForImpact": true,
+          "parentId": "CP-1023",
+          "container": false,
+          "catalogueUuid": "943df9e8-eaa8-4fb7-9c9f-076a412f3a99"
+        },
+        {
+          "id": "CR-1047",
+          "label": "Infrastructure Services",
+          "type": "Core Services",
+          "relevance": 0.35,
+          "anchor": false,
+          "layer": 3,
+          "depth": 2,
+          "selectedForImpact": true,
+          "parentId": null,
+          "container": false,
+          "catalogueUuid": "4b707108-a19f-48a9-96b0-799e592921e1"
+        },
+        {
+          "id": "CP-1067",
+          "label": "IT Infrastructure Capabilities",
+          "type": "Capabilities",
+          "relevance": 0.2,
+          "anchor": false,
+          "layer": 1,
+          "depth": 3,
+          "selectedForImpact": true,
+          "parentId": "CP-1023",
+          "container": false,
+          "catalogueUuid": "9924ba59-3071-41ef-b697-6412a97a95b9"
+        }
+      ],
+      "edges": [
+        {
+          "id": "e1",
+          "sourceId": "CP-1023",
+          "targetId": "CR-1091",
+          "relationType": "REALIZES",
+          "relevance": 0.0,
+          "relationCategory": "impact"
+        },
+        {
+          "id": "e10",
+          "sourceId": "CP-1122",
+          "targetId": "CR-1130",
+          "relationType": "REALIZES",
+          "relevance": 0.0,
+          "relationCategory": "impact"
+        },
+        {
+          "id": "e11",
+          "sourceId": "CP-1067",
+          "targetId": "CR-1047",
+          "relationType": "REALIZES",
+          "relevance": 0.0,
+          "relationCategory": "impact"
+        },
+        {
+          "id": "e12",
+          "sourceId": "CP-1122",
+          "targetId": "CR-1047",
+          "relationType": "REALIZES",
+          "relevance": 0.0,
+          "relationCategory": "impact"
+        }
+      ],
+      "layout": {
+        "direction": "LR",
+        "groupByLayer": true
+      }
+    },
+    {
+      "title": "Architekturbericht",
+      "nodes": [
+        {
+          "id": "IP-2049",
+          "label": "Management Information Products",
+          "type": "Information Products",
+          "relevance": 0.32,
+          "anchor": false,
+          "layer": 5,
+          "depth": 2,
+          "selectedForImpact": true,
+          "parentId": null,
+          "container": false,
+          "catalogueUuid": "0ca6167c-728c-416d-a8a7-895cda8d6336"
+        },
+        {
+          "id": "BP-2009",
+          "label": "SMC Service Operation",
+          "type": "Business Processes",
+          "relevance": 0.04,
+          "anchor": false,
+          "layer": 2,
+          "depth": 5,
+          "selectedForImpact": true,
+          "parentId": "BP-2001",
+          "container": false,
+          "catalogueUuid": "24fb3b71-e529-4dc9-b47e-8e91a8399569"
+        },
+        {
+          "id": "BP-1327",
+          "label": "Enable",
+          "type": "Business Processes",
+          "relevance": 0.3,
+          "anchor": false,
+          "layer": 2,
+          "depth": 2,
+          "selectedForImpact": true,
+          "parentId": null,
+          "container": false,
+          "catalogueUuid": "83e10a6e-ff3a-4378-84a5-47920a6450e7"
+        },
+        {
+          "id": "CR-1109",
+          "label": "Platform Monitoring Services",
+          "type": "Core Services",
+          "relevance": 0.015,
+          "anchor": false,
+          "layer": 3,
+          "depth": 4,
+          "selectedForImpact": true,
+          "parentId": "CR-1110",
+          "container": false,
+          "catalogueUuid": "5bef233a-5c30-4e32-a2dd-ad3f20031c8c"
+        },
+        {
+          "id": "IP-1079",
+          "label": "Operation Support Information Products",
+          "type": "Information Products",
+          "relevance": 0.28,
+          "anchor": false,
+          "layer": 5,
+          "depth": 2,
+          "selectedForImpact": true,
+          "parentId": null,
+          "container": false,
+          "catalogueUuid": "76070687-5076-415e-8d2b-0ca949d75606"
+        }
+      ],
+      "edges": [
+        {
+          "id": "e13",
+          "sourceId": "BP-2009",
+          "targetId": "IP-2049",
+          "relationType": "CONSUMES",
+          "relevance": 0.0,
+          "relationCategory": "impact"
+        },
+        {
+          "id": "e14",
+          "sourceId": "CR-1109",
+          "targetId": "BP-1327",
+          "relationType": "SUPPORTS",
+          "relevance": 0.0,
+          "relationCategory": "impact"
+        },
+        {
+          "id": "e15",
+          "sourceId": "BP-2009",
+          "targetId": "IP-1079",
+          "relationType": "CONSUMES",
+          "relevance": 0.0,
+          "relationCategory": "impact"
+        }
+      ],
+      "layout": {
+        "direction": "LR",
+        "groupByLayer": true
+      }
+    }
+  ],
+  "architectureNodes": [
+    {
+      "id": "CR-1091",
+      "label": "Infrastructure Storage Services",
+      "type": "Core Services",
+      "relevance": 0.17,
+      "anchor": false,
+      "layer": 3,
+      "depth": 3,
+      "selectedForImpact": true,
+      "parentId": "CR-1047",
+      "container": false,
+      "catalogueUuid": "76e67c8a-1d55-44a7-b9f5-0dc0893bdb66"
+    },
+    {
+      "id": "CR-1114",
+      "label": "Policy Enforcement Point Services",
+      "type": "Core Services",
+      "relevance": 0.0,
+      "anchor": false,
+      "layer": 3,
+      "depth": 4,
+      "selectedForImpact": true,
+      "parentId": "CR-1105",
+      "container": false,
+      "catalogueUuid": "eb8eccda-967e-4b05-a202-e5083105703d"
+    },
+    {
+      "id": "CR-1038",
+      "label": "Information Management Services",
+      "type": "Core Services",
+      "relevance": 0.0,
+      "anchor": false,
+      "layer": 3,
+      "depth": 3,
+      "selectedForImpact": true,
+      "parentId": null,
+      "container": false,
+      "missingMeasurements": {
+        "relevance": true,
+        "depth": false
+      },
+      "catalogueUuid": "ddbcd8b7-259e-4f4d-98fa-22e220dc5f34"
+    }
+  ],
+  "architectureEvidence": {
+    "projectId": 3,
+    "requirementId": 8,
+    "requirementVersionId": 8,
+    "requirementVersionNumber": 1,
+    "snapshotId": "896aa877-5608-4fbd-84da-657c2b8ce193",
+    "repositoryId": "1f2883b6-a657-4c91-8458-a34bcce7e59d",
+    "workspaceId": "8bd69a9e-8dea-4fc1-9c18-895cdb775ea1",
+    "branch": "draft",
+    "commit": "1c231444d902ca13c5e85037763df4de1b989850",
+    "provider": "CUSTOM_OPENAI",
+    "model": "assistant-relay-qa-20261130",
+    "taxonomyFingerprint": "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+    "graphSha256": "761b91e49b74555e0e2bc6b77591d285bcd1ada9c4b5694fe1be8e4e496cc453"
+  },
+  "architectureScope": "Gespeicherte Architektur und Entscheidungsevidenz der ausgewählten Anforderungsversion. · Bewertete Katalogelemente: 233. Ohne eigene Bewertung: 2339. Fehlgeschlagene, offene oder blockierte Bewertungen: 131. Gesamtumfang: 2572.",
+  "architectureRecommendation": "Vorläufig unter den bisher bewerteten Kandidaten: Der am höchsten bewertete tatsächliche Blattknoten ist CP-1122 – Fähigkeiten zur Bereitstellung von IT-Diensten mit 35.0 %. Der dokumentierte Entscheidungspfad lautet: CP → CP-1000 → CP-1023 → CP-1122.",
+  "architectureGaps": [
+    "Positive Vaterknoten ohne positiv bewertetes direktes Kind: BR-1000, CO-1038, CO-1056, CR-1088, CR-1091, IP-1078, IP-1079, UA-1000.",
+    "Produktabdeckungslücke für IP-2054 (Knowledge Management Information Products, 20.0 %): Keines der 9 vollständig bewerteten Katalogprodukte erreichte den Eignungsschwellenwert (50 %). Kandidaten: IP-1171 (0%), IP-1320 (0%), IP-1406 (0%), IP-1491 (0%), IP-1702 (0%), IP-1916 (0%), IP-1965 (0%), IP-1970 (0%), IP-1998 (0%).",
+    "Der Analysezustand lautet PARTIAL; das Ergebnis darf nicht ohne Prüfung als vollständig behandelt werden.",
+    "Teilergebnis. Die Analyse umfasst 2572 Katalogelemente. Eine Einzelbewertung liegt bei 233 vor und fehlt bei 2339. Bei 131 davon ist die Bewertung fehlgeschlagen, offen oder blockiert. Bei 2208 weiteren wurde der übergeordnete Zweig ausgeschlossen. Fehlende Bewertungen sind keine negativen Befunde.",
+    "Incomplete analysis for CI: ROOT_UNRESOLVED: Die beschriebenen Anforderungen betreffen generische Auftragsverarbeitung, Persistenz, Zugriffsschutz und Betriebstransparenz, während COI Services fachgemeinschaftsabhängige Funktionen abdecken. Da Inhalt und fachlicher Zweck der Datenverarbeitungsaufträge offenbleiben, lässt sich ein zusätzlicher COI-spezifischer Beitrag weder belegen noch ausschließen. Welchen fachlichen Zweck haben die Datenverarbeitungsaufträge, insbesondere im Hinblick auf Funktionen einer bestimmten militärischen Fachgemeinschaft?",
+    "RELATION_SEARCH_PARTIAL: 188/4096 evaluation attempts; 630 unfinished search batches. 0 unassessed sources; 204 pending and 74 unresolved source/target searches. CANCELLED: completed evidence retained; no further model evaluations.",
+    "ROOT_SOURCE_UNRESOLVED BR: identify a concrete required contribution below this catalogue container.",
+    "ROOT_SOURCE_UNRESOLVED UA: identify a concrete required contribution below this catalogue container.",
+    "SOURCE_UNRESOLVED CP-1024: Gibt es für die Netzverbindung zur Webanwendung eigene Anforderungen an Bandbreite, Dienstgüte oder Ausfallsicherheit?",
+    "SOURCE_UNRESOLVED CR-1099: Soll die Auftragsübergabe als Nachrichtenaustausch zwischen Diensten oder über einen gemeinsam genutzten Auftragsbestand umgesetzt werden?",
+    "SOURCE_UNRESOLVED CR-1103: Muss die Architektur einen konkreten Betriebssystemdienst für Ausführung oder Ressourcenverwaltung ausweisen?",
+    "SOURCE_UNRESOLVED CR-1088: Welche Datenaufbereitung oder Informationsbereitstellung soll als generischer Plattformdienst genutzt werden?",
+    "SOURCE_UNRESOLVED CR-1131: Sollen Webanwendung und weitere Dienste auf einer gemeinsamen webbasierten Anwendungsplattform bereitgestellt werden?",
+    "SOURCE_UNRESOLVED IP-1078: Welchen operativen Fachprozess sollen die ausgegebenen Verarbeitungsergebnisse unmittelbar unterstützen?",
+    "CP-1023: Welcher Teil der Autorisierung für Auftragsannahme und Statusabruf soll auf Infrastrukturebene durchgesetzt werden?",
+    "CP-1023: Welcher Infrastrukturnetzdienst soll den Zugriff zwischen der Webfunktion und der Auftragsstatusfunktion bereitstellen?",
+    "CP-1023: Muss eine gemeinsame Informationsplattform den Bearbeitungsstand für den Webzugriff aufbereiten oder bereitstellen?",
+    "CP-1023: Soll ein Nachrichtenvermittlungsdienst die webseitige Annahme oder Statusabfrage vermitteln?",
+    "CP-1023: Soll die Identität angemeldeter Benutzer über einen Sicherheitstokendienst an vertrauende Dienste weitergegeben werden?",
+    "CP-1023: Müssen die für die Zugriffsentscheidung benötigten Identitäts- und Auftragsattribute aus mehreren Quellen über einen gemeinsamen Dienst bezogen werden?",
+    "CP-1023: Soll die Webanwendung über eine verwaltete Cloudplattform bereitgestellt und skaliert werden?",
+    "CP-1023: Sollen die Webfunktionen zur Auftragsannahme und Statusabfrage als serverlose Funktionen bereitgestellt werden?",
+    "Requirement-scoped relation proposals; not accepted into the active architecture. Confidence has not been calibrated.",
+    "DECISIONS_PENDING: 1 optional/alternative contexts remain unaccepted in structured evidence; no optional-only edge is included in the required view.",
+    "SOURCE_ONLY: 7 quoted contribution proposals retained without verified required relationships; review their open dependencies.",
+    "DIRECT_ASSESSMENT_ONLY: additional nodes retain their assessed relevance; no relationship is inferred from a missing answer.",
+    "PARTIAL ANALYSIS / TEILANALYSE: 44 unassessed question(s); missing assessments are not negative findings. CI",
+    "IP-2054 · The product family is relevant, but none of its 9 catalogued products reached the suitability threshold of 50."
+  ],
+  "decision": {
+    "title": "Hierarchischer Entscheidungs- und Begründungsbericht",
+    "languageTag": "de",
+    "requirement": "Eine Organisation benötigt eine Webanwendung, mit der angemeldete Benutzer umfangreiche Datenverarbeitungsaufträge einreichen und deren Bearbeitungsstand abrufen können. Die Annahme eines Auftrags muss von seiner länger dauernden Ausführung getrennt sein. Nach erfolgreicher Annahme erhält der Benutzer eine eindeutige Auftragskennung; die Bearbeitung erfolgt im Hintergrund. Webzugriff und Hintergrundverarbeitung müssen unabhängig voneinander skalierbar sein. Ergebnisse und Bearbeitungszustände müssen dauerhaft verfügbar bleiben.\n\nEin angenommener Auftrag darf bei einem Neustart der Verarbeitungskomponente nicht verloren gehen. Eine wiederholte Zustellung desselben Auftrags darf keine doppelten fachlichen Ergebnisse erzeugen. Ein Fehler zwischen dem Speichern eines Auftrags und dessen Übergabe zur Verarbeitung muss erkannt oder durch eine nachvollziehbare Konsistenzmaßnahme beherrscht werden. Fehlgeschlagene Aufträge müssen einen unterscheidbaren Zustand erhalten und kontrolliert erneut bearbeitet werden können.\n\nBenutzer dürfen ausschließlich ihre eigenen Aufträge und Ergebnisse sehen. Betriebsverantwortliche benötigen nachvollziehbare Informationen über Bearbeitungsfehler und Rückstände. Für jede dieser Anforderungen soll die Architektur eine verantwortliche Funktion, deren Abhängigkeiten und einen geeigneten Nachweis benennen. Konkrete Cloudprodukte sind frei wählbar. Eine Aufteilung in mehrere Dienste ist zulässig, sofern die gesamte Auftragsbearbeitung nachvollziehbar bleibt.",
+    "status": "DRAFT_INCOMPLETE",
+    "metadata": {
+      "generatedAt": "2026-11-30T09:09:13.442952070Z",
+      "generatedBy": "admin",
+      "taxonomyApplicationVersion": "1.5.4-SNAPSHOT",
+      "taxonomyBuildCommit": "2b341c541c65fd5f5540d53199ff7980c3789a68",
+      "taxonomyCatalogueFile": "analysisPayload.tree · snapshot 896aa877-5608-4fbd-84da-657c2b8ce193",
+      "taxonomyDataVersion": "Snapshot-Fingerabdruck ad093001cee3944e",
+      "taxonomyCatalogueResourceSha256": "Im historischen Snapshot nicht separat gespeichert",
+      "taxonomyDataFingerprintSha256": "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+      "analysisSnapshotFingerprintSha256": "b7a08683b5c92d4b8144b240ce0b495a566c923a125f7d64441007d45e3aea74",
+      "taxonomyDataSource": "Unveränderlicher Anforderungs-Analysesnapshot",
+      "taxonomyNodeCount": 2572,
+      "taxonomyRootCount": 8,
+      "repositoryId": "1f2883b6-a657-4c91-8458-a34bcce7e59d",
+      "workspaceId": "8bd69a9e-8dea-4fc1-9c18-895cdb775ea1",
+      "branch": "draft",
+      "basedOnCommit": "1c231444d902ca13c5e85037763df4de1b989850",
+      "basedOnCommitTimestamp": "2026-11-30T04:14:20Z",
+      "projectionStale": false,
+      "indexStale": false,
+      "analysisProvider": "CUSTOM_OPENAI",
+      "analysisStatus": "PARTIAL",
+      "analysisModel": "assistant-relay-qa-20261130",
+      "analysisSnapshotId": "896aa877-5608-4fbd-84da-657c2b8ce193",
+      "projectId": 3,
+      "requirementId": 8,
+      "requirementVersionId": 8,
+      "requirementVersionNumber": 1,
+      "analysisCreatedAt": "2026-11-30T08:59:46.550910Z",
+      "analysisCreatedBy": "admin",
+      "recordedTaxonomyFingerprintSha256": "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+      "promptFingerprintSha256": "5ab514b19d5d9dc91d156c2c87aa25ee0c975da3642a5d347cb57a6986b6391e",
+      "hierarchyFromImmutableSnapshot": true,
+      "reportTimeZone": "Europe/Berlin",
+      "suppliedReasonCount": 234,
+      "evaluatedNodeCount": 233,
+      "positiveNodeCount": 60,
+      "completenessPercent": 99.6,
+      "analysisDurationMillis": 4290044
+    },
+    "executiveSummary": {
+      "leadingLeaf": {
+        "code": "CP-1122",
+        "title": "Fähigkeiten zur Bereitstellung von IT-Diensten",
+        "score": 35.0,
+        "taxonomyRoot": "CP",
+        "depth": 3,
+        "hierarchyPath": "CP → CP-1000 → CP-1023 → CP-1122",
+        "reason": "Die Bereitstellung einer Webanwendung mit Datenverarbeitung, Statusabruf und dauerhaft verfügbaren Ergebnissen ist unmittelbar eine IT-Dienstefähigkeit. Dieser zentrale Funktionsumfang begründet den größten Anteil des Budgets.",
+        "reasonSource": "AI_SCORING"
+      },
+      "path": [
+        {
+          "position": 1,
+          "code": "CP",
+          "title": "Fähigkeiten",
+          "absoluteScore": 80.0,
+          "localSharePercent": null,
+          "reason": "Die Anforderung definiert die Fähigkeit zur webbasierten Auftragsbearbeitung mit unabhängiger Skalierung, Schutz vor Auftragsverlust und begrenzten Zugriffsrechten. Dies entspricht dem allgemeinen Fähigkeitsbegriff und dem Beitrag sicherer, wirksamer CIS-Dienste; spezielle militärische Führungs- oder Lagefähigkeiten sind nicht beschrieben.",
+          "reasonSource": "AI_SCORING"
+        },
+        {
+          "position": 2,
+          "code": "CP-1000",
+          "title": "Fähigkeiten",
+          "absoluteScore": 80.0,
+          "localSharePercent": 100.0,
+          "reason": "Die Organisation verlangt eine definierte Systemfähigkeit zur asynchronen Auftragsbearbeitung, deren Qualität durch Skalierbarkeit, dauerhafte Zustände und konsistente Ergebnisse konkretisiert wird. Damit entspricht die Anforderung dem Funktions- und Leistungsbegriff von CP-1000; der einzige passende angebotene Knoten übernimmt das geerbte Budget.",
+          "reasonSource": "AI_SCORING"
+        },
+        {
+          "position": 3,
+          "code": "CP-1023",
+          "title": "Fähigkeiten im Bereich der Kommunikations- und Informationssysteme",
+          "absoluteScore": 80.0,
+          "localSharePercent": 100.0,
+          "reason": "Die Webanwendung benötigt sichere und verlässliche Informationsverarbeitung mit dauerhaften Zuständen, konsistenten Ergebnissen und unabhängig skalierbaren Funktionen. Diese konkret beschriebenen Vertraulichkeits-, Integritäts- und Verfügbarkeitsbeiträge entsprechen den CIS-Fähigkeiten und tragen das gesamte geerbte Budget.",
+          "reasonSource": "AI_SCORING"
+        },
+        {
+          "position": 4,
+          "code": "CP-1122",
+          "title": "Fähigkeiten zur Bereitstellung von IT-Diensten",
+          "absoluteScore": 35.0,
+          "localSharePercent": 43.8,
+          "reason": "Die Bereitstellung einer Webanwendung mit Datenverarbeitung, Statusabruf und dauerhaft verfügbaren Ergebnissen ist unmittelbar eine IT-Dienstefähigkeit. Dieser zentrale Funktionsumfang begründet den größten Anteil des Budgets.",
+          "reasonSource": "AI_SCORING"
+        }
+      ],
+      "conciseConclusion": "Vorläufig unter den bisher bewerteten Kandidaten: Der am höchsten bewertete tatsächliche Blattknoten ist CP-1122 – Fähigkeiten zur Bereitstellung von IT-Diensten mit 35.0 %. Der dokumentierte Entscheidungspfad lautet: CP → CP-1000 → CP-1023 → CP-1122.",
+      "methodologyNote": "Die Prozentwerte sind Relevanz- und Zuordnungswerte, keine statistischen Wahrscheinlichkeiten. Wurzelbereiche werden unabhängig auf 0–100 bewertet; unterhalb eines Vaterknotens dokumentiert der lokale Anteil die Verteilung innerhalb seiner direkten Kinder. Der Bericht übernimmt ursprüngliche KI-Begründungen unverändert und kennzeichnet deterministische Ersatztexte ausdrücklich. Konkrete Produkte werden mit einer unabhängigen Eignung von 0 bis 100 bewertet; für Rangfolge und Architektur wird die mit der Familienrelevanz gewichtete effektive Relevanz verwendet."
+    },
+    "chapters": [],
+    "leadingLeaves": [
+      {
+        "code": "CP-1122",
+        "title": "Fähigkeiten zur Bereitstellung von IT-Diensten",
+        "score": 35.0,
+        "taxonomyRoot": "CP",
+        "depth": 3,
+        "hierarchyPath": "CP → CP-1000 → CP-1023 → CP-1122",
+        "reason": "Die Bereitstellung einer Webanwendung mit Datenverarbeitung, Statusabruf und dauerhaft verfügbaren Ergebnissen ist unmittelbar eine IT-Dienstefähigkeit. Dieser zentrale Funktionsumfang begründet den größten Anteil des Budgets.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "CR-1097",
+        "title": "Dienste für Nachrichtenwarteschlangen",
+        "score": 24.0,
+        "taxonomyRoot": "CR",
+        "depth": 4,
+        "hierarchyPath": "CR → CR-1000 → CR-1111 → CR-1099 → CR-1097",
+        "reason": "Die getrennte Annahme und Ausführung benötigt eine zeitlich entkoppelte, neustartfeste Bereitstellung angenommener Aufträge für die Verarbeitung. Diese Pufferfunktion entspricht dem Katalogknoten und kann mit unterschiedlichen technischen Mitteln umgesetzt werden.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "CP-1067",
+        "title": "Fähigkeiten im Bereich der IT-Infrastruktur",
+        "score": 20.0,
+        "taxonomyRoot": "CP",
+        "depth": 3,
+        "hierarchyPath": "CP → CP-1000 → CP-1023 → CP-1067",
+        "reason": "Unabhängige Skalierung von Webzugriff und Hintergrundverarbeitung erfordert eine Infrastruktur, die getrennte Kapazitätsanpassungen unterstützt. Diese ausdrücklich verlangte Skalierbarkeit und die Robustheitsanforderungen begründen einen wesentlichen Beitrag der IT Infrastructure Capabilities.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "CR-1103",
+        "title": "Betriebssystemdienste",
+        "score": 16.0,
+        "taxonomyRoot": "CR",
+        "depth": 4,
+        "hierarchyPath": "CR → CR-1000 → CR-1047 → CR-1090 → CR-1103",
+        "reason": "Die Ausführung von Webanwendung und Hintergrundaufträgen benötigt die Verwaltung von Prozessor, Speicher und Ein-/Ausgabe durch die Laufzeitinfrastruktur. Damit ist die Grundfunktion von Operating System Services belegt, ohne ein bestimmtes Betriebssystem oder dessen separate Neubeschaffung vorzuschreiben.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "IP-1080",
+        "title": "Organisationspläne",
+        "score": 12.0,
+        "taxonomyRoot": "IP",
+        "depth": 3,
+        "hierarchyPath": "IP → IP-1000 → IP-2049 → IP-1080",
+        "reason": "Die Architektur soll für die künftige Auftragsbearbeitung verantwortliche Funktionen, Abhängigkeiten und Nachweise festhalten. Diese Aspekte beschreiben die vorgesehene Arbeitsweise und die funktionale Aufgabenverteilung.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "CR-1130",
+        "title": "Webhosting-Dienste",
+        "score": 10.0,
+        "taxonomyRoot": "CR",
+        "depth": 4,
+        "hierarchyPath": "CR → CR-1000 → CR-1111 → CR-1131 → CR-1130",
+        "reason": "Die geforderte Webanwendung für Einreichung und Statusabfrage benötigt eine Web-Laufzeitumgebung. Die unabhängig skalierbare Bereitstellung des Webzugriffs passt zur Verwaltung der Laufzeitressourcen dieses Knotens.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "CP-1016",
+        "title": "Fähigkeiten zur Sicherheit von Kommunikations- und Informationssystemen",
+        "score": 10.0,
+        "taxonomyRoot": "CP",
+        "depth": 3,
+        "hierarchyPath": "CP → CP-1000 → CP-1023 → CP-1016",
+        "reason": "Die Begrenzung auf eigene Aufträge und Ergebnisse verlangt zuverlässige Zugriffskontrolle und Schutz der Vertraulichkeit. Dieser konkrete Sicherheitsanteil passt zu CIS Security Capabilities, ohne zusätzliche Angriffserkennungs- oder Abwehrfunktionen vorauszusetzen.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "BP-2007",
+        "title": "Dienstgestaltung im SMC",
+        "score": 8.0,
+        "taxonomyRoot": "BP",
+        "depth": 5,
+        "hierarchyPath": "BP → BP-1000 → BP-1327 → BP-1147 → BP-2001 → BP-2007",
+        "reason": "Die Architektur muss jeder Anforderung eine verantwortliche Funktion, Abhängigkeiten und einen Nachweis zuordnen. Das ist eine konkrete Entwurfs- und Dokumentationsaufgabe für einen sicheren, belastbaren IT-Dienst und entspricht dem Kern von SMC Service Design.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "CR-1113",
+        "title": "Dienste zur Entscheidung über Zugriffsrichtlinien (PDP)",
+        "score": 8.0,
+        "taxonomyRoot": "CR",
+        "depth": 4,
+        "hierarchyPath": "CR → CR-1000 → CR-1111 → CR-1105 → CR-1113",
+        "reason": "Der Zugriff auf Aufträge und Ergebnisse verlangt eine Autorisierungsentscheidung anhand der angemeldeten Identität und der Zuordnung des angefragten Objekts. Das entspricht der Entscheidungsfunktion des Knotens, deren Umsetzung als eigenständiger Plattformdienst offenbleibt.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "BP-1140",
+        "title": "CIS-Sicherheitsvorfälle verhindern",
+        "score": 6.0,
+        "taxonomyRoot": "BP",
+        "depth": 5,
+        "hierarchyPath": "BP → BP-1000 → BP-1327 → BP-1147 → BP-1141 → BP-1140",
+        "reason": "Die ausschließliche Sichtbarkeit eigener Aufträge und Ergebnisse erfordert die Verhinderung unbefugter Informationszugriffe. Das trifft die zentrale Funktion von CIS Security Prevention und begründet den überwiegenden Budgetanteil.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "BP-1536",
+        "title": "Informationen speichern und schützen",
+        "score": 5.0,
+        "taxonomyRoot": "BP",
+        "depth": 4,
+        "hierarchyPath": "BP → BP-1000 → BP-1327 → BP-1533 → BP-1536",
+        "reason": "Dauerhaft verfügbare Ergebnisse und Zustände sowie der Schutz vor Auftragsverlust und fremdem Zugriff entsprechen unmittelbar Speicherung und Schutz von Informationen. Diese mehrfach konkretisierten Pflichten begründen den größten Budgetanteil.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "CP-1024",
+        "title": "Fähigkeiten im Bereich der Kommunikationsinfrastruktur",
+        "score": 5.0,
+        "taxonomyRoot": "CP",
+        "depth": 3,
+        "hierarchyPath": "CP → CP-1000 → CP-1023 → CP-1024",
+        "reason": "Der Webzugriff benötigt eine tragfähige Kommunikationsinfrastruktur zwischen Benutzergeräten und Anwendung. Der begrenzte Budgetanteil gilt diesem notwendigen Unterbau; spezielle Bandbreiten, Mobilität, militärische Netzsegmente oder ein Neubau sind nicht festgelegt.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "CP-1104",
+        "title": "Fähigkeiten zur Verwaltung und Steuerung von Diensten",
+        "score": 5.0,
+        "taxonomyRoot": "CP",
+        "depth": 3,
+        "hierarchyPath": "CP → CP-1000 → CP-1023 → CP-1104",
+        "reason": "Nachvollziehbare Informationen über Fehler und Rückstände unterstützen die Betriebsverantwortlichen bei der Überwachung der Leistungserbringung. Dieser begrenzte SMC-Beitrag betrifft Betriebstransparenz; konkrete SLAs, Änderungsprozesse oder eine Incidentorganisation werden nicht vorgeschrieben.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "CP-1127",
+        "title": "Fähigkeiten zur Bereitstellung von Kommunikationsdiensten",
+        "score": 5.0,
+        "taxonomyRoot": "CP",
+        "depth": 3,
+        "hierarchyPath": "CP → CP-1000 → CP-1023 → CP-1127",
+        "reason": "Die Einreichung von Aufträgen und Rückgabe von Bearbeitungsständen benötigen einen Datenaustauschdienst zum Benutzer. Dieser generische Datenkommunikationsanteil passt zu Communication Services Capabilities; Sprach-, Video- oder spezielle Führungsnachrichten werden daraus nicht abgeleitet.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "BP-2009",
+        "title": "Dienstbetrieb im SMC",
+        "score": 4.0,
+        "taxonomyRoot": "BP",
+        "depth": 5,
+        "hierarchyPath": "BP → BP-1000 → BP-1327 → BP-1147 → BP-2001 → BP-2009",
+        "reason": "Die Informationen über Fehler und Rückstände unterstützen den laufenden Betrieb der Webanwendung und Hintergrundverarbeitung. Damit besteht ein begrenzter Beitrag zu Service Operation; ein konkreter Service-Desk- oder Incidentprozess wird nicht vorgegeben.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "CR-1147",
+        "title": "Dienste zur Verwaltung von Rechenlasten",
+        "score": 2.5,
+        "taxonomyRoot": "CR",
+        "depth": 4,
+        "hierarchyPath": "CR → CR-1000 → CR-1111 → CR-1110 → CR-1147",
+        "reason": "Die unabhängig skalierbaren Web- und Verarbeitungsfunktionen benötigen getrennt skalierbare Rechenkapazität. Das trifft die Ressourcenallokation für verschiedene Workloads, während der konkrete Skalierungsmechanismus offenbleibt.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "BP-1131",
+        "title": "Abwehr von CIS-Sicherheitsbedrohungen",
+        "score": 2.0,
+        "taxonomyRoot": "BP",
+        "depth": 5,
+        "hierarchyPath": "BP → BP-1000 → BP-1327 → BP-1147 → BP-1141 → BP-1131",
+        "reason": "Die bereitzustellenden Fehlerinformationen unterstützen die Überwachung von Fehlern im CIS, die der Knoten ausdrücklich umfasst. Der begrenzte Beitrag gilt dieser Fehlersichtbarkeit; ein weitergehender Abwehr- oder Incidentablauf ist nicht beschrieben.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "BP-1535",
+        "title": "Informationen abrufen und verbreiten",
+        "score": 2.0,
+        "taxonomyRoot": "BP",
+        "depth": 4,
+        "hierarchyPath": "BP → BP-1000 → BP-1327 → BP-1533 → BP-1535",
+        "reason": "Benutzer sollen Bearbeitungsstände gezielt abrufen und ausschließlich eigene Aufträge und Ergebnisse sehen können. Der dadurch geforderte nutzbare, zugriffsbeschränkte Informationsabruf entspricht dem Retrieval-Anteil dieses Knotens.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "CR-1074",
+        "title": "Dienste zur Datenübertragung",
+        "score": 2.0,
+        "taxonomyRoot": "CR",
+        "depth": 4,
+        "hierarchyPath": "CR → CR-1000 → CR-1047 → CR-1089 → CR-1074",
+        "reason": "Das Einreichen von Aufträgen und Abrufen ihres Zustands über eine Webanwendung benötigt Datenkommunikation zwischen Benutzerzugriff und Anwendung. Diese Übertragungsfunktion passt zu Data Transfer Services; daraus folgen weder ein bestimmtes Übertragungsprodukt noch die fachlichen Garantien der Auftragsverarbeitung.",
+        "reasonSource": "AI_SCORING"
+      },
+      {
+        "code": "CR-1109",
+        "title": "Dienste zur Plattformüberwachung",
+        "score": 1.5,
+        "taxonomyRoot": "CR",
+        "depth": 4,
+        "hierarchyPath": "CR → CR-1000 → CR-1111 → CR-1110 → CR-1109",
+        "reason": "Die geforderte Sicht auf Bearbeitungsfehler und Rückstände passt zur Überwachung von Fehlern und Leistung in der Hintergrundverarbeitung. Die Anforderung lässt offen, auf welcher Ebene die Betriebsinformationen erhoben werden.",
+        "reasonSource": "AI_SCORING"
+      }
+    ],
+    "warnings": [
+      "Positive Vaterknoten ohne positiv bewertetes direktes Kind: BR-1000, CO-1038, CO-1056, CR-1088, CR-1091, IP-1078, IP-1079, UA-1000.",
+      "Produktabdeckungslücke für IP-2054 (Knowledge Management Information Products, 20.0 %): Keines der 9 vollständig bewerteten Katalogprodukte erreichte den Eignungsschwellenwert (50 %). Kandidaten: IP-1171 (0%), IP-1320 (0%), IP-1406 (0%), IP-1491 (0%), IP-1702 (0%), IP-1916 (0%), IP-1965 (0%), IP-1970 (0%), IP-1998 (0%).",
+      "Der Analysezustand lautet PARTIAL; das Ergebnis darf nicht ohne Prüfung als vollständig behandelt werden.",
+      "Teilergebnis. Die Analyse umfasst 2572 Katalogelemente. Eine Einzelbewertung liegt bei 233 vor und fehlt bei 2339. Bei 131 davon ist die Bewertung fehlgeschlagen, offen oder blockiert. Bei 2208 weiteren wurde der übergeordnete Zweig ausgeschlossen. Fehlende Bewertungen sind keine negativen Befunde."
+    ],
+    "productCoverageGaps": [
+      {
+        "productFamilyCode": "IP-2054",
+        "productFamilyName": "Knowledge Management Information Products",
+        "familyScore": 20.0,
+        "candidateCodes": [
+          "IP-1171",
+          "IP-1320",
+          "IP-1406",
+          "IP-1491",
+          "IP-1702",
+          "IP-1916",
+          "IP-1965",
+          "IP-1970",
+          "IP-1998"
+        ],
+        "reason": "The product family is relevant, but none of its 9 catalogued products reached the suitability threshold of 50.",
+        "minimumSuitabilityScore": 50,
+        "assessedProductScores": {
+          "IP-1406": 0.0,
+          "IP-1702": 0.0,
+          "IP-1970": 0.0,
+          "IP-1320": 0.0,
+          "IP-1916": 0.0,
+          "IP-1171": 0.0,
+          "IP-1998": 0.0,
+          "IP-1965": 0.0,
+          "IP-1491": 0.0
+        }
+      }
+    ],
+    "discrepancies": [],
+    "viewContext": {
+      "basedOnCommit": "1c231444d902ca13c5e85037763df4de1b989850",
+      "basedOnBranch": "draft",
+      "commitTimestamp": "2026-11-30T04:14:20Z",
+      "includesProvisionalRelations": true,
+      "projectionStale": false,
+      "indexStale": false,
+      "projectionReadiness": null,
+      "indexReadiness": null
+    },
+    "scoreDetails": {},
+    "architecture": null,
+    "scope": {
+      "analysisScope": {
+        "taxonomyRoots": [],
+        "mode": "FULL"
+      },
+      "analysisCoverage": null,
+      "availableRoots": [
+        {
+          "code": "BP",
+          "title": "Geschäftsprozesse",
+          "inAnalysisScope": true
+        },
+        {
+          "code": "BR",
+          "title": "Geschäftsrollen",
+          "inAnalysisScope": true
+        },
+        {
+          "code": "CI",
+          "title": "Dienste für Fachgemeinschaften (COI-Dienste)",
+          "inAnalysisScope": true
+        },
+        {
+          "code": "CO",
+          "title": "Kommunikationsdienste",
+          "inAnalysisScope": true
+        },
+        {
+          "code": "CP",
+          "title": "Fähigkeiten",
+          "inAnalysisScope": true
+        },
+        {
+          "code": "CR",
+          "title": "Kerndienste",
+          "inAnalysisScope": true
+        },
+        {
+          "code": "IP",
+          "title": "Informationsprodukte",
+          "inAnalysisScope": true
+        },
+        {
+          "code": "UA",
+          "title": "Benutzeranwendungen",
+          "inAnalysisScope": true
+        }
+      ],
+      "reportRoots": [
+        "BP",
+        "BR",
+        "CI",
+        "CO",
+        "CP",
+        "CR",
+        "IP",
+        "UA"
+      ],
+      "decisionTree": {
+        "rows": [
+          {
+            "depth": 0,
+            "code": "BP",
+            "title": "Geschäftsprozesse",
+            "score": 30.0,
+            "disposition": "CONTINUED",
+            "chapterNumber": 1,
+            "bookmark": "decision_chapter_1_BP"
+          },
+          {
+            "depth": 0,
+            "code": "BR",
+            "title": "Geschäftsrollen",
+            "score": 25.0,
+            "disposition": "CONTINUED",
+            "chapterNumber": 8,
+            "bookmark": "decision_chapter_8_BR"
+          },
+          {
+            "depth": 0,
+            "code": "CI",
+            "title": "Dienste für Fachgemeinschaften (COI-Dienste)",
+            "score": null,
+            "disposition": "NOT_EVALUATED",
+            "chapterNumber": null,
+            "bookmark": null
+          },
+          {
+            "depth": 0,
+            "code": "CO",
+            "title": "Kommunikationsdienste",
+            "score": 35.0,
+            "disposition": "CONTINUED",
+            "chapterNumber": 9,
+            "bookmark": "decision_chapter_9_CO"
+          },
+          {
+            "depth": 0,
+            "code": "CP",
+            "title": "Fähigkeiten",
+            "score": 80.0,
+            "disposition": "CONTINUED",
+            "chapterNumber": 12,
+            "bookmark": "decision_chapter_12_CP"
+          },
+          {
+            "depth": 0,
+            "code": "CR",
+            "title": "Kerndienste",
+            "score": 95.0,
+            "disposition": "CONTINUED",
+            "chapterNumber": 15,
+            "bookmark": "decision_chapter_15_CR"
+          },
+          {
+            "depth": 0,
+            "code": "IP",
+            "title": "Informationsprodukte",
+            "score": 78.0,
+            "disposition": "CONTINUED",
+            "chapterNumber": 25,
+            "bookmark": "decision_chapter_25_IP"
+          },
+          {
+            "depth": 0,
+            "code": "UA",
+            "title": "Benutzeranwendungen",
+            "score": 80.0,
+            "disposition": "CONTINUED",
+            "chapterNumber": 28,
+            "bookmark": "decision_chapter_28_UA"
+          }
+        ],
+        "warnings": []
+      },
+      "options": {
+        "profile": "FULL",
+        "contents": "FULL",
+        "treeLayout": "AUTO",
+        "sections": [
+          "TITLE_PAGE",
+          "SUMMARY",
+          "TREE",
+          "CHAPTERS",
+          "ARCHITECTURE",
+          "EVIDENCE"
+        ]
+      },
+      "analysisComplete": false,
+      "selectionComplete": false,
+      "recordedReasons": {},
+      "analysisReasonLength": "standard",
+      "modelBinding": {
+        "state": "BRIEF_UNASSIGNED",
+        "repositoryId": "1f2883b6-a657-4c91-8458-a34bcce7e59d",
+        "workspaceScopeKey": "8bd69a9e-8dea-4fc1-9c18-895cdb775ea1",
+        "branch": "draft",
+        "commit": "1c231444d902ca13c5e85037763df4de1b989850",
+        "semanticRevision": 1,
+        "modelSource": "WORKSPACE_REVISION",
+        "modelSha256": "9e243b0c31cce7f017856f57627fd163f1aa08ad70f9a502816f3916bccdc5b2",
+        "catalogueRevision": "b7090a18-6bf0-49a5-a086-d79b34bda74f",
+        "catalogueDefinitionVersion": "standard-v1",
+        "rootCodes": [
+          "BP",
+          "BR",
+          "CI",
+          "CO",
+          "CP",
+          "CR",
+          "IP",
+          "UA"
+        ],
+        "scope": {
+          "taxonomyRoots": [],
+          "mode": "FULL"
+        },
+        "briefVersion": null,
+        "briefFields": {},
+        "references": [],
+        "excludedRelationTypes": [],
+        "profileProblem": null,
+        "executionCatalogueRevision": "b7090a18-6bf0-49a5-a086-d79b34bda74f"
+      }
+    },
+    "nodeAssessments": {}
+  }
+}

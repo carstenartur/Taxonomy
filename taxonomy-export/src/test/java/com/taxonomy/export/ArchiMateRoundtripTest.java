@@ -64,7 +64,8 @@ class ArchiMateRoundtripTest {
         var next = view.nodes().get(1);
         var target = view.nodes().getLast();
         assertEquals(title, longName.label());
-        assertTrue(longName.w() > next.w());
+        assertEquals(longName.w(), next.w(), "One column keeps a clear outside routing corridor beside every card");
+        assertTrue(longName.w() > target.w(), "The long title still receives more width than the short-label column");
         assertTrue(longName.h() > next.h());
         assertTrue(next.y() > longName.y() + longName.h());
         assertTrue(target.x() - longName.x() - longName.w() >= 100);
@@ -115,12 +116,18 @@ class ArchiMateRoundtripTest {
         var model = converter.convert(graph);
         var imported = reader.read(exporter.export(model));
         assertEquals(graph, reader.toDiagram(imported));
-        assertEquals(elements.size() + relations.size(), imported.losses().size());
+        assertEquals(elements.size() + relations.size(), imported.losses().stream()
+                .filter(loss -> "type".equals(loss.field())).count());
+        for (var loss : imported.losses().stream().filter(loss -> "layout".equals(loss.field())).toList()) {
+            assertEquals("relationship", loss.scope());
+            assertEquals("APPROXIMATED", loss.kind());
+            assertTrue(relations.stream().anyMatch(relation -> relation.id().equals(loss.id())));
+        }
         for (var relationship : imported.relationships()) {
             String expectedKind = "Association".equals(relationship.archiMateType()) && !"RELATED_TO".equals(relationship.name())
                     ? "APPROXIMATED" : "MAPPED";
             assertTrue(imported.losses().stream().anyMatch(loss -> "relationship".equals(loss.scope())
-                    && loss.id().equals(relationship.id()) && expectedKind.equals(loss.kind())));
+                    && "type".equals(loss.field()) && loss.id().equals(relationship.id()) && expectedKind.equals(loss.kind())));
         }
     }
 

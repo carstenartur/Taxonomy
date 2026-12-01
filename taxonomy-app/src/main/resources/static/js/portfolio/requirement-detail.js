@@ -24,6 +24,7 @@
         snapshotContext: null,
         portfolio: null,
         account: null,
+        copilotBusy: false,
         busy: 0,
         readGeneration: 0,
         snapshotGeneration: 0,
@@ -282,7 +283,17 @@
             if (!pageActive || window.location.pathname !== pathname || !readinessContext?.()) throw superseded();
             return route;
         }),
-        refreshAfterAdoption: () => loadAll(true)
+        refreshAfterAdoption: () => loadAll(true),
+        setCopilotBusy: busy => {
+            state.copilotBusy = Boolean(busy);
+            const action = document.getElementById('reanalyzeRequirement');
+            if (action) {
+                action.disabled = state.copilotBusy;
+                action.title = state.copilotBusy ? (locale === 'de'
+                    ? 'Die Copilot-Vollanalyse läuft. Warten Sie auf das Ergebnis oder brechen Sie den Vorgang ab.'
+                    : 'Copilot full analysis is running. Wait for the result or cancel the operation.') : '';
+            }
+        }
     };
 
     function t(key) { return (text[locale] && text[locale][key]) || text.en[key] || key; }
@@ -503,6 +514,7 @@
         renderCurrentText(preserveVersionForm);
         renderVersions();
         renderSnapshots();
+        renderDecisions();
         renderTasks();
         renderSolutions();
         applyCapabilities();
@@ -789,12 +801,9 @@
     }
 
     function snapshotHasQuestions(detail) {
-        const analysis = detail.analysis, report = analysis?.relationSearchReport ?? analysis?.architectureView?.relationSearchReport;
         const source = state.versions.find(version => String(version.id) === String(detail.summary?.requirementVersionId));
-        return source?.decisionSectionPresent || window.TaxonomyRequirementEvidence?.questions(analysis).length > 0 || Object.values(analysis?.analysisCoverage?.nodes || {})
-            .some(node => node.reason?.startsWith('CLARIFICATION:'))
-            || report?.sources?.some(source => source.question?.trim())
-            || report?.result?.unfinished?.some(work => ['UNRESOLVED', 'ENDPOINT_REFINEMENT'].includes(work.reason) && work.question?.trim());
+        return source?.decisionSectionPresent
+            || window.TaxonomyRequirementEvidence?.hasAuthorQuestions(detail.analysis) === true;
     }
 
     function renderClarificationAction(detail) {
@@ -1656,6 +1665,7 @@
     }
 
     async function analyzeRequirement() {
+        if (state.copilotBusy) return;
         setBusy(true);
         try {
             const model = window.TaxonomyArchitectureLifecycle?.selectedAnalysisModel?.() ?? null;

@@ -226,8 +226,47 @@
     }
 
     function installDiagramZoomControls(container, surface, selection, zoom, bounds, canvas) {
+        function viewport() {
+            // Diagram surfaces grow with their content. Fit to their visible local area,
+            // including clipping ancestors and the sticky toolbar, rather than the full SVG.
+            if (!surface.getBoundingClientRect || !window.getComputedStyle) {
+                return {x: 0, y: 0, width: container.clientWidth || 800, height: surface.clientHeight || 400};
+            }
+            var rect = surface.getBoundingClientRect();
+            var clip = {left: Math.max(0, rect.left), top: Math.max(0, rect.top),
+                right: Math.min(window.innerWidth || rect.right, rect.right),
+                bottom: Math.min(window.innerHeight || rect.bottom, rect.bottom)};
+            for (var parent = surface.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+                var style = window.getComputedStyle(parent);
+                var box = parent.getBoundingClientRect();
+                if (/(auto|scroll|hidden|clip)/.test(style.overflowX)) {
+                    var left = box.left + (parent.clientLeft || 0);
+                    clip.left = Math.max(clip.left, left);
+                    clip.right = Math.min(clip.right, left + parent.clientWidth);
+                }
+                if (/(auto|scroll|hidden|clip)/.test(style.overflowY)) {
+                    var top = box.top + (parent.clientTop || 0);
+                    clip.top = Math.max(clip.top, top);
+                    clip.bottom = Math.min(clip.bottom, top + parent.clientHeight);
+                }
+            }
+            var toolbar = container.querySelector('.tax-diagram-controls');
+            if (toolbar) {
+                var controls = toolbar.getBoundingClientRect();
+                if (controls.left < clip.right && controls.right > clip.left && controls.top < clip.bottom) {
+                    clip.top = Math.max(clip.top, controls.bottom);
+                }
+            }
+            // A padded scrollport can extend past the diagram host. Keep its visible
+            // origin when scrolled, but never count that extra padding as diagram space.
+            return {x: clip.left - rect.left, y: clip.top - rect.top,
+                width: Math.max(0, Math.min(container.clientWidth, clip.right - clip.left)),
+                height: Math.max(0, clip.bottom - clip.top)};
+        }
         function scale(factor) {
-            selection.call(zoom.scaleBy, factor, [(container.clientWidth || 800) / 2, 200]);
+            var visible = viewport();
+            if (visible.width <= 0 || visible.height <= 0) return;
+            selection.call(zoom.scaleBy, factor, [visible.x + visible.width / 2, visible.y + visible.height / 2]);
         }
         createDiagramControls(container, surface, [
             {key: 'views.diagram.zoomIn', run: function () { scale(1.25); }},
@@ -235,8 +274,10 @@
             {key: 'views.diagram.fit', run: function () {
                 var box = bounds();
                 if (!box || !box.width || !box.height) { return; }
-                var k = Math.max(0.001, Math.min(1, ((container.clientWidth || 800) - 32) / box.width, 368 / box.height));
-                var fitted = d3.zoomIdentity.translate(16 - box.x * k, 16 - box.y * k).scale(k);
+                var visible = viewport();
+                if (visible.width <= 32 || visible.height <= 32) return;
+                var k = Math.max(0.001, Math.min(1, (visible.width - 32) / box.width, (visible.height - 32) / box.height));
+                var fitted = d3.zoomIdentity.translate(visible.x + 16 - box.x * k, visible.y + 16 - box.y * k).scale(k);
                 selection.call(zoom.transform, fitted);
             }},
             {key: 'views.diagram.reset', run: function () { selection.call(zoom.transform, d3.zoomIdentity); }}

@@ -15,6 +15,14 @@ public interface ReformulationProposalRepository extends JpaRepository<Reformula
             """)
     List<ProposalSummary> findSummaries(Long projectId, Long requirementId, String scopeKey);
 
+    @Query("""
+            select new com.taxonomy.portfolio.reformulation.ProposalSummary(
+                p.id, p.sourceVersionId, p.snapshotId, p.createdBy, p.createdAt, p.currentRevision)
+            from ReformulationProposal p
+            where p.id = :id and p.projectId = :projectId and p.requirementId = :requirementId and p.scopeKey = :scopeKey
+            """)
+    Optional<ProposalSummary> findSummary(String id, Long projectId, Long requirementId, String scopeKey);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from ReformulationProposal p where p.id=:id and p.projectId=:projectId and p.requirementId=:requirementId and p.scopeKey=:scopeKey")
     Optional<ReformulationProposal> lockScoped(String id,Long projectId,Long requirementId,String scopeKey);

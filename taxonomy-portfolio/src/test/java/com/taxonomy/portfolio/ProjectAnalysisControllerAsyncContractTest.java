@@ -10,6 +10,8 @@ import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisModelSelection;
 import com.taxonomy.portfolio.dto.PortfolioDtos.AnalyzeProjectRequest;
 import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisContinuationView;
 import com.taxonomy.portfolio.dto.PortfolioDtos.ContinueAnalysisRequest;
+import com.taxonomy.portfolio.dto.PortfolioDtos.RecoverAnalysisRequest;
+import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisJournalRecoveryView;
 import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
 import com.taxonomy.portfolio.service.PortfolioAnalysisPersistenceService;
 import com.taxonomy.portfolio.service.ProjectRequirementAnalysisService;
@@ -218,6 +220,42 @@ class ProjectAnalysisControllerAsyncContractTest {
         assertThat(response.getHeaders().getLocation()).hasToString("/api/projects/41/analysis-jobs/job-1");
         assertThat(response.getBody()).isSameAs(job);
         verify(analysisService).enqueueContinuation("job-1", 41L, 7L, request, context.username(), context);
+        verifyNoMoreInteractions(analysisService);
+    }
+
+    @Test
+    void recoveryCheckExposesUncertainQuestionsWithoutDispatchingWork() throws Exception {
+        var question = new com.taxonomy.dto.AnalysisRecoveryView.OpenQuestion("question-1", List.of("BP"),
+                "OUTCOME_UNCERTAIN: provider may have processed the interrupted request", 1, false, true);
+        var view = new AnalysisJournalRecoveryView(7L, 2, 9L, "original-journal", 123L, "PAUSED",
+                true, false, "An explicit decision is required", List.of("RETRY", "SKIP"), List.of(question));
+        when(analysisService.getRecovery("job-1", 41L, 7L, context.username(), context)).thenReturn(view);
+        standaloneSetup(controller).build().perform(get("/api/projects/41/analysis-jobs/job-1/items/7/recovery"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.attempt").value(2))
+                .andExpect(jsonPath("$.requirementVersionId").value(9))
+                .andExpect(jsonPath("$.continuationId").value("original-journal"))
+                .andExpect(jsonPath("$.continuationVersion").value(123))
+                .andExpect(jsonPath("$.queued").value(false))
+                .andExpect(jsonPath("$.actions[0]").value("RETRY"))
+                .andExpect(jsonPath("$.questions[0].key").value("question-1"))
+                .andExpect(jsonPath("$.questions[0].outcomeUncertain").value(true));
+        verify(analysisService).getRecovery("job-1", 41L, 7L, context.username(), context);
+        verifyNoMoreInteractions(analysisService);
+    }
+
+    @Test
+    void recoveryDecisionKeepsTheOriginalJobLocationAndExactSelectedQuestionIdentities() throws Exception {
+        var decision = new RecoverAnalysisRequest(2, 9L, "original-journal", 123L, "SKIP", List.of("question-1"));
+        when(analysisService.enqueueRecovery("job-1", 41L, 7L, decision, context.username(), context)).thenReturn(pendingJob());
+        standaloneSetup(controller).build().perform(post("/api/projects/41/analysis-jobs/job-1/items/7/recover")
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"attempt":2,"requirementVersionId":9,"continuationId":"original-journal",
+                                 "continuationVersion":123,"action":"SKIP","questions":["question-1"]}
+                                """))
+                .andExpect(status().isAccepted())
+                .andExpect(header().string("Location", "/api/projects/41/analysis-jobs/job-1"))
+                .andExpect(jsonPath("$.id").value("job-1"));
+        verify(analysisService).enqueueRecovery("job-1", 41L, 7L, decision, context.username(), context);
         verifyNoMoreInteractions(analysisService);
     }
 

@@ -122,7 +122,8 @@ public final class ScenarioExportQa {
                 assertThat(document.getAllPictures().size()).isGreaterThanOrEqualTo(3);
                 String xml = document.getDocument().xmlText();
                 assertThat(xml).contains("Heading1", "Caption", "SEQ Figure", "tblHeader", "cantSplit", "architecture-overview", "architecture-detail-");
-                verifyReadyContents(document, file.equals("decision.docx") ? 2 : 3);
+                verifyReadyContents(document, file.equals("decision.docx") ? 2 : 1,
+                        file.equals("decision.docx") ? "decision_summary" : "architecture_requirement");
                 for (var node : expected.nodes()) assertThat(text).contains(node.id());
                 for (var edge : expected.edges()) assertThat(text).contains(edge.id());
                 assertThat(document.getParagraphs()).noneMatch(p -> p.getText().contains("\t"));
@@ -356,7 +357,7 @@ public final class ScenarioExportQa {
                 nativeDocument)).isEqualTo(Integer.toString(requirementPages));
     }
 
-    static void verifyReadyContents(XWPFDocument document, int depth) throws Exception {
+    static void verifyReadyContents(XWPFDocument document, int depth, String reportStartAnchor) throws Exception {
         assertThat(document.getSettings().getCTSettings().isSetUpdateFields()).isFalse();
         verifyNoAutomaticTocFields(XmlSupport(document.getDocument().xmlText()));
         var body = document.getBodyElements();
@@ -372,13 +373,33 @@ public final class ScenarioExportQa {
         assertThat(headingIndex + 1).isLessThan(body.size());
         assertThat(body.get(headingIndex + 1)).isInstanceOf(org.apache.poi.xwpf.usermodel.XWPFTable.class);
         var contents = (org.apache.poi.xwpf.usermodel.XWPFTable) body.get(headingIndex + 1);
-        var headings = body.subList(headingIndex + 2, body.size()).stream()
+        var followingHeadings = body.subList(headingIndex + 2, body.size()).stream()
+                .filter(org.apache.poi.xwpf.usermodel.XWPFParagraph.class::isInstance)
+                .map(org.apache.poi.xwpf.usermodel.XWPFParagraph.class::cast)
+                .filter(paragraph -> paragraph.getStyle() != null && paragraph.getStyle().matches("Heading[1-" + depth + "]"))
+                .toList();
+        assertThat(followingHeadings).isNotEmpty();
+        // Report introductions precede the contents table. The renderer's explicit
+        // first report heading also excludes any earlier template cover headings.
+        assertThat(reportStartAnchor).isNotBlank();
+        var reportStarts = new ArrayList<Integer>();
+        for (int i = 0; i < body.size(); i++) {
+            if (body.get(i) instanceof org.apache.poi.xwpf.usermodel.XWPFParagraph paragraph) {
+                for (var bookmark : paragraph.getCTP().getBookmarkStartList()) {
+                    if (reportStartAnchor.equals(bookmark.getName())) reportStarts.add(i);
+                }
+            }
+        }
+        assertThat(reportStarts).as("Unique report start bookmark: %s", reportStartAnchor).hasSize(1);
+        var headings = body.subList(reportStarts.getFirst(), body.size()).stream()
                 .filter(org.apache.poi.xwpf.usermodel.XWPFParagraph.class::isInstance)
                 .map(org.apache.poi.xwpf.usermodel.XWPFParagraph.class::cast)
                 .filter(paragraph -> paragraph.getStyle() != null && paragraph.getStyle().matches("Heading[1-" + depth + "]"))
                 .toList();
         assertThat(headings).isNotEmpty();
-        assertThat(contents.getRows()).hasSize(headings.size() + 1);
+        assertThat(contents.getNumberOfRows())
+                .as("Contents rows for report start %s at outline depth %s", reportStartAnchor, depth)
+                .isEqualTo(headings.size() + 1);
         for (int i = 0; i < headings.size(); i++) {
             var heading = headings.get(i);
             var row = contents.getRow(i + 1);

@@ -1,10 +1,21 @@
 package com.taxonomy.acceptance;
 
+import com.taxonomy.analysis.relations.RelationSearchDistribution;
 import com.taxonomy.analysis.relations.RelationSearchProtocol;
+import com.taxonomy.analysis.relations.RequirementRelationSearch;
+import com.taxonomy.analysis.relations.RequirementRelationSearchService;
+import com.taxonomy.analysis.service.PromptTemplateService;
+import com.taxonomy.dto.QuestionOwner;
+import com.taxonomy.relations.service.RelationCompatibilityMatrix;
+import org.springframework.test.util.ReflectionTestUtils;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static com.taxonomy.dto.RelationSearchModel.*;
 
@@ -13,6 +24,7 @@ public final class RelationScenarioPlaybackContract {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Node APPLICATION = new Node("UA-1580", "UA", "Hydrographic Applications", "", false);
     private static final Node ROOT = new Node("IP", "IP", "Information Products", "", true);
+    private static final Node WRAPPER = new Node("IP-1000", "IP", "Information Products", "", true);
     private static final Node PICTURE = new Node("IP-1116", "IP", "Recognized Environmental Pictures", "", false);
 
     public static void main(String[] args) throws Exception {
@@ -78,6 +90,140 @@ public final class RelationScenarioPlaybackContract {
         check(write.outcome() == Outcome.REJECT, "Reading must not manufacture write access");
     }
 
+    public static void testPairedNavigationLeavesEnoughCallsToVerifyThePicture() throws Exception {
+        var historical = new RelationSearchProtocol.Templates(null, null, null, true, true);
+        verifyPairedNavigation(historical);
+        verifyPairedNavigation(currentTemplates());
+    }
+
+    private static void verifyPairedNavigation(RelationSearchProtocol.Templates templates) throws Exception {
+        var playback = ScenarioLlmPlayback.flood();
+        var result = pictureWalk(playback, APPLICATION, "F1:", "CONSUMES", 5, templates);
+        var reply = pairedReply(playback);
+        check(reply.at("/rootDecision/targetId").asString().equals(ROOT.id())
+                        && reply.at("/wrapperDecision/targetId").asString().equals(WRAPPER.id()),
+                "The paired reply must put each candidate in its own decision slot");
+        check(result.calls() == 5 && result.result().searchExhausted(),
+                "The paired exchange leaves four calls for the remaining descent and independent verification");
+        check(result.result().edges().size() == 1, "The exact budget still yields the authored read relationship");
+        var edge = result.result().edges().getFirst();
+        check(edge.sourceId().equals(APPLICATION.id()) && edge.targetId().equals(PICTURE.id())
+                        && edge.type().equals("CONSUMES") && edge.evidence().outcome() == Outcome.VERIFIED,
+                "A concrete endpoint and its separate verification survive the paired descent");
+        check(reply.at("/rootDecision/questionOwner").isNull() && reply.at("/wrapperDecision/questionOwner").isNull(),
+                "Settled paired decisions must carry explicit null ownership");
+        var ordinarySchemas = Set.of("relation_sources_v2", "relation_navigate_v2", "relation_verify_v2");
+        var exercised = new HashSet<String>();
+        for (var call : playback.calls()) {
+            var schema = RelationSearchProtocol.completionOptions(call.prompt(), 1).schemaName();
+            if (!ordinarySchemas.contains(schema)) continue;
+            exercised.add(schema);
+            var rows = responseBody(call).path(schema.equals("relation_sources_v2") ? "selections" : "decisions");
+            check(rows.isArray() && !rows.isEmpty(), "Expected provider reply rows for " + schema);
+            for (var row : rows) check(row.path("questionOwner").isNull(), "Settled reply requires explicit null ownership for " + schema);
+        }
+        check(exercised.equals(ordinarySchemas), "The walk must exercise every ordinary current reply shape");
+    }
+
+    static RelationSearchProtocol.Templates currentTemplates() {
+        var service = new RequirementRelationSearchService(null, null, null, null);
+        ReflectionTestUtils.setField(service, "promptTemplates", new PromptTemplateService());
+        return service.captureRelationTemplates();
+    }
+
+    public static void testCompactRelationRequestUsesTheExplicitlyAdoptedBaseline() throws Exception {
+        var playback = new ScenarioLlmPlayback(ReformulationScenarioCorpus.flood());
+        var adopted = original(playback) + "\n\nExplicitly adopted wording.";
+        playback.registerAdoptedSource(adopted);
+        var source = new Node("BP-1017", "BP", "Information Acquisition", "", false);
+        String prompt = ReflectionTestUtils.invokeMethod(RelationSearchProtocol.class, "sourcePrompt",
+                adopted, List.of(source), Map.of(), currentTemplates());
+        var schema = RelationSearchProtocol.completionOptions(prompt, 4096).schemaName();
+        check(prompt.startsWith("Relation ownership v2\n") && schema.equals("relation_sources_v2"),
+                "The adopted source must exercise the current captured prompt and schema");
+
+        playback.respond(prompt, schema);
+        check(playback.failures().isEmpty() && playback.calls().size() == 1 && playback.prompts().equals(List.of(prompt)),
+                "The adopted exchange must be accepted and visible in the parent evidence");
+        var selection = responseBody(playback.calls().getFirst()).at("/selections/0");
+        check(selection.path("nodeId").asString().equals(source.id()) && selection.path("outcome").asString().equals("EXPLICIT")
+                        && selection.path("questionOwner").isNull(),
+                "The adopted relation source must keep its authored and ownership-aware answer");
+    }
+
+    public static void testPairedRejectedRootDoesNotAssessTheWrapper() throws Exception {
+        var playback = ScenarioLlmPlayback.flood();
+        var result = pairedPictureWalk(playback, "PRODUCES", 1);
+        var reply = pairedReply(playback);
+        check(reply.at("/rootDecision/outcome").asString().equals("REJECT") && reply.path("wrapperDecision").isNull(),
+                "Rejection of the write route must leave an explicit null wrapper slot");
+        check(result.calls() == 1 && result.result().searchExhausted() && result.result().edges().isEmpty(),
+                "The rejected root must finish the walk in one call without manufacturing a write relationship");
+        JsonNode coverage = JSON.valueToTree(playback.relationCoverage());
+        var assessed = coverage.at("/negativeAssessments/evaluatedScopes");
+        check(assessed.size() == 1 && assessed.path("UA-1580@default:PRODUCES:OUTGOING:NAVIGATE:IP").asInt() == 1,
+                "The negative assessment is counted once for the root and never for its unvisited wrapper");
+    }
+
+    public static void testAuthoredInputIdentityQuestionRetainsItsRequirementAuthor() throws Exception {
+        var playback = ScenarioLlmPlayback.flood();
+        var acquisition = new Node("BP-1017", "BP", "Information Acquisition", "", false);
+        var result = pictureWalk(playback, acquisition, "F5:", "CONSUMES", 4);
+        check(result.result().edges().isEmpty() && result.result().unfinished().size() == 1,
+                "An unspecified upstream input identity stays open without a verified claim");
+        var question = result.result().unfinished().getFirst();
+        check(question.question().contains("F5 incoming observation batch")
+                        && question.questionOwner() == QuestionOwner.REQUIREMENT_AUTHOR,
+                "The real decoder must retain the authored external input identity question and its owner");
+    }
+
+    private static RelationSearchDistribution.WorkResult pairedPictureWalk(ScenarioLlmPlayback playback, String type,
+                                                                            int targetCalls) {
+        return pictureWalk(playback, APPLICATION, "F1:", type, targetCalls);
+    }
+
+    private static RelationSearchDistribution.WorkResult pictureWalk(ScenarioLlmPlayback playback, Node source,
+                                                                      String quotePrefix, String type, int targetCalls) {
+        return pictureWalk(playback, source, quotePrefix, type, targetCalls,
+                new RelationSearchProtocol.Templates(null, null, null, true, true));
+    }
+
+    private static RelationSearchDistribution.WorkResult pictureWalk(ScenarioLlmPlayback playback, Node source,
+            String quotePrefix, String type, int targetCalls, RelationSearchProtocol.Templates templates) {
+        var original = original(playback);
+        var awareness = new Node("IP-1005", "IP", "Situational Awareness Information Products", "", true);
+        var pictures = new Node("IP-1102", "IP", "Recognized Pictures", "", true);
+        var children = Map.of(ROOT, List.of(WRAPPER), WRAPPER, List.of(awareness),
+                awareness, List.of(pictures), pictures, List.of(PICTURE));
+        var catalogue = new RequirementRelationSearch.InputCatalogue() {
+            public Node find(String id) { return source.id().equals(id) ? source : null; }
+            public List<Node> roots() { return List.of(ROOT); }
+            public List<Node> children(Node node) { return children.getOrDefault(node, List.of()); }
+        };
+        var search = new RequirementRelationSearch(catalogue, new RelationCompatibilityMatrix(),
+                prompt -> JSON.readTree(playback.respond(prompt, RelationSearchProtocol.completionOptions(prompt, 4096).schemaName()))
+                        .at("/choices/0/message/content").asString(), () -> { });
+        var options = new RequirementRelationSearch.Options(new Limits(targetCalls + 1, 6, 8, 8), 1, 16_000, null,
+                RequirementRelationSearch.BatchSchedule.FAIR_COHORTS_ORDERED_DESCENT, templates);
+        var plan = search.prepare("flood-picture", original, Map.of(source.id(), 90), List.of("flood-source"), options, true);
+        var item = plan.items().stream().filter(candidate -> candidate.type().equals(type) && candidate.direction() == Direction.OUTGOING
+                && plan.sources().get(candidate.sourceIndex()).contributions().get(candidate.contributionIndex()).quote().startsWith(quotePrefix))
+                .findFirst().orElseThrow();
+        return search.evaluate(original, plan, new RelationSearchDistribution.Work(plan.preparationId(), item.ordinal(),
+                item.targetRoot(), targetCalls, Math.min(item.maxQueries(), options.limits().maxWorkItems())));
+    }
+
+    private static JsonNode pairedReply(ScenarioLlmPlayback playback) {
+        var paired = playback.calls().stream().filter(call -> RelationSearchProtocol.completionOptions(call.prompt(), 1)
+                .schemaName().equals("relation_navigate_root_wrapper_v1")).toList();
+        check(paired.size() == 1, "The worker must offer the virtual root and its wrapper in one exchange");
+        return responseBody(paired.getFirst());
+    }
+
+    private static JsonNode responseBody(ScenarioLlmPlayback.Call call) {
+        return JSON.readTree(JSON.readTree(call.response()).at("/choices/0/message/content").asString());
+    }
+
     public static void testVerificationDoesNotBlindlyEchoAChangedProposal() throws Exception {
         var playback = ScenarioLlmPlayback.flood();
         var protocol = protocol(playback);
@@ -110,12 +256,17 @@ public final class RelationScenarioPlaybackContract {
         protocol.evaluate(new Query(original, source, "CONSUMES", Direction.OUTGOING, Phase.VERIFY, List.of(PICTURE), proposal));
         check(playback.calls().size() == 3, "Extraction, navigation and verification are separate real protocol exchanges");
         for (var call : playback.calls()) {
-            check(call.prompt().startsWith(ScenarioRelationPlayback.PREFIX) && call.prompt().contains(original),
+            check(call.prompt().startsWith("You assess requirement-scoped architectural relationships. Protocol: relation-downwalk-v1.\n")
+                            && call.prompt().contains(original),
                     "The full original and actual relation prompt must be retained");
             check(!call.response().isBlank(), "A response hash alone cannot support domain review");
             check(call.promptSha256().equals(ScenarioLlmPlayback.sha256(call.prompt()))
                             && call.responseSha256().equals(ScenarioLlmPlayback.sha256(call.response())),
                     "Stored text must match the exchange fingerprints");
+            var reply = responseBody(call);
+            for (var row : reply.path(reply.has("selections") ? "selections" : "decisions")) {
+                check(!row.has("questionOwner"), "Historical prompts retain the ownership-off wire shape");
+            }
         }
     }
 

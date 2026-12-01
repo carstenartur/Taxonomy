@@ -6,12 +6,19 @@ import java.util.List;
 
 /** Proves the original resource-bearing identity without changing its semantic inputs. */
 public final class RelationRecoveryPolicy {
+    public static final String FAIR_INTENT_SCHEDULE_SUFFIX = "/batch-schedule=fair-intents-v1";
     private static final String LEGACY_PREFIX = "relation-downwalk-v8/source-call-reservation=half/relation-semantics-v2/relation-source-context-v1/provider-profiles/taxonomy-cohorts/custom-defaults=3,16000/";
 
     private RelationRecoveryPolicy() { }
 
     /** A zero cohort means the current policy has no historical source packing to restore. */
-    public record Compatible(String fingerprint, int sourceCohortSize) { }
+    public record Compatible(String fingerprint, int sourceCohortSize) {
+        public RequirementRelationSearch.BatchSchedule batchSchedule() {
+            return fingerprint.endsWith(FAIR_INTENT_SCHEDULE_SUFFIX)
+                    ? RequirementRelationSearch.BatchSchedule.FAIR_INTENTS_ORDERED_DESCENT_V1
+                    : RequirementRelationSearch.BatchSchedule.FAIR_COHORTS_ORDERED_DESCENT;
+        }
+    }
 
     static Compatible compatible(String savedHash, String currentFingerprint, boolean enabled, int depth,
             Integer batchOverride, Integer promptOverride, int configuredCalls, int configuredWork, int configuredSources) {
@@ -19,9 +26,17 @@ public final class RelationRecoveryPolicy {
         if (savedHash.equals(AnalysisCheckpointSession.digest(currentFingerprint)))
             return new Compatible(currentFingerprint, 0);
 
-        // This bridge proves only the original v8 -> v9 resource migration.
-        // A later semantic policy must never inherit answers through that migration.
-        if (!currentFingerprint.equals(legacyBridgeTarget(enabled, depth, batchOverride, promptOverride)))
+        // A scheduling-only bridge keeps the exact old identity and its queue order.
+        // All prompts, model semantics, depth, packing and language must still match.
+        String semanticFingerprint = currentFingerprint;
+        if (currentFingerprint.endsWith(FAIR_INTENT_SCHEDULE_SUFFIX)) {
+            semanticFingerprint = currentFingerprint.substring(0, currentFingerprint.length() - FAIR_INTENT_SCHEDULE_SUFFIX.length());
+            if (savedHash.equals(AnalysisCheckpointSession.digest(semanticFingerprint))) return new Compatible(semanticFingerprint, 0);
+        }
+
+        // Compose only the scheduling change with the frozen v8 -> v9 resource proof.
+        // One removed terminal suffix cannot authorize later semantics, extra suffixes or language changes.
+        if (!semanticFingerprint.equals(legacyBridgeTarget(enabled, depth, batchOverride, promptOverride)))
             return null;
 
         // Old fingerprints did not retain separate settings. Enumerate only bounded

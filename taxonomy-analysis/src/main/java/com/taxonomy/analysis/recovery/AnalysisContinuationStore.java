@@ -7,11 +7,14 @@ import com.taxonomy.exchange.backup.PortableJsonPayloads;
 import com.taxonomy.workspace.service.WorkspaceContext;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
+import java.time.OffsetDateTime;
 import java.util.*;
 
 /** Short transactions around checkpoints. Provider I/O is never executed under a database lock. */
@@ -24,20 +27,49 @@ public class AnalysisContinuationStore {
     // The existing stored result quota is unchanged. Expansion is independently bounded
     // to the existing continuation archive document quota, including duplicate view evidence.
     static final int MAX_RESULT_CHARACTERS = 24_000_000;
-    // Must exceed the existing evaluator's 30 minute active-work limit. No automatic replay on expiry.
-    private static final long CLAIM_MILLIS = 35 * 60 * 1000L;
+    private static final String RUNTIME_PROPERTY = "taxonomy.analysis.runtime.maximum-duration-seconds";
+    private static final long DEFAULT_RUNTIME_SECONDS = 1800L;
+    private static final long SETTLEMENT_GRACE_MILLIS = 5 * 60 * 1000L;
+    private static final long LOCAL_LEASE_MILLIS = 120_000L;
     private final EntityManager em;
     private final ObjectMapper mapper;
     private final AnalysisCheckpointPayloadCodec payloads;
+    private final long claimMillis;
+
+    @Autowired
+    public AnalysisContinuationStore(EntityManager em, ObjectMapper mapper, Environment environment) {
+        this(em, mapper, environment.getProperty(RUNTIME_PROPERTY, Long.class, DEFAULT_RUNTIME_SECONDS));
+    }
+
     public AnalysisContinuationStore(EntityManager em, ObjectMapper mapper) {
+        this(em, mapper, DEFAULT_RUNTIME_SECONDS);
+    }
+
+    private AnalysisContinuationStore(EntityManager em, ObjectMapper mapper, long maximumDurationSeconds) {
+        if (maximumDurationSeconds < 1
+                || maximumDurationSeconds > (Long.MAX_VALUE - SETTLEMENT_GRACE_MILLIS) / 1000L) {
+            throw new IllegalArgumentException(RUNTIME_PROPERTY + " must be a positive, representable duration");
+        }
         this.em = em; this.mapper = mapper; this.payloads = new AnalysisCheckpointPayloadCodec(mapper);
+        // The runtime guard owns the work deadline. Retain the existing five-minute
+        // settlement window after that configured limit, rather than assuming 30 minutes.
+        // This is the hard deadline. A local heartbeat can renew execution authority only within it.
+        this.claimMillis = maximumDurationSeconds * 1000L + SETTLEMENT_GRACE_MILLIS;
     }
     public record Claim(String id, String token, AnalysisResult completedResult, RelationSearchReport previousRelations,
-                        AnalysisResult retainedAnalysis) {
+                        AnalysisResult retainedAnalysis, boolean renewable) {
+        public Claim(String id, String token, AnalysisResult completedResult, RelationSearchReport previousRelations,
+                     AnalysisResult retainedAnalysis) {
+            this(id, token, completedResult, previousRelations, retainedAnalysis, false);
+        }
         public Claim(String id, String token, AnalysisResult completedResult, RelationSearchReport previousRelations) {
             this(id, token, completedResult, previousRelations, null);
         }
         public Claim(String id, String token, AnalysisResult completedResult) { this(id, token, completedResult, null); }
+    }
+    /** An expired or superseded local worker cannot publish a result or fail its portfolio item. */
+    public static final class LocalClaimLost extends ResponseStatusException {
+        private LocalClaimLost() { super(HttpStatus.CONFLICT, "Operation no longer owns its local execution claim"); }
     }
     public record Snapshot(AnalysisRecoveryView recovery, AnalysisResult result, AnalysisRequest request, String clusterOperationId) {
         public Snapshot(AnalysisRecoveryView recovery, AnalysisResult result, AnalysisRequest request) { this(recovery, result, request, null); }
@@ -58,6 +90,17 @@ public class AnalysisContinuationStore {
 
     @Transactional
     public Claim begin(AnalysisRequest request, WorkspaceContext scope, String signature, List<TaxonomyNodeDto> tree) {
+        return begin(request, scope, signature, tree, false);
+    }
+
+    /** Entry for local executions that are watched by the application heartbeat. */
+    @Transactional
+    public Claim beginLocal(AnalysisRequest request, WorkspaceContext scope, String signature, List<TaxonomyNodeDto> tree) {
+        return begin(request, scope, signature, tree, true);
+    }
+
+    private Claim begin(AnalysisRequest request, WorkspaceContext scope, String signature,
+                        List<TaxonomyNodeDto> tree, boolean local) {
         requireScope(scope);
         String id = requireId(request.getContinuationId());
         var run = em.find(AnalysisContinuationRun.class, id, LockModeType.PESSIMISTIC_WRITE);
@@ -193,15 +236,39 @@ public class AnalysisContinuationStore {
                 }
             }
         }
+        boolean renewable = local && run.clusterOperationId == null;
+        long now = renewable ? databaseMillis() : System.currentTimeMillis();
         run.state = "RUNNING"; run.claimToken = UUID.randomUUID().toString();
-        run.claimUntil = System.currentTimeMillis() + CLAIM_MILLIS; run.updatedAt = System.currentTimeMillis();
+        run.claimUntil = Math.addExact(now, claimMillis); run.updatedAt = now;
+        run.localLeaseUntil = renewable ? Math.min(run.claimUntil, now + LOCAL_LEASE_MILLIS) : null;
         em.flush();
         var previous = readResult(run);
         var savedRequest = mapper.readValue(run.requestJson, AnalysisRequest.class);
         var previousRelations = previous == null ? null : previous.getRelationSearchReport();
         if (savedRequest.getRelationSourceContinuationId() != null && previous != null) resetRelationAttempt(previous, savedRequest);
         return new Claim(id, run.claimToken, null, previousRelations,
-                savedRequest.getRelationSourceContinuationId() == null ? null : previous);
+                savedRequest.getRelationSourceContinuationId() == null ? null : previous, renewable);
+    }
+
+    /** Renews a live local token without changing the revision of evidence inspected by users. */
+    @Transactional
+    public boolean renewLocal(Claim claim) {
+        if (!claim.renewable()) return false;
+        var rows = em.createQuery("select r.claimUntil, r.localLeaseUntil from AnalysisContinuationRun r "
+                        + "where r.id=:id and r.claimToken=:token and r.localLeaseUntil is not null "
+                        + "and r.clusterOperationId is null and r.state in ('RUNNING','PAUSED')", Object[].class)
+                .setParameter("id", claim.id()).setParameter("token", claim.token())
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE).getResultList();
+        if (rows.isEmpty()) return false;
+        Object[] row = rows.getFirst();
+        long hardUntil = (Long) row[0], oldLease = (Long) row[1], now = databaseMillis();
+        if (Math.min(hardUntil, oldLease) <= now) return false;
+        long newLease = Math.min(hardUntil, now + LOCAL_LEASE_MILLIS);
+        if (newLease <= oldLease) return true;
+        return em.createQuery("update AnalysisContinuationRun r set r.localLeaseUntil=:lease "
+                        + "where r.id=:id and r.claimToken=:token and r.localLeaseUntil=:oldLease")
+                .setParameter("lease", newLease).setParameter("id", claim.id())
+                .setParameter("token", claim.token()).setParameter("oldLease", oldLease).executeUpdate() == 1;
     }
 
     /** Reads the accepted target on replay, otherwise its exact authorized source revision. */
@@ -461,6 +528,7 @@ public class AnalysisContinuationStore {
         if (!"RUNNING".equals(run.state) || !Objects.equals(run.claimToken, binding.token())
                 || run.claimUntil < System.currentTimeMillis() || !Objects.equals(run.inputHash, binding.inputHash()))
             throw conflict("Continuation authority changed before distributed admission");
+        requireLocalLease(run.claimUntil, run.localLeaseUntil);
         if (!Objects.equals(run.clusterOperationId, expectedPreviousOperation))
             throw conflict("Another distributed admission changed the current operation binding");
         var request = mapper.readValue(run.requestJson, AnalysisRequest.class);
@@ -490,6 +558,7 @@ public class AnalysisContinuationStore {
         // Queued and staged cluster work can outlive the finite admission window.
         // Operation state and delivery fencing revoke authority on completion, cancellation or supersession.
         run.claimUntil = Long.MAX_VALUE;
+        run.localLeaseUntil = null;
         em.flush();
     }
 
@@ -559,6 +628,7 @@ public class AnalysisContinuationStore {
             // Keep absent/unfinished evidence explicit without admitting a provider attempt.
             question.state = "SKIPPED";
             question.error = "UNSELECTED_WORK: retained scope is outside the requested taxonomy work";
+            requireLocalLease(run.hardUntil(), run.localLeaseUntil());
             return checkpoint(question, request);
         }
         question.attempts++; question.startedAt = System.currentTimeMillis(); question.state = "ATTEMPT";
@@ -662,26 +732,9 @@ public class AnalysisContinuationStore {
             QuestionOwner owner, boolean allowAttempt) {
         var run = checkpointOwner(claim, true);
         if (!Objects.equals(run.operationId(), owner.operationId())) throw conflict("Question operation binding was superseded");
-        String scopedKey = AnalysisCheckpointSession.digest("distributed-question-v1", owner.namespace(), input.key(), input.inputHash());
-        if (AnalysisCheckpointSession.isRelationQuestion(input.key())) scopedKey = "R" + scopedKey.substring(1);
-        var request = new AnalysisCheckpointSession.Question(scopedKey, input.inputHash(), input.provider(), input.nodes(), input.prompt());
-        var existing = question(run.id(), scopedKey);
-        // Old in-process answers remain usable only for precisely the same question and input.
-        if (existing == null) {
-            var legacy = question(run.id(), input.key());
-            if (legacy != null && Objects.equals(legacy.inputHash, input.inputHash())
-                    && Objects.equals(legacy.provider, input.provider())
-                    && payloads.parseLayout(legacy.nodeCodes).nodes().equals(input.nodes())) {
-                existing = legacy; request = input;
-            }
-        }
-        if (existing == null) {
-            String bridge = inlineBridgeQuestionKey(run.id(), input, inlineBridgeKeys(owner.namespace(), input));
-            if (bridge != null) {
-                existing = question(run.id(), bridge);
-                request = new AnalysisCheckpointSession.Question(bridge, input.inputHash(), input.provider(), input.nodes(), input.prompt());
-            }
-        }
+        var existing = distributedQuestion(run, input, owner);
+        String key = existing == null ? distributedQuestionKey(input, owner) : existing.questionKey;
+        var request = new AnalysisCheckpointSession.Question(key, input.inputHash(), input.provider(), input.nodes(), input.prompt());
         if (existing != null && "ATTEMPT".equals(existing.state)) {
             existing.state = "FAILED";
             existing.error = "OUTCOME_UNCERTAIN: another delivery found a committed question START without an accepted outcome; explicit retry or leave-open is required";
@@ -702,6 +755,103 @@ public class AnalysisContinuationStore {
             return new AnalysisCheckpointSession.Checkpoint(admitted.question(), admitted.state(), admitted.detail(), false);
         }
         return admitted;
+    }
+
+    private static String distributedQuestionKey(AnalysisCheckpointSession.Question input, QuestionOwner owner) {
+        String key = AnalysisCheckpointSession.digest("distributed-question-v1", owner.namespace(), input.key(), input.inputHash());
+        return AnalysisCheckpointSession.isRelationQuestion(input.key()) ? "R" + key.substring(1) : key;
+    }
+
+    private AnalysisQuestionCheckpoint distributedQuestion(CheckpointOwner run, AnalysisCheckpointSession.Question input, QuestionOwner owner) {
+        var scoped = question(run.id(), distributedQuestionKey(input, owner));
+        if (scoped != null) return scoped;
+        var legacy = question(run.id(), input.key());
+        // Old in-process answers remain usable only for precisely the same question and input.
+        if (legacy != null && matchesInput(legacy, input)) return legacy;
+        return question(run.id(), inlineBridgeQuestionKey(run.id(), input, inlineBridgeKeys(owner.namespace(), input)));
+    }
+
+    private boolean matchesInput(AnalysisQuestionCheckpoint saved, AnalysisCheckpointSession.Question request) {
+        return Objects.equals(saved.inputHash, request.inputHash()) && Objects.equals(saved.provider, request.provider())
+                && payloads.parseLayout(saved.nodeCodes).nodes().equals(request.nodes());
+    }
+
+    @Transactional
+    public boolean hasRelationEvidence(Claim claim, AnalysisCheckpointSession.Question input, QuestionOwner owner) {
+        return retainedRelationQuestion(checkpointOwner(claim, true), input, owner) != null;
+    }
+
+    private AnalysisQuestionCheckpoint retainedRelationQuestion(CheckpointOwner run, AnalysisCheckpointSession.Question input,
+                                                                QuestionOwner owner) {
+        if (!AnalysisCheckpointSession.isRelationQuestion(input.key())) throw new IllegalArgumentException("Relation checkpoint required");
+        if (owner != null && !Objects.equals(run.operationId(), owner.operationId())) throw conflict("Question operation binding was superseded");
+        var saved = owner == null ? question(run.id(), input.key()) : distributedQuestion(run, input, owner);
+        if (saved == null && owner == null) saved = compatibleQuestion(run.id(), input);
+        if (saved != null && !matchesInput(saved, input)) throw conflict("A saved relation question's input changed");
+        return saved;
+    }
+
+    /** A wrapper already answered by a retained exchange gains its own recovery identity at its ordinary visit. */
+    @Transactional
+    public boolean adoptRelationEvidence(Claim claim, AnalysisCheckpointSession.Question parent,
+            AnalysisCheckpointSession.Question child, String parentDigest, LlmCallDetail detail, QuestionOwner owner) {
+        var run = checkpointOwner(claim, true);
+        if (!canonicalNavigationQuestion(parent) || !canonicalNavigationQuestion(child))
+            throw conflict("Derived relation evidence requires canonical navigation question identities");
+        var source = retainedRelationQuestion(run, parent, owner);
+        if (source == null || source.attempts == 0 || !"SUCCESS".equals(source.state) || parent.key().equals(child.key())
+                || !parent.provider().equals(child.provider()) || !child.provider().equals(detail.getProvider())
+                || !child.prompt().equals(detail.getPrompt())) {
+            throw conflict("The retained navigation exchange does not authorize this wrapper decision");
+        }
+        var sourceDetail = questionDetail(source.nodeCodes, source.prompt, source.detailJson);
+        if (sourceDetail == null || !parent.prompt().equals(sourceDetail.getPrompt())
+                || !parentDigest.equals(AnalysisCheckpointSession.digest(sourceDetail.getRawResponse()))
+                || !com.taxonomy.analysis.relations.RelationSearchProtocol.matchesDerivedWrapper(
+                        parent.prompt(), child.prompt(), sourceDetail.getRawResponse(), detail.getRawResponse(), detail.getError())) {
+            throw conflict("The wrapper evidence differs from the original navigation exchange");
+        }
+        var provenance = new LlmCallDetail.DerivedRelationEvidence(source.questionKey, parentDigest);
+        var existing = retainedRelationQuestion(run, child, owner);
+        if (existing != null) {
+            // An ordinary attempt or explicit retry/skip always owns this question.
+            if (existing.attempts != 0 || !Set.of("SUCCESS", "CLARIFICATION").contains(existing.state)) return false;
+            var retained = questionDetail(existing.nodeCodes, existing.prompt, existing.detailJson);
+            return retained != null && provenance.equals(retained.getDerivedRelationEvidence())
+                    && detail.getRawResponse().equals(retained.getRawResponse()) && Objects.equals(detail.getError(), retained.getError());
+        }
+        String error = detail.getError();
+        var retained = AnalysisCheckpointSession.copy(detail);
+        retained.setDerivedRelationEvidence(provenance);
+        String json = mapper.writeValueAsString(retained);
+        String encodedPrompt = payloads.encodePrompt(child.prompt());
+        String encodedDetail = payloads.encodeDetail(json, child.prompt());
+        long nextPayload = run.payloadCharacters() + storedCharacters(encodedPrompt, encodedDetail);
+        long count = em.createQuery("select count(q) from AnalysisQuestionCheckpoint q where q.run.id=:id", Long.class)
+                .setParameter("id", run.id()).getSingleResult();
+        if (count >= MAX_QUESTIONS || child.prompt().length() > MAX_QUESTION_CHARACTERS
+                || json.length() > MAX_QUESTION_CHARACTERS || nextPayload > MAX_RUN_CHARACTERS) {
+            throw new AnalysisCheckpointSession.DeferredException("CHECKPOINT_STORAGE_LIMIT");
+        }
+        var question = new AnalysisQuestionCheckpoint();
+        question.questionKey = owner == null ? child.key() : distributedQuestionKey(child, owner);
+        question.id = run.id() + ":" + question.questionKey;
+        question.run = em.getReference(AnalysisContinuationRun.class, run.id());
+        question.inputHash = child.inputHash(); question.provider = child.provider();
+        question.nodeCodes = payloads.encodeNodes(child.nodes()); question.prompt = encodedPrompt; question.detailJson = encodedDetail;
+        question.state = error == null ? "SUCCESS" : "CLARIFICATION"; question.error = bounded(error, 2048);
+        question.startedAt = System.currentTimeMillis();
+        if (owner != null) {
+            question.clusterOperationId = owner.operationId(); question.clusterTaskId = owner.taskId(); question.clusterDelivery = owner.delivery();
+        }
+        em.persist(question);
+        updateCheckpointOwner(claim, run, "RUNNING", nextPayload, child.nodes().getFirst());
+        return true;
+    }
+
+    private static boolean canonicalNavigationQuestion(AnalysisCheckpointSession.Question question) {
+        return question.nodes().size() == 1 && question.equals(AnalysisCheckpointSession.evidenceQuestion(
+                "NAVIGATE", question.provider(), question.nodes(), question.prompt()));
     }
 
     @Transactional
@@ -817,9 +967,12 @@ public class AnalysisContinuationStore {
         // Called at every cooperative checkpoint, often several times per question.
         // Read only the current authority, never hydrate the frozen result/catalogue
         // or reuse an entity cached before another transaction cancelled the run.
-        return em.createQuery("select r.state from AnalysisContinuationRun r where r.id=:id and r.claimToken=:token", String.class)
-                .setParameter("id", claim.id()).setParameter("token", claim.token())
-                .getResultList().stream().findFirst().orElse("CANCELLED");
+        var rows = em.createQuery("select r.state, r.claimUntil, r.localLeaseUntil from AnalysisContinuationRun r "
+                        + "where r.id=:id and r.claimToken=:token", Object[].class)
+                .setParameter("id", claim.id()).setParameter("token", claim.token()).getResultList();
+        if (rows.isEmpty()) return "CANCELLED";
+        Object[] row = rows.getFirst();
+        return localLeaseExpired((Long) row[1], (Long) row[2]) ? "CANCELLED" : (String) row[0];
     }
 
     @Transactional(readOnly = true)
@@ -840,19 +993,19 @@ public class AnalysisContinuationStore {
     /** Claimed, scalar accounting; only a legacy journal needs its saved report loaded once. */
     @Transactional
     public int relationCallsSpent(Claim claim) {
-        return initializeRelationCalls(claim, checkpointOwner(claim, true).relationCallsSpent());
+        return initializeRelationCalls(claim, checkpointOwner(claim, true));
     }
 
     /** The first admitted source grouping survives a crash even before any report is available. */
     @Transactional
     public int freezeRelationSourceCohort(Claim claim, int proposed) {
         if (proposed < 1 || proposed > 256) throw new IllegalArgumentException("Relation source cohort must be 1..256");
-        checkpointOwner(claim, true);
+        var owner = checkpointOwner(claim, true);
         Integer saved = em.createQuery("select r.relationSourceCohortSize from AnalysisContinuationRun r where r.id=:id", Integer.class)
                 .setParameter("id", claim.id()).getSingleResult();
         if (saved != null) return validSourceCohort(saved);
         em.flush();
-        long now = System.currentTimeMillis();
+        long now = checkpointTime(owner);
         int updated = em.createQuery("update AnalysisContinuationRun r set r.relationSourceCohortSize=:cohort, "
                         + "r.updatedAt=:now, r.version=r.version+1 where r.id=:id and r.claimToken=:token "
                         + "and r.state='RUNNING' and r.claimUntil>=:now and r.relationSourceCohortSize is null")
@@ -875,9 +1028,10 @@ public class AnalysisContinuationStore {
     @Transactional
     public void beforeRelationCall(Claim claim, int maximum) {
         if (maximum < 0) throw new IllegalArgumentException("Relation call maximum must be nonnegative");
-        initializeRelationCalls(claim, checkpointOwner(claim, true).relationCallsSpent());
+        var owner = checkpointOwner(claim, true);
+        initializeRelationCalls(claim, owner);
         em.flush();
-        long now = System.currentTimeMillis();
+        long now = checkpointTime(owner);
         int updated = em.createQuery("update AnalysisContinuationRun r set r.relationCallsSpent=r.relationCallsSpent+1, "
                         + "r.updatedAt=:now, r.version=r.version+1 where r.id=:id and r.claimToken=:token "
                         + "and r.state='RUNNING' and r.claimUntil>=:now and r.relationCallsSpent<:maximum")
@@ -889,7 +1043,8 @@ public class AnalysisContinuationStore {
         }
     }
 
-    private int initializeRelationCalls(Claim claim, Integer spent) {
+    private int initializeRelationCalls(Claim claim, CheckpointOwner owner) {
+        Integer spent = owner.relationCallsSpent();
         if (spent != null) {
             if (spent < 0) throw new IllegalStateException("Invalid saved relation call ledger");
             return spent;
@@ -900,7 +1055,7 @@ public class AnalysisContinuationStore {
         int baseline = report == null ? 0 : report.budget() == null
                 ? Math.max(0, report.totalCalls()) : report.budget().spentCalls();
         em.flush();
-        long now = System.currentTimeMillis();
+        long now = checkpointTime(owner);
         int updated = em.createQuery("update AnalysisContinuationRun r set r.relationCallsSpent=:spent, "
                         + "r.updatedAt=:now, r.version=r.version+1 where r.id=:id and r.claimToken=:token "
                         + "and r.state='RUNNING' and r.claimUntil>=:now and r.relationCallsSpent is null")
@@ -928,7 +1083,10 @@ public class AnalysisContinuationStore {
             java.util.function.Supplier<List<TaxonomyNodeDto>> fallbackTree, boolean relationBudgetRetained,
             Map<String, Map<String, RootAssessment>> cancellationClarifications) {
         var run = em.find(AnalysisContinuationRun.class, claim.id(), LockModeType.PESSIMISTIC_WRITE);
-        if (run == null || !Objects.equals(run.claimToken, claim.token())) throw conflict("Operation claim was superseded");
+        if (run == null || !Objects.equals(run.claimToken, claim.token())) throw claimConflict(claim, "Operation claim was superseded");
+        long hardUntil = run.claimUntil;
+        Long localLeaseUntil = run.localLeaseUntil;
+        if (cancellationClarifications == null) requireLocalLease(hardUntil, localLeaseUntil);
         var previous = readResult(run);
         AnalysisRequest frozenRequest = mapper.readValue(run.requestJson, AnalysisRequest.class);
         if ("CANCELLED".equals(run.state) && previous != null && previous.getAnalysisCoverage() != null
@@ -978,13 +1136,14 @@ public class AnalysisContinuationStore {
                 : retainCompletedQuestionEvidence(run, metadata, result, mode);
         if (!open.isEmpty() && !"CANCELLED".equals(result.getStatus()) && !"ERROR".equals(result.getStatus()))
             result.setStatus("PARTIAL");
-        Map<String, String> missing = new LinkedHashMap<>();
+        Map<String, AnalysisCoverage.Diagnostic> missing = new LinkedHashMap<>();
         for (var question : open) if (!AnalysisCheckpointSession.isRelationQuestion(question.key())) {
             var clarifications = rootClarifications.getOrDefault(question.key(), Map.of());
             for (String node : question.nodes()) {
                 var clarification = clarifications.get(node);
-                missing.put(node, clarification == null ? (question.skipped() ? "LEFT_OPEN:" : "FAILED:") + question.key()
-                        : "CLARIFICATION:" + clarification.reason() + " " + clarification.question());
+                missing.put(node, clarification == null
+                        ? new AnalysisCoverage.Diagnostic((question.skipped() ? "LEFT_OPEN:" : "FAILED:") + question.key())
+                        : clarification.coverageDiagnostic());
             }
         }
         // This is evidence metadata, never a new official catalogue node or an invented score.
@@ -1003,7 +1162,8 @@ public class AnalysisContinuationStore {
                 result.setStatus("PARTIAL");
                 if ("COMPLETED".equals(run.state)) run.state = "COMPLETED_WITH_GAPS";
             }
-        } else result.setAnalysisCoverage(AnalysisCoverage.derive(analysisScope.selectedTree(tree), result.getRawScores(), result.getScores(), missing, interruption));
+        } else result.setAnalysisCoverage(AnalysisCoverage.deriveWithDiagnostics(analysisScope.selectedTree(tree),
+                result.getRawScores(), result.getScores(), missing, interruption));
         if (frozenRequest.isIncludeArchitectureView()) {
             result.setArchitectureView(com.taxonomy.analysis.usecase.PartialArchitectureProjection.complete(
                     result, result.getArchitectureView(), frozenRequest.getMaxArchitectureNodes()));
@@ -1020,13 +1180,17 @@ public class AnalysisContinuationStore {
                 view.setNotes(notes);
             }
         }
-        run.claimUntil = 0; run.updatedAt = System.currentTimeMillis(); em.flush();
+        run.claimUntil = 0;
+        if (localLeaseUntil != null) run.localLeaseUntil = 0L;
+        run.updatedAt = System.currentTimeMillis(); em.flush();
         result.setRecovery(view(run));
         // The journal can change scope, coverage and terminal status after the use case ran.
         // Derive reports from this canonical result, including explicit skipped states.
         completeCopilot(frozenRequest, result);
         // Tree is retained: restoring against a later catalogue must not relabel old evidence.
         writeResult(run, result); em.flush();
+        // Projection and serialization happen under the run lock. Roll back if they used up the lease.
+        if (cancellationClarifications == null) requireLocalLease(hardUntil, localLeaseUntil);
         result.setRecovery(view(run));
         return result;
     }
@@ -1250,12 +1414,27 @@ public class AnalysisContinuationStore {
     }
     @Transactional
     public void interrupted(Claim claim) {
+        if (claim.renewable()) {
+            interruptLocal(claim);
+            return;
+        }
         var run = em.find(AnalysisContinuationRun.class, claim.id(), LockModeType.PESSIMISTIC_WRITE);
         if (run != null && Objects.equals(run.claimToken, claim.token()) && "RUNNING".equals(run.state)) {
             run.state = "STOPPED"; run.claimUntil = 0; run.updatedAt = System.currentTimeMillis();
             markUncertain(run);
         }
     }
+    /** Revokes a local token and reports whether it still authorized worker failure settlement. */
+    @Transactional
+    public boolean interruptLocal(Claim claim) {
+        var run = em.find(AnalysisContinuationRun.class, claim.id(), LockModeType.PESSIMISTIC_WRITE);
+        if (run == null || !Objects.equals(run.claimToken, claim.token()) || run.localLeaseUntil == null
+                || !localWorkState(run.state) || run.claimUntil == 0) return false;
+        boolean live = !localLeaseExpired(run.claimUntil, run.localLeaseUntil);
+        revokeLocal(run);
+        return live;
+    }
+
     private AnalysisContinuationRun scoped(String id, WorkspaceContext scope) {
         requireScope(scope);
         var run = em.find(AnalysisContinuationRun.class, requireId(id), LockModeType.PESSIMISTIC_WRITE);
@@ -1275,20 +1454,23 @@ public class AnalysisContinuationStore {
         return runId;
     }
     private record CheckpointOwner(String id, long version, long payloadCharacters, String currentNode, String operationId,
-            Integer relationCallsSpent) { }
+            Integer relationCallsSpent, long hardUntil, Long localLeaseUntil) { }
     private CheckpointOwner checkpointOwner(Claim claim, boolean requireUnexpired) {
         // The same row lock as cancellation/completion, but no result/request LOB hydration.
         var rows = em.createQuery("select r.version, r.payloadCharacters, r.currentNode, r.state, r.claimToken, r.claimUntil, "
-                        + "r.clusterOperationId, r.relationCallsSpent "
+                        + "r.clusterOperationId, r.relationCallsSpent, r.localLeaseUntil "
                         + "from AnalysisContinuationRun r where r.id=:id", Object[].class)
                 .setParameter("id", claim.id()).setLockMode(LockModeType.PESSIMISTIC_WRITE).getResultList();
-        if (rows.isEmpty()) throw conflict("Operation no longer owns its execution claim");
+        if (rows.isEmpty()) throw claimConflict(claim, "Operation no longer owns its execution claim");
         Object[] row = rows.getFirst();
-        if (!Objects.equals(row[4], claim.token()) || !"RUNNING".equals(row[3])
-                || (requireUnexpired && System.currentTimeMillis() > ((Number) row[5]).longValue()))
+        if (!Objects.equals(row[4], claim.token())) throw claimConflict(claim, "Operation no longer owns its execution claim");
+        long hardUntil = (Long) row[5];
+        Long localLeaseUntil = (Long) row[8];
+        requireLocalLease(hardUntil, localLeaseUntil);
+        if (!"RUNNING".equals(row[3]) || (localLeaseUntil == null && requireUnexpired && System.currentTimeMillis() > hardUntil))
             throw conflict("Operation no longer owns its execution claim");
-        return new CheckpointOwner(claim.id(), ((Number) row[0]).longValue(),
-                ((Number) row[1]).longValue(), (String) row[2], (String) row[6], (Integer) row[7]);
+        return new CheckpointOwner(claim.id(), (Long) row[0], (Long) row[1], (String) row[2], (String) row[6],
+                (Integer) row[7], hardUntil, localLeaseUntil);
     }
     private void updateCheckpointOwner(Claim claim, CheckpointOwner run, String state, long payload, String currentNode) {
         // Commit the question and its bookkeeping atomically. Bulk updates explicitly advance
@@ -1298,7 +1480,7 @@ public class AnalysisContinuationStore {
                         + "r.currentNode=:node, r.updatedAt=:now, r.version=r.version+1 "
                         + "where r.id=:id and r.claimToken=:token and r.version=:version and r.state='RUNNING'")
                 .setParameter("state", state).setParameter("payload", payload).setParameter("node", currentNode)
-                .setParameter("now", System.currentTimeMillis()).setParameter("id", run.id())
+                .setParameter("now", checkpointTime(run)).setParameter("id", run.id())
                 .setParameter("token", claim.token()).setParameter("version", run.version()).executeUpdate();
         if (updated != 1) throw conflict("Question claim was superseded");
     }
@@ -1309,8 +1491,9 @@ public class AnalysisContinuationStore {
         return key == null ? null : em.find(AnalysisQuestionCheckpoint.class, runId + ":" + key);
     }
     private AnalysisCheckpointSession.Checkpoint checkpoint(AnalysisQuestionCheckpoint q, AnalysisCheckpointSession.Question input) {
+        var detail = questionDetail(q.nodeCodes, q.prompt, q.detailJson);
         return new AnalysisCheckpointSession.Checkpoint(new AnalysisCheckpointSession.Question(q.questionKey, input.inputHash(), input.provider(), input.nodes(), input.prompt()), q.state,
-                questionDetail(q.nodeCodes, q.prompt, q.detailJson));
+                detail, q.attempts != 0 || detail == null || detail.getDerivedRelationEvidence() == null);
     }
     private LlmCallDetail questionDetail(String nodeCodes, String prompt, String detail) {
         var layout = payloads.parseLayout(nodeCodes);
@@ -1371,7 +1554,7 @@ public class AnalysisContinuationStore {
     }
     private AnalysisRecoveryView view(AnalysisContinuationRun run) {
         var all = questionMetadata(run);
-        int complete = (int) all.stream().filter(q -> "SUCCESS".equals(q.state)).count();
+        int complete = (int) all.stream().filter(q -> q.attempts > 0 && "SUCCESS".equals(q.state)).count();
         return new AnalysisRecoveryView(run.id, run.version, run.state, complete,
                 all.stream().mapToInt(q -> q.attempts).sum(), run.currentNode, openQuestions(all));
     }
@@ -1406,10 +1589,63 @@ public class AnalysisContinuationStore {
         return message != null && (message.startsWith("MEMORY_PRESSURE:")
                 || message.startsWith("TIME_LIMIT:") || message.startsWith("CANCELLED:"));
     }
+    private long databaseMillis() {
+        // PostgreSQL's CURRENT_TIMESTAMP is the transaction start, potentially before a row-lock wait.
+        return em.unwrap(org.hibernate.Session.class).doReturningWork(connection -> {
+            String sql = switch (connection.getMetaData().getDatabaseProductName()) {
+                case "PostgreSQL" -> "select clock_timestamp()";
+                case "Microsoft SQL Server" -> "select SYSDATETIMEOFFSET()";
+                case "Oracle" -> "select SYSTIMESTAMP from dual";
+                case "HSQL Database Engine" -> "values (CURRENT_TIMESTAMP)";
+                default -> throw new java.sql.SQLException("Unsupported analysis lease clock database");
+            };
+            try (var statement = connection.createStatement(); var result = statement.executeQuery(sql)) {
+                if (!result.next()) throw new java.sql.SQLException("Analysis lease database clock missing");
+                return result.getObject(1, OffsetDateTime.class).toInstant().toEpochMilli();
+            }
+        });
+    }
+
+    private void requireLocalLease(long hardUntil, Long leaseUntil) {
+        if (localLeaseExpired(hardUntil, leaseUntil)) throw new LocalClaimLost();
+    }
+
+    private boolean localLeaseExpired(long hardUntil, Long leaseUntil) {
+        return leaseUntil != null && Math.min(hardUntil, leaseUntil) <= databaseMillis();
+    }
+
+    private long checkpointTime(CheckpointOwner owner) {
+        if (owner.localLeaseUntil() == null) return System.currentTimeMillis();
+        long now = databaseMillis();
+        if (Math.min(owner.hardUntil(), owner.localLeaseUntil()) <= now) throw new LocalClaimLost();
+        return now;
+    }
+
+    private static boolean localWorkState(String state) {
+        return "RUNNING".equals(state) || "PAUSED".equals(state);
+    }
+
+    private static ResponseStatusException claimConflict(Claim claim, String message) {
+        return claim.renewable() ? new LocalClaimLost() : conflict(message);
+    }
+
     private void expire(AnalysisContinuationRun run) {
-        if ("RUNNING".equals(run.state) && run.claimUntil < System.currentTimeMillis()) {
+        if (run.localLeaseUntil != null) {
+            if (run.claimToken != null && localWorkState(run.state) && run.claimUntil != 0
+                    && localLeaseExpired(run.claimUntil, run.localLeaseUntil)) revokeLocal(run);
+        } else if ("RUNNING".equals(run.state) && run.claimUntil < System.currentTimeMillis()) {
             run.claimToken = null; run.state = "STOPPED"; markUncertain(run);
         }
+    }
+
+    private void revokeLocal(AnalysisContinuationRun run) {
+        var metadata = questionMetadata(run);
+        boolean uncertain = metadata.stream().anyMatch(question -> "ATTEMPT".equals(question.state()));
+        if (uncertain) failUncertainAttempts(run, metadata);
+        if (uncertain) run.state = "PAUSED";
+        else if ("RUNNING".equals(run.state)) run.state = "STOPPED";
+        run.claimToken = null; run.claimUntil = 0; run.localLeaseUntil = 0L;
+        run.updatedAt = System.currentTimeMillis();
     }
     private void markUncertain(AnalysisContinuationRun run) {
         for (var q : questions(run)) if ("ATTEMPT".equals(q.state)) {

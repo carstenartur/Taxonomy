@@ -43,7 +43,12 @@ public final class DecisionReadingChecks {
                 "Both contextual alternatives headings remain in the document");
             String xml=document.getDocument().xmlText();
             require(xml.contains(labels.durationMillis(123456L)), "Word report must show measured duration");
-            var contentsTitles = document.getTables().getFirst().getRows().stream().skip(1)
+            var contents = document.getTables().stream().filter(table ->
+                    table.getRow(0).getTableCells().size() == 2
+                            && labels.titleLabel().equals(table.getRow(0).getCell(0).getText())
+                            && labels.openChapter().equals(table.getRow(0).getCell(1).getText()))
+                    .findFirst().orElseThrow();
+            var contentsTitles = contents.getRows().stream().skip(1)
                     .map(row -> row.getCell(0).getText()).toList();
             var expectedTitles = document.getParagraphs().stream()
                     .filter(p -> "Heading1".equals(p.getStyle()) || "Heading2".equals(p.getStyle()))
@@ -52,7 +57,7 @@ public final class DecisionReadingChecks {
             require(!document.getSettings().getCTSettings().isSetUpdateFields() && !xml.contains("TOC "),
                     "Decision contents must not require recalculation on opening");
             require(document.getParagraphs().stream().noneMatch(p->labels.contents().equals(p.getText())&&"Heading1".equals(p.getStyle())), "TOC must not index itself");
-            var links=document.getTables().getFirst().getRows().stream().skip(1).flatMap(row->row.getTableCells().get(1).getParagraphs().stream()).flatMap(p->p.getCTP().getHyperlinkList().stream()).flatMap(h->h.getRList().stream()).flatMap(run->run.getTList().stream()).map(text->text.getStringValue()).toList();
+            var links=contents.getRows().stream().skip(1).flatMap(row->row.getTableCells().get(1).getParagraphs().stream()).flatMap(p->p.getCTP().getHyperlinkList().stream()).flatMap(h->h.getRList().stream()).flatMap(run->run.getTList().stream()).map(text->text.getStringValue()).toList();
             require(links.stream().allMatch(labels.openChapter()::equals), "Contents navigation must not repeat each title as its action label: " + links);
             var directory=java.nio.file.Files.createDirectories(java.nio.file.Path.of("target/decision-reading-qa"));
             try(var stream=java.nio.file.Files.newOutputStream(directory.resolve("decision-reading-"+locale+".docx"))){document.write(stream);}

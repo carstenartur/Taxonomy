@@ -24,7 +24,7 @@ public final class RequirementRelationSearch {
         Node find(String id);
         List<Node> roots();
     }
-    public enum BatchSchedule { FAIR_COHORTS_ORDERED_DESCENT }
+    public enum BatchSchedule { FAIR_COHORTS_ORDERED_DESCENT, FAIR_INTENTS_ORDERED_DESCENT_V1 }
 
     /** Frozen execution envelope; later preference commits cannot change admitted work. */
     public record BudgetPolicy(int callsPerSlice, int maxTotalCalls, int callsBeforeExecution,
@@ -92,9 +92,11 @@ public final class RequirementRelationSearch {
             if (maxPromptCharacters < 1 || maxPromptCharacters > 120_000) throw new IllegalArgumentException("Invalid relation prompt budget");
         }
         // Missing markers deserialize to the order used when historical grants were issued.
-        private boolean hasOrderedBatches() {
-            return (budget == null ? standaloneBatchSchedule : budget.batchSchedule()) == BatchSchedule.FAIR_COHORTS_ORDERED_DESCENT;
+        private BatchSchedule batchSchedule() {
+            return budget == null ? standaloneBatchSchedule : budget.batchSchedule();
         }
+        private boolean hasOrderedBatches() { return batchSchedule() != null; }
+        private boolean hasFairIntents() { return batchSchedule() == BatchSchedule.FAIR_INTENTS_ORDERED_DESCENT_V1; }
     }
     private record CandidateSelection(List<String> codes, Set<String> roots, boolean searchTargets, Set<String> retainedSourceCodes) {
         private CandidateSelection {
@@ -228,7 +230,7 @@ public final class RequirementRelationSearch {
                     options.maxPromptCharacters(), options.templates(), options.preparedFocus());
             assessSources(original, nodes, options, protocol, plan, sources, warnings, selected);
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
-                    : intents(sources, nodes, routes, warnings, selected != null);
+                    : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents());
             Limits l = options.limits();
             plan.expect(intents);
             var engine = new RelationSearchEngine(node -> {
@@ -237,8 +239,9 @@ public final class RequirementRelationSearch {
                     throw new IllegalStateException("CATALOGUE_ROOT_MISMATCH: child belongs to another taxonomy");
                 }
                 return children;
-            }, protocol::evaluateRecovering, checkpoint, plan, true, options.maxPromptCharacters(), protocol::decisionRequestCharacters);
-            result = engine.search(original, intents, l, options.hasOrderedBatches());
+            }, protocol::evaluateRecovering, checkpoint, plan, true, options.maxPromptCharacters(), protocol::decisionRequestCharacters,
+                    selected == null ? protocol.wrapperEvaluator(budget::canStartTarget) : null);
+            result = engine.search(original, intents, l, options.hasOrderedBatches(), options.hasFairIntents());
         } catch (RelationSearchEngine.InterruptedSearchException interrupted) {
             result = interrupted.partialResult();
             stop = failureReason(interrupted.getCause());
@@ -299,7 +302,7 @@ public final class RequirementRelationSearch {
                     || !revisited.contains(List.of(question.contributionKey(), target))).toList();
             if (!targets.isEmpty()) {
                 retained.add(new Unfinished(question.sourceId(), question.type(), question.direction(), targets,
-                        question.reason(), question.question(), question.contributionKey(), question.targetRoot()));
+                        question.reason(), question.question(), question.contributionKey(), question.targetRoot(), question.questionOwner()));
                 if (question.targetRoot() == null) retainedLegacySources.add(question.sourceId());
             }
         }
@@ -382,7 +385,7 @@ public final class RequirementRelationSearch {
             }, options.maxPromptCharacters(), options.templates(), options.preparedFocus());
             assessSources(original, nodes, options, protocol, progress, sources, warnings, selected);
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
-                    : intents(sources, nodes, routes, warnings, selected != null);
+                    : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents());
             Map<String, Integer> bounds = new HashMap<>();
             int cap = Math.min(options.limits().maxCalls(), options.limits().maxWorkItems()) + 1;
             for (Intent intent : intents) {
@@ -470,11 +473,13 @@ public final class RequirementRelationSearch {
             if (children.stream().anyMatch(child -> !child.root().equals(work.targetRoot().code())))
                 throw new IllegalStateException("CATALOGUE_ROOT_MISMATCH: child belongs to another taxonomy");
             return children;
-        }, protocol::evaluateRecovering, checkpoint, progress, true, plan.options().maxPromptCharacters(), protocol::decisionRequestCharacters);
+        }, protocol::evaluateRecovering, checkpoint, progress, true, plan.options().maxPromptCharacters(), protocol::decisionRequestCharacters,
+                reviewsCandidates(plan.options()) ? null : protocol.wrapperEvaluator(
+                        () -> calls[0] < work.maxCalls() && calls[0] < work.maxWorkItems()));
         Result result = new Result(List.of(), List.of(), List.of(), 0, 0, 0);
         String stop = "";
         try {
-            result = engine.search(original, List.of(intent), limits, plan.options().hasOrderedBatches());
+            result = engine.search(original, List.of(intent), limits, plan.options().hasOrderedBatches(), plan.options().hasFairIntents());
         } catch (RelationSearchEngine.InterruptedSearchException interrupted) {
             result = interrupted.partialResult(); stop = failureReason(interrupted.getCause());
         } catch (RuntimeException failure) { stop = failureReason(failure); }
@@ -599,7 +604,7 @@ public final class RequirementRelationSearch {
     }
 
     private List<Intent> intents(List<SourceAssessment> sources, List<Node> scoredNodes, RelationTargetRoutes choices,
-                                List<String> warnings, boolean directCandidates) {
+                                List<String> warnings, boolean directCandidates, boolean fairIntents) {
         record GroundedScope(String root, String quote) { }
         Map<GroundedScope, Set<String>> quoted = new HashMap<>();
         for (SourceAssessment source : sources) for (Contribution contribution : source.contributions()) {
@@ -640,11 +645,20 @@ public final class RequirementRelationSearch {
             routesBySource.add(roundRobin(routesByContribution));
         }
         var ordered = roundRobin(routesBySource);
+        if (fairIntents) {
+            if (focused.isEmpty()) return RelationIntentOrder.fair(ordered);
+            // Explicit prepared focus remains the first cohort; both cohorts are fair internally.
+            var prioritized = new ArrayList<>(RelationIntentOrder.fair(ordered.stream().filter(focused::contains).toList()));
+            prioritized.addAll(RelationIntentOrder.fair(ordered.stream().filter(intent -> !focused.contains(intent)).toList()));
+            return List.copyOf(prioritized);
+        }
         return focused.isEmpty() ? ordered : ordered.stream().sorted(Comparator.comparing(intent -> !focused.contains(intent))).toList();
     }
 
     static String reportPolicy(Options options) {
-        return reviewsCandidates(options) ? CANDIDATE_REVIEW_POLICY : "relation-downwalk-v2/complete-plan/resumable-exchanges";
+        if (reviewsCandidates(options)) return CANDIDATE_REVIEW_POLICY;
+        return options.hasFairIntents() ? "relation-downwalk-v3/fair-intents-v1/complete-plan/resumable-exchanges"
+                : "relation-downwalk-v2/complete-plan/resumable-exchanges";
     }
 
     private static boolean otherCounterpart(Set<String> candidates, String sourceId) {
@@ -679,6 +693,9 @@ public final class RequirementRelationSearch {
         void nextSourceCohort() {
             newSources.clear(); sourceLimitReached = false; sourceCalls = 0;
             sourceAllowance = sourceCallAllowance(options.limits().maxCalls() - calls);
+        }
+        boolean canStartTarget() {
+            return calls < options.limits().maxCalls() && newWork < options.limits().maxWorkItems();
         }
         String complete(Step step, List<String> nodes, String prompt) {
             if (calls >= options.limits().maxCalls()) throw new AnalysisCheckpointSession.DeferredException(callBudgetReason(options));
@@ -732,6 +749,25 @@ public final class RequirementRelationSearch {
         }
         public void checkActive() { }
         public RelationSearchReport previousRelations() { return previous; }
+        public boolean supportsDerivedRelationEvidence() { return true; }
+        public boolean hasRelationEvidence(AnalysisCheckpointSession.Question question) { return answers.containsKey(question.key()); }
+        public boolean adoptRelationEvidence(AnalysisCheckpointSession.Question parent, AnalysisCheckpointSession.Question child,
+                String parentDigest, com.taxonomy.dto.LlmCallDetail detail) {
+            var saved = answers.get(parent.key());
+            if (saved == null || !"SUCCESS".equals(saved.state())
+                    || !parentDigest.equals(AnalysisCheckpointSession.digest(saved.detail().getRawResponse())))
+                throw new IllegalStateException("The retained navigation exchange no longer authorizes the wrapper decision");
+            var provenance = new com.taxonomy.dto.LlmCallDetail.DerivedRelationEvidence(parent.key(), parentDigest);
+            var existing = answers.get(child.key());
+            if (existing != null) return existing.detail() != null && Set.of("SUCCESS", "CLARIFICATION").contains(existing.state())
+                    && provenance.equals(existing.detail().getDerivedRelationEvidence())
+                    && Objects.equals(existing.detail().getRawResponse(), detail.getRawResponse());
+            var retained = AnalysisCheckpointSession.copy(detail);
+            retained.setDerivedRelationEvidence(provenance);
+            answers.put(child.key(), new AnalysisCheckpointSession.Checkpoint(child,
+                    retained.getError() == null ? "SUCCESS" : "CLARIFICATION", retained, false));
+            return true;
+        }
     }
 
     private List<Node> targetRoots(CandidateSelection selected) {

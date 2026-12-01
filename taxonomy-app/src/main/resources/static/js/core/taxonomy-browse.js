@@ -815,6 +815,18 @@
 
     // ── View switching ────────────────────────────────────────────────────────
     function switchView(view) {
+        if (view !== S.currentView) {
+            const container = document.getElementById('taxonomyTree');
+            if (container) {
+                // Save the outgoing diagram before resetting the shared scroll area.
+                // A previously visited diagram restores its own position during render.
+                window.TaxonomyViews?.prepareDiagramContext?.(container, {
+                    analysisKey: diagramContextGeneration, view: S.currentView, treeRoot: S.currentTreeRoot
+                });
+                const viewport = container.closest('.taxonomy-browser-body');
+                if (viewport) { viewport.scrollTop = 0; viewport.scrollLeft = 0; }
+            }
+        }
         S.currentView = view;
 
         // Update button active states

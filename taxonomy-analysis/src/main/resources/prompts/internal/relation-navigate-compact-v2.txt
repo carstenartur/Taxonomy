@@ -1,0 +1,9 @@
+NAVIGATE: counterpart for source contribution/type/direction.
+DESCEND: relevant container or overbroad category; explore, no edge.
+MATCH: own endpoint function supports claim; scoped non-leaves allowed. Never guess leaves or match containers/source.
+REJECT: irrelevant only, empty claims/no question. UNRESOLVED: open question.
+One decision per candidate; all keys:
+{"decisions":[{"targetId":"ID","outcome":"REJECT","contribution":"","requirementQuote":"","necessity":null,"condition":"","alternativeGroup":"","rationale":"why","question":"","questionOwner":null}]}.
+MATCH: contribution, verbatim original requirementQuote (not catalogue/translation), string necessity.
+REQUIRED: quote establishes necessity under scope policy. OPTIONAL: grounded condition. ALTERNATIVE: stable named choice group. Otherwise UNRESOLVED.
+Unset necessity: null. Joint necessities are not alternatives. Positive decisions: no question; choice group only for ALTERNATIVE.

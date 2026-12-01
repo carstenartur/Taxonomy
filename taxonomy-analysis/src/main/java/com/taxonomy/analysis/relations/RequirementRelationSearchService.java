@@ -96,7 +96,10 @@ public class RequirementRelationSearchService {
                     : AnalysisCheckpointSession.sourceCohortSize();
             if (cohort == 0) cohort = configuredBudget.maxSources();
             policy = new RequirementRelationSearch.BudgetPolicy(configuredBudget.maxCalls(), configuredBudget.maxTotalCalls(),
-                    spent, configuredBudget.autoContinue(), configuredBudget.maxSources(), configuredBudget.maxWorkItems(), cohort);
+                    spent, configuredBudget.autoContinue(), configuredBudget.maxSources(), configuredBudget.maxWorkItems(), cohort,
+                    previous != null && !previous.policy().contains("/fair-intents-v1/")
+                            ? RequirementRelationSearch.BatchSchedule.FAIR_COHORTS_ORDERED_DESCENT
+                            : RequirementRelationSearch.BatchSchedule.FAIR_INTENTS_ORDERED_DESCENT_V1);
         }
         var frozen = new RelationSearchBudgetSettings.Snapshot(policy.callsPerSlice(), policy.maxTotalCalls(),
                 policy.automatic(), policy.sourcesPerSlice(), policy.workItemsPerSlice());
@@ -243,7 +246,29 @@ public class RequirementRelationSearchService {
     public RelationSearchProtocol.Templates captureRelationTemplates() {
         if (!enabled || promptTemplates == null) return RelationSearchProtocol.Templates.DEFAULT;
         var captured = RelationSearchProtocol.Templates.capture(promptTemplates.effectiveTemplates());
-        return captured == null ? RelationSearchProtocol.Templates.DEFAULT : captured;
+        return (captured == null ? RelationSearchProtocol.Templates.DEFAULT : captured)
+                .withQuestionOwnership().withConditionalRootNavigation().withCompactInstructions().withCompactNavigationDefault();
+    }
+
+    /** Reconstruct only previously shipped protocol variants that match the entire saved relation policy. */
+    public RelationSearchProtocol.Templates captureRelationTemplates(String savedHash) {
+        var current = captureRelationTemplates();
+        if (savedHash == null || current == null) return current;
+        var candidates = new LinkedHashSet<>(List.of(current, current.withoutCompactNavigationDefault()));
+        // Keep both bodies: a historical authored override may equal the new
+        // default while still belonging to a full-instruction protocol variant.
+        for (var navigation : List.copyOf(candidates)) {
+            var beforeCompaction = navigation.withoutCompactInstructions();
+            var beforePairing = beforeCompaction.withoutConditionalRootNavigation();
+            candidates.add(beforeCompaction);
+            candidates.add(beforePairing);
+            candidates.add(beforePairing.withoutQuestionOwnership());
+        }
+        for (var candidate : candidates) {
+            if (compatibleRecoveryPolicy(savedHash, recoveryPolicyFingerprint(candidate)) != null) return candidate;
+        }
+        // The caller retains the normal exact authority check if no shipped variant matches.
+        return current;
     }
 
     public String recoveryPolicyFingerprint(RelationSearchProtocol.Templates templates) {
@@ -255,14 +280,15 @@ public class RequirementRelationSearchService {
                 + "/max-depth=" + maxDepth + "/standard-batch=" + (batchSize == null ? 10 : batchSize)
                 + "/standard-prompt=" + (maxPromptCharacters == null ? 120_000 : maxPromptCharacters)
                 + "/batch-override=" + batchSize + "/prompt-override=" + maxPromptCharacters
-                + "/" + RelationSearchProtocol.promptPolicyFingerprint();
+                + "/" + RelationSearchProtocol.promptPolicyFingerprint(templates);
         if (templates != null && !RelationSearchProtocol.Templates.DEFAULT.equals(templates)) {
             fingerprint += "/relation-templates-v1=" + AnalysisCheckpointSession.digest(
                     templates.sources(), templates.navigate(), templates.verify());
         }
         var language = com.taxonomy.analysis.service.AnalysisLanguageContext.current();
-        return language == null ? fingerprint : fingerprint + "/"
+        if (language != null) fingerprint += "/"
                 + com.taxonomy.analysis.service.AnalysisLanguageContext.POLICY + "/" + language.value();
+        return fingerprint + RelationRecoveryPolicy.FAIR_INTENT_SCHEDULE_SUFFIX;
     }
 
     public String scoringPolicyFingerprint(String provider) { return llm.recoveryPolicyFingerprint(provider); }

@@ -36,6 +36,16 @@ class RootAssessmentProtocolTest {
         assertEquals("Must time entries be exchanged between devices?", evidence.path("question").asString());
     }
 
+    @Test
+    void unresolvedRootReplyRetainsAnExplicitDecisionOwner() throws Exception {
+        var parsed = parser.parseScoreParseResult("""
+                {"CO":{"status":"UNRESOLVED","score":null,"reason":"The protocol is a design choice.",
+                "question":"Which protocol performs the handoff?","questionOwner":"ARCHITECTURE","assessments":[]}}
+                """, List.of(root), 100, ScoreAssessmentKind.ROOT_RELEVANCE);
+        assertTrue(parsed.scores().isEmpty());
+        assertEquals("ARCHITECTURE", json.valueToTree(parsed).at("/rootAssessments/CO/questionOwner").asString());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
             "{\"status\":\"UNRESOLVED\",\"score\":0,\"reason\":\"Open\",\"question\":\"Online?\"}",
@@ -50,7 +60,9 @@ class RootAssessmentProtocolTest {
             "{\"status\":\"RELEVANT\",\"score\":100.00000000000000000001,\"reason\":\"Needed\",\"question\":\"\"}",
             "{\"status\":\"RELEVANT\",\"score\":null,\"reason\":\"Needed\",\"question\":\"\"}",
             "{\"status\":\"IRRELEVANT\",\"score\":null,\"reason\":\"Excluded\",\"question\":\"\"}",
-            "{\"status\":\"UNRESOLVED\",\"score\":null,\"reason\":\"Open\",\"question\":null}"
+            "{\"status\":\"UNRESOLVED\",\"score\":null,\"reason\":\"Open\",\"question\":null}",
+            "{\"status\":\"UNRESOLVED\",\"score\":null,\"reason\":\"Open\",\"question\":\"Online?\",\"questionOwner\":null}",
+            "{\"status\":\"RELEVANT\",\"score\":20,\"reason\":\"Needed\",\"question\":\"\",\"questionOwner\":\"ARCHITECTURE\"}"
     })
     void contradictoryOrUnsupportedTypedAnswersCannotBecomeAcceptedScores(String answer) {
         assertThrows(IllegalArgumentException.class, () -> parser.parseScoreParseResult(

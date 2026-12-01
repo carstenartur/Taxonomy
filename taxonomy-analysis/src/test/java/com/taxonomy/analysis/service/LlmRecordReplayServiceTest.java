@@ -3,15 +3,27 @@ package com.taxonomy.analysis.service;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.spy;
 
 /**
  * Unit tests for {@link LlmRecordReplayService}.
@@ -243,6 +255,203 @@ class LlmRecordReplayServiceTest {
             String hash = recorder.hashPrompt("prompt");
             String content = Files.readString(tempDir.resolve("manifest.json"));
             assertTrue(content.contains(hash));
+        }
+    }
+
+    // ── Concurrent recording and publication ──────────────────────────────────
+
+    @Nested
+    class ConcurrentStorage {
+
+        @Test
+        void concurrentInstancesRetainEveryRecordingInTheManifest() throws Exception {
+            int workers = 3;
+            int rounds = 16;
+            var startEachRound = new CyclicBarrier(workers);
+            List<Future<?>> futures = new ArrayList<>();
+            try (var executor = Executors.newFixedThreadPool(workers)) {
+                for (int worker = 0; worker < workers; worker++) {
+                    int id = worker;
+                    // Separate instances must not lose updates to a shared configured directory.
+                    var recorder = recordOnly();
+                    futures.add(executor.submit(() -> {
+                        for (int round = 0; round < rounds; round++) {
+                            startEachRound.await(5, TimeUnit.SECONDS);
+                            String prompt = "writer-" + id + "-prompt-" + round;
+                            recorder.record(prompt, "response for " + prompt, "CUSTOM_OPENAI", null);
+                        }
+                        return null;
+                    }));
+                }
+                for (Future<?> future : futures) future.get(15, TimeUnit.SECONDS);
+            }
+
+            var manifest = readManifest();
+            assertEquals(1, manifest.version);
+            assertEquals(workers * rounds, manifest.recordings.size());
+            var reader = replayOnly();
+            for (int worker = 0; worker < workers; worker++) {
+                for (int round = 0; round < rounds; round++) {
+                    String prompt = "writer-" + worker + "-prompt-" + round;
+                    String hash = reader.hashPrompt(prompt);
+                    var entry = manifest.recordings.get(hash);
+                    assertNotNull(entry, prompt);
+                    assertEquals(hash + ".json", entry.file);
+                    assertFalse(entry.stale);
+                    assertNotNull(entry.lastUsed);
+                    assertEquals(Optional.of("response for " + prompt), reader.replay(prompt));
+                }
+            }
+            assertNoTemporaryFiles();
+        }
+
+        @Test
+        void recordReplayAndPruneDoNotOverwriteEachOthersManifestUpdates() throws Exception {
+            var readerAndPruner = service(true, true, "live", true, false);
+            readerAndPruner.record("retained", "retained response", "CUSTOM_OPENAI", null);
+            assertTrue(readerAndPruner.replay("retained").isPresent());
+            var recorder = recordOnly();
+            int rounds = 16;
+            var startEachRound = new CyclicBarrier(3);
+            try (var executor = Executors.newFixedThreadPool(3)) {
+                Future<?> writes = executor.submit(() -> {
+                    for (int round = 0; round < rounds; round++) {
+                        startEachRound.await(5, TimeUnit.SECONDS);
+                        recorder.record("new-" + round, "response-" + round, "CUSTOM_OPENAI", null);
+                    }
+                    return null;
+                });
+                Future<?> reads = executor.submit(() -> {
+                    for (int round = 0; round < rounds; round++) {
+                        startEachRound.await(5, TimeUnit.SECONDS);
+                        assertEquals(Optional.of("retained response"), readerAndPruner.replay("retained"));
+                    }
+                    return null;
+                });
+                Future<?> pruning = executor.submit(() -> {
+                    for (int round = 0; round < rounds; round++) {
+                        startEachRound.await(5, TimeUnit.SECONDS);
+                        readerAndPruner.pruneUnused();
+                    }
+                    return null;
+                });
+                for (Future<?> future : List.of(writes, reads, pruning)) future.get(15, TimeUnit.SECONDS);
+            }
+
+            var manifest = readManifest();
+            assertEquals(rounds + 1, manifest.recordings.size());
+            assertFalse(manifest.recordings.get(readerAndPruner.hashPrompt("retained")).stale);
+            for (int round = 0; round < rounds; round++) {
+                String hash = recorder.hashPrompt("new-" + round);
+                assertEquals(hash + ".json", manifest.recordings.get(hash).file);
+                assertTrue(Files.isRegularFile(tempDir.resolve(hash + ".json")));
+            }
+            assertNoTemporaryFiles();
+        }
+
+        @Test
+        void manifestReadersSeeThePreviousCompleteFileDuringSerialization() throws Exception {
+            var recorder = recordOnly();
+            recorder.record("first", "first response", "CUSTOM_OPENAI", null);
+            var writing = new CountDownLatch(1);
+            var finishWrite = new CountDownLatch(1);
+            pauseSerialization(recorder, LlmRecordReplayService.ManifestData.class, writing, finishWrite);
+
+            try (var executor = Executors.newSingleThreadExecutor()) {
+                Future<?> write = executor.submit(() -> recorder.record("second", "second response", "CUSTOM_OPENAI", null));
+                try {
+                    assertTrue(writing.await(5, TimeUnit.SECONDS));
+                    // Bypass the service lock: even an independent file reader must not see half JSON.
+                    var visible = readManifest();
+                    assertEquals(1, visible.recordings.size());
+                    assertTrue(visible.recordings.containsKey(recorder.hashPrompt("first")));
+                } finally {
+                    finishWrite.countDown();
+                }
+                write.get(5, TimeUnit.SECONDS);
+            }
+            assertEquals(2, readManifest().recordings.size());
+            assertNoTemporaryFiles();
+        }
+
+        @Test
+        void samePromptReplacementPublishesWholeBytesBeforeConcurrentReplay() throws Exception {
+            var recorder = recordOnly();
+            recorder.record("same prompt", "old complete response", "CUSTOM_OPENAI", null);
+            var writing = new CountDownLatch(1);
+            var finishWrite = new CountDownLatch(1);
+            pauseSerialization(recorder, LlmRecordingEntry.class, writing, finishWrite);
+            Path recording = tempDir.resolve(recorder.hashPrompt("same prompt") + ".json");
+            var reader = replayOnly();
+
+            try (var executor = Executors.newFixedThreadPool(2)) {
+                Future<?> write = executor.submit(() -> recorder.record("same prompt", "new complete response", "CUSTOM_OPENAI", null));
+                Future<Optional<String>> replay;
+                try {
+                    assertTrue(writing.await(5, TimeUnit.SECONDS));
+                    var visible = JsonMapper.builder().build().readValue(recording.toFile(), LlmRecordingEntry.class);
+                    assertEquals("old complete response", visible.responseBody());
+                    var replayStarted = new CountDownLatch(1);
+                    replay = executor.submit(() -> {
+                        replayStarted.countDown();
+                        return reader.replay("same prompt");
+                    });
+                    assertTrue(replayStarted.await(5, TimeUnit.SECONDS));
+                } finally {
+                    finishWrite.countDown();
+                }
+                write.get(5, TimeUnit.SECONDS);
+                assertEquals(Optional.of("new complete response"), replay.get(5, TimeUnit.SECONDS));
+            }
+            assertEquals(1, readManifest().recordings.size());
+            assertNoTemporaryFiles();
+        }
+
+        @Test
+        void failedReplacementPreservesThePublishedRecordingAndCleansTemporaryFile() throws Exception {
+            var recorder = recordOnly();
+            recorder.record("same prompt", "old complete response", "CUSTOM_OPENAI", null);
+            byte[] manifestBefore = Files.readAllBytes(tempDir.resolve("manifest.json"));
+            var writer = spy(JsonMapper.builder().build());
+            doAnswer(call -> {
+                Files.writeString(((File) call.getArgument(0)).toPath(), "{\"partial\":");
+                throw new IOException("simulated write failure");
+            }).when(writer).writeValue(any(File.class), any(LlmRecordingEntry.class));
+            ReflectionTestUtils.setField(recorder, "mapper", writer);
+
+            recorder.record("same prompt", "new response that failed to write", "CUSTOM_OPENAI", null);
+
+            Path recording = tempDir.resolve(recorder.hashPrompt("same prompt") + ".json");
+            var visible = JsonMapper.builder().build().readValue(recording.toFile(), LlmRecordingEntry.class);
+            assertEquals("old complete response", visible.responseBody());
+            assertArrayEquals(manifestBefore, Files.readAllBytes(tempDir.resolve("manifest.json")));
+            assertNoTemporaryFiles();
+        }
+
+        private void pauseSerialization(LlmRecordReplayService service, Class<?> valueType,
+                                        CountDownLatch writing, CountDownLatch finishWrite) throws IOException {
+            var writer = spy(JsonMapper.builder().build());
+            doAnswer(call -> {
+                if (valueType.isInstance(call.getArgument(1))) {
+                    // Pause after a deliberately incomplete write, without timing-dependent polling.
+                    Files.writeString(((File) call.getArgument(0)).toPath(), "{\"partial\":");
+                    writing.countDown();
+                    if (!finishWrite.await(5, TimeUnit.SECONDS)) throw new IOException("test writer was not released");
+                }
+                return call.callRealMethod();
+            }).when(writer).writeValue(any(File.class), any());
+            ReflectionTestUtils.setField(service, "mapper", writer);
+        }
+
+        private LlmRecordReplayService.ManifestData readManifest() throws IOException {
+            return JsonMapper.builder().build().readValue(
+                    Files.readString(tempDir.resolve("manifest.json")), LlmRecordReplayService.ManifestData.class);
+        }
+
+        private void assertNoTemporaryFiles() throws IOException {
+            try (var files = Files.list(tempDir)) {
+                assertTrue(files.noneMatch(file -> file.getFileName().toString().endsWith(".tmp")));
+            }
         }
     }
 

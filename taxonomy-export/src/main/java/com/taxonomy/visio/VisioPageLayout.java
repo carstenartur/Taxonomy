@@ -24,7 +24,7 @@ public record VisioPageLayout(double width, double height, double scale, double 
         if (Math.max(width, height) <= EVIDENCE_SHEET.height()) return layouts;
         for (var page : document.getPages()) {
             if (!page.isEvidencePage() && !page.isRelationshipDetail()) continue;
-            Rectangle2D bounds = contentBounds(page, false);
+            Rectangle2D bounds = contentBounds(page, false).content();
             if (bounds == null || bounds.isEmpty()) continue;
             double margin = .5;
             double fit = Math.min((width - 2 * margin) / bounds.getWidth(), (height - 2 * margin) / bounds.getHeight());
@@ -35,11 +35,14 @@ public record VisioPageLayout(double width, double height, double scale, double 
 
     public static VisioPageLayout of(VisioPage page, VisioDrawingOptions options) {
         boolean wall = options != null && options.mode() == VisioDrawingOptions.Mode.WALL;
-        Rectangle2D bounds = contentBounds(page, wall);
+        var extents = contentBounds(page, wall);
+        Rectangle2D bounds = extents.content();
         if (!wall) {
             if (page.isEvidencePage()) return EVIDENCE_SHEET;
             if (bounds == null) return NATURAL;
-            return new VisioPageLayout(Math.max(11, bounds.getMaxX() + 1), Math.max(8.5, bounds.getMaxY() + 1), 1, 0, 0);
+            // Preserve authored page coordinates unless a new side lane extends past the origin.
+            double shift = Math.max(0, -extents.sideLaneLeft());
+            return new VisioPageLayout(Math.max(11, bounds.getMaxX() + shift + 1), Math.max(8.5, bounds.getMaxY() + 1), 1, shift, 0);
         }
 
         // ISO 216 landscape; expressed in inches only at the ShapeSheet boundary.
@@ -56,29 +59,41 @@ public record VisioPageLayout(double width, double height, double scale, double 
         return centered(width, height, Math.min(3, fit), bounds);
     }
 
-    private static Rectangle2D contentBounds(VisioPage page, boolean wall) {
+    private record Extents(Rectangle2D content, double sideLaneLeft) { }
+
+    private static Extents contentBounds(VisioPage page, boolean wall) {
         Rectangle2D bounds = null;
         for (var shape : page.getShapes()) {
             bounds = include(bounds, shape.getX(), shape.getY(), shape.getWidth(), shape.getHeight());
         }
         if (page.getLegend() != null) bounds = include(bounds, page.getLegend());
-        Map<String, VisioShape> shapes = null;
-        VisioConnectionPoints.Columns columns = null;
+        if (page.getConnects().isEmpty()) return new Extents(bounds, 0);
+        double sideLaneLeft = 0;
+        var shapes = new HashMap<String, VisioShape>();
+        for (var shape : page.getShapes()) shapes.put(shape.getId(), shape);
+        var columns = new VisioConnectionPoints.Columns(page.getShapes());
         for (var connect : page.getConnects()) {
-            var box = connect.getTextBox();
-            if (box == null && wall && !connect.getRelationType().isBlank()) {
-                // A relationship without an explicit caption falls back to its type at the midpoint.
-                if (shapes == null) {
-                    shapes = new HashMap<>();
-                    for (var shape : page.getShapes()) shapes.put(shape.getId(), shape);
-                    columns = new VisioConnectionPoints.Columns(page.getShapes());
-                }
-                var endpoints = columns.route(connect, shapes.get(connect.getFromShape()), shapes.get(connect.getToShape())).endpoints();
-                box = connect.textBoxOrDefault(endpoints);
+            var route = columns.route(connect, shapes.get(connect.getFromShape()), shapes.get(connect.getToShape()));
+            var start = route.endpoints().source();
+            var end = route.endpoints().target();
+            if (route.sideClearance() != null) {
+                sideLaneLeft = Math.min(sideLaneLeft, route.sideLaneX());
+                bounds.add(route.sideLaneX(), start.y());
+                bounds.add(route.sideLaneX(), end.y());
+            } else if (route.lowerClearance() != null) {
+                bounds.add(start.x(), route.lowerLaneY());
+                bounds.add(end.x(), route.lowerLaneY());
             }
-            if (box != null && (!wall || !box.text().isBlank())) bounds = include(bounds, box);
+            var box = connect.getTextBox();
+            if (box == null && (wall || route.sideClearance() != null) && !connect.getRelationType().isBlank())
+                box = connect.textBoxOrDefault(route);
+            if (box != null && (!wall || !box.text().isBlank())) {
+                bounds = include(bounds, box);
+                if (route.sideClearance() != null && !box.text().isBlank())
+                    sideLaneLeft = Math.min(sideLaneLeft, box.x() - box.width() / 2);
+            }
         }
-        return bounds;
+        return new Extents(bounds, sideLaneLeft);
     }
 
     private static VisioPageLayout centered(double width, double height, double scale, Rectangle2D bounds) {

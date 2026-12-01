@@ -174,14 +174,17 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         if (!report.scope().analysisComplete() || !report.scope().selectionComplete())
             writer.paragraph(labels.german() ? "Unvollständiger Analyse- oder Auswahlstand; siehe Quellnachweise."
                     : "Analysis or selection is incomplete; see source evidence.");
-        if (options.contents() != DecisionReportOptions.Contents.NONE && !navigation.isEmpty())
-            writer.contents(navigation, options.contents() == DecisionReportOptions.Contents.SHORT ? 1 : 2);
+        writer.beginContentsScope();
         if (options.includes(DecisionReportOptions.Section.SUMMARY)) {
             writer.heading(labels.executiveSummary(), 1, "decision_summary");
-            evidence.writeOverview(document, labels);
             writer.paragraph(report.executiveSummary().conciseConclusion());
             writer.paragraph(labels.analysisDuration() + ": " + labels.durationMillis(report.metadata().analysisDurationMillis()));
+            if (options.profile() != DecisionReportOptions.Profile.COMPACT)
+                renderExecutiveSummary(document, report, labels);
         }
+        if (options.contents() != DecisionReportOptions.Contents.NONE && !navigation.isEmpty())
+            writer.contents(navigation, options.contents() == DecisionReportOptions.Contents.SHORT ? 1 : 2);
+        if (options.includes(DecisionReportOptions.Section.SUMMARY)) evidence.writeOverview(document, labels);
         boolean architecture = options.includes(DecisionReportOptions.Section.ARCHITECTURE) && report.architecture() != null;
         com.taxonomy.reporting.render.document.RequirementEvidenceSection.writeWord(writer, report.nodeAssessments(),
                 report.scope().selectedNodeCodes(), report.siblingAssessmentReviews(), labels);
@@ -200,8 +203,6 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             writer.paragraph(report.executiveSummary().methodologyNote());
             if (options.includes(DecisionReportOptions.Section.TITLE_PAGE)) renderTitleEvidence(document, report, labels);
         }
-        if (options.includes(DecisionReportOptions.Section.SUMMARY) && options.profile() != DecisionReportOptions.Profile.COMPACT)
-            renderExecutiveSummary(document, report, labels);
         if (architecture) {
             new ArchitectureWordSectionRenderer().write(document, report.architecture());
         } else if (options.includes(DecisionReportOptions.Section.ARCHITECTURE)

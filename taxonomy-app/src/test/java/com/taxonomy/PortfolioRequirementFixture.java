@@ -131,7 +131,11 @@ final class PortfolioRequirementFixture {
                         + query + "');");
         wait.until(ExpectedConditions.textToBe(By.id("requirementHeading"), "Pump control"));
         idle();
-        wait.until(driver -> !driver.findElements(By.id("reformulationSnapshot")).isEmpty());
+        // Offers load when their section enters view. Finish that read before tests install delayed routes.
+        javascript().executeScript("arguments[0].scrollIntoView({behavior:'instant',block:'start'});",
+                element("reformulationOffers"));
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.id("reformulationSnapshot")));
+        wait.until(ExpectedConditions.attributeToBe(By.id("reformulationOffers"), "aria-busy", "false"));
         assertThat(page.driver().findElement(By.id("detailError")).isDisplayed()).isFalse();
     }
 

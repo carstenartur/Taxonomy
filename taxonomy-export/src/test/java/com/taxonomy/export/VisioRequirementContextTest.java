@@ -11,6 +11,8 @@ import com.taxonomy.visio.VisioPageLayout;
 import com.taxonomy.visio.VisioProperty;
 import com.taxonomy.visio.VisioShape;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -74,6 +76,44 @@ class VisioRequirementContextTest {
                 .hasSize(1);
         assertThat(document.getPages().stream().filter(VisioRequirementContextTest::requirementPage)).hasSize(1);
         assertThat(new VisioPackageBuilder().build(document)).isNotEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"en,Requirement version ID: 8,| Requirement version: 8",
+            "de,ID der Anforderungsversion: 8,| Anforderungsversion: 8"})
+    void versionIdentityIsExplicitWhenTheVersionNumberIsDifferent(String language, String explicitId, String ambiguousVersion) throws Exception {
+        var values = metadata("Frozen source for version 1, with persistent version ID 8.");
+        values.put("taxonomy.requirementVersionId", VisioProperty.text("8"));
+        values.put("taxonomy.requirementVersion", VisioProperty.number(1));
+        var document = convert(values, "Requirement architecture", Locale.forLanguageTag(language));
+        var context = document.getPages().stream().flatMap(page -> page.getShapes().stream())
+                .filter(shape -> shape.getProperties().containsKey("taxonomy.requirementVersionId"))
+                .toList();
+        assertThat(context).hasSize(2); // overview context and full-source page header
+        assertThat(context).allSatisfy(shape -> {
+            assertThat(shape.getText()).contains(explicitId).doesNotContain(ambiguousVersion);
+            assertThat(shape.getProperties().get("taxonomy.requirementVersionId").value()).isEqualTo("8");
+        });
+        assertThat(document.getProperties().get("taxonomy.requirementVersion").value()).isEqualTo("1");
+        byte[] packageBytes = new VisioPackageBuilder().build(document);
+        for (String page : List.of("visio/pages/page1.xml", "visio/pages/page2.xml")) {
+            assertThat(VisioPackageBuilderTest.readEntry(packageBytes, page))
+                    .contains(explicitId).doesNotContain(ambiguousVersion);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"en,Requirement version ID: Not recorded,Requirement version ID: 1",
+            "de,ID der Anforderungsversion: Nicht erfasst,ID der Anforderungsversion: 1"})
+    void absentVersionIdIsNotInferredFromAnAvailableVersionNumber(String language, String unknownId, String inventedId) {
+        var values = metadata("Frozen source with an unavailable version identity.");
+        values.remove("taxonomy.requirementVersionId");
+        values.put("taxonomy.requirementVersion", VisioProperty.number(1));
+        var document = convert(values, "Requirement architecture", Locale.forLanguageTag(language));
+        var context = document.getPages().getFirst().getShapes().stream()
+                .filter(VisioRequirementContextTest::contextBlock).findFirst().orElseThrow();
+        assertThat(context.getText()).contains(unknownId).doesNotContain(inventedId);
+        assertThat(context.getProperties()).doesNotContainKey("taxonomy.requirementVersionId");
     }
 
     @Test
@@ -165,11 +205,15 @@ class VisioRequirementContextTest {
     }
 
     private static VisioDocument convert(Map<String, VisioProperty> properties, String title) {
+        return convert(properties, title, Locale.ENGLISH);
+    }
+
+    private static VisioDocument convert(Map<String, VisioProperty> properties, String title, Locale language) {
         var graph = new DiagramModel(title, List.of(
                 new DiagramNode("fixture-node", "Application", "UserApplication", .8, false, 0, 1,
                         false, null, false)), List.of(), new DiagramLayout("LR", false));
         return new VisioDiagramService().convert(graph,
-                new VisioExportMetadata(properties, Map.of(), Map.of(), List.of()));
+                new VisioExportMetadata(properties, Map.of(), Map.of(), List.of()).withLanguage(language));
     }
 
     private static Map<String, VisioProperty> metadata(String requirement) {

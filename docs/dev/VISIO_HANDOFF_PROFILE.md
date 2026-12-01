@@ -25,6 +25,15 @@ Repository, workspace, branch, authoritative commit, requirement/version, snapsh
 
 The diagram shows the requirement identity, original text excerpt, version author/date, analysis date, export actor/date, software name/version and source workspace/branch in an editable context block. Mandatory **Requirement** pages contain the complete original text as native editable text. The complete source also remains in `taxonomy.requirementText`. Long source text is paginated; exceeding the supported capacity fails explicitly instead of discarding text. All diagram pages, including optional relationship details, carry the same context. The build version comes from the application's build metadata.
 
+The context labels `taxonomy.requirementVersionId` explicitly as **Requirement
+version ID** / **ID der Anforderungsversion**. This is the persistent identity,
+not the sequential version number. For example, a snapshot can reference version
+ID `8` while its human-readable version number is `1`. A DOCX report displaying
+version `1` and a VSDX context displaying version ID `8` refer to the same source.
+The VSDX authority projection does not infer a version number from that ID or
+consult a later current requirement version. An unavailable ID stays explicitly
+unrecorded.
+
 `exportedAt` records the actual creation time captured once per export, and `exportedBy` records the authenticated exporting user. These are distinct from historical `requirementVersionCreatedAt` / `requirementVersionCreatedBy` and `snapshotCreatedAt`. For compatibility, `generatedAt` remains normalized to `snapshotCreatedAt`, with `timestampPolicy=SOURCE_SNAPSHOT_CREATED_AT`; it is not the wall-clock download time. Serialization is reproducible for an identical graph, authority and export context. Independently requested downloads can have different timestamps and checksums.
 
 Working-view exports also carry application identity and export actor/time. Their original text is captured from the analysis input associated with that view; a later edit to the input box is not substituted. These working views explicitly identify client-provided source text, have no authoritative saved requirement version, and do not invent a persistent editing link.

@@ -458,6 +458,8 @@ function mountUi(input) {
   document.dispatchEvent = event => { document.events.push(event); document.fire(event.type, event); };
   const container = new UiElement('div'), controllers = [], graphSelections = [], graphOpens = [];
   const loaded = loadApi({document, withPreviewModel: input?.options?.preview, configure(window) {
+    if (input?.messages) window.TaxonomyI18n.t = (key, ...values) => values.reduce(
+      (text, value, index) => text.replaceAll('{' + index + '}', String(value)), input.messages.get(key) || key);
     window.d3 = {}; // Any adapter-owned D3 call would fail this boundary test.
     window.TaxonomyGraph.selectNode = id => graphSelections.push(id);
     window.TaxonomyGraph.openGraphExplorer = id => graphOpens.push(id);
@@ -703,6 +705,21 @@ test('parallel and reciprocal preview edges have room for both visible captions'
       `Captions overlap for ${source} → ${target}`);
   }
 });
+
+for (const [locale, suffix, caption] of [['en', '', 'is realized by'], ['de', '_de', 'wird realisiert durch']]) {
+  test(`${locale}: the actual message bundle describes canonical REALIZES in its passive direction`, () => {
+    const text = readFileSync(new URL(`../../taxonomy-app/src/main/resources/i18n/messages${suffix}.properties`, import.meta.url), 'utf8');
+    const messages = new Map(text.split(/\r?\n/).filter(line => line.includes('=') && !line.startsWith('#'))
+      .map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
+    const first = previewFixture.edges[0];
+    const h = mountUi({...previewFixture, locale, messages, edges: [{...first, relationType: 'REALIZES', bidirectional: false}]});
+    const edge = h.controller.getModel().edges[0];
+    assert.equal(edge.source, first.sourceCode);
+    assert.equal(edge.target, first.targetCode);
+    assert.ok(edge.label.includes(caption), edge.label);
+    assert.ok(edge.ariaLabel.includes(caption), edge.ariaLabel);
+  });
+}
 
 test('preview edge inspector exposes both kinds of literal evidence and explicit direction', () => {
   const h = mountUi(previewFixture), diagram = h.controller;

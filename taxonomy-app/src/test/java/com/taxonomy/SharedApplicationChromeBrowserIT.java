@@ -326,10 +326,15 @@ class SharedApplicationChromeBrowserIT {
             }
             wait.until(ExpectedConditions.invisibilityOfElementLocated(By.id("detailBusy")));
             if (!failVersions) {
+                Number originalScrollY = (Number) page.driver().executeScript("return scrollY;");
+                page.driver().executeScript("arguments[0].scrollIntoView({behavior:'instant',block:'start'});",
+                        page.driver().findElement(By.id("reformulationOffers")));
+                wait.until(ExpectedConditions.attributeToBe(By.id("reformulationOffers"), "aria-busy", "false"));
                 wait.until(ExpectedConditions.presenceOfElementLocated(By.cssSelector("#reformulationList > p")));
                 wait.until(ExpectedConditions.textToBePresentInElementLocated(By.id("copilotPolicy"),
                         "No provider configured for this browser fixture."));
                 assertThat(page.driver().findElement(By.id("copilotError")).isDisplayed()).isFalse();
+                page.driver().executeScript("window.scrollTo({top:arguments[0],behavior:'instant'});", originalScrollY);
             }
         }
         if (view.template().equals("index")) {

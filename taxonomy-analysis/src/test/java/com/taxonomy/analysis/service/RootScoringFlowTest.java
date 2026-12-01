@@ -36,11 +36,23 @@ class RootScoringFlowTest {
         return n;
     }
 
+    private static TaxonomyNodeDto dto(TaxonomyNode source) {
+        var dto = new TaxonomyNodeDto();
+        dto.setCode(source.getCode()); dto.setTaxonomyRoot(source.getTaxonomyRoot());
+        dto.setParentCode(source.getParentCode()); dto.setLevel(source.getLevel());
+        dto.setNameEn(source.getNameEn());
+        return dto;
+    }
+
     private static final class Catalogue extends TaxonomyService {
         private final TaxonomyNode root = node("BP", null, "BP");
         private final TaxonomyNode child = node("BP-1", "BP", "BP");
         private final boolean withChild;
-        Catalogue(boolean withChild) { super(null, null, null); this.withChild = withChild; }
+        private final boolean withTree;
+        Catalogue(boolean withChild) { this(withChild, false); }
+        Catalogue(boolean withChild, boolean withTree) {
+            super(null, null, null); this.withChild = withChild; this.withTree = withTree;
+        }
         @Override public List<TaxonomyNode> getRootNodes() {
             return FrozenCatalogueContext.current() == null ? new ArrayList<>(List.of(root)) : super.getRootNodes();
         }
@@ -52,7 +64,12 @@ class RootScoringFlowTest {
             if (FrozenCatalogueContext.current() != null) return super.getNodeByCode(code);
             return code.equals("BP") ? root : withChild && code.equals("BP-1") ? child : null;
         }
-        @Override public List<com.taxonomy.dto.TaxonomyNodeDto> getFullTree() { return List.of(); }
+        @Override public List<TaxonomyNodeDto> getFullTree() {
+            if (!withTree) return List.of();
+            var rootNode = dto(root);
+            if (withChild) rootNode.setChildren(List.of(dto(child)));
+            return List.of(rootNode);
+        }
     }
 
     private static final class Provider extends LlmProviderConfig {
@@ -84,13 +101,6 @@ class RootScoringFlowTest {
             var co = dto(communication);
             co.setChildren(List.of(dto(communicationChild)));
             return List.of(co, dto(application));
-        }
-        private TaxonomyNodeDto dto(TaxonomyNode source) {
-            var dto = new TaxonomyNodeDto();
-            dto.setCode(source.getCode()); dto.setTaxonomyRoot(source.getTaxonomyRoot());
-            dto.setParentCode(source.getParentCode()); dto.setLevel(source.getLevel());
-            dto.setNameEn(source.getNameEn());
-            return dto;
         }
     }
 
@@ -261,9 +271,9 @@ class RootScoringFlowTest {
     void complementaryRootEvidencePreservesBothQuotesAndRequiresClarificationAcrossEntryPoints(boolean stream) {
         var gateway = new Gateway(PARTIAL_EXCLUSION, """
                 {"P2":{"verdict":"CONTRIBUTES","catalogueQuote":"BP: BP","reason":"Approval is an explicitly assigned activity.",
-                "question":"Should the supervisor's approval be modelled?"}}
+                "question":"Should the supervisor's approval be modelled?","questionOwner":"ARCHITECTURE"}}
                 """);
-        var llm = service(LlmProvider.CUSTOM_OPENAI, true, gateway, null);
+        var llm = service(LlmProvider.CUSTOM_OPENAI, new Catalogue(true, true), gateway, null);
         Map<String, List<com.taxonomy.dto.RequirementNodeAssessment>> evidence;
         if (stream) {
             var callback = new Capture();
@@ -272,11 +282,14 @@ class RootScoringFlowTest {
             var detail = callback.details.getFirst();
             assertEquals(Map.of(), detail.getScores());
             assertEquals("Should the supervisor's approval be modelled?", detail.getRootAssessments().get("BP").question());
+            assertEquals(com.taxonomy.dto.QuestionOwner.ARCHITECTURE, detail.getRootAssessments().get("BP").questionOwner());
             evidence = detail.getNodeAssessments();
         } else {
             var result = llm.analyzeWithBudget(REVIEW_SOURCE);
             assertEquals("PARTIAL", result.getStatus());
             assertFalse(result.getRawScores().containsKey("BP"));
+            assertEquals(com.taxonomy.dto.QuestionOwner.ARCHITECTURE, result.getAnalysisCoverage().nodes().get("BP").questionOwner());
+            assertTrue(com.taxonomy.dto.AnalysisClarification.from(result).isEmpty());
             evidence = result.getNodeAssessments();
         }
         assertEquals(2, gateway.prompts.size(), "One root and one bounded independent review, no descent");
@@ -529,12 +542,14 @@ class RootScoringFlowTest {
                 "reason":"The requested process boundary is still open.",
                 "question":"Which process must the application support?"}}
                 """);
-        var llm = service(LlmProvider.OPENAI, true, gateway, null);
+        var llm = service(LlmProvider.OPENAI, new Catalogue(true, true), gateway, null);
         AnalysisResult result = llm.analyzeWithBudget("The process is not specified yet.");
         assertEquals("PARTIAL", result.getStatus());
         assertFalse(result.getRawScores().containsKey("BP"));
         assertFalse(result.getRawScores().containsKey("BP-1"));
         assertEquals("The requested process boundary is still open.", result.getReasons().get("BP"));
+        assertNull(result.getAnalysisCoverage().nodes().get("BP").questionOwner(),
+                "A historical reply did not record who owns the decision");
         assertTrue(result.getWarnings().stream().anyMatch(w -> w.contains("Which process must the application support?")));
         assertFalse(result.getWarnings().stream().anyMatch(w -> w.contains("Failed to parse")));
         assertEquals(1, gateway.prompts.size(), "An open root must not spend an invented child budget");
@@ -548,7 +563,7 @@ class RootScoringFlowTest {
         var gateway = new Gateway("""
                 {"CO":{"status":"UNRESOLVED","score":null,
                 "reason":"Online and isolated operation are both possible from the requirement.",
-                "question":"Must entries be exchanged between devices?"}}
+                "question":"Must entries be exchanged between devices?","questionOwner":"REQUIREMENT_AUTHOR"}}
                 """, """
                 {"UA":{"status":"RELEVANT","score":40,
                 "reason":"The user needs an application to record time entries.","question":""}}
@@ -563,6 +578,8 @@ class RootScoringFlowTest {
             scores = callback.scores; coverage = callback.coverage; status = callback.status;
             assertEquals("Must entries be exchanged between devices?",
                     callback.details.getFirst().getRootAssessments().get("CO").question());
+            assertEquals("ROOT_UNRESOLVED: Online and isolated operation are both possible from the requirement. "
+                    + "Must entries be exchanged between devices?", callback.details.getFirst().getError());
         } else {
             var result = llm.analyzeWithBudget("Record working time; connectivity is unspecified.");
             scores = result.getRawScores(); coverage = result.getAnalysisCoverage(); status = result.getStatus();
@@ -573,8 +590,12 @@ class RootScoringFlowTest {
         var co = coverage.nodes().get("CO");
         assertEquals(AnalysisCoverage.State.UNKNOWN, co.state());
         assertNull(co.score()); assertNull(co.effectiveRelevance());
-        assertTrue(co.reason().startsWith("CLARIFICATION:"));
-        assertTrue(co.reason().contains("Must entries be exchanged between devices?"));
+        assertEquals("CLARIFICATION:Online and isolated operation are both possible from the requirement. "
+                + "Must entries be exchanged between devices?", co.reason());
+        assertEquals(com.taxonomy.dto.QuestionOwner.REQUIREMENT_AUTHOR, co.questionOwner());
+        var wire = new ObjectMapper().valueToTree(coverage).at("/nodes/CO");
+        assertEquals(co.reason(), wire.path("reason").asString());
+        assertEquals("REQUIREMENT_AUTHOR", wire.path("questionOwner").asString());
         assertEquals("BLOCKED_BY:CO", coverage.nodes().get("CO-1000").reason());
         assertEquals(AnalysisCoverage.State.RELEVANT, coverage.nodes().get("UA").state());
         assertTrue(coverage.hasOpenEvaluations());

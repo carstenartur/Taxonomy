@@ -229,6 +229,55 @@ class AnalysisLiveProgressUiIT {
         assertThat(driver.findElement(By.id("analysisWorkProgress")).getText()).contains("Business processes");
     }
 
+    @Test void terminalProgressAtStrongReflowKeepsOverallMeasuresAndKeyboardAccessToTaxonomyDetails() throws Exception {
+        showStrongReflowProgress();
+        assertThat(driver.executeScript("return document.getElementById('analysisTaxonomyProgressDetails').open"))
+                .as("Running work starts expanded even in a short viewport").isEqualTo(true);
+        STATUS.set("PARTIAL"); SEQUENCE.incrementAndGet();
+        wait.until(browser -> "PARTIAL".equals(browser.findElement(By.id("analysisWorkProgress")).getAttribute("data-run-status")));
+        assertThat(driver.executeScript("return document.getElementById('analysisTaxonomyProgressDetails').open")).isEqualTo(false);
+        assertThat(driver.findElement(By.cssSelector("progress[data-progress-kind='nodes']:not([data-taxonomy-root])")).isDisplayed()).isTrue();
+        assertThat(driver.findElement(By.cssSelector("progress[data-taxonomy-root='BP']")).isDisplayed()).isFalse();
+        assertThat(driver.findElement(By.id("analysisWorkProgress")).getText()).contains("unvollständig", "offen");
+        driver.findElement(By.id("analysisTaxonomyProgressToggle")).sendKeys(Keys.SPACE);
+        wait.until(browser -> browser.findElement(By.cssSelector("progress[data-taxonomy-root='BP']")).isDisplayed());
+        assertThat(driver.executeScript("return document.activeElement.id")).isEqualTo("analysisTaxonomyProgressToggle");
+        assertThat(driver.findElement(By.cssSelector("progress[data-taxonomy-root='BP']")).getAttribute("aria-valuetext"))
+                .contains("bewertet", "ausgeschlossen", "offen");
+        assertThat(driver.executeScript("return document.documentElement.scrollWidth <= innerWidth")).isEqualTo(true);
+        Files.createDirectories(Path.of("target", "analysis-ui-evidence"));
+        Files.write(Path.of("target", "analysis-ui-evidence", "terminal-progress-reflow-expanded-by-keyboard.png"),
+                ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES));
+    }
+
+    @Test void explicitlyReopenedTaxonomyDetailsRemainOpenAfterTerminalProgressAtStrongReflow() {
+        showStrongReflowProgress();
+        driver.findElement(By.id("analysisTaxonomyProgressToggle")).sendKeys(Keys.SPACE);
+        wait.until(browser -> Boolean.FALSE.equals(driver.executeScript("return document.getElementById('analysisTaxonomyProgressDetails').open")));
+        driver.findElement(By.id("analysisTaxonomyProgressToggle")).sendKeys(Keys.SPACE);
+        wait.until(browser -> Boolean.TRUE.equals(driver.executeScript("return document.getElementById('analysisTaxonomyProgressDetails').open")));
+        STATUS.set("PARTIAL"); SEQUENCE.incrementAndGet();
+        wait.until(browser -> "PARTIAL".equals(browser.findElement(By.id("analysisWorkProgress")).getAttribute("data-run-status")));
+        assertThat(driver.executeScript("return document.getElementById('analysisTaxonomyProgressDetails').open"))
+                .as("The responsive default never overrides an explicit keyboard choice").isEqualTo(true);
+        assertThat(driver.findElement(By.cssSelector("progress[data-taxonomy-root='BP']")).isDisplayed()).isTrue();
+        assertThat(driver.executeScript("return document.activeElement.id")).isEqualTo("analysisTaxonomyProgressToggle");
+        assertThat(UNEXPECTED_REQUESTS.get()).isZero();
+    }
+
+    private void showStrongReflowProgress() {
+        ((HasCdp) new Augmenter().augment(driver)).executeCdpCommand("Emulation.setDeviceMetricsOverride",
+                Map.of("width", 360, "height", 250, "deviceScaleFactor", 1, "mobile", false));
+        WORK.set("""
+                ,"nodeProgress":{"total":12,"assessed":4,"excluded":3,"open":5,"taxonomies":[
+                  {"root":"BP","nameEn":"Business processes","nameDe":"Geschäftsprozesse","total":8,"assessed":3,"excluded":2,"open":3,"positive":2,"allocatedPercent":20,"rootPercent":80},
+                  {"root":"IP","nameEn":"Information products","nameDe":"Informationsprodukte","total":4,"assessed":1,"excluded":1,"open":2,"positive":1,"allocatedPercent":20,"rootPercent":20}]}
+                """);
+        SEQUENCE.incrementAndGet();
+        wait.until(browser -> browser.findElements(By.cssSelector("#analysisWorkProgress progress")).size() == 3);
+        assertThat(driver.executeScript("return innerWidth === 360 && innerHeight === 250")).isEqualTo(true);
+    }
+
     @Test void emptyPlanningAndStoppedRelationsNeverBecomeSuccessfulFullBars() {
         WORK.set("""
                 ,"relationProgress":{"totalSources":0,"assessedSources":0,"totalSearches":0,"completedSearches":0,

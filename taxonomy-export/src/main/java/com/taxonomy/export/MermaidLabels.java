@@ -63,7 +63,7 @@ public record MermaidLabels(
                         Map.entry("Communications Services", "\uD83D\uDD34 Communications")
                 ),
                 Map.ofEntries(
-                        Map.entry("REALIZES", "realizes"),
+                        Map.entry("REALIZES", "is realized by"),
                         Map.entry("SUPPORTS", "supports"),
                         Map.entry("USES", "uses"),
                         Map.entry("FULFILLS", "fulfills"),
@@ -109,7 +109,7 @@ public record MermaidLabels(
                         Map.entry("Communications Services", "\uD83D\uDD34 Kommunikation")
                 ),
                 Map.ofEntries(
-                        Map.entry("REALIZES", "realisiert"),
+                        Map.entry("REALIZES", "wird realisiert durch"),
                         Map.entry("SUPPORTS", "unterst\u00fctzt"),
                         Map.entry("USES", "nutzt"),
                         Map.entry("FULFILLS", "erf\u00fcllt"),

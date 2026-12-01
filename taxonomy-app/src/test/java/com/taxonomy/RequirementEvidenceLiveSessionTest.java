@@ -382,7 +382,7 @@ class RequirementEvidenceLiveSessionTest {
             assertThat(snapshot.at("/summary/promptFingerprint").asText()).isNotEqualTo(original.at("/summary/promptFingerprint").asText());
             save(label + "-snapshot.json", snapshot);
             JsonNode analysis = snapshot.required("analysis");
-            assertFreshCompletions(scenario.required("requirement").asText(), "requirement-node-assessment-v3");
+            assertFreshCompletions(scenario.required("requirement").asText(), "requirement-node-assessment-v4");
             save(label + "-qa.json", RequirementEvidenceReferenceQa.evaluate(reference, scenario, analysis));
             saveSourceFidelity(label, reference, scenario, analysis);
             for (String format : List.of("json", "html", "docx")) {
@@ -392,7 +392,7 @@ class RequirementEvidenceLiveSessionTest {
             }
             comparisons.add(Map.of("case", scenario.required("id").asText(), "requirementVersionId", version,
                     "beforeSnapshotId", original.at("/summary/id").asText(), "afterSnapshotId", id,
-                    "freshModelCalls", seenCompletions.size() - before, "policy", "requirement-node-assessment-v3"));
+                    "freshModelCalls", seenCompletions.size() - before, "policy", "requirement-node-assessment-v4"));
             save("precision-comparisons.json", comparisons);
             original = null;
             snapshot = null;

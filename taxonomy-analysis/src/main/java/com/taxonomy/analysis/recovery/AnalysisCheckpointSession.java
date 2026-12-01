@@ -39,6 +39,9 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
         default int relationCallsSpent() { return 0; }
         /** Called only inside a new relation completion, after its local/grant allowance succeeds. */
         default void beforeRelationCall(int maximum) { }
+        default boolean supportsDerivedRelationEvidence() { return false; }
+        default boolean hasRelationEvidence(Question question) { return false; }
+        default boolean adoptRelationEvidence(Question parent, Question child, String parentDigest, LlmCallDetail detail) { return false; }
     }
     private static final ThreadLocal<AnalysisCheckpointSession> CURRENT = new ThreadLocal<>();
     private final AnalysisCheckpointSession previous;
@@ -101,6 +104,11 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
             public com.taxonomy.analysis.relations.RequirementRelationSearch.BudgetPolicy relationBudget() { return delegate.relationBudget(); }
             public int relationCallsSpent() { return delegate.relationCallsSpent(); }
             public void beforeRelationCall(int maximum) { delegate.beforeRelationCall(maximum); }
+            public boolean supportsDerivedRelationEvidence() { return delegate.supportsDerivedRelationEvidence(); }
+            public boolean hasRelationEvidence(Question question) { return delegate.hasRelationEvidence(question); }
+            public boolean adoptRelationEvidence(Question parent, Question child, String parentDigest, LlmCallDetail detail) {
+                return delegate.adoptRelationEvidence(parent, child, parentDigest, detail);
+            }
         }, owner.relationTemplates);
     }
     /** No provider request was made; the existing question remains ready for explicit continuation. */
@@ -121,10 +129,25 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
         if (current != null) current.store.supersedeEvidence(kind, provider, Set.copyOf(singletonCodes), covered);
     }
 
-    static Question evidenceQuestion(String kind, String provider, List<String> nodes, String input) {
+    public static Question evidenceQuestion(String kind, String provider, List<String> nodes, String input) {
         // 252-bit namespace-separated identity fits the existing 64-character schema.
         String key = "R" + digest(kind, provider, String.join("\n", nodes), input).substring(1);
         return new Question(key, digest(provider, input), provider, nodes, input);
+    }
+
+    public static boolean supportsDerivedRelationEvidence() {
+        var current = CURRENT.get();
+        return current == null || current.store.supportsDerivedRelationEvidence();
+    }
+
+    public static boolean hasRelationEvidence(Question question) {
+        var current = CURRENT.get();
+        return current != null && current.store.hasRelationEvidence(question);
+    }
+
+    public static boolean adoptRelationEvidence(Question parent, Question child, String parentDigest, LlmCallDetail detail) {
+        var current = CURRENT.get();
+        return current == null || current.store.adoptRelationEvidence(parent, child, parentDigest, detail);
     }
 
     /** Relation evidence uses the same scoped journal without fabricating node scores. */
@@ -368,6 +391,7 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
         copy.setNodeAssessments(value.getNodeAssessments());
         copy.setSiblingAssessmentReviews(value.getSiblingAssessmentReviews());
         copy.setAssessedProductScores(value.getAssessedProductScores());
+        copy.setDerivedRelationEvidence(value.getDerivedRelationEvidence());
         copy.setProvider(value.getProvider()); copy.setPrompt(value.getPrompt()); copy.setRawResponse(value.getRawResponse());
         copy.setError(value.getError()); copy.setDurationMs(value.getDurationMs()); copy.setDiscrepancy(value.getDiscrepancy());
         return copy;

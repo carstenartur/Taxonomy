@@ -160,6 +160,64 @@ class ProjectRequirementAnalysisServiceTest extends RetainedPortfolioCatalogue {
     }
 
     @Test
+    void progressProvenanceIdentifiesTheClaimBeforeSnapshotPersistenceAndAcrossRetries() {
+        var context = context("progress-claim");
+        var project = createProject(context);
+        var requirement = createRequirement(project.id(), context, "REQ-PROGRESS", "Trace the exact worker claim");
+        var observed = new java.util.ArrayList<tools.jackson.databind.JsonNode>();
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        when(analyzeRequirementUseCase.analyze(any(AnalyzeRequirementCommand.class)))
+                .thenAnswer(invocation -> {
+                    AnalyzeRequirementCommand command = invocation.getArgument(0);
+                    var running = analysisService.listJobs(project.id(), context.username(), context).stream()
+                            .filter(job -> job.status() == AnalysisStatus.RUNNING).findFirst().orElseThrow();
+                    var item = running.items().getFirst();
+                    var provenance = mapper.valueToTree(command.provenance());
+                    assertThat(item.snapshotId()).isNull();
+                    assertThat(provenance.path("portfolioJobId").asText()).isEqualTo(running.id());
+                    assertThat(provenance.path("portfolioItemId").asLong()).isEqualTo(item.id());
+                    assertThat(provenance.path("portfolioAttempt").asInt()).isEqualTo(item.attempt());
+                    assertThat(provenance.path("projectId").asLong()).isEqualTo(project.id());
+                    assertThat(provenance.path("requirementId").asLong()).isEqualTo(requirement.id());
+                    assertThat(provenance.path("requirementVersionId").asLong()).isEqualTo(item.requirementVersionId());
+                    observed.add(provenance);
+                    if (observed.size() == 1) throw new IllegalStateException("First provider attempt failed");
+                    return new AnalyzeRequirementResult(successfulAnalysis(command));
+                });
+
+        var first = analysisService.analyzeRequirement(project.id(), requirement.id(), "MOCK", 25,
+                "progress-first", context.username(), context);
+        assertThat(first.status()).isEqualTo(AnalysisStatus.FAILED);
+        var retried = analysisService.retryFailed(first.id(), project.id(), context.username(), context);
+        assertThat(retried.status()).isEqualTo(AnalysisStatus.SUCCESS);
+        var independent = analysisService.analyzeRequirement(project.id(), requirement.id(), "MOCK", 25,
+                "progress-independent", context.username(), context);
+        assertThat(independent.status()).isEqualTo(AnalysisStatus.SUCCESS);
+        assertThat(observed).hasSize(3);
+        assertThat(observed.get(0).path("portfolioAttempt").asInt()).isEqualTo(1);
+        assertThat(observed.get(1).path("portfolioAttempt").asInt()).isEqualTo(2);
+        assertThat(observed.get(1).path("portfolioJobId").asText()).isEqualTo(first.id());
+        assertThat(observed.get(2).path("portfolioJobId").asText()).isNotEqualTo(first.id());
+        assertThat(observed.get(2).path("portfolioItemId").asLong()).isNotEqualTo(first.items().getFirst().id());
+    }
+
+    @Test
+    void olderProvenanceKeepsItsIdentityWithoutInventingAPortfolioClaim() {
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        var legacy = mapper.readValue("""
+                {"projectId":7,"requirementId":11,"snapshotId":"saved",\
+                "analysisSessionId":"portfolio:saved","requirementVersionId":13}
+                """, com.taxonomy.dto.AnalysisProvenance.class);
+        assertThat(legacy).isEqualTo(new com.taxonomy.dto.AnalysisProvenance(7L, 11L, "saved", "portfolio:saved", 13L));
+        var json = mapper.valueToTree(legacy);
+        for (String field : List.of("portfolioJobId", "portfolioItemId", "portfolioAttempt")) {
+            assertThat(json.hasNonNull(field)).isFalse();
+        }
+        assertThat(new com.taxonomy.dto.AnalysisProvenance(7L, 11L, "saved", "portfolio:saved")
+                .requirementVersionId()).isNull();
+    }
+
+    @Test
     void createsOneImmutableSnapshotPerRequirement() {
         WorkspaceContext context = context("batch-success");
         ProjectView project = createProject(context);

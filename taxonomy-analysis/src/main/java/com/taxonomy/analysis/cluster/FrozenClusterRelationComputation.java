@@ -61,7 +61,7 @@ public final class FrozenClusterRelationComputation implements ClusterRelationCo
         if (work != null) RelationSearchDistribution.validateCandidatePlan(plan, cohort, input.command().analysisScope());
         var diagnostics = store.diagnostics(task, input.deliveryAttempt());
         // A target grant uses its persisted preparation, even after the editor changes.
-        var templates = plan == null ? relations.captureRelationTemplates() : plan.options().templates();
+        var templates = plan == null ? preparationTemplates(input.command()) : plan.options().templates();
         try (var provider = providers.withRequestProvider(input.command().provider(), input.command().providerBinding());
              var reasons = AnalysisReasonContext.open(input.command().analysisReasonLength());
              var language = com.taxonomy.analysis.service.AnalysisLanguageContext.open(input.command().analysisLanguage());
@@ -115,6 +115,14 @@ public final class FrozenClusterRelationComputation implements ClusterRelationCo
                 }
                 return new Preparation(prepared);
             }
+        }
+    }
+
+    private RelationSearchProtocol.Templates preparationTemplates(com.taxonomy.analysis.usecase.AnalyzeRequirementCommand command) {
+        var binding = command.continuationBinding();
+        if (binding == null) return relations.captureRelationTemplates();
+        try (var language = com.taxonomy.analysis.service.AnalysisLanguageContext.open(command.analysisLanguage())) {
+            return relations.captureRelationTemplates(binding.relationPolicyHash());
         }
     }
 

@@ -1,5 +1,6 @@
 package com.taxonomy.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -19,7 +20,8 @@ public record RequirementNodeAssessment(
         Scope scope,
         String condition,
         String rationale,
-        String question) {
+        String question,
+        @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner) {
 
     public enum SubjectKind { PRODUCT, SERVICE, PROCESS, INFORMATION, ROLE, CAPABILITY, UNSPECIFIED }
     public enum RequirementKind { FUNCTIONAL, QUALITY, CONSTRAINT, ORGANIZATIONAL, CONTEXT, GOAL, UNSPECIFIED }
@@ -34,6 +36,14 @@ public record RequirementNodeAssessment(
     public static final int MAX_RATIONALE_LENGTH = 2000;
     public static final int MAX_CONDITION_LENGTH = 1000;
     public static final int MAX_QUESTION_LENGTH = 1000;
+
+    public RequirementNodeAssessment(String requirementQuote, List<SubjectKind> subjectKinds,
+            List<RequirementKind> requirementKinds, ContributionType contributionType, EvidenceStatus evidenceStatus,
+            EvidenceBasis evidenceBasis, Necessity necessity, Scope scope, String condition, String rationale,
+            String question) {
+        this(requirementQuote, subjectKinds, requirementKinds, contributionType, evidenceStatus, evidenceBasis,
+                necessity, scope, condition, rationale, question, null);
+    }
 
     public RequirementNodeAssessment {
         subjectKinds = distinctKinds(subjectKinds, "subjectKinds");
@@ -55,6 +65,8 @@ public record RequirementNodeAssessment(
             throw new IllegalArgumentException("Explicit node evidence requires an original quote");
         if ((evidenceStatus == EvidenceStatus.UNRESOLVED) == question.isBlank())
             throw new IllegalArgumentException("Only unresolved node evidence requires a question");
+        if (questionOwner != null && evidenceStatus != EvidenceStatus.UNRESOLVED)
+            throw new IllegalArgumentException("Only unresolved node evidence has a question owner");
         if (evidenceStatus == EvidenceStatus.SUPPORTED) {
             if (requirementQuote.isEmpty() || contributionType == ContributionType.UNDETERMINED
                     || evidenceBasis == EvidenceBasis.UNSPECIFIED) {

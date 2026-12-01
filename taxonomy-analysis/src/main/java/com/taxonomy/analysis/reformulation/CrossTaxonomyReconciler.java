@@ -11,6 +11,11 @@ import java.math.BigDecimal;
 /** Phase B: immutable round snapshots, deterministic decision identity and bounded affected synthesis. */
 @Service
 public class CrossTaxonomyReconciler {
+    // The complete input participates in the durable checkpoint fingerprint. A
+    // reword prepared under the former whole-source scope must not be replayed.
+    private static final String REWORD_SCOPE_CONTRACT = "REWORD_SECTION_SCOPE_V2: Preserve exact original and prior evidence. "
+            + "Re-synthesize only this affected section, keeping peer outputs frozen within the round; summarize completed child details. "
+            + "Resolve findings visibly; do not overwrite human/source wording.";
     private final NodeReformulationService nodes;
     private final ObjectMapper json;
     public CrossTaxonomyReconciler(NodeReformulationService nodes,ObjectMapper json){this.nodes=nodes;this.json=json;}
@@ -160,8 +165,8 @@ public class CrossTaxonomyReconciler {
         // Peers remain frozen for the round; ancestors receive completed child results in DAG order.
         var ordered=new ArrayList<String>();var visiting=new HashSet<String>();for(String id:affected)order(id,sections,affected,visiting,ordered);
         for(String id:ordered) {
-            var section=sections.get(id);var localStatements=before.statements().stream().filter(s->section.statementIds().contains(s.id()) || s.provenance().isSource()).toList();
-            var localQuestions=before.questions().stream().filter(q->!Collections.disjoint(q.referenceIds(),section.questionIds()) || !Collections.disjoint(q.affectedStatementIds(),section.statementIds()) || q.key().scope().equals("global")).toList();
+            var section=sections.get(id);var evidence=rewordEvidence(baseline,before,section);
+            var localStatements=evidence.statements();var localQuestions=evidence.questions();
             var localQIds=new HashSet<String>();localQuestions.forEach(q->localQIds.addAll(q.referenceIds()));
             var localAnswers=answers.stream().filter(a->localQIds.contains(a.questionId())).toList();
             var children=section.children().stream().map(results::get).filter(Objects::nonNull).toList();
@@ -173,7 +178,7 @@ public class CrossTaxonomyReconciler {
             var localEdges=new TreeMap<String,String>();boundary.forEach((k,v)->{var e=json.readTree(v);
                 if(selected.contains(e.path("sourceCode").asText()) || selected.contains(e.path("targetCode").asText()) || selected.contains(k))localEdges.put(k,v);});
             var frozenContext=new ReconcilePromptBuilder(json).scopedContext(baseline,selected);
-            var in=new NodeSynthesisInput(baseline,id,parent,json.writeValueAsString(Map.of("section",section,"frozenNodeContext",frozenContext,"reconciliationFindings",review.findings().stream().filter(f->f.statementIds().isEmpty() || !Collections.disjoint(f.statementIds(),section.statementIds())).toList())),sourceSpans(baseline),localStatements,children,localEdges,localAnswers,localQuestions,"Preserve exact original and prior evidence. Re-synthesize only this affected section, keeping peer outputs frozen within the round; summarize completed child details. Resolve findings visibly; do not overwrite human/source wording.");
+            var in=new NodeSynthesisInput(baseline,id,parent,json.writeValueAsString(Map.of("section",section,"frozenNodeContext",frozenContext,"reconciliationFindings",review.findings().stream().filter(f->f.statementIds().isEmpty() || !Collections.disjoint(f.statementIds(),section.statementIds())).toList())),sourceSpans(baseline),localStatements,children,localEdges,localAnswers,localQuestions,REWORD_SCOPE_CONTRACT);
             var result=RejectedWordingGuard.review(steps.execute("REWORD",in,NodeSynthesisResult.class,()->nodes.synthesize(in,steps)),statements.values(),InheritedDecisionContext.rejected(in,json));result.statementProposals().forEach(s->statements.putIfAbsent(s.id(),s));result.questionProposals().forEach(q->questions.putIfAbsent(q.id(),q));
             var sids=new ArrayList<>(section.statementIds());sids.addAll(result.preservedStatementIds());result.statementProposals().forEach(s->sids.add(s.id()));
             var qids=new ArrayList<>(section.questionIds());qids.addAll(result.preservedQuestionIds());result.questionProposals().forEach(q->qids.add(q.id()));
@@ -182,6 +187,42 @@ public class CrossTaxonomyReconciler {
                 distinct(qids).stream().map(qid->questions.values().stream().filter(q->q.referenceIds().contains(qid)).findFirst().orElseThrow()).distinct().toList(),result.preservedQuestionIds(),result.uncoveredSourceRefs(),result.conflictCandidates()));
         }
         return new ReformulationDocument(before.text(),List.copyOf(sections.values()),List.copyOf(statements.values()),List.copyOf(questions.values()),before.validation(),List.copyOf(results.values()));
+    }
+    private record RewordEvidence(List<Statement> statements,List<DecisionQuestion> questions) {}
+
+    private static RewordEvidence rewordEvidence(ReformulationBaseline baseline,ReformulationDocument document,Section section) {
+        var statementsById=new LinkedHashMap<String,Statement>();document.statements().forEach(s->statementsById.put(s.id(),s));
+        var questionsById=new HashMap<String,DecisionQuestion>();document.questions().forEach(q->q.referenceIds().forEach(id->questionsById.put(id,q)));
+        var statementIds=new LinkedHashSet<String>(section.statementIds());
+        document.statements().stream().filter(s->s.provenance().isSource()).forEach(s->statementIds.add(s.id()));
+        // Every section retains the complete original. Its shared reference alone
+        // does not make every independently scoped question local to this section.
+        var localStatementIds=new HashSet<String>();
+        for(String id:section.statementIds()) {
+            var statement=statementsById.get(id);
+            if(statement==null)throw new IllegalArgumentException("Unknown reword statement reference");
+            if(!statement.provenance().isSource() || !statement.wording().equals(baseline.originalText())
+                    || !statement.architectureLinks().isEmpty())localStatementIds.add(id);
+        }
+        var pending=new ArrayDeque<String>(section.questionIds());
+        document.questions().stream().filter(q->q.key().scope().equals("global")
+                || q.key().scope().equals(section.id())
+                || !Collections.disjoint(q.affectedStatementIds(),localStatementIds)).forEach(q->pending.add(q.id()));
+        statementIds.forEach(id->{var s=statementsById.get(id);if(s!=null)pending.addAll(s.questionDependencies());});
+        var questionIds=new HashSet<String>();
+        while(!pending.isEmpty()) {
+            var question=required(questionsById,pending.removeFirst());
+            if(!questionIds.add(question.id()))continue;
+            pending.addAll(question.prerequisites());
+            question.answerSchema().applicability().forEach(condition->pending.add(condition.questionId()));
+            for(String id:question.affectedStatementIds()) {
+                var statement=statementsById.get(id);
+                if(statement==null)throw new IllegalArgumentException("Unknown reword statement reference");
+                if(statementIds.add(id))pending.addAll(statement.questionDependencies());
+            }
+        }
+        return new RewordEvidence(document.statements().stream().filter(s->statementIds.contains(s.id())).toList(),
+                document.questions().stream().filter(q->questionIds.contains(q.id())).toList());
     }
     private static void order(String id,Map<String,Section> sections,Set<String> affected,Set<String> visiting,List<String> ordered) {
         if(ordered.contains(id))return;if(!visiting.add(id))throw new IllegalArgumentException("Section cycle: "+visiting);

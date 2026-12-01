@@ -256,6 +256,9 @@ window.TaxonomyPortfolioApi = (function () {
         getReformulation: function (projectId, requirementId, id) {
             return getJson(requirementPath(projectId, requirementId) + '/reformulations/' + encodeURIComponent(id));
         },
+        getReformulationStatus: function (projectId, requirementId, id) {
+            return getJson(requirementPath(projectId, requirementId) + '/reformulations/' + encodeURIComponent(id) + '/status');
+        },
         getReformulationRevision: function (projectId, requirementId, id, revision) {
             return getJson(requirementPath(projectId, requirementId) + '/reformulations/' + encodeURIComponent(id) + '/revisions/' + revision);
         },
@@ -358,6 +361,20 @@ window.TaxonomyPortfolioApi = (function () {
                 + positiveInteger(itemId, 'itemId') + '/continue', 'POST', {
                     snapshotId: decision.snapshotId,
                     continuationVersion: decision.continuationVersion
+                }, options);
+        },
+        getAnalysisRecovery: function (projectId, jobId, itemId, options) {
+            return getJson(projectPath(projectId) + '/analysis-jobs/'
+                + encodeURIComponent(String(jobId)) + '/items/'
+                + positiveInteger(itemId, 'itemId') + '/recovery', options);
+        },
+        recoverAnalysis: function (projectId, jobId, itemId, decision, options) {
+            return sendJson(projectPath(projectId) + '/analysis-jobs/'
+                + encodeURIComponent(String(jobId)) + '/items/'
+                + positiveInteger(itemId, 'itemId') + '/recover', 'POST', {
+                    attempt: decision.attempt, requirementVersionId: decision.requirementVersionId,
+                    continuationId: decision.continuationId, continuationVersion: decision.continuationVersion,
+                    action: decision.action, questions: decision.questions
                 }, options);
         },
         analyzeRequirement: function (projectId, requirementId, body) {

@@ -540,7 +540,7 @@ public class CopilotAutomationService {
                 .sorted(Comparator.comparingInt(entry -> entry.key().pass()))
                 .toList();
         List<AnalysisJobView> jobs = ordered.stream().map(JobWithKey::job).toList();
-        int completed = (int) jobs.stream().filter(job -> isTerminal(job.status())).count();
+        int completed = (int) jobs.stream().filter(CopilotAutomationService::hasAnalysisResult).count();
         Set<String> snapshots = new LinkedHashSet<>();
         for (AnalysisJobView job : jobs) {
             job.items().stream().map(AnalysisJobItemView::snapshotId)
@@ -719,13 +719,24 @@ public class CopilotAutomationService {
                 || status == AnalysisStatus.CANCELLED;
     }
 
+    /** A stopped attempt is not a completed verification pass without an analysis result. */
+    private static boolean hasAnalysisResult(AnalysisJobView job) {
+        if (job.status() == AnalysisStatus.SUCCESS || job.status() == AnalysisStatus.PARTIAL) return true;
+        // Cancellation after an item was durably completed keeps that result archived.
+        // In-flight continuations may carry an older snapshot, so require a terminal item too.
+        return isTerminal(job.status()) && job.items().stream().anyMatch(item ->
+                item.snapshotId() != null
+                        && (item.status() == AnalysisStatus.SUCCESS || item.status() == AnalysisStatus.PARTIAL));
+    }
+
     private static String message(AnalysisStatus status, int completed, int total) {
         return switch (status) {
             case PENDING -> "Copilot is queued (" + completed + "/" + total + " passes complete).";
             case RUNNING -> completed == total
                     ? "Copilot is finalizing the recorded analysis results."
                     : "Copilot is analyzing the requirement (" + completed + "/" + total
-                            + " passes complete).";
+                            + " passes complete). If execution was interrupted, check the item's journal recovery; "
+                            + "a live claim must expire and uncertain provider attempts need an explicit decision.";
             case SUCCESS -> "Full analysis is complete and ready for human review.";
             case PARTIAL -> "Analysis completed with partial results; review warnings and failed passes.";
             case FAILED -> "All Copilot passes failed. The persisted jobs can be retried safely.";

@@ -2,6 +2,7 @@ package com.taxonomy.analysis.relations;
 
 import com.taxonomy.analysis.assessment.ChildAssessmentContract;
 import java.util.*;
+import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import static com.taxonomy.dto.RelationSearchModel.*;
 
@@ -14,6 +15,15 @@ public final class RelationSearchEngine {
     private final boolean externalBudget;
     private final int maxPromptCharacters;
     private final ToIntFunction<Query> requestCharacters;
+    private final WrapperEvaluator wrapperEvaluator;
+
+    @FunctionalInterface
+    interface WrapperEvaluator {
+        WrapperEvaluation evaluate(Query root, Query wrapper);
+    }
+
+    /** The wrapper's answer becomes effective only at its ordinary queued turn. */
+    record WrapperEvaluation(Decision root, Supplier<Decision> wrapper) { }
 
     public interface Observer {
         default void started(Query query, int depth) { }
@@ -36,6 +46,11 @@ public final class RelationSearchEngine {
     }
     RelationSearchEngine(Catalogue catalogue, Evaluator evaluator, Runnable checkpoint, Observer observer,
                          boolean externalBudget, int maxPromptCharacters, ToIntFunction<Query> requestCharacters) {
+        this(catalogue, evaluator, checkpoint, observer, externalBudget, maxPromptCharacters, requestCharacters, null);
+    }
+    RelationSearchEngine(Catalogue catalogue, Evaluator evaluator, Runnable checkpoint, Observer observer,
+                         boolean externalBudget, int maxPromptCharacters, ToIntFunction<Query> requestCharacters,
+                         WrapperEvaluator wrapperEvaluator) {
         this.catalogue = Objects.requireNonNull(catalogue);
         this.evaluator = Objects.requireNonNull(evaluator);
         this.checkpoint = Objects.requireNonNull(checkpoint);
@@ -43,6 +58,7 @@ public final class RelationSearchEngine {
         this.externalBudget = externalBudget;
         this.maxPromptCharacters = maxPromptCharacters;
         this.requestCharacters = Objects.requireNonNull(requestCharacters);
+        this.wrapperEvaluator = wrapperEvaluator;
     }
 
     /** Malformed provider output is distinct from a negative semantic decision. */
@@ -66,9 +82,14 @@ public final class RelationSearchEngine {
     }
 
     Result search(String original, List<Intent> intents, Limits limits, boolean orderedDescendants) {
+        return search(original, intents, limits, orderedDescendants, false);
+    }
+
+    Result search(String original, List<Intent> intents, Limits limits, boolean orderedDescendants, boolean fairIntents) {
         Objects.requireNonNull(intents); Objects.requireNonNull(limits);
         if (original == null || original.isBlank()) throw new IllegalArgumentException("Missing original requirement");
-        return new Run(original, limits, orderedDescendants).execute(List.copyOf(intents));
+        if (fairIntents && !orderedDescendants) throw new IllegalArgumentException("Fair intents require ordered descendants");
+        return new Run(original, limits, orderedDescendants, fairIntents).execute(List.copyOf(intents));
     }
 
     private record Work(Query query, int depth, Set<String> path) { }
@@ -77,25 +98,35 @@ public final class RelationSearchEngine {
         private final String original;
         private final Limits limits;
         private final boolean orderedDescendants;
+        private final boolean fairIntents;
         private final long started = System.nanoTime();
-        private final Deque<Work> queue = new ArrayDeque<>();
+        private final Deque<Seed> active = new ArrayDeque<>();
         private final List<Work> followups = new ArrayList<>();
         private final Set<Query> scheduled = new HashSet<>();
         private final Set<Edge> edges = new LinkedHashSet<>();
         private final List<Unfinished> unfinished = new ArrayList<>();
         private final List<Trace> trace = new ArrayList<>();
-        private final Map<String, Unfinished> refinementGaps = new LinkedHashMap<>();
         private int calls;
         private int visited;
         private List<Intent> seeds = List.of();
         private int nextSeed;
-        private Intent activeSeed;
-        private int unfinishedAtSeed;
+        private Seed activeSeed;
+        private boolean admitNext = true;
 
-        Run(String original, Limits limits, boolean orderedDescendants) {
+        private final class Seed {
+            final Intent intent;
+            final Deque<Work> queue = new ArrayDeque<>();
+            final Map<String, Unfinished> refinementGaps = new LinkedHashMap<>();
+            final Map<Work, Supplier<Decision>> wrapperAnswers = new HashMap<>();
+            boolean incomplete;
+            Seed(Intent intent) { this.intent = intent; }
+        }
+
+        Run(String original, Limits limits, boolean orderedDescendants, boolean fairIntents) {
             this.original = original;
             this.limits = limits;
             this.orderedDescendants = orderedDescendants;
+            this.fairIntents = fairIntents;
         }
 
         Result execute(List<Intent> intents) {
@@ -110,16 +141,9 @@ public final class RelationSearchEngine {
                 }
             }
             seeds = intents;
-            while (!queue.isEmpty() || nextSeed < seeds.size()) {
-                if (queue.isEmpty()) {
-                    finishSeed();
-                    Intent seed = seeds.get(nextSeed++);
-                    activeSeed = seed; unfinishedAtSeed = unfinished.size();
-                    enqueue(seed.contribution(), seed.type(), seed.direction(), Phase.NAVIGATE,
-                            seed.roots(), null, 0, Set.of());
-                    if (queue.isEmpty()) continue;
-                }
-                Work work = queue.removeFirst();
+            while (!active.isEmpty() || nextSeed < seeds.size()) {
+                Work work = nextWork();
+                if (work == null) break;
                 Query q = work.query();
                 try { checkpoint.run(); }
                 catch (RuntimeException stopped) { interrupt(work, stopped); }
@@ -130,7 +154,7 @@ public final class RelationSearchEngine {
                 List<Decision> decisions;
                 try {
                     observer.started(q, work.depth());
-                    decisions = validate(q, evaluator.evaluate(q));
+                    decisions = validate(q, evaluate(work));
                 } catch (com.taxonomy.analysis.recovery.AnalysisCheckpointSession.DeferredException deferred) {
                     issue(q, deferred.getMessage(), ""); drain(deferred.getMessage()); break;
                 } catch (InvalidResponseException invalid) {
@@ -149,7 +173,7 @@ public final class RelationSearchEngine {
                         trace.add(new Trace(q.contribution().source().id(), q.type(), q.direction(),
                                 q.phase(), node.id(), Outcome.DESCEND,
                                 "Generic match led to refinement: " + decision.rationale(), contributionKey));
-                        refinementGaps.putIfAbsent(node.id(), new Unfinished(q.contribution().source().id(), q.type(), q.direction(),
+                        activeSeed.refinementGaps.putIfAbsent(node.id(), new Unfinished(q.contribution().source().id(), q.type(), q.direction(),
                                 List.of(node.id()), "ENDPOINT_REFINEMENT",
                                 "Which specific catalogue counterpart performs the required function below " + node.name() + "?",
                                 contributionKey, node.root()));
@@ -160,12 +184,13 @@ public final class RelationSearchEngine {
                             q.phase(), node.id(), decision.outcome(), decision.rationale(), contributionKey));
                     switch (decision.outcome()) {
                         case REJECT -> { /* Pruned by policy; trace retains the negative assessment. */ }
-                        case UNRESOLVED -> unfinished.add(new Unfinished(q.contribution().source().id(),
-                                q.type(), q.direction(), List.of(node.id()), unfinishedReason(decision.question()), decision.question(), contributionKey, node.root()));
+                        case UNRESOLVED -> addUnfinished(new Unfinished(q.contribution().source().id(),
+                                q.type(), q.direction(), List.of(node.id()), unfinishedReason(decision.question()),
+                                decision.question(), contributionKey, node.root(), decision.questionOwner()));
                         case MATCH -> enqueue(q.contribution(), q.type(), q.direction(), Phase.VERIFY,
                                 List.of(node), decision, work.depth(), work.path());
                         case VERIFIED -> {
-                            work.path().forEach(refinementGaps::remove);
+                            work.path().forEach(activeSeed.refinementGaps::remove);
                             Edge edge = new Edge(q.contribution(), node, q.type(), q.direction(), decision);
                             if (edges.add(edge)) observer.verified(edge);
                         }
@@ -174,23 +199,58 @@ public final class RelationSearchEngine {
                 }
                 scheduleFollowups();
             }
-            finishSeed();
+            finishReadySeeds();
             return snapshot();
         }
 
-        private void finishSeed() {
-            if (activeSeed != null) {
-                unfinished.addAll(refinementGaps.values());
-                refinementGaps.clear();
-                observer.finished(activeSeed, unfinished.size() == unfinishedAtSeed);
+        private Work nextWork() {
+            while (true) {
+                finishReadySeeds();
+                if (active.isEmpty() && nextSeed == seeds.size()) return null;
+                if (fairIntents) {
+                    // A concrete proposal is already paid for. Verify it before widening the search.
+                    for (Seed seed : active) if (seed.queue.getFirst().query().phase() == Phase.VERIFY) {
+                        activeSeed = seed;
+                        return seed.queue.removeFirst();
+                    }
+                }
+                if (nextSeed < seeds.size() && (active.isEmpty() || fairIntents && admitNext)) {
+                    Intent intent = seeds.get(nextSeed++);
+                    activeSeed = new Seed(intent); active.addLast(activeSeed);
+                    enqueue(intent.contribution(), intent.type(), intent.direction(), Phase.NAVIGATE,
+                            intent.roots(), null, 0, Set.of());
+                    if (activeSeed.queue.isEmpty()) continue;
+                    admitNext = false;
+                    return activeSeed.queue.removeFirst();
+                }
+                activeSeed = active.getFirst();
+                if (fairIntents) {
+                    active.addLast(active.removeFirst());
+                    // Alternate an existing navigation quantum with one unstarted intent.
+                    admitNext = true;
+                }
+                return activeSeed.queue.removeFirst();
             }
-            activeSeed = null;
+        }
+
+        private void finishReadySeeds() {
+            for (Seed seed : List.copyOf(active)) if (seed.queue.isEmpty()) finishSeed(seed);
+        }
+
+        private void finishSeed(Seed seed) {
+            if (!seed.refinementGaps.isEmpty()) {
+                unfinished.addAll(seed.refinementGaps.values());
+                seed.incomplete = true;
+            }
+            active.remove(seed);
+            observer.finished(seed.intent, !seed.incomplete);
+            if (activeSeed == seed) activeSeed = null;
         }
 
         private void descend(Work work, Node node) {
             Query q = work.query();
             if (work.depth() >= limits.maxDepth()) {
-                unfinished.add(new Unfinished(q.contribution().source().id(), q.type(), q.direction(),
+                addUnfinished(new Unfinished(q.contribution().source().id(), q.type(), q.direction(),
                         List.of(node.id()), "DEPTH_LIMIT", "", contributionKey(q), node.root()));
                 return;
             }
@@ -203,7 +263,7 @@ public final class RelationSearchEngine {
             }
             catch (RuntimeException failed) { interrupt(work, failed); return; }
             if (children.isEmpty()) {
-                unfinished.add(new Unfinished(q.contribution().source().id(), q.type(), q.direction(),
+                addUnfinished(new Unfinished(q.contribution().source().id(), q.type(), q.direction(),
                         List.of(node.id()), "NO_CHILDREN", "Refinement was requested but the catalogue has no children.", contributionKey(q), node.root()));
                 return;
             }
@@ -211,7 +271,7 @@ public final class RelationSearchEngine {
             List<Node> safe = new ArrayList<>();
             for (Node child : children) {
                 if (path.contains(child.id())) {
-                    unfinished.add(new Unfinished(q.contribution().source().id(), q.type(), q.direction(),
+                    addUnfinished(new Unfinished(q.contribution().source().id(), q.type(), q.direction(),
                             List.of(child.id()), "CYCLE", "", contributionKey(q), child.root()));
                 } else { safe.add(child); }
             }
@@ -227,8 +287,8 @@ public final class RelationSearchEngine {
                 if (followup && orderedDescendants) {
                     followups.add(work);
                 } else if (admit(query)) {
-                    if (followup) queue.addFirst(work); // Historical grants replay the original paid prefix.
-                    else queue.addLast(work);
+                    if (followup) activeSeed.queue.addFirst(work); // Historical grants replay the original paid prefix.
+                    else activeSeed.queue.addLast(work);
                 }
             }
         }
@@ -248,7 +308,7 @@ public final class RelationSearchEngine {
             // Admit verification before exploration, even when only one work slot remains.
             followups.sort(Comparator.comparing(work -> work.query().phase() != Phase.VERIFY));
             followups.removeIf(work -> !admit(work.query()));
-            followups.reversed().forEach(queue::addFirst);
+            followups.reversed().forEach(activeSeed.queue::addFirst);
             followups.clear();
         }
 
@@ -270,13 +330,61 @@ public final class RelationSearchEngine {
             return validateResponse(q, response);
         }
 
+        private List<Decision> evaluate(Work work) {
+            Query query = work.query();
+            var wrapperAnswer = activeSeed.wrapperAnswers.remove(work);
+            if (wrapperAnswer != null) {
+                Decision accepted = wrapperAnswer.get();
+                if (accepted != null) return List.of(accepted);
+            }
+            if (wrapperEvaluator != null && work.depth() == 0 && limits.maxDepth() > 0
+                    && query.phase() == Phase.NAVIGATE && query.candidates().size() == 1) {
+                Node root = query.candidates().getFirst();
+                if (root.container() && root.id().equals(root.root())) {
+                    var combined = evaluateRootAndWrapper(work, root);
+                    if (combined != null) return List.of(combined);
+                }
+            }
+            return evaluator.evaluate(query);
+        }
+
+        private Decision evaluateRootAndWrapper(Work work, Node root) {
+            List<Node> children;
+            try {
+                children = List.copyOf(catalogue.children(root));
+                validateCandidates(children);
+            } catch (com.taxonomy.analysis.service.AnalysisStoppedException stopped) {
+                throw stopped;
+            } catch (RuntimeException unavailable) {
+                com.taxonomy.analysis.service.AnalysisExecutionFailures.rethrow(unavailable);
+                // The ordinary descent owns catalogue failures if the root is actually entered.
+                return null;
+            }
+            if (children.size() != 1 || !ConditionalRootNavigation.isRootWithWrapper(root, children.getFirst())) return null;
+            Query query = work.query();
+            var wrapperQuery = new Query(query.original(), query.contribution(), query.type(), query.direction(),
+                    Phase.NAVIGATE, children, null);
+            var combined = wrapperEvaluator.evaluate(query, wrapperQuery);
+            if (combined == null) return null;
+            if (combined.wrapper() != null && (combined.root().outcome() == Outcome.DESCEND || combined.root().outcome() == Outcome.MATCH)) {
+                var path = new HashSet<>(work.path());
+                path.add(root.id());
+                activeSeed.wrapperAnswers.put(new Work(wrapperQuery, work.depth() + 1, Set.copyOf(path)), combined.wrapper());
+            }
+            return combined.root();
+        }
+
         private void interrupt(Work current, RuntimeException stopped) {
             scheduleFollowups(); // Include work already identified in this response before a later sibling failed.
-            issue(current.query(), "INTERRUPTED", ""); drain("INTERRUPTED"); finishSeed();
+            issue(current.query(), "INTERRUPTED", ""); drain("INTERRUPTED");
             throw new InterruptedSearchException(stopped, snapshot());
         }
         private void drain(String reason) {
-            while (!queue.isEmpty()) issue(queue.removeFirst().query(), reason, "");
+            for (Seed seed : List.copyOf(active)) {
+                activeSeed = seed;
+                while (!seed.queue.isEmpty()) issue(seed.queue.removeFirst().query(), reason, "");
+            }
+            activeSeed = null;
             Set<Query> reported = new HashSet<>();
             while (nextSeed < seeds.size()) {
                 Intent seed = seeds.get(nextSeed++);
@@ -284,11 +392,17 @@ public final class RelationSearchEngine {
                     if (!scheduled.contains(query) && reported.add(query)) issue(query, reason, "");
                 }
             }
+            // Historical reports list remaining batches before unresolved refinement gaps.
+            finishReadySeeds();
         }
         private void issue(Query q, String reason, String question) {
             String root = q.candidates().stream().map(Node::root).distinct().count() == 1 ? q.candidates().getFirst().root() : null;
-            unfinished.add(new Unfinished(q.contribution().source().id(), q.type(), q.direction(),
+            addUnfinished(new Unfinished(q.contribution().source().id(), q.type(), q.direction(),
                     q.candidates().stream().map(Node::id).toList(), reason, question, contributionKey(q), root));
+        }
+        private void addUnfinished(Unfinished issue) {
+            unfinished.add(issue);
+            if (activeSeed != null) activeSeed.incomplete = true;
         }
         private Result snapshot() {
             return new Result(List.copyOf(edges), unfinished, trace, calls, visited,

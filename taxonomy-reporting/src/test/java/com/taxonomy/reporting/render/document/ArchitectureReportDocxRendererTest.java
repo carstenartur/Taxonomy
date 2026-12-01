@@ -66,8 +66,14 @@ class ArchitectureReportDocxRendererTest {
                     .contains("PAGE", "NUMPAGES", language.equals("de") ? "Seite" : "Page");
             assertThat(document.getStyles().getCtStyles().getDocDefaults().xmlText()).contains("Aptos");
             assertThat(xml).doesNotContain("TOC ");
-            assertThat(document.getTables().getFirst().getNumberOfRows()).isGreaterThan(1);
-            assertThat(document.getTables().getFirst().getRow(0).getTableCells())
+            var labels = new DecisionReportLabels(language);
+            var contents = document.getTables().stream().filter(table ->
+                    table.getRow(0).getTableCells().size() == 2
+                            && labels.titleLabel().equals(table.getRow(0).getCell(0).getText())
+                            && labels.openChapter().equals(table.getRow(0).getCell(1).getText()))
+                    .findFirst().orElseThrow();
+            assertThat(contents.getNumberOfRows()).isGreaterThan(1);
+            assertThat(contents.getRow(0).getTableCells())
                     .allSatisfy(c -> assertThat(c.getParagraphs().getFirst().isKeepNext()).isTrue());
             var qa=java.nio.file.Files.createDirectories(java.nio.file.Path.of("target/final-word-review"));
             java.nio.file.Files.write(qa.resolve("standalone-" + language + ".docx"), bytes);

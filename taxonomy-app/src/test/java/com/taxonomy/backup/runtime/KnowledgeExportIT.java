@@ -17,7 +17,7 @@ import com.taxonomy.workspace.service.SystemRepositoryService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.orm.jpa.hibernate.SpringBeanContainer;
-import org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy;
+import org.hibernate.boot.model.naming.PhysicalNamingStrategySnakeCaseImpl;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -246,7 +246,7 @@ class KnowledgeExportIT {
         }
         Fixture() {
             rows = new CurrentStateExportIT.Fixture(config -> {
-                config.setPhysicalNamingStrategy(new CamelCaseToUnderscoresNamingStrategy());
+                config.setPhysicalNamingStrategy(new PhysicalNamingStrategySnakeCaseImpl());
                 var beans = new DefaultListableBeanFactory();
                 beans.registerSingleton("seedListener", new PrimaryRepositorySeedRelationListener(beans.getBeanProvider(SystemRepositoryService.class)));
                 config.getProperties().put("hibernate.resource.beans.container", new SpringBeanContainer(beans));

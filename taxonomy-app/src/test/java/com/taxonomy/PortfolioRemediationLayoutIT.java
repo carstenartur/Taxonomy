@@ -41,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Tag("ci-app-shard-browser")
 class PortfolioRemediationLayoutIT {
     private static final String NO_PROVIDER_REASON = "No provider configured for this browser fixture.";
+    private static final List<String> DETAIL_TABS = List.of("text", "versions", "analyses", "architecture", "decisions", "solutions");
     private static PortfolioClientTestPage page;
     private static HasCdp cdp;
     private static List<TaxonomyNode> catalogueNodes;
@@ -49,6 +50,10 @@ class PortfolioRemediationLayoutIT {
         page = new PortfolioClientTestPage(downloads);
         page.driver().manage().window().setSize(new Dimension(1440, 1000));
         cdp = (HasCdp) new Augmenter().augment(page.driver());
+        Path diagnostics = Path.of("target/scenario-acceptance/portfolio-remediation");
+        Files.createDirectories(diagnostics);
+        Files.writeString(diagnostics.resolve("browser-runtime.json"),
+                json(page.driver().getCapabilities().asMap()), StandardCharsets.UTF_8);
         try (var input = new ClassPathResource(BundledCatalogue.BILINGUAL_PATH).getInputStream();
              var workbook = new XSSFWorkbook(input)) {
             catalogueNodes = TaxonomyService.readWorkbookNodes(workbook).nodes().values().stream()
@@ -159,22 +164,48 @@ class PortfolioRemediationLayoutIT {
     private void assertKeyboardTabVisibility(PortfolioRequirementFixture fixture, String locale, int width) throws Exception {
         fixture.click("text-tab");
         assertThat(page.driver().switchTo().activeElement().getDomAttribute("id")).isEqualTo("text-tab");
-        // Establish the initial scroll position before keyboard input; do not scroll the requested tab into view.
+        // All six destinations wrap into view before keyboard input, without sideways scrolling.
         page.driver().executeScript("document.getElementById('detailTabs').scrollLeft=0;");
-        if (width < 600) {
-            assertThat(page.driver().executeScript("""
-                    return document.getElementById('solutions-tab').getBoundingClientRect().right
-                        > document.getElementById('detailTabs').getBoundingClientRect().right;
-                    """)).as("The narrow viewport starts with the last tab outside the visible strip").isEqualTo(true);
-        }
+        var initialGeometry = (Map<?, ?>) page.driver().executeScript("""
+                const tabs=document.getElementById('detailTabs'),t=tabs.getBoundingClientRect(),style=getComputedStyle(tabs);
+                const buttons=[...tabs.querySelectorAll('[role="tab"]')].map(button=>{
+                    const r=button.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+                    return {id:button.id,rect:r.toJSON(),nowrap:getComputedStyle(button).whiteSpace==='nowrap',
+                        visible:r.width>0 && r.height>0 && r.left>=t.left && r.right<=t.right && r.top>=t.top && r.bottom<=t.bottom
+                            && r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight,
+                        unobscured:hit===button || button.contains(hit)};
+                });
+                const rows=new Set(buttons.map(button=>button.rect.top)).size;
+                return {passed:innerWidth===arguments[0] && innerHeight===844 && style.flexWrap==='wrap'
+                    && buttons.length===6 && buttons.every(button=>button.nowrap && button.visible && button.unobscured)
+                    && tabs.scrollLeft===0 && tabs.scrollWidth<=tabs.clientWidth
+                    && document.documentElement.scrollWidth<=innerWidth && (arguments[0]<600?rows>1:rows===1),
+                    ids:buttons.map(button=>button.id),buttons,rows,innerWidth,innerHeight,scrollY,
+                    scrollLeft:tabs.scrollLeft,clientWidth:tabs.clientWidth,scrollWidth:tabs.scrollWidth,
+                    documentWidth:document.documentElement.scrollWidth,flexWrap:style.flexWrap,tabs:t.toJSON()};
+                """, width);
+        Path diagnostics = Path.of("target/scenario-acceptance/portfolio-remediation");
+        Files.createDirectories(diagnostics);
+        String name = "keyboard-initial-" + locale + "-" + width;
+        String measured = json(initialGeometry);
+        Files.writeString(diagnostics.resolve(name + ".json"), measured, StandardCharsets.UTF_8);
+        if (!Boolean.TRUE.equals(initialGeometry.get("passed"))) screenshot(name);
+        assertThat(initialGeometry.get("ids")).isEqualTo(DETAIL_TABS.stream().map(tab -> tab + "-tab").toList());
+        assertThat(initialGeometry.get("passed"))
+                .as("All six tabs remain readable, unobscured and visible without horizontal page or tab scrolling (%s, %d): %s",
+                        locale, width, measured).isEqualTo(true);
         Number originalScrollY = (Number) page.driver().executeScript("return window.scrollY;");
         new Actions(page.driver()).sendKeys(Keys.END).perform();
         assertKeyboardTabGeometry(fixture, "solutions-tab", "solutionsPane", locale, width, originalScrollY);
-        if (width < 600) {
-            assertThat(page.driver().executeScript("""
-                    return document.getElementById('text-tab').getBoundingClientRect().left
-                        < document.getElementById('detailTabs').getBoundingClientRect().left;
-                    """)).as("End moves the narrow strip away from the first tab").isEqualTo(true);
+        new Actions(page.driver()).sendKeys(Keys.HOME).perform();
+        assertKeyboardTabGeometry(fixture, "text-tab", "textPane", locale, width, originalScrollY);
+        for (String tab : DETAIL_TABS.subList(1, DETAIL_TABS.size())) {
+            new Actions(page.driver()).sendKeys(Keys.ARROW_RIGHT).perform();
+            assertKeyboardTabGeometry(fixture, tab + "-tab", tab + "Pane", locale, width, originalScrollY);
+            if (tab.equals("decisions")) {
+                assertThat(page.driver().findElement(By.id("decisionList")).getText()).isEqualTo(locale.equals("de")
+                        ? "Es sind keine Taxonomiezuordnungen verfügbar." : "No taxonomy mappings are available.");
+            }
         }
         new Actions(page.driver()).sendKeys(Keys.HOME).perform();
         assertKeyboardTabGeometry(fixture, "text-tab", "textPane", locale, width, originalScrollY);
@@ -182,7 +213,15 @@ class PortfolioRemediationLayoutIT {
 
     private void assertKeyboardTabGeometry(PortfolioRequirementFixture fixture, String tabId, String paneId,
                                           String locale, int width, Number originalScrollY) throws Exception {
-        fixture.wait.until(driver -> {
+        assertThat(page.driver().switchTo().activeElement().getDomAttribute("id"))
+                .as("Native keyboard focus reaches %s (%s, %d)", tabId, locale, width).isEqualTo(tabId);
+        fixture.wait.withMessage(() -> "Native keyboard activation of " + tabId + ": " + json(page.driver().executeScript("""
+                const pane=document.getElementById(arguments[0]);
+                return {focus:document.activeElement.id,paneClass:pane.className,display:getComputedStyle(pane).display,
+                    visibility:getComputedStyle(pane).visibility,opacity:getComputedStyle(pane).opacity,
+                    pane:pane.getBoundingClientRect().toJSON(),content:pane.innerText,
+                    selected:[...document.querySelectorAll('#detailTabs [aria-selected="true"]')].map(tab=>tab.id)};
+                """, paneId))).until(driver -> {
             var pane = driver.findElement(By.id(paneId));
             return pane.isDisplayed() && List.of(pane.getDomAttribute("class").split("\\s+"))
                     .containsAll(List.of("show", "active"));
@@ -193,7 +232,9 @@ class PortfolioRemediationLayoutIT {
                 const focused=document.activeElement===selected,ariaSelected=selected.getAttribute('aria-selected');
                 const active=selected.classList.contains('active'),verticalUnchanged=scrollY===arguments[1];
                 return {passed:focused && ariaSelected==='true' && active && r.left>=t.left && r.right<=t.right
-                    && verticalUnchanged,focused,ariaSelected,active,verticalUnchanged,
+                    && r.top>=t.top && r.bottom<=t.bottom && r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight
+                    && tabs.scrollLeft===0 && tabs.scrollWidth<=tabs.clientWidth && verticalUnchanged,
+                    focused,ariaSelected,active,verticalUnchanged,
                     expectedScrollY:arguments[1],scrollY,scrollLeft:tabs.scrollLeft,
                     selected:r.toJSON(),tabs:t.toJSON()};
                 """, tabId, originalScrollY);

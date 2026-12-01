@@ -131,10 +131,13 @@ async function runSnapshotAdoptionAcceptance(page, base, initial, navigationEvid
   });
   assert.equal(await jobCard.getAttribute('data-job-url'),jobUrl);
   const statusLabel = status => status === 'SUCCESS' ? 'Successful' : 'Partial';
-  await jobCard.getByRole('heading',{name:`${job.id.slice(0,12)} · ${statusLabel(completed.status)}`,exact:true})
+  const jobHeading = `${requirementBody.requirementKey} · Version ${requirement.currentVersion.versionNumber} · ${statusLabel(completed.status)}`;
+  await jobCard.getByRole('heading',{name:jobHeading,exact:true})
     .waitFor({state:'visible',timeout:30000});
   assert.ok(['SUCCESS','PARTIAL'].includes(completed.items[0].status));
   await jobCard.locator('.job-toggle').click();
+  await jobCard.locator('.job-details').getByText(`Job ID: ${job.id} · Project #${project.id}`, {exact:false})
+    .waitFor({state:'visible'});
   const resultRow = jobCard.locator('tbody tr').filter({hasText:requirementBody.requirementKey});
   await resultRow.waitFor({state:'visible'});
   assert.equal(await resultRow.locator('td').nth(0).innerText(),requirementBody.requirementKey);

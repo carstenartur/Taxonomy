@@ -1,0 +1,417 @@
+{
+  "provenance": {
+    "sourceSnapshotId": "896aa877-5608-4fbd-84da-657c2b8ce193",
+    "sourceStatus": "PARTIAL",
+    "sourceGeometryXml": "/home/agent/taxonomy-reference-2beff-run/native-archi/WQW-001-v4-geometry-preflight/input.archimate.xml",
+    "sourceGeometrySha256": "a3e89132afca0ecf5514947e369a7aad28082a5e994c5e353c1f1513002230d0",
+    "scope": "Coordinates, labels and native view endpoint IDs projected from the actual 46/29 geometry preflight; all 46 cards retained as obstacles, only the three identified crossing relationships retained. This is a geometry fixture, not a fresh model result. Native endpoint direction is deliberate for the visual routing test."
+  },
+  "scene": {
+    "title": "WQW-001 native caption collision: actual e3 / e17 / e20",
+    "width": 2340,
+    "height": 1952,
+    "direction": "LR",
+    "nodes": [
+      {
+        "id": "CP-1023",
+        "label": "Communication and Information System Capabilities",
+        "x": 40,
+        "y": 40,
+        "width": 340,
+        "height": 56
+      },
+      {
+        "id": "CP-1122",
+        "label": "IT Services Capabilities",
+        "x": 40,
+        "y": 144,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CP-1067",
+        "label": "IT Infrastructure Capabilities",
+        "x": 40,
+        "y": 244,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CP-1016",
+        "label": "CIS Security Capabilities",
+        "x": 40,
+        "y": 344,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CP-1104",
+        "label": "Service Management and Control Capabilities",
+        "x": 40,
+        "y": 444,
+        "width": 340,
+        "height": 56
+      },
+      {
+        "id": "CP-1024",
+        "label": "Communications Infrastructure Capabilities",
+        "x": 40,
+        "y": 548,
+        "width": 340,
+        "height": 56
+      },
+      {
+        "id": "CP-1127",
+        "label": "Communication Services Capabilities",
+        "x": 40,
+        "y": 652,
+        "width": 340,
+        "height": 56
+      },
+      {
+        "id": "BP-2009",
+        "label": "SMC Service Operation",
+        "x": 524,
+        "y": 40,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "BP-1327",
+        "label": "Enable",
+        "x": 524,
+        "y": 140,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "BP-1535",
+        "label": "Information Retrieval and Dissemination",
+        "x": 524,
+        "y": 240,
+        "width": 340,
+        "height": 56
+      },
+      {
+        "id": "BP-1147",
+        "label": "CIS Support",
+        "x": 524,
+        "y": 344,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "BP-1128",
+        "label": "CIS Security Assessment",
+        "x": 524,
+        "y": 444,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "BP-1533",
+        "label": "Information Management",
+        "x": 524,
+        "y": 544,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "BP-2007",
+        "label": "SMC Service Design",
+        "x": 524,
+        "y": 644,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "BP-2001",
+        "label": "Service Management and Control",
+        "x": 524,
+        "y": 744,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "BP-1141",
+        "label": "CIS Security",
+        "x": 524,
+        "y": 844,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "BP-1536",
+        "label": "Information Storage and Protection",
+        "x": 524,
+        "y": 944,
+        "width": 340,
+        "height": 56
+      },
+      {
+        "id": "BP-1521",
+        "label": "IKM Entity Management",
+        "x": 524,
+        "y": 1048,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "BP-1534",
+        "label": "Information Organization",
+        "x": 524,
+        "y": 1148,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "BP-1140",
+        "label": "CIS Security Prevention",
+        "x": 524,
+        "y": 1248,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CR-1091",
+        "label": "Infrastructure Storage Services",
+        "x": 1008,
+        "y": 40,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CR-1113",
+        "label": "Policy Decision Point Services",
+        "x": 1008,
+        "y": 140,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CR-1114",
+        "label": "Policy Enforcement Point Services",
+        "x": 1008,
+        "y": 240,
+        "width": 340,
+        "height": 56
+      },
+      {
+        "id": "CR-1130",
+        "label": "Web Hosting Services",
+        "x": 1008,
+        "y": 344,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CR-1111",
+        "label": "Platform Services",
+        "x": 1008,
+        "y": 444,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CR-1090",
+        "label": "Infrastructure Processing Services",
+        "x": 1008,
+        "y": 544,
+        "width": 340,
+        "height": 56
+      },
+      {
+        "id": "CR-1097",
+        "label": "Message Queueing Services",
+        "x": 1008,
+        "y": 648,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CR-1147",
+        "label": "Compute Workload Management Services",
+        "x": 1008,
+        "y": 748,
+        "width": 340,
+        "height": 56
+      },
+      {
+        "id": "CR-1047",
+        "label": "Infrastructure Services",
+        "x": 1008,
+        "y": 852,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CR-1109",
+        "label": "Platform Monitoring Services",
+        "x": 1008,
+        "y": 952,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CR-1038",
+        "label": "Information Management Services",
+        "x": 1008,
+        "y": 1052,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CR-1088",
+        "label": "Information Platform Services",
+        "x": 1008,
+        "y": 1152,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CR-1110",
+        "label": "Platform SMC Services",
+        "x": 1008,
+        "y": 1252,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CR-1099",
+        "label": "Message-Oriented Middleware Services",
+        "x": 1008,
+        "y": 1352,
+        "width": 340,
+        "height": 56
+      },
+      {
+        "id": "CR-1103",
+        "label": "Operating System Services",
+        "x": 1008,
+        "y": 1456,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CR-1131",
+        "label": "Web Platform Services",
+        "x": 1008,
+        "y": 1556,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CR-1105",
+        "label": "Platform CIS Security Services",
+        "x": 1008,
+        "y": 1656,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CR-1074",
+        "label": "Data Transfer Services",
+        "x": 1008,
+        "y": 1756,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CR-1089",
+        "label": "Infrastructure Networking Services",
+        "x": 1008,
+        "y": 1856,
+        "width": 340,
+        "height": 56
+      },
+      {
+        "id": "IP-2049",
+        "label": "Management Information Products",
+        "x": 1492,
+        "y": 40,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "IP-1079",
+        "label": "Operation Support Information Products",
+        "x": 1492,
+        "y": 140,
+        "width": 340,
+        "height": 56
+      },
+      {
+        "id": "IP-2054",
+        "label": "Knowledge Management Information Products",
+        "x": 1492,
+        "y": 244,
+        "width": 340,
+        "height": 56
+      },
+      {
+        "id": "IP-1080",
+        "label": "Organizational Plans",
+        "x": 1492,
+        "y": 348,
+        "width": 340,
+        "height": 52
+      },
+      {
+        "id": "CO-1011",
+        "label": "Communications Access Services",
+        "x": 1976,
+        "y": 40,
+        "width": 324,
+        "height": 52
+      },
+      {
+        "id": "CO-1038",
+        "label": "Packet-based Access Services",
+        "x": 1976,
+        "y": 140,
+        "width": 324,
+        "height": 52
+      },
+      {
+        "id": "CO-1056",
+        "label": "Transmission Services",
+        "x": 1976,
+        "y": 240,
+        "width": 324,
+        "height": 52
+      }
+    ],
+    "edges": [
+      {
+        "id": "e3",
+        "sourceId": "CR-1114",
+        "targetId": "CP-1023",
+        "relationType": "REALIZES",
+        "sourceX": 1008,
+        "sourceY": 268.0,
+        "targetX": 380,
+        "targetY": 68.0
+      },
+      {
+        "id": "e17",
+        "sourceId": "CO-1011",
+        "targetId": "BP-1535",
+        "relationType": "SUPPORTS",
+        "sourceX": 1976,
+        "sourceY": 66.0,
+        "targetX": 864,
+        "targetY": 268.0
+      },
+      {
+        "id": "e20",
+        "sourceId": "CR-1113",
+        "targetId": "BP-1147",
+        "relationType": "SUPPORTS",
+        "sourceX": 1008,
+        "sourceY": 166.0,
+        "targetX": 864,
+        "targetY": 370.0
+      }
+    ]
+  }
+}

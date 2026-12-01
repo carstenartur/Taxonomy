@@ -241,7 +241,7 @@ class CopilotOperationConsistencyTest {
                 41L, operationId, context.username(), context);
 
         assertThat(result.status()).isEqualTo(AnalysisStatus.CANCELLED);
-        assertThat(result.completedPasses()).isEqualTo(2);
+        assertThat(result.completedPasses()).isEqualTo(1);
         verify(analysisService).enqueueVerificationPass(41L, 7L,
                 CopilotOperationKey.parse(pendingMarker.idempotencyKey()).orElseThrow(), context.username(), context);
         verify(jobControlService).cancel(

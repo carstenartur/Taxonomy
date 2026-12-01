@@ -108,36 +108,50 @@ public class ReformulationService {
     }
     @Transactional(readOnly=true)
     public Proposal get(Long projectId,Long requirementId,String id,String actor,WorkspaceContext context) {
-        return view(require(projectId,requirementId,id,actor,context,false));
+        var validated=requireValidated(projectId,requirementId,id,actor,context,false);
+        return view(validated.proposal(),validated.baseline());
     }
     @Transactional(readOnly=true)
     public List<ProposalSummary> list(Long projectId,Long requirementId,String actor,WorkspaceContext context) {
         var requirement=projects.requireRequirement(projectId,requirementId,actor,context);
         return proposals.findSummaries(projectId, requirementId, requirement.getScopeKey());
     }
+    /** Small read for polling; source evidence is loaded only when the detail view is requested. */
+    @Transactional(readOnly=true)
+    public ProposalStatus status(Long projectId, Long requirementId, String id, String actor, WorkspaceContext context) {
+        var requirement = projects.requireRequirement(projectId, requirementId, actor, context);
+        String scope = requirement.getScopeKey();
+        var summary = proposals.findSummary(id, projectId, requirementId, scope)
+                .orElseThrow(() -> PortfolioException.notFound("Reformulation proposal not found"));
+        var observed = runs.findPayloadsByProposalIdAndScopeKey(id, scope).stream()
+                .map(payload -> json.read(payload, Run.class)).sorted(Comparator.comparing(Run::createdAt)).toList();
+        return new ProposalStatus(summary, observed);
+    }
     @Transactional(readOnly=true)
     public Revision revision(Long projectId,Long requirementId,String id,long number,String actor,WorkspaceContext context) {
-        return readRevision(require(projectId,requirementId,id,actor,context,false),number);
+        var validated=requireValidated(projectId,requirementId,id,actor,context,false);
+        return readRevision(validated.proposal(),number,validated.baseline());
     }
     @Transactional
     public Proposal saveDraft(Long projectId,Long requirementId,String id,long expectedRevision,SaveDraftRequest request,String actor,WorkspaceContext context) {
-        var proposal=require(projectId,requirementId,id,actor,context,true);
+        var validated=requireValidated(projectId,requirementId,id,actor,context,true);
+        var proposal=validated.proposal();
         if(proposal.getCurrentRevision()!=expectedRevision) throw new ReformulationPreconditionException();
         if(request==null || request.text()==null || request.text().isBlank() || request.rationale()==null || request.rationale().isBlank())
             throw PortfolioException.validation("Draft text and rationale are required");
         if(request.rationale().length()>1000) throw PortfolioException.validation("Rationale exceeds 1000 characters");
-        var previous=readRevision(proposal,proposal.getCurrentRevision());
+        var previous=readRevision(proposal,proposal.getCurrentRevision(),validated.baseline());
         proposal.advanceRevision();
         var statements=new ArrayList<>(previous.statements());
         statements.add(new Statement("human-"+UUID.randomUUID(),request.text(),List.of(),Statement.Provenance.HUMAN_DECISION,
                 List.of(),List.of(),null,Statement.EditingOrigin.HUMAN,"UNREVIEWED"));
         var editQuestion=new DecisionQuestion("document-edit",new DecisionQuestion.Key("document","edit","GLOBAL"),"Human document edit",List.of(),
                 previous.statements().stream().map(Statement::id).toList(),new DecisionQuestion.AnswerSchema(DecisionQuestion.AnswerSchema.Kind.TEXT,List.of(),null,null,null),List.of(),List.of(),"Recheck all sections",DecisionQuestion.State.ANSWERED);
-        var impact=ReformulationQuestionService.impact(previous,editQuestion,json.read(proposal.getBaselinePayload(),ReformulationBaseline.class));
+        var impact=ReformulationQuestionService.impact(previous,editQuestion,validated.baseline());
         var revision=new Revision(proposal.getCurrentRevision(),previous.number(),request.text(),previous.sections(),statements,
                 previous.questions(),previous.answers(),previous.validation(),PortfolioScope.username(actor,context),Instant.now(),request.rationale(),impact,previous.variantOrigin());
         revisions.save(new ReformulationRevision(proposal.getId(),proposal.getScopeKey(),revision.number(),json.write(revision)));
-        return view(proposal);
+        return view(proposal,validated.baseline());
     }
     @Transactional
     public Proposal answer(Long projectId,Long requirementId,String id,long expected,AnswerRequest request,String actor,WorkspaceContext context) {
@@ -376,6 +390,10 @@ public class ReformulationService {
         revisions.save(new ReformulationRevision(proposal.getId(),proposal.getScopeKey(),number,json.write(revision)));
     }
     private ReformulationProposal require(Long projectId,Long requirementId,String id,String actor,WorkspaceContext context,boolean lock) {
+        return requireValidated(projectId,requirementId,id,actor,context,lock).proposal();
+    }
+    private record ValidatedProposal(ReformulationProposal proposal,ReformulationBaseline baseline) {}
+    private ValidatedProposal requireValidated(Long projectId,Long requirementId,String id,String actor,WorkspaceContext context,boolean lock) {
         projects.requireRequirement(projectId,requirementId,actor,context);
         String scope=PortfolioScope.key(actor,context);
         var proposal=(lock?proposals.lockScoped(id,projectId,requirementId,scope):proposals.findByIdAndProjectIdAndRequirementIdAndScopeKey(id,projectId,requirementId,scope))
@@ -391,12 +409,14 @@ public class ReformulationService {
         if(baseline==null || !expected.equals(baseline.scope()) || !Objects.equals(proposal.getSourceVersionId(),baseline.sourceVersionId())
                 || !Objects.equals(proposal.getSnapshotId(),baseline.snapshotId()))
             throw PortfolioException.conflict("Stored reformulation baseline does not match proposal identity");
-        return proposal;
+        return new ValidatedProposal(proposal,baseline);
     }
     private Revision readRevision(ReformulationProposal proposal,long number) {
+        return readRevision(proposal,number,json.read(proposal.getBaselinePayload(),ReformulationBaseline.class));
+    }
+    private Revision readRevision(ReformulationProposal proposal,long number,ReformulationBaseline baseline) {
         var revision=json.read(revisions.findByProposalIdAndNumberAndScopeKey(proposal.getId(),number,proposal.getScopeKey())
                 .orElseThrow(()->PortfolioException.notFound("Proposal revision not found")).getPayload(),Revision.class);
-        var baseline=json.read(proposal.getBaselinePayload(),ReformulationBaseline.class);
         var validation=ModelValueReview.update(revision.validation(),baseline.originalText(),revision.text(),
                 revision.statements(),revision.questions(),revision.answers());
         if (validation.equals(revision.validation())) return revision;
@@ -405,6 +425,9 @@ public class ReformulationService {
                 revision.impact(),revision.variantOrigin());
     }
     private Proposal view(ReformulationProposal proposal) {
-        return new Proposal(proposal.getId(),json.read(proposal.getBaselinePayload(),ReformulationBaseline.class),proposal.getCreatedBy(),proposal.getCreatedAt(),"SAVED",readRevision(proposal,proposal.getCurrentRevision()));
+        return view(proposal,json.read(proposal.getBaselinePayload(),ReformulationBaseline.class));
+    }
+    private Proposal view(ReformulationProposal proposal,ReformulationBaseline baseline) {
+        return new Proposal(proposal.getId(),baseline,proposal.getCreatedBy(),proposal.getCreatedAt(),"SAVED",readRevision(proposal,proposal.getCurrentRevision(),baseline));
     }
 }

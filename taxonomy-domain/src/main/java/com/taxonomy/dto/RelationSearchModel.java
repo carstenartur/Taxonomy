@@ -1,5 +1,6 @@
 package com.taxonomy.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 import java.util.Objects;
 
@@ -42,8 +43,16 @@ public final class RelationSearchModel {
         }
     }
 
-    public record SourceAssessment(Node node, List<Contribution> contributions, String rationale, String question) {
-        public SourceAssessment { contributions = List.copyOf(contributions); }
+    public record SourceAssessment(Node node, List<Contribution> contributions, String rationale, String question,
+                                   @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner) {
+        public SourceAssessment(Node node, List<Contribution> contributions, String rationale, String question) {
+            this(node, contributions, rationale, question, null);
+        }
+        public SourceAssessment {
+            contributions = List.copyOf(contributions);
+            if (questionOwner != null && (question == null || question.isBlank() || !contributions.isEmpty()))
+                throw new IllegalArgumentException("Only an unresolved source contribution has a question owner");
+        }
     }
 
     public record Intent(Contribution contribution, String type, Direction direction, List<Node> roots) {
@@ -119,13 +128,20 @@ public final class RelationSearchModel {
                            Necessity necessity, String condition, String alternativeGroup,
                            String rationale, String question,
                            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
-                           List<PreparedEvidence> preparedEvidence) {
+                           List<PreparedEvidence> preparedEvidence,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner) {
         public Decision {
             preparedEvidence = preparedEvidence == null ? List.of() : List.copyOf(preparedEvidence);
+            if (questionOwner != null && (outcome != Outcome.UNRESOLVED || question == null || question.isBlank()))
+                throw new IllegalArgumentException("Only an unresolved relationship has a question owner");
         }
         public Decision(String targetId, Outcome outcome, String contribution, String quote, Necessity necessity,
                         String condition, String alternativeGroup, String rationale, String question) {
             this(targetId, outcome, contribution, quote, necessity, condition, alternativeGroup, rationale, question, List.of());
+        }
+        public Decision(String targetId, Outcome outcome, String contribution, String quote, Necessity necessity,
+                        String condition, String alternativeGroup, String rationale, String question, List<PreparedEvidence> evidence) {
+            this(targetId, outcome, contribution, quote, necessity, condition, alternativeGroup, rationale, question, evidence, null);
         }
         public boolean preparedConditionsSupportedBy(String original) {
             return preparedEvidence.stream().flatMap(origin -> origin.applicability().stream())
@@ -133,7 +149,8 @@ public final class RelationSearchModel {
                             && original != null && original.contains(condition.requirementQuote()));
         }
         public Decision withPreparedEvidence(List<PreparedEvidence> values) {
-            return new Decision(targetId, outcome, contribution, quote, necessity, condition, alternativeGroup, rationale, question, values);
+            return new Decision(targetId, outcome, contribution, quote, necessity, condition, alternativeGroup, rationale,
+                    question, values, questionOwner);
         }
     }
 
@@ -156,9 +173,14 @@ public final class RelationSearchModel {
 
     /** Optional replay context is absent in legacy reports; never infer that missing context. */
     public record Unfinished(String sourceId, String type, Direction direction, List<String> targets,
-                             String reason, String question, String contributionKey, String targetRoot) {
+                             String reason, String question, String contributionKey, String targetRoot,
+                             @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner) {
         public Unfinished(String sourceId, String type, Direction direction, List<String> targets, String reason, String question) {
             this(sourceId, type, direction, targets, reason, question, null, null);
+        }
+        public Unfinished(String sourceId, String type, Direction direction, List<String> targets, String reason,
+                          String question, String contributionKey, String targetRoot) {
+            this(sourceId, type, direction, targets, reason, question, contributionKey, targetRoot, null);
         }
         public Unfinished { targets = List.copyOf(targets); }
     }

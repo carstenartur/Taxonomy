@@ -234,7 +234,8 @@ class RecoveryCheckpointCompressionTest {
 
             assertEquals(detail(prompt).getRawResponse(), answer.getRawResponse());
             assertEquals(1, db.sql.stream().filter(sql -> sql.matches(
-                    "select \\w+\\.state from analysis_continuation .*claim_token=\\?")).count(), db.sql::toString);
+                    "select \\w+\\.state,\\w+\\.claim_until,\\w+\\.local_lease_until from analysis_continuation .*claim_token=\\?"))
+                    .count(), db.sql::toString);
             assertEquals(5, db.sql.size(), db.sql::toString);
             assertEquals("SUCCESS", db.stored(category(prompt)).state());
         }

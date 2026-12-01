@@ -5,13 +5,14 @@ window.TaxonomyReformulationAdoption = (function () {
     const messages = {
         de: {
             title:'Neuformulierungsangebot übernehmen', loading:'Vorschau wird gespeichert und geladen…', close:'Schließen',
-            original:'Ursprüngliche Quellversion', current:'Aktuell aktive Anforderung', proposed:'Genau dieser Text wird übernommen',
+            original:'Ursprüngliche Quellversion', current:'Aktuell aktive Anforderung', version:'Version', proposed:'Genau dieser Text wird übernommen',
             questions:'Fragen und Entscheidungsbedarf', evidence:'Aussagen, Antworten und Herkunft', warnings:'Vor Übernahme prüfen',
             confirm:'Als Anforderungsentwurf übernehmen', confirmed:'Ich bestätige diesen Text ausdrücklich für den aktiven Anforderungsstand. Geänderter Text wird als ungeprüfter Entwurf übernommen.',
             acknowledge:'Ich habe die offenen Fragen, Ergänzungen und Hinweise geprüft. Sie bleiben als Übernahmeevidenz erhalten.',
             rationale:'Begründung der Übernahme', notice:'Erst die ausdrückliche Bestätigung ändert den aktiven Textstand. Frühere Versionen und Analysen bleiben erhalten. Die Architektur wird nicht automatisch geändert oder neu analysiert. Ein bereits identischer aktiver Text und sein Status bleiben unverändert.',
             invalid:'Der Vorschlag enthält strukturelle Fehler. Übernahme ist gesperrt.', stale:'Der Text- oder Entscheidungsstand hat sich geändert. Neue Vorschau erforderlich.',
-            adopted:'Übernahme dokumentiert. Zielversion: ', analysis:'Für den geänderten Text ist eine neue Analyse erforderlich.',
+            adopted:'Übernahme dokumentiert.', targetVersion:'Zielversion', unknownVersion:'unbekannt',
+            analysis:'Für den geänderten Text ist eine neue Analyse erforderlich.',
             history:'Bisherige Übernahmen dieses Angebots', none:'Keine Übernahmebelege vorhanden.', failed:'Aktion fehlgeschlagen: ',
             uncertain:'Die Antwort ist unklar. Ein erneuter Klick wiederholt denselben Befehl, nicht den Versionswechsel. Nach dem Schließen sind Belege unter „Bisherige Übernahmen“ einsehbar.',
             pending:'Übernahme wird verarbeitet. Schließen macht einen bereits gesendeten Befehl nicht rückgängig.',
@@ -54,13 +55,14 @@ window.TaxonomyReformulationAdoption = (function () {
         },
         en: {
             title:'Adopt reformulation offer', loading:'Saving and loading the exact preview…', close:'Close',
-            original:'Original source version', current:'Currently active requirement', proposed:'Exactly this text will be adopted',
+            original:'Original source version', current:'Currently active requirement', version:'Version', proposed:'Exactly this text will be adopted',
             questions:'Questions and decisions', evidence:'Statements, answers and provenance', warnings:'Review before adoption',
             confirm:'Adopt as requirement draft', confirmed:'I explicitly confirm this text for the active requirement. Changed text is adopted as an unreviewed draft.',
             acknowledge:'I reviewed the open questions, additions and warnings. They remain part of the adoption evidence.',
             rationale:'Adoption rationale', notice:'Only explicit confirmation changes the active text version. Earlier versions and analyses remain available. Architecture is not changed or reanalysed automatically. Identical active text and its status remain unchanged.',
             invalid:'The proposal has structural errors. Adoption is blocked.', stale:'Text or decisions changed. Create a new preview.',
-            adopted:'Adoption recorded. Target version: ', analysis:'The changed text needs a new analysis.', history:'Previous adoptions of this offer', none:'No adoption receipts yet.',
+            adopted:'Adoption recorded.', targetVersion:'Target version', unknownVersion:'unknown',
+            analysis:'The changed text needs a new analysis.', history:'Previous adoptions of this offer', none:'No adoption receipts yet.',
             failed:'Action failed: ', uncertain:'The response is uncertain. Clicking again retries the same command, not the version transition. After closing, inspect Previous adoptions for receipts.',
             pending:'Adoption is being processed. Closing does not undo an already submitted command.',
             UNRESOLVED_QUESTIONS:'Decision questions remain open.', REVIEW_PENDING_EDITS_AND_DECISIONS:'Text edits or decisions still need reconciliation.',
@@ -103,6 +105,12 @@ window.TaxonomyReformulationAdoption = (function () {
     };
     const element=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
     const displayCode=(words,code)=>Object.hasOwn(words,code)?words[code]:code;
+    function versionReference(words, id, number) {
+        return Number.isSafeInteger(number) && number>0 ? number : words.unknownVersion+' (ID '+id+')';
+    }
+    function targetVersionLabel(words, receipt) {
+        return words.targetVersion+': '+versionReference(words,receipt.targetVersionId,receipt.targetVersionNumber);
+    }
     function open(options) {
         if(!options.isCurrent())throw new Error(messages[options.language==='de'?'de':'en'].stale);
         if(active)active.dialog.close();
@@ -130,8 +138,13 @@ window.TaxonomyReformulationAdoption = (function () {
             if(data.proposalId!==options.proposalId || data.revision.number!==options.revision)throw new Error(words.stale);
             state.preview=preview;state.status.textContent='';
             const grid=element('div');grid.className='reformulation-adoption-comparison';
-            for(const [title,text] of [[words.original+' #'+data.sourceVersionId,data.originalText],
-                [words.current+' #'+data.currentRequirement.currentVersionId,data.currentRequirement.currentVersion.text],
+            const {currentVersionId,currentVersion}=data.currentRequirement;
+            const sourceVersionNumber=(data.sourceVersionId===currentVersionId ? currentVersion.versionNumber : undefined)
+                ?? options.resolveVersionNumber?.(data.sourceVersionId);
+            const source=versionReference(words,data.sourceVersionId,sourceVersionNumber);
+            const current=versionReference(words,currentVersionId,currentVersion.versionNumber);
+            for(const [title,text] of [[words.original+': '+source,data.originalText],
+                [words.current+': '+words.version+' '+current,currentVersion.text],
                 [words.proposed,data.finalText]]) {
                 const section=element('section');section.append(element('h3',title),element('pre',text));grid.append(section);
             }
@@ -179,7 +192,7 @@ window.TaxonomyReformulationAdoption = (function () {
                 if(!visible(state))return;
                 history.append(element('p',receipts.length?'':words.none));
                 receipts.forEach(r=>{
-                    history.append(element('p','#'+r.targetVersionId+' · '+r.actor+' · '+r.adoptedAt+' — '+r.rationale));
+                    history.append(element('p',targetVersionLabel(words,r)+' · '+r.actor+' · '+r.adoptedAt+' — '+r.rationale));
                     if(window.TaxonomyReformulationReports) history.append(window.TaxonomyReformulationReports.controls({
                         projectId:options.projectId,requirementId:options.requirementId,proposalId:options.proposalId,
                         commandId:r.commandId,language:options.language
@@ -206,7 +219,7 @@ window.TaxonomyReformulationAdoption = (function () {
         try {
             const result=await window.TaxonomyPortfolioApi.confirmReformulationAdoption(options.projectId,options.requirementId,options.proposalId,options.revision,state.request);
             state.done=true;
-            if(visible(state))state.status.textContent=words.adopted+result.targetVersionId+(result.analysisNeedsRefresh?' '+words.analysis:'');
+            if(visible(state))state.status.textContent=words.adopted+' '+targetVersionLabel(words,result)+(result.analysisNeedsRefresh?' '+words.analysis:'');
             // This notification must never reload the page or discard another currently edited offer.
             try {
                 if(options.onAdopted)await options.onAdopted(result);

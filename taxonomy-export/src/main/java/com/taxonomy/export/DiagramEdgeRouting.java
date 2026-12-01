@@ -41,6 +41,8 @@ public final class DiagramEdgeRouting {
         }
     }
 
+    private record VerticalTrack(DiagramSceneEdge edge, Track interval) { }
+
     private record Card(String id, Rectangle2D box, Rectangle2D interior) {
         Rectangle2D obstacle(DiagramSceneEdge edge) {
             return id.equals(edge.sourceId()) || id.equals(edge.targetId()) ? interior : box;
@@ -55,15 +57,49 @@ public final class DiagramEdgeRouting {
     }
 
     private final DiagramScene scene;
+    private final double labelTrackSpacing;
+    private final boolean separateVerticalRoutes;
+    private final boolean reserveCaptionSpace;
+    private final List<int[]> stubChoices;
     private final Map<String, DiagramSceneNode> byId = new HashMap<>();
     private final Map<String, Double> lanes = new HashMap<>();
     private final List<Card> cards;
     private final List<Double> tracks;
     private final NavigableMap<Double, List<Track>> occupiedTracks = new TreeMap<>();
+    private final NavigableMap<Double, List<VerticalTrack>> occupiedVerticalTracks = new TreeMap<>();
     private final Map<DiagramSceneEdge, Optional<Detour>> lineRoutes = new HashMap<>();
+    private final List<List<Point>> occupiedPaths = new ArrayList<>();
+    private final List<Rectangle2D> occupiedCaptions = new ArrayList<>();
+    private final Set<String> crowdedLineRoutes = new LinkedHashSet<>();
 
     public DiagramEdgeRouting(DiagramScene scene) {
+        this(scene, TRACK_SPACING, false);
+    }
+
+    /** Native consumers may need full-height labels and independently traceable vertical legs. */
+    public DiagramEdgeRouting(DiagramScene scene, double labelTrackSpacing, boolean separateVerticalRoutes) {
+        this(scene, labelTrackSpacing, separateVerticalRoutes, false);
+    }
+
+    /** Reserve native middle-label envelopes as well as path tracks when explicitly enabled. */
+    public DiagramEdgeRouting(DiagramScene scene, double labelTrackSpacing, boolean separateVerticalRoutes,
+                              boolean reserveCaptionSpace) {
+        if (!Double.isFinite(labelTrackSpacing) || labelTrackSpacing < TRACK_SPACING)
+            throw new IllegalArgumentException("Label track spacing must be finite and at least " + TRACK_SPACING);
         this.scene = scene;
+        this.labelTrackSpacing = labelTrackSpacing;
+        this.separateVerticalRoutes = separateVerticalRoutes;
+        this.reserveCaptionSpace = reserveCaptionSpace;
+        var choices = new ArrayList<int[]>();
+        int stubLaneCount = separateVerticalRoutes ? 16 : 1;
+        // Prefer short port stubs, with a fixed search budget independent of graph size.
+        for (int distance = 0; distance <= 2 * (stubLaneCount - 1); distance++) {
+            for (int from = 0; from < stubLaneCount; from++) {
+                int to = distance - from;
+                if (to >= 0 && to < stubLaneCount) choices.add(new int[]{from, to});
+            }
+        }
+        stubChoices = List.copyOf(choices);
         var candidates = new TreeSet<Double>();
         cards = scene.nodes().stream().map(node -> {
             byId.put(node.id(), node);
@@ -100,6 +136,11 @@ public final class DiagramEdgeRouting {
         return lineRoutes.computeIfAbsent(edge, this::allocateLineRoute).orElse(null);
     }
 
+    /** Connectors whose bounded native search could not meet every clearance constraint. */
+    List<String> crowdedRouteIds() {
+        return List.copyOf(crowdedLineRoutes);
+    }
+
     private Optional<Detour> allocateLineRoute(DiagramSceneEdge edge) {
         var original = new Line2D.Double(edge.sourceX(), edge.sourceY(), edge.targetX(), edge.targetY());
         var route = detour(edge, original);
@@ -109,6 +150,14 @@ public final class DiagramEdgeRouting {
             var end = points.get(i);
             if (start.y() == end.y() && Math.abs(start.x() - end.x()) > TRACK_SPACING)
                 occupiedTracks.computeIfAbsent(start.y(), ignored -> new ArrayList<>()).add(track(start, end));
+            if (separateVerticalRoutes && start.x() == end.x() && Math.abs(start.y() - end.y()) > TRACK_SPACING)
+                occupiedVerticalTracks.computeIfAbsent(start.x(), ignored -> new ArrayList<>())
+                        .add(new VerticalTrack(edge, new Track(Math.min(start.y(), end.y()), Math.max(start.y(), end.y()))));
+        }
+        if (reserveCaptionSpace) {
+            occupiedPaths.add(List.copyOf(points));
+            var caption = captionBounds(edge, points);
+            if (caption != null) occupiedCaptions.add(caption);
         }
         return Optional.ofNullable(route);
     }
@@ -119,7 +168,8 @@ public final class DiagramEdgeRouting {
         var target = byId.get(edge.targetId());
         if (source == null || target == null) return null;
         var originalPoints = flatten(original);
-        if (clear(edge, originalPoints) && separated(originalPoints)) return null;
+        if (clear(edge, originalPoints) && separated(originalPoints) && verticalSeparated(edge, originalPoints)
+                && captionsClear(edge, originalPoints)) return null;
         Point start = new Point(edge.sourceX(), edge.sourceY()), end = new Point(edge.targetX(), edge.targetY());
         double lane = lanes.getOrDefault(edge.id(), 0d);
         double stagger = lane / (Math.abs(lane) + 2);
@@ -134,27 +184,104 @@ public final class DiagramEdgeRouting {
                         + Math.abs(y - center)).thenComparing(Comparator.reverseOrder())).toList();
         // The authored grid has a 24-unit horizontal gutter and a 34-unit row gutter.
         Detour fallback = null;
-        for (double offset : new double[]{0, TRACK_SPACING, -TRACK_SPACING}) {
+        Detour captionClearFallback = null;
+        for (double offset : new double[]{0, labelTrackSpacing, -labelTrackSpacing}) {
             for (double candidate : candidates) {
                 double y = candidate + offset;
                 if (y < CANVAS_CLEARANCE || y > scene.height() - CANVAS_CLEARANCE) continue;
-                var points = List.of(start, new Point(from, start.y()), new Point(from, y),
-                        new Point(to, y), new Point(to, end.y()), end);
-                if (!clear(edge, points)) continue;
-                if (separated(points.subList(2, 4))) return new Detour(points);
-                if (fallback == null) fallback = new Detour(points);
+                for (var choice : stubChoices) {
+                    double routeFrom = outside(start.x(), source, stub + choice[0] * TRACK_SPACING);
+                    double routeTo = outside(end.x(), target, stub + choice[1] * TRACK_SPACING);
+                    if (routeFrom < CANVAS_CLEARANCE || routeFrom > scene.width() - CANVAS_CLEARANCE
+                            || routeTo < CANVAS_CLEARANCE || routeTo > scene.width() - CANVAS_CLEARANCE) continue;
+                    var points = List.of(start, new Point(routeFrom, start.y()), new Point(routeFrom, y),
+                            new Point(routeTo, y), new Point(routeTo, end.y()), end);
+                    boolean separate = separated(points.subList(2, 4)) && verticalSeparated(edge, points);
+                    boolean captionsClear = captionsClear(edge, points);
+                    if (!separate && fallback != null && (captionClearFallback != null || !captionsClear)) continue;
+                    if (!clear(edge, points)) continue;
+                    if (separate && captionsClear) return new Detour(points);
+                    if (fallback == null) fallback = new Detour(points);
+                    if (captionsClear && captionClearFallback == null) captionClearFallback = new Detour(points);
+                }
             }
         }
-        return fallback;
+        // Keep the finite candidate budget. When all constraints cannot fit, prefer
+        // readable text, then the original card-clear fallback. Never accept a
+        // candidate through a card just to make a label fit.
+        if (reserveCaptionSpace) crowdedLineRoutes.add(edge.id());
+        return captionClearFallback != null ? captionClearFallback : fallback;
+    }
+
+    private boolean captionsClear(DiagramSceneEdge edge, List<Point> points) {
+        if (!reserveCaptionSpace) return true;
+        // Later paths must not strike through labels already placed.
+        for (var existing : occupiedCaptions) {
+            if (intersectsPath(existing, points)) return false;
+        }
+        var caption = captionBounds(edge, points);
+        if (caption == null) return true;
+        if (caption.getMinX() < CANVAS_CLEARANCE || caption.getMinY() < CANVAS_CLEARANCE
+                || caption.getMaxX() > scene.width() - CANVAS_CLEARANCE
+                || caption.getMaxY() > scene.height() - CANVAS_CLEARANCE) return false;
+        if (cards.stream().anyMatch(card -> card.box().intersects(caption))) return false;
+        if (occupiedCaptions.stream().anyMatch(existing -> existing.intersects(caption))) return false;
+        // A new label must also avoid paths allocated before it, independent of order.
+        return occupiedPaths.stream().noneMatch(path -> intersectsPath(caption, path));
+    }
+
+    private static Rectangle2D captionBounds(DiagramSceneEdge edge, List<Point> points) {
+        String label = edge.relationType();
+        if (label == null || label.isBlank()) return null;
+        var lines = label.lines().toList();
+        // Conservative, font-independent envelope for the exported relationship
+        // name. Native Archi centres its default label on the middle segment.
+        double width = nativeCaptionWidth(label);
+        double height = 20.0 * Math.max(1, lines.size());
+        Point a = points.get((points.size() - 1) / 2), b = points.get(points.size() / 2);
+        return new Rectangle2D.Double((a.x() + b.x()) / 2 - width / 2,
+                (a.y() + b.y()) / 2 - height / 2, width, height);
+    }
+
+    static double nativeCaptionWidth(String label) {
+        if (label == null || label.isBlank()) return 0;
+        return 9.0 * label.lines().mapToInt(line -> line.codePointCount(0, line.length())).max().orElse(0) + 8;
+    }
+
+    private static boolean intersectsPath(Rectangle2D rectangle, List<Point> points) {
+        for (int i = 1; i < points.size(); i++) {
+            Point a = points.get(i - 1), b = points.get(i);
+            if (rectangle.intersectsLine(a.x(), a.y(), b.x(), b.y())) return true;
+        }
+        return false;
     }
 
     private boolean separated(List<Point> points) {
         for (int i = 1; i < points.size(); i++) {
             Point a = points.get(i - 1), b = points.get(i);
-            if (a.y() == b.y() && occupiedTracks.subMap(a.y() - TRACK_SPACING, false, a.y() + TRACK_SPACING, false)
+            if (a.y() == b.y() && occupiedTracks.subMap(a.y() - labelTrackSpacing, false, a.y() + labelTrackSpacing, false)
                     .values().stream().flatMap(List::stream).anyMatch(track(a, b)::overlaps)) return false;
         }
         return true;
+    }
+
+    private boolean verticalSeparated(DiagramSceneEdge edge, List<Point> points) {
+        if (!separateVerticalRoutes) return true;
+        for (int i = 1; i < points.size(); i++) {
+            Point a = points.get(i - 1), b = points.get(i);
+            if (a.x() != b.x()) continue;
+            var interval = new Track(Math.min(a.y(), b.y()), Math.max(a.y(), b.y()));
+            if (occupiedVerticalTracks.subMap(a.x() - TRACK_SPACING, false, a.x() + TRACK_SPACING, false)
+                    .values().stream().flatMap(List::stream)
+                    .filter(existing -> !sharesEndpoint(edge, existing.edge()))
+                    .anyMatch(existing -> interval.overlaps(existing.interval()))) return false;
+        }
+        return true;
+    }
+
+    private static boolean sharesEndpoint(DiagramSceneEdge first, DiagramSceneEdge second) {
+        return first.sourceId().equals(second.sourceId()) || first.sourceId().equals(second.targetId())
+                || first.targetId().equals(second.sourceId()) || first.targetId().equals(second.targetId());
     }
 
     private static Track track(Point a, Point b) {

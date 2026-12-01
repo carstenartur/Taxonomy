@@ -56,7 +56,7 @@ for(const canonicalization of ['stable','after-response','workspace-before-respo
     const baseUrl='http://snapshot.test/',scope={repositoryId:'repository-1',workspaceId:'workspace-1',workspaceScopeKey:'workspace-1',branch:'draft'};
     const pins=new URLSearchParams(scope),sourcePins=new URLSearchParams({repositoryId:scope.repositoryId,workspaceId:scope.workspaceId,branch:scope.branch});
     const declaration={projectId:1,requirementId:2,requirementKey:'REQ-1',requirementText:'Frozen evidence',jobId:'job-1',jobStatus:'SUCCESS',itemStatus:'SUCCESS',snapshotId:'snapshot-1',repositoryId:scope.repositoryId,workspaceId:scope.workspaceId,branch:scope.branch,locale:'en'};
-    const job={id:'job-1',projectId:1,workspaceId:'workspace-1',status:'SUCCESS',items:[{requirementId:2,requirementKey:'REQ-1',requirementVersionId:3,status:'SUCCESS',snapshotId:'snapshot-1',attempt:1}]};
+    const job={id:'job-1',projectId:1,workspaceId:'workspace-1',provider:'GEMINI',status:'SUCCESS',items:[{requirementId:2,requirementKey:'REQ-1',requirementVersionId:3,requirementVersionNumber:2,status:'SUCCESS',snapshotId:'snapshot-1',attempt:1}]};
     const data={projectId:1,requirementId:2,requirementKey:'REQ-1',snapshotId:'snapshot-1',snapshotStatus:'SUCCESS',workspaceId:'workspace-1',branchName:'draft',requirementText:'Frozen evidence',exportProvenance:{repositoryId:'repository-1',requirementVersionId:3}};
     const endpoint='/api/projects/1/analysis-jobs?'+pins,observer=createNavigationPollEvidence({browserName:'webkit',baseUrl});
     try{
@@ -93,6 +93,8 @@ for(const canonicalization of ['stable','after-response','workspace-before-respo
             window.taxonomyPortfolioRegisterJob('/api/projects/1/analysis-jobs/job-1',await response.json());
         },sourcePins.toString());
         await page.locator('.job-toggle').click();
+        assert.equal(await page.locator('#job-job-1').innerText(),'REQ-1 · Version 2 · Successful');
+        assert.equal(await page.locator('.job-details > p').first().innerText(),'Job ID: job-1 · Project #1 · AI target: GEMINI');
         await page.evaluate(()=>window.addEventListener('beforeunload',()=>window.__fixtureDiscoveryCancellation()));
         await observer.begin('en','portfolio-snapshot',declaration);
         const destinationPins=new URLSearchParams(scope);
@@ -119,7 +121,8 @@ for(const canonicalization of ['stable','after-response','workspace-before-respo
         await observer.end('en',true,'portfolio-snapshot');await observer.verifyDestination('en','portfolio-snapshot');
         const proofs=observer.reconciliations();
         assert.equal(proofs.length,1,'The existing peer classifier must accept real original HTTP and canonical history evidence');
-        assert.equal(proofs[0].sourceRender.job.heading,'job-1 · Successful');
+        assert.equal(proofs[0].sourceRender.job.heading,'REQ-1 · Version 2 · Successful');
+        assert.equal(proofs[0].sourceRender.job.identity,'Job ID: job-1 · Project #1 · AI target: GEMINI');
         assert.equal(new URL(proofs[0].sourceRequest.url).searchParams.get('workspaceScopeKey'),scope.workspaceId,'The production scopedFetch adds the fourth source pin');
         assert.equal(sourcePins.has('workspaceScopeKey'),false,'The caller supplied only the three original scope pins');
         assert.equal(proofs[0].request.pageUrl,navigation.requestedAt.url);

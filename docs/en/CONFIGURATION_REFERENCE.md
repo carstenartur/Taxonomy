@@ -426,6 +426,8 @@ Warning < stop <= 98 percent; at least 1 MiB reserve; nonnegative pressure grace
 
 Artemis cluster operations retain their payload and up to 1,000 progress events for 30 days after their last durable update. An inactive operation then becomes a scoped expiry marker for 90 more days. Within this window, status, result recovery and replay of the operation return HTTP 410 and `ANALYSIS_EXPIRED`. Each minute the coordinator processes up to 64 operations. The marker contains the original source identity, scope, revision and retention times. Saved portfolio snapshots have their own lifecycle.
 
+Each local execution claim in the resumable assessment journal lasts for the configured maximum analysis duration plus a five-minute settlement window, starting at admission. The default of 1800 seconds retains the existing 35-minute claim; longer or shorter configured analysis limits are reflected in that claim. Checkpoints do not extend its fixed deadline. Expiry, cancellation and a successor claim token still fence superseded work; an uncertain provider request is never retried automatically.
+
 ### Streaming transport lifetime
 
 The legacy SSE connection has no independent servlet timeout. The configured analysis deadline starts when the operation is reserved and includes executor-queue time; the worker emits the terminal result and closes the connection. Local client disconnects still cancel the worker. In Artemis mode, disconnecting detaches the observer after durable admission; cancellation uses the explicit operation endpoint. Provider HTTP timeouts remain unchanged. Intermediary/proxy timeouts can still disconnect the transport; recover the retained operation instead of starting another analysis.

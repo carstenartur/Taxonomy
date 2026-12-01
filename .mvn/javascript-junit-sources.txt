@@ -109,13 +109,16 @@ taxonomy-app/src/test/js/decision-theme-contract.cjs
 taxonomy-app/src/test/js/diagram-keyboard-controls.cjs
 taxonomy-app/src/test/js/preferences-analysis-workspace.cjs
 taxonomy-app/src/test/js/project-analysis-continuation.cjs
+taxonomy-app/src/test/js/portfolio-journal-recovery.cjs
 taxonomy-app/src/test/js/ux-state-recovery.cjs
 taxonomy-app/src/test/js/requirement-evidence.cjs
+taxonomy-app/src/test/js/reformulation-status-polling.cjs
 taxonomy-app/src/test/js/contextual-help.cjs
 
 .github/scripts/analysis-snapshot-adoption.test.mjs
 .github/scripts/requirement-intake.test.mjs
 .github/scripts/requirement-promotion-draft.test.mjs
+.github/scripts/requirement-copilot-progress.test.mjs
 .github/scripts/architecture-diagram.test.mjs
 .github/scripts/architecture-diagram.browser.test.mjs
 .github/scripts/architecture-workspace.test.mjs

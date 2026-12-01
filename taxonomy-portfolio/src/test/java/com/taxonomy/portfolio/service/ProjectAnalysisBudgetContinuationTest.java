@@ -715,7 +715,7 @@ class ProjectAnalysisBudgetContinuationTest {
         }
     }
 
-    private static final class Fixture implements AutoCloseable {
+    static final class Fixture implements AutoCloseable {
         static final String TEXT = "The business process reads existing evidence.";
         static final String OPEN_QUESTION = "Which existing evidence is retained as a recognized record?";
         final WorkspaceContext scope = new WorkspaceContext("owner", "owned-workspace", "draft", "repository");
@@ -740,6 +740,13 @@ class ProjectAnalysisBudgetContinuationTest {
         EntityManager shared;
         PortfolioJsonCodec snapshotCodec;
         ProjectRequirementAnalysisService service;
+        PortfolioAnalysisWorkQueue workQueue;
+        PortfolioAnalysisClaimPersistenceService claims;
+        ProjectAnalysisContinuationService portfolioContinuations;
+        AnalysisContinuationStore journals;
+        AnalysisContinuationService continuation;
+        AnalyzeRequirementUseCase useCase;
+        ProjectAnalysisJournalRecoveryService journalRecovery;
         CopilotJobControlService jobControl;
         CopilotAutomationService copilot;
         Long projectId;
@@ -826,7 +833,8 @@ class ProjectAnalysisBudgetContinuationTest {
                     ProjectRequirementVersion.class, RequirementAnalysisJob.class, RequirementAnalysisJobItem.class,
                     RequirementAnalysisSnapshot.class, SnapshotReference.class,
                     RequirementElementMapping.class, RequirementRelationMapping.class,
-                    AnalysisContinuationRun.class, AnalysisQuestionCheckpoint.class, UserWorkspace.class)) configuration.addAnnotatedClass(entity);
+                    AnalysisContinuationRun.class, AnalysisQuestionCheckpoint.class, UserWorkspace.class,
+                    PortfolioAnalysisRecoveryReceipt.class)) configuration.addAnnotatedClass(entity);
             factory = configuration.setProperty("hibernate.connection.driver_class", "org.hsqldb.jdbc.JDBCDriver")
                     .setProperty("hibernate.connection.url", url).setProperty("hibernate.hbm2ddl.auto", create ? "create" : "validate")
                     .setProperty("hibernate.search.enabled", "false").buildSessionFactory();
@@ -856,8 +864,8 @@ class ProjectAnalysisBudgetContinuationTest {
                     repositories.getRepository(RequirementRelationMappingRepository.class), mock(AnalysisHypothesisLinkPort.class),
                     codec, new PortfolioSnapshotSelectionReader(shared, codec), new PortfolioSnapshotEvidenceReader(shared, codec),
                     bindings.getBeanProvider(ProjectProviderBinding.class)));
-            var claims = proxied(new PortfolioAnalysisClaimPersistenceService(items, persistence, mock(HypothesisService.class)));
-            var workQueue = proxied(new PortfolioAnalysisWorkQueue(jobs, items));
+            claims = proxied(new PortfolioAnalysisClaimPersistenceService(items, persistence, mock(HypothesisService.class)));
+            workQueue = proxied(new PortfolioAnalysisWorkQueue(jobs, items));
             var recovery = proxied(new PortfolioAnalysisRecoveryService(jobs, items, projectService, persistence));
             var budget = mock(AiPromptBudgetPolicy.class);
             var relations = new RequirementRelationSearchService(catalogue, new RelationCompatibilityMatrix(), llm, budget);
@@ -879,7 +887,8 @@ class ProjectAnalysisBudgetContinuationTest {
             when(workspaces.getWorkspaceById(scope.workspaceId())).thenAnswer(call -> shared.createQuery(
                     "from UserWorkspace where workspaceId = :id", UserWorkspace.class)
                     .setParameter("id", scope.workspaceId()).getSingleResult());
-            var continuation = new AnalysisContinuationService(proxied(new AnalysisContinuationStore(shared, json)),
+            journals = proxied(new AnalysisContinuationStore(shared, json));
+            continuation = new AnalysisContinuationService(journals,
                     catalogue, llm, workspaces, json);
             ReflectionTestUtils.setField(continuation, "relations", relations);
             ReflectionTestUtils.setField(continuation, "workspaceActors", workspaceActors);
@@ -888,9 +897,13 @@ class ProjectAnalysisBudgetContinuationTest {
                     requirements, snapshots, new PortfolioSnapshotEvidenceReader(shared, snapshotCodec), transport);
             portfolio.configureWorkspaceActors(workspaceActors);
             var local = proxied(portfolio);
+            portfolioContinuations = local;
+            journalRecovery = proxied(new ProjectAnalysisJournalRecoveryService(projectService, persistence,
+                    jobs, items, repositories.getRepository(PortfolioAnalysisRecoveryReceiptRepository.class),
+                    local, continuation, journals, codec, transactions, transport));
             var projection = new RequirementArchitectureViewService(new com.taxonomy.architecture.pipeline.ArchitectureViewPipeline(
                     null, new com.taxonomy.architecture.pipeline.ArchitecturePipelineInvariantValidator()));
-            var useCase = new AnalyzeRequirementUseCase(llm, budget, projection,
+            useCase = new AnalyzeRequirementUseCase(llm, budget, projection,
                     mock(AnalysisRelationGenerator.class), mock(HypothesisService.class), mock(WorkspaceViewContextReadPort.class),
                     () -> com.taxonomy.export.DiagramViewMetadata.fromConfig(com.taxonomy.export.DiagramSelectionConfig.trace(), "trace"));
             ReflectionTestUtils.setField(useCase, "requirementRelationSearch", relations);
@@ -912,6 +925,7 @@ class ProjectAnalysisBudgetContinuationTest {
                     mock(ArchitectureGapService.class), mock(ArchitecturePatternService.class), mock(ArchitectureRecommendationService.class),
                     fingerprints, llm, new TaskExecutorAdapter(queue::add), 100, 100, 900);
             service.budgetContinuations(local);
+            service.journalRecoveries(journalRecovery);
             jobControl = proxied(new CopilotJobControlService(jobs, persistence, shared));
             var policy = mock(AiAutomationPolicy.class);
             when(policy.costPolicy()).thenReturn(AiCostPolicy.METERED);
@@ -920,7 +934,7 @@ class ProjectAnalysisBudgetContinuationTest {
                     jobControl, mock(java.util.concurrent.ExecutorService.class));
         }
 
-        private String answer(String prompt) {
+        String answer(String prompt) {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
             assertThat(prompt.length()).isLessThanOrEqualTo(16_000);
             prompts.add(prompt);

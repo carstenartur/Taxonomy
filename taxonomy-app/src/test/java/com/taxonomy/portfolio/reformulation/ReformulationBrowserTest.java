@@ -47,6 +47,7 @@ class ReformulationBrowserTest extends ReformulationWorkflowFixture {
             click(driver,By.xpath("//div[@id='statement-capture']/parent::details/summary"));
             var statement=driver.findElement(By.cssSelector("#statement-capture textarea"));statement.clear();statement.sendKeys("Unsaved selected paragraph");
             driver.findElement(By.cssSelector("#question-text textarea")).sendKeys("Unsaved question wording");
+            click(driver,By.cssSelector("#question-channel input[value='Other']"));
             driver.findElement(By.cssSelector("#question-channel [data-other-answer]")).sendKeys("Unsaved other choice");
             var reason=driver.findElement(By.cssSelector("#question-text label:last-of-type input"));reason.clear();reason.sendKeys("Unsaved rationale");
             new Select(driver.findElement(By.cssSelector("#question-boolean select"))).selectByValue("true");
@@ -72,6 +73,8 @@ class ReformulationBrowserTest extends ReformulationWorkflowFixture {
             soft.assertThat(driver.findElement(By.cssSelector("[data-reformulation-editor]")).getDomProperty("value")).isEqualTo("Unsaved main draft");
             soft.assertThat(driver.findElement(By.cssSelector("#statement-capture textarea")).getDomProperty("value")).isEqualTo("Unsaved selected paragraph");
             soft.assertThat(driver.findElement(By.cssSelector("#question-text textarea")).getDomProperty("value")).isEqualTo("Unsaved question wording");
+            soft.assertThat(driver.findElement(By.cssSelector("#question-channel input[value='Other']")).isSelected()).isTrue();
+            soft.assertThat(driver.findElement(By.cssSelector("#question-channel [data-other-answer]")).isDisplayed()).isTrue();
             soft.assertThat(driver.findElement(By.cssSelector("#question-channel [data-other-answer]")).getDomProperty("value")).isEqualTo("Unsaved other choice");
             soft.assertThat(driver.findElement(By.cssSelector("#question-text label:last-of-type input")).getDomProperty("value")).isEqualTo("Unsaved rationale");
         });

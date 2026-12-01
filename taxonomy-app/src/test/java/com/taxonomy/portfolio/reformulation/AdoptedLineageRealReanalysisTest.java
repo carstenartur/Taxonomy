@@ -2,6 +2,7 @@ package com.taxonomy.portfolio.reformulation;
 
 import org.junit.jupiter.api.Tag;
 
+import com.taxonomy.analysis.relations.RelationSearchProtocol;
 import com.taxonomy.portfolio.dto.CopilotDtos.CopilotRunRequest;
 import com.taxonomy.portfolio.model.AnalysisAutomationProfile;
 import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
@@ -49,16 +50,21 @@ class AdoptedLineageRealReanalysisTest {
                 String prompt = json.readTree(body).at("/messages/0/content").asText();
                 calls.add(prompt);
                 String response;
-                if (prompt.startsWith("You assess requirement-scoped architectural relationships. Protocol: relation-downwalk-v1.\n")) {
-                    int inputAt = prompt.indexOf("INPUT\n");
+                if (RelationSearchProtocol.hasRelationPromptHeader(prompt)) {
+                    int inputAt = prompt.lastIndexOf("INPUT\n");
                     assertThat(inputAt).isGreaterThanOrEqualTo(0);
                     var relation = json.readTree(prompt.substring(inputAt + "INPUT\n".length()));
                     assertThat(relation.path("original").asText()).isEqualTo(requirement.currentVersion().text());
                     assertThat(relation.has("nodes")).isTrue();
-                    var offered = new ArrayList<Map<String, Object>>();
-                    relation.path("nodes").forEach(node -> offered.add(Map.of(
-                            "nodeId", node.path("id").asText(), "outcome", "REJECT", "contributions", List.of(),
-                            "rationale", "No separately authored relationship claim in this lineage fixture", "question", "")));
+                    boolean questionOwnership = "relation_sources_v2".equals(
+                            RelationSearchProtocol.completionOptions(prompt, 1).schemaName());
+                    var offered = json.createArrayNode();
+                    relation.path("nodes").forEach(node -> {
+                        var selection = offered.addObject().put("nodeId", node.path("id").asText()).put("outcome", "REJECT")
+                                .put("rationale", "No separately authored relationship claim in this lineage fixture").put("question", "");
+                        selection.putArray("contributions");
+                        if (questionOwnership) selection.putNull("questionOwner");
+                    });
                     assertThat(offered).isNotEmpty();
                     response = json.writeValueAsString(Map.of("selections", offered));
                 } else if (prompt.contains("RECONCILIATION_DATA_JSON\n")) {

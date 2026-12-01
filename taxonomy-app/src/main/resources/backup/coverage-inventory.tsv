@@ -47,6 +47,7 @@ com.taxonomy.portfolio.model.ProjectConflict	portfolio	PORTABLE_PRIMARY	Explicit
 com.taxonomy.portfolio.model.ProjectRequirement	portfolio	PORTABLE_PRIMARY	Explicit versioned records; preserve business IDs and map technical foreign keys
 com.taxonomy.portfolio.model.ProjectRequirementVersion	portfolio	PORTABLE_PRIMARY	History profile includes full records; stand export only selected current content/provenance, never inverse/old payloads
 com.taxonomy.portfolio.model.ProjectSolution	portfolio	PORTABLE_PRIMARY	Explicit versioned records; preserve business IDs and map technical foreign keys
+com.taxonomy.portfolio.model.PortfolioAnalysisRecoveryReceipt	portfolio	TRANSIENT	Execution admission receipt; restore retained analysis evidence without queued commands or worker claims, requiring an explicit new recovery decision
 com.taxonomy.portfolio.model.RequirementAnalysisJob	portfolio	PORTABLE_PRIMARY	Durable work/status retained; restore interrupted, never restore leases or automatically start external work
 com.taxonomy.portfolio.model.RequirementAnalysisJobItem	portfolio	PORTABLE_PRIMARY	Durable work/status retained; restore interrupted, never restore leases or automatically start external work
 com.taxonomy.portfolio.model.RequirementAnalysisSnapshot	portfolio	PORTABLE_PRIMARY	Explicit versioned records; preserve business IDs and map technical foreign keys

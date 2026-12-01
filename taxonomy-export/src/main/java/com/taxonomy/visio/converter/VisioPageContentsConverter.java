@@ -297,15 +297,22 @@ public class VisioPageContentsConverter implements Converter {
         writeCell(writer, "LineWeight", decimal(layout.length(0.01388888888888889)));
         writeCell(writer, "EndArrow", "13");
         writeCell(writer, "EndArrowSize", "2");
-        VisioTextBox box = connect.textBoxOrDefault(endpoints);
+        VisioTextBox box = connect.textBoxOrDefault(route);
         // Invert the rotating shape transform. Constant page-axis offsets from
         // the midpoint stay upright and attached when Visio recalculates glue.
         double dx = layout.x(box.x()) - (beginX + endX) / 2;
         double dy = layout.y(box.y()) - (beginY + endY) / 2;
+        String offsetX = "(" + decimal(dx) + ")", offsetY = "(" + decimal(dy) + ")";
+        if (route.sideClearance() != null && Math.abs(box.x() - route.sideLaneX()) < .000001
+                && Math.abs(endY - beginY) > .000001) {
+            // Keep the caption on the same lane and at the same fraction when either endpoint moves.
+            offsetX = "(" + sideLaneFormula(route) + "-(BeginX+EndX)*0.5)";
+            offsetY = "((EndY-BeginY)*(" + decimal(dy / (endY - beginY)) + "))";
+        }
         writeCell(writer, "TxtPinX", decimal(width / 2 + dx * Math.cos(angle) + dy * Math.sin(angle)),
-                "Width*0.5+(" + decimal(dx) + ")*COS(Angle)+(" + decimal(dy) + ")*SIN(Angle)");
+                "Width*0.5+" + offsetX + "*COS(Angle)+" + offsetY + "*SIN(Angle)");
         writeCell(writer, "TxtPinY", decimal(-dx * Math.sin(angle) + dy * Math.cos(angle)),
-                "-(" + decimal(dx) + ")*SIN(Angle)+(" + decimal(dy) + ")*COS(Angle)");
+                "-" + offsetX + "*SIN(Angle)+" + offsetY + "*COS(Angle)");
         writeCell(writer, "TxtWidth", decimal(layout.length(box.width())));
         writeCell(writer, "TxtHeight", decimal(layout.length(box.height())));
         writeCell(writer, "TxtLocPinX", decimal(layout.length(box.width()) / 2), "TxtWidth*0.5");
@@ -502,7 +509,7 @@ public class VisioPageContentsConverter implements Converter {
         writer.startNode("Section");
         writer.addAttribute("N", "Geometry");
         writer.addAttribute("IX", "0");
-        if (gutter != null || route.lowerClearance() != null) writeCell(writer, "NoFill", "1");
+        if (gutter != null || route.lowerClearance() != null || route.sideClearance() != null) writeCell(writer, "NoFill", "1");
         writeGeometryRow(writer, "MoveTo", 1, 0, 0, null, null);
         if (route.lowerClearance() != null) {
             // Rotate page-vertical legs into the 1-D connector's coordinate system. The lane
@@ -517,6 +524,19 @@ public class VisioPageContentsConverter implements Converter {
                     start + "*SIN(Angle)", start + "*COS(Angle)");
             writeGeometryRow(writer, "LineTo", 3, width + last * Math.sin(angle), last * Math.cos(angle),
                     "Width+" + end + "*SIN(Angle)", end + "*COS(Angle)");
+            writeGeometryRow(writer, "LineTo", 4, width, 0, "Width", null);
+        } else if (route.sideClearance() != null) {
+            // Horizontal legs rotate into the local 1-D system. The lane follows the outermost port.
+            double lane = route.sideLaneX();
+            double first = layout.length(lane - route.endpoints().source().x());
+            double last = layout.length(lane - route.endpoints().target().x());
+            String base = "(" + sideLaneFormula(route);
+            String start = base + "-BeginX)";
+            String end = base + "-EndX)";
+            writeGeometryRow(writer, "LineTo", 2, first * Math.cos(angle), -first * Math.sin(angle),
+                    start + "*COS(Angle)", "-" + start + "*SIN(Angle)");
+            writeGeometryRow(writer, "LineTo", 3, width + last * Math.cos(angle), -last * Math.sin(angle),
+                    "Width+" + end + "*COS(Angle)", "-" + end + "*SIN(Angle)");
             writeGeometryRow(writer, "LineTo", 4, width, 0, "Width", null);
         } else if (gutter == null) {
             writeGeometryRow(writer, "LineTo", 2, width, 0, "Width", null);
@@ -535,6 +555,11 @@ public class VisioPageContentsConverter implements Converter {
             writeGeometryRow(writer, "LineTo", 4, width, 0, "Width", null);
         }
         writer.endNode();
+    }
+
+    private String sideLaneFormula(VisioConnectionPoints.Route route) {
+        return (route.sideClearance() > 0 ? "MAX(BeginX,EndX)+" : "MIN(BeginX,EndX)-")
+                + decimal(layout.length(Math.abs(route.sideClearance())));
     }
 
     private static void writeGeometryRow(

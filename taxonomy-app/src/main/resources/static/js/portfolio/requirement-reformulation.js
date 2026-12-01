@@ -16,20 +16,21 @@
             countWarning:'Diese Zähler sind weder Modellaufrufe noch ein Vollständigkeitsmaß. Wiederverwendung, Reparaturaufrufe und Tokenkosten werden hier nicht gezählt.',
             moreResults:'Weitere Teilergebnisse', noResults:'Noch kein Teilergebnis dauerhaft gespeichert.', inspect:'Teilergebnis ansehen', closeProgress:'Teilergebnisse schließen',
             createdAt:'Lauf angelegt', lastCheckpoint:'Letztes neu gespeichertes Ergebnis', retained:'Verweise auf erhaltene Aussagen / Fragen',
-            heading:'Neuformulierungsangebote', create:'Neuformulierung vorschlagen', snapshot:'Vorhandener Analyse-Snapshot', source:'Quellversion', revision:'Entwurfsrevision',
+            heading:'Neuformulierungsangebote', create:'Neuformulierung vorschlagen', snapshot:'Vorhandener Analyse-Snapshot', source:'Quellversion', unknownVersion:'unbekannt', revision:'Entwurfsrevision',
             state:'Eigenständiges Neuformulierungsangebot', original:'Original', proposal:'Vorschlag', questions:'Fragen', empty:'Noch kein Angebot vorhanden.',
             noSnapshot:'Zuerst einen vorhandenen Analyse-Snapshot auswählen.', save:'Entwurf speichern', saved:'Gespeichert. Die aktive Anforderung bleibt unverändert.',
             variant:'Variante speichern', copy:'Gespeicherte Revision kopieren', copied:'Gespeicherte Revision kopiert.', compare:'Mit Vorgänger vergleichen',
             synthesize:'Betroffene Abschnitte neu formulieren', generate:'Neuen Formulierungslauf starten', cancelRun:'Lauf abbrechen',
             retryHint:'Gespeicherte Teilergebnisse bleiben erhalten. Ein neuer Lauf verwendet passende Ergebnisse erneut; eine bereits laufende Modellanfrage kann noch enden, aber nichts mehr veröffentlichen.', rationale:'Begründung', defaultRationale:'Bewusste Bearbeitung des Angebots',
-            answer:'Antwort speichern', defer:'Noch offen / zurückstellen', na:'Nicht anwendbar', other:'Andere Auswahl erläutern', history:'Entscheidungsverlauf',
+            answer:'Antwort speichern', defer:'Noch offen / zurückstellen', na:'Nicht anwendbar', other:'Andere Auswahl erläutern', otherRequired:'Erläutern Sie die andere Auswahl.', history:'Entscheidungsverlauf',
             impact:'Betroffene Aussagen / Abschnitte / Schnittstellen', noImpact:'Noch keine Antwortänderungen.', review:'Alle Ergänzungen bleiben fachlich ungeprüft.',
             sectionEvidence:'Taxonomiebelege und ungeprüfte Zusammenfassungen', additions:'Aussagen, Ergänzungen und Herkunft',
             edit:'Absatz bearbeiten', reject:'Ergänzung ablehnen', rejected:'Abgelehnt – bleibt als Beleg erhalten',
             sourceAnswer:'Durch Original beantwortet', sourceConflict:'Widerspruch: Original und menschliche Entscheidung bleiben erhalten.',
             candidate:'Änderungsvorschlag – geschützte Bearbeitung bleibt erhalten', useCandidate:'Kandidat in den Editor laden (danach Entwurf speichern)', candidateLoaded:'Kandidat in den Editor geladen. Erst „Entwurf speichern“ ändert das Angebot.', current:'Aktuell gespeicherter Text', candidateText:'Neuer Kandidat',
             older:'Dieses Angebot basiert auf einer älteren Quellversion.', noQuestions:'Keine Fragen erfasst. Dies ist keine fachliche Freigabe.',
-            loading:'Wird geladen…', working:'Wird verarbeitet…', dirty:'Ungespeicherte Bearbeitung bleibt erhalten.', failed:'Aktion fehlgeschlagen: ',
+            loading:'Wird geladen…', loadOffers:'Angebote laden', deferred:'Angebote werden geladen, sobald dieser Bereich sichtbar wird. Sie können sie auch jetzt laden.', working:'Wird verarbeitet…', dirty:'Ungespeicherte Bearbeitung bleibt erhalten.', failed:'Aktion fehlgeschlagen: ',
+            statusMismatch:'Der gelesene Status passt nicht zur gewählten Quelle oder Revision. Bitte die Seite neu laden.',
             referenceUnavailable:'Der Bezug ist im eingefrorenen Snapshot nicht vorhanden.', architecture:'Architekturbezug', findings:'Konflikte und Quellabdeckung', true:'Ja', false:'Nein', refresh:'Status aktualisieren',
             OPEN:'Offen', ANSWERED:'Beantwortet', DEFERRED:'Zurückgestellt', NOT_APPLICABLE:'Nicht anwendbar', CONFLICT:'Konflikt',
             PENDING:'Ausstehend', QUEUED:'In Warteschlange', RUNNING:'Wird ausgeführt', SUCCESS:'Erfolgreich',
@@ -46,20 +47,21 @@
             countWarning:'These counts are neither model calls nor a completeness measure. Reuse, repair requests and token costs are not counted here.',
             moreResults:'More partial results', noResults:'No partial result has been durably saved yet.', inspect:'Inspect partial result', closeProgress:'Close partial results',
             createdAt:'Run created', lastCheckpoint:'Last newly saved result', retained:'References to preserved statements / questions',
-            heading:'Reformulation offers', create:'Propose reformulation', snapshot:'Existing analysis snapshot', source:'Source version', revision:'Draft revision',
+            heading:'Reformulation offers', create:'Propose reformulation', snapshot:'Existing analysis snapshot', source:'Source version', unknownVersion:'unknown', revision:'Draft revision',
             state:'Independent reformulation offer', original:'Original', proposal:'Proposal', questions:'Questions', empty:'No offer yet.',
             noSnapshot:'Select an existing analysis snapshot first.', save:'Save draft', saved:'Saved. The active requirement is unchanged.',
             variant:'Save variant', copy:'Copy saved revision', copied:'Saved revision copied.', compare:'Compare with predecessor',
             synthesize:'Reword affected sections', generate:'Start new wording run', cancelRun:'Cancel run',
             retryHint:'Saved step results remain available for an explicit retry. An in-flight model request may still finish, but cannot publish after cancellation.', rationale:'Rationale', defaultRationale:'Deliberate proposal edit',
-            answer:'Save answer', defer:'Still open / defer', na:'Not applicable', other:'Describe other choice', history:'Decision history',
+            answer:'Save answer', defer:'Still open / defer', na:'Not applicable', other:'Describe other choice', otherRequired:'Describe your other choice.', history:'Decision history',
             impact:'Affected statements / sections / interfaces', noImpact:'No answer changes yet.', review:'All additions still require expert review.',
             sectionEvidence:'Taxonomy evidence and unreviewed summaries', additions:'Statements, additions and provenance',
             edit:'Edit paragraph', reject:'Reject addition', rejected:'Rejected – retained as evidence',
             sourceAnswer:'Answered by original', sourceConflict:'Conflict: source and human decision remain available.',
             candidate:'Candidate change – protected edit remains in place', useCandidate:'Load candidate into editor (then save draft)', candidateLoaded:'Candidate loaded into the editor. Only “Save draft” changes the proposal.', current:'Currently saved text', candidateText:'New candidate',
             older:'This offer is based on an older source version.', noQuestions:'No questions recorded. This does not mean expert approval.',
-            loading:'Loading…', working:'Working…', dirty:'Unsaved edit has been preserved.', failed:'Action failed: ',
+            loading:'Loading…', loadOffers:'Load offers', deferred:'Offers load when this section comes into view. You can also load them now.', working:'Working…', dirty:'Unsaved edit has been preserved.', failed:'Action failed: ',
+            statusMismatch:'The observed status does not match the selected source or revision. Please reload the page.',
             referenceUnavailable:'This reference is not present in the frozen snapshot.', architecture:'Architecture reference', findings:'Conflicts and source coverage', true:'Yes', false:'No', refresh:'Refresh status',
             OPEN:'Open', ANSWERED:'Answered', DEFERRED:'Deferred', NOT_APPLICABLE:'Not applicable', CONFLICT:'Conflict',
             PENDING:'Pending', QUEUED:'Queued', RUNNING:'Running', SUCCESS:'Successful',
@@ -196,6 +198,7 @@
         if(focus){ const panel=host.querySelector('[data-panel="'+view+'"]'); panel.tabIndex=-1; panel.focus(); }
     }
     function render() {
+        rememberVersionNumber(currentRequirement?.currentVersion?.id,currentRequirement?.currentVersion?.versionNumber);
         host.replaceChildren(); if(progressView && progressView.offerId!==offer?.id){progressView=null;++progressGeneration;} if(!offer){host.append(el('p',t('empty')));return;}
         const revision=offer.currentRevision;
         const selection=el('select',undefined,'form-select');selection.setAttribute('aria-label',t('proposal'));
@@ -205,7 +208,7 @@
             const selected = selection.value; selection.value = offer.id;
             await transition(() => api.getReformulation(project,requirement,selected));
         }));
-        host.append(selection,el('p',t('state'),'fw-semibold mt-3'),el('p',t('source')+' '+offer.baseline.sourceVersionId+' · '+t('revision')+' '+revision.number,'text-body-secondary'));
+        host.append(selection,el('p',t('state'),'fw-semibold mt-3'),el('p',t('source')+' '+versionReference(offer.baseline.sourceVersionId)+' · '+t('revision')+' '+revision.number,'text-body-secondary'));
         if(currentRequirement && currentRequirement.currentVersionId!==offer.baseline.sourceVersionId)host.append(el('p',t('older'),'alert alert-warning'));
         if(revision.variantOrigin)host.append(el('p',t('variant')+': '+revision.variantOrigin.proposalId+' / '+revision.variantOrigin.revision,'text-break'));
         const tabs=el('div',undefined,'reformulation-tabs');tabs.setAttribute('aria-label',t('proposal'));
@@ -242,10 +245,12 @@
             requireCleanTransition();
             const id=offer.id, number=revision.number;
             window.TaxonomyReformulationAdoption.open({projectId:project,requirementId:requirement,proposalId:id,revision:number,language:lang,
+                resolveVersionNumber:versionId=>versionNumbers.get(versionId),
                 isCurrent:()=>offer?.id===id && offer.currentRevision.number===number && !hasDrafts() && !mutationInFlight,
                 onAdopted:async result=>{
+                    rememberVersionNumber(result.targetVersionId,result.targetVersionNumber);
                     currentRequirement=await api.getRequirement(project,requirement);
-                    render(); announce((lang==='de'?'Übernahme dokumentiert. Zielversion: ':'Adoption recorded. Target version: ')+result.targetVersionId);
+                    render(); announce((lang==='de'?'Übernahme dokumentiert. Zielversion: ':'Adoption recorded. Target version: ')+versionReference(result.targetVersionId));
                 }});
             announce(t('state'));
         }));
@@ -297,6 +302,11 @@
         const findings=el('details');findings.append(el('summary',t('findings')));revision.validation.findings.forEach(f=>findings.append(el('p',f.code+': '+f.message,'text-break')));host.append(findings);
         const runs=el('div');runs.id='reformulationRuns';host.append(runs);const comparison=el('div');comparison.id='reformulationComparison';host.append(comparison);renderProgress();changeView(activeView,false);
     }
+    function isOtherOption(schema, option) {
+        const meaning=schema.optionMeanings?.[option];
+        // Match the exact legacy aliases accepted by the question service.
+        return meaning == null ? ['other','other…','sonstiges','andere','anderes'].includes(option.toLowerCase()) : meaning==='OTHER';
+    }
     function question(q) {
         const box=el('section',undefined,'reformulation-question');box.id='question-'+q.id;box.tabIndex=-1;
         box.append(el('h4',q.wording,'h6'),el('p',t(q.state),'fw-semibold'));
@@ -308,24 +318,62 @@
         let answerHost=box;
         if((q.sourceResolutions || []).length){answerHost=el('details');answerHost.append(el('summary',t('changeDecision')));box.append(answerHost);}
         const schema=q.answerSchema, inputs=[];
+        const choice=['SINGLE_CHOICE','MULTIPLE_CHOICE'].includes(schema.kind);
         const last=activeAnswers().filter(a=>refs(q).includes(a.questionId)).at(-1);
-        if(['SINGLE_CHOICE','MULTIPLE_CHOICE'].includes(schema.kind))schema.options.forEach(option=>{
+        if(choice)schema.options.forEach(option=>{
             const input=el('input');input.type=schema.kind==='MULTIPLE_CHOICE'?'checkbox':'radio';input.name='question-'+q.id;input.value=option;input.className='form-check-input me-2';input.checked=!!last?.values.includes(option);inputs.push(input);const label=el('label',undefined,'d-block my-1');label.append(input,document.createTextNode(option));answerHost.append(label);
         });
         else if(schema.kind==='BOOLEAN'){const input=el('select',undefined,'form-select');input.setAttribute('aria-label',q.wording);['','true','false'].forEach(value=>{const option=el('option',value?t(value):'—');option.value=value;input.append(option);});input.value=last?.values[0] || '';inputs.push(input);answerHost.append(input);}
         else {const input=el(schema.kind==='TEXT'?'textarea':'input',undefined,'form-control');input.setAttribute('aria-label',q.wording);if(schema.kind==='NUMBER'){input.type='number';input.step='any';if(schema.minimum!==null)input.min=schema.minimum;if(schema.maximum!==null)input.max=schema.maximum;}input.value=last?.values[0] || '';inputs.push(input);answerHost.append(input);if(schema.unit)answerHost.append(el('small',schema.unit));}
-        const other=el('input',undefined,'form-control');other.dataset.otherAnswer='';other.value=last?.otherText || '';answerHost.append(field(t('other'),other));
+        const otherChoices=choice ? inputs.filter(input=>isOtherOption(schema,input.value)) : [];
+        const other=otherChoices.length ? el('input',undefined,'form-control') : null;
+        const otherField=other && el('label',t('other'),'w-100 mb-2');
+        if(other){
+            other.dataset.otherAnswer='';
+            other.value=last?.otherText || '';
+            otherField.append(other);
+            answerHost.append(otherField);
+        }
         const reason=el('input',undefined,'form-control');reason.value=last?.rationale || t('defaultRationale');answerHost.append(field(t('rationale'),reason));
         const controls=el('div',undefined,'reformulation-controls');
         const draftKey='question:'+q.id;
-        const readAnswer=()=>({values:inputs.filter(i=>!['radio','checkbox'].includes(i.type)||i.checked).map(i=>i.value),otherText:other.value,rationale:reason.value});
-        trackDraft(draftKey,inputs.concat(other,reason),readAnswer,draft=>{
-            inputs.forEach(input=>{if(['radio','checkbox'].includes(input.type))input.checked=draft.values.includes(input.value);else input.value=draft.values[0] ?? '';});
-            other.value=draft.otherText;reason.value=draft.rationale;
+        const answerInputs=other ? inputs.concat(other) : inputs;
+        const readDraft=()=>({
+            values:inputs.filter(input=>!choice || input.checked).map(input=>input.value),
+            otherText:other?.value ?? '',
+            rationale:reason.value
         });
+        trackDraft(draftKey,answerInputs.concat(reason),readDraft,draft=>{
+            inputs.forEach(input=>{
+                if(choice)input.checked=draft.values.includes(input.value);
+                else input.value=draft.values[0] ?? '';
+            });
+            if(other)other.value=draft.otherText;
+            reason.value=draft.rationale;
+        });
+        if(other){
+            const syncOther=()=>{
+                const selected=otherChoices.some(input=>input.checked);
+                otherField.hidden=!selected;
+                other.disabled=!selected;
+                other.required=selected;
+                other.setCustomValidity(selected && !other.value.trim() ? t('otherRequired') : '');
+            };
+            answerInputs.forEach(input=>{
+                input.addEventListener('input',syncOther);
+                input.addEventListener('change',syncOther);
+            });
+            syncOther();
+        }
         if(drafts.has(draftKey) && answerHost!==box)answerHost.open=true;
-        const answer=button(t('answer'),()=>update('answers',{questionId:q.id,action:'ANSWER',...readAnswer()},draftKey));answer.disabled=!applicable(q);controls.append(answer);
-        ['DEFER','NOT_APPLICABLE'].forEach(action=>controls.append(button(t(action==='DEFER'?'defer':'na'),()=>update('answers',{questionId:q.id,action,values:[],otherText:'',rationale:reason.value}))));answerHost.append(controls);
+        const answer=button(t('answer'),()=>{
+            if(other?.required && !other.reportValidity()){announce(t('otherRequired'));return;}
+            const {otherText,...body}=readDraft();
+            if(other?.required)body.otherText=otherText;
+            return update('answers',{questionId:q.id,action:'ANSWER',...body},draftKey);
+        });
+        answer.disabled=!applicable(q);controls.append(answer);
+        ['DEFER','NOT_APPLICABLE'].forEach(action=>controls.append(button(t(action==='DEFER'?'defer':'na'),()=>update('answers',{questionId:q.id,action,values:[],rationale:reason.value}))));answerHost.append(controls);
         if(schema.applicability?.length)answerHost.append(el('p',t('applicable')+': '+schema.applicability.map(c=>c.questionId+' = '+c.anyOf.join(' / ')).join('; ')+(applicable(q)?'':' — '+t('unavailable')),'small'));
         const history=el('details');history.append(el('summary',t('history')));offer.currentRevision.answers.filter(a=>refs(q).includes(a.questionId)).forEach(a=>history.append(el('p',a.author+' · '+a.occurredAt+' · '+t(a.state)+' · '+a.values.join(', ')+' '+(a.otherText || '')+' — '+a.rationale)));box.append(history);return box;
     }
@@ -415,7 +463,7 @@
         panel.setAttribute('aria-label',t('progress'));
         panel.replaceChildren(el('h3',t('progress'),'h5'),el('p',t('partialWarning'),'alert alert-warning'));
         if(data){
-            panel.append(el('p',t('source')+': '+data.sourceVersionId+' · '+t('revision')+': '+data.sourceRevision+' · '+data.status,'small'),
+            panel.append(el('p',t('source')+': '+versionReference(data.sourceVersionId)+' · '+t('revision')+': '+data.sourceRevision+' · '+data.status,'small'),
                 el('p',t('storedRun')+': '+data.runCheckpointCount+' · '+t('storedOffer')+': '+data.proposalCheckpointCount),
                 el('p',t('countWarning'),'small text-body-secondary'),
                 el('p',t('createdAt')+': '+data.createdAt+(data.lastCheckpointAt?' · '+t('lastCheckpoint')+': '+data.lastCheckpointAt:''),'small text-break'));
@@ -460,18 +508,52 @@
         }
         panel.append(result);
     }
+    const versionNumbers = new Map();
+    function rememberVersionNumber(id, number) {
+        if (Number.isSafeInteger(id) && id>0 && Number.isSafeInteger(number) && number>0) versionNumbers.set(id,number);
+    }
+    function versionReference(id) {
+        return versionNumbers.get(id) ?? t('unknownVersion')+' (ID '+id+')';
+    }
     async function refreshRuns() {
         clearTimeout(timer);if(!offer)return;
         if(mutationInFlight){timer=setTimeout(()=>perform(refreshRuns),1500);return;}
         const selected=offer.id, generation=++readGeneration;
-        const runs=await api.listReformulationRuns(project,requirement,selected);
-        if(offer.id!==selected || generation!==readGeneration)return;
-        const previousVersion=currentRequirement?.currentVersionId;
-        const [latest, active]=await Promise.all([api.getReformulation(project,requirement,selected),api.getRequirement(project,requirement)]);
-        if(offer.id!==selected || generation!==readGeneration)return;currentRequirement=active;
-        const advanced=latest.currentRevision.number>offer.currentRevision.number;
+        const baseline=offer.baseline;
+        const current=()=>offer?.id===selected && generation===readGeneration;
+        const observe=async promise=>{try{return await promise;}catch(error){if(current())throw error;return null;}};
+        const state=await observe(api.getReformulationStatus(project,requirement,selected));
+        if(!current())return;
+        const summary=state?.proposal, runs=state?.runs;
+        if(summary?.id!==selected || summary.sourceVersionId!==baseline.sourceVersionId || summary.snapshotId!==baseline.snapshotId
+                || !Number.isSafeInteger(summary.currentRevision) || summary.currentRevision<1 || !Array.isArray(runs)
+                || runs.some(run=>!run || run.proposalId!==selected
+                    || (run.resultRevision!=null && (!Number.isSafeInteger(run.resultRevision) || run.resultRevision<1))))
+            throw new Error(t('statusMismatch'));
+        // Summary and run rows may straddle a commit under READ_COMMITTED. A published
+        // run revision remains authoritative even when the earlier summary read is older.
+        const requiredRevision=runs.reduce((revision,run)=>Math.max(revision,run.resultRevision || 0),summary.currentRevision);
+        const needsDetail=requiredRevision>offer.currentRevision.number;
+        const previous=currentRequirement;
+        const observed=await observe(Promise.all([
+            needsDetail ? api.getReformulation(project,requirement,selected) : null,
+            api.getRequirement(project,requirement)]));
+        if(!current())return;
+        const [latest, active]=observed;
+        if(active?.id!==requirement || active.projectId!==project)throw new Error(t('statusMismatch'));
+        if(needsDetail && !latest)throw new Error(t('statusMismatch'));
+        if(latest && (latest.id!==selected || latest.baseline?.sourceVersionId!==baseline.sourceVersionId
+                || latest.baseline.snapshotId!==baseline.snapshotId || latest.baseline.originalText!==baseline.originalText
+                || latest.baseline.originalTextHash!==baseline.originalTextHash
+                || latest.baseline.scope?.projectId!==project || latest.baseline.scope?.requirementId!==requirement
+                || ['repositoryId','workspaceId','branch'].some(key=>latest.baseline.scope?.[key]!==baseline.scope?.[key])
+                || !Number.isSafeInteger(latest.currentRevision?.number) || latest.currentRevision.number<requiredRevision))
+            throw new Error(t('statusMismatch'));
+        currentRequirement=active;
+        const advanced=!!latest && latest.currentRevision.number>offer.currentRevision.number;
         if(advanced)offer=latest;
-        if(advanced || previousVersion!==active.currentVersionId)render();
+        if(advanced || previous?.currentVersionId!==active.currentVersionId
+                || previous?.currentVersion?.versionNumber!==active.currentVersion?.versionNumber)render();
         const target=document.getElementById('reformulationRuns');target.replaceChildren();
         const activeRun = run => ['QUEUED','RUNNING'].includes(run.status);
         const generate = document.getElementById('reformulationStartRun');
@@ -498,15 +580,17 @@
     }
     async function start() {
         document.getElementById('reformulationHeading').textContent=t('heading');announce(t('loading'));
-        const snapshots=await api.listRequirementSnapshots(project,requirement);currentRequirement=await api.getRequirement(project,requirement);
+        const snapshots=await api.listRequirementSnapshots(project,requirement);
+        snapshots.forEach(snapshot=>rememberVersionNumber(snapshot.requirementVersionId,snapshot.requirementVersionNumber));
+        currentRequirement=await api.getRequirement(project,requirement);
         const start=document.getElementById('reformulationStart'),select=el('select',undefined,'form-select');select.id='reformulationSnapshot';
         snapshots.forEach(snapshot=>{const option=el('option','v'+snapshot.requirementVersionNumber+' · '+snapshot.id+' · '+t(snapshot.status));option.value=snapshot.id;select.append(option);});
         const requested=new URLSearchParams(location.search).get('snapshot');if(snapshots.some(s=>s.id===requested))select.value=requested;
-        const create=button(t('create'),()=>transition(()=>{
+        const create=button(t('create'),async()=>{await ensureStarted();await transition(()=>{
             const snapshot=snapshots.find(s=>s.id===select.value);if(!snapshot)throw new Error(t('noSnapshot'));
             return api.createReformulation(project,requirement,{sourceVersionId:snapshot.requirementVersionId,snapshotId:snapshot.id});
-        }));
-        start.append(field(t('snapshot'),select),create);
+        });});
+        start.replaceChildren(field(t('snapshot'),select),create);
         if(!snapshots.length) {
             select.disabled=true;create.disabled=true;
             const hint=el('p',t('noSnapshot'),'small text-body-secondary mb-0');
@@ -520,16 +604,47 @@
         render();if(offer)await refreshRuns();else announce('');
     }
     window.addEventListener('beforeunload',event=>{if(hasDrafts() || mutationInFlight){event.preventDefault();event.returnValue='';}});
-    const initialized = (async () => {
-        if (window.TaxonomyRequirementDetail?.whenReady) await window.TaxonomyRequirementDetail.whenReady();
-        await start();
-    })();
-    initialized.catch(error => { if (error.code !== 'ABORTED') announce(t('failed') + error.message); });
+    const section=document.getElementById('reformulationOffers') || host;
+    const startControls=document.getElementById('reformulationStart');
+    const loadOffers=button(t('loadOffers'),()=>ensureStarted());
+    loadOffers.disabled=false;
+    document.getElementById('reformulationHeading').textContent=t('heading');
+    startControls.append(loadOffers);announce(t('deferred'));
+    let initialized, startObserver;
+    function ensureStarted() {
+        if(initialized)return initialized;
+        startObserver?.disconnect();
+        loadOffers.disabled=true;section.setAttribute('aria-busy','true');announce(t('loading'));
+        // Observer, explicit load and snapshot clarification share this attempt.
+        // A failed read can be retried deliberately, while authored drafts remain protected.
+        initialized=(async()=>{
+            requireCleanTransition();
+            if(window.TaxonomyRequirementDetail?.whenReady)await window.TaxonomyRequirementDetail.whenReady();
+            await start();
+        })();
+        initialized.then(()=>section.setAttribute('aria-busy','false'),error=>{
+            initialized=undefined;section.setAttribute('aria-busy','false');
+            if(error.code==='ABORTED')return;
+            loadOffers.disabled=false;startControls.replaceChildren(loadOffers);
+            announce(t('failed')+error.message);
+        });
+        return initialized;
+    }
+    if(new URLSearchParams(location.search).get('proposal') || typeof window.IntersectionObserver!=='function')ensureStarted();
+    else (async()=>{
+        // Observe the populated detail layout, not its temporarily empty placeholders.
+        if(window.TaxonomyRequirementDetail?.whenReady)await window.TaxonomyRequirementDetail.whenReady();
+        if(initialized)return;
+        startObserver=new window.IntersectionObserver(entries=>{
+            if(entries.some(entry=>entry.target===section && entry.isIntersecting))ensureStarted();
+        },{rootMargin:'300px 0px',threshold:0});
+        startObserver.observe(section);
+    })().catch(error=>{if(error.code!=='ABORTED')announce(t('failed')+error.message);});
     document.addEventListener('click', event => {
         const button = event.target.closest('[data-clarify-snapshot]');
         if (!button) return;
         perform(async () => {
-            await initialized;
+            await ensureStarted();
             await window.TaxonomyRequirementDetail.whenReady();
             if (!button.isConnected) return;
             const snapshotId = button.dataset.clarifySnapshot;

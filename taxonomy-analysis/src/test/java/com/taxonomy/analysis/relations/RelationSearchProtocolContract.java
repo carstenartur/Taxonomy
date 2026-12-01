@@ -1,6 +1,7 @@
 package com.taxonomy.analysis.relations;
 
 import tools.jackson.databind.json.JsonMapper;
+import com.taxonomy.dto.QuestionOwner;
 import java.util.*;
 import static com.taxonomy.dto.RelationSearchModel.*;
 import static com.taxonomy.analysis.relations.RelationSearchContract.*;
@@ -67,6 +68,72 @@ public final class RelationSearchProtocolContract {
     public static void testRejectsFreeTextWithoutSalvage() { rejects("Please use this: " + VALID); }
     public static void testRejectsMissingResponse() { rejects(null); }
     public static void testUnresolvedRequiresQuestion() { rejects(VALID.replace("EXPLICIT", "UNRESOLVED")); }
+    public static void testQuestionOwnerSurvivesSourceAndRelationshipParsing() {
+        String sourceAnswer = """
+                {"selections":[{"nodeId":"app.reader","outcome":"UNRESOLVED","contributions":[],
+                "rationale":"The choice is delegated.","question":"Which component implements this function?",
+                "questionOwner":"ARCHITECTURE"}]}
+                """;
+        var source = new RelationSearchProtocol(p -> sourceAnswer).contributions(ORIGINAL, List.of(SOURCE)).getFirst();
+        check(JSON.valueToTree(source).path("questionOwner").asString().equals("ARCHITECTURE"), "source owner retained");
+
+        var proposal = new Decision(FOLDER.id(), Outcome.MATCH, "existing evidence", ORIGINAL, Necessity.REQUIRED,
+                "", "", "Read access is required", "");
+        for (Phase phase : Phase.values()) {
+            var query = new Query(ORIGINAL, READ, "CONSUMES", Direction.OUTGOING, phase, List.of(FOLDER),
+                    phase == Phase.VERIFY ? proposal : null);
+            var decision = new LinkedHashMap<String, Object>();
+            decision.put("targetId", FOLDER.id());
+            decision.put("outcome", "UNRESOLVED");
+            decision.put("rationale", "The binding interface is open.");
+            decision.put("question", "Which existing interface is mandatory?");
+            decision.put("questionOwner", "REQUIREMENT_AUTHOR");
+            if (phase == Phase.NAVIGATE) {
+                decision.put("contribution", "");
+                decision.put("requirementQuote", "");
+                decision.put("necessity", null);
+                decision.put("condition", "");
+                decision.put("alternativeGroup", "");
+            }
+            var parsed = new RelationSearchProtocol(p -> JSON.writeValueAsString(Map.of("decisions", List.of(decision))))
+                    .evaluate(query).getFirst();
+            check(JSON.valueToTree(parsed).path("questionOwner").asString().equals("REQUIREMENT_AUTHOR"),
+                    "relationship owner retained during " + phase);
+        }
+    }
+    public static void testFreshRelationshipSchemaRequiresOwnershipAndLegacyHasItsOriginalShape() {
+        List<String> prompts = new ArrayList<>();
+        var protocol = new RelationSearchProtocol((step, ids, prompt) -> {
+            prompts.add(prompt);
+            return VALID;
+        }, "test", (step, ids) -> {}, 16_000, RelationSearchProtocol.Templates.DEFAULT.withQuestionOwnership());
+        protocol.contributions(ORIGINAL, List.of(SOURCE));
+        var fresh = RelationSearchProtocol.completionOptions(prompts.getFirst(), 1000);
+        var legacy = RelationSearchProtocol.completionOptions(
+                RelationSearchProtocol.sourcePrompt(ORIGINAL, List.of(SOURCE), Map.of()), 1000);
+        check(fresh.schemaName().equals("relation_sources_v2") && legacy.schemaName().equals("relation_sources"),
+                "fresh and historical schemas have different identities");
+        var freshItems = JSON.valueToTree(fresh.schema()).at("/properties/selections/items/anyOf");
+        for (var variant : freshItems) {
+            var settled = !variant.at("/properties/outcome/enum/0").asString().equals("UNRESOLVED");
+            var field = variant.at("/properties/questionOwner");
+            check(settled ? field.path("type").asString().equals("null")
+                    : field.path("enum").valueStream().anyMatch(value -> value.asString().equals("ARCHITECTURE")),
+                    "ownership is present only for the unresolved verdict");
+        }
+        check(!JSON.writeValueAsString(legacy.schema()).contains("questionOwner"), "legacy schema has no owner field");
+    }
+    public static void testUnfinishedRelationshipRetainsArchitectureOwnerAndRemainsOpen() {
+        var open = new Decision(FOLDER.id(), Outcome.UNRESOLVED, "", "", null, "", "",
+                "An architecture decision determines the endpoint.", "Which component performs that function?",
+                List.of(), QuestionOwner.ARCHITECTURE);
+        var report = new RelationSearchEngine(node -> List.of(), query -> List.of(open), () -> {})
+                .search(ORIGINAL, List.of(new Intent(READ, "CONSUMES", Direction.OUTGOING, List.of(FOLDER))),
+                        new Limits(1, 2, 2, 4));
+        check(!report.searchExhausted() && report.edges().isEmpty(), "the open design does not gain a verified edge");
+        check(report.unfinished().getFirst().questionOwner() == QuestionOwner.ARCHITECTURE,
+                "engine retains model-owned decision metadata");
+    }
     public static void testNavigationResponseUsesTypedDecisions() {
         var q = new Query(ORIGINAL, READ, "CONSUMES", Direction.OUTGOING, Phase.NAVIGATE, List.of(FOLDER), null);
         Decision expected = new Decision(FOLDER.id(), Outcome.MATCH, "existing evidence", "Readers may read evidence.", Necessity.REQUIRED, "", "", "Only read access is requested", "");

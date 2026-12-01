@@ -281,7 +281,7 @@ public final class ArchiMateExchangeCodec {
         }); return extensions;
     }
     private static void validateWorkbenchConnections(Document document, String profile) {
-        if (!ArchiMateEndpointOrder.PROFILE_V3.equals(profile)) return;
+        if (!ArchiMateEndpointOrder.usesNativeDirections(profile)) return;
         Map<String, Element> relationships = new LinkedHashMap<>();
         for (Element relation : children(child(document.getDocumentElement(), "relationships"))) {
             relationships.put(required(relation, "identifier"), relation);

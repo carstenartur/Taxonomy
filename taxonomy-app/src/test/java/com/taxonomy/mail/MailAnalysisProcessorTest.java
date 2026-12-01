@@ -390,7 +390,10 @@ class MailAnalysisProcessorTest {
         result.setStatus("PARTIAL");
         result.setAnalysisCoverage(new AnalysisCoverage(Map.of("BP-1000",
                 new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN, null, null,
-                        AnalysisCoverage.Descendants.UNASSESSED, "CLARIFICATION:Wer gibt die Warnung frei?")), 0, 1, 1));
+                        AnalysisCoverage.Descendants.UNASSESSED, "CLARIFICATION:Wer gibt die Warnung frei?"),
+                "CR-1000", new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN, null, null,
+                        AnalysisCoverage.Descendants.UNASSESSED, "CLARIFICATION:Welche Komponente setzt die Übergabe um?",
+                        com.taxonomy.dto.QuestionOwner.ARCHITECTURE)), 0, 2, 2));
         var command = new MailAnalysisCommand(MailAnalysisCommand.Mode.ARCHITECTURE,
                 List.of(), List.of(MailAnalysisCommand.Format.PDF));
         admitAndReturn(result);
@@ -400,7 +403,7 @@ class MailAnalysisProcessorTest {
         assertThat(response.deliveredState()).isEqualTo(MailAnalysisQueue.State.PARTIAL);
         assertThat(response.attachments()).isEmpty();
         assertThat(response.summary()).contains("keine Exportdateien", "Wer gibt die Warnung frei?", "neue E-Mail")
-                .doesNotContain("sind angehängt");
+                .doesNotContain("sind angehängt", "Welche Komponente setzt die Übergabe um?");
         result.setAnalysisCoverage(new AnalysisCoverage(Map.of("BP-1000",
                 new AnalysisCoverage.NodeAssessment(AnalysisCoverage.State.UNKNOWN, null, null,
                         AnalysisCoverage.Descendants.UNASSESSED, "FAILED:Endpoint endpoint returned a server error 502")), 0, 1, 1));

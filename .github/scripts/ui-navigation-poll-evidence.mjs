@@ -386,6 +386,7 @@ export function createNavigationPollEvidence({ browserName, baseUrl }) {
             scope: window.TaxonomyArchitectureWorkflow?.getScope?.(),
             projectId: window.localStorage.getItem('taxonomy.portfolio.projectId'),
             job: { url: card?.getAttribute('data-job-url'), heading: title?.textContent.trim(),
+              identity: card?.querySelector('.job-details > p')?.textContent.trim(),
               item: { key: cells?.[0]?.textContent.trim(), status: cells?.[1]?.textContent.trim(),
                 snapshot: cells?.[3]?.querySelector(':scope > code')?.textContent.trim() },
               warnings: card?.querySelectorAll('.text-warning').length } };
@@ -601,6 +602,17 @@ export const classifyPortfolioSnapshotPollCancellation = (() => {
       && sameId(items[0].requirementVersionId, version);
   }
 
+  function sourceJobRenderMatches(data, displayed, declaration) {
+    const total = Number(data.totalItems || data.items.length);
+    if (!Number.isSafeInteger(total) || total < data.items.length) return false;
+    const item = data.items[0], version = item?.requirementVersionNumber;
+    const title = total === 1 && data.items.length === 1
+      ? declaration.requirementKey + (Number.isSafeInteger(version) && version > 0 ? ` · Version ${version}` : '')
+      : `${total} requirements`;
+    return displayed.heading === `${title} · ${statusLabel(data.status)}`
+      && displayed.identity === `Job ID: ${data.id} · Project #${data.projectId} · AI target: ${data.provider || '—'}`;
+  }
+
   function snapshotMatches(snapshot, declaration) {
     const data = snapshot?.data, source = snapshot?.source;
     if (!record(data) || !record(source) || !record(data.exportProvenance)
@@ -668,7 +680,6 @@ export const classifyPortfolioSnapshotPollCancellation = (() => {
       const endpoint = nativeDiscoveryUrl(error, base, prefix, listPath, scope);
       const displayedJob = sourceObservation.job;
       if (!endpoint || displayedJob?.url !== base.origin + jobPath || displayedJob.warnings !== 0
-          || displayedJob.heading !== `${declaration.jobId.slice(0, 12)} · ${statusLabel(declaration.jobStatus)}`
           || displayedJob.item?.key !== declaration.requirementKey || displayedJob.item.status !== statusLabel(declaration.itemStatus)
           || displayedJob.item.snapshot !== declaration.snapshotId.slice(0, 12)) return null;
 
@@ -698,7 +709,7 @@ export const classifyPortfolioSnapshotPollCancellation = (() => {
         && exactUrl(read.url, base, jobPath, scope)
         && (read.workspaceId == null || read.workspaceId === declaration.workspaceId)
         && sourceJobMatches(read.payload, declaration, version));
-      if (!sourceRequest) return null;
+      if (!sourceRequest || !sourceJobRenderMatches(sourceRequest.payload, displayedJob, declaration)) return null;
       const request = reads.find(read => completedJson(read) && read.documentEpoch === newDocument.epoch
         && read.sequence > startSequence && read.sequence > documentStart.sequence && destinationPage(read.pageUrl)
         && exactUrl(read.url, base, snapshotPath, scope) && read.workspaceId === declaration.workspaceId

@@ -4,9 +4,11 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const resources = '../../taxonomy-app/src/main/resources/static/js/';
-const [sharedSource, snapshotSource] = await Promise.all([
+const [sharedSource, snapshotSource, workflowSource, i18nSource] = await Promise.all([
     readFile(new URL(resources + 'shared/architecture-diagram.js', import.meta.url), 'utf8'),
-    readFile(new URL(resources + 'architecture-workbench.js', import.meta.url), 'utf8')
+    readFile(new URL(resources + 'architecture-workbench.js', import.meta.url), 'utf8'),
+    readFile(new URL(resources + 'shared/architecture-workflow.js', import.meta.url), 'utf8'),
+    readFile(new URL(resources + 'taxonomy-i18n.js', import.meta.url), 'utf8')
 ]);
 const context = vm.createContext({
     window: { TaxonomyI18n: { t: (key, ...values) => [key, ...values].join(':') } },
@@ -124,7 +126,7 @@ test('snapshot preparation preserves immutable source geometry and domain metada
     assert.equal(layout.edges[0].targetX, 500);
 });
 
-test('only a matching authorized empty snapshot replaces the diagram with a scoped link to its saved assessment', async () => {
+function emptySnapshotWorkbench(prefix) {
     function element() {
         const classes = new Set();
         return {dataset: {}, addEventListener() {}, replaceChildren() {}, value: '', setAttribute() {},
@@ -140,25 +142,63 @@ test('only a matching authorized empty snapshot replaces the diagram with a scop
         if (!controls.has(selector)) controls.set(selector, element());
         return controls.get(selector);
     };
-    const document = {addEventListener() {}, getElementById() {return null;}};
-    const window = {TaxonomyI18n: {t: key => key, ready: async () => {}, resolveUrl: path => '/taxonomy' + path},
-        TaxonomyArchitectureWorkflow: {setScope() {}, scopeUrl: path => path + '&branch=qa'}};
+    const document = {addEventListener() {}, getElementById() {return null;}, querySelectorAll() {return [];},
+        currentScript: {src: `https://example.test${prefix}/js/taxonomy-i18n.js`},
+        documentElement: {lang: 'en'}, cookie: '', dispatchEvent() {}};
+    const window = {location: new URL(`https://example.test${prefix}/architecture/workbench`),
+        fetch: async () => ({ok: true, json: async () => ({})})};
     let response;
     const api = {load: async () => {throw response;}};
-    const sandbox = vm.createContext({window, document, ArchitectureWorkbenchApi: api, AbortController, Error, URL, URLSearchParams});
+    const sandbox = vm.createContext({window, document, ArchitectureWorkbenchApi: api, AbortController, Error, URL, URLSearchParams,
+        fetch: (...args) => window.fetch(...args), CustomEvent: class {}, console});
+    vm.runInContext(i18nSource, sandbox);
+    vm.runInContext(workflowSource, sandbox);
     vm.runInContext(snapshotSource, sandbox);
     const controller = window.TaxonomyArchitectureSnapshot.mount(root);
-    const source = {kind: 'snapshot', projectId: '4', requirementId: '7', snapshotId: 'selected'};
-    const detail = {code: 'SNAPSHOT_ARCHITECTURE_EMPTY', projectId: 4, requirementId: 7, snapshotId: 'selected', snapshotStatus: 'PARTIAL'};
-    response = Object.assign(new Error('original diagnostic'), {status: 409, responseBody: detail});
-    assert.equal(await controller.activate(source), true);
-    assert.equal(root.dataset.emptySnapshot, 'true');
-    assert.equal(root.querySelector('#snapshotEmptyOutcome').textContent, 'workbench.empty.partial');
-    assert.equal(root.querySelector('#snapshotEmptyRequirement').href, '/taxonomy/projects/4/requirements/7?snapshot=selected&branch=qa');
-    for (const [status, body] of [[403, detail], [409, {...detail, code: 'STALE_SNAPSHOT'}], [409, {...detail, snapshotId: 'different'}]]) {
+    return {root, async activate(source, status, body) {
+        await window.TaxonomyI18n.ready();
         response = Object.assign(new Error('original diagnostic'), {status, responseBody: body});
-        assert.equal(await controller.activate(source), false);
+        return controller.activate(source);
+    }};
+}
+
+const emptySource = {kind: 'snapshot', projectId: '4', requirementId: '7', snapshotId: 'selected'};
+const emptyDetail = {code: 'SNAPSHOT_ARCHITECTURE_EMPTY', projectId: 4, requirementId: 7, snapshotId: 'selected', snapshotStatus: 'PARTIAL'};
+
+for (const [prefix, workspaceId, scopeKey] of [['', '', '__shared__'], ['/teams/blue/taxonomy', 'private-A', 'private-A'],
+    ['/projects', '', '__shared__']]) {
+    test(`a matching empty snapshot links to its saved assessment at ${prefix || '/'} in the ${scopeKey} scope`, async () => {
+        const {root, activate} = emptySnapshotWorkbench(prefix);
+        const source = {...emptySource, repositoryId: 'repo / blue', branch: 'review/qa', workspaceId};
+        assert.equal(await activate(source, 409, emptyDetail), true);
+        assert.equal(root.dataset.emptySnapshot, 'true');
+        assert.equal(root.querySelector('#snapshotEmptyOutcome').textContent, 'workbench.empty.partial');
+        const link = new URL(root.querySelector('#snapshotEmptyRequirement').href, 'https://example.test');
+        assert.equal(link.origin, 'https://example.test');
+        assert.equal(link.pathname, `${prefix}/projects/4/requirements/7`);
+        assert.deepEqual(Object.fromEntries(link.searchParams), {snapshot: 'selected', workspaceId,
+            repositoryId: 'repo / blue', branch: 'review/qa', workspaceScopeKey: scopeKey});
+    });
+}
+
+test('only a matching authorized empty snapshot replaces the diagram with a link to its saved assessment', async () => {
+    const {root, activate} = emptySnapshotWorkbench('/taxonomy');
+    assert.equal(await activate(emptySource, 409, emptyDetail), true);
+    assert.equal(root.dataset.emptySnapshot, 'true');
+    for (const [status, body] of [[403, emptyDetail], [409, {...emptyDetail, code: 'STALE_SNAPSHOT'}],
+        [409, {...emptyDetail, snapshotId: 'different'}], [409, {...emptyDetail, projectId: 5}],
+        [409, {...emptyDetail, requirementId: 8}]]) {
+        assert.equal(await activate(emptySource, status, body), false);
         assert.equal(root.dataset.emptySnapshot, undefined);
         assert.equal(root.querySelector('#architectureAlert').textContent, 'original diagnostic');
     }
+});
+
+test('an empty snapshot conflict requires a valid numeric project identity even when both sources agree', async () => {
+    const {root, activate} = emptySnapshotWorkbench('/taxonomy');
+    assert.equal(await activate({...emptySource, projectId: 'unassigned'}, 409,
+        {...emptyDetail, projectId: 'unassigned'}), false);
+    assert.equal(root.dataset.emptySnapshot, undefined);
+    assert.equal(root.querySelector('#snapshotEmptyRequirement').href, undefined);
+    assert.equal(root.querySelector('#architectureAlert').textContent, 'original diagnostic');
 });

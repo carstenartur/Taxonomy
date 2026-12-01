@@ -4,7 +4,6 @@ import com.taxonomy.portfolio.reformulation.ReformulationDtos.Proposal;
 import com.taxonomy.portfolio.reformulation.ReformulationDtos.Run;
 import com.taxonomy.portfolio.service.PortfolioException;
 import com.taxonomy.portfolio.service.PortfolioJsonCodec;
-import com.taxonomy.portfolio.service.PortfolioScope;
 import com.taxonomy.reformulation.ReformulationDocument;
 import com.taxonomy.workspace.service.WorkspaceContext;
 import jakarta.persistence.EntityManager;
@@ -28,20 +27,21 @@ public class ReformulationRecoveryService {
                            WorkspaceContext context, Run run, String endpointHash) {}
     public record Claim(Dispatch dispatch, String owner, long epoch) {}
     private final ReformulationService proposals;
-    private final ReformulationProposalRepository proposalRows;
-    private final ReformulationRunRepository runRows;
+    private final ReformulationControlReader controls;
+    private final ReformulationCheckpointStore checkpoints;
     private final PortfolioJsonCodec json;
     private final Duration leaseDuration;
     private final int maxAttempts;
     @PersistenceContext private EntityManager em;
 
-    public ReformulationRecoveryService(ReformulationService proposals, ReformulationProposalRepository proposalRows,
-            ReformulationRunRepository runRows, PortfolioJsonCodec json,
+    public ReformulationRecoveryService(ReformulationService proposals, ReformulationControlReader controls,
+            ReformulationCheckpointStore checkpoints, PortfolioJsonCodec json,
             @Value("${reformulation.recovery.lease-ms:120000}") long leaseMillis,
             @Value("${reformulation.recovery.max-attempts:3}") int maxAttempts) {
         if (leaseMillis < 1000 || maxAttempts < 1 || maxAttempts > 100)
             throw new IllegalArgumentException("Invalid reformulation recovery limits");
-        this.proposals = proposals; this.proposalRows = proposalRows; this.runRows = runRows; this.json = json;
+        this.proposals = proposals; this.controls = controls;
+        this.checkpoints = checkpoints; this.json = json;
         this.leaseDuration = Duration.ofMillis(leaseMillis); this.maxAttempts = maxAttempts;
     }
 
@@ -131,13 +131,16 @@ public class ReformulationRecoveryService {
     }
     @Transactional
     public Optional<String> checkpoint(Claim token, String kind, String fingerprint) {
-        require(token); var d = token.dispatch();
-        return proposals.checkpoint(d.projectId(), d.requirementId(), d.proposalId(), d.run().id(), kind, fingerprint, d.actor(), d.context());
+        var locked = require(token);
+        requireRunning(locked);
+        return checkpoints.lookup(locked.proposal().id(), locked.proposal().scopeKey(), kind, fingerprint);
     }
     @Transactional
     public String completeCheckpoint(Claim token, String kind, String fingerprint, String payload) {
-        require(token); var d = token.dispatch();
-        return proposals.completeCheckpoint(d.projectId(), d.requirementId(), d.proposalId(), d.run().id(), kind, fingerprint, payload, d.actor(), d.context());
+        var locked = require(token);
+        requireRunning(locked);
+        return checkpoints.complete(locked.proposal().id(), locked.proposal().scopeKey(), token.dispatch().run().id(),
+                kind, fingerprint, payload);
     }
     @Transactional
     public boolean finish(Claim token, ReformulationDocument document, String failure) {
@@ -164,26 +167,27 @@ public class ReformulationRecoveryService {
     @Transactional
     public void checkActive(Claim token) { require(token); }
 
-    private void require(Claim token) {
-        if (!valid(lock(token.dispatch()), token)) throw PortfolioException.conflict("REFORMULATION_LEASE_LOST");
+    private Locked require(Claim token) {
+        var locked = lock(token.dispatch());
+        if (!valid(locked, token)) throw PortfolioException.conflict("REFORMULATION_LEASE_LOST");
+        return locked;
+    }
+    private static void requireRunning(Locked locked) {
+        if (!"RUNNING".equals(locked.run().status())) throw PortfolioException.conflict("REFORMULATION_RUN_NOT_ACTIVE");
     }
     private boolean valid(Locked locked, Claim token) {
         return active(locked.run()) && locked.lease().owns(token.owner(), token.epoch(), databaseTime(token.dispatch().run().id()));
     }
     private static boolean active(Run run) { return run.status().equals("RUNNING") || run.status().equals("QUEUED"); }
-    private record Locked(ReformulationRecoveryLease lease, Run run) {}
+    private record Locked(ReformulationRecoveryLease lease, Run run, ReformulationControlReader.Identity proposal) {}
     private Locked lock(Dispatch d) {
         // Existing authorization and lock order: proposal, then run, then execution ownership.
-        String scope = PortfolioScope.key(d.actor(), d.context());
-        proposalRows.lockScoped(d.proposalId(), d.projectId(), d.requirementId(), scope)
-                .orElseThrow(() -> PortfolioException.notFound("Reformulation proposal not found"));
-        proposals.get(d.projectId(), d.requirementId(), d.proposalId(), d.actor(), d.context());
-        var run = runRows.lockScoped(d.run().id(), d.proposalId(), scope)
-                .orElseThrow(() -> PortfolioException.notFound("Synthesis run not found"));
+        var proposal = controls.lock(d.projectId(), d.requirementId(), d.proposalId(), d.actor(), d.context());
+        var run = controls.lockRun(proposal, d.run().id());
         var lease = em.find(ReformulationRecoveryLease.class, d.run().id(), LockModeType.PESSIMISTIC_WRITE);
         if (lease == null || !json.read(lease.payload(), Dispatch.class).equals(d))
             throw PortfolioException.conflict("REFORMULATION_DISPATCH_CHANGED");
-        return new Locked(lease, json.read(run.getPayload(), Run.class));
+        return new Locked(lease, run, proposal);
     }
     Instant databaseTime(String runId) {
         return em.unwrap(org.hibernate.Session.class).doReturningWork(connection -> {

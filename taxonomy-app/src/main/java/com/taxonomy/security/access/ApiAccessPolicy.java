@@ -205,6 +205,7 @@ public final class ApiAccessPolicy {
                 "/api/analysis-runs/*/cancel", "/api/analysis-continuations/*/cancel", "/api/architecture/lifecycle/intake-review",
                 "/api/import/preview/**", "/api/projects/*/analyses", "/api/projects/*/requirements/*/analyses",
                 "/api/projects/*/analysis-jobs/*/retry-failed", "/api/projects/*/analysis-jobs/*/items/*/continue",
+                "/api/projects/*/analysis-jobs/*/items/*/recover",
                 "/api/projects/*/copilot-operations/*/cancel");
         for (String path : List.of("/api/projects/*/requirements/*/copilot", "/api/projects/*/autopilot/run",
                 "/api/projects/*/copilot-operations/*/resume")) {
@@ -219,7 +220,7 @@ public final class ApiAccessPolicy {
         for (String method : List.of("POST", "PUT", "DELETE")) add(rules, method, ANALYSIS_RUN, "/api/analysis-drafts/**");
         // An unadopted reformulation is an analysis draft; adoption remains a business edit below.
         String proposals = "/api/projects/*/requirements/*/reformulations";
-        add(rules, "GET", ANALYSIS_READ, proposals, proposals + "/*", proposals + "/*/revisions/*",
+        add(rules, "GET", ANALYSIS_READ, proposals, proposals + "/*", proposals + "/*/status", proposals + "/*/revisions/*",
                 proposals + "/*/synthesis-runs", proposals + "/*/synthesis-runs/**");
         add(rules, "POST", ANALYSIS_RUN, proposals, proposals + "/*/revisions", proposals + "/*/answers",
                 proposals + "/*/statements/*", proposals + "/*/variants", proposals + "/*/synthesis-runs",

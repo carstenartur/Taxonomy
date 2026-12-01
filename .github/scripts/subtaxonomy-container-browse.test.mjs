@@ -217,6 +217,37 @@ function harness({ view = 'list', data = catalogue(), scores = null, interactive
     };
 }
 
+test('switching catalogue views starts at the local beginning after capturing the outgoing reading position', () => {
+    const h = harness({relevance: 'all'});
+    const viewport = h.document.createElement('div');
+    viewport.className = 'taxonomy-browser-body';
+    h.document.body.appendChild(viewport); viewport.appendChild(h.tree);
+    viewport.scrollTop = 235; viewport.scrollLeft = 90;
+    h.document.body.scrollTop = 600;
+    const captured = [];
+    h.tree._taxCaptureDiagramState = () => captured.push([viewport.scrollLeft, viewport.scrollTop]);
+    h.browse.switchView('tabs');
+    assert.deepEqual(captured, [[90, 235]], 'Save the outgoing view before resetting its shared scroll area');
+    assert.equal(viewport.scrollTop, 0);
+    assert.equal(viewport.scrollLeft, 0);
+    assert.equal(h.document.body.scrollTop, 600, 'A view switch must not reset page navigation');
+    assert.equal(h.tree.dataset.viewRendered, 'tabs');
+});
+
+test('refreshing or reselecting the same catalogue view preserves its reading position', () => {
+    const h = harness({relevance: 'all'});
+    const viewport = h.document.createElement('div');
+    viewport.className = 'taxonomy-browser-body';
+    h.document.body.appendChild(viewport); viewport.appendChild(h.tree);
+    viewport.scrollTop = 235; viewport.scrollLeft = 90;
+    h.browse.renderView(h.state.taxonomyData, h.state.currentScores);
+    assert.equal(viewport.scrollTop, 235);
+    assert.equal(viewport.scrollLeft, 90);
+    h.browse.switchView('list');
+    assert.equal(viewport.scrollTop, 235);
+    assert.equal(viewport.scrollLeft, 90);
+});
+
 for (const view of ['list', 'tabs']) {
     test(`${view} applies the shared positive selection to lazy children and restores all nodes`, () => {
         const data = freeze(catalogue()), before = JSON.stringify(data);
