@@ -112,7 +112,7 @@
         <springdoc.version>3.2.1</springdoc.version>
         <postgresql.version>42.7.14</postgresql.version>
         <!-- Patched databind families for CVE-2026-91776 and CVE-2026-91777. -->
-        <jackson-2-bom.version>2.22.4</jackson-2-bom.version>
+        <jackson-2-bom.version>2.23.0</jackson-2-bom.version>
         <jackson-bom.version>3.1.7</jackson-bom.version>
         <!-- Align Selenium's test dependencies on the patched OpenTelemetry BOM
              for W3C tracestate parsing (CVE-2026-118259). -->
