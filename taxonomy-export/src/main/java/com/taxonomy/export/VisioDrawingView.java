@@ -8,7 +8,7 @@ import com.taxonomy.diagram.VisioDrawingOptions;
 
 import java.math.BigDecimal;
 
-/** Opens the native drawing, not the adjacent full-text evidence or context block. */
+/** Opens the native drawing with its analysis status, without adjacent full-text evidence. */
 final class VisioDrawingView {
     private VisioDrawingView() { }
 
@@ -19,7 +19,8 @@ final class VisioDrawingView {
         double right = Double.NEGATIVE_INFINITY, top = Double.NEGATIVE_INFINITY;
         for (var shape : page.getShapes()) {
             boolean requirement = document.getDrawingOptions() != null && shape.getProperties().containsKey("taxonomy.requirementText");
-            if (VisioNativeShape.isPresentationOnly(shape) && !requirement) continue;
+            boolean analysisSummary = shape.getProperties().containsKey("taxonomy.analysisSummary");
+            if (VisioNativeShape.isPresentationOnly(shape) && !requirement && !analysisSummary) continue;
             left = Math.min(left, shape.getX() - shape.getWidth() / 2);
             right = Math.max(right, shape.getX() + shape.getWidth() / 2);
             bottom = Math.min(bottom, shape.getY() - shape.getHeight() / 2);

@@ -121,7 +121,7 @@ public class VisioDiagramService {
                         ? VisioPresentation.display("N" + shapeId + " | " + node.id(), 24, 1) + "\n"
                             + displayedLabel + "\n" + VisioPresentation.nodeFooter(Integer.toString(node.depth()), owner, 24, german)
                         : VisioPresentation.drawingNodeCaption(node.id(),
-                            java.math.BigDecimal.valueOf(node.relevance()).movePointRight(2).stripTrailingZeros().toPlainString() + "%",
+                            (options.german() ? DiagramLanguage.GERMAN : DiagramLanguage.ENGLISH).percent(node.relevance()),
                             displayedLabel, owner, reason, options);
                 double x = options == null ? MARGIN_X + (layerIdx + i / rowsPerColumn) * columnSpacing : 2.2 + layerIdx * 5.1;
                 double y = options == null ? MARGIN_Y + (i % rowsPerColumn) * V_GAP : 1.25 + i * (height + .35);
@@ -208,6 +208,7 @@ public class VisioDiagramService {
             attachDrawingData(doc, model, decisionsByCode);
             VisioContextPages.addRequirementShape(doc, options.german());
         }
+        VisioScopedEvidence.compactOverflow(doc, model.edges());
         return doc;
     }
 
@@ -266,28 +267,7 @@ public class VisioDiagramService {
         if (m.derivationReason() != null) values.put("taxonomy.derivationReason", VisioProperty.text(m.derivationReason()));
         if (m.presenceReason() != null) values.put("taxonomy.presenceReason", VisioProperty.text(m.presenceReason()));
         if (m.seedType() != null) values.put("taxonomy.seedType", VisioProperty.text(m.seedType().name()));
-        int index = 0;
-        for (var evidence : m.requirementEvidence()) {
-            String prefix = "taxonomy.evidence" + (++index);
-            values.put(prefix + "sourceId", VisioProperty.text(evidence.sourceId()));
-            values.put(prefix + "targetId", VisioProperty.text(evidence.targetId()));
-            values.put(prefix + "type", VisioProperty.text(evidence.type()));
-            values.put(prefix + "direction", VisioProperty.text(evidence.direction().name()));
-            values.put(prefix + "contribution", VisioProperty.text(evidence.contribution().text()));
-            values.put(prefix + "quote", VisioProperty.text(evidence.contribution().quote()));
-            values.put(prefix + "condition", VisioProperty.text(evidence.contribution().condition()));
-            var d = evidence.evidence();
-            if (d != null) {
-                values.put(prefix + "outcome", VisioProperty.text(String.valueOf(d.outcome())));
-                values.put(prefix + "necessity", VisioProperty.text(String.valueOf(d.necessity())));
-                if (d.contribution() != null) values.put(prefix + "decisionContribution", VisioProperty.text(d.contribution()));
-                if (d.quote() != null) values.put(prefix + "decisionQuote", VisioProperty.text(d.quote()));
-                if (d.condition() != null) values.put(prefix + "decisionCondition", VisioProperty.text(d.condition()));
-                if (d.alternativeGroup() != null) values.put(prefix + "alternativeGroup", VisioProperty.text(d.alternativeGroup()));
-                if (d.rationale() != null) values.put(prefix + "rationale", VisioProperty.text(d.rationale()));
-                if (d.question() != null) values.put(prefix + "question", VisioProperty.text(d.question()));
-            }
-        }
+        VisioScopedEvidence.add(values, m.requirementEvidence());
     }
 
     private static VisioShape copyShape(VisioShape source) {

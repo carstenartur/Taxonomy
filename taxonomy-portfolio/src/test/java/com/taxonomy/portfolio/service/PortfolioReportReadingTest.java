@@ -84,18 +84,28 @@ class PortfolioReportReadingTest {
     void selectedSnapshotVersionsAreScopedAndUnknownProvenanceDoesNotMarkANewVersionAnalyzed() {
         var ids = Set.of("Snapshot-REQ-ONE", "Snapshot-REQ-TWO");
         when(snapshots.findSelectedVersions(9L, SCOPE, ids)).thenReturn(List.of(
-                new SelectedSnapshotVersion("Snapshot-REQ-ONE", 1L, 10L, Instant.now()),
-                new SelectedSnapshotVersion("Snapshot-REQ-TWO", 2L, 12L, Instant.now())));
+                new SelectedSnapshotVersion("Snapshot-REQ-ONE", 1L, 10L, Instant.now(), PortfolioTypes.AnalysisStatus.PARTIAL),
+                new SelectedSnapshotVersion("Snapshot-REQ-TWO", 2L, 12L, Instant.now(), PortfolioTypes.AnalysisStatus.SUCCESS)));
         var portfolio = aggregation.build(9L, CONTEXT.username(), CONTEXT);
         assertThat(portfolio.selectedSnapshotVersionIds()).containsExactlyInAnyOrderEntriesOf(java.util.Map.of(1L, 10L, 2L, 12L));
+        assertThat(portfolio.selectedSnapshotStatuses()).containsExactlyInAnyOrderEntriesOf(java.util.Map.of(
+                1L, PortfolioTypes.AnalysisStatus.PARTIAL, 2L, PortfolioTypes.AnalysisStatus.SUCCESS));
         assertThat(portfolio.metrics().staleSnapshots()).isOne();
 
         when(snapshots.findSelectedVersions(9L, SCOPE, ids)).thenReturn(List.of(
-                new SelectedSnapshotVersion("Snapshot-REQ-ONE", 9L, 11L, Instant.now()),
-                new SelectedSnapshotVersion("Snapshot-REQ-TWO", 2L, null, Instant.now())));
+                new SelectedSnapshotVersion("Snapshot-REQ-ONE", 9L, 11L, Instant.now(), PortfolioTypes.AnalysisStatus.PARTIAL),
+                new SelectedSnapshotVersion("Snapshot-REQ-TWO", 2L, null, Instant.now(), PortfolioTypes.AnalysisStatus.SUCCESS)));
         var unknown = aggregation.build(9L, CONTEXT.username(), CONTEXT);
         assertThat(unknown.selectedSnapshotVersionIds()).isEmpty();
+        assertThat(unknown.selectedSnapshotStatuses()).isEmpty();
         assertThat(unknown.metrics().staleSnapshots()).isEqualTo(2);
+
+        when(snapshots.findSelectedVersions(9L, SCOPE, ids)).thenReturn(List.of(
+                new SelectedSnapshotVersion("Snapshot-REQ-ONE", 1L, 10L, Instant.now()),
+                new SelectedSnapshotVersion("Snapshot-REQ-TWO", 2L, 12L, Instant.now())));
+        var legacy = aggregation.build(9L, CONTEXT.username(), CONTEXT);
+        assertThat(legacy.selectedSnapshotVersionIds()).hasSize(2);
+        assertThat(legacy.selectedSnapshotStatuses()).isEmpty();
     }
 
     @Test

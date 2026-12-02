@@ -75,6 +75,55 @@ for (const language of ['en', 'de']) {
   });
 }
 
+for (const language of ['en', 'de']) {
+  test(`${language} saved time-limit results explain the recorded stop without rewriting diagnostics or promising continuation`, () => {
+    const h = harness(true, language);
+    // Recorded WQW-001 S1 failure: a generic partial label, with TIME_LIMIT only in an English diagnostic.
+    const raw = 'RELATION_SEARCH_PARTIAL: 837/3722 evaluation attempts; 483 unfinished search batches. '
+      + '0 unassessed sources; 0 pending and 197 unresolved source/target searches. '
+      + 'TIME_LIMIT: completed evidence retained; no further model evaluations.';
+    for (const stopReason of ['TIME_LIMIT: completed evidence retained; no further model evaluations.',
+      'TIME_LIMIT', ' TIME_LIMIT : completed evidence retained. ']) {
+      const detail = {summary: {status: 'PARTIAL'}, analysis: {status: 'PARTIAL', warnings: [raw],
+        relationSearchReport: {stopReason, searchExhausted: false,
+          budget: {callsPerSlice: 256, maxTotalCalls: 4096, newCalls: 837, spentCalls: 1211},
+          progress: {completedSearches: 77, totalSearches: 274, unresolvedSearches: 197, pendingSearches: 0}}}};
+      const before = JSON.stringify(detail);
+      const html = h.renderAnalysisSummary(detail);
+      const section = html.match(/<section id="snapshotRelationSearch"[\s\S]*?<\/section>/)?.[0] || '';
+      assert.match(section, language === 'de' ? /Zeitgrenze erreicht/ : /Time limit reached/);
+      assert.match(section, language === 'de' ? /Analyselauf ist beendet/ : /analysis run has ended/);
+      assert.match(section, language === 'de' ? /gespeicherte Teilstand bleibt erhalten/ : /saved partial result is retained/);
+      assert.match(section, language === 'de' ? /prüfen Sie die noch offene Sucharbeit/ : /review the remaining search work/);
+      assert.match(section, language === 'de' ? /77 von 274/ : /77 of 274/);
+      assert.doesNotMatch(section, /resume|continue analysis|Fortsetzen|fortgesetzt|automatisch fort/i);
+      assert.ok(html.includes(raw), 'The original technical diagnostic must remain available verbatim');
+      assert.equal(JSON.stringify(detail), before, 'Presenting a saved result must not rewrite its evidence');
+    }
+  });
+
+  test(`${language} a recorded time limit remains understandable without retained budget counters`, () => {
+    const h = harness(true, language);
+    const html = h.renderAnalysisSummary({analysis: {status: 'PARTIAL',
+      relationSearchReport: {stopReason: 'TIME_LIMIT: no further model evaluations.', searchExhausted: false}}});
+    assert.match(html, language === 'de' ? /Zeitgrenze erreicht/ : /Time limit reached/);
+    assert.doesNotMatch(html, /Gesamtbudget|Total budget|NaN|undefined/);
+  });
+
+  test(`${language} partial status and other diagnostics do not invent a time-limit cause`, () => {
+    const h = harness(true, language);
+    for (const stopReason of [undefined, null, 42, 'TIME_LIMITED', 'TOTAL_TIME_LIMIT', 'NO_TIME_LIMIT',
+      'CALL_BUDGET: TIME_LIMIT was configured', 'The field mentions TIME_LIMIT', 'time_limit']) {
+      const html = h.renderAnalysisSummary({summary: {status: 'PARTIAL'}, analysis: {status: 'PARTIAL',
+        warnings: ['TIME_LIMIT: mentioned only in a raw diagnostic'],
+        relationSearchReport: {stopReason, searchExhausted: false,
+          budget: {callsPerSlice: 256, maxTotalCalls: 4096, newCalls: 837, spentCalls: 1211}}}});
+      assert.doesNotMatch(html, /Zeitgrenze erreicht|Time limit reached/);
+      assert.match(html, language === 'de' ? /Sucharbeit.*offen/ : /search work.*open/i);
+    }
+  });
+}
+
 test('scoped mappings use raw and effective score evidence, not numeric index defaults', () => {
   const h = harness(true);
   h.state.snapshotDetail.analysis.scoreDetails = { source: { nodeCode: 'source', kind: 'PRODUCT_SUITABILITY', rawScore: 80, effectiveRelevance: 32 } };

@@ -15,6 +15,7 @@ final class VisioPackageValidator {
 
     // Graph duplication and readable text have distinct, bounded page budgets.
     static final int MAX_PROPERTIES = 64;
+    static final int MAX_TEXT_LENGTH = 32767;
     static final int MAX_DIAGRAM_PAGES = 32;
     static final int MAX_EVIDENCE_PAGES = 128;
     static final int MAX_PAGES = MAX_DIAGRAM_PAGES + MAX_EVIDENCE_PAGES;
@@ -206,7 +207,7 @@ final class VisioPackageValidator {
         if (value == null) {
             throw invalid(field + " must not be null");
         }
-        if (value.length() > 32767) throw invalid(field + " exceeds 32767 characters");
+        if (value.length() > MAX_TEXT_LENGTH) throw invalid(field + " exceeds " + MAX_TEXT_LENGTH + " characters");
         for (int offset = 0; offset < value.length();) {
             int codePoint = value.codePointAt(offset);
             if (!isXml10CodePoint(codePoint)) {

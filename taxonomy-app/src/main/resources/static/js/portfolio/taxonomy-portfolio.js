@@ -102,7 +102,7 @@
             'status.product.created': 'Sourced product entry created.',
             'status.saved': 'Decision saved.',
             'metric.requirements': 'Requirements',
-            'metric.analyzed': 'Analyzed',
+            'metric.analyzed': 'With analysis snapshot',
             'metric.uncovered': 'Without confirmed solution',
             'metric.solutions': 'Solutions',
             'metric.products': 'Selected products',
@@ -111,6 +111,15 @@
             'label.current.snapshot': 'Current snapshot',
             'label.previous.snapshot': 'Earlier version · new analysis needed',
             'label.unverified.snapshot': 'Saved snapshot · version unknown',
+            'label.analysis.completed': 'Analysis completed',
+            'label.analysis.partial': 'Partial analysis',
+            'label.analysis.failed': 'Analysis failed',
+            'label.analysis.cancelled': 'Analysis cancelled',
+            'label.analysis.unknown': 'Result status unknown',
+            'hint.analysis.partial': 'Open snapshots to review the partial result and open work.',
+            'hint.analysis.failed': 'Open snapshots to review the failure details.',
+            'hint.analysis.cancelled': 'Open snapshots to review the retained result.',
+            'hint.analysis.unknown': 'Open snapshots to check the saved result status.',
             'label.requirements': 'Requirements',
             'label.action': 'Action',
             'label.status': 'Status',
@@ -252,7 +261,7 @@
             'status.product.created': 'Quellengebundener Produkteintrag wurde angelegt.',
             'status.saved': 'Entscheidung wurde gespeichert.',
             'metric.requirements': 'Anforderungen',
-            'metric.analyzed': 'Analysiert',
+            'metric.analyzed': 'Mit Analyse-Snapshot',
             'metric.uncovered': 'Ohne bestätigte Lösung',
             'metric.solutions': 'Lösungen',
             'metric.products': 'Ausgewählte Produkte',
@@ -261,6 +270,15 @@
             'label.current.snapshot': 'Aktueller Snapshot',
             'label.previous.snapshot': 'Frühere Version · neue Analyse erforderlich',
             'label.unverified.snapshot': 'Gespeicherter Snapshot · Versionsbezug unbekannt',
+            'label.analysis.completed': 'Analyse abgeschlossen',
+            'label.analysis.partial': 'Teilanalyse',
+            'label.analysis.failed': 'Analyse fehlgeschlagen',
+            'label.analysis.cancelled': 'Analyse abgebrochen',
+            'label.analysis.unknown': 'Ergebnisstatus unbekannt',
+            'hint.analysis.partial': 'Snapshots öffnen, um den Teilstand und offene Arbeit zu prüfen.',
+            'hint.analysis.failed': 'Snapshots öffnen, um die Fehlerdetails zu prüfen.',
+            'hint.analysis.cancelled': 'Snapshots öffnen, um den gesicherten Stand zu prüfen.',
+            'hint.analysis.unknown': 'Snapshots öffnen, um den gespeicherten Ergebnisstatus zu prüfen.',
             'label.requirements': 'Anforderungen',
             'label.action': 'Maßnahme',
             'label.status': 'Status',
@@ -739,6 +757,16 @@
         });
     }
 
+    function snapshotResultPresentation(status) {
+        switch (status) {
+            case 'SUCCESS': return {label: 'label.analysis.completed', badge: 'success'};
+            case 'PARTIAL': return {label: 'label.analysis.partial', badge: 'warning', hint: 'hint.analysis.partial'};
+            case 'FAILED': return {label: 'label.analysis.failed', badge: 'danger', hint: 'hint.analysis.failed'};
+            case 'CANCELLED': return {label: 'label.analysis.cancelled', badge: 'secondary', hint: 'hint.analysis.cancelled'};
+            default: return {label: 'label.analysis.unknown', badge: 'secondary', hint: 'hint.analysis.unknown'};
+        }
+    }
+
     function renderRequirements(requirements) {
         const body = document.querySelector('#requirementsTable tbody');
         body.textContent = '';
@@ -752,7 +780,14 @@
                 analysisLabel = sourceVersion == null || currentVersion == null ? 'label.unverified.snapshot'
                     : sourceVersion === currentVersion ? 'label.current.snapshot' : 'label.previous.snapshot';
             }
-            const analysisDot = analysisLabel === 'label.current.snapshot' ? 'success' : 'pending';
+            const result = requirement.currentAnalysisSnapshotId
+                ? snapshotResultPresentation(state.portfolio.selectedSnapshotStatuses?.[requirement.id]) : null;
+            const analysisHtml = result
+                ? '<span class="badge text-wrap portfolio-analysis-status text-bg-' + result.badge + '">'
+                    + escapeHtml(t(result.label)) + '</span><div class="small text-body-secondary mt-1">'
+                    + escapeHtml(t(analysisLabel)) + '</div>'
+                : '<span class="small">' + escapeHtml(t(analysisLabel)) + '</span>';
+            const hintId = 'requirement-analysis-next-' + requirement.id;
             const detailUrl = applicationUrl('/projects/' + state.portfolio.project.id
                 + '/requirements/' + requirement.id + '?lang=' + locale);
             row.innerHTML = '<td><code>' + escapeHtml(requirement.requirementKey) + '</code></td>'
@@ -766,19 +801,20 @@
                 + (version && version.source && version.source.sectionReference
                     ? '<div class="small text-body-secondary mt-1">'
                         + escapeHtml(version.source.sectionReference) + '</div>' : '') + '</td>'
-                + '<td><span class="portfolio-status-dot ' + analysisDot + '"></span><span class="small">'
-                + escapeHtml(t(analysisLabel)) + '</span></td>'
+                + '<td>' + analysisHtml + '</td>'
                 + '<td><span class="badge ' + reviewBadgeClass(requirement.reviewStatus) + '">'
                 + escapeHtml(humanize(requirement.reviewStatus)) + '</span></td>'
                 + '<td class="text-end"><div class="btn-group btn-group-sm" role="group">'
                 + '<button type="button" class="btn btn-outline-primary requirement-analyze" data-requirement-id="'
                 + requirement.id + '">' + escapeHtml(t('action.analyze')) + '</button>'
                 + '<button type="button" class="btn btn-outline-secondary requirement-snapshots" data-requirement-id="'
-                + requirement.id + '">' + escapeHtml(t('action.snapshots')) + '</button>'
+                + requirement.id + '"' + (result?.hint ? ' aria-describedby="' + hintId + '"' : '')
+                + '>' + escapeHtml(t('action.snapshots')) + '</button>'
                 + (requirement.reviewStatus !== 'CONFIRMED'
                     ? '<button type="button" class="btn btn-outline-success requirement-confirm" data-requirement-id="'
                         + requirement.id + '">' + escapeHtml(t('action.confirm')) + '</button>' : '')
-                + '</div></td>';
+                + '</div>' + (result?.hint ? '<div id="' + hintId + '" class="small text-body-secondary text-start mt-1">'
+                    + escapeHtml(t(result.hint)) + '</div>' : '') + '</td>';
             window.TaxonomyAppChrome?.setStatus(row.querySelector('td:nth-child(5) span'), requirement.reviewStatus);
             body.appendChild(row);
         });
@@ -805,7 +841,8 @@
                 await refreshSelectedProject(false);
             }).catch(function () {});
         } else if (snapshots) {
-            await withBusy(function () { return loadSnapshots(requirementId); }).catch(function () {});
+            const initiatingControl = document.activeElement === snapshots ? snapshots : null;
+            await withBusy(function () { return loadSnapshots(requirementId, initiatingControl); }).catch(function () {});
         } else {
             await withBusy(async function (isCurrent) {
                 await window.TaxonomyPortfolioApi.updateRequirement(state.selectedProjectId, requirementId, { reviewStatus: 'CONFIRMED' });
@@ -1328,7 +1365,7 @@
             requirementVersion:summary.requirementVersionNumber,repositoryId:snapshot.exportProvenance?.repositoryId || current.repositoryId,
             workspaceId:summary.workspaceId ?? '',workspaceScopeKey:summary.workspaceId || '__shared__',branch:summary.branchName};
     }
-    async function loadSnapshots(requirementId) {
+    async function loadSnapshots(requirementId, initiatingControl = null) {
         state.selectedRequirementId = requirementId;
         state.selectedSnapshotId = null; publishSelection(null);
         document.getElementById('snapshotDetail').replaceChildren();
@@ -1337,8 +1374,11 @@
         if (state.selectedProjectId !== selectedProject || state.selectedRequirementId !== requirementId) return;
         state.snapshots = loaded;
         renderSnapshotList();
-        const tab = bootstrap.Tab.getOrCreateInstance(document.getElementById('snapshots-tab'));
+        const snapshotsTab = document.getElementById('snapshots-tab');
+        const tab = bootstrap.Tab.getOrCreateInstance(snapshotsTab);
+        const shouldTransferFocus = initiatingControl && document.activeElement === initiatingControl;
         tab.show();
+        if (shouldTransferFocus) snapshotsTab.focus();
         if (state.snapshots.length > 0) await showSnapshot(state.snapshots[0].id);
     }
 

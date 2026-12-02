@@ -104,6 +104,7 @@
             relationBudgetNew: 'New evaluations in this execution', relationBudgetInitial: 'Initial budget',
             relationTasks: 'search tasks complete', relationUnresolved: 'unresolved', relationPending: 'pending',
             relationPartial: 'Further search work or domain questions remain open. Saved answers are retained. Budget consumption does not measure completed work.',
+            relationTimeLimit: 'Time limit reached. This analysis run has ended. The saved partial result is retained; review the remaining search work.',
             relationExhausted: 'Search tasks were processed under the configured search policy. This is not a completeness proof; all relationships remain proposals.',
             broadComparison: 'This large changed block is shown as a complete replacement. Every line is retained for review.',
             savedEvidence: 'Saved architecture evidence', overview: 'Overview',
@@ -204,6 +205,7 @@
             relationBudgetNew: 'Neue Prüfungen dieses Durchlaufs', relationBudgetInitial: 'Startbudget',
             relationTasks: 'Suchaufträge abgeschlossen', relationUnresolved: 'ungeklärt', relationPending: 'ausstehend',
             relationPartial: 'Weitere Sucharbeit oder fachliche Fragen sind offen. Gespeicherte Antworten bleiben erhalten. Der Budgetverbrauch misst nicht die erledigte Arbeit.',
+            relationTimeLimit: 'Zeitgrenze erreicht. Dieser Analyselauf ist beendet. Der gespeicherte Teilstand bleibt erhalten; prüfen Sie die noch offene Sucharbeit.',
             relationExhausted: 'Die Suchaufträge wurden nach der eingestellten Suchstrategie bearbeitet. Das ist kein Vollständigkeitsnachweis; alle Beziehungen bleiben Vorschläge.',
             broadComparison: 'Dieser große Änderungsblock wird vollständig als Ersetzung angezeigt. Alle Zeilen bleiben für die Prüfung erhalten.',
             savedEvidence: 'Gespeicherte Architekturevidenz', overview: 'Übersicht',
@@ -957,16 +959,20 @@
 
     function renderRelationSearchSummary(report) {
         const b = report?.budget;
-        if (!b || ![b.callsPerSlice, b.maxTotalCalls, b.newCalls, b.spentCalls]
-                .every(value => Number.isSafeInteger(value) && value >= 0)) return '';
+        const hasBudget = b && [b.callsPerSlice, b.maxTotalCalls, b.newCalls, b.spentCalls]
+            .every(value => Number.isSafeInteger(value) && value >= 0);
+        const timeLimited = typeof report?.stopReason === 'string'
+            && /^TIME_LIMIT(?=$|[:\s])/.test(report.stopReason.trim());
+        if (!hasBudget && !timeLimited) return '';
         const p = report.progress;
         const hasProgress = p && [p.completedSearches, p.totalSearches, p.unresolvedSearches, p.pendingSearches]
             .every(value => Number.isSafeInteger(value) && value >= 0);
         return `<section id="snapshotRelationSearch" class="border rounded p-3 mt-3" aria-labelledby="snapshotRelationSearchTitle">`
             + `<h3 id="snapshotRelationSearchTitle" class="h6">${escapeHtml(t('relationSearch'))}</h3>`
-            + `<p class="small mb-2">${escapeHtml(t('relationBudgetTotal'))}: ${b.spentCalls} / ${b.maxTotalCalls}`
-            + ` · ${escapeHtml(t('relationBudgetNew'))}: ${b.newCalls}`
-            + ` · ${escapeHtml(t('relationBudgetInitial'))}: ${b.callsPerSlice}</p>`
+            + (timeLimited ? `<p class="alert alert-warning py-2 mb-2">${escapeHtml(t('relationTimeLimit'))}</p>` : '')
+            + (hasBudget ? `<p class="small mb-2">${escapeHtml(t('relationBudgetTotal'))}: ${b.spentCalls} / ${b.maxTotalCalls}`
+                + ` · ${escapeHtml(t('relationBudgetNew'))}: ${b.newCalls}`
+                + ` · ${escapeHtml(t('relationBudgetInitial'))}: ${b.callsPerSlice}</p>` : '')
             + (hasProgress ? `<p class="fw-bold mb-2">${p.completedSearches}${locale === 'de' ? ' von ' : ' of '}${p.totalSearches} ${escapeHtml(t('relationTasks'))}`
                 + ` · ${p.unresolvedSearches} ${escapeHtml(t('relationUnresolved'))} · ${p.pendingSearches} ${escapeHtml(t('relationPending'))}</p>` : '')
             + `<p class="small mb-0">${escapeHtml(t(report.searchExhausted ? 'relationExhausted' : 'relationPartial'))}</p></section>`;

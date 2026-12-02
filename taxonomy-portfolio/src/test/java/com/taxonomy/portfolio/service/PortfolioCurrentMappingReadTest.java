@@ -19,11 +19,13 @@ import com.taxonomy.portfolio.repository.SolutionProductCandidateRepository;
 import com.taxonomy.workspace.service.WorkspacePortfolioDocumentPort;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.jpa.repository.support.JpaRepositoryFactory;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import static com.taxonomy.portfolio.service.PortfolioSnapshotPayloadReadTest.Fixture;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,6 +39,32 @@ class PortfolioCurrentMappingReadTest {
     private static final Instant PROPAGATED_DECISION = Instant.parse("2026-10-17T06:00:29Z");
     private static final List<String> PAYLOAD_COLUMNS = List.of(
             "analysis_payload", "gap_payload", "pattern_payload", "recommendation_payload");
+
+    @Test
+    void selectedSnapshotProjectionRetainsContentStatusAndExactScopeWithoutPayloadReads() {
+        try (var f = new Fixture()) {
+            var repository = new JpaRepositoryFactory(f.shared)
+                    .getRepository(RequirementAnalysisSnapshotRepository.class);
+            String scope = PortfolioScope.key("owner", f.scope);
+            var ids = Set.copyOf(f.snapshotIds);
+            f.resetReads();
+
+            var selected = repository.findSelectedVersions(f.projectId, scope, ids);
+            assertThat(selected).hasSize(2);
+            var json = JsonMapper.builder().build();
+            for (var row : selected) {
+                assertThat(row.requirementId()).isEqualTo(f.requirementId);
+                assertThat(row.versionId()).isEqualTo(f.versionId);
+                assertThat(json.valueToTree(row).path("status").asString())
+                        .as("Current-version provenance must not erase a saved partial result")
+                        .isEqualTo("PARTIAL");
+            }
+            assertThat(repository.findSelectedVersions(f.otherProjectId, scope, ids)).isEmpty();
+            assertThat(repository.findSelectedVersions(f.projectId, "foreign-scope", ids)).isEmpty();
+            assertThat(repository.findSelectedVersions(f.projectId, null, ids)).isEmpty();
+            assertNoSnapshotHydration(f);
+        }
+    }
 
     @Test
     void currentProjectionPreservesOrderingNullDecisionsAndExactProjectScope() {
@@ -166,6 +194,10 @@ class PortfolioCurrentMappingReadTest {
             assertThat(portfolio.requirementTaxonomyMatrix().values()).isEqualTo(Map.of(
                     "REQ-1", Map.of("BP-1200", 73.25, "CP-2200", 37.5)));
             assertThat(portfolio.selectedSnapshotVersionIds()).isEqualTo(Map.of(f.requirementId, f.versionId));
+            assertThat(JsonMapper.builder().build().valueToTree(portfolio)
+                    .path("selectedSnapshotStatuses").path(f.requirementId.toString()).asString())
+                    .as("The overview must receive the selected snapshot's actual partial status")
+                    .isEqualTo("PARTIAL");
 
             assertNoSnapshotHydration(f);
         }

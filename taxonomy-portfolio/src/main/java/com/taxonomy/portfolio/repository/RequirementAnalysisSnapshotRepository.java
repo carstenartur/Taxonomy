@@ -26,7 +26,7 @@ public interface RequirementAnalysisSnapshotRepository
 
     @Query("""
             select new com.taxonomy.portfolio.repository.SelectedSnapshotVersion(
-                snapshot.id, snapshot.requirementId, snapshot.requirementVersionId, snapshot.createdAt)
+                snapshot.id, snapshot.requirementId, snapshot.requirementVersionId, snapshot.createdAt, snapshot.status)
             from RequirementAnalysisSnapshot snapshot
             where snapshot.projectId = :projectId and snapshot.scopeKey = :scopeKey and snapshot.id in :ids
             """)
