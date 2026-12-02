@@ -15,11 +15,15 @@ import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReportPlugin;
 import com.taxonomy.reporting.api.decision.DecisionReportOptions.Section;
 import com.taxonomy.visio.VisioExportMetadata;
+import com.taxonomy.visio.VisioDocument;
+import com.taxonomy.visio.VisioLoss;
 import com.taxonomy.visio.VisioProperty;
+import com.taxonomy.visio.VisioShape;
 import org.springframework.beans.factory.ObjectProvider;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,7 +49,8 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
     @Override
     public ReportRenderResult render(ReportRenderContext context) {
         var report = context.payloadAs(DecisionRationaleReport.class);
-        boolean german = report.languageTag().startsWith("de");
+        var labels = DecisionReportLabels.forReport(report);
+        boolean german = labels.german();
         var reasons = report.scope().recordedReasons();
         var options = report.scope().options();
         // Visio always draws the recorded hierarchy for the selected taxonomies.
@@ -71,6 +76,7 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
         var metadata = report.metadata();
         if (metadata != null) {
             put(documentProperties, "snapshotId", metadata.analysisSnapshotId());
+            put(documentProperties, "snapshotStatus", metadata.analysisStatus());
             put(documentProperties, "analysisSha256", metadata.analysisSnapshotFingerprintSha256());
             put(documentProperties, "projectId", metadata.projectId());
             put(documentProperties, "requirementId", metadata.requirementId());
@@ -80,6 +86,17 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
             put(documentProperties, "workspaceId", metadata.workspaceId());
             put(documentProperties, "branch", metadata.branch());
         }
+        put(documentProperties, "reportStatus", report.status());
+        documentProperties.put("taxonomy.analysisComplete", VisioProperty.bool(report.scope().analysisComplete()));
+        documentProperties.put("taxonomy.selectionComplete", VisioProperty.bool(report.scope().selectionComplete()));
+        boolean omittedWarnings = !report.warnings().isEmpty()
+                || report.architecture() != null && !report.architecture().unresolvedGaps().isEmpty();
+        var losses = omittedWarnings ? List.of(new VisioLoss("document",
+                metadata == null || metadata.analysisSnapshotId() == null ? "" : metadata.analysisSnapshotId(),
+                "warnings", "OMITTED", "Report warnings and architecture unresolved gaps are outside the visual handoff profile; "
+                + "consult the complete JSON or Word report for the same snapshot and selection.")) : List.<VisioLoss>of();
+        String summary = analysisSummary(report, labels, omittedWarnings);
+        put(documentProperties, "analysisSummary", summary);
         var elements = new LinkedHashMap<String, Map<String, VisioProperty>>();
         var relations = new LinkedHashMap<String, Map<String, VisioProperty>>();
         if (options.includes(Section.ARCHITECTURE) && report.architecture() != null) {
@@ -92,13 +109,62 @@ public class DecisionRationaleVisioRenderer implements ReportRendererExtension {
                 relations.put(id, properties);
             });
         }
-        var drawing = diagrams.convert(architecture, new VisioExportMetadata(documentProperties, elements, relations, List.of()),
+        var drawing = diagrams.convert(architecture, new VisioExportMetadata(documentProperties, elements, relations, losses, german),
                 new VisioDecisionTree(nodes, german),
                 options.visio() == null ? VisioDrawingOptions.screen(german) : options.visio().drawingOptions(german));
+        // Drawing profiles can omit appendices; saved completeness must still be visible on their pages.
+        addDrawingSummary(drawing, summary);
         try {
             return new ReportRenderResult(packages.build(drawing));
         } catch (IOException failure) {
             throw new UncheckedIOException("Could not export the decision drawings as Visio", failure);
+        }
+    }
+
+    private static String analysisSummary(DecisionRationaleReport report, DecisionReportLabels labels, boolean omittedWarnings) {
+        boolean german = labels.german();
+        var metadata = report.metadata();
+        var lines = new ArrayList<String>();
+        lines.add((german ? "Gespeicherter Analysestatus: " : "Saved analysis status: ")
+                + labels.analysisState(metadata == null ? null : metadata.analysisStatus()));
+        String status = switch (report.status()) {
+            case FINAL -> labels.finalStatus();
+            case FINAL_WITH_WARNINGS -> labels.finalWarnings();
+            case DRAFT_INCOMPLETE -> labels.draft();
+            case NO_RESULT -> labels.noResult();
+        };
+        lines.add(labels.documentStatus() + ": " + status);
+        lines.add((german ? "Analyse im Berichtsumfang: " : "Analysis in report scope: ")
+                + (report.scope().analysisComplete() ? labels.complete() : german ? "unvollständig" : "incomplete"));
+        lines.add((german ? "Auswahl: " : "Selection: ")
+                + (report.scope().selectionComplete() ? labels.complete() : german ? "unvollständig" : "incomplete"));
+        if (metadata != null && metadata.analysisSnapshotId() != null)
+            lines.add(labels.analysisSnapshot() + ": " + metadata.analysisSnapshotId());
+        if (metadata != null && metadata.requirementVersionNumber() != null)
+            lines.add(labels.requirementVersion() + ": " + metadata.requirementVersionNumber());
+        if (omittedWarnings) {
+            lines.add(german ? "Gespeicherte Hinweise sind in dieser Zeichnung nicht enthalten."
+                    : "Recorded warnings are not included in this drawing.");
+            lines.add(german ? "Prüfen Sie den vollständigen JSON- oder Word-Bericht desselben Snapshots."
+                    : "Review the complete JSON or Word report for the same snapshot.");
+        }
+        return String.join("\n", lines);
+    }
+
+    private static void addDrawingSummary(VisioDocument drawing, String summary) {
+        double height = .25 + summary.lines().count() * .20;
+        for (var page : drawing.getPages()) {
+            if (page.isEvidencePage()) continue;
+            double top = page.getShapes().stream().mapToDouble(shape -> shape.getY() + shape.getHeight() / 2).max().orElse(0);
+            top = Math.max(top, page.getConnects().stream().map(connect -> connect.getTextBox())
+                    .filter(java.util.Objects::nonNull).mapToDouble(box -> box.y() + box.height() / 2).max().orElse(0));
+            if (page.getLegend() != null) top = Math.max(top, page.getLegend().y() + page.getLegend().height() / 2);
+            long id = page.getShapes().stream().mapToLong(shape -> Long.parseLong(shape.getId())).max().orElse(0) + 1;
+            var shape = new VisioShape(Long.toString(id), summary, 5.5, top + .35 + height / 2, 10, height, "Evidence", false);
+            shape.getProperties().put("taxonomy.presentationOnly", VisioProperty.bool(true));
+            shape.getProperties().put("taxonomy.contextBlock", VisioProperty.bool(true));
+            shape.getProperties().put("taxonomy.analysisSummary", VisioProperty.text(summary));
+            page.getShapes().add(shape);
         }
     }
 
