@@ -106,7 +106,7 @@ class NodeDescriptionTableTest {
     }
 
     @Test void changedPromptEncodingDoesNotReuseOldCheckpointIdentities() {
-        assertEquals("reformulation-input-recorded-assessments-v10", ReformulationPromptBuilder.INPUT_ENCODING_VERSION);
+        assertEquals("reformulation-input-recorded-assessments-v11", ReformulationPromptBuilder.INPUT_ENCODING_VERSION);
     }
 
     @Test void oneDescriptionTableRestoresTheWholePayloadAcrossInlineAndArchivedDiscoveries() {
@@ -231,24 +231,30 @@ class NodeDescriptionTableTest {
         assertFalse(data(new ReformulationPromptBuilder(JSON).build(input, null)).has("nodeDescriptionTable"));
     }
 
-    @Test void actualR11DrAggregateFitsWithAllQuestionsEdgesAndSourceEvidence() throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+            "DR-001,7,28,124519,11544d58aba4ec2dbe9f3da219174e723badbae95f0bea67879f046e911d88e2,dfb33343648dcf0c9d83ee0b85acb41d0f6132b2dcea9ab66414278c76d6398a",
+            "WQW-001,6,26,124325,606dbc52cca15629afcde403455ca9cb5faebee74b643b1cd233006e9ac77a49,96cabcd7cb273ea37549e2fa8577c2db6f4f0d5907040e654d90de9a0357ebf9",
+            "EA-001,7,23,147693,62070b37c1bc7ea01d92b1856f82c22aa75872484c5c8ea724f9ecb7f1712900,1360a87204c874ec58cfcbd87b1fab634e2da17df483c1ff2c08d6574e6ab75a" })
+    void actualR11AggregateFitsWithAllQuestionsEdgesAndSourceEvidence(String id, int questions, int edges,
+            int oldSize, String sourceHash, String budgetHash) throws Exception {
         String directory = System.getProperty("taxonomy.reformulation.budget.r11Evidence");
-        assumeTrue(directory != null, "Requires the separately retained R11 DR aggregate and v9 budget receipt");
+        assumeTrue(directory != null, "Requires the separately retained R11 aggregates and v9 budget receipts");
         Path root = Path.of(directory);
-        var inputFile = root.resolve("DR-001-aggregate-actual-input.json");
-        var manifest = JSON.readTree(Files.readString(root.resolve("diagnostic-artifact-manifest.json"))).path("artifacts");
-        String source = checkedArtifact(inputFile, manifest);
+        String source = checkedArtifact(root.resolve(id + "-aggregate-actual-input.json"), sourceHash);
         var input = JSON.readValue(source, NodeSynthesisInput.class);
-        assertEquals(7, input.openDecisions().size());
-        assertEquals(28, input.boundaryEdges().size());
+        assertEquals(questions, input.openDecisions().size());
+        assertEquals(edges, input.boundaryEdges().size());
         String current = budget(input);
         var builder = new ReformulationPromptBuilder(JSON);
         String repair = builder.build(input, "\u0000".repeat(256));
         assertEquals(ReformulationCompletion.node(input, 8192).budgetText(ReformulationCompletion.NODE_INSTRUCTION + repair), current);
         assertDoesNotThrow(() -> policy().requireWithinBudget(current, "CUSTOM_OPENAI"));
-        String prior = checkedArtifact(root.resolve("DR-001-aggregate-budget-text.txt"), manifest);
-        assertEquals(124519, prior.codePointCount(0, prior.length()));
-        assertEquals(expandedPayload(data(prior)), expandedPayload(data(current)));
+        String prior = checkedArtifact(root.resolve(id + "-aggregate-budget-text.txt"), budgetHash);
+        assertEquals(oldSize, prior.codePointCount(0, prior.length()));
+        var restoredRecords = new java.util.HashSet<String>();
+        assertEquals(expandedPayload(data(prior)), expandedPayload(data(current), restoredRecords));
+        if ("EA-001".equals(id)) assertEquals(20, restoredRecords.size(), "Every distinct native EA record expands exactly");
         var sent = data(builder.build(input, null));
         assertEquals(data(current), sent, "Gateway preflight and send must carry identical encoded evidence");
         assertEquals(input.baseline().originalText(), sent.at("/baseline/originalText").asText());
@@ -256,28 +262,97 @@ class NodeDescriptionTableTest {
         assertEquals(JSON.valueToTree(input.boundaryEdges()), sent.path("boundaryEdges"));
     }
 
-    private static String checkedArtifact(Path file, JsonNode manifest) throws Exception {
-        var entry = java.util.stream.StreamSupport.stream(manifest.spliterator(), false)
-                .filter(row -> Path.of(row.path("file").asText()).getFileName().equals(file.getFileName()))
-                .findFirst().orElseThrow();
+    private static String checkedArtifact(Path file, String hash) throws Exception {
         String content = Files.readString(file);
-        assertEquals(entry.path("sha256").asText(), StableIdentityHash.sha256(content));
+        assertEquals(hash, StableIdentityHash.sha256(content));
         return content;
     }
 
+    @Test void catalogueRecordTemplateRestoresExactStringsInTheirOriginalFieldOrder() {
+        var a = catalogue("A", "保管 🙂 \"quoted\" ".repeat(120));
+        var b = catalogue("B", "Prüfung mit eigenem Text. ".repeat(100));
+        var source = description(a.toString(), b.toString());
+        var encoded = data(new ReformulationPromptBuilder(JSON).build(input(source.toString()), null));
+        assertTrue(encoded.has("catalogueRecordTemplate"));
+        assertEquals("description", encoded.at("/catalogueRecordTemplate/copyFrom/descriptionEn").asText());
+        assertEquals(new java.math.BigDecimal("1.2345678901234567890123456789"),
+                encoded.at("/catalogueRecordTemplate/shared/confidence").decimalValue());
+        assertEquals(a.toString(), expand(encoded).at("/current/description").asText());
+        assertEquals(b.toString(), expand(encoded).at("/directParentContributions/0/description").asText());
+    }
+
+    @Test void sparseHeterogeneousAndNonCanonicalCatalogueEvidenceRemainsVerbatim() {
+        String a = catalogue("A", "long catalogue discussion ".repeat(100)).toString();
+        var different = catalogue("B", "other ".repeat(300));
+        different.put("extra", "one extra field");
+        for (String unsupported : List.of("opaque", " " + a, a + "{}", a.replace("\"code\":\"A\"", "\"code\":\"B\",\"code\":\"A\""),
+                a.replace("1.2345678901234567890123456789", "-0.0"), different.toString())) {
+            var context = description(a, unsupported);
+            var payload = data(new ReformulationPromptBuilder(JSON).build(input(context.toString()), null));
+            assertFalse(payload.has("catalogueRecordTemplate"));
+            assertEquals(context.toString(), payload.get("nodeDescription").asText());
+        }
+        var few = description("{\"code\":\"A\",\"description\":\"a\",\"descriptionEn\":\"a\"}",
+                "{\"code\":\"B\",\"description\":\"b\",\"descriptionEn\":\"b\"}");
+        assertFalse(data(new ReformulationPromptBuilder(JSON).build(input(few.toString()), null)).has("catalogueRecordTemplate"));
+    }
+
+    @Test void aForeignCatalogueRecordWrapperIsNeverReinterpreted() {
+        var context = description(catalogue("A", "large alpha ".repeat(150)).toString(),
+                catalogue("B", "large beta ".repeat(150)).toString());
+        ((ObjectNode) context.at("/terminalContributions/0")).putObject("description").putObject("catalogueRecord").put("code", "original");
+        var payload = data(new ReformulationPromptBuilder(JSON).build(input(context.toString()), null));
+        assertFalse(payload.has("catalogueRecordTemplate"));
+        assertEquals(context.toString(), payload.get("nodeDescription").asText());
+    }
+
+    @Test void foreignRefsNoncanonicalNumbersAndOpaqueStringsStayInlineAlongsideTemplatedRecords() {
+        var a = catalogue("A", "Öffentliches Archiv ".repeat(120));
+        var b = catalogue("B", "保管 🙂 ".repeat(220));
+        // BigDecimal considers these equal under compareTo; the original spellings must survive.
+        a.put("scale", new java.math.BigDecimal("1.0"));
+        b.put("scale", new java.math.BigDecimal("1.00"));
+        var source = description(a.toString(), b.toString());
+        var terminals = (tools.jackson.databind.node.ArrayNode) source.path("terminalContributions");
+        var foreign = a.deepCopy().put("descriptionRef", "external-source-ref").toString();
+        terminals.addObject().put("description", foreign);
+        terminals.addObject().put("description", " " + a);
+        terminals.addObject().put("description", a.toString().replace("1.2345678901234567890123456789", "-0.0"));
+        var encoded = data(new ReformulationPromptBuilder(JSON).build(input(source.toString()), null));
+        assertTrue(encoded.has("catalogueRecordTemplate"));
+        assertFalse(encoded.at("/catalogueRecordTemplate/shared").has("scale"));
+        assertEquals(JSON.reader().with(tools.jackson.databind.DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+                .readTree(source.toString()), expand(encoded));
+        var fields = JSON.readTree(encoded.path("nodeDescription").asText()).path("terminalContributions");
+        assertEquals(terminals, fields, "Every unsupported descriptor must remain verbatim");
+    }
+
+    private static ObjectNode catalogue(String code, String description) {
+        var record = JSON.createObjectNode().put("descriptionEn", description).put("code", code);
+        record.put("confidence", new java.math.BigDecimal("1.2345678901234567890123456789"));
+        record.put("description", description).putNull("dataset").putArray("relations");
+        record.put("state", "approved").put("locked", false);
+        return record;
+    }
+
     private static JsonNode expandedPayload(JsonNode payload) {
+        return expandedPayload(payload, new java.util.HashSet<>());
+    }
+
+    private static JsonNode expandedPayload(JsonNode payload, java.util.Set<String> restoredRecords) {
         ObjectNode copy = (ObjectNode) payload.deepCopy();
         var contexts = copy.path("discoveryContextTable");
         var descriptions = copy.path("nodeDescriptionTable");
         copy.remove("discoveryContextTable");
         copy.remove("nodeDescriptionTable");
-        copy.set("nodeDescription", expandContext(copy.path("nodeDescription").asText(), descriptions));
+        var template = copy.remove("catalogueRecordTemplate");
+        copy.set("nodeDescription", expandContext(copy.path("nodeDescription").asText(), descriptions, template, restoredRecords));
         for (var discovery : copy.findValues("discoveries")) {
             for (var value : discovery) {
                 var object = (ObjectNode) value;
                 var ref = object.remove("contextRef");
                 String source = (ref == null ? object.path("context") : contexts.required(ref.asText())).asText();
-                object.set("context", expandContext(source, descriptions));
+                object.set("context", expandContext(source, descriptions, template, restoredRecords));
             }
         }
         return copy;
@@ -418,21 +493,37 @@ class NodeDescriptionTableTest {
     }
     private static JsonNode data(String prompt) {
         String value = prompt.split("\nINPUT_DATA_JSON\n", 2)[1].split("\nVALIDATION_ERRORS", 2)[0];
-        return JSON.readTree(value);
+        return JSON.reader().with(tools.jackson.databind.DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readTree(value);
     }
     private static JsonNode expand(JsonNode data) {
-        return expandContext(data.path("nodeDescription").asText(), data.path("nodeDescriptionTable"));
+        return expandContext(data.path("nodeDescription").asText(), data.path("nodeDescriptionTable"), data.get("catalogueRecordTemplate"), new java.util.HashSet<>());
     }
 
-    private static JsonNode expandContext(String context, JsonNode descriptions) {
+    private static JsonNode expandContext(String context, JsonNode descriptions, JsonNode template, java.util.Set<String> restoredRecords) {
         var result = JSON.reader().with(tools.jackson.databind.DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
                 .readTree(context);
         var nodes = new ArrayList<JsonNode>();nodes.add(result.path("current"));
         result.path("terminalContributions").forEach(nodes::add);result.path("directParentContributions").forEach(nodes::add);
-        for (var node : nodes) if (node.has("descriptionRef")) {
-            var original = descriptions.get(node.path("descriptionRef").asText());
-            assertNotNull(original, "Every reference resolves within the same request");assertTrue(original.isString());
-            ((ObjectNode)node).remove("descriptionRef");((ObjectNode)node).put("description", original.asText());
+        for (var node : nodes) {
+            if (!(node instanceof ObjectNode object)) continue;
+            if (node.has("descriptionRef")) {
+                var ref = object.remove("descriptionRef");
+                object.set("description", descriptions.required(ref.asText()));
+            }
+            if (template != null && object.path("description").has("catalogueRecord")) {
+                var local = object.at("/description/catalogueRecord");
+                var record = JSON.createObjectNode();
+                for (var field : template.path("fieldOrder")) {
+                    String name = field.asText();
+                    var alias = template.path("copyFrom").get(name);
+                    String from = alias == null ? name : alias.asText();
+                    var value = local.has(from) ? local.required(from) : template.path("shared").required(from);
+                    record.set(name, value);
+                }
+                String restored = JSON.writeValueAsString(record);
+                object.put("description", restored);
+                restoredRecords.add(restored);
+            }
         }
         return result;
     }

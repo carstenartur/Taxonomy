@@ -82,6 +82,9 @@ Optional graphical details share the diagram-page budget with the complete overv
 
 Unknown nonblank business types remain exact literal properties on generic blocks/connectors. They do not acquire invented Visio architecture metamodel semantics. Shape Data rows use collision-safe UTF-8 hex names and retain the original property key in `Label`. String/number/Boolean `Type` values are `0`/`2`/`3`; user values never become ShapeSheet formulas.
 
+A connector with more than 64 flat properties uses numbered native string rows such as `taxonomy.evidence1Record` for its scoped evidence. Each row contains a JSON object whose member names are the original evidence field suffixes and whose values are exact strings. Record numbers preserve scope order. Empty strings remain distinct from absent members. A record too long for a single native cell retains its individual scalar rows if the complete connector still fits. The connector keeps its directed endpoints, review authority, and other typed fields alongside these records. The manifest describes the mapping for each affected relationship. Drawings without an appendix still carry the records in Shape Data. Saved question ownership is included where present. Visio explicitly rejects scoped prepared catalogue hypotheses and their applicability assessments.
+
+
 ## Validation and bounds
 
 Validation runs before a download is returned, including every generated package:

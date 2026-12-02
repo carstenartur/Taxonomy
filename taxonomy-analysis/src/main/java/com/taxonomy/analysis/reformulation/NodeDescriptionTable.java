@@ -22,20 +22,13 @@ final class NodeDescriptionTable {
 
     private NodeDescriptionTable() { }
 
-    private record Field(ObjectNode owner, String name) {}
-    private record Context(ObjectNode root, List<ObjectNode> nodes) {}
+    record Field(ObjectNode owner, String name) {}
+    record Context(ObjectNode root, List<ObjectNode> nodes) {}
 
     /** Encodes a candidate copy. The caller includes instruction overhead before selecting it. */
     static boolean encode(ObjectMapper json, ObjectNode data) {
         if (data.has("nodeDescriptionTable") || !data.path("nodeDescription").isString()) return false;
-        var fields = new LinkedHashMap<String, List<Field>>();
-        collect(fields, data, "nodeDescription");
-        for (var discovery : DiscoveryContextTable.discoveries(DiscoveryContextTable.nodeQuestionLists(data))) {
-            collect(fields, discovery, "context");
-        }
-        if (data.get("discoveryContextTable") instanceof ObjectNode table) {
-            table.propertyNames().forEach(name -> collect(fields, table, name));
-        }
+        var fields = contextFields(data);
 
         // A whole context may occur at several locations. Count its description slots only once.
         var contexts = new LinkedHashMap<String, Context>();
@@ -76,13 +69,25 @@ final class NodeDescriptionTable {
         return true;
     }
 
+    static Map<String, List<Field>> contextFields(ObjectNode data) {
+        var fields = new LinkedHashMap<String, List<Field>>();
+        collect(fields, data, "nodeDescription");
+        for (var discovery : DiscoveryContextTable.discoveries(DiscoveryContextTable.nodeQuestionLists(data))) {
+            collect(fields, discovery, "context");
+        }
+        if (data.get("discoveryContextTable") instanceof ObjectNode table) {
+            table.propertyNames().forEach(name -> collect(fields, table, name));
+        }
+        return fields;
+    }
+
     private static void collect(Map<String, List<Field>> fields, ObjectNode owner, String name) {
         if (owner.path(name).isString()) {
             fields.computeIfAbsent(owner.get(name).asText(), ignored -> new ArrayList<>()).add(new Field(owner, name));
         }
     }
 
-    private static Context parse(ObjectMapper json, String source) {
+    static ObjectNode parseObject(ObjectMapper json, String source) {
         JsonNode parsed;
         try {
             parsed = json.reader().with(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
@@ -92,7 +97,12 @@ final class NodeDescriptionTable {
         } catch (RuntimeException unstructured) {
             return null;
         }
-        if (!(parsed instanceof ObjectNode root)) return null;
+        return parsed instanceof ObjectNode root ? root : null;
+    }
+
+    static Context parse(ObjectMapper json, String source) {
+        ObjectNode root = parseObject(json, source);
+        if (root == null) return null;
         var nodes = new ArrayList<ObjectNode>();
         if (root.get("current") instanceof ObjectNode current) nodes.add(current);
         for (String name : List.of("terminalContributions", "directParentContributions")) {

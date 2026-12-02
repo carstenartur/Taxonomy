@@ -4,7 +4,7 @@
 
 **Goal:** Remove the reproduced lossless-encoding gaps in refinement aggregation, retain keyboard focus when opening saved snapshots, and export dense scoped Visio evidence without dropping data.
 
-**Architecture:** Extend the existing request-local node description dictionary to the same structured catalogue descriptions inside discovery contexts. Keep complete source evidence, provider budgets and response semantics unchanged. Transfer focus from the initiating snapshot button to the selected snapshot tab only while that initiating button still owns focus.
+**Architecture:** Extend the existing request-local node description dictionary to the same structured catalogue descriptions inside discovery contexts, then losslessly template canonical catalogue records with identical ordered fields. Keep complete source evidence, provider budgets and response semantics unchanged. Transfer focus from the initiating snapshot button to the selected snapshot tab only while that initiating button still owns focus. Retain dense Visio evidence as exact indexed records within the existing property limits.
 
 **Tech stack:** Java 25, Jackson 3, Maven, JUnit, existing browser JavaScript and Node contract tests.
 
@@ -13,10 +13,10 @@
 ## Global constraints
 
 - Work only in the separate `fix/reference-workflow-r12` worktree based on `74986acacd862e06086ab574c81803cc7aff8358`.
-- Preserve the running R11 checkout, JARs, database, helpers, requests, responses and all earlier failed attempts.
+- Preserve the R11 checkout, exact published JAR/database artifacts, helpers, requests, responses and all earlier failed attempts. Its terminal native checkpoint and orderly shutdown are retained before R12 starts.
 - Preserve original requirement text, source offsets, quotations, every question, relationship direction, condition and review status. Do not turn catalogue context into user intent.
 - Preserve provider limits: 120,000 code points, 229,376 UTF-8 bytes and 30,000 estimated input tokens. Include instruction, repair and schema overhead in admission.
-- Use one deterministic request encoding for preflight and dispatch. Increment the existing input encoding fingerprint to v10 so changed encodings do not reuse v9 checkpoints.
+- Use one deterministic request encoding for preflight and dispatch. Task 1 used v10; Task 1b advances the final input encoding fingerprint to v11 so changed encodings do not reuse earlier checkpoints.
 - No invented model output, source answer, successful adoption, test result or analysis completion. Real HTTP acceptance remains a separate gate after source tests.
 - The user has authorized push, PR and merge after review. Root publishes only the reviewed combined tree and merges only after the remaining acceptance checks.
 
@@ -71,23 +71,35 @@ The reviewed Task 1 transformation passes 195 reformulation tests and the captur
 
 ### Task 1b: Remaining EA aggregate capacity
 
-- [ ] Reconstruct the exact failed input and match every retained native checkpoint.
-- [ ] Diagnose remaining repetition and choose a lossless bounded transformation from measured evidence.
-- [ ] Review the concrete design before implementation; preserve all global constraints above.
-- [ ] Reproduce the actual failure, implement and test complete semantic round trips and production admission on all available actual inputs.
-- [ ] Obtain independent review, then complete fresh live refinement; offline sizing alone is not workflow acceptance.
+- [x] Reconstruct the exact failed input and match every retained native checkpoint.
+- [x] Diagnose remaining repetition and choose a lossless bounded transformation from measured evidence.
+- [x] Review the concrete design before implementation; preserve all global constraints above.
+- [x] Reproduce the actual failure, implement and test complete semantic round trips and production admission on all available actual inputs.
+- [x] Obtain independent source review. The final pinned source passes 201 reformulation tests, including 28 focused cases, with no failures, errors or skips.
+- [ ] Complete fresh live refinement; offline sizing alone is not workflow acceptance.
+
+The v11 template retains the exact canonical catalogue strings, ordered field names, literal same-record aliases, null and empty values, and numeric spelling. Whole prompt expansion on all three actual aggregate inputs preserves their complete context. Production admission measures DR at 105,456 code points, WQW at 99,909 and EA at 113,001. EA's parent still requires the existing partitioning; both generated groups fit. A freshly compiled probe confirms v11 and all 12 retained measurements. The earlier probe output with an inlined v10 label is retained as superseded metadata, not relabeled.
 
 ### Task 3: Dense native Visio evidence
 
 Native S1 export exposes two DR connectors with four scoped records each and 75 Shape Data rows, exceeding the unchanged 64-row limit. Direct VSDX and bundle return 409; the decision drawing returns 500.
 
-- [ ] Reproduce overflow with independent recognizable scoped evidence and recorded human review metadata.
-- [ ] For generated canonical connectors that exceed 64 rows, encode each eligible scope as a deterministic indexed literal JSON record of its exact projected fields. Preserve ordinary fields and human authority separately; reject collisions. Retain sparse flat mappings unchanged.
-- [ ] Construct readable appendix/excerpt information before selecting dense native representation; appendix-off drawings must retain every scoped record on their native connectors.
-- [ ] Validate original literal XML/text bounds before encoding, then encoded values and all original package limits. Retain valid flat scopes when a dense record is too long; fail explicitly if a complete representation cannot fit.
-- [ ] Verify all native connector occurrences, directions, manifests, links, status/authority, absent versus empty values and invalid inputs. Preserve existing sparse fixture/profile checks. Supplied unsupported scoped fields must be explicitly represented or reported unsupported, never silently omitted by the new representation.
-- [ ] Independently review the implementation and replay all three failed endpoints on the exact retained snapshot with the rebuilt application.
+- [x] Reproduce overflow with independent recognizable scoped evidence and recorded human review metadata.
+- [x] For generated canonical connectors that exceed 64 rows, encode each eligible scope as a deterministic indexed literal JSON record of its exact projected fields. Preserve ordinary fields and human authority separately; reject collisions. Retain sparse flat mappings unchanged.
+- [x] Construct readable appendix/excerpt information before selecting dense native representation; appendix-off drawings must retain every scoped record on their native connectors.
+- [x] Validate original literal XML/text bounds before encoding, then encoded values and all original package limits. Retain valid flat scopes when a dense record is too long; fail explicitly if a complete representation cannot fit.
+- [x] Verify native connector occurrences, directions, manifests, links, status/authority, absent versus empty values and invalid inputs in the focused source tests. Preserve existing sparse fixture/profile checks. Supplied unsupported scoped fields must be explicitly represented or reported unsupported, never silently omitted by the new representation.
+- [x] Obtain independent source review. Specification and quality pass with no findings; the combined Task 3/3b focused run passes 55 tests without failures, errors or skips.
+- [ ] Replay all three failed endpoints on the exact retained snapshot with the rebuilt application.
+
+### Task 3b: Readable Visio relevance captions
+
+Actual EA decision drawings expose binary floating-point tails in labels such as `1.3000000000000001%`. Use the existing localized percentage formatter for visible captions while retaining the exact numeric Shape Data value.
+
+- [x] Reproduce the observed values and test English/German formatting, tiny positive values, and unchanged native numeric metadata.
+- [x] Apply the existing formatter and independently review the narrow change.
+- [ ] Verify the actual rebuilt drawing output.
 
 ## Combined acceptance and publication
 
-Root reviews both task diffs, builds the exact combined tree, updates PR #1624, checks its fresh hosted CI and completes the actual reference-workflow acceptance on the corrected build. Existing successful R11 observations remain attributed to R11. A failed or partial run is not relabeled as a completed architecture; V2 must be natively adopted and genuinely changed before S2. No release is part of this task.
+Root builds the independently reviewed combined tree, updates PR #1624, checks its fresh hosted CI and completes the actual reference-workflow acceptance on the corrected build. The checked items above record source verification at this commit; subsequent native acceptance is recorded in the PR and retained checkpoint evidence. Existing successful R11 observations remain attributed to R11. A failed or partial run is not relabeled as a completed architecture; V2 must be natively adopted and genuinely changed before S2. No release is part of this task.
