@@ -291,11 +291,10 @@ final class ScenarioBrowserWalkthrough implements AutoCloseable {
         observeFullscreen(driver);
         try {
             click(By.id("fullscreenArchitecture"));
-            wait.until(browser -> Boolean.TRUE.equals(driver.executeScript(
-                    "return document.fullscreenElement===document.getElementById('architectureWorkbench')")));
+            awaitFullscreenChange(driver, wait, "architectureWorkbench");
             driver.executeScript("__recordFullscreen('entered');");
             click(By.id("fullscreenArchitecture"));
-            wait.until(browser -> Boolean.TRUE.equals(driver.executeScript("return document.fullscreenElement===null")));
+            awaitFullscreenChange(driver, wait, null);
             driver.executeScript("__recordFullscreen('exited');");
         } finally {
             // Save the real browser's decision even if the existing bounded wait fails.
@@ -605,6 +604,17 @@ final class ScenarioBrowserWalkthrough implements AutoCloseable {
     private void click(By selector) {
         click(driver, wait, selector);
     }
+    static void awaitFullscreenChange(RemoteWebDriver driver, WebDriverWait wait, String expectedElementId) {
+        // The DOM state can change before the browser dispatches fullscreenchange.
+        wait.until(browser -> Boolean.TRUE.equals(driver.executeScript("""
+                const expected = arguments[0];
+                return (document.fullscreenElement?.id ?? null) === expected
+                    && __fullscreenEvidence.events.some(event =>
+                        event.type === 'fullscreenchange' && event.isTrusted === true
+                            && event.fullscreen === expected);
+                """, expectedElementId)));
+    }
+
     /** Observe native fullscreen without changing APIs, Promises, activation or input events. */
     static void observeFullscreen(RemoteWebDriver driver) {
         driver.executeScript("""

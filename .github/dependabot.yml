@@ -9,6 +9,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # jsPDF 4.2.1 uses fast-png 6.4.0, whose published POM requires Pako 2.x.
+      - dependency-name: org.webjars.npm:pako
+        versions: ["[3.0.0,4.0.0)"]
 
   - package-ecosystem: npm
     directory: /.github

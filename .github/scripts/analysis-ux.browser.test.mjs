@@ -261,8 +261,8 @@ test('action launcher remains readable on a fully matched node', async () => {
     try {
         const bootstrap = process.env.BOOTSTRAP_CSS ? await readFile(process.env.BOOTSTRAP_CSS, 'utf8')
             : execFileSync('unzip', ['-p', path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(), '.m2/repository'),
-                'org/webjars/npm/bootstrap/5.3.8/bootstrap-5.3.8.jar'),
-                'META-INF/resources/webjars/bootstrap/5.3.8/dist/css/bootstrap.min.css'], {encoding:'utf8'});
+                'org/webjars/npm/bootstrap/5.3.9/bootstrap-5.3.9.jar'),
+                'META-INF/resources/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css'], {encoding:'utf8'});
         await page.addStyleTag({content:bootstrap});
         for (const css of ['taxonomy.css', 'taxonomy-ergonomics.css', 'git-status.css']) {
             await page.addStyleTag({path:path.join(resources, 'static/css', css)});
@@ -2203,8 +2203,8 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                 <button id="analyzeBtn" hidden></button></div></div></main></body></html>`);
             const bootstrap = process.env.BOOTSTRAP_CSS ? await readFile(process.env.BOOTSTRAP_CSS,'utf8')
                 : execFileSync('unzip',['-p',path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(),'.m2/repository'),
-                    'org/webjars/npm/bootstrap/5.3.8/bootstrap-5.3.8.jar'),
-                    'META-INF/resources/webjars/bootstrap/5.3.8/dist/css/bootstrap.min.css'],{encoding:'utf8'});
+                    'org/webjars/npm/bootstrap/5.3.9/bootstrap-5.3.9.jar'),
+                    'META-INF/resources/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css'],{encoding:'utf8'});
             await page.addStyleTag({content:bootstrap});
             await page.addStyleTag({path:path.join(resources,'static/css/taxonomy.css')});
             await page.evaluate(({messages, nodes}) => {
@@ -2337,7 +2337,7 @@ for (const locale of ['en','de']) for (const width of [390,1180]) {
                 <div class="card mb-3"><div class="card-body"><textarea id="businessText" class="form-control mb-3"></textarea>${preview}</div></div>
                 ${admin}<select id="providerSelect" hidden><option value="CUSTOM_OPENAI">Local vLLM</option></select></main></body></html>`);
             const bootstrap=execFileSync('unzip',['-p',path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(),'.m2/repository'),
-                'org/webjars/npm/bootstrap/5.3.8/bootstrap-5.3.8.jar'),'META-INF/resources/webjars/bootstrap/5.3.8/dist/css/bootstrap.min.css'],{encoding:'utf8'});
+                'org/webjars/npm/bootstrap/5.3.9/bootstrap-5.3.9.jar'),'META-INF/resources/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css'],{encoding:'utf8'});
             await page.addStyleTag({content:bootstrap});
             await page.addStyleTag({path:path.join(resources,'static/css/taxonomy.css')});
             await page.evaluate(({messages,locale})=>{
@@ -2438,7 +2438,7 @@ for (const locale of ['en','de']) for (const width of [390,781,1180]) {
                 <div id="rightPanel" class="col-lg-5"><section id="tab-analyze">${markup}</section></div>
                 </div></main></body></html>`);
             const bootstrap=execFileSync('unzip',['-p',path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(),'.m2/repository'),
-                'org/webjars/npm/bootstrap/5.3.8/bootstrap-5.3.8.jar'),'META-INF/resources/webjars/bootstrap/5.3.8/dist/css/bootstrap.min.css'],{encoding:'utf8'});
+                'org/webjars/npm/bootstrap/5.3.9/bootstrap-5.3.9.jar'),'META-INF/resources/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css'],{encoding:'utf8'});
             await page.addStyleTag({content:bootstrap});await page.addStyleTag({path:path.join(resources,'static/css/taxonomy.css')});
             for(const css of ['shared/architecture-diagram.css','taxonomy-impact-map.css'])
                 await page.addStyleTag({path:path.join(resources,'static/css',css)});

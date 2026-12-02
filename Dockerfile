@@ -46,9 +46,13 @@ COPY taxonomy-build/pom.xml taxonomy-build/pom.xml
 # Exclude reactor siblings: they are built from this checkout by package below.
 # Prefetch is optional; missing/unavailable seed dependencies fall back to the
 # real reactor build, which remains the authority for successful packaging.
+# Retain downloaded artifacts without carrying failed lookups into that build.
 RUN ./mvnw -B -ntp org.apache.maven.plugins:maven-dependency-plugin:3.11.0:go-offline \
       -DexcludeReactor=true -DexcludeGroupIds=com.taxonomy \
-    || echo 'Dependency prefetch incomplete; reactor package will resolve required dependencies.' >&2
+    || echo 'Dependency prefetch incomplete; reactor package will resolve required dependencies.' >&2; \
+    if [ -d "$HOME/.m2/repository" ]; then \
+      find "$HOME/.m2/repository" -type f -name '*.lastUpdated' -delete; \
+    fi
 
 # Copy all inputs required by the packaged application. In particular, the app
 # Maven module embeds Markdown help, screenshots and legal notices in the JAR.

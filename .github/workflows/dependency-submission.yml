@@ -6,6 +6,13 @@ on:
     paths:
       - 'pom.xml'
       - '**/pom.xml'
+      - '**/*-pom.xml'
+      - '**/pom-*.xml'
+      - '**/.mvn/extensions.xml'
+      - '**/.mvn/wrapper/maven-wrapper.properties'
+      - '.mvn/maven.config'
+      - 'mvnw'
+      - 'mvnw.cmd'
       - '.github/workflows/dependency-submission.yml'
   workflow_dispatch:
 
@@ -51,3 +58,4 @@ jobs:
         uses: actions/maven-dependency-submission-action@b275d12641ac2d2108b2cbb7598b154ad2f2cee8 # v5.0.0
         with:
           directory: ${{ github.workspace }}
+          maven-args: --errors

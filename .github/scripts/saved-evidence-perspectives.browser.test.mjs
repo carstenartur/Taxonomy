@@ -20,9 +20,9 @@ let browser, template, bootstrapCss, bootstrapScript;
 before(async () => {
     template = await readFile(path.join(resources, 'templates/requirement-detail.html'), 'utf8');
     const jar = path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(), '.m2/repository'),
-        'org/webjars/npm/bootstrap/5.3.8/bootstrap-5.3.8.jar');
+        'org/webjars/npm/bootstrap/5.3.9/bootstrap-5.3.9.jar');
     const bootstrapAsset = name => execFileSync('unzip', ['-p', jar,
-        'META-INF/resources/webjars/bootstrap/5.3.8/dist/' + name], {encoding: 'utf8'});
+        'META-INF/resources/webjars/bootstrap/5.3.9/dist/' + name], {encoding: 'utf8'});
     bootstrapCss = process.env.BOOTSTRAP_CSS ? await readFile(process.env.BOOTSTRAP_CSS, 'utf8') : bootstrapAsset('css/bootstrap.min.css');
     bootstrapScript = bootstrapAsset('js/bootstrap.bundle.min.js');
     browser = await chromium.launch({headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE || undefined,

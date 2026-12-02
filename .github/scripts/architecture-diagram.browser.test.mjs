@@ -566,7 +566,7 @@ test('embedded dark export menu retains readable resting text contrast', async (
     const page=await snapshotFixture();
     try {
         const bootstrap=process.env.BOOTSTRAP_CSS ? await readFile(process.env.BOOTSTRAP_CSS,'utf8')
-            : execFileSync('unzip',['-p',path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(),'.m2/repository'),'org/webjars/npm/bootstrap/5.3.8/bootstrap-5.3.8.jar'),'META-INF/resources/webjars/bootstrap/5.3.8/dist/css/bootstrap.min.css'],{encoding:'utf8'});
+            : execFileSync('unzip',['-p',path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(),'.m2/repository'),'org/webjars/npm/bootstrap/5.3.9/bootstrap-5.3.9.jar'),'META-INF/resources/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css'],{encoding:'utf8'});
         await page.addStyleTag({content:bootstrap});
         // Include the actual application overrides between Bootstrap and the source styles.
         for(const css of ['taxonomy.css','taxonomy-ergonomics.css','architecture-workbench.css','architecture-workspace.css'])await page.addStyleTag({path:path.join(resources,'static/css',css)});

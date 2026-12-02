@@ -30,6 +30,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        id: java-cache
         with:
           java-version: '25'
           distribution: temurin
@@ -43,12 +44,26 @@ jobs:
             **/.mvn/wrapper/maven-wrapper.properties
             **/.mvn/extensions.xml
             .mvn/dependency-cache-epoch
+      # This job can start before CI has warmed this commit's Maven cache.
+      - name: Restore Maven dependency seed for this epoch
+        if: >-
+          steps.java-cache.outputs.cache-hit != 'true'
+          && steps.java-cache.outputs.cache-primary-key != ''
+          && hashFiles('.mvn/dependency-cache-epoch') != ''
+        id: scenario-maven-seed
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.m2/repository
+          key: taxonomy-scenario-maven-seed-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.mvn/dependency-cache-epoch') }}
+      - name: Discard failed Maven lookups from the restored seed
+        if: steps.scenario-maven-seed.outputs.cache-hit == 'true'
+        run: find "$HOME/.m2/repository" -type f -name '*.lastUpdated' -delete
       - name: Install document rendering tools
         uses: ./.github/actions/document-rendering
         with:
           variant: writer-draw
       - name: Run sourced example scenario and verify browser evidence and rendered exports
-        run: ./mvnw -B -ntp -pl taxonomy-app -am verify -Pscenario-acceptance
+        run: ./mvnw -B -ntp -e -pl taxonomy-app -am verify -Pscenario-acceptance
       - name: Preserve architecture, exports, screenshots and verification evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

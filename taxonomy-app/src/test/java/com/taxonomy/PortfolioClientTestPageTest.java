@@ -38,10 +38,10 @@ class PortfolioClientTestPageTest {
             assertThat(script.statusCode()).isEqualTo(200);
             assertThat(script.headers().firstValue("Content-Type")).contains("text/javascript; charset=utf-8");
             assertThat(script.body()).contains("TaxonomyPortfolioApi");
-            var bootstrap = get(client, server, "/webjars/bootstrap/5.3.8/dist/css/bootstrap.min.css");
+            var bootstrap = get(client, server, "/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css");
             assertThat(bootstrap.statusCode()).isEqualTo(200);
             assertThat(bootstrap.headers().firstValue("Content-Type")).contains("text/css; charset=utf-8");
-            assertThat(bootstrap.body().substring(0, 250)).contains("Bootstrap", "v5.3.8");
+            assertThat(bootstrap.body().substring(0, 250)).contains("Bootstrap", "v5.3.9");
             assertThat(get(client, server, "/not-a-real-static-file.js").statusCode()).isEqualTo(404);
         } finally { server.stop(0); }
     }

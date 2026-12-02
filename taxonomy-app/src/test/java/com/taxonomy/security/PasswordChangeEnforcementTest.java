@@ -95,7 +95,7 @@ class PasswordChangeEnforcementTest {
         mockMvc.perform(prefixedGet("/js/taxonomy-i18n.js"))
                 .andExpect(status().isOk());
         mockMvc.perform(prefixedGet(
-                        "/webjars/bootstrap/5.3.8/dist/css/bootstrap.min.css"))
+                        "/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css"))
                 .andExpect(status().isOk());
         mockMvc.perform(prefixedGet("/images/not-present.svg"))
                 .andExpect(status().isNotFound());
