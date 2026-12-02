@@ -105,8 +105,8 @@ class NodeDescriptionTableTest {
         assertEquals(original, encoded.path("nodeDescription").asText());
     }
 
-    @Test void changedPromptEncodingDoesNotReuseOldCheckpointIdentities() {
-        assertEquals("reformulation-input-recorded-assessments-v11", ReformulationPromptBuilder.INPUT_ENCODING_VERSION);
+    @Test void changedNodeExecutionDoesNotReuseOldCheckpointIdentities() {
+        assertEquals("reformulation-input-bounded-parent-composition-v12", ReformulationPromptBuilder.INPUT_ENCODING_VERSION);
     }
 
     @Test void oneDescriptionTableRestoresTheWholePayloadAcrossInlineAndArchivedDiscoveries() {

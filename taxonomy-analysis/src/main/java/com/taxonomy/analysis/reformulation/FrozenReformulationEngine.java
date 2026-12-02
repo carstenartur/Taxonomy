@@ -50,7 +50,7 @@ public class FrozenReformulationEngine {
         priorStatements.forEach(s->statements.put(s.id(),s));
         var retainedStatements=List.copyOf(statements.values());
         var results=new LinkedHashMap<String,NodeSynthesisResult>();
-        var questions=new LinkedHashMap<String,DecisionQuestion>();openDecisions.forEach(q->questions.put(q.id(),q));
+        var questions=new LinkedHashMap<String,DecisionQuestion>();openDecisions.forEach(q->retainQuestion(questions,q));
         var sections=new ArrayList<Section>();var findings=new ArrayList<ValidationReport.Finding>();
         var completed=WalkUpExecution.<Completed>run(plan,parallelism,(step,childResults)->{
             var node=byId.get(step.nodeId());
@@ -67,10 +67,10 @@ public class FrozenReformulationEngine {
                 var result=retainKnownEvidence(RejectedWordingGuard.review(generated,evidence,
                         InheritedDecisionContext.rejected(input,json)),evidence,questionEvidence);
                 var carriedStatements=new LinkedHashMap<String,Statement>();var carriedQuestions=new LinkedHashMap<String,DecisionQuestion>();
-                retainedStatements.forEach(v->carriedStatements.put(v.id(),v));openDecisions.forEach(q->carriedQuestions.put(q.id(),q));
-                children.forEach(c->{c.statementProposals().forEach(v->carriedStatements.putIfAbsent(v.id(),v));c.questionProposals().forEach(q->carriedQuestions.putIfAbsent(q.id(),q));});
+                retainedStatements.forEach(v->carriedStatements.put(v.id(),v));openDecisions.forEach(q->retainQuestion(carriedQuestions,q));
+                children.forEach(c->{c.statementProposals().forEach(v->carriedStatements.putIfAbsent(v.id(),v));c.questionProposals().forEach(q->retainQuestion(carriedQuestions,q));});
                 result.statementProposals().forEach(v->carriedStatements.putIfAbsent(v.id(),v));
-                result.questionProposals().forEach(q->carriedQuestions.putIfAbsent(q.id(),q));
+                result.questionProposals().forEach(q->retainQuestion(carriedQuestions,q));
                 var complete=new NodeSynthesisResult(result.nodeId(),result.summary(),List.copyOf(carriedStatements.values()),result.preservedStatementIds(),List.copyOf(carriedQuestions.values()),result.preservedQuestionIds(),result.uncoveredSourceRefs(),result.conflictCandidates());
                 return new Completed(result,complete);
             };
@@ -80,7 +80,7 @@ public class FrozenReformulationEngine {
             var node=byId.get(step.nodeId());var outcome=completed.get(step.nodeId());
             var result=outcome.raw();var complete=outcome.complete();
             result.statementProposals().forEach(v->statements.putIfAbsent(v.id(),v));
-            result.questionProposals().forEach(q->questions.putIfAbsent(q.id(),q));
+            result.questionProposals().forEach(q->retainQuestion(questions,q));
             results.put(step.nodeId(),complete);
             sections.add(new Section(step.nodeId(),node==null?null:root(node.id(),parents),node==null?"Unmapped source":node.id(),result.summary(),step.childTaskIds(),complete.statementProposals().stream().map(Statement::id).toList(),complete.questionProposals().stream().map(DecisionQuestion::id).toList()));
             findings.addAll(result.conflictCandidates());
@@ -89,6 +89,7 @@ public class FrozenReformulationEngine {
         // Coverage is structurally preserved, not semantically certified; no-match remainder stays explicit.
         if(plan.getFirst().nodeId().equals(WalkUpPlanner.DOCUMENT_ROOT)) findings.add(new ValidationReport.Finding(ValidationReport.Kind.UNMAPPED_SOURCE,"NO_TAXONOMY_MATCH","Source-based offer without an invented taxonomy path",sourceStatements.stream().map(Statement::id).toList(),sourceSpans));
         findings.add(new ValidationReport.Finding(ValidationReport.Kind.SEMANTIC_REVIEW,"UNREVIEWED_GENERATION","Generated offer requires human semantic review",List.of(),List.of()));
+        finalizeQuestionHistory(openDecisions,questions,results);
         String text=String.join("\n\n",statements.values().stream().filter(s->!"REJECTED".equals(s.reviewState())).map(Statement::wording).toList());
         return new ReformulationDocument(text,sections,List.copyOf(statements.values()),List.copyOf(questions.values()),new ValidationReport(findings),List.copyOf(results.values()));
     }
@@ -103,7 +104,7 @@ public class FrozenReformulationEngine {
         collect(json.readTree(baseline.frozenContext().getOrDefault("catalogue","[]")),null,descriptions,parents,new LinkedHashSet<>());
         var sections=new LinkedHashMap<String,Section>();before.sections().forEach(s->sections.put(s.id(),s));
         var statements=new LinkedHashMap<String,Statement>();before.statements().forEach(s->statements.put(s.id(),s));
-        var questions=new LinkedHashMap<String,DecisionQuestion>();before.questions().forEach(q->questions.put(q.id(),q));
+        var questions=new LinkedHashMap<String,DecisionQuestion>();before.questions().forEach(q->retainQuestion(questions,q));
         var boundaries=new TreeMap<String,String>();
         for(var edge:json.readTree(baseline.frozenContext().getOrDefault("relationMappings","[]")))boundaries.put("edge-"+edge.path("id").asText(),edge.toString());
         var results=new LinkedHashMap<String,NodeSynthesisResult>();
@@ -122,6 +123,7 @@ public class FrozenReformulationEngine {
                     "The complete source has a recorded rejection", List.of(),
                     List.of(new Statement.SourceSpan(0, baseline.originalText().length(), baseline.originalText()))));
         }
+        finalizeQuestionHistory(before.questions(),questions,results);
         String text=GeneratedDraftText.render(baseline,statements.values(),questions.values(),answers,findings);
         return new ReformulationDocument(text,List.copyOf(sections.values()),List.copyOf(statements.values()),List.copyOf(questions.values()),
                 new ValidationReport(findings),List.copyOf(results.values()),before.reconciliation());
@@ -163,7 +165,7 @@ public class FrozenReformulationEngine {
                 var retained=statements.putIfAbsent(statement.id(),statement);
                 additions.add(retained==null?statement:retained);
             }
-            generated.questionProposals().forEach(q->questions.putIfAbsent(q.id(),q));
+            generated.questionProposals().forEach(q->retainQuestion(questions,q));
             var sectionStatements=new LinkedHashSet<>(section.statementIds());additions.forEach(s->sectionStatements.add(s.id()));
             var sectionQuestions=new LinkedHashSet<>(section.questionIds());generated.questionProposals().forEach(q->sectionQuestions.add(q.id()));
             String summary=generated.summary();
@@ -177,8 +179,8 @@ public class FrozenReformulationEngine {
         // Ancestors consume completed details including original preserved evidence, not only newly generated additions.
         var allStatements=new LinkedHashMap<String,Statement>();direct.forEach(s->allStatements.put(s.id(),s));
         children.forEach(c->c.statementProposals().forEach(s->allStatements.putIfAbsent(s.id(),s)));result.statementProposals().forEach(s->allStatements.putIfAbsent(s.id(),s));
-        var allQuestions=new LinkedHashMap<String,DecisionQuestion>();localQuestions.forEach(q->allQuestions.put(q.id(),q));
-        children.forEach(c->c.questionProposals().forEach(q->allQuestions.putIfAbsent(q.id(),q)));result.questionProposals().forEach(q->allQuestions.putIfAbsent(q.id(),q));
+        var allQuestions=new LinkedHashMap<String,DecisionQuestion>();localQuestions.forEach(q->retainQuestion(allQuestions,q));
+        children.forEach(c->c.questionProposals().forEach(q->retainQuestion(allQuestions,q)));result.questionProposals().forEach(q->retainQuestion(allQuestions,q));
         result=new NodeSynthesisResult(id,result.summary(),List.copyOf(allStatements.values()),result.preservedStatementIds(),List.copyOf(allQuestions.values()),result.preservedQuestionIds(),result.uncoveredSourceRefs(),result.conflictCandidates());
         results.put(id,result);visiting.remove(id);return result;
     }
@@ -188,7 +190,7 @@ public class FrozenReformulationEngine {
         var knownStatements=new LinkedHashMap<String,Statement>();
         retainedStatements.forEach(s->knownStatements.putIfAbsent(s.id(),s));
         var knownQuestions=new LinkedHashMap<String,DecisionQuestion>();
-        retainedQuestions.forEach(q->q.referenceIds().forEach(id->knownQuestions.putIfAbsent(id,q)));
+        retainedQuestions.forEach(q->q.referenceIds().forEach(id->knownQuestions.merge(id,q,FrozenReformulationEngine::retainCompatibleDiscoveries)));
         var statements=new LinkedHashMap<String,Statement>();
         for(var proposed:generated.statementProposals()) {
             var retained=knownStatements.getOrDefault(proposed.id(),proposed);
@@ -197,13 +199,51 @@ public class FrozenReformulationEngine {
         var questions=new LinkedHashMap<String,DecisionQuestion>();
         for(var proposed:generated.questionProposals()) {
             // A merged question may be replayed under one of its historical IDs.
-            // Keep the canonical record, aliases, discoveries and decision state together.
+            // Keep the canonical contract and decision state; only exact compatible discoveries may accumulate.
             var retained=knownQuestions.getOrDefault(proposed.id(),proposed);
-            questions.putIfAbsent(retained.id(),retained);
+            retainQuestion(questions,retainCompatibleDiscoveries(retained,proposed));
         }
         return new NodeSynthesisResult(generated.nodeId(),generated.summary(),List.copyOf(statements.values()),
                 generated.preservedStatementIds(),List.copyOf(questions.values()),generated.preservedQuestionIds(),
                 generated.uncoveredSourceRefs(),generated.conflictCandidates());
+    }
+    private static void retainQuestion(Map<String,DecisionQuestion> questions,DecisionQuestion proposed) {
+        questions.merge(proposed.id(),proposed,FrozenReformulationEngine::retainCompatibleDiscoveries);
+    }
+    /** Discovery contexts are additive only when the complete canonical question contract is unchanged. */
+    private static DecisionQuestion retainCompatibleDiscoveries(DecisionQuestion retained,DecisionQuestion proposed) {
+        // Incompatible model or alias replay cannot rewrite a decision or attach unrelated provenance to it.
+        if(!sameQuestionContract(retained,proposed) || retained.discoveries().containsAll(proposed.discoveries()))return retained;
+        var discoveries=new ArrayList<>(retained.discoveries());
+        for(var discovery:proposed.discoveries())if(!discoveries.contains(discovery))discoveries.add(discovery);
+        return new DecisionQuestion(retained.id(),retained.key(),retained.wording(),List.copyOf(discoveries),
+                retained.affectedStatementIds(),retained.answerSchema(),retained.prerequisites(),retained.dependentQuestionIds(),
+                retained.consequences(),retained.state(),retained.aliases(),retained.origins(),retained.sourceResolutions());
+    }
+    private static boolean sameQuestionContract(DecisionQuestion retained,DecisionQuestion proposed) {
+        return retained.equals(new DecisionQuestion(proposed.id(),proposed.key(),proposed.wording(),retained.discoveries(),
+                proposed.affectedStatementIds(),proposed.answerSchema(),proposed.prerequisites(),proposed.dependentQuestionIds(),
+                proposed.consequences(),proposed.state(),proposed.aliases(),proposed.origins(),proposed.sourceResolutions()));
+    }
+    /** Record exact prior forms only after bottom-up work, so added history cannot diverge bounded input contracts. */
+    private static void finalizeQuestionHistory(Collection<DecisionQuestion> priorQuestions,
+            Map<String,DecisionQuestion> questions,Map<String,NodeSynthesisResult> results) {
+        for(var prior:priorQuestions) {
+            var retained=questions.get(prior.id());
+            if(retained==null || retained.retains(prior) || !sameQuestionContract(prior,retained)
+                    || !retained.discoveries().containsAll(prior.discoveries()))continue;
+            var origins=new ArrayList<>(retained.origins());origins.add(prior.origin());
+            questions.put(retained.id(),new DecisionQuestion(retained.id(),retained.key(),retained.wording(),retained.discoveries(),
+                    retained.affectedStatementIds(),retained.answerSchema(),retained.prerequisites(),retained.dependentQuestionIds(),
+                    retained.consequences(),retained.state(),retained.aliases(),origins,retained.sourceResolutions()));
+        }
+        // Publication requires every node reference to carry the same complete final canonical record.
+        results.replaceAll((id,result)->{
+            var canonical=result.questionProposals().stream().map(q->questions.getOrDefault(q.id(),q)).toList();
+            if(canonical.equals(result.questionProposals()))return result;
+            return new NodeSynthesisResult(result.nodeId(),result.summary(),result.statementProposals(),result.preservedStatementIds(),
+                    canonical,result.preservedQuestionIds(),result.uncoveredSourceRefs(),result.conflictCandidates());
+        });
     }
     /** Include only directed edges touching this step, collapsed terminals or carried child evidence. */
     private Map<String,String> boundariesFor(WalkUpPlanner.Step step, WalkUpPlanner.Node node,

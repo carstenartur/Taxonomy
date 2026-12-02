@@ -20,6 +20,75 @@ final class BoundedNodeSynthesis {
 
     BoundedNodeSynthesis(ObjectMapper json) { this.json = json; }
 
+    /** Only the frozen walk-up shape proves that no terminal work remains. Reword and
+     * unknown contexts cannot use this shortcut, even if they happen to have one child. */
+    boolean supportsUnaryComposition(NodeSynthesisInput input) {
+        if (input.children().size() != 1) return false;
+        try {
+            var context = json.reader().with(tools.jackson.core.StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+                    .with(tools.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .with(tools.jackson.databind.DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readTree(input.nodeDescription());
+            if (!fields(context, Set.of("current", "terminalContributions", "directParentContributions"))) return false;
+            var terminals = context.path("terminalContributions");
+            var current = context.path("current");
+            var direct = context.path("directParentContributions");
+            if (!terminals.isArray() || !terminals.isEmpty() || !direct.isArray() || direct.size() > 1
+                    || !fields(current, Set.of("id", "parentIds", "description", "score", "directContributions"))
+                    || !current.path("id").isString() || !input.nodeId().equals(current.path("id").asText())
+                    || !current.path("description").isString() || current.path("description").asText().isBlank() || !current.path("score").isNumber()
+                    || !current.path("directContributions").isArray() || !current.path("directContributions").isEmpty()) return false;
+            var parents = current.path("parentIds");
+            if (!parents.isArray()) return false;
+            var ids = new HashSet<String>();
+            for (var parent : parents) if (!parent.isString() || parent.asText().isBlank() || !ids.add(parent.asText())) return false;
+            if (input.parentId() == null ? !parents.isEmpty() : parents.isEmpty() || !input.parentId().equals(parents.get(0).asText())) return false;
+            var score = FrozenReformulationScores.canonical(current.path("score").decimalValue());
+            if (direct.isEmpty() != (score.signum() == 0)) return false;
+            return direct.isEmpty() || direct.get(0).equals(current);
+        } catch (RuntimeException unsupported) { return false; }
+    }
+
+    NodeSynthesisResult composeUnary(NodeSynthesisInput input) {
+        if (!supportsUnaryComposition(input)) throw tooLarge();
+        var child = input.children().getFirst();
+        requireResult(child);
+        if (input.nodeId().equals(child.nodeId())) throw incomplete("Unary child must be distinct from its parent");
+        String notice = "Parent " + input.nodeId() + ": its own recorded context and cross-level interpretation were not reviewed by a model "
+                + "because the complete parent input exceeds the provider budget.";
+        return compose(input, List.of(), notice + "\n\nRecorded child " + child.nodeId() + "\n" + child.summary(),
+                List.of(review("BOUNDED_UNARY_COMPOSITION", notice)));
+    }
+
+    NodeSynthesisResult composeGroups(NodeSynthesisInput input, List<NodeSynthesisInput> groups, List<NodeSynthesisResult> parts) {
+        if (groups.size() < 2 || groups.size() != parts.size()) throw incomplete("All bounded groups must be complete");
+        for (int i = 0; i < groups.size(); i++) requireCompleteGroup(groups.get(i), parts.get(i));
+        String notice = "Parent " + input.nodeId() + ": Joint parent model review was not performed because the complete aggregate exceeds the provider budget.";
+        var summary = new StringBuilder(notice);
+        for (int i = 0; i < parts.size(); i++)
+            summary.append("\n\nRecorded sibling group ").append(i + 1).append("\n").append(parts.get(i).summary());
+        return compose(input, parts, summary.toString(), List.of(groupedFinding(parts.size()), review("BOUNDED_PARENT_COMPOSITION", notice)));
+    }
+
+    private NodeSynthesisResult compose(NodeSynthesisInput input, List<NodeSynthesisResult> parts, String summary,
+            List<ValidationReport.Finding> reviews) {
+        var result = combine(input, parts, summary, reviews, true);
+        requireClosedEvidence(input, result);
+        return result;
+    }
+
+    private static boolean fields(JsonNode node, Set<String> expected) {
+        return node.isObject() && node.size() == expected.size() && expected.stream().allMatch(node::has);
+    }
+
+    private static ValidationReport.Finding review(String code, String message) {
+        return new ValidationReport.Finding(ValidationReport.Kind.SEMANTIC_REVIEW, code, message, List.of(), List.of());
+    }
+
+    private static ValidationReport.Finding groupedFinding(int count) {
+        return review("GROUPED_SYNTHESIS", "Parent composed from " + count
+                + " bounded sibling groups; full detail evidence remains stored and requires semantic review");
+    }
+
     List<NodeSynthesisInput> partition(NodeSynthesisInput input, Predicate<NodeSynthesisInput> fits) {
         ObjectNode description = description(input.nodeDescription());
         var items = new ArrayList<Item>();
@@ -125,16 +194,26 @@ final class BoundedNodeSynthesis {
     }
 
     NodeSynthesisResult combine(NodeSynthesisInput input, List<NodeSynthesisResult> parts, NodeSynthesisResult aggregate) {
+        var results = new ArrayList<>(parts); results.add(aggregate);
+        return combine(input, results, aggregate.summary(), List.of(groupedFinding(parts.size())), false);
+    }
+
+    private NodeSynthesisResult combine(NodeSynthesisInput input, List<NodeSynthesisResult> parts, String summary,
+            List<ValidationReport.Finding> reviews, boolean retainCompleteInput) {
         var statements = new LinkedHashMap<String, Statement>();
         var questions = new LinkedHashMap<String, DecisionQuestion>();
         var uncovered = new LinkedHashSet<Statement.SourceSpan>();
         var conflicts = new LinkedHashSet<ValidationReport.Finding>();
-        var results = new ArrayList<>(parts); results.add(aggregate);
+        var results = new ArrayList<NodeSynthesisResult>();
+        if (retainCompleteInput) {
+            input.directContributions().forEach(s -> addStatement(statements, s));
+            input.openDecisions().forEach(q -> addQuestion(questions, q));
+            results.addAll(input.children());
+        }
+        results.addAll(parts);
         for (NodeSynthesisResult result : results) {
-            for (Statement statement : result.statementProposals()) {
-                var previous = statements.putIfAbsent(statement.id(), statement);
-                if (previous != null && !previous.equals(statement)) throw new IllegalArgumentException("Conflicting grouped statement identity");
-            }
+            if (retainCompleteInput) requireResult(result);
+            result.statementProposals().forEach(s -> addStatement(statements, s));
             result.questionProposals().forEach(q -> addQuestion(questions, q));
             uncovered.addAll(result.uncoveredSourceRefs()); conflicts.addAll(result.conflictCandidates());
         }
@@ -146,11 +225,100 @@ final class BoundedNodeSynthesis {
             c.statementProposals().forEach(s -> preservedStatements.add(s.id())); preservedStatements.addAll(c.preservedStatementIds());
             c.questionProposals().forEach(q -> preservedQuestions.add(q.id())); preservedQuestions.addAll(c.preservedQuestionIds());
         });
-        conflicts.add(new ValidationReport.Finding(ValidationReport.Kind.SEMANTIC_REVIEW, "GROUPED_SYNTHESIS",
-                "Parent composed from " + parts.size() + " bounded sibling groups; full detail evidence remains stored and requires semantic review",
-                List.of(), List.of()));
-        return new NodeSynthesisResult(input.nodeId(), aggregate.summary(), List.copyOf(statements.values()), List.copyOf(preservedStatements),
+        if (retainCompleteInput) results.forEach(result -> {
+            preservedStatements.addAll(result.preservedStatementIds()); preservedQuestions.addAll(result.preservedQuestionIds());
+        });
+        conflicts.addAll(reviews);
+        return new NodeSynthesisResult(input.nodeId(), summary, List.copyOf(statements.values()), List.copyOf(preservedStatements),
                 List.copyOf(questions.values()), List.copyOf(preservedQuestions), List.copyOf(uncovered), List.copyOf(conflicts));
+    }
+
+    private static void addStatement(Map<String, Statement> statements, Statement next) {
+        var previous = statements.putIfAbsent(next.id(), next);
+        if (previous != null && !previous.equals(next)) throw new IllegalArgumentException("Conflicting grouped statement identity");
+    }
+
+    private static void requireResult(NodeSynthesisResult result) {
+        if (result == null || result.nodeId() == null || result.nodeId().isBlank() || result.summary() == null || result.summary().isBlank())
+            throw incomplete("Missing completed node result");
+    }
+
+    private static void requireCompleteGroup(NodeSynthesisInput input, NodeSynthesisResult result) {
+        requireResult(result);
+        var statements = new LinkedHashSet<String>(); var questions = new LinkedHashSet<String>();
+        input.directContributions().forEach(s -> statements.add(s.id())); input.openDecisions().forEach(q -> questions.add(q.id()));
+        input.children().forEach(child -> {
+            child.statementProposals().forEach(s -> statements.add(s.id())); statements.addAll(child.preservedStatementIds());
+            child.questionProposals().forEach(q -> questions.add(q.id())); questions.addAll(child.preservedQuestionIds());
+        });
+        if (!input.nodeId().equals(result.nodeId()) || !statements.equals(new LinkedHashSet<>(result.preservedStatementIds()))
+                || !questions.equals(new LinkedHashSet<>(result.preservedQuestionIds()))) throw incomplete("Incomplete bounded group references");
+    }
+
+    /** Deterministic retention cannot substitute a model's reference validation. Every retained
+     * reference must resolve to its complete record, including aliases and historical evidence. */
+    private static void requireClosedEvidence(NodeSynthesisInput input, NodeSynthesisResult result) {
+        var statements = new LinkedHashMap<String, Statement>(); result.statementProposals().forEach(s -> addStatement(statements, s));
+        var questions = new LinkedHashMap<String, DecisionQuestion>();
+        String original = input.baseline().originalText();
+        requireSpans(input.sourceAnchors(), original); requireSpans(result.uncoveredSourceRefs(), original);
+        for (var question : result.questionProposals()) {
+            requireQuestionContract(question);
+            for (String ref : question.referenceIds()) {
+                if (ref == null || ref.isBlank()) throw incomplete("Missing question reference");
+                var previous = questions.putIfAbsent(ref, question);
+                if (previous != null && !previous.id().equals(question.id())) throw new IllegalArgumentException("Conflicting grouped question reference");
+            }
+            for (String alias : question.aliases())
+                if (question.origins().stream().noneMatch(origin -> alias.equals(origin.id()))) throw incomplete("Missing question alias origin");
+            for (var origin : question.origins()) {
+                var prior = new DecisionQuestion(origin.id(), origin.key(), origin.wording(), origin.discoveries(), origin.affectedStatementIds(),
+                        origin.answerSchema(), origin.prerequisites(), origin.dependentQuestionIds(), origin.consequences(), origin.state());
+                requireQuestionContract(prior);
+                if (!question.retains(prior)) throw incomplete("Incomplete question origin");
+                origin.discoveries().forEach(discovery -> requireSpans(discovery.sourceSpans(), original));
+            }
+            question.discoveries().forEach(discovery -> requireSpans(discovery.sourceSpans(), original));
+            question.sourceResolutions().forEach(resolution -> requireSpans(resolution.sourceSpans(), original));
+        }
+        if (!statements.keySet().containsAll(result.preservedStatementIds()) || !questions.keySet().containsAll(result.preservedQuestionIds()))
+            throw incomplete("Missing full preserved record");
+        for (var statement : statements.values()) {
+            requireSpans(statement.sourceSpans(), original);
+            if (!questions.keySet().containsAll(statement.questionDependencies())) throw incomplete("Missing statement decision reference");
+        }
+        for (var question : result.questionProposals()) {
+            if (!statements.keySet().containsAll(question.affectedStatementIds()) || !questions.keySet().containsAll(question.prerequisites())
+                    || !questions.keySet().containsAll(question.dependentQuestionIds())) throw incomplete("Missing decision reference");
+            for (var condition : question.answerSchema().applicability()) {
+                var prerequisite = questions.get(condition.questionId());
+                if (prerequisite == null || prerequisite.id().equals(question.id()) || !question.prerequisites().contains(condition.questionId())
+                        || condition.anyOf().isEmpty()) throw incomplete("Invalid conditional prerequisite");
+                var allowed = prerequisite.answerSchema().kind() == DecisionQuestion.AnswerSchema.Kind.BOOLEAN
+                        ? List.of("true", "false") : prerequisite.answerSchema().options();
+                if (!allowed.containsAll(condition.anyOf())) throw incomplete("Unknown conditional choice");
+            }
+        }
+        for (var answer : input.answers()) if (!questions.containsKey(answer.questionId())) throw incomplete("Missing answer question reference");
+        for (var finding : result.conflictCandidates()) {
+            if (!statements.keySet().containsAll(finding.statementIds())) throw incomplete("Missing finding statement reference");
+            requireSpans(finding.sourceSpans(), original);
+        }
+    }
+
+    private static void requireSpans(List<Statement.SourceSpan> spans, String original) {
+        if (spans.stream().anyMatch(span -> !span.matches(original))) throw incomplete("Invalid retained source span");
+    }
+
+    private static void requireQuestionContract(DecisionQuestion question) {
+        if (question.key() == null || question.answerSchema() == null || question.state() == null
+                || java.util.stream.Stream.of(question.id(), question.wording(), question.consequences(),
+                        question.key().subject(), question.key().dimension(), question.key().scope()).anyMatch(value -> value == null || value.isBlank()))
+            throw incomplete("Missing complete question contract");
+    }
+
+    private static IllegalArgumentException incomplete(String message) {
+        return new IllegalArgumentException("Incomplete bounded composition: " + message);
     }
 
     private static void addQuestion(Map<String, DecisionQuestion> questions, DecisionQuestion next) {

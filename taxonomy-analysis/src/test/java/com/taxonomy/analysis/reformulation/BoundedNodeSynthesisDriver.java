@@ -82,12 +82,12 @@ public final class BoundedNodeSynthesisDriver {
                 if ("NODE_GROUP".equals(kind)) parts.add((NodeSynthesisResult) part);
                 return part;
             });
-            try {
-                f.nodes.synthesize(node, steps);
-                throw new AssertionError("Unique terminal contexts exceeded the budget but aggregate was accepted");
-            } catch (IllegalStateException expected) {
-                check(expected.getMessage().startsWith("INPUT_TOO_LARGE_FOR_PROVIDER"), "Wrong aggregate failure");
-            }
+            var result = f.nodes.synthesize(node, steps);
+            check(result.conflictCandidates().stream().anyMatch(v -> v.code().equals("BOUNDED_PARENT_COMPOSITION")),
+                    "Unreviewed joint parent composition was not disclosed");
+            check(result.questionProposals().stream().flatMap(q -> q.discoveries().stream()).toList().containsAll(
+                    parts.stream().flatMap(p -> p.questionProposals().stream()).flatMap(q -> q.discoveries().stream()).toList()),
+                    "Complete group discoveries were not carried into the parent");
             check(parts.size() == 2 && f.prompts.size() == 2, "Keep complete groups; do not send an oversized aggregate");
             var seen = new HashSet<String>();
             for (String prompt : f.prompts) {
@@ -214,7 +214,8 @@ public final class BoundedNodeSynthesisDriver {
         final AtomicReference<Throwable> failure = new AtomicReference<>();
         final AiPromptBudgetPolicy policy;
         final NodeReformulationService nodes;
-        Fixture(int maxChars) throws Exception {
+        Fixture(int maxChars) throws Exception { this(maxChars, null); }
+        Fixture(int maxChars, java.util.function.IntFunction<String> summaries) throws Exception {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext("/v1/chat/completions", exchange -> {
                 try {
@@ -247,7 +248,7 @@ public final class BoundedNodeSynthesisDriver {
                     proposedStatement.put("conditionalValidity", null);
                     var affectedIds = new LinkedHashSet<>(statements); affectedIds.add("new-statement:0");
                     mutableQuestion.put("affectedStatementIds", affectedIds);
-                    var response = Map.of("summary", "Zeiterfassung: " + group, "statementProposals", List.of(proposedStatement), "preservedStatementIds", statements,
+                    var response = Map.of("summary", summaries == null ? "Zeiterfassung: " + group : summaries.apply(prompts.size()), "statementProposals", List.of(proposedStatement), "preservedStatementIds", statements,
                             "questionProposals", List.of(mutableQuestion), "preservedQuestionIds", questions, "uncoveredSourceRefs", List.of(), "conflictCandidates", List.of());
                     byte[] bytes = JSON.writeValueAsBytes(Map.of("choices", List.of(Map.of("message", Map.of("content", JSON.writeValueAsString(response)), "finish_reason", "stop"))));
                     exchange.getResponseHeaders().set("Content-Type", "application/json");

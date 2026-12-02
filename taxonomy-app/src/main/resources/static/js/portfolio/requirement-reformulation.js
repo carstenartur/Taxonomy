@@ -109,9 +109,9 @@
     }
     const status = document.getElementById('reformulationStatus');
     const el = (tag, text, cls) => { const node=document.createElement(tag); if(text!==undefined)node.textContent=text; if(cls)node.className=cls; return node; };
-    const button = (label, action, cls) => { const node=el('button',label,cls || 'btn btn-sm btn-outline-primary'); node.type='button'; node.addEventListener('click',()=>perform(action)); return node; };
+    const button = (label, action, cls, announceWorking = true) => { const node=el('button',label,cls || 'btn btn-sm btn-outline-primary'); node.type='button'; node.addEventListener('click',()=>perform(action,announceWorking)); return node; };
     function announce(message) { status.textContent=message; }
-    async function perform(action) { try { announce(t('working')); await action(); } catch(error) { if(error.code==='ABORTED')return; announce(t('failed')+error.message); status.tabIndex=-1; status.focus(); } }
+    async function perform(action, announceWorking = true) { try { if(announceWorking)announce(t('working')); await action(); } catch(error) { if(error.code==='ABORTED')return; announce(t('failed')+error.message); status.tabIndex=-1; status.focus(); } }
     function field(label, control) { const wrapper=el('label',label,'d-block mb-2'); wrapper.append(control); return wrapper; }
     function pre(text) { return el('pre',text,'text-break'); }
     function rationale() { return host.querySelector('[data-rationale]')?.value || t('defaultRationale'); }
@@ -212,7 +212,8 @@
         if(currentRequirement && currentRequirement.currentVersionId!==offer.baseline.sourceVersionId)host.append(el('p',t('older'),'alert alert-warning'));
         if(revision.variantOrigin)host.append(el('p',t('variant')+': '+revision.variantOrigin.proposalId+' / '+revision.variantOrigin.revision,'text-break'));
         const tabs=el('div',undefined,'reformulation-tabs');tabs.setAttribute('aria-label',t('proposal'));
-        ['original','proposal','questions'].forEach(view=>{const b=button(t(view),()=>changeView(view,true));b.dataset.reformulationView=view;tabs.append(b);});host.append(tabs);
+        // Local panels preserve the current run, save, error or unsaved-edit announcement.
+        ['original','proposal','questions'].forEach(view=>{const b=button(t(view),()=>changeView(view,true),undefined,false);b.dataset.reformulationView=view;tabs.append(b);});host.append(tabs);
         const grid=el('div',undefined,'reformulation-grid');
         const original=el('section',undefined,'reformulation-panel');original.dataset.panel='original';original.append(el('h3',t('original'),'h5'));const source=pre(offer.baseline.originalText);source.dataset.reformulationOriginal='';original.append(source);grid.append(original);
         const proposal=el('section',undefined,'reformulation-panel');proposal.dataset.panel='proposal';proposal.append(el('h3',t('proposal'),'h5'));
