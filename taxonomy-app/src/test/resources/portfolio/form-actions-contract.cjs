@@ -211,19 +211,22 @@ const comparison = {id:'retained-comparison',createdAt:'2026-11-26T12:00:00Z',fi
   ]};
 
 async function boot({readOnly = false, empty = false, holdMutation, products = [product], account,
-  compare = async () => snapshotDiff, holdOtherProject, locale = 'en', inventoryComparisons = [], selectedSnapshotVersionIds, selectedSnapshot} = {}) {
+  compare = async () => snapshotDiff, holdOtherProject, locale = 'en', inventoryComparisons = [], selectedSnapshotVersionIds,
+  selectedSnapshotStatuses, selectedSnapshot} = {}) {
   const document = new Document();
   document.documentElement.lang = locale;
-  const writes = [], unexpected = [], dialogs = [], downloads = [];
+  const writes = [], unexpected = [], dialogs = [], downloads = [], requestedReads = [];
   const candidate = {...productCandidate};
-  const portfolio = {project, metrics: {totalRequirements: empty ? 0 : 1}, requirements: empty ? [] : [{...requirement, currentAnalysisSnapshotId: selectedSnapshot}], selectedSnapshotVersionIds,
+  const portfolio = {project, metrics: {totalRequirements: empty ? 0 : 1, analyzedRequirements: selectedSnapshot ? 1 : 0},
+    requirements: empty ? [] : [{...requirement, currentAnalysisSnapshotId: selectedSnapshot}], selectedSnapshotVersionIds, selectedSnapshotStatuses,
     solutions: [{...projectSolution, productCandidates: [candidate]}], conflicts: [], taxonomyNodes: []};
   const snapshot = {...mapping};
+  const selectedSummary = {...summary, status: selectedSnapshotStatuses?.[9] || summary.status};
   const reads = new Map([
     ['/api/projects', [project, otherProject]],
     ['/api/projects/7/portfolio', portfolio], ['/api/products', products],
-    ['/api/projects/7/requirements/9/snapshots', [summary, olderSummary]],
-    ['/api/projects/7/snapshots/snapshot-a', {summary, analysis: {warnings: []}, elementMappings: [snapshot], relationMappings: []}],
+    ['/api/projects/7/requirements/9/snapshots', [selectedSummary, olderSummary]],
+    ['/api/projects/7/snapshots/snapshot-a', {summary: selectedSummary, analysis: {warnings: []}, elementMappings: [snapshot], relationMappings: []}],
     ['/api/projects/7/snapshots/snapshot-b', {summary: olderSummary, analysis: {warnings: []}, elementMappings: [olderMapping], relationMappings: []}]
   ]);
   reads.set('/api/projects/7/snapshots/snapshot-a/inventory-comparisons', inventoryComparisons);
@@ -235,6 +238,7 @@ async function boot({readOnly = false, empty = false, holdMutation, products = [
     location: new URL('https://taxonomy.example/projects'),
     localStorage: {getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value), removeItem: key => stored.delete(key)},
     async fetch(path, init) {
+      if (init.method === 'GET') requestedReads.push(path);
       if (init.method === 'GET' && path === '/api/account/me') {
         return Response.json(account ? await account() : {architectureMutationAllowed: !readOnly});
       }
@@ -309,7 +313,7 @@ async function boot({readOnly = false, empty = false, holdMutation, products = [
   paths.forEach((path, index) => vm.runInContext(scripts[index], context, {filename: path}));
   await document.dispatchEvent(new Event('DOMContentLoaded'));
   await flush();
-  return {document, writes, unexpected, dialogs, downloads, sharedStorage: window.localStorage,
+  return {document, writes, unexpected, dialogs, downloads, requestedReads, sharedStorage: window.localStorage,
     async selectSnapshot() {
       await document.querySelector('.requirement-snapshots').click();
       await flush();
@@ -413,7 +417,61 @@ contracts.set('selected-snapshot-version', async () => {
     const {document} = await boot({locale, selectedSnapshot: 'stored', selectedSnapshotVersionIds: source === undefined ? undefined : {9: source}});
     const row = document.querySelector('#requirementsTable tbody tr');
     assert.ok(row.textContent.includes(expected), row.textContent);
-    assert.equal(row.querySelectorAll('.portfolio-status-dot.success').length, source === 101 ? 1 : 0);
+    assert.equal(row.querySelectorAll('.portfolio-status-dot.success').length, 0,
+      'A matching requirement version does not establish completed analysis content');
+  }
+});
+
+contracts.set('selected-snapshot-content-status', async () => {
+  for (const [status, locale, expected, colour] of [
+    ['PARTIAL', 'en', 'Partial analysis', 'warning'], ['PARTIAL', 'de', 'Teilanalyse', 'warning'],
+    ['SUCCESS', 'en', 'Analysis completed', 'success'], ['SUCCESS', 'de', 'Analyse abgeschlossen', 'success'],
+    ['FAILED', 'en', 'Analysis failed', 'danger'], ['FAILED', 'de', 'Analyse fehlgeschlagen', 'danger'],
+    ['CANCELLED', 'en', 'Analysis cancelled', 'secondary'], ['CANCELLED', 'de', 'Analyse abgebrochen', 'secondary'],
+    [undefined, 'en', 'Result status unknown', 'secondary'], [undefined, 'de', 'Ergebnisstatus unbekannt', 'secondary']
+  ]) {
+    for (const sourceVersion of [101, 100]) {
+      const {document, writes, requestedReads, unexpected} = await boot({locale, selectedSnapshot: 'snapshot-a',
+        selectedSnapshotVersionIds: {9: sourceVersion}, selectedSnapshotStatuses: status ? {9: status} : undefined});
+      const row = document.querySelector('#requirementsTable tbody tr');
+      const contentStatus = row.querySelector('.portfolio-analysis-status');
+      assert.ok(contentStatus, 'Saved result completeness must be visible separately from version currency: ' + row.textContent);
+      assert.equal(contentStatus.textContent, expected);
+      assert.ok(contentStatus.classList.contains('text-bg-' + colour), contentStatus.className);
+      assert.match(row.textContent, sourceVersion === 101 ? /Current snapshot|Aktueller Snapshot/ : /Earlier version|Frühere Version/);
+      assert.doesNotMatch(row.textContent, /TIME_LIMIT|Zeitgrenze|time limit/i,
+        'A partial result alone does not establish its stopping reason');
+      assert.match(document.getElementById('portfolioMetrics').textContent, /With analysis snapshot|Mit Analyse-Snapshot/);
+      assert.deepEqual(requestedReads.filter(path => /\/snapshots(?:\/|$)/.test(path)), [],
+        'Overview status must not load snapshot lists or full result payloads');
+      assert.deepEqual(writes, []);
+      assert.deepEqual(unexpected, []);
+    }
+  }
+  const {document} = await boot({selectedSnapshotStatuses: {9: 'SUCCESS'}});
+  const row = document.querySelector('#requirementsTable tbody tr');
+  assert.match(row.textContent, /Not analyzed/);
+  assert.equal(row.querySelector('.portfolio-analysis-status'), null,
+    'A status without a selected snapshot must not establish an available result');
+});
+
+contracts.set('partial-snapshot-review-action', async () => {
+  for (const [locale, expected] of [['en', /Open snapshots to review the partial result and open work/],
+    ['de', /Snapshots öffnen, um den Teilstand und offene Arbeit zu prüfen/]]) {
+    const {document, writes, requestedReads, unexpected} = await boot({locale, readOnly: true,
+      selectedSnapshot: 'snapshot-a', selectedSnapshotVersionIds: {9: 101}, selectedSnapshotStatuses: {9: 'PARTIAL'}});
+    const row = document.querySelector('#requirementsTable tbody tr');
+    assert.match(row.textContent, expected);
+    assert.doesNotMatch(row.textContent, /continue analysis|Analyse fortsetzen/i,
+      'Snapshot status alone does not authorize continuation');
+    assert.equal(row.querySelector('.requirement-snapshots').disabled, false);
+    await row.querySelector('.requirement-snapshots').click();
+    await flush();
+    assert.ok(requestedReads.includes('/api/projects/7/requirements/9/snapshots'));
+    assert.ok(requestedReads.includes('/api/projects/7/snapshots/snapshot-a'));
+    assert.equal(document.getElementById('snapshotDetail').classList.contains('d-none'), false);
+    assert.deepEqual(writes, [], 'Reviewing the saved partial result must remain a read-only action');
+    assert.deepEqual(unexpected, []);
   }
 });
 

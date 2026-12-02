@@ -41,6 +41,31 @@ Für F eine Anforderung wählen, deren Versionsnummer von ihrer Datenbank-ID abw
 
 Mindestens einen Nachlade-/Wiederaufnahmefall während B oder G prüfen. Fortsetzungen gehören zur ursprünglichen Operation, werden aber mit eigenen Zeitgrenzen und Snapshots protokolliert. Budgetende, Teilanalyse, Fehler, Abbruch und fachlich vollständiges Ergebnis sind unterschiedliche Zustände.
 
+### Teilanalyse, Zeitgrenze und nächste Aktion
+
+Mindestens einen realen Stopp mit `TIME_LIMIT` prüfen. Status, Stoppgrund und gespeicherte Ergebnisse
+beim ersten Öffnen, nach Reload und, soweit vorhanden, beim erneuten Öffnen desselben Snapshots vergleichen.
+
+| Beobachteter Zustand | Sichtbare Erklärung und zulässige nächste Aktion |
+| --- | --- |
+| `PARTIAL` mit `TIME_LIMIT` und lesbarem Snapshot | Die Zeitgrenze hat die Analyse beendet; das gespeicherte Ergebnis ist unvollständig. Verfügbare Ergebnisse und offene oder unbekannte Abdeckung nennen. Keine Erfolgsaussage über eine vollständige Architektur. |
+| Zeitgrenze ohne lesbaren Snapshot | Kein gespeichertes Ergebnis behaupten. Den vorhandenen Vorgang und seinen Wiederherstellungszustand prüfen; eine neue Vollanalyse als neue Arbeit kennzeichnen. |
+| Noch laufender Vorgang | Erkennbar weiter warten können. Nur belegte Phasen oder Mengen anzeigen; unbekannte Restarbeit bleibt unbestimmt. Keine aus verstrichener Zeit erfundene Fertigstellung oder Restdauer. |
+| Status wegen Verbindungsstörung unbekannt | Die unterbrochene Beobachtung erklären. Den bekannten Vorgang erneut lesen; weder einen Workerfehler behaupten noch automatisch eine zweite Analyse starten. |
+
+Die Ergebnisansicht erklärt, ob die Verarbeitung automatisch weiterläuft, eine ausdrückliche Fortsetzung
+benötigt oder nur eine neue Analyse angeboten werden kann. Die Freigabe folgt dem Serverzustand;
+eine nicht verfügbare Fortsetzung erhält einen verständlichen Grund. Fachliche Autorenfragen und
+noch offene Architekturarbeit bleiben gemäß `questionOwner` getrennt. Ohne Autorenfrage keine Pflicht zur Klärung suggerieren.
+
+Ein Fortschrittswert beschreibt seinen tatsächlichen Nenner, nicht den Erfüllungsgrad der Architektur.
+Terminalstatus, gemessene Dauer und Stoppgrund bleiben beim späteren Lesen konsistent; fehlende Messwerte bleiben unbekannt.
+
+Die Regressionsprobe für gespeicherte Ergebnisse umfasst „Teilweise“ mit `TIME_LIMIT` nur in einer englischen Rohdiagnose.
+Ein aufgezeichneter `TIME_LIMIT`-Grund in `relationSearchReport.stopReason` erhält eine lokalisierte Erklärung des beendeten Laufs,
+des erhaltenen Teilstands und der noch zu prüfenden Arbeit, auch ohne Budgetzähler. Aus `PARTIAL` allein keine Zeitgrenze ableiten;
+Rohdiagnosen bleiben unverändert zugänglich, und die Erklärung verspricht keine ungeprüfte Fortsetzung.
+
 ### Wiederaufnahme und lange Ausführungen
 
 | Situation | Erwartetes Verhalten | Konkreter Nachweis |
@@ -154,6 +179,30 @@ Zusätzlich die im Build angebotenen Perspektiven (z. B. Übersicht, offene Bewe
 - Tastaturreihenfolge, sichtbaren Fokus, zugängliche Namen, Auswahlzustände, Statusansagen, Dialogfokus/Rückgabe und Touchbedienung prüfen. Farbe allein darf Zustand oder Richtung nicht erklären.
 - Screenshot, tatsächlichen Viewport, Quelle, Filter, Selektionszustand und Zeitstempel zusammen sichern. Ein Screenshot ersetzt keine Funktions- oder vollständige WCAG-Prüfung.
 
+### Messbare Ergonomie der tatsächlichen Bedienfolge
+
+Die folgenden Proben ergänzen die Matrix; sie gelten für die tatsächlich angebotenen Bedienelemente
+und die gespeicherten Ergebnisse der Referenzfälle. Die Normbezüge und Aussagegrenzen stehen in Abschnitt 6.
+
+| Probe | Beobachtbares Bestehenskriterium |
+| --- | --- |
+| Tastatur vom Erfassen bis zum Export | Die Schritte A bis H einschließlich Klärung und Übernahme ohne Zeigegerät bedienen. Keine Tastaturfalle; sinnvolle Reihenfolge und zugängliche Namen. Diagrammaktionen besitzen bedienbare gleichwertige Alternativen (WCAG 2.1.1, 2.1.2, 4.1.2). |
+| Fokus und Dialoge | Fokus bleibt sichtbar und wird durch eigene überlagernde Inhalte nicht vollständig verdeckt. Nach Dialogschluss zum auslösenden Element oder einem nachvollziehbaren Folgeelement zurückkehren; Statusaktualisierungen stehlen keinen Fokus (2.4.3, 2.4.7, 2.4.11). |
+| Status mit Assistenztechnik | Mit benanntem Browser und Screenreader Start, Teilstopp, Wiederaufnahme und Abschluss prüfen. Wesentliche Statuswechsel werden ohne Fokuswechsel mitgeteilt; unveränderte Pollantworten erzeugen keine wiederholten Ansagen (4.1.3). Unbestimmter ARIA-Fortschritt besitzt kein `aria-valuenow`. |
+| Kontrast | Normalen Text mit mindestens 4,5:1, großen Text mit mindestens 3:1 prüfen. Für erforderliche grafische Informationen und erkennbare Bedienelemente mindestens 3:1 zu angrenzenden Farben; einschlägige Ausnahmen dokumentieren (1.4.3, 1.4.11). |
+| Reflow und Textgröße | Zusätzlich 320 CSS-Pixel Breite sowie 200 Prozent Textvergrößerung prüfen; bei 400 Prozent Browserzoom den tatsächlichen CSS-Viewport erfassen. Kein Inhalts- oder Funktionsverlust. Erforderlich zweidimensionale Diagramme/Tabellen dürfen lokal scrollen; erläuternder Text und Seitenbedienung fließen um (1.4.4, 1.4.10). |
+| Ziele für Zeigerbedienung | Bedienelemente mit mindestens 24 × 24 CSS-Pixeln prüfen oder eine zutreffende Ausnahme dokumentieren. Bei der Abstandsausnahme dürfen die mittig angesetzten Kreise mit 24 CSS-Pixeln Durchmesser weder andere Ziele noch entsprechende Kreise anderer zu kleiner Ziele schneiden. Hineinzoomen ersetzt diese Prüfung nicht (2.5.8). |
+| Beziehungsbedeutung | Zu einer sichtbaren Beziehung Quelle, Typ, Ziel, verständliche Richtung, Bedingungen und Evidenz erreichen. Legende und Detailansicht erklären die Bedeutung ohne alleinige Farbcodierung; eine Exportumkehr oder Approximation bleibt nachvollziehbar. |
+| Dichte Diagramme | Zum echten dichten Snapshot eine per Tastatur erreichbare Text-/Tabellenalternative prüfen. Sie enthält dieselben Endpunkte, Typen und Bedingungen wie der erklärte Ausschnitt. Bei lesbarer Vergrößerung oder im Detail bleiben lange Beschriftungen vollständig zugänglich. |
+
+Für große Texte gilt die WCAG-Definition, insbesondere mindestens 18 pt oder 14 pt fett bei vergleichbarer Schrift.
+Die Fokusanforderung 2.4.11 auf Stufe AA verbietet vollständiges Verdecken; vollständige Sichtbarkeit gehört zur stärkeren Stufe AAA.
+Die im Drehbuch verwendeten Kollisionsabstände sind produktbezogene Kriterien, keine universellen DIN-Vorgaben.
+
+Live-Evidenz zu jeder Probe wird im fallbezogenen Laufbericht nach Abschnitt 7 unter `UI` und `Ergonomie` abgelegt:
+Bedienfolge, Quelle/Version, Browser/Assistenztechnik, Messwerte, tatsächliche Beobachtung und verknüpfter Screenshot oder Mitschnitt.
+Eine Rollenprüfung im DOM oder eine automatisierte Prüfung ersetzt den benannten Screenreader-Lauf nicht.
+
 ### Wiederaufnahme vor dem ersten Snapshot
 
 Ein unterbrochener Portfolio-Worker kann bereits gültige Modellantworten gespeichert haben, obwohl noch kein Architektur-Snapshot existiert. Dieser Fall erhält eine eigene Probe; eine neue Vollanalyse oder `retry-failed` belegt keine Wiederverwendung.
@@ -211,6 +260,13 @@ Die Prüfeinheit umfasst Projekt, Anforderung, Anforderungsversion, Analyse/Oper
 7. DOCX/PDF/Visio/SVG in einem benannten verfügbaren Verbraucher rendern und visuell prüfen: lesbare Texte, Seitenumbrüche, Legende, Pfeile, abgeschnittene Inhalte und leere Seiten. Nicht gestartete Zielprogramme bleiben ungeprüft.
 8. Rundlauf nur in getrennten Teststand importieren und Profilverluste bewerten. Eigener Parserfolg beweist keine unabhängige Toolkompatibilität; Teilprofile sind kein verlustfreies Backup.
 
+Einen realen `PARTIAL`-/`TIME_LIMIT`-Stand zusätzlich exportieren. Die Auswahl vor dem Download nennt Quelle,
+Version/Snapshot und Umfang. Im lesbaren Exportüberblick bleiben Teilstatus, Stoppgrund und vorhandene offene Arbeit sichtbar;
+eine erfolgreich erzeugte Datei darf keine fachliche Vollständigkeit suggerieren.
+Bei Datenformaten diese Angaben im erklärten Metadaten- oder Manifestprofil prüfen; nicht unterstützte Angaben als Verlust benennen.
+Die Kennzeichnung am gerenderten Artefakt prüfen, nicht nur am Downloadbutton. Quelle, Hash, Verbraucher und Befund
+werden im selben fallbezogenen Laufbericht unter `Export` festgehalten. Dadurch wird kein historischer Export nachträglich geändert.
+
 Details zum vorhandenen Austauschvertrag: [ArchiMate Exchange profile](../dev/ARCHIMATE_EXCHANGE_PROFILE.md) und [kontextbezogene Exporte](contextual-exports.md).
 
 ## 6. Standardprofile und Grenzen
@@ -223,10 +279,26 @@ Details zum vorhandenen Austauschvertrag: [ArchiMate Exchange profile](../dev/AR
 | NATO | NAFv4.1, Dokumentversion 2026.03; eingesetztes NISP-Profil gesondert benennen | NAFv4-Anleitung von 2025 und aktuelle Frameworkfassung nicht stillschweigend gleichsetzen |
 | Bundeswehr | ADMBw 2026.05, soweit genau dieses Profil geprüft wird | Stereotypen, Beziehungen, Tagged Values und Sichten prüfen; generisches XMI ist kein ADMBw-Nachweis |
 | Aktenaufbewahrung | Bundesarchiv-Leitfaden Januar 2026; TR-ESOR-Hauptdokument laut Deckblatt 1.3 vom 21.10.2024 | Fachlicher Benchmark, keine Rechts- oder TR-ESOR-Zertifizierung; xdomea-Version projektspezifisch abstimmen |
+| Interaktion | DIN EN ISO 9241-110:2020-10 / ISO 9241-110:2020, bestätigt 2025 | Allgemeine Interaktionsprinzipien; kein Nachweis fachlicher Richtigkeit einer KI-Analyse |
+| Informationsdarstellung | DIN EN ISO 9241-112:2025-12 / ISO 9241-112:2025 | Erfasst auch gedruckte Dokumente und Exporte; ersetzt die Ausgabe 2017 |
+| Visuelle Darstellung | ISO 9241-125:2017, bestätigt 2022 | Kontextbezogene Gestaltungshinweise; behandelt ausdrücklich keine spezifischen Details von Diagrammen, Graphen oder Informationsvisualisierung |
+| Gebrauchstauglichkeit und Gestaltung | ISO 9241-11:2018 / ISO 9241-210:2019 | Nutzungsergebnis und menschzentrierte Gestaltung; automatischer Durchlauf allein belegt keine Zufriedenheit tatsächlicher Nutzer |
+| Web-Barrierefreiheit | WCAG 2.2, W3C Recommendation 12.12.2024; WAI-ARIA 1.2, Recommendation 06.06.2023 | Benannte Kriterien der Stufen A/AA und Zustandssemantik prüfen; diese Stichproben sind keine vollständige Konformitätsbewertung |
 
 Offizielle Grundlagen: [ISO 42010](https://www.iso.org/standard/74393.html), [öffentliche Normvorschau](https://webstore.ansi.org/preview-pages/iso/preview_iso%2Biec%2Bieee%2B42010-2022.pdf), [NAFv4.1](https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/NATO-Architecture-Framework-v4-1-en.pdf), [NAFv4-ArchiMate-Anleitung](https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/2504-NAFv4-ArchiMate.pdf), [NISP Baseline 16 vom 05.09.2024](https://nhqc3s.hq.nato.int/apps/nisp/NISP_Baseline_16_Catalogue_5SEP2024_enclosure_only.pdf), [Bundeswehr Methode Architektur](https://www.bundeswehr.de/de/organisation/ausruestung-baainbw/vergabe/methode-architektur).
 
 Die Normvorschau ist keine vollständige Klauselprüfung. NISP Baseline 16 belegt eine konkrete Version, nicht automatisch die neueste. Die ADMBw-PDF-URL enthält `2024-06`, obwohl das gelesene Deckblatt `2026.05` nennt; bei TR-ESOR unterscheiden sich ebenfalls URL-Name und Deckblatt. Inhalt und Hash sind maßgeblich. Fallbezogene Quellen stehen vollständig in der JSON-Datei.
+
+Offizielle Ergonomiequellen, geprüft am 02.12.2026:
+
+- [DIN EN ISO 9241-110:2020-10](https://www.dinmedia.de/de/norm/din-en-iso-9241-110/320862700) und [ISO 9241-110:2020](https://www.iso.org/standard/75258.html).
+- [DIN EN ISO 9241-112:2025-12](https://www.dinmedia.de/de/norm/din-en-iso-9241-112/393234553) und [ISO 9241-112:2025](https://www.iso.org/standard/87518.html).
+- [ISO 9241-125:2017](https://www.iso.org/standard/64839.html), [ISO 9241-11:2018](https://www.iso.org/standard/63500.html) und [ISO 9241-210:2019](https://www.iso.org/standard/77520.html).
+- [WCAG 2.2, gepinnte Empfehlung](https://www.w3.org/TR/2024/REC-WCAG22-20241212/) und [WAI-ARIA 1.2: progressbar](https://www.w3.org/TR/wai-aria-1.2/#progressbar).
+
+Die öffentlichen ISO-/DIN-Kataloginformationen belegen Ausgabe und Anwendungsbereich, keine vollständige Klauselprüfung.
+Die daraus abgeleiteten Produktproben sind keine DIN-/ISO-Zertifizierung. Eine Rechenzeitgrenze des Workers ist nicht
+automatisch eine WCAG-Zeitbegrenzung für Nutzereingaben; weder eine allgemeine zulässige Wartezeit noch eine feste Pollrate wird hier aus einer Norm abgeleitet.
 
 ## 7. Vorlage für Laufbericht und Befunde
 
@@ -243,6 +315,8 @@ Relationen: echte Aufrufe, logische Besuche, Korrekturen, Wiederverwendung, offe
 Rohintervalle / Clock-Basis / zensierte oder fehlende Messungen:
 Oracle: Kriterium, Status, Element-/Pfad-Evidenz, Begründung:
 UI: Quelle, Darstellung, Zustand, Viewport, Interaktion, Befund:
+Ergonomie: Zustand/Stoppgrund/nächste Aktion, Tastaturfolge, Fokus, Screenreader/Browser:
+Ergonomie-Messwerte: Kontraste, CSS-Viewport, Textgröße/Zoom, Zielgrößen/Ausnahmen, Evidenzlinks:
 Export: Format, Quelle/Umfang, Hash, Manifest, Parser/Renderer, Verluste:
 Offene Fragen / nicht ausgeführte Prüfungen / Zugriffsgrenzen:
 

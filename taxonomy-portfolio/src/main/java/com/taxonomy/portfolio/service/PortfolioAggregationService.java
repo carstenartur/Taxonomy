@@ -9,6 +9,7 @@ import com.taxonomy.portfolio.dto.PortfolioDtos.ProjectSolutionView;
 import com.taxonomy.portfolio.dto.PortfolioDtos.ProjectView;
 import com.taxonomy.portfolio.dto.PortfolioDtos.RequirementView;
 import com.taxonomy.portfolio.model.PortfolioTypes.ActionStatus;
+import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
 import com.taxonomy.portfolio.model.PortfolioTypes.ConflictStatus;
 import com.taxonomy.portfolio.model.PortfolioTypes.ProductSelectionStatus;
 import com.taxonomy.portfolio.model.PortfolioTypes.ReviewStatus;
@@ -129,7 +130,8 @@ public class PortfolioAggregationService {
                 requirementTaxonomy,
                 requirementSolution,
                 solutionProduct,
-                selection.versions());
+                selection.versions(),
+                selection.statuses());
     }
 
     private static ProjectSolutionView scopeSolution(ProjectSolutionView solution, Long requirementId) {
@@ -226,15 +228,16 @@ public class PortfolioAggregationService {
                 staleSnapshots);
     }
 
-    private record SnapshotSelection(Map<Long, Long> versions, int staleCount) {}
+    private record SnapshotSelection(Map<Long, Long> versions, Map<Long, AnalysisStatus> statuses, int staleCount) {}
 
     private SnapshotSelection snapshotSelection(Long projectId, String scope, List<RequirementView> requirements) {
         Set<String> ids = requirements.stream().map(RequirementView::currentAnalysisSnapshotId)
                 .filter(Objects::nonNull).collect(Collectors.toSet());
-        if (ids.isEmpty()) return new SnapshotSelection(Map.of(), 0);
+        if (ids.isEmpty()) return new SnapshotSelection(Map.of(), Map.of(), 0);
         var snapshots = snapshotRepository.findSelectedVersions(projectId, scope, ids).stream()
                 .collect(Collectors.toMap(SelectedSnapshotVersion::snapshotId, row -> row));
         var versions = new LinkedHashMap<Long, Long>();
+        var statuses = new LinkedHashMap<Long, AnalysisStatus>();
         Instant threshold = Instant.now().minus(Duration.ofDays(staleAfterDays));
         int stale = 0;
         for (var requirement : requirements) {
@@ -245,10 +248,11 @@ public class PortfolioAggregationService {
                 continue;
             }
             versions.put(requirement.id(), snapshot.versionId());
+            if (snapshot.status() != null) statuses.put(requirement.id(), snapshot.status());
             if (!Objects.equals(snapshot.versionId(), requirement.currentVersionId())
                     || snapshot.createdAt() == null || snapshot.createdAt().isBefore(threshold)) stale++;
         }
-        return new SnapshotSelection(versions, stale);
+        return new SnapshotSelection(versions, statuses, stale);
     }
 
     private MatrixView requirementTaxonomyMatrix(List<RequirementView> requirements,
