@@ -146,6 +146,7 @@ class Document extends Element {
     this.parse(template, this);
     this.documentElement = this.querySelector('html');
     this.body = this.querySelector('body');
+    this.activeElement = this.body;
   }
   getElementById(id) { return this.querySelector('#' + id); }
   createElement(tag) { return new Element(tag, this); }
@@ -212,7 +213,7 @@ const comparison = {id:'retained-comparison',createdAt:'2026-11-26T12:00:00Z',fi
 
 async function boot({readOnly = false, empty = false, holdMutation, products = [product], account,
   compare = async () => snapshotDiff, holdOtherProject, locale = 'en', inventoryComparisons = [], selectedSnapshotVersionIds,
-  selectedSnapshotStatuses, selectedSnapshot} = {}) {
+  selectedSnapshotStatuses, selectedSnapshot, pendingReads = new Map()} = {}) {
   const document = new Document();
   document.documentElement.lang = locale;
   const writes = [], unexpected = [], dialogs = [], downloads = [], requestedReads = [];
@@ -249,7 +250,10 @@ async function boot({readOnly = false, empty = false, holdMutation, products = [
         await holdOtherProject;
         return Response.json({...portfolio, project: otherProject, requirements: [], solutions: []});
       }
-      if (init.method === 'GET' && reads.has(path)) return Response.json(reads.get(path));
+      if (init.method === 'GET' && reads.has(path)) {
+        if (pendingReads.has(path)) await pendingReads.get(path);
+        return Response.json(reads.get(path));
+      }
       const body = init.body ? JSON.parse(init.body) : null;
       if (init.method !== 'GET') writes.push({method: init.method, path, body});
       if (path === '/api/projects/7/analysis-mappings/elements/23' && init.method === 'PATCH') {
@@ -298,7 +302,16 @@ async function boot({readOnly = false, empty = false, holdMutation, products = [
       requestJson: async (path, init) => (await window.fetch(path, init)).json()
     },
     bootstrap: {
-      Tab: {getOrCreateInstance: () => ({show() {}})},
+      Tab: {getOrCreateInstance: tab => ({show() {
+        const previous = tab.parentElement.parentElement.querySelector('[aria-selected="true"]');
+        if (previous === tab) return;
+        if (previous) {
+          previous.setAttribute('aria-selected', 'false');
+          // Hiding the old pane causes the browser to drop focus from its descendants.
+          if (document.activeElement.closest(previous.getAttribute('data-bs-target'))) document.body.focus();
+        }
+        tab.setAttribute('aria-selected', 'true');
+      }})},
       Modal: {getOrCreateInstance: target => ({
         show() { dialogs.push(target); },
         hide() { target.dispatchEvent(new Event('hidden.bs.modal')); }
@@ -472,6 +485,52 @@ contracts.set('partial-snapshot-review-action', async () => {
     assert.equal(document.getElementById('snapshotDetail').classList.contains('d-none'), false);
     assert.deepEqual(writes, [], 'Reviewing the saved partial result must remain a read-only action');
     assert.deepEqual(unexpected, []);
+  }
+});
+
+contracts.set('snapshot-history-focus', async () => {
+  const listPath = '/api/projects/7/requirements/9/snapshots';
+  const detailPath = '/api/projects/7/snapshots/snapshot-a';
+  const cases = [
+    {label: 'focused action', beginsFocused: true, expectedFocus: 'snapshotsTab'},
+    {label: 'nonfocused action', expectedFocus: 'requirementsTab'},
+    {label: 'focus leaves the action', beginsFocused: true, newFocus: 'requirementsTab', expectedFocus: 'requirementsTab'},
+    {label: 'focus arrives after activation', newFocus: 'action', expectedFocus: 'body'},
+    {label: 'project changes during the read', beginsFocused: true, changeProject: true, expectedFocus: 'action'}
+  ];
+  for (const {label, beginsFocused, newFocus, changeProject, expectedFocus} of cases) {
+    const listRead = Promise.withResolvers();
+    const detailRead = Promise.withResolvers();
+    const projectRead = Promise.withResolvers();
+    const {document, requestedReads, writes, unexpected} = await boot({holdOtherProject: projectRead.promise,
+      pendingReads: new Map([[listPath, listRead.promise], [detailPath, detailRead.promise]])});
+    const action = document.querySelector('.requirement-snapshots');
+    const requirementsTab = document.getElementById('requirements-tab');
+    const snapshotsTab = document.getElementById('snapshots-tab');
+    const controls = {action, requirementsTab, snapshotsTab, body: document.body};
+    (beginsFocused ? action : requirementsTab).focus();
+    const opening = action.click();
+    assert.ok(requestedReads.includes(listPath), `${label}: snapshot list read is pending`);
+    assert.equal(snapshotsTab.getAttribute('aria-selected'), 'false', label);
+    if (newFocus) controls[newFocus].focus();
+    const selectingProject = changeProject ? document.querySelector('.project-select[data-project-id="8"]').click() : null;
+
+    listRead.resolve();
+    await flush();
+    assert.equal(snapshotsTab.getAttribute('aria-selected'), String(!changeProject), label);
+    assert.equal(requestedReads.includes(detailPath), !changeProject, label);
+    assert.ok(document.activeElement === controls[expectedFocus], `${label}: expected focus on ${expectedFocus}, got ${document.activeElement.id || document.activeElement.tagName}`);
+
+    // The later detail response must not reclaim focus if the user has moved on.
+    if (expectedFocus === 'snapshotsTab') requirementsTab.focus();
+    const focusDuringDetail = document.activeElement;
+    detailRead.resolve();
+    await opening;
+    assert.ok(document.activeElement === focusDuringDetail, `${label}: detail completion changed focus`);
+    projectRead.resolve();
+    await selectingProject;
+    assert.deepEqual(writes, [], label);
+    assert.deepEqual(unexpected, [], label);
   }
 });
 

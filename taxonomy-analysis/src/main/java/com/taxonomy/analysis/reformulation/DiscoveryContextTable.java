@@ -13,12 +13,28 @@ import java.util.List;
 final class DiscoveryContextTable {
     private DiscoveryContextTable() {}
 
-    static void encode(ObjectMapper json, ObjectNode data, List<JsonNode> questionLists) {
+    static List<JsonNode> nodeQuestionLists(ObjectNode data) {
+        var lists = new ArrayList<JsonNode>();
+        lists.add(data.path("openDecisions"));
+        data.path("children").forEach(child -> lists.add(child.path("questionProposals")));
+        data.path("inheritedDecisionContext").forEach(history -> lists.add(history.path("questions")));
+        return lists;
+    }
+
+    static List<ObjectNode> discoveries(List<JsonNode> questionLists) {
         var discoveries = new ArrayList<ObjectNode>();
         questionLists.forEach(questions -> questions.forEach(question -> {
             collect(question.path("discoveries"), discoveries);
             question.path("origins").forEach(origin -> collect(origin.path("discoveries"), discoveries));
         }));
+        return discoveries;
+    }
+
+    static boolean encode(ObjectMapper json, ObjectNode data, List<JsonNode> questionLists) {
+        if (data.has("discoveryContextTable")) return false;
+        var discoveries = discoveries(questionLists);
+        if (discoveries.stream().anyMatch(discovery -> discovery.has("contextRef"))) return false;
+        discoveries.removeIf(discovery -> !discovery.path("context").isString());
         var counts = new HashMap<String, Integer>();
         discoveries.forEach(d -> counts.merge(d.path("context").asText(), 1, Integer::sum));
         var table = json.createObjectNode();
@@ -32,7 +48,9 @@ final class DiscoveryContextTable {
             discovery.remove("context");
             discovery.put("contextRef", key);
         }
-        if (!table.isEmpty()) data.set("discoveryContextTable", table);
+        if (table.isEmpty()) return false;
+        data.set("discoveryContextTable", table);
+        return true;
     }
 
     /** Select encoding including its instruction overhead under every prompt-budget measure. */
@@ -48,7 +66,7 @@ final class DiscoveryContextTable {
 
     private static void collect(JsonNode discoveries, List<ObjectNode> target) {
         discoveries.forEach(discovery -> {
-            if (discovery instanceof ObjectNode object && discovery.path("context").isString()) target.add(object);
+            if (discovery instanceof ObjectNode object) target.add(object);
         });
     }
 }

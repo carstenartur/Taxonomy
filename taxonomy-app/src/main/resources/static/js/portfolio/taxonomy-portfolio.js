@@ -841,7 +841,8 @@
                 await refreshSelectedProject(false);
             }).catch(function () {});
         } else if (snapshots) {
-            await withBusy(function () { return loadSnapshots(requirementId); }).catch(function () {});
+            const initiatingControl = document.activeElement === snapshots ? snapshots : null;
+            await withBusy(function () { return loadSnapshots(requirementId, initiatingControl); }).catch(function () {});
         } else {
             await withBusy(async function (isCurrent) {
                 await window.TaxonomyPortfolioApi.updateRequirement(state.selectedProjectId, requirementId, { reviewStatus: 'CONFIRMED' });
@@ -1364,7 +1365,7 @@
             requirementVersion:summary.requirementVersionNumber,repositoryId:snapshot.exportProvenance?.repositoryId || current.repositoryId,
             workspaceId:summary.workspaceId ?? '',workspaceScopeKey:summary.workspaceId || '__shared__',branch:summary.branchName};
     }
-    async function loadSnapshots(requirementId) {
+    async function loadSnapshots(requirementId, initiatingControl = null) {
         state.selectedRequirementId = requirementId;
         state.selectedSnapshotId = null; publishSelection(null);
         document.getElementById('snapshotDetail').replaceChildren();
@@ -1373,8 +1374,11 @@
         if (state.selectedProjectId !== selectedProject || state.selectedRequirementId !== requirementId) return;
         state.snapshots = loaded;
         renderSnapshotList();
-        const tab = bootstrap.Tab.getOrCreateInstance(document.getElementById('snapshots-tab'));
+        const snapshotsTab = document.getElementById('snapshots-tab');
+        const tab = bootstrap.Tab.getOrCreateInstance(snapshotsTab);
+        const shouldTransferFocus = initiatingControl && document.activeElement === initiatingControl;
         tab.show();
+        if (shouldTransferFocus) snapshotsTab.focus();
         if (state.snapshots.length > 0) await showSnapshot(state.snapshots[0].id);
     }
 
