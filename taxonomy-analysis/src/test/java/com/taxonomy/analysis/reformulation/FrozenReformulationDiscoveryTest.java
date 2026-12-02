@@ -9,6 +9,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Instant;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -152,6 +153,101 @@ class FrozenReformulationDiscoveryTest {
             assertSame(canonical, result.questions().getFirst(), changed);
             assertEquals(canonical, question(node(result, "P"), canonical.id()), changed);
         }
+    }
+
+    @ParameterizedTest @EnumSource(value = DecisionQuestion.State.class, names = {"DEFERRED", "ANSWERED"})
+    void realBoundedParserReplayPreservesADecidedCanonicalQuestion(DecisionQuestion.State state) {
+        assertDecidedBoundedReplay(state, false);
+    }
+
+    @ParameterizedTest @EnumSource(value = DecisionQuestion.State.class, names = {"DEFERRED", "ANSWERED"})
+    void realBoundedParserAliasReplayPreservesCanonicalAuthority(DecisionQuestion.State state) {
+        assertDecidedBoundedReplay(state, true);
+    }
+
+    @Test void modelReplayNormalizationCannotResolveConflictingAuthoritativeChildren() {
+        var baseline = baseline(false);
+        var parsed = parsed(baseline, "Complete retained child context");
+        var first = new DecisionQuestion(parsed.id(), parsed.key(), parsed.wording(), parsed.discoveries(), parsed.affectedStatementIds(),
+                parsed.answerSchema(), parsed.prerequisites(), parsed.dependentQuestionIds(), parsed.consequences(), DecisionQuestion.State.DEFERRED);
+        var alias = new DecisionQuestion("other-child-alias", first.key(), first.wording(), first.discoveries(), first.affectedStatementIds(),
+                first.answerSchema(), first.prerequisites(), first.dependentQuestionIds(), first.consequences(), first.state());
+        for (String changed : List.of("state", "schema", "aliases", "origins", "source-resolution")) {
+            var second = new DecisionQuestion(first.id(), first.key(), first.wording(), first.discoveries(), first.affectedStatementIds(),
+                    changed.equals("schema") ? new DecisionQuestion.AnswerSchema(DecisionQuestion.AnswerSchema.Kind.TEXT, List.of(), null, null, null) : first.answerSchema(),
+                    first.prerequisites(), first.dependentQuestionIds(), first.consequences(), changed.equals("state") ? DecisionQuestion.State.ANSWERED : first.state(),
+                    changed.equals("aliases") ? List.of(alias.id()) : first.aliases(),
+                    changed.equals("aliases") ? List.of(alias.origin()) : changed.equals("origins") ? List.of(first.origin()) : first.origins(),
+                    changed.equals("source-resolution") ? List.of(new DecisionQuestion.SourceResolution(List.of("true"),
+                            List.of(new Statement.SourceSpan(0, ORIGINAL.length(), ORIGINAL)), "Distinct retained source evidence")) : first.sourceResolutions());
+            var children = List.of(retainedChild("T0", first), retainedChild("T1", second));
+            var input = new NodeSynthesisInput(baseline, "Q", "P", "Authoritative parent context", List.of(), List.of(), children,
+                    Map.of(), List.of(), List.of(), "Preserve complete records");
+            var grouping = new BoundedNodeSynthesis(JSON);
+            var groups = grouping.partition(input, group -> group.children().size() <= 1);
+            var parts = groups.stream().map(group -> new ReformulationResponseParser(JSON)
+                    .parse(response(JSON.valueToTree(group), "Complete child summary", false), group)).toList();
+            assertEquals(2, parts.size(), "Both group responses must pass the real parser");
+            var failure = assertThrows(IllegalArgumentException.class, () -> grouping.composeGroups(input, groups, parts), changed);
+            assertTrue(failure.getMessage().contains("Conflicting grouped question identity"), changed);
+        }
+    }
+
+    private static void assertDecidedBoundedReplay(DecisionQuestion.State state, boolean replayAlias) {
+        var fixture = new Fixture(true);
+        var first = parsed(fixture.baseline, "Prior decided discovery context");
+        var alias = new DecisionQuestion(replayAlias ? first.id() : "historical-other-alias", first.key(), first.wording(), first.discoveries(),
+                first.affectedStatementIds(), first.answerSchema(), first.prerequisites(), first.dependentQuestionIds(), first.consequences(), state);
+        var source = state == DecisionQuestion.State.ANSWERED
+                ? List.of(new DecisionQuestion.SourceResolution(List.of("true"), List.of(new Statement.SourceSpan(0, ORIGINAL.length(), ORIGINAL)), "Retained source rationale"))
+                : List.<DecisionQuestion.SourceResolution>of();
+        var canonical = new DecisionQuestion(replayAlias ? "canonical-retained-question" : first.id(), first.key(), first.wording(), first.discoveries(),
+                first.affectedStatementIds(), first.answerSchema(), first.prerequisites(), first.dependentQuestionIds(), first.consequences(), state,
+                List.of(alias.id()), List.of(alias.origin()), source);
+        var answer = new DecisionAnswer("human-answer", replayAlias ? alias.id() : canonical.id(), "proposal", 1,
+                state == DecisionQuestion.State.ANSWERED ? List.of("true") : List.of(), state, "reviewer",
+                Instant.parse("2026-12-02T00:00:00Z"), "Exact retained human rationale");
+        String before = JSON.writeValueAsString(List.of(canonical, answer, fixture.baseline));
+        var groups = new ArrayList<NodeSynthesisResult>();
+        var inputs = new ArrayList<NodeSynthesisInput>();
+        var kinds = new ArrayList<String>();
+        ReformulationDocument result = null;
+        RuntimeException failure = null;
+        try {
+            result = fixture.engine.synthesize(fixture.baseline, List.of(), List.of(answer), List.of(canonical),
+                    ReformulationStepExecutor.of((kind, value, type, work) -> {
+                        kinds.add(kind); inputs.add((NodeSynthesisInput) value);
+                        var generated = (NodeSynthesisResult) work.get();
+                        if (kind.equals("NODE_GROUP")) groups.add(generated);
+                        return generated;
+                    }));
+        } catch (RuntimeException rejected) { failure = rejected; }
+
+        assertTrue(groups.size() >= 2, "The actual budget must admit multiple complete groups");
+        assertEquals(groups.size(), fixture.requests.size(), "There must be no repair or parent model call");
+        assertFalse(kinds.contains("NODE_AGGREGATE"), "The complete aggregate must exceed its actual budget");
+        for (var group : groups) {
+            var replay = group.questionProposals().getFirst();
+            assertEquals(first.id(), replay.id(), "The real parser reproduces the retained ID or historical alias");
+            assertEquals(DecisionQuestion.State.OPEN, replay.state(), "Parser output is an untrusted new proposal");
+            assertTrue(replay.aliases().isEmpty()); assertTrue(replay.origins().isEmpty());
+            assertNotEquals(canonical.discoveries(), replay.discoveries());
+        }
+        inputs.forEach(input -> assertEquals(List.of(answer), input.answers(), "Human answer evidence stays exact"));
+        assertEquals(before, JSON.writeValueAsString(List.of(canonical, answer, fixture.baseline)));
+        if (failure != null) fail("Complete parsed groups must preserve retained authority before engine normalization", failure);
+        assertNotNull(result);
+        assertEquals(List.of(canonical), result.questions(), "A model replay cannot replace canonical state, history or contract");
+        assertTrue(result.questions().getFirst().retains(canonical));
+        assertEquals(List.of(canonical), node(result, "Q").questionProposals());
+        assertEquals(List.of(canonical), node(result, "P").questionProposals());
+        for (var group : groups) assertTrue(node(result, "Q").summary().contains(group.summary()));
+        assertTrue(node(result, "Q").conflictCandidates().stream().anyMatch(f -> f.code().equals("BOUNDED_PARENT_COMPOSITION")));
+    }
+
+    private static NodeSynthesisResult retainedChild(String nodeId, DecisionQuestion question) {
+        return new NodeSynthesisResult(nodeId, "Retained child " + nodeId, List.of(), List.of(), List.of(question),
+                List.of(question.id()), List.of(), List.of());
     }
 
     private static DecisionQuestion parsed(ReformulationBaseline baseline, String context) {

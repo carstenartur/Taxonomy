@@ -205,16 +205,33 @@ final class BoundedNodeSynthesis {
         var uncovered = new LinkedHashSet<Statement.SourceSpan>();
         var conflicts = new LinkedHashSet<ValidationReport.Finding>();
         var results = new ArrayList<NodeSynthesisResult>();
+        var retainedQuestions = new LinkedHashMap<String, DecisionQuestion>();
         if (retainCompleteInput) {
             input.directContributions().forEach(s -> addStatement(statements, s));
             input.openDecisions().forEach(q -> addQuestion(questions, q));
+            // Establish complete retained authority before handling model replays.
+            // Divergent child records must still fail the strict union.
+            input.children().forEach(child -> {
+                requireResult(child);
+                child.questionProposals().forEach(q -> addQuestion(questions, q));
+            });
+            questions.values().forEach(q -> q.referenceIds().forEach(id -> {
+                var previous = retainedQuestions.putIfAbsent(id, q);
+                if (previous != null && !previous.id().equals(q.id()))
+                    throw new IllegalArgumentException("Conflicting grouped question reference");
+            }));
             results.addAll(input.children());
         }
         results.addAll(parts);
         for (NodeSynthesisResult result : results) {
             if (retainCompleteInput) requireResult(result);
             result.statementProposals().forEach(s -> addStatement(statements, s));
-            result.questionProposals().forEach(q -> addQuestion(questions, q));
+            result.questionProposals().forEach(q -> {
+                var retained = retainedQuestions.get(q.id());
+                // The parser emits OPEN proposals without canonical history. As in the
+                // engine, an incompatible same-ID or alias replay keeps retained authority.
+                addQuestion(questions, retained != null && !sameQuestionContract(retained, q) ? retained : q);
+            });
             uncovered.addAll(result.uncoveredSourceRefs()); conflicts.addAll(result.conflictCandidates());
         }
         var preservedStatements = new LinkedHashSet<String>();
@@ -326,14 +343,17 @@ final class BoundedNodeSynthesis {
         if (previous == null || previous.equals(next)) return;
         // Identical semantic output can occur in two groups. Keep all discoveries,
         // but never resolve divergent answers/contracts by last-write-wins.
-        var comparable = new DecisionQuestion(next.id(), next.key(), next.wording(), previous.discoveries(), next.affectedStatementIds(),
-                next.answerSchema(), next.prerequisites(), next.dependentQuestionIds(), next.consequences(), next.state(),
-                next.aliases(), next.origins(), next.sourceResolutions());
-        if (!previous.equals(comparable)) throw new IllegalArgumentException("Conflicting grouped question identity");
+        if (!sameQuestionContract(previous, next)) throw new IllegalArgumentException("Conflicting grouped question identity");
         var discoveries = new LinkedHashSet<>(previous.discoveries()); discoveries.addAll(next.discoveries());
         questions.put(next.id(), new DecisionQuestion(previous.id(), previous.key(), previous.wording(), List.copyOf(discoveries),
                 previous.affectedStatementIds(), previous.answerSchema(), previous.prerequisites(), previous.dependentQuestionIds(),
                 previous.consequences(), previous.state(), previous.aliases(), previous.origins(), previous.sourceResolutions()));
+    }
+
+    private static boolean sameQuestionContract(DecisionQuestion retained, DecisionQuestion proposed) {
+        return retained.equals(new DecisionQuestion(proposed.id(), proposed.key(), proposed.wording(), retained.discoveries(),
+                proposed.affectedStatementIds(), proposed.answerSchema(), proposed.prerequisites(), proposed.dependentQuestionIds(),
+                proposed.consequences(), proposed.state(), proposed.aliases(), proposed.origins(), proposed.sourceResolutions()));
     }
 
     private static NodeSynthesisInput copy(NodeSynthesisInput input, String description, List<NodeSynthesisResult> children,
