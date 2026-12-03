@@ -47,10 +47,13 @@
 **Files:** existing `docs/testing/reference-architecture-playbook.md` and `reference-architecture-cases.json`; new `docs/qa/2026-12-03-reference-performance.md` for results.
 
 - [x] Record baseline build and runtime identities; retain isolated catalogue/application state and exact original requirement hashes.
-- [ ] Exercise cases A–J through the ordinary application API/UI with actual assistant-relay prompts, independent answerers and the original oracle kept separate.
-- [ ] Measure warm preview and existing architecture renderer tasks before/after under fixed conditions. Use existing Maven-owned UI contracts for recovery, focus, immutable context, partial status and exports.
-- [ ] Inspect actual available result views and rendered exports. Report unavailable consumers and unexecuted steps explicitly.
-- [ ] Record per-case stage, snapshots, quality findings, raw timing scope, all test outcomes and remaining limits. Review the complete change before publishing it under the existing Push/PR/Merge authorization.
+- [x] Exercise and report the available A–J application workflow with actual assistant-relay prompts, independent answerers and the original oracle kept separate. All three cases retain V1/S1/V2/S2; one native EA continuation retains a seventh snapshot. All seven results are partial. The report distinguishes successful operations, failed expectations and unexecuted variants.
+- [x] Measure warm preview before/after under fixed conditions. Use existing Maven-owned UI contracts for recovery, focus, immutable context, partial status and exports. Preserve the complete 960-response equality check and the limits of the single JVM-pair measurement.
+- [ ] **Explicitly deferred measurement:** a separate paired before/after benchmark of the architecture renderer. Native browser views and exports were inspected, but their timings do not establish renderer speed or dense-diagram performance. The original broader measurement item is retained here as unexecuted; only the measured preview and service/component paths support performance claims.
+- [x] Inspect actual available result views and rendered exports. Seven snapshot sets contain 77 validated native downloads. Report unavailable consumers and unexecuted steps explicitly.
+- [x] Record per-case stage, snapshots, quality findings, raw timing scope, all test outcomes and remaining limits. Submit the complete change for final review under the existing Push/PR/Merge authorization; release remains gated on that review and the current-head checks.
+
+Execution disposition: the campaign is closed with explicit acceptance limits, not a blanket pass of the full UI/consumer matrix. The missing pre-run backup, partial architecture results, failed automatic EA synthesis, DR memory stop, remaining export/layout findings and unavailable live variants remain findings in the report. The code was externally merged as PR #1643 while the final campaign was finishing; the completed report is delivered as a documentation follow-up.
 
 ## Task 3: Avoid unused Git history in analysis admission
 
@@ -75,4 +78,4 @@ The real 35-second WQW probe stopped during node assessment. The saved `PARTIAL`
 - [x] Show a localized saved-partial explanation only for an explicitly recorded partial time stop, preserve raw diagnostics, and avoid a duplicate relationship notice. Verify malformed prefixes and other statuses stay neutral.
 - [x] Reuse the existing emphasized primary text color for inactive detail tabs and allow the selected snapshot identifier to wrap within its flex container.
 - [x] Run the affected Maven-owned renderer/recovery contracts and independent code review. The initial 50-test run failed only the two new early-stop tests; the corrected 266-test run passed.
-- [ ] Package the reviewed sources and repeat native saved-snapshot browser reads with the actual retained early-stop data. Confirm contrast and 320-pixel reflow; do not count headless keyboard zoom as an actual 200/400-percent zoom test.
+- [x] Package the reviewed sources and repeat native saved-snapshot browser reads with the actual retained early-stop data. All 18 DE/EN × 1280/390/320 × open/reload/direct states passed on the corrected package, with no page overflow and minimum tab contrast 12.768:1. Preserve earlier failed harness observations. Headless keyboard zoom is not counted as an actual 200/400-percent zoom test.
