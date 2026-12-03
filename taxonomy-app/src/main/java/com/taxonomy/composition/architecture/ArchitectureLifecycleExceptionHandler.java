@@ -4,6 +4,7 @@ import com.taxonomy.dsl.command.ArchitectureDslCommands.CommandProblem;
 import com.taxonomy.editor.persistence.EditorJournal.RevisionConflict;
 import com.taxonomy.portfolio.service.PortfolioException;
 import com.taxonomy.workspace.service.BranchHeadConflictException;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import java.io.IOException;
@@ -27,7 +28,9 @@ public class ArchitectureLifecycleExceptionHandler {
         return ResponseEntity.status(status).body(Map.of("code",failure.code(),"field",failure.field(),"detail",failure.getMessage(),"dependencies",failure.dependencies()));
     }
     @ExceptionHandler(PortfolioException.class)
-    public ResponseEntity<ProblemDetail> portfolio(PortfolioException failure){return new com.taxonomy.portfolio.controller.PortfolioExceptionHandler().handlePortfolioException(failure);}
+    public ResponseEntity<ProblemDetail> portfolio(PortfolioException failure, HttpServletRequest request) {
+        return new com.taxonomy.portfolio.controller.PortfolioExceptionHandler().handlePortfolioException(failure, request);
+    }
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<?> invalid(IllegalArgumentException failure){return ResponseEntity.badRequest().body(Map.of("code","INVALID_COMMAND","detail",String.valueOf(failure.getMessage())));}
     @ExceptionHandler(BranchHeadConflictException.class)

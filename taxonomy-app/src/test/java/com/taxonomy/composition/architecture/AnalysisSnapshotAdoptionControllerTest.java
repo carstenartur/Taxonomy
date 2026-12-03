@@ -22,7 +22,10 @@ class AnalysisSnapshotAdoptionControllerTest {
         String body = JsonMapper.builder().build().writeValueAsString(new AnalysisSnapshotAdoptionService.Request(context,metadata,
                 new AnalysisSnapshotAdoptionService.SourceRef("repo-a","__shared__","draft",1L,2L,3L,"snapshot"),null));
         mvc.perform(post("/api/architecture/editor/snapshot-adoptions/preview").contentType("application/json").content(body)
-                .header(HttpHeaders.IF_MATCH,"\"workspace-revision-0\"")).andExpect(status().isNotFound());
+                .queryParam("private", "unavailable-snapshot-marker")
+                .header(HttpHeaders.IF_MATCH,"\"workspace-revision-0\""))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.instance").value("/api/architecture/editor/snapshot-adoptions/preview"));
     }
 
     @Test void exactRevisionIfMatchIsRequiredAndIfNoneMatchCannotSubstitute() throws Exception {

@@ -21,14 +21,23 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import javax.sql.DataSource;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Properties;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -42,8 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "taxonomy.admin-password=Database-Setup-Browser-2026!",
         "taxonomy.security.require-password-change=false",
-        "spring.datasource.url=jdbc:hsqldb:mem:database-setup-browser",
-        "server.forward-headers-strategy=framework"
+        "spring.datasource.url=jdbc:hsqldb:mem:database-setup-browser"
 })
 @AutoConfigureMockMvc
 class DatabaseSetupBrowserTest {
@@ -52,6 +60,19 @@ class DatabaseSetupBrowserTest {
     @Autowired DataSource dataSource;
     @Autowired MockMvc mvc;
     @Autowired ConfigurableEnvironment environment;
+
+    @DynamicPropertySource
+    static void useProductionIngressHeaderSettings(DynamicPropertyRegistry registry) throws Exception {
+        Properties settings = new Properties();
+        try (var input = new ClassPathResource("application-kubernetes.properties").getInputStream()) {
+            settings.load(input);
+        }
+        // Share the real ingress policy without changing this browser fixture's database/lifecycle.
+        settings.stringPropertyNames().stream()
+                .filter(name -> name.equals("server.forward-headers-strategy")
+                        || name.startsWith("server.request.header.forwarded."))
+                .forEach(name -> registry.add(name, () -> settings.getProperty(name)));
+    }
 
     @BeforeEach
     void offerSetup() throws Exception {
@@ -231,6 +252,42 @@ class DatabaseSetupBrowserTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("/taxonomy/?lang=en#help/DATABASE_SETUP")))
                 .andExpect(content().string(containsString("/taxonomy/js/shared/taxonomy-database-setup.js")));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void wizardHelpKeepsNestedIngressPrefixAndGermanLocale() throws Exception {
+        mvc.perform(get("/").param("lang", "de")
+                        .header("X-Forwarded-Prefix", "/apps/taxonomy")
+                        .header("X-Forwarded-Proto", "https")
+                        .header("X-Forwarded-Host", "taxonomy.example.test"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/apps/taxonomy/?lang=de#help/DATABASE_SETUP")))
+                .andExpect(content().string(containsString("/apps/taxonomy/js/shared/taxonomy-database-setup.js")));
+    }
+
+    @Test
+    void ingressPrefixReachesTheRunningServletFilter() throws Exception {
+        try (var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()) {
+            var incoming = HttpRequest.newBuilder().timeout(Duration.ofSeconds(15))
+                    .header("Accept", "text/html")
+                    .header("X-Forwarded-Prefix", "/apps/taxonomy")
+                    .header("X-Forwarded-Proto", "https")
+                    .header("X-Forwarded-Host", "taxonomy.example.test");
+            var redirect = client.send(incoming.uri(URI.create("http://localhost:" + port + "/")).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(redirect.statusCode()).isEqualTo(HttpStatus.SEE_OTHER.value());
+            assertThat(URI.create("https://taxonomy.example.test/apps/taxonomy/")
+                    .resolve(redirect.headers().firstValue("Location").orElseThrow()))
+                    .isEqualTo(URI.create("https://taxonomy.example.test/apps/taxonomy/login"));
+
+            var login = client.send(incoming.uri(URI.create("http://localhost:" + port + "/login?lang=de")).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(login.statusCode()).isEqualTo(200);
+            assertThat(login.body()).contains("action=\"/apps/taxonomy/login\"",
+                    "href=\"/apps/taxonomy/login?lang=de\"",
+                    "href=\"/apps/taxonomy/webjars/bootstrap/");
+        }
     }
 
     private static void openWizard(RemoteWebDriver driver, WebDriverWait wait) {

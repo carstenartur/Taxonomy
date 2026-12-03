@@ -5,6 +5,7 @@ import com.taxonomy.templates.backup.TemplateBackupContributor;
 import org.eclipse.jgit.dircache.*;
 import org.eclipse.jgit.internal.storage.dfs.*;
 import org.eclipse.jgit.lib.*;
+import org.eclipse.jgit.lib.Constants;
 import org.junit.jupiter.api.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;

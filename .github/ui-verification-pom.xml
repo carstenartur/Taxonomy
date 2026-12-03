@@ -14,8 +14,8 @@
         <maven.build.cache.enabled>false</maven.build.cache.enabled>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <spring-boot.version>4.1.2</spring-boot.version>
-        <maven-surefire-plugin.version>3.5.6</maven-surefire-plugin.version>
+        <spring-boot.version>4.2.0</spring-boot.version>
+        <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
         <frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
         <node.version>v24.18.0</node.version>
         <taxonomy.ui.test.source.directory>${project.basedir}/../taxonomy-build/src/test/java</taxonomy.ui.test.source.directory>
@@ -40,7 +40,7 @@
         </plugins></pluginManagement>
         <testSourceDirectory>${taxonomy.ui.test.source.directory}</testSourceDirectory>
         <plugins>
-            <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.15.0</version>
+            <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.16.0</version>
                 <configuration><testIncludes><testInclude>**/ExternalDriverSupport.java</testInclude><testInclude>**/DriverOutcomeChecksTest.java</testInclude><testInclude>**/UiScenarioIT.java</testInclude><testInclude>**/InteroperabilityProductsIT.java</testInclude><testInclude>**/ProductionImageIT.java</testInclude></testIncludes></configuration>
             </plugin>
         </plugins>

@@ -29,6 +29,21 @@
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <!-- Lifecycle fixtures and standalone-authority contracts reuse this build's effective plugin versions. -->
+                        <taxonomy.fixture.maven.compiler.version>${maven-compiler-plugin.version}</taxonomy.fixture.maven.compiler.version>
+                        <taxonomy.fixture.maven.resources.version>${maven-resources-plugin.version}</taxonomy.fixture.maven.resources.version>
+                        <taxonomy.fixture.maven.surefire.version>${maven-surefire-plugin.version}</taxonomy.fixture.maven.surefire.version>
+                        <taxonomy.fixture.maven.failsafe.version>${maven-failsafe-plugin.version}</taxonomy.fixture.maven.failsafe.version>
+                        <taxonomy.fixture.maven.jar.version>${maven-jar-plugin.version}</taxonomy.fixture.maven.jar.version>
+                        <taxonomy.fixture.maven.frontend.version>${frontend-maven-plugin.version}</taxonomy.fixture.maven.frontend.version>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <configuration>
                     <archive>

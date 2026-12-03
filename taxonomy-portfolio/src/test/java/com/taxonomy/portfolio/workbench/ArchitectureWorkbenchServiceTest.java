@@ -282,7 +282,8 @@ class ArchitectureWorkbenchServiceTest {
         assertThatThrownBy(() -> service.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT))
                 .isInstanceOfSatisfying(MissingSnapshotArchitecture.class, empty -> {
                     var response = new com.taxonomy.portfolio.controller.PortfolioExceptionHandler()
-                            .handlePortfolioException(empty);
+                            .handlePortfolioException(empty,
+                                    new org.springframework.mock.web.MockHttpServletRequest("GET", "/snapshot-architecture"));
                     assertThat(response.getStatusCode().value()).isEqualTo(409);
                     assertThat(response.getBody().getProperties())
                             .containsEntry("code", "SNAPSHOT_ARCHITECTURE_EMPTY")
