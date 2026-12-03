@@ -299,15 +299,37 @@ test('retained recommendation identity, title, root and reasoning are escaped in
 });
 
 for (const locale of ['de', 'en']) {
+  test(locale + ' an unavailable current analysis pointer stays open while viewing an authorized historical snapshot', () => {
+    const historical = {id:'snapshot-previous', projectId:1, requirementId:2,
+      requirementVersionId:1, requirementVersionNumber:1, status:'SUCCESS'};
+    const unavailable = {id:'snapshot-current', projectId:1, requirementId:3, requirementVersionId:2};
+    for (const snapshots of [[historical], [historical, unavailable]]) {
+      const h = harness(false, locale);
+      h.state.requirement = {currentAnalysisSnapshotId:unavailable.id, currentVersion:{id:2, versionNumber:2, source:{}}};
+      h.state.portfolio = {selectedSnapshotVersionIds:{}, solutions:[{requirements:[{requirementId:2, reviewStatus:'CONFIRMED'}]}]};
+      h.state.snapshots = snapshots;
+      h.state.selectedSnapshot = historical;
+      h.state.snapshotDetail = {summary:historical, analysis:{architectureView:{includedElements:[{nodeCode:'IP-1000'}]}}};
+      h.state.snapshotContext = () => true;
+      h.renderTasks();
+      const [task] = h.elements.get('taskList').children;
+      const content = task.innerHTML || task.textContent;
+      assert.match(content, locale === 'de' ? /Aktuelle Version v2[\s\S]*keine Analyse verifiziert/
+        : /Current version v2[\s\S]*No analysis could be verified/);
+      assert.match(content, /href="#versionsPane"/);
+    }
+  });
+
   test(locale + ' requirement handoff follows the displayed snapshot and exposes open questions to readers', () => {
     const h = harness(false, locale);
-    const summary = {id:'snapshot-previous', status:'SUCCESS', requirementVersionId:1};
+    const summary = {id:'snapshot-previous', status:'SUCCESS', requirementVersionId:1, requirementVersionNumber:1};
     const reason = 'CLARIFICATION: Welche Behörde ruft die Alarmstufe aus?';
     const detail = {summary, analysis:{architectureView:{includedElements:[{nodeCode:'IP-1000'}]},
       analysisCoverage:{nodes:{IP:{reason}}}}};
-    h.state.requirement = {currentAnalysisSnapshotId:summary.id, currentVersion:{source:{}}};
-    h.state.portfolio = {solutions:[{requirements:[{requirementId:2, reviewStatus:'CONFIRMED'}]}]};
+    h.state.requirement = {currentAnalysisSnapshotId:summary.id, currentVersion:{id:2, versionNumber:2, source:{}}};
+    h.state.portfolio = {selectedSnapshotVersionIds:{2:1}, solutions:[{requirements:[{requirementId:2, reviewStatus:'CONFIRMED'}]}]};
     h.state.snapshotDetail = detail;
+    h.state.snapshotContext = () => true;
     h.state.account = {architectureMutationAllowed:false};
     h.updateWorkbenchLink(detail);
     const link = h.elements.get('architectureWorkbenchLink');
@@ -318,7 +340,11 @@ for (const locale of ['de', 'en']) {
     assert.match(h.renderAnalysisSummary(detail), /snapshotId=snapshot-previous/);
     assert.equal(h.renderClarificationAction(detail), '');
     h.renderTasks();
-    assert.ok(h.elements.get('taskList').children.some(item => questions.test(item.textContent)));
+    const tasks = h.elements.get('taskList').children.map(item => item.innerHTML || item.textContent).join('\n');
+    assert.match(tasks, locale === 'de' ? /Aktuelle Version v2[\s\S]*noch nicht analysiert/
+      : /Current version v2[\s\S]*has not been analysed/);
+    assert.match(tasks, /Snapshot v1/);
+    assert.match(tasks, questions);
     h.state.account.architectureMutationAllowed = true;
     assert.match(h.renderClarificationAction(detail), /data-clarify-snapshot="snapshot-previous"/);
 

@@ -8,6 +8,7 @@
     var rejectedStartObservation = null;
     // Browser-only ownership. Never serialize callbacks or display generations with the draft.
     const refinements = new WeakMap();
+    const sourceOwners = new WeakMap();
     function own(context, refinement, previous) {
         if (!refinement) return;
         // Only this browser-owned run can advance its accepted projection.
@@ -52,11 +53,17 @@
     function observeDraftChanges(update) {
         return C.observeDraftChanges ? C.observeDraftChanges(update) : update();
     }
-    function inScope(context) {
+    function ownsContext(context) {
         return Boolean(context && (!refinements.has(context) || refinements.get(context).owner.current())
             && current() === context && context.workspaceId === C.runtime.workspaceId
-            && context.request.businessText === input()
             && generation === (C.runtime.analysisGeneration || 0) && !C.runtime.invalidating);
+    }
+    function inScope(context) { return ownsContext(context) && context.request.businessText === input(); }
+    function canReviewCancellation(context) {
+        var recovery = S.analysisRecovery;
+        return ownsContext(context) && context.confirmed && recovery?.id === context.id
+            && recovery.state === 'CANCELLED' && statusKnown()
+            && sourceOwners.has(context) && sourceOwners.get(context)?.() !== false;
     }
     // Presentation compatibility only. The server independently loads and authorizes the durable evidence.
     function evidenceChecksum(value) {
@@ -290,8 +297,10 @@
     }
     function update() {
         var r = S.analysisRecovery;
+        var c = current();
+        if (inScope(c) && !sourceOwners.has(c)) sourceOwners.set(c, window.TaxonomyApiClient?.captureWorkspaceSource?.());
         ui.update(message(), busy, Boolean(r && (['RUNNING', 'PAUSED', 'STOPPED'].includes(r.state)
-            || current()?.followupState === 'RUNNING' || current()?.followupState === 'PAUSED')));
+            || c?.followupState === 'RUNNING' || c?.followupState === 'PAUSED')));
         renderCoverage();
         if (typeof document.dispatchEvent === 'function') document.dispatchEvent(new CustomEvent('taxonomy:analysis-recovery-updated'));
     }
@@ -674,7 +683,8 @@
     }
     function open() {
         var c = current(), r = S.analysisRecovery;
-        if (!inScope(c) || !r) return;
+        var matchesWording = inScope(c);
+        if (!r || !matchesWording && !canReviewCancellation(c)) return;
         var options = [];
         var questions = r.openQuestions || [];
         var selected = questions.find(function (q) { return !q.skipped; }) || questions[0];
@@ -712,14 +722,15 @@
                 : text('Status aktualisieren', 'Refresh status'),
             disabled: reading?.context === c, handler: function () { return refresh(); } };
         if (!statusKnown()) options.push(refreshOption);
-        if (c.evidenceConflict && statusKnown()) options.push({ id: 'analysisRecoveryLoadResult',
+        if (matchesWording && c.evidenceConflict && statusKnown()) options.push({ id: 'analysisRecoveryLoadResult',
             label: text('Serverergebnis laden', 'Load saved server result'), disabled: Boolean(reading || busy),
             handler: function () { return refresh({ acceptSavedResult: true }); } });
         if ((c.extensionRejection || c.evidenceConflict || r.state === 'CANCELLED') && statusKnown()) options.push({ id: 'analysisRecoveryStartNew',
             label: text('Neue Analyse mit aktueller Auswahl starten (ersetzt sichtbare Ergebnisse)',
                 'Start a new analysis with the current selection (replaces visible results)'),
-            disabled: Boolean(reading || busy), handler: function () {
-                if (current() !== c || !statusKnown() || S.analysisRecovery?.version !== version) { open(); return; }
+            disabled: Boolean(reading || busy || !input()), handler: function () {
+                if (!ownsContext(c) || !statusKnown() || S.analysisRecovery?.version !== version
+                        || !matchesWording && !canReviewCancellation(c)) { open(); return; }
                 return startAnalysis(c.noFollowups, true);
             } });
         if (ready && r.state === 'STOPPED') {
@@ -747,7 +758,7 @@
         }
         if (!stopped() && (['RUNNING', 'PAUSED', 'STOPPED'].includes(r.state) || ['RUNNING', 'PAUSED'].includes(c.followupState)))
             options.push({ id: 'analysisRecoveryCancelDialog', shortLabel: text('Abbrechen', 'Cancel'), label: text('Lauf abbrechen', 'Cancel run'), handler: cancel });
-        if (statusKnown()) options.push(refreshOption);
+        if (matchesWording && statusKnown()) options.push(refreshOption);
         ui.open('Copilot', message(), function (body, el) {
             var guidance = recoveryGuidance(c);
             if (guidance) { var statusNote = el('p', guidance); statusNote.id = 'analysisRecoveryGuidance'; statusNote.setAttribute('role', 'status'); body.append(statusNote); }
@@ -1015,6 +1026,9 @@
                 })))
             return {kind:'OBSERVE', message:text('Der bisherige Lauf ist noch aktiv oder offen. Die neue Auswahl bleibt für den nächsten Start erhalten.',
                 'The current run is still active or unresolved. Your selection is kept for the next start.')};
+        if (!forceNew && canReviewCancellation(source)) return {kind:'OBSERVE', message:text(
+            'Der Lauf wurde abgebrochen. Im Analyse-Status kannst du ausdrücklich eine neue Analyse starten; bis dahin bleibt das Teilergebnis erhalten.',
+            'The run was cancelled. Analysis status lets you explicitly start a new analysis; the partial result is retained until then.')};
         if (!input()) return {kind:'INVALID', message:text('Bitte eine Anforderung eingeben.', 'Enter a requirement.')};
         var desired;
         try { desired = currentRequest(manual !== false, candidateReview === true); }
@@ -1028,9 +1042,6 @@
                     'These assessments have no retained execution source. A new analysis replaces the visible results.')};
             return fresh;
         }
-        if (recovery?.state === 'CANCELLED') return {kind:'OBSERVE', message:text(
-            'Der Lauf wurde abgebrochen. Im Analyse-Status kannst du ausdrücklich eine neue Analyse starten; bis dahin bleibt das Teilergebnis erhalten.',
-            'The run was cancelled. Analysis status lets you explicitly start a new analysis; the partial result is retained until then.')};
         if (!['COMPLETED', 'COMPLETED_WITH_GAPS'].includes(recovery?.state))
             return {kind:'OBSERVE', message:text('Öffne zuerst den gespeicherten Analyse-Status.', 'Open the saved analysis status first.')};
         if (!nodeEvidenceMatches(source)) return {kind:'CONFLICT', message:text(

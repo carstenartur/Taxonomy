@@ -2300,8 +2300,10 @@ function guidanceFixture(search = '') {
         TaxonomyArchitectureWorkspace:{open:async(kind,options)=>{calls.push(['architecture',kind,options||null]);return true;},
             openLens:()=>calls.push(['lens'])},
         TaxonomyAnalysisSession:{state:()=>({ready:true}),saveNow:async()=>true,addAsRequirement:options=>calls.push(['save-requirement',options])},
-        TaxonomyAnalysisRecovery:{open:()=>calls.push(['clarify'])}};
+        TaxonomyAnalysisRecovery:{open:()=>calls.push(['clarify']),startManagedAnalysis:()=>calls.push(['managed']),
+            startPlan:()=>({kind:state.lastAnalyzedText !== f.document.getElementById('businessText').value ? 'NEW' : 'REUSE'})}};
     f.document.getElementById('analyzeBtn').addEventListener('click',()=>calls.push(['analyze']));
+    vm.runInNewContext(source('core/taxonomy-requirement-evidence.js'),{window});
     vm.runInNewContext(source('core/taxonomy-analysis-guidance.js'),{window,document:f.document,URLSearchParams,
         MutationObserver:class{observe(){}}});
     return {...f,window,state,calls};
@@ -2311,11 +2313,13 @@ test('local cancellation distinguishes an outstanding server stop from a confirm
     const f = guidanceFixture();
     f.state.lastAnalysisStatus = 'CANCELLED';
     f.state.analysisRecovery.state = 'RUNNING';
+    f.window.TaxonomyAnalysisRecovery.startPlan = () => ({kind:'OBSERVE',message:'Open saved status.'});
     f.document.fire('taxonomy:view-rendered');
     assert.match(f.document.getElementById('analysisNextStepText').textContent, /guide\.cancelPending /);
     f.state.analysisRecovery.state = 'CANCELLED';
+    f.window.TaxonomyAnalysisRecovery.startPlan = () => ({kind:'OBSERVE',message:'The run was cancelled.'});
     f.document.fire('taxonomy:view-rendered');
-    assert.match(f.document.getElementById('analysisNextStepText').textContent, /guide\.cancelled /);
+    assert.match(f.document.getElementById('analysisNextStepText').textContent, /run was cancelled/);
 });
 
 test('a recorded model timeout gives the user a concrete cause and prioritizes the status action', () => {
@@ -2356,6 +2360,8 @@ test('completed scope guidance identifies what is actually available to review',
 
 test('partial analysis guides clarification and explicit project promotion with an in-page lens', async()=>{
     const f=guidanceFixture('?workspaceScopeKey=private-alice&branch=feature');
+    f.state.currentNodeAssessments={CI:[{evidenceStatus:'UNRESOLVED',question:'Which unit approves?',questionOwner:'REQUIREMENT_AUTHOR'}]};
+    f.document.fire('taxonomy:view-rendered');
     assert.equal(f.document.getElementById('analysisNextStepText').textContent,'analysis.guide.partial analysis.guide.noView');
     assert.equal(f.document.getElementById('analysisClarifyAction').textContent,'analysis.guide.clarify');
     assert.equal(f.document.getElementById('analysisLensAction').href,'#architecture');
@@ -2364,6 +2370,75 @@ test('partial analysis guides clarification and explicit project promotion with 
     assert.equal(JSON.stringify(f.calls),JSON.stringify([['clarify'],['save-requirement',{preserveDraft:true}]]));
     assert.equal(f.document.getElementById('businessText').value,'Arbeitsschutz');
     assert.equal(f.document.getElementById('analysisReformulationHint').textContent,'analysis.guide.unsaved');
+});
+
+test('technical recovery diagnostics and architecture-owned questions guide review without asking for rewording', () => {
+    const f = guidanceFixture();
+    const message = f.document.getElementById('analysisNextStepText');
+    const action = f.document.getElementById('analysisClarifyAction');
+    assert.match(message.textContent, /guide\.unfinished/,
+        'An error prefix alone does not establish that the requirement needs clarification');
+    f.state.analysisRecovery.openQuestions = [{key:'relation',nodes:['CI-1'],error:'RELATION_UNRESOLVED: Which service implements authentication?'}];
+    f.state.currentRelationSearchReport = {result:{unfinished:[{reason:'UNRESOLVED',targets:['CI-1'],
+        question:'Which service implements authentication?',questionOwner:'ARCHITECTURE'}]}};
+    f.document.fire('taxonomy:view-rendered');
+    assert.match(message.textContent, /guide\.unfinished/);
+    assert.equal(action.textContent, 'analysis.guide.status');
+    f.state.currentRelationSearchReport.result.unfinished[0].questionOwner = 'REQUIREMENT_AUTHOR';
+    f.document.fire('taxonomy:view-rendered');
+    assert.match(message.textContent, /guide\.partial/);
+    assert.equal(action.textContent, 'analysis.guide.clarify');
+});
+
+test('editing the wording while recovery owns the next action opens status without starting another run', async () => {
+    for (const [state, outcomeUncertain, message] of [
+        ['PAUSED', false, 'The saved analysis is paused. Your selection is kept.'],
+        ['COMPLETED_WITH_GAPS', true, 'The current run is unresolved. Your selection is kept.']
+    ]) {
+        const f = guidanceFixture();
+        const input = f.document.getElementById('businessText');
+        const action = f.document.getElementById('analysisReanalyzeAction');
+        Object.assign(f.state.analysisRecovery, {state,openQuestions:[{key:'CI',outcomeUncertain}]});
+        f.window.TaxonomyAnalysisRecovery.startPlan = () => ({kind:'OBSERVE',message});
+        for (const wording of ['New wording', '']) {
+            input.value = wording;
+            f.document.fire('taxonomy:analysis-recovery-updated');
+            assert.equal(action.hidden, false);
+            assert.equal(action.disabled, false);
+            assert.equal(action.textContent, 'analysis.guide.status');
+            assert.equal(f.document.getElementById('analysisNextStepText').textContent, message);
+            assert.equal(f.document.getElementById('analysisReformulationAction').title, message);
+            await action.fire('click');
+            assert.deepEqual(f.calls.splice(0), [['clarify']]);
+            assert.equal(input.value, wording);
+            assert.equal(f.state.lastAnalyzedText, 'Arbeitsschutz');
+        }
+    }
+});
+
+test('an invalid start plan explains the issue and never offers analysis of edited wording', async () => {
+    const f = guidanceFixture();
+    const action = f.document.getElementById('analysisReanalyzeAction');
+    f.document.getElementById('businessText').value = 'New wording';
+    f.window.TaxonomyAnalysisRecovery.startPlan = () => ({kind:'INVALID',message:'Select a taxonomy.'});
+    f.document.fire('taxonomy:analysis-selection-changed');
+    assert.equal(action.hidden, true);
+    assert.equal(f.document.getElementById('analysisNextStepText').textContent, 'Select a taxonomy.');
+    await action.fire('click');
+    assert.deepEqual(f.calls, []);
+});
+
+test('a conflicting or rejected continuation delegates the status action to retained recovery', async () => {
+    const f = guidanceFixture();
+    const action = f.document.getElementById('analysisReanalyzeAction');
+    for (const kind of ['CONFLICT', 'REVIEW']) {
+        f.window.TaxonomyAnalysisRecovery.startPlan = () => ({kind,message:'Check the retained analysis.'});
+        f.document.fire('taxonomy:analysis-recovery-updated');
+        assert.equal(action.textContent, 'analysis.guide.status');
+        await action.fire('click');
+        assert.deepEqual(f.calls.splice(0), [['managed']],
+            'The main analysis button can open manual scoring instead of the saved analysis status');
+    }
 });
 
 test('saved requirement navigation waits for successful draft saving and preserves exact source selection', async()=>{

@@ -59,6 +59,12 @@
             noConfirmedSolution: 'No confirmed solution covers this requirement.',
             sourceMissing: 'The current version has no source provenance.',
             allClear: 'No open decisions were derived from the current data.',
+            taskCurrentVersion: 'Current version', taskRequirement: 'Requirement',
+            taskUnverifiedAnalysis: 'No analysis could be verified for this version.',
+            taskViewVersion: 'View current version', taskViewSource: 'View text and source',
+            taskViewSolutions: 'View solutions', taskViewDecisions: 'View mapping decisions',
+            taskNoArchitecture: 'This snapshot contains no architecture elements.',
+            taskViewSnapshot: 'View saved snapshot', taskViewQuestions: 'Find saved analysis questions',
             provider: 'Provider', model: 'Model', created: 'Created', duration: 'Duration',
             baseline: 'Baseline', score: 'Score', relevance: 'Relevance', confidence: 'Confidence',
             origin: 'Origin', review: 'Review', action: 'Action', evidence: 'Evidence',
@@ -160,6 +166,12 @@
             noConfirmedSolution: 'Keine bestätigte Lösung deckt diese Anforderung ab.',
             sourceMissing: 'Für die aktuelle Version fehlt die Quellenprovenienz.',
             allClear: 'Aus den aktuellen Daten wurden keine offenen Entscheidungen abgeleitet.',
+            taskCurrentVersion: 'Aktuelle Version', taskRequirement: 'Anforderung',
+            taskUnverifiedAnalysis: 'Für diese Version konnte keine Analyse verifiziert werden.',
+            taskViewVersion: 'Aktuelle Version ansehen', taskViewSource: 'Text und Quelle ansehen',
+            taskViewSolutions: 'Lösungen ansehen', taskViewDecisions: 'Zuordnungsentscheidungen ansehen',
+            taskNoArchitecture: 'Dieser Snapshot enthält keine Architekturelemente.',
+            taskViewSnapshot: 'Gespeicherten Snapshot ansehen', taskViewQuestions: 'Gespeicherte Analysefragen finden',
             provider: 'Provider', model: 'Modell', created: 'Erstellt', duration: 'Laufzeit',
             baseline: 'Baseline', score: 'Score', relevance: 'Relevanz', confidence: 'Konfidenz',
             origin: 'Herkunft', review: 'Prüfung', action: 'Maßnahme', evidence: 'Evidenz',
@@ -269,6 +281,7 @@
         state.loadingSnapshot = false;
         state.snapshots = [];
         renderSnapshots();
+        if (state.requirement) renderTasks();
     });
     window.addEventListener?.('pageshow', event => {
         if (!event.persisted || pageActive) return;
@@ -419,6 +432,7 @@
             const button = event.target.closest('[data-snapshot-id]');
             if (button && pageActive && !suspendedSelection) selectSnapshot(button.dataset.snapshotId);
         });
+        document.getElementById('taskList').addEventListener('click', navigateToTask);
         const questions = document.getElementById('savedEvidenceQuestions');
         ['taxonomy:entity-context-changed', 'taxonomy:repository-context-changed',
             'taxonomy:architecture-source-changed', 'taxonomy-api-auth-failure'].forEach(event => {
@@ -691,7 +705,6 @@
 
     function renderSnapshots() {
         const list = document.getElementById('snapshotList');
-        list.textContent = '';
         const authorized = evidence.authorizedSnapshot(state.snapshots, state.selectedSnapshot?.id, route);
         if (!evidence.sameSnapshot(authorized, state.selectedSnapshot)) {
             const hadDetail = Boolean(state.snapshotDetail);
@@ -702,10 +715,15 @@
             renderEmpty(document.getElementById('snapshotDetail'), t(state.snapshots.length ? 'chooseSnapshot' : 'noSnapshots'));
         }
         renderArchitecture();
+        // Check focus at replacement time. A delayed read may finish after the user moves away.
+        const focused = document.activeElement;
+        const focusedId = list.contains(focused) ? focused.dataset.snapshotId : null;
+        list.textContent = '';
         if (!state.snapshots.length) {
             renderEmpty(list, t('noSnapshots'));
             return;
         }
+        let replacement;
         state.snapshots.forEach(snapshot => {
             const selected = Boolean(state.selectedSnapshot
                 && String(state.selectedSnapshot.id) === String(snapshot.id));
@@ -719,7 +737,9 @@
                 + `<span class="badge ${statusClass(snapshot.status)}">${escapeHtml(humanize(snapshot.status))}</span></div>`
                 + `<div class="small${selected ? '' : ' text-body-secondary'}">${escapeHtml(formatDate(snapshot.createdAt))}</div>`;
             list.appendChild(button);
+            if (button.dataset.snapshotId === focusedId) replacement = button;
         });
+        replacement?.focus({preventScroll: true});
     }
 
     async function selectSnapshot(id, restoredElement = null) {
@@ -810,7 +830,7 @@
 
     function renderClarificationAction(detail) {
         if (!state.account?.architectureMutationAllowed || !snapshotHasQuestions(detail)) return '';
-        return '<button type="button" class="btn btn-primary" data-clarify-snapshot="'
+        return '<button id="snapshotClarification" type="button" class="btn btn-primary" data-clarify-snapshot="'
             + escapeHtml(String(detail.summary.id)) + '" data-source-version="' + escapeHtml(String(detail.summary.requirementVersionId))
             + '">' + escapeHtml(t('clarifyAnalysis')) + '</button>';
     }
@@ -907,7 +927,7 @@
             + `<h3 id="snapshotResultTitle" class="h5 mb-0">${escapeHtml(t('resultOverview'))}</h3>`
             + (workbench ? `<a class="btn btn-sm btn-outline-success" href="${escapeHtml(workbench)}">${escapeHtml(t('openWorkbench'))}</a>` : '') + '</div>'
             + (workbench ? '' : `<p class="alert alert-warning">${escapeHtml(t('emptyArchitecture'))}</p>`)
-            + (snapshotHasQuestions(detail) ? `<p class="alert alert-warning">${escapeHtml(t('openSnapshotQuestions'))}</p>` : '')
+            + (snapshotHasQuestions(detail) ? `<p id="snapshotOpenQuestions" class="alert alert-warning">${escapeHtml(t('openSnapshotQuestions'))}</p>` : '')
             + `<div class="portfolio-result-kpis">`
             + resultMetric(t('mappedElements'), mappings.length,
                 mappings.filter(item => item.selectedForImpact).length + ' ' + t('direct'), 'primary')
@@ -1204,6 +1224,7 @@
         state.affectedElement = '';
         updateWorkbenchLink(null);
         renderArchitecture();
+        renderTasks();
     }
 
     function renderSavedQuestions() {
@@ -1537,24 +1558,64 @@
         const target = document.getElementById('taskList');
         target.textContent = '';
         const tasks = [];
-        if (!state.requirement.currentAnalysisSnapshotId) tasks.push(t('stale'));
-        if (state.snapshotDetail) {
-            if (!hasPersistedArchitecture(state.snapshotDetail)) tasks.push(t('emptyArchitecture'));
-            if (snapshotHasQuestions(state.snapshotDetail)) tasks.push(t('openSnapshotQuestions'));
+        const {currentVersion, currentVersionId, currentAnalysisSnapshotId, requirementKey} = state.requirement;
+        const versionContext = `${t('taskCurrentVersion')} v${currentVersion?.versionNumber ?? '—'}`;
+        const requirementContext = `${t('taskRequirement')} ${requirementKey || '—'}`;
+        const currentId = currentVersionId ?? currentVersion?.id;
+        const analyzedId = state.portfolio?.selectedSnapshotVersionIds?.[requirementId]
+            ?? evidence.authorizedSnapshot(state.snapshots, currentAnalysisSnapshotId, route)?.requirementVersionId;
+        const hasVersionEvidence = analyzedId != null && currentId != null;
+        if (!currentAnalysisSnapshotId || !hasVersionEvidence || String(analyzedId) !== String(currentId)) {
+            const message = currentAnalysisSnapshotId && !hasVersionEvidence ? 'taskUnverifiedAnalysis' : 'stale';
+            tasks.push({message, context: versionContext, action: 'taskViewVersion', destination: 'versionsPane'});
         }
-        const mappings = state.snapshotDetail && state.snapshotDetail.elementMappings || [];
-        if (mappings.some(mapping => mapping.reviewStatus !== 'CONFIRMED')) tasks.push(t('unreviewed'));
+        const detail = state.snapshotContext?.() ? state.snapshotDetail : null;
+        if (detail) {
+            const context = `${t('snapshot')} ${snapshotLabel(detail.summary)}`;
+            if (!hasPersistedArchitecture(detail)) {
+                tasks.push({message: 'taskNoArchitecture', context, action: 'taskViewSnapshot', destination: 'snapshotDetail'});
+            }
+            if (snapshotHasQuestions(detail)) {
+                tasks.push({message: 'openSnapshotQuestions', context, action: 'taskViewQuestions',
+                    destination: state.account?.architectureMutationAllowed ? 'snapshotClarification' : 'snapshotOpenQuestions'});
+            }
+            if (asArray(detail.elementMappings).some(mapping => mapping.reviewStatus !== 'CONFIRMED')) {
+                tasks.push({message: 'unreviewed', context, action: 'taskViewDecisions', destination: 'decisionsPane'});
+            }
+        }
         const links = (state.portfolio && state.portfolio.solutions || []).flatMap(solution => solution.requirements || [])
             .filter(link => link.requirementId === requirementId && link.reviewStatus === 'CONFIRMED');
-        if (!links.length) tasks.push(t('noConfirmedSolution'));
-        if (!(state.requirement.currentVersion && state.requirement.currentVersion.source)) tasks.push(t('sourceMissing'));
-        if (!tasks.length) tasks.push(t('allClear'));
-        tasks.forEach(task => {
+        if (!links.length) {
+            tasks.push({message: 'noConfirmedSolution', context: requirementContext,
+                action: 'taskViewSolutions', destination: 'solutionsPane'});
+        }
+        if (!currentVersion?.source) {
+            tasks.push({message: 'sourceMissing', context: versionContext, action: 'taskViewSource', destination: 'textPane'});
+        }
+        if (!tasks.length) tasks.push({message: 'allClear'});
+        tasks.forEach(({message, context, action, destination}) => {
             const item = document.createElement('div');
             item.className = 'list-group-item';
-            item.textContent = task;
+            item.innerHTML = (context ? `<div class="small text-body-secondary">${escapeHtml(context)}</div>` : '')
+                + `<div>${escapeHtml(t(message))}</div>`
+                + (destination ? `<a href="#${destination}">${escapeHtml(t(action))}</a>` : '');
             target.appendChild(item);
         });
+    }
+
+    function navigateToTask(event) {
+        const link = event.target.closest('a[href^="#"]');
+        if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const destination = document.getElementById(link.hash.slice(1));
+        const pane = destination?.closest('[role="tabpanel"]');
+        if (!pane) return;
+        event.preventDefault();
+        if (pane.id === 'versionsPane' && state.requirement.currentVersion) {
+            selectVersion(state.requirement.currentVersion.id);
+        }
+        activateDetailTab(pane.getAttribute('aria-labelledby'));
+        if (!destination.matches('button, [tabindex]')) destination.tabIndex = -1;
+        destination.focus();
     }
 
     async function createVersion(event) {

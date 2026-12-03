@@ -69,6 +69,7 @@ window.TaxonomyVersions = (function () {
         }
 
         document.querySelectorAll('[data-versions-tab]').forEach(function (link) {
+            link.addEventListener('keydown', window.TaxonomyUtils.focusTabByKey);
             link.addEventListener('click', function (e) {
                 e.preventDefault();
                 activateSubTab(this.getAttribute('data-versions-tab'));
@@ -80,7 +81,10 @@ window.TaxonomyVersions = (function () {
 
     function activateSubTab(tabName) {
         document.querySelectorAll('[data-versions-tab]').forEach(function (link) {
-            link.classList.toggle('active', link.getAttribute('data-versions-tab') === tabName);
+            var selected = link.getAttribute('data-versions-tab') === tabName;
+            link.classList.toggle('active', selected);
+            link.setAttribute('aria-selected', String(selected));
+            link.tabIndex = selected ? 0 : -1;
         });
         document.querySelectorAll('.versions-sub-pane').forEach(function (pane) {
             var id = pane.id.replace('versions-', '');

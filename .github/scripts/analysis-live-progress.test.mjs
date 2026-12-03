@@ -27,7 +27,7 @@ function fixture(fetcher, workspaceId = 'workspace-a', withView = false) {
         constructor(tag) { this.tag = tag; this.children = []; this.ownText = ''; this.attributes = {}; this.isConnected = true; }
         set id(value) { this.identifier = value; elements.set(value, this); }
         get id() { return this.identifier; }
-        set textContent(value) { this.ownText = String(value); this.children = []; }
+        set textContent(value) { this.ownText = String(value); this.children = []; this.textWrites = (this.textWrites || 0) + 1; }
         get textContent() { return this.ownText + this.children.map(child => child.textContent).join(' '); }
         append(...children) { this.children.push(...children); }
         setAttribute(key, value) { this.attributes[key] = String(value); }
@@ -92,7 +92,7 @@ function fixture(fetcher, workspaceId = 'workspace-a', withView = false) {
         id, context: () => ({ ...scope }), api: window.TaxonomyAnalysisSessionApi,
         setTimeout: schedule, clearTimeout: unschedule,
         onSnapshot: (value, changed) => snapshots.push({ value, changed }),
-        onUnavailable: message => unavailable.push(message),
+        onUnavailable: (reason, terminal, detail) => unavailable.push(detail === undefined ? reason : {reason, detail}),
         onResult: value => results.push(value)
     });
     async function advance(ownedTimers, delay) {
@@ -697,6 +697,92 @@ test('resource and raw status details are opt-in while the live line stays conci
     f.monitor.stop();
 });
 
+test('progress timers and recurring work updates remain readable without new live announcements', async () => {
+    let value = { ...snapshot(1, 'QUEUED'), phase:'QUEUED', queueWaitMillis: 1000 };
+    const f = fixture(async () => response(value), 'workspace-a', true);
+    await f.step(0);
+    const panel = f.elements.get('analysisLiveProgress');
+    assert.notEqual(panel.getAttribute('role'), 'status', 'Timers must not sit inside a live status panel');
+    assert.notEqual(panel.getAttribute('aria-live'), 'polite');
+    const live = descendants(panel).find(child => child.getAttribute('role') === 'status');
+    assert.ok(live, 'There must still be a live region for significant status changes');
+    assert.match(live.textContent, /waiting for an analysis slot/i);
+    const queueWrites = live.textWrites;
+    value = { ...value, queueWaitMillis: 7500 };
+    await f.step(1000);
+    assert.match(f.elements.get('analysisQueueWait').textContent, /7 s/);
+    assert.equal(live.textWrites, queueWrites);
+
+    value = { ...snapshot(2), startedAt: 1000, lastActivityAt: 1000, serverTime: 3000, evaluatedNodes: 1 };
+    await f.step(1000);
+    assert.match(live.textContent, /running/i);
+    const runningWrites = live.textWrites;
+    value = { ...value, sequence: 3, phase:'SCORING', serverTime: 18000, evaluatedNodes: 2 };
+    await f.step(1000);
+    assert.match(f.elements.get('analysisElapsed').textContent, /17 s/);
+    assert.match(panel.children[1].textContent, /2 nodes evaluated.*Last activity 17 s/);
+    assert.equal(live.textWrites, runningWrites);
+    f.monitor.stop();
+});
+
+test('cancellation and its confirmed outcome stay live without repeating the request notice', async () => {
+    let value = snapshot();
+    const f = fixture(async (url, options) => response(options.method === 'POST' ? snapshot(2, 'CANCELLING') : value), 'workspace-a', true);
+    await f.step(0);
+    const live = descendants(f.elements.get('analysisLiveProgress')).find(child => child.getAttribute('role') === 'status');
+    assert.ok(live);
+    await f.monitor.cancel();
+    assert.match(live.textContent, /cancellation requested/i);
+    const requestWrites = live.textWrites;
+    value = snapshot(2, 'CANCELLING');
+    await f.step(1000);
+    assert.equal(live.textWrites, requestWrites);
+    value = { ...snapshot(3, 'CANCELLED'), stopReason:'CANCELLED' };
+    await f.step(1000);
+    assert.match(live.textContent, /cancelled/i);
+    assert.ok(live.textWrites > requestWrites);
+});
+
+test('an unconfirmed cancellation is announced while healthy observation continues without retrying the write', async () => {
+    const f = fixture(async (url, options) => {
+        if (options.method === 'POST') throw new Error('Cancel response lost');
+        return response(snapshot());
+    }, 'workspace-a', true);
+    await f.step(0);
+    const panel = f.elements.get('analysisLiveProgress');
+    const live = descendants(panel).find(child => child.getAttribute('role') === 'status');
+    await f.monitor.cancel();
+    assert.match(live.textContent, /cancellation could not be confirmed/i);
+    assert.doesNotMatch(panel.children[1].textContent, /status connection interrupted/i);
+    await f.step(1000);
+    assert.match(live.textContent, /cancellation could not be confirmed/i);
+    assert.match(panel.children[1].textContent, /Running/);
+    assert.deepEqual(f.calls.map(call => call.options.method), ['GET', 'POST', 'GET']);
+    f.monitor.stop();
+});
+
+test('a late final diagnostic refresh leaves the live result announcement intact', async () => {
+    let final = false;
+    const f = fixture(async () => response(final ? finalSnapshot() : snapshot()), 'workspace-a', true);
+    await f.step(0);
+    const live = descendants(f.elements.get('analysisLiveProgress')).find(child => child.getAttribute('role') === 'status');
+    assert.ok(live);
+    final = true;
+    f.monitor.finish('SUCCESS');
+    assert.match(live.textContent, /complete result received/i);
+    const resultWrites = live.textWrites;
+    await flush();
+    assert.equal(live.textWrites, resultWrites);
+});
+
+test('a failed result announces failure even without a terminal progress snapshot', async () => {
+    const f = fixture(async () => response(snapshot()), 'workspace-a', true);
+    await f.step(0);
+    const live = descendants(f.elements.get('analysisLiveProgress')).find(child => child.getAttribute('role') === 'status');
+    f.monitor.finish('ERROR', false);
+    assert.match(live.textContent, /analysis failed/i);
+});
+
 test('a budget stop explains retained work without exposing a raw stop code as the user message', async () => {
     const f = fixture(async () => response({ ...snapshot(1, 'PARTIAL'), stopReason: 'CALL_BUDGET' }), 'workspace-a', true);
     await f.step(0);
@@ -822,11 +908,20 @@ test('German result inventory retains isolated nodes when the architecture has n
 });
 
 test('the concise live status announces local relationship work independently of the non-live taxonomy list', async () => {
-    const f = fixture(async () => response({ ...snapshot(), evaluatedNodes: 0, relationProgress: relationshipWork() }), 'workspace-a', true);
+    let value = { ...snapshot(), evaluatedNodes: 0, relationProgress: relationshipWork() };
+    const f = fixture(async () => response(value), 'workspace-a', true);
     await f.step(0);
+    const panel = f.elements.get('analysisLiveProgress');
     assert.equal(f.elements.get('analysisWorkProgress').getAttribute('aria-live'), 'off');
-    assert.match(f.elements.get('analysisLiveProgress').children[1].textContent, /Relationship search.*4 of 10/);
-    assert.doesNotMatch(f.elements.get('analysisLiveProgress').children[1].textContent, /0 nodes evaluated/);
+    assert.match(panel.children[1].textContent, /Relationship search.*4 of 10/);
+    assert.doesNotMatch(panel.children[1].textContent, /0 nodes evaluated/);
+    const live = descendants(panel).find(child => child.getAttribute('role') === 'status');
+    assert.match(live.textContent, /relationship search in progress/i);
+    const searchWrites = live.textWrites;
+    value = { ...value, sequence: 2, phase:'SCORING', relationProgress: { ...value.relationProgress, completedSearches:5 } };
+    await f.step(1000);
+    assert.match(panel.children[1].textContent, /Relationship search.*5 of 10/);
+    assert.equal(live.textWrites, searchWrites);
     f.monitor.stop();
 });
 
@@ -1166,7 +1261,7 @@ test('authorization failure is reported centrally and never retried as a cancell
     assert.equal(f.calls.length, 1);
     assert.equal(f.authFailures.length, 1);
     assert.equal(f.authFailures[0].status, 403);
-    assert.deepEqual(f.unavailable, ['HTTP 403: Denied']);
+    assert.deepEqual(f.unavailable, [{reason:'CANCELLATION_UNCONFIRMED',detail:'HTTP 403: Denied'}]);
     f.monitor.stop();
 });
 
@@ -1386,7 +1481,12 @@ test('HTTP completion before the first poll still retrieves diagnostic metadata 
 
 test('an already observed terminal snapshot needs no redundant final request', async () => {
     const f = fixture(async () => response(finalSnapshot()), 'workspace-a', true);
-    await f.step(0); f.monitor.finish('SUCCESS'); await flush();
+    await f.step(0);
+    const live = descendants(f.elements.get('analysisLiveProgress')).find(child => child.getAttribute('role') === 'status');
+    assert.match(live.textContent, /completed/i);
+    const resultWrites = live.textWrites;
+    f.monitor.finish('SUCCESS'); await flush();
+    assert.equal(live.textWrites, resultWrites);
     assert.equal(f.calls.length, 1);
     assert.equal(f.timers.size, 0);
 });

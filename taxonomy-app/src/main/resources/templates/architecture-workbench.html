@@ -36,7 +36,7 @@
                 th:text="#{workbench.ui.print}">Print view</button>
         <details id="architectureExportOptions" class="workbench-export-options">
             <summary class="btn btn-sm btn-outline-light" th:text="#{workbench.ui.exportMenu}">Export</summary>
-            <div class="workbench-export-content">
+            <div class="workbench-export-content" data-bs-theme="dark">
                 <label for="workbenchDocumentLanguage" class="small" th:text="#{language.word.document}">Word report language</label>
                 <select id="workbenchDocumentLanguage" class="form-select form-select-sm" data-content-language="document">
                     <option value="analysis" th:text="#{language.follow.analysis}">Follow analysis</option>
@@ -84,6 +84,7 @@
 <section th:replace="~{fragments/architecture-workflow :: context}"></section>
 </div>
 
+<main>
 <section th:fragment="surface(integrated)" class="architecture-snapshot-content">
 <div id="architectureStatus" class="workbench-status" role="status" aria-live="polite" th:text="#{workbench.ui.loading}">
     Loading persisted Copilot architecture snapshot…
@@ -96,7 +97,7 @@
     <a id="snapshotEmptyRequirement" class="btn btn-primary align-self-start" th:text="#{workbench.empty.review}">Review saved analysis</a>
 </section>
 
-<main class="workbench-grid">
+<div class="workbench-grid">
     <section class="workbench-canvas-panel" aria-labelledby="architectureTitle">
         <div class="workbench-heading">
             <div>
@@ -208,8 +209,9 @@
             <ul id="architectureWarnings" class="small"></ul>
         </section>
     </aside>
-</main>
+</div>
 </section>
+</main>
 
 <script th:src="@{/js/taxonomy-i18n.js}"
         src="/js/taxonomy-i18n.js"></script>

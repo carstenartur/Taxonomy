@@ -635,19 +635,19 @@
 
 
                 <!-- Architecture sub-tabs -->
-                <ul class="nav nav-pills nav-fill mb-3" id="architectureSubTabs">
-                    <li class="nav-item">
-                        <a class="nav-link active" data-subtab="arch-overview" href="#"><span th:text="#{arch.overview.label}">&#127959;&#65039; Overview</span></a>
+                <ul class="nav nav-pills nav-fill mb-3" id="architectureSubTabs" role="tablist" aria-label="Architecture" th:aria-label="#{nav.architecture}">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="architecture-tab-overview" data-subtab="arch-overview" type="button" role="tab" aria-controls="subtab-arch-overview" aria-selected="true" tabindex="0"><span th:text="#{arch.overview.label}">&#127959;&#65039; Overview</span></button>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link" data-subtab="arch-relations" href="#">&#128279; <span th:text="#{nav.relations}">Relations</span></a>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="architecture-tab-relations" data-subtab="arch-relations" type="button" role="tab" aria-controls="subtab-arch-relations" aria-selected="false" tabindex="-1">&#128279; <span th:text="#{nav.relations}">Relations</span></button>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link" data-subtab="arch-export" href="#">&#128229; <span th:text="#{nav.export}">Export</span></a>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="architecture-tab-export" data-subtab="arch-export" type="button" role="tab" aria-controls="subtab-arch-export" aria-selected="false" tabindex="-1">&#128229; <span th:text="#{nav.export}">Export</span></button>
                     </li>
                 </ul>
 
-                <div id="subtab-arch-overview">
+                <div id="subtab-arch-overview" role="tabpanel" aria-labelledby="architecture-tab-overview" tabindex="0">
                 <div class="view-help"><a th:replace="~{fragments/context-help :: button('USER_GUIDE', 'guide-section-7')}"></a></div>
                 <div id="architectureOverviewNavigation" class="mb-3">
                     <a href="#analysisNextSteps" class="btn btn-outline-secondary" id="architectureNextStepsAction"
@@ -687,7 +687,7 @@
                 <!-- ============================================================
                      ARCHITECTURE SUB-TAB: RELATIONS
                      ============================================================ -->
-                <div id="subtab-arch-relations" class="d-none">
+                <div id="subtab-arch-relations" class="d-none" role="tabpanel" aria-labelledby="architecture-tab-relations" tabindex="0">
                 <div class="view-help"><a th:replace="~{fragments/context-help :: button('USER_GUIDE', 'guide-section-13')}"></a></div>
                 <div id="tab-relations">
 
@@ -716,7 +716,7 @@
                 <!-- ============================================================
                      ARCHITECTURE SUB-TAB: EXPORT
                      ============================================================ -->
-                <div id="subtab-arch-export" class="d-none">
+                <div id="subtab-arch-export" class="d-none" role="tabpanel" aria-labelledby="architecture-tab-export" tabindex="0">
                 <div class="view-help"><a th:replace="~{fragments/context-help :: button('USER_GUIDE', 'guide-section-10')}"></a></div>
                 <div id="tab-export">
 
@@ -996,23 +996,23 @@
                 </div>
 
                 <!-- Sub-tabs -->
-                <ul class="nav nav-tabs mb-3" id="versionsSubTabs">
-                    <li class="nav-item">
-                        <a class="nav-link active" data-versions-tab="history" href="#">&#128339; <span th:text="#{versions.sub.history}">History</span></a>
+                <ul class="nav nav-tabs mb-3" id="versionsSubTabs" role="tablist" aria-label="Versions" th:aria-label="#{nav.versions}">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="versions-tab-history" data-versions-tab="history" type="button" role="tab" aria-controls="versions-history" aria-selected="true" tabindex="0">&#128339; <span th:text="#{versions.sub.history}">History</span></button>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link" data-versions-tab="variants" href="#">&#127807; <span th:text="#{versions.sub.variants}">Variants</span></a>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="versions-tab-variants" data-versions-tab="variants" type="button" role="tab" aria-controls="versions-variants" aria-selected="false" tabindex="-1">&#127807; <span th:text="#{versions.sub.variants}">Variants</span></button>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link" data-versions-tab="save" href="#">&#128190; <span th:text="#{versions.sub.save}">Save Version</span></a>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="versions-tab-save" data-versions-tab="save" type="button" role="tab" aria-controls="versions-save" aria-selected="false" tabindex="-1">&#128190; <span th:text="#{versions.sub.save}">Save Version</span></button>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link" data-versions-tab="sync" href="#">&#128260; <span th:text="#{versions.sub.sync}">Sync</span></a>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="versions-tab-sync" data-versions-tab="sync" type="button" role="tab" aria-controls="versions-sync" aria-selected="false" tabindex="-1">&#128260; <span th:text="#{versions.sub.sync}">Sync</span></button>
                     </li>
                 </ul>
 
                 <!-- Sub-tab: History Timeline -->
-                <div id="versions-history" class="versions-sub-pane">
+                <div id="versions-history" class="versions-sub-pane" role="tabpanel" aria-labelledby="versions-tab-history" tabindex="0">
                     <div class="card shadow-sm">
                         <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
                             <span>&#128339; <span th:text="#{versions.history.title}">Version History</span></span>
@@ -1027,7 +1027,7 @@
                 </div>
 
                 <!-- Sub-tab: Variants Dashboard -->
-                <div id="versions-variants" class="versions-sub-pane d-none">
+                <div id="versions-variants" class="versions-sub-pane d-none" role="tabpanel" aria-labelledby="versions-tab-variants" tabindex="0">
                     <div class="card shadow-sm">
                         <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
                             <span>&#127807; <span th:text="#{variants.title}">Variants</span></span>
@@ -1045,7 +1045,7 @@
                 </div>
 
                 <!-- Sub-tab: Save Version -->
-                <div id="versions-save" class="versions-sub-pane d-none">
+                <div id="versions-save" class="versions-sub-pane d-none" role="tabpanel" aria-labelledby="versions-tab-save" tabindex="0">
                     <div class="card shadow-sm">
                         <div class="card-header fw-semibold">&#128190; <span th:text="#{versions.save.title}">Save Version</span></div>
                         <div class="card-body">
@@ -1069,7 +1069,7 @@
                 </div>
 
                 <!-- Sub-tab: Sync with Team Repository -->
-                <div id="versions-sync" class="versions-sub-pane d-none">
+                <div id="versions-sync" class="versions-sub-pane d-none" role="tabpanel" aria-labelledby="versions-tab-sync" tabindex="0">
                     <div class="card shadow-sm">
                         <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
                             <span>&#128260; <span th:text="#{workspace.sync.tab.title}">Sync with Team Repository</span></span>
@@ -2025,7 +2025,10 @@
     function activateArchSubTab(subTabName) {
         var subTabs = document.querySelectorAll('#architectureSubTabs .nav-link');
         subTabs.forEach(function(link) {
-            link.classList.toggle('active', link.getAttribute('data-subtab') === subTabName);
+            var selected = link.getAttribute('data-subtab') === subTabName;
+            link.classList.toggle('active', selected);
+            link.setAttribute('aria-selected', String(selected));
+            link.tabIndex = selected ? 0 : -1;
         });
         ARCH_SUB_TABS.forEach(function(pane) {
             var el = document.getElementById('subtab-' + pane);
@@ -2177,6 +2180,7 @@
 
     // Architecture sub-tab click handlers
     document.querySelectorAll('#architectureSubTabs .nav-link').forEach(function(link) {
+        link.addEventListener('keydown', window.TaxonomyUtils.focusTabByKey);
         link.addEventListener('click', function(e) {
             e.preventDefault();
             activateArchSubTab(this.getAttribute('data-subtab'));

@@ -1130,16 +1130,6 @@
     background-color: #2c3034;
 }
 
-[data-bs-theme="dark"] .btn-outline-secondary {
-    color: #adb5bd;
-    border-color: #545b62;
-}
-
-[data-bs-theme="dark"] .btn-outline-info {
-    color: #6edff6;
-    border-color: #087990;
-}
-
 /* ── AI unavailable inline warning ─────────────────────────── */
 #aiUnavailableWarning {
     font-size: 0.85rem;
@@ -1850,11 +1840,6 @@
 [data-bs-theme="dark"] .impact-graph-legend {
     background: rgba(0,0,0,0.5);
     border-color: #333;
-}
-
-[data-bs-theme="dark"] .impact-graph-toggle .btn-outline-secondary {
-    color: #9ca3af;
-    border-color: #555;
 }
 
 [data-bs-theme="dark"] .onboarding-card {

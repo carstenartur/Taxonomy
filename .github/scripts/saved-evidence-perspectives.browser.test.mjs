@@ -32,13 +32,13 @@ before(async () => {
 after(async () => { await browser?.close(); });
 
 function summary(id, day, overrides = {}) {
-    return {id, projectId: 4, requirementId: 12, requirementVersionNumber: 2, status: 'SUCCESS',
+    return {id, projectId: 4, requirementId: 12, requirementVersionId: 22, requirementVersionNumber: 2, status: 'SUCCESS',
         workspaceId: 'team', branchName: 'draft', commitSha: selectedCommit, taxonomyFingerprint: 'tax',
         promptFingerprint: 'prompt', provider: 'MOCK', modelName: 'model', createdAt: `2026-11-${day}T12:00:00Z`, ...overrides};
 }
 
 const selected = summary('selected', 29, {status: 'PARTIAL', taxonomyFingerprint: 'new-tax'});
-const first = summary('first', 27);
+const first = summary('first', 27, {requirementVersionId: 21, requirementVersionNumber: 1});
 const second = summary('second', 28);
 const options = [selected, second, summary('foreign-workspace', 28, {workspaceId: 'other'}), first];
 const proposal = {nodeCode: 'AP-1', nodeTitle: 'Process', reviewStatus: 'PROPOSED'};
@@ -67,10 +67,10 @@ function comparison(olderSnapshotId, node) {
         taxonomyFingerprintChanged: true, promptFingerprintChanged: false, providerChanged: false};
 }
 
-async function fixture(width) {
+async function fixture(width, {currentSnapshot, mayChange = false} = {}) {
     const page = await browser.newPage({viewport: {width, height: 850}});
     page.setDefaultTimeout(5000);
-    const errors = [], reads = [];
+    const errors = [], reads = [], writes = [];
     page.on('pageerror', error => errors.push(error.message));
     const comparisons = new Map();
     function holdComparison(id) {
@@ -83,11 +83,21 @@ async function fixture(width) {
         if (url.pathname === detailPath) return route.fulfill({contentType: 'text/html', body: '<!doctype html><html></html>'});
         const requestPath = url.pathname.slice(base.length);
         if (!requestPath.startsWith('/api/')) return route.fulfill({status: 404});
+        if (route.request().method() !== 'GET') {
+            writes.push(requestPath);
+            return route.fulfill({status: 405});
+        }
+        const currentVersion = {id: 22, versionNumber: 2, contentHash: 'version-two', text: 'Current requirement'};
         const bodies = new Map([
             [projectApi, {id: 4, projectKey: 'PROJECT', title: 'Portfolio'}],
-            [requirementApi, {id: 12, requirementKey: 'REQ', title: 'Architecture request'}],
-            [requirementApi + '/versions', []], [requirementApi + '/snapshots', options],
-            [projectApi + '/portfolio', {}], ['/api/account/me', {}]
+            [requirementApi, {id: 12, requirementKey: 'REQ', title: 'Architecture request', currentVersion,
+                currentVersionId: currentVersion.id, currentAnalysisSnapshotId: currentSnapshot}],
+            [requirementApi + '/versions', [currentVersion, {id: 21, versionNumber: 1, text: 'Older requirement',
+                decisionSectionPresent: true}]],
+            [requirementApi + '/snapshots', options],
+            [projectApi + '/portfolio', {selectedSnapshotVersionIds: currentSnapshot
+                ? {12: options.find(snapshot => snapshot.id === currentSnapshot).requirementVersionId} : {}}],
+            ['/api/account/me', {architectureMutationAllowed: mayChange}]
         ]);
         if (bodies.has(requestPath)) return route.fulfill({json: bodies.get(requestPath)});
         if (requestPath === projectApi + '/snapshots/diff') {
@@ -144,7 +154,7 @@ async function fixture(width) {
         await page.close();
         assert.deepEqual(errors, []);
     }
-    return {page, open, reads, holdComparison, cleanup};
+    return {page, open, reads, writes, holdComparison, cleanup};
 }
 
 for (const width of [1240, 390]) {
@@ -179,6 +189,103 @@ for (const width of [1240, 390]) {
             await open(detailPath + sourceQuery + '&snapshot=unlisted');
             await page.locator('#detailError').waitFor();
             assert.deepEqual(reads, ['selected', 'selected']);
+        } finally { await cleanup(); }
+    });
+}
+
+test('keyboard snapshot selection keeps focus on its button after the read', async () => {
+    const {page, open, cleanup} = await fixture(1200);
+    try {
+        await open();
+        await page.locator('#analyses-tab').click();
+        const older = page.locator('[data-snapshot-id=first]');
+        await older.focus();
+        await page.keyboard.press('Enter');
+        await page.locator('[data-snapshot-id=first][aria-current=true]').waitFor();
+        assert.equal(await older.evaluate(button => button === document.activeElement), true);
+    } finally { await cleanup(); }
+});
+
+test('a delayed snapshot read leaves focus where the user moved it', async () => {
+    const {page, open, cleanup} = await fixture(1200);
+    const response = deferred();
+    try {
+        await open();
+        await page.locator('#analyses-tab').click();
+        const requested = deferred();
+        await page.route('**/snapshots/first*', async route => {
+            requested.resolve();
+            await response.promise;
+            await route.fallback();
+        });
+        await page.locator('[data-snapshot-id=first]').focus();
+        await page.keyboard.press('Enter');
+        await requested.promise;
+        const versions = page.locator('#versions-tab');
+        await versions.focus();
+        response.resolve();
+        await page.locator('[data-snapshot-id=first][aria-current=true]').waitFor();
+        assert.equal(await versions.evaluate(tab => tab === document.activeElement), true);
+    } finally {
+        response.resolve();
+        await cleanup();
+    }
+});
+
+for (const [locale, mayChange, currentSnapshot, labels] of [
+    ['en', false, 'first', {
+        current: /Current version v2/, selection: /Snapshot v1/, requirement: /Requirement REQ/,
+        stale: /has not been analysed/, questions: /open domain questions/, reviews: /human review/,
+        solution: /No confirmed solution/, source: /no source provenance/
+    }],
+    ['de', true, 'selected', {
+        current: /Aktuelle Version v2/, selection: /Snapshot v1/, requirement: /Anforderung REQ/,
+        stale: /noch nicht analysiert/, questions: /offene Fachfragen/, reviews: /menschliche Prüfung/,
+        solution: /Keine bestätigte Lösung/, source: /Quellenprovenienz/
+    }]
+]) {
+    test(`open decisions keep the current requirement and historical snapshot distinct in ${locale}`, async () => {
+        const {page, open, reads, writes, cleanup} = await fixture(1200, {currentSnapshot, mayChange});
+        try {
+            await open(detailPath + sourceQuery.replace('lang=en', 'lang=' + locale) + '&snapshot=first');
+            await page.evaluate(() => TaxonomyRequirementDetail.whenReady());
+            const tasks = page.locator('#taskList .list-group-item');
+            const stale = tasks.filter({hasText: labels.stale});
+            assert.equal(await stale.count(), currentSnapshot === 'first' ? 1 : 0);
+            if (currentSnapshot === 'first') {
+                assert.match(await stale.innerText(), labels.current);
+                await page.locator('#versions-tab').click();
+                await page.locator('[data-version-id="21"]').click();
+                await stale.getByRole('link').click();
+                assert.equal(await page.locator('#versions-tab').getAttribute('aria-selected'), 'true');
+                assert.equal(await page.locator('[data-version-id="22"]').getAttribute('aria-current'), 'true');
+            }
+            const questions = tasks.filter({hasText: labels.questions});
+            assert.match(await questions.innerText(), labels.selection);
+            const questionsLink = questions.getByRole('link');
+            assert.equal(await questionsLink.getAttribute('href'), mayChange ? '#snapshotClarification' : '#snapshotOpenQuestions');
+            await questionsLink.press('Enter');
+            assert.equal(await page.locator('#analyses-tab').getAttribute('aria-selected'), 'true');
+            assert.equal(await page.locator('[data-snapshot-id=first]').getAttribute('aria-current'), 'true');
+            const clarify = page.locator('#snapshotDetail [data-clarify-snapshot=first]');
+            assert.equal(await clarify.count(), mayChange ? 1 : 0);
+            if (mayChange) assert.equal(await clarify.evaluate(button => button === document.activeElement), true);
+
+            for (const [message, context, pane, tab] of [
+                [labels.reviews, labels.selection, 'decisionsPane', 'decisions-tab'],
+                [labels.solution, labels.requirement, 'solutionsPane', 'solutions-tab'],
+                [labels.source, labels.current, 'textPane', 'text-tab']
+            ]) {
+                const row = tasks.filter({hasText: message});
+                assert.match(await row.innerText(), context);
+                const link = row.getByRole('link');
+                assert.equal(await link.getAttribute('href'), '#' + pane);
+                await link.click();
+                assert.equal(await page.locator('#' + tab).getAttribute('aria-selected'), 'true');
+                assert.equal(await page.locator('#' + pane).evaluate(panel => panel === document.activeElement), true);
+            }
+            assert.deepEqual(reads, ['first']);
+            assert.deepEqual(writes, []);
         } finally { await cleanup(); }
     });
 }

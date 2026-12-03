@@ -14,7 +14,7 @@ function node() {
   return { textContent:'', hidden:false, disabled:false, style:{}, dataset:{}, value:'', children:[], classList:{ toggle(){}, add(){}, remove(){} },
     append(...items){ this.children.push(...items); }, prepend(...items){ this.children.unshift(...items); },
     replaceChildren(...items){ this.children=items; }, setAttribute(){},
-    addEventListener(name,fn){listeners.set(name,fn);}, fire(name){return listeners.get(name)?.();},
+    addEventListener(name,fn){listeners.set(name,fn);}, fire(name){return listeners.get(name)?.call(this);},
     querySelectorAll(){ return []; }, remove(){} };
 }
 function harness(language = 'en') {
@@ -91,7 +91,14 @@ function harness(language = 'en') {
     for(const id of ['analysisRelationsExtension','extendAnalysisRelationsBtn','analysisRelationsExtensionHint'])fields[id]=node();
     vm.runInNewContext(readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-relations-extension.js',import.meta.url),'utf8'),context);
   }
-  return {S,runtime,ui,analyses,requests,saved,panels,fields,timers,storage,window,document,complete,loadAnalysis,loadRelationsExtension,derivedRequests,derivedBodies,readResponses,copied,
+  function loadGuidance() {
+    for (const id of ['analysisNextSteps','analysisNextStepText','analysisReformulationHint','analysisClarifyAction','analysisReanalyzeAction']) fields[id] = node();
+    window.location = {search:''};
+    window.TaxonomyI18n = {t:key=>key};
+    window.TaxonomyAnalysisSessionReady = Promise.resolve();
+    vm.runInNewContext(readFileSync(new URL('../../taxonomy-app/src/main/resources/static/js/core/taxonomy-analysis-guidance.js',import.meta.url),'utf8'),context);
+  }
+  return {S,runtime,ui,analyses,requests,saved,panels,fields,timers,storage,window,document,complete,loadAnalysis,loadRelationsExtension,loadGuidance,derivedRequests,derivedBodies,readResponses,copied,
     scoreOptions,snapshot:()=>snapshot,
     followups:()=>followups,renderedReports,options:()=>openOptions,
     act:id=>openOptions.find(o=>o.id===id).handler(),emit:(name,detail={})=>(listeners.get(name)||[]).forEach(fn=>fn({detail})),
@@ -405,6 +412,46 @@ for(const action of ['startCopilot','startManagedAnalysis']) for(const historica
   assert.deepEqual(Array.from(h.analyses[1].analysisScope.taxonomyRoots),['CP']);
  });
 }
+
+test('clearing wording keeps confirmed cancellation status available without authorizing a fresh run', async () => {
+  const h = harness();
+  const original = h.fields.businessText.value;
+  const started = h.recovery.startManagedAnalysis();
+  h.complete();
+  await started;
+  await h.recovery.cancel();
+  assert.equal(h.S.analysisRecovery.state, 'CANCELLED');
+  h.S.lastAnalyzedText = original;
+  h.fields.businessText.value = 'Changed wording';
+  h.loadGuidance();
+  const button = h.fields.analysisReanalyzeAction;
+  for (const wording of ['Changed wording', '']) {
+    h.fields.businessText.value = wording;
+    h.emit('taxonomy:analysis-recovery-updated');
+    assert.equal(button.hidden, false);
+    assert.equal(button.disabled, false);
+    assert.equal(button.textContent, 'analysis.guide.status');
+    assert.match(h.fields.analysisNextStepText.textContent, /the run was cancelled/i);
+  }
+  assert.equal(h.recovery.startPlan(true, true).kind, 'INVALID');
+  const requests = h.requests.length;
+  assert.equal(h.ui.isOpen(), false);
+  button.fire('click');
+  assert.equal(h.ui.isOpen(), true);
+  assert.equal(h.fields.analysisRecoveryStartNew.disabled, true);
+  await h.act('analysisRecoveryStartNew');
+  assert.equal(h.analyses.length, 1);
+  assert.equal(h.requests.length, requests);
+  assert.equal(h.fields.businessText.value, '');
+  assert.equal(h.S.lastAnalyzedText, original);
+
+  h.ui.close();
+  h.runtime.workspaceId = 'other-workspace';
+  h.emit('taxonomy:analysis-recovery-updated');
+  assert.equal(button.hidden, true);
+  h.recovery.open();
+  assert.equal(h.ui.isOpen(), false, 'A cancelled run in another workspace must not open');
+});
 
 for(const next of ['same','other root','completed root','new source revision']) {
  test(`review rejected CP intent permits ${next} without an automatic retry`,async()=>{
