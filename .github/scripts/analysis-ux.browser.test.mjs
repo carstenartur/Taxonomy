@@ -1926,10 +1926,10 @@ test('running analysis leaves tools visible with an explanation and does not sta
 
 for (const locale of ['de', 'en']) for (const method of ['renderTreeDiagram', 'renderDecisionMap']) {
     test(`${locale}: ${method} keeps visible label fragments in its accessible name`, async () => {
-        const context = await browser.newContext({ viewport: { width: 1100, height: 768 } });
+        const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
         let page;
         try {
-            page = await fixture(locale, 1100, context);
+            page = await fixture(locale, 1440, context);
             const messages = await applicationMessages(locale);
             await page.evaluate(messages => {
                 TaxonomyI18n.t = (key, ...args) => (messages[key] || key)
@@ -1941,24 +1941,64 @@ for (const locale of ['de', 'en']) for (const method of ['renderTreeDiagram', 'r
                 const nodes = [{ code: 'QA-D', name: locale === 'de'
                     ? 'Standortübergreifende Kommunikation für das Ausbildungsportal'
                     : 'Resilient communication across the training portal', children: [
-                    { code: 'QA-D-A', name: 'Original first branch', children: [] }
+                    { code: 'QA-D-A', name: 'Original first branch', children: [
+                        { code: 'QA-D-A1', name: 'Original first leaf', children: [] },
+                        { code: 'QA-D-A2', name: 'Original second leaf', children: [] }
+                    ] },
+                    { code: 'QA-D-B', name: 'Original second branch', children: [
+                        { code: 'QA-D-B1', name: 'Original third leaf', children: [] }
+                    ] }
                 ] }];
+                TaxonomyState.currentReasons = { 'QA-D': 'Saved explanation for this decision.' };
                 window.TaxonomyViews[method](document.getElementById('taxonomyTree'), nodes,
-                    { 'QA-D': 95, 'QA-D-A': 80 });
+                    { 'QA-D': 95, 'QA-D-A': 90, 'QA-D-A1': 80, 'QA-D-A2': 75, 'QA-D-B': 85, 'QA-D-B1': 70 });
             }, { locale, method });
             const container = page.locator('#taxonomyTree');
             await expect(container).toHaveAttribute('data-transitions-complete', 'true');
             const root = container.locator('[data-diagram-node="QA-D"]');
             await expect(root).toHaveAccessibleName(/95%/);
+            const rootReason = container.locator('[data-diagram-node="QA-D"] + .dm-reason-action');
+            if (method === 'renderDecisionMap') {
+                const reasons = container.locator('.dm-reason-action');
+                await expect(reasons).toHaveCount(6);
+                for (const reason of await reasons.all()) {
+                    await expect(reason).toBeVisible();
+                    await expect(reason).toHaveAttribute('role', 'button');
+                    await expect(reason).toHaveAttribute('tabindex', '0');
+                    await expect(reason.locator('text')).toHaveText(messages['views.diagram.rationale']);
+                    await reason.focus();
+                    await expect(reason).toBeFocused();
+                }
+                await root.focus();
+                await page.keyboard.press('Tab');
+                await expect(rootReason).toBeFocused();
+            }
             const audit = () => new AxeBuilder({ page }).include('#taxonomyTree')
-                .withRules(['label-content-name-mismatch']).analyze();
-            assert.deepEqual((await audit()).violations, [], 'The visible label, wrapped words and score must remain in the node name');
+                .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+            assert.deepEqual((await audit()).violations, [], 'The complete diagram, including every visible reason button, must pass the accessibility audit');
+            if (method === 'renderDecisionMap') {
+                await expect(rootReason).toHaveAccessibleName(new RegExp('^' + messages['views.diagram.rationale'] + ' '));
+                await page.keyboard.press('Enter');
+                await expect(page.locator('#decisionReasonDialog')).toBeVisible();
+                await expect(page.locator('#decisionReasonDialog')).toContainText('Saved explanation for this decision.');
+                await page.keyboard.press('Escape');
+                await expect(rootReason).toBeFocused();
+                await expect(root).toHaveAttribute('aria-expanded', 'true');
+            }
             await root.focus();
             await page.keyboard.press('Enter');
             await expect(root).toHaveAttribute('aria-expanded', 'false');
             await expect(root).toBeFocused();
             await expect(container).toHaveAttribute('data-transitions-complete', 'true');
             assert.deepEqual((await audit()).violations, [], 'Collapsing the branch must retain its visible label and score');
+            if (method === 'renderDecisionMap') {
+                const label = await rootReason.getAttribute('aria-label');
+                await rootReason.evaluate(node => node.setAttribute('aria-label', 'Unrelated action'));
+                const missingReasonName = (await audit()).violations;
+                assert.deepEqual(missingReasonName.map(finding => finding.id), ['label-content-name-mismatch']);
+                assert.equal(missingReasonName[0].nodes.length, 1, 'An unrelated reason-button name must still fail');
+                await rootReason.evaluate((node, label) => node.setAttribute('aria-label', label), label);
+            }
             await root.evaluate(node => node.setAttribute('aria-label', 'Unrelated node'));
             assert.deepEqual((await audit()).violations.map(finding => finding.id), ['label-content-name-mismatch']);
         } finally {
