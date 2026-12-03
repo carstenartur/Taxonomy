@@ -18,7 +18,7 @@ class GroupedEvidenceFidelityTest {
     @Test void actualGatewayReceivesGroupWording() throws Exception {
         GroupedEvidenceFidelityChecks.realGatewayReceivesGroupFormulations();
     }
-    @Test void unrepresentableAggregateRetainsItsPartsAndFailsExplicitly() throws Exception {
-        GroupedEvidenceFidelityChecks.irreducibleContextFailsWithoutTruncation();
+    @Test void unrepresentableAggregateRetainsItsPartsWithExplicitReviewFinding() throws Exception {
+        GroupedEvidenceFidelityChecks.oversizedAggregateRetainsCompletePartsWithoutTruncation();
     }
 }

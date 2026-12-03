@@ -17,7 +17,7 @@ public final class GroupedEvidenceFidelityChecks {
             case "unique" -> uniqueDiscoveryContextRemainsAvailable();
             case "dictionary" -> repeatedContextsAreResolvedInsideThisPrompt();
             case "gateway" -> realGatewayReceivesGroupFormulations();
-            case "budget" -> irreducibleContextFailsWithoutTruncation();
+            case "budget" -> oversizedAggregateRetainsCompletePartsWithoutTruncation();
             case "origins" -> mergedQuestionOriginsAndRepairKeepExactContext();
             default -> throw new IllegalArgumentException(args[0]);
         }
@@ -97,7 +97,7 @@ public final class GroupedEvidenceFidelityChecks {
         }
     }
 
-    static void irreducibleContextFailsWithoutTruncation() throws Exception {
+    static void oversizedAggregateRetainsCompletePartsWithoutTruncation() throws Exception {
         try (var f = new BoundedNodeSynthesisDriver.Fixture(16000)) {
             var base = BoundedNodeSynthesisDriver.input(ORIGINAL, 0, 0);
             var terminals = new ArrayList<Map<String,Object>>();
@@ -113,12 +113,13 @@ public final class GroupedEvidenceFidelityChecks {
                 if (kind.equals("NODE_GROUP")) saved.add((NodeSynthesisResult) result);
                 return result;
             });
-            try {
-                f.nodes.synthesize(input, steps);
-                throw new AssertionError("Aggregate succeeded only by silently discarding unique discovery context");
-            } catch (IllegalStateException expected) {
-                check(expected.getMessage().startsWith("INPUT_TOO_LARGE_FOR_PROVIDER"), "Wrong failure: " + expected);
-            }
+            var result = f.nodes.synthesize(input, steps);
+            check(result.conflictCandidates().stream().anyMatch(v -> v.code().equals("BOUNDED_PARENT_COMPOSITION")),
+                    "Missing explicit unreviewed parent finding");
+            check(result.questionProposals().stream().flatMap(q -> q.discoveries().stream()).toList().containsAll(
+                    saved.stream().flatMap(p -> p.questionProposals().stream()).flatMap(q -> q.discoveries().stream()).toList()),
+                    "Composed parent lost complete discovery contexts");
+            check(saved.stream().allMatch(part -> result.summary().contains(part.summary())), "Group summary shortened");
             check(saved.size() == 2 && f.prompts.size() == 2, "Should preserve two groups and send no oversized aggregate");
             check(saved.stream().flatMap(p -> p.questionProposals().stream()).flatMap(q -> q.discoveries().stream())
                     .allMatch(d -> d.context().contains("z".repeat(2800))), "Saved discovery evidence was shortened");

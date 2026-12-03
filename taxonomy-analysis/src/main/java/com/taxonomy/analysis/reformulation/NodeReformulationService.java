@@ -46,12 +46,13 @@ public class NodeReformulationService {
         };
         if (fits.test(input)) return single(input);
         var grouping = new BoundedNodeSynthesis(json);
+        if (grouping.supportsUnaryComposition(input)) return grouping.composeUnary(input);
         var plan = grouping.partition(input, fits); // Check every group before any provider call.
         var results = new java.util.ArrayList<NodeSynthesisResult>();
         for (var group : plan)
             results.add(steps.execute("NODE_GROUP", group, NodeSynthesisResult.class, () -> single(group)));
         var aggregate = grouping.aggregate(input, results);
-        if (!fits.test(aggregate)) throw new IllegalStateException("INPUT_TOO_LARGE_FOR_PROVIDER: complete aggregate decisions exceed budget");
+        if (!fits.test(aggregate)) return grouping.composeGroups(input, plan, results);
         var summary = steps.execute("NODE_AGGREGATE", aggregate, NodeSynthesisResult.class, () -> single(aggregate));
         return grouping.combine(input, results, summary);
     }

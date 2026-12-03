@@ -4,6 +4,8 @@ import com.taxonomy.relations.controller.RelationApiController;
 import com.taxonomy.relations.service.RelationBranchProjectionReadinessService.ReadinessState;
 import com.taxonomy.relations.service.RelationProjectionReadService.RelationProjectionUnavailableException;
 import com.taxonomy.workspace.service.BranchHeadConflictException;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -15,6 +17,7 @@ import java.util.Map;
 /** Unavailable evidence fails closed, never as an empty successful assessment. */
 @RestControllerAdvice(assignableTypes = {GapAnalysisApiController.class, RecommendationApiController.class,
         PatternDetectionApiController.class, GraphQueryApiController.class})
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public class ObligationApiErrors {
     private static final Map<String, String> UNAVAILABLE = Map.of("status", "UNAVAILABLE", "message",
             "Selected model evidence is unavailable. Refresh the selected source and its projection status.");
