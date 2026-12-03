@@ -62,7 +62,7 @@ async function replay({
   const observer = createNavigationPollEvidence({ browserName: 'webkit', baseUrl });
   await observer.attach(page, context);
   const lifecycle = (type, detail) => bindings.__taxonomyQaPollLifecycle({ page, frame },
-    { type, documentEpoch: epoch, url, ...detail });
+    { type, documentEpoch: epoch, url, nativeTimestamp: Date.now(), ...detail });
   function originalRead(requestUrl, payload, {
     headers = requestUrl === profilesUrl ? { 'x-taxonomy-workspace-id': 'adopted' } : {},
     contentType = 'application/json'
