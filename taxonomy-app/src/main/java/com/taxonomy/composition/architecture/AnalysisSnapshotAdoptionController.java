@@ -6,6 +6,7 @@ import com.taxonomy.editor.ArchitectureCommandPort.Context;
 import com.taxonomy.editor.persistence.EditorJournal.RevisionConflict;
 import com.taxonomy.workspace.service.WorkspaceResolver;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import java.io.IOException;
@@ -69,8 +70,9 @@ public class AnalysisSnapshotAdoptionController {
         return ResponseEntity.status(status).body(Map.of("code",error.code(),"field",error.field(),"detail",error.getMessage(),"dependencies",error.dependencies()));
     }
     @ExceptionHandler(com.taxonomy.portfolio.service.PortfolioException.class)
-    public ResponseEntity<org.springframework.http.ProblemDetail> sourceProblem(com.taxonomy.portfolio.service.PortfolioException error) {
-        return new com.taxonomy.portfolio.controller.PortfolioExceptionHandler().handlePortfolioException(error);
+    public ResponseEntity<org.springframework.http.ProblemDetail> sourceProblem(
+            com.taxonomy.portfolio.service.PortfolioException error, HttpServletRequest request) {
+        return new com.taxonomy.portfolio.controller.PortfolioExceptionHandler().handlePortfolioException(error, request);
     }
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String,String>> invalid(IllegalArgumentException error) {
