@@ -991,6 +991,7 @@ for (const restored of ['PARTIAL', 'stale']) {
             lastAnalyzedText: 'Original requirement'});
         f.sessionState.ready = false;
         f.window.TaxonomyAnalysisSession = {state: () => f.sessionState};
+        f.window.TaxonomyAnalysisRecovery = {startPlan: () => ({kind: restored === 'stale' ? 'NEW' : 'REUSE'})};
         f.window.TaxonomyAnalysisSessionReady = Promise.resolve(true);
         f.window.TaxonomyI18n.ready = () => Promise.resolve();
         Object.assign(f.sandbox.document, {readyState: 'complete', getElementById: field,

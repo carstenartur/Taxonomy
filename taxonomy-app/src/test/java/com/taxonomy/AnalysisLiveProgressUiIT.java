@@ -105,7 +105,10 @@ class AnalysisLiveProgressUiIT {
                 ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES));
         STATUS.set("COMPLETED"); SEQUENCE.incrementAndGet();
         wait.until(browser -> !browser.findElement(By.cssSelector("#analysisLiveProgress button")).isEnabled());
-        assertThat(driver.findElement(By.id("analysisLiveProgress")).getAttribute("aria-live")).isEqualTo("polite");
+        assertThat(driver.findElement(By.id("analysisLiveProgress")).getDomAttribute("aria-live")).isNull();
+        var announcement = driver.findElement(By.cssSelector("#analysisLiveProgress [role='status']"));
+        assertThat(announcement.getDomAttribute("aria-live")).isEqualTo("polite");
+        assertThat(announcement.getDomProperty("textContent")).contains("Abgeschlossen");
     }
 
     @Test void aCallExpandedWhilePendingLoadsDetailsWhenItsResponseArrives() {

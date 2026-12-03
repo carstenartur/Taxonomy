@@ -43,6 +43,38 @@ test('actual German suggested-relation renderer localizes actions while preservi
  assert.equal(ui.window.TaxonomyI18n.formatEnum('HIGH'),'Hoch');assert.equal(ui.window.TaxonomyI18n.formatEnum('DRAFT'),'Entwurf');
 });
 
+for (const [locale, direct, indirect] of [
+ ['en', 'Directly Affected (Hop 1)', 'Indirectly Affected (Hop 2+)'],
+ ['de', 'Direkt betroffen (1 Sprung)', 'Indirekt betroffen (ab 2 Sprüngen)']
+]) {
+ test(`${locale}: failure impact renders localized table headings with decorative symbols`, async () => {
+  const ui = await boot({html: locale});
+  ui.document.readyState = 'loading';
+  ui.document.addEventListener = () => {};
+  ui.context.TaxonomyI18n = ui.window.TaxonomyI18n;
+  const utilities = await readFile(new URL('static/js/shared/taxonomy-utils.js', root), 'utf8');
+  const graph = await readFile(new URL('static/js/shared/taxonomy-graph.js', root), 'utf8');
+  vm.runInContext(utilities, ui.context);
+  ui.context.TaxonomyUtils = ui.window.TaxonomyUtils;
+  vm.runInContext(graph, ui.context);
+
+  const directNode = {nodeCode: 'BP-1', title: 'Review <scope> & details', relevance: 0.9, hopDistance: 1};
+  const indirectNode = {nodeCode: 'BP-2', title: 'Validate limits', relevance: 0.7, hopDistance: 2};
+  const html = ui.window.TaxonomyGraph.renderFailureResult({failedNodeCode: 'BP-3', maxHops: 2,
+   directlyAffected: [directNode], indirectlyAffected: [indirectNode], totalAffected: 2}, true);
+  const headings = [...html.matchAll(/<h6 class="graph-section-title">(.*?)<\/h6>/g)].map(match => match[1]);
+  assert.equal(headings.length, 2);
+  for (const [heading, text, symbol] of [[headings[0], direct, '🔴'], [headings[1], indirect, '🟠']]) {
+   assert.ok(heading.includes(text), heading);
+   assert.ok(heading.includes(`<span aria-hidden="true">${symbol}</span>`), heading);
+   assert.doesNotMatch(heading, /&amp;#\d+;/);
+  }
+  assert.ok(html.includes('Review &lt;scope&gt; &amp; details'));
+  const escapedHeading = ui.window.TaxonomyGraph.renderElementsTable([directNode], '<b>Text</b>');
+  assert.ok(escapedHeading.includes('&lt;b&gt;Text&lt;/b&gt;'));
+ });
+}
+
 test('import criticality options and the real outbound review use the server enum',async()=>{
  const ui=await boot();ui.window.location.pathname='/projects/1/import';ui.window.location.search='?lang=de';
  ui.window.setTimeout=()=>{};ui.context.localStorage.removeItem=()=>{};
