@@ -15,15 +15,28 @@ assert.equal(typeof api.pages, 'function', 'Printing needs paginated complete di
 assert.equal(typeof api.print, 'function', 'Decision diagrams need the complete print entry point');
 assert.equal(typeof api.reason, 'function', 'Evaluated nodes need explicit full saved rationale');
 function makeDocument() {
+    // This DOM double models synchronous dialog focus and explicitly queued close events.
+    const pendingDialogEvents = [];
     const doc = {activeElement: null, getElementById(id) { return find(doc.body, e => e.id === id); },
-        createElement: tag => element(tag), createElementNS: (_, tag) => element(tag)};
+        createElement: tag => element(tag), createElementNS: (_, tag) => element(tag),
+        flushDialogEvents() {while (pendingDialogEvents.length) pendingDialogEvents.shift()();}};
     function element(tag) {
         return {tagName: tag, attributes: {}, children: [], listeners: {}, style: {}, textContent: '', isConnected: true,
             setAttribute(k,v) {this.attributes[k] = String(v);}, getAttribute(k) {return this.attributes[k] ?? null;},
             appendChild(child) {if(child.parentNode)child.parentNode.children=child.parentNode.children.filter(c=>c!==child);this.children.push(child); child.parentNode=this; return child;}, append(...children) {children.forEach(c => this.appendChild(c));},
             replaceChildren(...children) {this.children=[];this.append(...children);},
+            contains(node) {return node === this || this.children.some(child => child.contains(node));},
             addEventListener(k,v) {this.listeners[k]=v;}, focus() {doc.activeElement=this;},
-            showModal() {this.open=true;}, close() {this.open=false; if(this.listeners.close)this.listeners.close();},
+            showModal() {
+                this.previouslyFocused=doc.activeElement; this.open=true;
+                (find(this, node => node.tagName === 'button') || this).focus();
+            },
+            close() {
+                if (!this.open) return;
+                this.open=false;
+                if (this.contains(doc.activeElement) && this.previouslyFocused?.isConnected) this.previouslyFocused.focus();
+                if (this.listeners.close) pendingDialogEvents.push(() => this.listeners.close());
+            },
             remove() {this.isConnected=false; if(this.parentNode)this.parentNode.children=this.parentNode.children.filter(c=>c!==this);}};
     }
     doc.body=element('body'); doc.head=element('head'); doc.documentElement={lang:'en'}; return doc;
@@ -141,13 +154,33 @@ const actualNodeText=all(giantDoc.body,e=>e.tagName==='g' && e.getAttribute('dat
 assert.ok(actualNodeText.includes(('fixture-long – '+giantRoot.children[0].data.name+' · 12%').replace(/\s+/g,'')),'Continuation fragments preserve the complete name and numeric score');
 assert.ok(all(giantDoc.body,e=>e.tagName==='section').length>3);
 const trigger=document.createElement('button');document.body.appendChild(trigger);
+trigger.focus();
 api.reason({code:'BP-1000',name:'Processes',description:'Catalogue description'},scores,trigger);
 let dialog=document.getElementById('decisionReasonDialog');assert.ok(dialog?.open);
+const dialogControl=find(dialog, node => node.tagName === 'button');
+assert.equal(document.activeElement,dialogControl,'Opening a reason dialog focuses its first control');
+assert.equal(dialog.contains(dialog),true,'Node.contains includes the node itself');
+assert.equal(dialog.contains(dialogControl),true,'Node.contains includes nested descendants');
+assert.equal(dialog.contains(null),false,'Node.contains excludes null');
+assert.equal(dialog.contains(trigger),false,'Node.contains excludes an outside sibling');
+assert.equal(dialog.contains(makeDocument().body),false,'Node.contains excludes a foreign document node');
 assert.ok(text(dialog).includes(state.currentReasons['BP-1000']));assert.ok(text(dialog).includes('Catalogue description'));
 assert.ok(text(dialog).includes('views.diagram.analysisReason'));assert.ok(text(dialog).includes('views.diagram.catalogueDescription'));
 dialog.close();assert.equal(document.activeElement,trigger);
+assert.equal(dialog.open,false,'Closing clears the modal state before the queued close event');
+assert.equal(dialog.isConnected,true,'The close listener remains queued until the fixture drains it');
+document.flushDialogEvents();
+assert.equal(document.activeElement,trigger,'The close listener preserves the normal focus return');
+assert.equal(document.getElementById('decisionReasonDialog'),undefined,'The close listener removes the closed dialog');
 api.reason({code:'BR-1000',name:'Roles'},scores,trigger);dialog=document.getElementById('decisionReasonDialog');assert.ok(text(dialog).includes('views.diagram.reasonMissing'));
 assert.equal(state.currentReasons['BR-1000'],undefined);
+assert.equal(document.activeElement,find(dialog, node => node.tagName === 'button'));
+const nextTarget=document.createElement('button');document.body.appendChild(nextTarget);
+dialog.close();assert.equal(document.activeElement,trigger);
+nextTarget.focus();
+document.flushDialogEvents();
+assert.equal(document.activeElement,nextTarget,'A queued close listener must preserve a newer outside focus choice');
+assert.equal(document.getElementById('decisionReasonDialog'),undefined);
 // A complete hierarchy fits the selected physical sheet without splitting its
 // edges. Larger paper gives this tall sibling list more usable text scale.
 const tallData={code:'__root__',children:[{code:'fixture-tall-root',name:'Root',children:Array.from({length:100},(_,i)=>({code:'fixture-tall-'+i,name:'Assessed leaf '+i}))}]};
