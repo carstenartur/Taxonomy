@@ -101,3 +101,31 @@ The reviewer requested three corrections: exercise the real cancelled/empty reco
 - This is component/regression evidence. A full production deployment, real-provider analysis run and manual screen-reader audit were not part of this change.
 
 All JavaScript outcomes were scheduled by `JavascriptContractTest` through Maven; no new test runner or CI-only verification path was added.
+
+## Follow-up scope audit
+
+The first implementation does not establish that every ergonomic weakness has been found or fixed. The following matrix traces the concrete findings from the conversation to the delivered behavior and its limits.
+
+| Original finding | Change and regression evidence | Remaining limit |
+| --- | --- | --- |
+| Guidance advertised a different action from the retained execution plan. | Guidance uses the recovery `startPlan`, distinguishes analysis, extension and status actions, and rechecks the plan before activation. Recovery/guidance contracts cover the retained cancellation status after changed or empty wording. | This is not a full live-provider user-flow evaluation. A paused run with changed wording can legitimately produce a `NEW` plan; the UI follows that plan rather than claiming every edited run can resume. |
+| Open tasks lacked clear responsibility, version context and direct navigation. | Task rows distinguish the current requirement version from the selected historical snapshot and open the relevant existing view. The follow-up explicitly labels the requirement owner, or an unassigned requirement, in each actionable row. | The existing requirement owner is not a task assignee. No task-assignment model or new permissions were introduced. |
+| A historical snapshot could obscure what remains open for the current requirement. | The follow-up separates version currency from the current snapshot's result status. Partial, failed, cancelled, unknown or conflicting current statuses remain visible; viewing a different saved result cannot produce an all-clear for the current one. Current-result actions select the exact authorized snapshot through the existing read-only lifecycle. | Saved status and evidence are reviewed; the change does not claim that a successful automated analysis proves domain completeness. |
+| Outline controls had poor contrast in dark mode and some interaction states. | Theme-aware Bootstrap variables cover the affected outline variants and the permanently dark Export popup. Computed browser checks exercise label and focus contrast through interaction states. | Only the inspected controls and tested states are established. This is not whole-application WCAG certification. |
+| Snapshot-list replacement lost keyboard focus. | Focus is restored only when it still belongs to the replaced snapshot button. Browser cases cover both retained focus and a user moving elsewhere during a delayed response. The new current-result task uses the same lifecycle. | Manual assistive-technology behavior has not been audited. |
+| Architecture/version subviews lacked complete local navigation semantics. | Native manually activated tabs expose selected state and labelled panels. Browser checks exercise arrow, Home/End, Enter, Space and Tab behavior without starting view work on focus alone. | These tests use production navigation components; they do not constitute a complete navigation audit of every page. |
+| The embedded workbench nested a main landmark. | The shared fragment is a section; standalone and embedded markup each expose one main landmark in the browser contract. | Other pages were not certified by this local landmark correction. |
+| The live region announced recurring timers and excessive detail. | A dedicated atomic polite region announces significant state transitions and cancellation uncertainty; timer and counter updates remain readable without repeated announcements. | No manual NVDA or VoiceOver test has been performed. |
+| Graph headings were English-only and unsafe to interpolate. | Direct/indirect impact and relationship headings are localized and escaped; decorative symbols are separate and hidden from assistive technology. DE/EN contracts exercise the actual renderer. | This is the reviewed graph-heading scope, not a translation audit of the entire product. |
+| The visual emphasis of the next step might not match users' priorities. | The concrete action mismatch was corrected. | The broader priority/layout proposal remains a usability hypothesis; role-based end-to-end observation and user testing are still needed before claiming an optimal workflow. |
+
+### Follow-up defects reproduced
+
+- A current V2 result with status `PARTIAL`, `FAILED` or `CANCELLED`, while a successful historical V1 snapshot was displayed, could show “No open decisions were derived from the current data.” Matching version identifiers were incorrectly treated as enough evidence; the current result status was not read.
+- Task rows had no responsibility label even though `requirement.ownerUsername` already existed in the general requirement header.
+
+The focused Maven-owned contract run reproduced **12 failures out of 44 callbacks** before the production correction. An additional version-consistency check reproduced two failures when portfolio metadata and the authorized snapshot summary disagreed about the requirement version. After the corrections, the final **44 callbacks passed**, with no errors or skipped callbacks. These cases also cover unknown/conflicting status, an unavailable current snapshot, escaped owner names, unassigned requirements, and a genuine successful current result with no derived open tasks.
+
+The final Maven-owned saved-evidence browser source passed **15 callbacks**, with no failures, errors or skips. The three new cases exercise the current-result task in German and English, verify the exact snapshot selection without writes, and keep focus where the user moved it during a delayed response. The local browser uses the same explicit Chromium 149.0.7827.0 override and pinned Bootstrap 5.3.9 asset described above. These focused follow-up runs do not replace the full exact-head CI gates or a manual user-flow audit.
+
+The independent follow-up review also ran the complete nonbrowser JavaScript contract inventory through Maven on the final source: **4,082 callbacks passed**, with no failures, errors or skips.

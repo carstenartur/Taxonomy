@@ -299,6 +299,83 @@ test('retained recommendation identity, title, root and reasoning are escaped in
 });
 
 for (const locale of ['de', 'en']) {
+  for (const [status, message] of [
+    ['PARTIAL', {en:/analysis for this version is incomplete/i, de:/Analyse dieser Version ist unvollständig/}],
+    ['FAILED', {en:/analysis for this version failed/i, de:/Analyse dieser Version ist fehlgeschlagen/}],
+    ['CANCELLED', {en:/analysis for this version was cancelled/i, de:/Analyse dieser Version wurde abgebrochen/}],
+    [undefined, {en:/result status.*could not be verified/i, de:/Ergebnisstatus.*nicht verifiziert/}],
+    ['SUCCESS', {en:/analysis for the current version is not displayed/i, de:/Analyse der aktuellen Version wird nicht angezeigt/}]
+  ]) {
+    test(`${locale} current ${status || 'unknown'} analysis remains a task while historical evidence is displayed`, () => {
+      const h = harness(false, locale);
+      const current = {id:'snapshot-current', projectId:1, requirementId:2,
+        requirementVersionId:2, requirementVersionNumber:2, status};
+      const historical = {...current, id:'snapshot-previous', requirementVersionId:1,
+        requirementVersionNumber:1, status:'SUCCESS'};
+      h.state.requirement = {requirementKey:'REQ-2', ownerUsername:'Alice <reviewer>',
+        currentAnalysisSnapshotId:current.id, currentVersion:{id:2, versionNumber:2, source:{}}};
+      h.state.portfolio = {selectedSnapshotVersionIds:{2:2}, selectedSnapshotStatuses:{2:status},
+        solutions:[{requirements:[{requirementId:2, reviewStatus:'CONFIRMED'}]}]};
+      h.state.snapshots = [current, historical];
+      h.state.selectedSnapshot = historical;
+      h.state.snapshotDetail = {summary:historical,
+        analysis:{architectureView:{includedElements:[{nodeCode:'IP-1000'}]}}};
+      h.state.snapshotContext = () => true;
+      h.renderTasks();
+      const rows = h.elements.get('taskList').children.map(item => item.innerHTML || item.textContent);
+      assert.equal(rows.length, 1);
+      assert.match(rows[0], message[locale]);
+      assert.match(rows[0], locale === 'de' ? /Aktuelle Version v2/ : /Current version v2/);
+      assert.match(rows[0], locale === 'de' ? /Anforderungsverantwortung/ : /Requirement owner/);
+      assert.match(rows[0], /Alice &lt;reviewer&gt;/);
+      assert.doesNotMatch(rows[0], /Alice <reviewer>|No open decisions|keine offenen Entscheidungen/);
+      assert.match(rows[0], /href="#snapshotList"[^>]*data-task-snapshot-id="snapshot-current"/);
+    });
+  }
+
+  test(`${locale} an unavailable or inconsistent current result cannot produce all-clear from portfolio metadata`, () => {
+    for (const variant of ['status conflict', 'version conflict', 'unavailable']) {
+      const h = harness(false, locale);
+      const current = {id:'snapshot-current', projectId:1, requirementId:2,
+        requirementVersionId:variant === 'version conflict' ? 1 : 2,
+        requirementVersionNumber:variant === 'version conflict' ? 1 : 2,
+        status:variant === 'status conflict' ? 'PARTIAL' : 'SUCCESS'};
+      h.state.requirement = {requirementKey:'REQ-2', currentAnalysisSnapshotId:current.id,
+        currentVersion:{id:2, versionNumber:2, source:{}}};
+      h.state.portfolio = {selectedSnapshotVersionIds:{2:2}, selectedSnapshotStatuses:{2:'SUCCESS'},
+        solutions:[{requirements:[{requirementId:2, reviewStatus:'CONFIRMED'}]}]};
+      h.state.snapshots = variant === 'unavailable' ? [] : [current];
+      h.state.snapshotDetail = variant === 'version conflict' ? {summary:current,
+        analysis:{architectureView:{includedElements:[{nodeCode:'IP-1000'}]}}} : null;
+      h.state.snapshotContext = () => true;
+      h.renderTasks();
+      const rows = h.elements.get('taskList').children.map(item => item.innerHTML || item.textContent);
+      assert.equal(rows.length, 1);
+      assert.match(rows[0], locale === 'de' ? /nicht verifiziert|keine Analyse verifiziert/
+        : /could not be verified|No analysis could be verified/);
+      assert.match(rows[0], locale === 'de' ? /Nicht zugewiesen/ : /Unassigned/);
+      assert.doesNotMatch(rows[0], /No open decisions|keine offenen Entscheidungen/);
+      if (variant === 'unavailable') assert.doesNotMatch(rows[0], /data-task-snapshot-id/);
+    }
+  });
+
+  test(`${locale} verified successful current evidence may still have no open tasks`, () => {
+    const h = harness(false, locale);
+    const current = {id:'snapshot-current', projectId:1, requirementId:2,
+      requirementVersionId:2, requirementVersionNumber:2, status:'SUCCESS'};
+    h.state.requirement = {currentAnalysisSnapshotId:current.id, currentVersion:{id:2, versionNumber:2, source:{}}};
+    h.state.portfolio = {selectedSnapshotVersionIds:{2:2}, selectedSnapshotStatuses:{2:'SUCCESS'},
+      solutions:[{requirements:[{requirementId:2, reviewStatus:'CONFIRMED'}]}]};
+    h.state.snapshots = [current];
+    h.state.selectedSnapshot = current;
+    h.state.snapshotDetail = {summary:current, analysis:{architectureView:{includedElements:[{nodeCode:'IP-1000'}]}}};
+    h.state.snapshotContext = () => true;
+    h.renderTasks();
+    const rows = h.elements.get('taskList').children.map(item => item.innerHTML || item.textContent);
+    assert.equal(rows.length, 1);
+    assert.match(rows[0], locale === 'de' ? /keine offenen Entscheidungen/ : /No open decisions/);
+  });
+
   test(locale + ' an unavailable current analysis pointer stays open while viewing an authorized historical snapshot', () => {
     const historical = {id:'snapshot-previous', projectId:1, requirementId:2,
       requirementVersionId:1, requirementVersionNumber:1, status:'SUCCESS'};

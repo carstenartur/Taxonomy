@@ -67,7 +67,7 @@ function comparison(olderSnapshotId, node) {
         taxonomyFingerprintChanged: true, promptFingerprintChanged: false, providerChanged: false};
 }
 
-async function fixture(width, {currentSnapshot, mayChange = false} = {}) {
+async function fixture(width, {currentSnapshot, mayChange = false, ownerUsername = 'Alice'} = {}) {
     const page = await browser.newPage({viewport: {width, height: 850}});
     page.setDefaultTimeout(5000);
     const errors = [], reads = [], writes = [];
@@ -90,7 +90,7 @@ async function fixture(width, {currentSnapshot, mayChange = false} = {}) {
         const currentVersion = {id: 22, versionNumber: 2, contentHash: 'version-two', text: 'Current requirement'};
         const bodies = new Map([
             [projectApi, {id: 4, projectKey: 'PROJECT', title: 'Portfolio'}],
-            [requirementApi, {id: 12, requirementKey: 'REQ', title: 'Architecture request', currentVersion,
+            [requirementApi, {id: 12, requirementKey: 'REQ', title: 'Architecture request', currentVersion, ownerUsername,
                 currentVersionId: currentVersion.id, currentAnalysisSnapshotId: currentSnapshot}],
             [requirementApi + '/versions', [currentVersion, {id: 21, versionNumber: 1, text: 'Older requirement',
                 decisionSectionPresent: true}]],
@@ -226,6 +226,56 @@ test('a delayed snapshot read leaves focus where the user moved it', async () =>
         response.resolve();
         await page.locator('[data-snapshot-id=first][aria-current=true]').waitFor();
         assert.equal(await versions.evaluate(tab => tab === document.activeElement), true);
+    } finally {
+        response.resolve();
+        await cleanup();
+    }
+});
+
+for (const locale of ['en', 'de']) {
+    test(`${locale} a current partial-analysis task opens its exact snapshot without starting work`, async () => {
+        const {page, open, reads, writes, cleanup} = await fixture(1200, {currentSnapshot:'selected'});
+        try {
+            await open(detailPath + sourceQuery.replace('lang=en', 'lang=' + locale) + '&snapshot=first');
+            await page.evaluate(() => TaxonomyRequirementDetail.whenReady());
+            const task = page.locator('#taskList .list-group-item').filter({hasText: locale === 'de'
+                ? /Analyse dieser Version ist unvollständig/ : /analysis for this version is incomplete/i});
+            assert.match(await task.innerText(), locale === 'de' ? /Aktuelle Version v2/ : /Current version v2/);
+            assert.match(await task.innerText(), locale === 'de' ? /Anforderungsverantwortung: Alice/ : /Requirement owner: Alice/);
+            await task.getByRole('link').press('Enter');
+            const current = page.locator('[data-snapshot-id=selected]');
+            await page.locator('[data-snapshot-id=selected][aria-current=true]').waitFor();
+            assert.equal(await page.locator('#analyses-tab').getAttribute('aria-selected'), 'true');
+            assert.equal(await current.evaluate(button => button === document.activeElement), true);
+            assert.match(await page.locator('#snapshotDetail h2').innerText(), /v2/);
+            assert.deepEqual(reads, ['first', 'selected']);
+            assert.deepEqual(writes, []);
+        } finally { await cleanup(); }
+    });
+}
+
+test('a delayed current-analysis task does not take focus back after the user leaves its snapshot list', async () => {
+    const {page, open, reads, writes, cleanup} = await fixture(1200, {currentSnapshot:'selected'});
+    const response = deferred();
+    try {
+        await open(detailPath + sourceQuery + '&snapshot=first');
+        await page.evaluate(() => TaxonomyRequirementDetail.whenReady());
+        const requested = deferred();
+        await page.route('**/snapshots/selected*', async route => {
+            requested.resolve();
+            await response.promise;
+            await route.fallback();
+        });
+        const task = page.locator('#taskList .list-group-item').filter({hasText:/analysis for this version is incomplete/i});
+        await task.getByRole('link').click();
+        await requested.promise;
+        const versions = page.locator('#versions-tab');
+        await versions.focus();
+        response.resolve();
+        await page.locator('[data-snapshot-id=selected][aria-current=true]').waitFor();
+        assert.equal(await versions.evaluate(tab => tab === document.activeElement), true);
+        assert.deepEqual(reads, ['first', 'selected']);
+        assert.deepEqual(writes, []);
     } finally {
         response.resolve();
         await cleanup();

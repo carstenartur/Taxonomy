@@ -61,6 +61,13 @@
             allClear: 'No open decisions were derived from the current data.',
             taskCurrentVersion: 'Current version', taskRequirement: 'Requirement',
             taskUnverifiedAnalysis: 'No analysis could be verified for this version.',
+            taskCurrentAnalysisPartial: 'The analysis for this version is incomplete. Review the retained result and remaining work.',
+            taskCurrentAnalysisFailed: 'The analysis for this version failed. Review the saved status before deciding on another run.',
+            taskCurrentAnalysisCancelled: 'The analysis for this version was cancelled. Review the retained result before deciding on another run.',
+            taskUnverifiedAnalysisStatus: 'The result status of the analysis for this version could not be verified.',
+            taskCurrentAnalysisNotDisplayed: 'The analysis for the current version is not displayed. Review it separately from the selected snapshot.',
+            taskViewCurrentAnalysis: 'View analysis for current version', taskViewAnalyses: 'View saved analyses',
+            taskRequirementOwner: 'Requirement owner', taskUnassigned: 'Unassigned',
             taskViewVersion: 'View current version', taskViewSource: 'View text and source',
             taskViewSolutions: 'View solutions', taskViewDecisions: 'View mapping decisions',
             taskNoArchitecture: 'This snapshot contains no architecture elements.',
@@ -168,6 +175,13 @@
             allClear: 'Aus den aktuellen Daten wurden keine offenen Entscheidungen abgeleitet.',
             taskCurrentVersion: 'Aktuelle Version', taskRequirement: 'Anforderung',
             taskUnverifiedAnalysis: 'Für diese Version konnte keine Analyse verifiziert werden.',
+            taskCurrentAnalysisPartial: 'Die Analyse dieser Version ist unvollständig. Prüfen Sie den erhaltenen Teilstand und die offene Arbeit.',
+            taskCurrentAnalysisFailed: 'Die Analyse dieser Version ist fehlgeschlagen. Prüfen Sie den gespeicherten Status, bevor Sie über einen weiteren Lauf entscheiden.',
+            taskCurrentAnalysisCancelled: 'Die Analyse dieser Version wurde abgebrochen. Prüfen Sie den erhaltenen Stand, bevor Sie über einen weiteren Lauf entscheiden.',
+            taskUnverifiedAnalysisStatus: 'Der Ergebnisstatus der Analyse dieser Version konnte nicht verifiziert werden.',
+            taskCurrentAnalysisNotDisplayed: 'Die Analyse der aktuellen Version wird nicht angezeigt. Prüfen Sie sie getrennt vom ausgewählten Snapshot.',
+            taskViewCurrentAnalysis: 'Analyse der aktuellen Version ansehen', taskViewAnalyses: 'Gespeicherte Analysen ansehen',
+            taskRequirementOwner: 'Anforderungsverantwortung', taskUnassigned: 'Nicht zugewiesen',
             taskViewVersion: 'Aktuelle Version ansehen', taskViewSource: 'Text und Quelle ansehen',
             taskViewSolutions: 'Lösungen ansehen', taskViewDecisions: 'Zuordnungsentscheidungen ansehen',
             taskNoArchitecture: 'Dieser Snapshot enthält keine Architekturelemente.',
@@ -1561,15 +1575,35 @@
         const {currentVersion, currentVersionId, currentAnalysisSnapshotId, requirementKey} = state.requirement;
         const versionContext = `${t('taskCurrentVersion')} v${currentVersion?.versionNumber ?? '—'}`;
         const requirementContext = `${t('taskRequirement')} ${requirementKey || '—'}`;
+        const owner = typeof state.requirement.ownerUsername === 'string' && state.requirement.ownerUsername.trim()
+            ? state.requirement.ownerUsername.trim() : t('taskUnassigned');
         const currentId = currentVersionId ?? currentVersion?.id;
+        const currentSnapshot = evidence.authorizedSnapshot(state.snapshots, currentAnalysisSnapshotId, route);
         const analyzedId = state.portfolio?.selectedSnapshotVersionIds?.[requirementId]
-            ?? evidence.authorizedSnapshot(state.snapshots, currentAnalysisSnapshotId, route)?.requirementVersionId;
-        const hasVersionEvidence = analyzedId != null && currentId != null;
+            ?? currentSnapshot?.requirementVersionId;
+        const detail = state.snapshotContext?.() ? state.snapshotDetail : null;
+        const currentDetail = detail && evidence.sameSnapshot(currentSnapshot, detail.summary) ? detail : null;
+        const snapshotVersions = [currentSnapshot?.requirementVersionId, currentDetail?.summary.requirementVersionId]
+            .filter(version => version != null);
+        const hasVersionEvidence = analyzedId != null && currentId != null
+            && snapshotVersions.every(version => String(version) === String(analyzedId));
         if (!currentAnalysisSnapshotId || !hasVersionEvidence || String(analyzedId) !== String(currentId)) {
             const message = currentAnalysisSnapshotId && !hasVersionEvidence ? 'taskUnverifiedAnalysis' : 'stale';
             tasks.push({message, context: versionContext, action: 'taskViewVersion', destination: 'versionsPane'});
+        } else {
+            // Version currency does not establish completeness. A historical result must
+            // never stand in for the current result, and conflicting reads remain unknown.
+            const statuses = [state.portfolio?.selectedSnapshotStatuses?.[requirementId],
+                currentSnapshot?.status, currentDetail?.summary.status].filter(status => status != null);
+            const status = statuses.every(value => value === statuses[0]) ? statuses[0] : null;
+            const incomplete = {PARTIAL:'taskCurrentAnalysisPartial', FAILED:'taskCurrentAnalysisFailed',
+                CANCELLED:'taskCurrentAnalysisCancelled'};
+            const message = !currentSnapshot ? 'taskUnverifiedAnalysis' : incomplete[status]
+                || (status !== 'SUCCESS' ? 'taskUnverifiedAnalysisStatus'
+                    : !currentDetail ? 'taskCurrentAnalysisNotDisplayed' : null);
+            if (message) tasks.push({message, context: versionContext, destination: 'snapshotList',
+                action: currentSnapshot ? 'taskViewCurrentAnalysis' : 'taskViewAnalyses', snapshotId: currentSnapshot?.id});
         }
-        const detail = state.snapshotContext?.() ? state.snapshotDetail : null;
         if (detail) {
             const context = `${t('snapshot')} ${snapshotLabel(detail.summary)}`;
             if (!hasPersistedArchitecture(detail)) {
@@ -1593,12 +1627,13 @@
             tasks.push({message: 'sourceMissing', context: versionContext, action: 'taskViewSource', destination: 'textPane'});
         }
         if (!tasks.length) tasks.push({message: 'allClear'});
-        tasks.forEach(({message, context, action, destination}) => {
+        tasks.forEach(({message, context, action, destination, snapshotId}) => {
             const item = document.createElement('div');
             item.className = 'list-group-item';
             item.innerHTML = (context ? `<div class="small text-body-secondary">${escapeHtml(context)}</div>` : '')
                 + `<div>${escapeHtml(t(message))}</div>`
-                + (destination ? `<a href="#${destination}">${escapeHtml(t(action))}</a>` : '');
+                + (destination ? `<div class="small text-body-secondary">${escapeHtml(t('taskRequirementOwner'))}: ${escapeHtml(owner)}</div>`
+                    + `<a href="#${destination}"${snapshotId ? ` data-task-snapshot-id="${escapeHtml(snapshotId)}"` : ''}>${escapeHtml(t(action))}</a>` : '');
             target.appendChild(item);
         });
     }
@@ -1610,6 +1645,19 @@
         const pane = destination?.closest('[role="tabpanel"]');
         if (!pane) return;
         event.preventDefault();
+        const snapshotId = link.dataset.taskSnapshotId;
+        if (snapshotId) {
+            if (!pageActive || suspendedSelection || snapshotId !== state.requirement.currentAnalysisSnapshotId
+                    || !evidence.authorizedSnapshot(state.snapshots, snapshotId, route)) return;
+            const button = Array.from(document.getElementById('snapshotList').querySelectorAll('[data-snapshot-id]'))
+                .find(candidate => candidate.dataset.snapshotId === snapshotId);
+            if (!button) return;
+            activateDetailTab('analyses-tab');
+            button.focus();
+            // The existing selection lifecycle retains this focus only while it still
+            // belongs to the list; a delayed response cannot steal focus back.
+            return selectSnapshot(snapshotId);
+        }
         if (pane.id === 'versionsPane' && state.requirement.currentVersion) {
             selectVersion(state.requirement.currentVersion.id);
         }
