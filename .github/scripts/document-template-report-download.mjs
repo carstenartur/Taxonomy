@@ -209,11 +209,22 @@ async function verifyProductScoreBrowser(target) {
         state.currentView = view;
         window.TaxonomyBrowse.renderView(state.taxonomyData, state.currentScores);
         const node = document.querySelector('.tax-node[data-code="' + CSS.escape(product.code) + '"]');
-        const badge = node?.querySelector(':scope > .tax-node-header .tax-pct');
+        const header = node?.querySelector(':scope > .tax-node-header[role="treeitem"]');
+        require(header, `${view}: accessible tree-item owner`);
+        const badge = header.querySelector(':scope > .tax-pct');
         require(/80%.*32\/100/.test(badge?.textContent || ''), `${view}: suitability/effective badge`);
         require(/Suitability|Eignung/.test(badge.textContent), `${view}: typed label`);
-        require(/80.*32/.test(node.getAttribute('aria-label') || ''), `${view}: accessible values`);
-        rendered.push({ view, badge: badge.textContent, ariaLabel: node.getAttribute('aria-label') });
+        const referencedText = attribute => (header.getAttribute(attribute) || '').split(/\s+/).filter(Boolean).map(id => {
+          const element = document.getElementById(id);
+          require(element, `${view}: missing ${attribute} reference ${id}`);
+          return element.textContent;
+        }).join(' ');
+        const ariaLabel = referencedText('aria-labelledby');
+        const ariaDescription = referencedText('aria-describedby');
+        require(/80.*32/.test(ariaLabel), `${view}: accessible values`);
+        require(/(?:Product suitability|Produkteignung): 80 (?:percent|Prozent), (?:effective relevance|effektive Relevanz): 32 (?:of|von) 100/.test(ariaDescription),
+          `${view}: accessible score meaning`);
+        rendered.push({ view, badge: badge.textContent, ariaLabel, ariaDescription });
       }
       require(/80%.*32\/100/.test(window.TaxonomyViews.buildMermaidTreeExport(
         state.taxonomyData, state.currentScores)), 'typed exported tree');

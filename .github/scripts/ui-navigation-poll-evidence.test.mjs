@@ -3,6 +3,59 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { classifyWebKitPollCancellation, classifyPortfolioSnapshotPollCancellation, createConsoleErrorLedger, createNavigationPollEvidence } from './ui-navigation-poll-evidence.mjs';
 
+test('a lost native pagehide reaches the next main document before its start without inventing evidence', async () => {
+  const storage = new Map(), delivered = [], listeners = {};
+  let install;
+  const page = { on() {}, evaluate: async fn => { install = fn; return { epoch: oldEpoch, url: oldUrl }; } };
+  await createNavigationPollEvidence({ browserName: 'webkit', baseUrl }).attach(page,
+    { exposeBinding: async () => {}, addInitScript: async () => {} });
+  function document(epoch, url, lostDeparture = false, iframe = false) {
+    const window = { addEventListener: (name, handler) => { listeners[name] = handler; },
+      __taxonomyQaPollLifecycle: async event => {
+        if (!(lostDeparture && event.type === 'pagehide')) delivered.push(event);
+      } };
+    window.top = iframe ? {} : window;
+    vm.runInNewContext(`(${install.toString()})()`, { window, performance: { timeOrigin: epoch }, location: { href: url },
+      sessionStorage: { getItem: key => storage.get(key) ?? null, removeItem: key => storage.delete(key),
+        setItem: (key, value) => storage.set(key, value) },
+      document: { readyState: 'complete', getElementById: () => null } });
+  }
+  document(oldEpoch, oldUrl, true);
+  listeners.pagehide({ persisted: false });
+  assert.deepEqual(delivered.map(event => event.type), ['document-start'], 'The old transport deliberately loses its last message');
+  assert.equal(storage.size, 1);
+  document(newEpoch, newUrl);
+  assert.deepEqual(delivered.map(event => [event.type, event.documentEpoch]),
+    [['document-start', oldEpoch], ['pagehide', oldEpoch], ['document-start', newEpoch]]);
+  assert.equal(delivered[1].url, oldUrl);
+  assert.equal(delivered[1].persisted, false);
+  assert.ok(Number.isFinite(delivered[1].nativeTimestamp));
+  assert.equal(storage.size, 0, 'The QA buffer is consumed once');
+  document(newEpoch + 1, newUrl);
+  assert.equal(delivered.filter(event => event.type === 'pagehide').length, 1, 'A later document cannot manufacture another departure');
+  document(newEpoch + 2, newUrl, true, true);
+  listeners.pagehide({ persisted: false });
+  assert.equal(storage.size, 0, 'An iframe cannot supply the main document’s retained departure');
+});
+
+test('the passive observer rejects foreign and stale departures and records a retained native event once', async () => {
+  const frame = {}, bindings = {};
+  const page = { on() {}, mainFrame: () => frame, evaluate: async () => ({ epoch: oldEpoch, url: oldUrl }) };
+  const observer = createNavigationPollEvidence({ browserName: 'webkit', baseUrl });
+  await observer.attach(page, { exposeBinding: async (name, handler) => { bindings[name] = handler; }, addInitScript: async () => {} });
+  const event = { type: 'pagehide', documentEpoch: oldEpoch, url: oldUrl, nativeTimestamp: 100 };
+  const publish = (value, source = { page, frame }) => bindings.__taxonomyQaPollLifecycle(source, value);
+  await publish(event, { page, frame: {} });
+  await publish(event, { page: {}, frame });
+  await publish({ ...event, documentEpoch: newEpoch });
+  await publish({ ...event, url: newUrl });
+  await publish({ ...event, nativeTimestamp: undefined });
+  assert.equal(observer.snapshot().events.length, 0);
+  await publish(event);
+  await publish({ ...event });
+  assert.equal(observer.snapshot().events.length, 1, 'Live and retained delivery are the same actual departure');
+});
+
 test('the passive request observer captures the application workspace-routing header', async () => {
   const handlers = {};
   const page = { on: (name, fn) => { handlers[name] = fn; }, url: () => reloadUrl,
@@ -1123,7 +1176,8 @@ test('a later unadopted body does not displace the actual freshly adopted respon
       reply.request = () => request;
       handlers.request(request); handlers.response(reply); handlers.requestfinished(request);
     }
-    const lifecycle = type => bindings.__taxonomyQaPollLifecycle({ page, frame }, { type, documentEpoch: document.epoch, url: document.url });
+    const lifecycle = type => bindings.__taxonomyQaPollLifecycle({ page, frame },
+      { type, documentEpoch: document.epoch, url: document.url, nativeTimestamp: Date.now() });
     response(input.reads[0]);
     const original = { url: () => discoveryUrl, method: () => 'GET', headers: () => ({}), redirectedFrom: () => null,
       failure: () => ({ errorText: 'access denied' }) };

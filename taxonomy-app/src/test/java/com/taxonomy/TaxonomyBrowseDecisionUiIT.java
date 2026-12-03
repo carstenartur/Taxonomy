@@ -300,7 +300,14 @@ class TaxonomyBrowseDecisionUiIT {
     @Test void terminalReconciliationNeverRendersMissingEvidenceAsZero() {
         browser.executeScript("TaxonomyState.currentScores={'fixture-zero':0}; TaxonomyBrowse.renderView(TaxonomyState.taxonomyData,TaxonomyState.currentScores); document.querySelector(\"[data-code='fixture-parent'] > .tax-node-header > .tax-toggle\").click(); TaxonomyScoring.syncVisibleScoreNodes();");
         assertThat(browser.findElements(By.cssSelector("[data-code='fixture-missing'] > .tax-node-header > .tax-pct"))).isEmpty();
-        assertThat(browser.findElement(By.cssSelector("[data-code='fixture-missing']")).getDomAttribute("aria-label")).doesNotContain("Score: 0");
+        var missing = browser.findElement(By.cssSelector(".tax-node[data-code='fixture-missing'] > .tax-node-header[role='treeitem']"));
+        assertThat(missing.getAccessibleName()).isNotBlank().contains("fixture-missing")
+                .doesNotContain("0%", "0/100", "Score: 0", "Bewertung: 0");
+        String description = (String) browser.executeScript("""
+                return (arguments[0].getAttribute('aria-describedby') || '').split(' ').filter(Boolean)
+                  .map(id => document.getElementById(id).textContent).join(' ');
+                """, missing);
+        assertThat(description).doesNotContain("Score: 0", "Bewertung: 0");
         assertThat(browser.findElement(By.cssSelector("[data-code='fixture-zero'] > .tax-node-header > .tax-pct")).getText()).contains("0");
     }
 

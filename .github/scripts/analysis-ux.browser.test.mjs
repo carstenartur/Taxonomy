@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
@@ -214,6 +215,100 @@ async function renderNode(page) {
         TaxonomyBrowse.renderView(nodes, TaxonomyState.currentScores);
     });
 }
+
+for (const locale of ['de', 'en']) test(`document report verifies the rendered product's accessible values (${locale})`, async () => {
+    const context = await browser.newContext({viewport:{width:1100,height:768}});
+    const page = await fixture(locale,1100,context);
+    try {
+        const catalogue = JSON.parse(await readFile(path.resolve('taxonomy-knowledge/src/main/resources/data/nato-taxonomy.json'),'utf8'));
+        const product = catalogue.nodePatches.find(node => node.analysisRole === 'PRODUCT'
+            && catalogue.nodePatches.some(parent => parent.code === node.parentCode && parent.analysisRole === 'PRODUCT_FAMILY'));
+        const family = catalogue.nodePatches.find(node => node.code === product.parentCode);
+        const verifier = await readFile(new URL('./document-template-report-download.mjs',import.meta.url),'utf8');
+        // Execute the screenshot gate's own assertions against the real browser
+        // renderer, so changing a separate test copy cannot hide a stale gate.
+        const start = verifier.indexOf("        const node = document.querySelector('.tax-node[data-code=");
+        const end = verifier.indexOf('\n      }',start);
+        assert.ok(start >= 0 && end > start);
+        const assertions = verifier.slice(start,end);
+        const verify = () => page.evaluate(({assertions,code}) => {
+            const product = {code};
+            const view = TaxonomyState.currentView;
+            const rendered = [];
+            const require = (condition,message) => { if (!condition) throw new Error(message); };
+            eval(assertions);
+            return rendered;
+        },{assertions,code:product.code});
+        await page.addScriptTag({path:path.join(resources,'static/js/shared/taxonomy-utils.js')});
+        await renderNode(page);
+        await page.evaluate(({product,family}) => {
+            const child = {...product,name:product.expectedTitle,level:2,children:[]};
+            const parent = {...family,name:family.expectedTitle,level:1,children:[child]};
+            TaxonomyState.taxonomyData = [{code:'IP',name:'Information Products',level:0,taxonomyRoot:true,children:[parent]}];
+            TaxonomyState.currentReasons = {};
+            TaxonomyState.storedBusinessText = '';
+            TaxonomyScoring.applyLocalRawScores({[family.code]:40,[product.code]:80},true);
+        },{product,family});
+        for (const view of ['list','tabs','list']) {
+            await page.evaluate(view => TaxonomyBrowse.switchView(view),view);
+            const header = page.locator(`.tax-node[data-code="${product.code}"] > .tax-node-header`);
+            const accessibility = await context.newCDPSession(page);
+            const tree = await accessibility.send('Accessibility.getFullAXTree');
+            await accessibility.detach();
+            const item = tree.nodes.find(node => node.role?.value === 'treeitem' && node.name?.value.startsWith(product.code));
+            assert.match(item.name.value,/80%.*32\/100/);
+            assert.match(item.description.value,locale === 'de'
+                ? /Produkteignung: 80 Prozent, effektive Relevanz: 32 von 100/
+                : /Product suitability: 80 percent, effective relevance: 32 of 100/);
+            assert.equal((await verify()).length,1);
+            const names = await header.getAttribute('aria-labelledby');
+            await header.evaluate(element => element.setAttribute('aria-labelledby',
+                element.querySelector('.tax-code').id + ' ' + element.querySelector('.tax-name').id));
+            await assert.rejects(verify,/accessible values/);
+            await header.evaluate((element,value) => element.setAttribute('aria-labelledby',value),names);
+            const descriptions = await header.getAttribute('aria-describedby');
+            await header.evaluate(element => element.removeAttribute('aria-describedby'));
+            await assert.rejects(verify,/accessible score meaning/);
+            await header.evaluate((element,value) => element.setAttribute('aria-describedby',value),descriptions);
+            assert.equal((await verify()).length,1);
+        }
+    } finally { await finish(page); await context.close(); }
+});
+
+for (const locale of ['de', 'en']) test(`review gate retains zero reasons and distinguishes unassessed tree items (${locale})`, async () => {
+    const page = await fixture(locale);
+    try {
+        await page.addScriptTag({path:path.join(resources,'static/js/shared/taxonomy-utils.js')});
+        await renderNode(page);
+        await page.evaluate(() => {
+            const nodes = [{code:'BP-1000',name:'Recorded zero',children:[]},
+                {code:'BP-1001',name:'Unassessed',children:[]}];
+            Object.assign(TaxonomyState,{taxonomyData:nodes,currentScores:{'BP-1000':0},
+                currentRawScores:{'BP-1000':0},currentScoreDetails:{},
+                currentReasons:{'BP-1000':'QA rationale explaining zero relevance'}});
+            TaxonomyBrowse.renderView(nodes,TaxonomyState.currentScores);
+        });
+        const workflow = await readFile(new URL('./ui-context-layout-workflow.mjs',import.meta.url),'utf8');
+        const start = workflow.indexOf('    const zeroNode = page.locator(');
+        const end = workflow.indexOf("    await expect(page.locator('#taskNextAction')",start);
+        assert.ok(start >= 0 && end > start);
+        const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+        const check = new AsyncFunction('page','expect','selected',workflow.slice(start,end));
+        const verify = () => check(page,expect.configure({timeout:500}),{firstEntry:'BP-1000'});
+        const missing = page.locator('.tax-node[data-code="BP-1001"] > .tax-node-header[role="treeitem"]');
+        await expect(missing).toHaveAccessibleName('BP-1001 Unassessed');
+        await expect(missing).toHaveAccessibleDescription('');
+        assert.equal(await missing.locator('.tax-pct').count(),0);
+        await verify();
+        const zero = page.locator('.tax-node[data-code="BP-1000"] > .tax-node-header[role="treeitem"]');
+        await expect(zero).toHaveAccessibleName(/0%/);
+        const description = await zero.getAttribute('aria-describedby');
+        await zero.evaluate(element => element.removeAttribute('aria-describedby'));
+        await assert.rejects(verify,/QA rationale explaining zero relevance/);
+        await zero.evaluate((element,value) => element.setAttribute('aria-describedby',value),description);
+        await verify();
+    } finally { await finish(page); }
+});
 
 for (const locale of ['de', 'en']) test(`catalogue names match visible headers with descriptions and expanded descendants (${locale})`, async () => {
     const context = await browser.newContext({viewport:{width:1100,height:768}});
