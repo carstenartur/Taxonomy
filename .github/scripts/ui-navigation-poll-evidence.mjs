@@ -245,9 +245,29 @@ export function createNavigationPollEvidence({ browserName, baseUrl }) {
     if (window.__taxonomyPollEvidence?.epoch === epoch) return { epoch, url: location.href };
     const state = { epoch, startupWrites: 0, syncWrites: 0, gitWrites: 0, contextWrites: 0 };
     window.__taxonomyPollEvidence = state;
+    const departureKey = '__taxonomyQaPollDeparture';
+    // A departing document can lose its last exposed-binding message. Retain
+    // only its actual native pagehide until this tab's next same-origin document
+    // can deliver it, before its own document-start. No application data changes.
+    if (window === window.top) try {
+      const pending = sessionStorage.getItem(departureKey);
+      sessionStorage.removeItem(departureKey);
+      if (pending) {
+        const departure = JSON.parse(pending);
+        if (departure.type === 'pagehide' && Number.isFinite(departure.documentEpoch)
+            && departure.documentEpoch !== epoch && typeof departure.url === 'string'
+            && Number.isFinite(departure.nativeTimestamp)) {
+          window.__taxonomyQaPollLifecycle(departure).catch(() => {});
+        }
+      }
+    } catch { /* An inaccessible or malformed buffer supplies no evidence. */ }
     const send = (type, detail = {}) => {
-      window.__taxonomyQaPollLifecycle({ type, documentEpoch: epoch, url: location.href,
-        nativeTimestamp: Date.now(), ...detail }).catch(() => {});
+      const event = { type, documentEpoch: epoch, url: location.href,
+        nativeTimestamp: Date.now(), ...detail };
+      if (type === 'pagehide' && window === window.top) try {
+        sessionStorage.setItem(departureKey, JSON.stringify(event));
+      } catch { /* Preserve the ordinary live transport when storage is unavailable. */ }
+      window.__taxonomyQaPollLifecycle(event).catch(() => {});
     };
     send('document-start');
     for (const type of ['beforeunload', 'pagehide', 'error', 'unhandledrejection', 'securitypolicyviolation']) {
@@ -305,6 +325,13 @@ export function createNavigationPollEvidence({ browserName, baseUrl }) {
       if (browserName !== 'webkit') return;
       await context.exposeBinding('__taxonomyQaPollLifecycle', (source, value) => {
         if (source.page !== page || source.frame !== page.mainFrame()) return;
+        if (value.type === 'pagehide') {
+          if (!currentDocument || value.documentEpoch !== currentDocument.epoch
+              || value.url !== currentDocument.url || !Number.isFinite(value.nativeTimestamp)) return;
+          if (events.some(event => event.type === 'pagehide'
+              && event.documentEpoch === value.documentEpoch && event.url === value.url
+              && event.nativeTimestamp === value.nativeTimestamp)) return;
+        }
         record(value);
         if (value.type === 'document-start') currentDocument = { epoch: value.documentEpoch, url: value.url };
       });
