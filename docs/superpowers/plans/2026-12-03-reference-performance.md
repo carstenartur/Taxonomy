@@ -66,3 +66,13 @@
 - [x] Add `readSource`, sharing the existing selection body; change only the admission model's private read helper to call it. Preserve authorization, historical checkpoint lookup, workspace operation history and all source validation.
 - [x] Run `./mvnw -B -ntp -pl taxonomy-workspace -am test -Dtest=ArchitectureEditorServiceTest -Dsurefire.failIfNoSpecifiedTests=false`, then the affected admission and preview app tests through Maven.
 - [x] Repeat the same-head/source comparison at 1, 100 and 1,000 commits with raw samples and identical semantic outputs; keep timings informational. Review and commit the focused code/tests.
+
+## Task 4: Correct concrete saved-result display findings
+
+The real 35-second WQW probe stopped during node assessment. The saved `PARTIAL` snapshot carries the explicit native `TIME_LIMIT` diagnostic in `summary.errorMessage`, before any relationship search report exists. The German and English saved views showed only the raw English diagnostic. Separate computed-style and layout probes found 4.25:1 contrast for inactive detail tabs and a 3-pixel page overflow from the selected snapshot UUID at 320 CSS pixels.
+
+- [x] Reproduce the early stop with actual model replies and preserve DE/EN initial, reload and direct-link evidence. Add a failing renderer contract using the actual diagnostic and no relationship report.
+- [x] Show a localized saved-partial explanation only for an explicitly recorded partial time stop, preserve raw diagnostics, and avoid a duplicate relationship notice. Verify malformed prefixes and other statuses stay neutral.
+- [x] Reuse the existing emphasized primary text color for inactive detail tabs and allow the selected snapshot identifier to wrap within its flex container.
+- [x] Run the affected Maven-owned renderer/recovery contracts and independent code review. The initial 50-test run failed only the two new early-stop tests; the corrected 266-test run passed.
+- [ ] Package the reviewed sources and repeat native saved-snapshot browser reads with the actual retained early-stop data. Confirm contrast and 320-pixel reflow; do not count headless keyboard zoom as an actual 200/400-percent zoom test.

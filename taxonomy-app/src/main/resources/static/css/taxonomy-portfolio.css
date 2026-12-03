@@ -4,6 +4,7 @@
 
 #newVersionButton { min-height: 44px; }
 #requirementMain .alert { overflow-wrap: anywhere; }
+#copilotSelectedSnapshot { min-width: 0; overflow-wrap: anywhere; }
 
 @media (max-width: 767.98px) {
     #requirementMain .btn { min-height: 44px; }
@@ -80,7 +81,8 @@
     white-space: nowrap;
 }
 
-.portfolio-tabs .nav-link:not(.active) {
+.portfolio-tabs .nav-link:not(.active),
+#detailTabs .nav-link:not(.active):not(:disabled) {
     color: var(--bs-primary-text-emphasis);
 }
 
