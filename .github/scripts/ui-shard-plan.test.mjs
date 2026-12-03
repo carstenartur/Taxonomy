@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -190,7 +190,7 @@ test('CI prepares packages once, restores an exact image cache and bounds offlin
       'The other five shards must not restore, prepare or install system packages');
     assert.doesNotMatch(phase, /continue-on-error:/);
   }
-  assert.match(identify, /hashFiles\('\.github\/scripts\/install-playwright-github\.sh', '\.github\/scripts\/apt-packages\.sh', '\.github\/package-lock\.json'\)/);
+  assert.match(identify, /hashFiles\('\.github\/scripts\/install-playwright-github\.sh', '\.github\/scripts\/apt-packages\.sh', 'package-lock\.json'\)/);
   assert.match(identify, /\$\{ImageOS\}-\$\{ImageVersion\}/);
   assert.match(cache, /actions\/cache\/restore@/);
   assert.match(save, /actions\/cache\/save@/);
@@ -279,8 +279,16 @@ async function installerFixture(t) {
   t.after(() => rm(directory, { recursive: true, force: true }));
   const bin = path.join(directory, 'bin');
   const cli = path.join(directory, 'node_modules', '.bin');
+  const scripts = path.join(directory, '.github', 'scripts');
   await mkdir(bin, { recursive: true });
   await mkdir(cli, { recursive: true });
+  await mkdir(scripts, { recursive: true });
+  for (const name of ['install-playwright-github.sh', 'apt-packages.sh']) {
+    await copyFile(path.join(scriptDir, name), path.join(scripts, name));
+  }
+  const archiveHelper = path.join(directory, 'deploy', 'container', 'apt', 'ubuntu-archive.sh');
+  await mkdir(path.dirname(archiveHelper), { recursive: true });
+  await copyFile(path.join(repoRoot, 'deploy', 'container', 'apt', 'ubuntu-archive.sh'), archiveHelper);
   const log = path.join(directory, 'commands.log');
   const cache = path.join(directory, 'packages');
   // Keep hosted-runner configuration inside the fixture, just like apt and browsers.
@@ -320,7 +328,7 @@ fi
     async run(options, extraEnv = {}) {
       await writeFile(log, '');
       const result = spawnSync('bash',
-        [path.join(repoRoot, '.github', 'scripts', 'install-playwright-github.sh'), ...options], {
+        [path.join(scripts, 'install-playwright-github.sh'), ...options], {
           cwd: directory, encoding: 'utf8',
           env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, COMMAND_LOG: log,
             GITHUB_ACTIONS: 'true', RUNNER_ENVIRONMENT: 'github-hosted',
@@ -564,9 +572,9 @@ test('XML comment masking leaves non-comment source unchanged and handles adjace
 });
 
 for (const gate of ['verify:ui', 'verify:ui-contracts']) test(`${gate} preserves localization/state and search-readiness through JUnit ownership`, async () => {
-  const {scripts} = JSON.parse(await readFile(path.join(repoRoot,'.github','package.json'),'utf8'));
+  const {scripts} = JSON.parse(await readFile(path.join(repoRoot,'package.json'),'utf8'));
   assert.match(scripts['verify:ui-contracts'], /-Dtest=JavascriptContractTest/);
-  assert.equal(scripts['verify:ui'], '../mvnw -B -f ui-verification-pom.xml verify -Pshard');
+  assert.equal(scripts['verify:ui'], './mvnw -B -f .github/ui-verification-pom.xml verify -Pshard');
   const inventory=await readFile(path.join(repoRoot,'.mvn','javascript-junit-sources.txt'),'utf8');
   for(const file of ['ui-localization-regression.test.mjs','ux-state-recovery.cjs','search-mode-readiness.test.mjs','backup-export.test.mjs','quality-dashboard-api.test.mjs','integration-startup.test.mjs','diagram-keyboard-controls.cjs','architecture-workbench-print.test.mjs']) assert.ok(inventory.includes(file),file);
   for(const command of Object.values(scripts).filter(value => value.includes('JavascriptContractTest'))) assert.doesNotMatch(command,/node --test/);

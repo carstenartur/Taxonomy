@@ -177,9 +177,10 @@
         return '<span class="badge bg-light text-dark border">' + escapeHtml(t('graph.badge.hop', hop)) + '</span>';
     }
 
-    function renderElementsTable(elements, title) {
+    function renderElementsTable(elements, title, symbol) {
         if (!elements || elements.length === 0) return '';
-        var html = '<h6 class="graph-section-title">' + escapeHtml(title) +
+        var decoration = symbol ? '<span aria-hidden="true">' + escapeHtml(symbol) + '</span> ' : '';
+        var html = '<h6 class="graph-section-title">' + decoration + escapeHtml(title) +
             ' <span class="badge bg-secondary">' + elements.length + '</span></h6>';
         html += '<div class="table-responsive"><table class="table table-sm table-hover graph-table mb-2">';
         html += '<thead><tr><th>' + escapeHtml(t('graph.header.code')) + '</th><th>' + escapeHtml(t('graph.header.title')) + '</th><th>' + escapeHtml(t('graph.header.sheet')) + '</th><th>' + escapeHtml(t('graph.header.relevance')) + '</th><th>' + escapeHtml(t('graph.header.hop')) + '</th><th>' + escapeHtml(t('graph.header.reason')) + '</th></tr></thead><tbody>';
@@ -343,8 +344,8 @@
                 data.notes.map(function (n) { return escapeHtml(n); }).join('<br>') + '</div>';
         }
 
-        html += renderElementsTable(data.directlyAffected, '&#128308; Directly Affected (Hop 1)');
-        html += renderElementsTable(data.indirectlyAffected, '&#128992; Indirectly Affected (Hop 2+)');
+        html += renderElementsTable(data.directlyAffected, t('graph.section.directly.affected'), '🔴');
+        html += renderElementsTable(data.indirectlyAffected, t('graph.section.indirectly.affected'), '🟠');
         html += renderRelationshipsTable(data.traversedRelationships);
 
         return html;

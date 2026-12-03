@@ -411,6 +411,24 @@ window.TaxonomyUtils = (function () {
         }, true);
     }
 
+    /** Move focus within horizontal tabs; native Enter/Space performs activation. */
+    function focusTabByKey(event) {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        var list = event.currentTarget.closest('[role="tablist"]');
+        if (!list) return;
+        var tabs = Array.from(list.querySelectorAll('[role="tab"]')).filter(function (tab) {
+            return !tab.disabled && !tab.hidden && tab.getAttribute('aria-disabled') !== 'true';
+        });
+        var current = tabs.indexOf(event.currentTarget);
+        if (current < 0) return;
+        var next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+            : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        event.preventDefault();
+        tabs.forEach(function (tab, index) { tab.tabIndex = index === next ? 0 : -1; });
+        tabs[next].focus();
+    }
+
     function initializeAccessibilityAndErgonomics() {
         loadErgonomicsStyles();
         installResponsiveTaskOrder();
@@ -434,6 +452,7 @@ window.TaxonomyUtils = (function () {
         hideModal: hideModal,
         showMessage: showMessage,
         requestScore: requestScore,
+        focusTabByKey: focusTabByKey,
         syncTreeItemAccessibility: syncTreeItemAccessibility,
         refreshNodeCodeSuggestions: refreshNodeCodeSuggestions,
         focusCurrentTask: focusCurrentTask

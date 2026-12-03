@@ -61,7 +61,7 @@ class TaxonomyDecisionDiagramUiIT {
     }
     @Test void expansionAndSavedReasonRemainSeparateAccessibleKeyboardActions() throws Exception {
         // Use the repository's pinned axe dependency, provisioned by the root Maven owner.
-        browser.executeScript(Files.readString(Path.of("../.github/node_modules/axe-core/axe.min.js")));
+        browser.executeScript(Files.readString(Path.of("../node_modules/axe-core/axe.min.js")));
         String violations = (String) browser.executeAsyncScript("""
             const done = arguments[arguments.length - 1];
             axe.run(document.querySelector('#diagram'), {runOnly: {type: 'rule', values: ['nested-interactive']}})

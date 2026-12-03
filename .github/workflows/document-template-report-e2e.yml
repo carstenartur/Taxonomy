@@ -6,8 +6,8 @@ on:
     branches: [ main, feat/artemis-execution-base, 'implementation/**' ]
     paths:
       - '.github/scripts/configure-docker-mirror.sh'
-      - '.github/package.json'
-      - '.github/package-lock.json'
+      - 'package.json'
+      - 'package-lock.json'
       - '.github/scripts/document-template-report-download.mjs'
       - '.github/workflows/document-template-report-e2e.yml'
       - '.github/actions/document-rendering/**'

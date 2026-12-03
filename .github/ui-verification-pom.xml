@@ -40,7 +40,7 @@
         </plugins></pluginManagement>
         <testSourceDirectory>${taxonomy.ui.test.source.directory}</testSourceDirectory>
         <plugins>
-            <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.15.0</version>
+            <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.16.0</version>
                 <configuration><testIncludes><testInclude>**/ExternalDriverSupport.java</testInclude><testInclude>**/DriverOutcomeChecksTest.java</testInclude><testInclude>**/UiScenarioIT.java</testInclude><testInclude>**/InteroperabilityProductsIT.java</testInclude><testInclude>**/ProductionImageIT.java</testInclude></testIncludes></configuration>
             </plugin>
         </plugins>
@@ -84,7 +84,7 @@
                         <artifactId>frontend-maven-plugin</artifactId>
                         <version>${frontend-maven-plugin.version}</version>
                         <configuration>
-                            <workingDirectory>${project.basedir}</workingDirectory>
+                            <workingDirectory>${project.basedir}/..</workingDirectory>
                             <installDirectory>${project.basedir}/../.cache/ui-frontend</installDirectory>
                         </configuration>
                         <executions>
@@ -124,7 +124,7 @@
                         <artifactId>frontend-maven-plugin</artifactId>
                         <version>${frontend-maven-plugin.version}</version>
                         <configuration>
-                            <workingDirectory>${project.basedir}</workingDirectory>
+                            <workingDirectory>${project.basedir}/..</workingDirectory>
                             <installDirectory>${project.basedir}/../.cache/ui-frontend</installDirectory>
                         </configuration>
                         <executions>
@@ -166,7 +166,7 @@
             <properties><taxonomy.ui.source.directory>${project.basedir}/../taxonomy-tooling/src/main/java</taxonomy.ui.source.directory></properties>
             <build><plugins>
                 <plugin><groupId>com.github.eirslett</groupId><artifactId>frontend-maven-plugin</artifactId><version>${frontend-maven-plugin.version}</version>
-                    <configuration><workingDirectory>${project.basedir}</workingDirectory><installDirectory>${project.basedir}/../.cache/ui-frontend</installDirectory></configuration>
+                    <configuration><workingDirectory>${project.basedir}/..</workingDirectory><installDirectory>${project.basedir}/../.cache/ui-frontend</installDirectory></configuration>
                     <executions><execution><id>install-product-driver-node</id><phase>generate-resources</phase><goals><goal>install-node-and-npm</goal></goals><configuration><nodeVersion>${node.version}</nodeVersion></configuration></execution></executions>
                 </plugin>
                 <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId>
@@ -197,7 +197,7 @@
                         <artifactId>frontend-maven-plugin</artifactId>
                         <version>${frontend-maven-plugin.version}</version>
                         <configuration>
-                            <workingDirectory>${project.basedir}</workingDirectory>
+                            <workingDirectory>${project.basedir}/..</workingDirectory>
                             <installDirectory>${project.basedir}/../.cache/ui-frontend</installDirectory>
                         </configuration>
                         <executions>

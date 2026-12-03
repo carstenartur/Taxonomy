@@ -16,7 +16,7 @@ afterEach(()=>canonicalFixture.dispose());
 function detailStartup({holdOffers=false,forbidden=false,copilot=false,probe=false,lifecycleFetch=null,route='/projects/7/requirements/11',locale='en',reformulationOnly=false,intersectionObserver=false,search='?lang='+locale+'&proposal=offer'}={}) {
   const nodes=new Map(),listeners=new Map(),windowListeners=new Map(),requests=[],auth=[],all=[];
   const observers=[];
-  let finishLifecycle,finishOffers;
+  let finishLifecycle,finishOffers,activeElement;
   const lifecycle=new Promise(resolve=>{finishLifecycle=resolve;});
   const offersGate=new Promise(resolve=>{finishOffers=resolve;});
   function node(id='',tag='div') {
@@ -25,7 +25,9 @@ function detailStartup({holdOffers=false,forbidden=false,copilot=false,probe=fal
       add(...names){names.forEach(name=>values.add(name));},remove(...names){names.forEach(name=>values.delete(name));},
       contains:name=>values.has(name),toggle(name,force){if(force)values.add(name);else values.delete(name);},[Symbol.iterator]:()=>values.values()},
       append(...children){this.children.push(...children);},appendChild(child){this.append(child);return child;},
-      replaceChildren(...children){this.children=children;},focus(){},remove(){this.removed=true;},
+      contains(candidate){return candidate != null && (candidate === this
+        || this.children.some(child=>child === candidate || child.contains?.(candidate)));},
+      replaceChildren(...children){this.children=children;},focus(){activeElement=this;},remove(){this.removed=true;},
       reportValidity(){return this.disabled || (!this.validationMessage && (!this.required || !!this.value));},
       setCustomValidity(message){this.validationMessage=message;},
       addEventListener(type,listener){if(!events.has(type))events.set(type,[]);events.get(type).push(listener);},
@@ -48,6 +50,7 @@ function detailStartup({holdOffers=false,forbidden=false,copilot=false,probe=fal
     return nodes.get(id)||node(id);
   };
   const document={readyState:'loading',documentElement:{lang:locale},head:{appendChild(){}},
+    get activeElement(){return activeElement || this.body;},
     getElementById:id=>id==='reformulationProgress'
       ? get('reformulationList').querySelectorAll('*').find(n=>n.id===id) || null : get(id),
     body:node('body','body'),querySelector:selector=>selector.startsWith('meta')?null:node(),querySelectorAll:selector=>selector==='#textPane h2'?[node(),node()]:[],createElement:tag=>node('',tag),

@@ -171,7 +171,7 @@
                     // A later explicit user click may retry, but observation never does.
                     cancelUncertain = true;
                     if (cleanupStarted) cleanupOutcome('UNCONFIRMED');
-                    if (current()) options.onUnavailable(error.message);
+                    if (current()) options.onUnavailable('CANCELLATION_UNCONFIRMED', false, error.message);
                 }
             } finally { cancelInFlight = false; }
         }
@@ -683,19 +683,26 @@
         if (previous) previous.remove();
         var panel = node('section', undefined, 'alert alert-info mt-2');
         panel.id = 'analysisLiveProgress';
-        panel.setAttribute('role', 'status');
-        panel.setAttribute('aria-live', 'polite');
+        var announcement = node('div', undefined, 'visually-hidden');
+        announcement.setAttribute('role', 'status');
+        announcement.setAttribute('aria-live', 'polite');
+        announcement.setAttribute('aria-atomic', 'true');
+        var announcedState;
+        function announce(status, message) {
+            if (status === announcedState) return;
+            announcedState = status;
+            announcement.textContent = message;
+        }
         var title = node('strong', text('Analyse wird gestartet', 'Starting analysis'));
         var state = node('div', text('Warte auf den Server …', 'Waiting for the server …'));
         var work = node('div', undefined, 'mt-2');
         work.id = 'analysisWorkProgress';
+        work.setAttribute('aria-live', 'off');
         var assessmentNotice = node('div', '', 'small text-body-secondary mt-1');
         assessmentNotice.id = 'analysisRequirementEvidenceNotice';
         assessmentNotice.hidden = true;
         var hasFinalAssessments = false;
-        // The concise state above announces changes; individual bars remain readable
-        // without announcing the entire catalogue again on every progress event.
-        work.setAttribute('aria-live', 'off');
+        var relationshipSearchStarted = false;
         var expandedTaxonomies = true;
         var taxonomyDisclosureChosen = false;
         var lastWorkSignature = null;
@@ -904,7 +911,7 @@
             button.className = 'btn btn-sm mt-2 ' + (disabled ? 'btn-outline-secondary' : 'btn-danger');
             button.textContent = label;
         }
-        panel.append(title, state, work, assessmentNotice, queueDuration, duration, diagnostics, warning, button, retryResult);
+        panel.append(title, state, work, assessmentNotice, queueDuration, duration, diagnostics, warning, button, retryResult, announcement);
         var anchor = document.getElementById('statusArea') || document.getElementById('analyzeBtn');
         if (anchor) anchor.insertAdjacentElement('afterend', panel);
         var log = document.getElementById('llmCommLogContent');
@@ -966,6 +973,7 @@
                     state.textContent = text('Start abgewiesen. Es gibt keinen gespeicherten Lauf.',
                         'Start rejected. No saved execution was found.');
                     cancelState(true, text('Nicht gestartet', 'Not started'));
+                    announce(status, state.textContent);
                     return;
                 }
                 if (Number.isSafeInteger(measuredDuration) && measuredDuration >= 0) terminalDuration = measuredDuration;
@@ -973,19 +981,34 @@
                 // authoritative result or measured terminal snapshot can finalize it.
                 showDuration(terminalDuration);
                 title.textContent = text('Analyse beendet', 'Analysis finished');
-                state.textContent = status === 'SUCCESS'
-                    ? text('Vollständiges Ergebnis empfangen.', 'Complete result received.')
-                    : text('Teilergebnis oder Fehler empfangen; Einzelheiten stehen im Analysestatus.',
-                        'Partial result or error received; see the analysis status for details.');
+                var terminalStatus = status === 'SUCCESS' ? 'COMPLETED' : status === 'FAILED' ? 'ERROR' : status;
+                var resultMessages = {
+                    COMPLETED: text('Vollständiges Ergebnis empfangen.', 'Complete result received.'),
+                    CANCELLED: text('Analyse abgebrochen.', 'Analysis cancelled.'),
+                    ERROR: text('Analyse fehlgeschlagen.', 'Analysis failed.'),
+                    PARTIAL: text('Teilergebnis empfangen.', 'Partial result received.')
+                };
+                state.textContent = resultMessages[terminalStatus] || text('Analyse beendet.', 'Analysis finished.');
+                if (terminalStatus !== 'COMPLETED') state.textContent += text(' Einzelheiten stehen im Analysestatus.',
+                    ' See the analysis status for details.');
                 cancelState(true, text('Analyse beendet', 'Analysis finished'));
+                announce(terminalStatus, state.textContent);
             },
-            unavailable: function (reason, terminal) {
+            unavailable: function (reason, terminal, detail) {
+                if (reason === 'CANCELLATION_UNCONFIRMED') {
+                    var cancellation = text('Der Abbruch konnte nicht bestätigt werden. Der Analysestatus wird weiter beobachtet.',
+                        'Cancellation could not be confirmed. Analysis status is still being monitored.');
+                    state.textContent = cancellation + (detail ? ' ' + detail : '');
+                    announce(reason, cancellation);
+                    return;
+                }
                 if (reason === 'ANALYSIS_EXPIRED') {
                     title.textContent = text('Analyse abgelaufen', 'Analysis expired');
                     state.textContent = text('Die Aufbewahrungsfrist für diesen Lauf ist abgelaufen.', 'The retention period for this run has ended.');
                     retryResult.hidden = true;
                     cancelState(true, text('Abgelaufen', 'Expired'));
                     showDuration(terminalDuration);
+                    announce(reason, state.textContent);
                     return;
                 }
                 if (reason === 'RESULT_UNAVAILABLE') {
@@ -993,15 +1016,23 @@
                     retryResult.disabled = false;
                     state.textContent = text('Gespeichertes Ergebnis konnte nicht abgerufen werden. Erneut versuchen.',
                         'The saved result could not be retrieved. Try again.');
+                    announce(reason, state.textContent);
                     return;
                 }
                 if (terminal) {
                     cancelState(true, text('Nicht verfügbar', 'Unavailable'));
                     showDuration(terminalDuration);
                 }
-                state.textContent = reason === 'WAITING_FOR_RUN'
-                    ? text('Warte auf Aufnahme des Laufs; noch keine LLM-Anfrage bestätigt.', 'Waiting for admission; no LLM request confirmed yet.')
-                    : text('Statusverbindung unterbrochen; letzter Stand bleibt sichtbar. ', 'Status connection interrupted; retaining the last state. ') + reason;
+                if (reason === 'WAITING_FOR_RUN') {
+                    state.textContent = text('Warte auf Aufnahme des Laufs; noch keine LLM-Anfrage bestätigt.',
+                        'Waiting for admission; no LLM request confirmed yet.');
+                    announce(reason, state.textContent);
+                    return;
+                }
+                var connection = terminal ? text('Analysestatus nicht verfügbar.', 'Analysis status unavailable.')
+                    : text('Statusverbindung unterbrochen; letzter Stand bleibt sichtbar.', 'Status connection interrupted; retaining the last state.');
+                state.textContent = connection + ' ' + reason;
+                announce(terminal ? 'STATUS_UNAVAILABLE' : 'STATUS_INTERRUPTED', connection);
             },
             detached: function (id, outcome) {
                 const states = {
@@ -1015,13 +1046,15 @@
                 title.textContent = text('Früherer Analyselauf', 'Previous analysis run');
                 state.textContent = id + ' · ' + (states[outcome] || text('Serverstatus', 'Server status') + ' ' + outcome);
                 cancelState(true, text('Beobachtung beendet', 'Observation stopped'));
+                if (outcome !== 'UNCONFIRMED') announce(outcome, states[outcome] || state.textContent);
             },
             cancelling: function () {
                 cancelState(true, text('Abbruch angefordert', 'Cancellation requested'));
                 state.textContent = text('Abbruch angefordert. Ein laufender HTTP-Aufruf kann noch bis zu seinem Timeout dauern.',
                     'Cancellation requested. An in-flight HTTP call may continue until its timeout.');
+                announce('CANCELLING', state.textContent);
             },
-            render: function (snapshot, monitor) {
+            render: function (snapshot, monitor, diagnosticsOnly) {
                 assessmentNotice.hidden = hasFinalAssessments || snapshot.nodeAssessmentsTruncated !== true;
                 assessmentNotice.textContent = assessmentNotice.hidden ? '' : text(
                     'Weitere erfasste Einordnungen sind im Endergebnis verfügbar.',
@@ -1088,6 +1121,17 @@
                             'Results use volatile storage and may be lost when the server restarts.') : '');
                 panel.className = 'alert mt-2 ' + (memory.warning || snapshot.stopReason ? 'alert-warning' : 'alert-info');
                 var cancellable = snapshot.status === 'RUNNING' || snapshot.status === 'QUEUED';
+                var awaitingCancellation = cancellable && ['CANCELLING', 'CANCELLATION_UNCONFIRMED'].includes(announcedState);
+                if (!diagnosticsOnly && !awaitingCancellation) {
+                    relationshipSearchStarted = relationshipSearchStarted || snapshot.phase === 'RELATIONS' || Boolean(snapshot.relationProgress);
+                    var searching = snapshot.status === 'RUNNING' && relationshipSearchStarted;
+                    var message = searching ? text('Relationssuche läuft.', 'Relationship search in progress.')
+                        : snapshot.status === 'QUEUED' ? state.textContent
+                        : snapshot.status === 'RUNNING' ? text('Analyse läuft.', 'Analysis running.')
+                        : (status ? text(status[0], status[1]) : text('Status wird geprüft', 'Checking status')) + '.';
+                    if (snapshot.stopReason && snapshot.stopReason !== 'CANCELLED') message += ' ' + warning.textContent;
+                    announce(searching ? 'SEARCHING_RELATIONSHIPS' : snapshot.status, message);
+                }
                 cancelState(!cancellable, cancellable
                     ? text('Analyse abbrechen', 'Cancel analysis')
                     : snapshot.status === 'CANCELLING'
@@ -1202,7 +1246,7 @@
             if (refreshDiagnostics === false) return;
             monitor.finalSnapshot().then(function (snapshot) {
                 if (!snapshot || active !== monitor || !monitor.isInScope()) return;
-                view.render(snapshot, monitor);
+                view.render(snapshot, monitor, true);
                 view.finished(status, measuredDuration, finalAssessmentsComplete);
             }).catch(function () {
                 if (active === monitor && monitor.isInScope()) view.finalDiagnosticsUnavailable();

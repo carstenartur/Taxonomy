@@ -9,7 +9,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
-import { readButtonContrast } from './ui-outline-button-contrast.mjs';
+import { readButtonContrast, verifyImportModeContrast } from './ui-outline-button-contrast.mjs';
 import { installBrowserApiFixture } from './canonical-browser-fixture.mjs';
 const resources = process.env.TAXONOMY_TEST_RESOURCE_ROOT || path.resolve('taxonomy-app/src/main/resources');
 let browser;
@@ -256,17 +256,81 @@ test('match colours stay distinct, match the samples and retain text contrast af
     } finally { await finish(page); }
 });
 
+async function loadOutlineButtonStyles(page) {
+    const bootstrap = process.env.BOOTSTRAP_CSS ? await readFile(process.env.BOOTSTRAP_CSS, 'utf8')
+        : execFileSync('unzip', ['-p', path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(), '.m2/repository'),
+            'org/webjars/npm/bootstrap/5.3.9/bootstrap-5.3.9.jar'),
+            'META-INF/resources/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css'], {encoding:'utf8'});
+    await page.addStyleTag({content: bootstrap});
+    for (const css of ['taxonomy.css', 'taxonomy-ergonomics.css', 'git-status.css']) {
+        await page.addStyleTag({path: path.join(resources, 'static/css', css)});
+    }
+}
+
+for (const theme of ['light', 'dark']) test(`${theme}: outline button labels remain readable through interaction`, async () => {
+    const page = await fixture();
+    try {
+        await loadOutlineButtonStyles(page);
+        const template = await readFile(path.join(resources, 'templates/index.html'), 'utf8');
+        const variants = ['secondary', 'primary', 'info', 'success', 'warning', 'danger', 'dark'];
+        await page.evaluate(({theme, template, variants}) => {
+            document.documentElement.dataset.bsTheme = theme;
+            document.body.classList.toggle('dark-mode', theme === 'dark');
+            const markup = new DOMParser().parseFromString(template, 'text/html');
+            const importGroup = markup.getElementById('modeExtract').closest('.btn-group');
+            const surface = document.createElement('section');
+            surface.className = 'bg-light p-3';
+            surface.innerHTML = variants.map(variant =>
+                `<button class="btn btn-sm btn-outline-${variant}">${variant}</button>`).join(' ');
+            surface.append(document.createElement('hr'), importGroup);
+            document.body.append(surface);
+        }, {theme, template, variants});
+
+        async function expectReadable(button, state) {
+            const reading = await readButtonContrast(button);
+            assert.ok(reading.contrast >= 4.5, `${theme}/${state}: ${JSON.stringify(reading)}`);
+        }
+        async function verifyStates(button) {
+            await expectReadable(button, 'resting');
+            await button.hover();
+            await expectReadable(button, 'hover');
+            await page.mouse.down();
+            await expectReadable(button, 'active');
+            await page.mouse.up();
+            await page.mouse.move(0, 0);
+            await page.keyboard.press('Tab');
+            await button.focus();
+            assert.equal(await button.evaluate(node => node.matches(':focus-visible')
+                && getComputedStyle(node).outlineStyle !== 'none'), true);
+            await expectReadable(button, 'focus-visible');
+            const outline = await readButtonContrast(button, {outline: true});
+            assert.ok(outline.contrast >= 3, `${theme}/focus outline: ${JSON.stringify(outline)}`);
+            await button.blur();
+        }
+        for (const variant of variants) {
+            await verifyStates(page.getByRole('button', {name: variant, exact: true}));
+        }
+        await verifyImportModeContrast(page);
+
+        const workbench = await readFile(path.join(resources, 'templates/architecture-workbench.html'), 'utf8');
+        await page.addStyleTag({path: path.join(resources, 'static/css/architecture-workbench.css')});
+        await page.evaluate(workbench => {
+            const markup = new DOMParser().parseFromString(workbench, 'text/html');
+            const surface = document.createElement('div');
+            surface.className = 'architecture-snapshot-surface';
+            surface.append(markup.getElementById('architectureExportOptions'));
+            document.body.append(surface);
+            document.getElementById('downloadArchitectureArchiMate').disabled = false;
+        }, workbench);
+        await page.locator('#architectureExportOptions > summary').click();
+        await verifyStates(page.locator('#downloadArchitectureArchiMate'));
+    } finally { await finish(page); }
+});
+
 test('action launcher remains readable on a fully matched node', async () => {
     const page = await fixture();
     try {
-        const bootstrap = process.env.BOOTSTRAP_CSS ? await readFile(process.env.BOOTSTRAP_CSS, 'utf8')
-            : execFileSync('unzip', ['-p', path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(), '.m2/repository'),
-                'org/webjars/npm/bootstrap/5.3.9/bootstrap-5.3.9.jar'),
-                'META-INF/resources/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css'], {encoding:'utf8'});
-        await page.addStyleTag({content:bootstrap});
-        for (const css of ['taxonomy.css', 'taxonomy-ergonomics.css', 'git-status.css']) {
-            await page.addStyleTag({path:path.join(resources, 'static/css', css)});
-        }
+        await loadOutlineButtonStyles(page);
         await renderNode(page);
         await page.evaluate(() => TaxonomyScoring.applyScoreToNode('BP-1000', 100));
         await page.locator('.tax-scored').evaluate(row => Promise.all(row.getAnimations().map(a => a.finished)));
@@ -1571,7 +1635,9 @@ async function guidanceFixture(locale='de', search='') {
             addAsRequirement:()=>guideCalls.push('save-requirement')};
         window.TaxonomyArchitectureWorkspace={open:async kind=>{guideCalls.push('architecture-'+kind);return true;},
             openLens:()=>guideCalls.push('open-lens')};
-        window.TaxonomyAnalysisRecovery={open:()=>guideCalls.push('clarify')};
+        window.TaxonomyAnalysisRecovery={open:()=>guideCalls.push('clarify'),startPlan:()=>({
+            kind:TaxonomyState.lastAnalyzedText === document.getElementById('businessText').value ? 'REUSE' : 'NEW'
+        })};
         document.getElementById('analyzeBtn').addEventListener('click',()=>guideCalls.push('analyze'));
         document.getElementById('businessText').value='Arbeitsschutz';
     },{locale,dict});
@@ -2554,12 +2620,16 @@ for (const locale of ['en','de']) for (const width of [390,781,1180]) {
             assert.deepEqual(await graph.evaluate(el=>el.__taxonomyImpactMapDiagram.captureViewport()),initialCamera);
             assert.equal(await page.evaluate(()=>previewCalls.length),callsBeforeQuestion,'Perspectives must not request a new preview');
             await graph.locator('.impact-map-layer-select').selectOption('UA');
-            const layerTitle=graph.locator('[data-node-id="UA-1"] .impact-map-node-title').first();
-            assert.equal(await layerTitle.evaluate(title=>{
-                const box=title.getBoundingClientRect(),canvas=title.closest('svg').getBoundingClientRect(),matrix=title.getScreenCTM();
-                return box.right>canvas.left && box.left<canvas.right && box.bottom>canvas.top && box.top<canvas.bottom
-                    && parseFloat(getComputedStyle(title).fontSize)*Math.hypot(matrix.a,matrix.b)>=11.9;
-            }),true,'Layer navigation reveals its title at a readable scale');
+            // Layer navigation animates the camera before revealing the title at a readable scale.
+            await page.waitForFunction(() => {
+                const title = document.querySelector('#analysisPreviewGraph [data-node-id="UA-1"] .impact-map-node-title');
+                const matrix = title?.getScreenCTM();
+                if (!matrix) return false;
+                const box = title.getBoundingClientRect();
+                const canvas = title.closest('svg').getBoundingClientRect();
+                return box.right > canvas.left && box.left < canvas.right && box.bottom > canvas.top && box.top < canvas.bottom
+                    && parseFloat(getComputedStyle(title).fontSize) * Math.hypot(matrix.a, matrix.b) >= 11.9;
+            }, null, {timeout: 3000});
             assert.equal(await graph.evaluate(el=>el.__taxonomyImpactMapDiagram.getState().selectedNodeId),null,
                 'Changing the camera must not invent a selected architecture element');
             const tiny=locale==='de'?/<0,1\/100/:/<0\.1\/100/,unreviewed=locale==='de'?/Ungeprüft/:/Unreviewed/;
