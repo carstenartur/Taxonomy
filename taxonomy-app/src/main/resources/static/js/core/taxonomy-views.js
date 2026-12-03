@@ -1371,7 +1371,12 @@
             var content = document.createElement('p'); content.className = 'tax-reason-text'; content.textContent = section[1];
             dialog.append(label, content);
         });
-        dialog.addEventListener('close', function () { dialog.remove(); if (trigger && trigger.isConnected) { trigger.focus(); } }, {once: true});
+        dialog.addEventListener('close', function () {
+            // Native close normally restores focus before this queued event. A newer user choice wins.
+            var restoreTrigger = dialog.contains(document.activeElement);
+            dialog.remove();
+            if (restoreTrigger && trigger && trigger.isConnected) { trigger.focus(); }
+        }, {once: true});
         document.body.appendChild(dialog); dialog.showModal();
     }
 

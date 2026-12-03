@@ -1984,6 +1984,21 @@ for (const locale of ['de', 'en']) for (const method of ['renderTreeDiagram', 'r
                 await page.keyboard.press('Escape');
                 await expect(rootReason).toBeFocused();
                 await expect(root).toHaveAttribute('aria-expanded', 'true');
+                await rootReason.press('Enter');
+                await expect(page.locator('#decisionReasonDialog')).toBeVisible();
+                const focusAfterClose = await page.evaluate(() => new Promise(resolve => {
+                    const dialog = document.getElementById('decisionReasonDialog');
+                    dialog.addEventListener('close', event => resolve({
+                        trusted: event.isTrusted,
+                        node: document.activeElement?.getAttribute('data-diagram-node')
+                    }), { once: true });
+                    dialog.close();
+                    // A newer user focus choice must survive the queued native close event.
+                    document.querySelector('[data-diagram-node="QA-D"]').focus();
+                }));
+                assert.equal(focusAfterClose.trusted, true, 'The browser must dispatch the real close event');
+                assert.equal(focusAfterClose.node, 'QA-D', 'Dialog cleanup must preserve the newer focus target');
+                await expect(root).toBeFocused();
             }
             await root.focus();
             await page.keyboard.press('Enter');

@@ -15,7 +15,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
-/** Exercises publication and projection through HTTP with the UI's default HSQL locking mode. */
+/** Exercises history and projection publications through HTTP with the UI's default HSQL locking mode. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.datasource.url=jdbc:hsqldb:mem:repository-publication-http;shutdown=true;hsqldb.lob_compressed=true;hsqldb.lob_file_scale=1;hsqldb.log_size=1",
         "spring.datasource.hikari.maximum-pool-size=8",
@@ -40,6 +40,9 @@ class RepositoryPublicationHttpTest {
                 (USER + ":" + PASSWORD).getBytes(StandardCharsets.UTF_8));
         try (var contract = new RepositoryHistoryHttpContract(URI.create("http://127.0.0.1:" + port), authorization)) {
             contract.verifyTargetProjections();
+        }
+        try (var contract = new RepositoryHistoryHttpContract(URI.create("http://127.0.0.1:" + port), authorization)) {
+            contract.verify();
         }
     }
 }
