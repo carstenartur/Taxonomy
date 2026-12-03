@@ -40,7 +40,7 @@ class AnalysisResponsibilityLookupTest {
 
     @Test void onlyExactScopedBytesAndCatalogueCanColorAnUnmodeledDescendant() throws Exception {
         when(resolver.resolveCurrentRepositoryContextForRead()).thenReturn(PROJECT);
-        when(editor.read(PROJECT, SHA, null)).thenReturn(new ArchitectureEditorService.Document(
+        when(editor.readSource(PROJECT, SHA, null)).thenReturn(new ArchitectureEditorService.Document(
                 Context.version(PROJECT, SHA), MODEL, "HISTORICAL", List.of(), List.of(), 0, null, "GIT_CHECKPOINT"));
         when(catalogues.analysisParents(any(), eq("archived"))).thenReturn(Map.of("BR-1002","BR", "BR-1081","BR-1002"));
         var rows = service.responsibilities("project", "w", "main", SHA, null, StableIdentityHash.sha256(MODEL), "archived", false);
@@ -49,23 +49,23 @@ class AnalysisResponsibilityLookupTest {
                 "f".repeat(64),"archived",false));
         assertThrows(ResponseStatusException.class, () -> service.responsibilities("project","w","main",SHA,null,
                 StableIdentityHash.sha256(MODEL),"different",false));
-        verify(editor, never()).read(PROJECT, null, null);
+        verify(editor, never()).readSource(PROJECT, null, null);
     }
 
     @Test void aSavedUnpublishedRevisionUsesItsOwnBytesEvenAfterTheWorkingCopyAdvances() throws Exception {
         when(resolver.resolveCurrentRepositoryContextForRead()).thenReturn(PROJECT);
-        when(editor.read(PROJECT, null, 7L)).thenReturn(new ArchitectureEditorService.Document(
+        when(editor.readSource(PROJECT, null, 7L)).thenReturn(new ArchitectureEditorService.Document(
                 Context.of(PROJECT, "b".repeat(40), 7), MODEL, "HISTORICAL", List.of(), List.of(), 19, null, "WORKSPACE_REVISION"));
         when(catalogues.analysisParents(any(), eq("archived"))).thenReturn(Map.of("BR-1081","BR-1002"));
         var rows = service.responsibilities("project", "w", "main", SHA, 7L, StableIdentityHash.sha256(MODEL), "archived", false);
         assertEquals("Operations", rows.get("BR-1081").name());
-        verify(editor, never()).read(PROJECT, SHA, null);
-        verify(editor, never()).read(PROJECT, null, null);
+        verify(editor, never()).readSource(PROJECT, SHA, null);
+        verify(editor, never()).readSource(PROJECT, null, null);
     }
 
     @Test void onlyAnExplicitLiveLookupCanSelectTodaysArchitecture() throws Exception {
         when(resolver.resolveCurrentRepositoryContextForRead()).thenReturn(PROJECT);
-        when(editor.read(PROJECT, null, null)).thenReturn(new ArchitectureEditorService.Document(
+        when(editor.readSource(PROJECT, null, null)).thenReturn(new ArchitectureEditorService.Document(
                 Context.of(PROJECT, SHA, 4), MODEL, "READY", List.of(), List.of(), 4, null, "WORKSPACE_REVISION"));
         assertTrue(service.resolve(null).isEmpty());
         assertThrows(ResponseStatusException.class, () -> service.responsibilities("project", "w", "main",
@@ -83,9 +83,9 @@ class AnalysisResponsibilityLookupTest {
         assertThrows(ResponseStatusException.class, () -> service.responsibilities("project","w","main",null,null,
                 StableIdentityHash.sha256(MODEL),"archived",false));
         verifyNoInteractions(editor);
-        when(editor.read(PROJECT,SHA,null)).thenThrow(new CommandProblem("NOT_FOUND","commit","Missing checkpoint",List.of()));
+        when(editor.readSource(PROJECT,SHA,null)).thenThrow(new CommandProblem("NOT_FOUND","commit","Missing checkpoint",List.of()));
         assertThrows(ResponseStatusException.class, () -> service.responsibilities("project","w","main",SHA,null,
                 StableIdentityHash.sha256(MODEL),"archived",false));
-        verify(editor, never()).read(PROJECT,null,null);
+        verify(editor, never()).readSource(PROJECT,null,null);
     }
 }

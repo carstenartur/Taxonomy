@@ -319,7 +319,7 @@ public class SelectedArchitectureAdmissionModel implements AnalysisAdmissionMode
 
     private ArchitectureEditorService.Document read(RepositoryContext context, String commit, Long revision) {
         try {
-            return editor.read(context, commit, revision);
+            return editor.readSource(context, commit, revision);
         } catch (ArchitectureDslCommands.CommandProblem failure) {
             var status = "NOT_FOUND".equals(failure.code()) ? HttpStatus.NOT_FOUND : HttpStatus.CONFLICT;
             throw new ResponseStatusException(status, failure.getMessage(), failure);

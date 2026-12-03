@@ -5,6 +5,7 @@ import com.taxonomy.dsl.command.ArchitectureDslCommands.CommandProblem;
 import com.taxonomy.editor.ArchitectureCommandPort.*;
 import com.taxonomy.editor.persistence.EditorJournal;
 import com.taxonomy.workspace.service.RepositoryContext;
+import com.taxonomy.workspace.storage.DslCommit;
 import org.junit.jupiter.api.*;
 
 import java.util.*;
@@ -30,6 +31,50 @@ class ArchitectureEditorServiceTest {
         assertThat(service.hasSourceAtHead(alice)).isTrue();
         assertThat(service.hasSourceAtHead(RepositoryContext.workspace("repo-a", "workspace-a1", "unpublished", "alice")))
                 .isFalse();
+    }
+
+    @Test void sourceReadSelectsTheRequestedGitCheckpointWithoutEnumeratingVersions() throws Exception {
+        var git = fixture.repositories.resolveRepository(alice);
+        String original = git.getHeadCommit(alice.branch());
+        String latest = git.commitDsl(alice.branch(), SEED.replace("Original", "Latest"), "alice", "Later version");
+
+        var selected = editorWithoutGitHistory().readSource(alice, original, null);
+        assertThat(selected).isEqualTo(new ArchitectureEditorService.Document(
+                Context.version(alice, original), SEED, "HISTORICAL", List.of(), List.of(), 0, null, "GIT_CHECKPOINT"));
+        assertThat(service.read(alice, original).versions()).extracting(DslCommit::commitId).containsExactly(latest, original);
+    }
+
+    @Test void sourceReadPreservesTheCurrentWorkspaceOperationHistory() throws Exception {
+        var accepted = execute(update("Unpublished title"));
+        var selected = editorWithoutGitHistory().readSource(alice, null, null);
+
+        assertThat(selected.context()).isEqualTo(accepted.context());
+        assertThat(selected.dsl()).isEqualTo(SEED.replace("Original", "Unpublished title"));
+        assertThat(selected.source()).isEqualTo("WORKSPACE_REVISION");
+        assertThat(selected.projectionState()).isEqualTo("READY");
+        assertThat(selected.checkpointRevision()).isZero();
+        assertThat(selected.pendingCheckpointId()).isNull();
+        assertThat(selected.history()).extracting(ArchitectureEditorService.HistoryEntry::operationId)
+                .containsExactly(accepted.operationId());
+        assertThat(selected.historyTargets().undo()).isEqualTo(selected.history().getFirst());
+        assertThat(selected.historyTargets().redo()).isNull();
+        assertThat(selected.versions()).isEmpty();
+    }
+
+    @Test void sourceReadRejectsACommitFromAnUnreachableBranch() throws Exception {
+        var git = fixture.repositories.resolveRepository(alice);
+        git.createBranch("other", alice.branch());
+        String unreachable = git.commitDsl("other", SEED, "alice", "Other branch's version");
+        var sourceReader = editorWithoutGitHistory();
+
+        assertCode(() -> sourceReader.readSource(alice, unreachable, null), "NOT_FOUND");
+    }
+
+    @Test void sourceReadRejectsAnInvalidSemanticRevision() throws Exception {
+        execute(update("First revision"));
+        var sourceReader = editorWithoutGitHistory();
+
+        assertCode(() -> sourceReader.readSource(alice, null, 2L), "NOT_FOUND");
     }
 
     @Test void editorReadReturnsServerSelectedPersonalUndoAndRedoTargets() throws Exception {
@@ -120,8 +165,13 @@ class ArchitectureEditorServiceTest {
         var first = service.checkpoint(alice, new CreateCheckpointCommand(service.read(alice, null).context(), metadata()));
         execute(update("Revised service interface"));
         var second = service.checkpoint(alice, new CreateCheckpointCommand(service.read(alice, null).context(), metadata()));
-        var selected = service.read(alice, null, 1L);
+        var selected = editorWithoutGitHistory().readSource(alice, null, 1L);
         assertThat(selected.dsl()).isEqualTo(historical);
+        assertThat(selected.context()).isEqualTo(Context.of(alice, second.commitId(), 1L));
+        assertThat(selected.source()).isEqualTo("WORKSPACE_REVISION");
+        assertThat(selected.projectionState()).isEqualTo("HISTORICAL");
+        assertThat(selected.checkpointRevision()).isEqualTo(2L);
+        assertThat(selected.versions()).isEmpty();
         assertThat(service.historicalCheckpoint(alice, selected, null)).isEqualTo(first.commitId());
         assertThat(service.historicalCheckpoint(alice, selected, first.commitId())).isEqualTo(first.commitId());
         assertThat(service.historicalCheckpoint(alice, selected, second.commitId())).isNull();
@@ -660,6 +710,14 @@ class ArchitectureEditorServiceTest {
             executor.shutdownNow();
             assertThat(executor.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
         }
+    }
+
+    private ArchitectureEditorService editorWithoutGitHistory() throws Exception {
+        var git = spy(fixture.repositories.resolveRepository(alice));
+        doThrow(new AssertionError("Source read enumerated Git version history")).when(git).getDslHistory(anyString());
+        var repositories = spy(fixture.repositories);
+        doReturn(git).when(repositories).resolveRepository(alice);
+        return new ArchitectureEditorService(repositories, fixture.journal, new ArchitectureCheckpointWriter());
     }
 
     private Accepted execute(Operation operation) throws Exception { return service.execute(alice, command(operation)); }

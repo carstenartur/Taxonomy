@@ -145,10 +145,19 @@ public class ArchitectureEditorService implements ArchitectureCommandPort, Works
     }
 
     public Document read(RepositoryContext context, String commit, Long revision) throws IOException {
+        return read(context, commit, revision, true);
+    }
+
+    /** Read the selected architecture and workspace state without enumerating Git versions. */
+    public Document readSource(RepositoryContext context, String commit, Long revision) throws IOException {
+        return read(context, commit, revision, false);
+    }
+
+    private Document read(RepositoryContext context, String commit, Long revision, boolean includeVersions) throws IOException {
         if (commit != null && revision != null) throw new IllegalArgumentException("Select a version or a semantic revision");
         DslGitRepository repository = repositories.resolveRepository(context);
         String head = head(repository, context.branch());
-        List<DslCommit> versions = head == null ? List.of() : repository.getDslHistory(context.branch());
+        List<DslCommit> versions = includeVersions && head != null ? repository.getDslHistory(context.branch()) : List.of();
         if (commit != null) {
             String selected = ObjectId.fromString(commit).name();
             requireReachable(repository, head, selected);

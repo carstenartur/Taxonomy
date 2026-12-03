@@ -166,6 +166,22 @@ class CatalogueSourceJournalIT {
         }
     }
 
+    @Test void aPreviouslyVerifiedReferenceRejectsSameLengthCorruption() throws Exception {
+        try (var f = new Fixture()) {
+            var input = bytes("original");
+            var snapshot = f.tx.execute(s -> f.journal.initialize(input, SourceUse.notUsed(), SourceUse.notUsed()));
+            var reference = snapshot.workbook();
+            assertThat(f.journal.retainedWorkbook(reference).sha256()).isEqualTo(input.sha256());
+
+            byte[] corrupted = "changed!".getBytes(StandardCharsets.UTF_8);
+            assertThat(corrupted).hasSize((int) reference.length());
+            f.jdbc.update("update catalogue_source_blob set payload=? where sha256=?", corrupted, reference.sha256());
+
+            assertThatThrownBy(() -> f.journal.retainedWorkbook(reference))
+                    .isInstanceOf(IllegalStateException.class).hasMessageNotContaining("changed!");
+        }
+    }
+
     @Test void brokenCurrentPointerFailsInsteadOfInventingAnUnretainedLegacySource() throws Exception {
         try (var f = new Fixture()) {
             var input = bytes("original");
