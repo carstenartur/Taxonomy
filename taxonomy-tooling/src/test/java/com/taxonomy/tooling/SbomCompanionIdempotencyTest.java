@@ -10,12 +10,98 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SbomCompanionIdempotencyTest {
+
+    @Test
+    void reproducibleSourceWithoutTimestampKeepsStableExactSourceBinding(
+            @TempDir Path root) throws Exception {
+        Path sbom = root.resolve("taxonomy-sbom.json");
+        Path output = root.resolve("taxonomy-vex.json");
+        // CycloneDX 2.9.3 omits the timestamp when Maven enables reproducible output.
+        String source = """
+                {
+                  "bomFormat": "CycloneDX",
+                  "specVersion": "1.6",
+                  "serialNumber": "urn:uuid:88a8108e-3581-3b46-bcb1-0c6b7719ab28",
+                  "version": 1,
+                  "metadata": {
+                    "properties": [{"name": "cdx:reproducible", "value": "enabled"}]
+                  },
+                  "components": [{"name": "one"}]
+                }
+                """;
+        Files.writeString(sbom, source, StandardCharsets.UTF_8);
+
+        var first = SbomCompanionGenerator.generate(sbom, output);
+        byte[] firstBytes = Files.readAllBytes(output);
+        var companion = FlatJson.parseObject(Files.readString(output));
+        assertThat(((Map<?, ?>) companion.get("metadata")).containsKey("timestamp")).isFalse();
+        assertThat(first.timestamp()).isNull();
+        assertThat(Files.readString(sbom)).isEqualTo(source);
+        SbomCompanionGenerator.verifyBinding(sbom, output);
+
+        FileTime retainedTimestamp = FileTime.from(Instant.parse("2020-01-02T03:04:05Z"));
+        Files.setLastModifiedTime(output, retainedTimestamp);
+        var repeated = SbomCompanionGenerator.generate(sbom, output);
+        assertThat(repeated.serialNumber()).isEqualTo(first.serialNumber());
+        assertThat(Files.readAllBytes(output)).isEqualTo(firstBytes);
+        assertThat(Files.getLastModifiedTime(output)).isEqualTo(retainedTimestamp);
+
+        Files.writeString(sbom, source.replace("\"one\"", "\"changed\""));
+        assertThatThrownBy(() -> SbomCompanionGenerator.verifyBinding(sbom, output))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("exact archived SBOM");
+        var changed = SbomCompanionGenerator.generate(sbom, output);
+        assertThat(changed.sourceSha256()).isNotEqualTo(first.sourceSha256());
+        assertThat(changed.serialNumber()).isNotEqualTo(first.serialNumber());
+        SbomCompanionGenerator.verifyBinding(sbom, output);
+    }
+
+    @Test
+    void missingOrMalformedTimestampStillFailsWithoutAnUnambiguousReproducibleSource(
+            @TempDir Path root) throws Exception {
+        Path sbom = root.resolve("source.json");
+        Path output = root.resolve("companion.json");
+        String enabled = "{\"name\":\"cdx:reproducible\",\"value\":\"enabled\"}";
+        for (String metadata : List.of(
+                "{}",
+                "{\"properties\":[{\"name\":\"cdx:reproducible\",\"value\":\"disabled\"}]}",
+                "{\"properties\":[" + enabled + "," + enabled + "]}",
+                "{\"timestamp\":null,\"properties\":[" + enabled + "]}",
+                "{\"timestamp\":42,\"properties\":[" + enabled + "]}",
+                "{\"timestamp\":\"not-an-instant\",\"properties\":[" + enabled + "]}")) {
+            Files.writeString(sbom, "{\"serialNumber\":\"urn:uuid:source\",\"metadata\":"
+                    + metadata + ",\"components\":[]}");
+            Files.writeString(output, "stale");
+            assertThatThrownBy(() -> SbomCompanionGenerator.generate(sbom, output))
+                    .as(metadata)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("metadata.timestamp");
+            assertThat(output).doesNotExist();
+        }
+    }
+
+    @Test
+    void reproducibleSourceStillRequiresItsSerialNumber(@TempDir Path root) throws Exception {
+        Path sbom = root.resolve("source.json");
+        Path output = root.resolve("companion.json");
+        Files.writeString(sbom, """
+                {"metadata":{"properties":[{"name":"cdx:reproducible","value":"enabled"}]},
+                 "components":[]}
+                """);
+        Files.writeString(output, "stale");
+        assertThatThrownBy(() -> SbomCompanionGenerator.generate(sbom, output))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("serialNumber");
+        assertThat(output).doesNotExist();
+    }
 
     @Test
     void identicalSourceTimestampAndSerialProduceByteIdenticalOutput(

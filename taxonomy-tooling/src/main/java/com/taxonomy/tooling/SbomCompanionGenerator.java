@@ -36,8 +36,9 @@ public final class SbomCompanionGenerator {
     }
 
     /**
-     * Generates a reproducible companion whose timestamp and serial number are
-     * derived from the exact source SBOM.
+     * Generates a reproducible companion whose identity is derived from the
+     * exact source SBOM. A source marked as reproducible may omit its timestamp;
+     * the companion then also omits that optional field.
      */
     public static Result generate(
             Path sbomPath,
@@ -100,7 +101,7 @@ public final class SbomCompanionGenerator {
                     writer, "writer");
             SourceData source = readSource(sbom);
             Instant generatedAt = deriveIdentity
-                    ? requiredSourceTimestamp(source)
+                    ? validatedSourceTimestamp(source)
                     : Objects.requireNonNull(timestamp, "timestamp")
                             .truncatedTo(ChronoUnit.SECONDS);
             UUID companionId = deriveIdentity
@@ -182,7 +183,8 @@ public final class SbomCompanionGenerator {
                 sourceVersion,
                 sha256(bytes),
                 componentCount,
-                sourceTimestamp);
+                sourceTimestamp,
+                isMarkedReproducible(source));
     }
 
     private static Instant optionalSourceTimestamp(Map<String, Object> source) {
@@ -194,10 +196,10 @@ public final class SbomCompanionGenerator {
             throw new IllegalArgumentException(
                     "CycloneDX SBOM metadata must be an object");
         }
-        Object timestampValue = metadata.get("timestamp");
-        if (timestampValue == null) {
+        if (!metadata.containsKey("timestamp")) {
             return null;
         }
+        Object timestampValue = metadata.get("timestamp");
         if (!(timestampValue instanceof String timestamp)) {
             throw new IllegalArgumentException(
                     "CycloneDX SBOM metadata.timestamp must be a string");
@@ -212,8 +214,25 @@ public final class SbomCompanionGenerator {
         }
     }
 
-    private static Instant requiredSourceTimestamp(SourceData source) {
-        if (source.timestamp() == null) {
+    private static boolean isMarkedReproducible(Map<String, Object> source) {
+        if (!(source.get("metadata") instanceof Map<?, ?> metadata)
+                || !(metadata.get("properties") instanceof List<?> properties)) {
+            return false;
+        }
+        int declarations = 0;
+        boolean enabled = false;
+        for (Object value : properties) {
+            if (value instanceof Map<?, ?> property
+                    && "cdx:reproducible".equals(property.get("name"))) {
+                declarations++;
+                enabled = "enabled".equals(property.get("value"));
+            }
+        }
+        return declarations == 1 && enabled;
+    }
+
+    private static Instant validatedSourceTimestamp(SourceData source) {
+        if (source.timestamp() == null && !source.reproducible()) {
             throw new IllegalArgumentException(
                     "Reproducible SBOM companion generation requires "
                             + "metadata.timestamp in the source SBOM");
@@ -251,7 +270,9 @@ public final class SbomCompanionGenerator {
         tools.put("components", List.of(toolComponent()));
 
         LinkedHashMap<String, Object> metadata = new LinkedHashMap<>();
-        metadata.put("timestamp", timestamp.toString());
+        if (timestamp != null) {
+            metadata.put("timestamp", timestamp.toString());
+        }
         metadata.put("tools", tools);
         metadata.put("component", applicationComponent());
         metadata.put("properties", List.of(
@@ -379,9 +400,11 @@ public final class SbomCompanionGenerator {
             String version,
             String sha256,
             int componentCount,
-            Instant timestamp) {
+            Instant timestamp,
+            boolean reproducible) {
     }
 
+    /** Timestamp is null only when the reproducible source omits it. */
     public record Result(
             Path output,
             Instant timestamp,
