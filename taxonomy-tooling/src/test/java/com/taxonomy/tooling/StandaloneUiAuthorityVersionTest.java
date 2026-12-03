@@ -20,4 +20,12 @@ class StandaloneUiAuthorityVersionTest {
   assertEquals(XmlSupport.childText(XmlSupport.child(reactor,"properties"),"java.version"),XmlSupport.childText(XmlSupport.child(ui,"properties"),"maven.compiler.release"));
   assertEquals("1",XmlSupport.childText(ui,"version"));
  }
+ @Test void standaloneTestPluginsFollowTheManagedBuildToolVersion() throws Exception {
+  var ui=XmlSupport.parse(JavascriptJUnitBridge.root().resolve(".github/ui-verification-pom.xml")).getDocumentElement();
+  String managedVersion=System.getProperty("taxonomy.fixture.maven.surefire.version");
+  assertNotNull(managedVersion,"Maven must expose its effective test-plugin version");
+  assertTrue(managedVersion.matches("[0-9][0-9A-Za-z.-]*"),"The effective test-plugin version must be resolved");
+  assertEquals(managedVersion,XmlSupport.childText(XmlSupport.child(ui,"properties"),"maven-surefire-plugin.version"),
+    "The independent UI authority must use the test plugins already managed and seeded by the reactor");
+ }
 }
