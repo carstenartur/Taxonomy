@@ -52,12 +52,12 @@ test('provider and requirement strings cannot inject markup', () => { const r = 
 test('bounded rendering states omissions explicitly', () => { const r = base(); r.result.unfinished = Array.from({ length: 81 }, (_, i) => ({ sourceId: `n${i}`, reason: 'CALL_BUDGET', question: 'Pending' })); const html = render(r); assert.match(html, /relation.search.omitted/); assert.doesNotMatch(html, /n80/); });
 test('full requirement context and checked rationale are available', () => { const r = base(); r.result.edges = [edge('REQUIRED')]; const html = render(r); assert.match(html, /Read evidence\./); assert.match(html, /Read, not write/); assert.match(html, /existing record/); assert.match(html, /reader/); });
 test('regular UI verification executes both relationship report suites', async () => {
-  const { scripts } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  const { scripts } = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
   for (const name of ['relation-search-report.test.mjs', 'relation-search-confidence.test.mjs']) {
     assert.ok(scripts['test:requirement-relations'].includes(`scripts/${name}`), `missing regular suite: ${name}`);
   }
   assert.match(scripts['verify:ui-contracts'], /-Dtest=JavascriptContractTest/);
-  assert.equal(scripts['verify:ui'], '../mvnw -B -f ui-verification-pom.xml verify -Pshard');
+  assert.equal(scripts['verify:ui'], './mvnw -B -f .github/ui-verification-pom.xml verify -Pshard');
   const inventory=await readFile(new URL('../../.mvn/javascript-junit-sources.txt', import.meta.url),'utf8');
   for(const source of ['relation-search-report.test.mjs','relation-search-confidence.test.mjs']) assert.ok(inventory.includes(source));
 });

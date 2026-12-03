@@ -173,11 +173,11 @@ test('the warning uses the existing German translation', () => {
 });
 
 test('both Maven-owned npm entry points run this regression suite', async () => {
-  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  const pkg = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.scripts['test:copilot-summary-freshness'],
-    '../mvnw -B -f ../pom.xml -pl taxonomy-tooling -am test -Dtest=JavascriptContractTest -Dsurefire.failIfNoSpecifiedTests=false -Dtaxonomy.javascript.sources=.github/scripts/copilot-summary-freshness.test.mjs');
+    './mvnw -B -f pom.xml -pl taxonomy-tooling -am test -Dtest=JavascriptContractTest -Dsurefire.failIfNoSpecifiedTests=false -Dtaxonomy.javascript.sources=.github/scripts/copilot-summary-freshness.test.mjs');
   assert.match(pkg.scripts['verify:ui-contracts'], /-Dtest=JavascriptContractTest/);
-  assert.equal(pkg.scripts['verify:ui'], '../mvnw -B -f ui-verification-pom.xml verify -Pshard');
+  assert.equal(pkg.scripts['verify:ui'], './mvnw -B -f .github/ui-verification-pom.xml verify -Pshard');
   const inventory = await readFile(new URL('../../.mvn/javascript-junit-sources.txt', import.meta.url), 'utf8');
   assert.ok(inventory.includes('copilot-summary-freshness.test.mjs'));
 });

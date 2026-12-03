@@ -35,7 +35,7 @@ To regenerate from the repository root after installing the project's Playwright
 browser dependencies:
 
 ```bash
-TAXONOMY_DOC_SCREENSHOTS="$PWD/docs/images" npm --prefix .github run verify:decision-export-dialog
+TAXONOMY_DOC_SCREENSHOTS="$PWD/docs/images" npm run verify:decision-export-dialog
 ```
 
 The optional `TAXONOMY_CHROME` and `TAXONOMY_PLAYWRIGHT_MODULE` variables select an
@@ -64,7 +64,7 @@ Saved options: `GET /api/projects/{projectId}/snapshots/{snapshotId}/decision-re
 - Scoped evidence regressions cover analysis versus presentation scope, contradictory scores, frozen source identity, ancestry rather than code prefixes, zero roots, missing alternatives, and repeated score adaptation.
 - DOCX/HTML tests cover compact composition, short/no contents, complete tree coverage, fixed-page refusal, portrait/landscape transitions, validated template cover omission and template provenance.
 - Snapshot/HTTP tests cover stored scope/coverage, typed query binding for all three formats, invalid enum rejection, compact graph omission and crossing relation context.
-- Shared-dialog Node tests cover selection/query encoding, response type/provenance validation and failed downloads. `npm --prefix .github run verify:decision-export-dialog` runs the native-browser desktop/390px behavior contract (requires the pinned Playwright browser installation).
+- Shared-dialog Node tests cover selection/query encoding, response type/provenance validation and failed downloads. `npm run verify:decision-export-dialog` runs the native-browser desktop/390px behavior contract (requires the pinned Playwright browser installation).
 - Existing Selenium copilot/workbench journeys now operate the shared dialog. Their full application journeys require the project's integration environment; the isolated dialog contract does not replace those suites.
 
 ### Local evidence, 2026-10-03

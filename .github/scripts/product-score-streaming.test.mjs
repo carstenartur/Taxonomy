@@ -727,11 +727,11 @@ test('terminal missing relevance removes an old positive badge without fabricati
 });
 
 test('both Maven-owned entry points execute the streaming regression suite', async () => {
-  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  const pkg = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.scripts['test:product-score-streaming'],
-    '../mvnw -B -f ../pom.xml -pl taxonomy-tooling -am test -Dtest=JavascriptContractTest -Dsurefire.failIfNoSpecifiedTests=false -Dtaxonomy.javascript.sources=.github/scripts/product-score-streaming.test.mjs');
+    './mvnw -B -f pom.xml -pl taxonomy-tooling -am test -Dtest=JavascriptContractTest -Dsurefire.failIfNoSpecifiedTests=false -Dtaxonomy.javascript.sources=.github/scripts/product-score-streaming.test.mjs');
   assert.match(pkg.scripts['verify:ui-contracts'], /-Dtest=JavascriptContractTest/);
-  assert.equal(pkg.scripts['verify:ui'], '../mvnw -B -f ui-verification-pom.xml verify -Pshard');
+  assert.equal(pkg.scripts['verify:ui'], './mvnw -B -f .github/ui-verification-pom.xml verify -Pshard');
   const inventory = await readFile(new URL('../../.mvn/javascript-junit-sources.txt', import.meta.url), 'utf8');
   assert.ok(inventory.includes('product-score-streaming.test.mjs'));
 });

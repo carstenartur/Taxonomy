@@ -32,7 +32,7 @@ class FrontendPackagingLifecycleTest {
         prepare(true);
         Result result=maven("test");
         assertEquals(0,result.code,result.output);
-        assertTrue(Files.isRegularFile(fixture.resolve(".github/node_modules/fixture-package/package.json")),result.output);
+        assertTrue(Files.isRegularFile(fixture.resolve("node_modules/fixture-package/package.json")),result.output);
         Element suite=XmlSupport.parse(fixture.resolve("child/target/surefire-reports/TEST-FixtureReadyTest.xml")).getDocumentElement();
         assertEquals("1",suite.getAttribute("tests"));
         assertEquals("0",suite.getAttribute("failures"));
@@ -62,15 +62,15 @@ class FrontendPackagingLifecycleTest {
                         .contains(XmlSupport.childText(e,"id")))
                 .forEach(e -> executions.appendChild(fixturePom.importNode(e,true)));
         Files.writeString(fixture.resolve("pom.xml"),xml(fixturePom.getDocumentElement()));
-        Path github=fixture.resolve(".github");
-        Files.writeString(github.resolve("package.json"),Files.readString(github.resolve("package.json"))
+        Path npmRoot=fixture;
+        Files.writeString(npmRoot.resolve("package.json"),Files.readString(npmRoot.resolve("package.json"))
                 .replace("\"dependencies\":", "\"scripts\":{\"fixture:browser\":\"node install-browser.cjs\"},\"dependencies\":"));
-        Files.writeString(github.resolve("install-browser.cjs"),"require('node:fs').writeFileSync('browser-installed',process.version)");
+        Files.writeString(npmRoot.resolve("install-browser.cjs"),"require('node:fs').writeFileSync('browser-installed',process.version)");
         String[] browserFlags={"-Dtaxonomy.ui.skip=false","-Dtaxonomy.playwright.install.arguments=run fixture:browser"};
         Result prepared=maven("pre-integration-test","-DskipTests",browserFlags[0],browserFlags[1]);
         assertEquals(0,prepared.code,prepared.output);
-        assertTrue(Files.isRegularFile(github.resolve("node_modules/fixture-package/package.json")),prepared.output);
-        assertTrue(Files.isRegularFile(github.resolve("browser-installed")),prepared.output);
+        assertTrue(Files.isRegularFile(npmRoot.resolve("node_modules/fixture-package/package.json")),prepared.output);
+        assertTrue(Files.isRegularFile(npmRoot.resolve("browser-installed")),prepared.output);
         Path report=fixture.resolve("child/target/surefire-reports/TEST-FixtureReadyTest.xml");
         assertFalse(Files.exists(report),"Preparation must not execute child JUnit tests");
         Result verified=maven("verify",browserFlags);
@@ -132,10 +132,15 @@ class FrontendPackagingLifecycleTest {
         }
         Path managed=Path.of(JavascriptJUnitBridge.nodeExecutable());
         assertTrue(managed.isAbsolute() && Files.isExecutable(managed),"Fixture requires the actual Maven-provisioned Node runtime");
+        Element frontend=XmlSupport.descendants(project,"plugin").stream()
+                .filter(e -> "frontend-maven-plugin".equals(XmlSupport.childText(e,"artifactId")))
+                .findFirst().orElseThrow();
+        String workingDirectory=XmlSupport.childText(XmlSupport.child(frontend,"configuration"),"workingDirectory")
+                .replace("${maven.multiModuleProjectDirectory}","${project.basedir}");
         String plugin="""
             <plugin><groupId>com.github.eirslett</groupId><artifactId>frontend-maven-plugin</artifactId><version>2.0.2</version><inherited>false</inherited>
-            <configuration><workingDirectory>${project.basedir}/.github</workingDirectory><installDirectory>%s</installDirectory></configuration><executions>%s</executions></plugin>
-            """.formatted(managed.getParent().getParent(),xml(execution));
+            <configuration><workingDirectory>%s</workingDirectory><installDirectory>%s</installDirectory></configuration><executions>%s</executions></plugin>
+            """.formatted(workingDirectory,managed.getParent().getParent(),xml(execution));
         Files.writeString(fixture.resolve("pom.xml"),"""
             <project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>
             <groupId>fixture</groupId><artifactId>frontend-root</artifactId><version>1</version><packaging>pom</packaging>
@@ -168,14 +173,14 @@ class FrontendPackagingLifecycleTest {
             import java.nio.file.*;
             import static org.junit.jupiter.api.Assertions.*;
             class FixtureReadyTest { @Test void pinnedDependencyIsReadyBeforeModuleTests() {
-                assertTrue(Files.isRegularFile(Path.of("../.github/node_modules/fixture-package/package.json")));
+                assertTrue(Files.isRegularFile(Path.of("../node_modules/fixture-package/package.json")));
             } }
             """);
         if(npmInputs) {
-            Path github=fixture.resolve(".github");Files.createDirectories(github.resolve("fixture-package"));
-            Files.writeString(github.resolve("fixture-package/package.json"),"{\"name\":\"fixture-package\",\"version\":\"1.0.0\"}");
-            Files.writeString(github.resolve("package.json"),"{\"name\":\"frontend-fixture\",\"version\":\"1.0.0\",\"dependencies\":{\"fixture-package\":\"file:fixture-package\"}}");
-            Files.writeString(github.resolve("package-lock.json"),"{\"name\":\"frontend-fixture\",\"version\":\"1.0.0\",\"lockfileVersion\":3,\"packages\":{\"\":{\"name\":\"frontend-fixture\",\"version\":\"1.0.0\",\"dependencies\":{\"fixture-package\":\"file:fixture-package\"}},\"node_modules/fixture-package\":{\"resolved\":\"fixture-package\",\"link\":true},\"fixture-package\":{\"name\":\"fixture-package\",\"version\":\"1.0.0\"}}}");
+            Path npmRoot=fixture;Files.createDirectories(npmRoot.resolve("fixture-package"));
+            Files.writeString(npmRoot.resolve("fixture-package/package.json"),"{\"name\":\"fixture-package\",\"version\":\"1.0.0\"}");
+            Files.writeString(npmRoot.resolve("package.json"),"{\"name\":\"frontend-fixture\",\"version\":\"1.0.0\",\"dependencies\":{\"fixture-package\":\"file:fixture-package\"}}");
+            Files.writeString(npmRoot.resolve("package-lock.json"),"{\"name\":\"frontend-fixture\",\"version\":\"1.0.0\",\"lockfileVersion\":3,\"packages\":{\"\":{\"name\":\"frontend-fixture\",\"version\":\"1.0.0\",\"dependencies\":{\"fixture-package\":\"file:fixture-package\"}},\"node_modules/fixture-package\":{\"resolved\":\"fixture-package\",\"link\":true},\"fixture-package\":{\"name\":\"fixture-package\",\"version\":\"1.0.0\"}}}");
         }
     }
     private Result maven(String phase,String... flags) throws Exception {

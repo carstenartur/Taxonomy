@@ -15,7 +15,7 @@ updates:
         versions: ["[3.0.0,4.0.0)"]
 
   - package-ecosystem: npm
-    directory: /.github
+    directory: /
     schedule:
       interval: weekly
 

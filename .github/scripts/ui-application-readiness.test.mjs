@@ -216,10 +216,10 @@ test('runner and Maven-owned npm contract both use the readiness gate', async ()
   assert.match(runner, /await waitForApplication\(application, \{\s*baseUrl: configuration\.baseUrl, evidence: groupTiming\.readiness\s*\}\)/);
   assert.match(runner, /MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE: UI_READINESS_GROUP/);
   assert.doesNotMatch(runner, /fetch\(`\$\{baseUrl\}\/login`/);
-  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  const pkg = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
   assert.match(pkg.scripts['test:ui-application-readiness'], /JavascriptContractTest.*ui-application-readiness\.test\.mjs/);
   assert.match(pkg.scripts['verify:ui-contracts'], /-Dtest=JavascriptContractTest/);
-  assert.equal(pkg.scripts['verify:ui'], '../mvnw -B -f ui-verification-pom.xml verify -Pshard');
+  assert.equal(pkg.scripts['verify:ui'], './mvnw -B -f .github/ui-verification-pom.xml verify -Pshard');
   const inventory = await readFile(new URL('../../.mvn/javascript-junit-sources.txt', import.meta.url), 'utf8');
   assert.ok(inventory.includes('ui-application-readiness.test.mjs'));
 });

@@ -24,14 +24,16 @@ if [[ "$only_download" == true && ( "$offline_mode" == true || "$browsers_only" 
     exit 2
 fi
 
-playwright_bin="./node_modules/.bin/playwright"
+script_dir="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
+repository_root="$(realpath "$script_dir/../..")"
+playwright_bin="$repository_root/node_modules/.bin/playwright"
 if [[ ! -x "${playwright_bin}" ]]; then
     echo "Pinned Playwright executable is missing; npm ci must run first." >&2
     exit 1
 fi
 
-packages_dir="$(realpath -m "${TAXONOMY_PLAYWRIGHT_PACKAGES_DIR:-../.cache/playwright-system-packages}")"
-source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/apt-packages.sh"
+packages_dir="$(realpath -m "${TAXONOMY_PLAYWRIGHT_PACKAGES_DIR:-$repository_root/.cache/playwright-system-packages}")"
+source "$script_dir/apt-packages.sh"
 
 install_system_packages() (
     trap 'status=$?; echo "::error title=UI system packages / Paketinstallation::Package setup failed (exit $status); browser tests have not started." >&2; exit "$status"' ERR

@@ -128,7 +128,6 @@ password non-disclosure, context paths, immutable usernames and service error ha
 
 ```bash
 ./mvnw verify -DexcludedGroups="real-llm"
-cd .github
 npm run test:local-user-management
 ```
 

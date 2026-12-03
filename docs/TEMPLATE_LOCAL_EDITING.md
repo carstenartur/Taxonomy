@@ -81,7 +81,7 @@ any external transfer client.
 
 ## Focused verification
 
-`npm --prefix .github run test:document-template-local-edit` exercises the real
+`npm run test:document-template-local-edit` exercises the real
 browser controller and API boundary with deterministic HTTP fixtures. It is included
 in both existing UI contract entry points. `DocumentTemplateDetailControllerLocalEditTest`
 checks immutable server-side reload behavior and rejects mutable/abbreviated refs.
