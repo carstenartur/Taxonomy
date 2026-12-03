@@ -183,6 +183,8 @@ test('CI prepares packages once, restores an exact image cache and bounds offlin
   const offline = step('UI system packages / Paketinstallation (offline)');
   const save = step('Save UI system packages (exact runner image)');
   assert.match(consumers, /path: ~\/\.cache\/ms-playwright\n\s+key: \$\{\{ steps\.cache-key\.outputs\.browser-key \}\}/);
+  assert.match(identify, /BROWSER_KEY_PREFIX:.*hashFiles\('package-lock\.json', '\.github\/scripts\/install-playwright-github\.sh', '\.github\/scripts\/playwright-browser-runtime\.mjs'\)/,
+    'The explicit browser revision must participate in the browser cache identity');
   assert.doesNotMatch(identify, /\bif:/,
     'Every shard needs the runner platform before restoring native browser binaries');
   for (const phase of [cache, check, download, offline, save]) {
@@ -308,6 +310,11 @@ if [[ "$*" == "install-deps --dry-run webkit" ]]; then
   printf 'Missing system dependencies (2):\\n  libwebkit-test\\n  libtransitive-test\\n'
   exit 1
 fi
+`);
+  await executable(path.join(bin, 'node'), `
+[[ "$1" == */playwright-browser-runtime.mjs ]] || exit 2
+shift
+echo "playwright-runtime $*" >> "$COMMAND_LOG"
 `);
   await executable(path.join(bin, 'sudo'), 'exec "$@"\n');
   await executable(path.join(bin, 'dpkg-query'),
@@ -478,14 +485,14 @@ test('non-WebKit shards skip apt and WebKit while Maven still installs pinned Ch
   assert.equal((await fixture.run(['--skip-webkit', '--offline-mode', '--system-packages-only'])).commands, '');
   const result = await fixture.run(['--skip-webkit']);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.commands, 'playwright install chromium firefox\n');
+  assert.equal(result.commands, 'playwright-runtime install chromium firefox\n');
   const webkit = await fixture.run(['--browsers-only']);
   assert.equal(webkit.status, 0, webkit.stderr);
-  assert.equal(webkit.commands, 'playwright install chromium firefox webkit\n');
+  assert.equal(webkit.commands, 'playwright-runtime install chromium firefox webkit\n');
   const standalone = await fixture.run([]);
   assert.equal(standalone.status, 0, standalone.stderr);
   assert.equal(standalone.commands,
-    'playwright install-deps webkit\nplaywright install chromium firefox webkit\n');
+    'playwright install-deps webkit\nplaywright-runtime install chromium firefox webkit\n');
 });
 
 test('unknown and incompatible installer flags fail before invoking apt or browsers', async t => {
@@ -504,7 +511,7 @@ test('Chromium-only document preparation uses the pinned browser without apt or 
   const fixture = await installerFixture(t);
   const result = await fixture.run(['--chromium-only']);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.commands, 'playwright install chromium\n');
+  assert.equal(result.commands, 'playwright-runtime install chromium\n');
   for (const name of ['document-template-report-e2e.yml', 'documentation-screenshots.yml']) {
     const workflow = await readFile(path.join(repoRoot, '.github/workflows', name), 'utf8');
     if (name === 'documentation-screenshots.yml') {

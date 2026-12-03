@@ -167,7 +167,8 @@ export async function runReviewNavigationWorkflow({ page, evidence }) {
     await page.locator('#taskNextAction').click();
     await expect.poll(() => page.evaluate(() => document.activeElement?.dataset.code)).toBe(selected.firstEntry);
     const zeroNode = page.locator('#taxonomyTree .tax-node[data-code="' + selected.firstEntry + '"]');
-    await expect(zeroNode).toHaveAttribute('aria-label', /QA rationale explaining zero relevance/);
+    await expect(zeroNode.locator(':scope > .tax-node-header[role="treeitem"]'))
+      .toHaveAccessibleDescription(/QA rationale explaining zero relevance/);
     await expect(zeroNode.locator(':scope > .tax-node-header > .tax-reason-icon'))
       .toHaveAttribute('title', 'QA rationale explaining zero relevance');
     await expect(page.locator('#taskNextAction')).toHaveAttribute('data-action', 'open-architecture');

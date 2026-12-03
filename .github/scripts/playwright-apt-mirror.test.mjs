@@ -51,6 +51,11 @@ if [[ "$*" == 'install-deps --dry-run webkit' ]]; then
   echo 'All system dependencies are installed.'
 fi
 `);
+  await executable(path.join(bin, 'node'), `
+[[ "$1" == */playwright-browser-runtime.mjs ]] || exit 2
+shift
+echo "playwright-runtime $*" >> "$COMMAND_LOG"
+`);
   return {
     directory, mirrorFile,
     async run(options = ['--only-download'], extraEnv = {}, cwd = directory) {

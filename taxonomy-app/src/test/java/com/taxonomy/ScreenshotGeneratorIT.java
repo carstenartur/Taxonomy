@@ -542,8 +542,12 @@ class ScreenshotGeneratorIT {
                 for (int index = 1; index < path.size() - 1; index++) {
                     By selector = By.cssSelector("#taxonomyTree .tax-node[data-code='" + path.get(index) + "']");
                     WebElement node = wait(5).until(ExpectedConditions.visibilityOfElementLocated(selector));
-                    if (!"true".equals(node.getAttribute("aria-expanded"))) {
-                        clickVisible(node.findElement(By.cssSelector(":scope > .tax-node-header > .tax-toggle")));
+                    WebElement header = node.findElement(By.cssSelector(":scope > .tax-node-header[role='treeitem']"));
+                    String expansion = header.getDomAttribute("aria-expanded");
+                    Assertions.assertTrue("true".equals(expansion) || "false".equals(expansion),
+                            "The UA path item must expose its expansion state: " + path.get(index));
+                    if (!"true".equals(expansion)) {
+                        clickVisible(header.findElement(By.cssSelector(":scope > .tax-toggle")));
                     }
                 }
             }

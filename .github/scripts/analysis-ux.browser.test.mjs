@@ -4,9 +4,11 @@
  */
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import { readButtonContrast, verifyImportModeContrast } from './ui-outline-button-contrast.mjs';
@@ -18,8 +20,8 @@ before(async () => {
     ...(process.env.CHROMIUM_EXECUTABLE ? {executablePath: process.env.CHROMIUM_EXECUTABLE} : {}),
     args: ['--no-sandbox', '--disable-dev-shm-usage']}); });
 after(async () => { await browser?.close(); });
-async function fixture(locale = 'de', width = 1100) {
-    const page = await browser.newPage({viewport: {width, height: 768}});
+async function fixture(locale = 'de', width = 1100, context) {
+    const page = context ? await context.newPage() : await browser.newPage({viewport: {width, height: 768}});
     page.uiErrors=[]; page.on('pageerror',error=>page.uiErrors.push(error.message));
     await page.route('http://taxonomy.fixture/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html></html>'}));
     await page.route('http://taxonomy.fixture/api/**',route=>route.fulfill({contentType:'application/json',body:'[]'}));
@@ -214,6 +216,284 @@ async function renderNode(page) {
     });
 }
 
+for (const locale of ['de', 'en']) test(`document report verifies the rendered product's accessible values (${locale})`, async () => {
+    const context = await browser.newContext({viewport:{width:1100,height:768}});
+    const page = await fixture(locale,1100,context);
+    try {
+        const catalogue = JSON.parse(await readFile(path.resolve('taxonomy-knowledge/src/main/resources/data/nato-taxonomy.json'),'utf8'));
+        const product = catalogue.nodePatches.find(node => node.analysisRole === 'PRODUCT'
+            && catalogue.nodePatches.some(parent => parent.code === node.parentCode && parent.analysisRole === 'PRODUCT_FAMILY'));
+        const family = catalogue.nodePatches.find(node => node.code === product.parentCode);
+        const verifier = await readFile(new URL('./document-template-report-download.mjs',import.meta.url),'utf8');
+        // Execute the screenshot gate's own assertions against the real browser
+        // renderer, so changing a separate test copy cannot hide a stale gate.
+        const start = verifier.indexOf("        const node = document.querySelector('.tax-node[data-code=");
+        const end = verifier.indexOf('\n      }',start);
+        assert.ok(start >= 0 && end > start);
+        const assertions = verifier.slice(start,end);
+        const verify = () => page.evaluate(({assertions,code}) => {
+            const product = {code};
+            const view = TaxonomyState.currentView;
+            const rendered = [];
+            const require = (condition,message) => { if (!condition) throw new Error(message); };
+            eval(assertions);
+            return rendered;
+        },{assertions,code:product.code});
+        await page.addScriptTag({path:path.join(resources,'static/js/shared/taxonomy-utils.js')});
+        await renderNode(page);
+        await page.evaluate(({product,family}) => {
+            const child = {...product,name:product.expectedTitle,level:2,children:[]};
+            const parent = {...family,name:family.expectedTitle,level:1,children:[child]};
+            TaxonomyState.taxonomyData = [{code:'IP',name:'Information Products',level:0,taxonomyRoot:true,children:[parent]}];
+            TaxonomyState.currentReasons = {};
+            TaxonomyState.storedBusinessText = '';
+            TaxonomyScoring.applyLocalRawScores({[family.code]:40,[product.code]:80},true);
+        },{product,family});
+        for (const view of ['list','tabs','list']) {
+            await page.evaluate(view => TaxonomyBrowse.switchView(view),view);
+            const header = page.locator(`.tax-node[data-code="${product.code}"] > .tax-node-header`);
+            const accessibility = await context.newCDPSession(page);
+            const tree = await accessibility.send('Accessibility.getFullAXTree');
+            await accessibility.detach();
+            const item = tree.nodes.find(node => node.role?.value === 'treeitem' && node.name?.value.startsWith(product.code));
+            assert.match(item.name.value,/80%.*32\/100/);
+            assert.match(item.description.value,locale === 'de'
+                ? /Produkteignung: 80 Prozent, effektive Relevanz: 32 von 100/
+                : /Product suitability: 80 percent, effective relevance: 32 of 100/);
+            assert.equal((await verify()).length,1);
+            const names = await header.getAttribute('aria-labelledby');
+            await header.evaluate(element => element.setAttribute('aria-labelledby',
+                element.querySelector('.tax-code').id + ' ' + element.querySelector('.tax-name').id));
+            await assert.rejects(verify,/accessible values/);
+            await header.evaluate((element,value) => element.setAttribute('aria-labelledby',value),names);
+            const descriptions = await header.getAttribute('aria-describedby');
+            await header.evaluate(element => element.removeAttribute('aria-describedby'));
+            await assert.rejects(verify,/accessible score meaning/);
+            await header.evaluate((element,value) => element.setAttribute('aria-describedby',value),descriptions);
+            assert.equal((await verify()).length,1);
+        }
+    } finally { await finish(page); await context.close(); }
+});
+
+for (const locale of ['de', 'en']) test(`UI acceptance verifies the visible percentage and its exact spoken score (${locale})`, async () => {
+    const page = await fixture(locale);
+    try {
+        await page.addScriptTag({ path: path.join(resources, 'static/js/shared/taxonomy-utils.js') });
+        await renderNode(page);
+        const workflow = await readFile(new URL('./ui-acceptance.mjs', import.meta.url), 'utf8');
+        const start = workflow.indexOf('    assert(await page.locator(\'[role="treeitem"]');
+        const end = workflow.indexOf('\n\n    const retainedText', start);
+        assert.ok(start >= 0 && end > start);
+        const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+        const check = new AsyncFunction('page', 'assert', workflow.slice(start, end));
+        const verify = () => check(page, assert);
+        const header = page.locator('.tax-node[data-code="BP-1000"] > .tax-node-header');
+        await expect(header).toHaveAccessibleName(/70%/);
+        await expect(header).toHaveAccessibleDescription(locale === 'de' ? /Bewertung: 70 Prozent/ : /Score: 70 percent/);
+        await verify();
+        const names = await header.getAttribute('aria-labelledby');
+        await header.evaluate(element => element.setAttribute('aria-labelledby',
+            element.querySelector('.tax-code').id + ' ' + element.querySelector('.tax-name').id));
+        await assert.rejects(verify, /Dynamic scores/);
+        await header.evaluate((element, value) => element.setAttribute('aria-labelledby', value), names);
+        const descriptions = await header.getAttribute('aria-describedby');
+        await header.evaluate(element => element.removeAttribute('aria-describedby'));
+        await assert.rejects(verify, /Dynamic scores/);
+        await header.evaluate((element, value) => element.setAttribute('aria-describedby', value), descriptions);
+        const details = page.locator('#tax-node-BP-1000-details');
+        const explanation = await details.textContent();
+        await details.evaluate(element => element.textContent = element.textContent.replace('70', '17'));
+        await assert.rejects(verify, /Dynamic scores/);
+        await details.evaluate((element, value) => element.textContent = value, explanation);
+        await verify();
+    } finally { await finish(page); }
+});
+
+for (const locale of ['de', 'en']) test(`review gate retains zero reasons and distinguishes unassessed tree items (${locale})`, async () => {
+    const page = await fixture(locale);
+    try {
+        await page.addScriptTag({path:path.join(resources,'static/js/shared/taxonomy-utils.js')});
+        await renderNode(page);
+        await page.evaluate(() => {
+            const nodes = [{code:'BP-1000',name:'Recorded zero',children:[]},
+                {code:'BP-1001',name:'Unassessed',children:[]}];
+            Object.assign(TaxonomyState,{taxonomyData:nodes,currentScores:{'BP-1000':0},
+                currentRawScores:{'BP-1000':0},currentScoreDetails:{},
+                currentReasons:{'BP-1000':'QA rationale explaining zero relevance'}});
+            TaxonomyBrowse.renderView(nodes,TaxonomyState.currentScores);
+        });
+        const workflow = await readFile(new URL('./ui-context-layout-workflow.mjs',import.meta.url),'utf8');
+        const start = workflow.indexOf('    const zeroNode = page.locator(');
+        const end = workflow.indexOf("    await expect(page.locator('#taskNextAction')",start);
+        assert.ok(start >= 0 && end > start);
+        const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+        const check = new AsyncFunction('page','expect','selected',workflow.slice(start,end));
+        const verify = () => check(page,expect.configure({timeout:500}),{firstEntry:'BP-1000'});
+        const missing = page.locator('.tax-node[data-code="BP-1001"] > .tax-node-header[role="treeitem"]');
+        await expect(missing).toHaveAccessibleName('BP-1001 Unassessed');
+        await expect(missing).toHaveAccessibleDescription('');
+        assert.equal(await missing.locator('.tax-pct').count(),0);
+        await verify();
+        const zero = page.locator('.tax-node[data-code="BP-1000"] > .tax-node-header[role="treeitem"]');
+        await expect(zero).toHaveAccessibleName(/0%/);
+        const description = await zero.getAttribute('aria-describedby');
+        await zero.evaluate(element => element.removeAttribute('aria-describedby'));
+        await assert.rejects(verify,/QA rationale explaining zero relevance/);
+        await zero.evaluate((element,value) => element.setAttribute('aria-describedby',value),description);
+        await verify();
+    } finally { await finish(page); }
+});
+
+for (const locale of ['de', 'en']) test(`catalogue names match visible headers with descriptions and expanded descendants (${locale})`, async () => {
+    const context = await browser.newContext({viewport:{width:1100,height:768}});
+    const page = await fixture(locale,1100,context);
+    try {
+        const messages = await readFile(path.join(resources,`i18n/messages${locale === 'de' ? '_de' : ''}.properties`),'utf8');
+        const responsibilityTemplate = messages.match(/^views\.diagram\.responsibleUnit=(.*)$/m)[1];
+        await page.evaluate(template => {
+            const translate = TaxonomyI18n.t;
+            TaxonomyI18n.t = (key,...args) => key === 'views.diagram.responsibleUnit'
+                ? template.replace('{0}',args[0]) : translate(key,...args);
+            window.TaxonomyResponsibilityDisplay = {
+                bindAnalysis() {},
+                entry: code => code === 'BP-1000' ? {name:'Service Operations',sourceId:'qa-unit',color:'#126478'} : null
+            };
+        }, responsibilityTemplate);
+        await page.addScriptTag({path:path.join(resources,'static/js/shared/taxonomy-utils.js')});
+        await renderNode(page);
+        await page.evaluate(locale => {
+            document.getElementById('taxonomyTree').setAttribute('aria-label', locale === 'de' ? 'Katalog' : 'Catalogue');
+            const nodes = [{code:'BP-1000', name:locale === 'de' ? 'Zeiterfassung' : 'Time capture',
+                description:locale === 'de' ? 'Arbeitszeiten mit überprüfbarer Herkunft erfassen.' : 'Record working time with traceable evidence.',
+                children:[{code:'BP-1001', name:locale === 'de' ? 'Freigabe' : 'Approval',
+                    description:locale === 'de' ? 'Erfasste Arbeitszeiten prüfen.' : 'Review recorded working time.', children:[]}]}];
+            Object.assign(TaxonomyState, {taxonomyData:nodes, currentScores:{'BP-1000':70,'BP-1001':40},
+                currentReasons:{}, currentScoreDetails:{}, storedBusinessText:''});
+            TaxonomyBrowse.renderView(nodes, TaxonomyState.currentScores);
+            TaxonomyBrowse.setNodeExpanded(document.querySelector('.tax-node[data-code="BP-1000"]'), false);
+        }, locale);
+        const node = page.locator('.tax-node[data-code="BP-1000"]');
+        const header = node.locator(':scope > .tax-node-header');
+        const description = node.locator(':scope > .tax-description');
+        const saveTreeEvidence = async state => {
+            if (!process.env.TAXONOMY_TREE_EVIDENCE_DIR) return;
+            const directory = path.resolve(process.env.TAXONOMY_TREE_EVIDENCE_DIR);
+            await mkdir(directory,{recursive:true});
+            const tree = page.locator('#taxonomyTree');
+            await tree.screenshot({path:path.join(directory,`tree-${locale}-${state}.png`)});
+            await writeFile(path.join(directory,`tree-${locale}-${state}.html`),await tree.evaluate(element=>element.outerHTML));
+            await writeFile(path.join(directory,`tree-${locale}-${state}.aria.txt`),await tree.ariaSnapshot());
+        };
+        const audit = async () => {
+            const result = await new AxeBuilder({page}).include('#taxonomyTree')
+                .withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa'])
+                .options({rules:{'label-content-name-mismatch':{enabled:true}}}).analyze();
+            assert.deepEqual(result.violations.map(item => ({id:item.id,nodes:item.nodes.map(n=>n.target)})), []);
+        };
+        await saveTreeEvidence('collapsed');
+        await audit();
+        assert.equal(await header.getAttribute('role'), 'treeitem');
+        assert.ok((await header.getAttribute('aria-describedby')).split(' ').includes(await description.getAttribute('id')));
+        assert.equal(await description.isVisible(), true);
+        const accessibility = await context.newCDPSession(page);
+        const axTree = await accessibility.send('Accessibility.getFullAXTree');
+        const parentAx = axTree.nodes.find(item => item.role?.value === 'treeitem' && item.name?.value.startsWith('BP-1000'));
+        assert.ok(parentAx.description.value.includes(await description.textContent()),
+            'The actual browser accessibility tree retains the visible definition as the item description');
+        assert.ok(parentAx.name.value.includes('Service Operations'));
+        assert.ok(parentAx.description.value.includes(responsibilityTemplate.replace('{0}','Service Operations')),
+            'The description retains the meaning of the visible responsible-unit name');
+        await accessibility.detach();
+        await header.focus();
+        await page.keyboard.press('ArrowRight');
+        const child = page.locator('.tax-node[data-code="BP-1001"] > .tax-node-header');
+        await child.waitFor({state:'visible'});
+        assert.equal(await header.getAttribute('aria-expanded'), 'true');
+        assert.equal(await header.getAttribute('aria-owns'), await node.locator(':scope > .tax-children').getAttribute('id'));
+        await saveTreeEvidence('expanded');
+        await audit();
+        await page.keyboard.press('ArrowRight');
+        assert.equal(await child.evaluate(element => element === document.activeElement), true);
+        await page.keyboard.press('ArrowLeft');
+        assert.equal(await header.evaluate(element => element === document.activeElement), true);
+        await page.evaluate(() => TaxonomyScoring.applyScoreToNode('BP-1000',73));
+        await audit();
+        assert.match(await header.evaluate(element => element.getAttribute('aria-labelledby').split(' ')
+            .map(id=>document.getElementById(id).textContent).join(' ')), /73%/);
+        await page.evaluate(() => document.getElementById('taxonomyTree').classList.add('hide-descriptions'));
+        await audit();
+        assert.equal(await description.isVisible(), false);
+        await page.keyboard.press('ArrowLeft');
+        assert.equal(await header.getAttribute('aria-expanded'), 'false');
+        assert.equal(await header.evaluate(element => element === document.activeElement), true);
+        // Exercise the production interactive result path, including the action
+        // inserted after the initial render and its capturing accessible dialog.
+        await page.evaluate(() => {
+            TaxonomyState.interactiveMode = true;
+            TaxonomyState.storedBusinessText = 'A reviewed requirement';
+            TaxonomyState.evaluatedNodes.delete('BP-1000');
+            delete TaxonomyState.currentScores['BP-1001'];
+            TaxonomyScoring.applyScoreToNode('BP-1001',null);
+            window.__taxonomyFixtureFetch = async input => new URL(input,location.href).pathname === '/api/analyze-node'
+                ? Response.json({scores:{'BP-1001':40},reasons:{'BP-1001':'Reviewed child evidence'}})
+                : Response.json([]);
+        });
+        await page.keyboard.press('ArrowRight');
+        const manual = child.locator('.tax-manual-btn');
+        await manual.waitFor({state:'visible'});
+        await saveTreeEvidence('interactive');
+        await audit();
+        await manual.click();
+        await page.getByRole('spinbutton').fill('61');
+        await page.locator('#taxonomyAccessibleDialogConfirm').click();
+        await page.waitForFunction(() => TaxonomyState.currentScores['BP-1001'] === 61);
+        assert.equal(await page.locator('#taxonomyAccessibleDialog').isVisible(), false);
+        await page.evaluate(() => { TaxonomyState.interactiveMode = false; TaxonomyScoring.syncVisibleScoreNodes(); });
+        await audit();
+        // Add coverage before a streamed score so the accessible label must
+        // follow the real DOM order, including both partial and unassessed states.
+        await page.evaluate(() => {
+            window.__TaxonomyAnalysisSessionContext = {S:TaxonomyState, runtime:{workspaceId:'qa',analysisGeneration:0},
+                language:()=>document.documentElement.lang};
+            TaxonomyScoring.applyScoreToNode('BP-1000',null);
+            delete TaxonomyState.currentScores['BP-1001'];
+            TaxonomyScoring.applyScoreToNode('BP-1001',null);
+            TaxonomyState.analysisCoverage = {failedOrBlockedNodes:1,nodes:{
+                'BP-1000':{state:'ASSESSED',descendants:'PARTIAL'},
+                'BP-1001':{state:'UNKNOWN',descendants:'UNASSESSED',reason:'LEFT_OPEN:question'}}};
+        });
+        await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-recovery-viewport.js')});
+        await page.addScriptTag({path:path.join(resources,'static/js/core/taxonomy-analysis-recovery.js')});
+        await page.evaluate(() => {
+            document.getElementById('taxonomyTree').classList.remove('hide-descriptions');
+            TaxonomyAnalysisRecovery.renderCoverage();
+            TaxonomyScoring.applyScoreToNode('BP-1000',73);
+        });
+        assert.equal(await header.locator('.analysis-coverage-node').textContent(),
+            locale === 'de' ? 'Unterbaum teilweise bewertet' : 'Subtree partly assessed');
+        assert.equal(await child.locator('.analysis-coverage-node').textContent(),locale === 'de' ? 'Nicht bewertet' : 'Unassessed');
+        assert.equal(await page.locator('#analysisCoverageWarning').isVisible(), true);
+        await audit();
+        await saveTreeEvidence('partial');
+        await page.evaluate(() => { TaxonomyState.analysisCoverage = {failedOrBlockedNodes:0}; TaxonomyAnalysisRecovery.renderCoverage(); });
+        assert.equal(await page.locator('.analysis-coverage-node').count(),0);
+        await audit();
+        // Follow the actual summary action back to a nested tree item and
+        // verify that focus and the roving tab stop land on its visible header.
+        await page.evaluate(() => {
+            TaxonomyState.currentArchView = {includedElements:[{nodeCode:'BP-1001',title:'Approval',
+                taxonomySheet:'Business Processes',relevance:0.61}],includedRelationships:[],anchors:[]};
+            TaxonomyBrowse.switchView('summary');
+        });
+        await page.locator('.summary-layer-element[data-code="BP-1001"]').click();
+        await page.getByRole('button',{name:locale === 'de' ? 'Im Taxonomiebaum anzeigen' : 'Show in taxonomy tree'}).click();
+        assert.equal(await child.evaluate(element => element === document.activeElement),true);
+        assert.equal(await child.getAttribute('tabindex'),'0');
+        assert.equal(await page.locator('#taxonomyTree [role="treeitem"][tabindex="0"]').count(),1);
+        await audit();
+    } finally { await finish(page); await context.close(); }
+});
+
 test('match colours stay distinct, match the samples and retain text contrast after a score update', async () => {
     const page = await fixture();
     try {
@@ -368,7 +648,7 @@ test('German catalogue tree displays the translated definition and exposes the o
         const title = node.locator('.tax-name');
         assert.equal(await title.textContent(), 'Rechnungswesen');
         assert.match(await title.getAttribute('title'), /^Accounting\n\nMilitärische/);
-        assert.equal(await node.getAttribute('aria-description'), 'Accounting');
+        assert.equal(await node.locator('.tax-node-details').textContent(), 'Accounting');
         assert.match(await node.locator('.tax-description').textContent(), /^Militärische/);
 
         await page.evaluate(() => {
@@ -378,7 +658,7 @@ test('German catalogue tree displays the translated definition and exposes the o
         });
         assert.equal(await title.textContent(), 'Accounting');
         assert.match(await title.getAttribute('title'), /^Military organizations/);
-        assert.equal(await node.getAttribute('aria-description'), null);
+        assert.equal(await node.locator('.tax-node-details').textContent(), '');
         assert.match(await node.locator('.tax-description').textContent(), /^Military organizations/);
     } finally { await finish(page); }
 });
@@ -437,7 +717,7 @@ test('node Graph action reveals the Graph page and an initial result through the
         await page.locator('#graphSourceReturn button').click();
         assert.equal(await next.locator('.tax-node-actions-toggle').evaluate(el => el === document.activeElement), true,
             'Return restores the control that opened Graph');
-        await next.focus();
+        await next.locator(':scope > .tax-node-header').focus();
         await page.keyboard.press('Home');
         assert.equal(await page.locator('#graphNodeInput').inputValue(), 'BP-1000');
         assert.equal(await page.evaluate(() => graphQueries.length), 2, 'Keyboard browsing on the source page must not run background graph queries');
@@ -615,7 +895,7 @@ test('search result activation and next-result navigation select the graph witho
         await result.press('Enter');
         await page.waitForFunction(() => TaxonomySearch.resultDiagnostics().navigationFocusConfirmed);
         assert.equal(await page.locator('#graphNodeInput').inputValue(), 'BP-1000');
-        assert.equal(await page.locator('.tax-node[data-code="BP-1000"]').evaluate(node => node === document.activeElement), true);
+        assert.equal(await page.locator('.tax-node[data-code="BP-1000"] > .tax-node-header').evaluate(node => node === document.activeElement), true);
         const context = await page.evaluate(() => ({href: location.href, view: TaxonomyState.currentView,
             query: document.getElementById('searchInput').value}));
         await page.locator('[data-search-result-nav="next"]').click();
@@ -1709,6 +1989,104 @@ test('running analysis leaves tools visible with an explanation and does not sta
         assert.deepEqual(await page.evaluate(()=>guideCalls),[]);
     }finally{await finish(page);}
 });
+
+for (const locale of ['de', 'en']) for (const method of ['renderTreeDiagram', 'renderDecisionMap']) {
+    test(`${locale}: ${method} keeps visible label fragments in its accessible name`, async () => {
+        const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+        let page;
+        try {
+            page = await fixture(locale, 1440, context);
+            const messages = await applicationMessages(locale);
+            await page.evaluate(messages => {
+                TaxonomyI18n.t = (key, ...args) => (messages[key] || key)
+                    .replace(/\{(\d+)\}/g, (_, index) => String(args[index] ?? ''));
+            }, messages);
+            await loadD3(page);
+            await page.addScriptTag({ path: path.join(resources, 'static/js/core/taxonomy-views.js') });
+            await page.evaluate(({ locale, method }) => {
+                const nodes = [{ code: 'QA-D', name: locale === 'de'
+                    ? 'Standortübergreifende Kommunikation für das Ausbildungsportal'
+                    : 'Resilient communication across the training portal', children: [
+                    { code: 'QA-D-A', name: 'Original first branch', children: [
+                        { code: 'QA-D-A1', name: 'Original first leaf', children: [] },
+                        { code: 'QA-D-A2', name: 'Original second leaf', children: [] }
+                    ] },
+                    { code: 'QA-D-B', name: 'Original second branch', children: [
+                        { code: 'QA-D-B1', name: 'Original third leaf', children: [] }
+                    ] }
+                ] }];
+                TaxonomyState.currentReasons = { 'QA-D': 'Saved explanation for this decision.' };
+                window.TaxonomyViews[method](document.getElementById('taxonomyTree'), nodes,
+                    { 'QA-D': 95, 'QA-D-A': 90, 'QA-D-A1': 80, 'QA-D-A2': 75, 'QA-D-B': 85, 'QA-D-B1': 70 });
+            }, { locale, method });
+            const container = page.locator('#taxonomyTree');
+            await expect(container).toHaveAttribute('data-transitions-complete', 'true');
+            const root = container.locator('[data-diagram-node="QA-D"]');
+            await expect(root).toHaveAccessibleName(/95%/);
+            const rootReason = container.locator('[data-diagram-node="QA-D"] + .dm-reason-action');
+            if (method === 'renderDecisionMap') {
+                const reasons = container.locator('.dm-reason-action');
+                await expect(reasons).toHaveCount(6);
+                for (const reason of await reasons.all()) {
+                    await expect(reason).toBeVisible();
+                    await expect(reason).toHaveAttribute('role', 'button');
+                    await expect(reason).toHaveAttribute('tabindex', '0');
+                    await expect(reason.locator('text')).toHaveText(messages['views.diagram.rationale']);
+                    await reason.focus();
+                    await expect(reason).toBeFocused();
+                }
+                await root.focus();
+                await page.keyboard.press('Tab');
+                await expect(rootReason).toBeFocused();
+            }
+            const audit = () => new AxeBuilder({ page }).include('#taxonomyTree')
+                .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+            assert.deepEqual((await audit()).violations, [], 'The complete diagram, including every visible reason button, must pass the accessibility audit');
+            if (method === 'renderDecisionMap') {
+                await expect(rootReason).toHaveAccessibleName(new RegExp('^' + messages['views.diagram.rationale'] + ' '));
+                await page.keyboard.press('Enter');
+                await expect(page.locator('#decisionReasonDialog')).toBeVisible();
+                await expect(page.locator('#decisionReasonDialog')).toContainText('Saved explanation for this decision.');
+                await page.keyboard.press('Escape');
+                await expect(rootReason).toBeFocused();
+                await expect(root).toHaveAttribute('aria-expanded', 'true');
+                await rootReason.press('Enter');
+                await expect(page.locator('#decisionReasonDialog')).toBeVisible();
+                const focusAfterClose = await page.evaluate(() => new Promise(resolve => {
+                    const dialog = document.getElementById('decisionReasonDialog');
+                    dialog.addEventListener('close', event => resolve({
+                        trusted: event.isTrusted,
+                        node: document.activeElement?.getAttribute('data-diagram-node')
+                    }), { once: true });
+                    dialog.close();
+                    // A newer user focus choice must survive the queued native close event.
+                    document.querySelector('[data-diagram-node="QA-D"]').focus();
+                }));
+                assert.equal(focusAfterClose.trusted, true, 'The browser must dispatch the real close event');
+                assert.equal(focusAfterClose.node, 'QA-D', 'Dialog cleanup must preserve the newer focus target');
+                await expect(root).toBeFocused();
+            }
+            await root.focus();
+            await page.keyboard.press('Enter');
+            await expect(root).toHaveAttribute('aria-expanded', 'false');
+            await expect(root).toBeFocused();
+            await expect(container).toHaveAttribute('data-transitions-complete', 'true');
+            assert.deepEqual((await audit()).violations, [], 'Collapsing the branch must retain its visible label and score');
+            if (method === 'renderDecisionMap') {
+                const label = await rootReason.getAttribute('aria-label');
+                await rootReason.evaluate(node => node.setAttribute('aria-label', 'Unrelated action'));
+                const missingReasonName = (await audit()).violations;
+                assert.deepEqual(missingReasonName.map(finding => finding.id), ['label-content-name-mismatch']);
+                assert.equal(missingReasonName[0].nodes.length, 1, 'An unrelated reason-button name must still fail');
+                await rootReason.evaluate((node, label) => node.setAttribute('aria-label', label), label);
+            }
+            await root.evaluate(node => node.setAttribute('aria-label', 'Unrelated node'));
+            assert.deepEqual((await audit()).violations.map(finding => finding.id), ['label-content-name-mismatch']);
+        } finally {
+            try { if (page) await finish(page); } finally { await context.close(); }
+        }
+    });
+}
 
 test('tree and decision map keep score styling when toggling a responsibility branch and its override', async () => {
     const page = await fixture();

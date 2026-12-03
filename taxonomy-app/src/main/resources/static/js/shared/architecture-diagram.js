@@ -44,6 +44,15 @@
         var group = element('g', { 'class': node.className || prefix + '-node', transform: 'translate(' + node.x + ',' + node.y + ')',
             'data-node-id': node.id, tabindex: 0, role: 'button', 'aria-label': node.ariaLabel || node.label || node.id,
             'aria-pressed': Boolean(node.selected) });
+        var visibleLabel = '';
+        function labelText(className, x, y, value, color, wordBoundary) {
+            value = value === undefined || value === null ? '' : String(value);
+            if (value && visibleLabel && wordBoundary !== false) {
+                group.appendChild(document.createTextNode(' ')); visibleLabel += ' ';
+            }
+            visibleLabel += value;
+            return text(group, className, x, y, value, color);
+        }
         group.appendChild(element('rect', { 'class': prefix + '-node-card', x: 0, y: 0, width: node.width, height: node.height, rx: node.compact ? 6 : 9, fill: node.color }));
         if (node.compact) {
             var inlinePadding = 8;
@@ -52,23 +61,34 @@
             var lineCount = Math.min(3, Math.max(1, Math.floor((availableHeight - 8) / lineHeight)));
             var lines = compactCaption(node.label || node.id, node.width - 2 * inlinePadding, lineCount);
             var baseline = (availableHeight - (lines.length - 1) * lineHeight) / 2 + 5;
+            var caption = String(node.label || node.id).trim().replace(/\s+/g, ' '), captionOffset = 0;
             lines.forEach(function (line, index) {
+                // SVG lines have no implicit text separator. Preserve original word
+                // boundaries without inserting a space inside a wrapped long word.
+                if (index && caption.charAt(captionOffset) === ' ') {
+                    group.appendChild(document.createTextNode(' ')); captionOffset++;
+                }
                 text(group, prefix + '-node-title', inlinePadding, baseline + index * lineHeight, line, node.textColor);
+                captionOffset += line.length;
             });
         }
         else {
             var dense = node.dense;
-            text(group, prefix + '-node-code', 12, dense ? 16 : 19, node.id, node.textColor);
+            labelText(prefix + '-node-code', 12, dense ? 16 : 19, node.id, node.textColor);
             var scoreWidth = node.scoreWidth || 58;
             group.appendChild(element('rect', { 'class': prefix + '-node-score-pill', x: node.width - scoreWidth - 8, y: dense ? 4 : 7,
                 width: scoreWidth, height: dense ? 18 : 22, rx: 11, fill: node.scoreFill }));
-            text(group, prefix + '-node-score', node.width - 8 - scoreWidth / 2, dense ? 17 : 22, node.score, node.textColor).setAttribute('text-anchor', 'middle');
+            labelText(prefix + '-node-score', node.width - 8 - scoreWidth / 2, dense ? 17 : 22, node.score, node.textColor).setAttribute('text-anchor', 'middle');
             var titleLines = dense ? compactCaption(node.label || node.id, node.width - 32, node.responsibleUnit ? 1 : 2) : node.titleLines || [];
+            var titleCaption = String(node.label || node.id).trim().replace(/\s+/g, ' '), titleOffset = 0;
             titleLines.forEach(function (line, index) {
-                text(group, prefix + '-node-title', 12, (dense ? 36 : 43) + index * 15, line, node.textColor);
+                var wordBoundary = !index || titleCaption.charAt(titleOffset) === ' ';
+                if (index && wordBoundary) titleOffset++;
+                labelText(prefix + '-node-title', 12, (dense ? 36 : 43) + index * 15, line, node.textColor, wordBoundary);
+                titleOffset += line.length;
             });
-            text(group, prefix + '-node-meta', 12, node.metaY === undefined ? node.height - 8 : node.metaY, node.meta, node.textColor);
-            if (node.hotspot) text(group, prefix + '-hotspot-mark', node.width - 13, 80, '⚠', '#b42318').setAttribute('text-anchor', 'end');
+            labelText(prefix + '-node-meta', 12, node.metaY === undefined ? node.height - 8 : node.metaY, node.meta, node.textColor);
+            if (node.hotspot) labelText(prefix + '-hotspot-mark', node.width - 13, 80, '⚠', '#b42318').setAttribute('text-anchor', 'end');
         }
         if (node.responsibleUnit) {
             var unit = node.responsibleUnit;
@@ -76,7 +96,15 @@
             group.appendChild(element('circle', { cx: 16, cy: y - 4, r: 4, fill: unit.color, stroke: node.textColor }));
             var name = Array.from(unit.name);
             var caption = name.length > 28 ? name.slice(0, 27).join('') + '…' : unit.name;
-            text(group, prefix + '-node-responsibility', 25, y, caption, node.textColor).setAttribute('font-size', '11');
+            var responsibility = node.compact ? text(group, prefix + '-node-responsibility', 25, y, caption, node.textColor)
+                : labelText(prefix + '-node-responsibility', 25, y, caption, node.textColor);
+            responsibility.setAttribute('font-size', '11');
+        }
+        if (!node.compact) {
+            // Voice activation follows the visible fields in DOM order. Keep full
+            // titles, relevance, distance and responsibility in the description.
+            group.setAttribute('aria-description', group.getAttribute('aria-label'));
+            group.setAttribute('aria-label', visibleLabel.trim().replace(/\s+/g, ' '));
         }
         var tooltip = node.tooltip || (node.compact && (node.label || node.id));
         if (tooltip) { var title = element('title'); title.textContent = tooltip; group.appendChild(title); }
@@ -683,7 +711,8 @@ window.TaxonomyArchitectureDiagram.create = function (svg, options) {
             }
             var label = node.ariaLabel || (node.label || node.title || node.id) + ' · ' + node.id;
             if (assessment) label += ' · ' + (lens.label ? lens.label(assessment) : assessment);
-            if (group.getAttribute('aria-label') !== label) group.setAttribute('aria-label', label);
+            var attribute = group.getAttribute('aria-description') === null ? 'aria-label' : 'aria-description';
+            if (group.getAttribute(attribute) !== label) group.setAttribute(attribute, label);
         });
         if (!(lens.hover ?? lens.enabled)) ring.setAttribute('display', 'none');
     }

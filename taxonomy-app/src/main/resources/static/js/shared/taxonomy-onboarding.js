@@ -587,6 +587,8 @@
                 if (!match && target) {
                     target = target.querySelector('.tax-container-toggle')
                         || target.querySelector('.tax-container-heading');
+                } else if (target) {
+                    target = target.querySelector(':scope > .tax-node-header[role="treeitem"]');
                 }
                 if (!target) {
                     showReviewUnavailable();
@@ -596,7 +598,7 @@
                     var targetTree = target.closest('[role="tree"]')
                         || document.getElementById('taxonomyTree');
                     if (targetTree) {
-                        targetTree.querySelectorAll('.tax-node[tabindex="0"]').forEach(function (node) {
+                        targetTree.querySelectorAll('[role="treeitem"][tabindex="0"]').forEach(function (node) {
                             node.tabIndex = -1;
                         });
                     }

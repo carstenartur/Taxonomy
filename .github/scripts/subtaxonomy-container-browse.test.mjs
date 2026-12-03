@@ -11,6 +11,7 @@ const matchScale = readFileSync(new URL(sourcePath + 'shared/match-scale.js', im
 const searchSource = readFileSync(new URL(sourcePath + 'shared/taxonomy-search.js', import.meta.url), 'utf8');
 const onboardingSource = readFileSync(new URL(sourcePath + 'shared/taxonomy-onboarding.js', import.meta.url), 'utf8');
 const viewsSource = readFileSync(new URL(sourcePath + 'core/taxonomy-views.js', import.meta.url), 'utf8');
+const uiAcceptanceSource = readFileSync(new URL('./ui-acceptance.mjs', import.meta.url), 'utf8');
 
 // A bounded, deterministic catalogue fixture. The BP-1000 -> BP-1327 -> BP-1060
 // and BR-1000 -> BR-1228 edges come from the checked-in 25AUG2025 Excel catalogue;
@@ -201,6 +202,7 @@ function harness({ view = 'list', data = catalogue(), scores = null, interactive
     return { tree, document, browse, state, window, requests, errors,
         group: code => tree.querySelector('[data-taxonomy-container="' + code + '"]'),
         row: code => tree.querySelector('.tax-node[data-code="' + code + '"]'),
+        item: code => tree.querySelector('.tax-node[data-code="' + code + '"] > .tax-node-header[role="treeitem"]'),
         loadSearch() {
             // Expose the real private navigation function only in the test realm.
             vm.runInContext(searchSource.replace('window.TaxonomySearch = {',
@@ -297,7 +299,7 @@ test('list renders BP/BR as named groups and original entries as the first actua
         const heading = group.querySelector('.tax-container-heading');
         assert.equal(heading.tagName, 'H3');
         assert.equal(group.querySelector(':scope > .tax-children').getAttribute('aria-labelledby'), heading.id);
-        assert.equal(group.querySelector(':scope > .tax-children > [role="treeitem"]').dataset.code, code + '-1000');
+        assert.equal(group.querySelector(':scope > .tax-children > .tax-node > [role="treeitem"]').dataset.code, code + '-1000');
         assert.equal(h.row(code), null);
     }
     assert.equal(h.group('BP').querySelector('.tax-container-score').textContent, 'Area relevance: 91%');
@@ -356,17 +358,17 @@ test('path materialization traverses a heading and preserves original descendant
 test('keyboard navigation roves among actual entries within the current area tree', () => {
     const h = harness();
     assert.ok(h.row('BP-1000'), 'first original row is materialized');
-    h.row('BP-1000').focus(); h.key('ArrowDown');
-    assert.ok(h.document.activeElement === h.row('BP-1000'), 'ArrowDown stays in the current tree');
-    h.key('Home'); assert.ok(h.document.activeElement === h.row('BP-1000'));
-    h.key('ArrowRight'); assert.equal(h.row('BP-1000').getAttribute('aria-expanded'), 'true');
-    h.key('ArrowRight'); assert.ok(h.document.activeElement === h.row('BP-1327'));
+    h.item('BP-1000').focus(); h.key('ArrowDown');
+    assert.ok(h.document.activeElement === h.item('BP-1000'), 'ArrowDown stays in the current tree');
+    h.key('Home'); assert.ok(h.document.activeElement === h.item('BP-1000'));
+    h.key('ArrowRight'); assert.equal(h.item('BP-1000').getAttribute('aria-expanded'), 'true');
+    h.key('ArrowRight'); assert.ok(h.document.activeElement === h.item('BP-1327'));
     assert.deepEqual(tabStops(h.row('BP-1000').closest('[role="tree"]')), ['BP-1327']);
     assert.deepEqual(tabStops(h.row('BR-1000').closest('[role="tree"]')), ['BR-1000']);
-    h.key('ArrowUp'); assert.ok(h.document.activeElement === h.row('BP-1000'));
-    h.key('End'); assert.ok(h.document.activeElement === h.row('BP-1327'));
-    h.key('ArrowLeft'); assert.ok(h.document.activeElement === h.row('BP-1000'));
-    h.key('ArrowLeft'); assert.equal(h.row('BP-1000').getAttribute('aria-expanded'), 'false');
+    h.key('ArrowUp'); assert.ok(h.document.activeElement === h.item('BP-1000'));
+    h.key('End'); assert.ok(h.document.activeElement === h.item('BP-1327'));
+    h.key('ArrowLeft'); assert.ok(h.document.activeElement === h.item('BP-1000'));
+    h.key('ArrowLeft'); assert.equal(h.item('BP-1000').getAttribute('aria-expanded'), 'false');
     assert.deepEqual(tabStops(h.row('BP-1000').closest('[role="tree"]')), ['BP-1000']);
     const button = h.group('BP').querySelector('.tax-container-toggle');
     button.focus(); h.key('ArrowDown');
@@ -376,18 +378,18 @@ test('keyboard navigation roves among actual entries within the current area tre
 for (const view of ['list', 'tabs']) {
     test(`${view} keeps keyboard navigation on the same original row after a background redraw`, () => {
         const h = harness({ view });
-        h.row('BP-1000').focus();
+        h.item('BP-1000').focus();
         h.key('ArrowRight'); h.key('ArrowRight');
-        const previousRow = h.row('BP-1327');
+        const previousRow = h.item('BP-1327');
         assert.ok(h.document.activeElement === previousRow);
 
         h.browse.renderView(h.state.taxonomyData, { 'BP-1327': 83 });
 
-        assert.notEqual(h.row('BP-1327'), previousRow, 'the restored scores rebuild the original row');
-        assert.ok(h.document.activeElement === h.row('BP-1327'), 'focus follows the same catalogue entry');
+        assert.notEqual(h.item('BP-1327'), previousRow, 'the restored scores rebuild the original row');
+        assert.ok(h.document.activeElement === h.item('BP-1327'), 'focus follows the same catalogue entry');
         assert.deepEqual(tabStops(h.row('BP-1327').closest('[role="tree"]')), ['BP-1327']);
         h.key('ArrowUp');
-        assert.ok(h.document.activeElement === h.row('BP-1000'), 'keyboard navigation uses the replacement tree');
+        assert.ok(h.document.activeElement === h.item('BP-1000'), 'keyboard navigation uses the replacement tree');
 
         const input = h.document.getElementById('businessText');
         input.focus();
@@ -411,15 +413,15 @@ test('successive lazy materialization preserves the focused row and creates no h
     h.browse.setNodeExpanded(bp, true);
     assert.deepEqual(tabStops(bpTree), ['BP-1000']);
     h.browse.setNodeExpanded(h.row('BP-1000'), true);
-    h.row('BP-1327').focus();
+    h.item('BP-1327').focus();
     h.browse.setNodeExpanded(br, true);
     h.browse.setNodeExpanded(h.row('BP-1327'), true);
     h.browse.materializeChildren(bp, null);
     h.browse.materializeChildren(br, null);
-    assert.ok(h.document.activeElement === h.row('BP-1327'), 'opening another branch preserves focus');
+    assert.ok(h.document.activeElement === h.item('BP-1327'), 'opening another branch preserves focus');
     assert.deepEqual(tabStops(bpTree), ['BP-1327']);
     assert.deepEqual(tabStops(h.row('BR-1000').closest('[role="tree"]')), ['BR-1000']);
-    assert.equal(h.row('BP-1060').getAttribute('tabindex'), '-1');
+    assert.equal(h.item('BP-1060').getAttribute('tabindex'), '-1');
     assert.equal(h.requests.length, 0, 'materialization and roving do not trigger evaluation');
     assert.equal(JSON.stringify(h.state.taxonomyData), before);
 });
@@ -427,7 +429,7 @@ test('successive lazy materialization preserves the focused row and creates no h
 test('bulk materialization bounds focus scans by the final catalogue size', () => {
     const h = harness({ data: freeze([catalogue()[0]]) });
     const tree = h.row('BP-1000').closest('[role="tree"]');
-    h.row('BP-1000').focus();
+    h.item('BP-1000').focus();
     const query = tree.querySelectorAll.bind(tree);
     let scannedItems = 0;
     tree.querySelectorAll = selector => {
@@ -442,9 +444,9 @@ test('bulk materialization bounds focus scans by the final catalogue size', () =
     assert.ok(scannedItems <= itemCount,
         'one bulk operation must not rescan the growing tree after every deferred branch: ' + scannedItems + ' visits for ' + itemCount + ' items');
     assert.deepEqual(tabStops(tree), ['BP-1000']);
-    assert.ok(h.document.activeElement === h.row('BP-1000'));
-    assert.equal(h.row('BP-1000').getAttribute('aria-expanded'), 'false');
-    assert.equal(h.row('BP-1060').getAttribute('tabindex'), '-1');
+    assert.ok(h.document.activeElement === h.item('BP-1000'));
+    assert.equal(h.item('BP-1000').getAttribute('aria-expanded'), 'false');
+    assert.equal(h.item('BP-1060').getAttribute('tabindex'), '-1');
     assert.equal(h.requests.length, 0);
 });
 
@@ -452,14 +454,14 @@ test('collapsing a focused branch restores a visible ancestor or the native area
     const h = harness(), bp = h.group('BP'), br = h.group('BR');
     h.browse.setNodeExpanded(h.row('BP-1000'), true);
     h.browse.setNodeExpanded(h.row('BP-1327'), true);
-    h.row('BP-1060').focus();
+    h.item('BP-1060').focus();
     const bpTree = h.row('BP-1000').closest('[role="tree"]');
     h.browse.setNodeExpanded(br, false);
-    assert.ok(h.document.activeElement === h.row('BP-1060'), 'unrelated collapse keeps focus');
+    assert.ok(h.document.activeElement === h.item('BP-1060'), 'unrelated collapse keeps focus');
     assert.deepEqual(tabStops(bpTree), ['BP-1060']);
     h.row('BP-1000').querySelector(':scope > .tax-node-header > .tax-toggle').click();
-    assert.equal(h.row('BP-1000').getAttribute('aria-expanded'), 'false');
-    assert.ok(h.document.activeElement === h.row('BP-1000'));
+    assert.equal(h.item('BP-1000').getAttribute('aria-expanded'), 'false');
+    assert.ok(h.document.activeElement === h.item('BP-1000'));
     assert.deepEqual(tabStops(bpTree), ['BP-1000']);
     h.browse.setNodeExpanded(bp, false);
     assert.ok(h.document.activeElement === bp.querySelector('.tax-container-toggle'));
@@ -467,7 +469,7 @@ test('collapsing a focused branch restores a visible ancestor or the native area
     h.browse.setNodeExpanded(bp, true);
     assert.deepEqual(tabStops(bpTree), ['BP-1000']);
     h.browse.expandAllForTest();
-    h.row('BR-1228').focus();
+    h.item('BR-1228').focus();
     h.browse.collapseAllForTest();
     assert.ok(h.document.activeElement === br.querySelector('.tax-container-toggle'));
     assert.equal(h.tree.querySelectorAll('[role="treeitem"][tabindex="0"]').length, 0);
@@ -484,12 +486,12 @@ test('collapse all returns hidden focus to a visible original in legacy and mixe
     ]) {
         const h = harness({ data: example.data });
         h.browse.expandAllForTest();
-        h.row(example.descendant).focus();
+        h.item(example.descendant).focus();
         h.browse.collapseAllForTest();
-        assert.ok(h.document.activeElement === h.row(example.original),
+        assert.ok(h.document.activeElement === h.item(example.original),
             'bulk collapse must move focus out of the hidden branch to its visible original root');
         assert.deepEqual(tabStops(h.row(example.original).closest('[role="tree"]')), [example.original]);
-        assert.equal(h.row(example.descendant).getAttribute('tabindex'), '-1');
+        assert.equal(h.item(example.descendant).getAttribute('tabindex'), '-1');
         assert.equal(h.requests.length, 0);
     }
 });
@@ -521,10 +523,10 @@ test('tab changes assign the sole entry tab stop to the visible tree without mov
     assert.ok(h.document.activeElement === brTab);
     assert.deepEqual(tabStops(bpTree), []);
     assert.deepEqual(tabStops(brTree), ['BR-1000']);
-    h.row('BR-1000').focus(); h.key('ArrowRight'); h.key('ArrowRight');
-    assert.ok(h.document.activeElement === h.row('BR-1228'));
+    h.item('BR-1000').focus(); h.key('ArrowRight'); h.key('ArrowRight');
+    assert.ok(h.document.activeElement === h.item('BR-1228'));
     assert.deepEqual(tabStops(brTree), ['BR-1228']);
-    h.key('Home'); assert.ok(h.document.activeElement === h.row('BR-1000'));
+    h.key('Home'); assert.ok(h.document.activeElement === h.item('BR-1000'));
     const bpTab = h.tree.querySelector('#tax-tab-BP');
     bpTab.focus(); bpTab.click();
     assert.ok(h.document.activeElement === bpTab);
@@ -550,12 +552,12 @@ test('ordinary top-level catalogue nodes remain selectable in both list and tabs
 test('a list of original roots keeps its one tab stop on the focused visible original', () => {
     const data = catalogue().map(area => ({ ...area.children[0], level: 0, parentCode: null, taxonomyContainer: false }));
     const h = harness({ data });
-    h.row('BR-1000').focus();
+    h.item('BR-1000').focus();
     h.browse.setNodeExpanded(h.row('BP-1000'), true);
     assert.deepEqual(h.tree.querySelectorAll('[role="treeitem"][tabindex="0"]').map(item => item.dataset.code),
         ['BR-1000'], 'lazy expansion preserves the focused entry as the only tab stop');
     h.key('Home');
-    assert.ok(h.document.activeElement === h.row('BP-1000'));
+    assert.ok(h.document.activeElement === h.item('BP-1000'));
     assert.deepEqual(tabStops(h.tree), ['BP-1000']);
 });
 
@@ -682,7 +684,7 @@ test('scoring expansion opens an initially collapsed heading and original path w
         assert.equal(group.getAttribute('aria-expanded'), null, 'the group itself is not a selectable expandable treeitem');
         for (const code of ['BP-1000', 'BP-1327']) {
             const row = h.row(code);
-            assert.equal(row.getAttribute('aria-expanded'), 'true');
+            assert.equal(h.item(code).getAttribute('aria-expanded'), 'true');
             assert.equal(row.querySelector(':scope > .tax-children').style.display, '');
         }
         assert.equal(group.querySelector(':scope > .tax-children').style.display, '');
@@ -690,6 +692,57 @@ test('scoring expansion opens an initially collapsed heading and original path w
         assert.ok(h.row('BP') === null);
         assert.equal(h.requests.length, 0, 'making an existing score path visible does not request more analysis');
     }
+});
+
+test('fallback scoring expansion updates the original header owner while materializing the scored path', () => {
+    for (const view of ['list', 'tabs']) for (const method of ['expandNodeByCode', 'expandMatched']) {
+        const h = harness({ view });
+        delete h.browse.setNodeExpanded;
+        assert.equal(h.row('BP-1060'), null, 'the scored descendant starts deferred');
+        h.state.currentScores = freeze({ 'BP-1060': 48 });
+        h.window.TaxonomyScoring[method](method === 'expandNodeByCode' ? 'BP-1060' : h.state.currentScores);
+        for (const code of ['BP-1000', 'BP-1327']) {
+            const row = h.row(code), item = h.item(code);
+            assert.equal(row.getAttribute('aria-expanded'), null, 'the layout wrapper must not own the expanded state');
+            assert.equal(item.getAttribute('role'), 'treeitem');
+            assert.equal(item.getAttribute('aria-expanded'), 'true', view + '/' + method + '/' + code);
+            assert.equal(row.querySelector(':scope > .tax-children').style.display, '');
+        }
+        assert.equal(h.row('BP-1060').dataset.code, 'BP-1060');
+        assert.equal(h.requests.length, 0, 'revealing the scored path never invokes another assessment');
+    }
+});
+
+for (const language of ['de', 'en']) test(`${language}: UI acceptance checks the rendered score and its exact spoken value`, async () => {
+    const h = harness({ language, scores: { 'BP-1000': 70 } });
+    const start = uiAcceptanceSource.indexOf('    assert(await page.locator(\'[role="treeitem"]');
+    const end = uiAcceptanceSource.indexOf('\n\n    const retainedText', start);
+    assert.ok(start >= 0 && end > start);
+    const check = uiAcceptanceSource.slice(start, end);
+    const verify = () => vm.runInNewContext('(async () => {' + check + '})()', {
+        document: h.document, window: h.window, assert,
+        page: { locator: selector => ({ evaluateAll: callback => callback(h.document.querySelectorAll(selector)) }) }
+    });
+    const header = h.item('BP-1000');
+    const details = h.document.getElementById('tax-node-BP-1000-details');
+    assert.equal(header.querySelector('.tax-pct').textContent, '70%');
+    assert.equal(details.textContent, language === 'de' ? 'Bewertung: 70 Prozent' : 'Score: 70 percent');
+    await verify();
+    const names = header.getAttribute('aria-labelledby');
+    header.setAttribute('aria-labelledby', 'tax-node-BP-1000-code tax-node-BP-1000-name');
+    await assert.rejects(verify, /Dynamic scores/);
+    header.setAttribute('aria-labelledby', names);
+    const descriptions = header.getAttribute('aria-describedby');
+    header.removeAttribute('aria-describedby');
+    await assert.rejects(verify, /Dynamic scores/);
+    header.setAttribute('aria-describedby', descriptions);
+    const explanation = details.textContent;
+    details.textContent = explanation.replace('70', '17');
+    await assert.rejects(verify, /Dynamic scores/);
+    details.textContent = 'Unrelated Relevance explanation';
+    await assert.rejects(verify, /Dynamic scores/);
+    details.textContent = explanation;
+    await verify();
 });
 
 test('automatic scoring expansion preserves an explicit closed heading through rerender', () => {
@@ -717,7 +770,7 @@ test('explicit scored-node navigation can open a previously closed heading and o
         assert.equal(group.querySelector('.tax-container-toggle').getAttribute('aria-expanded'), 'true');
         assert.equal(h.state.browseExpansion.get('BP'), true, 'explicit navigation replaces the older close choice');
         for (const code of ['BP-1000', 'BP-1327']) {
-            assert.equal(h.row(code).getAttribute('aria-expanded'), 'true');
+            assert.equal(h.item(code).getAttribute('aria-expanded'), 'true');
         }
         assert.equal(h.row('BP-1060').dataset.code, 'BP-1060');
         assert.equal(h.requests.length, 0, 'revealing existing evidence never starts another assessment');
@@ -737,11 +790,11 @@ test('Review results reopens the best original match after Collapse All using re
         h.loadOnboarding().reviewResultsForTest();
         assert.equal(h.group('BP').querySelector('.tax-container-toggle').getAttribute('aria-expanded'), 'true');
         for (const code of ['BP-1000', 'BP-1327']) {
-            assert.equal(h.row(code).getAttribute('aria-expanded'), 'true');
+            assert.equal(h.item(code).getAttribute('aria-expanded'), 'true');
             assert.equal(h.row(code).querySelector(':scope > .tax-children').style.display, '');
         }
-        assert.ok(h.document.activeElement === h.row('BP-1060'), 'the requested existing result becomes the visible focus target');
-        assert.equal(h.row('BP-1060').getAttribute('tabindex'), '0');
+        assert.ok(h.document.activeElement === h.item('BP-1060'), 'the requested existing result becomes the visible focus target');
+        assert.equal(h.item('BP-1060').getAttribute('tabindex'), '0');
         assert.ok(h.state.currentScores === scores);
         assert.equal(JSON.stringify(data), before);
         assert.equal(h.requests.length, 0, 'reviewing an existing assessment never requests another provider result');
@@ -756,9 +809,9 @@ test('search reveals original catalogue descendants through a collapsed heading'
     assert.equal(group.querySelector('.tax-container-toggle').getAttribute('aria-expanded'), 'true');
     assert.equal(group.getAttribute('aria-expanded'), null, 'expanded state belongs to the native heading button');
     assert.equal(group.querySelector(':scope > .tax-children').style.display, '');
-    assert.equal(h.row('BP-1000').getAttribute('aria-expanded'), 'true');
-    assert.equal(h.row('BP-1327').getAttribute('aria-expanded'), 'true');
-    assert.equal(revealed.querySelector('.tax-node-header').classList.contains('search-highlight'), true);
+    assert.equal(h.item('BP-1000').getAttribute('aria-expanded'), 'true');
+    assert.equal(h.item('BP-1327').getAttribute('aria-expanded'), 'true');
+    assert.equal(revealed.classList.contains('search-highlight'), true);
     assert.equal(revealed.getAttribute('tabindex'), '0');
     assert.ok(h.row('BP') === null);
     assert.deepEqual(tabStops(h.row('BP-1000').closest('[role="tree"]')), ['BP-1060']);

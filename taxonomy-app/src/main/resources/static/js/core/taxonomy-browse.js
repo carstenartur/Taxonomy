@@ -1010,7 +1010,7 @@
         }
         // Deferred page/draft refreshes replace rows while the user can already be navigating them.
         if (focusedCode) {
-            const replacement = findRenderedNode(focusedCode);
+            const replacement = treeItemForNode(findRenderedNode(focusedCode));
             if (replacement?.getAttribute('role') === 'treeitem' && isVisibleTreeElement(replacement)) {
                 replacement.focus({preventScroll: true});
             }
@@ -1313,6 +1313,17 @@
         return true;
     }
 
+    function treeItemForNode(wrapper) {
+        return wrapper && wrapper.querySelector(':scope > .tax-node-header[role="treeitem"]');
+    }
+
+    function parentTreeItem(item) {
+        const wrapper = item && item.closest('.tax-node');
+        const parent = wrapper && wrapper.parentElement && wrapper.parentElement.closest('.tax-node');
+        const candidate = treeItemForNode(parent);
+        return candidate && candidate.closest('[role="tree"]') === item.closest('[role="tree"]') ? candidate : null;
+    }
+
     // Each actual tree owns its one roving tab stop. Area headings are outside
     // these widgets, so their native buttons keep their independent tab behavior.
     function syncTreeTabStops(container) {
@@ -1330,8 +1341,7 @@
             var candidate = items.indexOf(focused) >= 0 ? focused
                 : items.find(function (item) { return item.getAttribute('tabindex') === '0'; });
             while (candidate && visibleItems.indexOf(candidate) < 0) {
-                candidate = candidate.parentElement
-                    ? candidate.parentElement.closest('[role="treeitem"]') : null;
+                candidate = parentTreeItem(candidate);
             }
             var selected = candidate || visibleItems[0];
             items.forEach(function (item) {
@@ -1367,6 +1377,7 @@
             });
             var idx = allItems.indexOf(current);
             if (idx < 0) return;
+            var wrapper = current.closest('.tax-node');
 
             switch (e.key) {
                 case 'ArrowDown':
@@ -1380,28 +1391,27 @@
                 case 'ArrowRight':
                     e.preventDefault();
                     if (current.getAttribute('aria-expanded') === 'false') {
-                        var toggle = current.querySelector(':scope > .tax-node-header > .tax-toggle');
+                        var toggle = current.querySelector(':scope > .tax-toggle');
                         if (toggle) { toggle.click(); }
                     } else {
-                        var firstChild = current.querySelector('[role="group"] > [role="treeitem"]');
+                        var firstChild = wrapper.querySelector(':scope > .tax-children > .tax-node > .tax-node-header[role="treeitem"]');
                         if (firstChild) firstChild.focus();
                     }
                     break;
                 case 'ArrowLeft':
                     e.preventDefault();
                     if (current.getAttribute('aria-expanded') === 'true') {
-                        var collapseToggle = current.querySelector(':scope > .tax-node-header > .tax-toggle');
+                        var collapseToggle = current.querySelector(':scope > .tax-toggle');
                         if (collapseToggle) { collapseToggle.click(); }
                     } else {
-                        var parent = current.parentElement ? current.parentElement.closest('[role="treeitem"]') : null;
+                        var parent = parentTreeItem(current);
                         if (parent) parent.focus();
                     }
                     break;
                 case 'Enter':
                 case ' ':
                     e.preventDefault();
-                    var headerEl = current.querySelector(':scope > .tax-node-header');
-                    if (headerEl) headerEl.click();
+                    current.click();
                     break;
                 case 'Home':
                     e.preventDefault();
@@ -1834,29 +1844,24 @@
         wrapper.dataset.code = node.code;
         wrapper._taxonomyNode = node;
 
-        // ARIA treeview role (WCAG 4.1.2)
-        wrapper.setAttribute('role', 'treeitem');
-        wrapper.setAttribute('tabindex', '-1');
-        var ariaLabel = node.code + ' ' + (node.name || '');
-        if (pct !== null && pct > 0) {
-            ariaLabel += ', ' + (presentation ? presentation.ariaLabel : t('browse.node.score', pct));
-        } else if (pct !== null) {
-            ariaLabel += ', ' + (presentation ? presentation.ariaLabel : t('browse.node.score', 0));
-        }
-        if (Number.isFinite(pct) && pct >= 0 && reason) {
-            ariaLabel += ', ' + t('browse.node.reason', reason);
-        }
-        if (unit) ariaLabel += ', ' + t('views.diagram.responsibleUnit', unit.name);
-        wrapper.setAttribute('aria-label', ariaLabel);
+        // The interactive label is the visible header. Definitions and child
+        // labels are separate content, not part of this item's accessible name.
+        wrapper.setAttribute('role', 'none');
         const sourceTitle = originalTitle(node);
-        if (sourceTitle) wrapper.setAttribute('aria-description', sourceTitle);
-        if (hasChildren) {
-            wrapper.setAttribute('aria-expanded', 'false');
-        }
+        const nodeId = 'tax-node-' + encodeURIComponent(node.code);
 
         // Header row
         const header = document.createElement('div');
         header.className = 'tax-node-header';
+        header.id = nodeId;
+        header.dataset.code = node.code;
+        header.setAttribute('role', 'treeitem');
+        header.setAttribute('tabindex', '-1');
+        if (hasChildren) header.setAttribute('aria-expanded', 'false');
+        if (sourceTitle) header.dataset.originalTitle = sourceTitle;
+        if (unit) header.dataset.responsibilityDescription = t('views.diagram.responsibleUnit', unit.name);
+        if (pct !== null) header.dataset.scoreDescription = presentation ? presentation.ariaLabel : t('browse.node.score', pct);
+        const nameIds = [];
 
         window.TaxonomyMatchScale.apply(header, pct);
 
@@ -1876,12 +1881,17 @@
         // Code badge
         const code = document.createElement('span');
         code.className = 'tax-code';
+        code.id = nodeId + '-code';
+        nameIds.push(code.id);
         code.textContent = node.code;
         header.appendChild(code);
+        header.appendChild(document.createTextNode(' '));
 
         // Name
         const name = document.createElement('span');
         name.className = 'tax-name';
+        name.id = nodeId + '-name';
+        nameIds.push(name.id);
         name.textContent = node.name;
         const tooltip = [sourceTitle, node.description].filter(Boolean).join('\n\n');
         if (tooltip) name.title = tooltip;
@@ -1890,10 +1900,12 @@
         if (unit) {
             const responsibility = document.createElement('span');
             responsibility.className = 'taxonomy-responsibility-label';
+            responsibility.id = nodeId + '-unit';
+            nameIds.push(responsibility.id);
             responsibility.textContent = unit.name;
             responsibility.title = t('responsibility.source', unit.sourceId);
-            responsibility.setAttribute('aria-hidden', 'true');
             responsibility.style.setProperty('--responsible-unit-color', unit.color);
+            header.appendChild(document.createTextNode(' '));
             header.appendChild(responsibility);
         }
 
@@ -1901,9 +1913,11 @@
         if (pct !== null) {
             const badge = document.createElement('span');
             badge.className = 'tax-pct';
+            badge.id = nodeId + '-score';
+            nameIds.push(badge.id);
             badge.textContent = presentation ? presentation.label : pct + '%';
             if (presentation) badge.title = presentation.tooltip;
-            badge.setAttribute('aria-hidden', 'true');
+            header.appendChild(document.createTextNode(' '));
             header.appendChild(badge);
         }
 
@@ -2003,22 +2017,37 @@
             showNodeActions(node, actions, actionsToggle);
         });
         header.append(actionsToggle, actions);
+        header.setAttribute('aria-labelledby', nameIds.join(' '));
         wrapper.appendChild(header);
+
+        const details = document.createElement('span');
+        details.className = 'tax-node-details';
+        details.id = nodeId + '-details';
+        details.hidden = true;
+        details.textContent = [sourceTitle, header.dataset.responsibilityDescription, header.dataset.scoreDescription,
+            Number.isFinite(pct) && reason ? t('browse.node.reason', reason) : ''].filter(Boolean).join(', ');
+        wrapper.appendChild(details);
+        const descriptionIds = details.textContent ? [details.id] : [];
 
         // Visible description below the header row
         if (node.description) {
             const desc = document.createElement('div');
             desc.className = 'tax-description';
+            desc.id = nodeId + '-description';
+            descriptionIds.push(desc.id);
             desc.innerHTML = escapeHtml(node.description).replace(/\n/g, '<br>');
             wrapper.appendChild(desc);
         }
+        if (descriptionIds.length) header.setAttribute('aria-describedby', descriptionIds.join(' '));
 
         // Children container. Descendants remain deferred while collapsed;
         // materializeChildren() creates only the next requested level.
         if (hasChildren) {
             const childContainer = document.createElement('div');
             childContainer.className = 'tax-children';
+            childContainer.id = nodeId + '-children';
             childContainer.setAttribute('role', 'group');
+            header.setAttribute('aria-owns', childContainer.id);
             childContainer.dataset.renderState = 'deferred';
             childContainer.style.display = 'none'; // collapsed by default
             wrapper.appendChild(childContainer);
@@ -2049,13 +2078,13 @@
             containerToggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
             containerToggle.querySelector('.tax-container-arrow').textContent = expanded ? '▼' : '▶';
         } else {
-            wrapper.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+            treeItemForNode(wrapper)?.setAttribute('aria-expanded', expanded ? 'true' : 'false');
             const toggle = wrapper.querySelector(':scope > .tax-node-header > .tax-toggle');
             if (toggle) { toggle.textContent = expanded ? '▼' : '▶'; }
         }
         if (wrapper.isConnected) {
             if (!expanded && children.contains(document.activeElement)) {
-                const focusTarget = containerToggle || wrapper;
+                const focusTarget = containerToggle || treeItemForNode(wrapper);
                 if (isVisibleTreeElement(focusTarget)) { focusTarget.focus(); }
             }
             if (materializationBatchDepth === 0) {
@@ -2093,7 +2122,8 @@
             return;
         }
         const ownsView = window.TaxonomyApiClient.captureContext();
-        wrapper.setAttribute('aria-busy','true');
+        const activityTarget = treeItemForNode(wrapper) || wrapper;
+        activityTarget.setAttribute('aria-busy','true');
         wrapper.classList.add('tax-evaluating');
         console.log('[Taxonomy] evaluateNodeChildren: parentCode=' + parentCode
             + ', businessText=' + (S.storedBusinessText ? S.storedBusinessText.substring(0, 80) : ''));
@@ -2110,7 +2140,7 @@
             })
             .then(result => {
                 if (!ownsView()) return;
-                wrapper.removeAttribute('aria-busy');
+                activityTarget.removeAttribute('aria-busy');
                 console.log('[Taxonomy] analyze-node response for', parentCode, result);
                 if (result.analysisOperationId) S.analysisOperationId = result.analysisOperationId;
                 if (result.analysisProviderId) S.analysisProviderId = result.analysisProviderId;
@@ -2146,7 +2176,7 @@
 
                 // Apply scores to children
                 Object.entries(scores).forEach(([code, pct]) => {
-                    const childEl = wrapper.querySelector('[data-code="' + CSS.escape(code) + '"]');
+                    const childEl = wrapper.querySelector('.tax-node[data-code="' + CSS.escape(code) + '"]');
                     if (childEl) {
                         const childHeader = childEl.querySelector(':scope > .tax-node-header');
                         window.TaxonomyMatchScale.apply(childHeader, pct);
@@ -2156,9 +2186,13 @@
                         if (!badge) {
                             badge = document.createElement('span');
                             badge.className = 'tax-pct';
+                            badge.id = childHeader.id + '-score';
+                            childHeader.appendChild(document.createTextNode(' '));
                             childHeader.appendChild(badge);
                         }
-                        badge.textContent = SC().describeScore(code, pct).label;
+                        const scorePresentation = SC().describeScore(code, pct);
+                        badge.textContent = scorePresentation.label;
+                        childHeader.dataset.scoreDescription = scorePresentation.ariaLabel;
 
                         // Add/update reason icon
                         const reason = reasons[code];
@@ -2193,7 +2227,8 @@
                                     e.stopPropagation();
                                     SC().requestLeafJustification(code, justifyBtn);
                                 });
-                                childEl.appendChild(justifyBtn);
+                                childHeader.appendChild(document.createTextNode(' '));
+                                childHeader.appendChild(justifyBtn);
                             }
                         }
 
@@ -2220,7 +2255,7 @@
                                     }
                                 }
                             });
-                            childEl.appendChild(manualBtn);
+                            childHeader.appendChild(manualBtn);
                         }
                     }
                 });
@@ -2238,7 +2273,7 @@
             })
             .catch(err => {
                 if (!ownsView()) return;
-                wrapper.removeAttribute('aria-busy');
+                activityTarget.removeAttribute('aria-busy');
                 wrapper.classList.remove('tax-evaluating');
                 if (err?.code === 'ABORTED') { S.evaluatedNodes.delete(parentCode); return; }
                 S.evaluatedNodes.delete(parentCode); // allow retry

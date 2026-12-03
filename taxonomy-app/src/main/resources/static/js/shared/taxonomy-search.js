@@ -609,7 +609,7 @@
 
     function updateCurrentPath(node, fallbackCode) {
         var segments = [];
-        var current = node;
+        var current = node && node.closest('.tax-node');
         while (current) {
             if (current.dataset && current.dataset.code) {
                 segments.unshift(current.dataset.code);
@@ -698,7 +698,8 @@
 
     function findTreeFocusTarget(code) {
         var node = findTreeNode(code);
-        if (!node || !node.getAttribute('data-taxonomy-container')) return node;
+        if (!node) return null;
+        if (!node.getAttribute('data-taxonomy-container')) return node.querySelector(':scope > .tax-node-header[role="treeitem"]');
         return node.querySelector(':scope > .tax-container-heading > .tax-container-toggle')
             || node.querySelector(':scope > .tax-container-heading');
     }
@@ -738,7 +739,7 @@
                         window.TaxonomyBrowse.setNodeExpanded(parentNode, true);
                     } else {
                         ancestor.style.display = '';
-                        parentNode.setAttribute('aria-expanded', 'true');
+                        parentNode.querySelector(':scope > .tax-node-header')?.setAttribute('aria-expanded', 'true');
                         var toggle = parentNode.querySelector(
                             ':scope > .tax-node-header > .tax-toggle');
                         if (toggle) toggle.textContent = '▼';
@@ -761,9 +762,9 @@
         var tree = node.closest('[role="tree"]') || document.getElementById('taxonomyTree');
         tree.querySelectorAll('[role="treeitem"][tabindex="0"]')
             .forEach(function (item) { item.setAttribute('tabindex', '-1'); });
-        node.setAttribute('tabindex', '0');
+        header.setAttribute('tabindex', '0');
         header.scrollIntoView({ behavior: 'auto', block: 'center' });
-        return node;
+        return header;
     }
 
     function findSimilar(code) {

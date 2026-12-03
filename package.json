@@ -5,6 +5,7 @@
     "node": "24.x"
   },
   "scripts": {
+    "install:playwright": "node .github/scripts/playwright-browser-runtime.mjs install",
     "install:playwright:github": "bash .github/scripts/install-playwright-github.sh",
     "test:ui-evidence-policy": "./mvnw -B -f pom.xml -pl taxonomy-tooling -am test -Dtest=JavascriptContractTest -Dsurefire.failIfNoSpecifiedTests=false -Dtaxonomy.javascript.sources=.github/scripts/ui-evidence-policy.test.mjs",
     "test:ui-evidence-targets": "./mvnw -B -f pom.xml -pl taxonomy-tooling -am test -Dtest=JavascriptContractTest -Dsurefire.failIfNoSpecifiedTests=false -Dtaxonomy.javascript.sources=.github/scripts/ui-primary-evidence.test.mjs",
@@ -55,7 +56,7 @@
     "test:search-mode-readiness": "./mvnw -B -f pom.xml -pl taxonomy-tooling -am test -Dtest=JavascriptContractTest -Dsurefire.failIfNoSpecifiedTests=false -Dtaxonomy.javascript.sources=.github/scripts/search-mode-readiness.test.mjs"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.12.1",
-    "@playwright/test": "1.61.1"
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.1"
   }
 }

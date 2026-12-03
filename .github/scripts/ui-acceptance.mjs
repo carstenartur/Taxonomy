@@ -1,4 +1,5 @@
 import { chromium, firefox } from '@playwright/test';
+import { browserLaunchOptions } from './playwright-browser-runtime.mjs';
 import { deepStrictEqual } from 'node:assert/strict';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -34,7 +35,7 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-const browser = await browserType.launch({ headless: true });
+const browser = await browserType.launch(browserLaunchOptions(browserName));
 const context = await browser.newContext({ viewport, reducedMotion: 'reduce', javaScriptEnabled });
 const page = await context.newPage();
 const externalRequests = [];
@@ -133,8 +134,18 @@ async function auditApplication() {
     await page.locator('.tax-pct').first().waitFor({ state: 'attached', timeout: 10_000 });
     assert(await page.locator('.tax-pct').count() > 0,
       'Scored taxonomy nodes were not restored in the result list');
-    assert(await page.locator('[role="treeitem"][aria-label*="Relevance"]').count() > 0,
-      'Dynamic scores were not synchronized to accessible tree-item names');
+    assert(await page.locator('[role="treeitem"][aria-labelledby][aria-describedby]').evaluateAll(items => items.some(item => {
+      const badge = item.querySelector('.tax-pct');
+      const value = badge?.textContent.trim().match(/^(\d+(?:\.\d+)?)%$/);
+      if (!value || !badge.id) return false;
+      const nameIds = item.getAttribute('aria-labelledby').split(/\s+/);
+      const label = nameIds.map(id => document.getElementById(id)?.textContent || '').join(' ');
+      const spokenScore = document.documentElement.lang.startsWith('de')
+        ? `Bewertung: ${value[1]} Prozent` : `Score: ${value[1]} percent`;
+      const describesScore = item.getAttribute('aria-describedby').split(/\s+/).some(id =>
+        (document.getElementById(id)?.textContent || '').split(', ').includes(spokenScore));
+      return nameIds.includes(badge.id) && label.includes(value[0]) && describesScore;
+    })), 'Dynamic scores must retain their visible percentage and exact accessible score explanation');
 
     const retainedText = await page.locator('#businessText').inputValue();
     const documentIdentity = await page.evaluate(() => {

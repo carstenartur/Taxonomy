@@ -843,7 +843,7 @@ jobs:
       - name: Identify the exact runner image
         id: cache-key
         env:
-          BROWSER_KEY_PREFIX: ${{ runner.os }}-taxonomy-playwright-${{ hashFiles('package-lock.json', '.github/scripts/install-playwright-github.sh') }}-webkit-${{ matrix.requiresWebKit }}
+          BROWSER_KEY_PREFIX: ${{ runner.os }}-taxonomy-playwright-${{ hashFiles('package-lock.json', '.github/scripts/install-playwright-github.sh', '.github/scripts/playwright-browser-runtime.mjs') }}-webkit-${{ matrix.requiresWebKit }}
           PACKAGE_KEY_PREFIX: ${{ runner.os }}-taxonomy-ui-playwright-packages-v1-${{ hashFiles('.github/scripts/install-playwright-github.sh', '.github/scripts/apt-packages.sh', 'package-lock.json') }}
         run: |
           : "${ImageOS:?Missing hosted runner ImageOS}" "${ImageVersion:?Missing hosted runner ImageVersion}" "${RUNNER_ARCH:?Missing hosted runner architecture}"

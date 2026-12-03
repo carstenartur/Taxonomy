@@ -10,6 +10,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -22,6 +23,9 @@ public final class RepositoryHistoryHttpContract implements AutoCloseable {
     private final java.util.function.Function<String, String> publicationEvidence;
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final String name = "history-" + UUID.randomUUID();
+    private final Duration publicationTimeout;
+    private final Duration publicationRequestTimeout;
+    private final Duration publicationPollInterval;
 
     public RepositoryHistoryHttpContract(URI application, String authorization) {
         this(application, authorization, workspace -> "");
@@ -29,9 +33,20 @@ public final class RepositoryHistoryHttpContract implements AutoCloseable {
 
     RepositoryHistoryHttpContract(URI application, String authorization,
                                   java.util.function.Function<String, String> publicationEvidence) {
+        this(application, authorization, publicationEvidence, Duration.ofSeconds(90),
+                Duration.ofSeconds(15), Duration.ofMillis(500));
+    }
+
+    RepositoryHistoryHttpContract(URI application, String authorization,
+                                  java.util.function.Function<String, String> publicationEvidence,
+                                  Duration publicationTimeout, Duration publicationRequestTimeout,
+                                  Duration publicationPollInterval) {
         this.publicationEvidence = publicationEvidence;
         this.application = application;
         this.authorization = authorization;
+        this.publicationTimeout = publicationTimeout;
+        this.publicationRequestTimeout = publicationRequestTimeout;
+        this.publicationPollInterval = publicationPollInterval;
     }
 
     void verify() throws Exception {
@@ -262,10 +277,9 @@ public final class RepositoryHistoryHttpContract implements AutoCloseable {
     private String publishModel(Copy copy, String model) throws Exception {
         var committed = request("POST", "/api/dsl/commit", copy, model, "text/plain;charset=UTF-8", 200);
         assertThat(committed.required("databaseBacked").booleanValue()).isTrue();
-        assertThat(head(copy)).isEqualTo(committed.required("commitId").textValue());
-        var published = publishWithEvidence(copy);
-        assertThat(published.required("success").booleanValue()).isTrue();
-        return published.required("mergeCommit").textValue();
+        String commit = committed.required("commitId").textValue();
+        assertThat(head(copy)).isEqualTo(commit);
+        return publishWithEvidence(copy, commit).commit();
     }
 
     private JsonNode readiness(Copy copy) throws Exception {
@@ -305,7 +319,24 @@ public final class RepositoryHistoryHttpContract implements AutoCloseable {
                 });
     }
 
-    private record Copy(String repository, String workspace, String branch) {}
+    record Copy(String repository, String workspace, String branch) {}
+
+    record CompletedPublication(String operationId, String commit) {}
+
+    CompletedPublication publishWithEvidence(Copy copy, String expectedCommit) throws Exception {
+        try {
+            return awaitPublication(copy, expectedCommit);
+        } catch (AssertionError failedResponse) {
+            try {
+                String evidence = publicationEvidence.apply(copy.workspace);
+                if (!evidence.isEmpty()) failedResponse.addSuppressed(new AssertionError(evidence));
+            } catch (RuntimeException evidenceUnavailable) {
+                failedResponse.addSuppressed(new AssertionError("Publication evidence unavailable: "
+                        + evidenceUnavailable.getClass().getSimpleName()));
+            }
+            throw failedResponse;
+        }
+    }
 
     private Copy copy(String repositoryId, String purpose, String expected) throws Exception {
         JsonNode created = post("/api/repositories/" + repositoryId + "/workspaces",
@@ -324,31 +355,148 @@ public final class RepositoryHistoryHttpContract implements AutoCloseable {
         assertThat(result.required("databaseBacked").booleanValue()).isTrue();
         String commit = result.required("commitId").textValue();
         assertThat(head(copy)).isEqualTo(commit);
-        JsonNode published = publishWithEvidence(copy);
-        assertThat(published.required("status").textValue()).isEqualTo("COMPLETED");
-        String id = published.required("operationId").textValue();
-        JsonNode receipt = get("/api/workspace/publications/" + id, copy);
-        assertThat(receipt.required("repositoryId").textValue()).isEqualTo(copy.repository);
-        assertThat(receipt.required("workspaceId").textValue()).isEqualTo(copy.workspace);
-        assertThat(receipt.required("branch").textValue()).isEqualTo(copy.branch);
-        assertThat(receipt.required("resultCommit").textValue()).isEqualTo(commit);
-        assertThat(receipt.required("decisionCode").textValue()).isEqualTo("COMPLETED");
-        assertThat(published.required("mergeCommit").textValue()).isEqualTo(commit);
+        CompletedPublication published = publishWithEvidence(copy, commit);
+        assertThat(published.commit()).isEqualTo(commit);
         return commit;
     }
 
-    private JsonNode publishWithEvidence(Copy copy) throws Exception {
-        try {
-            return json("POST", "/api/workspace/publish", copy, Map.of());
-        } catch (AssertionError failedResponse) {
-            try {
-                String evidence = publicationEvidence.apply(copy.workspace);
-                if (!evidence.isEmpty()) failedResponse.addSuppressed(new AssertionError(evidence));
-            } catch (RuntimeException evidenceUnavailable) {
-                failedResponse.addSuppressed(new AssertionError("Publication evidence unavailable: "
-                        + evidenceUnavailable.getClass().getSimpleName()));
+    private CompletedPublication awaitPublication(Copy copy, String expectedCommit) throws Exception {
+        var deadline = new PublicationDeadline();
+        assertThat(expectedCommit).as("Reviewed local commit").matches("[0-9a-f]{40}");
+        var local = publicationRead("/api/git/state", copy, deadline);
+        assertThat(local.path("headCommit").textValue()).as("headCommit before publication").isEqualTo(expectedCommit);
+        var upstream = publicationRead("/api/workspace/upstream", copy, deadline);
+        assertThat(upstream.path("sourceRepositoryId").textValue()).as("sourceRepositoryId before publication")
+                .isEqualTo(copy.repository);
+        String sourceBranch = requiredText(upstream, "sourceBranch");
+        String sourceCommit = requiredText(upstream, "sourceCommit");
+        assertThat(sourceCommit).as("sourceCommit before publication").matches("[0-9a-f]{40}");
+
+        // A second keyless POST would admit another intent. Only read this operation after admission.
+        var response = send("POST", "/api/workspace/publish", copy, "{}", "application/json", null, deadline.admissionTimeout());
+        assertThat(response.statusCode()).as("Publication admission: %s", response.body()).isIn(200, 202);
+        JsonNode admitted = JSON.readTree(response.body());
+        deadline.lastReceipt = admitted;
+        String operation = requiredText(admitted, "operationId");
+        deadline.operation = operation;
+        assertThat(operation).as("operationId from publication").matches("[0-9a-f]{64}");
+        assertThat(response.headers().firstValue("X-Operation-Id").orElse(null))
+                .as("operationId in the response header").isEqualTo(operation);
+        assertThat(admitted.path("branch").textValue()).as("branch in admission").isEqualTo(copy.branch);
+        String announcedCommit = null;
+        JsonNode announced = admitted.path("mergeCommit");
+        if (!announced.isMissingNode() && !announced.isNull()) {
+            assertThat(announced.isTextual()).as("Admission mergeCommit").isTrue();
+            if (!announced.textValue().isEmpty()) {
+                announcedCommit = announced.textValue();
+                assertThat(announcedCommit).as("Admission mergeCommit").matches("[0-9a-f]{40}");
             }
-            throw failedResponse;
+        }
+        if (response.statusCode() == 200) {
+            assertThat(admitted.path("status").textValue()).as("Immediate publication status").isEqualTo("COMPLETED");
+            assertThat(admitted.path("phase").textValue()).as("Immediate publication phase").isEqualTo("COMPLETE");
+            assertThat(admitted.path("success").isBoolean() && admitted.path("success").booleanValue())
+                    .as("Immediate publication success").isTrue();
+            assertThat(announcedCommit).as("Immediate publication mergeCommit").isNotNull();
+        } else {
+            requirePending(admitted, "phase");
+            assertThat(!admitted.has("success") || admitted.path("success").isBoolean()
+                    && !admitted.path("success").booleanValue()).as("A pending publication is not success").isTrue();
+        }
+
+        String actor = null, owner = null, prepared = null, result = null;
+        while (true) {
+            JsonNode receipt = publicationRead("/api/workspace/publications/" + operation, copy, deadline);
+            deadline.lastReceipt = receipt;
+            deadline.remaining();
+            assertThat(receipt.path("operationId").textValue()).as("operationId in receipt").isEqualTo(operation);
+            assertThat(receipt.path("causationId").textValue()).as("causationId of the original keyless publication").isEqualTo(operation);
+            assertThat(receipt.path("repositoryId").textValue()).as("repositoryId in receipt").isEqualTo(copy.repository);
+            assertThat(receipt.path("workspaceId").textValue()).as("workspaceId in receipt").isEqualTo(copy.workspace);
+            assertThat(receipt.path("branch").textValue()).as("branch in receipt").isEqualTo(copy.branch);
+            assertThat(receipt.path("sourceBranch").textValue()).as("sourceBranch in receipt").isEqualTo(sourceBranch);
+            assertThat(receipt.path("expectedSourceCommit").textValue()).as("expectedSourceCommit in receipt").isEqualTo(sourceCommit);
+            assertThat(receipt.path("expectedLocalCommit").textValue()).as("expectedLocalCommit in receipt").isEqualTo(expectedCommit);
+            assertThat(receipt.path("pull").isBoolean() && !receipt.path("pull").booleanValue()).as("Receipt pull=false").isTrue();
+            assertThat(receipt.path("archivedAt").isNull()).as("Receipt archivedAt remains null").isTrue();
+            String currentActor = requiredText(receipt, "originalActor");
+            String currentOwner = requiredText(receipt, "workspaceOwner");
+            if (actor == null) { actor = currentActor; owner = currentOwner; }
+            assertThat(currentActor).as("originalActor remains unchanged").isEqualTo(actor);
+            assertThat(currentOwner).as("workspaceOwner remains unchanged").isEqualTo(owner);
+            // Semantic integration can produce its own commit; input pins still identify the admitted intent.
+            prepared = retainedCommit(receipt, "preparedCommit", prepared);
+            result = retainedCommit(receipt, "resultCommit", result);
+            if (announcedCommit != null) {
+                if (prepared != null) assertThat(prepared).as("preparedCommit matches admission mergeCommit").isEqualTo(announcedCommit);
+                if (result != null) assertThat(result).as("resultCommit matches admission mergeCommit").isEqualTo(announcedCommit);
+            }
+            if (result != null) assertThat(result).as("resultCommit matches preparedCommit").isEqualTo(prepared);
+            if ("COMPLETED".equals(receipt.path("status").textValue())) {
+                assertThat(receipt.path("nextPhase").textValue()).as("Completed nextPhase").isEqualTo("COMPLETE");
+                assertThat(receipt.path("decisionCode").textValue()).as("Completed decisionCode").isEqualTo("COMPLETED");
+                assertThat(receipt.path("completedAt").isIntegralNumber() && receipt.path("completedAt").longValue() > 0)
+                        .as("Completed completedAt").isTrue();
+                assertThat(prepared).as("Completed preparedCommit").isNotNull();
+                assertThat(result).as("Completed resultCommit").isNotNull().isEqualTo(prepared);
+                return new CompletedPublication(operation, result);
+            }
+            assertThat(response.statusCode()).as("An initial HTTP 200 requires a completed durable receipt").isEqualTo(202);
+            requirePending(receipt, "nextPhase");
+            assertThat(receipt.path("completedAt").isNull()).as("Pending completedAt remains null").isTrue();
+            java.util.concurrent.TimeUnit.NANOSECONDS.sleep(Math.min(publicationPollInterval.toNanos(), deadline.remaining()));
+        }
+    }
+
+    private static final Set<String> PENDING_PUBLICATION_STATES = Set.of("ADMITTED", "RUNNING", "RETRYABLE");
+    private static final Set<String> PENDING_PUBLICATION_PHASES = Set.of("PREPARE", "CANDIDATES", "SOURCE_REF", "WORKSPACE_REF",
+            "TRACKING_REF", "CENTRAL_PORTFOLIO", "LOCAL_PORTFOLIO", "WORKSPACE_METADATA", "SOURCE_METADATA", "PROGRESS");
+
+    private static void requirePending(JsonNode receipt, String phaseField) {
+        assertThat(receipt.path("status").textValue()).as("Allowed pending publication status").isIn(PENDING_PUBLICATION_STATES);
+        assertThat(receipt.path(phaseField).textValue()).as("Allowed pending publication %s", phaseField).isIn(PENDING_PUBLICATION_PHASES);
+    }
+
+    private static String requiredText(JsonNode row, String field) {
+        JsonNode node = row.path(field);
+        assertThat(node.isTextual()).as("Publication %s", field).isTrue();
+        String value = node.textValue();
+        assertThat(value).as("Publication %s", field).isNotBlank();
+        return value;
+    }
+
+    private static String retainedCommit(JsonNode row, String field, String previous) {
+        JsonNode value = row.path(field);
+        assertThat(value.isNull() || value.isTextual()).as("Receipt %s", field).isTrue();
+        String commit = value.isNull() ? null : value.textValue();
+        if (commit != null) assertThat(commit).as("Receipt %s", field).matches("[0-9a-f]{40}");
+        if (previous != null) assertThat(commit).as("Retained %s", field).isEqualTo(previous);
+        return commit;
+    }
+
+    private JsonNode publicationRead(String path, Copy copy, PublicationDeadline deadline) throws Exception {
+        var response = send("GET", path, copy, null, null, null, deadline.requestTimeout());
+        assertThat(response.statusCode()).as("Read publication evidence %s: %s", path, response.body()).isEqualTo(200);
+        return JSON.readTree(response.body());
+    }
+
+    private final class PublicationDeadline {
+        private final long started = System.nanoTime();
+        private String operation = "not yet admitted";
+        private JsonNode lastReceipt;
+
+        private long remaining() {
+            long remaining = publicationTimeout.toNanos() - (System.nanoTime() - started);
+            assertThat(remaining).as("Publication %s exceeded its deadline; last receipt: %s", operation, lastReceipt).isPositive();
+            return remaining;
+        }
+
+        private Duration requestTimeout() {
+            return Duration.ofNanos(Math.min(publicationRequestTimeout.toNanos(), remaining()));
+        }
+
+        private Duration admissionTimeout() {
+            return Duration.ofNanos(Math.min(Duration.ofSeconds(90).toNanos(), remaining()));
         }
     }
 
@@ -397,7 +545,12 @@ public final class RepositoryHistoryHttpContract implements AutoCloseable {
 
     private HttpResponse<String> send(String method, String path, Copy copy, String body, String contentType,
                                       String revision) throws Exception {
-        var request = HttpRequest.newBuilder().timeout(Duration.ofSeconds(90))
+        return send(method, path, copy, body, contentType, revision, Duration.ofSeconds(90));
+    }
+
+    private HttpResponse<String> send(String method, String path, Copy copy, String body, String contentType,
+                                      String revision, Duration timeout) throws Exception {
+        var request = HttpRequest.newBuilder().timeout(timeout)
                 .header("Authorization", authorization).header("Accept", "application/json");
         if (revision != null) request.header("If-Match", "\"" + revision + "\"");
         if (copy != null) {
