@@ -75,8 +75,10 @@ class CivilApplicationProcessProjectionTest {
         var resolver = mock(WorkspaceResolver.class);
         when(resolver.resolveCurrentRepositoryContext()).thenReturn(PROJECT);
         when(resolver.resolveCurrentRepositoryContextForRead()).thenReturn(PROJECT);
-        when(repository.read(PROJECT, COMMIT, null)).thenReturn(new ArchitectureEditorService.Document(Context.version(PROJECT, COMMIT),
-                dsl, "HISTORICAL", List.of(), List.of(), 0, null, "GIT_CHECKPOINT"));
+        var selectedSource = new ArchitectureEditorService.Document(Context.version(PROJECT, COMMIT),
+                dsl, "HISTORICAL", List.of(), List.of(), 0, null, "GIT_CHECKPOINT");
+        when(repository.read(PROJECT, COMMIT, null)).thenReturn(selectedSource);
+        when(repository.readSource(PROJECT, COMMIT, null)).thenReturn(selectedSource);
         var projection = new ArchitectureEditorProjection(new LayeredDiagramLayoutService());
         var editor = new ArchitectureEditorController(repository, projection, resolver);
         var view = Objects.requireNonNull(editor.read("civil", "applications", "main", COMMIT, null).getBody());

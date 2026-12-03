@@ -72,7 +72,7 @@ class SelectedArchitectureAdmissionModelTest {
                   status: "accepted";
                 }
                 """;
-        when(editor.read(PROJECT, null, 4L)).thenReturn(semantic(FIRST, dsl, 4, 3, "HISTORICAL"));
+        when(editor.readSource(PROJECT, null, 4L)).thenReturn(semantic(FIRST, dsl, 4, 3, "HISTORICAL"));
         when(editor.historicalCheckpoint(eq(PROJECT), any(), isNull())).thenReturn(null);
 
         var preview = admission.capturePreview(WORKSPACE, null, 4L, AnalysisScope.full());
@@ -136,8 +136,8 @@ class SelectedArchitectureAdmissionModelTest {
         String constrained = ArchitectureBrief.putReference(ordinary, "direction-rule",
                 Map.of("identifier", "Contract", "edition", "2026", "section", "4.2", "role", "binding",
                         "scope", "architecture", "rule", com.taxonomy.dsl.admbw.AdmbwFffmlvProfile.ID));
-        when(editor.read(PROJECT, FIRST, null)).thenReturn(git(FIRST, constrained));
-        when(editor.read(PROJECT, SECOND, null)).thenReturn(git(SECOND, ordinary));
+        when(editor.readSource(PROJECT, FIRST, null)).thenReturn(git(FIRST, constrained));
+        when(editor.readSource(PROJECT, SECOND, null)).thenReturn(git(SECOND, ordinary));
 
         var admitted = admission.capture(WORKSPACE, FIRST, null, null);
         assertEquals(RESOLVED, admitted.state());
@@ -149,8 +149,8 @@ class SelectedArchitectureAdmissionModelTest {
 
     @Test void reachableCheckpointFreezesItsOwnCatalogueCanonicalReferencesAndRequestedRoot() throws Exception {
         String historical = ProjectCatalogue.compareWith(brief(A), B);
-        when(editor.read(PROJECT, FIRST, null)).thenReturn(git(FIRST, historical));
-        when(editor.read(PROJECT, SECOND, null)).thenReturn(git(SECOND, brief(B)));
+        when(editor.readSource(PROJECT, FIRST, null)).thenReturn(git(FIRST, historical));
+        when(editor.readSource(PROJECT, SECOND, null)).thenReturn(git(SECOND, brief(B)));
         retain(A, NINE);
         retain(B, CatalogueDefinition.standard());
         AnalysisScope requested = new AnalysisScope(Set.of("AS"), AnalysisMode.FULL);
@@ -183,7 +183,7 @@ class SelectedArchitectureAdmissionModelTest {
     }
 
     @Test void legacyAndMissingOrUnretainedCatalogueNeverSubstituteAnotherGeneration() throws Exception {
-        when(editor.read(PROJECT, FIRST, null)).thenReturn(git(FIRST, ""));
+        when(editor.readSource(PROJECT, FIRST, null)).thenReturn(git(FIRST, ""));
         var legacy = admission.capture(WORKSPACE, FIRST, null, null);
         assertEquals(CATALOGUE_UNRESOLVED, legacy.state());
         assertNull(legacy.catalogueRevision());
@@ -191,7 +191,7 @@ class SelectedArchitectureAdmissionModelTest {
         assertTrue(legacy.rootCodes().isEmpty());
         verify(sources).current();
         verify(definitions, never()).forGeneration(any());
-        when(editor.read(PROJECT, FIRST, null)).thenReturn(git(FIRST, brief(A)));
+        when(editor.readSource(PROJECT, FIRST, null)).thenReturn(git(FIRST, brief(A)));
         when(sources.findRevision(A.toString())).thenReturn(Optional.empty())
                 .thenReturn(Optional.of(generation(A, CatalogueSourceJournal.Use.NOT_RETAINED)));
         for (int i = 0; i < 2; i++) {
@@ -212,7 +212,7 @@ class SelectedArchitectureAdmissionModelTest {
         when(sources.current()).thenReturn(first).thenReturn(next);
         doReturn(NINE).when(definitions).forGeneration(first);
         doReturn(CatalogueDefinition.standard()).when(definitions).forGeneration(next);
-        when(editor.read(PROJECT, null, null)).thenReturn(semantic(null, "", 0, 0, "READY"));
+        when(editor.readSource(PROJECT, null, null)).thenReturn(semantic(null, "", 0, 0, "READY"));
         var requested = new AnalysisScope(Set.of("AS"), AnalysisMode.FULL);
         var frozen = admission.capture(WORKSPACE, null, null, requested);
         assertEquals(CATALOGUE_UNRESOLVED, frozen.state());
@@ -250,8 +250,8 @@ class SelectedArchitectureAdmissionModelTest {
         doReturn(List.of(catalogueNode("BP", "BP", null), catalogueNode("IP", "IP", null),
                 catalogueNode("BP-1000", "BP", "BP"), catalogueNode("PROCESS.1", "BP", "BP-1000"),
                 catalogueNode("IP-2000", "IP", "IP"))).when(definitions).analysisNodes(A.toString());
-        when(editor.read(PROJECT, FIRST, null)).thenReturn(git(FIRST, original));
-        when(editor.read(PROJECT, SECOND, null)).thenReturn(git(SECOND, original.replace("Operations", "New team name")));
+        when(editor.readSource(PROJECT, FIRST, null)).thenReturn(git(FIRST, original));
+        when(editor.readSource(PROJECT, SECOND, null)).thenReturn(git(SECOND, original.replace("Operations", "New team name")));
         var old = admission.capture(WORKSPACE, FIRST, null, scope);
         assertEquals(Set.of("BP", "BP-1000", "PROCESS.1"), old.responsibilities().keySet());
         assertEquals(new Assignment("operations", "Operations", "BP"), old.responsibilities().get("PROCESS.1"));
@@ -267,7 +267,7 @@ class SelectedArchitectureAdmissionModelTest {
 
     @Test void aPreexistingJsonBindingKeepsItsRecordedPinAndAnUnretainedCurrentGenerationClaimsNoExecutionBasis() throws Exception {
         retain(A, NINE);
-        when(editor.read(PROJECT, FIRST, null)).thenReturn(git(FIRST, brief(A)));
+        when(editor.readSource(PROJECT, FIRST, null)).thenReturn(git(FIRST, brief(A)));
         var json = tools.jackson.databind.json.JsonMapper.builder().build();
         var recorded = admission.capture(WORKSPACE, FIRST, null, null);
         var fields = json.valueToTree(recorded).asObject();
@@ -276,7 +276,7 @@ class SelectedArchitectureAdmissionModelTest {
         assertNull(historical.executionCatalogueRevision());
         assertEquals(A.toString(), historical.analysisCatalogueRevision());
         verify(sources, never()).current();
-        when(editor.read(PROJECT, SECOND, null)).thenReturn(git(SECOND, ""));
+        when(editor.readSource(PROJECT, SECOND, null)).thenReturn(git(SECOND, ""));
         when(sources.current()).thenReturn(generation(B, CatalogueSourceJournal.Use.NOT_RETAINED));
         var unknown = admission.capture(WORKSPACE, SECOND, null, null);
         assertEquals(CATALOGUE_UNRESOLVED, unknown.state());
@@ -290,13 +290,13 @@ class SelectedArchitectureAdmissionModelTest {
     @Test void unknownPolicyIsVisibleWithoutInventingAnEffectiveRule() throws IOException {
         retain(A, NINE);
         String future = brief(A).replaceFirst("(?m)^(\\s*x-brief\\.version\\s*:\\s*)[^;]+;", "$1 8;");
-        when(editor.read(PROJECT, FIRST, null)).thenReturn(git(FIRST, future));
+        when(editor.readSource(PROJECT, FIRST, null)).thenReturn(git(FIRST, future));
         var result = admission.capture(WORKSPACE, FIRST, null, null);
         assertEquals(PROFILE_UNRESOLVED, result.state());
         assertEquals("8", result.briefVersion());
         assertEquals("UNSUPPORTED_ARCHITECTURE_BRIEF", result.profileProblem());
         assertTrue(result.excludedRelationTypes().isEmpty());
-        when(editor.read(PROJECT, FIRST, null)).thenReturn(git(FIRST, ProjectCatalogue.initial("administration", A)));
+        when(editor.readSource(PROJECT, FIRST, null)).thenReturn(git(FIRST, ProjectCatalogue.initial("administration", A)));
         assertEquals(BRIEF_UNASSIGNED, admission.capture(WORKSPACE, FIRST, null, null).state());
     }
 
@@ -304,7 +304,7 @@ class SelectedArchitectureAdmissionModelTest {
         String dsl = brief(A);
         retain(A, NINE);
         var document = semantic(SECOND, dsl, 2, 5, "HISTORICAL");
-        when(editor.read(PROJECT, null, 2L)).thenReturn(document);
+        when(editor.readSource(PROJECT, null, 2L)).thenReturn(document);
         when(editor.historicalCheckpoint(PROJECT, document, FIRST)).thenReturn(FIRST);
         var result = admission.capture(WORKSPACE, FIRST, 2L, null);
         assertEquals(RESOLVED, result.state());
@@ -323,7 +323,7 @@ class SelectedArchitectureAdmissionModelTest {
         retain(A, NINE);
         var document = new Document(Context.of(PROJECT, SECOND, 4), historical, "HISTORICAL", List.of(), List.of(),
                 4, "pending-reconciliation", "WORKSPACE_REVISION");
-        when(editor.read(PROJECT, null, 4L)).thenReturn(document);
+        when(editor.readSource(PROJECT, null, 4L)).thenReturn(document);
         when(editor.historicalCheckpoint(PROJECT, document, null)).thenReturn(FIRST);
         var result = admission.capture(WORKSPACE, null, 4L, null);
         assertEquals(FIRST, result.commit());
@@ -334,7 +334,7 @@ class SelectedArchitectureAdmissionModelTest {
     @Test void draftRecordsCheckpointBaseAndExactSemanticContentWithoutClaimingPublication() throws Exception {
         String dsl = brief(A);
         retain(A, NINE);
-        when(editor.read(PROJECT, null, null)).thenReturn(semantic(FIRST, dsl, 6, 5, "READY"));
+        when(editor.readSource(PROJECT, null, null)).thenReturn(semantic(FIRST, dsl, 6, 5, "READY"));
         var draft = admission.capturePreview(WORKSPACE, null, null, null);
         assertEquals(false, draft.publishedCheckpoint());
         var result = draft.binding();
@@ -342,7 +342,7 @@ class SelectedArchitectureAdmissionModelTest {
         assertEquals(6L, result.semanticRevision());
         assertEquals(FIRST, result.commit());
         assertEquals(StableIdentityHash.sha256(dsl), result.modelSha256());
-        when(editor.read(PROJECT, null, 6L)).thenReturn(semantic(FIRST, dsl, 6, 6, "READY"));
+        when(editor.readSource(PROJECT, null, 6L)).thenReturn(semantic(FIRST, dsl, 6, 6, "READY"));
         var published = admission.capturePreview(WORKSPACE, FIRST, 6L, null);
         assertEquals(true, published.publishedCheckpoint());
         assertEquals(draft.binding().commit(), published.binding().commit());
@@ -354,7 +354,7 @@ class SelectedArchitectureAdmissionModelTest {
     @Test void profileChoiceUsesTheSamePublishedModelAndTheEditorsRoleAndScope() throws Exception {
         String assigned = brief(A);
         retain(A, NINE);
-        when(editor.read(PROJECT, null, 4L)).thenReturn(semantic(FIRST, assigned, 4, 4, "READY"));
+        when(editor.readSource(PROJECT, null, 4L)).thenReturn(semantic(FIRST, assigned, 4, 4, "READY"));
         var controller = new AnalysisProfilePreviewController(admission, Optional.empty());
         var architect = org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(
                 "reader", "", List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ARCHITECT")));
@@ -367,7 +367,7 @@ class SelectedArchitectureAdmissionModelTest {
         assertThrows(ResponseStatusException.class, () -> controller.read("project", "other", "design", null, 4L, architect));
         var conflict = ArchitectureBrief.putReference(assigned, "second", Map.of("identifier", "Architecture decision",
                 "edition", "2027", "section", "4.2", "role", "binding", "scope", "architecture"));
-        when(editor.read(PROJECT, null, 4L)).thenReturn(semantic(FIRST, conflict, 4, 4, "READY"));
+        when(editor.readSource(PROJECT, null, 4L)).thenReturn(semantic(FIRST, conflict, 4, 4, "READY"));
         assertEquals(ProfilePreview.Decision.CONFLICTING_EDITIONS,
                 controller.read("project", "workspace", "design", null, 4L, architect).getBody().decision());
         var binding = admission.capture(WORKSPACE, null, 4L, null);
@@ -376,14 +376,14 @@ class SelectedArchitectureAdmissionModelTest {
         assertEquals("REFERENCE_PROFILE_CONFLICTING_EDITIONS", binding.profileProblem());
         String open = ArchitectureBrief.putReference(assigned, "second", Map.of("identifier", "Reference to review",
                 "role", "open", "scope", "architecture"));
-        when(editor.read(PROJECT, FIRST, null)).thenReturn(git(FIRST, open));
+        when(editor.readSource(PROJECT, FIRST, null)).thenReturn(git(FIRST, open));
         var historical = controller.read("project", "workspace", "design", FIRST, null, architect);
         assertEquals("no-store", historical.getHeaders().getCacheControl());
         assertEquals(ProfilePreview.Decision.OPEN, historical.getBody().decision());
         assertFalse(historical.getBody().editable());
         assertEquals(Set.of("DEPENDS_ON"), admission.capture(WORKSPACE, FIRST, null, null).excludedRelationTypes());
         String noAssignments = ArchitectureBrief.store(ProjectCatalogue.initial("administration", A), Map.of("objective", "Develop services"));
-        when(editor.read(PROJECT, FIRST, null)).thenReturn(git(FIRST, noAssignments));
+        when(editor.readSource(PROJECT, FIRST, null)).thenReturn(git(FIRST, noAssignments));
         assertEquals(ProfilePreview.Decision.UNASSIGNED, controller.read("project", "workspace", "design", FIRST, null, architect).getBody().decision());
         assertEquals("Develop services", admission.capture(WORKSPACE, FIRST, null, null).briefFields().get("objective"));
     }
@@ -400,13 +400,15 @@ class SelectedArchitectureAdmissionModelTest {
         assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
                 () -> admission.capture(WORKSPACE, "HEAD", null, null)).getStatusCode());
         for (String state : List.of("VERSION_CHANGED", "CHECKPOINT_PENDING")) {
-            when(editor.read(PROJECT, null, null)).thenReturn(semantic(FIRST, "", 7, 7, state));
+            when(editor.readSource(PROJECT, null, null)).thenReturn(semantic(FIRST, "", 7, 7, state));
             assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
                     () -> admission.capture(WORKSPACE, null, null, null)).getStatusCode());
         }
-        when(editor.read(PROJECT, null, null)).thenThrow(new IOException("repository unavailable"));
-        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, assertThrows(ResponseStatusException.class,
-                () -> admission.capture(WORKSPACE, null, null, null)).getStatusCode());
+        when(editor.readSource(PROJECT, null, null)).thenThrow(new IOException("repository unavailable"));
+        var unavailable = assertThrows(ResponseStatusException.class,
+                () -> admission.capture(WORKSPACE, null, null, null));
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, unavailable.getStatusCode());
+        assertEquals("Cannot read the selected architecture version", unavailable.getReason());
         verifyNoInteractions(sources, definitions);
         verify(editor, never()).historicalCheckpoint(any(), any(), any());
     }

@@ -15,6 +15,20 @@ public final class CatalogueSourceBytes {
         try { sha256 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content)); }
         catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException("SHA-256 is unavailable"); }
     }
+    /** Capture an already materialized payload while leaving the caller's array under its ownership. */
+    static CatalogueSourceBytes copyOf(byte[] input) throws IOException {
+        checkpoint();
+        CatalogueSourceBytes captured;
+        try {
+            if (input.length > MAX_BYTES) throw new IOException();
+            captured = new CatalogueSourceBytes(input.clone());
+        } catch (IOException | RuntimeException failure) {
+            checkpoint();
+            throw new IOException("Catalogue source is unavailable or exceeds the retained-input limit");
+        }
+        checkpoint();
+        return captured;
+    }
     /** The caller owns input; bounded bytes are copied once and every parser reads that immutable copy. */
     public static CatalogueSourceBytes read(InputStream input) throws IOException {
         try {

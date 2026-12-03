@@ -76,6 +76,48 @@ for (const language of ['en', 'de']) {
 }
 
 for (const language of ['en', 'de']) {
+  test(`${language} a saved early time stop is explained before relationship search exists`, () => {
+    const h = harness(false, language);
+    // Native WQW-001 run: the cooperative deadline fired during node assessment.
+    const raw = 'TIME_LIMIT: analysis stopped before starting further work; completed results are retained.';
+    const detail = {summary: {status: 'PARTIAL', errorMessage: raw},
+      analysis: {status: 'PARTIAL', warnings: [raw]}};
+    const before = JSON.stringify(detail);
+    const html = h.renderAnalysisSummary(detail);
+    assert.match(html, /id="snapshotAnalysisTimeLimit"/);
+    assert.match(html, language === 'de' ? /Zeitgrenze erreicht/ : /Time limit reached/);
+    assert.match(html, language === 'de' ? /Analyselauf ist beendet/ : /analysis run has ended/);
+    assert.match(html, language === 'de' ? /gespeicherte Teilstand bleibt erhalten/ : /saved partial result is retained/);
+    assert.match(html, language === 'de' ? /noch ausstehenden Bewertungen/ : /remaining assessments/);
+    assert.doesNotMatch(html, /snapshotRelationSearch|Gesamtbudget|Total budget|resume|Fortsetzen|automatisch fort/i);
+    assert.ok(html.includes(raw), 'Keep the original recorded diagnostic available');
+    const technical = html.split('<details id="technicalSnapshotData"')[1] || '';
+    assert.ok(technical.includes('&quot;errorMessage&quot;: &quot;' + raw + '&quot;'),
+      'Retain the authoritative summary diagnostic even when the warning list also contains it');
+    assert.equal(JSON.stringify(detail), before, 'Do not rewrite the stored result');
+  });
+
+  test(`${language} the recorded relation stop does not receive a duplicate general time-limit notice`, () => {
+    const h = harness(true, language);
+    const html = h.renderAnalysisSummary({summary: {status: 'PARTIAL', errorMessage: 'TIME_LIMIT'},
+      analysis: {relationSearchReport: {stopReason: 'TIME_LIMIT', searchExhausted: false}}});
+    assert.equal(html.split(language === 'de' ? 'Zeitgrenze erreicht' : 'Time limit reached').length - 1, 1);
+    assert.doesNotMatch(html, /snapshotAnalysisTimeLimit/);
+  });
+
+  test(`${language} a general time-limit notice requires an explicit partial snapshot diagnostic`, () => {
+    const h = harness(false, language);
+    for (const status of [undefined, 'SUCCESS', 'FAILED', 'RUNNING', 'PARTIAL']) {
+      for (const errorMessage of [undefined, null, 42, {}, 'TIME_LIMITED', 'NO_TIME_LIMIT',
+        'CALL_BUDGET: TIME_LIMIT was configured', 'time_limit', 'TIME_LIMIT']) {
+        if (status === 'PARTIAL' && errorMessage === 'TIME_LIMIT') continue;
+        const html = h.renderAnalysisSummary({summary: {status, errorMessage}, analysis: {
+          status: 'PARTIAL', warnings: ['TIME_LIMIT: a raw note alone is not the recorded stop']}});
+        assert.doesNotMatch(html, /snapshotAnalysisTimeLimit|Zeitgrenze erreicht|Time limit reached/);
+      }
+    }
+  });
+
   test(`${language} saved time-limit results explain the recorded stop without rewriting diagnostics or promising continuation`, () => {
     const h = harness(true, language);
     // Recorded WQW-001 S1 failure: a generic partial label, with TIME_LIMIT only in an English diagnostic.

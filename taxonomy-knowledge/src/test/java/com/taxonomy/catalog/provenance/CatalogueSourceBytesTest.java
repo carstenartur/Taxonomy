@@ -12,6 +12,16 @@ import static org.assertj.core.api.Assertions.*;
 
 class CatalogueSourceBytesTest {
     enum ClosingCancellation { FLAG_ONLY, INTERRUPTED_CLOSE_AFTER_READ_FAILURE }
+    enum CapturePath {
+        STREAM, RETAINED_ARRAY;
+
+        CatalogueSourceBytes capture(byte[] input) throws IOException {
+            return switch (this) {
+                case STREAM -> CatalogueSourceBytes.read(new ByteArrayInputStream(input));
+                case RETAINED_ARRAY -> CatalogueSourceBytes.copyOf(input);
+            };
+        }
+    }
 
     @ParameterizedTest @EnumSource(ClosingCancellation.class)
     void cancellationDuringSourceCloseCannotBecomeSuccessfulOrOrdinaryFailedCapture(ClosingCancellation mode) {
@@ -32,9 +42,10 @@ class CatalogueSourceBytesTest {
         } finally { Thread.interrupted(); }
     }
 
-    @Test void parserTransferCannotExposeThePrivateCapturedArrayToAnOutputConsumer() throws Exception {
+    @ParameterizedTest @EnumSource(CapturePath.class)
+    void parserTransferCannotExposeThePrivateCapturedArrayToAnOutputConsumer(CapturePath path) throws Exception {
         byte[] original = "exact retained input".getBytes(StandardCharsets.UTF_8);
-        var captured = CatalogueSourceBytes.read(new ByteArrayInputStream(original));
+        var captured = path.capture(original);
         var received = new ByteArrayOutputStream();
         try (var parser = captured.openStream()) {
             parser.transferTo(new OutputStream() {
@@ -46,6 +57,9 @@ class CatalogueSourceBytesTest {
         }
         assertThat(received.toByteArray()).isEqualTo(original);
         try (var nextParser = captured.openStream()) { assertThat(nextParser.readAllBytes()).isEqualTo(original); }
+        byte[] storageCopy = captured.copyForStorage();
+        assertThat(storageCopy).isEqualTo(original);
+        Arrays.fill(storageCopy, (byte) 'X');
         assertThat(captured.copyForStorage()).isEqualTo(original);
         assertThat(captured.sha256()).isEqualTo(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(original)));
     }
@@ -60,6 +74,38 @@ class CatalogueSourceBytesTest {
         assertThat(captured.sha256()).isEqualTo(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(expected)));
         try (var first = captured.openStream()) { assertThat(first.readAllBytes()).isEqualTo(expected); }
         try (var again = captured.openStream()) { assertThat(again.readAllBytes()).isEqualTo(expected); }
+    }
+
+    @ParameterizedTest @ValueSource(ints = {0, 17})
+    void retainedArrayOwnsItsBytesAndDigestAfterCallerMutation(int length) throws Exception {
+        byte[] original = new byte[length]; new Random(1146).nextBytes(original);
+        byte[] expected = original.clone();
+        var captured = CatalogueSourceBytes.copyOf(original);
+        Arrays.fill(original, (byte) 0);
+
+        assertThat(captured.length()).isEqualTo(length);
+        assertThat(captured.sha256()).isEqualTo(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(expected)));
+        try (var parser = captured.openStream()) { assertThat(parser.readAllBytes()).isEqualTo(expected); }
+    }
+
+    @Test void retainedArrayAcceptsTheExactLimit() throws Exception {
+        assertThat(CatalogueSourceBytes.copyOf(new byte[CatalogueSourceBytes.MAX_BYTES]).length())
+                .isEqualTo(CatalogueSourceBytes.MAX_BYTES);
+    }
+
+    @Test void retainedArrayRejectsOversizedInputWithSanitizedFailure() {
+        byte[] oversized = new byte[CatalogueSourceBytes.MAX_BYTES + 1];
+        assertThatThrownBy(() -> CatalogueSourceBytes.copyOf(oversized))
+                .isExactlyInstanceOf(IOException.class).hasNoCause();
+    }
+
+    @Test void retainedArrayPreservesAnExistingInterruption() {
+        try {
+            Thread.currentThread().interrupt();
+            assertThatThrownBy(() -> CatalogueSourceBytes.copyOf(new byte[0]))
+                    .isInstanceOf(InterruptedIOException.class).hasNoCause();
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally { Thread.interrupted(); }
     }
 
     @Test void callerStillOwnsTheSourceStream() throws Exception {

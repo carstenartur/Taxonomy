@@ -118,6 +118,7 @@
             relationTasks: 'search tasks complete', relationUnresolved: 'unresolved', relationPending: 'pending',
             relationPartial: 'Further search work or domain questions remain open. Saved answers are retained. Budget consumption does not measure completed work.',
             relationTimeLimit: 'Time limit reached. This analysis run has ended. The saved partial result is retained; review the remaining search work.',
+            analysisTimeLimit: 'Time limit reached. This analysis run has ended. The saved partial result is retained; review the remaining assessments.',
             relationExhausted: 'Search tasks were processed under the configured search policy. This is not a completeness proof; all relationships remain proposals.',
             broadComparison: 'This large changed block is shown as a complete replacement. Every line is retained for review.',
             savedEvidence: 'Saved architecture evidence', overview: 'Overview',
@@ -232,6 +233,7 @@
             relationTasks: 'Suchaufträge abgeschlossen', relationUnresolved: 'ungeklärt', relationPending: 'ausstehend',
             relationPartial: 'Weitere Sucharbeit oder fachliche Fragen sind offen. Gespeicherte Antworten bleiben erhalten. Der Budgetverbrauch misst nicht die erledigte Arbeit.',
             relationTimeLimit: 'Zeitgrenze erreicht. Dieser Analyselauf ist beendet. Der gespeicherte Teilstand bleibt erhalten; prüfen Sie die noch offene Sucharbeit.',
+            analysisTimeLimit: 'Zeitgrenze erreicht. Dieser Analyselauf ist beendet. Der gespeicherte Teilstand bleibt erhalten; prüfen Sie die noch ausstehenden Bewertungen.',
             relationExhausted: 'Die Suchaufträge wurden nach der eingestellten Suchstrategie bearbeitet. Das ist kein Vollständigkeitsnachweis; alle Beziehungen bleiben Vorschläge.',
             broadComparison: 'Dieser große Änderungsblock wird vollständig als Ersetzung angezeigt. Alle Zeilen bleiben für die Prüfung erhalten.',
             savedEvidence: 'Gespeicherte Architekturevidenz', overview: 'Übersicht',
@@ -982,7 +984,10 @@
 
         const relationReport = Object.prototype.hasOwnProperty.call(analysis, 'relationSearchReport')
             ? analysis.relationSearchReport : analysis.architectureView?.relationSearchReport;
-        return overview + (window.TaxonomyRequirementEvidence?.html(analysis, {locale}) || '')
+        const earlyTimeLimit = detail.summary?.status === 'PARTIAL'
+            && isTimeLimitStop(detail.summary?.errorMessage) && !isTimeLimitStop(relationReport?.stopReason)
+            ? `<p id="snapshotAnalysisTimeLimit" class="alert alert-warning mt-3">${escapeHtml(t('analysisTimeLimit'))}</p>` : '';
+        return earlyTimeLimit + overview + (window.TaxonomyRequirementEvidence?.html(analysis, {locale}) || '')
             + renderModelEvidence(analysis) + renderRelationSearchSummary(relationReport) + warningHtml
             + (skipped ? '' : `<div class="portfolio-result-grid mt-3">`
                 + renderGapResult(gap, judgments)
@@ -991,12 +996,15 @@
                 + `</div>`) + technicalHtml;
     }
 
+    function isTimeLimitStop(reason) {
+        return typeof reason === 'string' && /^TIME_LIMIT(?=$|[:\s])/.test(reason.trim());
+    }
+
     function renderRelationSearchSummary(report) {
         const b = report?.budget;
         const hasBudget = b && [b.callsPerSlice, b.maxTotalCalls, b.newCalls, b.spentCalls]
             .every(value => Number.isSafeInteger(value) && value >= 0);
-        const timeLimited = typeof report?.stopReason === 'string'
-            && /^TIME_LIMIT(?=$|[:\s])/.test(report.stopReason.trim());
+        const timeLimited = isTimeLimitStop(report?.stopReason);
         if (!hasBudget && !timeLimited) return '';
         const p = report.progress;
         const hasProgress = p && [p.completedSearches, p.totalSearches, p.unresolvedSearches, p.pendingSearches]

@@ -5,7 +5,6 @@ import org.springframework.orm.jpa.SharedEntityManagerCreator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.DateTimeException;
@@ -88,7 +87,7 @@ public class CatalogueSourceJournal {
         var blob = em.find(CatalogueSourceBlob.class, reference.sha256());
         if (blob == null || blob.payload == null || blob.byteLength != reference.length()
                 || blob.payload.length != reference.length()) throw invalid();
-        var bytes = CatalogueSourceBytes.read(new ByteArrayInputStream(blob.payload));
+        var bytes = CatalogueSourceBytes.copyOf(blob.payload);
         if (!bytes.sha256().equals(reference.sha256())) throw invalid();
         return bytes;
     }
