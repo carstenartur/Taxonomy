@@ -55,7 +55,7 @@
     "test:search-mode-readiness": "./mvnw -B -f pom.xml -pl taxonomy-tooling -am test -Dtest=JavascriptContractTest -Dsurefire.failIfNoSpecifiedTests=false -Dtaxonomy.javascript.sources=.github/scripts/search-mode-readiness.test.mjs"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.12.1",
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.61.1"
   }
 }
