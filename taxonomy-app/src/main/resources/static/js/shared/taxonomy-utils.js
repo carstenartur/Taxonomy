@@ -180,21 +180,34 @@ window.TaxonomyUtils = (function () {
     // ── Dynamic tree accessibility ────────────────────────────────────────
     function syncTreeItemAccessibility(item) {
         if (!item || item.getAttribute('role') !== 'treeitem') return;
-        var code = item.querySelector(':scope > .tax-node-header .tax-code');
-        var name = item.querySelector(':scope > .tax-node-header .tax-name');
-        var score = item.querySelector(':scope > .tax-node-header .tax-pct');
-        var reason = item.querySelector(':scope > .tax-node-header .tax-reason-icon');
+        var score = item.querySelector(':scope > .tax-pct');
+        var reason = item.querySelector(':scope > .tax-reason-icon');
+        var labelClasses = ['tax-code', 'tax-name', 'taxonomy-responsibility-label', 'tax-pct', 'analysis-coverage-node'];
+        // Coverage can arrive before a later score. Follow the actual visible
+        // order instead of manufacturing a different spoken label sequence.
+        var labels = Array.from(item.children).filter(function (element) {
+            return labelClasses.some(function (name) { return element.classList.contains(name); });
+        });
+        labels.forEach(function (label) {
+            if (!label.id) label.id = item.id + '-' + labelClasses.find(function (name) { return label.classList.contains(name); });
+        });
+        var labelledBy = labels.map(function (label) { return label.id; }).join(' ');
+        if (labelledBy && item.getAttribute('aria-labelledby') !== labelledBy) item.setAttribute('aria-labelledby', labelledBy);
         var parts = [];
-        if (code) parts.push(code.textContent.trim());
-        if (name) parts.push(name.textContent.trim());
-        if (score) parts.push((currentLanguage() === 'de' ? 'Relevanz ' : 'Relevance ') + score.textContent.trim());
+        if (item.dataset.originalTitle) parts.push(item.dataset.originalTitle);
+        if (item.dataset.responsibilityDescription) parts.push(item.dataset.responsibilityDescription);
+        if (score) parts.push(item.dataset.scoreDescription
+            || (currentLanguage() === 'de' ? 'Relevanz ' : 'Relevance ') + score.textContent.trim());
         if (reason && reason.title) {
             parts.push((currentLanguage() === 'de' ? 'Begründung: ' : 'Reason: ') + reason.title);
         }
-        var label = parts.join(', ');
-        if (label && item.getAttribute('aria-label') !== label) {
-            item.setAttribute('aria-label', label);
-        }
+        var wrapper = item.parentElement;
+        var details = wrapper && wrapper.querySelector(':scope > .tax-node-details');
+        var definition = wrapper && wrapper.querySelector(':scope > .tax-description');
+        if (details && details.textContent !== parts.join(', ')) details.textContent = parts.join(', ');
+        var descriptions = [details && details.textContent ? details.id : '', definition ? definition.id : ''].filter(Boolean).join(' ');
+        if (descriptions && item.getAttribute('aria-describedby') !== descriptions) item.setAttribute('aria-describedby', descriptions);
+        else if (!descriptions) item.removeAttribute('aria-describedby');
     }
 
     function syncTreeContainerSemantics(tree) {
@@ -384,7 +397,7 @@ window.TaxonomyUtils = (function () {
             if (!button) return;
             event.preventDefault();
             event.stopImmediatePropagation();
-            var item = button.closest('[role="treeitem"]');
+            var item = button.closest('.tax-node') || button.closest('[role="treeitem"]');
             var code = item && item.dataset ? item.dataset.code : null;
             if (!code) return;
             requestScore(code).then(function (score) {

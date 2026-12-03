@@ -318,8 +318,8 @@ class OnnxSeleniumIT {
 
         WebElement highlightedHeader = new WebDriverWait(driver, Duration.ofSeconds(10))
                 .until(currentDriver -> currentDriver.findElements(
-                                By.cssSelector("#taxonomyTree .tax-node[role='treeitem'][data-code]"
-                                        + " > .tax-node-header.search-highlight, "
+                                By.cssSelector("#taxonomyTree .tax-node[data-code]"
+                                        + " > .tax-node-header[role='treeitem'].search-highlight, "
                                         + "#taxonomyTree .tax-container[role='group'][data-taxonomy-container]"
                                         + " > .tax-container-heading.search-highlight"))
                         .stream()
@@ -337,7 +337,7 @@ class OnnxSeleniumIT {
         String areaCode = highlightedTarget.getAttribute("data-taxonomy-container");
         assertThat(areaCode != null ? areaCode : highlightedTarget.getAttribute("data-code"))
                 .isEqualTo(code);
-        assertThat(highlightedTarget.getAttribute("role"))
+        assertThat((areaCode != null ? highlightedTarget : highlightedHeader).getAttribute("role"))
                 .isEqualTo(areaCode != null ? "group" : "treeitem");
     }
 

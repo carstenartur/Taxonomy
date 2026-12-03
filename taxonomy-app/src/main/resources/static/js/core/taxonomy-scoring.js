@@ -1342,7 +1342,7 @@
     function renderedScoreNode(code, scores) {
         return B().ensureNodeRendered(code, scores, true)
             || (B().findRenderedNode && B().findRenderedNode(code))
-            || document.querySelector('[data-code="' + CSS.escape(code) + '"]')
+            || document.querySelector('.tax-node[data-code="' + CSS.escape(code) + '"]')
             || document.querySelector('[data-taxonomy-container="' + CSS.escape(code) + '"]');
     }
 
@@ -1372,7 +1372,8 @@
             if (!badge) {
                 badge = document.createElement('span');
                 badge.className = 'tax-pct';
-                badge.setAttribute('aria-hidden', 'true');
+                badge.id = header.id + '-score';
+                header.appendChild(document.createTextNode(' '));
                 header.appendChild(badge);
             }
             badge.textContent = scoreLabel(code, pct, raw, scoreDetail);
@@ -1403,17 +1404,15 @@
             expandRenderedAncestors(el, S.currentScores);
         }
 
-        // Update ARIA label with score info (WCAG 4.1.2)
-        var nameEl = header.querySelector('.tax-name');
-        var ariaLabel = code + ' ' + (nameEl ? nameEl.textContent : '');
+        // Keep the visible score in the header's name and its explanation in
+        // the associated description, without renaming descendants or definitions.
         var rawForAria = rawScore === undefined
             ? ((S.currentRawScores || {})[code] ?? pct) : rawScore;
         var detailForAria = detail || (S.currentScoreDetails || {})[code];
         if (Number.isFinite(pct) || isProductScore(detailForAria)) {
-            ariaLabel += ', ' + scoreAriaLabel(code, pct, rawForAria, detailForAria);
-        }
-        if (Number.isFinite(pct) && reason) { ariaLabel += ', ' + t('browse.node.reason', reason); }
-        el.setAttribute('aria-label', ariaLabel);
+            header.dataset.scoreDescription = scoreAriaLabel(code, pct, rawForAria, detailForAria);
+        } else { delete header.dataset.scoreDescription; }
+        window.TaxonomyUtils.syncTreeItemAccessibility?.(header);
     }
 
     function expandRenderedNode(el, scores, userInitiated) {
@@ -1427,7 +1426,7 @@
             children.style.display = '';
             const toggle = el.querySelector(':scope > .tax-node-header > .tax-toggle');
             if (toggle) toggle.textContent = '▼';
-            el.setAttribute('aria-expanded', 'true');
+            el.querySelector(':scope > .tax-node-header')?.setAttribute('aria-expanded', 'true');
         }
     }
 
@@ -2619,8 +2618,11 @@
                 expandNodeByCode(code, true);
                 var node = B().ensureNodeRendered(code, S.currentScores);
                 if (node) {
-                    node.scrollIntoView({ block: 'center' });
-                    node.focus({ preventScroll: true });
+                    var target = node.querySelector(':scope > .tax-node-header[role="treeitem"]')
+                        || node.querySelector(':scope > .tax-container-heading > .tax-container-toggle');
+                    if (!target) return;
+                    target.scrollIntoView({ block: 'center' });
+                    target.focus({ preventScroll: true });
                 }
             });
             details.appendChild(navigate);

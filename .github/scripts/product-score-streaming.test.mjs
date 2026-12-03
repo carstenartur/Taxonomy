@@ -105,7 +105,7 @@ function harness(locale = 'en') {
   const document = {
     documentElement: { lang: locale }, activeElement: focused, addEventListener() {},
     getElementById: id => controls[id] || null,
-    createElement: () => element(), createTextNode: value => ({ textContent: value }),
+    createElement: () => element(), createTextNode: value => ({ textContent: value, className: '', children: [] }),
     querySelector(selector) { return nodes.get(selector.match(/data-(?:code|taxonomy-container)="([^"]+)"/)?.[1]) || null; },
     querySelectorAll(selector) {
       if (selector === '#taxonomyTree [data-taxonomy-container]') {
@@ -188,7 +188,7 @@ function harness(locale = 'en') {
     },
     score(scores, details = {}) { this.send('scores', { scores, rawScores: scores, scoreDetails: details }); },
     badge(code = product) { return nodes.get(code).header.querySelector('.tax-pct'); },
-    aria(code = product) { return nodes.get(code).getAttribute('aria-label'); }
+    aria(code = product) { return nodes.get(code).header.dataset.scoreDescription || ''; }
   };
 }
 

@@ -133,8 +133,11 @@ async function auditApplication() {
     await page.locator('.tax-pct').first().waitFor({ state: 'attached', timeout: 10_000 });
     assert(await page.locator('.tax-pct').count() > 0,
       'Scored taxonomy nodes were not restored in the result list');
-    assert(await page.locator('[role="treeitem"][aria-label*="Relevance"]').count() > 0,
-      'Dynamic scores were not synchronized to accessible tree-item names');
+    assert(await page.locator('[role="treeitem"][aria-labelledby][aria-describedby]').evaluateAll(items => items.some(item => {
+      const label = item.getAttribute('aria-labelledby').split(' ').map(id => document.getElementById(id)?.textContent || '').join(' ');
+      const description = item.getAttribute('aria-describedby').split(' ').map(id => document.getElementById(id)?.textContent || '').join(' ');
+      return /\d+%/.test(label) && description.includes('Relevance');
+    })), 'Dynamic scores must retain their visible label and accessible relevance explanation');
 
     const retainedText = await page.locator('#businessText').inputValue();
     const documentIdentity = await page.evaluate(() => {

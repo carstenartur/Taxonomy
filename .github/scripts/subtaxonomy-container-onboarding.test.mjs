@@ -73,7 +73,7 @@ function harness({ data = catalogue(), scores = {}, legacyRolePending = false } 
         const code = selector.match(/^#taxonomyTree \.tax-node\[data-code="([^"]+)"\]$/)?.[1];
         return rows.get(code) || null;
     };
-    document.querySelectorAll = selector => selector === '#taxonomyTree .tax-node[tabindex="0"]'
+    document.querySelectorAll = selector => selector === '#taxonomyTree [role="treeitem"][tabindex="0"]'
         ? [...rows.values()].filter(node => node.tabIndex === 0) : [];
     const state = { taxonomyData: freeze(data), currentScores: freeze(scores),
         currentRawScores: freeze({ ...scores }) };
@@ -88,7 +88,7 @@ function harness({ data = catalogue(), scores = {}, legacyRolePending = false } 
         const tree = element();
         tree.setAttribute('role', 'tree');
         tree.rows = [];
-        tree.querySelectorAll = selector => selector === '.tax-node[tabindex="0"]'
+        tree.querySelectorAll = selector => selector === '[role="treeitem"][tabindex="0"]'
             ? tree.rows.filter(node => node.tabIndex === 0) : [];
         return tree;
     }
@@ -110,7 +110,7 @@ function harness({ data = catalogue(), scores = {}, legacyRolePending = false } 
                 descendantOwner = treeWidget();
             } else {
                 const row = element('div');
-                row.className = 'tax-node'; row.dataset.code = node.code;
+                row.className = 'tax-node-header'; row.dataset.code = node.code;
                 row.setAttribute('role', 'treeitem'); row.parentElement = owner;
                 row.tabIndex = owner.rows.length ? -1 : 0;
                 owner.rows.push(row);
@@ -123,7 +123,11 @@ function harness({ data = catalogue(), scores = {}, legacyRolePending = false } 
     const viewChanges = [], expanded = [];
     window.TaxonomyBrowse = {
         switchView(view) { viewChanges.push(view); },
-        findRenderedNode(code) { return rows.get(code) || groups.get(code) || null; }
+        findRenderedNode(code) {
+            const header = rows.get(code);
+            return header ? { querySelector: selector => selector === ':scope > .tax-node-header[role="treeitem"]' ? header : null }
+                : groups.get(code) || null;
+        }
     };
     window.TaxonomyScoring = {
         expandNodeByCode(code) {

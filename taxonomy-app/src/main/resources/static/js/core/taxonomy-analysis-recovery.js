@@ -918,20 +918,23 @@
             var row = node.querySelector(':scope > .tax-node-header') || node;
             var badge = row.querySelector(':scope > .analysis-coverage-node');
             var id = 'analysisCoverage-' + code;
-            var described = (node.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (value) { return value && value !== id; });
+            var described = (row.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (value) { return value && value !== id; });
             if (!label) { badge?.remove(); }
             else {
                 if (!badge) {
                     badge = document.createElement('span'); badge.id = id;
-                    badge.className = 'analysis-coverage-node'; row.append(badge);
+                    badge.className = 'analysis-coverage-node';
+                    row.append(document.createTextNode(' '), badge);
                 }
                 if (badge.textContent !== label) badge.textContent = label;
-                described.push(id);
             }
             var next = described.join(' ');
-            if ((node.getAttribute('aria-describedby') || '') !== next) {
-                if (next) node.setAttribute('aria-describedby', next); else node.removeAttribute('aria-describedby');
+            if ((row.getAttribute('aria-describedby') || '') !== next) {
+                if (next) row.setAttribute('aria-describedby', next); else row.removeAttribute('aria-describedby');
             }
+            // The visible state belongs to this header's name; keep the full
+            // definition and score explanation in its existing descriptions.
+            window.TaxonomyUtils?.syncTreeItemAccessibility?.(row);
         });
     }
     // Bind an already-applied ordinary response without re-reading, hydrating or

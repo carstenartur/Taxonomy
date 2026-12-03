@@ -268,7 +268,7 @@ class TaxonomyBrowseDecisionUiIT {
     @Test void manuallyOpenedActualBranchSurvivesUnrelatedRerender() {
         browser.findElement(By.cssSelector("[data-code='fixture-parent'] > .tax-node-header > .tax-toggle")).click();
         browser.executeScript("TaxonomyBrowse.renderView(TaxonomyState.taxonomyData,null);");
-        assertThat(browser.findElement(By.cssSelector("[data-code='fixture-parent']")).getDomAttribute("aria-expanded")).isEqualTo("true");
+        assertThat(browser.findElement(By.cssSelector(".tax-node-header[data-code='fixture-parent']")).getDomAttribute("aria-expanded")).isEqualTo("true");
         assertThat(browser.findElement(By.cssSelector("[data-code='fixture-leaf']")).isDisplayed()).isTrue();
         assertThat(browser.findElements(By.cssSelector("[data-code='fixture-bp-leaf']"))).isEmpty();
     }
@@ -414,8 +414,8 @@ class TaxonomyBrowseDecisionUiIT {
                 const expandedScans=scans;
                 const trees=document.querySelectorAll('#taxonomyTree [role="tree"]').length;
                 const nodes=document.querySelectorAll('#taxonomyTree .tax-node').length;
-                const expanded=Array.from(document.querySelectorAll('#taxonomyTree .tax-node[aria-expanded]')).every(node=>node.getAttribute('aria-expanded')==='true');
-                document.querySelector('[data-code="fixture-CP-0-leaf-0"]').focus();
+                const expanded=Array.from(document.querySelectorAll('#taxonomyTree .tax-node-header[aria-expanded]')).every(node=>node.getAttribute('aria-expanded')==='true');
+                document.querySelector('.tax-node-header[data-code="fixture-CP-0-leaf-0"]').focus();
                 scans=0;
                 TaxonomyBrowse.fixtureCollapseAll();
                 const collapsedScans=scans;

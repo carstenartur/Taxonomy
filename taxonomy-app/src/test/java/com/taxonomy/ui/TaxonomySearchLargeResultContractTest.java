@@ -181,7 +181,7 @@ class TaxonomySearchLargeResultContractTest {
                 .contains("var tree = node.closest('[role=\"tree\"]')")
                 .contains("tree.querySelectorAll('[role=\"treeitem\"][tabindex=\"0\"]')")
                 .contains("item.setAttribute('tabindex', '-1')")
-                .contains("node.setAttribute('tabindex', '0')")
+                .contains("header.setAttribute('tabindex', '0')")
                 .doesNotContain("#taxonomyTree [role=\"treeitem\"][tabindex=\"0\"]");
     }
 

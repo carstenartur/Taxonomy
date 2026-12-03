@@ -829,15 +829,17 @@ test('interrupted unvisited catalogue rows are explicitly labelled unassessed',(
  const row={getAttribute:key=>attributes.get(key)||'',setAttribute:(key,value)=>attributes.set(key,value),
   querySelector:()=>header};
  header.querySelector=()=>header.children.find(child=>child.className==='analysis-coverage-node')||null;
+ header.getAttribute=()=>'';header.removeAttribute=()=>{};
+ h.document.createTextNode=text=>({textContent:text});
  h.document.createElement=node;
  h.fields.taxonomyTree={querySelectorAll:()=>[row]};h.fields.analysisCoverageWarning=node();
  for(const state of ['PAUSED','STOPPED','CANCELLED']){
   h.S.analysisCoverage={failedOrBlockedNodes:1,nodes:{CP:{state:'UNKNOWN',descendants:'UNASSESSED',reason:'INTERRUPTED:'+state}}};
   h.recovery.renderCoverage();
-  assert.equal(header.children[0]?.textContent,'Unassessed');
-  assert.equal(attributes.get('aria-describedby'),'analysisCoverage-CP');
+  assert.equal(header.querySelector()?.textContent,'Unassessed');
+  assert.equal(attributes.get('aria-describedby'),undefined,'The row wrapper does not own the header description');
  }
- assert.equal(header.children.length,1,'Status refresh must retain the same accessible node badge');
+ assert.equal(header.children.filter(child=>child.className==='analysis-coverage-node').length,1,'Status refresh must retain the same accessible node badge');
 });
 
 const renderedText = element => [element.textContent, ...element.children.map(renderedText)].join(' ');
