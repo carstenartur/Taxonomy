@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -22,7 +22,14 @@ async function fixture(t) {
   const packages = path.join(directory, 'packages');
   const mirrorFile = path.join(directory, 'apt-mirrors.txt');
   const log = path.join(directory, 'commands.log');
-  for (const folder of [bin, cli, packages]) await mkdir(folder, { recursive: true });
+  const scripts = path.join(directory, '.github', 'scripts');
+  for (const folder of [bin, cli, packages, scripts]) await mkdir(folder, { recursive: true });
+  const fixtureInstaller = path.join(scripts, 'install-playwright-github.sh');
+  await copyFile(installer, fixtureInstaller);
+  await copyFile(new URL('./apt-packages.sh', import.meta.url), path.join(scripts, 'apt-packages.sh'));
+  const archiveHelper = path.join(directory, 'deploy', 'container', 'apt', 'ubuntu-archive.sh');
+  await mkdir(path.dirname(archiveHelper), { recursive: true });
+  await copyFile(new URL('../../deploy/container/apt/ubuntu-archive.sh', import.meta.url), archiveHelper);
   await writeFile(mirrorFile, mirrors);
   await writeFile(path.join(packages, 'SHA256SUMS'), '');
   const executable = async (name, content) => {
@@ -45,11 +52,11 @@ if [[ "$*" == 'install-deps --dry-run webkit' ]]; then
 fi
 `);
   return {
-    mirrorFile,
-    async run(options = ['--only-download'], extraEnv = {}) {
+    directory, mirrorFile,
+    async run(options = ['--only-download'], extraEnv = {}, cwd = directory) {
       await writeFile(log, '');
-      const result = spawnSync('bash', [installer, ...options], {
-        cwd: directory, encoding: 'utf8', timeout: 10000,
+      const result = spawnSync('bash', [fixtureInstaller, ...options], {
+        cwd, encoding: 'utf8', timeout: 10000,
         env: {
           ...process.env, PATH: `${bin}:${process.env.PATH}`, COMMAND_LOG: log,
           GITHUB_ACTIONS: 'true', RUNNER_ENVIRONMENT: 'github-hosted',
@@ -63,6 +70,16 @@ fi
     }
   };
 }
+
+test('installer finds the root dependency and default cache from root or .github', async t => {
+  const f = await fixture(t);
+  for (const cwd of [path.join(f.directory, '.github'), f.directory]) {
+    const result = await f.run(['--only-download'], { TAXONOMY_PLAYWRIGHT_PACKAGES_DIR: undefined }, cwd);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.commands, /playwright install-deps --dry-run webkit/);
+    assert.equal(await readFile(path.join(f.directory, '.cache', 'playwright-system-packages', 'SHA256SUMS'), 'utf8'), '');
+  }
+});
 
 test('hosted preparation prioritizes the signed independent mirror before broken archive DNS', async t => {
   const f = await fixture(t);

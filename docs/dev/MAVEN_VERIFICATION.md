@@ -273,9 +273,24 @@ The root `frontend-maven-plugin` installs the pinned Node into
 JUnit tests and the later Playwright/axe phase use that executable; a global
 Node installation is not needed by those Maven tests. Local Selenium sessions
 provision the Chrome/ChromeDriver version pinned in the root POM, while the
-Playwright package versions are declared in `.github/package-lock.json`.
+Playwright package versions are declared in the root `package-lock.json`.
 Keycloak integration uses the image pinned in `.mvn/maven.config`; the test never
 requires a pre-existing identity provider.
+
+Browser npm commands now run from the repository root (`npm run …`); the root,
+build-module, and standalone UI Maven entry points install from the same root
+manifest and lockfile. The scripts remain under `.github/scripts` and resolve
+root `node_modules` normally. The root manifest deliberately omits `type` so
+unrelated `.js` files keep their existing module interpretation.
+
+When upgrading an existing checkout that previously installed browser tooling,
+remove that checkout's generated `.github/node_modules` directory once before
+running the new Maven entry point. Otherwise Node would prefer its stale packages
+over the root installation. Keep `~/.npm`, Maven caches, and downloaded browsers;
+fresh checkouts and CI need no migration cleanup. Do not remove dependencies from
+another active checkout. Caller-supplied relative `TAXONOMY_QA_OUTPUT` or
+`TAXONOMY_DOC_SCREENSHOTS` paths in npm commands now resolve from the root; use an
+absolute output path when the destination must be independent of invocation.
 
 ### GitHub UI system package cache
 

@@ -207,7 +207,7 @@ class ParallelCiEvidenceContractTest {
                 root.resolve(".github/ui-verification-pom.xml"),
                 StandardCharsets.UTF_8);
         String packageJson = Files.readString(
-                root.resolve(".github/package.json"),
+                root.resolve("package.json"),
                 StandardCharsets.UTF_8);
         String shardPlan = Files.readString(
                 root.resolve(".github/ui-shards.json"),

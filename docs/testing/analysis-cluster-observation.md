@@ -62,7 +62,7 @@ node --test .github/scripts/analysis-live-progress.test.mjs \
   .github/scripts/analysis-cluster-recovery.test.mjs \
   .github/scripts/analysis-session-api-routing.test.mjs \
   .github/scripts/analysis-queue.test.mjs
-npm --prefix .github run test:analysis-session-startup
+npm run test:analysis-session-startup
 ```
 
 The Java tests use real Hibernate transactions and independent web-pod signal hubs.
@@ -78,7 +78,7 @@ Native-browser acceptance is also available:
 
 ```sh
 TAXONOMY_CHROME=/path/to/chrome-headless-shell \
-  npm --prefix .github run verify:analysis-cluster-recovery-browser
+  npm run verify:analysis-cluster-recovery-browser
 ```
 
 The command uses the installed `@playwright/test` by default. Set

@@ -13,6 +13,8 @@ __pycache__/
 **/llm-recordings/manifest.json
 
 # Maven-owned browser tooling is installed locally from package-lock.json
+/node_modules/
+# Ignore legacy installs until this checkout has completed the one-time migration.
 .github/node_modules/
 .cache/ui-frontend/
 .cache/product-artifacts/

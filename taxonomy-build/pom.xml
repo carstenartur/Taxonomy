@@ -198,7 +198,7 @@
                 <artifactId>frontend-maven-plugin</artifactId>
                 <version>${frontend-maven-plugin.version}</version>
                 <configuration>
-                    <workingDirectory>${maven.multiModuleProjectDirectory}/.github</workingDirectory>
+                    <workingDirectory>${maven.multiModuleProjectDirectory}</workingDirectory>
                     <installDirectory>${taxonomy.frontend.directory}</installDirectory>
                 </configuration>
                 <executions>
