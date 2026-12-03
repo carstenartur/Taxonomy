@@ -177,6 +177,62 @@ class BuildCacheWorkflowContractTest {
                 "steps.scenario-maven-seed.outputs.cache-primary-key != ''");
     }
 
+    @Test void wrapperCacheProducerAndConsumerUseTheSameRawPathAndKey(@TempDir Path fixture) throws Exception {
+        String producer = Files.readString(root().resolve(".github/workflows/ci-cd.yml"));
+        String consumer = Files.readString(root().resolve(".github/workflows/dependency-submission.yml"));
+        Map<String, String> producerEnvironment = wrapperCacheEnvironment(producer, fixture.resolve("producer"));
+        Map<String, String> consumerEnvironment = wrapperCacheEnvironment(consumer, fixture.resolve("consumer"));
+        String lookup = workflowStep(producer, "Check Maven wrapper cache");
+        String save = workflowStep(producer, "Save Maven wrapper distribution");
+        String restore = workflowStep(consumer, "Restore Maven wrapper distribution");
+        String producerPath = wrapperCacheInput(lookup, "path", producerEnvironment);
+
+        // actions/cache hashes the raw path input before expanding filesystem patterns.
+        assertThat(wrapperCacheInput(restore, "path", consumerEnvironment))
+                .as("the consumer must address the producer's cache version, including its raw path")
+                .isEqualTo(producerPath);
+        assertThat(wrapperCacheInput(save, "path", producerEnvironment)).isEqualTo(producerPath);
+        assertThat(Path.of(producerPath).isAbsolute()).as("wrapper cache path is expanded before hashing").isTrue();
+        assertThat(wrapperCacheInput(restore, "key", consumerEnvironment))
+                .isEqualTo(wrapperCacheInput(lookup, "key", producerEnvironment));
+    }
+
+    private Map<String, String> wrapperCacheEnvironment(String workflow, Path output) throws Exception {
+        String step = workflowStep(workflow, "Identify Maven wrapper cache");
+        String command = step.substring(step.indexOf("run:") + "run:".length()).strip();
+        if (command.startsWith("|")) command = command.substring(1).stripIndent();
+        Path log = output.resolveSibling(output.getFileName() + ".log");
+        ProcessBuilder process = new ProcessBuilder("bash", "-eu", "-c", command)
+                .directory(root().toFile()).redirectErrorStream(true).redirectOutput(log.toFile());
+        process.environment().put("GITHUB_OUTPUT", output.toString());
+        Path node = Path.of(JavascriptJUnitBridge.nodeExecutable()).toAbsolutePath();
+        process.environment().put("PATH", node.getParent() + ":" + process.environment().getOrDefault("PATH", ""));
+        Process identification = process.start();
+        assertThat(identification.waitFor(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(identification.exitValue()).as(Files.readString(log)).isZero();
+        Map<String, String> environment = new HashMap<>();
+        for (String line : Files.readAllLines(output)) {
+            String[] entry = line.split("=", 2);
+            environment.put(entry[0], entry[1]);
+        }
+        assertThat(environment.get("arch")).as("Node architecture was emitted").isNotBlank();
+        return environment;
+    }
+
+    private String workflowStep(String workflow, String name) {
+        return Arrays.stream(workflow.split("(?m)^      - "))
+                .filter(step -> step.startsWith("name: " + name + "\n")).findFirst().orElseThrow();
+    }
+
+    private String wrapperCacheInput(String step, String name, Map<String, String> environment) {
+        String input = step.lines().map(String::strip).filter(line -> line.startsWith(name + ": "))
+                .findFirst().orElseThrow().substring(name.length() + 2);
+        for (var entry : environment.entrySet()) {
+            input = input.replace("${{ steps.maven-wrapper-env.outputs." + entry.getKey() + " }}", entry.getValue());
+        }
+        return input;
+    }
+
     @Test void browserFreeContractsDoNotRestoreBrowserBinariesAndAppWritesAreDailyMainOnly() throws Exception {
         String ci = Files.readString(root().resolve(".github/workflows/ci-cd.yml"));
         String contracts = ci.substring(ci.indexOf("\n  ui-contracts:"), ci.indexOf("\n  ui-shards:"));
