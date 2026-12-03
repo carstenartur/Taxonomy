@@ -92,10 +92,11 @@ for (const group of [
 }
 
 test('the workbench fragment exposes one main landmark when embedded and when standalone', async () => {
-    const page = await browser.newPage();
+    const page = await browser.newPage({javaScriptEnabled: false});
     try {
-        const html = workbench.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '').replace(/<link\b[^>]*>/g, '');
-        await page.setContent(html);
+        // Landmark assertions need the original markup, without executing scripts or loading resources.
+        await page.route('**/*', route => route.abort());
+        await page.setContent(workbench);
         assert.equal(await page.getByRole('main').count(), 1, 'Standalone architecture has one main landmark');
         const fragment = await page.locator('.architecture-snapshot-content').evaluate(node => node.outerHTML);
         const main = index.match(/<div\b[^>]*id="mainContent"[^>]*>/)?.[0];
