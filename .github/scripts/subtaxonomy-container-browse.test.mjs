@@ -11,6 +11,7 @@ const matchScale = readFileSync(new URL(sourcePath + 'shared/match-scale.js', im
 const searchSource = readFileSync(new URL(sourcePath + 'shared/taxonomy-search.js', import.meta.url), 'utf8');
 const onboardingSource = readFileSync(new URL(sourcePath + 'shared/taxonomy-onboarding.js', import.meta.url), 'utf8');
 const viewsSource = readFileSync(new URL(sourcePath + 'core/taxonomy-views.js', import.meta.url), 'utf8');
+const uiAcceptanceSource = readFileSync(new URL('./ui-acceptance.mjs', import.meta.url), 'utf8');
 
 // A bounded, deterministic catalogue fixture. The BP-1000 -> BP-1327 -> BP-1060
 // and BR-1000 -> BR-1228 edges come from the checked-in 25AUG2025 Excel catalogue;
@@ -691,6 +692,57 @@ test('scoring expansion opens an initially collapsed heading and original path w
         assert.ok(h.row('BP') === null);
         assert.equal(h.requests.length, 0, 'making an existing score path visible does not request more analysis');
     }
+});
+
+test('fallback scoring expansion updates the original header owner while materializing the scored path', () => {
+    for (const view of ['list', 'tabs']) for (const method of ['expandNodeByCode', 'expandMatched']) {
+        const h = harness({ view });
+        delete h.browse.setNodeExpanded;
+        assert.equal(h.row('BP-1060'), null, 'the scored descendant starts deferred');
+        h.state.currentScores = freeze({ 'BP-1060': 48 });
+        h.window.TaxonomyScoring[method](method === 'expandNodeByCode' ? 'BP-1060' : h.state.currentScores);
+        for (const code of ['BP-1000', 'BP-1327']) {
+            const row = h.row(code), item = h.item(code);
+            assert.equal(row.getAttribute('aria-expanded'), null, 'the layout wrapper must not own the expanded state');
+            assert.equal(item.getAttribute('role'), 'treeitem');
+            assert.equal(item.getAttribute('aria-expanded'), 'true', view + '/' + method + '/' + code);
+            assert.equal(row.querySelector(':scope > .tax-children').style.display, '');
+        }
+        assert.equal(h.row('BP-1060').dataset.code, 'BP-1060');
+        assert.equal(h.requests.length, 0, 'revealing the scored path never invokes another assessment');
+    }
+});
+
+for (const language of ['de', 'en']) test(`${language}: UI acceptance checks the rendered score and its exact spoken value`, async () => {
+    const h = harness({ language, scores: { 'BP-1000': 70 } });
+    const start = uiAcceptanceSource.indexOf('    assert(await page.locator(\'[role="treeitem"]');
+    const end = uiAcceptanceSource.indexOf('\n\n    const retainedText', start);
+    assert.ok(start >= 0 && end > start);
+    const check = uiAcceptanceSource.slice(start, end);
+    const verify = () => vm.runInNewContext('(async () => {' + check + '})()', {
+        document: h.document, window: h.window, assert,
+        page: { locator: selector => ({ evaluateAll: callback => callback(h.document.querySelectorAll(selector)) }) }
+    });
+    const header = h.item('BP-1000');
+    const details = h.document.getElementById('tax-node-BP-1000-details');
+    assert.equal(header.querySelector('.tax-pct').textContent, '70%');
+    assert.equal(details.textContent, language === 'de' ? 'Bewertung: 70 Prozent' : 'Score: 70 percent');
+    await verify();
+    const names = header.getAttribute('aria-labelledby');
+    header.setAttribute('aria-labelledby', 'tax-node-BP-1000-code tax-node-BP-1000-name');
+    await assert.rejects(verify, /Dynamic scores/);
+    header.setAttribute('aria-labelledby', names);
+    const descriptions = header.getAttribute('aria-describedby');
+    header.removeAttribute('aria-describedby');
+    await assert.rejects(verify, /Dynamic scores/);
+    header.setAttribute('aria-describedby', descriptions);
+    const explanation = details.textContent;
+    details.textContent = explanation.replace('70', '17');
+    await assert.rejects(verify, /Dynamic scores/);
+    details.textContent = 'Unrelated Relevance explanation';
+    await assert.rejects(verify, /Dynamic scores/);
+    details.textContent = explanation;
+    await verify();
 });
 
 test('automatic scoring expansion preserves an explicit closed heading through rerender', () => {

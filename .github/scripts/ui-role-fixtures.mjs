@@ -1,4 +1,5 @@
 import { chromium, firefox, webkit, request } from '@playwright/test';
+import { browserLaunchOptions } from './playwright-browser-runtime.mjs';
 
 export const ROLE_ACCOUNTS = Object.freeze({
   USER: Object.freeze({
@@ -100,7 +101,7 @@ export async function openRoleSession({
   const account = role === 'ADMIN'
     ? { ...ROLE_ACCOUNTS.ADMIN, username: adminUsername, password: adminPassword }
     : ROLE_ACCOUNTS[role];
-  const browser = await browserType.launch({ headless: true });
+  const browser = await browserType.launch(browserLaunchOptions(browserName));
   const context = await browser.newContext({
     viewport,
     reducedMotion: reducedMotion ? 'reduce' : 'no-preference',

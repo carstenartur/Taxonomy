@@ -35,6 +35,7 @@ class Element {
   remove() { if (this.parentNode) { this.parentNode.children = this.parentNode.children.filter(child => child !== this); this.parentNode = null; } }
   contains(child) { return child === this || this.children.some(value => value.contains(child)); }
   matches(selector) {
+    if (this.tagName === '#text') return false;
     return selector.split(',').some(part => {
       const simple = part.trim();
       if (!simple || simple.includes(' ')) return false;
@@ -71,6 +72,7 @@ class Element {
 function engineHarness() {
   assert.ok(existsSync(sourcePath), 'shared renderer must exist');
   const document = { activeElement: null, createElementNS: (_, tag) => new Element(tag, document), createElement: tag => new Element(tag, document) };
+  document.createTextNode = value => { const node = new Element('#text', document); node.textContent = value; return node; };
   const frames = new Map(), observers = [], zooms = []; let nextFrame = 1;
   function identity(x = 0, y = 0, k = 1) {
     return { x, y, k, translate(a, b) { return identity(x + a * k, y + b * k, k); }, scale(value) { return identity(x, y, k * value); },
@@ -139,6 +141,46 @@ test('automatic diagram text retains readable contrast for opaque gray backgroun
     assert.ok((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 4.5, `${background}: ${foreground}`);
   }
 });
+for (const label of ['Audio-based Communication Services', 'Fachgemeinschaftsspezifische Dienste']) {
+  test(`wrapped diagram captions preserve the words in their accessible label: ${label}`, () => {
+    const h = engineHarness();
+    const group = h.api.renderNode(h.svg, { id: 'fixture', label, compact: true,
+      x: 0, y: 0, width: 238, height: 82, color: '#075985', textColor: '#ffffff' });
+    const textContent = node => node.textContent + node.children.map(textContent).join('');
+    const visibleText = group.children.filter(node => node.tagName !== 'title')
+      .map(textContent).join('').replace(/\s+/g, ' ').trim();
+    assert.equal(visibleText, label, 'Separate SVG text lines must retain their word boundary');
+    assert.equal(group.getAttribute('aria-label'), label);
+  });
+}
+for (const dense of [false, true]) for (const label of ['Audio-based Communication Services', 'Fachgemeinschaftsspezifische Dienste']) {
+  test(`expanded node names retain visible field and wrapped word boundaries (${dense ? 'dense' : 'regular'}): ${label}`, () => {
+    const h = engineHarness(), description = `CR-1005, ${label}, relevance 80 percent, Hop 1`;
+    const group = h.api.renderNode(h.svg, { id: 'CR-1005', label, dense,
+      x: 0, y: 0, width: 238, height: 86, color: '#075985', textColor: '#ffffff',
+      titleLines: h.api.wrapLabel(label, 25, 2), score: '80%', meta: 'Hop 1 · CR', ariaLabel: description });
+    const visibleText = group.children.filter(node => node.tagName === 'text' || node.tagName === '#text')
+      .map(node => node.textContent).join('').replace(/\s+/g, ' ').trim();
+    const expected = `CR-1005 80% ${label} Hop 1 · CR`;
+    assert.equal(visibleText, expected, 'SVG fields must be separated without splitting a wrapped long word');
+    assert.equal(group.getAttribute('aria-label'), expected, 'The name must follow the visible field order');
+    assert.equal(group.getAttribute('aria-description'), description, 'Relevance and distance retain their meaning');
+    assert.equal(group.querySelectorAll('[aria-hidden="true"]').length, 0, 'All visible text remains exposed');
+  });
+}
+test('expanded names retain truncated responsibility and title captions while describing their full values', () => {
+  const h = engineHarness(), label = 'Operational communication service responsibilities';
+  const unit = { name: 'Architecture Coordination Office', color: '#0072B2' };
+  const description = `SY-7, ${label}, relevance 90 percent, Direct match · Responsible unit: ${unit.name}`;
+  const group = h.api.renderNode(h.svg, { id: 'SY-7', label, responsibleUnit: unit,
+    x: 0, y: 0, width: 238, height: 86, color: '#075985', textColor: '#ffffff',
+    titleLines: h.api.wrapLabel(label, 24, 1), score: '★ 90%', meta: 'Direct match · SY', ariaLabel: description });
+  const visibleText = group.children.filter(node => node.tagName === 'text' || node.tagName === '#text')
+    .map(node => node.textContent).join('').replace(/\s+/g, ' ').trim();
+  assert.equal(visibleText, 'SY-7 ★ 90% Operational… Direct match · SY Architecture Coordination O…');
+  assert.equal(group.getAttribute('aria-label'), visibleText);
+  assert.equal(group.getAttribute('aria-description'), description);
+});
 const scene = {
   width: 950, height: 370,
   nodes: [
@@ -162,6 +204,23 @@ function activate(element, key = 'Enter') {
 }
 function ids(model) { return Array.from(model.nodes, node => node.id); }
 function copy(value) { return JSON.parse(JSON.stringify(value)); }
+
+test('expanded node names survive focus assessments while their semantic description stays current', () => {
+  const h = engineHarness(), renderer = configured(h, 'analysis');
+  const description = 'A, Alpha capability, relevance 90 percent, Direct match';
+  renderer.render({ ...scene, nodes: [{ ...scene.nodes[0], score: '★ 90%', meta: 'Direct match · CP', ariaLabel: description }], edges: [] });
+  const card = h.node('A'), name = 'A ★ 90% Alpha capability Direct match · CP';
+  assert.equal(card.getAttribute('aria-label'), name);
+  assert.equal(card.getAttribute('aria-description'), description);
+  renderer.presentFocus({ enabled: true, states: { A: 'error' }, label: value => `Assessment: ${value}` });
+  assert.equal(h.node('A'), card, 'An assessment must preserve the existing native event target');
+  assert.equal(card.getAttribute('aria-label'), name);
+  assert.equal(card.getAttribute('aria-description'), description + ' · Assessment: error');
+  renderer.presentFocus({ enabled: false });
+  assert.equal(card.getAttribute('aria-label'), name);
+  assert.equal(card.getAttribute('aria-description'), description);
+  renderer.destroy();
+});
 
 test('bidirectional edges show outward-facing arrowheads at both endpoints', () => {
   const h = engineHarness(), renderer = configured(h, 'analysis');

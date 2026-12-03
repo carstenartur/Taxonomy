@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import AxeBuilder from '@axe-core/playwright';
 const resources = process.env.TAXONOMY_TEST_RESOURCE_ROOT || path.resolve('taxonomy-app/src/main/resources');
 let browser, d3Source;
 before(async () => {
@@ -25,14 +26,101 @@ async function setSnapshotTemplate(page) {
     }, template);
     await page.setContent(markup);
 }
-async function fixture(touch = false) {
-    const page = await browser.newPage({ viewport: { width: touch ? 390 : 1200, height: 800 }, hasTouch: touch, reducedMotion: 'reduce' });
+async function fixture(touch = false, context) {
+    const page = context ? await context.newPage() : await browser.newPage({ viewport: { width: touch ? 390 : 1200, height: 800 }, hasTouch: touch, reducedMotion: 'reduce' });
     page.errors = []; page.on('pageerror', error => page.errors.push(error.message));
     await page.setContent('<html><body><div id="map" style="width:100%;height:700px"></div><svg id="editorGraph" viewBox="0 0 1000 420" tabindex="0"></svg></body></html>');
     await page.addScriptTag({ content: d3Source });
     for (const css of ['taxonomy-impact-map.css', 'architecture-editor.css', 'shared/architecture-diagram.css']) await page.addStyleTag({ path: path.join(resources, 'static/css', css) });
     await page.addScriptTag({ path: path.join(resources, 'static/js/shared/architecture-diagram.js') });
     return page;
+}
+for (const forcedColors of ['none', 'active']) test(`working node names include wrapped visible words (${forcedColors})`, async () => {
+    const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce' });
+    try {
+        const page = await fixture(false, context);
+        await page.emulateMedia({ forcedColors });
+        await page.addScriptTag({ path: path.join(resources, 'static/js/architecture-editor-renderer.js') });
+        await page.evaluate(() => {
+            document.getElementById('map').hidden = true;
+            const svg = document.getElementById('editorGraph');
+            window.renderer = ArchitectureEditorRenderer(svg, id => renderer.select(id));
+            renderer.render({ width: 1000, height: 420, edges: [], nodes: [
+                { id: 'CR-1005', label: 'Audio-based Communication Services', x: 52, y: 52, width: 238, height: 82 },
+                { id: 'IP-1049', label: 'Governance Information Products', x: 382, y: 52, width: 238, height: 82 },
+                { id: 'CR-DE', label: 'Fachgemeinschaftsspezifische Dienste', x: 52, y: 168, width: 230, height: 82 }
+            ] });
+        });
+        assert.equal(await page.locator('[data-node-id="CR-1005"] .editor-node-title').count(), 2);
+        assert.equal(await page.locator('[data-node-id="IP-1049"] .editor-node-title').count(), 2);
+        const audit = () => new AxeBuilder({ page }).include('#editorGraph')
+            .withRules(['label-content-name-mismatch']).analyze();
+        assert.deepEqual((await audit()).violations, [], 'Wrapped visible words must remain part of the accessible name');
+        await page.locator('[data-node-id="CR-1005"]').evaluate(node => node.setAttribute('aria-label', 'Unrelated node'));
+        const missingName = (await audit()).violations;
+        assert.deepEqual(missingName.map(finding => finding.id), ['label-content-name-mismatch']);
+        assert.equal(missingName[0].nodes.length, 1, 'The audit must still reject a name unrelated to the visible label');
+    } finally { await context.close(); }
+});
+for (const explorer of [false, true]) for (const forcedColors of ['none', 'active']) {
+    test(`expanded ${explorer ? 'query' : 'analysis'} node names include scores, captions and metadata (${forcedColors})`, async () => {
+        const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce' });
+        try {
+            const page = await fixture(false, context);
+            await page.emulateMedia({ forcedColors });
+            const responsibilityCaption = (await readFile(path.join(resources, 'i18n/messages.properties'), 'utf8'))
+                .match(/^views\.diagram\.responsibleUnit=(.*)$/m)[1];
+            await page.evaluate(caption => {
+                document.documentElement.lang = 'en';
+                window.fetch = async url => {
+                    if (url !== '/api/i18n/en') throw new Error('Unexpected fixture request: ' + url);
+                    return new Response(JSON.stringify({ 'views.diagram.responsibleUnit': caption }), { status: 200 });
+                };
+            }, responsibilityCaption);
+            await page.addScriptTag({ path: path.join(resources, 'static/js/taxonomy-i18n.js') });
+            await page.evaluate(() => TaxonomyI18n.ready());
+            await page.addScriptTag({ path: path.join(resources, 'static/js/shared/responsibility-display.js') });
+            await page.addScriptTag({ path: path.join(resources, 'static/js/shared/taxonomy-impact-map.js') });
+            await page.evaluate(query => {
+                document.getElementById('editorGraph').hidden = true;
+                const nodes = [
+                    { nodeCode: 'CP-1', title: 'Capability evidence', taxonomySheet: 'CP', relevance: 0.9, hopDistance: 0 },
+                    { nodeCode: 'CR-1005', title: 'Audio-based Communication Services', taxonomySheet: 'CR', relevance: 0.8, hopDistance: 1 },
+                    { nodeCode: 'CR-DE', title: 'Fachgemeinschaftsspezifische Dienste', taxonomySheet: 'CR', relevance: 0.7, hopDistance: 1 }
+                ];
+                if (!query) nodes.push({ nodeCode: 'SY-7', title: 'Operational communication service responsibilities',
+                    taxonomySheet: 'SY', relevance: 0.6, hopDistance: 1,
+                    responsibility: { unitId: 'unit-1', name: 'Architecture Coordination Office', sourceId: 'SY-7' } });
+                window.mapState = TaxonomyImpactMap.render(document.getElementById('map'), nodes, [],
+                    query ? { explorer: true, originCode: 'CP-1' } : { anchorCodes: new Set(['CP-1']) });
+            }, explorer);
+            await page.waitForFunction(() => document.querySelector('.impact-map-workbench').dataset.fitState === 'complete');
+            const audit = () => new AxeBuilder({ page }).include('#map')
+                .withRules(['label-content-name-mismatch']).analyze();
+            assert.deepEqual((await audit()).violations, [], 'Every visible SVG label must be contained in the accessible name');
+            const expected = explorer ? 'CR-1005 80% Audio-based Communication Services Hop 1'
+                : 'CR-1005 80% Audio-based Communication Services Hop 1 · CR';
+            assert.equal(await page.getByRole('button', { name: expected, exact: true }).count(), 1);
+            assert.equal(await page.locator('.impact-map-node [aria-hidden="true"]').count(), 0);
+            const description = await page.locator('[data-node-id="CR-1005"]').getAttribute('aria-description');
+            assert.match(description, explorer ? /Relevance 80%, Distance Hop 1/ : /relevance 80 percent, Hop 1/);
+            if (!explorer) {
+                const responsible = page.locator('[data-node-id="SY-7"]');
+                assert.match(await responsible.getAttribute('aria-label'), /Architecture Coordination O…$/);
+                assert.match(await responsible.getAttribute('aria-description'), /Operational communication service responsibilities/);
+                assert.match(await responsible.getAttribute('aria-description'), /Architecture Coordination Office/);
+            }
+            await page.evaluate(() => mapState.diagram.presentFocus({ enabled: true, states: { 'CR-1005': 'error' }, label: value => `Assessment: ${value}` }));
+            assert.equal(await page.getByRole('button', { name: expected, exact: true }).count(), 1);
+            assert.equal(await page.locator('[data-node-id="CR-1005"]').getAttribute('aria-description'), description + ' · Assessment: error');
+            assert.deepEqual((await audit()).violations, [], 'An assessment must preserve the visible name');
+            await page.locator('[data-node-id="CR-1005"]').evaluate(node => node.setAttribute('aria-label', 'Unrelated node'));
+            const missingName = (await audit()).violations;
+            assert.deepEqual(missingName.map(finding => finding.id), ['label-content-name-mismatch']);
+            assert.equal(missingName[0].nodes.length, 1, 'The audit must still reject an unrelated accessible name');
+            assert.deepEqual(page.errors, []);
+        } finally { await context.close(); }
+    });
 }
 async function mountAnalysis(page) {
     await page.evaluate(() => { window.diagramSelections=[];document.addEventListener('taxonomy:architecture-selection',event=>diagramSelections.push(event.detail));window.TaxonomyGraph = { selectNode(id) { window.selectedAnalysis = id; } }; });

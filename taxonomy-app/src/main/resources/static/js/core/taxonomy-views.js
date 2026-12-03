@@ -1083,6 +1083,8 @@
                 .attr('dy', '0.31em')
                 .style('font', TREE_LABEL_FONT)
                 .style('user-select', 'none');
+            // A positioned SVG text element does not add a word boundary before the score.
+            nodeEnter.append(function () { return document.createTextNode(' '); });
             nodeEnter.append('text').attr('class', 'tv-score').attr('dy', '0.31em')
                 .style('font', TREE_BADGE_FONT).attr('fill', 'green');
             nodeEnter.append('text').attr('class', 'tv-toggle').attr('dy', '0.31em')
@@ -1300,10 +1302,13 @@
                 if (hasScoreLabel(node.data.code, scores)) { label += ' · ' + scoreText(node.data.code, scores[node.data.code]); }
                 projectResponsibility(node);
                 node.lines = decisionLines(label, measure, textWidth);
+                node.labelText = label.trim().replace(/\s+/g, ' ');
                 node.titleLineCount = node.lines.length;
                 // Paginated output may start mid-branch. Reserve wrapping space before the page split.
                 if (node.unitBoundary || (node.unit && metrics.pageContext)) {
-                    node.lines = node.lines.concat(decisionLines(responsibilityLabel(node.unit), measure, textWidth));
+                    var unitLabel = responsibilityLabel(node.unit);
+                    node.lines = node.lines.concat(decisionLines(unitLabel, measure, textWidth));
+                    node.labelText += ' ' + unitLabel.trim().replace(/\s+/g, ' ');
                 }
                 // Bold measurement conservatively bounds regular labels; action and stroke get their own padding.
                 node.contextHeight = node.parent && node.parent.data.code !== '__root__'
@@ -2188,10 +2193,14 @@
                 .style('fill', function () { return dmTheme('--decision-map-text', '#1F2937'); })
                 .style('font-weight', '400')
                 .each(function (d) {
-                    var label = d3.select(this); label.selectAll('tspan').remove();
+                    var label = d3.select(this), labelOffset = 0; label.text('');
                     d.lines.forEach(function (line, index) {
+                        if (index && d.labelText.charAt(labelOffset) === ' ') {
+                            label.node().appendChild(document.createTextNode(' ')); labelOffset++;
+                        }
                         label.append('tspan').attr('x', 12).attr('dy', index ? 20 : 0)
                             .attr('class', index >= d.titleLineCount ? 'diagram-unit-name' : null).text(line);
+                        labelOffset += line.length;
                     });
                 });
             nodeUpdate.select('.dm-reason-action')

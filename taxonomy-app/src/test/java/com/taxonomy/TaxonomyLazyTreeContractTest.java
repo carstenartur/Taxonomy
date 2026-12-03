@@ -77,8 +77,9 @@ class TaxonomyLazyTreeContractTest {
                 "expansion must preserve whether the request was automatic or user initiated");
         assertContains(scoring, "B().materializeChildren(el, scores);",
                 "matched nodes must materialize the immediate child level before expansion");
-        assertContains(scoring, "el.setAttribute('aria-expanded', 'true');",
-                "programmatic expansion must keep the ARIA state in sync");
+        assertContains(scoring,
+                "el.querySelector(':scope > .tax-node-header')?.setAttribute('aria-expanded', 'true');",
+                "fallback expansion must update the treeitem header that owns the ARIA state");
     }
 
     private static void assertContains(String source, String fragment, String message) {

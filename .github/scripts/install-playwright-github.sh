@@ -90,4 +90,4 @@ fi
 if [[ "$skip_webkit" != true ]]; then
     browsers+=(webkit)
 fi
-timeout --foreground 8m "$playwright_bin" install "${browsers[@]}"
+timeout --foreground 8m node "$script_dir/playwright-browser-runtime.mjs" install "${browsers[@]}"
