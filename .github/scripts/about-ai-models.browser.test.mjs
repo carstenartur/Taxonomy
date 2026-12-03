@@ -35,9 +35,9 @@ before(async () => {
     assert.ok(markup, 'Use the production About dialog');
     modal = markup[1];
     const jar = path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(), '.m2/repository'),
-        'org/webjars/npm/bootstrap/5.3.8/bootstrap-5.3.8.jar');
+        'org/webjars/npm/bootstrap/5.3.9/bootstrap-5.3.9.jar');
     const bootstrapAsset = name => execFileSync('unzip',
-        ['-p', jar, 'META-INF/resources/webjars/bootstrap/5.3.8/dist/' + name], {encoding: 'utf8'});
+        ['-p', jar, 'META-INF/resources/webjars/bootstrap/5.3.9/dist/' + name], {encoding: 'utf8'});
     bootstrapCss = process.env.BOOTSTRAP_CSS
         ? await readFile(process.env.BOOTSTRAP_CSS, 'utf8') : bootstrapAsset('css/bootstrap.min.css');
     bootstrapScript = bootstrapAsset('js/bootstrap.bundle.min.js');

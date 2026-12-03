@@ -270,7 +270,7 @@ test('FLOOD-001 renders readable cards and preserves directed evidence across th
         const files = [...cssFiles.map(file => `static/css/${file}`), ...jsFiles.map(file => `static/js/${file}`)];
         const contents = await Promise.all(files.map(file => readFile(path.join(resources, file), 'utf8')));
         const d3 = process.env.TAXONOMY_TEST_D3_SCRIPT ? await readFile(process.env.TAXONOMY_TEST_D3_SCRIPT, 'utf8') : webjar('d3', '7.9.2', 'd3.min.js');
-        const bootstrap = webjar('bootstrap', '5.3.8', 'css/bootstrap.min.css');
+        const bootstrap = webjar('bootstrap', '5.3.9', 'css/bootstrap.min.css');
         const assets = {css: [bootstrap, ...contents.slice(0, cssFiles.length)], scripts: [d3, ...contents.slice(cssFiles.length)]};
         const assetSha256 = Object.fromEntries([...files.map((file, i) => [file, digest(contents[i])]),
             ['D3', digest(d3)], ['Bootstrap', digest(bootstrap)]]);

@@ -18,6 +18,31 @@ class BuildCacheWorkflowContractTest {
         assertThat(docker).doesNotContain("--mount=type=cache,target=/root/.m2/repository");
         assertThat(docker).contains("./mvnw -q -DskipTests package");
     }
+    @Test void dockerDependencySeedKeepsArtifactsWithoutCachingFailedLookups(@TempDir Path fixture) throws Exception {
+        String docker = Files.readString(root().resolve("Dockerfile"));
+        int start = docker.indexOf("RUN ./mvnw -B -ntp org.apache.maven.plugins:maven-dependency-plugin:");
+        String command = docker.substring(start + "RUN ".length(), docker.indexOf("\n\n", start));
+        Path repository = fixture.resolve(".m2/repository");
+        Path parent = repository.resolve("org/springframework/boot/spring-boot-starter-parent/4.1.2");
+        Path marker = parent.resolve("spring-boot-starter-parent-4.1.2.pom.lastUpdated");
+        Path artifact = repository.resolve("org/example/resolved/1.0/resolved-1.0.jar");
+        Files.createDirectories(parent);
+        Files.createDirectories(artifact.getParent());
+        Files.writeString(marker, "https\\://repo.maven.apache.org/maven2/.error=\n");
+        Files.writeString(artifact, "resolved dependency");
+        Path wrapper = Files.writeString(fixture.resolve("mvnw"), "#!/bin/sh\nexit 1\n");
+        assertThat(wrapper.toFile().setExecutable(true)).isTrue();
+
+        ProcessBuilder process = new ProcessBuilder("sh", "-c", command).directory(fixture.toFile());
+        process.environment().put("HOME", fixture.toString());
+        process.redirectErrorStream(true).redirectOutput(fixture.resolve("log").toFile());
+        Process seeded = process.start();
+        assertThat(seeded.waitFor(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(seeded.exitValue()).isZero();
+        assertThat(marker).doesNotExist();
+        assertThat(artifact).hasContent("resolved dependency");
+    }
+
     @Test void packageRetriesOnlyCentralDependencyResetsOnce(@TempDir Path fixture) throws Exception {
         String docker = Files.readString(root().resolve("Dockerfile"));
         int nextStage = docker.indexOf("\nFROM otel/");
@@ -125,6 +150,33 @@ class BuildCacheWorkflowContractTest {
                 "path: ${{ steps.maven-wrapper-env.outputs.path }}", "key: ${{ steps.maven-wrapper-cache.outputs.cache-primary-key }}");
         assertThat(scope.indexOf("Compile Maven-owned scope planner")).isLessThan(scope.indexOf("Save Maven wrapper distribution"));
     }
+    @Test void scenarioFallbackUsesOnlyTheCurrentEpochsTrustedMavenSeed() throws Exception {
+        String key = "taxonomy-scenario-maven-seed-v1-${{ runner.os }}-${{ runner.arch }}-"
+                + "${{ hashFiles('.mvn/dependency-cache-epoch') }}";
+        String scenario = Files.readString(root().resolve(".github/workflows/scenario-acceptance.yml"));
+        String restore = Arrays.stream(scenario.split("(?m)^      - "))
+                .filter(step -> step.contains("Restore Maven dependency seed for this epoch"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing epoch-specific dependency restore"));
+        assertThat(restore).contains("actions/cache/restore@", "key: " + key, "path: ~/.m2/repository",
+                "steps.java-cache.outputs.cache-hit != 'true'", "hashFiles('.mvn/dependency-cache-epoch') != ''")
+                .doesNotContain("restore-keys:");
+
+        String ci = Files.readString(root().resolve(".github/workflows/ci-cd.yml"));
+        String lookup = Arrays.stream(ci.split("(?m)^      - "))
+                .filter(step -> step.contains("Check Maven dependency seed for this epoch")).findFirst().orElseThrow();
+        assertThat(lookup).contains("actions/cache/restore@", "key: " + key, "path: ~/.m2/repository",
+                "lookup-only: true", "github.event_name == 'push'", "github.ref == 'refs/heads/main'",
+                "hashFiles('.mvn/dependency-cache-epoch') != ''",
+                "steps.java-cache.outputs.cache-hit == 'true' || steps.maven-seed.outcome == 'success'")
+                .doesNotContain("restore-keys:");
+        String save = Arrays.stream(ci.split("(?m)^      - "))
+                .filter(step -> step.contains("Save Maven dependency seed for this epoch")).findFirst().orElseThrow();
+        assertThat(save).contains("actions/cache/save@", "path: ~/.m2/repository",
+                "key: ${{ steps.scenario-maven-seed.outputs.cache-primary-key }}",
+                "steps.scenario-maven-seed.outputs.cache-hit != 'true'",
+                "steps.scenario-maven-seed.outputs.cache-primary-key != ''");
+    }
+
     @Test void browserFreeContractsDoNotRestoreBrowserBinariesAndAppWritesAreDailyMainOnly() throws Exception {
         String ci = Files.readString(root().resolve(".github/workflows/ci-cd.yml"));
         String contracts = ci.substring(ci.indexOf("\n  ui-contracts:"), ci.indexOf("\n  ui-shards:"));

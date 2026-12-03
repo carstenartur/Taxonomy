@@ -633,9 +633,7 @@ class ArchitectureWorkspaceBrowserIT {
             assertThat(page.driver().executeScript("return document.fullscreenEnabled;")).isEqualTo(true);
             assertThat(page.driver().findElement(By.id("fullscreenArchitecture")).isEnabled()).isTrue();
             ScenarioBrowserWalkthrough.click(page.driver(), wait, By.id("fullscreenArchitecture"));
-            wait.until(driver -> Boolean.TRUE.equals(page.driver().executeScript("""
-                    return document.fullscreenElement===document.getElementById('architectureWorkbench');
-                    """)));
+            ScenarioBrowserWalkthrough.awaitFullscreenChange(page.driver(), wait, "architectureWorkbench");
             page.driver().executeScript("__recordFullscreen('entered');");
             assertThat(page.driver().executeScript("""
                     return JSON.stringify(TaxonomyArchitectureWorkspace.getSource())===__fullscreenSource
@@ -645,7 +643,7 @@ class ArchitectureWorkspaceBrowserIT {
                     .getDomAttribute("aria-pressed")).isEqualTo("true");
             Files.write(evidence.resolve("entered.png"), page.driver().getScreenshotAs(OutputType.BYTES));
             ScenarioBrowserWalkthrough.click(page.driver(), wait, By.id("fullscreenArchitecture"));
-            wait.until(driver -> Boolean.TRUE.equals(page.driver().executeScript("return document.fullscreenElement===null;")));
+            ScenarioBrowserWalkthrough.awaitFullscreenChange(page.driver(), wait, null);
             page.driver().executeScript("__recordFullscreen('exited');");
             assertThat(page.driver().executeScript("""
                     return JSON.stringify(TaxonomyArchitectureWorkspace.getSource())===__fullscreenSource

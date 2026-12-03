@@ -58,7 +58,7 @@ class PasswordChangeRequiredFilterTest {
                 "/css/taxonomy.css",
                 "/js/taxonomy-i18n.js",
                 "/images/taxonomy.svg",
-                "/webjars/bootstrap/5.3.8/dist/css/bootstrap.min.css")) {
+                "/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css")) {
             MockHttpServletRequest request = prefixedRequest("GET", path);
 
             assertThat(filter.shouldNotFilter(request))

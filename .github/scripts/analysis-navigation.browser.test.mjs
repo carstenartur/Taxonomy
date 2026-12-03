@@ -1,6 +1,6 @@
 import {installBrowserApiFixture} from './canonical-browser-fixture.mjs';
 /** Native Chromium component acceptance of the production header and controllers.
- * BOOTSTRAP_CSS must name the exact Bootstrap 5.3.8 stylesheet from the project's WebJar.
+ * BOOTSTRAP_CSS must name the exact Bootstrap 5.3.9 stylesheet from the project's WebJar.
  * No server/provider requests; account responses are explicit test fixtures, not auth acceptance.
  */
 import test,{before,after} from 'node:test';
@@ -185,9 +185,9 @@ test('language and appearance are offered once under Tools; help has one coheren
 for(const width of [1366,390])test(`closing About returns focus to a visible navigation control at ${width}px`,async()=>{
     const page=await fixture('de',width);try{
         const jar=path.join(process.env.MAVEN_REPO_LOCAL||path.join(os.homedir(),'.m2/repository'),
-            'org/webjars/npm/bootstrap/5.3.8/bootstrap-5.3.8.jar');
+            'org/webjars/npm/bootstrap/5.3.9/bootstrap-5.3.9.jar');
         await page.addScriptTag({content:execFileSync('unzip',['-p',jar,
-            'META-INF/resources/webjars/bootstrap/5.3.8/dist/js/bootstrap.bundle.min.js'],{encoding:'utf8'})});
+            'META-INF/resources/webjars/bootstrap/5.3.9/dist/js/bootstrap.bundle.min.js'],{encoding:'utf8'})});
         await page.evaluate(source=>{
             const documentSource=new DOMParser().parseFromString(source,'text/html');
             document.body.append(documentSource.getElementById('aboutModal'));

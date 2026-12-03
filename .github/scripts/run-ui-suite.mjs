@@ -205,8 +205,8 @@ async function runAnalysisUxBrowserTests(group, applicationBaseUrl) {
     return filenameOnDisk;
   }
   const [bootstrapCss, d3Script] = await Promise.all([
-    bundledResource('/webjars/bootstrap/5.3.8/dist/css/bootstrap.min.css',
-      'bootstrap-5.3.8.min.css', ['text/css']),
+    bundledResource('/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css',
+      'bootstrap-5.3.9.min.css', ['text/css']),
     bundledResource('/webjars/d3/7.9.2/dist/d3.min.js',
       'd3-7.9.2.min.js', ['text/javascript', 'application/javascript', 'application/x-javascript'])
   ]);
