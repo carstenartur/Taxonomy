@@ -141,15 +141,17 @@ class FrontendPackagingLifecycleTest {
             <groupId>fixture</groupId><artifactId>frontend-root</artifactId><version>1</version><packaging>pom</packaging>
             %s<properties><taxonomy.frontend.skip>false</taxonomy.frontend.skip><maven.compiler.release>25</maven.compiler.release></properties>
             <build><pluginManagement><plugins>
-            <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-resources-plugin</artifactId><version>3.5.0</version></plugin>
-            <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.15.0</version></plugin>
-            <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.5.6</version></plugin>
+            <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-resources-plugin</artifactId><version>%s</version></plugin>
+            <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>%s</version></plugin>
+            <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>%s</version></plugin>
             <!-- This fixture checks frontend/Surefire ordering, not archive packaging.
                  Keep its offline child independent of archive-plugin caches. -->
             <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId><version>3.5.1</version>
             <executions><execution><id>default-jar</id><phase>none</phase></execution></executions></plugin>
             </plugins></pluginManagement><plugins>%s</plugins></build><profiles>%s</profiles></project>
-            """.formatted(npmInputs ? "<modules><module>child</module></modules>" : "",plugin,profiles));
+            """.formatted(npmInputs ? "<modules><module>child</module></modules>" : "",
+                    managedPluginVersion("resources"),managedPluginVersion("compiler"),
+                    managedPluginVersion("surefire"),plugin,profiles));
         Files.createDirectories(fixture.resolve(".mvn/wrapper"));
         Files.copy(root.resolve("mvnw"),fixture.resolve("mvnw"));fixture.resolve("mvnw").toFile().setExecutable(true);
         Files.copy(root.resolve("mvnw.cmd"),fixture.resolve("mvnw.cmd"));
@@ -177,6 +179,13 @@ class FrontendPackagingLifecycleTest {
             Files.writeString(github.resolve("package.json"),"{\"name\":\"frontend-fixture\",\"version\":\"1.0.0\",\"dependencies\":{\"fixture-package\":\"file:fixture-package\"}}");
             Files.writeString(github.resolve("package-lock.json"),"{\"name\":\"frontend-fixture\",\"version\":\"1.0.0\",\"lockfileVersion\":3,\"packages\":{\"\":{\"name\":\"frontend-fixture\",\"version\":\"1.0.0\",\"dependencies\":{\"fixture-package\":\"file:fixture-package\"}},\"node_modules/fixture-package\":{\"resolved\":\"fixture-package\",\"link\":true},\"fixture-package\":{\"name\":\"fixture-package\",\"version\":\"1.0.0\"}}}");
         }
+    }
+    private static String managedPluginVersion(String plugin) {
+        String version=System.getProperty("taxonomy.fixture.maven."+plugin+".version");
+        assertNotNull(version,"Maven must pass its managed "+plugin+" plugin version to the offline fixture");
+        assertTrue(version.matches("[0-9][0-9A-Za-z.-]*"),
+                "The managed "+plugin+" plugin version must be resolved: "+version);
+        return version;
     }
     private Result maven(String phase,String... flags) throws Exception {
         return maven(List.of("-o"),phase,flags);

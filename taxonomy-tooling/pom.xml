@@ -29,6 +29,18 @@
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <!-- Offline lifecycle fixtures reuse the plugins loaded by this build. -->
+                        <taxonomy.fixture.maven.compiler.version>${maven-compiler-plugin.version}</taxonomy.fixture.maven.compiler.version>
+                        <taxonomy.fixture.maven.resources.version>${maven-resources-plugin.version}</taxonomy.fixture.maven.resources.version>
+                        <taxonomy.fixture.maven.surefire.version>${maven-surefire-plugin.version}</taxonomy.fixture.maven.surefire.version>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <configuration>
                     <archive>
