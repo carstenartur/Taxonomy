@@ -11,6 +11,7 @@ import java.net.CookiePolicy;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -160,8 +161,12 @@ class NativeReferencePortfolioSessionTest {
     private JsonNode poll(String path, java.util.function.Predicate<JsonNode> complete) throws Exception {
         long start = System.nanoTime();
         do {
-            JsonNode value = get(path);
-            if (complete.test(value)) return value;
+            try {
+                JsonNode value = get(path);
+                if (complete.test(value)) return value;
+            } catch (HttpTimeoutException slowRead) {
+                // A timed-out read leaves the admitted native job intact. Poll its same immutable identity again.
+            }
             Thread.sleep(Duration.ofSeconds(2));
         } while (System.nanoTime() - start < Duration.ofHours(2).toNanos());
         throw new AssertionError("Native stage did not finish within two hours: " + path);
@@ -182,7 +187,8 @@ class NativeReferencePortfolioSessionTest {
         return JSON.readTree(request("POST",path,body,revision,expected).body());
     }
     private HttpResponse<byte[]> request(String method,String path,Object body,Long revision,int expected) throws Exception {
-        var builder=session.request(port,method,path).header("Content-Type","application/json");
+        var builder = session.request(port, method, path).timeout(Duration.ofSeconds(120))
+                .header("Content-Type", "application/json");
         if (revision!=null) builder.header("If-Match","\"" + revision + "\"");
         var publisher=body==null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(body));
         var response=http.send(builder.method(method,publisher).build(),HttpResponse.BodyHandlers.ofByteArray());
