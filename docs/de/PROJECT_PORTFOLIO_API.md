@@ -341,6 +341,29 @@ curl -u architect:password \
   }'
 ```
 
+### Anforderungsversionen vergleichen
+
+| Route | Wirkung |
+|---|---|
+| `POST /api/projects/{projectId}/requirements/{requirementId}/version-comparison` | Passagenvergleich und Entscheidung zur Wiederverwendung des Quell-Snapshots lesen. |
+| `POST /api/projects/{projectId}/requirements/{requirementId}/version-comparison/export` | Vergleich erneut lesend auswerten und als `version-comparison.json` herunterladen. |
+| `POST /api/projects/{projectId}/requirements/{requirementId}/version-comparison/select` | Eignung erneut prüfen und den ursprünglichen Snapshot für die aktuelle Version auswählen. |
+
+Alle drei Routen erwarten dieselben JSON-Felder.
+
+| Feld | Verwendung |
+|---|---|
+| `sourceVersionId`, `targetVersionId` | Erforderliche numerische IDs der unveränderlichen Quell- und Zielversion dieser Anforderung. |
+| `snapshotId` | ID des Quell-Snapshots als Zeichenkette. Für einen reinen Textvergleich weglassen oder `null` senden. Zur Auswahl ist der ursprüngliche Snapshot erforderlich. |
+| `model` | Optionale Auswahl des Architekturmodells mit `expectedCommit`, `expectedSemanticRevision` und `scope` (`taxonomyRoots`, `mode`). Der Server ermittelt das Modell. |
+| `candidateReview` | Optionaler Wahrheitswert, standardmäßig `false` für hierarchische Analyse. Der Kandidatenvergleich liest gespeicherte Belege ohne neue Kandidatensuche oder Modellaufruf. |
+| `analysisLanguage` | Optionale Sprache der Analyseausgabe (`de` oder `en`); ohne Angabe gilt wie bei einer neuen Analyse die Anfragesprache. Senden Sie bei Vergleich, Export und Auswahl die ausgewählte Ausgabesprache. |
+| `expectedRequirementRevision` | Für die Auswahl erforderlich. Senden Sie die `requirementRevision` aus dem geprüften Vergleich. |
+
+Die Antwort enthält die Snapshot-Entscheidung `decision` und die Zuordnungen in `passages.previous` und `passages.target`. `AMBIGUOUS` kennzeichnet ein Vorkommen ohne eindeutiges Gegenstück. Jeder Unterschied im Gesamttext ergibt `WHOLE_SOURCE_CHANGED`, auch wenn einzelne Passagen übereinstimmen. Bei `REUSABLE` können Sie die geprüfte Anfrage an `/select` senden, um genau diesen Snapshot auszuwählen. Scheitert die Eignungsprüfung, liefert der Server HTTP 409 mit dem Grund. Hat sich der Kontext geändert, vergleichen Sie vor der Auswahl erneut.
+
+Alle drei Routen erfordern `ANALYSIS_READ` und `ARCHITECTURE_READ` für die Ressource im Workspace. Der Export erfordert zusätzlich `INTEGRATION_EXPORT`, die Auswahl zusätzlich `ARCHITECTURE_WRITE` und `ANALYSIS_RUN`. Bei Browsersitzungen gilt für diese POST-Anfragen der CSRF-Schutz. Die zulässigen Laufarten und Nachweise erläutert das [Portfolio-Handbuch](PROJECT_REQUIREMENT_PORTFOLIO.md#versionen-vergleichen-und-eine-analyse-wiederverwenden).
+
 ## Dokumentauslesung
 
 Der grafische Assistent verwendet die vorhandenen Provenienz-Endpunkte:

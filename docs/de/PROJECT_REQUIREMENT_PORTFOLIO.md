@@ -293,6 +293,14 @@ Eine Anforderung besitzt eine stabile Identität und eine unveränderliche aktue
 
 Eine Textänderung erzeugt eine neue Version und überschreibt keine Historie.
 
+### Versionen vergleichen und eine Analyse wiederverwenden
+
+Wählen Sie unter **Versionen** die Zielversion aus. Unter **Analysebelege vergleichen** wählen Sie als **Quelle** eine Version mit gespeichertem Snapshot oder **Nur Text**. **Mit v…** vergleicht die einzelnen Passagen. Mit **Quelle** und **Ziel** wechseln Sie die Ansicht. **JSON herunterladen** exportiert den vollständigen Vergleich. Vergleich und Export lesen die Daten, ohne ein Modell aufzurufen.
+
+Sobald sich der Gesamttext ändert, müssen alle früheren Modellurteile neu bewertet werden (`WHOLE_SOURCE_CHANGED`), auch bei einer unveränderten Passage. Wiederholte Formulierungen können sich nach einer Änderung mehreren Stellen zuordnen lassen (`AMBIGUOUS`). Ein historischer Beleg zeigt, an welcher Stelle die damalige Analyse ihre Einschätzung festgehalten hat. Ob die Anforderung erfüllt ist, entscheidet die fachliche Prüfung.
+
+Ist die ursprüngliche Version wieder aktuell und stimmt ihr Kontext noch überein, wählt **Ursprüngliche Analyse verwenden** nach Prüfung Ihrer heutigen Berechtigungen denselben Snapshot erneut aus. Dafür muss die hierarchische Analyse im persönlichen Workspace beim ersten lokalen Lauf vollständig abgeschlossen worden sein. Erforderlich sind das ursprüngliche Ausführungsjournal und eine stabile Identität des geladenen ONNX-Modells oder des projektgebundenen Szenario-Replays. Die gepackte Anwendung und alle geladenen Startmodule müssen mit den dokumentierten Artefakten übereinstimmen. Der Server prüft außerdem Katalog, Prompts, Regeln, Umfang und dokumentierte Entscheidungen. Kandidatenprüfungen, unversionierte Remote-Modelle, Importe, Clusterläufe und wiederaufgenommene Läufe erfordern eine neue Analyse.
+
 ## 4. Anforderungen analysieren, ohne die Seite zu blockieren
 
 Die Analyseaktion nennt die ausgewählte Textversion. Diese Nummer vor dem Start prüfen; ein historischer Snapshot zeigt weiterhin die tatsächlich analysierte Version. In einem leeren Projekt erklärt ein Hinweis, warum die Sammelanalyse nicht verfügbar ist.

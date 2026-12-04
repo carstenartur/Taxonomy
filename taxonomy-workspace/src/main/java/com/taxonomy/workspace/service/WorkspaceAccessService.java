@@ -2,11 +2,12 @@ package com.taxonomy.workspace.service;
 
 import com.taxonomy.workspace.repository.UserWorkspaceRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Resolves whether workspace metadata may be disclosed to an authenticated
- * principal. The lookup deliberately returns only a scalar count so callers
+ * principal and fences a selected branch for mutations. Metadata checks return only a scalar count so callers
  * cannot accidentally expose or materialize a foreign workspace after an
  * authorization decision.
  */
@@ -34,6 +35,16 @@ public class WorkspaceAccessService {
         } catch (org.springframework.security.access.AccessDeniedException denied) {
             return false;
         }
+    }
+
+    /**
+     * Hold the selected physical workspace row until the caller's transaction completes.
+     * After acquiring the fence the caller must authorize its operation against fresh state.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean lockSelectedBranch(WorkspaceContext selection) {
+        return selection != null && selection.workspaceId() != null && selection.currentBranch() != null
+                && workspaceRepository.lockSelectedBranch(selection.workspaceId(), selection.currentBranch()) == 1;
     }
 
     @Transactional(readOnly = true)

@@ -217,6 +217,15 @@ window.TaxonomyPortfolioApi = (function () {
             return sendJson(requirementPath(projectId, requirementId) + '/analyses/' + encodeURIComponent(snapshotId)
                 + '/elements/' + positiveInteger(mappingId, 'mappingId'), 'PATCH', body);
         },
+        compareVersions: function (projectId, requirementId, body) {
+            return sendJson(requirementPath(projectId, requirementId) + '/version-comparison', 'POST', body);
+        },
+        exportVersionComparison: function (projectId, requirementId, body) {
+            return sendJsonResponse(requirementPath(projectId, requirementId) + '/version-comparison/export', 'POST', body);
+        },
+        selectReusableSnapshot: function (projectId, requirementId, body) {
+            return sendJson(requirementPath(projectId, requirementId) + '/version-comparison/select', 'POST', body);
+        },
         compareRequirementAnalyses: function (projectId, requirementId, newer, older) {
             positiveInteger(requirementId, 'requirementId');
             return getJson(projectPath(projectId) + '/snapshots/diff?older=' + encodeURIComponent(older)

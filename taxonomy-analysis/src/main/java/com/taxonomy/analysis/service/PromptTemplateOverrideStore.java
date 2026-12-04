@@ -6,6 +6,9 @@ import java.util.Map;
 public interface PromptTemplateOverrideStore {
     Map<String, String> snapshot();
 
+    /** Durable revision of the override history, including changes reverted to earlier text. */
+    default String historyRevision() { return null; }
+
     void save(String code, String template);
 
     void reset(String code);

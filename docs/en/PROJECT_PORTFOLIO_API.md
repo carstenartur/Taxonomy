@@ -326,6 +326,29 @@ curl -u architect:password \
   }'
 ```
 
+### Compare requirement versions
+
+| Route | Effect |
+|---|---|
+| `POST /api/projects/{projectId}/requirements/{requirementId}/version-comparison` | Read a passage comparison and the decision on reusing the source snapshot. |
+| `POST /api/projects/{projectId}/requirements/{requirementId}/version-comparison/export` | Recompute the read-only comparison and download it as `version-comparison.json`. |
+| `POST /api/projects/{projectId}/requirements/{requirementId}/version-comparison/select` | Recheck eligibility and select the original snapshot for the current version. |
+
+All three accept the same JSON fields.
+
+| Field | Use |
+|---|---|
+| `sourceVersionId`, `targetVersionId` | Required numeric IDs of immutable versions of the requirement. |
+| `snapshotId` | Source snapshot ID (string). Omit or send `null` for text comparison only. Selection requires the original snapshot. |
+| `model` | Optional architecture model selection with `expectedCommit`, `expectedSemanticRevision` and `scope` (`taxonomyRoots`, `mode`). The server resolves the model. |
+| `candidateReview` | Optional boolean, default `false` for hierarchical analysis. Candidate comparison reads saved evidence without running retrieval or a model. |
+| `analysisLanguage` | Optional analysis output language (`de` or `en`); when absent, use the request locale as for new analysis admission. Send the selected output language for every comparison, export and selection. |
+| `expectedRequirementRevision` | Required for selection. Send the `requirementRevision` from the comparison you reviewed. |
+
+The response contains the whole-snapshot `decision` and passage matches in `passages.previous` and `passages.target`. `AMBIGUOUS` marks an occurrence with no unique counterpart. Any difference in the full text gives `WHOLE_SOURCE_CHANGED`, including when individual passages match. After `REUSABLE`, send the reviewed request to `/select` to choose that exact snapshot. A failed eligibility check returns HTTP 409 with the reason. If the context has changed, compare again before selecting.
+
+Every route requires `ANALYSIS_READ` and `ARCHITECTURE_READ` for the workspace resource. Export also requires `INTEGRATION_EXPORT`. Selection also requires `ARCHITECTURE_WRITE` and `ANALYSIS_RUN`. Browser sessions use CSRF protection for these POST requests. The eligible run types and required evidence are described in the [portfolio guide](PROJECT_REQUIREMENT_PORTFOLIO.md#compare-versions-and-reuse-an-analysis).
+
 ## Document parsing and extraction
 
 The guided GUI uses the existing provenance endpoints:

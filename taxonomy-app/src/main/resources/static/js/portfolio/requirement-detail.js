@@ -655,6 +655,22 @@
             + `<pre class="border rounded p-3 bg-body-tertiary text-wrap mt-3">${escapeHtml(version.text)}</pre>`
             + (previous ? `<details class="mt-3"><summary>${escapeHtml(t('comparePrevious'))}</summary>`
                 + `<div class="mt-2">${renderTextDiff(previous.text, version.text)}</div></details>` : '');
+        if (state.versions.length && window.TaxonomyVersionComparison) {
+            const panel = document.createElement('section');
+            target.appendChild(panel);
+            window.TaxonomyVersionComparison.mount(panel, {
+                projectId, requirementId, targetVersion: version, previous, versions: state.versions,
+                snapshots: state.snapshots, locale, api: api(), escape: escapeHtml,
+                options: () => ({model: window.TaxonomyArchitectureLifecycle?.selectedAnalysisModel?.() ?? null,
+                    candidateReview: document.getElementById('portfolioCandidateReview').checked,
+                    analysisLanguage: window.TaxonomyContentLanguage?.analysis() ?? null}),
+                captureContext: () => window.TaxonomyApiClient.captureContext(),
+                selected: async snapshot => {
+                    await loadAll(true, {preserveVersionSelection:true});
+                    await selectSnapshot(snapshot);
+                }
+            });
+        }
     }
 
     function renderTextDiff(older, newer) {
