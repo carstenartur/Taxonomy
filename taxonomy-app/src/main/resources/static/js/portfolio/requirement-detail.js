@@ -662,8 +662,9 @@
                 projectId, requirementId, targetVersion: version, previous, versions: state.versions,
                 snapshots: state.snapshots, locale, api: api(), escape: escapeHtml,
                 options: () => ({model: window.TaxonomyArchitectureLifecycle?.selectedAnalysisModel?.() ?? null,
-                    candidateReview: document.getElementById('portfolioCandidateReview').checked}),
-                current: window.TaxonomyApiClient.captureContext(),
+                    candidateReview: document.getElementById('portfolioCandidateReview').checked,
+                    analysisLanguage: window.TaxonomyContentLanguage?.analysis() ?? null}),
+                captureContext: () => window.TaxonomyApiClient.captureContext(),
                 selected: async snapshot => {
                     await loadAll(true, {preserveVersionSelection:true});
                     await selectSnapshot(snapshot);

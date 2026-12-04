@@ -51,9 +51,12 @@
             reset();
             const run = generation;
             const source = choices[Number(choice.value)];
-            const body = {sourceVersionId:source.id, snapshotId:source.snapshot ?? null, targetVersionId:targetVersion.id, ...view.options()};
-            const valid = () => panel.isConnected && view.current() && generation === run
-                && JSON.stringify(view.options()) === JSON.stringify({model:body.model,candidateReview:body.candidateReview});
+            const current = view.captureContext();
+            const options = view.options();
+            const reviewedOptions = JSON.stringify(options);
+            const body = {sourceVersionId:source.id, snapshotId:source.snapshot ?? null, targetVersionId:targetVersion.id, ...options};
+            const valid = () => panel.isConnected && current() && generation === run
+                && JSON.stringify(view.options()) === reviewedOptions;
             try {
                 const report = await api.compareVersions(projectId, requirementId, body);
                 if (!valid()) return;

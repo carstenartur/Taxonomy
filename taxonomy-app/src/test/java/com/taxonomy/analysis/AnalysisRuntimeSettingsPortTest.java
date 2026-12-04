@@ -24,7 +24,10 @@ class AnalysisRuntimeSettingsPortTest {
         // The public port contract is independent of private coverage instrumentation.
         assertThat(Arrays.stream(AnalysisRuntimeSettings.class.getDeclaredMethods())
                 .filter(method -> Modifier.isPublic(method.getModifiers())))
-                .extracting(Method::getName).containsExactlyInAnyOrder("getInt", "getString", "getBoolean", "snapshot");
+                .extracting(Method::getName).containsExactlyInAnyOrder("getInt", "getString", "getBoolean", "snapshot", "historyRevision");
+        var historyRevision = AnalysisRuntimeSettings.class.getDeclaredMethod("historyRevision");
+        assertThat(historyRevision.getReturnType()).isEqualTo(String.class);
+        assertThat(historyRevision.isDefault()).isTrue();
         var integerSetting = AnalysisRuntimeSettings.class.getDeclaredMethod("getInt", String.class, int.class);
         assertThat(integerSetting.getReturnType()).isEqualTo(int.class);
         assertThat(Arrays.stream(AnalysisRuntimeSettings.class.getDeclaredMethods())
@@ -45,6 +48,7 @@ class AnalysisRuntimeSettingsPortTest {
         assertThat(optionalAdapter.getString("analysis.reason-length", "detailed")).isEqualTo("detailed");
         assertThat(optionalAdapter.getBoolean("analysis.relations.auto-continue", true)).isTrue();
         assertThat(optionalAdapter.snapshot()).isSameAs(optionalAdapter);
+        assertThat(optionalAdapter.historyRevision()).isNull();
     }
 
     @Test

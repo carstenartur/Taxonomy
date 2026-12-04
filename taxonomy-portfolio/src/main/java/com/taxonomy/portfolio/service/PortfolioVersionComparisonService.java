@@ -21,7 +21,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PortfolioVersionComparisonService {
     public record Request(Long sourceVersionId, String snapshotId, Long targetVersionId,
-                          AnalysisModelSelection model, Boolean candidateReview, Long expectedRequirementRevision) { }
+                          AnalysisModelSelection model, Boolean candidateReview, Long expectedRequirementRevision,
+                          AnalysisLanguage analysisLanguage) {
+        public Request(Long sourceVersionId, String snapshotId, Long targetVersionId, AnalysisModelSelection model,
+                Boolean candidateReview, Long expectedRequirementRevision) {
+            this(sourceVersionId, snapshotId, targetVersionId, model, candidateReview, expectedRequirementRevision, null);
+        }
+    }
     public record Comparison(Long projectId, Long requirementId, Long sourceVersionId, String sourceSha256,
             Long targetVersionId, String targetSha256, String snapshotId, long requirementRevision,
             Instant comparedAt, String decision, VersionPassageComparison passages) { }
@@ -144,7 +150,7 @@ public class PortfolioVersionComparisonService {
         current.setAnalysisScope(requestedScope);
         current.setMaxArchitectureNodes(25);
         current.setIncludeArchitectureView(true);
-        current.setAnalysisLanguage(AnalysisLanguageContext.resolveCurrentRequest(null));
+        current.setAnalysisLanguage(AnalysisLanguageContext.resolveCurrentRequest(request.analysisLanguage()));
         current.setAnalysisReasonLength(persistence.currentReasonLength());
         boolean candidate = Boolean.TRUE.equals(request.candidateReview());
         if (candidate != result.hasCandidateReview()) return "CANDIDATES_CHANGED";

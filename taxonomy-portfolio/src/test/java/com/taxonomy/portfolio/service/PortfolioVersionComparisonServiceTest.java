@@ -139,6 +139,16 @@ class PortfolioVersionComparisonServiceTest {
             currentModel.set(model);
             var checked = service.compare(f.projectId, f.requirementId, back, "owner", f.scope);
             assertThat(checked.decision()).isEqualTo("REUSABLE");
+            var english = new PortfolioVersionComparisonService.Request(source, snapshot.summary().id(), source,
+                    choice, false, null, AnalysisLanguage.ENGLISH);
+            var german = new PortfolioVersionComparisonService.Request(source, snapshot.summary().id(), source,
+                    choice, false, null, AnalysisLanguage.GERMAN);
+            mvc.perform(post(route).locale(Locale.GERMAN).contentType("application/json")
+                    .content(f.json.writeValueAsString(english)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.decision").value("REUSABLE"));
+            mvc.perform(post(route).locale(Locale.ENGLISH).contentType("application/json")
+                    .content(f.json.writeValueAsString(german)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.decision").value("ANALYSIS_OPTIONS_CHANGED"));
             var reviewed = new PortfolioVersionComparisonService.Request(source, snapshot.summary().id(), source, choice, false, checked.requirementRevision());
             try (var connection = java.sql.DriverManager.getConnection(f.url, "SA", "");
                  var statement = connection.createStatement()) {

@@ -357,6 +357,7 @@ Alle drei Routen erwarten dieselben JSON-Felder.
 | `snapshotId` | ID des Quell-Snapshots als Zeichenkette. Für einen reinen Textvergleich weglassen oder `null` senden. Zur Auswahl ist der ursprüngliche Snapshot erforderlich. |
 | `model` | Optionale Auswahl des Architekturmodells mit `expectedCommit`, `expectedSemanticRevision` und `scope` (`taxonomyRoots`, `mode`). Der Server ermittelt das Modell. |
 | `candidateReview` | Optionaler Wahrheitswert, standardmäßig `false` für hierarchische Analyse. Der Kandidatenvergleich liest gespeicherte Belege ohne neue Kandidatensuche oder Modellaufruf. |
+| `analysisLanguage` | Optionale Sprache der Analyseausgabe (`de` oder `en`); ohne Angabe gilt wie bei einer neuen Analyse die Anfragesprache. Senden Sie bei Vergleich, Export und Auswahl die ausgewählte Ausgabesprache. |
 | `expectedRequirementRevision` | Für die Auswahl erforderlich. Senden Sie die `requirementRevision` aus dem geprüften Vergleich. |
 
 Die Antwort enthält die Snapshot-Entscheidung `decision` und die Zuordnungen in `passages.previous` und `passages.target`. `AMBIGUOUS` kennzeichnet ein Vorkommen ohne eindeutiges Gegenstück. Jeder Unterschied im Gesamttext ergibt `WHOLE_SOURCE_CHANGED`, auch wenn einzelne Passagen übereinstimmen. Bei `REUSABLE` können Sie die geprüfte Anfrage an `/select` senden, um genau diesen Snapshot auszuwählen. Scheitert die Eignungsprüfung, liefert der Server HTTP 409 mit dem Grund. Hat sich der Kontext geändert, vergleichen Sie vor der Auswahl erneut.
