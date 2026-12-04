@@ -1,5 +1,7 @@
 package com.taxonomy.portfolio.dto;
 
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.AnalysisScoreKind;
 import com.taxonomy.dto.ArchitectureRecommendation;
@@ -198,7 +200,15 @@ public final class PortfolioDtos {
             String idempotencyKey,
             com.taxonomy.dto.AnalysisLanguage analysisLanguage,
             Long requirementVersionId,
-            AnalysisModelSelection model) {
+            AnalysisModelSelection model,
+            @JsonSetter(nulls = Nulls.AS_EMPTY) boolean candidateReview) {
+
+        public AnalyzeProjectRequest(List<Long> requirementIds, Boolean all, String provider,
+                Integer maxArchitectureNodes, String idempotencyKey, com.taxonomy.dto.AnalysisLanguage analysisLanguage,
+                Long requirementVersionId, AnalysisModelSelection model) {
+            this(requirementIds, all, provider, maxArchitectureNodes, idempotencyKey, analysisLanguage,
+                    requirementVersionId, model, false);
+        }
 
         public AnalyzeProjectRequest(List<Long> requirementIds, Boolean all, String provider,
                                      Integer maxArchitectureNodes, String idempotencyKey,
@@ -291,7 +301,20 @@ public final class PortfolioDtos {
             com.taxonomy.dto.AnalysisReasonLength analysisReasonLength,
             com.taxonomy.dto.AnalysisLanguage analysisLanguage,
             String repositoryId,
-            String branch) {
+            String branch,
+            @JsonSetter(nulls = Nulls.AS_EMPTY) boolean candidateReview) {
+        public AnalysisJobView(String id, Long projectId, AnalysisStatus status, String idempotencyKey,
+                String provider, int maxArchitectureNodes, String requestedBy, String workspaceId,
+                Instant createdAt, Instant startedAt, Instant completedAt, int totalItems, int successfulItems,
+                int partialItems, int failedItems, String errorSummary, List<AnalysisJobItemView> items,
+                com.taxonomy.extension.api.plugin.PluginInvocation providerBinding,
+                com.taxonomy.dto.AnalysisReasonLength analysisReasonLength, com.taxonomy.dto.AnalysisLanguage analysisLanguage,
+                String repositoryId, String branch) {
+            this(id, projectId, status, idempotencyKey, provider, maxArchitectureNodes, requestedBy, workspaceId,
+                    createdAt, startedAt, completedAt, totalItems, successfulItems, partialItems, failedItems,
+                    errorSummary, items, providerBinding, analysisReasonLength, analysisLanguage, repositoryId, branch, false);
+        }
+
         /** Compatibility constructor for callers that do not persist a repository-scoped job. */
         public AnalysisJobView(String id, Long projectId, AnalysisStatus status, String idempotencyKey,
                 String provider, int maxArchitectureNodes, String requestedBy, String workspaceId,

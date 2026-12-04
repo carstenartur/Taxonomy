@@ -152,7 +152,8 @@ public class ProjectAnalysisJournalRecoveryService {
         if (item.getJob().getStatus() != AnalysisStatus.RUNNING) item.getJob().markRunning(Instant.now());
         var work = new PortfolioAnalysisWorkQueue.WorkItem(item.getId(), item.getJobId(), item.getProjectId(), scope,
                 item.getRequirementId(), item.getRequirement().getRequirementKey(), item.getRequirementVersionId(),
-                item.getRequirementVersion().getVersionNumber(), item.getRequirementVersion().getText(), item.getAttempt());
+                item.getRequirementVersion().getVersionNumber(), item.getRequirementVersion().getText(), item.getAttempt(),
+                null, json.readCandidateCohort(item.getCandidateCohortJson()));
         var request = new AnalysisRequest();
         request.setBusinessText(work.requirementText());
         request.setIncludeArchitectureView(true); request.setMaxArchitectureNodes(job.maxArchitectureNodes());
@@ -163,7 +164,8 @@ public class ProjectAnalysisJournalRecoveryService {
         request.setResumable(true); request.setContinuationId(decision.continuationId());
         request.setContinuationVersion(decision.continuationVersion()); request.setContinuationAction(decision.action());
         request.setContinuationQuestions(decision.questions());
-        var execution = continuations.beginPortfolio(request, username, context, job.maxArchitectureNodes(), model, owner);
+        var execution = continuations.beginPortfolio(request, username, context, job.maxArchitectureNodes(), model, owner,
+                new AnalysisContinuationService.PortfolioAdmission(work.candidateCohort(), job.provider(), job.providerBinding()));
         // The caller receives Claimed only after the transaction proxy commits. A failure
         // during flush/commit would otherwise strand this thread-local journal without a
         // caller-owned guard. A completed JPA transaction remains bound during afterCompletion,
@@ -231,6 +233,7 @@ public class ProjectAnalysisJournalRecoveryService {
         var job = item.getJob();
         var model = persistence.admittedModel(item.getJobId(), item.getProjectId(), username, context);
         if (saved == null || !Objects.equals(saved.getBusinessText(), item.getRequirementVersion().getText())
+                || !Objects.equals(saved.getCandidateCohort(), json.readCandidateCohort(item.getCandidateCohortJson()))
                 || !Objects.equals(saved.getModelBinding(), model)
                 || !Objects.equals(saved.getAnalysisScope(), model == null ? AnalysisScope.full() : model.scope())
                 || !saved.isIncludeArchitectureView() || !Objects.equals(saved.getMaxArchitectureNodes(), job.getMaxArchitectureNodes())

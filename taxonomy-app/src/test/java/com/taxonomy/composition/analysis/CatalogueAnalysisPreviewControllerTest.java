@@ -173,6 +173,11 @@ class CatalogueAnalysisPreviewControllerTest {
         assertThat(preview.nodes()).filteredOn(n -> n.code().equals("IP-1")).singleElement()
                 .satisfies(n -> { assertThat(n.score()).isNull(); assertThat(n.architectureCandidate()).isTrue(); });
         assertThat(cohort.codes()).containsExactly("BP-1", "IP-1");
+        assertThat(cohort.retrievalPlan()).isNotNull();
+        cohort.requireSource("permits");
+        assertThat(cohort.retrievalPlan().wholeSourceCodes()).containsExactly("BP-1");
+        assertThat(cohort.retrievalPlan().queries()).singleElement()
+                .satisfies(query -> assertThat(query.codes()).containsExactly("BP-1"));
         assertThat(cohort.preparedFocus()).isEqualTo(preview.preparedFocus());
         doReturn(new AnalysisAdmissionModelPort.PreviewAdmission(draft(7L, "c".repeat(64)), List.of()))
                 .when(models).capturePreview(WORKSPACE, COMMIT, null, AnalysisScope.full());

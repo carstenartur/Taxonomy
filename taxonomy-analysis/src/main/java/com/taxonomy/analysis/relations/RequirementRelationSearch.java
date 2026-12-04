@@ -19,7 +19,8 @@ import static com.taxonomy.dto.RelationSearchModel.*;
 
 /** One bounded analysis session; no writes, catalogue entities or cross-user caches. */
 public final class RequirementRelationSearch {
-    public static final String CANDIDATE_REVIEW_POLICY = "candidate-review-v1";
+    public static final String CANDIDATE_REVIEW_POLICY = com.taxonomy.dto.CandidateCohort.REVIEW_POLICY;
+    public static final String PASSAGE_SCHEDULE = "unique-source-passages-v1";
     public interface InputCatalogue extends Catalogue {
         Node find(String id);
         List<Node> roots();
@@ -53,7 +54,14 @@ public final class RequirementRelationSearch {
             @JsonInclude(JsonInclude.Include.NON_NULL) Boolean candidateReview,
             @JsonInclude(JsonInclude.Include.NON_NULL) Focus preparedFocus,
             @JsonInclude(JsonInclude.Include.NON_EMPTY) Set<RejectedRelation> rejectedRelations,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Set<CatalogueDefinition.Direction> admittedDirections) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) Set<CatalogueDefinition.Direction> admittedDirections,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String passageSchedule) {
+        public Options(Limits limits, int maxSources, int maxPromptCharacters, BudgetPolicy budget,
+                       BatchSchedule standaloneBatchSchedule, RelationSearchProtocol.Templates templates, Boolean candidateReview,
+                       Focus preparedFocus, Set<RejectedRelation> rejectedRelations, Set<CatalogueDefinition.Direction> admittedDirections) {
+            this(limits, maxSources, maxPromptCharacters, budget, standaloneBatchSchedule, templates,
+                    candidateReview, preparedFocus, rejectedRelations, admittedDirections, null);
+        }
         public Options(Limits limits, int maxSources, int maxPromptCharacters, BudgetPolicy budget,
                        BatchSchedule standaloneBatchSchedule, RelationSearchProtocol.Templates templates, Boolean candidateReview) {
             this(limits, maxSources, maxPromptCharacters, budget, standaloneBatchSchedule, templates, candidateReview, null, Set.of(), null);
@@ -62,11 +70,15 @@ public final class RequirementRelationSearch {
             return withCandidateRelations(focus, rejectedRelations);
         }
         public Options withCandidateRelations(Focus focus, Set<RejectedRelation> rejected) {
-            return new Options(limits, maxSources, maxPromptCharacters, budget, standaloneBatchSchedule, templates, true, focus, rejected, admittedDirections);
+            return new Options(limits, maxSources, maxPromptCharacters, budget, standaloneBatchSchedule, templates, true, focus, rejected, admittedDirections, passageSchedule);
+        }
+        public Options withSourcePassages() {
+            return new Options(limits, maxSources, maxPromptCharacters, budget, standaloneBatchSchedule, templates,
+                    true, preparedFocus, rejectedRelations, admittedDirections, PASSAGE_SCHEDULE);
         }
         Options withAdmittedDirections(Set<CatalogueDefinition.Direction> directions) {
             return new Options(limits, maxSources, maxPromptCharacters, budget, standaloneBatchSchedule, templates,
-                    candidateReview, preparedFocus, rejectedRelations, directions);
+                    candidateReview, preparedFocus, rejectedRelations, directions, passageSchedule);
         }
         public Options(Limits limits, int maxSources, int maxPromptCharacters, BudgetPolicy budget,
                        BatchSchedule standaloneBatchSchedule, RelationSearchProtocol.Templates templates) {
@@ -86,6 +98,8 @@ public final class RequirementRelationSearch {
             rejectedRelations = RejectedRelation.ordered(rejectedRelations);
             if (admittedDirections != null) admittedDirections = Collections.unmodifiableSet(new LinkedHashSet<>(admittedDirections));
             if ((preparedFocus != null || !rejectedRelations.isEmpty() || admittedDirections != null) && !Boolean.TRUE.equals(candidateReview)) throw new IllegalArgumentException("Prepared hints require candidate review");
+            if (passageSchedule != null && (!PASSAGE_SCHEDULE.equals(passageSchedule) || !Boolean.TRUE.equals(candidateReview)))
+                throw new IllegalArgumentException("Invalid frozen source passage schedule");
             if (budget != null && standaloneBatchSchedule != null) throw new IllegalArgumentException("Duplicate frozen batch schedule");
             if (maxSources < 1 || maxSources > 256) throw new IllegalArgumentException("maxSources must be 1..256");
             if (maxPromptCharacters == 0) maxPromptCharacters = 16_000; // Historical frozen plans.
@@ -96,7 +110,7 @@ public final class RequirementRelationSearch {
             return budget == null ? standaloneBatchSchedule : budget.batchSchedule();
         }
         private boolean hasOrderedBatches() { return batchSchedule() != null; }
-        private boolean hasFairIntents() { return batchSchedule() == BatchSchedule.FAIR_INTENTS_ORDERED_DESCENT_V1; }
+        private boolean hasFairIntents() { return passageSchedule != null || batchSchedule() == BatchSchedule.FAIR_INTENTS_ORDERED_DESCENT_V1; }
     }
     private record CandidateSelection(List<String> codes, Set<String> roots, boolean searchTargets, Set<String> retainedSourceCodes) {
         private CandidateSelection {
@@ -230,7 +244,7 @@ public final class RequirementRelationSearch {
                     options.maxPromptCharacters(), options.templates(), options.preparedFocus());
             assessSources(original, nodes, options, protocol, plan, sources, warnings, selected);
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
-                    : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents());
+                    : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents(), options.passageSchedule() == null ? null : original);
             Limits l = options.limits();
             plan.expect(intents);
             var engine = new RelationSearchEngine(node -> {
@@ -385,7 +399,7 @@ public final class RequirementRelationSearch {
             }, options.maxPromptCharacters(), options.templates(), options.preparedFocus());
             assessSources(original, nodes, options, protocol, progress, sources, warnings, selected);
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
-                    : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents());
+                    : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents(), options.passageSchedule() == null ? null : original);
             Map<String, Integer> bounds = new HashMap<>();
             int cap = Math.min(options.limits().maxCalls(), options.limits().maxWorkItems()) + 1;
             for (Intent intent : intents) {
@@ -587,7 +601,7 @@ public final class RequirementRelationSearch {
     private static Map<Node, SourceAssessment> retainedCandidateSources(Options options, String original, List<Node> nodes) {
         if (!reviewsCandidates(options)) return Map.of();
         var previous = AnalysisCheckpointSession.previousRelations();
-        if (previous == null || !CANDIDATE_REVIEW_POLICY.equals(previous.policy())) return Map.of();
+        if (previous == null || !reportPolicy(options).equals(previous.policy())) return Map.of();
         if (!previous.originalSha256().equals(sha256(original)))
             throw new IllegalArgumentException("Saved candidate evidence belongs to another requirement");
         var offered = Set.copyOf(nodes);
@@ -604,7 +618,7 @@ public final class RequirementRelationSearch {
     }
 
     private List<Intent> intents(List<SourceAssessment> sources, List<Node> scoredNodes, RelationTargetRoutes choices,
-                                List<String> warnings, boolean directCandidates, boolean fairIntents) {
+                                List<String> warnings, boolean directCandidates, boolean fairIntents, String originalPassages) {
         record GroundedScope(String root, String quote) { }
         Map<GroundedScope, Set<String>> quoted = new HashMap<>();
         for (SourceAssessment source : sources) for (Contribution contribution : source.contributions()) {
@@ -646,17 +660,18 @@ public final class RequirementRelationSearch {
         }
         var ordered = roundRobin(routesBySource);
         if (fairIntents) {
-            if (focused.isEmpty()) return RelationIntentOrder.fair(ordered);
+            if (focused.isEmpty()) return RelationIntentOrder.fair(ordered, originalPassages);
             // Explicit prepared focus remains the first cohort; both cohorts are fair internally.
-            var prioritized = new ArrayList<>(RelationIntentOrder.fair(ordered.stream().filter(focused::contains).toList()));
-            prioritized.addAll(RelationIntentOrder.fair(ordered.stream().filter(intent -> !focused.contains(intent)).toList()));
+            var prioritized = new ArrayList<>(RelationIntentOrder.fair(ordered.stream().filter(focused::contains).toList(), originalPassages));
+            prioritized.addAll(RelationIntentOrder.fair(ordered.stream().filter(intent -> !focused.contains(intent)).toList(), originalPassages));
             return List.copyOf(prioritized);
         }
         return focused.isEmpty() ? ordered : ordered.stream().sorted(Comparator.comparing(intent -> !focused.contains(intent))).toList();
     }
 
     static String reportPolicy(Options options) {
-        if (reviewsCandidates(options)) return CANDIDATE_REVIEW_POLICY;
+        if (reviewsCandidates(options)) return options.passageSchedule() == null ? CANDIDATE_REVIEW_POLICY
+                : com.taxonomy.dto.CandidateCohort.PASSAGE_REVIEW_POLICY;
         return options.hasFairIntents() ? "relation-downwalk-v3/fair-intents-v1/complete-plan/resumable-exchanges"
                 : "relation-downwalk-v2/complete-plan/resumable-exchanges";
     }

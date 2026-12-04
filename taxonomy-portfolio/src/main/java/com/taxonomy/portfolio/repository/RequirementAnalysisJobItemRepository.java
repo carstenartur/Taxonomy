@@ -136,16 +136,16 @@ public interface RequirementAnalysisJobItemRepository extends JpaRepository<Requ
                     String jobId, Long projectId, String scopeKey, Long requirementId);
 
     /**
-     * Atomically claims one pending work item inside the exact tenant. The full
+     * Atomically claims a pending item or records that its frozen input could not be read. The full
      * identity predicate is the concurrency and authorization boundary.
      */
     @Modifying
     @Query("""
             update RequirementAnalysisJobItem item
-               set item.status = :runningStatus,
+               set item.status = :nextStatus,
                    item.startedAt = :startedAt,
-                   item.completedAt = null,
-                   item.errorMessage = null,
+                   item.completedAt = :completedAt,
+                   item.errorMessage = :errorMessage,
                    item.rowVersion = item.rowVersion + 1
              where item.id = :itemId
                and item.jobId = :jobId
@@ -153,13 +153,15 @@ public interface RequirementAnalysisJobItemRepository extends JpaRepository<Requ
                and item.scopeKey = :scopeKey
                and item.status = :pendingStatus
             """)
-    int claimPending(@Param("itemId") Long itemId,
+    int transitionPending(@Param("itemId") Long itemId,
                      @Param("jobId") String jobId,
                      @Param("projectId") Long projectId,
                      @Param("scopeKey") String scopeKey,
                      @Param("pendingStatus") AnalysisStatus pendingStatus,
-                     @Param("runningStatus") AnalysisStatus runningStatus,
-                     @Param("startedAt") Instant startedAt);
+                     @Param("nextStatus") AnalysisStatus nextStatus,
+                     @Param("startedAt") Instant startedAt,
+                     @Param("completedAt") Instant completedAt,
+                     @Param("errorMessage") String errorMessage);
 
     /** Atomically prepares one exact-tenant failed item for another attempt. */
     @Modifying

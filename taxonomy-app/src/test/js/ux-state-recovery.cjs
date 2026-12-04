@@ -3462,7 +3462,7 @@ test('automatic refinement waits for stable opt-in input and a configured provid
     assert.equal(action.disabled,false,'explicit refinement remains available after a failed automatic preflight');
 
     // Subsequent edits can start another local-candidate review; a legacy result or manually edited scores stay protected.
-    window.TaxonomyState.currentRelationSearchReport = {policy:'candidate-review-v1',sources:[{node:{id:'BP-1'}}]};
+    window.TaxonomyState.currentRelationSearchReport = {policy:'candidate-review-v2/source-passages-v1',sources:[{node:{id:'BP-1'}}]};
     window.TaxonomyState.recoveryContext = {request:{candidateReview:true,analysisScope:scope}};
     canReplaceCandidate = true;
     await type('Fifth version'); await flush(300); await flush(1500);

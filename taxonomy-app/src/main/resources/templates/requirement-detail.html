@@ -49,6 +49,10 @@
                     </a>
                     <a id="matrixLink" class="btn btn-outline-secondary" href="#">Matrices</a>
                     <div>
+                        <label class="form-check">
+                            <input id="portfolioCandidateReview" class="form-check-input" type="checkbox">
+                            <span class="form-check-label" th:text="#{portfolio.analysis.candidateReview}">Review candidates without numeric scores</span>
+                        </label>
                         <button id="reanalyzeRequirement" type="button" class="btn btn-primary"
                                 th:text="#{portfolio.requirement.analyzeSelectedVersion}">Analyze selected version</button>
                         <p id="analysisVersionHint" class="small text-body-secondary mt-1 mb-0" hidden></p>
@@ -183,6 +187,7 @@
 <script th:src="@{/js/portfolio/requirement-copilot-progress.js}"></script>
 <script th:src="@{/js/portfolio/portfolio-journal-recovery.js}"></script>
 <script th:src="@{/js/api/portfolio-api.js}"></script>
+<script th:src="@{/js/portfolio/candidate-review-evidence.js}"></script>
 <script th:src="@{/js/portfolio/inventory-comparison.js}"></script>
 <script th:src="@{/js/core/taxonomy-requirement-evidence.js}"></script>
 <script th:src="@{/js/portfolio/saved-evidence-perspectives.js}"></script>

@@ -260,13 +260,14 @@ class ProjectAnalysisJournalRecoveryTest {
         }
     }
 
-    @Test
-    void substitutedFrozenSourceTextIsRejectedBeforeRecoveryAdmission() throws Exception {
+    @ParameterizedTest @ValueSource(booleans = {true, false})
+    void changedSourceOrCohortIsRejectedBeforeAReplacementClaim(boolean changeCohort) throws Exception {
         try (var f = fixture()) {
             var lost = strand(f, "source-mismatch", false);
             expire(f, lost);
             var saved = f.journals.read(lost.claim().id(), f.scope).request();
-            saved.setBusinessText("A different requirement must never be substituted for retained paid work.");
+            if (changeCohort) saved.setCandidateCohort(new com.taxonomy.dto.CandidateCohort("fixture", "CATALOGUE_LEXICAL", List.of()));
+            else saved.setBusinessText("A different requirement must never be substituted for retained paid work.");
             // Corrupt retained source metadata to prove the boundary rejects it, not a caller-controlled request.
             f.transaction(em -> assertThat(em.createQuery("update AnalysisContinuationRun r set r.requestJson=:request where r.id=:id")
                     .setParameter("request", f.json.writeValueAsString(saved)).setParameter("id", lost.claim().id())

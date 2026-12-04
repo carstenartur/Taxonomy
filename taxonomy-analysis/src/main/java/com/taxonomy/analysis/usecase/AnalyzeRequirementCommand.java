@@ -69,6 +69,7 @@ public record AnalyzeRequirementCommand(
                 || !analysisScope.taxonomyRoots().equals(modelBinding.scope().taxonomyRoots()))) {
             throw new IllegalArgumentException("Candidate cohort differs from the admitted catalogue or scope");
         }
+        if (candidateCohort != null) candidateCohort.requireSource(businessText);
     }
 
     public AnalyzeRequirementCommand withAnalysisLanguage(AnalysisLanguage value) {

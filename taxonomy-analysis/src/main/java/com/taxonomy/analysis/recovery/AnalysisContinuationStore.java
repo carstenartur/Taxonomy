@@ -500,13 +500,13 @@ public class AnalysisContinuationStore {
         if (cohort == null || result.getRelationSearchReport() == null) return cohort;
         var settled = result.getRelationSearchReport().sources().stream().filter(answer -> answer.question().isBlank())
                 .map(answer -> answer.node().id()).collect(java.util.stream.Collectors.toSet());
-        return new CandidateCohort(cohort.catalogueRevision(), cohort.method(), cohort.codes(), settled, cohort.preparedFocus(), cohort.rejectedRelations());
+        return new CandidateCohort(cohort.catalogueRevision(), cohort.method(), cohort.codes(), settled, cohort.preparedFocus(), cohort.rejectedRelations(), cohort.retrievalPlan());
     }
 
     private static boolean isCandidateSourceReview(AnalysisRequest request, AnalysisResult result) {
         var report = result.getRelationSearchReport();
         return request.getCandidateCohort() != null
-                && com.taxonomy.analysis.relations.RequirementRelationSearch.CANDIDATE_REVIEW_POLICY.equals(report.policy())
+                && request.getCandidateCohort().reviewPolicy().equals(report.policy())
                 && report.result().edges().isEmpty() && report.result().trace().isEmpty()
                 && report.result().unfinished().isEmpty() && report.tasks().isEmpty();
     }

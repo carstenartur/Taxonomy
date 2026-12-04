@@ -967,12 +967,12 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
         if (retained == null) { result.setDiscrepancies(discrepancies); result.setProductCoverageGaps(gaps); }
         result.setProvider(provider); result.setStatus(warnings.isEmpty() && (retained == null || "SUCCESS".equals(retained.getStatus())) ? "SUCCESS" : "PARTIAL");
         result.setAnalysisOperationId(run.id);
-        result.setAnalysisProviderId(read(run.commandJson, AnalyzeRequirementCommand.class).provider());
-        var admitted = read(run.commandJson, AnalyzeRequirementCommand.class);
-        result.setAnalysisScope(admitted.analysisScope());
-        result.setModelBinding(admitted.modelBinding());
-        result.setAnalysisReasonLength(read(run.commandJson, AnalyzeRequirementCommand.class).analysisReasonLength());
-        result.setAnalysisLanguage(read(run.commandJson, AnalyzeRequirementCommand.class).analysisLanguage());
+        result.setAnalysisProviderId(command.provider());
+        result.setAnalysisScope(command.analysisScope());
+        result.setCandidateCohortSize(command.candidateCohort() == null ? null : command.candidateCohort().codes().size());
+        result.setModelBinding(command.modelBinding());
+        result.setAnalysisReasonLength(command.analysisReasonLength());
+        result.setAnalysisLanguage(command.analysisLanguage());
         result.setViewContext(run.viewJson == null ? null : read(run.viewJson, ViewContext.class));
         result.setAnalysisDurationMillis(Math.max(0, System.currentTimeMillis() - run.createdAt));
         return result;

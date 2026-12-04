@@ -77,6 +77,19 @@ public class AnalysisResult {
     }
 
 
+    /** Null for hierarchical analysis. An empty admitted cohort is a recorded zero. */
+    private Integer candidateCohortSize;
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public Integer getCandidateCohortSize() { return candidateCohortSize; }
+    public void setCandidateCohortSize(Integer size) { candidateCohortSize = size; }
+
+    public boolean hasCandidateReview() {
+        var report = relationSearchReport == null && architectureView != null
+                ? architectureView.getRelationSearchReport() : relationSearchReport;
+        return candidateCohortSize != null || report != null && CandidateCohort.isReviewPolicy(report.policy());
+    }
+
     /** Immutable, requirement-scoped search evidence; never a global catalogue mutation. */
     private RelationSearchReport relationSearchReport;
     public RelationSearchReport getRelationSearchReport() { return relationSearchReport; }

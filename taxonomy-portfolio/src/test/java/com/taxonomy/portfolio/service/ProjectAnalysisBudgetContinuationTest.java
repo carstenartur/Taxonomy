@@ -739,6 +739,7 @@ class ProjectAnalysisBudgetContinuationTest {
         JpaTransactionManager transactions;
         EntityManager shared;
         PortfolioJsonCodec snapshotCodec;
+        PortfolioAnalysisPersistenceService persistence;
         ProjectRequirementAnalysisService service;
         PortfolioAnalysisWorkQueue workQueue;
         PortfolioAnalysisClaimPersistenceService claims;
@@ -859,13 +860,13 @@ class ProjectAnalysisBudgetContinuationTest {
             var bindings = new org.springframework.beans.factory.support.DefaultListableBeanFactory();
             bindings.registerSingleton("providerBinding", (ProjectProviderBinding) (projectId, targets, requested, username, context) ->
                     providerBinding.admittedProvider(projectId, targets, requested, username, context));
-            var persistence = proxied(new PortfolioAnalysisPersistenceService(projects, requirements, versions, jobs, items,
+            persistence = proxied(new PortfolioAnalysisPersistenceService(projects, requirements, versions, jobs, items,
                     snapshots, repositories.getRepository(RequirementElementMappingRepository.class),
                     repositories.getRepository(RequirementRelationMappingRepository.class), mock(AnalysisHypothesisLinkPort.class),
                     codec, new PortfolioSnapshotSelectionReader(shared, codec), new PortfolioSnapshotEvidenceReader(shared, codec),
                     bindings.getBeanProvider(ProjectProviderBinding.class)));
             claims = proxied(new PortfolioAnalysisClaimPersistenceService(items, persistence, mock(HypothesisService.class)));
-            workQueue = proxied(new PortfolioAnalysisWorkQueue(jobs, items));
+            workQueue = proxied(new PortfolioAnalysisWorkQueue(jobs, items, codec));
             var recovery = proxied(new PortfolioAnalysisRecoveryService(jobs, items, projectService, persistence));
             var budget = mock(AiPromptBudgetPolicy.class);
             var relations = new RequirementRelationSearchService(catalogue, new RelationCompatibilityMatrix(), llm, budget);

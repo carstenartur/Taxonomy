@@ -33,6 +33,27 @@ import tools.jackson.databind.ObjectMapper;
 
 /** Deterministic retained-evidence fixtures; none of these identifiers are live catalogue entries. */
 class AnalysisCopilotServiceTest {
+    @Test
+    void emptyCandidateAdmissionBeforeSourceReportingKeepsTheStrategyAndSkipsScoredMetrics() {
+        var result = new AnalysisResult();
+        result.setStatus("PARTIAL");
+        var json = new tools.jackson.databind.ObjectMapper();
+        assertFalse(json.valueToTree(result).has("candidateCohortSize"));
+        result.setCandidateCohortSize(0);
+        assertEquals(0, json.valueToTree(result).get("candidateCohortSize").asInt());
+        var report = new AnalysisCopilotService().analyze(result, "fixture");
+        assertEquals("SKIPPED_SCOPE", report.state());
+        assertTrue(report.notes().stream().anyMatch(note -> note.contains("without numeric scores")));
+
+        var historical = new AnalysisResult();
+        historical.setStatus("SUCCESS");
+        var view = new com.taxonomy.dto.RequirementArchitectureView();
+        view.setRelationSearchReport(new RelationSearchReport(1, "fixture", "candidate-review-v1", List.of(),
+                new Result(List.of(), List.of(), List.of(), 0, 0, 0), 0, 0, 0, List.of(), ""));
+        historical.setArchitectureView(view);
+        assertEquals("SKIPPED_SCOPE", new AnalysisCopilotService().analyze(historical, "fixture").state());
+    }
+
     private final AnalysisCopilotService service = new AnalysisCopilotService();
     private final ObjectMapper mapper = new ObjectMapper();
 

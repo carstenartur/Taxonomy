@@ -31,7 +31,7 @@ class PortfolioFormActionsTest {
             "candidate-review-confirmed", "candidate-review-rejected", "busy-candidate-review",
             "stale-candidate-review", "stale-candidate-project",
             "busy-form", "readonly-forms-and-review", "pending-edit-permission", "unavailable-edit-permission",
-            "empty-project-analysis", "populated-project-analysis"
+            "empty-project-analysis", "populated-project-analysis", "candidate-snapshot-evidence", "passage-candidate-snapshot-evidence"
     })
     void portfolioFormActionsFollowTheRenderedControls(String contract) throws Exception {
         String node = System.getProperty("taxonomy.node.executable");
@@ -42,9 +42,10 @@ class PortfolioFormActionsTest {
         Path guidance = copyResource("/static/js/portfolio/taxonomy-portfolio-async.js");
         Path portfolio = copyResource("/static/js/portfolio/taxonomy-portfolio.js");
         Path inventory = copyResource("/static/js/portfolio/inventory-comparison.js");
+        Path candidates = copyResource("/static/js/portfolio/candidate-review-evidence.js");
         Path log = directory.resolve("form-actions.log");
         Process process = new ProcessBuilder(node, script.toString(), contract, template.toString(),
-                api.toString(), guidance.toString(), portfolio.toString(), inventory.toString())
+                api.toString(), guidance.toString(), portfolio.toString(), inventory.toString(), candidates.toString())
                 .redirectErrorStream(true)
                 .redirectOutput(log.toFile())
                 .start();

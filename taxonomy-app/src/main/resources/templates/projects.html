@@ -94,6 +94,10 @@
                                 <button id="refreshPortfolioBtn" class="btn btn-outline-secondary" type="button">
                                     ↻ <span data-i18n="action.refresh">Refresh</span>
                                 </button>
+                                <label class="form-check">
+                                    <input id="portfolioCandidateReview" class="form-check-input" type="checkbox">
+                                    <span class="form-check-label" th:text="#{portfolio.analysis.candidateReview}">Review candidates without numeric scores</span>
+                                </label>
                                 <button id="analyzeAllBtn" class="btn btn-primary" type="button" disabled>
                                     ▶ <span data-i18n="action.analyze.all">Analyze all</span>
                                 </button>
@@ -488,6 +492,7 @@
 <th:block th:replace="~{fragments/application-chrome :: scripts}"></th:block>
 <script th:src="@{/js/api/workspace-api.js}"></script>
 <script th:src="@{/js/api/portfolio-api.js}"></script>
+<script th:src="@{/js/portfolio/candidate-review-evidence.js}"></script>
 <script th:src="@{/js/portfolio/inventory-comparison.js}"></script>
 <script th:src="@{/js/portfolio/portfolio-guided-decisions.js}"></script>
 <script th:src="@{/js/portfolio/taxonomy-portfolio-async.js}"></script>

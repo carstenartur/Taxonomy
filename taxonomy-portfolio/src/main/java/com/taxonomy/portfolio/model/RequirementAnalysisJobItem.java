@@ -129,6 +129,17 @@ public class RequirementAnalysisJobItem {
     @Column(name = "error_message", length = 2000)
     private String errorMessage;
 
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.LONG32VARCHAR)
+    @Column(name = "candidate_cohort_json", updatable = false)
+    private String candidateCohortJson;
+
+    public String getCandidateCohortJson() { return candidateCohortJson; }
+
+    public void recordCandidateCohort(String json) {
+        if (candidateCohortJson != null) throw new IllegalStateException("Candidate admission is immutable");
+        candidateCohortJson = java.util.Objects.requireNonNull(json);
+    }
+
     @Version
     @Column(name = "row_version", nullable = false)
     private long rowVersion;

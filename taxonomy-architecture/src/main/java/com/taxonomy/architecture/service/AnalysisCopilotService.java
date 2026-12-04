@@ -53,6 +53,11 @@ public class AnalysisCopilotService {
         ArchitectureRecommendation recommendation = new ArchitectureRecommendation();
         recommendation.setBusinessText(businessText);
         ArrayList<String> notes = new ArrayList<>();
+        if (analysis != null && analysis.hasCandidateReview()) {
+            notes.add("Candidate review produces provisional source and relationship evidence without numeric scores. "
+                    + "Score-dependent Copilot reports were skipped.");
+            return result("SKIPPED_SCOPE", gaps, patterns, recommendation, notes);
+        }
         if (analysis != null
             && "SUCCESS".equals(analysis.getStatus())
             && (analysis.getAnalysisCoverage() == null || !analysis.getAnalysisCoverage().hasOpenEvaluations())) {

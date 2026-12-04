@@ -23,6 +23,7 @@ class AnalyzeProjectRequestJsonTest {
                 AnalyzeProjectRequest.class);
 
         assertThat(request.all()).isNull();
+        assertThat(request.candidateReview()).isFalse();
         assertThat(request.analyzeAll()).isFalse();
         assertThat(request.requirementIds()).containsExactly(7L);
     }
@@ -33,6 +34,25 @@ class AnalyzeProjectRequestJsonTest {
                 "{\"requirementIds\":[7]}", AnalyzeProjectRequest.class);
 
         assertThat(request.analyzeAll()).isFalse();
+    }
+
+    @Test
+    void candidateReviewIsIndependentOfSelectingAllRequirements() {
+        var request = mapper.readValue("""
+                {"requirementIds":[7],"candidateReview":true}
+                """, AnalyzeProjectRequest.class);
+        assertThat(request.candidateReview()).isTrue();
+        assertThat(request.analyzeAll()).isFalse();
+    }
+
+    @Test
+    void olderJobViewsDeserializeWithoutAnInventedCandidateReview() {
+        var job = new com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisJobView("old", 1L,
+                com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus.SUCCESS, null, "MOCK", 25, "owner",
+                null, null, null, null, 1, 1, 0, 0, null, List.of());
+        var old = (tools.jackson.databind.node.ObjectNode) mapper.valueToTree(job);
+        old.remove("candidateReview");
+        assertThat(mapper.treeToValue(old, job.getClass()).candidateReview()).isFalse();
     }
 
     @Test
