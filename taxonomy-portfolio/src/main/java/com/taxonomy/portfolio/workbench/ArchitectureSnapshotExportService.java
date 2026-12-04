@@ -330,6 +330,7 @@ public class ArchitectureSnapshotExportService {
             putText(digest, node.label());
             putText(digest, node.type());
             putDouble(digest, node.relevance());
+            if (!node.relevanceRecorded()) putText(digest, "unrecorded-node-relevance-v1");
             putBoolean(digest, node.anchor());
             putInt(digest, node.depth());
             putBoolean(digest, node.selectedForImpact());
@@ -358,6 +359,7 @@ public class ArchitectureSnapshotExportService {
             putText(digest, edge.relationType());
             putDouble(digest, edge.relevance());
             putText(digest, edge.relationCategory());
+            if (!edge.relevanceRecorded()) putText(digest, "unrecorded-relationship-relevance-v1");
         }
         return HexFormat.of().formatHex(digest.digest());
     }

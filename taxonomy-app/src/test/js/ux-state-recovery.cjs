@@ -523,6 +523,19 @@ test('snapshot workbench distinguishes unrecorded relevance from a recorded zero
     assert.match(recorded.tooltip, /0%/);
 });
 
+test('snapshot workbench shows unrecorded relationship relevance and retains genuine scores', () => {
+    const {document} = dom();
+    const window = {TaxonomyArchitectureDiagram: {taxonomyPalette: () => ({relation: () => '#999'})}};
+    vm.runInNewContext(source('architecture-workbench.js'), {window, document});
+    const edge = {sourceId: 'CP-1', targetId: 'CR-1', relationType: 'REALIZED_BY', relevance: 0};
+    const edges = [{...edge, id: 'candidate', metadata: {relevanceUnrecorded: true}},
+        {...edge, id: 'recorded'}, {...edge, id: 'positive', relevance: 0.48}];
+    const t = key => key === 'workbench.ui.unrecorded' ? 'Not recorded' : key;
+    const scene = window.TaxonomyArchitectureSnapshot.prepareScene({scene: {nodes: [], edges}}, t);
+    assert.deepEqual(Array.from(scene.edges, item => [item.id, item.score]), [
+        ['candidate', 'Not recorded'], ['recorded', '0%'], ['positive', '48%']]);
+});
+
 function snapshotLayout() {
     const window = {}, {document} = dom();
     vm.runInNewContext(source('shared/architecture-diagram.js'), {window, document});

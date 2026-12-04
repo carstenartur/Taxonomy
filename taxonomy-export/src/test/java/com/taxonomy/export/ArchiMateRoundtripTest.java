@@ -29,6 +29,26 @@ class ArchiMateRoundtripTest {
     private final ArchiMateExchangeReader reader = new ArchiMateExchangeReader();
 
     @Test
+    void relationshipMeasurementMustBeRecordedOrExplicitlyUnavailable() {
+        var model = converter.convert(representative());
+        var relation = model.relationships().getFirst();
+        var conflict = new ArchiMateExportMetadata("snapshot", Map.of(), Map.of(),
+                Map.of(relation.id(), Map.of("taxonomy.relevanceUnrecorded", ArchiMateProperty.flag(true))), List.of()).apply(model);
+        assertThrows(IllegalArgumentException.class, () -> reader.read(exporter.export(conflict)));
+        var xml = ArchiMateSchema.parse(exporter.export(model));
+        var edge = (org.w3c.dom.Element) xml.getElementsByTagNameNS(ArchiMateSchema.NAMESPACE, "relationship").item(0);
+        var properties = edge.getElementsByTagNameNS(ArchiMateSchema.NAMESPACE, "property");
+        for (int i = 0; i < properties.getLength(); i++) {
+            var property = (org.w3c.dom.Element) properties.item(i);
+            if (ArchiMateIds.id("property", "taxonomy.relevance").equals(property.getAttribute("propertyDefinitionRef"))) {
+                property.getParentNode().removeChild(property);
+                break;
+            }
+        }
+        assertThrows(IllegalArgumentException.class, () -> reader.read(xml));
+    }
+
+    @Test
     void canonicalGraphPropertiesOrganizationsAndMultipleViewsSurviveRepeatedImportExport() {
         DiagramModel graph = representative();
         ArchiMateModel model = converter.convert(graph);

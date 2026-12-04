@@ -45,6 +45,28 @@ class ArchitectureSnapshotExportServiceTest {
                     diagramExportService);
 
     @Test
+    void fingerprintsDistinguishAnUnrecordedEdgeFromItsRecordedLayoutZero() {
+        var base = semanticDiagram("Source", "LR", true, false, "Service");
+        var edge = base.edges().getFirst();
+        var legacyMetadata = new com.taxonomy.diagram.DiagramRelationMetadata(null, null, null, null, null, null, null, List.of());
+        var unscored = com.taxonomy.diagram.DiagramRelationMetadata.unscored();
+        var scores = new java.util.ArrayList<String>();
+        var graphDigests = new java.util.ArrayList<String>();
+        for (var metadata : List.of(legacyMetadata, unscored)) {
+            var graph = new DiagramModel(base.title(), base.nodes(), List.of(new DiagramEdge(edge.id(), edge.sourceId(),
+                    edge.targetId(), edge.relationType(), 0, edge.relationCategory(), metadata)), base.layout());
+            var snap = projection(PROJECT_ID, SNAPSHOT_ID, "abcdef", graph);
+            when(workbenchService.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT)).thenReturn(snap);
+            when(diagramExportService.exportAsArchiMate(org.mockito.ArgumentMatchers.eq(graph), org.mockito.ArgumentMatchers.any()))
+                    .thenReturn(new byte[]{1});
+            scores.add(service.exportArchiMate(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT).canonicalGraphSha256());
+            graphDigests.add(com.taxonomy.reporting.api.document.ArchitectureReportDocument.graphSha256(graph));
+        }
+        assertThat(scores).doesNotHaveDuplicates();
+        assertThat(graphDigests).doesNotHaveDuplicates();
+    }
+
+    @Test
     void exportsBothFormatsFromTheSameAuthorizedCanonicalGraph() {
         Projection projection = projection(
                 PROJECT_ID,

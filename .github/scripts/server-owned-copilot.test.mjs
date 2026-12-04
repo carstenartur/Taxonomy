@@ -99,6 +99,18 @@ function referencePayload(extra = {}) {
     analysisReference: { workspaceId: 'ws-1', continuationId: 'continuation-1', recoveryVersion: 9, operationId: 'operation-1' }, ...extra };
 }
 
+test('restoring an owned candidate reference keeps the unscored working view and compact journal reference', async () => {
+  const f = fixture();
+  vm.runInContext(await readFile(new URL('../portfolio/candidate-review-evidence.js', root), 'utf8'), f.sandbox);
+  const snapshot = f.canonical();
+  snapshot.result.architectureView = { includedElements: [], includedRelationships: [] };
+  snapshot.result.candidateCohortSize = 0;
+  await f.C.applyDraft({ version: 2, payload: referencePayload() });
+  assert.equal(f.state.currentArchView.candidateReview, true);
+  assert.equal(snapshot.result.architectureView.candidateReview, undefined);
+  assert.equal(f.C.currentPayload().analysisReference.continuationId, 'continuation-1');
+});
+
 test('managed historical Copilot never invokes browser report calculations', async () => {
   const f = fixture(); f.state.analysisOperationId = 'old-operation'; f.state.currentScores = { BP: 80 };
   await f.window.TaxonomyAnalysis.runCopilotFlow();

@@ -423,7 +423,7 @@
             scoreSemanticsWarnings: result.scoreSemanticsWarnings || [], reasons: result.reasons || {}, nodeAssessments: result.nodeAssessments || {},
             siblingAssessmentReviews: result.siblingAssessmentReviews || [],
             discrepancies: result.discrepancies || [], productCoverageGaps: result.productCoverageGaps || [],
-            architectureView: result.architectureView || null,
+            architectureView: window.TaxonomyCandidateEvidence?.workingView?.(result) || result.architectureView || null,
             relationSearchReport: result.relationSearchReport || result.architectureView?.relationSearchReport || null,
             provisionalRelations: result.provisionalRelations || [], evaluatedNodes: [], copilot: result.copilot || null
         };
@@ -519,7 +519,7 @@
             scoreSemanticsWarnings: result.scoreSemanticsWarnings || [], reasons: result.reasons || {}, nodeAssessments: result.nodeAssessments || {},
             siblingAssessmentReviews: result.siblingAssessmentReviews || [],
             discrepancies: result.discrepancies || [], productCoverageGaps: result.productCoverageGaps || [],
-            architectureView: result.architectureView || null,
+            architectureView: window.TaxonomyCandidateEvidence?.workingView?.(result) || result.architectureView || null,
             relationSearchReport: result.relationSearchReport || result.architectureView?.relationSearchReport || null,
             provisionalRelations: result.provisionalRelations || [], evaluatedNodes: [], copilot: result.copilot || null
         });

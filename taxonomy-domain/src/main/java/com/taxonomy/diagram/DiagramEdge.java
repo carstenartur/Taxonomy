@@ -9,6 +9,10 @@ public record DiagramEdge(
     String relationCategory,
     DiagramRelationMetadata metadata
 ) {
+    public boolean relevanceRecorded() {
+        return metadata == null || metadata.relevanceRecorded();
+    }
+
     public DiagramEdge(String id, String sourceId, String targetId, String relationType,
                        double relevance, String relationCategory) {
         this(id, sourceId, targetId, relationType, relevance, relationCategory, null);

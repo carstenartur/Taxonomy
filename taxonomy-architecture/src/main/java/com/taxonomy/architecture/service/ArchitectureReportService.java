@@ -133,6 +133,7 @@ public class ArchitectureReportService {
             throw new IllegalArgumentException("Retained Copilot report, scores or requirement assessments are required");
         ArchitectureReport report = new ArchitectureReport();
         report.setBusinessText(businessText);
+        report.setCandidateReview(result.hasCandidateReview());
         report.setNodeAssessments(result.getNodeAssessments());
         report.setSiblingAssessmentReviews(result.activeSiblingAssessmentReviews());
         report.setAnalysisCoverage(result.getAnalysisCoverage());

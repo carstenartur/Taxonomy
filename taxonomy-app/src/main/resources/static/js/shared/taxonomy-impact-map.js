@@ -201,7 +201,7 @@
                 normalized.sourceOrder = Number.isFinite(node.sourceOrder) ? node.sourceOrder : Infinity;
                 normalized.context = node.retrievalProvenance === 'PREPARED_RELATION';
                 normalized.anchor = normalized.localMatchScore !== null && !normalized.context;
-            } else normalized.relevance = clamp(safeNumber(node.relevance, 0), 0, 1);
+            } else normalized.relevance = node.relevanceUnrecorded ? null : clamp(safeNumber(node.relevance, 0), 0, 1);
             normalized.searchText = [normalized.id, normalized.title, normalized.sheetLabel].join(' ');
             if (normalized.responsibleUnit) normalized.searchText += ' ' + normalized.responsibleUnit.name;
             byId.set(id, normalized);
@@ -248,7 +248,7 @@
                 value.bidirectional = edge.bidirectional === true;
                 value.previewEvidence = Array.isArray(edge.previewEvidence) ? edge.previewEvidence : [];
             } else {
-                value.relevance = clamp(safeNumber(edge.propagatedRelevance, edge.relevance || 0), 0, 1);
+                value.relevance = edge.relevanceUnrecorded ? null : clamp(safeNumber(edge.propagatedRelevance, edge.relevance || 0), 0, 1);
                 value.includedBecause = String(edge.includedBecause || edge.derivationReason || '');
             }
             normalized.push(value);
@@ -384,6 +384,10 @@
         { style: 'percent', maximumFractionDigits: 1 });
 
     function notRecorded(value) { return value === null || value === undefined || value === '' ? t('graph.evidence.notRecorded') : value; }
+    function analysisPercent(value) {
+        return value === null ? t('graph.evidence.notRecorded') : Math.round(value * 100) + '%';
+    }
+
     function explorerPercent(value) { return Number.isFinite(value) ? explorerPercentFormat.format(value) : notRecorded(null); }
     function explorerScore(value) {
         if (value === null) return '—';
@@ -479,12 +483,13 @@
                     appearance.ariaLabel = [node.id, node.title, node.sheetLabel, local, assessment].join(', ');
                     appearance.tooltip = [node.id + ' — ' + node.title, node.sheetLabel, local, assessment].join('\n');
                 } else {
-                    var percent = Math.round(node.relevance * 100);
+                    var score = analysisPercent(node.relevance);
                     var distance = node.anchor ? t('impactmap.direct') : t('impactmap.hop', node.hop);
-                    appearance.ariaLabel = t('impactmap.aria.node', node.id, node.title, percent, distance) + responsibility;
-                    appearance.score = (node.anchor ? '★ ' : '') + percent + '%';
+                    appearance.ariaLabel = (node.relevance === null ? [node.id, node.title, score, distance].join(', ')
+                        : t('impactmap.aria.node', node.id, node.title, Math.round(node.relevance * 100), distance)) + responsibility;
+                    appearance.score = (node.anchor ? '★ ' : '') + score;
                     appearance.meta = distance + ' · ' + node.sheetLabel;
-                    appearance.tooltip = node.id + ' — ' + node.title + responsibility + '\n' + node.sheetLabel + '\n' + percent + '%\n'
+                    appearance.tooltip = node.id + ' — ' + node.title + responsibility + '\n' + node.sheetLabel + '\n' + score + '\n'
                         + (node.includedBecause || '') + (node.hotspotReason ? '\n' + t('impactmap.hotspot') + ': ' + node.hotspotReason : '');
                 }
                 return Object.assign({}, node, appearance);
@@ -816,7 +821,7 @@
                 appendDetailPair(list, t('analysis.preview.graphLocalMatch'), node.localMatchScore === null ? localCaption(node) : localScore(node) + '/100');
                 appendDetailPair(list, t('analysis.preview.graphAssessment'), assessmentCaption(node));
             } else {
-                appendDetailPair(list, t('impactmap.relevance'), Math.round(node.relevance * 100) + '%');
+                appendDetailPair(list, t('impactmap.relevance'), analysisPercent(node.relevance));
                 appendDetailPair(list, t('impactmap.distance'), node.anchor ? t('impactmap.direct') : t('impactmap.hop', node.hop));
                 appendDetailPair(list, t('impactmap.reason'), node.includedBecause || node.hotspotReason || '—');
             }
@@ -948,7 +953,7 @@
                 appendDetailPair(list, t('impactmap.explorer.propagatedRelevance'), explorerPercent(edge.propagatedRelevance));
                 appendDetailPair(list, t('impactmap.distance'), explorerDistance(edge.hop));
             } else if (!preview) {
-                appendDetailPair(list, t('impactmap.relevance'), Math.round(edge.relevance * 100) + '%');
+                appendDetailPair(list, t('impactmap.relevance'), analysisPercent(edge.relevance));
                 appendDetailPair(list, t('impactmap.reason'), edge.includedBecause || '—');
             }
             primary.appendChild(list);
@@ -1018,7 +1023,7 @@
                 var label;
                 if (explorer) label = [node.id, node.title, explorerOrigin(node), explorerDistance(node.hop), explorerPercent(node.relevance)].filter(Boolean).join(' · ');
                 else if (preview) label = [node.id, node.title, localCaption(node), assessmentCaption(node)].join(' · ');
-                else label = Math.round(node.relevance * 100) + '% · ' + node.id + ' · ' + node.title;
+                else label = analysisPercent(node.relevance) + ' · ' + node.id + ' · ' + node.title;
                 return [node.id, label];
             });
             var listKey = JSON.stringify(choices);

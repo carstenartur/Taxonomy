@@ -321,6 +321,7 @@
         }))).join('\n') || null;
     }
     function hydrate(result, context, acceptSavedResult) {
+        const workingView = window.TaxonomyCandidateEvidence?.workingView?.(result) || result?.architectureView;
         if (!result || !inScope(context)) return;
         const localEvidence = currentNodeEvidence();
         const projectedEvidence = refinements.get(context)?.projectedEvidence;
@@ -380,13 +381,13 @@
         var sameEvidenceScope = !acceptSavedResult && !context.request.taxonomySourceContinuationId
             && context.request.includeArchitectureView !== false
             && S.lastAnalyzedText === context.request.businessText && sameScope(previousScope, S.lastAnalysisScope);
-        S.currentArchView = result.architectureView || (sameEvidenceScope ? S.currentArchView : null);
-        window.TaxonomyExport?.retainArchitectureCatalogue?.(result.architectureView, result.tree);
+        S.currentArchView = workingView || (sameEvidenceScope ? S.currentArchView : null);
+        window.TaxonomyExport?.retainArchitectureCatalogue?.(workingView, result.tree);
         var hasRelationEvidence = Object.prototype.hasOwnProperty.call(result, 'relationSearchReport')
             || (result.architectureView && Object.prototype.hasOwnProperty.call(
                 result.architectureView, 'relationSearchReport'));
         if (hasRelationEvidence || !sameEvidenceScope) {
-            window.TaxonomyScoring?.acceptRelationSearchReport?.(result);
+            window.TaxonomyScoring?.acceptRelationSearchReport?.(result, workingView);
         }
         S.lastAnalyzedText = context.request.businessText;
         S.storedBusinessText = context.request.businessText;

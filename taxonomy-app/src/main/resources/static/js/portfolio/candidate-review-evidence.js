@@ -6,8 +6,15 @@
     }
 
     function isCandidate(analysis) {
-        return Number.isInteger(analysis?.candidateCohortSize)
+        return analysis?.architectureView?.candidateReview === true || Number.isInteger(analysis?.candidateCohortSize)
             || ['candidate-review-v1', 'candidate-review-v2/source-passages-v1'].includes(reportOf(analysis)?.policy);
+    }
+
+    // Keep availability on the exact working view that is rendered, saved as a draft or downloaded.
+    function workingView(result) {
+        const view = result?.architectureView;
+        if (!view || isCandidate({architectureView: view}) || !isCandidate(result)) return view;
+        return {...view, candidateReview: true};
     }
 
     const labels = {
@@ -52,5 +59,5 @@
             + (stopReason ? '<p class="alert alert-warning">' + text.stopped + ': ' + escape(stopReason) + '</p>' : '')
             + '</section>';
     }
-    window.TaxonomyCandidateEvidence = Object.freeze({isCandidate, render});
+    window.TaxonomyCandidateEvidence = Object.freeze({workingView, isCandidate, render});
 })();
