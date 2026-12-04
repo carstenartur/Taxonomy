@@ -318,6 +318,19 @@ export async function runWorkbenchContextLayoutWorkflow({ page, evidence }) {
     await edge.focus();
     await page.keyboard.press('Enter');
     await expect(details.locator('dd')).toContainText(['SUPPORTS', 'QA-01', 'QA-02']);
+    const definition = label => details.locator('dt').filter({hasText: label}).locator('xpath=following-sibling::dd[1]');
+    await expect(definition('Beitrag der Quelle')).toHaveText('Evaluated source function');
+    await expect(definition('Beitrag des Ziels')).toHaveText('Evaluated target function');
+    await expect(definition('Bedingung der Quelle')).toHaveText('Source-only condition');
+    await expect(definition('Notwendigkeit')).toHaveText('Alternative');
+    await expect(definition('Katalogbedingung')).toHaveText('Recorded catalogue condition');
+    await expect(definition('Bedingungsstatus')).toHaveText('Erfüllt');
+    await expect(details.getByText('Bedingung des Ziels', {exact: true})).toHaveCount(0);
+    await expect(details.getByText('Shared original passage.', {exact: true})).toHaveCount(1);
+    await details.getByText('Originalfassung anzeigen', {exact: true}).click();
+    await expect(details.getByText('Original stored relation evidence', {exact: true})).toBeVisible();
+    await details.getByText('Originalfassung anzeigen', {exact: true}).click();
+
     await details.scrollIntoViewIfNeeded();
     await evidence.saveRequiredViewportState('qa-context-workbench-mobile-relation', '#architectureDetails');
     await page.locator('#architectureOverview').click();

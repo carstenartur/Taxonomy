@@ -104,6 +104,41 @@ class GeneratedDraftTextTest {
         assertThat(result.questions()).hasSize(2);
     }
 
+    @Test
+    void interleavedSharedAliasesPreserveHistoryOrderAndEveryMatchingQuestion() {
+        var first = question("one", "Who approves?", DecisionQuestion.State.CONFLICT);
+        var second = question("two", first.wording(), DecisionQuestion.State.ANSWERED);
+        var independent = question("three", first.wording(), DecisionQuestion.State.OPEN);
+        var questions = List.of(withAliases(first, "old", "shared", "old", "one"),
+                withAliases(second, "shared", "two"), independent);
+        var history = List.of(
+                answer("a", "old", "withdrawn"),
+                answer("b", "shared", "either team"),
+                answer("c", "one", "owner"),
+                new DecisionAnswer("d", "old", "offer", 2, List.of(), DecisionQuestion.State.ANSWERED,
+                        "reviewer", Instant.EPOCH, null, "night shift", "CORRECTION", List.of("a")),
+                new DecisionAnswer("e", "shared", "offer", 2, List.of(), DecisionQuestion.State.DEFERRED,
+                        "reviewer", Instant.EPOCH, "No value"),
+                answer("f", "two", "deputy"),
+                answer("g", "missing", "unrelated"));
+        var finding = new ValidationReport.Finding(ValidationReport.Kind.CONFLICT, "OWNER", "Still disputed.", List.of(), List.of());
+        var baseline = fixture(SOURCE).baseline();
+
+        var text = GeneratedDraftText.render(baseline, List.of(), questions, history, List.of(finding));
+
+        assertThat(text).isEqualTo(String.join("\n\n", GeneratedDraftText.render(baseline, List.of(), List.of(), List.of(), List.of()),
+                "[CONFLICT] Who approves? — Human decision: either team — Human decision: owner — Human decision:  — night shift",
+                "[ANSWERED] Who approves? — Human decision: either team — Human decision: deputy",
+                "[OPEN] Who approves?",
+                "[CONFLICT] Still disputed."));
+    }
+
+    private static DecisionQuestion withAliases(DecisionQuestion question, String... aliases) {
+        return new DecisionQuestion(question.id(), question.key(), question.wording(), question.discoveries(),
+                question.affectedStatementIds(), question.answerSchema(), question.prerequisites(), question.dependentQuestionIds(),
+                question.consequences(), question.state(), List.of(aliases), question.origins(), question.sourceResolutions());
+    }
+
     private static Statement addition(String id, String wording, String node, String decision) {
         return new Statement(id, wording, List.of(), Statement.Provenance.MODEL_ADDITION, List.of(node),
                 List.of(decision), "During the pilot", Statement.EditingOrigin.MODEL, "UNREVIEWED");

@@ -399,17 +399,85 @@
 
     function renderEdgeDetails(edge) {
         const metadata = projection.relations[relationSignature(edge)] || {};
-        detailRows([
+        const origin = metadata.relationOrigin;
+        const originKey = 'relation.origin.' + String(origin || '').toLowerCase().replace(/_/g, '.');
+        const translatedOrigin = t(originKey);
+        const rows = [
             [t('workbench.ui.detail.relationship'), edge.relationType],
             [t('workbench.ui.detail.source'), edge.sourceId],
             [t('workbench.ui.detail.target'), edge.targetId],
             [t('workbench.ui.detail.category'), edge.relationCategory],
             [t('workbench.ui.detail.relevance'), edge.score],
-            [t('workbench.ui.detail.origin'), window.TaxonomyI18n.formatEnum(metadata.relationOrigin)],
-            [t('workbench.ui.detail.review'), window.TaxonomyI18n.formatEnum(metadata.reviewStatus)],
-            [t('workbench.ui.detail.reason'), metadata.presenceReason],
-            [t('workbench.ui.detail.decision'), metadata.decisionComment]
-        ]);
+            [t('workbench.ui.detail.origin'), origin && translatedOrigin !== originKey
+                ? translatedOrigin : window.TaxonomyI18n.formatEnum(origin)],
+            [t('workbench.ui.detail.review'), window.TaxonomyI18n.formatEnum(metadata.reviewStatus)]
+        ];
+        const witnesses = edge.metadata?.requirementEvidence;
+        let displayed = 0;
+        if (Array.isArray(witnesses)) {
+            witnesses.forEach(function (witness, index) {
+                const own = witness?.contribution;
+                const checked = witness?.evidence;
+                const incoming = witness?.direction === 'INCOMING';
+                if (!own || !checked || (!incoming && witness.direction !== 'OUTGOING')
+                        || own.source?.id !== (incoming ? edge.targetId : edge.sourceId)
+                        || witness.target?.id !== (incoming ? edge.sourceId : edge.targetId)
+                        || witness.type !== edge.relationType
+                        || (checked.targetId && checked.targetId !== witness.target.id)) return;
+                displayed++;
+                const source = incoming ? checked : own;
+                const target = incoming ? own : checked;
+                const add = (key, value) => {
+                    if (typeof value === 'string' && value.trim()) rows.push([t('workbench.ui.detail.' + key), value]);
+                };
+                rows.push([t('workbench.ui.detail.witness'), String(index + 1)]);
+                add('reason', checked.rationale);
+                add('sourceContribution', incoming ? checked.contribution : own.text);
+                add('targetContribution', incoming ? own.text : checked.contribution);
+                if (source.quote && source.quote === target.quote) {
+                    add('sharedQuote', source.quote);
+                } else {
+                    add('sourceQuote', source.quote);
+                    add('targetQuote', target.quote);
+                }
+                add('sourceCondition', source.condition);
+                add('targetCondition', target.condition);
+                if (checked.necessity) add('necessity', window.TaxonomyI18n.formatEnum(checked.necessity));
+                add('alternativeGroup', checked.alternativeGroup);
+                add('openQuestion', checked.question);
+                for (const item of Array.isArray(checked.preparedEvidence) ? checked.preparedEvidence : []) {
+                    const hypothesis = item?.hypothesis;
+                    if (!hypothesis) continue;
+                    add('catalogueHypothesis', hypothesis.id);
+                    add('preparation', hypothesis.preparationId);
+                    for (const condition of Array.isArray(item.applicability) ? item.applicability : []) {
+                        if (!condition) continue;
+                        add('catalogueCondition', hypothesis.conditions?.[condition.conditionIndex]);
+                        if (condition.disposition) add('conditionStatus', window.TaxonomyI18n.formatEnum(condition.disposition));
+                        add('evidence', condition.requirementQuote);
+                        add('reason', condition.rationale);
+                    }
+                }
+            });
+        }
+        const allDisplayed = displayed > 0 && displayed === witnesses.length;
+        if (!allDisplayed) rows.push([t('workbench.ui.detail.reason'), metadata.presenceReason]);
+        rows.push([t('workbench.ui.detail.decision'), metadata.decisionComment]);
+        detailRows(rows);
+        // Keep the complete stored description available, including older and catalogue-specific evidence.
+        if (allDisplayed && metadata.presenceReason) {
+            const term = document.createElement('dt');
+            term.textContent = t('workbench.ui.detail.recordedReason');
+            const value = document.createElement('dd');
+            const disclosure = document.createElement('details');
+            const summary = document.createElement('summary');
+            summary.textContent = t('workbench.ui.detail.showRecordedReason');
+            const original = document.createElement('p');
+            original.textContent = metadata.presenceReason;
+            disclosure.append(summary, original);
+            value.append(disclosure);
+            details.append(term, value);
+        }
     }
 
     function updateVisibleStatus(view) {

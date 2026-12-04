@@ -196,9 +196,19 @@ export async function runLocalePrintWorkflow({ page, baseUrl, evidence, outputDi
         { id: 'QA-02', label: 'Original distant architecture title', type: 'BP', layer: 'BP',
           x: 2200, y: 1800, width: 260, height: 90, relevance: 0.7, anchor: false }
       ], edges: [{ id: 'QA-edge', sourceId: 'QA-01', targetId: 'QA-02',
-        relationType: 'SUPPORTS', relevance: 0.8, sourceX: 300, sourceY: 125, targetX: 2200, targetY: 1845 }] },
+        relationType: 'SUPPORTS', relevance: 0.8, sourceX: 300, sourceY: 125, targetX: 2200, targetY: 1845,
+        metadata: {requirementEvidence: [{
+          direction: 'INCOMING', type: 'SUPPORTS', target: {id: 'QA-01'},
+          contribution: {source: {id: 'QA-02'}, text: 'Evaluated target function', quote: 'Shared original passage.', condition: ''},
+          evidence: {contribution: 'Evaluated source function', rationale: 'Checked against the original requirement.',
+            quote: 'Shared original passage.', condition: 'Source-only condition', necessity: 'ALTERNATIVE', alternativeGroup: 'Q-1',
+            preparedEvidence: [{hypothesis: {id: 'h1', preparationId: 'p1', conditions: ['Recorded catalogue condition']},
+              applicability: [{conditionIndex: 0, disposition: 'SATISFIED', requirementQuote: 'Exact catalogue passage', rationale: 'Stored assessment'}]}]}
+        }]} }] },
       elements: { 'QA-01': { directScore: 90, reviewStatus: 'PROPOSED',
-        presenceReason: 'Original English evidence' } }, relations: {}
+        presenceReason: 'Original English evidence' } }, relations: {
+          'QA-01|QA-02|SUPPORTS': {relationOrigin: 'LLM_SUPPORTED', reviewStatus: 'PROPOSED', presenceReason: 'Original stored relation evidence'}
+        }
     })));
     await page.goto(baseUrl + '/architecture/workbench?projectId=73101&snapshotId=qa-locale&lang=de',
       { waitUntil: 'domcontentloaded' });

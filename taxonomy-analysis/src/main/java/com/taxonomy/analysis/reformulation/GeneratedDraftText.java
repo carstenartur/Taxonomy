@@ -9,6 +9,7 @@ import com.taxonomy.reformulation.ValidationReport;
 import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -67,22 +68,41 @@ final class GeneratedDraftText {
             }
         }
         var activeAnswers = DecisionAnswer.active(answers);
+        var positionsByReference = new HashMap<String, List<Integer>>();
+        for (int position = 0; position < activeAnswers.size(); position++) {
+            var answer = activeAnswers.get(position);
+            if (!answer.values().isEmpty() || answer.otherText() != null)
+                positionsByReference.computeIfAbsent(answer.questionId(), id -> new ArrayList<>()).add(position);
+        }
         for (var question : questions) {
             var text = new StringBuilder("[").append(question.state()).append("] ").append(question.wording());
             if (question.state() == DecisionQuestion.State.OPEN && !question.answerSchema().options().isEmpty())
                 text.append(" — ").append(String.join(" / ", question.answerSchema().options()));
             for (var resolution : question.sourceResolutions())
                 text.append(" — Original: ").append(String.join(", ", resolution.values())).append(" (").append(resolution.rationale()).append(")");
-            activeAnswers.stream().filter(a -> question.referenceIds().contains(a.questionId()))
-                    .filter(a -> !a.values().isEmpty() || a.otherText() != null).forEach(answer -> {
+            for (int position : answerPositions(question, positionsByReference)) {
+                var answer = activeAnswers.get(position);
                 text.append(" — Human decision: ").append(String.join(", ", answer.values()));
                 if (answer.otherText() != null) text.append(" — ").append(answer.otherText());
-            });
+            }
             parts.add(text.toString());
         }
         findings.stream().filter(f -> f.kind() == ValidationReport.Kind.CONFLICT).distinct()
                 .forEach(f -> parts.add("[CONFLICT] " + f.message()));
         return String.join("\n\n", parts);
+    }
+
+    private static List<Integer> answerPositions(DecisionQuestion question, Map<String, List<Integer>> positionsByReference) {
+        if (positionsByReference.isEmpty()) return List.of();
+        if (question.aliases().isEmpty()) return positionsByReference.getOrDefault(question.id(), List.of());
+        var positions = new ArrayList<Integer>();
+        for (String reference : question.referenceIds()) {
+            var matching = positionsByReference.get(reference);
+            if (matching != null) positions.addAll(matching);
+        }
+        // Answers to different historical aliases still appear in the original human history order.
+        positions.sort(null);
+        return positions;
     }
 
     static boolean originalRejected(String original, Collection<Statement> statements) {
