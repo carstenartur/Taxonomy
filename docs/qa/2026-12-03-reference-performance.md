@@ -117,6 +117,19 @@ export MAVEN_OPTS='-Xmx1024m -XX:ActiveProcessorCount=4'
 
 Die Messklassen für den Drei-Fork-Katalogvergleich und das JGit-Messprogramm sind separate Fixtures im Evidenzpaket. Die oben aufgeführten Regressionen funktionieren ohne sie. Für die Messwerte sind `retained-component/`, `performance-probes/source-read/` sowie `task-1-report.md` und `task-3-report.md` im Kampagnen-Ledger maßgeblich. Die dort gemeinsam mit den drei Messforks ausgeführten schmalen Task-1-Regressionen liefen mit deaktiviertem JaCoCo und aktiviertem Maven-Buildcache.
 
+### Öffentliches Prüfpaket
+
+Das [Prüfpaket zum Referenzlauf](https://github.com/user-attachments/files/35881822/Taxonomy_Reference_Performance_Review_2026-12-03.zip) enthält 164 bytegetreue Originaldateien. Dazu gehören die Fixtures und Messproben der Komponentenvergleiche, sieben native Graphberichte und alle 30 Paare der ursprünglichen und wiederhergestellten GET-Antworten. Das ZIP umfasst 1.442.701 Bytes. Seine SHA-256-Prüfsumme lautet `527cf7608d74eb7335e75f6d3b997b0a058dfb7f9dc2d07029dcd05915a02de4`.
+
+Nach dem Entpacken lässt sich die Integrität mit Python ab 3.9 offline prüfen.
+
+```sh
+python3 verify_evidence.py \
+  --expected-manifest-sha256 398f075fd0df15326e64ab40c1e07aa1967389c4ddc3eb3e0503d8e241f3afe9
+```
+
+Das Manifest bindet die Originaldateien und den Prüfer. Dieser vergleicht unter anderem die 14 Graphhashes und die 30 vollständigen Antwortpaare. Die HTTP-Vorschauproben enthalten die Messzeiten und Antwortdigests. Die vollständigen HTTP-Vorschauantworten, Datenbanksicherungen und privaten visuellen und fachlichen Prüfunterlagen verbleiben außerhalb des öffentlichen Pakets.
+
 ## Native Referenzfälle und Laufzeiten
 
 Die drei ursprünglichen UTF-8-Anforderungen wurden am 3. Dezember 2026 ab 18:47:47 MEZ unverändert als V1 angelegt. Die fortlaufende Wandzeit beginnt dort; Warteschlangen, Unterbrechungen, Überarbeitung und spätere Browseröffnung werden nicht aus ihr herausgerechnet. Alle nachfolgenden technischen Zeitstempel in Rohdateien sind UTC.
