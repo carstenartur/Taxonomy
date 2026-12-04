@@ -54,6 +54,7 @@ class AnalysisContinuationBackupRestorerTest {
                 assertThat(q.error()).contains("OUTCOME_UNCERTAIN");
             });
             assertThat(snapshot.result().getRawScores()).containsEntry("CP", 75d);
+            assertThat(snapshot.result().getPortfolioReuseWitness()).isNull();
             assertThat(snapshot.result().getWarnings()).anyMatch(w -> w.startsWith("RESTORED_HISTORICAL_SOURCE_EVIDENCE"));
             assertThat(snapshot.request().getContinuationId()).isEqualTo(id);
             assertThat(snapshot.request().getContinuationAction()).isNull();
@@ -265,6 +266,7 @@ class AnalysisContinuationBackupRestorerTest {
         var request=new AnalysisRequest("requirement");request.setProvider("MOCK");request.setResumable(true);request.setContinuationId(SOURCE.value());
         request.setContinuationAction("RETRY");request.setContinuationVersion(8L);request.setContinuationQuestion(UNCERTAIN);
         var result=new AnalysisResult(Map.of("CP",75),List.of());result.setStatus("IN_PROGRESS");result.setRecovery(new AnalysisRecoveryView(SOURCE.value(),8,state,1,2,null,List.of()));
+        result.setPortfolioReuseWitness("a".repeat(64));
         return new ContinuationRecord(SOURCE,"archive-owner","archive-repository","archive-workspace","archive-branch","c".repeat(64),JSON.writeValueAsString(request),JSON.writeValueAsString(result),state,policy,1,"CP");
     }
     static List<QuestionRecord> questions() {

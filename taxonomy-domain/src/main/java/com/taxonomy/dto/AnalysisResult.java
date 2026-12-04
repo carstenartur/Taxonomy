@@ -18,6 +18,12 @@ public class AnalysisResult {
     public AnalysisReasonLength getAnalysisReasonLength() { return analysisReasonLength; }
     public void setAnalysisReasonLength(AnalysisReasonLength value) { analysisReasonLength = value; }
 
+    /** Optional execution witness. Only the matching authorized local journal can establish its validity. */
+    private String portfolioReuseWitness;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public String getPortfolioReuseWitness() { return portfolioReuseWitness; }
+    public void setPortfolioReuseWitness(String value) { portfolioReuseWitness = value; }
+
     private RequirementEvidenceRegister requirementEvidence;
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public RequirementEvidenceRegister getRequirementEvidence() { return requirementEvidence; }

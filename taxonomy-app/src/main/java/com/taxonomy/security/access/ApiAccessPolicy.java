@@ -207,6 +207,14 @@ public final class ApiAccessPolicy {
                 "/api/projects/*/analysis-jobs/*/retry-failed", "/api/projects/*/analysis-jobs/*/items/*/continue",
                 "/api/projects/*/analysis-jobs/*/items/*/recover",
                 "/api/projects/*/copilot-operations/*/cancel");
+        String comparison = "/api/projects/*/requirements/*/version-comparison";
+        rules.add(new Rule("POST", comparison, Access.PERMISSION, ANALYSIS_READ, RESOURCE_CHECKS,
+                PathPatternParser.defaultInstance.parse(comparison), List.of(ARCHITECTURE_READ), List.of(), List.of()));
+        rules.add(new Rule("POST", comparison + "/export", Access.PERMISSION, INTEGRATION_EXPORT, RESOURCE_CHECKS,
+                PathPatternParser.defaultInstance.parse(comparison + "/export"), List.of(ANALYSIS_READ, ARCHITECTURE_READ), List.of(), List.of()));
+        rules.add(new Rule("POST", comparison + "/select", Access.PERMISSION, ARCHITECTURE_WRITE, RESOURCE_CHECKS,
+                PathPatternParser.defaultInstance.parse(comparison + "/select"), List.of(ANALYSIS_RUN, ANALYSIS_READ, ARCHITECTURE_READ),
+                List.of(), List.of()));
         for (String path : List.of("/api/projects/*/requirements/*/copilot", "/api/projects/*/autopilot/run",
                 "/api/projects/*/copilot-operations/*/resume")) {
             rules.add(new Rule("POST", path, Access.PERMISSION, ARCHITECTURE_WRITE, RESOURCE_CHECKS,

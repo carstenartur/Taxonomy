@@ -121,6 +121,7 @@ public final class AnalysisContinuationBackupRestorer {
         warnings.add("RESTORED_HISTORICAL_SOURCE_EVIDENCE: retained catalogue and source identifiers describe the archived analysis; review the target context before any new execution.");
         result.setWarnings(warnings);
         if(Set.of("STOPPED","PAUSED").contains(state))result.setStatus("PARTIAL");
+        result.setPortfolioReuseWitness(null); // A portable archive cannot certify a local first-claim execution.
         result.setRecovery(null); // Public reads derive a new target-bound recovery revision/count from restored rows.
         String requestJson=json.writeValueAsString(request),resultJson=packResult(json.writeValueAsString(result));
         long retained=payload;

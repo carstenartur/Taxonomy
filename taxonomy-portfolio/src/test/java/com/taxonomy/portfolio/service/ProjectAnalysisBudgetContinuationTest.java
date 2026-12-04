@@ -797,13 +797,13 @@ class ProjectAnalysisBudgetContinuationTest {
             when(llm.recoveryPolicyFingerprint(any())).thenReturn("reference-provider-and-prompts-v1");
             when(llm.analyzeWithBudget(anyString())).thenAnswer(call -> {
                 String original = call.getArgument(0);
-                var detail = AnalysisCheckpointSession.evaluate("root-and-children-reference", "CUSTOM_OPENAI",
+                var detail = AnalysisCheckpointSession.evaluate("root-and-children-reference", llm.getActiveProviderName(),
                         List.copyOf(scores.keySet()), original, () -> {
                             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
                             classifications.incrementAndGet();
                             var reply = new LlmCallDetail(); reply.setScores(scores);
                             reply.setReasons(Map.of("BP-032", "A separately requested low-share contribution"));
-                            reply.setProvider("CUSTOM_OPENAI"); reply.setPrompt(original); reply.setRawResponse(json.writeValueAsString(scores));
+                            reply.setProvider(llm.getActiveProviderName()); reply.setPrompt(original); reply.setRawResponse(json.writeValueAsString(scores));
                             return reply;
                         });
                 var result = new AnalysisResult(detail.getScores(), tree);

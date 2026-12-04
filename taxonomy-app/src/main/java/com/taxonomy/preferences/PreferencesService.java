@@ -240,6 +240,16 @@ public class PreferencesService {
         log.info("Preferences reset to defaults by '{}'", author);
     }
 
+    /** Current persisted settings revision, including changes reverted to earlier values. */
+    public String historyRevision() {
+        try {
+            var revision = gitRepository.sharedRevision();
+            return revision == null ? "initial" : revision.name();
+        } catch (IOException unreadable) {
+            return null;
+        }
+    }
+
     /**
      * Returns the commit history of the preferences repository, newest first.
      */

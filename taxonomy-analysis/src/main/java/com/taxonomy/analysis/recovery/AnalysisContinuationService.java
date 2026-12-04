@@ -65,12 +65,38 @@ public class AnalysisContinuationService {
     private WorkspaceViewContextReadPort views;
     /** Authority admitted with a specific portfolio item, including an intentionally absent plugin. */
     public record PortfolioAdmission(CandidateCohort cohort, String provider,
-            PluginInvocation binding) {
+            PluginInvocation binding, String decisionBasis) {
+        public PortfolioAdmission(CandidateCohort cohort, String provider, PluginInvocation binding) {
+            this(cohort, provider, binding, null);
+        }
         private boolean hasProvider() { return provider != null && !provider.isBlank(); }
     }
 
     private record Authority(String provider, PluginInvocation binding,
-            String scoringPolicy, String relationPolicy, String catalogueHash) { }
+            String scoringPolicy, String relationPolicy, String catalogueHash,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            ReuseBasis reuse) {
+        Authority withReuse(ReuseBasis basis) {
+            return new Authority(provider, binding, scoringPolicy, relationPolicy, catalogueHash, basis);
+        }
+    }
+    private record ReuseBasis(String decisionBasis, String modelIdentity, String executionBudget) { }
+
+    private ReuseBasis reuseBasis(PortfolioAdmission admission) {
+        if (admission == null || admission.decisionBasis() == null || providers == null || relations == null) return null;
+        String identity = observedInferenceIdentity(admission.provider());
+        return identity == null ? null : new ReuseBasis(admission.decisionBasis(), identity,
+                AnalysisEvidenceFingerprint.digestJson(mapper, relations.executionBudget()));
+    }
+    private String observedInferenceIdentity(String provider) {
+        try {
+            return providers.verifiedInferenceIdentity(provider);
+        } catch (RuntimeException unavailable) {
+            // Supplementary reuse evidence must not prevent ordinary analysis from completing.
+            return null;
+        }
+    }
+
     private record RelationPromptPolicy(RelationSearchProtocol.Templates templates, String fingerprint) { }
 
     /** Adds selected node work to one immutable, owned source revision. Browser scores are never input. */
@@ -242,7 +268,7 @@ public class AnalysisContinuationService {
             java.util.List<TaxonomyNodeDto> tree, String relationFingerprint) {
         return new Authority(provider, binding, llm.recoveryPolicyFingerprint(provider),
                 AnalysisCheckpointSession.digest(relationFingerprint),
-                AnalysisEvidenceFingerprint.digestJson(mapper, tree));
+                AnalysisEvidenceFingerprint.digestJson(mapper, tree), null);
     }
     private void validateAuthority(Authority saved, java.util.List<TaxonomyNodeDto> tree) {
         validateAuthority(saved, tree, captureRelationPolicy(saved).fingerprint());
@@ -334,7 +360,8 @@ public class AnalysisContinuationService {
                  var reasons = AnalysisReasonContext.open(frozen.getAnalysisReasonLength());
                  var language = AnalysisLanguageContext.open(frozen.getAnalysisLanguage())) {
                 var tree = treeFor(frozen, scope);
-                if (savedAuthority == null) frozen.setContinuationAuthority(mapper.writeValueAsString(authority(provider, binding, tree)));
+                if (savedAuthority == null) frozen.setContinuationAuthority(mapper.writeValueAsString(
+                        authority(provider, binding, tree).withReuse(reuseBasis(portfolio))));
                 else {
                     requireProvider(savedAuthority, provider, binding);
                     validateAuthority(savedAuthority, tree, captureRelationPolicy(savedAuthority).fingerprint(), portfolio);
@@ -491,6 +518,55 @@ public class AnalysisContinuationService {
                 budget.autoContinue(), budget.maxSources(), budget.maxWorkItems(), cohort,
                 compatible == null ? RequirementRelationSearch.BatchSchedule.FAIR_COHORTS_ORDERED_DESCENT : compatible.batchSchedule());
     }
+    /** Exact equality for snapshot reuse. A compatible legacy continuation policy cannot satisfy this check. */
+    public String portfolioReuseProblem(AnalysisResult snapshot, AnalysisRequest target,
+            PortfolioAdmission admission, String username, WorkspaceContext scope) {
+        authorize(username, scope);
+        var expected = snapshot.getRecovery();
+        var retained = store.findEvidence(expected.id(), scope).orElse(null);
+        if (retained == null) return "CONTEXT_UNRECORDED";
+        if (!expected.equals(retained.recovery()) || !"COMPLETED".equals(expected.state())
+                || retained.clusterOperationId() != null || !expected.openQuestions().isEmpty())
+            return "SOURCE_INCOMPLETE";
+        if (retained.result() == null || !AnalysisEvidenceFingerprint.digestJson(mapper, snapshot)
+                .equals(AnalysisEvidenceFingerprint.digestJson(mapper, retained.result())))
+            return "SOURCE_EVIDENCE_CHANGED";
+        var saved = retained.request();
+        if (saved == null || saved.getContinuationAuthority() == null) return "CONTEXT_UNRECORDED";
+        if (!Objects.equals(saved.getBusinessText(), target.getBusinessText())) return "WHOLE_SOURCE_CHANGED";
+        if (!Objects.equals(saved.getModelBinding(), target.getModelBinding())) return "PROJECT_MODEL_CHANGED";
+        if (!Objects.equals(saved.getAnalysisScope(), target.getAnalysisScope())
+                || !Objects.equals(saved.getMaxArchitectureNodes(), target.getMaxArchitectureNodes())
+                || saved.isIncludeArchitectureView() != target.isIncludeArchitectureView()
+                || saved.getAnalysisReasonLength() != target.getAnalysisReasonLength()
+                || saved.getAnalysisLanguage() != target.getAnalysisLanguage()) return "ANALYSIS_OPTIONS_CHANGED";
+        if (!Objects.equals(saved.getCandidateCohort(), admission.cohort())) return "CANDIDATES_CHANGED";
+        var original = mapper.readValue(saved.getContinuationAuthority(), Authority.class);
+        if (!Objects.equals(original.provider(), admission.provider())
+                || !Objects.equals(original.binding(), admission.binding())) return "PROVIDER_CHANGED";
+        if (providers == null || relations == null) return "CONTEXT_UNRECORDED";
+        try (var ignored = providers.withRequestProvider(admission.provider(), admission.binding());
+             var reasons = AnalysisReasonContext.open(target.getAnalysisReasonLength());
+             var language = AnalysisLanguageContext.open(target.getAnalysisLanguage())) {
+            if (observedInferenceIdentity(admission.provider()) == null) return "MODEL_REVISION_UNAVAILABLE";
+            var basis = reuseBasis(admission);
+            if (original.reuse() == null || basis == null || !Objects.equals(snapshot.getPortfolioReuseWitness(),
+                    AnalysisEvidenceFingerprint.digestJson(mapper, original.reuse()))) return "CONTEXT_UNRECORDED";
+            if (!Objects.equals(original.reuse().decisionBasis(), basis.decisionBasis())) return "DECISION_BASIS_CHANGED";
+            if (!Objects.equals(original.reuse().modelIdentity(), basis.modelIdentity())) return "PROVIDER_CHANGED";
+            if (!Objects.equals(original.reuse().executionBudget(), basis.executionBudget())) return "ANALYSIS_OPTIONS_CHANGED";
+            var tree = treeFor(target, scope);
+            String policy = currentRelationFingerprint();
+            var current = authority(admission.provider(), admission.binding(), tree, policy);
+            if (!Objects.equals(original.catalogueHash(), current.catalogueHash())) return "CATALOGUE_CHANGED";
+            if (!Objects.equals(original.scoringPolicy(), current.scoringPolicy())
+                    || !Objects.equals(original.relationPolicy(), current.relationPolicy())) return "PROMPT_POLICY_CHANGED";
+            // The execution signature binds the complete serialized cohort and its review policy.
+            String signature = signature(target, tree, new RelationRecoveryPolicy.Compatible(policy, 0));
+            return store.matchesSourceSignature(expected.id(), scope, signature) ? null : "PROCEDURE_CHANGED";
+        }
+    }
+
     /** Authorized read-only evidence lookup; ordinary recovery reads retain their existing expiry lifecycle. */
     public AnalysisContinuationStore.Snapshot readEvidence(String id, String username, WorkspaceContext scope) {
         authorize(username, scope); return store.readEvidence(id, scope);
@@ -670,6 +746,17 @@ public class AnalysisContinuationService {
         }
         public AnalysisResult replay() { return claim.completedResult(); }
         public AnalysisResult complete(AnalysisResult result) {
+            if (result != null) {
+                result.setPortfolioReuseWitness(null);
+                if (claim.firstClaim() && distributedBinding == null && frozenRequest != null
+                        && frozenRequest.getContinuationAuthority() != null) {
+                    var authority = mapper.readValue(frozenRequest.getContinuationAuthority(), Authority.class);
+                    var basis = authority.reuse();
+                    if (basis != null && providers != null
+                            && Objects.equals(basis.modelIdentity(), observedInferenceIdentity(authority.provider())))
+                        result.setPortfolioReuseWitness(AnalysisEvidenceFingerprint.digestJson(mapper, basis));
+                }
+            }
             AnalysisResult completedResult = store.completeWithFallback(claim, result, () -> treeFor(frozenRequest, workspace));
             completed = true;
             if (claim.renewable()) heartbeat.unwatch(claim);

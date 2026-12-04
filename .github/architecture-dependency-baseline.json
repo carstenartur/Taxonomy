@@ -188,7 +188,7 @@
       "fromPackage": "com.taxonomy.analysis.service",
       "toContext": "knowledge",
       "toPackage": "com.taxonomy.catalog.service",
-      "classDependencyCount": 5
+      "classDependencyCount": 7
     },
     {
       "fromContext": "analysis",
@@ -980,6 +980,13 @@
       "toContext": "workspace",
       "toPackage": "com.taxonomy.workspace.model",
       "classDependencyCount": 2
+    },
+    {
+      "fromContext": "app-composition",
+      "fromPackage": "com.taxonomy.composition.plugins",
+      "toContext": "portfolio",
+      "toPackage": "com.taxonomy.portfolio.service",
+      "classDependencyCount": 1
     },
     {
       "fromContext": "app-composition",
@@ -1840,7 +1847,7 @@
       "fromPackage": "com.taxonomy.portfolio.controller",
       "toContext": "workspace",
       "toPackage": "com.taxonomy.workspace.service",
-      "classDependencyCount": 26
+      "classDependencyCount": 27
     },
     {
       "fromContext": "portfolio",
@@ -1917,21 +1924,28 @@
       "fromPackage": "com.taxonomy.portfolio.service",
       "toContext": "analysis",
       "toPackage": "com.taxonomy.analysis.recovery",
-      "classDependencyCount": 14
+      "classDependencyCount": 16
     },
     {
       "fromContext": "portfolio",
       "fromPackage": "com.taxonomy.portfolio.service",
       "toContext": "analysis",
       "toPackage": "com.taxonomy.analysis.service",
-      "classDependencyCount": 21
+      "classDependencyCount": 25
     },
     {
       "fromContext": "portfolio",
       "fromPackage": "com.taxonomy.portfolio.service",
       "toContext": "analysis",
       "toPackage": "com.taxonomy.analysis.usecase",
-      "classDependencyCount": 6
+      "classDependencyCount": 8
+    },
+    {
+      "fromContext": "portfolio",
+      "fromPackage": "com.taxonomy.portfolio.service",
+      "toContext": "architecture",
+      "toPackage": "com.taxonomy.architecture.decision",
+      "classDependencyCount": 2
     },
     {
       "fromContext": "portfolio",
@@ -1973,14 +1987,21 @@
       "fromPackage": "com.taxonomy.portfolio.service",
       "toContext": "workspace",
       "toPackage": "com.taxonomy.workspace.model",
-      "classDependencyCount": 2
+      "classDependencyCount": 3
+    },
+    {
+      "fromContext": "portfolio",
+      "fromPackage": "com.taxonomy.portfolio.service",
+      "toContext": "workspace",
+      "toPackage": "com.taxonomy.workspace.repository",
+      "classDependencyCount": 1
     },
     {
       "fromContext": "portfolio",
       "fromPackage": "com.taxonomy.portfolio.service",
       "toContext": "workspace",
       "toPackage": "com.taxonomy.workspace.service",
-      "classDependencyCount": 51
+      "classDependencyCount": 54
     },
     {
       "fromContext": "portfolio",

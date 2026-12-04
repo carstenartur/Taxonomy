@@ -57,7 +57,11 @@ public class AnalysisContinuationStore {
         this.claimMillis = maximumDurationSeconds * 1000L + SETTLEMENT_GRACE_MILLIS;
     }
     public record Claim(String id, String token, AnalysisResult completedResult, RelationSearchReport previousRelations,
-                        AnalysisResult retainedAnalysis, boolean renewable) {
+                        AnalysisResult retainedAnalysis, boolean renewable, boolean firstClaim) {
+        public Claim(String id, String token, AnalysisResult completedResult, RelationSearchReport previousRelations,
+                     AnalysisResult retainedAnalysis, boolean renewable) {
+            this(id, token, completedResult, previousRelations, retainedAnalysis, renewable, false);
+        }
         public Claim(String id, String token, AnalysisResult completedResult, RelationSearchReport previousRelations,
                      AnalysisResult retainedAnalysis) {
             this(id, token, completedResult, previousRelations, retainedAnalysis, false);
@@ -105,7 +109,8 @@ public class AnalysisContinuationStore {
         String id = requireId(request.getContinuationId());
         var run = em.find(AnalysisContinuationRun.class, id, LockModeType.PESSIMISTIC_WRITE);
         String action = Objects.toString(request.getContinuationAction(), "START");
-        if (run == null) {
+        boolean firstClaim = run == null;
+        if (firstClaim) {
             if (!"START".equals(action)) throw conflict("The continuation no longer exists");
             run = new AnalysisContinuationRun();
             run.id = id; run.username = scope.username(); run.workspaceId = scope.workspaceId();
@@ -247,7 +252,7 @@ public class AnalysisContinuationStore {
         var previousRelations = previous == null ? null : previous.getRelationSearchReport();
         if (savedRequest.getRelationSourceContinuationId() != null && previous != null) resetRelationAttempt(previous, savedRequest);
         return new Claim(id, run.claimToken, null, previousRelations,
-                savedRequest.getRelationSourceContinuationId() == null ? null : previous, renewable);
+                savedRequest.getRelationSourceContinuationId() == null ? null : previous, renewable, firstClaim);
     }
 
     /** Renews a live local token without changing the revision of evidence inspected by users. */
@@ -468,11 +473,16 @@ public class AnalysisContinuationStore {
 
     @Transactional(readOnly = true)
     public void verifySourceSignature(String id, WorkspaceContext scope, String signature) {
+        if (!matchesSourceSignature(id, scope, signature))
+            throw conflict("Requirement, catalogue, provider or policy changed; saved node evidence cannot authorize relation calls");
+    }
+
+    @Transactional(readOnly = true)
+    public boolean matchesSourceSignature(String id, WorkspaceContext scope, String signature) {
         var source = em.find(AnalysisContinuationRun.class, requireId(id));
         if (source == null) throw notFound();
         authorize(source, scope);
-        if (!Objects.equals(signature, source.inputHash))
-            throw conflict("Requirement, catalogue, provider or policy changed; saved node evidence cannot authorize relation calls");
+        return Objects.equals(signature, source.inputHash);
     }
 
     private AnalysisContinuationRun relationSource(AnalysisRequest request, WorkspaceContext scope, LockModeType lock) {
@@ -1271,12 +1281,18 @@ public class AnalysisContinuationStore {
     /** Read retained evidence without expiring claims, mutation locks or recovery bookkeeping writes. */
     @Transactional(readOnly = true)
     public Snapshot readEvidence(String id, WorkspaceContext scope) {
+        return findEvidence(id, scope).orElseThrow(AnalysisContinuationStore::notFound);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<Snapshot> findEvidence(String id, WorkspaceContext scope) {
         requireScope(scope);
         var run = em.find(AnalysisContinuationRun.class, requireId(id));
-        if (run == null) throw notFound();
-        authorize(run, scope);
+        if (run == null || !matchesScope(run.username, run.workspaceId, run.branchName, run.repositoryId, scope))
+            return java.util.Optional.empty();
         var recovery = view(run);
-        return new Snapshot(recovery, readResult(run, recovery), mapper.readValue(run.requestJson, AnalysisRequest.class), run.clusterOperationId);
+        return java.util.Optional.of(new Snapshot(recovery, readResult(run, recovery),
+                mapper.readValue(run.requestJson, AnalysisRequest.class), run.clusterOperationId));
     }
 
     @Transactional
@@ -1667,8 +1683,11 @@ public class AnalysisContinuationStore {
         authorize(run.username, run.workspaceId, run.branchName, run.repositoryId, scope);
     }
     private static void authorize(String username, String workspaceId, String branchName, String repositoryId, WorkspaceContext scope) {
-        if (!username.equals(scope.username()) || !workspaceId.equals(scope.workspaceId())
-                || !branchName.equals(scope.currentBranch()) || !repositoryId.equals(scope.repositoryId())) throw notFound();
+        if (!matchesScope(username, workspaceId, branchName, repositoryId, scope)) throw notFound();
+    }
+    private static boolean matchesScope(String username, String workspaceId, String branchName, String repositoryId, WorkspaceContext scope) {
+        return username.equals(scope.username()) && workspaceId.equals(scope.workspaceId())
+                && branchName.equals(scope.currentBranch()) && repositoryId.equals(scope.repositoryId());
     }
     private static String requireId(String id) {
         try { if (!UUID.fromString(id).toString().equals(id)) throw new IllegalArgumentException(); return id; }

@@ -50,6 +50,17 @@ class ApiPermissionsSecurityTest {
     static void stop() { if (context != null) context.close(); }
 
     @Test
+    void selectingAReusableSnapshotRequiresCurrentWriteAndAnalysisPermissionsAndCsrf() throws Exception {
+        String route = "/api/projects/p/requirements/r/version-comparison";
+        mvc.perform(post(route).with(csrf()).with(user("reader").roles("READER"))).andExpect(status().isOk());
+        mvc.perform(post(route + "/select").with(csrf()).with(user("reader").roles("READER"))).andExpect(status().isForbidden());
+        mvc.perform(post(route + "/select").with(csrf()).with(user("analyst").roles("USER"))).andExpect(status().isForbidden());
+        mvc.perform(post(route + "/select").with(user("architect").roles("ARCHITECT"))).andExpect(status().isForbidden());
+        mvc.perform(post(route + "/select").with(csrf()).with(user("architect").roles("ARCHITECT"))).andExpect(status().isOk());
+        mvc.perform(post(route + "/export").with(csrf()).with(user("reader").roles("READER"))).andExpect(status().isOk());
+    }
+
+    @Test
     void readerCanReadButCannotRunAnalysisOrCreateDrafts() throws Exception {
         mvc.perform(get("/api/projects/p").with(user("reader").roles("READER"))).andExpect(status().isOk());
         mvc.perform(post("/api/analyze").with(csrf()).with(user("reader").roles("READER")))
