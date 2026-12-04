@@ -53,7 +53,9 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                 if (counterparts.size() != 1 || counterparts.getFirst().isBlank() || counterparts.getFirst().equals(nodeCode)
                         || relationType == null || relationType.isBlank() || direction == null || necessity == null)
                     throw new IllegalArgumentException("Verified relationship requires two distinct endpoints, type, direction and necessity");
-                RelationSearchModel.Necessity.valueOf(necessity);
+                if (!closedVerifiedClaim(RelationSearchModel.Necessity.valueOf(necessity), condition, quote, interpretation, question, questionOwner)
+                        || location.attribution() == Attribution.NO_QUOTE || location.attribution() == Attribution.UNMATCHED)
+                    throw new IllegalArgumentException("Verified relationship requires a closed decision with quotation and rationale");
                 if (state != State.CONDITIONAL && (state != State.SUPPORTED || !catalogueConditions.isEmpty()
                         || !RelationSearchModel.Necessity.REQUIRED.name().equals(necessity) || condition != null && !condition.isBlank()))
                     throw new IllegalArgumentException("Invalid verified relationship state");
@@ -64,6 +66,14 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
             interpretation = Objects.toString(interpretation, "");
         }
     }
+    private static boolean blank(String text) { return text == null || text.isBlank(); }
+
+    private static boolean closedVerifiedClaim(RelationSearchModel.Necessity necessity, String conditionOrGroup,
+            String quote, String rationale, String question, QuestionOwner owner) {
+        return necessity != null && !blank(quote) && !blank(rationale) && blank(question) && owner == null
+                && (necessity == RelationSearchModel.Necessity.REQUIRED || !blank(conditionOrGroup));
+    }
+
     public record Overview(int passages, int withEvidence, int unvisited, int unattributable,
                            int modelVerifiedWitnesses, Map<State, Integer> passagesByState, List<Integer> priorities, int omittedIssues) {}
 
@@ -121,8 +131,19 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
 
     /** Restrict every affected catalogue endpoint; passage positions and the source revision are immutable. */
     public RequirementEvidenceRegister select(Set<String> codes) {
-        return new RequirementEvidenceRegister(version, sourceSha256, passages, witnesses.stream()
-                .filter(w -> codes.contains(w.nodeCode()) && codes.containsAll(w.counterparts())).toList(), stopReason);
+        var selected = new ArrayList<Witness>();
+        for (var w : witnesses) {
+            if (!codes.contains(w.nodeCode())) continue;
+            if (codes.containsAll(w.counterparts())) {
+                selected.add(w);
+            } else if (w.kind() == Kind.OPEN_RELATION) {
+                var targets = w.counterparts().stream().filter(codes::contains).toList();
+                if (!targets.isEmpty()) selected.add(new Witness(w.kind(), w.nodeCode(), targets, w.relationType(),
+                        w.direction(), w.quote(), w.location(), w.state(), w.necessity(), w.scope(), w.condition(),
+                        w.interpretation(), w.question(), w.questionOwner(), w.catalogueConditions()));
+            }
+        }
+        return new RequirementEvidenceRegister(version, sourceSha256, passages, selected, stopReason);
     }
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
@@ -213,8 +234,13 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                 if (d == null || d.outcome() != RelationSearchModel.Outcome.VERIFIED || edge.target().container()
                         || edge.contribution().source().container() || Objects.equals(edge.target().id(), edge.contribution().source().id())
                         || edge.direction() == null || edge.type() == null || edge.type().isBlank()
-                        || !Objects.equals(edge.target().id(), d.targetId()) || d.necessity() == null
+                        || !Objects.equals(edge.target().id(), d.targetId()) || blank(d.contribution())
                         || !d.preparedConditionsSupportedBy(original)) continue;
+                boolean alternative = d.necessity() == RelationSearchModel.Necessity.ALTERNATIVE;
+                if (!closedVerifiedClaim(d.necessity(), alternative ? d.alternativeGroup() : d.condition(), d.quote(),
+                        d.rationale(), d.question(), d.questionOwner()) || !alternative && !blank(d.alternativeGroup())) continue;
+                var location = resolver.locate(d.quote(), bound);
+                if (location.attribution() == Attribution.UNMATCHED) continue;
                 var catalogueConditions = new ArrayList<CatalogueCondition>();
                 for (var origin : d.preparedEvidence()) {
                     var hypothesis = origin.hypothesis();
@@ -228,7 +254,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                 String condition = java.util.stream.Stream.of(c.condition(), d.condition(), d.alternativeGroup())
                         .filter(s -> s != null && !s.isBlank()).distinct().collect(java.util.stream.Collectors.joining(" · "));
                 witnesses.add(new Witness(Kind.VERIFIED_RELATION, c.source().id(), List.of(edge.target().id()),
-                        edge.type(), edge.direction(), d.quote(), resolver.locate(d.quote(), bound),
+                        edge.type(), edge.direction(), d.quote(), location,
                         condition.isEmpty() && catalogueConditions.isEmpty() && d.necessity() == RelationSearchModel.Necessity.REQUIRED
                                 ? State.SUPPORTED : State.CONDITIONAL,
                         d.necessity().name(), null, condition, d.rationale(), null, null, catalogueConditions));

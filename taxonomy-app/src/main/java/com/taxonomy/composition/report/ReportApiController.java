@@ -178,11 +178,12 @@ public class ReportApiController {
         }
         boolean markdown = "markdown".equals(formatId);
         boolean retained = request.analysisReference() != null;
-        if (markdown && !retained && !hasScores(request.scores())) {
+        if (markdown && !retained && !hasScores(request.scores()) && request.requirementEvidence() == null) {
             return ResponseEntity.badRequest().build();
         }
         PreparedReport prepared = prepareReport(request);
-        if (markdown && retained && !hasScores(prepared.report().getScores()) && prepared.report().getCopilot() == null) {
+        if (markdown && retained && !hasScores(prepared.report().getScores()) && prepared.report().getCopilot() == null
+                && prepared.report().getRequirementEvidence() == null) {
             return ResponseEntity.badRequest().build();
         }
         ReportRendererExtension renderer = reportRendererRegistry.getRequired(formatId);

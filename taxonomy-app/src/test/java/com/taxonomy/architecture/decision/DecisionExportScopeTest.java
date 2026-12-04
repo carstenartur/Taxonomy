@@ -81,10 +81,17 @@ class DecisionExportScopeTest {
         witness.put("relationType", "SUPPORTS");
         witness.put("direction", "OUTGOING");
         witness.putArray("counterparts").add("CP");
-        for (String missing : List.of("counterparts", "relationType", "direction", "necessity", "sameEndpoint")) {
+        witness.remove("question");
+        witness.remove("questionOwner");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .post("/api/decision-report/json").contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsBytes(imported)))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        for (String missing : List.of("counterparts", "relationType", "direction", "necessity", "sameEndpoint", "quote", "interpretation", "question")) {
             var broken = imported.deepCopy();
             var invalid = (tools.jackson.databind.node.ObjectNode) broken.at("/requirementEvidence/witnesses/0");
             if (missing.equals("sameEndpoint")) invalid.putArray("counterparts").add("BP");
+            else if (missing.equals("question")) invalid.put("question", "Pending verification?");
             else invalid.remove(missing);
             mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                     .post("/api/decision-report/json").contentType(org.springframework.http.MediaType.APPLICATION_JSON)

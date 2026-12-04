@@ -78,6 +78,82 @@ class RequirementEvidenceRegisterTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test void selectedOpenBatchesRetainOnlyInScopeTargetsWithoutDroppingSourceOnlyWork() {
+        var noQuote = new Location(Attribution.NO_QUOTE, null, null, null);
+        var batches = List.of(List.of("a", "b"), List.<String>of(), List.of("b")).stream()
+                .map(targets -> new RelationSearchModel.Unfinished("s", "enables", RelationSearchModel.Direction.OUTGOING,
+                        targets, "budget", "Which target?", null, null, QuestionOwner.ARCHITECTURE)).toList();
+        var report = new RelationSearchReport(1, StableIdentityHash.sha256(ORIGINAL), "frozen", List.of(),
+                new RelationSearchModel.Result(List.of(), batches, List.of(), 0, 0, 0), 0, 0, 0, List.of(), "budget");
+        var register = RequirementEvidenceRegister.freeze(ORIGINAL, Map.of(), report, null);
+        var selected = register.select(Set.of("s", "a"));
+        assertThat(selected.witnesses()).extracting(Witness::counterparts).containsExactly(List.of("a"), List.of());
+        assertThat(selected.witnesses().getFirst()).isEqualTo(openBatch(List.of("a"), noQuote));
+        assertThat(register.witnesses().getFirst().counterparts()).containsExactly("a", "b");
+        assertThat(register.select(Set.of("a")).witnesses()).isEmpty();
+    }
+
+    private static Witness openBatch(List<String> targets, Location noQuote) {
+        return new Witness(Kind.OPEN_RELATION, "s", targets, "enables", RelationSearchModel.Direction.OUTGOING,
+                "", noQuote, State.UNRESOLVED, null, null, null, "budget", "Which target?", QuestionOwner.ARCHITECTURE, List.of());
+    }
+
+    @Test void verifiedImportsRequireTheRecordedQuoteRationaleAndClosedDecision() {
+        var mapper = new ObjectMapper();
+        var baseline = new Witness(Kind.VERIFIED_RELATION, "s", List.of("t"), "enables", RelationSearchModel.Direction.OUTGOING,
+                FIRST, new Location(Attribution.EXACT, 0, 3, 3 + FIRST.length()), State.SUPPORTED, "REQUIRED", null, "",
+                "Reviewed", "", null, List.of());
+        var serialized = (tools.jackson.databind.node.ObjectNode) mapper.readTree(mapper.writeValueAsBytes(baseline));
+        for (String key : List.of("quote", "interpretation")) {
+            var broken = serialized.deepCopy();
+            broken.remove(key);
+            assertThatThrownBy(() -> mapper.treeToValue(broken, Witness.class)).as("missing %s", key).isInstanceOf(RuntimeException.class);
+            broken.put(key, "  ");
+            assertThatThrownBy(() -> mapper.treeToValue(broken, Witness.class)).as("blank %s", key).isInstanceOf(RuntimeException.class);
+        }
+        for (var update : Map.of("question", "Still open?", "questionOwner", "ARCHITECTURE").entrySet()) {
+            var broken = serialized.deepCopy().put(update.getKey(), update.getValue());
+            assertThatThrownBy(() -> mapper.treeToValue(broken, Witness.class)).isInstanceOf(RuntimeException.class);
+        }
+        for (String necessity : List.of("OPTIONAL", "ALTERNATIVE")) {
+            var conditional = serialized.deepCopy().put("state", "CONDITIONAL").put("necessity", necessity);
+            assertThatThrownBy(() -> mapper.treeToValue(conditional, Witness.class)).as(necessity).isInstanceOf(RuntimeException.class);
+            conditional.put("condition", "Recorded condition or choice group");
+            assertThat(mapper.treeToValue(conditional, Witness.class).necessity()).isEqualTo(necessity);
+        }
+    }
+
+    @Test void historicRawEdgesRemainReadableWhileOnlySupportedVerifiedDecisionsEnterTheRegister() {
+        var source = new RelationSearchModel.Node("s", "root", "Source", "", false);
+        var target = new RelationSearchModel.Node("t", "root", "Target", "", false);
+        var contribution = new RelationSearchModel.Contribution(source, "Role", FIRST, "Only in scope");
+        var required = RelationSearchModel.Necessity.REQUIRED;
+        var optional = RelationSearchModel.Necessity.OPTIONAL;
+        var alternative = RelationSearchModel.Necessity.ALTERNATIVE;
+        var decisions = List.of(decision(null, required, "", "", "Recorded", ""),
+                decision(FIRST, required, "", "", null, ""), decision(FIRST, required, "", "", "Recorded", "Still open?"),
+                decision("absent", required, "", "", "Recorded", ""), decision(FIRST, optional, "", "", "Recorded", ""),
+                decision(FIRST, alternative, "Only if enabled", "", "Recorded", ""),
+                decision(FIRST, optional, "If enabled", "", "Optional explanation", ""),
+                decision(FIRST, alternative, "", "Option group", "Alternative explanation", ""));
+        var edges = decisions.stream().map(d -> new RelationSearchModel.Edge(contribution, target, "enables",
+                RelationSearchModel.Direction.OUTGOING, d)).toList();
+        var report = new RelationSearchReport(1, StableIdentityHash.sha256(ORIGINAL), "frozen", List.of(),
+                new RelationSearchModel.Result(edges, List.of(), List.of(), 0, 0, 0), 0, 0, 0, List.of(), "");
+        var register = RequirementEvidenceRegister.freeze(ORIGINAL, Map.of(), report, null);
+        assertThat(report.result().edges()).containsExactlyElementsOf(edges);
+        assertThat(register.witnesses()).extracting(Witness::interpretation)
+                .containsExactly("Optional explanation", "Alternative explanation");
+        assertThat(register.witnesses()).allMatch(w -> w.state() == State.CONDITIONAL);
+        register.requireSource(ORIGINAL);
+    }
+
+    private static RelationSearchModel.Decision decision(String quote, RelationSearchModel.Necessity necessity,
+            String condition, String group, String rationale, String question) {
+        return new RelationSearchModel.Decision("t", RelationSearchModel.Outcome.VERIFIED, "Role", quote, necessity,
+                condition, group, rationale, question);
+    }
+
     @Test void selectedJsonRetainsExactApplicableCatalogueConditionsWithTheirOriginalWitness() {
         var source = new RelationSearchModel.Node("source", "root", "Source", "", false);
         var target = new RelationSearchModel.Node("target", "root", "Target", "", false);
