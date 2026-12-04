@@ -64,6 +64,26 @@ class RequirementEvidenceRegisterTest {
         assertThat(RequirementEvidenceRegister.freeze("", new AnalysisResult()).getOverview().passages()).isZero();
     }
 
+    @Test void manyUniqueWitnessesStillRejectShiftedOffsetsAndOverlappingOrCrossPassageClaims() {
+        var quotes = java.util.stream.IntStream.range(0, 1000).mapToObj(i -> "Ä😀 step " + i + ".").toList();
+        String source = String.join(" ", quotes) + " aaaaa.";
+        var claims = new java.util.ArrayList<>(quotes.stream().map(q -> claim(q, EvidenceStatus.SUPPORTED, false)).toList());
+        for (String q : List.of("aaa", "missing", "0. Ä😀 step 1."))
+            claims.add(claim(q, EvidenceStatus.SUPPORTED, false));
+        var register = RequirementEvidenceRegister.freeze(source, Map.of("BP", claims), null, "");
+        register.requireSource(source);
+        var witnesses = register.witnesses();
+        for (int i = 0; i < quotes.size(); i++)
+            assertThat(witnesses.get(i).location()).isEqualTo(new Location(Attribution.EXACT, i,
+                    source.indexOf(quotes.get(i)), source.indexOf(quotes.get(i)) + quotes.get(i).length()));
+        assertThat(witnesses.subList(1000, witnesses.size())).extracting(w -> w.location().attribution())
+                .containsExactly(Attribution.REPEATED, Attribution.UNMATCHED, Attribution.MULTIPLE_PASSAGES);
+        var mapper = new ObjectMapper();
+        String falsified = mapper.writeValueAsString(register).replace("\"passage\":999", "\"passage\":998");
+        assertThatThrownBy(() -> mapper.readValue(falsified, RequirementEvidenceRegister.class).requireSource(source))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     @Test void boundsTheOverviewWithoutLosingUnmatchedOrRepeatedIssues() {
         var claims = List.of(claim(FIRST, EvidenceStatus.CONFLICT, false), claim("Different revision", EvidenceStatus.UNRESOLVED, false),
                 claim("Repeat.", EvidenceStatus.UNRESOLVED, false), claim("Optional <audit>.", EvidenceStatus.UNRESOLVED, false));

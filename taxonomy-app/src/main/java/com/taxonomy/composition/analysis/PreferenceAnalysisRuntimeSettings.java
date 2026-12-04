@@ -14,6 +14,7 @@ import java.util.Map;
 public final class PreferenceAnalysisRuntimeSettings implements AnalysisRuntimeSettings {
     private final ObjectProvider<PreferencesService> preferences;
     public PreferenceAnalysisRuntimeSettings(ObjectProvider<PreferencesService> preferences) { this.preferences = preferences; }
+    @Override public String historyRevision() { return preferences.getObject().historyRevision(); }
     @Override public int getInt(String key, int defaultValue) { return preferences.getObject().getInt(key, defaultValue); }
     @Override public String getString(String key, String defaultValue) { return preferences.getObject().getString(key, defaultValue); }
     @Override public boolean getBoolean(String key, boolean defaultValue) { return preferences.getObject().getBoolean(key, defaultValue); }

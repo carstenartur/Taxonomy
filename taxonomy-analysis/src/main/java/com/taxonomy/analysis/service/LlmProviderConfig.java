@@ -121,6 +121,20 @@ public class LlmProviderConfig {
     @Autowired(required = false)
     public void configureProviderQuotas(ProviderRateQuotas quotas) { providerQuotas = java.util.Objects.requireNonNull(quotas); }
 
+    /** Local observation only; mutable remote model aliases cannot establish identical inference inputs. */
+    public String verifiedInferenceIdentity(String provider) {
+        if (isScenarioReplay(provider)) {
+            return replays.find(new ProviderId(provider)).map(ScenarioReplayProviders.Replay::contentIdentity)
+                    .filter(identity -> !identity.isBlank()).orElse(null);
+        }
+        if ("LOCAL_ONNX".equals(provider) && !isMockMode() && localEmbeddingService != null) {
+            var artifact = localEmbeddingService.runtimeInformation().loadedArtifact();
+            return artifact == null || artifact.inferenceIdentity() == null || artifact.inferenceIdentity().isBlank()
+                    ? null : artifact.inferenceIdentity();
+        }
+        return null;
+    }
+
     /** Null preserves every TPM-off identity byte; this never reserves quota or calls a transport. */
     public String tokenContractRevision(ProviderId provider) {
         if (provider.equals(LlmProvider.LOCAL_ONNX.id())) return null;

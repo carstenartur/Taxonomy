@@ -120,9 +120,11 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
     }
 
     private static List<Passage> inventory(String original, String hash) {
-        return SourceSpan.passages(original).stream().map(span -> new Passage(
-                StableIdentityHash.sha256("requirement-passage-v1/" + hash + "/" + span.start() + "/" + span.end()),
-                span)).toList();
+        return SourceSpan.passages(original).stream().map(span -> new Passage(passageId(hash, span), span)).toList();
+    }
+
+    public static String passageId(String hash, SourceSpan span) {
+        return StableIdentityHash.sha256("requirement-passage-v1/" + hash + "/" + span.start() + "/" + span.end());
     }
 
     public RequirementEvidenceRegister withStopReason(String reason) {
@@ -274,18 +276,35 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         private final List<Passage> passages;
         private final Map<String, Location> cache = new HashMap<>();
 
+        // Portfolio originals are limited to 100,000 UTF-16 units. Larger legacy/portable inputs
+        // retain the old low-allocation lookup rather than an unbounded auxiliary source index.
+        private static final int MAX_INDEXED_SOURCE_LENGTH = 100_000;
+        private SourceQuoteIndex quoteIndex;
+        private int[] passageAtOffset;
+
         Resolver(String original, List<Passage> passages) { this.original = original; this.passages = passages; }
         Location locate(String quote, boolean bound) { return bound ? locate(quote) : missing(Attribution.OTHER_SOURCE); }
         Location locate(String quote) { return cache.computeIfAbsent(Objects.toString(quote, ""), this::find); }
         private static Location missing(Attribution reason) { return new Location(reason, null, null, null); }
         private Location find(String quote) {
             if (quote.isEmpty()) return missing(Attribution.NO_QUOTE);
-            int start = original.indexOf(quote);
+            if (quoteIndex == null && original.length() >= 512 && original.length() <= MAX_INDEXED_SOURCE_LENGTH
+                    && (cache.size() >= 32 || quote.length() > 128)) {
+                quoteIndex = new SourceQuoteIndex(original);
+                passageAtOffset = new int[original.length()];
+                for (int i = 0; i < passages.size(); i++) {
+                    var span = passages.get(i).span();
+                    java.util.Arrays.fill(passageAtOffset, span.start(), span.end(), i);
+                }
+            }
+            int start = quoteIndex == null ? original.indexOf(quote) : quoteIndex.occurrence(quote);
+            if (start == SourceQuoteIndex.REPEATED) return missing(Attribution.REPEATED);
             if (start < 0) return missing(Attribution.UNMATCHED);
-            if (original.indexOf(quote, start + 1) >= 0) return missing(Attribution.REPEATED);
+            if (quoteIndex == null && original.indexOf(quote, start + 1) >= 0) return missing(Attribution.REPEATED);
             int end = start + quote.length();
             int low = 0, high = passages.size();
-            while (low < high) {
+            if (passageAtOffset != null) low = passageAtOffset[start];
+            else while (low < high) {
                 int middle = (low + high) >>> 1;
                 if (passages.get(middle).span().end() <= start) low = middle + 1;
                 else high = middle;

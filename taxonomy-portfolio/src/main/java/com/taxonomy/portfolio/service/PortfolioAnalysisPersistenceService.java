@@ -250,24 +250,13 @@ public class PortfolioAnalysisPersistenceService {
                 now);
         var language = com.taxonomy.analysis.service.AnalysisLanguageContext.resolveCurrentRequest(requestedLanguage);
         if (language != null) job.recordAnalysisLanguage(language);
-        job.recordAnalysisReasonLength(analysisSettings == null ? AnalysisReasonLength.STANDARD
-                : AnalysisReasonLength.fromValue(analysisSettings.getString("analysis.reason-length", "standard")));
+        job.recordAnalysisReasonLength(currentReasonLength());
         var items = requirements.stream().map(requirement -> new RequirementAnalysisJobItem(
                 job, requirement, resolveVersion(requirement, requestedVersionId))).toList();
         var targets = items.stream().map(item -> new ProjectProviderBinding.Target(
                 item.getRequirementId(), item.getRequirementVersionId())).toList();
-        var bound = providerBinding.admittedProvider(projectId, targets, provider, username, context);
-        if (bound.isPresent()) {
-            // A bound project uses exactly its admitted provider: no mock, live or fallback provider.
-            job.bindProvider(bound.get(), null);
-        } else if (providerConfiguration != null) {
-            if (providerConfiguration.isScenarioReplay(provider))
-                throw new PortfolioException(PortfolioException.Kind.VALIDATION, "PROVIDER_REQUIRES_PROJECT_BINDING",
-                        "Provider " + provider.strip() + " is available only to a project bound to it", null);
-            String admitted = providerConfiguration.isMockMode() ? "MOCK" : provider == null || provider.isBlank()
-                    ? providerConfiguration.getActiveProviderId().value() : provider.strip().toUpperCase(java.util.Locale.ROOT);
-            job.bindProvider(admitted, providerConfiguration.captureProviderBinding(admitted));
-        }
+        var invocation = currentProvider(projectId, targets, provider, username, context);
+        if (invocation != null) job.bindProvider(invocation.id(), invocation.binding());
         var model = com.taxonomy.analysis.usecase.AnalysisRequestModelAdmission.capture(admissionModels, context,
                 selection == null ? null : selection.expectedCommit(), selection == null ? null : selection.expectedSemanticRevision(),
                 com.taxonomy.dto.AnalysisScope.orDefault(selection == null ? null : selection.scope()));
@@ -289,6 +278,26 @@ public class PortfolioAnalysisPersistenceService {
         jobRepository.save(job);
         itemRepository.saveAll(items);
         return toJobView(job);
+    }
+
+    record Invocation(String id, com.taxonomy.extension.api.plugin.PluginInvocation binding) {}
+
+    Invocation currentProvider(Long projectId, List<ProjectProviderBinding.Target> targets, String provider,
+            String username, WorkspaceContext context) {
+        var bound = providerBinding.admittedProvider(projectId, targets, provider, username, context);
+        if (bound.isPresent()) return new Invocation(bound.get(), null);
+        if (providerConfiguration == null) return null;
+        if (providerConfiguration.isScenarioReplay(provider))
+            throw new PortfolioException(PortfolioException.Kind.VALIDATION, "PROVIDER_REQUIRES_PROJECT_BINDING",
+                    "Provider " + provider.strip() + " is available only to a project bound to it", null);
+        String admitted = providerConfiguration.isMockMode() ? "MOCK" : provider == null || provider.isBlank()
+                ? providerConfiguration.getActiveProviderId().value() : provider.strip().toUpperCase(java.util.Locale.ROOT);
+        return new Invocation(admitted, providerConfiguration.captureProviderBinding(admitted));
+    }
+
+    AnalysisReasonLength currentReasonLength() {
+        return analysisSettings == null ? AnalysisReasonLength.STANDARD
+                : AnalysisReasonLength.fromValue(analysisSettings.getString("analysis.reason-length", "standard"));
     }
 
     /** Verification runs on a coordinator thread. Its authority is the persisted first pass. */
@@ -693,7 +702,8 @@ public class PortfolioAnalysisPersistenceService {
                                                    String username,
                                                    WorkspaceContext context) {
         String scopeKey = PortfolioScope.key(username, context);
-        requireScopedProject(projectId, username, context);
+        projectRepository.findByIdAndScopeKeyForUpdate(projectId, scopeKey)
+                .orElseThrow(() -> PortfolioException.notFound("Project not found: " + projectId));
         if (request == null) {
             throw PortfolioException.validation("mapping review is required");
         }
@@ -718,7 +728,8 @@ public class PortfolioAnalysisPersistenceService {
                                                      String username,
                                                      WorkspaceContext context) {
         String scopeKey = PortfolioScope.key(username, context);
-        requireScopedProject(projectId, username, context);
+        projectRepository.findByIdAndScopeKeyForUpdate(projectId, scopeKey)
+                .orElseThrow(() -> PortfolioException.notFound("Project not found: " + projectId));
         if (request == null) {
             throw PortfolioException.validation("mapping review is required");
         }

@@ -153,7 +153,7 @@ public class PreferencesGitRepository implements AutoCloseable {
     }
 
     /** Refresh DFS caches before reading a settings revision potentially changed by another application node. */
-    ObjectId sharedRevision() throws IOException {
+    public ObjectId sharedRevision() throws IOException {
         gitRepo.scanForRepoChanges();
         return mainRevision();
     }

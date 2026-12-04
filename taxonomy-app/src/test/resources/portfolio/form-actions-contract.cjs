@@ -4,7 +4,7 @@ const vm = require('node:vm');
 
 const [contract, templatePath, detailPath, ...scriptPaths] = process.argv.slice(2);
 const template = readFileSync(templatePath, 'utf8');
-const paths = ['api/portfolio-api.js', 'portfolio/taxonomy-portfolio-async.js', 'portfolio/taxonomy-portfolio.js', 'portfolio/inventory-comparison.js', 'portfolio/candidate-review-evidence.js'];
+const paths = ['api/portfolio-api.js', 'portfolio/taxonomy-portfolio-async.js', 'portfolio/taxonomy-portfolio.js', 'portfolio/inventory-comparison.js', 'portfolio/candidate-review-evidence.js', 'portfolio/version-comparison.js'];
 const scripts = scriptPaths.map(path => readFileSync(path, 'utf8'));
 const contracts = new Map();
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -616,6 +616,32 @@ contracts.set('inventory-setup', async () => {
   assert.equal(reopen.disabled,true);
   assert.match(reopen.getAttribute('title'),/select a retained comparison/i);
   await reopen.click();assert.deepEqual(writes,[]);
+});
+
+contracts.set('requirement-version-comparison', async () => {
+  const {document, window} = await boot();
+  const panel = document.createElement('section'); document.body.appendChild(panel);
+  const calls = [];
+  let decision = 'WHOLE_SOURCE_CHANGED';
+  const options = {model:null, candidateReview:true};
+  const api = {async compareVersions(project, requirement, request) {
+    calls.push(request);
+    return {decision, requirementRevision:13, passages:{previous:[{match:'UNCHANGED',counterpart:0,
+      historicalWitnesses:1,span:{exactText:'An old assertion.'}}],target:[]}};
+  }, async selectReusableSnapshot(project, requirement, request) { calls.push(request); return {snapshotId:'s1'}; }};
+  window.TaxonomyVersionComparison.mount(panel, {projectId:7,requirementId:9,targetVersion:{id:5,versionNumber:1},
+    previous:null,versions:[{id:5,versionNumber:1}],snapshots:[{id:'s1',requirementVersionId:5,status:'SUCCESS'}],
+    locale:'en',api,escape:String,options:()=>options,current:()=>true,selected:id=>calls.push(id)});
+  panel.querySelector('select').value='1';
+  await panel.querySelector('[data-compare]').click();
+  assert.match(panel.textContent,/All model judgments need reassessment/);
+  assert.match(panel.textContent,/Evidenced for the source version only/);
+  assert.equal(panel.querySelector('[data-select]'),null);
+  assert.equal(calls[0].snapshotId,'s1');assert.equal(calls[0].candidateReview,true);
+  decision='REUSABLE';await panel.querySelector('[data-compare]').click();
+  const select=panel.querySelector('[data-select]');
+  await panel.querySelector('[data-result]').onclick({target:select});
+  assert.equal(calls[2].expectedRequirementRevision,13);assert.equal(calls[3],'s1');
 });
 
 // The project dashboard and the requirement-detail relation table have independent renderers.

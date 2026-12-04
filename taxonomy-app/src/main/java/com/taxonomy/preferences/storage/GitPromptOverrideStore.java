@@ -40,6 +40,16 @@ public final class GitPromptOverrideStore implements PromptTemplateOverrideStore
     }
 
     @Override
+    public String historyRevision() {
+        try {
+            var revision = repository.sharedRevision();
+            return revision == null ? "initial" : revision.name();
+        } catch (IOException | RuntimeException failure) {
+            throw new UnavailableException(failure);
+        }
+    }
+
+    @Override
     public void save(String code, String template) {
         update(code, Objects.requireNonNull(template));
     }

@@ -53,6 +53,8 @@ public class ProjectAnalysisContinuationService {
     private final RequirementAnalysisSnapshotRepository snapshots;
     private final PortfolioSnapshotEvidenceReader evidence;
     private final String transport;
+    @org.springframework.beans.factory.annotation.Autowired
+    private PortfolioDecisionBasis reuseBasis;
 
     public ProjectAnalysisContinuationService(AnalysisContinuationService continuations,
             WorkspaceManager workspaces, ProjectPortfolioService projects, PortfolioAnalysisPersistenceService persistence,
@@ -176,8 +178,17 @@ public class ProjectAnalysisContinuationService {
             request.setContinuationVersion(saved.recovery().version());
             request.setContinuationAction("CONTINUE");
         }
+        String decisions = null;
+        if (reuseBasis != null && work.continuationSnapshotId() == null) {
+            try {
+                if (reuseBasis.hasStableModel(job.provider()))
+                    decisions = reuseBasis.record(item.getRequirementVersion(), job.provider(), context);
+            } catch (RuntimeException unavailable) {
+                org.slf4j.LoggerFactory.getLogger(getClass()).warn("Snapshot reuse evidence unavailable for item {}", item.getId(), unavailable);
+            }
+        }
         return continuations.beginPortfolio(request, username, context, job.maxArchitectureNodes(), admittedModel, owner,
-                new AnalysisContinuationService.PortfolioAdmission(work.candidateCohort(), job.provider(), job.providerBinding()));
+                new AnalysisContinuationService.PortfolioAdmission(work.candidateCohort(), job.provider(), job.providerBinding(), decisions));
     }
 
     private AnalysisContinuationView view(AnalysisContinuationReadRow item, String username, WorkspaceContext context) {

@@ -487,7 +487,7 @@ public class ProjectPortfolioService {
                         "Requirement " + requirementId + " was not found in project " + projectId));
     }
 
-    private ProjectRequirement requireRequirementForUpdate(Long projectId,
+    ProjectRequirement requireRequirementForUpdate(Long projectId,
                                                            Long requirementId,
                                                            String username,
                                                            WorkspaceContext context) {

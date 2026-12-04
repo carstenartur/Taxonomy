@@ -277,6 +277,14 @@ A requirement has a stable identity and an immutable current text version. Open 
 
 Changing the text creates a new version; it does not overwrite history.
 
+### Compare versions and reuse an analysis
+
+In **Versions**, select the target version. Under **Compare analysis evidence**, choose a **Source** version with a saved snapshot, or choose **Text only**. Select **Compare with v…** to see how individual passages match. **Source** and **Target** switch between the two sides. **Download JSON** exports the complete comparison. Comparing and exporting are read-only and run no model.
+
+If any source text changes, `WHOLE_SOURCE_CHANGED` means all earlier model judgments need reassessment, even for an unchanged passage. After an edit, repeated wording can have several possible matches (`AMBIGUOUS`). A historical witness shows where the original analysis recorded evidence. A reviewer still decides whether the requirement has been met.
+
+If the original version is current again and its context still matches, **Use original analysis** selects that same snapshot after checking your current permissions. Reuse requires a complete hierarchical analysis finished on its first local run in the personal workspace, the original execution journal and a stable identity for the loaded ONNX model or project-bound scenario replay. The packaged host and every loaded startup feature must match the recorded artifacts. The server also checks the catalogue, prompts, policies, scope and recorded decisions. Candidate reviews, unversioned remote models, imports, cluster jobs and resumed runs require a fresh analysis.
+
 ## 4. Analyse requirements without blocking the page
 
 The analysis action names the selected text version. Check that number before starting; a historical snapshot continues to show the version that was actually analyzed. An empty project explains why bulk analysis is unavailable.
