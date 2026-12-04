@@ -28,6 +28,11 @@ public interface UserWorkspaceRepository extends JpaRepository<UserWorkspace, Lo
     @Query("select w from UserWorkspace w where w.workspaceId = :workspaceId")
     Optional<UserWorkspace> findByWorkspaceIdForUpdate(@Param("workspaceId") String workspaceId);
 
+    /** Keep cleanup ownership stable while ordinary Git updates read the same authority metadata. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_READ)
+    @Query("select w from UserWorkspace w where w.workspaceId = :workspaceId")
+    Optional<UserWorkspace> findByWorkspaceIdForShare(@Param("workspaceId") String workspaceId);
+
     /** Claim the exact branch physically, then read owner and lifecycle afresh under that lock. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update UserWorkspace w set w.currentBranch = w.currentBranch where w.workspaceId = :workspaceId and w.currentBranch = :branch")

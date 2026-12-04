@@ -440,7 +440,7 @@ public class GitNativeSyncIntegrationService extends SyncIntegrationService {
     private void releasePublicationPins(WorkspacePublicationOperation row,Runnable actor) throws IOException {
         if (row.step==WorkspacePublicationOperation.Step.PREPARE) return;
         var source=systemRepositoryService.getRepository(row.repository);
-        var owner=workspaceRepository.findByWorkspaceIdForUpdate(row.workspace);
+        var owner=workspaceRepository.findByWorkspaceIdForShare(row.workspace);
         if (owner.isPresent() && (!row.workspaceOwner().equals(owner.get().getUsername())
                 || !row.repository.equals(owner.get().getSourceRepositoryId()))) throw unavailable();
         Runnable authorize=() -> {

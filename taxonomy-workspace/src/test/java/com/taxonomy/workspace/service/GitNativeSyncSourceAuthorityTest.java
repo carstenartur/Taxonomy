@@ -578,7 +578,10 @@ class GitNativeSyncSourceAuthorityTest {
             var original=fixture.source.getHeadCommit("draft");
             var other=fixture.source.pinExistingDslCommit("other-operation","draft",original,original);
             fixture.service.configurePublications(new WorkspacePublicationRecovery(publicationJournal(factory),authority));
+            clearInvocations(fixture.rows);
             fixture.service.recoverDuePublications();
+            verify(fixture.rows).findByWorkspaceIdForShare("old-copy");
+            verify(fixture.rows, never()).findByWorkspaceIdForUpdate("old-copy");
             assertNull(fixture.source.findPreparedDslCommit(published.operationId(),"draft"));
             assertNull(fixture.local.findPreparedDslCommit(published.operationId(),"main"));
             assertNull(fixture.local.findPreparedDslCommit(published.operationId(),"sync-base"));
@@ -1053,6 +1056,7 @@ class GitNativeSyncSourceAuthorityTest {
             local.commitDsl("main", dsl("Original"), "alice", "Seed");
             when(rows.findByWorkspaceId("old-copy")).thenReturn(Optional.of(workspace));
             when(rows.findByWorkspaceIdForUpdate("old-copy")).thenReturn(Optional.of(workspace));
+            when(rows.findByWorkspaceIdForShare("old-copy")).thenReturn(Optional.of(workspace));
             var states = mock(SyncStateRepository.class);
             when(states.findByUsername("alice")).thenReturn(Optional.of(new SyncState()));
             WorkspaceContextResolver contexts;
