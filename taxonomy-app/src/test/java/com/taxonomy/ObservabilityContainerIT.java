@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.Future;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -112,7 +113,9 @@ class ObservabilityContainerIT {
                 .withEnv("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf")
                 .withEnv("OTEL_EXPORTER_OTLP_ENDPOINT",
                         "http://" + COLLECTOR_ALIAS + ":4318")
-                .withEnv("OTEL_TRACES_SAMPLER", "always_on")
+                // Sample the test's inbound requests without filling the same export queue
+                // with thousands of unrelated startup and scheduled database spans.
+                .withEnv("OTEL_TRACES_SAMPLER", "parentbased_always_off")
                 .withEnv("OTEL_BSP_SCHEDULE_DELAY", "100")
                 .withEnv("OTEL_BSP_EXPORT_TIMEOUT", "1000")
                 .waitingFor(Wait.forHttp("/actuator/health")
@@ -129,11 +132,12 @@ class ObservabilityContainerIT {
     @Test
     void exportsCorrelatedHttpAndTaxonomySpansAndFailsOpenWithoutCollector()
             throws Exception {
-        HttpResponse<String> relations = applicationGet("/api/relations");
+        String traceId = newTraceId();
+        HttpResponse<String> relations = applicationGet("/api/relations", "application/json", traceId);
         assertThat(relations.statusCode()).isEqualTo(200);
 
         HttpResponse<String> prometheus = applicationGet(
-                "/actuator/prometheus", "text/plain");
+                "/actuator/prometheus", "text/plain", newTraceId());
         assertThat(prometheus.statusCode()).isEqualTo(200);
         assertThat(prometheus.body()).contains("jvm_memory");
         assertThat(prometheus.body())
@@ -142,7 +146,7 @@ class ObservabilityContainerIT {
                 .contains("taxonomy_operation=\"resolveUnambiguousRepositoryForRead\"")
                 .contains("outcome=\"success\"");
 
-        TraceEvidence evidence = awaitCorrelatedTrace();
+        TraceEvidence evidence = awaitCorrelatedTrace(traceId);
         assertThat(evidence.spanNames())
                 .anyMatch(name -> name.contains("/api/relations"));
         assertThat(evidence.spanNames())
@@ -159,7 +163,7 @@ class ObservabilityContainerIT {
 
         collector.stop();
 
-        HttpResponse<String> withoutCollector = applicationGet("/api/relations");
+        HttpResponse<String> withoutCollector = applicationGet("/api/relations", "application/json", newTraceId());
         assertThat(withoutCollector.statusCode()).isEqualTo(200);
     }
 
@@ -191,23 +195,16 @@ class ObservabilityContainerIT {
                         root.resolve("observability/javaagent.properties"));
     }
 
-    private TraceEvidence awaitCorrelatedTrace() throws Exception {
+    private TraceEvidence awaitCorrelatedTrace(String traceId) throws Exception {
         long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
         String lastLogs = "";
         while (System.nanoTime() < deadline) {
             lastLogs = collector.getLogs();
-            Map<String, Set<String>> spansByTrace = spansByTrace(lastLogs);
-            for (Map.Entry<String, Set<String>> trace : spansByTrace.entrySet()) {
-                boolean http = trace.getValue().stream()
-                        .anyMatch(name -> name.contains("/api/relations"));
-                boolean taxonomy = trace.getValue().stream()
-                        .anyMatch(name -> name.contains("resolveUnambiguousRepositoryForRead"));
-                if (http && taxonomy) {
-                    return new TraceEvidence(
-                            trace.getKey(),
-                            Set.copyOf(trace.getValue()),
-                            exportedTelemetry(lastLogs));
-                }
+            Set<String> names = spansByTrace(lastLogs).getOrDefault(traceId, Set.of());
+            boolean http = names.stream().anyMatch(name -> name.contains("/api/relations"));
+            boolean taxonomy = names.stream().anyMatch(name -> name.contains("resolveUnambiguousRepositoryForRead"));
+            if (http && taxonomy) {
+                return new TraceEvidence(traceId, Set.copyOf(names), exportedTelemetry(lastLogs));
             }
             Thread.sleep(250);
         }
@@ -273,15 +270,16 @@ class ObservabilityContainerIT {
         return result;
     }
 
-    private HttpResponse<String> applicationGet(String path) throws Exception {
-        return applicationGet(path, "application/json");
+    private static String newTraceId() {
+        return UUID.randomUUID().toString().replace("-", "");
     }
 
-    private HttpResponse<String> applicationGet(String path, String accept)
+    private HttpResponse<String> applicationGet(String path, String accept, String traceId)
             throws Exception {
         HttpRequest request = HttpRequest.newBuilder(applicationUri(path))
                 .timeout(Duration.ofSeconds(20))
                 .header("Accept", accept)
+                .header("traceparent", "00-" + traceId + "-0000000000000001-01")
                 .header("Authorization", BASIC_AUTH)
                 .GET()
                 .build();
