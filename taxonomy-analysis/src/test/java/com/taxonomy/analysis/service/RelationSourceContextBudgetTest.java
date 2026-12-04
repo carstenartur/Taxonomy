@@ -291,8 +291,8 @@ class RelationSourceContextBudgetTest {
     }
 
     private static Node scalar(String id) {
-        var adapter = new RequirementRelationSearchService(TaxonomyHierarchyContextTest.catalogue, null, null, null);
-        return ReflectionTestUtils.invokeMethod(adapter, "scalar", TaxonomyHierarchyContextTest.nodes.get(id));
+        return RequirementRelationSearchService.catalogueNodes(TaxonomyHierarchyContextTest.catalogue,
+                List.of(TaxonomyHierarchyContextTest.nodes.get(id))).getFirst();
     }
 
     private static String prompt(Query query) {

@@ -221,7 +221,7 @@ test('conditional steps, disconnected states and invalid path indices cannot be 
         const data = workflowResult(), flow = data.relationSearchReport.functionalFlows[0];
         change(flow);
         const html = api.html(data);
-        assert.match(html,/No connected, model-checked path recorded/);
+        assert.match(html,/No end-to-end path has been confirmed without conditions/);
         if (flow.steps[1].state === 'CONDITIONAL') assert.match(html,/Conditional.*Only with a receipt/);
     }
     const data = workflowResult();

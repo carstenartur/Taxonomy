@@ -41,7 +41,7 @@
         SATISFIED:'Satisfied', catalogueCondition:'Catalogue condition', VERIFIED_RELATION:'Model-verified relationship', OPEN_RELATION:'Open architecture follow-up',
         SOURCE_CONTRIBUTION:'Source contribution', NODE_ASSESSMENT:'Node assessment', INCOMING:'Incoming', OUTGOING:'Outgoing',
         flows:'Required workflows', actor:'Actor', object:'Business object', transitions:'Inspect handoffs', openTransition:'Open handoff',
-        connected:'Connected, model-checked path', disconnected:'No connected, model-checked path recorded.',
+        connected:'Connected, model-checked path', disconnected:'No end-to-end path has been confirmed without conditions.',
         offeredCount:'Catalogue elements queried for handoffs', noWorkflow:'No workflow proposal has been recorded yet.',
         OPEN:'Open', CHECKED:'Model-checked', unmapped:'Endpoint still open',
         START:'Start', INTERMEDIATE:'Intermediate step', END:'End'
@@ -57,7 +57,7 @@
         SATISFIED:'Erfüllt', catalogueCondition:'Katalogbedingung', VERIFIED_RELATION:'Modellgeprüfte Beziehung', OPEN_RELATION:'Offene Architekturfrage',
         SOURCE_CONTRIBUTION:'Quellbeitrag', NODE_ASSESSMENT:'Knotenbeurteilung', INCOMING:'Eingehend', OUTGOING:'Ausgehend',
         flows:'Geforderte Abläufe', actor:'Akteur', object:'Fachliches Objekt', transitions:'Übergaben prüfen', openTransition:'Offene Übergabe',
-        connected:'Zusammenhängender, modellgeprüfter Pfad', disconnected:'Kein zusammenhängender, modellgeprüfter Pfad aufgezeichnet.',
+        connected:'Zusammenhängender, modellgeprüfter Pfad', disconnected:'Für diesen Ablauf ist noch kein durchgehend und ohne Vorbehalt bestätigter Pfad dokumentiert.',
         offeredCount:'Katalogelemente mit angefragten Übergaben', noWorkflow:'Bisher ist kein Ablaufvorschlag gespeichert.',
         OPEN:'Offen', CHECKED:'Modellgeprüft', unmapped:'Endpunkt offen',
         START:'Anfang', INTERMEDIATE:'Zwischenschritt', END:'Ende'
