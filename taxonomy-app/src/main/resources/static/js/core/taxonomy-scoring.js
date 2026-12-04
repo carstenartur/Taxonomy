@@ -518,6 +518,7 @@
         S.currentModelBinding = result.modelBinding || null;
         acceptAnalysisReasonLength(result, true);
         S.currentReasons = result.reasons || {};
+        S.currentRequirementEvidence = result.requirementEvidence || null;
         S.currentNodeAssessments = result.nodeAssessments || {};
         S.currentSiblingAssessmentReviews = result.siblingAssessmentReviews || [];
         S.currentDiscrepancies = result.discrepancies || [];
@@ -719,6 +720,7 @@
         B().resetDiagramContext?.();
         S.currentReasons = {};
         S.currentSiblingAssessmentReviews = [];
+        S.currentRequirementEvidence = null;
         S.currentNodeAssessments = {};
         S.currentDiscrepancies = [];
         S.currentProductCoverageGaps = [];
@@ -938,6 +940,7 @@
         if (lifecycle && typeof lifecycle.clearDerivedUi === 'function') lifecycle.clearDerivedUi();
         S.currentReasons = {};
         S.currentSiblingAssessmentReviews = [];
+        S.currentRequirementEvidence = null;
         S.currentNodeAssessments = {}; S.currentDiscrepancies = []; S.currentProductCoverageGaps = [];
         S.currentArchView = null;
         acceptRelationSearchReport(null);
@@ -1003,6 +1006,7 @@
         S.currentScoreSemanticsWarnings = [];
         S.currentReasons = {};
         S.currentSiblingAssessmentReviews = [];
+        S.currentRequirementEvidence = null;
         S.currentNodeAssessments = {};
         var interactiveProvider = document.getElementById('providerSelect');
         S.lastAnalysisProvider = interactiveProvider ? interactiveProvider.value : null;
@@ -1059,6 +1063,7 @@
         S.currentScoreSemanticsWarnings = [];
         S.currentReasons = {};
         S.currentSiblingAssessmentReviews = [];
+        S.currentRequirementEvidence = null;
         S.currentNodeAssessments = {};
         S.analysisCoverage = null;
         S.lastAnalysisDurationMillis = null;
@@ -1203,6 +1208,7 @@
                 analysisDurationMillis: data.analysisDurationMillis
             });
             acceptAnalysisReasonLength(data, false);
+            S.currentRequirementEvidence = data.requirementEvidence || null;
             if (Array.isArray(data.siblingAssessmentReviews)) S.currentSiblingAssessmentReviews = data.siblingAssessmentReviews;
             mergeAnalysisReasons(data.reasons, data.nodeAssessments);
             if (Object.prototype.hasOwnProperty.call(data, 'analysisCoverage')) S.analysisCoverage = data.analysisCoverage;
@@ -1249,6 +1255,7 @@
                     var previousEvidence = scoreViewEvidence();
                     S.lastAnalysisStatus = data.status || 'PARTIAL';
                     acceptAnalysisReasonLength(data, false);
+                    S.currentRequirementEvidence = data.requirementEvidence || null;
                     if (Array.isArray(data.siblingAssessmentReviews)) S.currentSiblingAssessmentReviews = data.siblingAssessmentReviews;
                     mergeAnalysisReasons(data.reasons, data.nodeAssessments);
                     if (data.scoreSemanticsUnavailable) {

@@ -35,7 +35,39 @@ public record ArchitectureReportDocument(
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
         AnalysisCoverage analysisCoverage,
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
-        List<SiblingAssessmentReview> siblingAssessmentReviews) {
+        List<SiblingAssessmentReview> siblingAssessmentReviews,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence) {
+    public ArchitectureReportDocument(
+            String title,
+            String languageTag,
+            String requirement,
+            String scope,
+            String recommendation,
+            List<String> unresolvedGaps,
+            DiagramModel diagram,
+            DiagramScene scene,
+            List<ElementRow> elements,
+            List<RelationRow> relations,
+            List<LegendEntry> legend,
+            DecisionTreeOverview decisionTree,
+            SnapshotEvidence evidence,
+            Map<String, String> nodeReasons,
+            Map<String, Map<String, String>> relationReasons,
+            Map<String, List<RequirementNodeAssessment>> nodeAssessments,
+            AnalysisCoverage analysisCoverage,
+            List<SiblingAssessmentReview> siblingAssessmentReviews) {
+        this(title, languageTag, requirement, scope, recommendation, unresolvedGaps, diagram, scene, elements,
+                relations, legend, decisionTree, evidence, nodeReasons, relationReasons, nodeAssessments,
+                analysisCoverage, siblingAssessmentReviews, null);
+    }
+
+    public ArchitectureReportDocument withRequirementEvidence(com.taxonomy.dto.RequirementEvidenceRegister value) {
+        return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation, unresolvedGaps, diagram, scene, elements,
+                relations, legend, decisionTree, evidence, nodeReasons, relationReasons, nodeAssessments,
+                analysisCoverage, siblingAssessmentReviews, value);
+    }
+
 
     public ArchitectureReportDocument(String title, String languageTag, String requirement, String scope,
             String recommendation, List<String> unresolvedGaps, DiagramModel diagram, DiagramScene scene,
@@ -87,31 +119,31 @@ public record ArchitectureReportDocument(
     public ArchitectureReportDocument withSiblingAssessmentReviews(List<SiblingAssessmentReview> reviews) {
         return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,
                 unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence,
-                nodeReasons, relationReasons, nodeAssessments, analysisCoverage, reviews);
+                nodeReasons, relationReasons, nodeAssessments, analysisCoverage, reviews, requirementEvidence);
     }
 
     public ArchitectureReportDocument withAnalysisCoverage(AnalysisCoverage value) {
         return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,
                 unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence,
-                nodeReasons, relationReasons, nodeAssessments, value, siblingAssessmentReviews);
+                nodeReasons, relationReasons, nodeAssessments, value, siblingAssessmentReviews, requirementEvidence);
     }
 
     public ArchitectureReportDocument withNodeAssessments(Map<String, List<RequirementNodeAssessment>> assessments) {
         return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,
                 unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence,
-                nodeReasons, relationReasons, assessments, analysisCoverage, siblingAssessmentReviews);
+                nodeReasons, relationReasons, assessments, analysisCoverage, siblingAssessmentReviews, requirementEvidence);
     }
 
     public ArchitectureReportDocument withNodeReasons(Map<String, String> reasons) {
         return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,
                 unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence, reasons, relationReasons,
-                nodeAssessments, analysisCoverage, siblingAssessmentReviews);
+                nodeAssessments, analysisCoverage, siblingAssessmentReviews, requirementEvidence);
     }
 
     public ArchitectureReportDocument withRelationReasons(Map<String, Map<String, String>> reasons) {
         return new ArchitectureReportDocument(title, languageTag, requirement, scope, recommendation,
                 unresolvedGaps, diagram, scene, elements, relations, legend, decisionTree, evidence, nodeReasons, reasons,
-                nodeAssessments, analysisCoverage, siblingAssessmentReviews);
+                nodeAssessments, analysisCoverage, siblingAssessmentReviews, requirementEvidence);
     }
     public record ElementRow(
             String id,

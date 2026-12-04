@@ -372,7 +372,7 @@
     }
 
     function hasDerivedAnalysis() {
-        return hasScores()
+        return hasScores() || Boolean(S.currentRequirementEvidence)
             || Object.values(S.currentNodeAssessments || {}).some(function (claims) {
                 return Array.isArray(claims) && claims.length > 0;
             })
@@ -397,7 +397,7 @@
         'analysisProviderId', 'lastAnalysisStatus', 'analysisDurationMillis', 'analysisCoverage',
         'analysisScope', 'modelBinding', 'analysisReasonLength', 'analysisLanguage', 'scores', 'rawScores',
         'effectiveScores', 'scoreDetails', 'productSuitabilityScores', 'scoreSemanticsVersion',
-        'scoreSemanticsWarnings', 'reasons', 'nodeAssessments', 'siblingAssessmentReviews', 'discrepancies', 'productCoverageGaps',
+        'scoreSemanticsWarnings', 'reasons', 'nodeAssessments', 'requirementEvidence', 'siblingAssessmentReviews', 'discrepancies', 'productCoverageGaps',
         'architectureView', 'relationSearchReport', 'provisionalRelations', 'evaluatedNodes', 'copilot'];
     function evidencePayload(payload) {
         return JSON.stringify(evidenceFields.map(function (key) { return [key, payload[key]]; }));
@@ -421,6 +421,7 @@
             effectiveScores: result.effectiveScores || result.scores || {}, scoreDetails: result.scoreDetails || {},
             productSuitabilityScores: result.productSuitabilityScores || {}, scoreSemanticsVersion: result.scoreSemanticsVersion || 0,
             scoreSemanticsWarnings: result.scoreSemanticsWarnings || [], reasons: result.reasons || {}, nodeAssessments: result.nodeAssessments || {},
+            requirementEvidence: result.requirementEvidence || null,
             siblingAssessmentReviews: result.siblingAssessmentReviews || [],
             discrepancies: result.discrepancies || [], productCoverageGaps: result.productCoverageGaps || [],
             architectureView: result.architectureView || null,
@@ -453,12 +454,12 @@
         // Read-only status refresh must not replace them with a different server view.
         var current = [S.currentRawScores || {}, S.currentEffectiveScores || S.currentScores || {},
             S.currentScores || {}, S.currentReasons || {}, S.currentNodeAssessments || {},
-            S.currentSiblingAssessmentReviews || [], S.currentDiscrepancies || [],
+            S.currentRequirementEvidence || null, S.currentSiblingAssessmentReviews || [], S.currentDiscrepancies || [],
             S.currentProductCoverageGaps || [], S.currentArchView || null,
             S.currentRelationSearchReport || null, window._currentProvisionalRelations || [], S.currentCopilot || null, S.currentModelBinding || null];
         var canonical = [result.rawScores || result.scores || {}, result.effectiveScores || result.scores || {},
             result.effectiveScores || result.scores || {}, result.reasons || {}, result.nodeAssessments || {},
-            result.siblingAssessmentReviews || [], result.discrepancies || [],
+            result.requirementEvidence || null, result.siblingAssessmentReviews || [], result.discrepancies || [],
             result.productCoverageGaps || [], result.architectureView || null,
             result.relationSearchReport || result.architectureView?.relationSearchReport || null,
             result.provisionalRelations || [], result.copilot || null, result.modelBinding || null];
@@ -517,6 +518,7 @@
             effectiveScores: result.effectiveScores || result.scores || {}, scoreDetails: result.scoreDetails || {},
             productSuitabilityScores: result.productSuitabilityScores || {}, scoreSemanticsVersion: result.scoreSemanticsVersion || 0,
             scoreSemanticsWarnings: result.scoreSemanticsWarnings || [], reasons: result.reasons || {}, nodeAssessments: result.nodeAssessments || {},
+            requirementEvidence: result.requirementEvidence || null,
             siblingAssessmentReviews: result.siblingAssessmentReviews || [],
             discrepancies: result.discrepancies || [], productCoverageGaps: result.productCoverageGaps || [],
             architectureView: result.architectureView || null,
@@ -554,6 +556,7 @@
             scoreSemanticsWarnings: S.currentScoreSemanticsWarnings || [],
             reasons: S.currentReasons || {},
             nodeAssessments: S.currentNodeAssessments || {},
+            requirementEvidence: S.currentRequirementEvidence || null,
             siblingAssessmentReviews: S.currentSiblingAssessmentReviews || [],
             discrepancies: S.currentDiscrepancies || [],
             productCoverageGaps: S.currentProductCoverageGaps || [],

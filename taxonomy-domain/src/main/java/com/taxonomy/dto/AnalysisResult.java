@@ -18,6 +18,15 @@ public class AnalysisResult {
     public AnalysisReasonLength getAnalysisReasonLength() { return analysisReasonLength; }
     public void setAnalysisReasonLength(AnalysisReasonLength value) { analysisReasonLength = value; }
 
+    private RequirementEvidenceRegister requirementEvidence;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public RequirementEvidenceRegister getRequirementEvidence() { return requirementEvidence; }
+    public void setRequirementEvidence(RequirementEvidenceRegister value) { requirementEvidence = value; }
+
+    public void freezeRequirementEvidence(String original) {
+        requirementEvidence = RequirementEvidenceRegister.freeze(original, this);
+    }
+
     private AnalysisModelBinding modelBinding;
     public AnalysisModelBinding getModelBinding() { return modelBinding; }
     public void setModelBinding(AnalysisModelBinding value) {

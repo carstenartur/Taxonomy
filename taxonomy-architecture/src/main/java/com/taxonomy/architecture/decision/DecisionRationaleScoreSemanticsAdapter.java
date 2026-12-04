@@ -109,7 +109,7 @@ public class DecisionRationaleScoreSemanticsAdapter {
                         .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue,
                                 (left, right) -> left, LinkedHashMap::new)),
                 report.architecture(), report.scope().withScoreSemanticsFingerprint(detailFingerprint),
-                report.nodeAssessments(), report.siblingAssessmentReviews());
+                report.nodeAssessments(), report.siblingAssessmentReviews(), report.requirementEvidence());
     }
 
     private DecisionChapter adaptChapter(

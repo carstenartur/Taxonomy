@@ -103,3 +103,56 @@ test('author eligibility follows typed root, source and relationship questions a
     assert.equal(api.hasAuthorQuestions(data), false);
     assert.equal(api.hasAuthorQuestions({}), false);
 });
+
+test('live refresh shows the same bounded source issues as the portfolio view and opens full details on demand', () => {
+    const listeners = {};
+    const host = {querySelectorAll:() => [],querySelector:() => null};
+    const document = {documentElement:{lang:'de'}, addEventListener:(name, fn) => {listeners[name] = fn;},
+        getElementById:id => id === 'statusArea' ? {} : host};
+    const witness = {location:{passage:0}, kind:'NODE_ASSESSMENT', nodeCode:'BP', state:'UNRESOLVED',
+        question:'Wer prüft <das>?', questionOwner:'REQUIREMENT_AUTHOR', quote:'<Text>'};
+    const register = {sourceSha256:'a'.repeat(64), passages:[{span:{start:0,end:6,exactText:'<Text>'}}],
+        witnesses:[witness, {...witness, question:'Omitted issue'}], stopReason:'TIME_LIMIT',
+        overview:{withEvidence:1,passages:1,unvisited:0,unattributable:0,modelVerifiedWitnesses:0,
+            passagesByState:{UNRESOLVED:1},priorities:[0],omittedIssues:1}};
+    const window = {TaxonomyState:{currentScores:{}, currentRequirementEvidence:register}};
+    vm.runInNewContext(readFileSync(source, 'utf8'), {window,document,queueMicrotask:fn => fn()});
+    const portfolio = window.TaxonomyRequirementEvidence.html({requirementEvidence:register},{locale:'de',surface:'portfolio'});
+    for (const html of [host.innerHTML,portfolio]) {
+        assert.match(html,/1 von 1 Passagen mit Belegen/);
+        assert.match(html,/Wer prüft &lt;das&gt;\?/);
+        assert.match(html,/Anforderungsautor/);
+        assert.match(html,/Weitere offene Punkte: 1/);
+        assert.match(html,/data-show-passage="0"/);
+        assert.match(html,/TIME_LIMIT/);
+        assert.doesNotMatch(html,/Omitted issue|<Text>/);
+    }
+    const list = {};
+    listeners.toggle({target:{open:true,matches:() => true,dataset:{sourcePassages:'portfolio',sourceRevision:register.sourceSha256},querySelector:() => list}});
+    assert.match(list.innerHTML,/Omitted issue/);
+    assert.match(list.innerHTML,/&lt;Text&gt;/);
+    assert.match(window.TaxonomyRequirementEvidence.html({requirementEvidence:register},{locale:'en'}),/1 of 1 passages with evidence in scope/);
+});
+
+test('an open evidence page refreshes its witnesses when counts and original stay the same', () => {
+    const listeners = {}, list = {};
+    const details = {open:true, matches:() => true, dataset:{sourcePassages:'live',sourceRevision:'revision',page:'0'},
+        querySelector:() => list};
+    const host = {querySelectorAll:() => [],querySelector:s => s.includes('data-source-passages') ? details : null};
+    const document = {documentElement:{lang:'en'},addEventListener:(name, fn) => {listeners[name] = fn;},
+        getElementById:id => id === 'statusArea' ? {} : host};
+    const register = {sourceSha256:'revision',passages:[{span:{start:0,end:1,exactText:'A'}}],
+        witnesses:[{location:{passage:0},kind:'VERIFIED_RELATION',counterparts:['first-target']}],
+        overview:{withEvidence:1,passages:1,unvisited:0,unattributable:0,modelVerifiedWitnesses:1,priorities:[],omittedIssues:0}};
+    const window = {TaxonomyState:{currentScores:{},currentRequirementEvidence:register}};
+    vm.runInNewContext(readFileSync(source, 'utf8'), {window,document,queueMicrotask:fn => fn()});
+    listeners.toggle({target:details});
+    assert.match(list.innerHTML,/first-target/);
+    window.TaxonomyState.currentRequirementEvidence = {...register,witnesses:[{...register.witnesses[0],counterparts:['updated-target'],
+        catalogueConditions:[{hypothesisId:'origin',condition:'Catalogue <condition>',disposition:'SATISFIED',requirementQuote:'A',
+            location:{start:0,end:1},rationale:'Separate condition check'}]}]};
+    window.TaxonomyRequirementEvidence.refresh();
+    assert.match(list.innerHTML,/updated-target/);
+    assert.match(list.innerHTML,/Catalogue &lt;condition&gt;.*Satisfied.*Separate condition check/);
+    assert.doesNotMatch(list.innerHTML,/first-target/);
+});

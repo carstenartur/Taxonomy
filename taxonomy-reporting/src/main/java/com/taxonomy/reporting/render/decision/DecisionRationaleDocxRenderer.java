@@ -175,6 +175,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             writer.paragraph(labels.german() ? "Unvollständiger Analyse- oder Auswahlstand; siehe Quellnachweise."
                     : "Analysis or selection is incomplete; see source evidence.");
         writer.beginContentsScope();
+        com.taxonomy.reporting.render.document.RequirementEvidenceSection.overviewWord(writer, report.requirementEvidence(), labels.german(), options.includes(DecisionReportOptions.Section.EVIDENCE));
         if (options.includes(DecisionReportOptions.Section.SUMMARY)) {
             writer.heading(labels.executiveSummary(), 1, "decision_summary");
             writer.paragraph(report.executiveSummary().conciseConclusion());
@@ -216,7 +217,10 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             writer.paragraph(report.executiveSummary().methodologyNote());
             if (options.includes(DecisionReportOptions.Section.TITLE_PAGE)) renderTitleEvidence(document, report, labels);
         }
-        if (options.includes(DecisionReportOptions.Section.EVIDENCE)) renderAppendix(document, report, labels);
+        if (options.includes(DecisionReportOptions.Section.EVIDENCE)) {
+            renderAppendix(document, report, labels);
+            com.taxonomy.reporting.render.document.RequirementEvidenceSection.inventoryWord(writer, report.requirementEvidence(), labels.german());
+        }
         writer.completeContents();
     }
 

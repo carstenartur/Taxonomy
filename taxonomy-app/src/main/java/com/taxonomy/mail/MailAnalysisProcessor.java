@@ -366,7 +366,7 @@ final class MailAnalysisProcessor {
                 scope.selectedTree(result.getTree()), null, details, result.getAnalysisDurationMillis())
                 .withRecordedReasons(result.getReasons()).withScope(scope, recordedCoverage(result))
                 .withAnalysisReasonLength(result.getAnalysisReasonLength())
-                .withNodeAssessments(result.getNodeAssessments());
+                .withNodeAssessments(result.getNodeAssessments()).withRequirementEvidence(result.getRequirementEvidence());
         var options = new DecisionReportOptions(DecisionReportOptions.Profile.COMPACT, scope.taxonomyRoots(),
                 null, null, null, false);
 

@@ -406,7 +406,7 @@ public class AnalysisApiController {
                     boolean terminal = event instanceof AnalysisStreamEvent.Complete
                             || event instanceof AnalysisStreamEvent.Error;
                     if (disconnected.get()) {
-                        if (terminal) { reconcileTerminal(event, run); completed.set(true); }
+                        if (terminal) { finishTerminal(event, run); completed.set(true); }
                         else AnalysisRunControl.checkpoint();
                         return;
                     }
@@ -422,10 +422,12 @@ public class AnalysisApiController {
                         outbound = terminalMappingFailure(event);
                         mapped = minimalTerminalError((AnalysisStreamEvent.Error) outbound);
                     }
+                    AnalysisProgressRegistry.Terminal outcome = null;
                     if (terminal) {
                         // Freeze exactly once before sending bytes, then adjust only outcome
                         // metadata. Neither reconciliation nor the fallback reloads the catalogue.
-                        outbound = reconcileTerminal(outbound, run);
+                        outcome = finishTerminal(outbound, run);
+                        outbound = reconcileTerminal(outbound, outcome);
                         mapped = withTerminalOutcome(mapped, outbound);
                         completed.set(true);
                     }
@@ -434,6 +436,12 @@ public class AnalysisApiController {
                     scopedPayload.put("analysisScope", analysisScope);
                     scopedPayload.put("analysisReasonLength", reasonLength);
                     scopedPayload.put("analysisLanguage", language);
+                    if (outbound instanceof AnalysisStreamEvent.Complete complete)
+                        scopedPayload.put("requirementEvidence", com.taxonomy.dto.RequirementEvidenceRegister.freeze(
+                                businessText, complete.nodeAssessments(), null, outcome == null ? null : outcome.message(null)));
+                    else if (outbound instanceof AnalysisStreamEvent.Error error)
+                        scopedPayload.put("requirementEvidence", com.taxonomy.dto.RequirementEvidenceRegister.freeze(
+                                businessText, error.nodeAssessments(), null, error.errorMessage()));
                     if (terminal && admittedModel != null) scopedPayload.put("modelBinding", admittedModel);
                     if (followUpProvider != null) scopedPayload.put("analysisProviderId", followUpProvider);
                     mapped = new AnalysisSseEventMapper.MappedEvent(mapped.name(), scopedPayload);
@@ -848,18 +856,21 @@ public class AnalysisApiController {
         return new AnalysisSseEventMapper.MappedEvent(mapped.name(), payload);
     }
 
-    private static AnalysisStreamEvent reconcileTerminal(AnalysisStreamEvent event,
-            AnalysisProgressRegistry.Handle run) {
-        if (run == null) return event;
+    private static AnalysisProgressRegistry.Terminal finishTerminal(AnalysisStreamEvent event, AnalysisProgressRegistry.Handle run) {
+        if (run == null) return null;
+        return run.finishAndGet(event instanceof AnalysisStreamEvent.Complete complete
+                ? complete.status() : ((AnalysisStreamEvent.Error) event).status());
+    }
+
+    private static AnalysisStreamEvent reconcileTerminal(AnalysisStreamEvent event, AnalysisProgressRegistry.Terminal terminal) {
+        if (terminal == null) return event;
         if (event instanceof AnalysisStreamEvent.Complete complete) {
-            var terminal = run.finishAndGet(complete.status());
             return new AnalysisStreamEvent.Complete(terminal.resultStatus(), complete.allScores(),
                     terminal.warnings(complete.warnings()), complete.discrepancies(), complete.productCoverageGaps(),
                     complete.allReasons(), complete.analysisDurationMillis(), complete.analysisCoverage(), complete.nodeAssessments(),
                     complete.siblingAssessmentReviews());
         }
         if (event instanceof AnalysisStreamEvent.Error error) {
-            var terminal = run.finishAndGet(error.status());
             return new AnalysisStreamEvent.Error(terminal.resultStatus(), terminal.message(error.errorMessage()),
                     error.partialScores(), terminal.warnings(error.warnings()), error.discrepancies(),
                     error.productCoverageGaps(), error.partialReasons(), error.analysisDurationMillis(), error.analysisCoverage(), error.nodeAssessments(),

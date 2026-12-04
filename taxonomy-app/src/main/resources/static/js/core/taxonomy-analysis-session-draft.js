@@ -446,6 +446,7 @@
         S.scoreSemanticsVersion = 0;
         S.currentScoreSemanticsWarnings = [];
         S.currentReasons = {};
+        S.currentRequirementEvidence = null;
         S.currentNodeAssessments = {};
         S.currentSiblingAssessmentReviews = [];
         S.currentDiscrepancies = [];
@@ -552,6 +553,7 @@
             S.lastAnalysisDurationMillis = Number.isSafeInteger(payload.analysisDurationMillis)
                 && payload.analysisDurationMillis >= 0 ? payload.analysisDurationMillis : null;
             S.currentReasons = payload.reasons || {};
+            S.currentRequirementEvidence = payload.requirementEvidence || null;
             S.currentNodeAssessments = payload.nodeAssessments || {};
             S.currentSiblingAssessmentReviews = payload.siblingAssessmentReviews || [];
             S.currentDiscrepancies = payload.discrepancies || [];

@@ -15,6 +15,10 @@ import java.util.Map;
  * and provisional {@link RelationProposalDto}s.
  */
 public class ArchitectureReport {
+    private RequirementEvidenceRegister requirementEvidence;
+    public RequirementEvidenceRegister getRequirementEvidence() { return requirementEvidence; }
+    public void setRequirementEvidence(RequirementEvidenceRegister value) { requirementEvidence = value; }
+
 
     /** Model, catalogue, scope and profile recorded by the retained analysis. */
     private AnalysisModelBinding modelBinding;

@@ -59,7 +59,9 @@ class DecisionExportScopeTest {
         var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(controller).build();
         var base = Map.<String, Object>of("businessText", "Frozen requirement", "scores", Map.of());
         var payload = new LinkedHashMap<>(base);
-        payload.put("nodeAssessments", Map.of("BP", List.of(unresolved("Which retention interval?"))));
+        var claims = Map.of("BP", List.of(unresolved("Which retention interval?")));
+        payload.put("nodeAssessments", claims);
+        payload.put("requirementEvidence", com.taxonomy.dto.RequirementEvidenceRegister.freeze("Frozen requirement", claims, null, null));
         var response = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .post("/api/decision-report/json").contentType(org.springframework.http.MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsBytes(payload)))
@@ -69,6 +71,31 @@ class DecisionExportScopeTest {
         assertThat(json.path("nodeAssessments").path("BP").get(0).path("question").asString())
                 .isEqualTo("Which retention interval?");
         assertThat(json.path("metadata").path("evaluatedNodeCount").asInt()).isZero();
+        assertThat(json.path("requirementEvidence").path("overview").path("withEvidence").asInt()).isOne();
+        // The accepted source position alone cannot turn an imported node claim into a verified edge.
+        var imported = (tools.jackson.databind.node.ObjectNode) mapper.readTree(mapper.writeValueAsBytes(payload));
+        var witness = (tools.jackson.databind.node.ObjectNode) imported.at("/requirementEvidence/witnesses/0");
+        witness.put("kind", "VERIFIED_RELATION");
+        witness.put("state", "SUPPORTED");
+        witness.put("necessity", "REQUIRED");
+        witness.put("relationType", "SUPPORTS");
+        witness.put("direction", "OUTGOING");
+        witness.putArray("counterparts").add("CP");
+        for (String missing : List.of("counterparts", "relationType", "direction", "necessity", "sameEndpoint")) {
+            var broken = imported.deepCopy();
+            var invalid = (tools.jackson.databind.node.ObjectNode) broken.at("/requirementEvidence/witnesses/0");
+            if (missing.equals("sameEndpoint")) invalid.putArray("counterparts").add("BP");
+            else invalid.remove(missing);
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                    .post("/api/decision-report/json").contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsBytes(broken)))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest());
+        }
+        payload.put("businessText", "Frozen requirement ");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .post("/api/decision-report/json").contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsBytes(payload)))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .post("/api/decision-report/json").contentType(org.springframework.http.MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsBytes(base)))
@@ -79,12 +106,16 @@ class DecisionExportScopeTest {
     void selectedExportsKeepOnlyInScopeScorelessClaimsAndTheWholeSourceDigest() throws Exception {
         var selectedClaim = unresolved("Selected question?");
         var foreignClaim = unresolved("Other root question?");
-        var input = input(Map.of()).withNodeAssessments(Map.of(
-                "BP-looking", List.of(selectedClaim), "CP-looking", List.of(foreignClaim)));
+        var evidence = Map.of("BP-looking", List.of(selectedClaim), "CP-looking", List.of(foreignClaim));
+        var input = input(Map.of()).withNodeAssessments(evidence).withRequirementEvidence(
+                com.taxonomy.dto.RequirementEvidenceRegister.freeze("Frozen requirement", evidence, null, null));
         var full = generate(input, null);
         var selected = generate(input, compact("CP"));
         assertThat(selected.nodeAssessments()).containsOnlyKeys("BP-looking");
         assertThat(full.nodeAssessments()).containsOnlyKeys("BP-looking", "CP-looking");
+        assertThat(selected.requirementEvidence().sourceSha256()).isEqualTo(full.requirementEvidence().sourceSha256());
+        assertThat(selected.requirementEvidence().witnesses()).extracting(com.taxonomy.dto.RequirementEvidenceRegister.Witness::nodeCode)
+                .containsExactly("BP-looking");
         assertThat(selected.metadata().analysisSnapshotFingerprintSha256())
                 .isEqualTo(full.metadata().analysisSnapshotFingerprintSha256());
         assertThat(selected.scope().selectedNodeCodes()).contains("BP-looking", "CP", "CP-zero");

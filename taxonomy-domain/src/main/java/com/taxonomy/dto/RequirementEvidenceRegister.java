@@ -1,0 +1,271 @@
+package com.taxonomy.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
+
+/** Frozen navigation and model evidence. Passages are exact source occurrences, not functional duties. */
+public record RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages,
+                                         List<Witness> witnesses, String stopReason) {
+    public enum Kind { NODE_ASSESSMENT, SOURCE_CONTRIBUTION, VERIFIED_RELATION, OPEN_RELATION }
+    public enum State { SUPPORTED, CONDITIONAL, UNRESOLVED, CONFLICT, NOT_APPLICABLE, OUT_OF_SCOPE }
+    public enum Attribution { EXACT, NO_QUOTE, UNMATCHED, REPEATED, MULTIPLE_PASSAGES, OTHER_SOURCE }
+    public record Passage(String id, SourceSpan span) {}
+    /** Exact offsets are zero-based UTF-16 indices, with exclusive end. */
+    public record Location(Attribution attribution, Integer passage, Integer start, Integer end) {}
+    /** One assessed catalogue condition with its original requirement quote and hypothesis identity. */
+    public record CatalogueCondition(String hypothesisId, String preparationId, int conditionIndex, String condition,
+                                     RelationSearchModel.Applicability disposition, String requirementQuote,
+                                     Location location, String rationale) {
+        public CatalogueCondition {
+            if (hypothesisId == null || hypothesisId.isBlank() || conditionIndex < 0 || condition == null || condition.isBlank()
+                    || disposition != RelationSearchModel.Applicability.SATISFIED || requirementQuote == null
+                    || requirementQuote.isBlank() || rationale == null || rationale.isBlank())
+                throw new IllegalArgumentException("Invalid verified catalogue condition");
+            Objects.requireNonNull(location);
+        }
+    }
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public record Witness(Kind kind, String nodeCode, List<String> counterparts, String relationType,
+                          RelationSearchModel.Direction direction, String quote, Location location,
+                          State state, String necessity, String scope, String condition, String interpretation,
+                          String question, QuestionOwner questionOwner, List<CatalogueCondition> catalogueConditions) {
+        public Witness {
+            Objects.requireNonNull(kind);
+            Objects.requireNonNull(state);
+            Objects.requireNonNull(location);
+            if (nodeCode == null || nodeCode.isBlank()) throw new IllegalArgumentException("Missing evidence node");
+            if (necessity != null) RequirementNodeAssessment.Necessity.valueOf(necessity);
+            if (scope != null) RequirementNodeAssessment.Scope.valueOf(scope);
+            counterparts = counterparts == null ? List.of() : List.copyOf(counterparts);
+            catalogueConditions = catalogueConditions == null ? List.of() : List.copyOf(catalogueConditions);
+            if (kind == Kind.VERIFIED_RELATION) {
+                if (counterparts.size() != 1 || counterparts.getFirst().isBlank() || counterparts.getFirst().equals(nodeCode)
+                        || relationType == null || relationType.isBlank() || direction == null || necessity == null)
+                    throw new IllegalArgumentException("Verified relationship requires two distinct endpoints, type, direction and necessity");
+                RelationSearchModel.Necessity.valueOf(necessity);
+                if (state != State.CONDITIONAL && (state != State.SUPPORTED || !catalogueConditions.isEmpty()
+                        || !RelationSearchModel.Necessity.REQUIRED.name().equals(necessity) || condition != null && !condition.isBlank()))
+                    throw new IllegalArgumentException("Invalid verified relationship state");
+            } else if (!catalogueConditions.isEmpty()) throw new IllegalArgumentException("Catalogue conditions require a verified relationship");
+            quote = Objects.toString(quote, "");
+            condition = Objects.toString(condition, "");
+            question = Objects.toString(question, "");
+            interpretation = Objects.toString(interpretation, "");
+        }
+    }
+    public record Overview(int passages, int withEvidence, int unvisited, int unattributable,
+                           int modelVerifiedWitnesses, Map<State, Integer> passagesByState, List<Integer> priorities, int omittedIssues) {}
+
+    public RequirementEvidenceRegister {
+        if (version != 1) throw new IllegalArgumentException("Unsupported passage inventory version");
+        passages = List.copyOf(passages);
+        witnesses = List.copyOf(witnesses);
+        if (sourceSha256 == null || !sourceSha256.matches("[0-9a-f]{64}"))
+            throw new IllegalArgumentException("Invalid source revision");
+        for (var witness : witnesses) {
+            var location = witness.location();
+            if ((location.passage() != null) != (location.attribution() == Attribution.EXACT))
+                throw new IllegalArgumentException("Invalid passage attribution");
+            if (location.passage() != null && (location.passage() < 0 || location.passage() >= passages.size()))
+                throw new IllegalArgumentException("Invalid passage index");
+        }
+        stopReason = Objects.toString(stopReason, "");
+    }
+
+    /** Also validate imported position-bearing evidence against the complete original on portable boundaries. */
+    public void requireSource(String original) {
+        if (original == null || !sourceSha256.equals(StableIdentityHash.sha256(original))
+                || !passages.equals(inventory(original, sourceSha256)))
+            throw new IllegalArgumentException("Evidence belongs to a different source revision");
+        var resolver = new Resolver(original, passages);
+        for (var witness : witnesses) {
+            var location = witness.location();
+            if (location.attribution() == Attribution.OTHER_SOURCE) {
+                if (location.passage() != null || location.start() != null || location.end() != null)
+                    throw new IllegalArgumentException("Foreign evidence cannot identify a local source position");
+                for (var condition : witness.catalogueConditions()) {
+                    if (!condition.location().equals(location)) throw new IllegalArgumentException("Foreign catalogue condition has local position");
+                }
+                continue;
+            }
+            if (!location.equals(resolver.locate(witness.quote())))
+                throw new IllegalArgumentException("Evidence does not match the recorded source occurrence");
+            for (var condition : witness.catalogueConditions()) {
+                var expected = resolver.locate(condition.requirementQuote());
+                if (expected.attribution() == Attribution.UNMATCHED || !condition.location().equals(expected))
+                    throw new IllegalArgumentException("Catalogue condition does not match the recorded source occurrence");
+            }
+        }
+    }
+
+    private static List<Passage> inventory(String original, String hash) {
+        return SourceSpan.passages(original).stream().map(span -> new Passage(
+                StableIdentityHash.sha256("requirement-passage-v1/" + hash + "/" + span.start() + "/" + span.end()),
+                span)).toList();
+    }
+
+    public RequirementEvidenceRegister withStopReason(String reason) {
+        return stopReason.equals(reason) ? this : new RequirementEvidenceRegister(version, sourceSha256, passages, witnesses, reason);
+    }
+
+    /** Restrict every affected catalogue endpoint; passage positions and the source revision are immutable. */
+    public RequirementEvidenceRegister select(Set<String> codes) {
+        return new RequirementEvidenceRegister(version, sourceSha256, passages, witnesses.stream()
+                .filter(w -> codes.contains(w.nodeCode()) && codes.containsAll(w.counterparts())).toList(), stopReason);
+    }
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public Overview getOverview() {
+        var seen = new java.util.BitSet();
+        var counts = new EnumMap<State, java.util.BitSet>(State.class);
+        // Keep only the first three issues by severity, source position and stable capture order.
+        var issues = new ArrayList<Integer>();
+        int unattributable = 0, issueCount = 0, verified = 0;
+        Integer architectureFollowUp = null;
+        var order = java.util.Comparator.<Integer>comparingInt(i -> priority(witnesses.get(i)))
+                .thenComparingInt(i -> Objects.requireNonNullElse(witnesses.get(i).location().start(), Integer.MAX_VALUE))
+                .thenComparingInt(Integer::intValue);
+        for (int i = 0; i < witnesses.size(); i++) {
+            var w = witnesses.get(i);
+            Integer passage = w.location().passage();
+            if (passage == null) unattributable++;
+            else {
+                seen.set(passage);
+                if (w.kind() == Kind.VERIFIED_RELATION) verified++;
+                counts.computeIfAbsent(w.state(), ignored -> new java.util.BitSet()).set(passage);
+            }
+            if (w.location().attribution() != Attribution.OTHER_SOURCE && (w.state() == State.CONFLICT || w.state() == State.UNRESOLVED)) {
+                issueCount++;
+                if (architectureFollowUp == null && (w.kind() == Kind.OPEN_RELATION || w.questionOwner() == QuestionOwner.ARCHITECTURE))
+                    architectureFollowUp = i;
+                issues.add(i);
+                issues.sort(order);
+                if (issues.size() > 3) issues.removeLast();
+            }
+        }
+        if (architectureFollowUp != null && !issues.contains(architectureFollowUp) && issues.stream().noneMatch(i ->
+                witnesses.get(i).kind() == Kind.OPEN_RELATION || witnesses.get(i).questionOwner() == QuestionOwner.ARCHITECTURE)) {
+            issues.set(issues.size() - 1, architectureFollowUp);
+        }
+        var totals = new EnumMap<State, Integer>(State.class);
+        counts.forEach((state, units) -> totals.put(state, units.cardinality()));
+        return new Overview(passages.size(), seen.cardinality(), passages.size() - seen.cardinality(),
+                unattributable, verified, java.util.Collections.unmodifiableMap(totals), List.copyOf(issues), issueCount - issues.size());
+    }
+
+    /** This inventory does not perform functional duty extraction. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public String getExtractionStatus() { return "NOT_ASSESSED"; }
+
+    private static int priority(Witness w) {
+        if (w.state() == State.CONFLICT) return 0;
+        if ("REQUIRED".equals(w.necessity()) && "DELIVERY".equals(w.scope())) return 1;
+        return 2;
+    }
+
+    /** Called only when recording an analysis. Historical reads never synthesize an inventory. */
+    public static RequirementEvidenceRegister freeze(String original, AnalysisResult result) {
+        return freeze(original, result.getNodeAssessments(), result.getRelationSearchReport(), result.getErrorMessage());
+    }
+
+    public static RequirementEvidenceRegister freeze(String original, Map<String, List<RequirementNodeAssessment>> claimsByNode,
+                                                     RelationSearchReport report, String stopReason) {
+        String digest = StableIdentityHash.sha256(original);
+        var passages = inventory(original, digest);
+        var resolver = new Resolver(original, passages);
+        var witnesses = new ArrayList<Witness>();
+        new TreeMap<>(claimsByNode).forEach((code, claims) -> {
+            for (var a : claims) {
+                State state = State.valueOf(a.evidenceStatus().name());
+                if (state == State.SUPPORTED && !a.condition().isBlank()) state = State.CONDITIONAL;
+                witnesses.add(new Witness(Kind.NODE_ASSESSMENT, code, List.of(), null, null, a.requirementQuote(),
+                        resolver.locate(a.requirementQuote()), state, a.necessity().name(), a.scope().name(),
+                        a.condition(), a.rationale(), a.question(), a.questionOwner(), List.of()));
+            }
+        });
+        String stop = Objects.toString(stopReason, "");
+        if (report != null) {
+            boolean bound = digest.equals(report.originalSha256());
+            for (var source : report.sources()) {
+                for (var c : source.contributions()) {
+                    witnesses.add(new Witness(Kind.SOURCE_CONTRIBUTION, c.source().id(), List.of(), null, null,
+                            c.quote(), resolver.locate(c.quote(), bound), c.condition().isBlank() ? State.SUPPORTED : State.CONDITIONAL,
+                            null, null, c.condition(), c.text(), null, null, List.of()));
+                }
+                if (source.contributions().isEmpty() && source.question() != null && !source.question().isBlank())
+                    witnesses.add(new Witness(Kind.SOURCE_CONTRIBUTION, source.node().id(), List.of(), null, null,
+                            "", resolver.locate("", bound), State.UNRESOLVED, null, null, null,
+                            source.rationale(), source.question(), source.questionOwner(), List.of()));
+            }
+            for (var edge : report.result().edges()) {
+                var d = edge.evidence();
+                if (d == null || d.outcome() != RelationSearchModel.Outcome.VERIFIED || edge.target().container()
+                        || edge.contribution().source().container() || Objects.equals(edge.target().id(), edge.contribution().source().id())
+                        || edge.direction() == null || edge.type() == null || edge.type().isBlank()
+                        || !Objects.equals(edge.target().id(), d.targetId()) || d.necessity() == null
+                        || !d.preparedConditionsSupportedBy(original)) continue;
+                var catalogueConditions = new ArrayList<CatalogueCondition>();
+                for (var origin : d.preparedEvidence()) {
+                    var hypothesis = origin.hypothesis();
+                    for (var check : origin.applicability()) {
+                        catalogueConditions.add(new CatalogueCondition(hypothesis.id(), hypothesis.preparationId(),
+                                check.conditionIndex(), hypothesis.conditions().get(check.conditionIndex()), check.disposition(),
+                                check.requirementQuote(), resolver.locate(check.requirementQuote(), bound), check.rationale()));
+                    }
+                }
+                var c = edge.contribution();
+                String condition = java.util.stream.Stream.of(c.condition(), d.condition(), d.alternativeGroup())
+                        .filter(s -> s != null && !s.isBlank()).distinct().collect(java.util.stream.Collectors.joining(" · "));
+                witnesses.add(new Witness(Kind.VERIFIED_RELATION, c.source().id(), List.of(edge.target().id()),
+                        edge.type(), edge.direction(), d.quote(), resolver.locate(d.quote(), bound),
+                        condition.isEmpty() && catalogueConditions.isEmpty() && d.necessity() == RelationSearchModel.Necessity.REQUIRED
+                                ? State.SUPPORTED : State.CONDITIONAL,
+                        d.necessity().name(), null, condition, d.rationale(), null, null, catalogueConditions));
+            }
+            for (var work : report.result().unfinished())
+                witnesses.add(new Witness(Kind.OPEN_RELATION, work.sourceId(), work.targets(), work.type(),
+                        work.direction(), "", resolver.locate("", bound), State.UNRESOLVED, null, null, null,
+                        work.reason(), work.question(), work.questionOwner(), List.of()));
+            if (bound && !report.stopReason().isBlank() && !stop.contains(report.stopReason()))
+                stop = stop.isBlank() ? report.stopReason() : report.stopReason() + " · " + stop;
+        }
+        return new RequirementEvidenceRegister(1, digest, passages, witnesses, stop);
+    }
+
+    private static final class Resolver {
+        private final String original;
+        private final List<Passage> passages;
+        private final Map<String, Location> cache = new HashMap<>();
+
+        Resolver(String original, List<Passage> passages) { this.original = original; this.passages = passages; }
+        Location locate(String quote, boolean bound) { return bound ? locate(quote) : missing(Attribution.OTHER_SOURCE); }
+        Location locate(String quote) { return cache.computeIfAbsent(Objects.toString(quote, ""), this::find); }
+        private static Location missing(Attribution reason) { return new Location(reason, null, null, null); }
+        private Location find(String quote) {
+            if (quote.isEmpty()) return missing(Attribution.NO_QUOTE);
+            int start = original.indexOf(quote);
+            if (start < 0) return missing(Attribution.UNMATCHED);
+            if (original.indexOf(quote, start + 1) >= 0) return missing(Attribution.REPEATED);
+            int end = start + quote.length();
+            int low = 0, high = passages.size();
+            while (low < high) {
+                int middle = (low + high) >>> 1;
+                if (passages.get(middle).span().end() <= start) low = middle + 1;
+                else high = middle;
+            }
+            if (end > passages.get(low).span().end()) return new Location(Attribution.MULTIPLE_PASSAGES, null, start, end);
+            return new Location(Attribution.EXACT, low, start, end);
+        }
+    }
+}

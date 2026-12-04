@@ -8,6 +8,16 @@ import java.util.Map;
 
 /** Validates optional caller-supplied evidence before generating a live report. */
 final class ReportAssessmentInput {
+    static boolean valid(com.taxonomy.dto.RequirementEvidenceRegister register, String original) {
+        if (register == null) return true;
+        try {
+            register.requireSource(original);
+            return true;
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
+    }
+
     private ReportAssessmentInput() {}
 
     static boolean hasClaims(Map<String, List<RequirementNodeAssessment>> assessments) {

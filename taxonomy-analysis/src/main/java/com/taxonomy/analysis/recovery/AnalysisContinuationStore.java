@@ -1559,6 +1559,8 @@ public class AnalysisContinuationStore {
                 all.stream().mapToInt(q -> q.attempts).sum(), run.currentNode, openQuestions(all));
     }
     private void writeResult(AnalysisContinuationRun run, AnalysisResult result) {
+        var request = mapper.readValue(run.requestJson, AnalysisRequest.class);
+        result.freezeRequirementEvidence(request.getBusinessText());
         String json;
         try { json = PortableJsonPayloads.packSerialized(writer -> mapper.writeValue(writer, result), MAX_RESULT_CHARACTERS); }
         catch (java.io.IOException failure) {

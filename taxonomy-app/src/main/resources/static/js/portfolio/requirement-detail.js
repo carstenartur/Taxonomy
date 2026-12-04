@@ -987,7 +987,7 @@
         const earlyTimeLimit = detail.summary?.status === 'PARTIAL'
             && isTimeLimitStop(detail.summary?.errorMessage) && !isTimeLimitStop(relationReport?.stopReason)
             ? `<p id="snapshotAnalysisTimeLimit" class="alert alert-warning mt-3">${escapeHtml(t('analysisTimeLimit'))}</p>` : '';
-        return earlyTimeLimit + overview + (window.TaxonomyRequirementEvidence?.html(analysis, {locale}) || '')
+        return earlyTimeLimit + (window.TaxonomyRequirementEvidence?.html(analysis, {locale, surface:'portfolio'}) || '') + overview
             + renderModelEvidence(analysis) + renderRelationSearchSummary(relationReport) + warningHtml
             + (skipped ? '' : `<div class="portfolio-result-grid mt-3">`
                 + renderGapResult(gap, judgments)
