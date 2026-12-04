@@ -71,14 +71,16 @@ public final class DurableClusterAnalysisExecution implements ClusterAnalysisExe
         requireOutsideTransaction();
         Objects.requireNonNull(progress, "progress");
         requireInput(context, command, view);
-        String provider = frozenProvider(command.provider());
+        boolean portfolioProvider = command.provenance() != null && command.provenance().portfolioJobId() != null
+                && command.provider() != null && !command.provider().isBlank();
+        String provider = portfolioProvider ? command.provider() : frozenProvider(command.provider());
         boolean candidateReview = command.candidateCohort() != null;
         boolean localOnnx = !candidateReview && "LOCAL_ONNX".equals(provider);
         if (localOnnx && embeddingSnapshots == null) {
             throw new IllegalArgumentException("LOCAL_ONNX requires frozen embedding admission support");
         }
         var binding = command.providerBinding();
-        if (binding == null) binding = providers.captureProviderBinding(provider);
+        if (!portfolioProvider && binding == null) binding = providers.captureProviderBinding(provider);
         else try (var ignored = providers.withRequestProvider(provider, binding)) { /* Validate the job's original admission. */ }
         var admitted = new AnalyzeRequirementCommand(command.businessText(), command.includeArchitectureView(),
                 command.maxArchitectureNodes(), provider, command.username(), command.workspaceContext(),

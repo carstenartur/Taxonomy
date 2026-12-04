@@ -446,6 +446,7 @@
         S.scoreSemanticsVersion = 0;
         S.currentScoreSemanticsWarnings = [];
         S.currentReasons = {};
+        S.currentRequirementEvidence = null;
         S.currentNodeAssessments = {};
         S.currentSiblingAssessmentReviews = [];
         S.currentDiscrepancies = [];
@@ -552,12 +553,14 @@
             S.lastAnalysisDurationMillis = Number.isSafeInteger(payload.analysisDurationMillis)
                 && payload.analysisDurationMillis >= 0 ? payload.analysisDurationMillis : null;
             S.currentReasons = payload.reasons || {};
+            S.currentRequirementEvidence = payload.requirementEvidence || null;
             S.currentNodeAssessments = payload.nodeAssessments || {};
             S.currentSiblingAssessmentReviews = payload.siblingAssessmentReviews || [];
             S.currentDiscrepancies = payload.discrepancies || [];
             S.currentProductCoverageGaps = payload.productCoverageGaps || [];
-            S.currentArchView = payload.architectureView || null;
-            window.TaxonomyExport?.retainArchitectureCatalogue?.(payload.architectureView, payload.taxonomyTree);
+            const workingView = window.TaxonomyCandidateEvidence?.workingView?.(payload) || payload?.architectureView;
+            S.currentArchView = workingView || null;
+            window.TaxonomyExport?.retainArchitectureCatalogue?.(workingView, payload.taxonomyTree);
             // Hydration precedes renderer readiness; never depend on the scoring module here.
             var report = Object.prototype.hasOwnProperty.call(payload, 'relationSearchReport')
                 ? payload.relationSearchReport : payload.architectureView?.relationSearchReport;

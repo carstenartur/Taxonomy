@@ -27,6 +27,7 @@ public final class AnalysisMemoryGuard {
     private final LongSupplier clock;
     private final long started;
     private Long pressureSince;
+    private volatile Reading pressureStopReading;
 
     public AnalysisMemoryGuard(Policy policy, Supplier<Sample> source, LongSupplier clock) {
         this.policy = policy;
@@ -51,6 +52,16 @@ public final class AnalysisMemoryGuard {
                 percent >= policy.warningPercent() || free < policy.minimumHeadroom());
     }
 
+    /** The first local sample that actually stopped this guard, never a later heap observation. */
+    Reading pressureStopReading() {
+        return pressureStopReading;
+    }
+
+    private AnalysisStoppedException memoryPressure(Reading reading) {
+        if (pressureStopReading == null) pressureStopReading = reading;
+        return new AnalysisStoppedException(AnalysisStoppedException.Reason.MEMORY_PRESSURE);
+    }
+
     public Reading check() {
         long now = clock.getAsLong();
         if (now - started >= policy.maximumDurationMillis()) {
@@ -63,7 +74,7 @@ public final class AnalysisMemoryGuard {
         }
         if (reading.percent() >= 98
                 || reading.headroomBytes() <= Math.min(4 * MIB, policy.minimumHeadroom() / 4)) {
-            throw new AnalysisStoppedException(AnalysisStoppedException.Reason.MEMORY_PRESSURE);
+            throw memoryPressure(reading);
         }
         boolean critical = reading.percent() >= policy.stopPercent()
                 || reading.headroomBytes() < policy.minimumHeadroom();
@@ -72,7 +83,7 @@ public final class AnalysisMemoryGuard {
         } else {
             if (pressureSince == null) pressureSince = now;
             if (now - pressureSince >= policy.pressureMillis()) {
-                throw new AnalysisStoppedException(AnalysisStoppedException.Reason.MEMORY_PRESSURE);
+                throw memoryPressure(reading);
             }
         }
         return reading;

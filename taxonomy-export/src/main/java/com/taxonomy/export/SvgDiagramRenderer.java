@@ -299,7 +299,7 @@ public class SvgDiagramRenderer {
             var parts = new ArrayList<String>();
             parts.add(language.text("Relationship ", "Beziehung ") + edge.id() + " | " + edge.sourceId() + " -> " + edge.targetId());
             if (canonical == null) {
-                parts.add(edge.relationType() + " | " + language.percent(edge.relevance()) + " | " + edge.relationCategory());
+                parts.add(edge.relationType() + " | " + language.score(edge) + " | " + edge.relationCategory());
                 parts.addAll(DiagramPresentation.relationshipDetails(edge.metadata(), language.german()));
                 parts.addAll(DiagramPresentation.relationshipEvidenceDetails(relationReasons.get(edge.id()), language.german()));
             } else {

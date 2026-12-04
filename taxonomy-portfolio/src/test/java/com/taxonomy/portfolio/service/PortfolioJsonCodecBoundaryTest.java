@@ -24,6 +24,16 @@ class PortfolioJsonCodecBoundaryTest {
         var attributes=codec.readStringMap("{\"key\":\"value\"}");assertThat(attributes).containsEntry("key","value");
         assertThatThrownBy(()->attributes.put("other","v")).isInstanceOf(UnsupportedOperationException.class);
     }
+    @Test void onlyAnAbsentCandidatePayloadAllowsHierarchicalScoring() {
+        var empty = new com.taxonomy.dto.CandidateCohort("fixture", "CATALOGUE_LEXICAL", List.of());
+        assertThat(codec.readCandidateCohort(null)).isNull();
+        assertThat(codec.readCandidateCohort(codec.write(empty))).isEqualTo(empty);
+        for (String invalid : List.of("null", " ", "{}", codec.write(empty) + " {}")) {
+            assertThatThrownBy(() -> codec.readCandidateCohort(invalid)).isInstanceOf(PortfolioException.class)
+                    .hasMessageContaining("recorded candidate cohort");
+        }
+    }
+
     @Test void invalidPayloadsBecomeTypedAnalysisFailures() {
         assertThatThrownBy(()->codec.read("{",Map.class)).isInstanceOf(PortfolioException.class).hasMessageContaining("deserialize portfolio payload");
         assertThatThrownBy(()->codec.readLongList("{}" )).isInstanceOf(PortfolioException.class).hasMessageContaining("source fragment IDs");

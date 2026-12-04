@@ -81,6 +81,7 @@ class AnalysisCompletionContractTest {
         result.setWarnings(List.of("existing warning"));
         result.setErrorMessage("existing diagnostic");
         result.setStatus(status);
+        result.freezeRequirementEvidence("resilient communications");
         return result;
     }
 
@@ -97,7 +98,9 @@ class AnalysisCompletionContractTest {
                 .andExpect(jsonPath("$.rawScores.CP").value(80))
                 .andExpect(jsonPath("$.reasons.CP").value("completed provider explanation"))
                 .andExpect(jsonPath("$.errorMessage", org.hamcrest.Matchers.containsString("CANCELLED")))
-                .andExpect(jsonPath("$.errorMessage", org.hamcrest.Matchers.containsString("existing diagnostic")));
+                .andExpect(jsonPath("$.errorMessage", org.hamcrest.Matchers.containsString("existing diagnostic")))
+                .andExpect(jsonPath("$.requirementEvidence.stopReason", org.hamcrest.Matchers.containsString("existing diagnostic")))
+                .andExpect(jsonPath("$.requirementEvidence.stopReason", org.hamcrest.Matchers.containsString("CANCELLED")));
         assertThat(result.getWarnings()).contains("existing warning");
         assertThat(result.getWarnings()).anyMatch(warning -> warning.contains("CANCELLED"));
         assertThat(registry.snapshot(id, "alice", scope).status()).isEqualTo("CANCELLED");
@@ -124,7 +127,8 @@ class AnalysisCompletionContractTest {
             return null;
         }).when(stream).stream(any(), any());
         String body = executeStream();
-        assertThat(body).contains("\"status\":\"PARTIAL\"", "CANCELLED").doesNotContain("\"status\":\"SUCCESS\"");
+        assertThat(body).contains("\"status\":\"PARTIAL\"", "CANCELLED")
+                .doesNotContain("\"status\":\"SUCCESS\"");
         if (!"throw".equals(ending)) assertThat(body).contains("\"analysisDurationMillis\":1234");
         else assertMeasuredDuration(body);
         if (!"throw".equals(ending)) assertThat(body).contains("\"CP\":80", "existing warning");
@@ -168,7 +172,7 @@ class AnalysisCompletionContractTest {
             emit.handle(new AnalysisStreamEvent.Complete("SUCCESS", Map.of("CP", 80d), List.of(), List.of(), List.of()));
             return null;
         }).when(stream).stream(any(), any());
-        assertThat(executeStream()).contains("\"status\":\"PARTIAL\"", "CANCELLED", "\"CP\":80")
+        assertThat(executeStream()).contains("\"status\":\"PARTIAL\"", "\"stopReason\":\"CANCELLED: Analysis stopped cooperatively\"", "\"CP\":80")
                 .doesNotContain("\"status\":\"SUCCESS\"");
         assertThat(registry.snapshot(id, "alice", scope).status()).isEqualTo("CANCELLED");
     }

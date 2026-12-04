@@ -253,14 +253,16 @@ class AnalyzeRequirementUseCaseTest {
         var command = new AnalyzeRequirementCommand("requirement", false, 20, null, "alice",
                 new WorkspaceContext("alice", "alice-ws", "draft"), null, scope);
         var evidence = new AnalysisResult(Map.of("BP", 20d), List.of());
-        var report = org.mockito.Mockito.mock(com.taxonomy.dto.RelationSearchReport.class);
-        when(report.isSearchExhausted()).thenReturn(true);
+        var report = new com.taxonomy.dto.RelationSearchReport(1, com.taxonomy.identity.StableIdentityHash.sha256("requirement"),
+                "test", List.of(), new com.taxonomy.dto.RelationSearchModel.Result(List.of(), List.of(), List.of(), 0, 0, 0),
+                0, 0, 0, List.of(), "");
         when(llmService.analyzeWithBudget("requirement", scope)).thenReturn(evidence);
         when(requirementRelationSearchService.isEnabled()).thenReturn(true);
         when(requirementRelationSearchService.search("requirement", Map.of("BP", 20d))).thenReturn(report);
         var result = useCase.analyze(command).analysisResult();
         assertThat(result.getAnalysisScope()).isEqualTo(scope);
         assertThat(result.getRelationSearchReport()).isSameAs(report);
+        assertThat(result.getRequirementEvidence().getOverview().unvisited()).isEqualTo(1);
         verify(requirementRelationSearchService).search("requirement", Map.of("BP", 20d));
         verifyNoInteractions(analysisRelationGenerator, hypothesisService, architectureViewService);
     }
@@ -298,6 +300,7 @@ class AnalyzeRequirementUseCaseTest {
         assertThat(result.getWarnings()).anySatisfy(warning -> assertThat(warning)
                 .startsWith("RELATION_SEARCH_PARTIAL:").contains("konkreter Beitrag").doesNotContain("0/64"));
         assertThat(result.getRelationSearchReport()).isSameAs(report);
+        assertThat(result.getRequirementEvidence().getOverview().unvisited()).isEqualTo(1);
     }
 
     private static AnalysisCoverage.NodeAssessment unknown(String reason) {
@@ -328,6 +331,7 @@ class AnalyzeRequirementUseCaseTest {
         if (budgetStopped) assertThat(result.getErrorMessage()).startsWith("RELATION_SEARCH_PARTIAL: 2/2").contains("CALL_BUDGET");
         else assertThat(result.getErrorMessage()).contains("IP-1000", "Which role approves?").doesNotContain("0/2");
         assertThat(result.getRelationSearchReport()).isSameAs(report);
+        assertThat(result.getRequirementEvidence().getOverview().unvisited()).isEqualTo(1);
     }
 
     @Test

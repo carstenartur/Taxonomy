@@ -15,6 +15,10 @@ import java.util.Map;
  * and provisional {@link RelationProposalDto}s.
  */
 public class ArchitectureReport {
+    private RequirementEvidenceRegister requirementEvidence;
+    public RequirementEvidenceRegister getRequirementEvidence() { return requirementEvidence; }
+    public void setRequirementEvidence(RequirementEvidenceRegister value) { requirementEvidence = value; }
+
 
     /** Model, catalogue, scope and profile recorded by the retained analysis. */
     private AnalysisModelBinding modelBinding;
@@ -104,6 +108,12 @@ public class ArchitectureReport {
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public String getLanguageTag() { return languageTag; }
     public void setLanguageTag(String value) { languageTag = value; }
+
+    private boolean candidateReview;
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+    public boolean isCandidateReview() { return candidateReview; }
+    public void setCandidateReview(boolean candidateReview) { this.candidateReview = candidateReview; }
 
     public RequirementArchitectureView getArchitectureView() { return architectureView; }
     public void setArchitectureView(RequirementArchitectureView architectureView) { this.architectureView = architectureView; }

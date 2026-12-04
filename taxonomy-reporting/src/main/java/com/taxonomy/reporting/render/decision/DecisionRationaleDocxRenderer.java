@@ -182,6 +182,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             if (options.profile() != DecisionReportOptions.Profile.COMPACT)
                 renderExecutiveSummary(document, report, labels);
         }
+        com.taxonomy.reporting.render.document.RequirementEvidenceSection.overviewWord(writer, report.requirementEvidence(), labels.german(), options.includes(DecisionReportOptions.Section.EVIDENCE));
         if (options.contents() != DecisionReportOptions.Contents.NONE && !navigation.isEmpty())
             writer.contents(navigation, options.contents() == DecisionReportOptions.Contents.SHORT ? 1 : 2);
         if (options.includes(DecisionReportOptions.Section.SUMMARY)) evidence.writeOverview(document, labels);
@@ -216,7 +217,10 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             writer.paragraph(report.executiveSummary().methodologyNote());
             if (options.includes(DecisionReportOptions.Section.TITLE_PAGE)) renderTitleEvidence(document, report, labels);
         }
-        if (options.includes(DecisionReportOptions.Section.EVIDENCE)) renderAppendix(document, report, labels);
+        if (options.includes(DecisionReportOptions.Section.EVIDENCE)) {
+            renderAppendix(document, report, labels);
+            com.taxonomy.reporting.render.document.RequirementEvidenceSection.inventoryWord(writer, report.requirementEvidence(), labels.german());
+        }
         writer.completeContents();
     }
 

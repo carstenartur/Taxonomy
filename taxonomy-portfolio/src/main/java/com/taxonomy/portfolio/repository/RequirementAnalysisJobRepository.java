@@ -23,7 +23,8 @@ public interface RequirementAnalysisJobRepository extends JpaRepository<Requirem
                 job.providerConfigRevision, job.analysisReasonLength, job.analysisLanguage,
                 item.id, item.requirementId, requirement.requirementKey, item.requirementVersionId,
                 admittedVersion.versionNumber, item.status, item.snapshotId, item.attempt,
-                item.startedAt, item.completedAt, item.errorMessage)
+                item.startedAt, item.completedAt, item.errorMessage,
+                case when item.candidateCohortJson is null then false else true end)
               from RequirementAnalysisJob job
               left join RequirementAnalysisJobItem item
                 on item.jobId = job.id and item.projectId = job.projectId and item.scopeKey = job.scopeKey

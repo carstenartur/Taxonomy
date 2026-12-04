@@ -57,7 +57,7 @@ public final class ArchitectureReportDocuments {
                                                 e.targetId(),
                                                 e.relationType(),
                                                 e.relationCategory(),
-                                                e.relevance()))
+                                                e.relevance(), !e.relevanceRecorded()))
                         .toList(),
                 List.of(
                         new LegendEntry("●", labels.anchor()),

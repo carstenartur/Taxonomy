@@ -121,7 +121,7 @@ public class VisioDiagramService {
                         ? VisioPresentation.display("N" + shapeId + " | " + node.id(), 24, 1) + "\n"
                             + displayedLabel + "\n" + VisioPresentation.nodeFooter(Integer.toString(node.depth()), owner, 24, german)
                         : VisioPresentation.drawingNodeCaption(node.id(),
-                            (options.german() ? DiagramLanguage.GERMAN : DiagramLanguage.ENGLISH).percent(node.relevance()),
+                            (options.german() ? DiagramLanguage.GERMAN : DiagramLanguage.ENGLISH).score(node),
                             displayedLabel, owner, reason, options);
                 double x = options == null ? MARGIN_X + (layerIdx + i / rowsPerColumn) * columnSpacing : 2.2 + layerIdx * 5.1;
                 double y = options == null ? MARGIN_Y + (i % rowsPerColumn) * V_GAP : 1.25 + i * (height + .35);
@@ -133,7 +133,7 @@ public class VisioDiagramService {
                 VisioPresentation.labelLoss(doc, node.id(), node.label(), displayedLabel);
                 values.put("taxonomy.id", VisioProperty.text(node.id()));
                 values.put("taxonomy.type", VisioProperty.text(node.type()));
-                values.put("taxonomy.relevance", VisioProperty.number(node.relevance()));
+                if (node.relevanceRecorded()) values.put("taxonomy.relevance", VisioProperty.number(node.relevance()));
                 values.put("taxonomy.anchor", VisioProperty.bool(node.anchor()));
                 values.put("taxonomy.selectedForImpact", VisioProperty.bool(node.selectedForImpact()));
                 values.put("taxonomy.container", VisioProperty.bool(node.container()));
@@ -162,7 +162,7 @@ public class VisioDiagramService {
                 values.put("taxonomy.type", VisioProperty.text(edge.relationType()));
                 values.put("taxonomy.sourceId", VisioProperty.text(edge.sourceId()));
                 values.put("taxonomy.targetId", VisioProperty.text(edge.targetId()));
-                values.put("taxonomy.relevance", VisioProperty.number(edge.relevance()));
+                if (edge.relevanceRecorded()) values.put("taxonomy.relevance", VisioProperty.number(edge.relevance()));
                 if (edge.relationCategory() != null) values.put("taxonomy.relationCategory", VisioProperty.text(edge.relationCategory()));
                 addProvenance(values, edge.metadata());
                 page.getConnects().add(connector);

@@ -125,6 +125,48 @@ class AnalysisContinuationAuthoritySecurityTest {
         verifyNoInteractions(browserAdmission);
     }
 
+    @ParameterizedTest @ValueSource(booleans = {true, false})
+    void portfolioJournalRequiresTheFullAdmittedCohortAndExactProvider(boolean plugin) {
+        var actual = model("a");
+        var cohort = new CandidateCohort(actual.analysisCatalogueRevision(), "CATALOGUE_HYBRID", List.of("CP-1"));
+        var invocation = plugin ? new com.taxonomy.extension.api.plugin.PluginInvocation(
+                new com.taxonomy.extension.api.plugin.PluginIdentity("test.provider", "1", "a".repeat(64)), "b".repeat(64)) : null;
+        var admission = new AnalysisContinuationService.PortfolioAdmission(cohort, "RECORDED", invocation);
+        var ranker = mock(com.taxonomy.analysis.usecase.CandidateAnalysisAdmission.class);
+        ReflectionTestUtils.setField(service, "candidateAdmission", ranker);
+        var snapshots = mock(com.taxonomy.catalog.snapshot.CatalogueSnapshotService.class);
+        ReflectionTestUtils.setField(service, "catalogueSnapshots", snapshots);
+        var archived = mock(com.taxonomy.catalog.snapshot.RootCatalogueSnapshot.class);
+        when(archived.rootCode()).thenReturn("CP");
+        when(snapshots.captureRevision(any(), eq(actual.analysisCatalogueRevision()), anySet())).thenReturn(List.of(archived));
+        when(providers.isMockMode()).thenReturn(true);
+        var request = request();
+        request.setAnalysisScope(actual.scope());
+        var command = new AnalyzeRequirementCommand("library", true, 23, "MOCK", "alice", scope);
+        var owner = (WorkspaceActorAccess.AnalysisOwner) (username, workspace) -> true;
+        try (var execution = service.beginPortfolio(request, "alice", scope, 23, actual, owner, admission)) {
+            var bound = execution.bind(command);
+            assertThat(bound.candidateCohort()).isEqualTo(cohort);
+            assertThat(bound.provider()).isEqualTo("RECORDED");
+            assertThat(bound.providerBinding()).isEqualTo(invocation);
+        }
+        var original = ArgumentCaptor.forClass(AnalysisRequest.class);
+        verify(store).begin(original.capture(), eq(scope), anyString(), anyList());
+        when(store.originalRequest(request.getContinuationId(), scope)).thenReturn(java.util.Optional.of(original.getValue()));
+        try (var execution = service.beginPortfolio(request, "alice", scope, 23, actual, owner, admission)) {
+            assertThat(execution.bind(command).candidateCohort()).isEqualTo(cohort);
+        }
+        var lexical = new CandidateCohort(cohort.catalogueRevision(), "CATALOGUE_LEXICAL", cohort.codes());
+        for (var changed : List.of(new AnalysisContinuationService.PortfolioAdmission(lexical, "RECORDED", invocation),
+                new AnalysisContinuationService.PortfolioAdmission(null, "RECORDED", invocation),
+                new AnalysisContinuationService.PortfolioAdmission(cohort, "OTHER", invocation))) {
+            assertThatThrownBy(() -> service.beginPortfolio(request, "alice", scope, 23, actual, owner, changed))
+                    .isInstanceOf(ResponseStatusException.class).hasMessageContaining("409");
+        }
+        verify(providers, never()).captureProviderBinding(any());
+        verifyNoInteractions(ranker);
+    }
+
     @ParameterizedTest
     @MethodSource("changedCandidateScopes")
     void candidateTaxonomyExtensionRejectsChangingTheStoredRootSelection(AnalysisScope requested) {

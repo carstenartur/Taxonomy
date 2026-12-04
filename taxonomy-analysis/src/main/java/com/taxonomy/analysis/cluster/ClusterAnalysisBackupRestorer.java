@@ -499,6 +499,7 @@ public final class ClusterAnalysisBackupRestorer {
         warnings.add(INTERRUPTED + ": restored committed evidence; unfinished work requires a new explicit analysis request.");
         result.setWarnings(warnings); result.setStatus("PARTIAL"); result.setErrorMessage(INTERRUPTED);
         result.setAnalysisScope(command.analysisScope());
+        result.setCandidateCohortSize(command.candidateCohort() == null ? null : command.candidateCohort().codes().size());
         result.setAnalysisReasonLength(command.analysisReasonLength());
         result.setAnalysisLanguage(command.analysisLanguage());
         result.setModelBinding(command.modelBinding());

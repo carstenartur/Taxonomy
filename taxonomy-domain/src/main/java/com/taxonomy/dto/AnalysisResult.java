@@ -18,6 +18,15 @@ public class AnalysisResult {
     public AnalysisReasonLength getAnalysisReasonLength() { return analysisReasonLength; }
     public void setAnalysisReasonLength(AnalysisReasonLength value) { analysisReasonLength = value; }
 
+    private RequirementEvidenceRegister requirementEvidence;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public RequirementEvidenceRegister getRequirementEvidence() { return requirementEvidence; }
+    public void setRequirementEvidence(RequirementEvidenceRegister value) { requirementEvidence = value; }
+
+    public void freezeRequirementEvidence(String original) {
+        requirementEvidence = RequirementEvidenceRegister.freeze(original, this);
+    }
+
     private AnalysisModelBinding modelBinding;
     public AnalysisModelBinding getModelBinding() { return modelBinding; }
     public void setModelBinding(AnalysisModelBinding value) {
@@ -76,6 +85,19 @@ public class AnalysisResult {
         analysisDurationMillis = value;
     }
 
+
+    /** Null for hierarchical analysis. An empty admitted cohort is a recorded zero. */
+    private Integer candidateCohortSize;
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public Integer getCandidateCohortSize() { return candidateCohortSize; }
+    public void setCandidateCohortSize(Integer size) { candidateCohortSize = size; }
+
+    public boolean hasCandidateReview() {
+        var report = relationSearchReport == null && architectureView != null
+                ? architectureView.getRelationSearchReport() : relationSearchReport;
+        return candidateCohortSize != null || report != null && CandidateCohort.isReviewPolicy(report.policy());
+    }
 
     /** Immutable, requirement-scoped search evidence; never a global catalogue mutation. */
     private RelationSearchReport relationSearchReport;

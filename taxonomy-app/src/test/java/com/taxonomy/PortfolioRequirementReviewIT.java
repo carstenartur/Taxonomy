@@ -146,6 +146,7 @@ class PortfolioRequirementReviewIT {
         assertThat(fixture.element("reanalyzeRequirement").getAccessibleName()).isEqualTo(label);
         assertThat(fixture.element("analysisVersionHint").getText()).contains("2");
 
+        assertThat(fixture.element("portfolioCandidateReview").isSelected()).isFalse();
         int initialReads = page.requests().size();
         fixture.click("reanalyzeRequirement");
         fixture.wait.until(driver -> page.requests().stream().skip(initialReads)
@@ -155,12 +156,37 @@ class PortfolioRequirementReviewIT {
                 .getDomAttribute("data-version-id")).isEqualTo("11");
 
         page.route("POST", REQUIREMENT + "/analyses", request -> json(202, Map.of("id", "second-job")));
+        fixture.click("portfolioCandidateReview");
         fixture.click("reanalyzeRequirement");
         fixture.idle();
         var submittedVersions = page.requests().stream().filter(request -> request.method().equals("POST")
                 && request.path().equals(REQUIREMENT + "/analyses"))
                 .map(request -> JSON.readTree(request.body()).path("requirementVersionId").asInt()).toList();
         assertThat(submittedVersions).containsExactly(11, 11);
+        assertThat(page.requests().stream().filter(request -> request.method().equals("POST")
+                && request.path().equals(REQUIREMENT + "/analyses"))
+                .map(request -> JSON.readTree(request.body()).get("candidateReview").asBoolean()))
+                .containsExactly(false, true);
+    }
+
+    @Test void savedCandidateReviewDistinguishesContributionsAndOpenWorkWithoutScores() {
+        var fixture = new PortfolioRequirementFixture(page);
+        var summary = Map.of("id", "candidate-result", "projectId", 1, "requirementId", 2,
+                "requirementVersionId", 12, "requirementVersionNumber", 2, "status", "PARTIAL");
+        var sources = List.of(
+                Map.of("node", Map.of("id", "fixture-a", "name", "Intake"), "contributions",
+                        List.of(Map.of("text", "Process an application", "quote", "accept applications"))),
+                Map.of("node", Map.of("id", "fixture-b", "name", "Review"), "question", "Who reviews it?"));
+        var analysis = Map.of("candidateCohortSize", 3, "scores", Map.of(), "relationSearchReport",
+                Map.of("policy", "candidate-review-v1", "sources", sources, "stopReason", "CALL_BUDGET"));
+        page.route("GET", REQUIREMENT + "/snapshots", request -> json(200, List.of(summary)));
+        page.route("GET", ROOT + "/snapshots/candidate-result", request -> json(200, Map.of("summary", summary, "analysis", analysis)));
+        fixture.open("en", "&snapshot=candidate-result");
+        var evidence = fixture.wait.until(ExpectedConditions.presenceOfElementLocated(By.cssSelector(".candidate-review-evidence")));
+        assertThat(evidence.getDomProperty("textContent")).contains("Provisional candidate review", "No numeric scores",
+                "Admitted: 3", "Reviewed: 2", "Unreviewed: 1", "Questions: 1", "Contributions: 1",
+                "accept applications", "Who reviews it?", "CALL_BUDGET");
+        assertThat(fixture.element("snapshotResultOverview").getDomProperty("textContent")).doesNotContain("0%");
     }
 
     @Test void versionFeedbackIsInsideTheActualModalFocusTrap() {

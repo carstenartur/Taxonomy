@@ -58,7 +58,7 @@ public final class SparxDiagramHandoff {
                 attributes.put("tag:taxonomy.responsibilitySourceId", owner.sourceId());
             }
             attributes.put("tag:taxonomy.sourceType", node.type());
-            attributes.put("tag:taxonomy.relevance", Double.toString(node.relevance()));
+            if (node.relevanceRecorded()) attributes.put("tag:taxonomy.relevance", Double.toString(node.relevance()));
             attributes.put("tag:taxonomy.anchor", Boolean.toString(node.anchor()));
             attributes.put("tag:taxonomy.selectedForImpact", Boolean.toString(node.selectedForImpact()));
             attributes.put("tag:taxonomy.layer", Integer.toString(node.layer()));
@@ -90,7 +90,7 @@ public final class SparxDiagramHandoff {
             attributes.put(SparxRelationProfileV3.DIRECTION_TAG, "Source -> Destination");
             attributes.put("tag:taxonomy.sourceId", edge.id());
             attributes.put("tag:taxonomy.sourceType", edge.relationType());
-            attributes.put("tag:taxonomy.relevance", Double.toString(edge.relevance()));
+            if (edge.relevanceRecorded()) attributes.put("tag:taxonomy.relevance", Double.toString(edge.relevance()));
             if (edge.relationCategory() != null) attributes.put("tag:taxonomy.relationCategory", edge.relationCategory());
             attributes.put("tag:taxonomy.provenanceStatus", DiagramPresentation.relationshipStatus(edge.metadata()));
             attributes.put("description", String.join("\n", DiagramPresentation.relationshipDetails(edge.metadata())));

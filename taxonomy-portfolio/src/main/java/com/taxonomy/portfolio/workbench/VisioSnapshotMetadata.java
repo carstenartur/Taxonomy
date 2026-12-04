@@ -81,8 +81,10 @@ final class VisioSnapshotMetadata {
             Map<String, VisioProperty> values = new LinkedHashMap<>();
             var metadata = projection.elements().get(node.id());
             if (metadata != null) {
-                values.put("taxonomy.directScore", VisioProperty.number(metadata.directScore()));
-                values.put("taxonomy.confidence", VisioProperty.number(metadata.confidence()));
+                if (node.relevanceRecorded()) {
+                    values.put("taxonomy.directScore", VisioProperty.number(metadata.directScore()));
+                    values.put("taxonomy.confidence", VisioProperty.number(metadata.confidence()));
+                }
                 put(values, "taxonomyRoot", metadata.taxonomyRoot());
                 put(values, "mappingOrigin", metadata.mappingOrigin());
                 put(values, "hierarchyPath", metadata.hierarchyPath());
@@ -113,7 +115,8 @@ final class VisioSnapshotMetadata {
                 continue;
             }
             Map<String, VisioProperty> values = new LinkedHashMap<>();
-            values.put("taxonomy.confidence", VisioProperty.number(metadata.confidence()));
+            if (edge.relevanceRecorded()) values.put("taxonomy.confidence", VisioProperty.number(metadata.confidence()));
+            else if (edge.metadata().confidence() != null) values.put("taxonomy.confidence", VisioProperty.number(edge.metadata().confidence()));
             put(values, "relationOrigin", metadata.relationOrigin());
             put(values, "reviewStatus", metadata.reviewStatus());
             put(values, "decisionBy", metadata.decisionBy());

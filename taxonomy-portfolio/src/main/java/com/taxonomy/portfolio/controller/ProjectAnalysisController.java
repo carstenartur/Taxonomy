@@ -76,10 +76,10 @@ public class ProjectAnalysisController {
         RequestScope scope = scope();
         AnalyzeProjectRequest effective = request != null
                 ? request : new AnalyzeProjectRequest(List.of(requirementId), false, null, null, null);
-        if (effective.requirementVersionId() != null || effective.model() != null) {
+        if (effective.requirementVersionId() != null || effective.model() != null || effective.candidateReview()) {
             var pinned = new AnalyzeProjectRequest(List.of(requirementId), false, effective.provider(),
                     effective.maxArchitectureNodes(), effective.idempotencyKey(), effective.analysisLanguage(),
-                    effective.requirementVersionId(), effective.model());
+                    effective.requirementVersionId(), effective.model(), effective.candidateReview());
             return accepted(projectId, analysisService.enqueueProject(projectId, pinned, scope.username(), scope.context()));
         }
         AnalysisJobView job = effective.analysisLanguage() != null

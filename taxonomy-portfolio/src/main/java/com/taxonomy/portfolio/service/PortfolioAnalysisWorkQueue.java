@@ -1,5 +1,6 @@
 package com.taxonomy.portfolio.service;
 
+import com.taxonomy.dto.CandidateCohort;
 import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
 import com.taxonomy.portfolio.model.RequirementAnalysisJobItem;
 import com.taxonomy.portfolio.repository.RequirementAnalysisJobItemRepository;
@@ -31,7 +32,15 @@ public class PortfolioAnalysisWorkQueue {
             int requirementVersionNumber,
             String requirementText,
             int attempt,
-            String continuationSnapshotId) {
+            String continuationSnapshotId,
+            CandidateCohort candidateCohort) {
+
+        public WorkItem(Long itemId, String jobId, Long projectId, String scopeKey,
+                        Long requirementId, String requirementKey, Long requirementVersionId,
+                        int requirementVersionNumber, String requirementText, int attempt, String continuationSnapshotId) {
+            this(itemId, jobId, projectId, scopeKey, requirementId, requirementKey,
+                    requirementVersionId, requirementVersionNumber, requirementText, attempt, continuationSnapshotId, null);
+        }
 
         public WorkItem(Long itemId, String jobId, Long projectId, String scopeKey,
                         Long requirementId, String requirementKey, Long requirementVersionId,
@@ -59,8 +68,11 @@ public class PortfolioAnalysisWorkQueue {
     private final RequirementAnalysisJobRepository jobRepository;
     private final RequirementAnalysisJobItemRepository itemRepository;
 
+    private final PortfolioJsonCodec json;
+
     public PortfolioAnalysisWorkQueue(RequirementAnalysisJobRepository jobRepository,
-                                      RequirementAnalysisJobItemRepository itemRepository) {
+                                      RequirementAnalysisJobItemRepository itemRepository, PortfolioJsonCodec json) {
+        this.json = json;
         this.jobRepository = jobRepository;
         this.itemRepository = itemRepository;
     }
@@ -91,25 +103,27 @@ public class PortfolioAnalysisWorkQueue {
         Instant claimedAt = Instant.now();
         List<WorkItem> claimed = new ArrayList<>(candidates.size());
         for (RequirementAnalysisJobItem item : candidates) {
-            int updated = itemRepository.claimPending(
-                    item.getId(),
-                    jobId,
-                    projectId,
-                    exactScope,
-                    AnalysisStatus.PENDING,
-                    AnalysisStatus.RUNNING,
-                    claimedAt);
-            if (updated == 1) {
-                claimed.add(toWorkItem(item));
+            CandidateCohort cohort = null;
+            String errorMessage = null;
+            AnalysisStatus nextStatus = AnalysisStatus.RUNNING;
+            try {
+                cohort = json.readCandidateCohort(item.getCandidateCohortJson());
+            } catch (PortfolioException invalid) {
+                nextStatus = AnalysisStatus.FAILED;
+                errorMessage = invalid.getMessage();
             }
-        }
-        if (!claimed.isEmpty() && job.getStatus() != AnalysisStatus.RUNNING) {
-            job.markRunning(claimedAt);
+            int updated = itemRepository.transitionPending(item.getId(), jobId, projectId, exactScope,
+                    AnalysisStatus.PENDING, nextStatus, claimedAt,
+                    nextStatus == AnalysisStatus.FAILED ? claimedAt : null, errorMessage);
+            if (updated == 1) {
+                if (job.getStatus() != AnalysisStatus.RUNNING) job.markRunning(claimedAt);
+                if (nextStatus == AnalysisStatus.RUNNING) claimed.add(toWorkItem(item, cohort));
+            }
         }
         return List.copyOf(claimed);
     }
 
-    private static WorkItem toWorkItem(RequirementAnalysisJobItem item) {
+    private WorkItem toWorkItem(RequirementAnalysisJobItem item, CandidateCohort cohort) {
         return new WorkItem(
                 item.getId(),
                 item.getJobId(),
@@ -121,7 +135,7 @@ public class PortfolioAnalysisWorkQueue {
                 item.getRequirementVersion().getVersionNumber(),
                 item.getRequirementVersion().getText(),
                 item.getAttempt(),
-                item.getSnapshotId());
+                item.getSnapshotId(), cohort);
     }
 
     private static String requireScope(String scopeKey) {

@@ -218,7 +218,7 @@ public class SnapshotWordReportService {
         }
         document = document.withNodeReasons(nodeReasons).withRelationReasons(relationReasons)
                 .withNodeAssessments(decision.nodeAssessments()).withAnalysisCoverage(coverage)
-                .withSiblingAssessmentReviews(decision.siblingAssessmentReviews());
+                .withSiblingAssessmentReviews(decision.siblingAssessmentReviews()).withRequirementEvidence(decision.requirementEvidence());
         // Enforce the complete document ceiling before allocating any PNG or DOCX buffers.
         if (wordLayout) new ArchitectureFigurePlanner().plan(graph, scene);
         return document;

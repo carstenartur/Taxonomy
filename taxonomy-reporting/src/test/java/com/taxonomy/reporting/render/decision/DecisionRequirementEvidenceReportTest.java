@@ -28,6 +28,7 @@ class DecisionRequirementEvidenceReportTest {
                 .render(ReportRenderContext.ofPayload(assessedReport())).bytes();
         var report = mapper.readTree(bytes);
         assertThat(report.path("nodeAssessments").path("BP").size()).isEqualTo(2);
+        assertThat(report.path("requirementEvidence").path("overview").path("withEvidence").asInt()).isEqualTo(1);
         assertThat(report.path("requirement").asString()).isEqualTo(SOURCE);
         var claims = report.path("nodeAssessments").path("BP");
         assertThat(claims.get(0).path("requirementQuote").asString()).isEqualTo(QUOTE);
@@ -42,6 +43,8 @@ class DecisionRequirementEvidenceReportTest {
         assertThat(html).contains("Requirement contributions and evidence", "AI interpretations", "  Retain &lt;archive&gt; copies.  ",
                 "Supports", "Direct subject", "Existing environment", "If archive copies are required",
                 "Archive copies support recovery.", QUESTION, "#166534", "#92400E");
+        assertThat(html).contains("1 of 2 passages with evidence in scope", "1 unattributable records",
+                "All passages and evidence", "Cross-passage quote", "Passage 1 [0,", "href=\"#source_passage_1\"");
         assertThat(html).doesNotContain("Retain <archive> copies.");
     }
 
@@ -50,7 +53,8 @@ class DecisionRequirementEvidenceReportTest {
         var renderer = new DecisionRationaleDocxRenderer(new DecisionChapterDiagramRenderer());
         try (var document = new XWPFDocument(new ByteArrayInputStream(renderer.render(assessedReport())));
                 var extractor = new XWPFWordExtractor(document)) {
-            assertThat(extractor.getText()).contains("Requirement contributions and evidence", QUOTE, "Supported", "Clarification needed",
+            assertThat(extractor.getText()).contains("1 of 2 passages with evidence in scope", "All passages and evidence", "Cross-passage quote",
+                    "Requirement contributions and evidence", QUOTE, "Supported", "Clarification needed",
                     "If archive copies are required", QUESTION);
         }
     }
@@ -75,7 +79,7 @@ class DecisionRequirementEvidenceReportTest {
     @Test
     void legacyReportsDisplayNeutralAbsence() {
         var html = new DecisionRationaleHtmlRenderer(new DecisionChapterDiagramRenderer()).render(baseReport());
-        assertThat(html).contains("Requirement contributions and evidence", "No requirement evidence was recorded.");
+        assertThat(html).contains("Passage overview was not recorded", "Requirement contributions and evidence", "No requirement evidence was recorded for individual catalogue nodes.");
     }
 
     private DecisionRationaleReport assessedReport() {
@@ -87,7 +91,10 @@ class DecisionRequirementEvidenceReportTest {
                 List.of(RequirementKind.QUALITY), ContributionType.DIRECT_SUBJECT, EvidenceStatus.UNRESOLVED,
                 EvidenceBasis.UNSPECIFIED, Necessity.UNDETERMINED, Scope.UNSPECIFIED, "",
                 "The target is unspecified.", QUESTION);
-        return baseReport().withNodeAssessments(Map.of("BP", List.of(supported, unresolved)));
+        var analysis = new com.taxonomy.dto.AnalysisResult();
+        analysis.setNodeAssessments(Map.of("BP", List.of(supported, unresolved)));
+        analysis.freezeRequirementEvidence(SOURCE);
+        return baseReport().withNodeAssessments(analysis.getNodeAssessments()).withRequirementEvidence(analysis.getRequirementEvidence());
     }
 
     private DecisionRationaleReport baseReport() {

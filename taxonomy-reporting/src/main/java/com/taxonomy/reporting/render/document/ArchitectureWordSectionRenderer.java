@@ -142,7 +142,7 @@ public final class ArchitectureWordSectionRenderer {
                                                 value(e.type(), labels),
                                                 labels.relationCategory(e.category()) + " · "
                                                         + DiagramPresentation.relationshipStatus(metadataById.get(e.id()), labels.german()),
-                                                percentage(e.relevance())))
+                                                e.relevanceRecorded() ? percentage(e.relevance()) : labels.notEvaluated()))
                         .toList());
         writer.columnWidths(relations, 13, 15, 15, 14, 31, 12);
         if (report.diagram().edges().stream().anyMatch(edge -> edge.metadata() != null

@@ -259,6 +259,7 @@ public final class RelationSearchDistribution {
         var codes = plan.sourceNodes().stream().map(Node::id).toList();
         var nodes = Set.copyOf(plan.sourceNodes());
         if (!plan.options().rejectedRelations().equals(cohort.rejectedRelations())
+                || !RequirementRelationSearch.reportPolicy(plan.options()).equals(cohort.reviewPolicy())
                 || !Objects.equals(plan.options().preparedFocus(), cohort.preparedFocus())
                 || (!codes.equals(cohort.codes()) && !(codes.isEmpty() && !plan.stopReason().isEmpty()))
                 || plan.sourceNodes().stream().anyMatch(node -> node.container() || !scope.selects(node.root()))
@@ -268,7 +269,7 @@ public final class RelationSearchDistribution {
                 || !scope.includesRelations() && (!plan.targetRoots().isEmpty() || !plan.items().isEmpty()))
             throw new IllegalArgumentException("Prepared candidates differ from the admitted catalogue or scope");
         var inline = plan.inlineReport();
-        if (inline != null && (!RequirementRelationSearch.CANDIDATE_REVIEW_POLICY.equals(inline.policy())
+        if (inline != null && (!cohort.reviewPolicy().equals(inline.policy())
                 || inline.result().edges().stream().anyMatch(edge -> !nodes.contains(edge.target()) || !matchesPreparedEvidence(plan, edge))
                 || inline.result().trace().stream().anyMatch(trace -> !codes.contains(trace.targetId()))
                 || inline.result().unfinished().stream().anyMatch(work -> !codes.containsAll(work.targets()))))

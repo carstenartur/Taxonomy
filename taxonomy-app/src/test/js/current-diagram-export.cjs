@@ -784,7 +784,7 @@ test('architecture result cards use the frozen German title and preserve edits a
     assert.equal(first.title, 'Accounting');
 });
 
-test('an empty analysis architecture keeps the review action and restores diagram controls for a populated result', () => {
+function analysisArchitectureFixture() {
     function element() {
         const classes = new Set();
         return {
@@ -801,8 +801,16 @@ test('an empty analysis architecture keeps the review action and restores diagra
     const window = {TaxonomyState: {}};
     const i18n = {t: key => key, getLocale: () => 'en'};
     const script = readFileSync(path.resolve(__dirname, '../../main/resources/static/js/core/taxonomy-scoring.js'), 'utf8');
-    vm.runInNewContext(script, {window, document, TaxonomyI18n: i18n, TaxonomyUtils: {escapeHtml: String}});
-    const render = window.TaxonomyScoring.renderArchitectureView;
+    const captured = [];
+    const context = {window, document, TaxonomyI18n: i18n, TaxonomyUtils: {escapeHtml: String},
+        TaxonomyImpactMap: {render(target, nodes, edges) { captured.push({nodes, edges}); return true; }}};
+    vm.runInNewContext(readFileSync(path.resolve(__dirname, '../../main/resources/static/js/portfolio/candidate-review-evidence.js'), 'utf8'), context);
+    vm.runInNewContext(script, context);
+    return {elements, element, captured, render: window.TaxonomyScoring.renderArchitectureView};
+}
+
+test('an empty analysis architecture keeps the review action and restores diagram controls for a populated result', () => {
+    const {elements, render} = analysisArchitectureFixture();
     const {architectureViewContent: content, architectureNextStepsAction: review,
         architectureViewHeader: header, architectureOverviewNavigation: navigation} = elements;
     const emptyView = {includedElements: [], includedRelationships: [], notes: ['Original note'], activeRules: ['filter'],
@@ -830,4 +838,42 @@ test('an empty analysis architecture keeps the review action and restores diagra
     render(null);
     assert.equal(elements.architectureViewPanel.style.display, 'none');
     assert.equal(elements.architecturePlaceholder.style.display, '');
+});
+
+test('live architecture relationship table and impact map use the saved candidate policy', () => {
+    const {elements, element, captured, render} = analysisArchitectureFixture();
+    elements.impactGraphView = element();
+    for (const [policy, value, expected] of [['candidate-review-v1', 0, 'graph.evidence.notRecorded'],
+        ['candidate-review-v2/source-passages-v1', 0, 'graph.evidence.notRecorded'],
+        ['hierarchical', 0, '0%'], ['hierarchical', 0.48, '48%']]) {
+        const view = {includedElements: [{nodeCode:'A', title:'Saved A', taxonomySheet:'CP',relevance:value},
+                {nodeCode:'B', title:'Saved B', taxonomySheet:'CR'}], relationSearchReport:{policy},
+            includedRelationships:[{sourceCode:'A', targetCode:'B', relationType:'CONSUMES',
+                origin:'LLM_SUPPORTED', relationCategory:'impact', propagatedRelevance:value}]};
+        render(view);
+        assert.ok(elements.architectureViewContent.innerHTML.includes('<td>CONSUMES</td><td>' + expected + '</td>'));
+        assert.equal(captured.at(-1).edges[0].relevanceUnrecorded, policy !== 'hierarchical');
+        assert.equal(captured.at(-1).nodes[0].relevanceUnrecorded, policy !== 'hierarchical');
+        assert.ok(elements.architectureViewContent.innerHTML.includes('class="impact-badge">' + expected + '</span>'));
+    }
+});
+
+
+test('current export and restored rendering keep top-level candidate availability attached to its own working view', async () => {
+    const window = {};
+    vm.runInNewContext(readFileSync(path.resolve(__dirname, '../../main/resources/static/js/portfolio/candidate-review-evidence.js'), 'utf8'), {window});
+    const {workingView} = window.TaxonomyCandidateEvidence;
+    const original = {includedElements:[{nodeCode:'A', relevance:0}], includedRelationships:[]};
+    for (const evidence of [{candidateCohortSize:0}, {relationSearchReport:{policy:'candidate-review-v2/source-passages-v1'}}]) {
+        const view = workingView({...evidence, architectureView:original});
+        assert.equal(view.candidateReview, true);
+        assert.equal(original.candidateReview, undefined);
+        const f = fixture(JSON.parse(JSON.stringify(view)));
+        const work = f.run();
+        await Promise.resolve();
+        assert.equal(JSON.parse(f.requests[0].options.body).candidateReview, true);
+        f.resolve(binaryResponse());
+        assert.equal(await work,true);
+    }
+    assert.equal(workingView({architectureView:original}), original);
 });

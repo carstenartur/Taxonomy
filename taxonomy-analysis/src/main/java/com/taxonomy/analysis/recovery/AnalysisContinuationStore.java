@@ -500,13 +500,13 @@ public class AnalysisContinuationStore {
         if (cohort == null || result.getRelationSearchReport() == null) return cohort;
         var settled = result.getRelationSearchReport().sources().stream().filter(answer -> answer.question().isBlank())
                 .map(answer -> answer.node().id()).collect(java.util.stream.Collectors.toSet());
-        return new CandidateCohort(cohort.catalogueRevision(), cohort.method(), cohort.codes(), settled, cohort.preparedFocus(), cohort.rejectedRelations());
+        return new CandidateCohort(cohort.catalogueRevision(), cohort.method(), cohort.codes(), settled, cohort.preparedFocus(), cohort.rejectedRelations(), cohort.retrievalPlan());
     }
 
     private static boolean isCandidateSourceReview(AnalysisRequest request, AnalysisResult result) {
         var report = result.getRelationSearchReport();
         return request.getCandidateCohort() != null
-                && com.taxonomy.analysis.relations.RequirementRelationSearch.CANDIDATE_REVIEW_POLICY.equals(report.policy())
+                && request.getCandidateCohort().reviewPolicy().equals(report.policy())
                 && report.result().edges().isEmpty() && report.result().trace().isEmpty()
                 && report.result().unfinished().isEmpty() && report.tasks().isEmpty();
     }
@@ -1559,6 +1559,10 @@ public class AnalysisContinuationStore {
                 all.stream().mapToInt(q -> q.attempts).sum(), run.currentNode, openQuestions(all));
     }
     private void writeResult(AnalysisContinuationRun run, AnalysisResult result) {
+        var request = mapper.readValue(run.requestJson, AnalysisRequest.class);
+        // Historical requests can omit their source; only an available original can bind new evidence.
+        String original = request.getBusinessText();
+        if (original != null) result.freezeRequirementEvidence(original);
         String json;
         try { json = PortableJsonPayloads.packSerialized(writer -> mapper.writeValue(writer, result), MAX_RESULT_CHARACTERS); }
         catch (java.io.IOException failure) {

@@ -1,5 +1,6 @@
 package com.taxonomy.portfolio.service;
 
+import com.taxonomy.dto.CandidateCohort;
 import com.fasterxml.jackson.annotation.JsonIncludeProperties;
 import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.TaxonomyNodeDto;
@@ -52,6 +53,15 @@ public class PortfolioJsonCodec {
         } catch (Exception exception) {
             throw PortfolioException.analysisFailed(
                     "Could not deserialize portfolio payload as " + type.getSimpleName(), exception);
+        }
+    }
+
+    CandidateCohort readCandidateCohort(String payload) {
+        if (payload == null) return null;
+        try {
+            return java.util.Objects.requireNonNull(strictEvidenceMapper.readValue(payload, CandidateCohort.class));
+        } catch (RuntimeException invalid) {
+            throw PortfolioException.analysisFailed("The recorded candidate cohort is invalid", invalid);
         }
     }
 

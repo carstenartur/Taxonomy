@@ -79,10 +79,11 @@ test('requirement impact uses the named scoped boundary and retains evidence on 
     assert.ok(f.ids.get('requirementImpactResults').innerHTML.includes(commit));
 });
 function detailHtml(detail, language = 'en') {
-    const sandbox=vm.createContext({URL,URLSearchParams,document:{documentElement:{lang:language},addEventListener(){}},
+    const sandbox=vm.createContext({URL,URLSearchParams,queueMicrotask,document:{documentElement:{lang:language},addEventListener(){}},
         location:{pathname:'/projects/1/requirements/2',search:''},TaxonomyUtils:{escapeHtml},
         TaxonomyI18n:{getBasePath:()=>'',resolveUrl:v=>v,formatEnum:v=>v}});sandbox.window=sandbox;
     vm.runInContext(source('portfolio/saved-evidence-perspectives.js'),sandbox);
+    vm.runInContext(source('core/taxonomy-requirement-evidence.js'),sandbox);
     // Inspect the production renderer without changing its body or adding a production test hook.
     vm.runInContext(source('portfolio/requirement-detail.js').replace(/\}\)\(\);\s*$/,'window.renderResult = renderAnalysisSummary; })();'),sandbox);
     return sandbox.renderResult(detail);
@@ -92,6 +93,19 @@ for (const [language, coverageLabel, notEvaluated] of [
     ['en', 'Pattern coverage', 'Not evaluated for this result'],
     ['de', 'Musterabdeckung', 'Für dieses Ergebnis nicht bewertet']
 ]) {
+    test(language + ' portfolio partial result shows frozen source coverage before architecture metrics', () => {
+        const heading = language === 'de' ? 'Belege nach Quellpassage' : 'Evidence by source passage';
+        const expected = language === 'de' ? '0 von 2 Passagen mit Belegen' : '0 of 2 passages with evidence';
+        const register = {sourceSha256:'a'.repeat(64), passages:[{span:{start:0,end:2,exactText:'A.'}},
+            {span:{start:2,end:5,exactText:' B.'}}], witnesses:[], stopReason:'TIME_LIMIT',
+            overview:{passages:2,withEvidence:0,unvisited:2,unattributable:0,modelVerifiedWitnesses:0,priorities:[],omittedIssues:0}};
+        const html = detailHtml({analysis:{status:'PARTIAL',requirementEvidence:register,
+            copilot:{schemaVersion:2,state:'SKIPPED_PARTIAL'}}}, language);
+        assert.ok(html.includes(expected));
+        assert.ok(html.indexOf(heading) < html.indexOf('id="snapshotResultOverview"'));
+        assert.match(html,/data-source-passages="portfolio"/);
+        assert.match(html,/TIME_LIMIT/);
+    });
     function patternResult(patterns, copilot = {}) {
         const html = detailHtml({analysis:{copilot:{schemaVersion:2,state:'COMPLETED',
             gaps:{judgments:[]},patterns,recommendation:{},...copilot}}}, language);

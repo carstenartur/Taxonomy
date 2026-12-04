@@ -25,6 +25,37 @@ class CandidateRelationReviewTest {
     private static final Node FOREIGN = new Node("unselected", "CR", "Unselected target", "Out of scope", false);
 
     @Test
+    void passageSchedulingSurvivesDistributionAndCannotReplaceAnOlderAdmittedPolicy() {
+        var prompts = new ArrayList<String>();
+        var engine = engine(prompts);
+        var codes = List.of(SOURCE.id(), TARGET.id());
+        var roots = Set.of("BP", "IP");
+        var legacy = prepare(engine, codes, roots, true, OPTIONS);
+        assertThat(JSON.writeValueAsString(legacy.options())).doesNotContain("passageSchedule");
+        var current = prepare(engine, codes, roots, true, OPTIONS.withSourcePassages());
+        current = JSON.readValue(JSON.writeValueAsString(current), RelationSearchDistribution.Plan.class);
+        assertThat(current.options().passageSchedule()).isEqualTo(RequirementRelationSearch.PASSAGE_SCHEDULE);
+        var plan = new com.taxonomy.dto.CandidateRetrievalPlan(com.taxonomy.dto.CandidateRetrievalPlan.POLICY,
+                com.taxonomy.identity.StableIdentityHash.sha256(READ), 1, codes,
+                List.of(new com.taxonomy.dto.CandidateRetrievalPlan.Query(
+                        com.taxonomy.reformulation.Statement.SourceSpan.passages(READ).getFirst(), "CATALOGUE_LEXICAL", codes)));
+        var cohort = new com.taxonomy.dto.CandidateCohort("catalogue", "CATALOGUE_LEXICAL", codes, Set.of(), null, Set.of(), plan);
+        RelationSearchDistribution.validateCandidatePlan(current, cohort, com.taxonomy.dto.AnalysisScope.full());
+        var frozen = current;
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> RelationSearchDistribution.validateCandidatePlan(legacy,
+                cohort, com.taxonomy.dto.AnalysisScope.full())).isInstanceOf(IllegalArgumentException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> RelationSearchDistribution.validateCandidatePlan(frozen,
+                new com.taxonomy.dto.CandidateCohort("catalogue", "CATALOGUE_LEXICAL", codes), com.taxonomy.dto.AnalysisScope.full()))
+                .isInstanceOf(IllegalArgumentException.class);
+        var original = execute(engine, legacy);
+        var revised = execute(engine, frozen);
+        assertThat(revised.policy()).isEqualTo(cohort.reviewPolicy());
+        assertThat(original.policy()).isEqualTo(com.taxonomy.dto.CandidateCohort.REVIEW_POLICY);
+        assertThat(revised.result().edges()).containsExactlyInAnyOrderElementsOf(original.result().edges());
+        assertThat(revised.totalCalls()).isEqualTo(original.totalCalls());
+    }
+
+    @Test
     void sourceOnlyReviewGroundsTheDeepCandidateWithoutSearchingTargets() {
         var prompts = new ArrayList<String>();
         var plan = prepare(engine(prompts), List.of(SOURCE.id()), Set.of("BP"), false, OPTIONS);

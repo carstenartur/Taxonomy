@@ -59,7 +59,7 @@ For the existing analysis endpoint, `candidateReview: true` explicitly requests 
 
 Admission selects up to 16 candidates per selected root, with a bounded total cohort. It records the ordered IDs, retrieval method, and catalogue revision in the command and durable continuation. This shortlist can differ from the displayed preview, including if embeddings finish warming before admission. Retries retain the admitted list.
 
-The detailed result uses policy `candidate-review-v1`:
+Historical detailed results use policy `candidate-review-v1`:
 
 - A supported contribution must have validated requirement evidence from the source protocol.
 - An explicit clarification stays open.
@@ -79,3 +79,37 @@ The bundled catalogue has 37 root-to-root CSV seeds and no workbook relation she
 The source protocol currently supplies functional contribution evidence. It does not implement every quality and constraint dimension of the richer requirement-node assessment model. Candidate review is not evidence that the whole selected taxonomy has been exhaustively assessed. The ordinary Analyze action retains its separate hierarchical strategy.
 
 See [the verification and latency record](../testing/progressive-catalogue-analysis.md) for measured local performance and the limits of the exercised model transport.
+
+## Source passage retrieval and scheduling
+
+New candidate admissions record `CandidateCohort.retrievalPlan` and use
+`candidate-review-v2/source-passages-v1`. Whole-source retrieval remains the
+first query. Up to sixteen exact, nonblank source passages receive additional
+local retrieval queries. Longer sources use evenly spaced passages including
+the first and last; the frozen plan records the full passage count and every
+queried UTF-16 span. Repeated exact queries share a run-local retrieval result,
+but their separate source occurrences remain recorded. These navigation units
+are not extracted functional obligations.
+
+Each selected taxonomy retains its existing sixteen substantive-candidate
+limit. At least one quarter of direct slots is reserved for whole-source
+leaders, with remaining direct slots filled in passage rounds. Scores from
+different queries are not treated as calibrated evidence. Existing prepared
+relation expansion and project rejection checks still run on the resulting
+cohort. The recorded query references contain only candidates that survived
+that final admission. Ancestors are display context, never scored candidates.
+No generative model request is added by this retrieval phase.
+
+The full original source hash and exact passage boundaries are rechecked before
+execution. Recovery and relations extensions preserve the recorded query plan;
+a changed source cannot reuse it. Older cohorts omit the field and keep their
+original serialized identity and scheduling policy.
+
+For new cohorts, relation work balances uniquely attributable source passages
+within the existing fair turns for sources. Prepared relation leads retain
+their priority, and a promising concrete relationship is independently verified
+before another unstarted route expands. Repeated, missing and cross-passage
+quotes stay unclassified. The ordering neither changes route legality nor
+establishes functional completeness. Existing checkpoints prevent accepted
+concrete questions from being billed twice. Budget, cancellation and remaining
+frontier evidence retain their original meaning.

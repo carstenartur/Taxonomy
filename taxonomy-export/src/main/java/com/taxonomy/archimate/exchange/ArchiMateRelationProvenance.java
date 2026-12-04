@@ -59,8 +59,12 @@ public final class ArchiMateRelationProvenance {
     }
 
     public static DiagramRelationMetadata read(Map<String, ArchiMateProperty> properties) {
+        return read(properties, false);
+    }
+
+    static DiagramRelationMetadata read(Map<String, ArchiMateProperty> properties, boolean unscored) {
         var f = new Fields(properties);
-        if (f.values.isEmpty()) return null; // Legacy exchanges never asserted provenance.
+        if (f.values.isEmpty()) return unscored ? DiagramRelationMetadata.unscored() : null; // Legacy exchanges never asserted provenance.
         String version = f.required("version", "string");
         if (!Set.of("1", "2").contains(version)) throw new IllegalArgumentException("Unsupported relationship provenance version");
         String relationId = f.optional("relationId", "number");
@@ -97,7 +101,7 @@ public final class ArchiMateRelationProvenance {
             evidence.add(new Edge(contribution, target, type, direction, decision));
         }
         if (!f.values.isEmpty()) throw new IllegalArgumentException("Unsupported relationship provenance fields: " + f.values.keySet());
-        return new DiagramRelationMetadata(id, origin, confidence, included, derivation, presence, seed, evidence);
+        return new DiagramRelationMetadata(id, origin, confidence, included, derivation, presence, seed, evidence, unscored);
     }
 
     private static void node(Map<String, ArchiMateProperty> fields, String key, Node node) {

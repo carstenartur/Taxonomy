@@ -602,7 +602,7 @@ public final class ArchitecturePdfRenderer {
             var lines = new ArrayList<String>();
             if (seenEdges.size() == 1) lines.add(language.text("Relationship inventory", "Beziehungsinventar"));
             String metrics = canonical == null ? " | " + Objects.toString(edge.relationCategory(), "n/a")
-                    + " | " + language.percent(edge.relevance()) : "";
+                    + " | " + language.score(edge) : "";
             lines.add(edge.id() + " | " + edge.sourceId() + " -> " + edge.targetId() + " | " + edge.relationType()
                     + metrics + " | D" + nodePages.get(edge.sourceId()) + " -> D" + nodePages.get(edge.targetId()));
             if (canonical == null) {

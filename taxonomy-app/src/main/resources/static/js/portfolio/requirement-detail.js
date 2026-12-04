@@ -914,7 +914,8 @@
         const analysis = detail.analysis || {};
         const copilot = analysis.copilot;
         const retained = Boolean(copilot);
-        const skipped = (retained && copilot.schemaVersion !== 2) || copilot?.state === 'SKIPPED_PARTIAL' || copilot?.state === 'SKIPPED_SCOPE';
+        const candidates = window.TaxonomyCandidateEvidence?.render(analysis, locale, escapeHtml) || '';
+        const skipped = Boolean(candidates) || (retained && copilot.schemaVersion !== 2) || copilot?.state === 'SKIPPED_PARTIAL' || copilot?.state === 'SKIPPED_SCOPE';
         const warnings = asArray(analysis.warnings).concat(asArray(copilot?.notes));
         const gap = retained ? copilot.gaps || {} : detail.gapAnalysis || {};
         const patterns = retained ? copilot.patterns || {} : detail.patternDetection || {};
@@ -938,11 +939,11 @@
         const relevance = recommendation.meanRelevance == null ? null : Math.round(recommendation.meanRelevance * 10) / 10;
 
         const workbench = architectureWorkbenchUrl(detail);
-        const overview = `<section id="snapshotResultOverview" class="portfolio-result-overview mt-3" aria-labelledby="snapshotResultTitle">`
+        const overview = candidates + `<section id="snapshotResultOverview" class="portfolio-result-overview mt-3" aria-labelledby="snapshotResultTitle">`
             + `<div class="d-flex flex-wrap justify-content-between gap-2 align-items-center mb-2">`
             + `<h3 id="snapshotResultTitle" class="h5 mb-0">${escapeHtml(t('resultOverview'))}</h3>`
             + (workbench ? `<a class="btn btn-sm btn-outline-success" href="${escapeHtml(workbench)}">${escapeHtml(t('openWorkbench'))}</a>` : '') + '</div>'
-            + (workbench ? '' : `<p class="alert alert-warning">${escapeHtml(t('emptyArchitecture'))}</p>`)
+            + (workbench || candidates ? '' : `<p class="alert alert-warning">${escapeHtml(t('emptyArchitecture'))}</p>`)
             + (snapshotHasQuestions(detail) ? `<p id="snapshotOpenQuestions" class="alert alert-warning">${escapeHtml(t('openSnapshotQuestions'))}</p>` : '')
             + `<div class="portfolio-result-kpis">`
             + resultMetric(t('mappedElements'), mappings.length,
@@ -987,7 +988,7 @@
         const earlyTimeLimit = detail.summary?.status === 'PARTIAL'
             && isTimeLimitStop(detail.summary?.errorMessage) && !isTimeLimitStop(relationReport?.stopReason)
             ? `<p id="snapshotAnalysisTimeLimit" class="alert alert-warning mt-3">${escapeHtml(t('analysisTimeLimit'))}</p>` : '';
-        return earlyTimeLimit + overview + (window.TaxonomyRequirementEvidence?.html(analysis, {locale}) || '')
+        return earlyTimeLimit + (window.TaxonomyRequirementEvidence?.html(analysis, {locale, surface:'portfolio'}) || '') + overview
             + renderModelEvidence(analysis) + renderRelationSearchSummary(relationReport) + warningHtml
             + (skipped ? '' : `<div class="portfolio-result-grid mt-3">`
                 + renderGapResult(gap, judgments)
@@ -1500,11 +1501,13 @@
 
     function snapshotConfidence(value) {
         // These proposals have no calibrated confidence; do not render a fabricated 0% or score product.
-        return state.snapshotDetail?.analysis?.relationSearchReport ? '—' : `${Math.round(value * 100)}%`;
+        const analysis = state.snapshotDetail?.analysis;
+        return analysis?.relationSearchReport || window.TaxonomyCandidateEvidence?.isCandidate(analysis) ? '—' : `${Math.round(value * 100)}%`;
     }
 
     function snapshotScore(mapping, field) {
         const analysis = state.snapshotDetail?.analysis;
+        if (window.TaxonomyCandidateEvidence?.isCandidate(analysis)) return '—';
         if (!analysis?.relationSearchReport) {
             return field === 'rawScore' ? `${mapping.directScore}%` : `${Math.round(mapping.relevance * 100)}%`;
         }
@@ -1528,10 +1531,11 @@
     function renderRelations(relations) {
         const target = document.getElementById('relationTable');
         if (!relations.length) return renderEmpty(target, t('noRelations'));
+        const candidate = window.TaxonomyCandidateEvidence?.isCandidate(state.snapshotDetail?.analysis);
         target.innerHTML = `<table class="table table-sm align-middle"><caption>${escapeHtml(t('relation'))}</caption>`
             + `<thead><tr><th>${escapeHtml(t('relation'))}</th><th>${escapeHtml(t('relevance'))}</th><th>${escapeHtml(t('confidence'))}</th><th>${escapeHtml(t('review'))}</th></tr></thead>`
             + `<tbody>${relations.map(relation => `<tr><td><code>${escapeHtml(relation.sourceCode)}</code> → <code>${escapeHtml(relation.targetCode)}</code><div class="small">${escapeHtml(relation.relationType)}</div></td>`
-                + `<td>${Math.round(relation.relevance * 100)}%</td><td>${snapshotConfidence(relation.confidence)}</td><td>${escapeHtml(humanize(relation.reviewStatus))}</td></tr>`).join('')}</tbody></table>`;
+                + `<td>${candidate ? '—' : `${Math.round(relation.relevance * 100)}%`}</td><td>${snapshotConfidence(relation.confidence)}</td><td>${escapeHtml(humanize(relation.reviewStatus))}</td></tr>`).join('')}</tbody></table>`;
     }
 
     function renderDecisions() {
@@ -1794,6 +1798,7 @@
             const model = window.TaxonomyArchitectureLifecycle?.selectedAnalysisModel?.() ?? null;
             const response = await api().analyzeRequirement(projectId, requirementId, {
                 model,
+                candidateReview: document.getElementById('portfolioCandidateReview').checked === true,
                 provider: null,
                 maxArchitectureNodes: 25,
                 requirementVersionId: state.selectedVersion?.id ?? null,

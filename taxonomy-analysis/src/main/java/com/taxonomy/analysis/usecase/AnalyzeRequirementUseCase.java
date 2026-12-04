@@ -189,6 +189,7 @@ public class AnalyzeRequirementUseCase {
             // Reports from an earlier retained result do not describe this new execution.
             result.setCopilot(null);
             result.setAnalysisScope(command.analysisScope());
+            result.setCandidateCohortSize(command.candidateCohort() == null ? null : command.candidateCohort().codes().size());
             result.setModelBinding(command.modelBinding());
             result.setAnalysisReasonLength(command.analysisReasonLength());
             result.setAnalysisLanguage(command.analysisLanguage());
@@ -237,6 +238,7 @@ public class AnalyzeRequirementUseCase {
             if (command.includeArchitectureView())
                 result.setCopilot(copilot.analyze(result, command.businessText()));
             result.setAnalysisDurationMillis(Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L));
+            result.freezeRequirementEvidence(command.businessText());
             return analysisResult(command, target, result);
         } finally {
             if (operation != null) operation.close();

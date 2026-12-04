@@ -1,6 +1,40 @@
 package com.taxonomy.portfolio.workbench;
 
+import com.taxonomy.architecture.pipeline.ArchitectureViewContext;
+import com.taxonomy.architecture.pipeline.EvidenceRelationProjection;
 import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.architecture.service.ArchitectureReportService;
+import com.taxonomy.dto.AnalysisCopilotResult;
+import com.taxonomy.exchange.sparx.SparxXmiCodec;
+import com.taxonomy.export.ArchiMateDiagramService;
+import com.taxonomy.export.MermaidExportService;
+import com.taxonomy.export.SparxDiagramHandoff;
+import com.taxonomy.export.VisioDiagramService;
+import com.taxonomy.portfolio.dto.PortfolioDtos.RelationMappingView;
+import com.taxonomy.reporting.api.document.ArchitectureReportDocument;
+import com.taxonomy.reporting.api.document.DecisionTreeOverview;
+import com.taxonomy.reporting.render.document.ArchitectureReportDocuments;
+import com.taxonomy.reporting.render.document.ArchitectureReportDocxRenderer;
+import com.taxonomy.reporting.render.document.ArchitectureReportTextRenderer;
+import java.io.ByteArrayInputStream;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.zip.ZipInputStream;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import tools.jackson.databind.ObjectMapper;
+import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.dto.RelationOrigin;
+import com.taxonomy.dto.RelationSearchModel.Contribution;
+import com.taxonomy.dto.RelationSearchModel.Decision;
+import com.taxonomy.dto.RelationSearchModel.Direction;
+import com.taxonomy.dto.RelationSearchModel.Edge;
+import com.taxonomy.dto.RelationSearchModel.Necessity;
+import com.taxonomy.dto.RelationSearchModel.Node;
+import com.taxonomy.dto.RelationSearchModel.Outcome;
+import com.taxonomy.dto.RelationSearchModel.Result;
+import com.taxonomy.dto.RelationSearchReport;
 import com.taxonomy.dto.RequirementArchitectureView;
 import com.taxonomy.dto.RequirementElementView;
 import com.taxonomy.dto.RequirementRelationshipView;
@@ -443,6 +477,162 @@ class ArchitectureWorkbenchServiceTest {
 
         assertThat(service.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT).warnings())
                 .containsExactly("Review relation", "Review evidence");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "candidate-review-v1,0,Score unrecorded",
+            "candidate-review-v2/source-passages-v1,0,Score unrecorded",
+            "hierarchical,0,0%", "hierarchical,0.48,48%"
+    })
+    void savedRelationshipMeasurementSurvivesProjectionAndExport(String policy, double relevance, String expected) throws Exception {
+        SnapshotDetail base = snapshotWithArchitecture();
+        AnalysisResult analysis = base.analysis();
+        boolean candidate = CandidateCohort.isReviewPolicy(policy);
+        if (candidate) {
+            var source = new Node("CP-1", "CP", "Reader", "", false);
+            var target = new Node("CR-1", "CR", "Record", "", false);
+            var contribution = new Contribution(source, "Read the record", "Read evidence.", "reader");
+            var decision = new Decision(target.id(), Outcome.VERIFIED, "Read the record", "Read evidence.",
+                    Necessity.REQUIRED, "", "", "The reader requires the recorded evidence", "");
+            var edge = new Edge(contribution, target, "CONSUMES", Direction.OUTGOING, decision);
+            var report = new RelationSearchReport(1, "a".repeat(64), policy, List.of(),
+                    new Result(List.of(edge), List.of(), List.of(), 3, 3, 0), 4, 10, 0, List.of(), "");
+            var context = new ArchitectureViewContext(Map.of(), "Read evidence.", 0, List.of());
+            EvidenceRelationProjection.apply(context, report);
+            analysis = new AnalysisResult(Map.of(), List.of());
+            analysis.setArchitectureView(context.getView());
+            if (policy.equals(CandidateCohort.PASSAGE_REVIEW_POLICY)) {
+                analysis.setRelationSearchReport(report);
+                context.getView().setRelationSearchReport(null);
+            }
+        } else {
+            var retained = analysis.getArchitectureView().getIncludedRelationships().getFirst();
+            retained.setRelationType("CONSUMES");
+            retained.setPropagatedRelevance(relevance);
+        }
+        var relationship = analysis.getArchitectureView().getIncludedRelationships().getFirst();
+        var mapping = new RelationMappingView(1L, SNAPSHOT_ID,
+                relationship.getSourceCode(), relationship.getTargetCode(), relationship.getRelationType(),
+                candidate ? RelationOrigin.LLM_SUPPORTED.name() : null, relationship.getRelationCategory(),
+                relationship.getPropagatedRelevance(), 0, "Saved relationship", ReviewStatus.CONFIRMED, "reviewer", Instant.EPOCH, null);
+        var nodes = analysis.getArchitectureView().getIncludedElements();
+        var mappings = nodes.stream().map(node -> new com.taxonomy.portfolio.dto.PortfolioDtos.ElementMappingView(
+                (long) nodes.indexOf(node) + 1, SNAPSHOT_ID, node.getNodeCode(), node.getTitle(), node.getTaxonomySheet(),
+                0, node.getRelevance(), 0, null, null, null, true, null, null, null, null, null, null)).toList();
+        prepareSnapshot(new SnapshotDetail(base.summary(), analysis, null, null, null, mappings, List.of(mapping)));
+        Projection projection = service.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT);
+        var sceneEdge = projection.scene().edges().getFirst();
+        var json = new ObjectMapper().valueToTree(sceneEdge);
+        assertThat(sceneEdge.sourceId()).isEqualTo("CP-1");
+        assertThat(sceneEdge.targetId()).isEqualTo("CR-1");
+        assertThat(projection.relations().get("CP-1|CR-1|CONSUMES").reviewStatus()).isEqualTo(ReviewStatus.CONFIRMED);
+        String svg = service.renderSvg(projection, Locale.ENGLISH);
+        String pdf;
+        try (var document = Loader.loadPDF(service.renderPdf(projection, Locale.ENGLISH))) {
+            pdf = new PDFTextStripper().getText(document).replaceAll("\\s+", " ");
+        }
+        assertReportingMeasurement(projection, analysis, expected, candidate);
+        assertExchangeMeasurement(projection, candidate, relevance);
+        String category = sceneEdge.relationCategory();
+        org.junit.jupiter.api.Assertions.assertAll(
+                () -> assertThat(json.path("metadata").path("relevanceUnrecorded").asBoolean(false)).isEqualTo(candidate),
+                () -> assertThat(svg).contains("CONSUMES | " + expected + " | " + category),
+                () -> assertThat(pdf).contains("CONSUMES | " + category + " | " + expected));
+    }
+
+    private static void assertReportingMeasurement(Projection projection, AnalysisResult analysis, String expected,
+                                                  boolean candidate) throws Exception {
+        var graph = projection.diagram();
+        var evidence = new ArchitectureReportDocument.SnapshotEvidence(PROJECT_ID, REQUIREMENT_ID, 1L, 1, SNAPSHOT_ID,
+                "repository-a", "workspace-a", "main", "commit", "LOCAL_ONNX", "model", "catalogue",
+                ArchitectureReportDocument.graphSha256(graph));
+        var report = ArchitectureReportDocuments.from(
+                "Saved evidence", "en", "Read evidence.", "", "", List.of(), graph, projection.scene(),
+                DecisionTreeOverview.from(List.of()), evidence);
+        byte[] word = new ArchitectureReportDocxRenderer().render(report);
+        try (var document = new XWPFDocument(new ByteArrayInputStream(word))) {
+            var scores = document.getTables().stream()
+                    .filter(table -> table.getRow(0).getTableCells().getLast().getText().equals("Effective relevance"))
+                    .flatMap(table -> table.getRows().stream())
+                    .filter(row -> row.getTableCells().stream().anyMatch(cell -> "CONSUMES".equals(cell.getText())))
+                    .map(row -> row.getTableCells().getLast().getText()).toList();
+            assertThat(scores).containsExactly(candidate ? "Not evaluated" : expected);
+        }
+        analysis.setCopilot(new AnalysisCopilotResult(2, "SKIPPED_SCOPE", null, null, null, List.of()));
+        var retained = new ArchitectureReportService(null, null, null,
+                new DiagramProjectionService(), new MermaidExportService(), null, null)
+                .generateRetainedReport(analysis, "Read evidence.");
+        String html = new ArchitectureReportTextRenderer().renderHtml(retained, "en");
+        assertThat(html).contains("CONSUMES | " + expected + " | ");
+    }
+
+    private static void assertExchangeMeasurement(Projection projection, boolean candidate, double relevance) throws Exception {
+        var graph = projection.diagram();
+        var hash = ArchitectureReportDocument.graphSha256(graph);
+        var exchange = ArchiMateSnapshotMetadata.from(projection, graph, hash).apply(new ArchiMateDiagramService().convert(graph));
+        assertThat(exchange.elements()).allSatisfy(element -> {
+            assertThat(element.properties().containsKey("taxonomy.directScore")).isEqualTo(!candidate);
+            assertThat(element.properties().containsKey("taxonomy.confidence")).isEqualTo(!candidate);
+        });
+        var archimate = exchange.relationships().getFirst().properties();
+        assertThat(archimate.containsKey("taxonomy.confidence")).isEqualTo(!candidate);
+        var reader = new com.taxonomy.archimate.exchange.ArchiMateExchangeReader();
+        var imported = reader.toDiagram(reader.read(new com.taxonomy.archimate.exchange.ArchiMateXmlExporter().export(exchange)));
+        var importedEdge = imported.edges().getFirst();
+        assertThat(importedEdge.relevanceRecorded()).isEqualTo(!candidate);
+        assertThat(importedEdge.relevance()).isEqualTo(relevance);
+        for (var node : imported.nodes()) {
+            var original = graph.nodes().stream().filter(n -> n.id().equals(node.id())).findFirst().orElseThrow();
+            assertThat(node.relevanceRecorded()).isEqualTo(original.relevanceRecorded());
+            assertThat(node.depth()).isEqualTo(original.depth());
+            assertThat(node.depthRecorded()).isEqualTo(original.depthRecorded());
+        }
+        var drawing = new VisioDiagramService().convert(graph, VisioSnapshotMetadata.from(projection, graph, hash),
+                null, com.taxonomy.diagram.VisioDrawingOptions.screen(false)).getPages().getFirst();
+        var visio = drawing.getConnects().getFirst().getProperties();
+        assertThat(visio.containsKey("taxonomy.confidence")).isEqualTo(!candidate);
+        assertThat(drawing.getShapes()).filteredOn(shape -> shape.getProperties().containsKey("taxonomy.id"))
+                .hasSize(graph.nodes().size()).allSatisfy(shape -> {
+            assertThat(shape.getProperties().containsKey("taxonomy.relevance")).isEqualTo(!candidate);
+            assertThat(shape.getProperties().containsKey("taxonomy.directScore")).isEqualTo(!candidate);
+            assertThat(shape.getProperties().containsKey("taxonomy.confidence")).isEqualTo(!candidate);
+            if (candidate) assertThat(shape.getText()).contains("Score unrecorded").doesNotContain("0%");
+        });
+        byte[] bundle = SparxDiagramHandoff.build(graph, UUID.randomUUID());
+        try (var zip = new ZipInputStream(new ByteArrayInputStream(bundle))) {
+            while (true) {
+                var entry = zip.getNextEntry();
+                assertThat(entry).as("Sparx bundle contains the XMI graph").isNotNull();
+                if (entry.getName().equals("architecture.xmi")) break;
+            }
+            var decoded = new SparxXmiCodec("3").read(zip.readAllBytes(), null, false);
+            var sparx = decoded.relations().getFirst().attributes();
+            assertThat(decoded.artifacts()).allSatisfy(node ->
+                    assertThat(node.attributes().containsKey("tag:taxonomy.relevance")).isEqualTo(!candidate));
+            if (candidate) {
+                assertThat(archimate).doesNotContainKey("taxonomy.relevance");
+                assertThat(visio).doesNotContainKey("taxonomy.relevance");
+                assertThat(sparx).doesNotContainKey("tag:taxonomy.relevance");
+            } else {
+                assertThat(Double.parseDouble(archimate.get("taxonomy.relevance").value())).isEqualTo(relevance);
+                assertThat(Double.parseDouble(visio.get("taxonomy.relevance").value())).isEqualTo(relevance);
+                assertThat(Double.parseDouble(sparx.get("tag:taxonomy.relevance"))).isEqualTo(relevance);
+            }
+        }
+    }
+
+    @Test
+    void olderRelationshipRecordsWithoutAvailabilityRetainTheirRecordedZero() {
+        var mapper = new ObjectMapper();
+        var metadata = mapper.readValue("{}", com.taxonomy.diagram.DiagramRelationMetadata.class);
+        assertThat(new com.taxonomy.diagram.DiagramEdge("edge", "A", "B", "CONSUMES", 0, "impact", metadata)
+                .relevanceRecorded()).isTrue();
+        var oldWordRow = mapper.readValue("""
+                {"id":"edge","sourceId":"A","targetId":"B","type":"CONSUMES","category":"impact","relevance":0}
+                """, ArchitectureReportDocument.RelationRow.class);
+        assertThat(oldWordRow.relevance()).isZero();
+        assertThat(oldWordRow.relevanceRecorded()).isTrue();
     }
 
     private void prepareSnapshot(SnapshotDetail snapshot) {

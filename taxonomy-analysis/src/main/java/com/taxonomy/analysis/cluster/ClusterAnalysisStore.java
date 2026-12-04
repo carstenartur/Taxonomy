@@ -268,7 +268,8 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
                 if (oldId != null && !oldId.equals(context.operationId())) {
                     var old = requireRun(oldId, true);
                     if (!old.state.terminal()) {
-                        var oldBinding = read(old.commandJson, AnalyzeRequirementCommand.class).continuationBinding();
+                        var oldCommand = read(old.commandJson, AnalyzeRequirementCommand.class);
+                        var oldBinding = oldCommand.continuationBinding();
                         var nextBinding = command.continuationBinding();
                         if (oldBinding == null || !oldBinding.id().equals(nextBinding.id()))
                             throw new IllegalStateException("Superseded operation belongs to another continuation");
@@ -279,6 +280,7 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
                                         ? null : nextBinding.relationBudget().callsBeforeExecution());
                         old.state = ClusterAnalysisState.PARTIAL;
                         var partial = aggregate(old, handoff); partial.setStatus("PARTIAL"); partial.setErrorMessage("SUPERSEDED: explicit continuation decision");
+                        partial.freezeRequirementEvidence(oldCommand.businessText());
                         old.resultJson = json(partial); for (var work : works(old.id)) if (!work.settled) work.state = "STOPPED";
                         appendEvent(old, AnalysisProgressPhase.OPERATION_STOPPED);
                     }
@@ -493,6 +495,7 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
 
     private AnalysisResult completeContinuation(ClusterAnalysisRun run, AnalysisResult result, boolean cancelled) {
         var command = read(run.commandJson, AnalyzeRequirementCommand.class);
+        result.freezeRequirementEvidence(command.businessText());
         // Cooperative stops bypass FINALIZING, including requests without a continuation.
         // Project only retained, already-authorized evidence before publishing that result.
         if (command.includeArchitectureView() && result.getArchitectureView() == null) {
@@ -805,7 +808,11 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
     private void finish(ClusterAnalysisRun run) {
         var result = aggregate(run);
         run.state = "SUCCESS".equals(result.getStatus()) ? ClusterAnalysisState.COMPLETED : ClusterAnalysisState.PARTIAL;
-        if (read(run.commandJson, AnalyzeRequirementCommand.class).includeArchitectureView()) run.state = ClusterAnalysisState.FINALIZING;
+        var command = read(run.commandJson, AnalyzeRequirementCommand.class);
+        if (command.includeArchitectureView()) {
+            run.state = ClusterAnalysisState.FINALIZING;
+            result.freezeRequirementEvidence(command.businessText());
+        }
         run.resultJson = json(run.state.terminal() ? completeContinuation(run, result, false) : result);
     }
 
@@ -967,12 +974,12 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
         if (retained == null) { result.setDiscrepancies(discrepancies); result.setProductCoverageGaps(gaps); }
         result.setProvider(provider); result.setStatus(warnings.isEmpty() && (retained == null || "SUCCESS".equals(retained.getStatus())) ? "SUCCESS" : "PARTIAL");
         result.setAnalysisOperationId(run.id);
-        result.setAnalysisProviderId(read(run.commandJson, AnalyzeRequirementCommand.class).provider());
-        var admitted = read(run.commandJson, AnalyzeRequirementCommand.class);
-        result.setAnalysisScope(admitted.analysisScope());
-        result.setModelBinding(admitted.modelBinding());
-        result.setAnalysisReasonLength(read(run.commandJson, AnalyzeRequirementCommand.class).analysisReasonLength());
-        result.setAnalysisLanguage(read(run.commandJson, AnalyzeRequirementCommand.class).analysisLanguage());
+        result.setAnalysisProviderId(command.provider());
+        result.setAnalysisScope(command.analysisScope());
+        result.setCandidateCohortSize(command.candidateCohort() == null ? null : command.candidateCohort().codes().size());
+        result.setModelBinding(command.modelBinding());
+        result.setAnalysisReasonLength(command.analysisReasonLength());
+        result.setAnalysisLanguage(command.analysisLanguage());
         result.setViewContext(run.viewJson == null ? null : read(run.viewJson, ViewContext.class));
         result.setAnalysisDurationMillis(Math.max(0, System.currentTimeMillis() - run.createdAt));
         return result;

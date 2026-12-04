@@ -112,7 +112,38 @@ public class DecisionRationaleReportService {
             Map<String, String> recordedReasons,
             com.taxonomy.dto.AnalysisReasonLength analysisReasonLength,
             Map<String, List<RequirementNodeAssessment>> nodeAssessments,
-            List<SiblingAssessmentReview> siblingAssessmentReviews) {
+            List<SiblingAssessmentReview> siblingAssessmentReviews,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence) {
+        public DecisionAnalysisInput(
+                String businessText,
+                Map<String, Double> scores,
+                Map<String, String> reasons,
+                String provider,
+                String analysisStatus,
+                List<TaxonomyDiscrepancy> discrepancies,
+                List<ProductCoverageGap> productCoverageGaps,
+                List<TaxonomyNodeDto> taxonomyTree,
+                AnalysisSnapshotProvenance snapshotProvenance,
+                Map<String, AnalysisScoreDetail> scoreDetails,
+                Long analysisDurationMillis,
+                AnalysisScope analysisScope,
+                AnalysisCoverage analysisCoverage,
+                Map<String, String> recordedReasons,
+                com.taxonomy.dto.AnalysisReasonLength analysisReasonLength,
+                Map<String, List<RequirementNodeAssessment>> nodeAssessments,
+                List<SiblingAssessmentReview> siblingAssessmentReviews) {
+            this(businessText, scores, reasons, provider, analysisStatus, discrepancies, productCoverageGaps,
+                    taxonomyTree, snapshotProvenance, scoreDetails, analysisDurationMillis, analysisScope, analysisCoverage,
+                    recordedReasons, analysisReasonLength, nodeAssessments, siblingAssessmentReviews, null);
+        }
+
+        public DecisionAnalysisInput withRequirementEvidence(com.taxonomy.dto.RequirementEvidenceRegister value) {
+            return new DecisionAnalysisInput(businessText, scores, reasons, provider, analysisStatus, discrepancies, productCoverageGaps,
+                    taxonomyTree, snapshotProvenance, scoreDetails, analysisDurationMillis, analysisScope, analysisCoverage,
+                    recordedReasons, analysisReasonLength, nodeAssessments, siblingAssessmentReviews, value);
+        }
+
         public DecisionAnalysisInput(String businessText, Map<String, Double> scores,
                 Map<String, String> reasons, String provider, String analysisStatus,
                 List<TaxonomyDiscrepancy> discrepancies, List<ProductCoverageGap> productCoverageGaps,
@@ -147,7 +178,7 @@ public class DecisionRationaleReportService {
             return new DecisionAnalysisInput(businessText, scores, reasons, provider, analysisStatus,
                     discrepancies, productCoverageGaps, taxonomyTree, snapshotProvenance, scoreDetails,
                     analysisDurationMillis, analysisScope, analysisCoverage, recordedReasons,
-                    analysisReasonLength, assessments, reviews);
+                    analysisReasonLength, assessments, reviews, requirementEvidence);
         }
 
         public DecisionAnalysisInput(String businessText, Map<String, Double> scores,
@@ -181,18 +212,18 @@ public class DecisionRationaleReportService {
         public DecisionAnalysisInput withScope(AnalysisScope scope, AnalysisCoverage coverage) {
             return new DecisionAnalysisInput(businessText, scores, reasons, provider, analysisStatus,
                     discrepancies, productCoverageGaps, taxonomyTree, snapshotProvenance, scoreDetails,
-                    analysisDurationMillis, scope, coverage, recordedReasons, analysisReasonLength, nodeAssessments, siblingAssessmentReviews);
+                    analysisDurationMillis, scope, coverage, recordedReasons, analysisReasonLength, nodeAssessments, siblingAssessmentReviews, requirementEvidence);
         }
         /** Preserve unmodified source reasons independently of score-semantic display additions. */
         public DecisionAnalysisInput withRecordedReasons(Map<String, String> original) {
             return new DecisionAnalysisInput(businessText, scores, reasons, provider, analysisStatus,
                     discrepancies, productCoverageGaps, taxonomyTree, snapshotProvenance, scoreDetails,
-                    analysisDurationMillis, analysisScope, analysisCoverage, original, analysisReasonLength, nodeAssessments, siblingAssessmentReviews);
+                    analysisDurationMillis, analysisScope, analysisCoverage, original, analysisReasonLength, nodeAssessments, siblingAssessmentReviews, requirementEvidence);
         }
         public DecisionAnalysisInput withAnalysisReasonLength(com.taxonomy.dto.AnalysisReasonLength length) {
             return new DecisionAnalysisInput(businessText, scores, reasons, provider, analysisStatus,
                     discrepancies, productCoverageGaps, taxonomyTree, snapshotProvenance, scoreDetails,
-                    analysisDurationMillis, analysisScope, analysisCoverage, recordedReasons, length, nodeAssessments, siblingAssessmentReviews);
+                    analysisDurationMillis, analysisScope, analysisCoverage, recordedReasons, length, nodeAssessments, siblingAssessmentReviews, requirementEvidence);
         }
         public DecisionAnalysisInput(
   String businessText,
@@ -212,6 +243,7 @@ public class DecisionRationaleReportService {
         public DecisionAnalysisInput {
   if (analysisDurationMillis != null && analysisDurationMillis < 0)
       throw new IllegalArgumentException("Analysis duration must not be negative");
+  if (requirementEvidence != null) requirementEvidence.requireSource(businessText);
   nodeAssessments = RequirementNodeAssessment.immutableMap(nodeAssessments);
   scores = scores == null ? Map.of() : Map.copyOf(scores);
   reasons = reasons == null ? Map.of() : Map.copyOf(reasons);
@@ -519,7 +551,8 @@ public class DecisionRationaleReportService {
                 productCoverageGaps.stream().filter(gap -> selectedCodes.contains(gap.productFamilyCode())).toList(),
                 input.discrepancies().stream().filter(discrepancy -> selectedCodes.contains(discrepancy.parentCode())).toList(),
                 viewContext).withScope(scope).withAnalysisCoverage(input.analysisCoverage())
-                        .withNodeAssessments(selectedAssessments).withSiblingAssessmentReviews(input.siblingAssessmentReviews());
+                        .withNodeAssessments(selectedAssessments).withSiblingAssessmentReviews(input.siblingAssessmentReviews())
+                        .withRequirementEvidence(input.requirementEvidence() == null ? null : input.requirementEvidence().select(selectedCodes));
     }
 
     private HierarchyData currentHierarchy() {
@@ -1413,6 +1446,8 @@ public class DecisionRationaleReportService {
                 updateDigest(digest, "node-assessments-v1", evidenceWriter.writeValueAsString(orderedAssessments));
                 updateDigest(digest, "original-requirement-v1", evidenceWriter.writeValueAsString(input.businessText()));
             }
+            if (input.requirementEvidence() != null)
+                updateDigest(digest, "source-passages-v1", LIVE_EVIDENCE.writeValueAsString(input.requirementEvidence()));
             for (var review : input.siblingAssessmentReviews()) {
                 updateDigest(digest, "sibling-review-parent-v1", review.parentCode());
                 for (String code : review.nodeCodes()) updateDigest(digest, "sibling-review-member-v1", code);

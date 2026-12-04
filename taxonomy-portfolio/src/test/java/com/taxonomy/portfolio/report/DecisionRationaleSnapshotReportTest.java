@@ -95,6 +95,7 @@ class DecisionRationaleSnapshotReportTest {
                 List.of(SubjectKind.CAPABILITY), List.of(RequirementKind.FUNCTIONAL),
                 ContributionType.DIRECT_SUBJECT, EvidenceStatus.UNRESOLVED, EvidenceBasis.UNSPECIFIED,
                 Necessity.UNDETERMINED, Scope.UNSPECIFIED, "", "The details remain open.", "What delivery is expected?"))));
+        analysis.freezeRequirementEvidence("immutable requirement");
         when(snapshot.getAnalysisPayload()).thenReturn(codec.write(analysis));
         when(repository.findByIdAndProjectIdAndScopeKey(eq("snapshot-1"), eq(41L), anyString())).thenReturn(Optional.of(snapshot));
         var resolver = mock(WorkspaceResolver.class);
@@ -117,7 +118,7 @@ class DecisionRationaleSnapshotReportTest {
                 try (var doc = new org.apache.poi.xwpf.usermodel.XWPFDocument(
                         new java.io.ByteArrayInputStream(response.getContentAsByteArray()));
                         var extractor = new org.apache.poi.xwpf.extractor.XWPFWordExtractor(doc)) {
-                    assertThat(extractor.getText()).contains("What delivery is expected?");
+                    assertThat(extractor.getText()).contains("What delivery is expected?", "1 of 1 passages with evidence in scope");
                 }
             } else {
                 assertThat(response.getContentAsString(StandardCharsets.UTF_8)).contains("What delivery is expected?");

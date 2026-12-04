@@ -5,7 +5,9 @@ import com.taxonomy.catalog.snapshot.RetainedCataloguePreview;
 import com.taxonomy.dto.AnalysisModelBinding;
 import com.taxonomy.dto.AnalysisScope;
 import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.dto.CandidateRetrievalPlan;
 import com.taxonomy.dto.CatalogueAnalysisPreview;
+import com.taxonomy.identity.StableIdentityHash;
 import com.taxonomy.workspace.service.WorkspaceContext;
 import org.springframework.stereotype.Service;
 
@@ -34,12 +36,23 @@ public class CandidateAnalysisAdmission {
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
                     "The selected architecture changed during candidate admission");
         var roots = scope.taxonomyRoots().isEmpty() ? model.rootCodes() : scope.taxonomyRoots();
-        var direct = selection.candidates(text, roots, CANDIDATES_PER_ROOT);
+        var balanced = PassageCandidateRanking.capture(text, roots, CANDIDATES_PER_ROOT,
+                query -> selection.candidates(query, roots, CANDIDATES_PER_ROOT));
         var relationIndex = relationships.open(model, selection.snapshots(), admitted.projectRelations());
-        var ranking = relationIndex.expand(direct, roots, CANDIDATES_PER_ROOT);
-        var codes = ranking.nodes().stream().filter(CatalogueAnalysisPreview.Node::architectureCandidate)
-                .map(CatalogueAnalysisPreview.Node::code).limit(CandidateCohort.MAX_CANDIDATES).toList();
+        var ranking = relationIndex.expand(balanced.ranking(), roots, CANDIDATES_PER_ROOT);
+        var codes = PassageCandidateRanking.fairCandidates(ranking.nodes()).stream()
+                .map(CatalogueAnalysisPreview.Node::code).toList();
+        var admittedCodes = java.util.Set.copyOf(codes);
+        var plan = new CandidateRetrievalPlan(CandidateRetrievalPlan.POLICY, StableIdentityHash.sha256(text),
+                balanced.totalPassages(), survivingCodes(balanced.whole(), admittedCodes), balanced.queries().stream()
+                .map(query -> new CandidateRetrievalPlan.Query(query.span(), query.ranking().method(),
+                        survivingCodes(query.ranking(), admittedCodes))).toList());
         return new CandidateCohort(revision, ranking.method(), codes, java.util.Set.of(), ranking.preparedFocus(),
-                relationIndex.rejectedWithin(java.util.Set.copyOf(codes)));
+                relationIndex.rejectedWithin(admittedCodes), plan);
+    }
+
+    private static java.util.List<String> survivingCodes(CatalogueAnalysisPreview.Ranking ranking, java.util.Set<String> admitted) {
+        return ranking.nodes().stream().filter(CatalogueAnalysisPreview.Node::architectureCandidate)
+                .map(CatalogueAnalysisPreview.Node::code).filter(admitted::contains).distinct().toList();
     }
 }

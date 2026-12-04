@@ -123,16 +123,21 @@ public final class ArchiMateExchangeReader {
     public DiagramModel toDiagram(ArchiMateModel model) {
         List<DiagramNode> nodes = model.elements().stream().map(element -> {
             var p = element.properties();
+            boolean unscored = relevanceUnrecorded(p);
+            boolean depthUnrecorded = p.containsKey("taxonomy.depthUnrecorded") && flag(p, "taxonomy.depthUnrecorded");
             return new DiagramNode(element.id(), element.label(), value(p, "taxonomy.type"),
-                    number(p, "taxonomy.relevance"), flag(p, "taxonomy.anchor"), integer(p, "taxonomy.layer"),
+                    unscored ? 0 : number(p, "taxonomy.relevance"), flag(p, "taxonomy.anchor"), integer(p, "taxonomy.layer"),
                     integer(p, "taxonomy.depth"), flag(p, "taxonomy.selectedForImpact"),
-                    optional(p, "taxonomy.parentId"), false, responsibility(p), null, optional(p, "taxonomy.catalogueUuid"));
+                    optional(p, "taxonomy.parentId"), false, responsibility(p),
+                    unscored || depthUnrecorded ? new DiagramNode.MissingMeasurements(unscored, depthUnrecorded) : null,
+                    optional(p, "taxonomy.catalogueUuid"));
         }).toList();
         List<DiagramEdge> edges = model.relationships().stream().map(relation -> {
             var p = relation.properties();
+            boolean unscored = relevanceUnrecorded(p);
             return new DiagramEdge(relation.id(), relation.sourceId(), relation.targetId(),
-                    value(p, "taxonomy.type"), number(p, "taxonomy.relevance"), optional(p, "taxonomy.relationCategory"),
-                    ArchiMateRelationProvenance.read(p));
+                    value(p, "taxonomy.type"), unscored ? 0 : number(p, "taxonomy.relevance"), optional(p, "taxonomy.relationCategory"),
+                    ArchiMateRelationProvenance.read(p, unscored));
         }).toList();
         DiagramLayout layout = model.properties().containsKey("taxonomy.layoutDirection")
                 ? new DiagramLayout(value(model.properties(), "taxonomy.layoutDirection"), flag(model.properties(), "taxonomy.groupByLayer"))
@@ -236,6 +241,12 @@ public final class ArchiMateExchangeReader {
         ArchiMateProperty property = properties.get(key);
         if (property == null || !type.equals(property.type())) throw new IllegalArgumentException("Missing or wrongly typed property: " + key);
         return property.value();
+    }
+
+    private static boolean relevanceUnrecorded(Map<String, ArchiMateProperty> properties) {
+        boolean unscored = properties.containsKey("taxonomy.relevanceUnrecorded") && flag(properties, "taxonomy.relevanceUnrecorded");
+        if (unscored && properties.containsKey("taxonomy.relevance")) throw new IllegalArgumentException("Conflicting relevance properties");
+        return unscored;
     }
 
     private static double number(Map<String, ArchiMateProperty> properties, String key) {
