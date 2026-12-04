@@ -665,6 +665,7 @@
                     candidateReview: document.getElementById('portfolioCandidateReview').checked,
                     analysisLanguage: window.TaxonomyContentLanguage?.analysis() ?? null}),
                 captureContext: () => window.TaxonomyApiClient.captureContext(),
+                analyze: () => analyzeRequirement(true),
                 selected: async snapshot => {
                     await loadAll(true, {preserveVersionSelection:true});
                     await selectSnapshot(snapshot);
@@ -1807,14 +1808,14 @@
         target.classList.add('d-none');
     }
 
-    async function analyzeRequirement() {
+    async function analyzeRequirement(fullReview = false) {
         if (state.copilotBusy) return;
         setBusy(true);
         try {
             const model = window.TaxonomyArchitectureLifecycle?.selectedAnalysisModel?.() ?? null;
             const response = await api().analyzeRequirement(projectId, requirementId, {
                 model,
-                candidateReview: document.getElementById('portfolioCandidateReview').checked === true,
+                candidateReview: fullReview !== true && document.getElementById('portfolioCandidateReview').checked === true,
                 provider: null,
                 maxArchitectureNodes: 25,
                 requirementVersionId: state.selectedVersion?.id ?? null,

@@ -60,6 +60,22 @@ class RequirementDutyInventoryTest {
         assertThat(duty.state()).isEqualTo(RequirementDuty.State.OPEN);
         assertThat(duty.witnessIndices()).containsExactly(0);
         register.requireSource(ORIGINAL);
+        claim.put("requiredEvidence", "Check the separate archive at B");
+        var b = RequirementAssessmentContract.decode(data, ORIGINAL);
+        var both = RequirementEvidenceRegister.freeze(ORIGINAL, Map.of("A", a, "B", b), null, null);
+        assertThat(both.duties()).hasSize(3);
+        var selected = both.select(Set.of("B"));
+        selected.requireSource(ORIGINAL);
+        assertThat(selected.duties().getFirst().requiredEvidence()).isEqualTo("Check the separate archive at B");
+        assertThat(JSON.writeValueAsString(selected)).doesNotContain("Show receipt of the same record");
+        var neither = both.select(Set.of());
+        neither.requireSource(ORIGINAL);
+        assertThat(neither.duties()).hasSize(3).allMatch(d -> d.origin() == RequirementDuty.Origin.SOURCE_CANDIDATE);
+        assertThat(JSON.writeValueAsString(neither)).doesNotContain("Check the separate archive", "Show receipt");
+        var changedCriterion = JSON.valueToTree(selected).deepCopy();
+        ((tools.jackson.databind.node.ObjectNode) changedCriterion.path("duties").get(0)).put("requiredEvidence", "An invented test");
+        assertThatThrownBy(() -> JSON.treeToValue(changedCriterion, RequirementEvidenceRegister.class).requireSource(ORIGINAL))
+                .isInstanceOf(IllegalArgumentException.class);
         claim.put("actor", "foreign department");
         assertThatThrownBy(() -> RequirementAssessmentContract.decode(data, ORIGINAL)).isInstanceOf(IllegalArgumentException.class);
         claim.put("actor", "office");
@@ -89,6 +105,19 @@ class RequirementDutyInventoryTest {
         assertThat(mismatched.duties().getFirst().state()).isEqualTo(RequirementDuty.State.OPEN);
     }
 
+    @Test void aConnectedPositiveDeliveryCannotProveAnAbsentEffectOrAnOperatingLimitMisclassifiedAsAFunction() {
+        for (String clause : List.of("A duplicate must not increase stock.", "Repeated release must leave stock unchanged.",
+                "Nach einer fehlgeschlagenen Prüfung bleibt das Gerät gesperrt.", "Delivery must finish within 200 ms.")) {
+            String original = clause + "\nThe office owns this record.";
+            var first = edge(clause, "a", "b", Handoff.Position.START, "requested", "prepared", "");
+            var last = edge(clause, "b", "c", Handoff.Position.END, "prepared", "delivered", "");
+            var inventory = run(original, clause, List.of(first, last));
+            assertThat(inventory.duties().getFirst().origin()).isEqualTo(RequirementDuty.Origin.MODEL);
+            assertThat(inventory.duties().getFirst().state()).as(clause).isEqualTo(RequirementDuty.State.OPEN);
+            inventory.requireSource(original);
+        }
+    }
+
     @Test void importedPathWithOppositeBranchPolaritiesCannotKeepItsConditionalDutyVerdict() {
         var first = edge("s", "m", Handoff.Position.START, "requested", "ready", "record");
         var last = edge("m", "t", Handoff.Position.END, "ready", "delivered", "record");
@@ -103,25 +132,33 @@ class RequirementDutyInventoryTest {
     }
 
     private static RequirementEvidenceRegister run(List<Edge> edges) {
-        var claims = new RequirementNodeAssessment(DUTY, List.of(RequirementNodeAssessment.SubjectKind.PROCESS),
+        return run(ORIGINAL, DUTY, edges);
+    }
+
+    private static RequirementEvidenceRegister run(String original, String duty, List<Edge> edges) {
+        var claims = new RequirementNodeAssessment(duty, List.of(RequirementNodeAssessment.SubjectKind.PROCESS),
                 List.of(RequirementNodeAssessment.RequirementKind.FUNCTIONAL), RequirementNodeAssessment.ContributionType.PROVIDES,
                 RequirementNodeAssessment.EvidenceStatus.SUPPORTED, RequirementNodeAssessment.EvidenceBasis.EXPLICIT,
                 RequirementNodeAssessment.Necessity.REQUIRED, RequirementNodeAssessment.Scope.DELIVERY, "", "contributes", "", null,
-                new RequirementDuty.Claim(DUTY, RequirementDuty.Kind.FUNCTION, "office", "record", "", "Show a connected delivery"));
+                new RequirementDuty.Claim(duty, RequirementDuty.Kind.FUNCTION, "office", "record", "", "Show a connected delivery"));
         var sources = edges.stream().map(e -> new SourceAssessment(e.contribution().source(), List.of(e.contribution()),
                 "Actor passes the record", "")).toList();
-        var report = new RelationSearchReport(1, StableIdentityHash.sha256(ORIGINAL), "test", sources,
+        var report = new RelationSearchReport(1, StableIdentityHash.sha256(original), "test", sources,
                 new Result(edges, List.of(), List.of(), 0, 0, 0), 3, 3, 1, List.of(), "");
-        return RequirementEvidenceRegister.freeze(ORIGINAL, Map.of("s", List.of(claims)), report, null);
+        return RequirementEvidenceRegister.freeze(original, Map.of("s", List.of(claims)), report, null);
     }
 
     private static Edge edge(String id, String peer, Handoff.Position position, String input, String output, String guard) {
+        return edge(DUTY, id, peer, position, input, output, guard);
+    }
+
+    private static Edge edge(String duty, String id, String peer, Handoff.Position position, String input, String output, String guard) {
         var source = new Node(id, "r", id, "", false);
         var target = new Node(peer, "r", peer, "", false);
-        var handoff = new Handoff(DUTY, "office", "record", input, output, peer, "PRODUCES",
+        var handoff = new Handoff(duty, "office", "record", input, output, peer, "PRODUCES",
                 Direction.OUTGOING, Direction.OUTGOING, position);
-        var decision = new Decision(peer, Outcome.VERIFIED, "Deliver the record", DUTY, Necessity.REQUIRED,
+        var decision = new Decision(peer, Outcome.VERIFIED, "Deliver the record", duty, Necessity.REQUIRED,
                 guard, "", "Actor and condition checked", "").withHandoffConfirmation(true);
-        return new Edge(new Contribution(source, "scope", DUTY, guard, handoff), target, "PRODUCES", Direction.OUTGOING, decision);
+        return new Edge(new Contribution(source, "scope", duty, guard, handoff), target, "PRODUCES", Direction.OUTGOING, decision);
     }
 }

@@ -212,6 +212,8 @@ public final class ApiAccessPolicy {
                 PathPatternParser.defaultInstance.parse(comparison), List.of(ARCHITECTURE_READ), List.of(), List.of()));
         rules.add(new Rule("POST", comparison + "/export", Access.PERMISSION, INTEGRATION_EXPORT, RESOURCE_CHECKS,
                 PathPatternParser.defaultInstance.parse(comparison + "/export"), List.of(ANALYSIS_READ, ARCHITECTURE_READ), List.of(), List.of()));
+        rules.add(new Rule("POST", comparison + "/duties", Access.PERMISSION, ANALYSIS_RUN, RESOURCE_CHECKS,
+                PathPatternParser.defaultInstance.parse(comparison + "/duties"), List.of(ANALYSIS_READ, ARCHITECTURE_READ), List.of(), List.of()));
         rules.add(new Rule("POST", comparison + "/select", Access.PERMISSION, ARCHITECTURE_WRITE, RESOURCE_CHECKS,
                 PathPatternParser.defaultInstance.parse(comparison + "/select"), List.of(ANALYSIS_RUN, ANALYSIS_READ, ARCHITECTURE_READ),
                 List.of(), List.of()));

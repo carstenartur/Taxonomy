@@ -62,11 +62,16 @@ public record RequirementDuty(String id, SourceSpan span, Kind kind, Origin orig
                 && object.equals(claim.object()) && condition.equals(claim.condition());
     }
 
-    void validate(String source, String digest, List<Witness> witnesses) {
+    void validate(String source, String digest, List<Witness> witnesses, List<Integer> extractionIndices) {
         if (!span.matches(source) || !source.contains(actor) || !source.contains(object) || !source.contains(condition)
                 || !id.equals(identity(digest, span, kind, origin, actor, object, condition)))
             throw new IllegalArgumentException("Duty does not belong to the selected source");
         if (origin == Origin.SOURCE_CANDIDATE) return;
+        if (extractionIndices.stream().map(witnesses::get).map(Witness::duty)
+                .noneMatch(claim -> requiredEvidence.equals(claim.requiredEvidence())))
+            throw new IllegalArgumentException("Duty criterion requires an in-scope source assessment");
+        boolean conflicting = extractionIndices.stream().anyMatch(i -> witnesses.get(i).state() == RequirementEvidenceRegister.State.CONFLICT);
+        if (conflicting != (state == State.CONFLICT)) throw new IllegalArgumentException("Duty conflict differs from its source assessments");
         if (witnessIndices.stream().distinct().count() != witnessIndices.size())
             throw new IllegalArgumentException("Repeated duty witness");
         for (int index : witnessIndices)

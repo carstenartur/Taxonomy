@@ -24,6 +24,11 @@ final class DutyInventory {
     private static final Pattern ONLY = Pattern.compile("\\b(?:nur|ausschließlich|erst)\\b", FLAGS);
     private static final Pattern PROHIBITION = Pattern.compile(
             "\\b(?:nicht|kein(?:e|er|en|em|es)?|niemals|nie|not|never|prohibited|forbidden|unzulässig)\\b", FLAGS);
+    // These persistence and prevention clauses assert the absence of a business effect. A connected
+    // delivery path does not show that the underlying balance or protected state was preserved.
+    private static final Pattern PRESERVED_EFFECT = Pattern.compile(
+            "\\b(?:unchanged|unverändert|idempoten(?:t|ce|cy|z)|prevent(?:s|ed|ing)?|verhinder(?:n|t)|"
+                    + "remains?\\s+(?:blocked|locked)|bleib(?:t|en)(?:\\s+[\\p{L}-]+){0,5}\\s+gesperrt)\\b", FLAGS);
     private static final Pattern LIMIT = Pattern.compile("[≤≥]|\\b(?:höchstens|mindestens|maximal|minimal|at least|at most|"
             + "no more than|no less than|within|innerhalb)\\b", FLAGS);
 
@@ -33,28 +38,17 @@ final class DutyInventory {
 
     static List<RequirementDuty> extract(String original, String digest, List<Witness> witnesses, RelationSearchReport report) {
         var result = new LinkedHashMap<String, RequirementDuty>();
-        var modelFindings = new LinkedHashMap<String, List<Integer>>();
+        var modelFindings = modelFindings(digest, witnesses);
+        for (var entry : modelFindings.entrySet()) {
+            var witness = witnesses.get(entry.getValue().getFirst());
+            var claim = witness.duty();
+            claim.requireSource(original);
+            result.put(entry.getKey(), new RequirementDuty(entry.getKey(), claimSpan(witness), claim.kind(), Origin.MODEL,
+                    claim.actor(), claim.object(), claim.condition(), claim.requiredEvidence(), State.OPEN, List.of()));
+        }
         var stepIndices = new HashMap<StepKey, List<Integer>>();
-        var positionCache = new HashMap<String, Integer>();
         for (int i = 0; i < witnesses.size(); i++) {
             var witness = witnesses.get(i);
-            var claim = witness.duty();
-            if (claim != null) {
-                claim.requireSource(original);
-                int start = positionCache.computeIfAbsent(claim.quote(), quote -> uniqueOffset(original, quote));
-                if (start < 0 && witness.location().start() != null) {
-                    int withinAnchor = uniqueOffset(witness.quote(), claim.quote());
-                    if (withinAnchor >= 0) start = witness.location().start() + withinAnchor;
-                }
-                if (start >= 0) {
-                    var span = new SourceSpan(start, start + claim.quote().length(), claim.quote());
-                    String id = RequirementDuty.identity(digest, span, claim.kind(), Origin.MODEL, claim.actor(),
-                            claim.object(), claim.condition());
-                    result.computeIfAbsent(id, key -> new RequirementDuty(id, span, claim.kind(), Origin.MODEL,
-                            claim.actor(), claim.object(), claim.condition(), claim.requiredEvidence(), State.OPEN, List.of()));
-                    modelFindings.computeIfAbsent(id, key -> new ArrayList<>()).add(i);
-                }
-            }
             if (witness.confirmedHandoff() != null)
                 stepIndices.computeIfAbsent(stepKey(witness), key -> new ArrayList<>()).add(i);
         }
@@ -122,14 +116,34 @@ final class DutyInventory {
         if (!MANDATORY.matcher(quote).find() && !limited && !restrictedPermission) return;
         var span = new SourceSpan(start, end, quote);
         if (extracted.contains(span)) return;
-        Kind kind = limited ? Kind.QUALITY : prohibited ? Kind.PROHIBITION : restrictedPermission ? Kind.CONSTRAINT : Kind.FUNCTION;
+        Kind kind = sourceKind(quote);
         String id = RequirementDuty.identity(digest, span, kind, Origin.SOURCE_CANDIDATE, "", "", "");
         duties.put(id, new RequirementDuty(id, span, kind, Origin.SOURCE_CANDIDATE, "", "", "", "", State.OPEN, List.of()));
     }
 
-    private static int uniqueOffset(String original, String quote) {
-        int at = original.indexOf(quote);
-        return at < 0 || original.indexOf(quote, at + 1) >= 0 ? -1 : at;
+    // A repeated parent quote also repeats every clause inside it. Only an unambiguous
+    // occurrence within a located parent can identify an extraction on this revision.
+    private static SourceSpan claimSpan(Witness w) {
+        if (w.duty() == null || w.location().start() == null) return null;
+        String quote = w.duty().quote();
+        int local = w.quote().indexOf(quote);
+        if (local < 0 || w.quote().indexOf(quote, local + 1) >= 0) return null;
+        int start = w.location().start() + local;
+        return new SourceSpan(start, start + quote.length(), quote);
+    }
+
+    static Map<String, List<Integer>> modelFindings(String digest, List<Witness> witnesses) {
+        var findings = new LinkedHashMap<String, List<Integer>>();
+        for (int i = 0; i < witnesses.size(); i++) {
+            var witness = witnesses.get(i);
+            var span = claimSpan(witness);
+            if (span == null) continue;
+            var claim = witness.duty();
+            String id = RequirementDuty.identity(digest, span, claim.kind(), Origin.MODEL,
+                    claim.actor(), claim.object(), claim.condition());
+            findings.computeIfAbsent(id, ignored -> new ArrayList<>()).add(i);
+        }
+        return findings;
     }
 
     private static StepKey stepKey(Witness witness) {
@@ -145,7 +159,8 @@ final class DutyInventory {
     static boolean provesPath(RequirementDuty duty, List<Integer> indices, List<Witness> witnesses) {
         // A positive workflow alone cannot discharge a prohibition or establish a numeric operating bound,
         // even when an extracting model called it a FUNCTION.
-        if (PROHIBITION.matcher(duty.span().exactText()).find() || LIMIT.matcher(duty.span().exactText()).find()) return false;
+        String goal = duty.span().exactText();
+        if (PROHIBITION.matcher(goal).find() || PRESERVED_EFFECT.matcher(goal).find() || LIMIT.matcher(goal).find()) return false;
         if (indices.size() < 2 || duty.kind() != Kind.FUNCTION || duty.actor().isBlank() || duty.object().isBlank()
                 || new HashSet<>(indices).size() != indices.size()) return false;
         var scope = new Key(duty.span().exactText(), duty.actor(), duty.object());
@@ -172,14 +187,40 @@ final class DutyInventory {
     }
 
     /** Filtering a report remaps every index and reopens any path whose witnesses were removed. */
-    static List<RequirementDuty> select(List<RequirementDuty> duties, Map<Integer, Integer> indexMap, List<Witness> witnesses) {
-        return duties.stream().map(duty -> {
+    static List<RequirementDuty> select(String digest, List<RequirementDuty> duties, Map<Integer, Integer> indexMap,
+                                        List<Witness> witnesses) {
+        var findings = modelFindings(digest, witnesses);
+        var result = new LinkedHashMap<String, RequirementDuty>();
+        for (var duty : duties) {
+            if (duty.origin() == Origin.SOURCE_CANDIDATE) {
+                result.putIfAbsent(duty.id(), duty);
+                continue;
+            }
+            var claims = findings.getOrDefault(duty.id(), List.of());
+            if (claims.isEmpty()) {
+                // The user may see the original text, but the criterion proposed by a removed node belongs to that node.
+                var span = duty.span();
+                var kind = sourceKind(span.exactText());
+                String id = RequirementDuty.identity(digest, span, kind, Origin.SOURCE_CANDIDATE, "", "", "");
+                result.putIfAbsent(id, new RequirementDuty(id, span, kind, Origin.SOURCE_CANDIDATE, "", "", "", "",
+                        State.OPEN, List.of()));
+                continue;
+            }
             var kept = duty.witnessIndices().stream().map(indexMap::get).filter(Objects::nonNull).toList();
-            if (kept.size() == duty.witnessIndices().size()) return duty.with(duty.state(), kept);
-            if (duty.state() == State.DESIGN_SUPPORTED || duty.state() == State.CONDITIONAL)
-                return duty.with(State.OPEN, List.of());
-            boolean conflict = kept.stream().anyMatch(i -> witnesses.get(i).state() == RequirementEvidenceRegister.State.CONFLICT);
-            return duty.with(conflict ? State.CONFLICT : State.OPEN, kept);
-        }).toList();
+            boolean path = duty.state() == State.DESIGN_SUPPORTED || duty.state() == State.CONDITIONAL;
+            boolean retainPath = path && kept.size() == duty.witnessIndices().size();
+            boolean conflict = claims.stream().anyMatch(i -> witnesses.get(i).state() == RequirementEvidenceRegister.State.CONFLICT);
+            var state = conflict ? State.CONFLICT : retainPath ? duty.state() : State.OPEN;
+            result.put(duty.id(), new RequirementDuty(duty.id(), duty.span(), duty.kind(), duty.origin(),
+                    duty.actor(), duty.object(), duty.condition(), witnesses.get(claims.getFirst()).duty().requiredEvidence(),
+                    state, retainPath && !conflict ? kept : claims));
+        }
+        return List.copyOf(result.values());
+    }
+
+    private static Kind sourceKind(String quote) {
+        if (LIMIT.matcher(quote).find()) return Kind.QUALITY;
+        if (PROHIBITION.matcher(quote).find()) return Kind.PROHIBITION;
+        return RESTRICTED_PERMISSION.matcher(quote).find() && ONLY.matcher(quote).find() ? Kind.CONSTRAINT : Kind.FUNCTION;
     }
 }

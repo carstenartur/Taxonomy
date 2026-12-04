@@ -156,6 +156,13 @@ public final class RequirementEvidenceSection {
         lines.add(String.join(" · ", summary));
         if (next != null) {
             lines.add((de ? "Als Nächstes prüfen · " : "Next duty to review · ") + excerpt(next.span().exactText()));
+            if (next.origin() == RequirementDuty.Origin.SOURCE_CANDIDATE)
+                lines.add(de ? "Zuständige Stelle, betroffenes Objekt und einen überprüfbaren Nachweis für diese Passage festlegen."
+                        : "Identify the responsible actor, the affected object and how to verify this clause.");
+            if (next.state() == RequirementDuty.State.CONFLICT) lines.add(de ? "Widersprüchliche Belege klären." : "Resolve conflicting evidence.");
+            if (next.state() == RequirementDuty.State.CONDITIONAL) lines.add(de ? "Bedingungen prüfen." : "Check conditions.");
+            next.witnessIndices().stream().map(register.witnesses()::get).filter(w -> !w.question().isBlank()).findFirst()
+                    .ifPresent(w -> lines.add((w.questionOwner() == null ? "" : label(w.questionOwner(), de) + " · ") + w.question()));
             if (!next.requiredEvidence().isEmpty()) lines.add((de ? "Erforderlicher Nachweis · " : "Required evidence · ") + next.requiredEvidence());
         }
     }
@@ -174,6 +181,17 @@ public final class RequirementEvidenceSection {
             if (!duty.requiredEvidence().isEmpty()) fields.add((de ? "Erforderlicher Nachweis · " : "Required evidence · ") + duty.requiredEvidence());
             for (int index : duty.witnessIndices()) {
                 var witness = register.witnesses().get(index);
+                if (witness.duty() != null && !duty.requiredEvidence().equals(witness.duty().requiredEvidence()))
+                    fields.add((de ? "Erforderlicher Nachweis · " : "Required evidence · ") + witness.duty().requiredEvidence());
+                var handoff = witness.confirmedHandoff();
+                if (handoff != null) {
+                    fields.add(handoff.inputState() + " → " + handoff.outputState());
+                    if (!witness.condition().isEmpty()) fields.add((de ? "Bedingung · " : "Condition · ") + witness.condition());
+                    if (handoff.branch() != null) {
+                        String decision = handoff.branch().holds() ? (de ? "Trifft zu" : "Applies") : (de ? "Trifft nicht zu" : "Does not apply");
+                        fields.add(decision + " · " + handoff.branch().propositionQuote());
+                    }
+                }
                 fields.add(witness.nodeCode() + (witness.counterparts().isEmpty() ? "" : " · " + witness.relationType()
                         + " · " + String.join(", ", witness.counterparts())) + " · " + witness.interpretation());
             }

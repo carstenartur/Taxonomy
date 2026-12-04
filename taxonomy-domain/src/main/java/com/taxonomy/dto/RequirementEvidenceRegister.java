@@ -126,7 +126,10 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         if (original == null || !sourceSha256.equals(StableIdentityHash.sha256(original))
                 || !passages.equals(inventory(original, sourceSha256)))
             throw new IllegalArgumentException("Evidence belongs to a different source revision");
-        duties.forEach(duty -> duty.validate(original, sourceSha256, witnesses));
+        if (!duties.isEmpty()) {
+            var findings = DutyInventory.modelFindings(sourceSha256, witnesses);
+            duties.forEach(duty -> duty.validate(original, sourceSha256, witnesses, findings.getOrDefault(duty.id(), List.of())));
+        }
         var resolver = new Resolver(original, passages);
         for (var witness : witnesses) {
             if (witness.duty() != null) witness.duty().requireSource(original);
@@ -182,7 +185,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
             }
         }
         return new RequirementEvidenceRegister(version, sourceSha256, passages, selected, stopReason,
-                DutyInventory.select(duties, indices, selected));
+                DutyInventory.select(sourceSha256, duties, indices, selected));
     }
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)

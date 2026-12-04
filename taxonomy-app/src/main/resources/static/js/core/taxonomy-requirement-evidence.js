@@ -45,7 +45,7 @@
         conditionalSequence:'Handoffs linked under conditions', conditionalReview:'Whether all conditions can hold together remains open.',
         catalogueRelation:'Catalogue relationship', offeredCount:'Catalogue elements queried for handoffs', noWorkflow:'No workflow proposal has been recorded yet.',
         dutyTitle:'Requirement duties', dutyPartial:'The inventory may be incomplete. Review the original requirement.',
-        dutyNext:'Next duty to review', dutyAll:'Inspect duties and design evidence', dutyEvidence:'Required evidence',
+        dutyNext:'Next duty to review', dutyExtract:'Identify the responsible actor, the affected object and how to verify this clause.', dutyAll:'Inspect duties and design evidence', dutyEvidence:'Required evidence',
         dutyEmpty:'Review the source text for duties that still need recording.', dutyCandidate:'Source candidate',
         dutyModel:'Model interpretation', dutySupported:'Supported in the design', dutyProhibition:'Prohibition',
         dutyFunction:'Function', dutyConflict:'Resolve conflicting evidence', dutyCondition:'Check conditions',
@@ -69,7 +69,7 @@
         conditionalSequence:'Unter Bedingungen verknüpfte Übergaben', conditionalReview:'Die gemeinsame Erfüllung der Bedingungen ist offen.',
         catalogueRelation:'Katalogbeziehung', offeredCount:'Katalogelemente mit angefragten Übergaben', noWorkflow:'Bisher ist kein Ablaufvorschlag gespeichert.',
         dutyTitle:'Einzelne Pflichten der Anforderung', dutyPartial:'Die Liste kann unvollständig sein. Zur Prüfung den Originaltext heranziehen.',
-        dutyNext:'Als Nächstes prüfen', dutyAll:'Pflichten und Entwurfsbelege ansehen', dutyEvidence:'Erforderlicher Nachweis',
+        dutyNext:'Als Nächstes prüfen', dutyExtract:'Zuständige Stelle, betroffenes Objekt und einen überprüfbaren Nachweis für diese Passage festlegen.', dutyAll:'Pflichten und Entwurfsbelege ansehen', dutyEvidence:'Erforderlicher Nachweis',
         dutyEmpty:'Originaltext auf noch zu erfassende Pflichten prüfen.', dutyCandidate:'Vorschlag aus dem Quelltext',
         dutyModel:'Modellinterpretation', dutySupported:'Im Entwurf belegt', dutyProhibition:'Verbot',
         dutyFunction:'Funktion', dutyConflict:'Widersprüchliche Belege klären', dutyCondition:'Bedingungen prüfen',
@@ -119,6 +119,8 @@
             ...(compact ? counterparts.slice(0, 3) : counterparts), compact && counterparts.length > 3 ? "…" : "",
             t[w.state], t[w.necessity], t[w.scope], w.condition, w.quote && '“' + w.quote + '”',
             w.interpretation, w.question, t[w.questionOwner]];
+        if (!compact && w.duty?.requiredEvidence) fields.push(t.dutyEvidence, w.duty.requiredEvidence);
+        if (!compact && w.confirmedHandoff) fields.push(w.confirmedHandoff.inputState + ' → ' + w.confirmedHandoff.outputState);
         if (!compact) for (const c of array(w.catalogueConditions)) {
             const position = c.location || {};
             fields.push(t.catalogueCondition, c.hypothesisId, c.preparationId, c.condition,
@@ -187,7 +189,7 @@
         if (register.stopReason) lines.push(t.stop + ': ' + String(register.stopReason).slice(0, 180));
         lines.push(t.more + ': ' + o.omittedIssues);
         return heading + body + lines.filter(Boolean).map(line => '<p class="small mb-1">' + escape(line) + '</p>').join('')
-            + '<details data-source-passages="' + surface + '" data-source-revision="' + escape(register.sourceSha256) + '"><summary>' + escape(t.all) + '</summary><div data-passage-list></div></details>';
+            + '<details data-source-passages="' + surface + '" data-source-revision="' + escape(register.sourceSha256) + '"><summary>' + escape(t.all) + '</summary><div data-passage-list tabindex="-1"></div></details>';
     }
     function dutyStates(t) {
         return {CONFLICT:t.CONFLICT, OPEN:t.OPEN, CONDITIONAL:t.CONDITIONAL, DESIGN_SUPPORTED:t.dutySupported};
@@ -219,13 +221,17 @@
         const countsText = Object.entries(states).filter(([key]) => counts.has(key))
             .map(([key, label]) => label + ' ' + counts.get(key)).join(' · ');
         const next = ['CONFLICT', 'OPEN', 'CONDITIONAL'].map(key => duties.find(duty => state(duty) === key)).find(Boolean);
+        const issue = array(next?.witnessIndices).map(i => register.witnesses?.[i]).find(w => w?.question);
+        const action = [next?.state === 'CONFLICT' ? t.dutyConflict : next?.state === 'CONDITIONAL' ? t.dutyCondition : '',
+            next?.requiredEvidence || (next?.origin === 'SOURCE_CANDIDATE' ? t.dutyExtract : ''),
+            issue && [t[issue.questionOwner], issue.question].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
         return '<section data-duty-review><h3 class="h6">' + escape(t.dutyTitle) + '</h3>'
             + (countsText ? '<p class="mb-1">' + escape(countsText) + '</p>' : '')
-            + (next ? '<p class="mb-1"><strong>' + escape(t.dutyNext) + '</strong> · ' + escape(next.span.exactText)
-                + (next.requiredEvidence ? ' · ' + escape(next.requiredEvidence) : '') + '</p>' : '')
+            + (next ? '<p class="mb-1 text-break"><strong>' + escape(t.dutyNext) + '</strong> · ' + escape(next.span.exactText)
+                + (action ? ' · ' + escape(action) : '') + '</p>' : '')
             + '<p class="small">' + escape(duties.length ? t.dutyPartial : t.dutyEmpty) + '</p>'
             + (duties.length ? '<details data-source-passages="' + surface + '" data-inventory="duties" data-source-revision="'
-                + escape(register.sourceSha256) + '"><summary>' + escape(t.dutyAll) + '</summary><div data-passage-list></div></details>' : '')
+                + escape(register.sourceSha256) + '"><summary>' + escape(t.dutyAll) + '</summary><div data-passage-list tabindex="-1"></div></details>' : '')
             + '</section>';
     }
     function workflowEvidence(analysis, t) {
@@ -432,6 +438,7 @@
             details.dataset.page = String(page);
             details.open = true;
             showPage(details, page);
+            details.querySelector('[data-passage-list]')?.focus?.({preventScroll:true});
             details.scrollIntoView?.({block:'nearest'});
         });
         ['taxonomy:view-rendered','taxonomy:analysis-progress','taxonomy:analysis-invalidated','taxonomy:analysis-evidence-imported',

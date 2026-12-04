@@ -21,6 +21,42 @@
         REUSABLE: ['Volltext und Ausführungskontext stimmen überein. Die ursprüngliche Analyse kann wiederverwendet werden.',
             'The whole text and execution context match. The original analysis can be reused.']
     };
+    function renderDuties(area, review, view) {
+        const de = view.locale === 'de';
+        const label = (german, english) => de ? german : english;
+        const escape = view.escape;
+        const kinds = {FUNCTION:label('Funktion','Function'), PROHIBITION:label('Verbot','Prohibition'),
+            QUALITY:label('Qualitätsziel','Quality target'), CONSTRAINT:label('Bedingung','Constraint'),
+            BACKGROUND:label('Hintergrund','Background')};
+        const outcomes = {SOURCE_LIMIT:label('Der Text überschreitet den Umfang der lokalen Passagenprüfung.','This text exceeds the local passage review limit.'),
+            MODEL_BINDING_UNRESOLVED:label('Die Projektmodell- oder Katalogbindung ist unvollständig.','The project model or catalogue binding is incomplete.'),
+            MODEL_UNAVAILABLE:label('Das lokale Sprachmodell für Passagen ist nicht verfügbar.','The local passage embedding model is unavailable.'),
+            MODEL_CHANGED:label('Das lokale Modell hat sich während der Prüfung geändert.','The local model changed during review.')};
+        const actions = {SOURCE_ONLY:label('Belege der Quellversion','Evidence for the source version'),
+            SOURCE_DEPENDENCY_CHANGED:label('Zugrunde liegende Passage geändert','Underlying passage changed'),
+            SOURCE_DEPENDENCY_AMBIGUOUS:label('Zuordnung zur Quelle mehrdeutig','Source dependency ambiguous'),
+            RECHECK_WHOLE_SOURCE:label('Im geänderten Gesamttext erneut prüfen','Review again against the edited requirement')};
+        const note = review.wholeSourceChanged ? '<p>' + label('Die fachliche Geltung jeder Pflicht ist für den vollständigen Zieltext neu zu prüfen.',
+            'Each duty needs review against the complete target text, including new conditions and exceptions.') + '</p>' : '';
+        let html = '<h4 class="h6">' + label('Pflichten der Zielversion prüfen','Review target-version duties') + '</h4>';
+        if (review.status === 'CANDIDATES') {
+            html += '<p>' + label('Neu bewertete Passagen','Newly evaluated passages') + ' ' + review.evaluatedPassages
+                + ' · ' + label('Wiederverwendete lokale Bewertungen','Reused local interpretations') + ' ' + review.reusedPassages + '</p>'
+                + note + '<p>' + label('Vorgeschlagene Lesarten, nach Textähnlichkeit geordnet','Suggested interpretations, ranked by textual similarity') + '</p><ul>'
+                + review.rows.map(row => '<li><strong>' + label('Passage','Passage') + ' ' + (row.passage + 1) + '</strong> · '
+                    + escape(kinds[row.first]) + ' / ' + escape(kinds[row.second]) + ' · ' + escape(row.span.exactText)
+                    + (row.relatedChanges.length ? ' · ' + label('Mit geänderten Passagen abgleichen','Check against changed passages') + ' '
+                        + row.relatedChanges.map(i => i+1).join(', ') : '') + '</li>').join('') + '</ul>';
+        } else html += '<p>' + escape(outcomes[review.status] || review.status) + '</p>' + note;
+        if (review.priorDuties.length) html += '<h5 class="h6">' + label('Pflichten aus dem Quellsnapshot','Duties from the source snapshot') + '</h5><ul>'
+            + review.priorDuties.map(duty => '<li>' + escape(duty.quote) + ' · ' + escape(actions[duty.review] || duty.review)
+                + (duty.historicalWitnesses.length ? ' · ' + label('Belegnummern im Quellsnapshot','Source snapshot witness numbers')
+                    + ' ' + duty.historicalWitnesses.map(i => i+1).join(', ') : '') + '</li>').join('') + '</ul>';
+        if (view.analyze) html += '<button type="button" class="btn btn-sm btn-primary" data-review-target>'
+            + label('Zielversion vollständig analysieren','Analyze the complete target version') + '</button>';
+        area.innerHTML = html;
+    }
+
     function mount(panel, view) {
         const {targetVersion, previous, versions, snapshots, projectId, requirementId, api, escape} = view;
         const de = view.locale === 'de';
@@ -65,7 +101,9 @@
                     + (report.decision === 'WHOLE_SOURCE_CHANGED' && options.candidateReview
                         ? '<p>' + label('Beim nächsten Kandidatenlauf können Suchergebnisse für identische Passagen aus derselben Anforderung verwendet werden, solange Katalog, Suchmodell und Auswahl übereinstimmen.',
                             'The next candidate run can reuse local search results for identical passages of this requirement while the catalogue, search model and selection match.') + '</p>' : '')
-                    + '<div data-passages></div><button type="button" class="btn btn-sm btn-outline-secondary" data-json>' + label('JSON herunterladen','Download JSON') + '</button>'
+                    + '<div data-passages></div><button type="button" class="btn btn-sm btn-outline-primary" data-duties>'
+                    + label('Pflichten der Zielversion lokal prüfen','Review target-version duties locally') + '</button> '
+                    + '<section class="mt-2" data-duty-result></section><button type="button" class="btn btn-sm btn-outline-secondary" data-json>' + label('JSON herunterladen','Download JSON') + '</button>'
                     + (report.decision === 'REUSABLE' ? ' <button type="button" class="btn btn-sm btn-primary" data-select>'
                         + label('Ursprüngliche Analyse verwenden', 'Use original analysis') + '</button>' : '');
                 const area = result.querySelector('[data-passages]');
@@ -94,13 +132,20 @@
                     render();
                 };
                 result.onclick = async e => {
-                    const button = e.target.closest('[data-json],[data-select]');
+                    const button = e.target.closest('[data-json],[data-select],[data-duties],[data-review-target]');
                     if (!button) return;
                     if (!valid()) { reset(); return; }
                     button.disabled = true;
                     try {
                         const reviewed = {...body, expectedRequirementRevision:report.requirementRevision};
-                        if (button.getAttribute('data-select') !== null) {
+                        if (button.getAttribute('data-duties') !== null) {
+                            const review = await api.reviewVersionDuties(projectId, requirementId, reviewed);
+                            if (valid() && review.sourceVersionId === body.sourceVersionId && review.targetVersionId === body.targetVersionId
+                                    && review.sourceSha256 === report.sourceSha256 && review.targetSha256 === report.targetSha256)
+                                renderDuties(result.querySelector('[data-duty-result]'), review, view);
+                        } else if (button.getAttribute('data-review-target') !== null) {
+                            if (valid()) await view.analyze();
+                        } else if (button.getAttribute('data-select') !== null) {
                             const selected = await api.selectReusableSnapshot(projectId, requirementId, reviewed);
                             if (valid()) await view.selected(selected.snapshotId);
                         } else {
