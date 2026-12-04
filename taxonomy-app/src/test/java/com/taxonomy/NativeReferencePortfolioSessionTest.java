@@ -95,7 +95,8 @@ class NativeReferencePortfolioSessionTest {
             JsonNode calls=snapshot.at("/analysis/relationSearchReport/totalCalls");
             if (calls.isIntegralNumber()) observation.set("relationCalls",calls); else observation.putNull("relationCalls");
             save(slice.resolve("observation.json"),observation);
-            if (attempt == 4 || !item.path("status").asString().equals("PARTIAL")) break;
+            if (attempt == 4 || Boolean.getBoolean("taxonomy.reference.singleVersion")
+                    || !item.path("status").asString().equals("PARTIAL")) break;
             String itemPath=jobPath+"/items/"+item.required("id").asLong();
             JsonNode next=get(itemPath+"/continuation");
             save(slice.resolve("continuation.json"),next);
