@@ -133,7 +133,6 @@ public class ArchitectureReportService {
             throw new IllegalArgumentException("Retained Copilot report, scores or requirement assessments are required");
         ArchitectureReport report = new ArchitectureReport();
         report.setBusinessText(businessText);
-        report.setCandidateReview(result.hasCandidateReview());
         report.setNodeAssessments(result.getNodeAssessments());
         report.setSiblingAssessmentReviews(result.activeSiblingAssessmentReviews());
         report.setAnalysisCoverage(result.getAnalysisCoverage());
@@ -144,6 +143,7 @@ public class ArchitectureReportService {
         var view = result.getArchitectureView();
         // Historical payloads can lack the element list entirely. Such a view cannot be drawn.
         report.setArchitectureView(view != null && view.getIncludedElements() != null ? view : null);
+        report.setCandidateReview(result.hasCandidateReview());
         report.setCopilot(copilot);
         if (copilot != null) {
             report.setGapAnalysis(copilot.gaps());
