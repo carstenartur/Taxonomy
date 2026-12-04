@@ -54,6 +54,7 @@ class NativeReferencePortfolioSessionTest {
                 "source", Map.of("originalText",original)),null,201).required("id").asLong();
         save(output.resolve("identity.json"),Map.of("requirement",requirement,"project",project,"sourceSha256",digest(original)));
         String first = analyze(output.resolve("V1"),project,requirement,caseId,model,original);
+        if (Boolean.getBoolean("taxonomy.reference.singleVersion")) return;
         String revised = reviewAndAdopt(output,requirement,first);
         analyze(output.resolve("V2"),project,requirement,caseId,model,revised);
         assertThat(get(project + "/snapshots/" + first).at("/analysis/requirementEvidence/sourceSha256").asString())

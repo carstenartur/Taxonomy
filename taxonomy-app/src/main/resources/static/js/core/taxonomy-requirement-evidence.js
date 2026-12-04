@@ -45,7 +45,7 @@
         conditionalSequence:'Handoffs linked under conditions', conditionalReview:'Whether all conditions can hold together remains open.',
         catalogueRelation:'Catalogue relationship', offeredCount:'Catalogue elements queried for handoffs', noWorkflow:'No workflow proposal has been recorded yet.',
         dutyTitle:'Requirement duties', dutyPartial:'The inventory may be incomplete. Review the original requirement.',
-        dutyNext:'Next duty to review', dutyExtract:'Identify the responsible actor, the affected object and how to verify this clause.', dutyAll:'Inspect duties and design evidence', dutyEvidence:'Required evidence',
+        dutyNext:'Next duty to review', dutyExtract:'Identify the responsible actor, the affected object and how to verify this clause.', dutyAll:'Inspect duties and design evidence', dutyEvidence:'Proposed verification', dutySpans:'Distinct source occurrences', dutyEntries:'Entries across those occurrences', dutyWitnesses:'Inspect the recorded evidence',
         dutyEmpty:'Review the source text for duties that still need recording.', dutyCandidate:'Source candidate',
         dutyModel:'Model interpretation', dutySupported:'Supported in the design', dutyProhibition:'Prohibition',
         dutyFunction:'Function', dutyConflict:'Resolve conflicting evidence', dutyCondition:'Check conditions',
@@ -69,7 +69,7 @@
         conditionalSequence:'Unter Bedingungen verknüpfte Übergaben', conditionalReview:'Die gemeinsame Erfüllung der Bedingungen ist offen.',
         catalogueRelation:'Katalogbeziehung', offeredCount:'Katalogelemente mit angefragten Übergaben', noWorkflow:'Bisher ist kein Ablaufvorschlag gespeichert.',
         dutyTitle:'Einzelne Pflichten der Anforderung', dutyPartial:'Die Liste kann unvollständig sein. Zur Prüfung den Originaltext heranziehen.',
-        dutyNext:'Als Nächstes prüfen', dutyExtract:'Zuständige Stelle, betroffenes Objekt und einen überprüfbaren Nachweis für diese Passage festlegen.', dutyAll:'Pflichten und Entwurfsbelege ansehen', dutyEvidence:'Erforderlicher Nachweis',
+        dutyNext:'Als Nächstes prüfen', dutyExtract:'Zuständige Stelle, betroffenes Objekt und einen überprüfbaren Nachweis für diese Passage festlegen.', dutyAll:'Pflichten und Entwurfsbelege ansehen', dutyEvidence:'Vorgeschlagener Nachweis', dutySpans:'Verschiedene Originalstellen', dutyEntries:'Einträge zu diesen Stellen', dutyWitnesses:'Zugeordnete Belege ansehen',
         dutyEmpty:'Originaltext auf noch zu erfassende Pflichten prüfen.', dutyCandidate:'Vorschlag aus dem Quelltext',
         dutyModel:'Modellinterpretation', dutySupported:'Im Entwurf belegt', dutyProhibition:'Verbot',
         dutyFunction:'Funktion', dutyConflict:'Widersprüchliche Belege klären', dutyCondition:'Bedingungen prüfen',
@@ -206,8 +206,9 @@
                 + '<blockquote class="text-break mb-1">' + escape(duty.span.exactText) + '</blockquote>'
                 + '<dl class="requirement-evidence-meta">' + field(t.kinds, kinds[duty.kind]) + field(t.actor, duty.actor)
                 + field(t.object, duty.object) + field(t.condition, duty.condition) + field(t.dutyEvidence, duty.requiredEvidence)
-                + '</dl>' + sources.map(w => '<p class="small text-break">' + escape(witnessText(w, t, false, duty.requiredEvidence)) + '</p>').join('')
-                + '</li>';
+                + '</dl>' + (sources.length ? '<details><summary>' + escape(t.dutyWitnesses) + ' (' + sources.length + ')</summary>'
+                    + sources.map(w => '<p class="small text-break">' + escape(witnessText(w, t, false, duty.requiredEvidence)) + '</p>').join('')
+                    + '</details>' : '') + '</li>';
         });
         return '<ol start="' + (page * pageSize + 1) + '">' + items.join('') + '</ol>' + pager(t, page, pages);
     }
@@ -220,12 +221,15 @@
         for (const duty of duties) counts.set(state(duty), (counts.get(state(duty)) || 0) + 1);
         const countsText = Object.entries(states).filter(([key]) => counts.has(key))
             .map(([key, label]) => label + ' ' + counts.get(key)).join(' · ');
+        const spans = new Set(duties.map(duty => duty.span.start + '/' + duty.span.end));
+        const distinct = spans.size < duties.length ? t.dutySpans + ' ' + spans.size + ' · ' + t.dutyEntries + ' ' + duties.length : '';
         const next = ['CONFLICT', 'OPEN', 'CONDITIONAL'].map(key => duties.find(duty => state(duty) === key)).find(Boolean);
         const issue = array(next?.witnessIndices).map(i => register.witnesses?.[i]).find(w => w?.question);
         const action = [next?.state === 'CONFLICT' ? t.dutyConflict : next?.state === 'CONDITIONAL' ? t.dutyCondition : '',
-            next?.requiredEvidence || (next?.origin === 'SOURCE_CANDIDATE' ? t.dutyExtract : ''),
+            next?.requiredEvidence ? t.dutyEvidence + ' · ' + next.requiredEvidence : next?.origin === 'SOURCE_CANDIDATE' ? t.dutyExtract : '',
             issue && [t[issue.questionOwner], issue.question].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
         return '<section data-duty-review><h3 class="h6">' + escape(t.dutyTitle) + '</h3>'
+            + (distinct ? '<p class="mb-1">' + escape(distinct) + '</p>' : '')
             + (countsText ? '<p class="mb-1">' + escape(countsText) + '</p>' : '')
             + (next ? '<p class="mb-1 text-break"><strong>' + escape(t.dutyNext) + '</strong> · ' + escape(next.span.exactText)
                 + (action ? ' · ' + escape(action) : '') + '</p>' : '')

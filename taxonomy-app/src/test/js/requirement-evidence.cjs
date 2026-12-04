@@ -305,6 +305,10 @@ test('a partial duty inventory shows the concrete next review and the source eve
         assert.ok(!html.includes('<stock>'));
         assert.ok(!html.includes('Im Entwurf belegt 1'));
     }
+    const variants = {...register, duties:[duty, {...duty, object:'stock'}]};
+    const alternatives = api.html({requirementEvidence:variants}, {surface:'portfolio',locale:'de'});
+    assert.match(alternatives,/Verschiedene Originalstellen 1 · Einträge zu diesen Stellen 2/);
+    assert.match(alternatives,/Vorgeschlagener Nachweis · Inspect balance after retry/);
     assert.ok(!api.html({requirementEvidence:{...register,version:1,extractionStatus:'NOT_ASSESSED',duties:[]}}, {})
         .includes('data-duty-review'));
 });

@@ -143,6 +143,10 @@ public final class RequirementEvidenceSection {
             return;
         }
         var counts = duties.stream().collect(Collectors.groupingBy(RequirementDuty::state, Collectors.counting()));
+        long sourceOccurrences = duties.stream().map(RequirementDuty::span).distinct().count();
+        if (sourceOccurrences < duties.size())
+            lines.add((de ? "Verschiedene Originalstellen " : "Distinct source occurrences ") + sourceOccurrences
+                    + (de ? " · Einträge zu diesen Stellen " : " · Entries across those occurrences ") + duties.size());
         var summary = new ArrayList<String>();
         RequirementDuty next = null;
         for (var state : List.of(RequirementDuty.State.CONFLICT, RequirementDuty.State.OPEN,
@@ -163,7 +167,7 @@ public final class RequirementEvidenceSection {
             if (next.state() == RequirementDuty.State.CONDITIONAL) lines.add(de ? "Bedingungen prüfen." : "Check conditions.");
             next.witnessIndices().stream().map(register.witnesses()::get).filter(w -> !w.question().isBlank()).findFirst()
                     .ifPresent(w -> lines.add((w.questionOwner() == null ? "" : label(w.questionOwner(), de) + " · ") + w.question()));
-            if (!next.requiredEvidence().isEmpty()) lines.add((de ? "Erforderlicher Nachweis · " : "Required evidence · ") + next.requiredEvidence());
+            if (!next.requiredEvidence().isEmpty()) lines.add((de ? "Vorgeschlagener Nachweis · " : "Proposed verification · ") + next.requiredEvidence());
         }
     }
 
@@ -178,11 +182,11 @@ public final class RequirementEvidenceSection {
             if (!duty.actor().isEmpty()) fields.add((de ? "Akteur · " : "Actor · ") + duty.actor());
             if (!duty.object().isEmpty()) fields.add((de ? "Fachliches Objekt · " : "Business object · ") + duty.object());
             if (!duty.condition().isEmpty()) fields.add((de ? "Bedingung · " : "Condition · ") + duty.condition());
-            if (!duty.requiredEvidence().isEmpty()) fields.add((de ? "Erforderlicher Nachweis · " : "Required evidence · ") + duty.requiredEvidence());
+            if (!duty.requiredEvidence().isEmpty()) fields.add((de ? "Vorgeschlagener Nachweis · " : "Proposed verification · ") + duty.requiredEvidence());
             for (int index : duty.witnessIndices()) {
                 var witness = register.witnesses().get(index);
                 if (witness.duty() != null && !duty.requiredEvidence().equals(witness.duty().requiredEvidence()))
-                    fields.add((de ? "Erforderlicher Nachweis · " : "Required evidence · ") + witness.duty().requiredEvidence());
+                    fields.add((de ? "Vorgeschlagener Nachweis · " : "Proposed verification · ") + witness.duty().requiredEvidence());
                 var handoff = witness.confirmedHandoff();
                 if (handoff != null) {
                     fields.add(handoff.inputState() + " → " + handoff.outputState());
