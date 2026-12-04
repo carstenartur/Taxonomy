@@ -110,6 +110,7 @@ final class DutyInventory {
         while (end > start && Character.isWhitespace(source.charAt(end - 1))) end--;
         if (start == end) return;
         String quote = source.substring(start, end);
+        if (isOpenQuestion(quote)) return;
         boolean prohibited = PROHIBITION.matcher(quote).find();
         boolean limited = LIMIT.matcher(quote).find();
         boolean restrictedPermission = RESTRICTED_PERMISSION.matcher(quote).find() && (prohibited || ONLY.matcher(quote).find());
@@ -119,6 +120,10 @@ final class DutyInventory {
         Kind kind = sourceKind(quote);
         String id = RequirementDuty.identity(digest, span, kind, Origin.SOURCE_CANDIDATE, "", "", "");
         duties.put(id, new RequirementDuty(id, span, kind, Origin.SOURCE_CANDIDATE, "", "", "", "", State.OPEN, List.of()));
+    }
+
+    private static boolean isOpenQuestion(String quote) {
+        return quote.startsWith("[OPEN]") && quote.endsWith("?");
     }
 
     // A repeated parent quote also repeats every clause inside it. Only an unambiguous
@@ -200,6 +205,7 @@ final class DutyInventory {
             if (claims.isEmpty()) {
                 // The user may see the original text, but the criterion proposed by a removed node belongs to that node.
                 var span = duty.span();
+                if (isOpenQuestion(span.exactText())) continue;
                 var kind = sourceKind(span.exactText());
                 String id = RequirementDuty.identity(digest, span, kind, Origin.SOURCE_CANDIDATE, "", "", "");
                 result.putIfAbsent(id, new RequirementDuty(id, span, kind, Origin.SOURCE_CANDIDATE, "", "", "", "",

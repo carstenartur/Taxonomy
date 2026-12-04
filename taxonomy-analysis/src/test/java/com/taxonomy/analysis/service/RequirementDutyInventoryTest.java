@@ -38,6 +38,20 @@ class RequirementDutyInventoryTest {
         });
     }
 
+    @Test void markedClarificationQuestionsStayInTheSourceWithoutCreatingFallbackDuties() {
+        String roleQuestion = "[OPEN] Welche Rollen dürfen die kontrollierte erneute Bearbeitung eines fehlgeschlagenen Auftrags auslösen?";
+        String deadlineQuestion = "[OPEN] Must the office deliver the record within one day?";
+        String original = String.join("\n", roleQuestion, deadlineQuestion, DUTY);
+        var register = RequirementEvidenceRegister.freeze(original, Map.of(), null, null);
+        assertThat(register.passages()).anyMatch(p -> p.span().exactText().contains(roleQuestion));
+        assertThat(register.passages()).anyMatch(p -> p.span().exactText().contains(deadlineQuestion));
+        assertThat(register.duties()).extracting(d -> d.span().exactText()).containsExactly(DUTY);
+        var assessed = run(original, deadlineQuestion, List.of());
+        assertThat(assessed.duties()).anyMatch(d -> d.origin() == RequirementDuty.Origin.MODEL
+                && d.span().exactText().equals(deadlineQuestion));
+        assertThat(assessed.select(Set.of()).duties()).extracting(d -> d.span().exactText()).containsExactly(DUTY);
+    }
+
     @Test void parsesSemanticDutyAndRejectsForeignQualifiersOrUnknownFields() {
         var claim = new HashMap<String, Object>();
         claim.put("kind", "FUNCTION");
