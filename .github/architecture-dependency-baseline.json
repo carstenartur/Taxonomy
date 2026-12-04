@@ -1917,7 +1917,7 @@
       "fromPackage": "com.taxonomy.portfolio.service",
       "toContext": "analysis",
       "toPackage": "com.taxonomy.analysis.recovery",
-      "classDependencyCount": 12
+      "classDependencyCount": 14
     },
     {
       "fromContext": "portfolio",
@@ -1931,7 +1931,7 @@
       "fromPackage": "com.taxonomy.portfolio.service",
       "toContext": "analysis",
       "toPackage": "com.taxonomy.analysis.usecase",
-      "classDependencyCount": 5
+      "classDependencyCount": 6
     },
     {
       "fromContext": "portfolio",
