@@ -939,7 +939,7 @@
         const relevance = recommendation.meanRelevance == null ? null : Math.round(recommendation.meanRelevance * 10) / 10;
 
         const workbench = architectureWorkbenchUrl(detail);
-        const overview = `<section id="snapshotResultOverview" class="portfolio-result-overview mt-3" aria-labelledby="snapshotResultTitle">`
+        const overview = candidates + `<section id="snapshotResultOverview" class="portfolio-result-overview mt-3" aria-labelledby="snapshotResultTitle">`
             + `<div class="d-flex flex-wrap justify-content-between gap-2 align-items-center mb-2">`
             + `<h3 id="snapshotResultTitle" class="h5 mb-0">${escapeHtml(t('resultOverview'))}</h3>`
             + (workbench ? `<a class="btn btn-sm btn-outline-success" href="${escapeHtml(workbench)}">${escapeHtml(t('openWorkbench'))}</a>` : '') + '</div>'
@@ -988,7 +988,7 @@
         const earlyTimeLimit = detail.summary?.status === 'PARTIAL'
             && isTimeLimitStop(detail.summary?.errorMessage) && !isTimeLimitStop(relationReport?.stopReason)
             ? `<p id="snapshotAnalysisTimeLimit" class="alert alert-warning mt-3">${escapeHtml(t('analysisTimeLimit'))}</p>` : '';
-        return earlyTimeLimit + candidates + overview + (window.TaxonomyRequirementEvidence?.html(analysis, {locale}) || '')
+        return earlyTimeLimit + overview + (window.TaxonomyRequirementEvidence?.html(analysis, {locale}) || '')
             + renderModelEvidence(analysis) + renderRelationSearchSummary(relationReport) + warningHtml
             + (skipped ? '' : `<div class="portfolio-result-grid mt-3">`
                 + renderGapResult(gap, judgments)
