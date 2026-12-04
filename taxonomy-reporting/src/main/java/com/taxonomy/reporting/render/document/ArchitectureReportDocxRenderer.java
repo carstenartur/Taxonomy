@@ -31,7 +31,8 @@ public final class ArchitectureReportDocxRenderer {
             document.getProperties().getCoreProperties().setSubjectProperty(report.requirement());
             writer.heading(report.title(), 0, null);
             writer.beginContentsScope();
-            var sections = new ArchitectureWordSectionRenderer();
+            var evidenceTexts = new WordEvidenceTexts();
+            var sections = new ArchitectureWordSectionRenderer(report.requirementEvidence() == null ? null : evidenceTexts);
             sections.writeIntroduction(document, report);
             RequirementEvidenceSection.overviewWord(writer, report.requirementEvidence(), labels.german(), true);
             var navigation = new LinkedHashMap<String, String>();
@@ -45,7 +46,7 @@ public final class ArchitectureReportDocxRenderer {
             RequirementEvidenceSection.writeWord(writer, report.nodeAssessments(),
                     report.elements().stream().map(ArchitectureReportDocument.ElementRow::id).toList(),
                     report.siblingAssessmentReviews(), labels);
-            RequirementEvidenceSection.inventoryWord(writer, report.requirementEvidence(), labels.german());
+            RequirementEvidenceSection.inventoryWord(writer, report.requirementEvidence(), labels.german(), evidenceTexts);
             writer.completeContents();
             document.write(output);
             return output.toByteArray();

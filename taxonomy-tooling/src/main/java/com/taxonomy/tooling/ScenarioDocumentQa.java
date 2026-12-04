@@ -204,6 +204,7 @@ final class ScenarioDocumentQa {
             if(word) {
                 expected.addAll(expectedRecordedArchitectureText(architecture));
                 expected.addAll(expectedScopedEvidenceText(architecture));
+                expected.addAll(expectedWitnessInventory(decision, name));
                 expected.add(wordGraphHash);
                 for(String collection:List.of("nodes","edges"))for(Object value:array(object(architecture.get("diagram")).get(collection)))expected.add(text(object(value),"id"));
             }
@@ -467,6 +468,36 @@ final class ScenarioDocumentQa {
                     addRecordedFields(expected, decision, List.of("outcome", "necessity", "contribution", "quote",
                             "condition", "alternativeGroup", "rationale", "question"));
                 }
+            }
+        }
+        return expected;
+    }
+
+    /** Assert each scoped witness occurrence and the distinct original wording in the printed appendix. */
+    static Set<String> expectedWitnessInventory(Map<?, ?> decision, String file) {
+        Map<?, ?> source = decision;
+        if (file.equals("report.docx")) {
+            if (!(decision.get("architecture") instanceof Map<?, ?> frozen)) return Set.of();
+            source = frozen;
+        } else if (decision.get("scope") instanceof Map<?, ?> scope && scope.get("options") instanceof Map<?, ?> options
+                && options.get("sections") instanceof List<?> sections && !sections.contains("EVIDENCE")) {
+            return Set.of();
+        }
+        if (!(source.get("requirementEvidence") instanceof Map<?, ?> register)) return Set.of();
+        var expected = new LinkedHashSet<String>();
+        for (Object value : array(register.get("passages"))) {
+            expected.add(text(object(object(value).get("span")), "exactText"));
+        }
+        int ordinal = 0;
+        for (Object value : array(register.get("witnesses"))) {
+            var witness = object(value);
+            expected.add("#" + ++ordinal + " " + text(witness, "nodeCode"));
+            addRecordedFields(expected, witness, List.of("quote", "condition", "interpretation", "question", "relationType"));
+            if (witness.get("counterparts") instanceof List<?> targets)
+                for (Object target : targets) expected.add((String) target);
+            if (witness.get("catalogueConditions") instanceof List<?> conditions) {
+                for (Object condition : conditions) addRecordedFields(expected, object(condition),
+                        List.of("hypothesisId", "preparationId", "condition", "requirementQuote", "rationale"));
             }
         }
         return expected;

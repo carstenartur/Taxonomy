@@ -193,13 +193,22 @@ public final class RequirementEvidenceSection {
     }
 
     public static void inventoryWord(WordDocumentWriter writer, RequirementEvidenceRegister register, boolean de) {
+        inventoryWord(writer, register, de, new WordEvidenceTexts());
+    }
+
+    public static void inventoryWord(WordDocumentWriter writer, RequirementEvidenceRegister register, boolean de,
+            WordEvidenceTexts texts) {
         if (register == null) return;
         writer.heading(de ? "Alle Passagen und Belege" : "All passages and evidence", 2, null);
         var priorities = java.util.Set.copyOf(priorityPassages(register));
-        inventory(register, de, (i, line) -> {
-            var paragraph = writer.paragraph(line);
-            if (i != null && priorities.contains(i)) writer.bookmark(paragraph, "source_passage_" + i);
-        });
+        for (int i = 0; i < register.passages().size(); i++) {
+            var span = register.passages().get(i).span();
+            var paragraph = writer.paragraph("Passage " + (i + 1) + " [" + span.start() + ", " + span.end() + ") · " + span.exactText());
+            paragraph.setSpacingAfter(20);
+            if (priorities.contains(i)) writer.bookmark(paragraph, "source_passage_" + i);
+        }
+        new WordWitnessInventory(writer, texts, de).write(register.witnesses());
+        texts.complete(writer);
     }
 
     private static String title(boolean german) {
@@ -249,7 +258,7 @@ public final class RequirementEvidenceSection {
         return values.stream().map(value -> label(value, german)).collect(Collectors.joining(", "));
     }
 
-    private static String label(Enum<?> value, boolean german) {
+    static String label(Enum<?> value, boolean german) {
         String[] words = switch (value.name()) {
             case "NODE_ASSESSMENT" -> new String[]{"Node assessment", "Knotenbeurteilung"};
             case "SOURCE_CONTRIBUTION" -> new String[]{"Source contribution", "Quellbeitrag"};
