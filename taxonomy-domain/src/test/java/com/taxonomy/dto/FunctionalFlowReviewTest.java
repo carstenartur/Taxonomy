@@ -153,6 +153,23 @@ class FunctionalFlowReviewTest {
         assertTrue(review.conditionalPath().isEmpty());
     }
 
+    @Test void repeatingAStepCannotTurnRoleAssignmentsIntoADeliveryPath() {
+        var entry = step("origin", "receiving", ROLE, OUTGOING, OUTGOING, "requested", "received",
+                START, REQUIRED, "", "", true);
+        var classify = step("receiving", "classification", ROLE, OUTGOING, OUTGOING, "received", "classified",
+                INTERMEDIATE, REQUIRED, "", "", true);
+        var deliver = step("classification", "recipient", ROLE, OUTGOING, OUTGOING, "classified", "delivered",
+                END, REQUIRED, "", "", true);
+
+        for (String condition : List.of("", GUARD)) {
+            var returnToReceiving = step("classification", "receiving", FLOW, OUTGOING, OUTGOING, "classified", "received",
+                    INTERMEDIATE, REQUIRED, "", condition, true);
+            var review = review(entry, classify, returnToReceiving, deliver);
+            assertTrue(review.connectedPath().isEmpty());
+            assertTrue(review.conditionalPath().isEmpty());
+        }
+    }
+
     @Test void aGuardCannotBridgeMismatchedObjectStates() {
         var last = step("office", "target", FLOW, OUTGOING, OUTGOING, "awaiting review", "delivered",
                 END, REQUIRED, "", GUARD, true);
