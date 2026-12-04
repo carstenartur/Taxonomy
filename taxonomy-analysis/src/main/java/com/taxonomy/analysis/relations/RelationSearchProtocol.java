@@ -49,10 +49,10 @@ public final class RelationSearchProtocol {
 
     /** Identity of the mandatory guidance and shipped phase instructions. */
     public static String promptPolicyFingerprint() {
-        return promptPolicyFingerprint(Templates.DEFAULT.withQuestionOwnership().withConditionalRootNavigation().withCompactInstructions());
+        return promptPolicyFingerprint(Templates.current(Map.of()));
     }
 
-    static String promptPolicyFingerprint(Templates templates) {
+    public static String promptPolicyFingerprint(Templates templates) {
         String fingerprint = templates != null && templates.ownsQuestions() ? PROMPT_POLICY_FINGERPRINT + "/"
                 + PromptTemplateService.QUESTION_OWNERSHIP_POLICY + "=" + AnalysisCheckpointSession.digest(OWNERSHIP_INSTRUCTIONS)
                 : PROMPT_POLICY_FINGERPRINT;
@@ -132,6 +132,14 @@ public final class RelationSearchProtocol {
         Templates withoutCompactNavigationDefault() {
             return !CompactRelationInstructions.compactNavigation().equals(navigate) ? this
                     : new Templates(sources, null, verify, questionOwnership, conditionalRootNavigation, compactInstructions);
+        }
+
+        /** Execution and snapshot identity use the same effective instructions and feature defaults. */
+        public static Templates current(Map<String, String> effective) {
+            var captured = capture(effective);
+            return (captured == null ? DEFAULT : captured)
+                    .withQuestionOwnership().withConditionalRootNavigation().withCompactInstructions()
+                    .withCompactNavigationDefault().withFunctionalHandoffs(captured == null);
         }
 
         static Templates capture(Map<String, String> effective) {

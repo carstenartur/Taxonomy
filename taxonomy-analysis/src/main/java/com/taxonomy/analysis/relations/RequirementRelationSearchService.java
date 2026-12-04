@@ -254,9 +254,7 @@ public class RequirementRelationSearchService {
     /** Capture all relation instructions from one revision for policy checks and execution. */
     public RelationSearchProtocol.Templates captureRelationTemplates() {
         if (!enabled || promptTemplates == null) return RelationSearchProtocol.Templates.DEFAULT;
-        var captured = RelationSearchProtocol.Templates.capture(promptTemplates.effectiveTemplates());
-        return (captured == null ? RelationSearchProtocol.Templates.DEFAULT : captured)
-                .withQuestionOwnership().withConditionalRootNavigation().withCompactInstructions().withCompactNavigationDefault().withFunctionalHandoffs(captured == null);
+        return RelationSearchProtocol.Templates.current(promptTemplates.effectiveTemplates());
     }
 
     /** Reconstruct only previously shipped protocol variants that match the entire saved relation policy. */

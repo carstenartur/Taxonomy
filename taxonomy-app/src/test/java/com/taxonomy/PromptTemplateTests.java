@@ -76,7 +76,9 @@ class PromptTemplateTests {
         promptTemplateService.setTemplate("relation-verify", "Custom relation verification instructions");
         assertThat(promptTemplateService.analysisFingerprintTemplates(false)).isEqualTo(baseline);
         assertThat(promptTemplateService.analysisFingerprintTemplates(true))
-                .containsAllEntriesOf(portfolio)
+                .containsAllEntriesOf(baseline)
+                .containsEntry("relation-prompt-policy", RelationSearchProtocol.promptPolicyFingerprint(
+                        RelationSearchProtocol.Templates.current(promptTemplateService.effectiveTemplates())))
                 .containsEntry("relation-verify", "Custom relation verification instructions")
                 .hasSize(portfolio.size() + 1);
     }
