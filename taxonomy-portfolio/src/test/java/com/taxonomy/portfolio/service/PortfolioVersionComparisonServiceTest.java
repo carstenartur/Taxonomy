@@ -1,6 +1,8 @@
 package com.taxonomy.portfolio.service;
 
 import com.taxonomy.analysis.service.*;
+import com.taxonomy.analysis.recovery.AnalysisContinuationService;
+import com.taxonomy.workspace.service.WorkspaceContext;
 import com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort;
 import com.taxonomy.architecture.decision.DecisionReportBuildMetadataService;
 import com.taxonomy.dto.*;
@@ -35,6 +37,46 @@ import static org.mockito.Mockito.*;
 
 class PortfolioVersionComparisonServiceTest {
     @TempDir Path database;
+
+    @Test
+    void incompleteComparisonAndUnownedSelectionStopBeforeReadingOrChangingPortfolioState() {
+        var projects = mock(ProjectPortfolioService.class);
+        var versions = mock(ProjectRequirementVersionRepository.class);
+        var persistence = mock(PortfolioAnalysisPersistenceService.class);
+        var items = mock(RequirementAnalysisJobItemRepository.class);
+        var continuations = mock(AnalysisContinuationService.class);
+        var decisions = mock(PortfolioDecisionBasis.class);
+        var selection = mock(CopilotResultPersistenceService.class);
+        var workspaces = mock(WorkspaceAccessService.class);
+        var service = new PortfolioVersionComparisonService(projects, versions, persistence, items,
+                Optional.empty(), continuations, decisions, selection, workspaces);
+        var owned = new WorkspaceContext("owner", "workspace", "draft", "repository");
+        var complete = new PortfolioVersionComparisonService.Request(1L, "snapshot", 1L, null, false, 0L);
+        var missingSource = new PortfolioVersionComparisonService.Request(null, "snapshot", 1L, null, false, 0L);
+        var missingTarget = new PortfolioVersionComparisonService.Request(1L, "snapshot", null, null, false, 0L);
+
+        for (var request : Arrays.asList(null, missingSource, missingTarget)) {
+            assertThatThrownBy(() -> service.compare(1L, 2L, request, "owner", owned))
+                    .isInstanceOfSatisfying(PortfolioException.class, failure ->
+                            assertThat(failure.getKind()).isEqualTo(PortfolioException.Kind.VALIDATION))
+                    .hasMessage("Explicit source and target version IDs are required");
+        }
+        for (var scope : Arrays.asList(null, new WorkspaceContext("owner", null, "draft", "repository"),
+                new WorkspaceContext("another-actor", "workspace", "draft", "repository"))) {
+            assertThatThrownBy(() -> service.select(1L, 2L, complete, "owner", scope))
+                    .isInstanceOfSatisfying(PortfolioException.class, failure ->
+                            assertThat(failure.getKind()).isEqualTo(PortfolioException.Kind.NOT_FOUND))
+                    .hasMessage("Analysis workspace not found");
+        }
+        verifyNoInteractions(workspaces);
+        assertThatThrownBy(() -> service.select(1L, 2L, complete, "owner", owned))
+                .isInstanceOfSatisfying(PortfolioException.class, failure ->
+                        assertThat(failure.getKind()).isEqualTo(PortfolioException.Kind.NOT_FOUND))
+                .hasMessage("Analysis workspace not found");
+        verify(workspaces).lockSelectedBranch(owned);
+        verifyNoMoreInteractions(workspaces);
+        verifyNoInteractions(projects, versions, persistence, items, continuations, decisions, selection);
+    }
 
     @Test void revertingTextAllowsOnlyTheOriginalCompletedSnapshotUnderItsExactCurrentAuthority() throws Exception {
         var scope = new AnalysisScope(Set.of(), AnalysisMode.TAXONOMIES_ONLY);
