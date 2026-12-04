@@ -19,6 +19,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import javax.sql.DataSource;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
@@ -82,6 +84,7 @@ public final class WorkspacePublicationDatabaseContractTest {
             var shared=journal.admit(contributor,contributorGrant,false,"contributor-publication",null,
                     () -> new WorkspacePublicationJournal.Source("main",null,null,null,null,selected.username()));
             try {
+                verifyPostgresPinCleanupLock(database, tx, rows, workspace);
                 assertThat(pull.operationId()).isNotEqualTo(operation.operationId());
                 assertThat(pull.pull()).isTrue();
                 var replay=restarted.admit(neighbor,grant,true,null,null,() -> {
@@ -147,6 +150,30 @@ public final class WorkspacePublicationDatabaseContractTest {
                     session.createMutationQuery("delete from WorkspacePublicationOperation p where p.id in :ids").setParameter("ids",ids).executeUpdate();
                     session.createMutationQuery("delete from UserWorkspace w where w.workspaceId=:id").setParameter("id",workspace).executeUpdate();
                     session.createMutationQuery("delete from SystemRepository r where r.repositoryId=:id").setParameter("id",repository).executeUpdate();
+                });
+            }
+        }
+    }
+
+    private static void verifyPostgresPinCleanupLock(DataSource database, TransactionTemplate tx,
+            UserWorkspaceRepository workspaces, String workspace) throws SQLException {
+        try (var editing = database.getConnection()) {
+            if (!"PostgreSQL".equals(editing.getMetaData().getDatabaseProductName())) return;
+            String select = "select workspace_id from user_workspace where workspace_id = ?";
+            try (var authority = editing.prepareStatement(select + " for share nowait");
+                 var mutation = editing.prepareStatement(select + " for update nowait")) {
+                authority.setString(1, workspace);
+                mutation.setString(1, workspace);
+                tx.executeWithoutResult(status -> {
+                    assertThat(workspaces.findByWorkspaceIdForShare(workspace)).isPresent();
+                    // The secured Git ref update checks the same metadata from its own connection.
+                    assertThatCode(() -> {
+                        try (var selected = authority.executeQuery()) {
+                            assertThat(selected.next()).isTrue();
+                        }
+                    }).doesNotThrowAnyException();
+                    assertThatThrownBy(mutation::executeQuery).isInstanceOfSatisfying(SQLException.class,
+                            failure -> assertThat(failure.getSQLState()).isEqualTo("55P03"));
                 });
             }
         }
