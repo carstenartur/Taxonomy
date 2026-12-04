@@ -92,6 +92,56 @@ class FunctionalHandoffTest {
         assertThat(restored.getFunctionalFlows()).isEqualTo(report.getFunctionalFlows());
     }
 
+    @Test void aConfirmedOutputAdvancesItsMatchingEndBeforeAnotherStartInTheSameRun() {
+        var stages = new ArrayList<String>();
+        var engine = engine(prompt -> {
+            String raw = answer(prompt, true, stages);
+            var json = JSON.readTree(raw);
+            if (!json.has("selections")) return raw;
+            for (var choice : json.path("selections")) {
+                if (!choice.path("nodeId").asString().equals("CR-3")) continue;
+                var third = (tools.jackson.databind.node.ObjectNode) choice;
+                third.put("outcome", "EXPLICIT");
+                var competingStart = new Handoff(GOAL, "office", "record", "another request", "received",
+                        FIRST.id(), "DEPENDS_ON", Direction.OUTGOING, Direction.OUTGOING, Handoff.Position.START);
+                third.set("contributions", JSON.valueToTree(List.of(Map.of("text", "A separate operation begins",
+                        "requirementQuote", GOAL, "condition", "", "handoff", competingStart))));
+            }
+            return JSON.writeValueAsString(json);
+        });
+        var report = engine.search(GOAL, SCORES, options(5));
+        assertThat(stages).containsExactly("SOURCES", "NAVIGATE CR-2", "VERIFY CR-2", "NAVIGATE CR-3", "VERIFY CR-3");
+        assertThat(report.getFunctionalFlows()).singleElement().satisfies(flow -> {
+            assertThat(flow.connectedPath()).hasSize(2);
+            assertThat(flow.steps()).filteredOn(step -> step.inputState().equals("another request"))
+                    .extracting(FunctionalFlowReview.Step::state).containsExactly(FunctionalFlowReview.State.OPEN);
+        });
+    }
+
+    @Test void aConfirmedConditionalTransferCannotCompleteAnUnconditionalPath() {
+        var engine = engine(prompt -> {
+            String raw = answer(prompt, true, new ArrayList<>());
+            var json = JSON.readTree(raw);
+            if (!json.has("selections")) return raw;
+            for (var choice : json.path("selections")) {
+                if (choice.path("nodeId").asString().equals(SECOND.id())) {
+                    var contribution = (tools.jackson.databind.node.ObjectNode) choice.path("contributions").get(0);
+                    contribution.put("condition", "Pending independent approval");
+                }
+            }
+            return JSON.writeValueAsString(json);
+        });
+        var report = engine.search(GOAL, SCORES, options(5));
+        assertThat(report.getFunctionalFlows()).singleElement().satisfies(flow -> {
+            assertThat(flow.connectedPath()).isEmpty();
+            assertThat(flow.steps()).filteredOn(step -> step.position() == Handoff.Position.END)
+                    .singleElement().satisfies(step -> {
+                        assertThat(step.state()).isEqualTo(FunctionalFlowReview.State.CONDITIONAL);
+                        assertThat(step.condition()).isEqualTo("Pending independent approval");
+                    });
+        });
+    }
+
     @Test void anExistingStructuralDependencyWithAnUnconfirmedHandoffLeavesBothStepsOpen() {
         var report = engine(prompt -> answer(prompt, false, new ArrayList<>())).search(GOAL, SCORES, options(5));
         assertThat(report.result().edges()).hasSize(2);
