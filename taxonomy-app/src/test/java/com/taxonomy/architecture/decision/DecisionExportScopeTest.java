@@ -1,5 +1,21 @@
 package com.taxonomy.architecture.decision;
 
+import com.taxonomy.acceptance.ScenarioExportQa;
+import com.taxonomy.reporting.render.decision.DecisionChapterDiagramRenderer;
+import com.taxonomy.reporting.render.decision.DecisionRationaleDocxRenderer;
+import com.taxonomy.reporting.render.decision.DecisionRationaleTemplateRenderer;
+import com.taxonomy.reporting.templates.DecisionRationaleTemplateContract;
+import com.taxonomy.templates.api.DocumentTemplates;
+import com.taxonomy.templates.api.OoxmlTemplateMediaTypes;
+import com.taxonomy.templates.api.TemplateFile;
+import com.taxonomy.templates.api.TemplateManifest;
+import java.io.ByteArrayInputStream;
+import java.security.MessageDigest;
+import java.time.Instant;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
 import com.taxonomy.reporting.render.decision.DecisionReportLabels;
 import com.taxonomy.reporting.render.decision.DecisionReportPresentation;
 
@@ -303,6 +319,45 @@ class DecisionExportScopeTest {
         var report = service.generate(source, context, null, Locale.ENGLISH, options, null, true);
         assertThat(report.scope().decisionTree().responsibilitiesByCode()).isEmpty();
         verifyNoInteractions(lookup);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true,false", "true,true", "false,false", "false,true"})
+    void nativeContentsFollowTheFirstReportHeadingWithPassageEvidence(boolean summary, boolean useTemplate) throws Exception {
+        var sections = EnumSet.of(DecisionReportOptions.Section.TREE, DecisionReportOptions.Section.EVIDENCE);
+        if (summary) sections.add(DecisionReportOptions.Section.SUMMARY);
+        if (useTemplate) sections.add(DecisionReportOptions.Section.TITLE_PAGE);
+        var options = new DecisionReportOptions(DecisionReportOptions.Profile.FULL, null,
+                DecisionReportOptions.Contents.FULL, null, sections);
+        var register = RequirementEvidenceRegister.freeze("Frozen requirement", Map.of(), null, null);
+        var report = generate(input(Map.of("BP-looking", 80d)).withRequirementEvidence(register), options);
+        var renderer = new DecisionRationaleDocxRenderer(
+                new DecisionChapterDiagramRenderer());
+        byte[] bytes = useTemplate ? bundledTemplate().render(renderer, report) : renderer.render(report);
+        try (var word = new XWPFDocument(new ByteArrayInputStream(bytes))) {
+            var paragraphs = word.getParagraphs();
+            var overview = paragraphs.stream().filter(p -> "Heading1".equals(p.getStyle())
+                    && "Evidence by source passage".equals(p.getText())).findFirst().orElseThrow();
+            var contents = paragraphs.stream().filter(p -> "TOCHeading".equals(p.getStyle())).findFirst().orElseThrow();
+            assertThat(paragraphs.indexOf(overview)).isLessThan(paragraphs.indexOf(contents));
+            String start = summary ? "decision_summary" : overview.getCTP().getBookmarkStartArray(0).getName();
+            ScenarioExportQa.verifyReadyContents(word, 2, start);
+        }
+    }
+
+    private static DecisionRationaleTemplateRenderer bundledTemplate() throws Exception {
+        var contract = new DecisionRationaleTemplateContract();
+        try (var input = DecisionExportScopeTest.class.getResourceAsStream("/" + DecisionRationaleTemplateContract.DEFAULT_RESOURCE)) {
+            byte[] bytes = Objects.requireNonNull(input).readAllBytes();
+            String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            var manifest = new TemplateManifest(1, contract.templateId(), "Controlled", "controlled.dotx",
+                    OoxmlTemplateMediaTypes.DOTX_MEDIA_TYPE, Instant.EPOCH.toString(),
+                    "admin", bytes.length, 1, digest);
+            var templates = mock(DocumentTemplates.class);
+            when(templates.downloadCurrentValidated(contract.templateId())).thenReturn(
+                    new TemplateFile(manifest, "a".repeat(40), bytes, Instant.EPOCH));
+            return new DecisionRationaleTemplateRenderer(templates, contract);
+        }
     }
 
     private DecisionAnalysisInput input(Map<String, Double> scores) {
