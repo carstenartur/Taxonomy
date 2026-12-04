@@ -107,6 +107,36 @@ Für einen Paarvergleich dieselbe unveränderte Anforderung, denselben Katalog, 
 
 Als Gegenproben dienen verwechselte Objektidentitäten, eine Rechercheberechtigung ohne Paketabruf, ein unterbrochener Worker-Ergebnisweg und widersprechende oder noch offene Bedingungen. Einen zuvor zurückgehaltenen dritten Fall mit eigenem Prüfmaßstab einbeziehen.
 
+### Pflichten, Fehlerpfade und Nutzen bei 16, 32 und 64 Relationsaufrufen
+
+Für zwei Modellstärken denselben gebauten Anwendungsstand, Ursprungswortlaut, Katalog und dieselben Budgets verwenden. Jeder Arm erhält eine eigene lokale Installation oder ein separates Projekt und eigene Ergebnisverzeichnisse. Beim Assistant Completion Relay die tatsächlich eingesetzten Antwortgeber und deren Modellkonfiguration protokollieren. Ein zweiter Anzeigename für denselben Antwortgeber genügt für einen Modellvergleich nicht.
+
+Der Maven-Test durchläuft die normale Portfolio-API einer bereits gestarteten lokalen Testinstallation. Vor dem Start den Relay gemäß Abschnitt 1 anschließen und dessen einzelne Originalanfragen beantworten. Die Anwendung mit `taxonomy.analysis.relations.hierarchical.max-calls=16`, `taxonomy.analysis.relations.hierarchical.max-total-calls=64` und `taxonomy.analysis.relations.hierarchical.auto-continue=false` starten. Das Prüforacle bleibt beim separaten Prüfer. Die Eingabedatei enthält ausschließlich den ursprünglichen Anforderungstext. Das Ausgabeverzeichnis muss neu sein. Für jeden Fall und Antwortgeber separat ausführen. Beispiel ab Repositorywurzel:
+
+```bash
+./mvnw -pl taxonomy-app -am test -Pvllm-architecture \
+  -Dtest=NativeReferencePortfolioSessionTest -Dtaxonomy.reference.capture=true \
+  -Dtaxonomy.reference.port=18681 -Dtaxonomy.reference.model=assistant-duty-review \
+  -Dtaxonomy.reference.case=REPAIR-001 -Dtaxonomy.reference.source=/absolute/private/repair.txt \
+  -Dtaxonomy.reference.output=/absolute/private/repair-run
+```
+
+Das Passwort des lokalen Testkontos wird aus `TAXONOMY_REFERENCE_PASSWORD` gelesen. Bei Bedarf mit `taxonomy.reference.user` einen anderen Benutzernamen wählen. Nach jedem begrenzten Durchlauf stehen der native Snapshot, der Auftragsstatus und die monotone Zeit seit Beginn der jeweiligen Anforderungsversion unter `V1/<Versuch>/` bzw. `V2/<Versuch>/`. Der Test setzt ausschließlich nativ fortsetzbare Ergebnisse mit geprüfter Versionsbindung fort. Bei vier Abschnitten entstehen bis zu vier Stände (16, 32, 48, 64). Ein früherer Abschluss oder eine gesperrte Fortsetzung bleibt im Protokoll. HTML-, JSON- und Word-Entscheidungsbericht sowie Architektur-PDF und Architektur-DOCX werden vom jeweiligen Snapshot abgerufen. Darstellung, weitere Zielformate und die tatsächlichen Ansichten gemäß Abschnitt 5 zusätzlich prüfen.
+
+Nach V1 startet die Synthese. Der Operator prüft `synthesis.json` und `proposal-to-review.json`, einschließlich etwaiger Fehler und offener Fragen. Er legt atomar eine `reviewed.json` ab, die `proposalId`, numerische `revision` und `rationale` enthält. Das optionale Feld `text` legt eine bewusst editierte Fassung fest. Nach Erzeugung der Vorschau `preview.json` prüfen. Zur ausdrücklichen Übernahme `confirmation.json` mit deren exaktem `hash`, `confirmed: true` und der bewussten Entscheidung `acknowledgeWarnings` schreiben. Die tatsächlichen Zeitaufwände der redaktionellen Bearbeitung separat stoppen. Der Test sichert die Übernahmequittung und wiederholt die Analyse auf der neuen Version. Für Varianten mit einzeln beantworteten Rückfragen die Schritte D–F des Drehbuchs ausführen.
+
+Für die unabhängige Auswertung vor der Generierung eine Oracle-Datei mit `criteria` festlegen. Jedes Kriterium besitzt eine eindeutige `id`, den Typ `kind` (`DUTY` oder `PATH`) und eine fachliche Beschreibung. Für jeden gespeicherten Stand kann der separate Prüfer eine `independent-review.json` neben `snapshot.json` ablegen. Sie enthält `reviewer`, `snapshotId`, SHA-256 der tatsächlichen Dateien als `snapshotSha256` und `oracleSha256`, `usableDraft` und `usabilityRationale`. Unter `criteria` erhält jede vorab festgelegte ID einen Befund mit `verdict` (`SUPPORTED`, `PARTIAL`, `MISSING` oder `UNASSESSED`), `rationale` und `pointers` als JSON-Pointer auf die inspizierten nativen Daten. Auch ein fehlender Übergang braucht Angaben zum tatsächlich geprüften Bereich. Die optionalen Felder `humanCorrectionSeconds`, `assistantCorrectionSeconds` und `unsupportedAdditions` erfassen nur tatsächlich erhobene Werte.
+
+```bash
+./mvnw -pl taxonomy-app -am test -Dtest=ReferenceBudgetCampaignTest \
+  -Dsurefire.failIfNoSpecifiedTests=false -Dmaven.build.cache.enabled=false \
+  -Dtaxonomy.reference.series=/absolute/private/repair-run/V1 \
+  -Dtaxonomy.reference.oracle=/absolute/private/repair-oracle.json \
+  -Dtaxonomy.reference.output=/absolute/private/repair-v1-review.json
+```
+
+Die Auswertung prüft Snapshot, Wortlaut, Version, Job, Modell, Prompt und Katalog innerhalb der Messreihe. Sie weist erreichte Budgets, offene Pflichtkriterien, den ersten beobachteten fachlich belegten Pflichtpfad und den ersten als brauchbar bewerteten Entwurf aus. Diese Zeitpunkte gelten für die Prüfstände. Für eine feinere Aussage zum ersten wirksamen Aufruf müssen zusätzlich die zugehörigen Übertragungsbelege und Zwischenstände vorliegen. Ein fehlendes Urteil bleibt `null`. Die Journalzähler stehen zusammen mit der tatsächlich verbrauchten Relationsquote im Ergebnis. Für den Abgleich mit den tatsächlichen HTTP-Anfragen optional `-Dtaxonomy.reference.spool=/absoluter/pfad/spool -Dtaxonomy.reference.source=/absoluter/pfad/anforderung.txt` setzen. SHA-256 der unveränderten Anfragen und ausgelieferten Antworten, Modell und exakte im Prompt enthaltene Quelle binden die Belege. Pro Messfenster werden abgeschlossene und ausgelieferte Anfragen sowie die Vereinigung der zeitlich beschnittenen Warteintervalle ausgewiesen. Andere überlappende Belege zählen getrennt. Gleichzeitig ausgeführte Aufträge mit identischem Wortlaut und Modell benötigen getrennte Relay-Verzeichnisse. Für einen noch laufenden Relay erst nach Abschluss aller offenen Anfragen auswerten.
+
 ## 3. Fachliche Bewertung und Gleichwertigkeit
 
 Für jedes `oracle`-Kriterium genau einen Status vergeben: `ERFÜLLT`, `TEILWEISE`, `NICHT_ERFÜLLT`, `NICHT_PRÜFBAR`. Modell- oder Exportvalidität ist eine separate Bewertung. Ein Katalogscore ist weder Erfüllungsgrad noch Wahrscheinlichkeit einer richtigen Architektur.

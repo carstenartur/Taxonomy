@@ -1,0 +1,196 @@
+package com.taxonomy;
+
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.net.CookieManager;
+import java.net.CookiePolicy;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** Operator-assisted live reference run against a disposable local packaged server. See the reference playbook. */
+@Tag("real-llm")
+@EnabledIfSystemProperty(named = "taxonomy.reference.capture", matches = "true")
+class NativeReferencePortfolioSessionTest {
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private final CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER);
+    private final HttpClient http = HttpClient.newBuilder().cookieHandler(cookies).connectTimeout(Duration.ofSeconds(10)).build();
+    private ScenarioHttpSession session;
+    private int port;
+
+    @Test
+    void captureTwoReviewedRequirementVersions() throws Exception {
+        String caseId = setting("case"), model = setting("model");
+        String original = Files.readString(Path.of(setting("source")), StandardCharsets.UTF_8);
+        assertThat(caseId).matches("[A-Za-z0-9_-]{1,32}");
+        assertThat(original).isNotBlank();
+        String password = System.getenv("TAXONOMY_REFERENCE_PASSWORD");
+        assertThat(password).as("Set password of disposable local account in TAXONOMY_REFERENCE_PASSWORD").isNotBlank();
+        session = new ScenarioHttpSession(http, cookies, JSON, System.getProperty("taxonomy.reference.user","admin"), password);
+        port = Integer.parseInt(setting("port"));
+        Path output = Files.createDirectory(Path.of(setting("output")));
+        String project = "/api/projects/" + post("/api/projects", Map.of("projectKey","REF-" + UUID.randomUUID().toString().substring(0,8),
+                "title",caseId,"status","ACTIVE"),null,201).required("id").asLong();
+        String requirement = project + "/requirements/" + post(project + "/requirements", Map.of("requirementKey",caseId,
+                "title",caseId,"text",original,"status","DRAFT","requirementType","TECHNICAL","reviewStatus","PROPOSED",
+                "source", Map.of("originalText",original)),null,201).required("id").asLong();
+        save(output.resolve("identity.json"),Map.of("requirement",requirement,"project",project,"sourceSha256",digest(original)));
+        String first = analyze(output.resolve("V1"),project,requirement,caseId,model,original);
+        String revised = reviewAndAdopt(output,requirement,first);
+        analyze(output.resolve("V2"),project,requirement,caseId,model,revised);
+        assertThat(get(project + "/snapshots/" + first).at("/analysis/requirementEvidence/sourceSha256").asString())
+                .as("The original snapshot remains bound to V1").isEqualTo(digest(original));
+    }
+
+    private String analyze(Path dir,String project,String requirement,String caseId,String model,String source) throws Exception {
+        Files.createDirectory(dir);
+        var current = get(requirement).required("currentVersion");
+        assertThat(current.required("text").asString()).isEqualTo(source);
+        long version = current.required("id").asLong(), started = System.nanoTime();
+        Instant start = Instant.now();
+        var job = post(requirement + "/analyses", Map.of("provider","CUSTOM_OPENAI","analysisLanguage","de",
+                "maxArchitectureNodes",50,"requirementVersionId",version,"idempotencyKey",UUID.randomUUID().toString()),null,202);
+        save(dir.resolve("admission.json"),job);
+        String jobPath = project + "/analysis-jobs/" + job.required("id").asString();
+        String previous = null;
+        for (int attempt = 1; attempt <= 4; attempt++) {
+            String prior = previous;
+            JsonNode terminal = poll(jobPath, j -> {
+                var item = j.at("/items/0");
+                String status = item.path("status").asString("");
+                assertThat(status).as("Native item in %s",jobPath).isNotIn("FAILED","CANCELLED");
+                return (status.equals("SUCCESS") || status.equals("PARTIAL")) && item.path("snapshotId").isString()
+                        && !item.required("snapshotId").asString().equals(prior);
+            });
+            var item = terminal.at("/items/0");
+            previous = item.required("snapshotId").asString();
+            var snapshot = get(project + "/snapshots/" + previous);
+            assertThat(snapshot.at("/summary/requirementVersionId").asLong()).isEqualTo(version);
+            assertThat(snapshot.at("/summary/modelName").asString()).isEqualTo(model);
+            assertThat(snapshot.at("/analysis/requirementEvidence/sourceSha256").asString()).isEqualTo(digest(source));
+            Path slice = Files.createDirectory(dir.resolve(Integer.toString(attempt)));
+            save(slice.resolve("snapshot.json"),snapshot); save(slice.resolve("job.json"),terminal);
+            var observation=JSON.createObjectNode().put("at",Instant.now().toString()).put("start",start.toString())
+                    .put("seconds",Duration.ofNanos(System.nanoTime()-started).toMillis()/1000d).put("caseId",caseId)
+                    .put("versionId",version).put("sourceSha256",digest(source)).put("snapshotId",previous);
+            JsonNode calls=snapshot.at("/analysis/relationSearchReport/totalCalls");
+            if (calls.isIntegralNumber()) observation.set("relationCalls",calls); else observation.putNull("relationCalls");
+            save(slice.resolve("observation.json"),observation);
+            if (attempt == 4 || !item.path("status").asString().equals("PARTIAL")) break;
+            String itemPath=jobPath+"/items/"+item.required("id").asLong();
+            JsonNode next=get(itemPath+"/continuation");
+            save(slice.resolve("continuation.json"),next);
+            if (!next.required("available").asBoolean()) break;
+            assertThat(next.required("snapshotId").asString()).isEqualTo(previous);
+            assertThat(next.required("requirementVersionId").asLong()).isEqualTo(version);
+            post(itemPath+"/continue",Map.of("snapshotId",previous,"continuationVersion",next.required("continuationVersion").asLong()),null,202);
+        }
+        Path exports = Files.createDirectory(dir.resolve("exports"));
+        for (String format : List.of("json","html","docx")) {
+            var response = request("GET",project+"/snapshots/"+previous+"/decision-report/"+format+"?language=de",null,null,200);
+            assertThat(response.headers().firstValue("X-Taxonomy-Snapshot-Id")).contains(previous);
+            assertThat(response.body()).isNotEmpty();
+            Files.write(exports.resolve("report."+format),response.body(),StandardOpenOption.CREATE_NEW);
+        }
+        String graph = project + "/architecture-workbench/" + previous;
+        var pdf = request("GET", graph + ".pdf?language=de", null, null, 200);
+        assertThat(pdf.headers().firstValue("Content-Type")).contains("application/pdf");
+        assertThat(new String(pdf.body(), 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
+        Files.write(exports.resolve("architecture.pdf"), pdf.body(), StandardOpenOption.CREATE_NEW);
+        var word = request("GET", project + "/snapshots/" + previous + "/architecture-report/docx?language=de", null, null, 200);
+        assertThat(word.headers().firstValue("X-Taxonomy-Snapshot-Id")).contains(previous);
+        Files.write(exports.resolve("architecture.docx"), word.body(), StandardOpenOption.CREATE_NEW);
+        return previous;
+    }
+
+    private String reviewAndAdopt(Path dir,String requirement,String snapshot) throws Exception {
+        long version = get(requirement).required("currentVersionId").asLong();
+        var proposal=post(requirement+"/reformulations",Map.of("sourceVersionId",version,"snapshotId",snapshot,
+                "language","de","includeAnalysisQuestions",false),null,202);
+        String id=proposal.required("id").asString();
+        String path=requirement+"/reformulations/"+id;
+        JsonNode runs = poll(path+"/synthesis-runs", list -> list.isArray() && !list.isEmpty()
+                && list.valueStream().noneMatch(r -> Set.of("QUEUED","RUNNING").contains(r.required("status").asString())));
+        save(dir.resolve("synthesis.json"),runs);
+        proposal=get(path);save(dir.resolve("proposal-to-review.json"),proposal);
+        JsonNode decisions = awaitDecision(dir.resolve("reviewed.json"));
+        long revision=proposal.at("/currentRevision/number").asLong();
+        assertThat(decisions.required("proposalId").asString()).isEqualTo(id);
+        assertThat(decisions.required("revision").asLong()).isEqualTo(revision);
+        String rationale=decisions.required("rationale").asString();
+        assertThat(rationale).isNotBlank();
+        if (decisions.path("text").isString()) {
+            proposal=post(path+"/revisions",Map.of("text",decisions.required("text").asString(),"rationale",rationale),revision,201);
+            revision=proposal.at("/currentRevision/number").asLong();
+        }
+        JsonNode preview=post(path+"/adoption-previews",Map.of(),revision,201);
+        save(dir.resolve("preview.json"),preview);
+        assertThat(preview.at("/content/blockingReasons").isEmpty()).isTrue();
+        JsonNode decision=awaitDecision(dir.resolve("confirmation.json"));
+        assertThat(decision.required("hash").asString()).isEqualTo(preview.required("hash").asString());
+        assertThat(decision.required("confirmed").isBoolean() && decision.required("confirmed").asBoolean()).isTrue();
+        var receipt=post(path+"/adoptions",Map.of("previewId",preview.at("/content/id").asString(),
+                "previewHash",preview.required("hash").asString(),"commandId",UUID.randomUUID().toString(),"confirmed",true,
+                "acknowledgeWarnings",decision.required("acknowledgeWarnings").asBoolean(),"rationale",rationale),revision,200);
+        save(dir.resolve("adoption.json"),receipt);
+        assertThat(get(requirement).required("currentVersionId").asLong()).isNotEqualTo(version);
+        return preview.at("/content/finalText").asString();
+    }
+
+    private JsonNode poll(String path, java.util.function.Predicate<JsonNode> complete) throws Exception {
+        long start = System.nanoTime();
+        do {
+            JsonNode value = get(path);
+            if (complete.test(value)) return value;
+            Thread.sleep(Duration.ofSeconds(2));
+        } while (System.nanoTime() - start < Duration.ofHours(2).toNanos());
+        throw new AssertionError("Native stage did not finish within two hours: " + path);
+    }
+    private static JsonNode awaitDecision(Path file) throws Exception {
+        long start=System.nanoTime();
+        while (!Files.isRegularFile(file) && System.nanoTime()-start < Duration.ofHours(2).toNanos())
+            Thread.sleep(Duration.ofSeconds(2));
+        return JSON.readTree(file.toFile());
+    }
+    private static String setting(String key) {
+        String value=System.getProperty("taxonomy.reference."+key);
+        if (value==null || value.isBlank()) throw new IllegalArgumentException("Set -Dtaxonomy.reference."+key);
+        return value;
+    }
+    private JsonNode get(String path) throws Exception { return JSON.readTree(request("GET",path,null,null,200).body()); }
+    private JsonNode post(String path,Object body,Long revision,int expected) throws Exception {
+        return JSON.readTree(request("POST",path,body,revision,expected).body());
+    }
+    private HttpResponse<byte[]> request(String method,String path,Object body,Long revision,int expected) throws Exception {
+        var builder=session.request(port,method,path).header("Content-Type","application/json");
+        if (revision!=null) builder.header("If-Match","\"" + revision + "\"");
+        var publisher=body==null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(body));
+        var response=http.send(builder.method(method,publisher).build(),HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(response.statusCode()).as("%s %s",method,path).isEqualTo(expected);
+        return response;
+    }
+    private static void save(Path file,Object value) throws Exception {
+        Files.write(file,JSON.writerWithDefaultPrettyPrinter().writeValueAsBytes(value),StandardOpenOption.CREATE_NEW);
+    }
+    private static String digest(String source) throws Exception {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(source.getBytes(StandardCharsets.UTF_8)));
+    }
+}
