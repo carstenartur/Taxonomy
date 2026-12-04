@@ -322,7 +322,8 @@ test('Summary positive filter projects saved elements, relationships and anchor 
   h.render('positive');
   assert.deepEqual(h.codes(), ['CP', family, product].sort(), 'Retain the zero-scored context ancestor of the positive descendant');
   assert.match(h.container.innerHTML, /class="summary-stats">2\/3\/2\/2</);
-  assert.match(h.container.innerHTML, /class="arrow-label">REALIZES</);
+  assert.ok(h.container.innerHTML.includes('<tr><td>CP</td><td>REALIZES</td><td>' + product + '</td></tr>'));
+  assert.ok(h.container.innerHTML.includes('<tr><td>' + family + '</td><td>HIERARCHY</td><td>' + product + '</td></tr>'));
   assert.doesNotMatch(h.container.innerHTML, /EXCLUDED_ZERO_RELATION|EXCLUDED_UNKNOWN_RELATION|EXTERNAL_LINK/);
   assert.equal(h.buttons().find(button => button.dataset.code === product).getAttribute('aria-pressed'), 'true');
   assert.equal(h.details().hidden, false);

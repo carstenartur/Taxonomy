@@ -105,6 +105,26 @@ class GeneratedDraftTextTest {
     }
 
     @Test
+    void canonicalDependencySetsIgnoreOrderAndRepeatedAliasesButKeepAmbiguousReferencesSeparate() {
+        var a = withAliases(question("a", "Who owns access?", DecisionQuestion.State.OPEN), "old-a", "shared");
+        var b = withAliases(question("b", "Who approves the export?", DecisionQuestion.State.OPEN), "shared");
+        var groups = List.of(
+                addition("both-1", "Same pair", "BP-1", "a", "b"),
+                addition("both-2", "Same pair", "IP-2", "b", "old-a"),
+                addition("one-1", "Same question", "BP-3", "old-a", "a"),
+                addition("one-2", "Same question", "IP-4", "a"),
+                addition("ambiguous", "Keep separate", "BP-5", "shared"),
+                addition("specific", "Keep separate", "IP-6", "b"));
+        var result = GeneratedDraftText.render(fixture(SOURCE).baseline(), groups, List.of(a, b), List.of(), List.of());
+        assertThat(result).contains("BP-1, IP-2", "BP-3, IP-4").doesNotContain("BP-5, IP-6");
+        assertThat(result.split("Same pair", -1)).hasSize(2);
+        assertThat(result.split("Same question", -1)).hasSize(2);
+        assertThat(result.split("Keep separate", -1)).hasSize(3);
+        var one = result.substring(result.indexOf("Same question"), result.indexOf("Keep separate"));
+        assertThat(one.split(Pattern.quote(a.wording()), -1)).hasSize(2);
+    }
+
+    @Test
     void interleavedSharedAliasesPreserveHistoryOrderAndEveryMatchingQuestion() {
         var first = question("one", "Who approves?", DecisionQuestion.State.CONFLICT);
         var second = question("two", first.wording(), DecisionQuestion.State.ANSWERED);
@@ -139,9 +159,9 @@ class GeneratedDraftTextTest {
                 question.consequences(), question.state(), List.of(aliases), question.origins(), question.sourceResolutions());
     }
 
-    private static Statement addition(String id, String wording, String node, String decision) {
+    private static Statement addition(String id, String wording, String node, String... decisions) {
         return new Statement(id, wording, List.of(), Statement.Provenance.MODEL_ADDITION, List.of(node),
-                List.of(decision), "During the pilot", Statement.EditingOrigin.MODEL, "UNREVIEWED");
+                List.of(decisions), "During the pilot", Statement.EditingOrigin.MODEL, "UNREVIEWED");
     }
 
     @Test

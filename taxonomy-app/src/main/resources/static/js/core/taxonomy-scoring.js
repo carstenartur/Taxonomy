@@ -2479,9 +2479,9 @@
         // Project the display only; the saved architecture remains authoritative for exports.
         // "All" also preserves external/legacy elements absent from the current catalogue.
         var displayElements = displayArchitectureElements(view.includedElements);
-        var displayRelationships = view.includedRelationships || [];
         var displayAnchors = view.anchors || [];
-        if (B().isRelevanceFilterActive?.()) {
+        var filtered = B().isRelevanceFilterActive?.();
+        if (filtered) {
             var retainedCodes = new Set();
             function retain(node) {
                 retainedCodes.add(node.code);
@@ -2489,12 +2489,14 @@
             }
             (data || []).forEach(retain);
             displayElements = displayElements.filter(function (el) { return retainedCodes.has(el.nodeCode); });
-            var displayedCodes = new Set(displayElements.map(function (el) { return el.nodeCode; }));
-            displayRelationships = displayRelationships.filter(function (relation) {
-                return displayedCodes.has(relation.sourceCode) && displayedCodes.has(relation.targetCode);
-            });
+        }
+        var displayedCodes = new Set(displayElements.map(function (element) { return element.nodeCode; }));
+        if (filtered) {
             displayAnchors = displayAnchors.filter(function (anchor) { return displayedCodes.has(anchor.nodeCode); });
         }
+        var displayRelationships = (view.includedRelationships || []).filter(function (relation) {
+            return displayedCodes.has(relation.sourceCode) && displayedCodes.has(relation.targetCode);
+        });
         if (displayElements.length === 0) {
             if (summarySelection && summarySelection.view === view) summarySelection = null;
             container.innerHTML = '<div class="summary-view"><p class="text-muted" role="status">' + escapeHtml(t('view.relevance.empty')) + '</p></div>';
@@ -2506,9 +2508,7 @@
 
         // Group elements by taxonomy sheet
         var groups = {};
-        var sheetByCode = new Map();
         displayElements.forEach(function (el) {
-            sheetByCode.set(el.nodeCode, el.taxonomySheet);
             var sheet = el.taxonomySheet || 'Unknown';
             if (!groups[sheet]) groups[sheet] = [];
             groups[sheet].push(el);
@@ -2520,19 +2520,6 @@
             var ob = LAYER_CONFIG[b] ? LAYER_CONFIG[b].order : 99;
             return oa - ob;
         });
-
-        // Collect relationship types between layers for arrow labels
-        var layerRelations = {};
-        if (displayRelationships.length) {
-            displayRelationships.forEach(function (r) {
-                var srcSheet = sheetByCode.get(r.sourceCode), tgtSheet = sheetByCode.get(r.targetCode);
-                if (srcSheet && tgtSheet && srcSheet !== tgtSheet) {
-                    var key = srcSheet + '→' + tgtSheet;
-                    if (!layerRelations[key]) layerRelations[key] = new Set();
-                    layerRelations[key].add(r.relationType);
-                }
-            });
-        }
 
         const candidate = window.TaxonomyCandidateEvidence?.isCandidate({architectureView: view});
         var html = '<div class="summary-view">';
@@ -2546,18 +2533,6 @@
             var sheet = sortedSheets[i];
             var cfg = LAYER_CONFIG[sheet] || { order: 99, cls: '', icon: '⬜', label: sheet };
             var elements = groups[sheet];
-
-            // Arrow between groups
-            if (i > 0) {
-                var prevSheet = sortedSheets[i - 1];
-                var key = prevSheet + '→' + sheet;
-                var rKey = sheet + '→' + prevSheet;
-                var relTypes = layerRelations[key] || layerRelations[rKey] || new Set();
-                var arrowLabel = relTypes.size > 0 ? Array.from(relTypes).join(', ') : '';
-                html += '<div class="summary-arrow">│<br>';
-                if (arrowLabel) html += '<span class="arrow-label">' + escapeHtml(arrowLabel) + '</span><br>';
-                html += '▼</div>';
-            }
 
             html += '<div class="summary-layer ' + cfg.cls + '">';
             html += '<div class="summary-layer-title">' + cfg.icon + ' ' + escapeHtml(cfg.label) +
@@ -2581,6 +2556,20 @@
             });
 
             html += '</div>';
+        }
+
+        if (displayRelationships.length) {
+            html += '<div class="table-responsive"><table class="table table-sm small caption-top summary-relations">';
+            html += '<caption>' + escapeHtml(t('scoring.ui.summary.relationships')) + '</caption><thead><tr>';
+            ['scoring.ui.source', 'scoring.ui.type', 'scoring.ui.target'].forEach(function (key) {
+                html += '<th scope="col">' + escapeHtml(t(key)) + '</th>';
+            });
+            html += '</tr></thead><tbody>';
+            displayRelationships.forEach(function (relation) {
+                html += '<tr><td>' + escapeHtml(relation.sourceCode) + '</td><td>' + escapeHtml(relation.relationType || '')
+                    + '</td><td>' + escapeHtml(relation.targetCode) + '</td></tr>';
+            });
+            html += '</tbody></table></div>';
         }
 
         // Stats footer

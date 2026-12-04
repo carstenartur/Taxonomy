@@ -758,6 +758,48 @@ for (const source of [undefined, 'Original view source']) test(`Visio freezes ca
     f.resolve(binaryResponse()); await work;
 });
 
+test('the summary lists only stored directed edges between displayed endpoints across and within layers', () => {
+    const elements = [
+        {nodeCode: 'CP-1023', taxonomySheet: 'CP'}, {nodeCode: 'CP-1122', taxonomySheet: 'CP'},
+        {nodeCode: 'BP-1072', taxonomySheet: 'BP'}, {nodeCode: 'CR-1007', taxonomySheet: 'CR'}
+    ];
+    const relation = (sourceCode, relationType, targetCode) => ({sourceCode, relationType, targetCode});
+    const view = {includedElements: elements,
+        includedRelationships: [relation('CP-1023', 'REALIZES', 'CR-1007')]};
+    const tree = {querySelector: () => ({appendChild() {}}), querySelectorAll: () => []};
+    const document = {getElementById: id => id === 'taxonomyTree' ? tree : null,
+        createElement: () => ({setAttribute() {}})};
+    const i18n = {getLocale: () => 'en', t: key => key};
+    let filtered = false;
+    const window = {TaxonomyState: {currentArchView: view}, TaxonomyI18n: i18n,
+        TaxonomyBrowse: {isRelevanceFilterActive: () => filtered}};
+    const script = readFileSync(path.resolve(__dirname, '../../main/resources/static/js/core/taxonomy-scoring.js'), 'utf8');
+    vm.runInNewContext(script, {window, document, TaxonomyI18n: i18n, TaxonomyUtils: {escapeHtml: String}});
+
+    function rows(codes = []) {
+        window.TaxonomyScoring.renderSummaryView(codes.map(code => ({code})), {});
+        assert.doesNotMatch(tree.innerHTML, /summary-arrow|▼/);
+        return [...tree.innerHTML.matchAll(/<tr><td>([^<]*)<\/td><td>([^<]*)<\/td><td>([^<]*)<\/td><\/tr>/g)]
+            .map(match => match.slice(1));
+    }
+    assert.deepEqual(rows(), [['CP-1023', 'REALIZES', 'CR-1007']]);
+    assert.match(tree.innerHTML, /<caption>scoring.ui.summary.relationships<\/caption>/);
+    assert.equal((tree.innerHTML.match(/scope="col"/g) || []).length, 3);
+    assert.match(tree.innerHTML, /data-code="BP-1072"/);
+
+    view.includedRelationships.push(relation('CR-1007', 'SUPPORTS', 'CP-1023'),
+        relation('CP-1023', 'DEPENDS_ON', 'CR-1007'), relation('CP-1122', 'USES', 'CP-1023'),
+        relation('CR-1007', 'USES', 'ABSENT'));
+    assert.deepEqual(rows(), [
+        ['CP-1023', 'REALIZES', 'CR-1007'], ['CR-1007', 'SUPPORTS', 'CP-1023'],
+        ['CP-1023', 'DEPENDS_ON', 'CR-1007'], ['CP-1122', 'USES', 'CP-1023']
+    ]);
+    filtered = true;
+    assert.deepEqual(rows(['CP-1023', 'CP-1122']), [['CP-1122', 'USES', 'CP-1023']]);
+    assert.deepEqual(rows(['BP-1072']), []);
+    assert.doesNotMatch(tree.innerHTML, /summary-relations/);
+});
+
 test('architecture result cards use the frozen German title and preserve edits and source titles', () => {
     const first = Object.freeze({nodeCode: 'BP-1016', title: 'Accounting', taxonomySheet: 'BP', relevance: 0.8,
         catalogueTitles: {en: 'Accounting', de: 'Rechnungswesen'}});

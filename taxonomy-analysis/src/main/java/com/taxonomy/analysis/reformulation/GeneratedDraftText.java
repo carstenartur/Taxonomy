@@ -10,6 +10,7 @@ import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -31,7 +32,11 @@ final class GeneratedDraftText {
                 ? Statement.Provenance.ADOPTED_SOURCE : Statement.Provenance.ORIGINAL;
         boolean german = baseline.language().equals("de");
         var decisions = new LinkedHashMap<String, DecisionQuestion>();
-        questions.forEach(q -> q.referenceIds().forEach(id -> decisions.put(id, q)));
+        var ambiguousReferences = new HashSet<String>();
+        questions.forEach(q -> q.referenceIds().forEach(id -> {
+            var prior = decisions.put(id, q);
+            if (prior != null && !prior.id().equals(q.id())) ambiguousReferences.add(id);
+        }));
         var additions = new LinkedHashMap<ModelAddition, SharedParagraph>();
         var parts = new ArrayList<String>();
         if (!sourceRejected && !original.isEmpty()) parts.add(paragraphs(baseline));
@@ -45,11 +50,13 @@ final class GeneratedDraftText {
             var text = new StringBuilder("[").append(statement.provenance()).append("] ").append(statement.wording());
             if (statement.conditionalValidity() != null)
                 text.append(german ? "\nBedingung: " : "\nCondition: ").append(statement.conditionalValidity());
+            var addition = ModelAddition.from(statement, decisions, ambiguousReferences);
+            var writtenDependencies = addition == null ? null : new HashSet<String>();
             for (String id : statement.questionDependencies()) {
                 var question = decisions.get(id);
+                if (writtenDependencies != null && !writtenDependencies.add(question.id())) continue;
                 text.append(german ? "\nAbhängig von: " : "\nDepends on: ").append(question == null ? id : question.wording());
             }
-            var addition = ModelAddition.from(statement, decisions);
             if (addition != null) {
                 var paragraph = additions.get(addition);
                 if (paragraph != null) {
@@ -119,12 +126,13 @@ final class GeneratedDraftText {
     // Group only unreviewed machine suggestions with identical evidence and the same resolved decisions.
     // Independent decisions can have identical wording. Their IDs keep those paragraphs separate.
     private record ModelAddition(String wording, String condition, List<Statement.SourceSpan> spans, List<String> decisions) {
-        static ModelAddition from(Statement s, Map<String, DecisionQuestion> questions) {
+        static ModelAddition from(Statement s, Map<String, DecisionQuestion> questions, Set<String> ambiguousReferences) {
             if (s.provenance() != Statement.Provenance.MODEL_ADDITION || s.editingOrigin() != Statement.EditingOrigin.MODEL
                     || !"UNREVIEWED".equals(s.reviewState()) || s.architectureLinks().isEmpty()
-                    || !questions.keySet().containsAll(s.questionDependencies())) return null;
+                    || !questions.keySet().containsAll(s.questionDependencies())
+                    || s.questionDependencies().stream().anyMatch(ambiguousReferences::contains)) return null;
             return new ModelAddition(s.wording(), s.conditionalValidity(), s.sourceSpans(),
-                    s.questionDependencies().stream().map(id -> questions.get(id).id()).toList());
+                    s.questionDependencies().stream().map(id -> questions.get(id).id()).distinct().sorted().toList());
         }
     }
 

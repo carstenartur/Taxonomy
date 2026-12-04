@@ -1254,7 +1254,7 @@
     border: 2px solid #dee2e6;
     border-radius: 8px;
     padding: 8px 12px;
-    margin-bottom: 0;
+    margin-bottom: .5rem;
     position: relative;
 }
 
@@ -1287,19 +1287,6 @@
 .summary-layer-element .summary-pct {
     font-weight: 700;
     opacity: 0.9;
-}
-
-.summary-arrow {
-    text-align: center;
-    color: #6c757d;
-    font-size: 0.82rem;
-    padding: 2px 0;
-    line-height: 1;
-}
-
-.summary-arrow .arrow-label {
-    font-size: 0.7rem;
-    color: #999;
 }
 
 .summary-stats {
