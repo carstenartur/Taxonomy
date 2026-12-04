@@ -313,7 +313,14 @@ public final class RelationSearchProtocol {
 
     /** Packing only asks whether these sources fit. Functional context is added at dispatch if there is room. */
     int minimumSourceRequestSize(String original, List<Node> nodes) {
-        return requestCharacters(sourcePrompt(original, nodes, Map.of(), templates));
+        String prompt = sourcePrompt(original, nodes, Map.of(), templates);
+        var ids = nodes.stream().map(Node::id).toList();
+        boolean ownership = ownsQuestions(prompt, prompt.lastIndexOf("INPUT\n"));
+        var options = sourceOptions(original, ids, ownership, null, 1);
+        // The prompt ends in JSON and the schema envelope begins with a newline.
+        // Their UTF-8 lengths add exactly, and always bound the Unicode code-point count.
+        return Math.addExact(prompt.getBytes(java.nio.charset.StandardCharsets.UTF_8).length,
+                options.budgetText("").getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
     }
 
     private static Map<String, Object> input(String original, List<Node> nodes, Map<String, String> errors) {
@@ -352,22 +359,41 @@ public final class RelationSearchProtocol {
         JsonNode input = JSON.readTree(prompt.substring(marker + 6));
         boolean source = input.has("nodes");
         boolean verify = !source && "VERIFY".equals(input.path("phase").asString());
-        boolean ownership = prompt.substring(0, marker).contains(OWNERSHIP_INSTRUCTIONS)
-                || prompt.startsWith(CompactRelationInstructions.OWNED_PREFIX);
+        boolean ownership = ownsQuestions(prompt, marker);
         List<String> ids = new ArrayList<>();
         input.get(source ? "nodes" : "candidates").forEach(node -> ids.add(node.get("id").asString()));
         String original = input.get("original").asString();
-        Map<String, Object> quote = original.length() <= 128
-                ? Map.of("type", "string", "enum", source ? List.of(original) : List.of("", original))
-                : stringSchema(original.length());
+        if (source) return sourceOptions(original, ids, ownership, input.get("flowPeers"), maxOutputTokens);
+        var quote = quoteSchema(original, false);
         if (input.has(ConditionalRootNavigation.WRAPPER_INPUT)) {
             return ConditionalRootNavigation.completionOptions(input, maxOutputTokens,
                     offered -> targetDecisionSchema(input, offered, quote, false, ownership));
         }
-        String phase = source ? "sources" : verify ? "verify" : "navigate";
-        var decisions = source ? sourceSelectionSchema(ids, quote, ownership, input.get("flowPeers")) : targetDecisionSchema(input, ids, quote, verify, ownership);
-        Map<String, Object> schema = objectSchema(Map.of(source ? "selections" : "decisions", Map.of(
-                "type", "array", "minItems", ids.size(), "maxItems", ids.size(), "items", decisions)));
+        var decisions = targetDecisionSchema(input, ids, quote, verify, ownership);
+        return responseOptions(verify ? "verify" : "navigate", "decisions", ids.size(), decisions, ownership, maxOutputTokens);
+    }
+
+    private static boolean ownsQuestions(String prompt, int marker) {
+        return prompt.startsWith(CompactRelationInstructions.OWNED_PREFIX)
+                || prompt.substring(0, marker).contains(OWNERSHIP_INSTRUCTIONS);
+    }
+
+    private static Map<String, Object> quoteSchema(String original, boolean source) {
+        return original.length() <= 128
+                ? Map.of("type", "string", "enum", source ? List.of(original) : List.of("", original))
+                : stringSchema(original.length());
+    }
+
+    private static com.taxonomy.analysis.service.LlmCompletionOptions sourceOptions(String original, List<String> ids,
+            boolean ownership, JsonNode peers, int maxOutputTokens) {
+        var selections = sourceSelectionSchema(ids, quoteSchema(original, true), ownership, peers);
+        return responseOptions("sources", "selections", ids.size(), selections, ownership, maxOutputTokens);
+    }
+
+    private static com.taxonomy.analysis.service.LlmCompletionOptions responseOptions(String phase, String field,
+            int count, Map<String, Object> item, boolean ownership, int maxOutputTokens) {
+        var schema = objectSchema(Map.of(field, Map.of(
+                "type", "array", "minItems", count, "maxItems", count, "items", item)));
         return new com.taxonomy.analysis.service.LlmCompletionOptions("relation_" + phase + (ownership ? "_v2" : ""),
                 schema, maxOutputTokens);
     }
