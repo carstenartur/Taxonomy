@@ -78,7 +78,12 @@ public final class RelationSearchModel {
     }
 
     public record SourceAssessment(Node node, List<Contribution> contributions, String rationale, String question,
-                                   @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner) {
+                                   @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner,
+                                   @JsonInclude(JsonInclude.Include.NON_NULL) Boolean flowPeersOffered) {
+        public SourceAssessment(Node node, List<Contribution> contributions, String rationale, String question,
+                                QuestionOwner questionOwner) {
+            this(node, contributions, rationale, question, questionOwner, null);
+        }
         public SourceAssessment(Node node, List<Contribution> contributions, String rationale, String question) {
             this(node, contributions, rationale, question, null);
         }

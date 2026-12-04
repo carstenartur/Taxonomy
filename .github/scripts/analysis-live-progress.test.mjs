@@ -1672,3 +1672,20 @@ test('a delayed cancellation failure retains the previous run identity without r
  assert.match(f.elements.get('analysisCancellationDiagnostics')?.textContent || '',new RegExp(id));
  assert.match(f.elements.get('analysisCancellationDiagnostics').textContent,/unconfirmed/i);
 });
+
+test('live progress identifies the specific functional handoff activity and retains legacy text', async () => {
+    for (const [step, marker, expected] of [
+        ['NAVIGATE',true,'Examine the proposed handoff'],
+        ['VERIFY',true,'Independently verify the handoff'],
+        ['NAVIGATE',undefined,'Search hierarchy'],
+        ['VERIFY',false,'Verify relationship proposal']
+    ]) {
+        const f = fixture(async () => response({...snapshot(),relationProgress:{
+            ...relationshipWork(),step,current:{sourceId:'BP-1',targetRoot:'IP',type:'CONSUMES',
+                direction:'OUTGOING',depth:1,candidates:['IP-2'],functionalHandoff:marker}
+        }}),'workspace-a',true);
+        await f.step(0);
+        assert.ok(f.elements.get('analysisLiveProgress').textContent.includes(expected),expected);
+        f.monitor.stop();
+    }
+});

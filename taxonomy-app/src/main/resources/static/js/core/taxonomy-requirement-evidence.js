@@ -42,6 +42,7 @@
         SOURCE_CONTRIBUTION:'Source contribution', NODE_ASSESSMENT:'Node assessment', INCOMING:'Incoming', OUTGOING:'Outgoing',
         flows:'Required workflows', actor:'Actor', object:'Business object', transitions:'Inspect handoffs', openTransition:'Open handoff',
         connected:'Connected, model-checked path', disconnected:'No connected, model-checked path recorded.',
+        offeredCount:'Catalogue elements queried for handoffs', noWorkflow:'No workflow proposal has been recorded yet.',
         OPEN:'Open', CHECKED:'Model-checked', unmapped:'Endpoint still open',
         START:'Start', INTERMEDIATE:'Intermediate step', END:'End'
     });
@@ -57,6 +58,7 @@
         SOURCE_CONTRIBUTION:'Quellbeitrag', NODE_ASSESSMENT:'Knotenbeurteilung', INCOMING:'Eingehend', OUTGOING:'Ausgehend',
         flows:'Geforderte Abläufe', actor:'Akteur', object:'Fachliches Objekt', transitions:'Übergaben prüfen', openTransition:'Offene Übergabe',
         connected:'Zusammenhängender, modellgeprüfter Pfad', disconnected:'Kein zusammenhängender, modellgeprüfter Pfad aufgezeichnet.',
+        offeredCount:'Katalogelemente mit angefragten Übergaben', noWorkflow:'Bisher ist kein Ablaufvorschlag gespeichert.',
         OPEN:'Offen', CHECKED:'Modellgeprüft', unmapped:'Endpunkt offen',
         START:'Anfang', INTERMEDIATE:'Zwischenschritt', END:'Ende'
     });
@@ -167,9 +169,19 @@
         const report = Object.hasOwn(analysis || {}, 'relationSearchReport')
             ? analysis.relationSearchReport : analysis?.architectureView?.relationSearchReport;
         const register = analysis?.requirementEvidence;
-        if (!array(report?.functionalFlows).length || analysis?.analysisScope?.mode === 'TAXONOMIES_ONLY'
+        if (!report || analysis?.analysisScope?.mode === 'TAXONOMIES_ONLY'
                 || (register?.sourceSha256 && register.sourceSha256 !== report.originalSha256)) return '';
         const allowedRoots = new Set(array(analysis?.analysisScope?.taxonomyRoots));
+        const flows = array(report.functionalFlows);
+        const heading = '<h3 class="h6">' + escape(t.flows) + '</h3>';
+        if (!flows.length) {
+            if (!Number.isSafeInteger(report.functionalFlowSourcesOffered) || report.functionalFlowSourcesOffered <= 0) return '';
+            const offered = allowedRoots.size ? array(report.sources).filter(source =>
+                source?.flowPeersOffered === true && allowedRoots.has(source.node?.root)).length : report.functionalFlowSourcesOffered;
+            if (!offered) return '';
+            return '<section data-functional-flows>' + heading + '<p class="small">' + escape(t.offeredCount) + ': ' + offered
+                + '. ' + escape(t.noWorkflow) + '</p></section>';
+        }
         const nodes = new Map();
         if (allowedRoots.size) {
             const add = node => { if (node?.id && node.root) nodes.set(node.id, node.root); };
@@ -193,7 +205,7 @@
                 + escape(t.openPassage) + ' ' + (index + 1) + '</button>';
         }
         const content = [];
-        for (const flow of report.functionalFlows) {
+        for (const flow of flows) {
             const steps = array(flow?.steps);
             if (![flow?.goalQuote, flow?.actorQuote, flow?.objectQuote].every(textPresent) || !steps.length
                     || !steps.every(step => textPresent(step?.inputState) && textPresent(step.outputState)
@@ -223,7 +235,7 @@
                     + ' → ' + escape(step.targetId || t.unmapped) + (textPresent(step.condition) ? '<br>' + escape(t.condition) + ': ' + escape(step.condition) : '') + '</li>').join('')
                 + '</ol></details></article>');
         }
-        return content.length ? '<section data-functional-flows><h3 class="h6">' + escape(t.flows) + '</h3>' + content.join('') + '</section>' : '';
+        return content.length ? '<section data-functional-flows>' + heading + content.join('') + '</section>' : '';
     }
     function html(analysis, options) {
         options = options || {};
@@ -284,6 +296,7 @@
         let host = document.getElementById('taxonomyRequirementEvidence');
         if (!host) { host = document.createElement('div'); host.id = 'taxonomyRequirementEvidence'; anchor.insertAdjacentElement('afterend', host); }
         const visible = Boolean(state.currentRequirementEvidence) || array(state.currentRelationSearchReport?.functionalFlows).length > 0
+            || state.currentRelationSearchReport?.functionalFlowSourcesOffered > 0
             || state.currentScores !== null || Object.keys(state.currentNodeAssessments || {}).length > 0;
         host.hidden = !visible;
         if (!visible) views.delete("live");

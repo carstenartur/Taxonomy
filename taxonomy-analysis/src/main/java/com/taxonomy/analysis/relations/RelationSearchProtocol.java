@@ -58,7 +58,7 @@ public final class RelationSearchProtocol {
                 : PROMPT_POLICY_FINGERPRINT;
         if (templates != null && templates.pairsRootAndWrapper()) fingerprint += "/" + ConditionalRootNavigation.fingerprint();
         if (templates != null && Boolean.TRUE.equals(templates.functionalHandoffs()))
-            fingerprint += "/functional-handoffs-v1=" + AnalysisCheckpointSession.digest(
+            fingerprint += "/functional-handoffs-v2=" + AnalysisCheckpointSession.digest(
                     FunctionalHandoffProtocol.EXTRACT, FunctionalHandoffProtocol.CHECK);
         return templates != null && templates.usesCompactInstructions()
                 ? fingerprint + "/" + CompactRelationInstructions.fingerprint() : fingerprint;
@@ -173,18 +173,21 @@ public final class RelationSearchProtocol {
 
     private record PriorBoundary(String endpoint, String state, String goalQuote, String actorQuote, String objectQuote) {}
 
-    private List<PriorBoundary> priorBoundaries(List<Node> batch) {
+    private List<PriorBoundary> priorBoundaries(List<Node> batch, List<FunctionalHandoffProtocol.Peer> peers) {
         if (priorHandoffs.isEmpty()) return List.of();
-        var ids = batch.stream().map(Node::id).collect(java.util.stream.Collectors.toSet());
-        var boundaries = new LinkedHashSet<PriorBoundary>();
+        var current = batch.stream().map(Node::id).collect(java.util.stream.Collectors.toSet());
+        var available = peers.stream().map(FunctionalHandoffProtocol.Peer::id).collect(java.util.stream.Collectors.toSet());
+        var here = new LinkedHashSet<PriorBoundary>();
+        var reachable = new LinkedHashSet<PriorBoundary>();
         for (var source : priorHandoffs) {
             var h = source.handoff();
             String endpoint = h.transfer() == Direction.OUTGOING ? h.peerId() : source.source().id();
-            if (ids.contains(endpoint))
-                boundaries.add(new PriorBoundary(endpoint, h.outputState(), h.goalQuote(), h.actorQuote(), h.objectQuote()));
-            if (boundaries.size() == 8) break;
+            var state = new PriorBoundary(endpoint, h.outputState(), h.goalQuote(), h.actorQuote(), h.objectQuote());
+            if (current.contains(endpoint)) here.add(state);
+            else if (available.contains(endpoint)) reachable.add(state);
         }
-        return List.copyOf(boundaries);
+        here.addAll(reachable);
+        return here.stream().limit(6).toList();
     }
 
     void offerFlowPeers(List<Node> nodes, RelationTargetRoutes routes) {
@@ -261,7 +264,7 @@ public final class RelationSearchProtocol {
         var prefix = preamble(templates) + languageInstructions(templates) + FUNCTIONAL_SCOPE
                 + ownershipInstructions(templates) + instruction(templates.sources(), SOURCES_TASK)
                 + FunctionalHandoffProtocol.EXTRACT + "INPUT\n";
-        var boundaries = priorBoundaries(nodes);
+        String directoryOnly = null;
         for (int count = flowPeers.size(); count >= 2; count /= 2) {
             var peers = flowPeers.subList(0, count);
             var roots = peers.stream().map(FunctionalHandoffProtocol.Peer::root).collect(java.util.stream.Collectors.toSet());
@@ -273,16 +276,22 @@ public final class RelationSearchProtocol {
             }
             values.put("flowPeers", peers);
             values.put("flowRoutes", routes);
-            if (!boundaries.isEmpty()) {
-                values.put("priorBoundaryProposals", boundaries);
+            var boundaries = priorBoundaries(nodes, peers);
+            // Reserve room for the last step's vocabulary before widening the directory.
+            // Otherwise two independent batches can only guess the same state description.
+            for (int n = boundaries.size(); n > 0; n /= 2) {
+                values.put("priorBoundaryProposals", boundaries.subList(0, n));
                 String withBoundaries = prefix + JSON.writeValueAsString(values);
                 if (requestCharacters(withBoundaries) <= maxPromptCharacters) return withBoundaries;
-                values.remove("priorBoundaryProposals");
             }
-            String prompt = prefix + JSON.writeValueAsString(values);
-            if (requestCharacters(prompt) <= maxPromptCharacters) return prompt;
+            values.remove("priorBoundaryProposals");
+            if (directoryOnly == null) {
+                String prompt = prefix + JSON.writeValueAsString(values);
+                if (requestCharacters(prompt) <= maxPromptCharacters) directoryOnly = prompt;
+            }
+            if (directoryOnly != null && boundaries.isEmpty()) break;
         }
-        return sourcePrompt(original, nodes, errors, templates);
+        return directoryOnly == null ? sourcePrompt(original, nodes, errors, templates) : directoryOnly;
     }
 
     int sourceRequestCharacters(String original, List<Node> nodes) {
@@ -523,7 +532,7 @@ public final class RelationSearchProtocol {
             }
             contributions.sort(Comparator.comparing(Contribution::text)
                     .thenComparing(Contribution::quote).thenComparing(Contribution::condition));
-            return new SourceAssessment(offered.get(id), contributions, rationale, question, owner);
+            return new SourceAssessment(offered.get(id), contributions, rationale, question, owner, suppliedPeers.isEmpty() ? null : true);
         });
     }
 

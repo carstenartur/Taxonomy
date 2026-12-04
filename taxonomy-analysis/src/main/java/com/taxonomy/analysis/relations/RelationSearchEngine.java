@@ -104,6 +104,7 @@ public final class RelationSearchEngine {
         private final List<Work> followups = new ArrayList<>();
         private final Set<Query> scheduled = new HashSet<>();
         private final Set<Edge> edges = new LinkedHashSet<>();
+        private final Set<Contribution> checkedHandoffs = new HashSet<>();
         private final List<Unfinished> unfinished = new ArrayList<>();
         private final List<Trace> trace = new ArrayList<>();
         private int calls;
@@ -153,6 +154,8 @@ public final class RelationSearchEngine {
             while (!active.isEmpty() || nextSeed < seeds.size()) {
                 Work work = nextWork();
                 if (work == null) break;
+                work = withoutCheckedHandoff(work);
+                if (work == null) continue;
                 Query q = work.query();
                 try { checkpoint.run(); }
                 catch (RuntimeException stopped) { interrupt(work, stopped); }
@@ -204,6 +207,7 @@ public final class RelationSearchEngine {
                             if (edges.add(edge)) {
                                 observer.verified(edge);
                                 if (edge.unconditionalHandoff()) {
+                                    checkedHandoffs.add(edge.contribution());
                                     var next = flowContinuations.remove(FunctionalHandoffPlanner.boundary(edge.contribution(), false));
                                     if (next != null) for (int index : next) if (!admitted.get(index)) preferred.add(index);
                                 }
@@ -216,6 +220,18 @@ public final class RelationSearchEngine {
             }
             finishReadySeeds();
             return snapshot();
+        }
+
+        private Work withoutCheckedHandoff(Work work) {
+            var q = work.query();
+            if (q.phase() != Phase.NAVIGATE || !checkedHandoffs.contains(q.contribution())) return work;
+            var h = q.contribution().handoff();
+            if (q.direction() != h.direction() || !q.type().equals(h.type())) return work;
+            var remaining = q.candidates().stream().filter(n -> !n.id().equals(h.peerId())).toList();
+            if (remaining.size() == q.candidates().size()) return work;
+            if (remaining.isEmpty()) return null;
+            return new Work(new Query(q.original(), q.contribution(), q.type(), q.direction(), q.phase(), remaining, null),
+                    work.depth(), work.path());
         }
 
         private Work nextWork() {

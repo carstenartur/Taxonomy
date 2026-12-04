@@ -117,6 +117,55 @@ class FunctionalHandoffTest {
         assertThat(plan.items().getFirst().directPeer()).isEqualTo("CR-2");
     }
 
+    @Test void aDisconnectedObjectStateCannotCompleteAPathEvenWhenBothEdgesAreChecked() {
+        var engine = engine(prompt -> {
+            String raw = answer(prompt, true, new ArrayList<>());
+            return raw.replace("\"inputState\":\"identified\"", "\"inputState\":\"a different record is identified\"");
+        });
+        var flow = engine.search(GOAL, SCORES, options(5)).getFunctionalFlows().getFirst();
+        assertThat(flow.connectedPath()).isEmpty();
+        assertThat(flow.steps()).extracting(FunctionalFlowReview.Step::state).containsOnly(FunctionalFlowReview.State.CHECKED);
+    }
+
+    @Test void malformedImportedVerificationStaysOpenAndDoesNotBreakReportSerialization() {
+        var actual = engine(prompt -> answer(prompt, true, new ArrayList<>())).search(GOAL, SCORES, options(5));
+        var json = (tools.jackson.databind.node.ObjectNode) JSON.valueToTree(actual);
+        for (var item : json.path("result").path("edges"))
+            ((tools.jackson.databind.node.ObjectNode) item.path("evidence")).putNull("condition");
+        var report = JSON.treeToValue(json, RelationSearchReport.class);
+        assertThat(report.getFunctionalFlows().getFirst().steps()).extracting(FunctionalFlowReview.Step::state)
+                .containsOnly(FunctionalFlowReview.State.OPEN);
+        assertThat(JSON.writeValueAsString(report)).contains("functionalFlows");
+    }
+
+    @Test void wrongOperationalDirectionOrAnotherActorDoesNotJoinTwoConfirmedEdges() {
+        for (String replacement : List.of("\"transfer\":\"INCOMING\"", "\"actorQuote\":\"The office\"")) {
+            var engine = engine(prompt -> {
+                String raw = answer(prompt, true, new ArrayList<>());
+                if (!raw.contains("\"selections\"")) return raw;
+                var json = JSON.readTree(raw);
+                json.path("selections").forEach(choice -> {
+                    if (choice.path("nodeId").asString().equals("CR-2")) {
+                        var handoff = (tools.jackson.databind.node.ObjectNode) choice.path("contributions").get(0).path("handoff");
+                        if (replacement.contains("INCOMING")) handoff.put("transfer", "INCOMING");
+                        else handoff.put("actorQuote", "The office");
+                    }
+                });
+                return JSON.writeValueAsString(json);
+            });
+            assertThat(engine.search(GOAL, SCORES, options(5)).getFunctionalFlows()).isNotEmpty()
+                    .allSatisfy(flow -> assertThat(flow.connectedPath()).isEmpty());
+        }
+    }
+
+    @Test void aMappedPeerRequiresBothDirectionsAndNeverAbortsTheWholeBatch() {
+        var peers = FunctionalHandoffProtocol.peers(NODES);
+        var json = (tools.jackson.databind.node.ObjectNode) JSON.valueToTree(proposal("CR-1"));
+        json.putNull("direction");
+        assertThatThrownBy(() -> FunctionalHandoffProtocol.parse(json, GOAL, FIRST, peers))
+                .isInstanceOf(RelationSearchEngine.InvalidResponseException.class);
+    }
+
     @Test void absentRepeatedAndForeignAnchorsCannotBecomeFlowPlans() {
         var peers = FunctionalHandoffProtocol.peers(NODES);
         JsonNode json = JSON.valueToTree(proposal("CR-1"));

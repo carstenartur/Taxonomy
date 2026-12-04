@@ -32,7 +32,13 @@ public record RelationSearchProgress(int totalSources, int assessedSources, int 
     public enum Step { SOURCES, NAVIGATE, VERIFY, FINISHED, PAUSED }
     public enum State { PENDING, RUNNING, COMPLETED, UNRESOLVED }
     public record Current(String sourceId, String targetRoot, String type, Direction direction,
-                          int depth, List<String> candidates) {
+                          int depth, List<String> candidates,
+                          @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                          Boolean functionalHandoff) {
+        public Current(String sourceId, String targetRoot, String type, Direction direction,
+                       int depth, List<String> candidates) {
+            this(sourceId, targetRoot, type, direction, depth, candidates, null);
+        }
         public Current { candidates = List.copyOf(candidates); }
     }
     public record Task(String sourceId, String targetRoot, State state) { }

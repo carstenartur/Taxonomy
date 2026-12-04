@@ -228,3 +228,17 @@ test('conditional steps, disconnected states and invalid path indices cannot be 
     data.requirementEvidence.passages.push({span:{exactText:'Store <result>'}});
     assert.doesNotMatch(api.html(data),/data-show-passage=/);
 });
+
+test('recorded offers without proposed handoffs are distinguished from legacy absence in both scopes', () => {
+    const api=renderer(), data=workflowResult(), report=data.relationSearchReport;
+    delete report.functionalFlows;
+    assert.doesNotMatch(api.html(data),/data-functional-flows/);
+    report.functionalFlowSourcesOffered=3;
+    report.sources.forEach(s => {s.flowPeersOffered=true;});
+    assert.match(api.html(data,{locale:'de',surface:'portfolio'}),/Katalogelemente mit angefragten Übergaben: 3.*Bisher ist kein Ablaufvorschlag gespeichert/);
+    assert.match(api.html({...data,analysisScope:{taxonomyRoots:['IP']}}),/Catalogue elements queried for handoffs: 1/);
+    assert.doesNotMatch(api.html({...data,analysisScope:{taxonomyRoots:['UA']}}),/data-functional-flows/);
+    assert.doesNotMatch(api.html(data,{nodeCode:'QUEUE'}),/data-functional-flows/);
+    report.functionalFlowSourcesOffered=0;
+    assert.doesNotMatch(api.html(data),/data-functional-flows/);
+});

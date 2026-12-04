@@ -35,6 +35,14 @@ public record RelationSearchReport(int schemaVersion, String originalSha256, Str
         return FunctionalFlowReview.evaluate(sources, result.edges());
     }
 
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public Integer getFunctionalFlowSourcesOffered() {
+        int count = 0;
+        for (var source : sources) if (Boolean.TRUE.equals(source.flowPeersOffered())) count++;
+        return count == 0 ? null : count;
+    }
+
     public RelationSearchReport withBudget(RelationSearchBudget usage) {
         return new RelationSearchReport(schemaVersion, originalSha256, policy, sources, result, totalCalls,
                 maxCalls, durationMillis, warnings, stopReason, progress == null ? null : progress.withBudget(usage), tasks, usage);
