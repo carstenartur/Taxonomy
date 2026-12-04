@@ -42,7 +42,8 @@
         SOURCE_CONTRIBUTION:'Source contribution', NODE_ASSESSMENT:'Node assessment', INCOMING:'Incoming', OUTGOING:'Outgoing',
         flows:'Required workflows', actor:'Actor', object:'Business object', transitions:'Inspect handoffs', openTransition:'Open handoff',
         connected:'Connected, model-checked path', disconnected:'No end-to-end path has been confirmed without conditions.',
-        offeredCount:'Catalogue elements queried for handoffs', noWorkflow:'No workflow proposal has been recorded yet.',
+        conditionalSequence:'Handoffs linked under conditions', conditionalReview:'Whether all conditions can hold together remains open.',
+        catalogueRelation:'Catalogue relationship', offeredCount:'Catalogue elements queried for handoffs', noWorkflow:'No workflow proposal has been recorded yet.',
         OPEN:'Open', CHECKED:'Model-checked', unmapped:'Endpoint still open',
         START:'Start', INTERMEDIATE:'Intermediate step', END:'End'
     });
@@ -58,7 +59,8 @@
         SOURCE_CONTRIBUTION:'Quellbeitrag', NODE_ASSESSMENT:'Knotenbeurteilung', INCOMING:'Eingehend', OUTGOING:'Ausgehend',
         flows:'Geforderte Abläufe', actor:'Akteur', object:'Fachliches Objekt', transitions:'Übergaben prüfen', openTransition:'Offene Übergabe',
         connected:'Zusammenhängender, modellgeprüfter Pfad', disconnected:'Für diesen Ablauf ist noch kein durchgehend und ohne Vorbehalt bestätigter Pfad dokumentiert.',
-        offeredCount:'Katalogelemente mit angefragten Übergaben', noWorkflow:'Bisher ist kein Ablaufvorschlag gespeichert.',
+        conditionalSequence:'Unter Bedingungen verknüpfte Übergaben', conditionalReview:'Die gemeinsame Erfüllung der Bedingungen ist offen.',
+        catalogueRelation:'Katalogbeziehung', offeredCount:'Katalogelemente mit angefragten Übergaben', noWorkflow:'Bisher ist kein Ablaufvorschlag gespeichert.',
         OPEN:'Offen', CHECKED:'Modellgeprüft', unmapped:'Endpunkt offen',
         START:'Anfang', INTERMEDIATE:'Zwischenschritt', END:'Ende'
     });
@@ -190,6 +192,28 @@
         }
         const textPresent = value => typeof value === 'string' && value.trim().length > 0;
         const label = step => step.inputState + ' → ' + step.outputState;
+        function validPath(path, steps, conditional) {
+            if (path.length < 2 || new Set(path).size !== path.length) return false;
+            let previous, sawCondition = false;
+            for (const [i, index] of path.entries()) {
+                if (!Number.isSafeInteger(index)) return false;
+                const step = steps[index];
+                if (!step || !(step.state === 'CHECKED' || (conditional && step.state === 'CONDITIONAL'))
+                        || !textPresent(step.sourceId) || !textPresent(step.targetId)
+                        || step.position !== (i === 0 ? 'START' : i === path.length - 1 ? 'END' : 'INTERMEDIATE')
+                        || (previous && (previous.targetId !== step.sourceId || previous.outputState !== step.inputState))) return false;
+                if (step.state === 'CONDITIONAL') sawCondition = true;
+                previous = step;
+            }
+            return !conditional || sawCondition;
+        }
+        function catalogueRelation(step) {
+            const from = step.catalogueSourceId, to = step.catalogueTargetId;
+            if (![from, to, step.catalogueRelation].every(textPresent)
+                    || !((from === step.sourceId && to === step.targetId) || (from === step.targetId && to === step.sourceId))) return '';
+            return '<br>' + escape(t.catalogueRelation) + ' · ' + escape(from) + ' '
+                + escape(step.catalogueRelation) + ' → ' + escape(to);
+        }
         function goalLink(quote) {
             if (!register?.overview || !report.originalSha256 || report.originalSha256 !== register.sourceSha256) return '';
             let index = -1;
@@ -215,24 +239,22 @@
             // Suppress the entire cross-scope flow, including its quoted goal and conditions.
             if (allowedRoots.size && !steps.every(step => [step.sourceId,step.targetId]
                 .filter(Boolean).every(id => allowedRoots.has(nodes.get(id))))) continue;
-            const path = array(flow.connectedPath);
-            const joined = path.length >= 2 && new Set(path).size === path.length
-                && path.every((index, i) => {
-                    if (!Number.isSafeInteger(index)) return false;
-                    const step = steps[index], prev = steps[path[i - 1]];
-                    return step?.state === 'CHECKED' && textPresent(step.sourceId) && textPresent(step.targetId)
-                        && step.position === (i === 0 ? 'START' : i === path.length - 1 ? 'END' : 'INTERMEDIATE')
-                        && (i === 0 || (prev.targetId === step.sourceId && prev.outputState === step.inputState));
-                });
+            const checkedPath = array(flow.connectedPath);
+            const conditionalPath = array(flow.conditionalPath);
+            const joined = validPath(checkedPath, steps, false);
+            const guarded = validPath(conditionalPath, steps, true);
             const gap = steps.find(step => step.state === 'OPEN');
             content.push('<article class="mb-3"><blockquote class="mb-1 text-break">' + escape(flow.goalQuote) + goalLink(flow.goalQuote) + '</blockquote>'
                 + '<p class="small mb-1">' + escape(t.actor) + ': ' + escape(flow.actorQuote) + ' · ' + escape(t.object) + ': ' + escape(flow.objectQuote) + '</p>'
-                + '<p class="mb-1">' + (joined ? escape(t.connected) + ': ' + path.map(i => i + 1).join(' → ') : escape(t.disconnected)) + '</p>'
+                + (joined || !guarded ? '<p class="mb-1">' + (joined ? escape(t.connected) + ': '
+                    + checkedPath.map(i => i + 1).join(' → ') : escape(t.disconnected)) + '</p>' : '')
+                + (guarded ? '<p class="mb-1">' + escape(t.conditionalSequence) + ' · '
+                    + conditionalPath.map(i => i + 1).join(' → ') + '. ' + escape(t.conditionalReview) + '</p>' : '')
                 + (gap ? '<p class="small mb-1">' + escape(t.openTransition) + ': ' + escape(label(gap)) + '</p>' : '')
                 + '<details><summary>' + escape(t.transitions) + '</summary><ol>'
                 + steps.map(step => '<li class="mb-1 text-break"><strong>' + escape(label(step)) + '</strong> · '
                     + escape(t[step.state]) + '<br>' + escape(t[step.position]) + ' · ' + escape(step.sourceId || t.unmapped)
-                    + ' → ' + escape(step.targetId || t.unmapped) + (textPresent(step.condition) ? '<br>' + escape(t.condition) + ': ' + escape(step.condition) : '') + '</li>').join('')
+                    + ' → ' + escape(step.targetId || t.unmapped) + catalogueRelation(step) + (textPresent(step.condition) ? '<br>' + escape(t.condition) + ': ' + escape(step.condition) : '') + '</li>').join('')
                 + '</ol></details></article>');
         }
         return content.length ? '<section data-functional-flows>' + heading + content.join('') + '</section>' : '';

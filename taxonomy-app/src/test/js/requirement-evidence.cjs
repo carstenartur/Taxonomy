@@ -229,6 +229,52 @@ test('conditional steps, disconnected states and invalid path indices cannot be 
     assert.doesNotMatch(api.html(data),/data-show-passage=/);
 });
 
+test('a conditionally linked path retains the conditions and catalogue direction on the saved and live panels', () => {
+    const api = renderer(), data = workflowResult(), flow = data.relationSearchReport.functionalFlows[0];
+    flow.connectedPath = [];
+    flow.conditionalPath = [0,1];
+    Object.assign(flow.steps[0], {catalogueSourceId:'WORKER',catalogueRelation:'CONSUMES',catalogueTargetId:'QUEUE'});
+    Object.assign(flow.steps[1], {state:'CONDITIONAL',condition:'Only for <owner>'});
+    for (const surface of ['live','portfolio']) {
+        const english = api.html(data,{surface,locale:'en'});
+        assert.match(english,/Handoffs linked under conditions · 1 → 2\. Whether all conditions can hold together remains open/);
+        assert.match(english,/Catalogue relationship · WORKER CONSUMES → QUEUE/);
+        assert.match(english,/Only for &lt;owner&gt;/);
+        assert.doesNotMatch(english,/Connected, model-checked path|No end-to-end path/);
+        const german = api.html(data,{surface,locale:'de'});
+        assert.match(german,/Unter Bedingungen verknüpfte Übergaben · 1 → 2\. Die gemeinsame Erfüllung der Bedingungen ist offen/);
+        assert.match(german,/Katalogbeziehung · WORKER CONSUMES → QUEUE/);
+    }
+    assert.doesNotMatch(api.html({...data,analysisScope:{taxonomyRoots:['CR']}}),/Handoffs linked|Store &lt;result&gt;/);
+    flow.steps[0].catalogueTargetId = 'OUT-OF-SCOPE';
+    assert.doesNotMatch(api.html(data),/Catalogue relationship|OUT-OF-SCOPE/);
+});
+
+test('guarded paths require a conditional step, exact connected endpoints and states, and valid distinct indices', () => {
+    const api = renderer();
+    for (const change of [
+        f => {f.steps[0].state = 'OPEN';},
+        f => {f.steps[1].state = 'CHECKED';},
+        f => {f.steps[1].inputState = 'unrelated';},
+        f => {f.steps[1].sourceId = 'other';},
+        f => {f.steps[1].position = 'INTERMEDIATE';},
+        f => {f.conditionalPath = [0,17];},
+        f => {f.conditionalPath = [0,'1'];},
+        f => {f.conditionalPath = [0,,1];},
+        f => {f.conditionalPath = [0,0];},
+        f => {f.conditionalPath = '0,1';}
+    ]) {
+        const data = workflowResult(), flow = data.relationSearchReport.functionalFlows[0];
+        flow.connectedPath = [];
+        flow.conditionalPath = [0,1];
+        flow.steps[1].state = 'CONDITIONAL';
+        change(flow);
+        const html = api.html(data);
+        assert.doesNotMatch(html,/Handoffs linked under conditions|Connected, model-checked path/);
+        assert.match(html,/No end-to-end path has been confirmed without conditions/);
+    }
+});
+
 test('recorded offers without proposed handoffs are distinguished from legacy absence in both scopes', () => {
     const api=renderer(), data=workflowResult(), report=data.relationSearchReport;
     delete report.functionalFlows;
