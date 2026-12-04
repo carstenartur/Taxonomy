@@ -346,7 +346,7 @@ public final class RequirementEvidenceSection {
             case "NODE_ASSESSMENT" -> new String[]{"Node assessment", "Knotenbeurteilung"};
             case "SOURCE_CONTRIBUTION" -> new String[]{"Source contribution", "Quellbeitrag"};
             case "VERIFIED_RELATION" -> new String[]{"Model-verified relationship", "Modellgeprüfte Beziehung"};
-            case "OPEN_RELATION" -> new String[]{"Open architecture follow-up", "Offene Architekturfrage"};
+            case "OPEN_RELATION" -> new String[]{"Pending catalogue relationship review", "Offene Beziehungsprüfung im Katalog"};
             case "INCOMING" -> new String[]{"Incoming", "Eingehend"};
             case "OUTGOING" -> new String[]{"Outgoing", "Ausgehend"};
             case "NO_QUOTE" -> new String[]{"No recorded quote", "Kein Zitat aufgezeichnet"};

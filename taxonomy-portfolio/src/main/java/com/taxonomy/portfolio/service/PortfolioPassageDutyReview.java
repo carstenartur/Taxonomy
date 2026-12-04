@@ -73,7 +73,7 @@ public class PortfolioPassageDutyReview {
         if (delta.target().size() > MAX_PASSAGES || delta.previous().size() > MAX_PASSAGES
                 || delta.target().stream().anyMatch(row -> row.span().exactText().length() > MAX_PASSAGE_LENGTH))
             return status(baseline, "SOURCE_LIMIT", impacts);
-        if (input.model() == null || input.model().state() != AnalysisModelBinding.State.RESOLVED)
+        if (!canReviewPassages(input.model()))
             return status(baseline, "MODEL_BINDING_UNRESOLVED", impacts);
         if (!embedding.isAvailable()) return status(baseline, "MODEL_UNAVAILABLE", impacts);
         try {
@@ -168,6 +168,15 @@ public class PortfolioPassageDutyReview {
                     List.copyOf(positions), action));
         }
         return List.copyOf(results);
+    }
+
+    private static boolean canReviewPassages(AnalysisModelBinding model) {
+        if (model == null) return false;
+        if (model.state() == AnalysisModelBinding.State.RESOLVED) return true;
+        // A local reading uses the passage and pinned model. An explicitly unassigned brief is a distinct cache scope.
+        return model.state() == AnalysisModelBinding.State.BRIEF_UNASSIGNED && model.briefVersion() == null
+                && model.commit() != null && model.catalogueRevision() != null && model.catalogueDefinitionVersion() != null
+                && !model.rootCodes().isEmpty() && model.profileProblem() == null;
     }
 
     private synchronized Interpretation cached(Key key) { return cache.get(key); }

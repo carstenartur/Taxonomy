@@ -97,6 +97,27 @@ class PortfolioPassageDutyReviewTest {
         assertThat(unavailable.priorDuties()).isNotEmpty();
     }
 
+    @Test void anExplicitlyUnassignedBriefHasItsOwnScopeWhileAnUnpinnedCatalogueBlocksInference() throws Exception {
+        enable();
+        var binding = new AtomicReference<>(new AnalysisModelBinding(AnalysisModelBinding.State.BRIEF_UNASSIGNED,
+                "repo", "desk", "main", "a".repeat(40), 2L, "DSL", "b".repeat(64), "catalogue", "1",
+                Set.of("BP"), AnalysisScope.full(), null, Map.of(), List.of(), Set.of(), null));
+        when(versions.dutyInput(7L, 9L, request, ACTOR, workspace)).thenAnswer(call ->
+                new PortfolioVersionComparisonService.DutyInput("scope", 3L, SOURCE, target.get(), binding.get(),
+                        input().originalEvidence()));
+        assertThat(service.review(7, 9, request, ACTOR, workspace).evaluatedPassages()).isEqualTo(2);
+        target.set(SOURCE + QUALIFIER);
+        assertThat(service.review(7, 9, request, ACTOR, workspace).reusedPassages()).isEqualTo(2);
+        binding.set(model);
+        assertThat(service.review(7, 9, request, ACTOR, workspace).reusedPassages()).isZero();
+        binding.set(new AnalysisModelBinding(AnalysisModelBinding.State.BRIEF_UNASSIGNED, "repo", "desk", "main",
+                "a".repeat(40), 2L, "DSL", "b".repeat(64), null, null, Set.of(), AnalysisScope.full(), null,
+                Map.of(), List.of(), Set.of(), null));
+        var unpinned = service.review(7, 9, request, ACTOR, workspace);
+        assertThat(unpinned.status()).isEqualTo("MODEL_BINDING_UNRESOLVED");
+        assertThat(unpinned.evaluatedPassages()).isZero();
+    }
+
     @Test void changedAuthorityAfterInferenceRejectsTheWholeReview() throws Exception {
         enable();
         when(versions.dutyInput(7L, 9L, request, ACTOR, workspace)).thenReturn(input())
