@@ -187,6 +187,40 @@ class CatalogueAnalysisPreviewControllerTest {
     }
 
     @Test
+    void changedPortfolioVersionReusesExactLocalQueriesAndRebindsTheEntireCohort() {
+        var binding = binding(Set.of("BP"));
+        var snapshots = List.of(root());
+        var scope = AnalysisScope.full();
+        when(archives.captureRevision(SOURCE, REVISION, Set.of())).thenReturn(snapshots);
+        doReturn(new AnalysisAdmissionModelPort.PreviewAdmission(binding, List.of())).when(models)
+                .capturePreview(WORKSPACE, COMMIT, null, scope);
+        var embedding = mock(com.taxonomy.catalog.service.LocalEmbeddingService.class);
+        var scoring = spy(new SemanticCataloguePreview(embedding));
+        var admission = new CandidateAnalysisAdmission(new RetainedCataloguePreview(archives, scoring),
+                new CataloguePreviewRelationIndex(archives), Optional.of(models));
+        String original = "Issue permits. Archive records. Keep a log.";
+        String edited = "Notify the applicant. Archive records. Keep a log.";
+        var first = admission.capturePortfolio(original, binding, WORKSPACE, scope, "reader", 1, 4);
+        var second = admission.capturePortfolio(edited, binding, WORKSPACE, scope, "reader", 1, 4);
+
+        verify(scoring).scores(any(), eq(snapshots), eq(" Archive records."));
+        verify(scoring).scores(any(), eq(snapshots), eq(" Keep a log."));
+        verify(scoring).scores(any(), eq(snapshots), eq(edited));
+        verify(scoring).scores(any(), eq(snapshots), eq("Notify the applicant."));
+        verify(archives, times(2)).captureRevision(SOURCE, REVISION, Set.of());
+        verify(models, times(2)).capturePreview(WORKSPACE, COMMIT, null, scope);
+        assertThrows(IllegalArgumentException.class, () -> first.requireSource(edited));
+        second.requireSource(edited);
+        assertThat(second.retrievalPlan().queries().get(1).span().start())
+                .isGreaterThan(first.retrievalPlan().queries().get(1).span().start());
+        assertThat(second).isEqualTo(admission.capture(edited, binding, WORKSPACE, scope));
+
+        when(archives.captureRevision(SOURCE, REVISION, Set.of())).thenThrow(new IllegalStateException("Missing archive"));
+        assertThrows(IllegalStateException.class, () -> admission.capturePortfolio(
+                edited, binding, WORKSPACE, scope, "reader", 1, 4));
+    }
+
+    @Test
     void twoIndependentDirectHitsCarryTheirExactProjectRejectionIntoTheCohortWithoutAPreparation() {
         var binding = binding(Set.of("BP", "IP"));
         var bp = root();

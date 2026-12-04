@@ -138,7 +138,8 @@ test('an open evidence page refreshes its witnesses when counts and original sta
     const listeners = {}, list = {};
     const details = {open:true, matches:() => true, dataset:{sourcePassages:'live',sourceRevision:'revision',page:'0'},
         querySelector:() => list};
-    const host = {querySelectorAll:() => [],querySelector:s => s.includes('data-source-passages') ? details : null};
+    const host = {querySelectorAll:s => s.includes('data-source-passages') ? [details] : [],
+        querySelector:s => s.includes('data-source-passages') ? details : null};
     const document = {documentElement:{lang:'en'},addEventListener:(name, fn) => {listeners[name] = fn;},
         getElementById:id => id === 'statusArea' ? {} : host};
     const register = {sourceSha256:'revision',passages:[{span:{start:0,end:1,exactText:'A'}}],
@@ -287,4 +288,42 @@ test('recorded offers without proposed handoffs are distinguished from legacy ab
     assert.doesNotMatch(api.html(data,{nodeCode:'QUEUE'}),/data-functional-flows/);
     report.functionalFlowSourcesOffered=0;
     assert.doesNotMatch(api.html(data),/data-functional-flows/);
+});
+
+test('a partial duty inventory shows the concrete next review and the source even when no node scored', () => {
+    const api = renderer();
+    const duty = {span:{start:0, end:22, exactText:'Do not double <stock>.'}, origin:'MODEL',
+        kind:'PROHIBITION', state:'OPEN', requiredEvidence:'Inspect balance after retry.', witnessIndices:[]};
+    const register = {version:2, extractionStatus:'PARTIAL', duties:[duty], sourceSha256:'a'.repeat(64),
+        overview:{passages:1,withEvidence:0,unvisited:1,unattributable:0,priorities:[],omittedIssues:0}};
+    for (const surface of ['live','portfolio']) {
+        const html = api.html({requirementEvidence:register}, {surface, locale:'de'});
+        assert.ok(html.includes('Als Nächstes prüfen'));
+        assert.ok(html.includes('Do not double &lt;stock&gt;.'));
+        assert.ok(html.includes('Inspect balance after retry.'));
+        assert.ok(html.includes('Die Liste kann unvollständig sein.'));
+        assert.ok(!html.includes('<stock>'));
+        assert.ok(!html.includes('Im Entwurf belegt 1'));
+    }
+    assert.ok(!api.html({requirementEvidence:{...register,version:1,extractionStatus:'NOT_ASSESSED',duties:[]}}, {})
+        .includes('data-duty-review'));
+});
+
+test('guard compatibility is scoped to the candidate route and keeps opposed choices visible', () => {
+    const api = renderer(), data = workflowResult(), flow = data.relationSearchReport.functionalFlows[0];
+    flow.connectedPath = [];
+    flow.conditionalPath = [0,1];
+    Object.assign(flow.steps[0], {state:'CONDITIONAL', condition:'Check complete'});
+    flow.conditionReview = {state:'BRANCH_CONSISTENT',path:[0,1],
+        guards:[{propositionQuote:'Inspection <passed>',holds:true,conditionQuote:'Check complete'}]};
+    const sameBranch = api.html(data,{locale:'de'});
+    assert.match(sameBranch, /Entscheidungen sind auf diesem Zweig miteinander vereinbar/);
+    assert.match(sameBranch, /Trifft zu · Inspection &lt;passed&gt;/);
+    flow.conditionalPath = [];
+    flow.conditionReview = {...flow.conditionReview, state:'CONFLICT', guards:[...flow.conditionReview.guards,
+        {propositionQuote:'Inspection <passed>',holds:false,conditionQuote:'Check failed'}]};
+    const opposite = api.html(data,{locale:'de'});
+    assert.match(opposite,/entgegengesetzte Ausgänge derselben Entscheidung/);
+    assert.match(opposite,/Trifft nicht zu · Inspection &lt;passed&gt;/);
+    assert.doesNotMatch(opposite,/Unter Bedingungen verknüpfte Übergaben ·/);
 });

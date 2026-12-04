@@ -12,6 +12,7 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -61,6 +62,13 @@ class PortfolioFingerprintServiceTest {
         assertEquals(RelationSearchProtocol.promptPolicyFingerprint(), currentPolicy);
         assertNotEquals(beforeHandoffsFingerprint(templates, fingerprints), fingerprints.promptFingerprint(),
                 "SnapshotDiff must identify changed prompts for fresh handoff-enabled analyses");
+
+        var priorHandoffs = new RelationSearchProtocol.Templates(current.sources(), current.navigate(), current.verify(),
+                current.questionOwnership(), current.conditionalRootNavigation(), current.compactInstructions(), true);
+        assertTrue(currentPolicy.contains("/handoff-branches-v1="));
+        assertFalse(RelationSearchProtocol.promptPolicyFingerprint(priorHandoffs).contains("/handoff-branches-v1="));
+        assertEquals(priorHandoffs, relations.captureRelationTemplates(
+                AnalysisCheckpointSession.digest(relations.recoveryPolicyFingerprint(priorHandoffs))));
 
         var previous = new RelationSearchProtocol.Templates(current.sources(), current.navigate(), current.verify(),
                 current.questionOwnership(), current.conditionalRootNavigation(), current.compactInstructions());

@@ -1,6 +1,7 @@
 package com.taxonomy.analysis.assessment;
 
 import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.RequirementDuty;
 import com.taxonomy.dto.QuestionOwner;
 import com.taxonomy.dto.RequirementNodeAssessment.*;
 import static com.taxonomy.dto.RequirementNodeAssessment.MAX_PER_NODE;
@@ -33,7 +34,7 @@ public final class RequirementAssessmentContract {
         var assessments = new LinkedHashSet<RequirementNodeAssessment>();
         for (Object value : values) {
             if (!(value instanceof Map<?, ?> object) || !object.keySet().containsAll(FIELDS)
-                    || object.size() != FIELDS.size() + (object.containsKey("questionOwner") ? 1 : 0))
+                    || object.size() != FIELDS.size() + (object.containsKey("questionOwner") ? 1 : 0) + (object.containsKey("duty") ? 1 : 0))
                 throw new IllegalArgumentException("Node assessment fields do not match the evidence contract");
             var status = enumValue(object.get("evidenceStatus"), "evidenceStatus", EvidenceStatus.class);
             var owner = object.containsKey("questionOwner")
@@ -49,10 +50,21 @@ public final class RequirementAssessmentContract {
                     enumValue(object.get("scope"), "scope", Scope.class),
                     text(object.get("condition"), "condition"),
                     text(object.get("rationale"), "rationale"),
-                    text(object.get("question"), "question"), owner);
+                    text(object.get("question"), "question"), owner, duty(object.get("duty")));
             if (!assessments.add(assessment)) throw new IllegalArgumentException("Duplicate node assessment");
         }
         return List.copyOf(assessments);
+    }
+
+    private static RequirementDuty.Claim duty(Object raw) {
+        if (raw == null) return null;
+        if (!(raw instanceof Map<?, ?> row) || !row.keySet().equals(Set.of(
+                "quote", "kind", "actor", "object", "condition", "requiredEvidence")))
+            throw new IllegalArgumentException("Unexpected duty fields");
+        return new RequirementDuty.Claim(text(row.get("quote"), "quote"),
+                enumValue(row.get("kind"), "kind", RequirementDuty.Kind.class),
+                text(row.get("actor"), "actor"), text(row.get("object"), "object"),
+                text(row.get("condition"), "condition"), text(row.get("requiredEvidence"), "requiredEvidence"));
     }
 
     /** Validate archived or observed evidence against the text and its recorded catalogue authority. */

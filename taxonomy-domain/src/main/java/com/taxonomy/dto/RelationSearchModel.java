@@ -38,7 +38,28 @@ public final class RelationSearchModel {
     /** A proposed transfer in functional (runtime) order. Catalogue direction is independently checked. */
     public record Handoff(String goalQuote, String actorQuote, String objectQuote, String inputState,
                           String outputState, String peerId, String type, Direction direction,
-                          Direction transfer, Position position) {
+                          Direction transfer, Position position, @JsonInclude(JsonInclude.Include.NON_NULL) Branch branch) {
+        /** A fixed choice for this occurrence of the operation, expressed in the language of the source. */
+        public record Branch(String propositionQuote, Boolean holds, String conditionQuote) {
+            public Branch {
+                required(propositionQuote, "branch proposition"); required(conditionQuote, "branch condition");
+                Objects.requireNonNull(holds, "branch polarity");
+            }
+            boolean groundedIn(String original) {
+                return uniqueIn(original, propositionQuote) && uniqueIn(original, conditionQuote);
+            }
+            public boolean opposes(Branch other) {
+                return other != null && propositionQuote.equals(other.propositionQuote) && !holds.equals(other.holds);
+            }
+        }
+        public Handoff(String goalQuote, String actorQuote, String objectQuote, String inputState,
+                       String outputState, String peerId, String type, Direction direction, Direction transfer, Position position) {
+            this(goalQuote, actorQuote, objectQuote, inputState, outputState, peerId, type, direction, transfer, position, null);
+        }
+        private static boolean uniqueIn(String source, String quote) {
+            int at = source.indexOf(quote);
+            return at >= 0 && source.indexOf(quote, at + 1) < 0;
+        }
         public enum Position { START, INTERMEDIATE, END }
         public Handoff {
             required(goalQuote, "flow goal"); required(actorQuote, "flow actor"); required(objectQuote, "flow object");
@@ -54,8 +75,7 @@ public final class RelationSearchModel {
             }
         }
         public boolean groundedIn(String original) {
-            int at = original.indexOf(goalQuote);
-            return at >= 0 && original.indexOf(goalQuote, at + 1) < 0
+            return uniqueIn(original, goalQuote) && (branch == null || branch.groundedIn(original))
                     && original.contains(actorQuote) && original.contains(objectQuote);
         }
         public boolean matches(String peer, String relation, Direction orientation) {
@@ -72,6 +92,8 @@ public final class RelationSearchModel {
         public Contribution {
             Objects.requireNonNull(source); required(text, "contribution"); required(quote, "quote");
             condition = condition == null ? "" : condition;
+            if (handoff != null && handoff.branch() != null && !condition.equals(handoff.branch().conditionQuote()))
+                throw new IllegalArgumentException("A branch must identify the complete stated source condition");
             if (handoff != null && source.id().equals(handoff.peerId()))
                 throw new IllegalArgumentException("Self handoff");
         }
@@ -235,6 +257,14 @@ public final class RelationSearchModel {
                     && (evidence.necessity() != Necessity.OPTIONAL || !evidence.condition().isBlank())
                     && evidence.preparedEvidence().stream().flatMap(h -> h.applicability().stream())
                         .allMatch(c -> c.disposition() == Applicability.SATISFIED);
+        }
+        /** A confirmed required step may be followed under the recorded explicit conditions. */
+        public boolean requiredConditionalHandoff() {
+            return confirmedHandoff() && evidence.necessity() == Necessity.REQUIRED
+                    && (!contribution.condition().isBlank() || !evidence.condition().isBlank())
+                    && evidence.preparedEvidence().stream().flatMap(origin -> origin.hypothesis().conditions().stream())
+                            .allMatch(guard -> !guard.isBlank()
+                                    && (guard.equals(contribution.condition()) || guard.equals(evidence.condition())));
         }
         public boolean unconditionalHandoff() {
             return confirmedHandoff() && evidence.necessity() == Necessity.REQUIRED && contribution.condition().isBlank()

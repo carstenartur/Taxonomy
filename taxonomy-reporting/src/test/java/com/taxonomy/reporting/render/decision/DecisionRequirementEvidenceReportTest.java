@@ -82,6 +82,25 @@ class DecisionRequirementEvidenceReportTest {
         assertThat(html).contains("Passage overview was not recorded", "Requirement contributions and evidence", "No requirement evidence was recorded for individual catalogue nodes.");
     }
 
+    @Test
+    void partialDesignMakesTheUnverifiedEffectVisibleInForwardedReports() throws Exception {
+        String source = "A repeated release must not increase <stock> twice.";
+        var analysis = new com.taxonomy.dto.AnalysisResult();
+        analysis.freezeRequirementEvidence(source);
+        var fixture = baseReport();
+        var report = new DecisionRationaleReport(fixture.title(), fixture.languageTag(), source, fixture.status(),
+                fixture.metadata(), fixture.executiveSummary(), fixture.chapters(), fixture.leadingLeaves(),
+                fixture.warnings(), fixture.productCoverageGaps(), fixture.discrepancies(), fixture.viewContext())
+                .withRequirementEvidence(analysis.getRequirementEvidence());
+        var diagrams = new DecisionChapterDiagramRenderer();
+        var html = new DecisionRationaleHtmlRenderer(diagrams).render(report);
+        assertThat(html).contains("Next duty to review", "Open 1", "&lt;stock&gt;", "The inventory may be incomplete.");
+        try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(report)));
+                var extractor = new XWPFWordExtractor(document)) {
+            assertThat(extractor.getText()).contains("Next duty to review", "Open 1", source);
+        }
+    }
+
     private DecisionRationaleReport assessedReport() {
         var supported = new RequirementNodeAssessment(QUOTE, List.of(SubjectKind.INFORMATION),
                 List.of(RequirementKind.FUNCTIONAL), ContributionType.SUPPORTS, EvidenceStatus.SUPPORTED,

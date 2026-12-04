@@ -21,7 +21,16 @@ public record RequirementNodeAssessment(
         String condition,
         String rationale,
         String question,
-        @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner,
+        @JsonInclude(JsonInclude.Include.NON_NULL) RequirementDuty.Claim duty) {
+    public RequirementNodeAssessment(String requirementQuote, List<SubjectKind> subjectKinds,
+            List<RequirementKind> requirementKinds, ContributionType contributionType, EvidenceStatus evidenceStatus,
+            EvidenceBasis evidenceBasis, Necessity necessity, Scope scope, String condition, String rationale,
+            String question, QuestionOwner questionOwner) {
+        this(requirementQuote, subjectKinds, requirementKinds, contributionType, evidenceStatus, evidenceBasis,
+                necessity, scope, condition, rationale, question, questionOwner, null);
+    }
+
 
     public enum SubjectKind { PRODUCT, SERVICE, PROCESS, INFORMATION, ROLE, CAPABILITY, UNSPECIFIED }
     public enum RequirementKind { FUNCTIONAL, QUALITY, CONSTRAINT, ORGANIZATIONAL, CONTEXT, GOAL, UNSPECIFIED }
@@ -75,12 +84,15 @@ public record RequirementNodeAssessment(
             if ((necessity == Necessity.OPTIONAL || necessity == Necessity.ALTERNATIVE) && condition.isBlank())
                 throw new IllegalArgumentException("Supported optional or alternative node evidence requires a condition");
         }
+        if (duty != null && !requirementQuote.contains(duty.quote()))
+            throw new IllegalArgumentException("The extracted duty must occur in the assessment quotation");
         if (evidenceStatus == EvidenceStatus.CONFLICT && requirementQuote.isEmpty())
             throw new IllegalArgumentException("Conflicting node evidence requires an original quote");
     }
 
     /** Tests exact membership of the verbatim quote in the analysed source. */
     public void requireOriginalSource(String originalRequirement) {
+        if (duty != null) duty.requireSource(originalRequirement);
         if (!requirementQuote.isEmpty() && (originalRequirement == null || !originalRequirement.contains(requirementQuote)))
             throw new IllegalArgumentException("Requirement quote must occur verbatim in the original analysed text");
     }

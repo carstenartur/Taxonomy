@@ -1,0 +1,127 @@
+package com.taxonomy.analysis.service;
+
+import com.taxonomy.analysis.assessment.RequirementAssessmentContract;
+import com.taxonomy.dto.*;
+import com.taxonomy.dto.RelationSearchModel.*;
+import com.taxonomy.identity.StableIdentityHash;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.*;
+import static org.assertj.core.api.Assertions.*;
+
+class RequirementDutyInventoryTest {
+    private static final String DUTY = "The office must deliver the record.";
+    private static final String ORIGINAL = DUTY + "\nA duplicate must not increase the stock.\nAntwortzeit höchstens 200 ms.";
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    @Test void recordsUnmatchedNegativeAndQuantitativeCandidatesWithOriginalOccurrences() {
+        String repeated = "🙂 " + ORIGINAL + "\r\nA duplicate must not increase the stock.";
+        var register = RequirementEvidenceRegister.freeze(repeated, Map.of(), null, null);
+        assertThat(register.duties()).hasSize(4).allMatch(d -> d.origin() == RequirementDuty.Origin.SOURCE_CANDIDATE
+                && d.span().matches(repeated) && d.state() == RequirementDuty.State.OPEN && d.witnessIndices().isEmpty());
+        assertThat(register.duties()).extracting(RequirementDuty::kind).containsExactly(RequirementDuty.Kind.FUNCTION,
+                RequirementDuty.Kind.PROHIBITION, RequirementDuty.Kind.QUALITY, RequirementDuty.Kind.PROHIBITION);
+        assertThat(register.duties()).extracting(RequirementDuty::id).doesNotHaveDuplicates();
+        assertThat(register.getExtractionStatus()).isEqualTo("PARTIAL");
+        assertThat(JSON.readValue(JSON.writeValueAsString(register), RequirementEvidenceRegister.class)).isEqualTo(register);
+        var historic = new RequirementEvidenceRegister(1, register.sourceSha256(), register.passages(), List.of(), "");
+        assertThat(historic.duties()).isEmpty();
+        assertThat(historic.getExtractionStatus()).isEqualTo("NOT_ASSESSED");
+    }
+
+    @Test void parsesSemanticDutyAndRejectsForeignQualifiersOrUnknownFields() {
+        var claim = new HashMap<String, Object>();
+        claim.put("kind", "FUNCTION");
+        claim.put("quote", DUTY);
+        claim.put("actor", "office");
+        claim.put("object", "record");
+        claim.put("condition", "");
+        claim.put("requiredEvidence", "Show receipt of the same record");
+        var row = new HashMap<String, Object>();
+        row.put("requirementQuote", DUTY);
+        row.put("subjectKinds", List.of("PROCESS"));
+        row.put("requirementKinds", List.of("FUNCTIONAL"));
+        row.put("contributionType", "SUPPORTS");
+        row.put("evidenceStatus", "SUPPORTED");
+        row.put("evidenceBasis", "EXPLICIT");
+        row.put("necessity", "REQUIRED");
+        row.put("scope", "DELIVERY");
+        row.put("condition", "");
+        row.put("rationale", "This step contributes to delivering the record");
+        row.put("question", "");
+        row.put("duty", claim);
+        var data = Map.of("assessments", List.of(row));
+        var a = RequirementAssessmentContract.decode(data, ORIGINAL);
+        var register = RequirementEvidenceRegister.freeze(ORIGINAL, Map.of("A", a), null, null);
+        assertThat(register.duties()).hasSize(3);
+        var duty = register.duties().getFirst();
+        assertThat(duty.origin()).isEqualTo(RequirementDuty.Origin.MODEL);
+        assertThat(duty.state()).isEqualTo(RequirementDuty.State.OPEN);
+        assertThat(duty.witnessIndices()).containsExactly(0);
+        register.requireSource(ORIGINAL);
+        claim.put("actor", "foreign department");
+        assertThatThrownBy(() -> RequirementAssessmentContract.decode(data, ORIGINAL)).isInstanceOf(IllegalArgumentException.class);
+        claim.put("actor", "office");
+        claim.put("promote", true);
+        assertThatThrownBy(() -> RequirementAssessmentContract.decode(data, ORIGINAL)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test void onlyIndependentlyConfirmedConnectedPathForTheSameDutySupportsDesignAndFilteredScopeReopensIt() {
+        for (boolean guarded : List.of(false, true)) {
+            var first = edge("s", "m", Handoff.Position.START, "requested", "prepared", "");
+            var last = edge("m", "t", Handoff.Position.END, "prepared", "delivered", guarded ? "record" : "");
+            var result = run(List.of(first, last));
+            var duty = result.duties().getFirst();
+            assertThat(duty.state()).isEqualTo(guarded ? RequirementDuty.State.CONDITIONAL : RequirementDuty.State.DESIGN_SUPPORTED);
+            assertThat(duty.witnessIndices()).containsExactly(3, 4);
+            JSON.readValue(JSON.writeValueAsString(result), RequirementEvidenceRegister.class).requireSource(ORIGINAL);
+            var subset = result.select(Set.of("s", "m"));
+            assertThat(subset.duties().getFirst().state()).isEqualTo(RequirementDuty.State.OPEN);
+            subset.requireSource(ORIGINAL);
+            var wire = JSON.valueToTree(result).deepCopy();
+            ((tools.jackson.databind.node.ObjectNode) wire.path("duties").get(0)).putArray("witnessIndices").add(4).add(3);
+            assertThatThrownBy(() -> JSON.treeToValue(wire, RequirementEvidenceRegister.class).requireSource(ORIGINAL))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+        var mismatched = run(List.of(edge("s", "m", Handoff.Position.START, "requested", "prepared", ""),
+                edge("m", "t", Handoff.Position.END, "other object state", "delivered", "")));
+        assertThat(mismatched.duties().getFirst().state()).isEqualTo(RequirementDuty.State.OPEN);
+    }
+
+    @Test void importedPathWithOppositeBranchPolaritiesCannotKeepItsConditionalDutyVerdict() {
+        var first = edge("s", "m", Handoff.Position.START, "requested", "ready", "record");
+        var last = edge("m", "t", Handoff.Position.END, "ready", "delivered", "record");
+        var register = run(List.of(first, last));
+        var wire = JSON.valueToTree(register).deepCopy();
+        for (int index : List.of(3, 4)) {
+            var h = (tools.jackson.databind.node.ObjectNode) wire.path("witnesses").get(index).path("confirmedHandoff");
+            h.putObject("branch").put("propositionQuote", "office").put("holds", index == 3).put("conditionQuote", "record");
+        }
+        assertThatThrownBy(() -> JSON.treeToValue(wire, RequirementEvidenceRegister.class).requireSource(ORIGINAL))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static RequirementEvidenceRegister run(List<Edge> edges) {
+        var claims = new RequirementNodeAssessment(DUTY, List.of(RequirementNodeAssessment.SubjectKind.PROCESS),
+                List.of(RequirementNodeAssessment.RequirementKind.FUNCTIONAL), RequirementNodeAssessment.ContributionType.PROVIDES,
+                RequirementNodeAssessment.EvidenceStatus.SUPPORTED, RequirementNodeAssessment.EvidenceBasis.EXPLICIT,
+                RequirementNodeAssessment.Necessity.REQUIRED, RequirementNodeAssessment.Scope.DELIVERY, "", "contributes", "", null,
+                new RequirementDuty.Claim(DUTY, RequirementDuty.Kind.FUNCTION, "office", "record", "", "Show a connected delivery"));
+        var sources = edges.stream().map(e -> new SourceAssessment(e.contribution().source(), List.of(e.contribution()),
+                "Actor passes the record", "")).toList();
+        var report = new RelationSearchReport(1, StableIdentityHash.sha256(ORIGINAL), "test", sources,
+                new Result(edges, List.of(), List.of(), 0, 0, 0), 3, 3, 1, List.of(), "");
+        return RequirementEvidenceRegister.freeze(ORIGINAL, Map.of("s", List.of(claims)), report, null);
+    }
+
+    private static Edge edge(String id, String peer, Handoff.Position position, String input, String output, String guard) {
+        var source = new Node(id, "r", id, "", false);
+        var target = new Node(peer, "r", peer, "", false);
+        var handoff = new Handoff(DUTY, "office", "record", input, output, peer, "PRODUCES",
+                Direction.OUTGOING, Direction.OUTGOING, position);
+        var decision = new Decision(peer, Outcome.VERIFIED, "Deliver the record", DUTY, Necessity.REQUIRED,
+                guard, "", "Actor and condition checked", "").withHandoffConfirmation(true);
+        return new Edge(new Contribution(source, "scope", DUTY, guard, handoff), target, "PRODUCES", Direction.OUTGOING, decision);
+    }
+}

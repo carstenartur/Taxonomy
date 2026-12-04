@@ -9,7 +9,7 @@ final class FunctionalHandoffPlanner {
     private FunctionalHandoffPlanner() { }
 
     static List<Intent> prioritize(String original, List<Intent> baseline, List<Node> offered, boolean concrete,
-                                    RelationSearchReport previous) {
+                                    RelationSearchReport previous, boolean reviewBranches) {
         var peers = new HashMap<String, Node>();
         for (Node node : offered) if (!node.container()) peers.put(node.id(), node);
         var direct = new LinkedHashSet<Intent>();
@@ -28,18 +28,28 @@ final class FunctionalHandoffPlanner {
         }
         if (direct.isEmpty()) return baseline;
         // Prefer proposals whose start state is already reached by a separately checked transfer.
-        var frontier = new HashSet<Boundary>();
+        var frontier = new HashMap<Boundary, List<Edge>>();
         if (previous != null) for (var edge : previous.result().edges())
-            if (fullyChecked(edge))
-                frontier.add(boundary(edge.contribution(), false));
+            if (eligiblePredecessor(edge, reviewBranches))
+                frontier.computeIfAbsent(boundary(edge.contribution(), false), unused -> new ArrayList<>()).add(edge);
         var result = new LinkedHashSet<Intent>();
         direct.stream().sorted(Comparator.comparingInt(intent -> {
             var contribution = intent.contribution();
-            if (frontier.contains(boundary(contribution, true))) return 0;
+            var predecessors = frontier.get(boundary(contribution, true));
+            if (predecessors != null && predecessors.stream().anyMatch(edge -> compatible(edge, contribution))) return 0;
             return contribution.handoff().position() == Handoff.Position.START ? 1 : 2;
         })).forEach(result::add);
         result.addAll(baseline);
         return List.copyOf(result);
+    }
+
+    static boolean eligiblePredecessor(Edge edge, boolean reviewBranches) {
+        return edge != null && (edge.unconditionalHandoff() || reviewBranches && edge.requiredConditionalHandoff());
+    }
+
+    static boolean compatible(Edge predecessor, Contribution next) {
+        var earlier = predecessor.contribution().handoff().branch();
+        return earlier == null || !earlier.opposes(next.handoff().branch());
     }
 
     static boolean fullyChecked(Edge edge) {

@@ -44,6 +44,13 @@
         connected:'Connected, model-checked path', disconnected:'No end-to-end path has been confirmed without conditions.',
         conditionalSequence:'Handoffs linked under conditions', conditionalReview:'Whether all conditions can hold together remains open.',
         catalogueRelation:'Catalogue relationship', offeredCount:'Catalogue elements queried for handoffs', noWorkflow:'No workflow proposal has been recorded yet.',
+        dutyTitle:'Requirement duties', dutyPartial:'The inventory may be incomplete. Review the original requirement.',
+        dutyNext:'Next duty to review', dutyAll:'Inspect duties and design evidence', dutyEvidence:'Required evidence',
+        dutyEmpty:'Review the source text for duties that still need recording.', dutyCandidate:'Source candidate',
+        dutyModel:'Model interpretation', dutySupported:'Supported in the design', dutyProhibition:'Prohibition',
+        dutyFunction:'Function', dutyConflict:'Resolve conflicting evidence', dutyCondition:'Check conditions',
+        branchConsistent:'The recorded decisions agree on this branch.', branchConflict:'This route requires opposite outcomes for the same decision.',
+        holds:'Applies', doesNotHold:'Does not apply',
         OPEN:'Open', CHECKED:'Model-checked', unmapped:'Endpoint still open',
         START:'Start', INTERMEDIATE:'Intermediate step', END:'End'
     });
@@ -61,6 +68,14 @@
         connected:'Zusammenhängender, modellgeprüfter Pfad', disconnected:'Für diesen Ablauf ist noch kein durchgehend und ohne Vorbehalt bestätigter Pfad dokumentiert.',
         conditionalSequence:'Unter Bedingungen verknüpfte Übergaben', conditionalReview:'Die gemeinsame Erfüllung der Bedingungen ist offen.',
         catalogueRelation:'Katalogbeziehung', offeredCount:'Katalogelemente mit angefragten Übergaben', noWorkflow:'Bisher ist kein Ablaufvorschlag gespeichert.',
+        dutyTitle:'Einzelne Pflichten der Anforderung', dutyPartial:'Die Liste kann unvollständig sein. Zur Prüfung den Originaltext heranziehen.',
+        dutyNext:'Als Nächstes prüfen', dutyAll:'Pflichten und Entwurfsbelege ansehen', dutyEvidence:'Erforderlicher Nachweis',
+        dutyEmpty:'Originaltext auf noch zu erfassende Pflichten prüfen.', dutyCandidate:'Vorschlag aus dem Quelltext',
+        dutyModel:'Modellinterpretation', dutySupported:'Im Entwurf belegt', dutyProhibition:'Verbot',
+        dutyFunction:'Funktion', dutyConflict:'Widersprüchliche Belege klären', dutyCondition:'Bedingungen prüfen',
+        branchConsistent:'Die aufgezeichneten Entscheidungen sind auf diesem Zweig miteinander vereinbar.',
+        branchConflict:'Dieser Weg setzt entgegengesetzte Ausgänge derselben Entscheidung voraus.',
+        holds:'Trifft zu', doesNotHold:'Trifft nicht zu',
         OPEN:'Offen', CHECKED:'Modellgeprüft', unmapped:'Endpunkt offen',
         START:'Anfang', INTERMEDIATE:'Zwischenschritt', END:'Ende'
     });
@@ -121,7 +136,10 @@
             + escape(p.span.end) + ')<br><span style="white-space:pre-wrap">' + escape(p.span.exactText) + '</span></p>')
             .concat(witnesses.slice(start, start + pageSize).map((w, i) =>
                 '<p><strong>' + escape(t.record) + ' ' + (start + i + 1) + '</strong> ' + escape(witnessText(w, t, false)) + '</p>'));
-        return items.join('') + '<div>' + escape(t.page) + ' ' + (page + 1) + ' / ' + pages + ' '
+        return items.join('') + pager(t, page, pages);
+    }
+    function pager(t, page, pages) {
+        return '<div>' + escape(t.page) + ' ' + (page + 1) + ' / ' + pages + ' '
             + [[page - 1,t.previous],[page + 1,t.next]].filter(([n]) => n >= 0 && n < pages)
                 .map(([n,label]) => '<button type="button" class="btn btn-sm btn-outline-secondary" data-passage-page="'
                     + n + '">' + escape(label) + '</button>').join(' ') + '</div>';
@@ -129,10 +147,14 @@
     function showPage(details, requestedPage) {
         const view = views.get(details?.dataset?.sourcePassages);
         if (!view || view.register.sourceSha256 !== details.dataset.sourceRevision) return;
-        const pages = Math.ceil(Math.max(array(view.register.passages).length, array(view.register.witnesses).length, 1) / pageSize);
+        const dutyPage = details.dataset.inventory === 'duties';
+        const count = dutyPage ? array(view.register.duties).length
+            : Math.max(array(view.register.passages).length, array(view.register.witnesses).length);
+        const pages = Math.ceil(Math.max(count, 1) / pageSize);
         const page = Math.max(0, Math.min(requestedPage, pages - 1));
         details.dataset.page = String(page);
-        const pageHtml = sourcePage(view.register, view.t, page, pages);
+        const pageHtml = dutyPage ? dutyRows(view.register, view.t, page, pages)
+            : sourcePage(view.register, view.t, page, pages);
         const list = details.querySelector('[data-passage-list]');
         if (list.__pageHtml !== pageHtml) {
             list.innerHTML = pageHtml;
@@ -166,6 +188,45 @@
         lines.push(t.more + ': ' + o.omittedIssues);
         return heading + body + lines.filter(Boolean).map(line => '<p class="small mb-1">' + escape(line) + '</p>').join('')
             + '<details data-source-passages="' + surface + '" data-source-revision="' + escape(register.sourceSha256) + '"><summary>' + escape(t.all) + '</summary><div data-passage-list></div></details>';
+    }
+    function dutyStates(t) {
+        return {CONFLICT:t.CONFLICT, OPEN:t.OPEN, CONDITIONAL:t.CONDITIONAL, DESIGN_SUPPORTED:t.dutySupported};
+    }
+    function dutyRows(register, t, page, pages) {
+        const states = dutyStates(t);
+        const kinds = {FUNCTION:t.dutyFunction, PROHIBITION:t.dutyProhibition, QUALITY:t.QUALITY, CONSTRAINT:t.CONSTRAINT};
+        const field = (label, value) => value ? '<dt>' + escape(label) + '</dt><dd class="text-break">' + escape(value) + '</dd>' : '';
+        const items = array(register.duties).slice(page * pageSize, (page + 1) * pageSize).map(duty => {
+            const sources = array(duty.witnessIndices).filter(i => Number.isSafeInteger(i) && i >= 0)
+                .map(i => array(register.witnesses)[i]).filter(Boolean);
+            return '<li class="mb-2"><strong>' + escape(states[duty.state] || t.OPEN) + '</strong> · '
+                + escape(duty.origin === 'MODEL' ? t.dutyModel : t.dutyCandidate)
+                + '<blockquote class="text-break mb-1">' + escape(duty.span.exactText) + '</blockquote>'
+                + '<dl class="requirement-evidence-meta">' + field(t.kinds, kinds[duty.kind]) + field(t.actor, duty.actor)
+                + field(t.object, duty.object) + field(t.condition, duty.condition) + field(t.dutyEvidence, duty.requiredEvidence)
+                + '</dl>' + sources.map(w => '<p class="small text-break">' + escape(witnessText(w, t, false)) + '</p>').join('')
+                + '</li>';
+        });
+        return '<ol start="' + (page * pageSize + 1) + '">' + items.join('') + '</ol>' + pager(t, page, pages);
+    }
+    function dutyOverview(register, t, surface) {
+        if (register?.extractionStatus !== 'PARTIAL') return '';
+        const duties = array(register.duties).filter(duty => duty?.span?.exactText);
+        const states = dutyStates(t);
+        const state = duty => Object.hasOwn(states, duty.state) ? duty.state : 'OPEN';
+        const counts = new Map();
+        for (const duty of duties) counts.set(state(duty), (counts.get(state(duty)) || 0) + 1);
+        const countsText = Object.entries(states).filter(([key]) => counts.has(key))
+            .map(([key, label]) => label + ' ' + counts.get(key)).join(' · ');
+        const next = ['CONFLICT', 'OPEN', 'CONDITIONAL'].map(key => duties.find(duty => state(duty) === key)).find(Boolean);
+        return '<section data-duty-review><h3 class="h6">' + escape(t.dutyTitle) + '</h3>'
+            + (countsText ? '<p class="mb-1">' + escape(countsText) + '</p>' : '')
+            + (next ? '<p class="mb-1"><strong>' + escape(t.dutyNext) + '</strong> · ' + escape(next.span.exactText)
+                + (next.requiredEvidence ? ' · ' + escape(next.requiredEvidence) : '') + '</p>' : '')
+            + '<p class="small">' + escape(duties.length ? t.dutyPartial : t.dutyEmpty) + '</p>'
+            + (duties.length ? '<details data-source-passages="' + surface + '" data-inventory="duties" data-source-revision="'
+                + escape(register.sourceSha256) + '"><summary>' + escape(t.dutyAll) + '</summary><div data-passage-list></div></details>' : '')
+            + '</section>';
     }
     function workflowEvidence(analysis, t) {
         const report = Object.hasOwn(analysis || {}, 'relationSearchReport')
@@ -242,14 +303,20 @@
             const checkedPath = array(flow.connectedPath);
             const conditionalPath = array(flow.conditionalPath);
             const joined = validPath(checkedPath, steps, false);
-            const guarded = validPath(conditionalPath, steps, true);
+            const review = flow.conditionReview;
+            const guarded = review?.state !== 'CONFLICT' && validPath(conditionalPath, steps, true);
+            const guardLabels = array(review?.guards).filter(guard => textPresent(guard?.propositionQuote)
+                && typeof guard.holds === 'boolean').map(guard => (guard.holds ? t.holds : t.doesNotHold) + ' · ' + guard.propositionQuote);
             const gap = steps.find(step => step.state === 'OPEN');
             content.push('<article class="mb-3"><blockquote class="mb-1 text-break">' + escape(flow.goalQuote) + goalLink(flow.goalQuote) + '</blockquote>'
                 + '<p class="small mb-1">' + escape(t.actor) + ': ' + escape(flow.actorQuote) + ' · ' + escape(t.object) + ': ' + escape(flow.objectQuote) + '</p>'
                 + (joined || !guarded ? '<p class="mb-1">' + (joined ? escape(t.connected) + ': '
                     + checkedPath.map(i => i + 1).join(' → ') : escape(t.disconnected)) + '</p>' : '')
                 + (guarded ? '<p class="mb-1">' + escape(t.conditionalSequence) + ' · '
-                    + conditionalPath.map(i => i + 1).join(' → ') + '. ' + escape(t.conditionalReview) + '</p>' : '')
+                    + conditionalPath.map(i => i + 1).join(' → ') + '. ' + escape(review?.state === 'BRANCH_CONSISTENT' ? t.branchConsistent : t.conditionalReview) + '</p>' : '')
+                + (review?.state === 'CONFLICT' ? '<p class="mb-1">' + escape(t.branchConflict) + '</p>' : '')
+                + ((guarded || review?.state === 'CONFLICT') && guardLabels.length
+                    ? '<ul class="small">' + guardLabels.map(line => '<li>' + escape(line) + '</li>').join('') + '</ul>' : '')
                 + (gap ? '<p class="small mb-1">' + escape(t.openTransition) + ': ' + escape(label(gap)) + '</p>' : '')
                 + '<details><summary>' + escape(t.transitions) + '</summary><ol>'
                 + steps.map(step => '<li class="mb-1 text-break"><strong>' + escape(label(step)) + '</strong> · '
@@ -275,7 +342,7 @@
         }));
         const missing = Object.keys(analysis?.scores || {}).filter(code => !array(map[code]).length && (!options.nodeCode || code === options.nodeCode)).length;
         let result = '<section class="requirement-evidence border rounded p-3 my-3" data-requirement-evidence>'
-            + (options.nodeCode ? '' : workflowEvidence(analysis, t)
+            + (options.nodeCode ? '' : dutyOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live') + workflowEvidence(analysis, t)
                 + sourceOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live', analysis?.analysisScope))
             + '<h3 class="h6 mt-3">' + escape(t.title) + '</h3><p class="small text-body-secondary">' + escape(t.explanation) + '</p>';
         if (!entries.length) return result + '<p class="mb-0">' + badge('NOT_ASSESSED', t.NOT_ASSESSED) + '</p></section>';
@@ -324,19 +391,21 @@
         if (!visible) views.delete("live");
         const next = visible ? html({analysisScope:state.lastAnalysisScope, requirementEvidence:state.currentRequirementEvidence,
             relationSearchReport:state.currentRelationSearchReport, nodeAssessments:state.currentNodeAssessments || {}, scores:state.currentScores || {}, tree:state.taxonomyData}) : '';
-        const openDetails = host.querySelector?.('[data-source-passages][open]');
-        const openPage = Number(openDetails?.dataset.page || 0);
+        const openInventories = Array.from(host.querySelectorAll?.('[data-source-passages][open]') || []);
         if (host.__evidenceHtml === next) {
-            if (openDetails) showPage(openDetails, openPage);
+            openInventories.forEach(details => showPage(details, Number(details.dataset.page || 0)));
             return;
         }
         const opened = Array.from(host.querySelectorAll?.('details[open][data-evidence-node]') || []).map(node => node.dataset.evidenceNode);
         const listOpen = host.querySelector?.('.requirement-evidence-list')?.open;
         host.innerHTML = next; host.__evidenceHtml = next;
-        const details = host.querySelector?.('[data-source-passages]');
-        if (openDetails && details && details.dataset.sourceRevision === openDetails.dataset.sourceRevision) {
-            details.open = true;
-            showPage(details, openPage);
+        for (const details of host.querySelectorAll?.('[data-source-passages]') || []) {
+            const previous = openInventories.find(old => old.dataset.sourceRevision === details.dataset.sourceRevision
+                && old.dataset.inventory === details.dataset.inventory);
+            if (previous) {
+                details.open = true;
+                showPage(details, Number(previous.dataset.page || 0));
+            }
         }
         const list = host.querySelector?.('.requirement-evidence-list'); if (list) list.open = Boolean(listOpen);
         host.querySelectorAll?.('[data-evidence-node]').forEach(node => { node.open = opened.includes(node.dataset.evidenceNode); });
@@ -355,7 +424,9 @@
         document.addEventListener('click', event => {
             const button = event.target?.closest?.('[data-passage-page],[data-show-passage]');
             if (!button) return;
-            const details = button.closest('[data-requirement-evidence]').querySelector('[data-source-passages]');
+            const details = button.dataset.showPassage == null ? button.closest('[data-source-passages]')
+                : button.closest('[data-requirement-evidence]').querySelector('[data-source-passages]:not([data-inventory])');
+            if (!details) return;
             const page = button.dataset.showPassage == null ? Number(button.dataset.passagePage)
                 : Math.floor(Number(button.dataset.showPassage) / pageSize);
             details.dataset.page = String(page);

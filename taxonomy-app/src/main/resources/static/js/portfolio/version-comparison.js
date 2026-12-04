@@ -62,6 +62,9 @@
                 if (!valid()) return;
                 const reason = reasons[report.decision];
                 result.innerHTML = '<p>' + escape(reason ? reason[de ? 0 : 1] : report.decision) + '</p>'
+                    + (report.decision === 'WHOLE_SOURCE_CHANGED' && options.candidateReview
+                        ? '<p>' + label('Beim nächsten Kandidatenlauf können Suchergebnisse für identische Passagen aus derselben Anforderung verwendet werden, solange Katalog, Suchmodell und Auswahl übereinstimmen.',
+                            'The next candidate run can reuse local search results for identical passages of this requirement while the catalogue, search model and selection match.') + '</p>' : '')
                     + '<div data-passages></div><button type="button" class="btn btn-sm btn-outline-secondary" data-json>' + label('JSON herunterladen','Download JSON') + '</button>'
                     + (report.decision === 'REUSABLE' ? ' <button type="button" class="btn btn-sm btn-primary" data-select>'
                         + label('Ursprüngliche Analyse verwenden', 'Use original analysis') + '</button>' : '');

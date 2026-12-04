@@ -15,8 +15,8 @@ import static com.taxonomy.dto.RequirementNodeAssessment.*;
 
 /** Constrains the generated decision shape without supplying any application scores. */
 final class AssessmentCompletion {
-    static final String ROOT_SCHEMA = "root_assessment_v5";
-    static final String CHILD_SCHEMA = "child_assessments_v5";
+    static final String ROOT_SCHEMA = "root_assessment_v6";
+    static final String CHILD_SCHEMA = "child_assessments_v6";
 
     private static final int MAX_ENUMERATED_SOURCE_LENGTH = 1024;
     private static final int MAX_ENUMERATED_SENTENCES = 12;
@@ -69,6 +69,12 @@ final class AssessmentCompletion {
         var definitions = new LinkedHashMap<String, Object>();
         definitions.put("requirementQuote", quoteSchema(source, true));
         definitions.put("quotedEvidence", quoteSchema(source, false));
+        var duty = new LinkedHashMap<String, Object>();
+        duty.put("kind", enumeration(com.taxonomy.dto.RequirementDuty.Kind.class));
+        duty.put("quote", text(1, MAX_QUOTE_LENGTH));
+        for (String field : List.of("actor", "object", "condition")) duty.put(field, text(0, MAX_CONDITION_LENGTH));
+        duty.put("requiredEvidence", text(1, MAX_CONDITION_LENGTH));
+        definitions.put("duty", Map.of("anyOf", List.of(object(duty), Map.of("type", "null"))));
         definitions.put("subjectKinds", kinds(SubjectKind.class));
         definitions.put("requirementKinds", kinds(RequirementKind.class));
         definitions.put("contributionType", enumeration(ContributionType.class));
@@ -104,6 +110,7 @@ final class AssessmentCompletion {
         boolean needsCondition = supported && necessities.contains(Necessity.OPTIONAL);
         var fields = new LinkedHashMap<String, Object>();
         fields.put("requirementQuote", ref(needsQuote ? "quotedEvidence" : "requirementQuote"));
+        fields.put("duty", ref("duty"));
         fields.put("evidenceStatus", values(statuses));
         fields.put("evidenceBasis", values(bases));
         fields.put("necessity", values(necessities));

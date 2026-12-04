@@ -7,7 +7,16 @@ import java.util.*;
 /** Model-reviewed design evidence for a single quoted outcome, actor and business object. */
 public record FunctionalFlowReview(String goalQuote, String actorQuote, String objectQuote,
                                     List<Step> steps, List<Integer> connectedPath,
-                                    @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Integer> conditionalPath) {
+                                    @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Integer> conditionalPath,
+                                    @JsonInclude(JsonInclude.Include.NON_NULL) ConditionReview conditionReview) {
+    public enum Compatibility { BRANCH_CONSISTENT, COMPATIBILITY_OPEN, CONFLICT }
+    /** The path is one witnessed route. A conflict describes that route only. */
+    public record ConditionReview(Compatibility state, List<Integer> path, List<Handoff.Branch> guards) {
+        public ConditionReview {
+            path = List.copyOf(path);
+            guards = List.copyOf(guards);
+        }
+    }
     public enum State { OPEN, CONDITIONAL, CHECKED }
     public record Step(String sourceId, String targetId, String inputState, String outputState,
                        Handoff.Position position, State state, String condition,
@@ -19,13 +28,14 @@ public record FunctionalFlowReview(String goalQuote, String actorQuote, String o
             this(sourceId, targetId, inputState, outputState, position, state, condition, null, null, null);
         }
     }
+    private record GuardedStep(Step step, Handoff.Branch branch, boolean completeGuard) {}
     private record Scope(String goal, String actor, String object) {}
     private record Endpoint(String id, String state) {}
     private record Arrival(Endpoint endpoint, boolean hasFunctionalRelation) {}
 
     public FunctionalFlowReview(String goalQuote, String actorQuote, String objectQuote,
                                 List<Step> steps, List<Integer> connectedPath) {
-        this(goalQuote, actorQuote, objectQuote, steps, connectedPath, List.of());
+        this(goalQuote, actorQuote, objectQuote, steps, connectedPath, List.of(), null);
     }
 
     public FunctionalFlowReview {
@@ -41,7 +51,7 @@ public record FunctionalFlowReview(String goalQuote, String actorQuote, String o
             confirmations.merge(edge.contribution(), edge, (first, second) ->
                     confirmationRank(first) >= confirmationRank(second) ? first : second);
         }
-        var groups = new LinkedHashMap<Scope, Map<Step, Boolean>>();
+        var groups = new LinkedHashMap<Scope, Map<GuardedStep, Boolean>>();
         for (var assessment : assessments) for (var source : assessment.contributions()) {
             var h = source.handoff();
             if (h == null || !assessment.node().equals(source.source())) continue;
@@ -60,33 +70,78 @@ public record FunctionalFlowReview(String goalQuote, String actorQuote, String o
                     mapped ? (outgoing ? sourceId : h.peerId()) : null, mapped ? h.type() : null,
                     mapped ? (outgoing ? h.peerId() : sourceId) : null);
             var scope = new Scope(h.goalQuote(), h.actorQuote(), h.objectQuote());
-            groups.computeIfAbsent(scope, unused -> new LinkedHashMap<>()).merge(step,
-                    state == State.CONDITIONAL && requiredWithExplicitCondition(edge), Boolean::logicalOr);
+            var branch = edge != null ? h.branch() : null;
+            boolean completeGuard = branch != null && (edge.evidence().condition().isBlank()
+                    || edge.evidence().condition().equals(branch.conditionQuote()));
+            groups.computeIfAbsent(scope, unused -> new LinkedHashMap<>()).merge(new GuardedStep(step, branch, completeGuard),
+                    state == State.CONDITIONAL && edge.requiredConditionalHandoff(), Boolean::logicalOr);
         }
         var reviews = new ArrayList<FunctionalFlowReview>();
         groups.forEach((scope, values) -> {
-            var steps = List.copyOf(values.keySet());
-            var connected = path(steps, Set.of());
-            Set<Step> guarded = new HashSet<>();
-            if (connected.isEmpty()) values.forEach((step, eligible) -> { if (eligible) guarded.add(step); });
-            var conditional = guarded.isEmpty() ? List.<Integer>of() : path(steps, guarded);
-            reviews.add(new FunctionalFlowReview(scope.goal(), scope.actor(), scope.object(), steps, connected, conditional));
+            var details = List.copyOf(values.keySet());
+            var steps = details.stream().map(GuardedStep::step).toList();
+            var connected = path(steps, new BitSet());
+            ConditionReview review = null;
+            if (connected.isEmpty()) {
+                var guarded = new BitSet(details.size());
+                for (int i = 0; i < details.size(); i++) if (values.get(details.get(i))) guarded.set(i);
+                if (!guarded.isEmpty()) review = reviewConditions(steps, details, guarded);
+            }
+            var conditional = review == null || review.state() == Compatibility.CONFLICT ? List.<Integer>of() : review.path();
+            reviews.add(new FunctionalFlowReview(scope.goal(), scope.actor(), scope.object(), steps, connected, conditional, review));
         });
         return List.copyOf(reviews);
     }
 
     private static int confirmationRank(Edge edge) {
-        return edge.unconditionalHandoff() ? 2 : requiredWithExplicitCondition(edge) ? 1 : 0;
+        return edge.unconditionalHandoff() ? 2 : edge.requiredConditionalHandoff() ? 1 : 0;
     }
 
-    /** Every catalogue guard must be explicitly stated by the source or its independent verifier. */
-    private static boolean requiredWithExplicitCondition(Edge edge) {
-        var evidence = edge.evidence();
-        return evidence.necessity() == Necessity.REQUIRED
-                && (!edge.contribution().condition().isBlank() || !evidence.condition().isBlank())
-                && evidence.preparedEvidence().stream().flatMap(origin -> origin.hypothesis().conditions().stream())
-                    .allMatch(guard -> !guard.isBlank() && (guard.equals(edge.contribution().condition())
-                            || guard.equals(evidence.condition())));
+    /**
+     * Resolve a concrete contradiction by trying each polarity separately. Unrelated textual predicates
+     * still require semantic review. Bound alternative exploration on large cyclic or contradictory imports.
+     */
+    private static ConditionReview reviewConditions(List<Step> steps, List<GuardedStep> details, BitSet guarded) {
+        var alternatives = new ArrayDeque<BitSet>();
+        var visited = new HashSet<BitSet>();
+        alternatives.add(guarded);
+        ConditionReview firstConflict = null;
+        for (int attempts = 0; !alternatives.isEmpty() && attempts < 64; attempts++) {
+            var allowed = alternatives.removeFirst();
+            if (!visited.add(allowed)) continue;
+            var witness = path(steps, allowed);
+            if (witness.isEmpty()) continue;
+            var choices = new LinkedHashMap<String, Boolean>();
+            var guards = new LinkedHashSet<Handoff.Branch>();
+            String conflict = null;
+            boolean complete = true;
+            for (int index : witness) {
+                if (!guarded.get(index)) continue;
+                var detail = details.get(index);
+                var branch = detail.branch();
+                complete &= detail.completeGuard();
+                if (branch == null) continue;
+                guards.add(branch);
+                var earlier = choices.putIfAbsent(branch.propositionQuote(), branch.holds());
+                if (earlier != null && !earlier.equals(branch.holds())) conflict = branch.propositionQuote();
+            }
+            if (conflict == null) {
+                // Two different propositions can be semantic opposites in natural language.
+                var state = complete && guards.size() == 1 ? Compatibility.BRANCH_CONSISTENT : Compatibility.COMPATIBILITY_OPEN;
+                return new ConditionReview(state, witness, List.copyOf(guards));
+            }
+            if (firstConflict == null) firstConflict = new ConditionReview(Compatibility.CONFLICT, witness, List.copyOf(guards));
+            var positive = (BitSet) allowed.clone();
+            var negative = (BitSet) allowed.clone();
+            for (int i = allowed.nextSetBit(0); i >= 0; i = allowed.nextSetBit(i + 1)) {
+                var branch = details.get(i).branch();
+                if (branch != null && branch.propositionQuote().equals(conflict))
+                    (branch.holds() ? negative : positive).clear(i);
+            }
+            alternatives.add(positive);
+            alternatives.add(negative);
+        }
+        return firstConflict;
     }
 
     private static boolean functionalRelation(Step step) {
@@ -94,7 +149,7 @@ public record FunctionalFlowReview(String goalQuote, String actorQuote, String o
     }
 
     /** Reachability distinguishes arrivals backed only by role assignments from those with a functional relation. */
-    private static List<Integer> path(List<Step> steps, Set<Step> guarded) {
+    private static List<Integer> path(List<Step> steps, BitSet guarded) {
         Map<Endpoint, List<Integer>> followers = new HashMap<>();
         var expanded = new HashSet<Arrival>();
         int[] previous = new int[steps.size() * 2];
@@ -102,7 +157,7 @@ public record FunctionalFlowReview(String goalQuote, String actorQuote, String o
         var queue = new ArrayDeque<Integer>();
         for (int i = 0; i < steps.size(); i++) {
             var step = steps.get(i);
-            if (step.state() != State.CHECKED && !guarded.contains(step)) continue;
+            if (step.state() != State.CHECKED && !guarded.get(i)) continue;
             if (step.position() == Handoff.Position.START) {
                 int start = 2 * i + (functionalRelation(step) ? 1 : 0);
                 previous[start] = -1;
@@ -119,7 +174,7 @@ public record FunctionalFlowReview(String goalQuote, String actorQuote, String o
                     var seen = new HashSet<Integer>();
                     for (int i = slot; i >= 0 && seen.add(i / 2); i = previous[i]) path.add(i / 2);
                     if (steps.get(path.getLast()).position() == Handoff.Position.START
-                            && (guarded.isEmpty() || path.stream().anyMatch(index -> guarded.contains(steps.get(index)))))
+                            && (guarded.isEmpty() || path.stream().anyMatch(guarded::get)))
                         return List.copyOf(path.reversed());
                 }
                 continue;

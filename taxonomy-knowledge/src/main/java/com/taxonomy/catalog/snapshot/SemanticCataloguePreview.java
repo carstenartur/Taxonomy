@@ -21,6 +21,7 @@ import java.util.Set;
 @Service
 public class SemanticCataloguePreview {
     private static final Logger log = LoggerFactory.getLogger(SemanticCataloguePreview.class);
+    static final Object LEXICAL_ONLY = new Object();
     private static final int MAX_REVISIONS = 2;
     private static final int MAX_QUERIES_PER_REVISION = 16;
     private static final int MAX_CACHED_QUERY_CHARACTERS = 32_768;
@@ -37,9 +38,9 @@ public class SemanticCataloguePreview {
 
     private record QueryKey(CatalogueSourceIdentity source, String text) {}
 
-    private record Generation(String modelKey, Map<String, float[]> vectors, Map<QueryKey, float[]> queries) {
+    private record Generation(String modelKey, Map<String, float[]> vectors, Map<QueryKey, float[]> queries, Object rankingIdentity) {
         Generation(String modelKey, Map<String, float[]> vectors) {
-            this(modelKey, vectors, new LinkedHashMap<>(MAX_QUERIES_PER_REVISION, 0.75f, true));
+            this(modelKey, vectors, new LinkedHashMap<>(MAX_QUERIES_PER_REVISION, 0.75f, true), new Object());
         }
 
         synchronized float[] cached(QueryKey key) { return queries.get(key); }
@@ -63,6 +64,23 @@ public class SemanticCataloguePreview {
     public Optional<CataloguePreviewIndex.Result> query(CataloguePreviewIndex index,
             List<RootCatalogueSnapshot> snapshot, String text, Set<String> roots) {
         return scores(index, snapshot, text).map(scores -> index.project(scores, roots, text));
+    }
+
+    /** A ranking may cross edits only while its scoring channel has this exact identity.
+     * A pending or failed generation gets no identity; the ordinary search still attempts preparation. */
+    synchronized Object rankingIdentity(CataloguePreviewIndex index) {
+        if (closed || Thread.currentThread().isInterrupted()) return null;
+        if (!model.isAvailable()) return LEXICAL_ONLY;
+        var generation = ready.get(index);
+        if (generation == null) return null;
+        try {
+            return generation.modelKey().equals(model.embeddingIndexKey()) ? generation.rankingIdentity() : null;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (Exception unavailable) {
+            return null;
+        }
     }
 
     /** Complete scores are needed for hybrid fusion before either channel is truncated. */

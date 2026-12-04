@@ -639,6 +639,7 @@ contracts.set('requirement-version-comparison', async () => {
   panel.querySelector('select').value='1';
   await panel.querySelector('[data-compare]').click();
   assert.match(panel.textContent,/All model judgments need reassessment/);
+  assert.match(panel.textContent,/local search results for identical passages/);
   assert.match(panel.textContent,/Evidenced for the source version only/);
   assert.equal(panel.querySelector('[data-select]'),null);
   assert.equal(calls[0].snapshotId,'s1');assert.equal(calls[0].candidateReview,true);

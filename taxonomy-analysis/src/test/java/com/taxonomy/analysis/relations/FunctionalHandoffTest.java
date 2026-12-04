@@ -122,6 +122,54 @@ class FunctionalHandoffTest {
         });
     }
 
+    @Test void aConfirmedGuardPrioritizesItsCompatibleSuccessorWithoutDroppingTheOppositeRoute() {
+        String requirement = GOAL + " Deliver on approval. Keep blocked on refusal.";
+        var stages = new ArrayList<String>();
+        var engine = engine(prompt -> {
+            var json = JSON.readTree(answer(prompt, true, stages));
+            if (!json.has("selections")) return JSON.writeValueAsString(json);
+            for (var choice : json.path("selections")) {
+                if (choice.path("nodeId").asString().equals(THIRD.id())) continue;
+                var parts = (tools.jackson.databind.node.ArrayNode) choice.path("contributions");
+                var part = (tools.jackson.databind.node.ObjectNode) parts.get(0);
+                part.put("condition", "on approval");
+                var handoff = (tools.jackson.databind.node.ObjectNode) part.path("handoff");
+                handoff.set("branch", JSON.valueToTree(new Handoff.Branch("approval", true, "on approval")));
+                if (choice.path("nodeId").asString().equals(SECOND.id())) {
+                    // Alphabetically first but impossible after the approved arrival.
+                    var opposite = part.deepCopy();
+                    opposite.put("text", "Block on refusal");
+                    opposite.put("condition", "on refusal");
+                    ((tools.jackson.databind.node.ObjectNode) opposite.path("handoff")).set("branch",
+                            JSON.valueToTree(new Handoff.Branch("approval", false, "on refusal")));
+                    parts.add(opposite);
+                }
+            }
+            return JSON.writeValueAsString(json);
+        });
+        var report = engine.search(requirement, SCORES, options(5));
+        assertThat(report.totalCalls()).isEqualTo(5);
+        var flow = report.getFunctionalFlows().getFirst();
+        assertThat(flow.connectedPath()).isEmpty();
+        assertThat(flow.conditionReview().state()).isEqualTo(FunctionalFlowReview.Compatibility.BRANCH_CONSISTENT);
+        assertThat(flow.steps()).filteredOn(step -> step.condition().equals("on refusal")).singleElement()
+                .satisfies(step -> assertThat(step.state()).isEqualTo(FunctionalFlowReview.State.OPEN));
+        var restored = JSON.readValue(JSON.writeValueAsBytes(report), RelationSearchReport.class);
+        assertThat(restored.getFunctionalFlows()).isEqualTo(report.getFunctionalFlows());
+    }
+
+    @Test void branchEvidenceRequiresUniqueSourceQuotesAndASupportedFrozenPolicy() {
+        var input = (tools.jackson.databind.node.ObjectNode) JSON.valueToTree(proposal(FIRST.id()));
+        input.set("branch", JSON.valueToTree(new Handoff.Branch("consent", true, "on consent")));
+        var peers = FunctionalHandoffProtocol.peers(NODES);
+        assertThat(FunctionalHandoffProtocol.parse(input, GOAL + " Act on consent.", FIRST, peers, true).branch().holds()).isTrue();
+        for (String bad : List.of(GOAL, GOAL + " Act on consent and retain consent."))
+            assertThatThrownBy(() -> FunctionalHandoffProtocol.parse(input, bad, FIRST, peers, true))
+                    .isInstanceOf(RelationSearchEngine.InvalidResponseException.class);
+        assertThatThrownBy(() -> FunctionalHandoffProtocol.parse(input, GOAL + " Act on consent.", FIRST, peers, false))
+                .isInstanceOf(RelationSearchEngine.InvalidResponseException.class);
+    }
+
     @Test void aConfirmedConditionalTransferCannotCompleteAnUnconditionalPath() {
         var engine = engine(prompt -> {
             String raw = answer(prompt, true, new ArrayList<>());

@@ -28,6 +28,18 @@ public class CandidateAnalysisAdmission {
     }
 
     public CandidateCohort capture(String text, AnalysisModelBinding model, WorkspaceContext workspace, AnalysisScope scope) {
+        return capture(text, model, workspace, scope, null);
+    }
+
+    public CandidateCohort capturePortfolio(String text, AnalysisModelBinding model, WorkspaceContext workspace,
+            AnalysisScope scope, String actor, long projectId, long requirementId) {
+        return capture(text, model, workspace, scope, new Requirement(actor, projectId, requirementId));
+    }
+
+    private record Requirement(String actor, long projectId, long requirementId) {}
+
+    private CandidateCohort capture(String text, AnalysisModelBinding model, WorkspaceContext workspace,
+            AnalysisScope scope, Requirement requirement) {
         String revision = AdmittedCatalogue.revision(model);
         scope.validateRoots(model.rootCodes());
         var selection = previews.open(AdmittedCatalogue.previewSource(model, workspace), revision);
@@ -37,7 +49,9 @@ public class CandidateAnalysisAdmission {
                     "The selected architecture changed during candidate admission");
         var roots = scope.taxonomyRoots().isEmpty() ? model.rootCodes() : scope.taxonomyRoots();
         var balanced = PassageCandidateRanking.capture(text, roots, CANDIDATES_PER_ROOT,
-                query -> selection.candidates(query, roots, CANDIDATES_PER_ROOT));
+                query -> requirement == null || query.equals(text) ? selection.candidates(query, roots, CANDIDATES_PER_ROOT)
+                        : selection.passageCandidates(query, roots, CANDIDATES_PER_ROOT, requirement.actor(),
+                                requirement.projectId(), requirement.requirementId(), model.semanticRevision()));
         var relationIndex = relationships.open(model, selection.snapshots(), admitted.projectRelations());
         var ranking = relationIndex.expand(balanced.ranking(), roots, CANDIDATES_PER_ROOT);
         var codes = PassageCandidateRanking.fairCandidates(ranking.nodes()).stream()

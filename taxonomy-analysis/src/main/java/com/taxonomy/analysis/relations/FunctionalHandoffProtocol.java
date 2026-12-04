@@ -39,6 +39,23 @@ final class FunctionalHandoffProtocol {
             handoffConfirmed, true only if the verified edge actually accounts for this precise operational step.
             """;
 
+    static final String BRANCH_EXTRACT = """
+            Review required failure, permission, restart and repeated-delivery outcomes when present in the original.
+            Give a distinct goalQuote to a separately requested effect. Trace the same object's actual response.
+            For a guarded step, branch may identify ONE fixed Boolean decision of this operation. Use three fields:
+            propositionQuote uniquely quotes the same original decision in both branches; holds states its polarity;
+            conditionQuote uniquely quotes this branch's entire original condition and equals the contribution condition.
+            Repeat the same propositionQuote across matching and opposite branches. A changing state at another point
+            in time is not the same fixed decision. For multiple, ambiguous or unquoted conditions, use branch=null
+            and preserve the full condition as text. Unconditional steps also have branch=null.
+            """;
+    static final String BRANCH_CHECK = """
+            Confirm a proposed branch only if its original proposition is the same fixed decision for the operation,
+            its polarity matches the complete quoted condition, and the described transition respects that outcome.
+            A failed check, missing permission or repeated delivery needs the specified effect on the same object.
+            Retain any additional verifier condition. Use handoffConfirmed=false when the branch is unsupported.
+            """;
+
     record Peer(String id, String root, String name) {}
     static List<Peer> peers(List<Node> nodes) {
         var byRoot = new LinkedHashMap<String, java.util.ArrayDeque<Node>>();
@@ -56,10 +73,17 @@ final class FunctionalHandoffProtocol {
         return List.copyOf(peers);
     }
 
-    static Map<String, Object> schema(JsonNode peers) {
+    static Map<String, Object> schema(JsonNode peers, boolean branches) {
         var fields = new LinkedHashMap<String, Object>();
         for (String key : List.of("goalQuote", "actorQuote", "objectQuote", "inputState", "outputState"))
             fields.put(key, Map.of("type", "string", "minLength", 1, "maxLength", 600));
+        if (branches) {
+            var quote = Map.of("type", "string", "minLength", 1, "maxLength", 400);
+            var branchFields = Map.of("propositionQuote", quote, "holds", Map.of("type", "boolean"), "conditionQuote", quote);
+            fields.put("branch", Map.of("anyOf", List.of(Map.of("type", "object", "properties", branchFields,
+                    "required", List.of("propositionQuote", "holds", "conditionQuote"), "additionalProperties", false),
+                    Map.of("type", "null"))));
+        }
         var ids = new java.util.ArrayList<String>(); ids.add("");
         for (var peer : peers) ids.add(peer.path("id").asString());
         fields.put("peerId", Map.of("type", "string", "enum", ids));
@@ -74,14 +98,27 @@ final class FunctionalHandoffProtocol {
     }
 
     static Handoff parse(JsonNode value, String original, Node source, List<Peer> peers) {
+        return parse(value, original, source, peers, false);
+    }
+    static Handoff parse(JsonNode value, String original, Node source, List<Peer> peers, boolean branches) {
         if (value == null || value.isNull()) return null;
         try {
-            if (!value.propertyNames().equals(Set.of("goalQuote","actorQuote","objectQuote","inputState","outputState",
-                    "peerId","type","direction","transfer","position"))) throw new IllegalArgumentException();
+            var fields = new java.util.HashSet<>(Set.of("goalQuote","actorQuote","objectQuote","inputState","outputState",
+                    "peerId","type","direction","transfer","position"));
+            if (branches && value.has("branch")) fields.add("branch");
+            if (!value.propertyNames().equals(fields)) throw new IllegalArgumentException();
+            Handoff.Branch branch = null;
+            if (value.hasNonNull("branch")) {
+                var input = value.path("branch");
+                if (!input.propertyNames().equals(Set.of("propositionQuote", "holds", "conditionQuote"))
+                        || !input.path("holds").isBoolean()) throw new IllegalArgumentException();
+                branch = new Handoff.Branch(field(input, "propositionQuote"), input.path("holds").asBoolean(),
+                        field(input, "conditionQuote"));
+            }
             var handoff = new Handoff(field(value, "goalQuote"), field(value, "actorQuote"), field(value, "objectQuote"),
                     field(value, "inputState"), field(value, "outputState"), field(value, "peerId"),
                     field(value, "type"), direction(value, "direction"), direction(value, "transfer"),
-                    Handoff.Position.valueOf(field(value, "position")));
+                    Handoff.Position.valueOf(field(value, "position")), branch);
             if (!handoff.groundedIn(original) || !handoff.peerId().isEmpty() && (source.id().equals(handoff.peerId())
                     || peers.stream().noneMatch(p -> p.id().equals(handoff.peerId()))
                     || !RelationDiscoveryPolicy.automatic(com.taxonomy.model.RelationType.valueOf(handoff.type()))))
