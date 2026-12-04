@@ -14,6 +14,11 @@ Nur `cases[i].requirement.text` wird als ursprüngliche Anforderung in die Anwen
 6. UTC-Zeit für Zuordnung und monotone Zeit für Dauern erfassen. Browser, Server und Relay über Operation-/Request-IDs korrelieren; Zeitachsen nur bei nachgewiesener Synchronisation zusammenführen.
 7. Netzwerk-/Konsolenfehler, tatsächliche Requests und Antworten, Statuswechsel und Downloads sichern. Unbekannte oder nicht erreichte Schritte erhalten `NICHT_AUSGEFÜHRT`, nicht `BESTANDEN`.
 
+Beim lokalen HSQLDB-Vergleich das dateibasierte Profil `hsqldb-file` samt wirksamem Schema-Modus
+protokollieren. Ein Dateipfad allein legt die Start- und Wiederherstellungsregeln der Anwendung nicht fest.
+Im Laufprotokoll Abbruch vor dem Snapshot, gespeicherten Teilerfolg und erfolgreichen Wiederanlauf anhand
+von Jobkennung, Anforderungsversion und Snapshotkennung unterscheiden.
+
 Vor einem langen Lauf die unterstützte Online-Sicherung nutzen oder alle schreibenden Dienste geordnet stoppen und den konsistenten Gesamtzustand sichern. In einer getrennten Instanz wiederherstellen, die Anwendung starten, mit dem Testkonto anmelden und einen bekannten Projektstand lesen. Einmalig erzeugte Testzugangsdaten privat und getrennt vom Evidenzpaket aufbewahren. Im Laufprotokoll dauerhaft gesicherte Prüfevidenz und tatsächlich wiederherstellbaren Laufzeitstand mit ihrem jeweiligen Umfang ausweisen.
 
 Der [Assistant Completion Relay](../dev/assistant-completion-relay.md) darf echte Anwendungsprompts an einen isolierten Antwortgeber transportieren. Dieser erhält weder die unabhängige Referenz noch vorgefertigte Antworten. Ein solcher Lauf prüft Transport, Orchestrierung, Verarbeitung und das beobachtete Antwortverhalten. Er misst **keine vLLM-Geschwindigkeit und keine Inferenzleistung eines lokal angegebenen Modellnamens**. Fehlender Modellzugang bleibt eine dokumentierte Grenze.
@@ -266,6 +271,49 @@ eine erfolgreich erzeugte Datei darf keine fachliche Vollständigkeit suggeriere
 Bei Datenformaten diese Angaben im erklärten Metadaten- oder Manifestprofil prüfen; nicht unterstützte Angaben als Verlust benennen.
 Die Kennzeichnung am gerenderten Artefakt prüfen, nicht nur am Downloadbutton. Quelle, Hash, Verbraucher und Befund
 werden im selben fallbezogenen Laufbericht unter `Export` festgehalten. Dadurch wird kein historischer Export nachträglich geändert.
+
+### Gespeicherte Kandidaten ohne numerische Bewertung
+
+Den Export auch von einem tatsächlich abgeschlossenen Kandidatenlauf ohne Knotenscores anfordern.
+Den eingefrorenen Graphen, die unveränderte Anforderung, ihre SHA-256-Prüfsumme und die Quellenbindung am
+Bericht prüfen. Jede angebotene Downloadaktion einzeln ausführen und ihren HTTP-Status festhalten.
+Die Eingabedaten einer aktuellen Analyse und eines historischen Snapshots ohne gespeichertes Passagenregister
+getrennt prüfen. Bei fehlender Bindung muss eine verständliche Fehlermeldung die fachliche Lücke benennen.
+Bei fehlenden Messwerten bleiben die konkreten Elemente und Beziehungen unbewertet.
+Eine prozentuale Abdeckungskennzahl nennt ausdrücklich, welche und wie viele Knoten tatsächlich bewertet wurden.
+
+Den Detailbereich einer gespeicherten vorgeschlagenen Beziehung auch mobil bis zum Beleg scrollen.
+Für eingehende und ausgehende Bewertungen die gezeigten Endpunkte, beide Beiträge und die Bedingungen vergleichen.
+Ein identisches Originalzitat für beide Endpunkte kann einmal mit gemeinsamer Zuordnung erscheinen.
+Getrennte Zitate, Alternativen, Katalogbedingungen und die gespeicherte Originalbegründung bleiben auffindbar.
+Einen Altbestand ohne strukturierten Beleg als Gegenprobe öffnen.
+
+### Prüfnachweis je Ansicht und Ausgabedatei
+
+Eine Zeile im Laufprotokoll benennt Build/Tree, Quelle und Zustand, Dateipfad oder Aktion, SHA-256 der gesicherten Datei,
+Verbraucher und Version, tatsächlichen Viewport oder Seitenzahl, inspizierte Ausschnitte und den konkreten fachlichen
+und visuellen Befund. Für eine Behauptung über „alle“ die angebotenen Komponenten und Dateiformate zu Beginn
+inventarisieren und mit diesen Zeilen abgleichen. Automatischer Strukturtest, Aufruf im Zielprogramm und
+menschliche Sichtprüfung erhalten getrennte Angaben. Bei einer Stichprobe die gesehenen Seiten nennen.
+
+- Beim gespeicherten FLOOD-Snapshot gehören Word-Architekturbericht und Entscheidungsberichte zum gespeicherten Graphen.
+  Die aus Scores erzeugten Berichte in HTML, Markdown und JSON stammen im Szenario aus `POST /api/report/{format}`
+  mit `minScore=50`. Für beide Quellen die tatsächlichen Element- und Beziehungszahlen festhalten. Im Szenariopaket
+  enthält `quality.json` hierfür `reportSources`. Einen Seitentitel oder gleichen Anforderungstext allein nicht als
+  Nachweis für gleiche Quellen werten.
+- In der mobilen Architekturansicht zuerst den Titel und die Druckaktion bei 320 und 390 CSS-Pixeln prüfen. Nach
+  „Einpassen“ einen dargestellten Knoten und eine Beziehung öffnen. Den lesbaren Detailausschnitt mitsamt Endpunkten,
+  Richtung und verfügbarer Evidenz sichern. „Einpassen“ als eigenen Zustand protokollieren.
+- Vor einem Hilfe-Screenshot den tatsächlichen geladenen Dokumenttitel und einen Inhaltsabsatz abwarten.
+  Je Zustand eine Bildschirmansicht in der aufgezeichneten Viewportgröße sichern. Eine lange Gesamtseite kann
+  zusätzlich abgelegt werden.
+- In einem überprüften Textvorschlag zwei wortgleiche Modellergänzungen mit derselben Bedingung und derselben
+  kanonischen Rückfrage einschließlich Alias durchspielen. Der Text nennt bei gemeinsamer Darstellung beide
+  Architekturbezüge. Die Evidenz enthält weiterhin beide Aussagen. Als Gegenprobe zwei gleich formulierte Rückfragen
+  mit verschiedenen fachlichen Identitäten verwenden.
+- Bei einer Überschreitung der Word-Seitenobergrenze die eingebettete Vorlage, Schriften und denselben gespeicherten
+  Ausgangsdatensatz für Vorher/Nachher verwenden. Inhaltsverzeichnis, Übergang in den Beleganhang, vollständige
+  Zitate, Fundstellen und letzte Seite in beiden Dokumenten prüfen und Seitenzahlen für beide Renderings erfassen.
 
 Details zum vorhandenen Austauschvertrag: [ArchiMate Exchange profile](../dev/ARCHIMATE_EXCHANGE_PROFILE.md) und [kontextbezogene Exporte](contextual-exports.md).
 

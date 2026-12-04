@@ -84,6 +84,87 @@ class GeneratedDraftTextTest {
     }
 
     @Test
+    void identicalModelAdditionsShareOneParagraphOnlyForTheSameDecisionAndKeepAllEvidence() {
+        var first = question("first", "How are stale readings shown?", DecisionQuestion.State.OPEN);
+        var shared = new DecisionQuestion(first.id(), first.key(), first.wording(), first.discoveries(), first.affectedStatementIds(),
+                first.answerSchema(), first.prerequisites(), first.dependentQuestionIds(), first.consequences(), first.state(),
+                List.of("alias"), List.of(), List.of());
+        var independent = question("unrelated", shared.wording(), DecisionQuestion.State.OPEN);
+        String wording = "Show stale readings explicitly.";
+        var statements = List.of(
+                source("source", SOURCE, SOURCE, Statement.EditingOrigin.SOURCE, "ACCEPTED"),
+                addition("a", wording, "BP-1060", "first"),
+                addition("b", wording, "IP-1102", "alias"),
+                addition("c", wording, "CP", "unrelated"));
+        var fixture = fixture(SOURCE);
+        var result = reconcile(fixture, statements, List.of(shared, independent), List.of(), List.of());
+        assertThat(result.text().split(Pattern.quote(wording), -1)).hasSize(3);
+        assertThat(result.text()).contains("BP-1060, IP-1102").doesNotContain("IP-1102, CP");
+        assertThat(result.statements()).containsExactlyElementsOf(statements);
+        assertThat(result.questions()).hasSize(2);
+    }
+
+    @Test
+    void canonicalDependencySetsIgnoreOrderAndRepeatedAliasesButKeepAmbiguousReferencesSeparate() {
+        var a = withAliases(question("a", "Who owns access?", DecisionQuestion.State.OPEN), "old-a", "shared");
+        var b = withAliases(question("b", "Who approves the export?", DecisionQuestion.State.OPEN), "shared");
+        var groups = List.of(
+                addition("both-1", "Same pair", "BP-1", "a", "b"),
+                addition("both-2", "Same pair", "IP-2", "b", "old-a"),
+                addition("one-1", "Same question", "BP-3", "old-a", "a"),
+                addition("one-2", "Same question", "IP-4", "a"),
+                addition("ambiguous", "Keep separate", "BP-5", "shared"),
+                addition("specific", "Keep separate", "IP-6", "b"));
+        var result = GeneratedDraftText.render(fixture(SOURCE).baseline(), groups, List.of(a, b), List.of(), List.of());
+        assertThat(result).contains("BP-1, IP-2", "BP-3, IP-4").doesNotContain("BP-5, IP-6");
+        assertThat(result.split("Same pair", -1)).hasSize(2);
+        assertThat(result.split("Same question", -1)).hasSize(2);
+        assertThat(result.split("Keep separate", -1)).hasSize(3);
+        var one = result.substring(result.indexOf("Same question"), result.indexOf("Keep separate"));
+        assertThat(one.split(Pattern.quote(a.wording()), -1)).hasSize(2);
+    }
+
+    @Test
+    void interleavedSharedAliasesPreserveHistoryOrderAndEveryMatchingQuestion() {
+        var first = question("one", "Who approves?", DecisionQuestion.State.CONFLICT);
+        var second = question("two", first.wording(), DecisionQuestion.State.ANSWERED);
+        var independent = question("three", first.wording(), DecisionQuestion.State.OPEN);
+        var questions = List.of(withAliases(first, "old", "shared", "old", "one"),
+                withAliases(second, "shared", "two"), independent);
+        var history = List.of(
+                answer("a", "old", "withdrawn"),
+                answer("b", "shared", "either team"),
+                answer("c", "one", "owner"),
+                new DecisionAnswer("d", "old", "offer", 2, List.of(), DecisionQuestion.State.ANSWERED,
+                        "reviewer", Instant.EPOCH, null, "night shift", "CORRECTION", List.of("a")),
+                new DecisionAnswer("e", "shared", "offer", 2, List.of(), DecisionQuestion.State.DEFERRED,
+                        "reviewer", Instant.EPOCH, "No value"),
+                answer("f", "two", "deputy"),
+                answer("g", "missing", "unrelated"));
+        var finding = new ValidationReport.Finding(ValidationReport.Kind.CONFLICT, "OWNER", "Still disputed.", List.of(), List.of());
+        var baseline = fixture(SOURCE).baseline();
+
+        var text = GeneratedDraftText.render(baseline, List.of(), questions, history, List.of(finding));
+
+        assertThat(text).isEqualTo(String.join("\n\n", GeneratedDraftText.render(baseline, List.of(), List.of(), List.of(), List.of()),
+                "[CONFLICT] Who approves? — Human decision: either team — Human decision: owner — Human decision:  — night shift",
+                "[ANSWERED] Who approves? — Human decision: either team — Human decision: deputy",
+                "[OPEN] Who approves?",
+                "[CONFLICT] Still disputed."));
+    }
+
+    private static DecisionQuestion withAliases(DecisionQuestion question, String... aliases) {
+        return new DecisionQuestion(question.id(), question.key(), question.wording(), question.discoveries(),
+                question.affectedStatementIds(), question.answerSchema(), question.prerequisites(), question.dependentQuestionIds(),
+                question.consequences(), question.state(), List.of(aliases), question.origins(), question.sourceResolutions());
+    }
+
+    private static Statement addition(String id, String wording, String node, String... decisions) {
+        return new Statement(id, wording, List.of(), Statement.Provenance.MODEL_ADDITION, List.of(node),
+                List.of(decisions), "During the pilot", Statement.EditingOrigin.MODEL, "UNREVIEWED");
+    }
+
+    @Test
     void rejectedFullOriginalCannotReturnThroughADuplicateOrATargetedRefresh() {
         var fixture = fixture(SOURCE);
         var records = List.of(source("rejected-source", SOURCE, SOURCE, Statement.EditingOrigin.SOURCE, "REJECTED"),

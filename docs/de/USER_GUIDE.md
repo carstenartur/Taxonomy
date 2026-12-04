@@ -7,10 +7,10 @@ Die Screenshots verwenden deterministische Mock- oder ausdrücklich gekennzeichn
 | Schritt | Aktion | Wo |
 |:---:|---|---|
 | **1** | Melden Sie sich mit Ihrem zugewiesenen Konto an; das dokumentierte Bootstrap-Verfahren ist nur für die erstmalige lokale Administration vorgesehen | Anmeldeseite unter `http://localhost:8080` |
-| **2** | Geben Sie Ihre Anforderung ein | Rechtes Panel → Textbereich „Business Requirement Analysis" |
-| **3** | Klicken Sie auf **Analyze with AI** | Schaltfläche unterhalb des Textbereichs |
-| **4** | Erkunden Sie den bewerteten Baum und die Architekturansicht | Linkes Panel (Baum) + rechtes Panel (Architekturansicht-Karte) |
-| **5** | Exportieren Sie Ihr Diagramm | Linkes Panel → ArchiMate / Visio / Mermaid / JSON Schaltflächen |
+| **2** | Geben Sie den zu bewertenden Bedarf ein | Öffnen Sie **Anforderung** und schreiben Sie den Text in das Feld für die Geschäftsanforderung. |
+| **3** | Erzeugen Sie die Analyse und die Architekturansicht | Aktivieren Sie **Architekturansicht** und wählen Sie **Mit KI analysieren**. |
+| **4** | Prüfen Sie die Ergebnisse | Öffnen Sie unter **Anforderung** einen bewerteten Taxonomieknoten. Wählen Sie unter **Architektur** die **Aktuelle Analyse**, um die vorgeschlagenen Elemente und Beziehungen zu prüfen. |
+| **5** | Exportieren Sie das angezeigte Ergebnis | Lassen Sie unter **Architektur** die **Aktuelle Analyse** ausgewählt. Öffnen Sie **Export** und wählen Sie beispielsweise SVG oder PDF. |
 
 > **Sicherheit:** Es gibt kein wiederverwendbares Standardpasswort. Nutzen Sie Ihr zugewiesenes Konto. Für die erstmalige lokale Administration gelten das konfigurierte Passwort oder die eigentümergeschützte Bootstrap-Datei. Produktive lokale Anmeldung und Keycloak/OIDC haben unterschiedliche Einrichtungsvorgaben; siehe [Sicherheit](SECURITY.md) und [Keycloak-Einrichtung](KEYCLOAK_SETUP.md).
 

@@ -468,6 +468,32 @@
     overflow-wrap: anywhere;
 }
 
+/* Reflow evidence by the width of its panel, also when it is a desktop sidebar. */
+@media screen {
+    .architecture-snapshot-surface .workbench-detail-panel {
+        container: workbench-evidence / inline-size;
+    }
+
+    .architecture-snapshot-surface .detail-list {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    }
+
+    .architecture-snapshot-surface .detail-list dt {
+        overflow-wrap: anywhere;
+    }
+
+    @container workbench-evidence (max-width: 25rem) {
+        .architecture-snapshot-surface .detail-list {
+            grid-template-columns: minmax(0, 1fr);
+            row-gap: .15rem;
+        }
+
+        .architecture-snapshot-surface .detail-list dt:not(:first-child) {
+            margin-block-start: .5rem;
+        }
+    }
+}
+
 .architecture-snapshot-surface .requirement-text {
     max-height: 16rem;
     padding: 0.75rem;

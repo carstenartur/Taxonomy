@@ -9,7 +9,11 @@ import com.taxonomy.reformulation.ValidationReport;
 import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -27,8 +31,13 @@ final class GeneratedDraftText {
         var provenance = baseline.frozenContext().containsKey("adoptedLineage")
                 ? Statement.Provenance.ADOPTED_SOURCE : Statement.Provenance.ORIGINAL;
         boolean german = baseline.language().equals("de");
-        var decisionWordings = new LinkedHashMap<String, String>();
-        questions.forEach(q -> q.referenceIds().forEach(id -> decisionWordings.put(id, q.wording())));
+        var decisions = new LinkedHashMap<String, DecisionQuestion>();
+        var ambiguousReferences = new HashSet<String>();
+        questions.forEach(q -> q.referenceIds().forEach(id -> {
+            var prior = decisions.put(id, q);
+            if (prior != null && !prior.id().equals(q.id())) ambiguousReferences.add(id);
+        }));
+        var additions = new LinkedHashMap<ModelAddition, SharedParagraph>();
         var parts = new ArrayList<String>();
         if (!sourceRejected && !original.isEmpty()) parts.add(paragraphs(baseline));
         for (var statement : statements) {
@@ -41,27 +50,66 @@ final class GeneratedDraftText {
             var text = new StringBuilder("[").append(statement.provenance()).append("] ").append(statement.wording());
             if (statement.conditionalValidity() != null)
                 text.append(german ? "\nBedingung: " : "\nCondition: ").append(statement.conditionalValidity());
-            for (String id : statement.questionDependencies())
-                text.append(german ? "\nAbhängig von: " : "\nDepends on: ").append(decisionWordings.getOrDefault(id, id));
+            var addition = ModelAddition.from(statement, decisions, ambiguousReferences);
+            var writtenDependencies = addition == null ? null : new HashSet<String>();
+            for (String id : statement.questionDependencies()) {
+                var question = decisions.get(id);
+                if (writtenDependencies != null && !writtenDependencies.add(question.id())) continue;
+                text.append(german ? "\nAbhängig von: " : "\nDepends on: ").append(question == null ? id : question.wording());
+            }
+            if (addition != null) {
+                var paragraph = additions.get(addition);
+                if (paragraph != null) {
+                    paragraph.links.addAll(statement.architectureLinks());
+                    paragraph.repeated = true;
+                    continue;
+                }
+                additions.put(addition, new SharedParagraph(parts.size(), statement.architectureLinks()));
+            }
             parts.add(text.toString());
         }
+        for (var paragraph : additions.values()) {
+            if (paragraph.repeated) {
+                String scopes = (german ? "\nArchitekturbezug: " : "\nArchitecture scope: ") + String.join(", ", paragraph.links);
+                parts.set(paragraph.index, parts.get(paragraph.index) + scopes);
+            }
+        }
         var activeAnswers = DecisionAnswer.active(answers);
+        var positionsByReference = new HashMap<String, List<Integer>>();
+        for (int position = 0; position < activeAnswers.size(); position++) {
+            var answer = activeAnswers.get(position);
+            if (!answer.values().isEmpty() || answer.otherText() != null)
+                positionsByReference.computeIfAbsent(answer.questionId(), id -> new ArrayList<>()).add(position);
+        }
         for (var question : questions) {
             var text = new StringBuilder("[").append(question.state()).append("] ").append(question.wording());
             if (question.state() == DecisionQuestion.State.OPEN && !question.answerSchema().options().isEmpty())
                 text.append(" — ").append(String.join(" / ", question.answerSchema().options()));
             for (var resolution : question.sourceResolutions())
                 text.append(" — Original: ").append(String.join(", ", resolution.values())).append(" (").append(resolution.rationale()).append(")");
-            activeAnswers.stream().filter(a -> question.referenceIds().contains(a.questionId()))
-                    .filter(a -> !a.values().isEmpty() || a.otherText() != null).forEach(answer -> {
+            for (int position : answerPositions(question, positionsByReference)) {
+                var answer = activeAnswers.get(position);
                 text.append(" — Human decision: ").append(String.join(", ", answer.values()));
                 if (answer.otherText() != null) text.append(" — ").append(answer.otherText());
-            });
+            }
             parts.add(text.toString());
         }
         findings.stream().filter(f -> f.kind() == ValidationReport.Kind.CONFLICT).distinct()
                 .forEach(f -> parts.add("[CONFLICT] " + f.message()));
         return String.join("\n\n", parts);
+    }
+
+    private static List<Integer> answerPositions(DecisionQuestion question, Map<String, List<Integer>> positionsByReference) {
+        if (positionsByReference.isEmpty()) return List.of();
+        if (question.aliases().isEmpty()) return positionsByReference.getOrDefault(question.id(), List.of());
+        var positions = new ArrayList<Integer>();
+        for (String reference : question.referenceIds()) {
+            var matching = positionsByReference.get(reference);
+            if (matching != null) positions.addAll(matching);
+        }
+        // Answers to different historical aliases still appear in the original human history order.
+        positions.sort(null);
+        return positions;
     }
 
     static boolean originalRejected(String original, Collection<Statement> statements) {
@@ -73,6 +121,29 @@ final class GeneratedDraftText {
         String projection = paragraphs(baseline);
         return !projection.equals(baseline.originalText()) && !originalRejected(baseline.originalText(), statements)
                 && (body.equals(projection) || body.startsWith(projection + "\n\n"));
+    }
+
+    // Group only unreviewed machine suggestions with identical evidence and the same resolved decisions.
+    // Independent decisions can have identical wording. Their IDs keep those paragraphs separate.
+    private record ModelAddition(String wording, String condition, List<Statement.SourceSpan> spans, List<String> decisions) {
+        static ModelAddition from(Statement s, Map<String, DecisionQuestion> questions, Set<String> ambiguousReferences) {
+            if (s.provenance() != Statement.Provenance.MODEL_ADDITION || s.editingOrigin() != Statement.EditingOrigin.MODEL
+                    || !"UNREVIEWED".equals(s.reviewState()) || s.architectureLinks().isEmpty()
+                    || !questions.keySet().containsAll(s.questionDependencies())
+                    || s.questionDependencies().stream().anyMatch(ambiguousReferences::contains)) return null;
+            return new ModelAddition(s.wording(), s.conditionalValidity(), s.sourceSpans(),
+                    s.questionDependencies().stream().map(id -> questions.get(id).id()).distinct().sorted().toList());
+        }
+    }
+
+    private static final class SharedParagraph {
+        final int index;
+        final LinkedHashSet<String> links;
+        boolean repeated;
+        SharedParagraph(int index, List<String> links) {
+            this.index = index;
+            this.links = new LinkedHashSet<>(links);
+        }
     }
 
     private static boolean rejected(Statement statement) { return "REJECTED".equals(statement.reviewState()); }

@@ -191,17 +191,28 @@ export async function runLocalePrintWorkflow({ page, baseUrl, evidence, outputDi
       provider: 'QA', policyTitleKey: 'archview.policy.title.defaultImpact',
       branchName: 'qa-verifikation', commitSha: '0123456789012345678901234567890123456789',
       scene: { title: 'archview.policy.title.defaultImpact', nodes: [
-        { id: 'QA-01', label: 'Original English architecture title', type: 'BP', layer: 'BP',
+        { id: 'QA-01', label: 'Original English architecture title', type: 'CR', layer: 'CR',
           x: 40, y: 80, width: 260, height: 90, relevance: 0.9, anchor: true },
         { id: 'QA-02', label: 'Original distant architecture title', type: 'BP', layer: 'BP',
           x: 2200, y: 1800, width: 260, height: 90, relevance: 0.7, anchor: false }
-      ], edges: [] },
+      ], edges: [{ id: 'QA-edge', sourceId: 'QA-01', targetId: 'QA-02',
+        relationType: 'SUPPORTS', relevance: 0.8, sourceX: 300, sourceY: 125, targetX: 2200, targetY: 1845,
+        metadata: {requirementEvidence: [{
+          direction: 'INCOMING', type: 'SUPPORTS', target: {id: 'QA-01'},
+          contribution: {source: {id: 'QA-02'}, text: 'Evaluated target function', quote: 'Shared original passage.', condition: ''},
+          evidence: {contribution: 'Evaluated source function', rationale: 'Checked against the original requirement.',
+            quote: 'Shared original passage.', condition: 'Source-only condition', necessity: 'ALTERNATIVE', alternativeGroup: 'Q-1',
+            preparedEvidence: [{hypothesis: {id: 'h1', preparationId: 'p1', conditions: ['Recorded catalogue condition']},
+              applicability: [{conditionIndex: 0, disposition: 'SATISFIED', requirementQuote: 'Exact catalogue passage', rationale: 'Stored assessment'}]}]}
+        }]} }] },
       elements: { 'QA-01': { directScore: 90, reviewStatus: 'PROPOSED',
-        presenceReason: 'Original English evidence' } }, relations: {}
+        presenceReason: 'Original English evidence' } }, relations: {
+          'QA-01|QA-02|SUPPORTS': {relationOrigin: 'LLM_SUPPORTED', reviewStatus: 'PROPOSED', presenceReason: 'Original stored relation evidence'}
+        }
     })));
     await page.goto(baseUrl + '/architecture/workbench?projectId=73101&snapshotId=qa-locale&lang=de',
       { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#architectureStatus')).toContainText('2 Elemente und 0 Beziehungen');
+    await expect(page.locator('#architectureStatus')).toContainText('2 Elemente und 1 Beziehung');
     await expect(page.locator('#architectureSearch')).toHaveAttribute('placeholder', 'Code, Titel oder Ebene suchen…');
     await expect(page.locator('#fitArchitecture')).toContainText('Einpassen');
     await expect(page.locator('#architectureCanvas')).toContainText('Original English architecture title');
