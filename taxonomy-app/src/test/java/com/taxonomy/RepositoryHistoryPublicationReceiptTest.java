@@ -230,6 +230,31 @@ class RepositoryHistoryPublicationReceiptTest {
     }
 
     @Test
+    void aReceiptRequestPreservesThePublicationDeadline() throws Exception {
+        try (var server = new PublicationServer(); var contract = server.contract(Duration.ofMillis(600), Duration.ofSeconds(3))) {
+            server.holdReceipt = true;
+            server.receipts.add(receipt("RETRYABLE"));
+            try {
+                assertThatThrownBy(() -> contract.publishWithEvidence(COPY, LOCAL))
+                        .isInstanceOf(AssertionError.class).hasMessageContaining("deadline").hasMessageContaining(OPERATION);
+                server.assertRequests(1, 1);
+            } finally { server.releaseReceipt.countDown(); }
+        }
+    }
+
+    @Test
+    void anAdmissionRequestPreservesThePublicationDeadline() throws Exception {
+        try (var server = new PublicationServer(); var contract = server.contract(Duration.ofMillis(600), Duration.ofSeconds(3))) {
+            server.holdAdmission = true;
+            try {
+                assertThatThrownBy(() -> contract.publishWithEvidence(COPY, LOCAL))
+                        .isInstanceOf(AssertionError.class).hasMessageContaining("deadline").hasMessageContaining("not yet admitted");
+                server.assertRequests(1, 0);
+            } finally { server.releaseAdmission.countDown(); }
+        }
+    }
+
+    @Test
     void boundsEachReceiptRequestWithoutResubmission() throws Exception {
         try (var server = new PublicationServer(); var contract = server.contract(Duration.ofSeconds(3), Duration.ofMillis(300))) {
             server.holdReceipt = true;
