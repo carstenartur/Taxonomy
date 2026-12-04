@@ -485,8 +485,12 @@ final class ScenarioDocumentQa {
         }
         if (!(source.get("requirementEvidence") instanceof Map<?, ?> register)) return Set.of();
         var expected = new LinkedHashSet<String>();
+        int passageNumber = 0;
         for (Object value : array(register.get("passages"))) {
-            expected.add(text(object(object(value).get("span")), "exactText"));
+            var span = object(object(value).get("span"));
+            String occurrence = "Passage " + ++passageNumber + " [" + span.get("start") + ", " + span.get("end") + ")";
+            String wording = text(span, "exactText");
+            expected.add(wording.isBlank() ? occurrence : occurrence + " · " + wording);
         }
         int ordinal = 0;
         for (Object value : array(register.get("witnesses"))) {
