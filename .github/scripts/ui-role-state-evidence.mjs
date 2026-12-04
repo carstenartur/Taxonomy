@@ -199,8 +199,9 @@ export function createRoleStateEvidence({ page, outputDir, checks, findings }) {
     }
 
     if (strategy === 'viewport') {
-      const mainContent = page.locator('#mainContent');
-      if (await mainContent.count()) await mainContent.scrollIntoViewIfNeeded();
+      const target = page.locator(state === 'analysis-success'
+        ? '#taskStageReview[data-state="current"]' : '#mainContent');
+      if (state === 'analysis-success' || await target.count()) await target.scrollIntoViewIfNeeded();
       const actualY = await page.evaluate(() => window.scrollY);
       const file = `${prefix}.png`;
       await page.screenshot({ path: file, fullPage: false, animations: 'disabled' });

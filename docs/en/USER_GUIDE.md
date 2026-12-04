@@ -11,10 +11,10 @@ The screenshots use deterministic mock or declared demo data. The [capture recor
 | Step | Action | Where |
 |:---:|---|---|
 | **1** | Sign in with your assigned account; use the documented bootstrap procedure only for initial local administration | Login page at `http://localhost:8080` |
-| **2** | Type your requirement | Right panel → "Business Requirement Analysis" text area |
-| **3** | Click **Analyze with AI** | Button below the text area |
-| **4** | Explore the scored tree and architecture view | Left panel (tree) + right panel (architecture view card) |
-| **5** | Export your diagram | Left panel → ArchiMate / Visio / Mermaid / JSON buttons |
+| **2** | Enter the need you want to assess | Open **Requirement** and type in the business requirement text area. |
+| **3** | Generate the analysis and architecture view | Select **Architecture View**, then **Analyze with AI**. |
+| **4** | Inspect the results | In **Requirement**, open a scored taxonomy node. In **Architecture**, select **Current analysis** to review the proposed elements and relationships. |
+| **5** | Export the displayed result | In **Architecture**, keep **Current analysis** selected, open **Export**, and choose a format such as SVG or PDF. |
 
 > **Security:** There is no reusable default password. Use your assigned account. For initial local-administrator setup, follow the configured password or owner-only bootstrap-file procedure. Production local login and Keycloak/OIDC have different setup requirements; see [Security](SECURITY.md) and [Keycloak setup](KEYCLOAK_SETUP.md).
 

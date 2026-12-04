@@ -10,6 +10,8 @@ import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -27,8 +29,9 @@ final class GeneratedDraftText {
         var provenance = baseline.frozenContext().containsKey("adoptedLineage")
                 ? Statement.Provenance.ADOPTED_SOURCE : Statement.Provenance.ORIGINAL;
         boolean german = baseline.language().equals("de");
-        var decisionWordings = new LinkedHashMap<String, String>();
-        questions.forEach(q -> q.referenceIds().forEach(id -> decisionWordings.put(id, q.wording())));
+        var decisions = new LinkedHashMap<String, DecisionQuestion>();
+        questions.forEach(q -> q.referenceIds().forEach(id -> decisions.put(id, q)));
+        var additions = new LinkedHashMap<ModelAddition, SharedParagraph>();
         var parts = new ArrayList<String>();
         if (!sourceRejected && !original.isEmpty()) parts.add(paragraphs(baseline));
         for (var statement : statements) {
@@ -41,9 +44,27 @@ final class GeneratedDraftText {
             var text = new StringBuilder("[").append(statement.provenance()).append("] ").append(statement.wording());
             if (statement.conditionalValidity() != null)
                 text.append(german ? "\nBedingung: " : "\nCondition: ").append(statement.conditionalValidity());
-            for (String id : statement.questionDependencies())
-                text.append(german ? "\nAbhängig von: " : "\nDepends on: ").append(decisionWordings.getOrDefault(id, id));
+            for (String id : statement.questionDependencies()) {
+                var question = decisions.get(id);
+                text.append(german ? "\nAbhängig von: " : "\nDepends on: ").append(question == null ? id : question.wording());
+            }
+            var addition = ModelAddition.from(statement, decisions);
+            if (addition != null) {
+                var paragraph = additions.get(addition);
+                if (paragraph != null) {
+                    paragraph.links.addAll(statement.architectureLinks());
+                    paragraph.repeated = true;
+                    continue;
+                }
+                additions.put(addition, new SharedParagraph(parts.size(), statement.architectureLinks()));
+            }
             parts.add(text.toString());
+        }
+        for (var paragraph : additions.values()) {
+            if (paragraph.repeated) {
+                String scopes = (german ? "\nArchitekturbezug: " : "\nArchitecture scope: ") + String.join(", ", paragraph.links);
+                parts.set(paragraph.index, parts.get(paragraph.index) + scopes);
+            }
         }
         var activeAnswers = DecisionAnswer.active(answers);
         for (var question : questions) {
@@ -73,6 +94,28 @@ final class GeneratedDraftText {
         String projection = paragraphs(baseline);
         return !projection.equals(baseline.originalText()) && !originalRejected(baseline.originalText(), statements)
                 && (body.equals(projection) || body.startsWith(projection + "\n\n"));
+    }
+
+    // Group only unreviewed machine suggestions with identical evidence and the same resolved decisions.
+    // Independent decisions can have identical wording. Their IDs keep those paragraphs separate.
+    private record ModelAddition(String wording, String condition, List<Statement.SourceSpan> spans, List<String> decisions) {
+        static ModelAddition from(Statement s, Map<String, DecisionQuestion> questions) {
+            if (s.provenance() != Statement.Provenance.MODEL_ADDITION || s.editingOrigin() != Statement.EditingOrigin.MODEL
+                    || !"UNREVIEWED".equals(s.reviewState()) || s.architectureLinks().isEmpty()
+                    || !questions.keySet().containsAll(s.questionDependencies())) return null;
+            return new ModelAddition(s.wording(), s.conditionalValidity(), s.sourceSpans(),
+                    s.questionDependencies().stream().map(id -> questions.get(id).id()).toList());
+        }
+    }
+
+    private static final class SharedParagraph {
+        final int index;
+        final LinkedHashSet<String> links;
+        boolean repeated;
+        SharedParagraph(int index, List<String> links) {
+            this.index = index;
+            this.links = new LinkedHashSet<>(links);
+        }
     }
 
     private static boolean rejected(Statement statement) { return "REJECTED".equals(statement.reviewState()); }

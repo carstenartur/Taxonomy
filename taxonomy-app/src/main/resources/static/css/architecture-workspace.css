@@ -75,7 +75,7 @@
 }
 @media screen and (max-width: 900px) {
     #architectureWorkspace:has(> #architectureSnapshotSource:not([hidden])) {
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: minmax(min-content, 1fr) minmax(min-content, max-content);
         row-gap: .25rem;
     }
     #architectureWorkspace:has(> #architectureSnapshotSource:not([hidden])) > .architecture-source-toolbar { display: contents; }

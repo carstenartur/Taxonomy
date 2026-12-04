@@ -263,7 +263,10 @@ async function auditApplication() {
     passed('admin role surface');
   } else {
     await navigateTo('help');
-    passed('responsive read-only navigation');
+    const heading = page.locator('#helpDocBody :is(h1, h2)').first();
+    await heading.waitFor({ state: 'visible' });
+    await heading.scrollIntoViewIfNeeded();
+    passed('responsive read-only navigation shows the loaded help document');
   }
 
   const overflow = await page.evaluate(() => ({
@@ -287,7 +290,12 @@ try {
   auditError = error?.stack || String(error);
   process.exitCode = 1;
 } finally {
-  await page.screenshot({ path: screenshotPath, fullPage: true }).catch(() => {});
+  try {
+    await page.screenshot({ path: screenshotPath, fullPage: false, animations: 'disabled' });
+  } catch (error) {
+    auditError ??= error?.stack || String(error);
+    process.exitCode = 1;
+  }
   await writeFile(reportPath, JSON.stringify({
     profile, browser: browserName, mode, viewport, javaScriptEnabled,
     contextPath: new URL(baseUrl).pathname.replace(/\/+$/, ''), checks,

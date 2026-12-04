@@ -294,10 +294,44 @@ export async function runWorkbenchContextLayoutWorkflow({ page, evidence }) {
         'Workbench controls must reflow without page-wide horizontal scrolling');
       await evidence.saveRequiredViewportState('qa-context-workbench-' + viewport.width, '.workbench-grid');
     }
+    // The two saved elements are far apart. After Fit, both must be reachable by
+    // keyboard even when their labels are too small to read in the overview.
+    await page.locator('#fitArchitecture').click();
+    const canvas = page.locator('#architectureCanvas');
+    await expect.poll(() => canvas.evaluate(svg => {
+      const frame = svg.getBoundingClientRect();
+      const nodes = [...svg.querySelectorAll('[data-node-id]')];
+      return nodes.length === 2 && nodes.every(node => {
+        const card = node.getBoundingClientRect();
+        return card.width > 0 && card.left >= frame.left - 1 && card.right <= frame.right + 1
+          && card.top >= frame.top - 1 && card.bottom <= frame.bottom + 1;
+      });
+    })).toBe(true);
+    const node = canvas.locator('[data-node-id="QA-01"]');
+    const edge = canvas.locator('[data-edge-id="QA-edge"][role="button"]');
+    await node.focus();
+    await page.keyboard.press('Enter');
+    const details = page.locator('#architectureDetails');
+    await expect(details).toContainText('Original English architecture title');
+    await page.locator('#architectureFocus').click();
+    await expect(page.locator('#architectureFocus')).toHaveAttribute('aria-pressed', 'true');
+    await edge.focus();
+    await page.keyboard.press('Enter');
+    await expect(details.locator('dd')).toContainText(['SUPPORTS', 'QA-01', 'QA-02']);
+    await details.scrollIntoViewIfNeeded();
+    await evidence.saveRequiredViewportState('qa-context-workbench-mobile-relation', '#architectureDetails');
+    await page.locator('#architectureOverview').click();
+    await node.focus();
+    await page.keyboard.press('Enter');
+    evidence.passed('mobile Fit keeps elements and their relationship inspectable with the keyboard');
+
     const disclosure = page.locator('#architectureExportOptions');
     for (const width of [1024, 390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       await page.evaluate(() => scrollTo(0, 0));
+      const title = page.locator('#architectureWorkspaceTitle');
+      evidence.assert(await title.evaluate(heading => heading.scrollWidth <= heading.clientWidth + 1),
+        'The full workbench title must fit beside print and export at ' + width + 'px');
       await disclosure.locator('summary').focus();
       await page.keyboard.press('Enter');
       await expect(disclosure).toHaveAttribute('open', '');

@@ -152,7 +152,15 @@ public final class ScenarioExportQa {
         for (String format : List.of("html", "markdown", "json")) {
             assertThat(new String(artifacts.get("report." + format), StandardCharsets.UTF_8)).contains(requirement);
         }
-        JSON.readTree(artifacts.get("report.json"));
+        var scoreProjection = JSON.readTree(artifacts.get("report.json")).required("architectureView");
+        assertThat(scoreProjection.required("includedElements").isArray()).as("score projection elements").isTrue();
+        assertThat(scoreProjection.required("includedRelationships").isArray()).as("score projection relationships").isTrue();
+        assertThat(scoreProjection.required("totalElements").isIntegralNumber()).isTrue();
+        assertThat(scoreProjection.required("totalRelationships").isIntegralNumber()).isTrue();
+        int scoreElements = scoreProjection.required("includedElements").size();
+        int scoreRelations = scoreProjection.required("includedRelationships").size();
+        assertThat(scoreProjection.required("totalElements").bigIntegerValue()).isEqualTo(java.math.BigInteger.valueOf(scoreElements));
+        assertThat(scoreProjection.required("totalRelationships").bigIntegerValue()).isEqualTo(java.math.BigInteger.valueOf(scoreRelations));
         String structurizrFile = artifacts.keySet().stream().filter(name -> name.startsWith("adapter-structurizr.")).findFirst().orElseThrow();
         var officialParser = new com.structurizr.dsl.StructurizrDslParser();
         officialParser.setRestricted(true);
@@ -180,6 +188,12 @@ public final class ScenarioExportQa {
         report.put("semanticElements", semanticIds.size());
         report.put("relationships", expected.edges().size());
         report.put("isolatedElements", isolated);
+        report.put("reportSources", Map.of(
+                "savedAnalysis", Map.of("files", List.of("report.docx", "decision.html", "decision.json", "decision.docx"),
+                        "snapshotId", snapshot, "elements", semanticIds.size(), "relationships", expected.edges().size()),
+                "scoreProjection", Map.of("files", List.of("report.html", "report.markdown", "report.json"),
+                        "endpoint", "POST /api/report/{format}", "minScore", 50,
+                        "elements", scoreElements, "relationships", scoreRelations)));
         report.put("architectureState", "GENERATED_CANDIDATE");
         report.put("referenceReview", Map.of("decision", "SEPARATE_DOMAIN_ACCEPTANCE_REQUIRED",
                 "document", "docs/qa/scenario-reference-review.md", "productionApproval", false,

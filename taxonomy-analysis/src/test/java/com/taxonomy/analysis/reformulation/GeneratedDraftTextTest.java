@@ -84,6 +84,32 @@ class GeneratedDraftTextTest {
     }
 
     @Test
+    void identicalModelAdditionsShareOneParagraphOnlyForTheSameDecisionAndKeepAllEvidence() {
+        var first = question("first", "How are stale readings shown?", DecisionQuestion.State.OPEN);
+        var shared = new DecisionQuestion(first.id(), first.key(), first.wording(), first.discoveries(), first.affectedStatementIds(),
+                first.answerSchema(), first.prerequisites(), first.dependentQuestionIds(), first.consequences(), first.state(),
+                List.of("alias"), List.of(), List.of());
+        var independent = question("unrelated", shared.wording(), DecisionQuestion.State.OPEN);
+        String wording = "Show stale readings explicitly.";
+        var statements = List.of(
+                source("source", SOURCE, SOURCE, Statement.EditingOrigin.SOURCE, "ACCEPTED"),
+                addition("a", wording, "BP-1060", "first"),
+                addition("b", wording, "IP-1102", "alias"),
+                addition("c", wording, "CP", "unrelated"));
+        var fixture = fixture(SOURCE);
+        var result = reconcile(fixture, statements, List.of(shared, independent), List.of(), List.of());
+        assertThat(result.text().split(Pattern.quote(wording), -1)).hasSize(3);
+        assertThat(result.text()).contains("BP-1060, IP-1102").doesNotContain("IP-1102, CP");
+        assertThat(result.statements()).containsExactlyElementsOf(statements);
+        assertThat(result.questions()).hasSize(2);
+    }
+
+    private static Statement addition(String id, String wording, String node, String decision) {
+        return new Statement(id, wording, List.of(), Statement.Provenance.MODEL_ADDITION, List.of(node),
+                List.of(decision), "During the pilot", Statement.EditingOrigin.MODEL, "UNREVIEWED");
+    }
+
+    @Test
     void rejectedFullOriginalCannotReturnThroughADuplicateOrATargetedRefresh() {
         var fixture = fixture(SOURCE);
         var records = List.of(source("rejected-source", SOURCE, SOURCE, Statement.EditingOrigin.SOURCE, "REJECTED"),
