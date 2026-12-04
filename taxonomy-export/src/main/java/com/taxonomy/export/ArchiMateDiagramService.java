@@ -140,7 +140,9 @@ public class ArchiMateDiagramService {
                 properties.put("taxonomy.responsibilityName", ArchiMateProperty.text(owner.name()));
                 properties.put("taxonomy.responsibilitySourceId", ArchiMateProperty.text(owner.sourceId()));
             }
-            properties.put("taxonomy.relevance", score(node.relevance()));
+            if (node.relevanceRecorded()) properties.put("taxonomy.relevance", score(node.relevance()));
+            else properties.put("taxonomy.relevanceUnrecorded", ArchiMateProperty.flag(true));
+            if (!node.depthRecorded()) properties.put("taxonomy.depthUnrecorded", ArchiMateProperty.flag(true));
             properties.put("taxonomy.anchor", ArchiMateProperty.flag(node.anchor()));
             properties.put("taxonomy.selectedForImpact", ArchiMateProperty.flag(node.selectedForImpact()));
             properties.put("taxonomy.layer", ArchiMateProperty.number(node.layer()));
@@ -171,7 +173,8 @@ public class ArchiMateDiagramService {
             var mapping = ArchiMateExchangeProfile.relationship(ArchiMateExchangeProfile.VERSION, edge.relationType(), source, target);
             Map<String, ArchiMateProperty> properties = new LinkedHashMap<>();
             properties.put("taxonomy.type", ArchiMateProperty.text(edge.relationType()));
-            properties.put("taxonomy.relevance", score(edge.relevance()));
+            if (edge.relevanceRecorded()) properties.put("taxonomy.relevance", score(edge.relevance()));
+            else properties.put("taxonomy.relevanceUnrecorded", ArchiMateProperty.flag(true));
             if (edge.relationCategory() != null) properties.put("taxonomy.relationCategory", ArchiMateProperty.text(edge.relationCategory()));
             properties.putAll(com.taxonomy.archimate.exchange.ArchiMateRelationProvenance.write(edge.metadata()));
             losses.add(new ArchiMateLoss("relationship", edge.id(), "type", mapping.kind(), mapping.rationale()));

@@ -15,6 +15,7 @@
     const preparedRelationships = byId('analysisPreviewPreparedRelationships');
     const retry = byId('analysisPreviewRetry');
     const t = (key, ...args) => window.TaxonomyI18n.t('analysis.preview.' + key, ...args);
+    const candidatePolicy = policy => ['candidate-review-v1', 'candidate-review-v2/source-passages-v1'].includes(policy);
     let page = window.location.hash.slice(1) || 'analyze';
     let timer, pendingRun, controller, requestKey, admittedContext;
     let lastStarted = -Infinity, composing = false;
@@ -346,7 +347,7 @@
             && window.TaxonomyStartupProgress?.analysisReady?.() !== false;
         const plan = available && !needsProvider ? recovery.startPlan(true, false, true) : null;
         const state = window.TaxonomyState;
-        const priorCandidate = state?.currentRelationSearchReport?.policy === 'candidate-review-v1'
+        const priorCandidate = candidatePolicy(state?.currentRelationSearchReport?.policy)
             && recovery.canReplaceGeneratedCandidate?.() === true;
         // A new run clears the previous display. Keep that choice in the ordinary review workflow.
         const visibleEvidence = ['currentScores','currentRawScores','currentEffectiveScores','currentReasons',
@@ -419,7 +420,7 @@
                 if (awaitingReview && ['IN_PROGRESS','CHECKING'].includes(update.status)) return;
                 if (update.status === 'CHECKING') { refinement.textContent = t('checking'); return; }
                 const report = update.relationSearchReport;
-                const reviewed = report?.policy === 'candidate-review-v1'
+                const reviewed = candidatePolicy(report?.policy)
                     ? new Map(report.sources.map(source => [source.node.id, source])) : null;
                 let reviewedCount = 0;
                 const assessments = {};

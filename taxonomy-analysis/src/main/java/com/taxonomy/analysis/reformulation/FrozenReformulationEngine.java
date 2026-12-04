@@ -37,7 +37,7 @@ public class FrozenReformulationEngine {
         var scores=FrozenReformulationScores.read(baseline,json);
         var hierarchy=descriptions.keySet().stream().map(id->new WalkUpPlanner.Node(id,parents.get(id).stream().sorted().toList(),descriptions.get(id),scores.getOrDefault(id,java.math.BigDecimal.ZERO),List.<Statement>of())).toList();
         var plan=new WalkUpPlanner().plan(hierarchy);var byId=new HashMap<String,WalkUpPlanner.Node>();hierarchy.forEach(n->byId.put(n.id(),n));
-        var sourceSpans=anchors(baseline.originalText());var sourceStatements=new ArrayList<Statement>();
+        var sourceSpans=Statement.SourceSpan.passages(baseline.originalText());var sourceStatements=new ArrayList<Statement>();
         var verbatimSource=baseline.originalText().isEmpty()?List.<Statement.SourceSpan>of():List.of(new Statement.SourceSpan(0,baseline.originalText().length(),baseline.originalText()));
         var sourceOrigin=baseline.frozenContext().containsKey("adoptedLineage")
                 ?Statement.Provenance.ADOPTED_SOURCE:Statement.Provenance.ORIGINAL;
@@ -154,7 +154,7 @@ public class FrozenReformulationEngine {
         if(impact.sectionIds().contains(id)) {
             var metadata=new LinkedHashMap<String,Object>();metadata.put("section",section);metadata.put("frozenDescription",descriptions.getOrDefault(id,"Synthetic layout section"));
             var parent=sections.values().stream().filter(s->s.children().contains(id)).map(Section::id).findFirst().orElse(null);
-            var input=new NodeSynthesisInput(baseline,id,parent,json.writeValueAsString(metadata),anchors(baseline.originalText()),direct,children,localBoundary,
+            var input=new NodeSynthesisInput(baseline,id,parent,json.writeValueAsString(metadata),Statement.SourceSpan.passages(baseline.originalText()),direct,children,localBoundary,
                     answers.stream().filter(a->localQIds.contains(a.questionId())).toList(),localQuestions,
                     "Only reword this affected section. Preserve human wording and all retained evidence. REJECTED additions must not be reintroduced or paraphrased. Independent branch records stay unchanged.");
             var generated=retainKnownEvidence(RejectedWordingGuard.review(
@@ -270,14 +270,6 @@ public class FrozenReformulationEngine {
         return local;
     }
     private static String root(String id,Map<String,Set<String>> parents) {while(!parents.get(id).isEmpty())id=parents.get(id).stream().sorted().findFirst().orElseThrow();return id;}
-    /** Exact clause anchors preserve punctuation, negation and numbers/units without splitting decimals. */
-    private static List<Statement.SourceSpan> anchors(String text) {
-        var spans=new ArrayList<Statement.SourceSpan>();int start=0;
-        var boundaries=java.util.regex.Pattern.compile("[.!?;,](?=\\s|$)").matcher(text);
-        while(boundaries.find()) {int end=boundaries.end();spans.add(new Statement.SourceSpan(start,end,text.substring(start,end)));start=end;}
-        if(start<text.length())spans.add(new Statement.SourceSpan(start,text.length(),text.substring(start)));
-        return List.copyOf(spans);
-    }
     private static void collect(JsonNode array,String nestedParent,Map<String,String> descriptions,Map<String,Set<String>> parents,Set<String> path) {
         for(var item:array) {
             String id=item.path("code").asText();if(id.isBlank() || id.equals(WalkUpPlanner.DOCUMENT_ROOT))throw new IllegalArgumentException("Malformed frozen node ID");

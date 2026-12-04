@@ -834,6 +834,7 @@
                         provider: null,
                         analysisLanguage: window.TaxonomyContentLanguage?.analysis(),
                         maxArchitectureNodes: 25,
+                        candidateReview: document.getElementById('portfolioCandidateReview').checked === true,
                         idempotencyKey: 'ui:req:' + requirementId + ':' + Date.now()
                     });
                 if (!isCurrent()) return;
@@ -871,6 +872,7 @@
                     analysisLanguage: window.TaxonomyContentLanguage?.analysis(),
                     provider: null,
                     maxArchitectureNodes: 25,
+                    candidateReview: document.getElementById('portfolioCandidateReview').checked === true,
                     idempotencyKey: 'ui:project:' + state.selectedProjectId + ':' + Date.now()
                 });
             if (!isCurrent()) return;
@@ -1424,6 +1426,7 @@
         }
         publishSelection(snapshotSource(snapshot));
         const warnings = snapshot.analysis?.warnings || [];
+        const candidates = window.TaxonomyCandidateEvidence?.render(snapshot.analysis, locale, escapeHtml) || '';
         target.innerHTML = '<div class="d-flex justify-content-between gap-2"><div><h4 class="h5">'
             + escapeHtml(formatDate(summary.createdAt)) + '</h4><div class="text-body-secondary">'
             + escapeHtml(summary.provider || '—') + '</div></div><span class="badge '
@@ -1434,7 +1437,7 @@
             + escapeHtml(summary.promptFingerprint || '—') + '</code></dd><dt>'
             + escapeHtml(t('label.commit')) + '</dt><dd><code>' + escapeHtml(summary.commitSha || '—')
             + '</code></dd><dt>' + escapeHtml(t('label.duration')) + '</dt><dd>'
-            + escapeHtml(formatDuration(summary.durationMs)) + '</dd></dl><h5 class="h6 mt-4">'
+            + escapeHtml(formatDuration(summary.durationMs)) + '</dd></dl>' + candidates + '<h5 class="h6 mt-4">'
             + escapeHtml(t('label.mappings')) + '</h5><div class="table-responsive"><table class="table table-sm">'
             + '<thead><tr><th>' + escapeHtml(t('label.taxonomy.coverage')) + '</th><th>'
             + escapeHtml(t('label.score')) + '</th><th>' + escapeHtml(t('label.relevance')) + '</th><th>'
@@ -1443,8 +1446,8 @@
                 const identity = ' data-mapping-id="' + escapeHtml(mapping.id) + '" data-snapshot-id="'
                     + escapeHtml(mapping.snapshotId) + '" data-project-id="' + selectedProject + '"';
                 return '<tr><td><code>' + escapeHtml(mapping.nodeCode) + '</code> '
-                    + escapeHtml(mapping.nodeTitle || '') + '</td><td>' + mapping.directScore + '</td><td>'
-                    + formatPercent(mapping.relevance) + '</td><td>' + escapeHtml(humanize(mapping.mappingOrigin))
+                    + escapeHtml(mapping.nodeTitle || '') + '</td><td>' + (candidates ? '—' : mapping.directScore) + '</td><td>'
+                    + (candidates ? '—' : formatPercent(mapping.relevance)) + '</td><td>' + escapeHtml(humanize(mapping.mappingOrigin))
                     + '</td><td><span class="badge me-2 ' + reviewBadgeClass(mapping.reviewStatus) + '">'
                     + escapeHtml(humanize(mapping.reviewStatus)) + '</span><div class="btn-group btn-group-sm">'
                     + '<button type="button" class="btn btn-outline-success mapping-review"' + identity

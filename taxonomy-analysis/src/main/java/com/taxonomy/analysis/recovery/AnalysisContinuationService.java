@@ -11,6 +11,7 @@ import com.taxonomy.analysis.usecase.AnalysisRequestModelAdmission;
 import com.taxonomy.catalog.snapshot.CatalogueSnapshotService;
 import com.taxonomy.catalog.service.TaxonomyService;
 import com.taxonomy.dto.*;
+import com.taxonomy.extension.api.plugin.PluginInvocation;
 import com.taxonomy.workspace.service.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -62,7 +63,13 @@ public class AnalysisContinuationService {
     }
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private WorkspaceViewContextReadPort views;
-    private record Authority(String provider, com.taxonomy.extension.api.plugin.PluginInvocation binding,
+    /** Authority admitted with a specific portfolio item, including an intentionally absent plugin. */
+    public record PortfolioAdmission(CandidateCohort cohort, String provider,
+            PluginInvocation binding) {
+        private boolean hasProvider() { return provider != null && !provider.isBlank(); }
+    }
+
+    private record Authority(String provider, PluginInvocation binding,
             String scoringPolicy, String relationPolicy, String catalogueHash) { }
     private record RelationPromptPolicy(RelationSearchProtocol.Templates templates, String fingerprint) { }
 
@@ -227,11 +234,11 @@ public class AnalysisContinuationService {
                 || !Objects.equals(original.basedOnBranch(), current.basedOnBranch()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The requirement source changed; the saved analysis cannot be extended");
     }
-    private Authority authority(String provider, com.taxonomy.extension.api.plugin.PluginInvocation binding,
+    private Authority authority(String provider, PluginInvocation binding,
             java.util.List<TaxonomyNodeDto> tree) {
         return authority(provider, binding, tree, currentRelationFingerprint());
     }
-    private Authority authority(String provider, com.taxonomy.extension.api.plugin.PluginInvocation binding,
+    private Authority authority(String provider, PluginInvocation binding,
             java.util.List<TaxonomyNodeDto> tree, String relationFingerprint) {
         return new Authority(provider, binding, llm.recoveryPolicyFingerprint(provider),
                 AnalysisCheckpointSession.digest(relationFingerprint),
@@ -242,7 +249,12 @@ public class AnalysisContinuationService {
     }
     private RelationRecoveryPolicy.Compatible validateAuthority(Authority saved, java.util.List<TaxonomyNodeDto> tree,
             String relationFingerprint) {
-        var binding = providers == null ? null : providers.captureProviderBinding(saved.provider());
+        return validateAuthority(saved, tree, relationFingerprint, null);
+    }
+    private RelationRecoveryPolicy.Compatible validateAuthority(Authority saved, java.util.List<TaxonomyNodeDto> tree,
+            String relationFingerprint, PortfolioAdmission portfolio) {
+        var binding = portfolio != null && portfolio.hasProvider() ? portfolio.binding()
+                : providers == null ? null : providers.captureProviderBinding(saved.provider());
         var current = authority(saved.provider(), binding, tree, relationFingerprint);
         if (!Objects.equals(saved.provider(), current.provider()) || !Objects.equals(saved.binding(), current.binding())
                 || !Objects.equals(saved.scoringPolicy(), current.scoringPolicy())
@@ -250,7 +262,7 @@ public class AnalysisContinuationService {
         return relationPolicy(saved, relationFingerprint);
     }
     private static void requireProvider(Authority saved, String provider,
-            com.taxonomy.extension.api.plugin.PluginInvocation binding) {
+            PluginInvocation binding) {
         if (!Objects.equals(saved.provider(), provider) || !Objects.equals(saved.binding(), binding)) throw changedAuthority();
     }
     private static ResponseStatusException changedAuthority() {
@@ -274,7 +286,7 @@ public class AnalysisContinuationService {
         return compatible;
     }
     private AnalysisRequest frozenRequest(AnalysisRequest request, String username, WorkspaceContext scope, int maxNodes,
-            AnalysisAdmissionModelPort initialModel) {
+            AnalysisAdmissionModelPort initialModel, PortfolioAdmission portfolio) {
         if (request.getTaxonomySourceContinuationId() != null) return resolveTaxonomiesRequest(request, username, scope);
         if (request.getRelationSourceContinuationId() != null) return resolveRelationsRequest(request, username, scope);
         var frozen = mapper.readValue(mapper.writeValueAsString(request), AnalysisRequest.class);
@@ -287,7 +299,13 @@ public class AnalysisContinuationService {
                         request.getExpectedCommit(), request.getExpectedSemanticRevision());
         AnalysisRequestModelAdmission.requireCatalogue(model, request.getExpectedCatalogueRevision());
         frozen.setModelBinding(model);
-        if (original != null) {
+        if (portfolio != null) {
+            if (original != null && !Objects.equals(original.getCandidateCohort(), portfolio.cohort())) throw changedAuthority();
+            var cohort = original == null ? portfolio.cohort() : original.getCandidateCohort();
+            if (cohort != null) AnalysisRequestModelAdmission.requireCatalogue(model, cohort.catalogueRevision());
+            frozen.setCandidateCohort(cohort);
+            frozen.setCandidateReview(cohort != null);
+        } else if (original != null) {
             frozen.setCandidateCohort(original.getCandidateCohort());
             frozen.setCandidateReview(original.getCandidateCohort() != null);
         } else if (request.isCandidateReview()) {
@@ -300,12 +318,18 @@ public class AnalysisContinuationService {
         String originalAuthority = original == null ? null : original.getContinuationAuthority();
         Authority savedAuthority = originalAuthority == null ? null : mapper.readValue(originalAuthority, Authority.class);
         frozen.setRelationSourcePartial(false);
+        boolean recorded = portfolio != null && portfolio.hasProvider();
+        if (recorded) {
+            frozen.setProvider(portfolio.provider());
+            if (original != null && !Objects.equals(original.getProvider(), portfolio.provider())) throw changedAuthority();
+            if (providers == null && portfolio.binding() != null) throw changedAuthority();
+        }
         if (providers != null) {
             String requested = request.getProvider();
-            String provider = "MOCK".equalsIgnoreCase(requested) || providers.isMockMode() && !providers.isScenarioReplay(requested) ? "MOCK"
-                    : requested == null || requested.isBlank() ? providers.getActiveProviderId().value() : requested.toUpperCase(java.util.Locale.ROOT);
+            if (recorded && original != null && savedAuthority == null) throw changedAuthority();
+            String provider = recorded ? portfolio.provider() : resolveProvider(requested);
             frozen.setProvider(provider);
-            var binding = providers.captureProviderBinding(provider);
+            var binding = recorded ? portfolio.binding() : providers.captureProviderBinding(provider);
             try (var ignored = providers.withRequestProvider(provider, binding);
                  var reasons = AnalysisReasonContext.open(frozen.getAnalysisReasonLength());
                  var language = AnalysisLanguageContext.open(frozen.getAnalysisLanguage())) {
@@ -313,7 +337,7 @@ public class AnalysisContinuationService {
                 if (savedAuthority == null) frozen.setContinuationAuthority(mapper.writeValueAsString(authority(provider, binding, tree)));
                 else {
                     requireProvider(savedAuthority, provider, binding);
-                    validateAuthority(savedAuthority, tree);
+                    validateAuthority(savedAuthority, tree, captureRelationPolicy(savedAuthority).fingerprint(), portfolio);
                     frozen.setContinuationAuthority(originalAuthority);
                 }
             }
@@ -327,6 +351,11 @@ public class AnalysisContinuationService {
         } else frozen.setContinuationAuthority(null);
         return frozen;
     }
+    private String resolveProvider(String requested) {
+        if ("MOCK".equalsIgnoreCase(requested) || providers.isMockMode() && !providers.isScenarioReplay(requested)) return "MOCK";
+        return requested == null || requested.isBlank() ? providers.getActiveProviderId().value() : requested.toUpperCase(java.util.Locale.ROOT);
+    }
+
     private Execution extensionReplay(AnalysisRequest request, WorkspaceContext scope) {
         if (request.getTaxonomySourceContinuationId() != null
                 && "START".equals(Objects.toString(request.getContinuationAction(), "START"))) {
@@ -351,7 +380,7 @@ public class AnalysisContinuationService {
     public Execution begin(AnalysisRequest request, String username, WorkspaceContext scope, int maxNodes) {
         authorize(username, scope);
         var replay = extensionReplay(request, scope); if (replay != null) return replay;
-        return beginFrozen(frozenRequest(request, username, scope, maxNodes, admissionModels), scope);
+        return beginFrozen(frozenRequest(request, username, scope, maxNodes, admissionModels, null), scope, null);
     }
 
     /** A claimed portfolio item uses the model stored with its authorized job, including on a background thread. */
@@ -362,17 +391,23 @@ public class AnalysisContinuationService {
 
     public Execution beginPortfolio(AnalysisRequest request, String username, WorkspaceContext scope, int maxNodes,
             AnalysisModelBinding model, WorkspaceActorAccess.AnalysisOwner owner) {
+        return beginPortfolio(request, username, scope, maxNodes, model, owner, new PortfolioAdmission(null, null, null));
+    }
+
+    public Execution beginPortfolio(AnalysisRequest request, String username, WorkspaceContext scope, int maxNodes,
+            AnalysisModelBinding model, WorkspaceActorAccess.AnalysisOwner owner, PortfolioAdmission admission) {
+        Objects.requireNonNull(admission);
         authorize(username, scope, owner);
         if (model != null) {
             AdmittedCatalogue.requireWorkspace(model, scope);
             if (!Objects.equals(model.scope(), request.getAnalysisScope())) throw changedAuthority();
         }
-        var frozen = frozenRequest(request, username, scope, maxNodes, (workspace, commit, revision, roots) -> model);
+        var frozen = frozenRequest(request, username, scope, maxNodes, (workspace, commit, revision, roots) -> model, admission);
         if (!Objects.equals(frozen.getModelBinding(), model)) throw changedAuthority();
-        return beginFrozen(frozen, scope);
+        return beginFrozen(frozen, scope, admission);
     }
 
-    private Execution beginFrozen(AnalysisRequest frozen, WorkspaceContext scope) {
+    private Execution beginFrozen(AnalysisRequest frozen, WorkspaceContext scope, PortfolioAdmission portfolio) {
         var tree = treeFor(frozen, scope);
         try {
             frozen.getAnalysisScope().validateRoots(tree.stream().map(TaxonomyNodeDto::getCode)
@@ -389,7 +424,7 @@ public class AnalysisContinuationService {
             // Standalone local callers without a provider envelope bind their policy in this scope.
             var relation = captureRelationPolicy(authority);
             var compatible = validateAuthority(authority == null
-                    ? authority(frozen.getProvider(), binding, tree, relation.fingerprint()) : authority, tree, relation.fingerprint());
+                    ? authority(frozen.getProvider(), binding, tree, relation.fingerprint()) : authority, tree, relation.fingerprint(), portfolio);
             String signature = signature(frozen, tree, compatible);
             var claim = heartbeat == null ? store.begin(frozen, scope, signature, tree)
                     : store.beginLocal(frozen, scope, signature, tree);
@@ -400,7 +435,7 @@ public class AnalysisContinuationService {
         authorize(username, scope);
         var replay = extensionReplay(request, scope); if (replay != null) return replay;
         if (providers == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Frozen provider authority is unavailable");
-        var frozen = frozenRequest(request, username, scope, maxNodes, admissionModels);
+        var frozen = frozenRequest(request, username, scope, maxNodes, admissionModels, null);
         String provider = frozen.getProvider();
         var tree = treeFor(frozen, scope);
         try { frozen.getAnalysisScope().validateRoots(tree.stream().map(TaxonomyNodeDto::getCode).collect(java.util.stream.Collectors.toSet())); }
@@ -521,7 +556,7 @@ public class AnalysisContinuationService {
         if (request.getModelBinding() != null) reasoned = AnalysisCheckpointSession.digest(reasoned,
                 "architecture-model-v1", mapper.writeValueAsString(request.getModelBinding()));
         if (request.getCandidateCohort() != null) reasoned = AnalysisCheckpointSession.digest(reasoned,
-                RequirementRelationSearch.CANDIDATE_REVIEW_POLICY, mapper.writeValueAsString(request.getCandidateCohort()));
+                request.getCandidateCohort().reviewPolicy(), mapper.writeValueAsString(request.getCandidateCohort()));
         if (request.getTaxonomySourceContinuationId() != null) reasoned = AnalysisCheckpointSession.digest(reasoned,
                 "retained-taxonomies-v1", request.getTaxonomySourceContinuationId(), String.valueOf(request.getTaxonomySourceVersion()),
                 mapper.writeValueAsString(request.getTaxonomyRequestedScope()));
@@ -550,16 +585,16 @@ public class AnalysisContinuationService {
         private final AnalysisContinuationBinding distributedBinding;
         private final AnalysisRequest frozenRequest;
         private final WorkspaceContext workspace;
-        private final com.taxonomy.extension.api.plugin.PluginInvocation providerBinding;
+        private final PluginInvocation providerBinding;
         private final RequirementRelationSearch.BudgetPolicy relationBudget;
         Execution(AnalysisContinuationStore.Claim claim) { this(claim, null, null, null, null); }
         Execution(AnalysisContinuationStore.Claim claim, AnalysisContinuationBinding binding, AnalysisRequest request,
-                com.taxonomy.extension.api.plugin.PluginInvocation pluginBinding, WorkspaceContext workspace) {
+                PluginInvocation pluginBinding, WorkspaceContext workspace) {
             this(claim, binding, request, pluginBinding, workspace,
                     binding == null ? captureBudgetPolicy(claim, null) : binding.relationBudget(), null);
         }
         private Execution(AnalysisContinuationStore.Claim claim, AnalysisContinuationBinding binding, AnalysisRequest request,
-                com.taxonomy.extension.api.plugin.PluginInvocation pluginBinding, WorkspaceContext workspace,
+                PluginInvocation pluginBinding, WorkspaceContext workspace,
                 RequirementRelationSearch.BudgetPolicy budget, RelationSearchProtocol.Templates templates) {
             this.workspace = workspace;
             this.claim = claim; distributedBinding = binding; frozenRequest = request; providerBinding = pluginBinding;

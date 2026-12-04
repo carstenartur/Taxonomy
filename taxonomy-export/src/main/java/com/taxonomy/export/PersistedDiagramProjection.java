@@ -27,6 +27,11 @@ public final class PersistedDiagramProjection {
 
     public static DiagramModel project(DiagramProjectionService projectionService, RequirementArchitectureView view,
                                        String title, boolean german) {
-        return projectionService.projectRaw(view, title, german);
+        return project(projectionService, view, title, german, false);
+    }
+
+    public static DiagramModel project(DiagramProjectionService projectionService, RequirementArchitectureView view,
+                                       String title, boolean german, boolean candidateReview) {
+        return projectionService.projectRaw(view, title, german, null, candidateReview);
     }
 }

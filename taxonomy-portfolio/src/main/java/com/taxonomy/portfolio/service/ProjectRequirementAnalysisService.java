@@ -349,11 +349,11 @@ public class ProjectRequirementAnalysisService {
 
         List<Long> requirementIds = selectRequirementIds(projectId, request, username, context);
         int maxNodes = normalizeMaxNodes(request.maxArchitectureNodes());
-        if (request.requirementVersionId() != null || request.model() != null) {
+        if (request.requirementVersionId() != null || request.model() != null || request.candidateReview()) {
             if (request.requirementVersionId() != null && request.analyzeAll()) throw PortfolioException.validation("Select one requirement to analyze a specific version");
             return persistenceService.createOrReuseJob(projectId, requirementIds, normalizeProvider(request.provider()),
                     maxNodes, request.idempotencyKey(), username, context, request.analysisLanguage(),
-                    request.requirementVersionId(), request.model());
+                    request.requirementVersionId(), request.model(), request.candidateReview());
         }
         if (request.analysisLanguage() != null) return persistenceService.createOrReuseJob(
                 projectId, requirementIds, normalizeProvider(request.provider()), maxNodes, request.idempotencyKey(),
@@ -483,7 +483,8 @@ public class ProjectRequirementAnalysisService {
                             .withAnalysisReasonLength(job.analysisReasonLength() == null
                                     ? com.taxonomy.dto.AnalysisReasonLength.STANDARD : job.analysisReasonLength())
                             .withAnalysisLanguage(job.analysisLanguage())
-                            .withModelBinding(admittedModel);
+                            .withModelBinding(admittedModel)
+                            .withCandidateCohort(workItem.candidateCohort());
             AnalysisResult analysis;
             // Close the question journal before optional snapshot enrichment. Only
             // the actual classification/relation procedure owns these checkpoints.

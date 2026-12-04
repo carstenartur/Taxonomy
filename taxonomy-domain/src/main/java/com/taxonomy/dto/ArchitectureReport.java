@@ -105,6 +105,12 @@ public class ArchitectureReport {
     public String getLanguageTag() { return languageTag; }
     public void setLanguageTag(String value) { languageTag = value; }
 
+    private boolean candidateReview;
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+    public boolean isCandidateReview() { return candidateReview; }
+    public void setCandidateReview(boolean candidateReview) { this.candidateReview = candidateReview; }
+
     public RequirementArchitectureView getArchitectureView() { return architectureView; }
     public void setArchitectureView(RequirementArchitectureView architectureView) { this.architectureView = architectureView; }
 

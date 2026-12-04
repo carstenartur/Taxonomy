@@ -48,10 +48,19 @@ class PortfolioRecordsExportIT {
             var json = new tools.jackson.databind.ObjectMapper();
             String stored = json.writeValueAsString(binding);
             fixture.jdbc.update("update req_analysis_job set admitted_model_json=?", stored);
+            var cohort = new com.taxonomy.dto.CandidateCohort("fixture", "CATALOGUE_LEXICAL", List.of());
+            fixture.jdbc.update("update req_analysis_item set candidate_cohort_json=?", json.writeValueAsString(cohort));
             var contents = new Contents();
             new PortfolioBackupContributor(fixture.database).write(snapshot(BackupProfile.CURRENT_STATE,
                     new BackupScope.Workspace("repo-a", "private-a")), contents);
             var recorded = one(contents, "analysis-job").path("admittedModelJson").asText();
+            var item = one(contents, "analysis-item");
+            var exported = json.readValue(item.get("candidateCohortJson").asText(), com.taxonomy.dto.CandidateCohort.class);
+            assertThat(exported).isEqualTo(cohort);
+            var legacy = (com.fasterxml.jackson.databind.node.ObjectNode) item.deepCopy();
+            legacy.remove("candidateCohortJson");
+            assertThat(PortableRows.json().treeToValue(legacy, PortfolioBackupContributor.RequirementAnalysisJobItemRecord.class)
+                    .candidateCohortJson()).isNull();
             assertThat(recorded).isEqualTo(stored);
             assertThat(json.readValue(recorded, com.taxonomy.dto.AnalysisModelBinding.class)).isEqualTo(binding);
         }

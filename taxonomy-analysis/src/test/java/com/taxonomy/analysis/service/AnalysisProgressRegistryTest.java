@@ -32,6 +32,52 @@ class AnalysisProgressRegistryTest {
         memory.close();
     }
 
+    @Test void stoppedRunRetainsTheHeapSampleThatTriggeredMemoryPressure() {
+        long mib = 1024L * 1024;
+        try (var handle = registry.open(null, "alice", scope, null)) {
+            memory.when(AnalysisMemoryGuard::heapSample)
+                    .thenReturn(new AnalysisMemoryGuard.Sample(506 * mib, 512 * mib));
+            assertThatThrownBy(AnalysisRunControl::checkpoint)
+                    .isInstanceOf(AnalysisStoppedException.class).hasMessageContaining("MEMORY_PRESSURE");
+
+            // A GC or another job changing the heap must not rewrite this stop's evidence.
+            memory.when(AnalysisMemoryGuard::heapSample)
+                    .thenReturn(new AnalysisMemoryGuard.Sample(64 * mib, 512 * mib));
+            handle.finish("PARTIAL");
+            var stopped = registry.snapshot(handle.id(), "alice", scope);
+            assertThat(stopped.stopReason()).isEqualTo("MEMORY_PRESSURE");
+            assertThat(stopped.memory().usedBytes()).isEqualTo(506 * mib);
+            assertThat(stopped.memory().warning()).isTrue();
+
+            memory.when(AnalysisMemoryGuard::heapSample)
+                    .thenReturn(new AnalysisMemoryGuard.Sample(128 * mib, 512 * mib));
+            assertThat(registry.snapshot(handle.id(), "alice", scope).memory()).isEqualTo(stopped.memory());
+        }
+    }
+
+    @Test void completedRunFreezesItsFinalMemoryReading() {
+        long mib = 1024L * 1024;
+        try (var handle = registry.open(null, "alice", scope, null)) {
+            handle.finish("SUCCESS");
+            var completed = registry.snapshot(handle.id(), "alice", scope);
+            assertThat(completed.memory().usedBytes()).isEqualTo(64 * mib);
+            memory.when(AnalysisMemoryGuard::heapSample)
+                    .thenReturn(new AnalysisMemoryGuard.Sample(506 * mib, 512 * mib));
+            assertThat(registry.snapshot(handle.id(), "alice", scope).memory()).isEqualTo(completed.memory());
+            assertThat(completed.stopReason()).isNull();
+        }
+    }
+
+    @Test void runningRunStillReportsCurrentMemory() {
+        long mib = 1024L * 1024;
+        try (var handle = registry.open(null, "alice", scope, null)) {
+            assertThat(registry.snapshot(handle.id(), "alice", scope).memory().usedBytes()).isEqualTo(64 * mib);
+            memory.when(AnalysisMemoryGuard::heapSample)
+                    .thenReturn(new AnalysisMemoryGuard.Sample(128 * mib, 512 * mib));
+            assertThat(registry.snapshot(handle.id(), "alice", scope).memory().usedBytes()).isEqualTo(128 * mib);
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void completedAndReplayedAssessmentsPublishTheirWholeReasonsBeforeTheRunEnds(boolean replayed) {

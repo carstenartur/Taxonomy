@@ -407,6 +407,7 @@ public class AnalysisProgressRegistry {
         long executionStartedNanos, frozenQueueMillis, finishedElapsedMillis;
         final AnalysisMemoryGuard guard = new AnalysisMemoryGuard(policy, AnalysisMemoryGuard::heapSample,
                 () -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime()));
+        AnalysisMemoryGuard.Reading terminalMemory;
         final ArrayDeque<Call> calls = new ArrayDeque<>();
         final Map<String, Double> scores = new LinkedHashMap<>();
         final AnalysisReasonPreview reasonPreview = new AnalysisReasonPreview();
@@ -528,7 +529,12 @@ public class AnalysisProgressRegistry {
         }
         @Override public synchronized void stopped(AnalysisStoppedException.Reason reason) {
             if (!active()) return;
-            if (stopReason == null) stopReason = reason.name();
+            if (stopReason == null) {
+                stopReason = reason.name();
+                if (reason == AnalysisStoppedException.Reason.MEMORY_PRESSURE) {
+                    terminalMemory = guard.pressureStopReading();
+                }
+            }
             long now = System.nanoTime();
             calls.stream().filter(call -> "STARTED".equals(call.status)).forEach(call -> {
                 call.status = "STOPPED";
@@ -545,6 +551,7 @@ public class AnalysisProgressRegistry {
                     : "SUCCESS".equals(resultStatus) ? "COMPLETED"
                     : "PARTIAL".equals(resultStatus) ? "PARTIAL" : "ERROR";
             phase = "FINISHED";
+            if (terminalMemory == null) terminalMemory = guard.reading();
             finishedAt = System.currentTimeMillis();
             finishedElapsedMillis = Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L);
             touch();
@@ -558,7 +565,8 @@ public class AnalysisProgressRegistry {
             long queued = executionStartedAt == null ? elapsed : frozenQueueMillis;
             return new Snapshot(id, status, phase, node, stopReason, sequence, startedAt, lastActivityAt,
                     System.currentTimeMillis(), nodeTracker.assessed(), scoresTruncated, Map.copyOf(scores),
-                    calls.stream().map(Call::view).toList(), omittedCalls, guard.reading(),
+                    calls.stream().map(Call::view).toList(), omittedCalls,
+                    terminalMemory == null ? guard.reading() : terminalMemory,
                     databaseStorage, indexStorage, provenance, active() ? null : finishedAt,
                     elapsed, executionStartedAt, queued, executionStartedAt == null ? 0L : Math.max(0L, elapsed - queued),
                     nodeTracker.snapshot(), relationProgress, reasonPreview.reasons(), reasonPreview.truncated(),

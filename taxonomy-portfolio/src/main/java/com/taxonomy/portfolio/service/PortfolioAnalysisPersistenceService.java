@@ -1,5 +1,6 @@
 package com.taxonomy.portfolio.service;
 
+import com.taxonomy.analysis.usecase.CandidateAnalysisAdmission;
 import com.taxonomy.portfolio.model.PortfolioTenantIdentity;
 import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.AnalysisReasonLength;
@@ -43,6 +44,8 @@ import com.taxonomy.portfolio.repository.RequirementElementMappingRepository;
 import com.taxonomy.portfolio.repository.RequirementRelationMappingRepository;
 import com.taxonomy.relations.service.AnalysisHypothesisLinkPort;
 import com.taxonomy.workspace.service.WorkspaceContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,6 +67,7 @@ import java.util.stream.Stream;
 @Service
 public class PortfolioAnalysisPersistenceService {
 
+    private static final Logger log = LoggerFactory.getLogger(PortfolioAnalysisPersistenceService.class);
     private static final String AUTOMATIC_IDEMPOTENCY_PREFIX = "auto:";
     private static final int MAX_OPERATION_JOB_IDS_PER_READ = 256;
 
@@ -77,6 +81,9 @@ public class PortfolioAnalysisPersistenceService {
     private com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort admissionModels;
     @org.springframework.beans.factory.annotation.Autowired
     void admissionModels(com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort port) { admissionModels = port; }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private CandidateAnalysisAdmission candidateAdmission;
 
     private com.taxonomy.analysis.service.AnalysisRuntimeSettings analysisSettings;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -158,6 +165,16 @@ public class PortfolioAnalysisPersistenceService {
                                             int maxArchitectureNodes, String idempotencyKey, String username,
                                             WorkspaceContext context, com.taxonomy.dto.AnalysisLanguage requestedLanguage,
                                             Long requestedVersionId, com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisModelSelection selection) {
+        return createOrReuseJob(projectId, requirementIds, provider, maxArchitectureNodes, idempotencyKey,
+                username, context, requestedLanguage, requestedVersionId, selection, false);
+    }
+
+    @Transactional
+    public AnalysisJobView createOrReuseJob(Long projectId, List<Long> requirementIds, String provider,
+                                            int maxArchitectureNodes, String idempotencyKey, String username,
+                                            WorkspaceContext context, com.taxonomy.dto.AnalysisLanguage requestedLanguage,
+                                            Long requestedVersionId, com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisModelSelection selection,
+                                            boolean candidateReview) {
         if (requestedVersionId != null && (requirementIds == null || requirementIds.size() != 1
                 || requirementIds.getFirst() == null)) {
             throw PortfolioException.validation("A specific version requires exactly one requirement");
@@ -180,6 +197,12 @@ public class PortfolioAnalysisPersistenceService {
                     .orElse(null);
             if (existing != null) {
                 var admitted = toJobView(existing);
+                if (admitted.candidateReview() != candidateReview)
+                    throw PortfolioException.conflict("This idempotency key already identifies a different analysis strategy");
+                if (candidateReview && (requirementIds == null || !admitted.items().stream()
+                        .map(AnalysisJobItemView::requirementId).collect(Collectors.toSet())
+                        .equals(requirementIds.stream().filter(Objects::nonNull).collect(Collectors.toSet()))))
+                    throw PortfolioException.conflict("This idempotency key already identifies different requirements");
                 if (requestedVersionId != null && (admitted.items().size() != 1
                         || !requestedVersionId.equals(admitted.items().getFirst().requirementVersionId())
                         || !requirementIds.getFirst().equals(admitted.items().getFirst().requirementId()))) {
@@ -250,12 +273,20 @@ public class PortfolioAnalysisPersistenceService {
                 com.taxonomy.dto.AnalysisScope.orDefault(selection == null ? null : selection.scope()));
         if (model != null) {
             job.recordAdmittedModel(jsonCodec.write(model));
-        } else if (expectsModel) {
+        } else if (expectsModel || candidateReview) {
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
                     "The requested analysis scope requires a recorded model");
         }
+        if (candidateReview) {
+            long started = System.nanoTime();
+            for (var item : items) {
+                var cohort = candidateAdmission.capture(item.getRequirementVersion().getText(), model, context, model.scope());
+                item.recordCandidateCohort(jsonCodec.write(Objects.requireNonNull(cohort)));
+            }
+            log.debug("Admitted candidate cohorts for {} items in {} ms",
+                    items.size(), java.time.Duration.ofNanos(System.nanoTime() - started).toMillis());
+        }
         jobRepository.save(job);
-
         itemRepository.saveAll(items);
         return toJobView(job);
     }
@@ -285,7 +316,9 @@ public class PortfolioAnalysisPersistenceService {
         if (first.getAnalysisReasonLength() != null) job.recordAnalysisReasonLength(first.getAnalysisReasonLength());
         if (first.getAdmittedModelJson() != null) job.recordAdmittedModel(first.getAdmittedModelJson());
         jobRepository.save(job);
-        itemRepository.save(new RequirementAnalysisJobItem(job, source.getRequirement(), source.getRequirementVersion()));
+        var verification = new RequirementAnalysisJobItem(job, source.getRequirement(), source.getRequirementVersion());
+        if (source.getCandidateCohortJson() != null) verification.recordCandidateCohort(source.getCandidateCohortJson());
+        itemRepository.save(verification);
         return toJobView(job);
     }
 
@@ -868,7 +901,7 @@ public class PortfolioAnalysisPersistenceService {
                 job.provider(), job.maxArchitectureNodes(), job.requestedBy(), workspaceId(tenant),
                 job.createdAt(), job.startedAt(), job.completedAt(), job.totalItems(), job.successfulItems(),
                 job.partialItems(), job.failedItems(), job.errorSummary(), items,
-                providerBinding(job), job.analysisReasonLength(), job.analysisLanguage(), tenant.repositoryId(), tenant.branch());
+                providerBinding(job), job.analysisReasonLength(), job.analysisLanguage(), tenant.repositoryId(), tenant.branch(), job.candidateReview());
     }
 
     /** Derive routing from the same tenant key as the row lookup, including records with older display provenance. */

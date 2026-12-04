@@ -9,7 +9,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 public record CandidateCohort(String catalogueRevision, String method, List<String> codes,
         @JsonInclude(JsonInclude.Include.NON_EMPTY) Set<String> retainedSourceCodes,
         @JsonInclude(JsonInclude.Include.NON_NULL) PreparedRelationGraph.Focus preparedFocus,
-        @JsonInclude(JsonInclude.Include.NON_EMPTY) Set<RejectedRelation> rejectedRelations) {
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) Set<RejectedRelation> rejectedRelations,
+        @JsonInclude(JsonInclude.Include.NON_NULL) CandidateRetrievalPlan retrievalPlan) {
     /** Project-local canonical direction. Kept out of the shared catalogue preparation. */
     public record RejectedRelation(String sourceCode, String targetCode, String relationType) {
         public RejectedRelation {
@@ -27,6 +28,13 @@ public record CandidateCohort(String catalogueRevision, String method, List<Stri
     }
 
     public static final int MAX_CANDIDATES = 512;
+    public static final String REVIEW_POLICY = "candidate-review-v1";
+    public static final String PASSAGE_REVIEW_POLICY = "candidate-review-v2/source-passages-v1";
+
+    public String reviewPolicy() { return retrievalPlan == null ? REVIEW_POLICY : PASSAGE_REVIEW_POLICY; }
+    public static boolean isReviewPolicy(String policy) {
+        return REVIEW_POLICY.equals(policy) || PASSAGE_REVIEW_POLICY.equals(policy);
+    }
 
     public CandidateCohort(String catalogueRevision, String method, List<String> codes) {
         this(catalogueRevision, method, codes, Set.of());
@@ -39,6 +47,15 @@ public record CandidateCohort(String catalogueRevision, String method, List<Stri
     public CandidateCohort(String catalogueRevision, String method, List<String> codes, Set<String> retainedSourceCodes,
                            PreparedRelationGraph.Focus preparedFocus) {
         this(catalogueRevision, method, codes, retainedSourceCodes, preparedFocus, Set.of());
+    }
+
+    public CandidateCohort(String catalogueRevision, String method, List<String> codes, Set<String> retainedSourceCodes,
+                           PreparedRelationGraph.Focus preparedFocus, Set<RejectedRelation> rejectedRelations) {
+        this(catalogueRevision, method, codes, retainedSourceCodes, preparedFocus, rejectedRelations, null);
+    }
+
+    public void requireSource(String original) {
+        if (retrievalPlan != null) retrievalPlan.requireSource(original);
     }
 
     public CandidateCohort {
@@ -65,5 +82,6 @@ public record CandidateCohort(String catalogueRevision, String method, List<Stri
                 || codes.stream().anyMatch(code -> code.isBlank() || code.length() > 256)) {
             throw new IllegalArgumentException("Invalid candidate cohort");
         }
+        if (retrievalPlan != null) retrievalPlan.requireCohort(codes);
     }
 }

@@ -143,6 +143,7 @@ public class ArchitectureReportService {
         var view = result.getArchitectureView();
         // Historical payloads can lack the element list entirely. Such a view cannot be drawn.
         report.setArchitectureView(view != null && view.getIncludedElements() != null ? view : null);
+        report.setCandidateReview(result.hasCandidateReview());
         report.setCopilot(copilot);
         if (copilot != null) {
             report.setGapAnalysis(copilot.gaps());

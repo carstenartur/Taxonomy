@@ -646,6 +646,29 @@ const previewFixture = {
     ]}],
 };
 
+test('analysis relationship inspector distinguishes unavailable relevance from recorded zero and positive scores', () => {
+  for (const [extra, expected] of [[{relevanceUnrecorded: true}, 'Not recorded'], [{}, '0%'], [{propagatedRelevance: 0.48}, '48%']]) {
+    const h = mountUi({edges: [{sourceCode: 'A', targetCode: 'B', relationType: 'USES', propagatedRelevance: 0, ...extra}]});
+    const diagram = h.controller, id = diagram.getModel().edges[0].id;
+    diagram.emit({...diagram.getState(), selectedNodeId: null, selectedEdgeId: id});
+    assert.ok(h.container.querySelector('.impact-map-details').querySelectorAll('dd').some(row => row.textContent === expected), expected);
+  }
+});
+
+test('analysis cards, inspector and selector retain unknown, zero and positive node relevance', () => {
+  const h = mountUi({nodes: [{nodeCode: 'A', relevanceUnrecorded: true, relevance: 0},
+      {nodeCode: 'B', relevance: 0}, {nodeCode: 'C', relevance: 0.48}]});
+  const diagram = h.controller, choices = h.container.querySelector('.impact-map-inspect-select');
+  for (const [id, score] of [['A', 'Not recorded'], ['B', '0%'], ['C', '48%']]) {
+    const node = diagram.getModel().nodes.find(item => item.id === id);
+    assert.ok(node.score.includes(score), node.score);
+    assert.ok(node.tooltip.includes(score), node.tooltip);
+    assert.ok(choices.children.find(option => option.value === id).textContent.includes(score));
+    diagram.emit({...diagram.getState(), selectedNodeId: id});
+    assert.ok(h.container.querySelector('.impact-map-details').querySelectorAll('dd').some(row => row.textContent === score));
+  }
+});
+
 test('preview cards, tooltips, accessibility labels and inspector keep unknown scores unknown', () => {
   const h = mountUi(previewFixture), diagram = h.controller;
   const [a, b, c] = diagram.getModel().nodes;

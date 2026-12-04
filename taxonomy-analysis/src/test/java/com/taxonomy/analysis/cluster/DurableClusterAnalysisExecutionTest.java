@@ -67,6 +67,30 @@ class DurableClusterAnalysisExecutionTest {
     }
 
     @Test
+    void clusterRetainsThePortfolioProviderAndEmptyCohortWhenLocalDefaultsChange() {
+        var c = command(AnalysisMode.TAXONOMIES_ONLY, "OPENAI");
+        var provenance = new com.taxonomy.dto.AnalysisProvenance(1L, 2L, "snapshot", "session", 3L, "job", 4L, 1);
+        var binding = new AnalysisModelBinding(AnalysisModelBinding.State.MODEL_UNCOMMITTED, "repository",
+                "workspace", "draft", null, 5L, "WORKSPACE_REVISION", "c".repeat(64), null,
+                "standard", Set.of("CP"), c.analysisScope(), null, java.util.Map.of(), List.of(), Set.of(), null, "revision");
+        var cohort = new com.taxonomy.dto.CandidateCohort("revision", "CATALOGUE_LEXICAL", List.of());
+        var submitted = new AnalyzeRequirementCommand(c.businessText(), false, c.maxArchitectureNodes(), "OPENAI", c.username(),
+                c.workspaceContext(), provenance, c.analysisScope()).withModelBinding(binding).withCandidateCohort(cohort);
+        var operation = com.taxonomy.analysis.usecase.AnalysisOperationContexts.create("portfolio", submitted, null);
+        var identity = new CatalogueSourceIdentity("repository", "workspace", "draft", null, binding.modelSha256());
+        when(catalogue.captureRevision(identity, "revision", Set.of())).thenReturn(List.of(root(identity, "CP")));
+        when(store.snapshot(operation)).thenReturn(snapshot(operation, ClusterAnalysisState.COMPLETED));
+        var configured = mock(LlmProviderConfig.class);
+        when(configured.isMockMode()).thenReturn(true);
+        var worker = new DurableClusterAnalysisExecution(store, catalogue, signals, configured, new ObjectMapper(), views);
+        worker.execute(operation, submitted, null, ignored -> {});
+        verify(configured).withRequestProvider("OPENAI", null);
+        verify(configured, never()).captureProviderBinding(any());
+        verify(store).admit(eq(operation), argThat(cmd -> "OPENAI".equals(cmd.provider()) && cmd.providerBinding() == null
+                && cohort.equals(cmd.candidateCohort())), isNull(), anyMap(), anyMap());
+    }
+
+    @Test
     void freezesDefaultProviderAndOnlySelectedScoringRootsBeforeAdmission() {
         ReflectionTestUtils.setField(providers, "llmProviderConfig", "OPENAI");
         var command = command(AnalysisMode.TAXONOMIES_ONLY, null);

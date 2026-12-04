@@ -503,6 +503,7 @@
     }
 
     function applyAnalysisResult(result, settings) {
+        const workingView = window.TaxonomyCandidateEvidence?.workingView?.(result) || result?.architectureView;
         var text = settings.text, requestedScope = settings.requestedScope, provider = settings.provider;
         var options = settings.options || {}, analysisStart = settings.analysisStart || new Date();
         var replacesDerivedEvidence = Boolean(options.continuation?.taxonomySourceContinuationId);
@@ -528,8 +529,8 @@
         S.lastAnalysisStatus = result.status || 'UNKNOWN';
         S.storedBusinessText = text;
         S.lastAnalyzedText = text;
-        if (result.architectureView || replacesDerivedEvidence) S.currentArchView = result.architectureView || null;
-        window.TaxonomyExport?.retainArchitectureCatalogue?.(result.architectureView, result.tree);
+        if (result.architectureView || replacesDerivedEvidence) S.currentArchView = workingView || null;
+        window.TaxonomyExport?.retainArchitectureCatalogue?.(workingView, result.tree);
         B().renderView(S.taxonomyData, S.currentScores);
 
         console.log('[Taxonomy] Analysis result:', result);
@@ -599,12 +600,12 @@
             || (result.architectureView && Object.prototype.hasOwnProperty.call(
                 result.architectureView, 'relationSearchReport'));
         if (!options.recoveryManaged || hasRelationEvidence || replacesDerivedEvidence) {
-            acceptRelationSearchReport(result);
+            acceptRelationSearchReport(result, workingView);
         }
 
         // Render architecture view if present
         if (result.architectureView) {
-            renderArchitectureView(result.architectureView);
+            renderArchitectureView(workingView, result);
         } else if (!options.recoveryManaged || replacesDerivedEvidence) {
             renderArchitectureView(null);
         }
@@ -1602,7 +1603,11 @@
      * Renders an elements table for either impact-selected or trace elements.
      * Shared between the Architecture Impact and Scoring Trace sections.
      */
-    function renderElementsTable(elems, hotspotCodes) {
+    function relevanceUnrecorded(element, candidate) {
+        return !element.scoreDetail && (candidate || element.origin === 'RELATION_EVIDENCE' || element.origin === 'REQUIREMENT_EVIDENCE');
+    }
+
+    function renderElementsTable(elems, hotspotCodes, candidate) {
         var tbl = '';
         tbl += '<div class="table-responsive"><table class="table table-sm table-bordered small mb-2">';
         tbl += '<thead><tr><th>Code</th><th>Title</th><th>' + t('archview.col.scoring.path') + '</th><th>Sheet</th><th>Relevance</th><th>' + t('archview.col.llm.score') + '</th><th>' + t('archview.col.origin') + '</th><th>' + t('archview.col.impact') + '</th></tr></thead><tbody>';
@@ -1614,7 +1619,7 @@
             var originKey = e.origin ? 'node.origin.' + e.origin.replace(/_/g, '.').toLowerCase() : '';
             var originLabel = originKey ? t(originKey) : (e.includedBecause || '');
             var originBadge = e.origin ? '<span class="badge bg-' + originBadgeColor(e.origin) + ' text-dark">' + escapeHtml(originLabel) + '</span>' : escapeHtml(e.includedBecause || '');
-            var scoped = e.origin === 'RELATION_EVIDENCE' || e.origin === 'REQUIREMENT_EVIDENCE';
+            var scoped = candidate || e.origin === 'RELATION_EVIDENCE' || e.origin === 'REQUIREMENT_EVIDENCE';
             var detail = e.scoreDetail;
             var relevanceLabel = scoped
                 ? (detail && Number.isFinite(detail.effectiveRelevance) ? scoreText(detail.effectiveRelevance) + '%' : '—')
@@ -1652,8 +1657,8 @@
     /**
      * Renders a single swimlane node (used by both flat and containment rendering).
      */
-    function renderSwimNode(el, hotspotCodes, hotspotReasons) {
-        var pct = scoreText(el.relevance * 100);
+    function renderSwimNode(el, hotspotCodes, hotspotReasons, candidate) {
+        var score = relevanceUnrecorded(el, candidate) ? escapeHtml(t('graph.evidence.notRecorded')) : scoreText(el.relevance * 100) + '%';
         var nodeClasses = 'impact-node';
         if (el.anchor) nodeClasses += ' impact-node-anchor';
         if (hotspotCodes.has(el.nodeCode)) nodeClasses += ' impact-node-hotspot';
@@ -1671,9 +1676,9 @@
             h += escapeHtml(el.nodeCode);
         }
         if (el.anchor) {
-            h += ' <span class="impact-badge">★ ' + pct + '%</span>';
+            h += ' <span class="impact-badge">★ ' + score + '</span>';
         } else {
-            h += ' <span class="impact-badge">' + pct + '%</span>';
+            h += ' <span class="impact-badge">' + score + '</span>';
         }
         if (hotspotCodes.has(el.nodeCode)) {
             h += ' <span class="impact-badge impact-badge-hotspot">⚠️ ' +
@@ -1698,11 +1703,11 @@
         panel.innerHTML = report ? renderRelationSearchReport(report) : '';
     }
 
-    function acceptRelationSearchReport(evidence) {
+    function acceptRelationSearchReport(evidence, workingView) {
         S.currentRelationSearchReport = relationSearchReportFrom(evidence);
         if (evidence?.architectureView && typeof evidence.architectureView === 'object'
                 && Object.prototype.hasOwnProperty.call(evidence, 'relationSearchReport')) {
-            relationReportsByView.set(evidence.architectureView, S.currentRelationSearchReport);
+            relationReportsByView.set(workingView || evidence.architectureView, S.currentRelationSearchReport);
         }
         renderIndependentRelationSearchReport(S.currentRelationSearchReport);
     }
@@ -1840,7 +1845,11 @@
         return html;
     }
 
-    function renderArchitectureView(view) {
+    function renderArchitectureView(view, analysis) {
+        const unscored = window.TaxonomyCandidateEvidence?.isCandidate(analysis || {architectureView: view});
+        function relationshipRelevance(relation) {
+            return unscored ? escapeHtml(t('graph.evidence.notRecorded')) : scoreText(relation.propagatedRelevance * 100) + '%';
+        }
         var summaryButton = document.getElementById('viewSummary');
         if (summaryButton) summaryButton.style.display = view ? '' : 'none';
         if (!view && S.currentView === 'summary') {
@@ -2075,13 +2084,13 @@
                             ' <span class="impact-node-code">' + escapeHtml(el.nodeCode) + '</span>' + responsibilityLabel(el) + '</div>';
                         html += '<div class="impact-container-children">';
                         parentChildren[el.nodeCode].forEach(function (child) {
-                            html += renderSwimNode(child, hotspotCodes, hotspotReasons);
+                            html += renderSwimNode(child, hotspotCodes, hotspotReasons, unscored);
                         });
                         html += '</div></div>';
                         return;
                     }
 
-                    html += renderSwimNode(el, hotspotCodes, hotspotReasons);
+                    html += renderSwimNode(el, hotspotCodes, hotspotReasons, unscored);
                 });
                 html += '</div></div>';
             }
@@ -2108,7 +2117,7 @@
 
                 if (impactElements.length > 0) {
                     html += '<h6 class="mb-1 mt-2">' + t('archview.impact.elements.title') + '</h6>';
-                    html += renderElementsTable(impactElements, hotspotCodes);
+                    html += renderElementsTable(impactElements, hotspotCodes, unscored);
                 }
 
                 var impactRels = relationships.filter(function(r) { return r.relationCategory === 'impact'; });
@@ -2124,7 +2133,7 @@
                             '<td>\u2192</td>' +
                             '<td>' + escapeHtml(r.targetCode) + '</td>' +
                             '<td>' + escapeHtml(r.relationType) + '</td>' +
-                            '<td>' + scoreText(r.propagatedRelevance * 100) + '%</td>' +
+                            '<td>' + relationshipRelevance(r) + '</td>' +
                             '<td>' + (r.confidence ? (r.confidence * 100).toFixed(0) + '%' : '') + '</td>' +
                             '<td>' + relOriginLabel + '</td>' +
                             '<td class="small text-muted">' + escapeHtml(r.derivationReason || r.includedBecause || '') + '</td>' +
@@ -2146,7 +2155,7 @@
 
                 if (traceElements.length > 0) {
                     html += '<h6 class="mb-1 mt-2">' + t('archview.trace.elements.title') + '</h6>';
-                    html += renderElementsTable(traceElements, hotspotCodes);
+                    html += renderElementsTable(traceElements, hotspotCodes, unscored);
                 }
 
                 if (traceRels.length > 0) {
@@ -2161,7 +2170,7 @@
                             '<td>\u2192</td>' +
                             '<td>' + escapeHtml(r.targetCode) + '</td>' +
                             '<td>' + escapeHtml(r.relationType) + '</td>' +
-                            '<td>' + scoreText(r.propagatedRelevance * 100) + '%</td>' +
+                            '<td>' + relationshipRelevance(r) + '</td>' +
                             '<td>' + r.hopDistance + '</td>' +
                             '<td>' + traceOriginLabel + '</td>' +
                             '<td class="small text-muted">' + escapeHtml(r.derivationReason || r.includedBecause || '') + '</td>' +
@@ -2182,7 +2191,7 @@
                             '<td>\u2192</td>' +
                             '<td>' + escapeHtml(r.targetCode) + '</td>' +
                             '<td>' + escapeHtml(r.relationType) + '</td>' +
-                            '<td>' + scoreText(r.propagatedRelevance * 100) + '%</td>' +
+                            '<td>' + relationshipRelevance(r) + '</td>' +
                             '<td>' + seedOriginLabel + '</td>' +
                             '<td class="small text-muted">' + escapeHtml(r.derivationReason || r.includedBecause || '') + '</td>' +
                             '</tr>';
@@ -2214,6 +2223,7 @@
                     taxonomySheet: el.taxonomySheet,
                     hopDistance: el.hopDistance,
                     relevance: el.relevance,
+                    relevanceUnrecorded: relevanceUnrecorded(el, unscored),
                     anchor: el.anchor,
                     includedBecause: el.includedBecause,
                     responsibility: el.responsibility
@@ -2226,6 +2236,7 @@
                     targetCode: r.targetCode,
                     relationType: r.relationType,
                     propagatedRelevance: r.propagatedRelevance,
+                    relevanceUnrecorded: unscored,
                     includedBecause: r.derivationReason || r.includedBecause || ''
                 };
             });

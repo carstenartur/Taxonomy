@@ -24,6 +24,16 @@ public class RequirementArchitectureView {
 
     /** Full immutable evidence behind this proposal view; filters do not mutate this report. */
     private RelationSearchReport relationSearchReport;
+    private boolean candidateReview;
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+    public boolean isCandidateReview() { return candidateReview; }
+
+    public boolean hasCandidateReview() {
+        return candidateReview || relationSearchReport != null && CandidateCohort.isReviewPolicy(relationSearchReport.policy());
+    }
+    public void setCandidateReview(boolean candidateReview) { this.candidateReview = candidateReview; }
+
     public RelationSearchReport getRelationSearchReport() { return relationSearchReport; }
     public void setRelationSearchReport(RelationSearchReport report) { this.relationSearchReport = report; }
 

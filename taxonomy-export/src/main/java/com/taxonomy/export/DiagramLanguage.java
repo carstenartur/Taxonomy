@@ -27,8 +27,20 @@ enum DiagramLanguage {
         return german() ? value.replace('.', ',') : value;
     }
 
+    String score(com.taxonomy.diagram.DiagramNode node) {
+        return score(node.relevance(), node.relevanceRecorded());
+    }
+
+    private String score(double relevance, boolean recorded) {
+        return recorded ? percent(relevance) : text("Score unrecorded", "Bewertung nicht aufgezeichnet");
+    }
+
     String score(com.taxonomy.diagram.DiagramSceneNode node) {
-        return node.relevanceRecorded() ? percent(node.relevance()) : text("Score unrecorded", "Bewertung nicht aufgezeichnet");
+        return score(node.relevance(), node.relevanceRecorded());
+    }
+
+    String score(com.taxonomy.diagram.DiagramSceneEdge edge) {
+        return score(edge.relevance(), edge.relevanceRecorded());
     }
 
     String depth(com.taxonomy.diagram.DiagramSceneNode node) {

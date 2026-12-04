@@ -140,6 +140,11 @@ public class DiagramProjectionService {
     /** A retained tree, when supplied, disambiguates catalogue identities for this snapshot only. */
     public DiagramModel projectRaw(RequirementArchitectureView view, String title, boolean german,
                                    Map<String, String> retainedUuids) {
+        return projectRaw(view, title, german, retainedUuids, false);
+    }
+
+    public DiagramModel projectRaw(RequirementArchitectureView view, String title, boolean german,
+                                   Map<String, String> retainedUuids, boolean candidateReview) {
         if (view == null) {
             return new DiagramModel(title, List.of(), List.of(),
                     new DiagramLayout("LR", true));
@@ -164,13 +169,14 @@ public class DiagramProjectionService {
         // Build a lookup for parentId resolution from hierarchy paths
         Map<String, String> parentMap = buildParentMap(view.getIncludedElements());
 
+        boolean unscored = candidateReview || view.hasCandidateReview();
         List<DiagramNode> nodes = new ArrayList<>();
         for (RequirementElementView el : view.getIncludedElements()) {
             String rawType = el.getTaxonomySheet() != null ? el.getTaxonomySheet() : "Unknown";
             String type = ROOT_CODE_TO_LAYER.getOrDefault(rawType, rawType);
             int layer = LAYER_MAP.getOrDefault(type, 0);
             String parentId = parentMap.get(el.getNodeCode());
-            Double recordedRelevance = el.recordedRelevance();
+            Double recordedRelevance = unscored && el.getScoreDetail() == null ? null : el.recordedRelevance();
             Integer recordedDepth = el.recordedTaxonomyDepth();
             boolean relevanceMissing = recordedRelevance == null;
             boolean depthMissing = recordedDepth == null;
@@ -206,7 +212,7 @@ public class DiagramProjectionService {
                     rel.getRelationCategory(),
                     new com.taxonomy.diagram.DiagramRelationMetadata(rel.getRelationId(), rel.getOrigin(),
                             rel.getRecordedConfidence(), rel.getIncludedBecause(), rel.getDerivationReason(),
-                            rel.getPresenceReason(), rel.getSeedType(), rel.getRequirementEvidence())));
+                            rel.getPresenceReason(), rel.getSeedType(), rel.getRequirementEvidence(), unscored)));
         }
 
         return new DiagramModel(title, nodes, edges, new DiagramLayout("LR", true));

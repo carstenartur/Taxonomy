@@ -523,6 +523,19 @@ test('snapshot workbench distinguishes unrecorded relevance from a recorded zero
     assert.match(recorded.tooltip, /0%/);
 });
 
+test('snapshot workbench shows unrecorded relationship relevance and retains genuine scores', () => {
+    const {document} = dom();
+    const window = {TaxonomyArchitectureDiagram: {taxonomyPalette: () => ({relation: () => '#999'})}};
+    vm.runInNewContext(source('architecture-workbench.js'), {window, document});
+    const edge = {sourceId: 'CP-1', targetId: 'CR-1', relationType: 'REALIZED_BY', relevance: 0};
+    const edges = [{...edge, id: 'candidate', metadata: {relevanceUnrecorded: true}},
+        {...edge, id: 'recorded'}, {...edge, id: 'positive', relevance: 0.48}];
+    const t = key => key === 'workbench.ui.unrecorded' ? 'Not recorded' : key;
+    const scene = window.TaxonomyArchitectureSnapshot.prepareScene({scene: {nodes: [], edges}}, t);
+    assert.deepEqual(Array.from(scene.edges, item => [item.id, item.score]), [
+        ['candidate', 'Not recorded'], ['recorded', '0%'], ['positive', '48%']]);
+});
+
 function snapshotLayout() {
     const window = {}, {document} = dom();
     vm.runInNewContext(source('shared/architecture-diagram.js'), {window, document});
@@ -3462,7 +3475,7 @@ test('automatic refinement waits for stable opt-in input and a configured provid
     assert.equal(action.disabled,false,'explicit refinement remains available after a failed automatic preflight');
 
     // Subsequent edits can start another local-candidate review; a legacy result or manually edited scores stay protected.
-    window.TaxonomyState.currentRelationSearchReport = {policy:'candidate-review-v1',sources:[{node:{id:'BP-1'}}]};
+    window.TaxonomyState.currentRelationSearchReport = {policy:'candidate-review-v2/source-passages-v1',sources:[{node:{id:'BP-1'}}]};
     window.TaxonomyState.recoveryContext = {request:{candidateReview:true,analysisScope:scope}};
     canReplaceCandidate = true;
     await type('Fifth version'); await flush(300); await flush(1500);

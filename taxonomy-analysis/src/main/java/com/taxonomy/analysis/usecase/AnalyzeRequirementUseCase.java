@@ -189,6 +189,7 @@ public class AnalyzeRequirementUseCase {
             // Reports from an earlier retained result do not describe this new execution.
             result.setCopilot(null);
             result.setAnalysisScope(command.analysisScope());
+            result.setCandidateCohortSize(command.candidateCohort() == null ? null : command.candidateCohort().codes().size());
             result.setModelBinding(command.modelBinding());
             result.setAnalysisReasonLength(command.analysisReasonLength());
             result.setAnalysisLanguage(command.analysisLanguage());

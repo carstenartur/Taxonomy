@@ -176,7 +176,8 @@ public class ProjectAnalysisContinuationService {
             request.setContinuationVersion(saved.recovery().version());
             request.setContinuationAction("CONTINUE");
         }
-        return continuations.beginPortfolio(request, username, context, job.maxArchitectureNodes(), admittedModel, owner);
+        return continuations.beginPortfolio(request, username, context, job.maxArchitectureNodes(), admittedModel, owner,
+                new AnalysisContinuationService.PortfolioAdmission(work.candidateCohort(), job.provider(), job.providerBinding()));
     }
 
     private AnalysisContinuationView view(AnalysisContinuationReadRow item, String username, WorkspaceContext context) {

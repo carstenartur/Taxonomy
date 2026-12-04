@@ -134,7 +134,17 @@ public record ArchitectureReportDocument(
             String targetId,
             String type,
             String category,
-            double relevance) {}
+            double relevance,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            Boolean relevanceUnrecorded) {
+        public RelationRow {
+            relevanceUnrecorded = Boolean.TRUE.equals(relevanceUnrecorded) ? Boolean.TRUE : null;
+        }
+        public boolean relevanceRecorded() { return relevanceUnrecorded == null; }
+        public RelationRow(String id, String sourceId, String targetId, String type, String category, double relevance) {
+            this(id, sourceId, targetId, type, category, relevance, false);
+        }
+    }
 
     public record LegendEntry(String symbol, String meaning) {}
 
@@ -235,6 +245,7 @@ public record ArchitectureReportDocument(
                 if (e.metadata() != null) {
                     field(out, "relationship-provenance-v1");
                     provenance(out, e.metadata());
+                    if (!e.relevanceRecorded()) field(out, "unrecorded-relationship-relevance-v1");
                 }
             }
             return HexFormat.of()

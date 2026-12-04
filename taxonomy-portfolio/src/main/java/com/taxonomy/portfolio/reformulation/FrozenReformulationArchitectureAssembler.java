@@ -53,9 +53,14 @@ final class FrozenReformulationArchitectureAssembler {
         var names = new HashMap<String, TaxonomyNodeDto>();
         for (var root : catalogue) index(root, names);
         var view = payload.getArchitectureView();
+        boolean candidate = payload.hasCandidateReview() || view != null && view.hasCandidateReview();
+        var unscoredElements = new HashSet<String>();
         var assignments = new HashMap<String, TaxonomyResponsibilityLookup.Assignment>();
         if (view != null && view.getIncludedElements() != null) {
             for (var element : view.getIncludedElements()) {
+                if (element.getScoreDetail() == null && (element.getOrigin() == com.taxonomy.dto.NodeOrigin.RELATION_EVIDENCE
+                        || element.getOrigin() == com.taxonomy.dto.NodeOrigin.REQUIREMENT_EVIDENCE))
+                    unscoredElements.add(element.getNodeCode());
                 String explicit = element.getCatalogueUuid();
                 if (explicit != null && !explicit.equals(sourceUuids.get(element.getNodeCode()))) sourceUuids.remove(element.getNodeCode());
                 if (element.getResponsibility() != null) assignments.putIfAbsent(element.getNodeCode(), element.getResponsibility());
@@ -75,7 +80,9 @@ final class FrozenReformulationArchitectureAssembler {
             nodes.add(new DiagramNode(element.nodeCode(), label,
                     Objects.toString(element.taxonomyRoot(), "Unknown"), element.relevance(),
                     element.directScore() > 0, 0, node.getLevel(), element.selectedForImpact(),
-                    parent, false, assignments.get(element.nodeCode()), null, sourceUuids.get(element.nodeCode())));
+                    parent, false, assignments.get(element.nodeCode()),
+                    candidate || unscoredElements.contains(element.nodeCode()) ? new DiagramNode.MissingMeasurements(true, false) : null,
+                    sourceUuids.get(element.nodeCode())));
             elementDetails.add(element.nodeCode() + " — " + label + " · " + Objects.toString(element.presenceReason(), "")
                     + " · " + Objects.toString(baseline.language().equals("de") ? node.getDescriptionDe() : node.getDescriptionEn(), "")
                     + " · " + element.reviewStatus());
@@ -89,7 +96,7 @@ final class FrozenReformulationArchitectureAssembler {
             check(relation.id() != null && relation.id() > 0 && baseline.snapshotId().equals(relation.snapshotId()),
                     "Invalid frozen relation mapping identity");
             addEdge(edges, edgeIds, nodeIds, "edge-" + relation.id(), relation.sourceCode(), relation.targetCode(),
-                    relation.relationType(), relation.relevance(), relation.relationCategory());
+                    relation.relationType(), relation.relevance(), relation.relationCategory(), candidate);
             relationDetails.add("edge-" + relation.id() + " · " + relation.sourceCode() + " → " + relation.targetCode()
                     + " · " + relation.relationType() + " · " + Objects.toString(relation.presenceReason(), "")
                     + " · " + relation.reviewStatus());
@@ -113,7 +120,7 @@ final class FrozenReformulationArchitectureAssembler {
                     continue;
                 }
                 addEdge(edges, edgeIds, nodeIds, id, relation.getSourceCode(), relation.getTargetCode(),
-                        relation.getRelationType(), relation.getPropagatedRelevance(), relation.getRelationCategory());
+                        relation.getRelationType(), relation.getPropagatedRelevance(), relation.getRelationCategory(), candidate);
                 relationDetails.add(id + " · " + relation.getSourceCode() + " → " + relation.getTargetCode()
                         + " · " + relation.getRelationType() + " · " + Objects.toString(relation.getPresenceReason(), ""));
             }
@@ -171,10 +178,10 @@ final class FrozenReformulationArchitectureAssembler {
         if (node.getChildren() != null) node.getChildren().forEach(child -> index(child, names));
     }
     private static void addEdge(List<DiagramEdge> edges, Set<String> ids, Set<String> nodes, String id,
-            String source, String target, String type, double relevance, String category) {
+            String source, String target, String type, double relevance, String category, boolean unscored) {
         check(ids.add(id) && present(source) && present(target) && nodes.contains(source) && nodes.contains(target)
                 && present(type), "Invalid directed frozen relation " + id);
-        edges.add(new DiagramEdge(id, source, target, type, relevance, category));
+        edges.add(new DiagramEdge(id, source, target, type, relevance, category, unscored ? com.taxonomy.diagram.DiagramRelationMetadata.unscored() : null));
     }
     private static boolean present(String value) { return value != null && !value.isBlank(); }
     private static void check(boolean valid, String message) {

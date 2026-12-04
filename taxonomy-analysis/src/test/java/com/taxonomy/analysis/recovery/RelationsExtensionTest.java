@@ -26,11 +26,16 @@ class RelationsExtensionTest {
                 List.of("after review"), "reads record", "prep", "generation", "model", "policy");
         var focus = new PreparedRelationGraph.Focus("prep", "generation", false, List.of(hypothesis));
         var rejected = Set.of(new CandidateCohort.RejectedRelation(source.id(), target.id(), "PRODUCES"));
+        String original = "A process reads its record.";
+        var retrieval = new CandidateRetrievalPlan(CandidateRetrievalPlan.POLICY,
+                com.taxonomy.identity.StableIdentityHash.sha256(original), 1, List.of(source.id()),
+                List.of(new CandidateRetrievalPlan.Query(com.taxonomy.reformulation.Statement.SourceSpan.passages(original).getFirst(),
+                        "CATALOGUE_LEXICAL", List.of(source.id()))));
         var request = new AnalysisRequest();
         request.setCandidateCohort(new CandidateCohort("generation", "CATALOGUE_LEXICAL",
-                List.of(source.id(), target.id()), Set.of(), focus, rejected));
+                List.of(source.id(), target.id()), Set.of(), focus, rejected, retrieval));
         var result = new AnalysisResult();
-        result.setRelationSearchReport(new RelationSearchReport(2, "requirement", "candidate-review-v1",
+        result.setRelationSearchReport(new RelationSearchReport(2, "requirement", request.getCandidateCohort().reviewPolicy(),
                 List.of(new RelationSearchModel.SourceAssessment(source, List.of(), "Reviewed", ""),
                         new RelationSearchModel.SourceAssessment(target, List.of(), "", "Which data?")),
                 new RelationSearchModel.Result(List.of(), List.of(), List.of(), 0, 0, 0), 0, 1, 0, List.of(), ""));
@@ -38,6 +43,7 @@ class RelationsExtensionTest {
         var cohort = AnalysisContinuationStore.relationCandidateCohort(frozen, result);
         assertThat(cohort.preparedFocus()).isEqualTo(focus);
         assertThat(cohort.rejectedRelations()).isEqualTo(rejected);
+        assertThat(cohort.retrievalPlan()).isEqualTo(retrieval);
         assertThat(cohort.retainedSourceCodes()).containsExactly(source.id());
         assertThat(cohort.codes()).containsExactly(source.id(), target.id());
     }

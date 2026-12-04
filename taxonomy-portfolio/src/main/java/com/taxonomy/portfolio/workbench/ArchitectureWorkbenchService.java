@@ -146,7 +146,7 @@ public class ArchitectureWorkbenchService {
         var retainedTree = analysis.getTree();
         var retainedUuids = retainedTree == null || retainedTree.isEmpty() ? null : CatalogueSourceUuids.fromTree(retainedTree);
         DiagramModel diagram = diagramProjectionService.projectRaw(architectureView,
-                SnapshotExportLabel.forReplay(recordedReplay).title(title), false, retainedUuids);
+                SnapshotExportLabel.forReplay(recordedReplay).title(title), false, retainedUuids, analysis.hasCandidateReview());
         if (diagram.nodes() == null || diagram.nodes().isEmpty()) {
             throw PortfolioException.conflict(
                     "The persisted architecture view contains no exportable architecture elements");

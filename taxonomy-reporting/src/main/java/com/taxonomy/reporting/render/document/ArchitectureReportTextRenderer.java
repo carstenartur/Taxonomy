@@ -361,7 +361,7 @@ public final class ArchitectureReportTextRenderer {
             html.append(markdownToHtml(renderMarkdown(report, language, nodeReasons)));
         } else {
             html.append(markdownToHtml(reportMarkdown(report, nodeReasons, labels).append(diagramHeading(report, labels)).toString()));
-            var graph = PersistedDiagramProjection.project(new DiagramProjectionService(), view, labels.architectureTitle(), labels.german());
+            var graph = PersistedDiagramProjection.project(new DiagramProjectionService(), view, labels.architectureTitle(), labels.german(), report.isCandidateReview());
             var scene = new LayeredDiagramLayoutService().layout(graph);
             // The projected scene already carries the relationship evidence recorded in the view.
             String svg = new SvgDiagramRenderer(themes).render(scene, nodeReasons, Map.of(), labels.german() ? Locale.GERMAN : Locale.ENGLISH);

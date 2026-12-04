@@ -81,6 +81,24 @@ class ProjectAnalysisSingleRequirementMvcContractTest {
     }
 
     @Test
+    void unpinnedCandidateReviewUsesOnlyTheRequirementInThePath() throws Exception {
+        var actor = LocalTestLogin.authentication(applicationContext, CONTEXT.username(), "ARCHITECT");
+        var expected = new com.taxonomy.portfolio.dto.PortfolioDtos.AnalyzeProjectRequest(
+                List.of(7L), false, null, null, "candidate-key", null, null, null, true);
+        var job = new AnalysisJobView("candidate-job", 41L, AnalysisStatus.PENDING, "candidate-key", "MOCK", 25,
+                CONTEXT.username(), CONTEXT.workspaceId(), Instant.now(), null, null, 1, 0, 0, 0, null,
+                List.of(), null, null, null, null, null, true);
+        when(analysisService.enqueueProject(41L, expected, CONTEXT.username(), CONTEXT)).thenReturn(job);
+        mockMvc.perform(post("/api/projects/41/requirements/7/analyses")
+                        .with(authentication(actor)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requirementIds":[999], "all":true, "candidateReview":true, "idempotencyKey":"candidate-key"}
+                                """))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.candidateReview").value(true));
+    }
+
+    @Test
     void returnsAcceptedJobAndCanonicalLocation() throws Exception {
         var actor = LocalTestLogin.authentication(applicationContext, CONTEXT.username(), "ARCHITECT");
         AnalysisJobView job = new AnalysisJobView(
