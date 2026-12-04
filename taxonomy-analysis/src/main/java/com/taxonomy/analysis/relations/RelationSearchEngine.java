@@ -110,6 +110,9 @@ public final class RelationSearchEngine {
         private int visited;
         private List<Intent> seeds = List.of();
         private int nextSeed;
+        private final Map<FunctionalHandoffPlanner.Boundary, List<Integer>> flowContinuations = new HashMap<>();
+        private final ArrayDeque<Integer> preferred = new ArrayDeque<>();
+        private final BitSet admitted = new BitSet();
         private Seed activeSeed;
         private boolean admitNext = true;
 
@@ -141,6 +144,12 @@ public final class RelationSearchEngine {
                 }
             }
             seeds = intents;
+            for (int i = 0; i < intents.size(); i++) {
+                var intent = intents.get(i);
+                if (FunctionalHandoffPlanner.directPeer(intent) != null && intent.contribution().handoff().position() != Handoff.Position.START)
+                    flowContinuations.computeIfAbsent(FunctionalHandoffPlanner.boundary(intent.contribution(), true),
+                            unused -> new ArrayList<>()).add(i);
+            }
             while (!active.isEmpty() || nextSeed < seeds.size()) {
                 Work work = nextWork();
                 if (work == null) break;
@@ -192,7 +201,13 @@ public final class RelationSearchEngine {
                         case VERIFIED -> {
                             work.path().forEach(activeSeed.refinementGaps::remove);
                             Edge edge = new Edge(q.contribution(), node, q.type(), q.direction(), decision);
-                            if (edges.add(edge)) observer.verified(edge);
+                            if (edges.add(edge)) {
+                                observer.verified(edge);
+                                if (edge.unconditionalHandoff()) {
+                                    var next = flowContinuations.remove(FunctionalHandoffPlanner.boundary(edge.contribution(), false));
+                                    if (next != null) for (int index : next) if (!admitted.get(index)) preferred.add(index);
+                                }
+                            }
                         }
                         case DESCEND -> descend(work, node);
                     }
@@ -214,8 +229,11 @@ public final class RelationSearchEngine {
                         return seed.queue.removeFirst();
                     }
                 }
-                if (nextSeed < seeds.size() && (active.isEmpty() || fairIntents && admitNext)) {
-                    Intent intent = seeds.get(nextSeed++);
+                if (nextSeed < seeds.size() && (!preferred.isEmpty() || active.isEmpty() || fairIntents && admitNext)) {
+                    int index = preferred.isEmpty() ? nextSeed : preferred.removeFirst();
+                    admitted.set(index);
+                    nextSeed = admitted.nextClearBit(nextSeed);
+                    Intent intent = seeds.get(index);
                     activeSeed = new Seed(intent); active.addLast(activeSeed);
                     enqueue(intent.contribution(), intent.type(), intent.direction(), Phase.NAVIGATE,
                             intent.roots(), null, 0, Set.of());
@@ -387,7 +405,8 @@ public final class RelationSearchEngine {
             activeSeed = null;
             Set<Query> reported = new HashSet<>();
             while (nextSeed < seeds.size()) {
-                Intent seed = seeds.get(nextSeed++);
+                Intent seed = seeds.get(nextSeed);
+                nextSeed = admitted.nextClearBit(nextSeed + 1);
                 for (Query query : queries(seed.contribution(), seed.type(), seed.direction(), Phase.NAVIGATE, seed.roots(), null)) {
                     if (!scheduled.contains(query) && reported.add(query)) issue(query, reason, "");
                 }
@@ -416,6 +435,13 @@ public final class RelationSearchEngine {
     }
     static String contributionKey(Contribution source, String type, Direction direction) {
         // The enclosing report separately binds and validates the original requirement hash.
+        if (source.handoff() != null) {
+            var h = source.handoff();
+            return com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest("functional-handoff-v1", source.source().id(),
+                    source.text(), source.quote(), source.condition(), type, direction.name(), h.goalQuote(), h.actorQuote(),
+                    h.objectQuote(), h.inputState(), h.outputState(), h.peerId(), h.type(), Objects.toString(h.direction(), ""),
+                    Objects.toString(h.transfer(), ""), h.position().name());
+        }
         return com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest(source.source().id(),
                 source.text(), source.quote(), source.condition(), type, direction.name());
     }

@@ -254,14 +254,15 @@ public class RequirementRelationSearchService {
         if (!enabled || promptTemplates == null) return RelationSearchProtocol.Templates.DEFAULT;
         var captured = RelationSearchProtocol.Templates.capture(promptTemplates.effectiveTemplates());
         return (captured == null ? RelationSearchProtocol.Templates.DEFAULT : captured)
-                .withQuestionOwnership().withConditionalRootNavigation().withCompactInstructions().withCompactNavigationDefault();
+                .withQuestionOwnership().withConditionalRootNavigation().withCompactInstructions().withCompactNavigationDefault().withFunctionalHandoffs(captured == null);
     }
 
     /** Reconstruct only previously shipped protocol variants that match the entire saved relation policy. */
     public RelationSearchProtocol.Templates captureRelationTemplates(String savedHash) {
         var current = captureRelationTemplates();
         if (savedHash == null || current == null) return current;
-        var candidates = new LinkedHashSet<>(List.of(current, current.withoutCompactNavigationDefault()));
+        var previous = current.withFunctionalHandoffs(false);
+        var candidates = new LinkedHashSet<>(List.of(current, previous, previous.withoutCompactNavigationDefault()));
         // Keep both bodies: a historical authored override may equal the new
         // default while still belonging to a full-instruction protocol variant.
         for (var navigation : List.copyOf(candidates)) {

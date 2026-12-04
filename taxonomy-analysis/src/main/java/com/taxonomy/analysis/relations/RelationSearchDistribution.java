@@ -73,7 +73,15 @@ public final class RelationSearchDistribution {
                         || item.contributionIndex() >= sources.get(item.sourceIndex()).contributions().size()
                         || !roots.contains(item.targetRoot()))
                     throw new IllegalArgumentException("Invalid prepared relation reference");
-                if (catalogueDefinition != null || options.admittedDirections() != null) {
+                if (item.directPeer() != null) {
+                    var source = sources.get(item.sourceIndex()).contributions().get(item.contributionIndex());
+                    if (options.templates() == null || !Boolean.TRUE.equals(options.templates().functionalHandoffs())
+                            || source.handoff() == null || !source.handoff().matches(item.directPeer(), item.type(), item.direction())
+                            || sourceNodes.stream().noneMatch(node -> !node.container() && item.directPeer().equals(node.id())
+                                    && item.targetRoot().code().equals(node.root())))
+                        throw new IllegalArgumentException("Foreign functional handoff");
+                }
+                if (item.directPeer() != null || catalogueDefinition != null || options.admittedDirections() != null) {
                     String source = sources.get(item.sourceIndex()).node().root();
                     String target = item.targetRoot().code();
                     boolean allowed = item.direction() == Direction.OUTGOING
@@ -184,7 +192,12 @@ public final class RelationSearchDistribution {
 
     /** One ordered intent, referring to the immutable assessment rather than copying it. */
     public record Item(int ordinal, int sourceIndex, int contributionIndex, String type,
-                       Direction direction, TaxonomyShardRoot targetRoot, int maxQueries) {
+                       Direction direction, TaxonomyShardRoot targetRoot, int maxQueries,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) String directPeer) {
+        public Item(int ordinal, int sourceIndex, int contributionIndex, String type, Direction direction,
+                    TaxonomyShardRoot targetRoot, int maxQueries) {
+            this(ordinal, sourceIndex, contributionIndex, type, direction, targetRoot, maxQueries, null);
+        }
         public Item {
             if (ordinal < 0 || sourceIndex < 0 || contributionIndex < 0 || maxQueries < 1)
                 throw new IllegalArgumentException("Invalid relation item");
@@ -406,6 +419,11 @@ public final class RelationSearchDistribution {
         var targets = RelationTargetRoutes.resolve(contribution.source(), root, item.type(), item.direction(),
                 plan.sourceNodes(), RequirementRelationSearch.reviewsCandidates(plan.options()), plan.options().preparedFocus(),
                 plan.options().rejectedRelations()).targets();
+        if (item.directPeer() != null) {
+            var pool = RequirementRelationSearch.reviewsCandidates(plan.options()) ? targets : plan.sourceNodes();
+            targets = pool.stream().filter(node -> !node.container() && node.root().equals(root.root())
+                    && node.id().equals(item.directPeer())).toList();
+        }
         if (targets.isEmpty()) throw new IllegalArgumentException("Missing prepared target candidates");
         return new Intent(contribution, item.type(), item.direction(), targets);
     }
@@ -454,6 +472,9 @@ public final class RelationSearchDistribution {
         // Ordinals identify all intents, including free accepted replay. The
         // configured work allowance is debited below by actual grant charges.
         int taskLimit = Math.min(plan.items().size(), 100_000);
+        int[] order = java.util.stream.IntStream.range(0, taskLimit).toArray();
+        int focused = 0;
+        while (focused < taskLimit && plan.items().get(focused).directPeer() != null) focused++;
         int next = 0;
         String reason = plan.stopReason().isEmpty() ? "PENDING" : "INTERRUPTED";
         List<Work> ready = List.of();
@@ -462,12 +483,15 @@ public final class RelationSearchDistribution {
             int reserved = 0;
             List<Work> wave = new ArrayList<>();
             while (next < taskLimit) {
-                Item item = plan.items().get(next);
+                // A small focused wave can consume its predecessor's result before widening.
+                if (!wave.isEmpty() && next <= focused && plan.items().get(wave.getFirst().ordinal()).directPeer() != null
+                        && (next == focused || wave.size() >= 2)) break;
+                Item item = plan.items().get(order[next]);
                 int callQuota = Math.min(item.maxQueries(), calls - reserved);
                 int workQuota = Math.min(item.maxQueries(), workItems - reserved);
                 int quota = Math.min(callQuota, workQuota);
                 if (quota < 1 || (!wave.isEmpty() && quota < item.maxQueries())) break;
-                wave.add(new Work(plan.preparationId(), next++, item.targetRoot(), callQuota, workQuota));
+                wave.add(new Work(plan.preparationId(), order[next++], item.targetRoot(), callQuota, workQuota));
                 reserved += quota;
                 if (quota < item.maxQueries()) break;
             }
@@ -486,14 +510,31 @@ public final class RelationSearchDistribution {
             }
             if (stopped) { reason = "INTERRUPTED"; break; }
             if (!missing.isEmpty()) { ready = List.copyOf(missing); break; }
+            var frontier = new LinkedHashSet<FunctionalHandoffPlanner.Boundary>();
             for (Work grant : wave) {
-                int spent = byOrdinal.get(grant.ordinal()).calls(); calls -= spent; workItems -= spent;
+                var delivered = byOrdinal.get(grant.ordinal());
+                int spent = delivered.calls(); calls -= spent; workItems -= spent;
+                if (next < focused) for (var edge : delivered.result().edges())
+                    if (edge.unconditionalHandoff())
+                        frontier.add(FunctionalHandoffPlanner.boundary(edge.contribution(), false));
+            }
+            if (!frontier.isEmpty()) {
+                // Stable partition of unissued concrete work. Frozen ordinal and grant ownership never change.
+                var pending = Arrays.copyOfRange(order, next, focused);
+                int first = next;
+                for (int id : pending) if (frontier.contains(inputBoundary(plan, id))) order[first++] = id;
+                for (int id : pending) if (!frontier.contains(inputBoundary(plan, id))) order[first++] = id;
             }
         }
         if (ready.isEmpty() && next == taskLimit && taskLimit < plan.items().size() && reason.equals("PENDING"))
             reason = "WORK_LIMIT";
         if (checked.size() != byOrdinal.size()) throw new IllegalArgumentException("Result precedes its admitted work wave");
         return new Schedule(ready, Map.copyOf(checked), reason, totalCalls);
+    }
+
+    private static FunctionalHandoffPlanner.Boundary inputBoundary(Plan plan, int ordinal) {
+        Item item = plan.items().get(ordinal);
+        return FunctionalHandoffPlanner.boundary(plan.sources().get(item.sourceIndex()).contributions().get(item.contributionIndex()), true);
     }
 
     private static boolean matchesPreparedEvidence(Plan plan, Edge edge) {
@@ -508,7 +549,7 @@ public final class RelationSearchDistribution {
     private static void validateEvidence(Plan plan, WorkResult result) {
         Item item = plan.items().get(result.work().ordinal());
         Intent intent = intent(plan, item);
-        Set<Node> candidates = RequirementRelationSearch.reviewsCandidates(plan.options()) ? Set.copyOf(intent.roots()) : null;
+        Set<Node> candidates = item.directPeer() != null || RequirementRelationSearch.reviewsCandidates(plan.options()) ? Set.copyOf(intent.roots()) : null;
         Set<String> candidateIds = candidates == null ? Set.of()
                 : candidates.stream().map(Node::id).collect(java.util.stream.Collectors.toSet());
         for (Edge edge : result.result().edges()) {

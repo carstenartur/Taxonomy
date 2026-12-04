@@ -1717,6 +1717,7 @@
             relationReportsByView.set(workingView || evidence.architectureView, S.currentRelationSearchReport);
         }
         renderIndependentRelationSearchReport(S.currentRelationSearchReport);
+        window.TaxonomyRequirementEvidence?.refresh();
     }
 
     function clearDerivedAnalysisView() {

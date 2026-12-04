@@ -1,0 +1,127 @@
+package com.taxonomy.analysis.relations;
+
+import com.taxonomy.dto.FunctionalFlowReview;
+import com.taxonomy.dto.RelationSearchModel.*;
+import com.taxonomy.dto.RelationSearchReport;
+import com.taxonomy.relations.service.RelationCompatibilityMatrix;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import java.util.*;
+import java.util.function.Function;
+import static org.assertj.core.api.Assertions.*;
+
+/** The fixture answers catalogue questions only; independently test the proposed operational path and budget. */
+class FunctionalHandoffTest {
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final String GOAL = "The office must receive the identified record.";
+    private static final Node ROOT = new Node("CR", "CR", "Services", "", true);
+    private static final Node FIRST = node("CR-1"), SECOND = node("CR-2"), THIRD = node("CR-3");
+    private static final List<Node> NODES = List.of(FIRST, SECOND, THIRD);
+    private static final Map<String, Double> SCORES = Map.of("CR-1", 90d, "CR-2", 80d, "CR-3", 70d);
+    private static final RelationSearchProtocol.Templates TEMPLATES = RelationSearchProtocol.Templates.DEFAULT.withFunctionalHandoffs(true);
+
+    private static Node node(String id) { return new Node(id, "CR", "Service " + id, "Participates in retrieval", false); }
+    private static RequirementRelationSearch.Options options(int calls) {
+        return new RequirementRelationSearch.Options(new Limits(calls, 3, 10, 60), 8, 120_000, null,
+                RequirementRelationSearch.BatchSchedule.FAIR_INTENTS_ORDERED_DESCENT_V1, TEMPLATES);
+    }
+    private static RequirementRelationSearch engine(Function<String, String> complete) {
+        var catalogue = new RequirementRelationSearch.InputCatalogue() {
+            public Node find(String id) { return NODES.stream().filter(n -> n.id().equals(id)).findFirst().orElse(null); }
+            public List<Node> roots() { return List.of(ROOT); }
+            public List<Node> children(Node parent) { return root(parent) ? NODES : List.of(); }
+            private boolean root(Node n) { return n.equals(ROOT); }
+        };
+        return new RequirementRelationSearch(catalogue, new RelationCompatibilityMatrix(), complete, () -> {});
+    }
+    private static Handoff proposal(String id) {
+        String peer = id.equals("CR-1") ? "CR-2" : "CR-3";
+        return new Handoff(GOAL, "office", "record", id.equals("CR-1") ? "requested" : "identified",
+                id.equals("CR-1") ? "identified" : "delivered", peer, "DEPENDS_ON", Direction.OUTGOING,
+                Direction.OUTGOING, id.equals("CR-1") ? Handoff.Position.START : Handoff.Position.END);
+    }
+
+    private static String answer(String prompt, boolean attest, List<String> stages) {
+        var input = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+        if (input.has("nodes")) {
+            stages.add("SOURCES");
+            List<Map<String, Object>> choices = new ArrayList<>();
+            for (var node : input.path("nodes")) {
+                String id = node.path("id").asString();
+                boolean explicit = !id.equals("CR-3");
+                var part = new LinkedHashMap<String, Object>();
+                part.put("text", "Fulfill the retrieval operation"); part.put("requirementQuote", GOAL); part.put("condition", "");
+                if (input.has("flowPeers") && explicit) part.put("handoff", proposal(id));
+                choices.add(Map.of("nodeId", id, "outcome", explicit ? "EXPLICIT" : "REJECT",
+                        "contributions", explicit ? List.of(part) : List.of(), "rationale", "Offered capability reviewed", "question", ""));
+            }
+            return JSON.writeValueAsString(Map.of("selections", choices));
+        }
+        var answers = new ArrayList<Map<String, Object>>();
+        boolean verify = input.path("phase").asString().equals("VERIFY");
+        for (var candidate : input.path("candidates")) {
+            String id = candidate.path("id").asString();
+            var d = new LinkedHashMap<String, Object>();
+            boolean match = input.path("functionalHandoff").path("peerId").asString("").equals(id);
+            stages.add(input.path("phase").asString() + " " + id);
+            d.put("targetId", id); d.put("outcome", match ? verify ? "VERIFIED" : "MATCH" : "REJECT");
+            d.put("rationale", "The identified object and the role at the transfer were reviewed."); d.put("question", "");
+            if (verify) {
+                if (input.has("functionalHandoff")) d.put("handoffConfirmed", attest);
+            } else {
+                d.put("contribution", match ? "Provides this identified object" : "");
+                d.put("requirementQuote", match ? GOAL : ""); d.put("necessity", match ? "REQUIRED" : null);
+                d.put("condition", ""); d.put("alternativeGroup", "");
+            }
+            answers.add(d);
+        }
+        return JSON.writeValueAsString(Map.of("decisions", answers));
+    }
+
+    @Test void localBudgetCanReachTwoCheckedTransfersWithoutTraversingTheEntireCatalogue() {
+        var stages = new ArrayList<String>();
+        var report = engine(prompt -> answer(prompt, true, stages)).search(GOAL, SCORES, options(5));
+        assertThat(report.stopReason()).isEmpty();
+        assertThat(stages).containsExactly("SOURCES", "NAVIGATE CR-2", "VERIFY CR-2", "NAVIGATE CR-3", "VERIFY CR-3");
+        assertThat(report.totalCalls()).isEqualTo(5);
+        assertThat(report.getFunctionalFlows()).singleElement().satisfies(f -> assertThat(f.connectedPath()).containsExactly(0, 1));
+        assertThat(report.result().unfinished()).isNotEmpty();
+        var restored = JSON.readValue(JSON.writeValueAsBytes(report), RelationSearchReport.class);
+        assertThat(restored).isEqualTo(report);
+        assertThat(restored.getFunctionalFlows()).isEqualTo(report.getFunctionalFlows());
+    }
+
+    @Test void anExistingStructuralDependencyWithAnUnconfirmedHandoffLeavesBothStepsOpen() {
+        var report = engine(prompt -> answer(prompt, false, new ArrayList<>())).search(GOAL, SCORES, options(5));
+        assertThat(report.result().edges()).hasSize(2);
+        assertThat(report.getFunctionalFlows()).singleElement().satisfies(f -> {
+            assertThat(f.connectedPath()).isEmpty();
+            assertThat(f.steps()).extracting(FunctionalFlowReview.Step::state).containsOnly(FunctionalFlowReview.State.OPEN);
+        });
+    }
+
+    @Test void distributedWorkBindsTheExactConcretePeerAndReproducesTheSameQualifiedPath() {
+        var engine = engine(prompt -> answer(prompt, true, new ArrayList<>()));
+        var plan = engine.prepare("ticket", GOAL, SCORES, List.of("scores"), options(8), true);
+        plan = JSON.readValue(JSON.writeValueAsBytes(plan), RelationSearchDistribution.Plan.class);
+        var results = new ArrayList<RelationSearchDistribution.WorkResult>();
+        while (true) {
+            var wave = RelationSearchDistribution.ready(plan, results);
+            if (wave.isEmpty()) break;
+            for (var work : wave.reversed()) results.add(engine.evaluate(GOAL, plan, work));
+        }
+        var report = RelationSearchDistribution.combine(plan, results);
+        assertThat(report.totalCalls()).isLessThanOrEqualTo(8);
+        assertThat(report.getFunctionalFlows()).singleElement().satisfies(f -> assertThat(f.connectedPath()).containsExactly(0, 1));
+        assertThat(plan.items().getFirst().directPeer()).isEqualTo("CR-2");
+    }
+
+    @Test void absentRepeatedAndForeignAnchorsCannotBecomeFlowPlans() {
+        var peers = FunctionalHandoffProtocol.peers(NODES);
+        JsonNode json = JSON.valueToTree(proposal("CR-1"));
+        assertThatThrownBy(() -> FunctionalHandoffProtocol.parse(json, GOAL + GOAL, FIRST, peers)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> FunctionalHandoffProtocol.parse(json, "Other requirement", FIRST, peers)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> FunctionalHandoffProtocol.parse(json, GOAL, FIRST, List.of())).isInstanceOf(IllegalArgumentException.class);
+    }
+}
