@@ -24,6 +24,8 @@ public final class RequirementRelationSearch {
     public interface InputCatalogue extends Catalogue {
         Node find(String id);
         List<Node> roots();
+        /** Parents observed while loading this search's nodes, from the same catalogue authority. */
+        default Set<String> knownParents() { return Set.of(); }
     }
     public enum BatchSchedule { FAIR_COHORTS_ORDERED_DESCENT, FAIR_INTENTS_ORDERED_DESCENT_V1 }
 
@@ -242,7 +244,7 @@ public final class RequirementRelationSearch {
             plan.calls(budget.calls);
             var protocol = new RelationSearchProtocol(budget::complete, provider, (step, ids) -> {},
                     options.maxPromptCharacters(), options.templates(), options.preparedFocus());
-            protocol.offerFlowPeers(nodes, routes);
+            protocol.offerFlowPeers(nodes, routes, catalogue.knownParents());
             assessSources(original, nodes, options, protocol, plan, sources, warnings, selected);
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
                     : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents(), options.passageSchedule() == null ? null : original,
@@ -399,7 +401,7 @@ public final class RequirementRelationSearch {
                 }
                 charged[0]++; admittedSources.addAll(ids); charged[1] = Math.toIntExact(charged[1] + additional); progress.calls(charged[0]);
             }, options.maxPromptCharacters(), options.templates(), options.preparedFocus());
-            protocol.offerFlowPeers(nodes, routes);
+            protocol.offerFlowPeers(nodes, routes, catalogue.knownParents());
             assessSources(original, nodes, options, protocol, progress, sources, warnings, selected);
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
                     : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents(), options.passageSchedule() == null ? null : original,

@@ -110,6 +110,60 @@ class FrozenClusterRelationComputationTest {
         verifyNoInteractions(fixture.repository);
     }
 
+    @Test void aNamedHandoffTargetIsCheckedInsideItsFrozenShard() {
+        var fixture = new Fixture();
+        fixture.store.roots = new AnalysisResult(Map.of("process", 90, "evidence", 80), List.of());
+        fixture.store.roots.setStatus("SUCCESS");
+        var templates = new PromptTemplateService();
+        templates.loadDefaults();
+        ReflectionTestUtils.setField(fixture.relations, "promptTemplates", templates);
+        fixture.responder = prompt -> {
+            var input = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+            String original = input.path("original").asString();
+            if (input.has("nodes")) {
+                var selections = new ArrayList<Map<String,Object>>();
+                for (var node : input.path("nodes")) {
+                    String id = node.path("id").asString();
+                    var part = new LinkedHashMap<String,Object>();
+                    part.put("text", "Use the evidence"); part.put("requirementQuote", original); part.put("condition", "");
+                    part.put("handoff", new Handoff(original, original, original, "requested", "available",
+                            "evidence", "CONSUMES", Direction.OUTGOING, Direction.INCOMING, Handoff.Position.START));
+                    var answer = new LinkedHashMap<String,Object>();
+                    answer.put("nodeId", id); answer.put("outcome", id.equals("process") ? "EXPLICIT" : "REJECT");
+                    answer.put("contributions", id.equals("process") ? List.of(part) : List.of());
+                    answer.put("rationale", "Frozen scope"); answer.put("question", ""); answer.put("questionOwner", null);
+                    selections.add(answer);
+                }
+                return JSON.writeValueAsString(Map.of("selections", selections));
+            }
+            boolean verify = input.path("phase").asString().equals("VERIFY");
+            var decision = new LinkedHashMap<String,Object>();
+            decision.put("targetId", "evidence"); decision.put("outcome", verify ? "VERIFIED" : "MATCH");
+            decision.put("rationale", "The frozen target supplies the requested evidence");
+            decision.put("question", ""); decision.put("questionOwner", null);
+            if (verify) decision.put("handoffConfirmed", true);
+            else {
+                decision.put("contribution", "Supplies the evidence"); decision.put("requirementQuote", original);
+                decision.put("necessity", "REQUIRED"); decision.put("condition", ""); decision.put("alternativeGroup", "");
+            }
+            return JSON.writeValueAsString(Map.of("decisions", List.of(decision)));
+        };
+        var preparation = ClusterRelationServiceTest.task(fixture.store.context, null);
+        var plan = ((ClusterRelationComputation.Preparation) fixture.computation("all", "BP,BR,CP,CI,CO,CR,IP,UA")
+                .compute(fixture.store.start(preparation), preparation, () -> false)).plan();
+        var work = RelationSearchDistribution.ready(plan, List.of()).getFirst();
+        assertThat(plan.items().get(work.ordinal()).directPeer()).isEqualTo("evidence");
+        fixture.store.plan = plan; fixture.store.input = JSON.writeValueAsString(work);
+        fixture.store.reads.clear(); fixture.store.rootReads = 0;
+        var task = ClusterRelationServiceTest.task(fixture.store.context, work);
+        var result = (ClusterRelationComputation.Evaluation) fixture.computation("worker", "IP")
+                .compute(fixture.store.start(task), task, () -> false);
+        assertThat(result.result().result().edges()).singleElement().satisfies(edge -> assertThat(edge.confirmedHandoff()).isTrue());
+        assertThat(fixture.store.reads).containsExactly("IP");
+        assertThat(fixture.store.rootReads).isZero();
+        verifyNoInteractions(fixture.repository);
+    }
+
     @Test void anAdmittedTargetGrantUsesItsFrozenInstructionsAfterAnotherEdit() {
         var fixture = new Fixture();
         fixture.store.roots.setStatus("SUCCESS");
@@ -374,6 +428,7 @@ class FrozenClusterRelationComputationTest {
         final LlmProviderConfig providers = new LlmProviderConfig(null);
         final List<String> prompts = new ArrayList<>();
         Runnable afterResponse = () -> { };
+        java.util.function.Function<String, String> responder = Fixture::answer;
         OpenAiCompatibleGateway physicalGateway;
         final LlmService llm = new LlmService(providers, null, JSON, taxonomy, mock(PromptTemplateService.class), null, null) {
             @Override public String callLlmRaw(String prompt) { return callLlmRaw(prompt, null); }
@@ -387,7 +442,7 @@ class FrozenClusterRelationComputationTest {
                 assertThat(AnalysisRunControl.currentOperationId()).isEqualTo(store.context.operationId());
                 assertThat(FrozenCatalogueContext.current()).isNotNull();
                 assertThat(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
-                prompts.add(prompt); String answer = answer(prompt); afterResponse.run(); return answer;
+                prompts.add(prompt); String answer = responder.apply(prompt); afterResponse.run(); return answer;
             }
         };
         final RequirementRelationSearchService relations = new RequirementRelationSearchService(taxonomy,

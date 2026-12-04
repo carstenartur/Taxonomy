@@ -58,7 +58,7 @@ public final class RelationSearchProtocol {
                 : PROMPT_POLICY_FINGERPRINT;
         if (templates != null && templates.pairsRootAndWrapper()) fingerprint += "/" + ConditionalRootNavigation.fingerprint();
         if (templates != null && Boolean.TRUE.equals(templates.functionalHandoffs()))
-            fingerprint += "/functional-handoffs-v2=" + AnalysisCheckpointSession.digest(
+            fingerprint += "/functional-handoffs-v3=" + AnalysisCheckpointSession.digest(
                     FunctionalHandoffProtocol.EXTRACT, FunctionalHandoffProtocol.CHECK);
         return templates != null && templates.usesCompactInstructions()
                 ? fingerprint + "/" + CompactRelationInstructions.fingerprint() : fingerprint;
@@ -160,7 +160,7 @@ public final class RelationSearchProtocol {
     private final int maxPromptCharacters;
     private final Templates templates;
     private final PreparedRelationGraph.Focus preparedFocus;
-    private List<FunctionalHandoffProtocol.Peer> flowPeers = List.of();
+    private List<Node> flowCandidates = List.of();
 
     private RelationTargetRoutes flowRoutes;
     private final List<Contribution> priorHandoffs = new ArrayList<>();
@@ -190,11 +190,26 @@ public final class RelationSearchProtocol {
         return here.stream().limit(6).toList();
     }
 
-    void offerFlowPeers(List<Node> nodes, RelationTargetRoutes routes) {
+    void offerFlowPeers(List<Node> nodes, RelationTargetRoutes routes, Set<String> knownParents) {
         if (Boolean.TRUE.equals(templates.functionalHandoffs())) {
-            flowPeers = FunctionalHandoffProtocol.peers(nodes);
+            // Prefer a concrete scored descendant to its scored umbrella. Keep score order for peers of equal specificity.
+            flowCandidates = nodes.stream().sorted(Comparator.comparing(n -> knownParents.contains(n.id()))).toList();
             flowRoutes = routes;
         }
+    }
+
+    private List<FunctionalHandoffProtocol.Peer> peersFor(List<Node> sources) {
+        var roots = new HashSet<String>();
+        var ids = new HashSet<String>();
+        for (Node source : sources) for (var route : flowRoutes.from(source.id())) {
+            for (Node target : route.targets()) {
+                if (target.container() && target.id().equals(target.root())) roots.add(target.root());
+                else ids.add(target.id());
+            }
+        }
+        String self = sources.size() == 1 ? sources.getFirst().id() : null;
+        return FunctionalHandoffProtocol.peers(flowCandidates.stream()
+                .filter(n -> !n.id().equals(self) && (roots.contains(n.root()) || ids.contains(n.id()))).toList());
     }
 
     public RelationSearchProtocol(Function<String, String> complete) {
@@ -250,22 +265,24 @@ public final class RelationSearchProtocol {
     }
 
     private List<FunctionalHandoffProtocol.Peer> peersIn(String prompt) {
-        if (flowPeers.isEmpty()) return List.of();
+        if (flowCandidates.isEmpty()) return List.of();
         var input = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
         if (!input.has("flowPeers")) return List.of();
-        var offered = new HashSet<String>();
-        input.path("flowPeers").forEach(peer -> offered.add(peer.path("id").asString()));
-        return flowPeers.stream().filter(peer -> offered.contains(peer.id())).toList();
+        var offered = new ArrayList<FunctionalHandoffProtocol.Peer>();
+        input.path("flowPeers").forEach(peer -> offered.add(JSON.treeToValue(peer, FunctionalHandoffProtocol.Peer.class)));
+        return List.copyOf(offered);
     }
 
     private String currentSourcePrompt(String original, List<Node> nodes, Map<String, String> errors) {
-        if (flowPeers.size() < 2) return sourcePrompt(original, nodes, errors, templates);
+        if (flowCandidates.isEmpty()) return sourcePrompt(original, nodes, errors, templates);
+        var flowPeers = peersFor(nodes);
+        if (flowPeers.isEmpty()) return sourcePrompt(original, nodes, errors, templates);
         var values = input(original, nodes, errors);
         var prefix = preamble(templates) + languageInstructions(templates) + FUNCTIONAL_SCOPE
                 + ownershipInstructions(templates) + instruction(templates.sources(), SOURCES_TASK)
                 + FunctionalHandoffProtocol.EXTRACT + "INPUT\n";
         String directoryOnly = null;
-        for (int count = flowPeers.size(); count >= 2; count /= 2) {
+        for (int count = flowPeers.size(); count >= 1; count /= 2) {
             var peers = flowPeers.subList(0, count);
             var roots = peers.stream().map(FunctionalHandoffProtocol.Peer::root).collect(java.util.stream.Collectors.toSet());
             var routes = new TreeMap<String, Set<String>>();

@@ -193,12 +193,14 @@ public class RequirementRelationSearchService {
         return new RequirementRelationSearch.InputCatalogue() {
             private final Map<String, List<Node>> children = new HashMap<>();
             private final Map<String, Node> sources = new HashMap<>();
+            private final Set<String> parents = new HashSet<>();
             private List<Node> roots;
             public Node find(String id) {
                 // Include absent IDs: a later cohort cannot change this request's input.
-                if (!sources.containsKey(id)) sources.put(id, scalar(catalogue.getNodeByCode(id)));
+                if (!sources.containsKey(id)) sources.put(id, catalogueNode(catalogue, id, parents));
                 return sources.get(id);
             }
+            public Set<String> knownParents() { return Set.copyOf(parents); }
             public List<Node> roots() {
                 if (roots == null) roots = scalars(catalogue.getRootNodes());
                 return roots;
@@ -343,8 +345,12 @@ public class RequirementRelationSearchService {
                 Objects.requireNonNull(descriptions.get(node.getCode()), "Captured relation catalogue context"))).toList();
     }
 
-    private Node scalar(TaxonomyNode node) {
-        return node == null ? null : scalars(List.of(node)).getFirst();
+    /** Resolve a single scoped source or target and collect its declared parent during that same lookup. */
+    public static Node catalogueNode(TaxonomyService catalogue, String id, Set<String> knownParents) {
+        var node = catalogue.getNodeByCode(id);
+        if (node == null) return null;
+        if (node.getParentCode() != null) knownParents.add(node.getParentCode());
+        return catalogueNodes(catalogue, List.of(node)).getFirst();
     }
 
     private static Node scalar(TaxonomyNode node, TaxonomyService.RelationAssessmentDescriptions descriptions) {

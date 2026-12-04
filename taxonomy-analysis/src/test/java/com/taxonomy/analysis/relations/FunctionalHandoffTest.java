@@ -260,11 +260,29 @@ class FunctionalHandoffTest {
                         "nodeId", id, "outcome", "REJECT", "rationale", "No direct function", "question", "",
                         "contributions", List.of())).toList()));
             }, "test", (step, ids) -> {}, limit, TEMPLATES);
-            protocol.offerFlowPeers(NODES, routes);
+            protocol.offerFlowPeers(NODES, routes, Set.of());
             protocol.contributionsRecovering(original, batch, ignored -> {});
             assertThat(queries).hasSize(minimum <= limit ? 1 : 0);
             if (!queries.isEmpty()) assertThat(queries.getFirst().contains("\"flowPeers\"")).isEqualTo(limit == 120_000);
         }
+    }
+
+    @Test void thePeerDirectoryUsesAdmittedRoutesAndPrefersAnAssessedChildToItsParent() {
+        var incompatible = new Node("XX-1", "XX", "Unrelated area", "", false);
+        var offered = List.of(FIRST, SECOND, incompatible, THIRD);
+        var routes = new RelationTargetRoutes(offered, List.of(ROOT), new RelationCompatibilityMatrix(), false, null);
+        var queries = new ArrayList<String>();
+        var protocol = new RelationSearchProtocol((step, ids, prompt) -> {
+            queries.add(prompt);
+            return JSON.writeValueAsString(Map.of("selections", List.of(Map.of("nodeId", FIRST.id(), "outcome", "REJECT",
+                    "contributions", List.of(), "rationale", "No direct function", "question", ""))));
+        }, "test", (step, ids) -> {}, 120_000, TEMPLATES);
+        protocol.offerFlowPeers(offered, routes, Set.of(SECOND.id()));
+        protocol.contributions(GOAL, List.of(FIRST));
+        String prompt = queries.getFirst();
+        var input = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+        assertThat(input.path("flowPeers")).extracting(n -> n.path("id").asString())
+                .containsExactly(THIRD.id(), SECOND.id());
     }
 
     @Test void absentRepeatedAndForeignAnchorsCannotBecomeFlowPlans() {
