@@ -1560,7 +1560,9 @@ public class AnalysisContinuationStore {
     }
     private void writeResult(AnalysisContinuationRun run, AnalysisResult result) {
         var request = mapper.readValue(run.requestJson, AnalysisRequest.class);
-        result.freezeRequirementEvidence(request.getBusinessText());
+        // Historical requests can omit their source; only an available original can bind new evidence.
+        String original = request.getBusinessText();
+        if (original != null) result.freezeRequirementEvidence(original);
         String json;
         try { json = PortableJsonPayloads.packSerialized(writer -> mapper.writeValue(writer, result), MAX_RESULT_CHARACTERS); }
         catch (java.io.IOException failure) {

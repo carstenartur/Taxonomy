@@ -316,6 +316,57 @@ class RecoveryCheckpointCompressionTest {
         }
     }
 
+    @ParameterizedTest @ValueSource(strings = {"{}", "{\"businessText\":null}"})
+    void completionWithoutOriginalTextDoesNotInventRequirementEvidence(String requestJson) {
+        try (var db = new Database()) {
+            db.transaction(em -> {
+                em.find(AnalysisContinuationRun.class, db.id).requestJson = requestJson;
+                return null;
+            });
+            var result = new AnalysisResult(Map.of(), List.of()); result.setStatus("SUCCESS");
+            result.setReasons(Map.of("BP", "Retained interpretation is not the missing original requirement."));
+
+            var completed = assertDoesNotThrow(() -> db.transaction(em ->
+                    db.store(em).complete(db.claim(), result, List.of())));
+
+            assertNull(completed.getRequirementEvidence());
+            assertEquals("COMPLETED", completed.getRecovery().state());
+            var restored = db.transaction(em -> db.store(em).read(db.id, SCOPE));
+            assertNull(restored.request().getBusinessText());
+            assertNull(restored.result().getRequirementEvidence());
+            assertEquals(result.getReasons(), restored.result().getReasons());
+            assertFalse(db.mapper.readTree(db.mapper.writeValueAsString(restored.result())).has("requirementEvidence"));
+            db.transaction(em -> {
+                var retained = em.find(AnalysisContinuationRun.class, db.id);
+                assertEquals(requestJson, retained.requestJson);
+                assertEquals("COMPLETED", retained.state);
+                assertEquals(0, retained.claimUntil);
+                return null;
+            });
+        }
+    }
+
+    @Test void completionBindsRequirementEvidenceToTheExactAvailableOriginal() {
+        try (var db = new Database()) {
+            String original = "Keep the audit history.\r\n";
+            db.transaction(em -> {
+                em.find(AnalysisContinuationRun.class, db.id).requestJson = db.mapper.writeValueAsString(
+                        new com.taxonomy.dto.AnalysisRequest(original));
+                return null;
+            });
+            var result = new AnalysisResult(Map.of(), List.of()); result.setStatus("SUCCESS");
+            var completed = db.transaction(em -> db.store(em).complete(db.claim(), result, List.of()));
+            var recorded = completed.getRequirementEvidence();
+            assertNotNull(recorded);
+            assertEquals("a19a0faed548c31ff1904b4ceb7acbde3739d7eee2fa0630fc33765f4152cad6", recorded.sourceSha256());
+            assertEquals(original, recorded.passages().stream().map(p -> p.span().exactText())
+                    .collect(java.util.stream.Collectors.joining()));
+            var restored = db.transaction(em -> db.store(em).read(db.id, SCOPE));
+            assertEquals(original, restored.request().getBusinessText());
+            assertEquals(recorded, restored.result().getRequirementEvidence());
+        }
+    }
+
     @Test void serializerQuotaFailureRemains422AndRollsBackTheOriginalDurableResult() {
         try (var db = new Database()) {
             String original = db.transaction(em -> em.find(AnalysisContinuationRun.class, db.id).resultJson);
