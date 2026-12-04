@@ -21,6 +21,7 @@ import com.taxonomy.portfolio.reformulation.ReformulationEvidenceCodec;
 import com.taxonomy.portfolio.repository.*;
 import com.taxonomy.workspace.model.UserWorkspace;
 import com.taxonomy.workspace.service.WorkspaceActorAccess;
+import com.taxonomy.workspace.service.WorkspaceAccessService;
 import com.taxonomy.workspace.service.WorkspaceManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -94,7 +95,7 @@ class PortfolioVersionComparisonServiceTest {
             var service = f.proxied(new PortfolioVersionComparisonService(project,
                     repositories.getRepository(ProjectRequirementVersionRepository.class), f.persistence, items,
                     Optional.of((AnalysisAdmissionModelPort)(w,c,r,s) -> currentModel.get()),
-                    f.continuation, basis, selector, workspaceRows));
+                    f.continuation, basis, selector, new WorkspaceAccessService(workspaceRows, actors)));
             int calls = f.classifications.get();
             f.transaction(em -> {
                 var requirement = em.find(ProjectRequirement.class, f.requirementId);

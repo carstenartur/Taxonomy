@@ -276,7 +276,12 @@ public final class RepositoryHistoryHttpContract implements AutoCloseable {
     }
 
     private String publishModel(Copy copy, String model) throws Exception {
-        var committed = request("POST", "/api/dsl/commit", copy, model, "text/plain;charset=UTF-8", 200);
+        JsonNode committed;
+        try {
+            committed = request("POST", "/api/dsl/commit", copy, model, "text/plain;charset=UTF-8", 200);
+        } catch (AssertionError failedCommit) {
+            throw withPublicationEvidence(copy, failedCommit);
+        }
         assertThat(committed.required("databaseBacked").booleanValue()).isTrue();
         String commit = committed.required("commitId").textValue();
         assertThat(head(copy)).isEqualTo(commit);
@@ -328,15 +333,19 @@ public final class RepositoryHistoryHttpContract implements AutoCloseable {
         try {
             return awaitPublication(copy, expectedCommit);
         } catch (AssertionError failedResponse) {
-            try {
-                String evidence = publicationEvidence.apply(copy.workspace);
-                if (!evidence.isEmpty()) failedResponse.addSuppressed(new AssertionError(evidence));
-            } catch (RuntimeException evidenceUnavailable) {
-                failedResponse.addSuppressed(new AssertionError("Publication evidence unavailable: "
-                        + evidenceUnavailable.getClass().getSimpleName()));
-            }
-            throw failedResponse;
+            throw withPublicationEvidence(copy, failedResponse);
         }
+    }
+
+    private AssertionError withPublicationEvidence(Copy copy, AssertionError failedResponse) {
+        try {
+            String evidence = publicationEvidence.apply(copy.workspace);
+            if (!evidence.isEmpty()) failedResponse.addSuppressed(new AssertionError(evidence));
+        } catch (RuntimeException evidenceUnavailable) {
+            failedResponse.addSuppressed(new AssertionError("Publication evidence unavailable: "
+                    + evidenceUnavailable.getClass().getSimpleName()));
+        }
+        return failedResponse;
     }
 
     private Copy copy(String repositoryId, String purpose, String expected) throws Exception {

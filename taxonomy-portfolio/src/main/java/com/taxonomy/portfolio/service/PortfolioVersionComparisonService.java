@@ -11,6 +11,7 @@ import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
 import com.taxonomy.portfolio.model.ProjectRequirementVersion;
 import com.taxonomy.portfolio.repository.ProjectRequirementVersionRepository;
 import com.taxonomy.portfolio.repository.RequirementAnalysisJobItemRepository;
+import com.taxonomy.workspace.service.WorkspaceAccessService;
 import com.taxonomy.workspace.service.WorkspaceContext;
 import java.time.Instant;
 import java.util.List;
@@ -40,13 +41,13 @@ public class PortfolioVersionComparisonService {
     private final AnalysisContinuationService continuations;
     private final PortfolioDecisionBasis decisions;
     private final CopilotResultPersistenceService selection;
-    private final com.taxonomy.workspace.repository.UserWorkspaceRepository workspaces;
+    private final WorkspaceAccessService workspaces;
 
     public PortfolioVersionComparisonService(ProjectPortfolioService projects, ProjectRequirementVersionRepository versions,
             PortfolioAnalysisPersistenceService persistence, RequirementAnalysisJobItemRepository items,
             java.util.Optional<AnalysisAdmissionModelPort> models,
             AnalysisContinuationService continuations, PortfolioDecisionBasis decisions, CopilotResultPersistenceService selection,
-            com.taxonomy.workspace.repository.UserWorkspaceRepository workspaces) {
+            WorkspaceAccessService workspaces) {
         this.projects = projects;
         this.versions = versions;
         this.persistence = persistence;
@@ -69,7 +70,7 @@ public class PortfolioVersionComparisonService {
         // This physical fence clears stale managed entities and prevents concurrent branch or lifecycle
         // changes until the selection commits. Ownership is checked again by the ordinary admission path.
         if (scope == null || scope.workspaceId() == null || !Objects.equals(scope.username(), actor)
-                || workspaces.lockSelectedBranch(scope.workspaceId(), scope.currentBranch()) != 1)
+                || !workspaces.lockSelectedBranch(scope))
             throw PortfolioException.notFound("Analysis workspace not found");
         var checked = evaluate(projectId, requirementId, request, actor, scope, true);
         if (!"REUSABLE".equals(checked.decision())) throw PortfolioException.conflict(checked.decision());

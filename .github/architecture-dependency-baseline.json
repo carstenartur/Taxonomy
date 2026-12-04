@@ -1993,15 +1993,8 @@
       "fromContext": "portfolio",
       "fromPackage": "com.taxonomy.portfolio.service",
       "toContext": "workspace",
-      "toPackage": "com.taxonomy.workspace.repository",
-      "classDependencyCount": 1
-    },
-    {
-      "fromContext": "portfolio",
-      "fromPackage": "com.taxonomy.portfolio.service",
-      "toContext": "workspace",
       "toPackage": "com.taxonomy.workspace.service",
-      "classDependencyCount": 54
+      "classDependencyCount": 55
     },
     {
       "fromContext": "portfolio",
