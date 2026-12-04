@@ -38,13 +38,14 @@ class PortfolioFormActionsTest {
         assertNotNull(node, "Maven must provide its pinned Node runtime");
         Path script = copyResource("/portfolio/form-actions-contract.cjs");
         Path template = copyResource("/templates/projects.html");
+        Path detail = copyResource("/static/js/portfolio/requirement-detail.js");
         Path api = copyResource("/static/js/api/portfolio-api.js");
         Path guidance = copyResource("/static/js/portfolio/taxonomy-portfolio-async.js");
         Path portfolio = copyResource("/static/js/portfolio/taxonomy-portfolio.js");
         Path inventory = copyResource("/static/js/portfolio/inventory-comparison.js");
         Path candidates = copyResource("/static/js/portfolio/candidate-review-evidence.js");
         Path log = directory.resolve("form-actions.log");
-        Process process = new ProcessBuilder(node, script.toString(), contract, template.toString(),
+        Process process = new ProcessBuilder(node, script.toString(), contract, template.toString(), detail.toString(),
                 api.toString(), guidance.toString(), portfolio.toString(), inventory.toString(), candidates.toString())
                 .redirectErrorStream(true)
                 .redirectOutput(log.toFile())

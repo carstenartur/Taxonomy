@@ -1531,10 +1531,11 @@
     function renderRelations(relations) {
         const target = document.getElementById('relationTable');
         if (!relations.length) return renderEmpty(target, t('noRelations'));
+        const candidate = window.TaxonomyCandidateEvidence?.isCandidate(state.snapshotDetail?.analysis);
         target.innerHTML = `<table class="table table-sm align-middle"><caption>${escapeHtml(t('relation'))}</caption>`
             + `<thead><tr><th>${escapeHtml(t('relation'))}</th><th>${escapeHtml(t('relevance'))}</th><th>${escapeHtml(t('confidence'))}</th><th>${escapeHtml(t('review'))}</th></tr></thead>`
             + `<tbody>${relations.map(relation => `<tr><td><code>${escapeHtml(relation.sourceCode)}</code> → <code>${escapeHtml(relation.targetCode)}</code><div class="small">${escapeHtml(relation.relationType)}</div></td>`
-                + `<td>${Math.round(relation.relevance * 100)}%</td><td>${snapshotConfidence(relation.confidence)}</td><td>${escapeHtml(humanize(relation.reviewStatus))}</td></tr>`).join('')}</tbody></table>`;
+                + `<td>${candidate ? '—' : `${Math.round(relation.relevance * 100)}%`}</td><td>${snapshotConfidence(relation.confidence)}</td><td>${escapeHtml(humanize(relation.reviewStatus))}</td></tr>`).join('')}</tbody></table>`;
     }
 
     function renderDecisions() {

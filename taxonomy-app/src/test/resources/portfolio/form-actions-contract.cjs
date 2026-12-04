@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const vm = require('node:vm');
 
-const [contract, templatePath, ...scriptPaths] = process.argv.slice(2);
+const [contract, templatePath, detailPath, ...scriptPaths] = process.argv.slice(2);
 const template = readFileSync(templatePath, 'utf8');
 const paths = ['api/portfolio-api.js', 'portfolio/taxonomy-portfolio-async.js', 'portfolio/taxonomy-portfolio.js', 'portfolio/inventory-comparison.js', 'portfolio/candidate-review-evidence.js'];
 const scripts = scriptPaths.map(path => readFileSync(path, 'utf8'));
@@ -213,7 +213,7 @@ const comparison = {id:'retained-comparison',createdAt:'2026-11-26T12:00:00Z',fi
 
 async function boot({readOnly = false, empty = false, holdMutation, products = [product], account,
   compare = async () => snapshotDiff, holdOtherProject, locale = 'en', inventoryComparisons = [], selectedSnapshotVersionIds,
-  selectedSnapshotStatuses, selectedSnapshot, analysis = {warnings: []}, pendingReads = new Map()} = {}) {
+  selectedSnapshotStatuses, selectedSnapshot, analysis = {warnings: []}, relationMappings = [], pendingReads = new Map()} = {}) {
   const document = new Document();
   document.documentElement.lang = locale;
   const writes = [], unexpected = [], dialogs = [], downloads = [], requestedReads = [];
@@ -227,7 +227,7 @@ async function boot({readOnly = false, empty = false, holdMutation, products = [
     ['/api/projects', [project, otherProject]],
     ['/api/projects/7/portfolio', portfolio], ['/api/products', products],
     ['/api/projects/7/requirements/9/snapshots', [selectedSummary, olderSummary]],
-    ['/api/projects/7/snapshots/snapshot-a', {summary: selectedSummary, analysis, elementMappings: [snapshot], relationMappings: []}],
+    ['/api/projects/7/snapshots/snapshot-a', {summary: selectedSummary, analysis, elementMappings: [snapshot], relationMappings}],
     ['/api/projects/7/snapshots/snapshot-b', {summary: olderSummary, analysis: {warnings: []}, elementMappings: [olderMapping], relationMappings: []}]
   ]);
   reads.set('/api/projects/7/snapshots/snapshot-a/inventory-comparisons', inventoryComparisons);
@@ -327,7 +327,7 @@ async function boot({readOnly = false, empty = false, holdMutation, products = [
   paths.forEach((path, index) => vm.runInContext(scripts[index], context, {filename: path}));
   await document.dispatchEvent(new Event('DOMContentLoaded'));
   await flush();
-  return {document, writes, unexpected, dialogs, downloads, requestedReads, sharedStorage: window.localStorage,
+  return {document, window, writes, unexpected, dialogs, downloads, requestedReads, sharedStorage: window.localStorage,
     async selectSnapshot() {
       await document.querySelector('.requirement-snapshots').click();
       await flush();
@@ -618,11 +618,34 @@ contracts.set('inventory-setup', async () => {
   await reopen.click();assert.deepEqual(writes,[]);
 });
 
+// The project dashboard and the requirement-detail relation table have independent renderers.
+const confirmedRelation = {sourceCode:'CP-1', targetCode:'IP-1', relationType:'CONSUMES',
+  relationOrigin:'LLM_SUPPORTED', reviewStatus:'CONFIRMED', relevance:0, confidence:0};
+
+function relationCells(document, window, snapshotDetail) {
+  const panel = document.createElement('div');
+  panel.id = 'relationTable';
+  document.body.appendChild(panel);
+  const detail = readFileSync(detailPath, 'utf8');
+  const start = detail.indexOf('    function snapshotConfidence(');
+  const end = detail.indexOf('    function renderDecisions(', start);
+  assert.ok(start >= 0 && end > start);
+  vm.runInNewContext(detail.slice(start, end) + '\nrenderRelations(state.snapshotDetail.relationMappings);', {
+    document, window, state:{snapshotDetail}, t:String, escapeHtml:String, humanize:String
+  });
+  const result = panel.querySelector('tbody').querySelectorAll('td').map(cell => cell.textContent);
+  panel.removeAttribute('id');
+  assert.match(result[0], /CP-1/);
+  assert.match(result[0], /IP-1/);
+  assert.equal(result[3], 'CONFIRMED');
+  return result.slice(1, 3);
+}
+
 for (const [name, policy] of [['candidate-snapshot-evidence', 'candidate-review-v1'],
   ['passage-candidate-snapshot-evidence', 'candidate-review-v2/source-passages-v1']]) contracts.set(name, async () => {
   const sources = [{node: {id: 'A', name: 'Intake'}, rationale: 'Outside the requirement', contributions: []}];
-  const {document, selectSnapshot} = await boot({locale: 'de', analysis: {scores: {},
-    relationSearchReport: {policy, sources, stopReason: 'CALL_BUDGET'}}});
+  const analysis = {scores: {}, relationSearchReport: {policy, sources, stopReason: 'CALL_BUDGET'}};
+  const {document, window, selectSnapshot} = await boot({locale:'de', analysis, relationMappings:[confirmedRelation]});
   await selectSnapshot();
   const panel = document.querySelector('.candidate-review-evidence');
   assert.match(panel.textContent, /Vorläufige Kandidatenprüfung/);
@@ -630,11 +653,18 @@ for (const [name, policy] of [['candidate-snapshot-evidence', 'candidate-review-
   assert.match(panel.textContent, /Geprüft: 1/);
   assert.match(panel.textContent, /Kein Beitrag.*Outside the requirement/);
   assert.match(panel.textContent, /CALL_BUDGET/);
+  const detail = await window.TaxonomyPortfolioApi.getSnapshot(7, 'snapshot-a');
+  assert.deepEqual(relationCells(document, window, detail), ['—', '—']);
   assert.doesNotMatch(document.getElementById('snapshotDetail').querySelector('table').textContent, /80%/);
 });
 
 contracts.set('snapshot-summary-dto',async()=>{
-  const {document,selectSnapshot,unexpected}=await boot();await selectSnapshot();
+  const {document,window,selectSnapshot,unexpected}=await boot({relationMappings:[{...confirmedRelation, confidence:0.6}]});
+  await selectSnapshot();
+  const detail = await window.TaxonomyPortfolioApi.getSnapshot(7, 'snapshot-a');
+  assert.deepEqual(relationCells(document, window, detail), ['0%', '60%']);
+  const scored = {analysis:{relationSearchReport:{policy:'hierarchical'}}, relationMappings:[{...confirmedRelation, relevance:0.48}]};
+  assert.deepEqual(relationCells(document, window, scored), ['48%', '—']);
   assert.match(document.getElementById('snapshotList').textContent,/Warnings: 3/);
   assert.ok(document.getElementById('snapshotDetail').textContent.includes(mapping.mappingOrigin));
   assert.ok(document.getElementById('snapshotDetail').textContent.includes(summary.commitSha));
