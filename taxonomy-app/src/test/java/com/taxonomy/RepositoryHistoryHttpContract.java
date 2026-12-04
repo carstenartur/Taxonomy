@@ -8,6 +8,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
@@ -362,6 +363,22 @@ public final class RepositoryHistoryHttpContract implements AutoCloseable {
 
     private CompletedPublication awaitPublication(Copy copy, String expectedCommit) throws Exception {
         var deadline = new PublicationDeadline();
+        try {
+            return awaitPublication(copy, expectedCommit, deadline);
+        } catch (HttpTimeoutException requestTimedOut) {
+            // A request capped by the remaining publication budget can expire before the next deadline check.
+            try {
+                deadline.remaining();
+            } catch (AssertionError deadlineExceeded) {
+                deadlineExceeded.addSuppressed(requestTimedOut);
+                throw deadlineExceeded;
+            }
+            throw requestTimedOut;
+        }
+    }
+
+    private CompletedPublication awaitPublication(Copy copy, String expectedCommit,
+                                                   PublicationDeadline deadline) throws Exception {
         assertThat(expectedCommit).as("Reviewed local commit").matches("[0-9a-f]{40}");
         var local = publicationRead("/api/git/state", copy, deadline);
         assertThat(local.path("headCommit").textValue()).as("headCommit before publication").isEqualTo(expectedCommit);

@@ -5,6 +5,7 @@ import com.taxonomy.portfolio.reformulation.ReformulationDtos.Run;
 import com.taxonomy.portfolio.service.PortfolioException;
 import com.taxonomy.portfolio.service.PortfolioJsonCodec;
 import com.taxonomy.reformulation.ReformulationDocument;
+import com.taxonomy.reformulation.ReconciliationBudgetFailure;
 import com.taxonomy.workspace.service.WorkspaceContext;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -155,11 +156,17 @@ public class ReformulationRecoveryService {
     @Transactional
     public boolean finish(Claim token, ReformulationDocument document, String failure,
             java.util.function.BooleanSupplier admitFinalization) {
+        return finish(token, document, failure, null, admitFinalization);
+    }
+
+    @Transactional
+    public boolean finish(Claim token, ReformulationDocument document, String failure,
+            ReconciliationBudgetFailure detail, java.util.function.BooleanSupplier admitFinalization) {
         java.util.Objects.requireNonNull(admitFinalization, "Finalization permit is required");
         var locked = lock(token.dispatch());
         if (!valid(locked, token) || !admitFinalization.getAsBoolean()) return false;
         var d = token.dispatch();
-        proposals.finishRun(d.projectId(), d.requirementId(), d.proposalId(), d.run().id(), document, failure, d.actor(), d.context());
+        proposals.finishRun(d.projectId(), d.requirementId(), d.proposalId(), d.run().id(), document, failure, d.actor(), d.context(), detail);
         locked.lease().retire(); return true;
     }
 

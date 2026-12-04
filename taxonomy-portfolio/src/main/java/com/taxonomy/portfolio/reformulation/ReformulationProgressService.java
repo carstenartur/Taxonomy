@@ -1,11 +1,13 @@
 package com.taxonomy.portfolio.reformulation;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.taxonomy.portfolio.reformulation.ReformulationDtos.Run;
 import com.taxonomy.portfolio.service.PortfolioException;
 import com.taxonomy.portfolio.service.PortfolioScope;
 import com.taxonomy.portfolio.service.ProjectPortfolioService;
 import com.taxonomy.reformulation.NodeSynthesisResult;
 import com.taxonomy.reformulation.ReconciliationResult;
+import com.taxonomy.reformulation.ReconciliationBudgetFailure;
 import com.taxonomy.workspace.service.WorkspaceContext;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -27,7 +29,9 @@ public class ReformulationProgressService {
     public record Progress(String runId, long sourceVersionId, long sourceRevision, String status,
                            String failureCode, Instant createdAt, Instant lastCheckpointAt,
                            long runCheckpointCount, long proposalCheckpointCount, Map<String, Long> countsByKind,
-                           List<CheckpointSummary> items, String nextAfter) {}
+                           List<CheckpointSummary> items, String nextAfter,
+                           @JsonInclude(JsonInclude.Include.NON_NULL)
+                           ReconciliationBudgetFailure budgetFailure) {}
     public record Partial(String checkpointId, String runId, long sourceVersionId, long sourceRevision,
                           String kind, Instant createdAt, NodeSynthesisResult node, ReconciliationResult reconciliation) {}
     private record Authorized(String proposalId, String scope, long sourceVersionId, Run run) {}
@@ -67,7 +71,7 @@ public class ReformulationProgressService {
         Instant last = query("select max(c.createdAt) from ReformulationNodeCheckpoint c where " + FILTER, Instant.class, a).getSingleResult();
         return new Progress(runId, a.sourceVersionId(), a.run().sourceRevision(), a.run().status(), a.run().failureCode(), a.run().createdAt(),
                 last, counts.values().stream().mapToLong(Long::longValue).sum(), total, Map.copyOf(counts), page,
-                available.size() > limit ? page.getLast().checkpointId() : null);
+                available.size() > limit ? page.getLast().checkpointId() : null, a.run().budgetFailure());
     }
 
     /** A full typed result is fetched only on demand; overview pages never load result LOBs. */

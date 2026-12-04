@@ -288,10 +288,16 @@ public class ReformulationService {
     }
     @Transactional
     public void finishRun(Long projectId,Long requirementId,String id,String runId,ReformulationDocument document,String failureCode,String actor,WorkspaceContext context) {
+        finishRun(projectId, requirementId, id, runId, document, failureCode, actor, context, null);
+    }
+
+    @Transactional
+    public void finishRun(Long projectId, Long requirementId, String id, String runId, ReformulationDocument document,
+            String failureCode, String actor, WorkspaceContext context, ReconciliationBudgetFailure detail) {
         var proposal=require(projectId,requirementId,id,actor,context,true);var entity=run(proposal,runId);
         var old=json.read(entity.getPayload(),Run.class);
         if(!old.status().equals("RUNNING") && !old.status().equals("QUEUED")) return;
-        if(document==null) {entity.setPayload(json.write(state(old,"FAILED",failureCode,null,null)));return;}
+        if(document==null) {entity.setPayload(json.write(state(old,"FAILED",failureCode,null,null,detail)));return;}
         var previous=readRevision(proposal,proposal.getCurrentRevision());
         boolean human=previous.statements().stream().anyMatch(s->s.editingOrigin()==Statement.EditingOrigin.HUMAN);
         if(previous.number()!=old.sourceRevision() || human) {
@@ -377,7 +383,12 @@ public class ReformulationService {
         return runs.lockScoped(runId,proposal.getId(),proposal.getScopeKey()).orElseThrow(()->PortfolioException.notFound("Synthesis run not found"));
     }
     private static Run state(Run old,String status,String failure,Long revision,ReformulationDocument candidate) {
-        return new Run(old.id(),old.proposalId(),old.sourceRevision(),status,old.provider(),old.model(),old.promptVersion(),old.schemaVersion(),old.promptContent(),failure,revision,candidate,old.actor(),old.createdAt(),old.reconcileContext(),old.providerBinding());
+        return state(old, status, failure, revision, candidate, null);
+    }
+
+    private static Run state(Run old,String status,String failure,Long revision,ReformulationDocument candidate,
+            ReconciliationBudgetFailure detail) {
+        return new Run(old.id(),old.proposalId(),old.sourceRevision(),status,old.provider(),old.model(),old.promptVersion(),old.schemaVersion(),old.promptContent(),failure,revision,candidate,old.actor(),old.createdAt(),old.reconcileContext(),old.providerBinding(),detail);
     }
     private void saveRevision(ReformulationProposal proposal,String text,SnapshotClarifications clarification,String actor,Instant now) {
         long number=proposal.getCurrentRevision();

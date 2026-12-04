@@ -15,11 +15,10 @@ public class NodeReformulationService {
     private static final int REPAIR_MESSAGE_LIMIT = 256;
     private final LlmGatewayRegistry registry;
     private final LlmProviderConfig config;
-    private final ReformulationPromptBuilder prompts;
     private final ReformulationResponseParser parser;
     private final ObjectMapper json;
     public NodeReformulationService(LlmGatewayRegistry registry,LlmProviderConfig config,ObjectMapper json) {
-        this.json=json;this.registry=registry;this.config=config;this.prompts=new ReformulationPromptBuilder(json);this.parser=new ReformulationResponseParser(json);
+        this.json=json;this.registry=registry;this.config=config;this.parser=new ReformulationResponseParser(json);
     }
     /** Prepare on the run thread; execute only on dedicated child threads and always clear their override. */
     <T> java.util.function.Supplier<T> captureProvider(java.util.function.Supplier<T> work) {
@@ -40,20 +39,21 @@ public class NodeReformulationService {
         if (provider.equals(LlmProvider.LOCAL_ONNX.id()) || !config.isProviderConfigured(provider) || config.isMockMode())
             throw new IllegalStateException("PROVIDER_NOT_CONFIGURED: Generative provider required");
         var gateway = registry.getGatewayById(provider);
+        var prompts = new ReformulationPromptBuilder(json, input.baseline());
         java.util.function.Predicate<NodeSynthesisInput> fits = candidate -> {
-            try { gateway.validatePromptBudget(nodeBudget(candidate)); return true; }
+            try { gateway.validatePromptBudget(nodeBudget(candidate, prompts)); return true; }
             catch (PromptBudgetExceededException tooLarge) { return false; }
         };
-        if (fits.test(input)) return single(input);
+        if (fits.test(input)) return single(input, prompts);
         var grouping = new BoundedNodeSynthesis(json);
         if (grouping.supportsUnaryComposition(input)) return grouping.composeUnary(input);
         var plan = grouping.partition(input, fits); // Check every group before any provider call.
         var results = new java.util.ArrayList<NodeSynthesisResult>();
         for (var group : plan)
-            results.add(steps.execute("NODE_GROUP", group, NodeSynthesisResult.class, () -> single(group)));
+            results.add(steps.execute("NODE_GROUP", group, NodeSynthesisResult.class, () -> single(group, prompts)));
         var aggregate = grouping.aggregate(input, results);
         if (!fits.test(aggregate)) return grouping.composeGroups(input, plan, results);
-        var summary = steps.execute("NODE_AGGREGATE", aggregate, NodeSynthesisResult.class, () -> single(aggregate));
+        var summary = steps.execute("NODE_AGGREGATE", aggregate, NodeSynthesisResult.class, () -> single(aggregate, prompts));
         return grouping.combine(input, results, summary);
     }
     private boolean structured(ReformulationBaseline baseline) {
@@ -61,7 +61,7 @@ public class NodeReformulationService {
         return ReformulationCompletion.enabled(baseline) && (LlmProvider.OPENAI.id().equals(provider)
                 || LlmProvider.CUSTOM_OPENAI.id().equals(provider) && config.isCustomLlmStructuredOutputEnabled());
     }
-    private String nodeBudget(NodeSynthesisInput input) {
+    String nodeBudget(NodeSynthesisInput input, ReformulationPromptBuilder prompts) {
         if (!structured(input.baseline())) return prompts.build(input, null);
         String repairReserve = "\u0000".repeat(REPAIR_MESSAGE_LIMIT);
         int tokens = config.getMaxOutputTokens(config.getActiveProviderId());
@@ -69,7 +69,7 @@ public class NodeReformulationService {
                 ? CompactSourceReformulation.options(input, tokens).budgetText(CompactSourceReformulation.prompt(input, repairReserve, json, prompts))
                 : ReformulationCompletion.node(input, tokens).budgetText(ReformulationCompletion.NODE_INSTRUCTION + prompts.build(input, repairReserve));
     }
-    private NodeSynthesisResult single(NodeSynthesisInput input) {
+    private NodeSynthesisResult single(NodeSynthesisInput input, ReformulationPromptBuilder prompts) {
         if (!structured(input.baseline()))
             return call(errors -> prompts.build(input, errors), raw -> parser.parse(raw, input), null);
         int tokens = config.getMaxOutputTokens(config.getActiveProviderId());
@@ -93,21 +93,16 @@ public class NodeReformulationService {
         return call(errors->builder.build(input,errors),raw->responses.parse(raw,input),reconcileOptions(input));
     }
     List<ReconciliationResult> reconcileBounded(ReconciliationInput input, ReformulationStepExecutor steps) {
-        var builder = new ReconcilePromptBuilder(json);
+        var builder = new ReconcilePromptBuilder(json, input.baseline());
         var responses = new ReconcileResponseParser(json);
         var gateway = registry.getGatewayById(config.getActiveProviderId());
         // A control character requires six JSON bytes. Reserve enough for the longest
         // permitted repair message, as well as its label, before admitting every view.
         String repairReserve = "\u0000".repeat(REPAIR_MESSAGE_LIMIT);
         var plan = new BoundedReconciliation(json).plan(input, view -> {
-            try {
-                String prompt = builder.build(view, repairReserve);
-                var options = reconcileOptions(view.input());
-                gateway.validatePromptBudget(options == null ? prompt : options.budgetText(prompt));
-                return true;
-            } catch (PromptBudgetExceededException tooLarge) {
-                return false;
-            }
+            String prompt = builder.build(view, repairReserve);
+            var options = reconcileOptions(view.input());
+            gateway.validatePromptBudget(options == null ? prompt : options.budgetText(prompt));
         });
         var reviews = new ArrayList<ReconciliationResult>();
         for (var view : plan.views()) {

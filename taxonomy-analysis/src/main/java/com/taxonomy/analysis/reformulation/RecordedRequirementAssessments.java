@@ -20,8 +20,8 @@ final class RecordedRequirementAssessments {
     private RecordedRequirementAssessments() { }
 
     static Map<String,List<RequirementNodeAssessment>> select(ReformulationBaseline baseline,
-            Set<String> selected, ObjectMapper json) {
-        var recorded = json.readTree(baseline.snapshotPayload()).path("nodeAssessments");
+            Set<String> selected, ObjectMapper json, tools.jackson.databind.JsonNode snapshot) {
+        var recorded = snapshot.path("nodeAssessments");
         if (recorded.isMissingNode() || recorded.isNull()) return Map.of();
         if (!recorded.isObject()) throw new IllegalArgumentException("Invalid frozen requirement assessments");
         var result = new LinkedHashMap<String,List<RequirementNodeAssessment>>();

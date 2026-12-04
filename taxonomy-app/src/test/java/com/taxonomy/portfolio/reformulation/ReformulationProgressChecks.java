@@ -153,7 +153,16 @@ public final class ReformulationProgressChecks {
                 check(secondProgress.path("runCheckpointCount").asLong() == 0 && secondProgress.path("proposalCheckpointCount").asLong() == 5, "Prior cached results counted as new work");
                 get(client, json, secondUrl + "/checkpoints/" + ids.iterator().next(), 404);
                 get(client, json, secondUrl + "?after=" + ids.iterator().next(), 404);
-                proposals.cancelRun(project, requirement, proposal, second.id(), 1, "admin", scope);
+                check(!secondProgress.has("budgetFailure"), "Ordinary progress acquired budget diagnostics");
+                var detail = new ReconciliationBudgetFailure(
+                        ReconciliationBudgetFailure.Reason.VIEW_LIMIT,
+                        ReconciliationBudgetFailure.Scope.ARCHIVE,
+                        ReconciliationBudgetFailure.ItemKind.NONE, 0, null, 17, 16);
+                proposals.finishRun(project, requirement, proposal, second.id(), null, "INPUT_TOO_LARGE_FOR_PROVIDER",
+                        "admin", scope, detail);
+                var failed = get(client, json, secondUrl, 200);
+                check(failed.path("failureCode").asText().equals("INPUT_TOO_LARGE_FOR_PROVIDER")
+                        && failed.path("budgetFailure").equals(json.valueToTree(detail)), "Budget diagnostics lost at progress API");
                 // Corrupt/legacy payload must never be returned as arbitrary raw data.
                 String id = ids.iterator().next();
                 String stored = jdbc.queryForObject("select result_payload from reformulation_node_checkpoint where id=?", String.class, id);

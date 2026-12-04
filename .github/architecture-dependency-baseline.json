@@ -1000,7 +1000,7 @@
       "fromPackage": "com.taxonomy.composition.reformulation",
       "toContext": "analysis",
       "toPackage": "com.taxonomy.analysis.reformulation",
-      "classDependencyCount": 5
+      "classDependencyCount": 7
     },
     {
       "fromContext": "app-composition",
