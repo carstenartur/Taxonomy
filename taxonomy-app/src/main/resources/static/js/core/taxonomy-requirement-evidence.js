@@ -39,7 +39,13 @@
         EXACT:'Exact occurrence', NO_QUOTE:'No recorded quote', REPEATED:'Repeated quote', MULTIPLE_PASSAGES:'Cross-passage quote',
         UNMATCHED:'No exact match', OTHER_SOURCE:'Different source revision',
         SATISFIED:'Satisfied', catalogueCondition:'Catalogue condition', VERIFIED_RELATION:'Model-verified relationship', OPEN_RELATION:'Open architecture follow-up',
-        SOURCE_CONTRIBUTION:'Source contribution', NODE_ASSESSMENT:'Node assessment', INCOMING:'Incoming', OUTGOING:'Outgoing'
+        SOURCE_CONTRIBUTION:'Source contribution', NODE_ASSESSMENT:'Node assessment', INCOMING:'Incoming', OUTGOING:'Outgoing',
+        flows:'Required workflows', actor:'Actor', object:'Business object', transitions:'Inspect handoffs', openTransition:'Open handoff',
+        connected:'Connected, model-checked path', disconnected:'No end-to-end path has been confirmed without conditions.',
+        conditionalSequence:'Handoffs linked under conditions', conditionalReview:'Whether all conditions can hold together remains open.',
+        catalogueRelation:'Catalogue relationship', offeredCount:'Catalogue elements queried for handoffs', noWorkflow:'No workflow proposal has been recorded yet.',
+        OPEN:'Open', CHECKED:'Model-checked', unmapped:'Endpoint still open',
+        START:'Start', INTERMEDIATE:'Intermediate step', END:'End'
     });
     Object.assign(labels.de, {
         verified:'Zugeordnete modellgeprüfte Beziehungsbelege', passages:'Belege nach Quellpassage', revision:'Quellstand', roots:'Katalogwurzeln', allRoots:'Alle zugelassenen Wurzeln', unrecorded:'Passagenübersicht für diesen Stand nicht aufgezeichnet.',
@@ -50,7 +56,13 @@
         EXACT:'Eindeutige Fundstelle', NO_QUOTE:'Kein Zitat aufgezeichnet', REPEATED:'Mehrfach vorkommendes Zitat',
         MULTIPLE_PASSAGES:'Passagenübergreifendes Zitat', UNMATCHED:'Keine exakte Fundstelle', OTHER_SOURCE:'Anderer Quellstand',
         SATISFIED:'Erfüllt', catalogueCondition:'Katalogbedingung', VERIFIED_RELATION:'Modellgeprüfte Beziehung', OPEN_RELATION:'Offene Architekturfrage',
-        SOURCE_CONTRIBUTION:'Quellbeitrag', NODE_ASSESSMENT:'Knotenbeurteilung', INCOMING:'Eingehend', OUTGOING:'Ausgehend'
+        SOURCE_CONTRIBUTION:'Quellbeitrag', NODE_ASSESSMENT:'Knotenbeurteilung', INCOMING:'Eingehend', OUTGOING:'Ausgehend',
+        flows:'Geforderte Abläufe', actor:'Akteur', object:'Fachliches Objekt', transitions:'Übergaben prüfen', openTransition:'Offene Übergabe',
+        connected:'Zusammenhängender, modellgeprüfter Pfad', disconnected:'Für diesen Ablauf ist noch kein durchgehend und ohne Vorbehalt bestätigter Pfad dokumentiert.',
+        conditionalSequence:'Unter Bedingungen verknüpfte Übergaben', conditionalReview:'Die gemeinsame Erfüllung der Bedingungen ist offen.',
+        catalogueRelation:'Katalogbeziehung', offeredCount:'Katalogelemente mit angefragten Übergaben', noWorkflow:'Bisher ist kein Ablaufvorschlag gespeichert.',
+        OPEN:'Offen', CHECKED:'Modellgeprüft', unmapped:'Endpunkt offen',
+        START:'Anfang', INTERMEDIATE:'Zwischenschritt', END:'Ende'
     });
     const array = value => Array.isArray(value) ? value : [];
     const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -155,6 +167,98 @@
         return heading + body + lines.filter(Boolean).map(line => '<p class="small mb-1">' + escape(line) + '</p>').join('')
             + '<details data-source-passages="' + surface + '" data-source-revision="' + escape(register.sourceSha256) + '"><summary>' + escape(t.all) + '</summary><div data-passage-list></div></details>';
     }
+    function workflowEvidence(analysis, t) {
+        const report = Object.hasOwn(analysis || {}, 'relationSearchReport')
+            ? analysis.relationSearchReport : analysis?.architectureView?.relationSearchReport;
+        const register = analysis?.requirementEvidence;
+        if (!report || analysis?.analysisScope?.mode === 'TAXONOMIES_ONLY'
+                || (register?.sourceSha256 && register.sourceSha256 !== report.originalSha256)) return '';
+        const allowedRoots = new Set(array(analysis?.analysisScope?.taxonomyRoots));
+        const flows = array(report.functionalFlows);
+        const heading = '<h3 class="h6">' + escape(t.flows) + '</h3>';
+        if (!flows.length) {
+            if (!Number.isSafeInteger(report.functionalFlowSourcesOffered) || report.functionalFlowSourcesOffered <= 0) return '';
+            const offered = allowedRoots.size ? array(report.sources).filter(source =>
+                source?.flowPeersOffered === true && allowedRoots.has(source.node?.root)).length : report.functionalFlowSourcesOffered;
+            if (!offered) return '';
+            return '<section data-functional-flows>' + heading + '<p class="small">' + escape(t.offeredCount) + ': ' + offered
+                + '. ' + escape(t.noWorkflow) + '</p></section>';
+        }
+        const nodes = new Map();
+        if (allowedRoots.size) {
+            const add = node => { if (node?.id && node.root) nodes.set(node.id, node.root); };
+            array(report.sources).forEach(source => add(source?.node));
+            array(report.result?.edges).forEach(edge => { add(edge?.contribution?.source); add(edge?.target); });
+        }
+        const textPresent = value => typeof value === 'string' && value.trim().length > 0;
+        const label = step => step.inputState + ' → ' + step.outputState;
+        function validPath(path, steps, conditional) {
+            if (path.length < 2 || new Set(path).size !== path.length) return false;
+            let previous, sawCondition = false;
+            for (const [i, index] of path.entries()) {
+                if (!Number.isSafeInteger(index)) return false;
+                const step = steps[index];
+                if (!step || !(step.state === 'CHECKED' || (conditional && step.state === 'CONDITIONAL'))
+                        || !textPresent(step.sourceId) || !textPresent(step.targetId)
+                        || step.position !== (i === 0 ? 'START' : i === path.length - 1 ? 'END' : 'INTERMEDIATE')
+                        || (previous && (previous.targetId !== step.sourceId || previous.outputState !== step.inputState))) return false;
+                if (step.state === 'CONDITIONAL') sawCondition = true;
+                previous = step;
+            }
+            return !conditional || sawCondition;
+        }
+        function catalogueRelation(step) {
+            const from = step.catalogueSourceId, to = step.catalogueTargetId;
+            if (![from, to, step.catalogueRelation].every(textPresent)
+                    || !((from === step.sourceId && to === step.targetId) || (from === step.targetId && to === step.sourceId))) return '';
+            return '<br>' + escape(t.catalogueRelation) + ' · ' + escape(from) + ' '
+                + escape(step.catalogueRelation) + ' → ' + escape(to);
+        }
+        function goalLink(quote) {
+            if (!register?.overview || !report.originalSha256 || report.originalSha256 !== register.sourceSha256) return '';
+            let index = -1;
+            for (const [i, passage] of array(register.passages).entries()) {
+                const text = passage?.span?.exactText;
+                if (typeof text !== 'string') continue;
+                const at = text.indexOf(quote);
+                if (at < 0) continue;
+                if (index >= 0 || text.indexOf(quote, at + 1) >= 0) return '';
+                index = i;
+            }
+            return index < 0 ? '' : ' <button type="button" class="btn btn-link btn-sm" data-show-passage="' + index + '">'
+                + escape(t.openPassage) + ' ' + (index + 1) + '</button>';
+        }
+        const content = [];
+        for (const flow of flows) {
+            const steps = array(flow?.steps);
+            if (![flow?.goalQuote, flow?.actorQuote, flow?.objectQuote].every(textPresent) || !steps.length
+                    || !steps.every(step => textPresent(step?.inputState) && textPresent(step.outputState)
+                        && (textPresent(step.sourceId) || textPresent(step.targetId))
+                        && ['START','INTERMEDIATE','END'].includes(step.position)
+                        && ['OPEN','CONDITIONAL','CHECKED'].includes(step.state))) continue;
+            // Suppress the entire cross-scope flow, including its quoted goal and conditions.
+            if (allowedRoots.size && !steps.every(step => [step.sourceId,step.targetId]
+                .filter(Boolean).every(id => allowedRoots.has(nodes.get(id))))) continue;
+            const checkedPath = array(flow.connectedPath);
+            const conditionalPath = array(flow.conditionalPath);
+            const joined = validPath(checkedPath, steps, false);
+            const guarded = validPath(conditionalPath, steps, true);
+            const gap = steps.find(step => step.state === 'OPEN');
+            content.push('<article class="mb-3"><blockquote class="mb-1 text-break">' + escape(flow.goalQuote) + goalLink(flow.goalQuote) + '</blockquote>'
+                + '<p class="small mb-1">' + escape(t.actor) + ': ' + escape(flow.actorQuote) + ' · ' + escape(t.object) + ': ' + escape(flow.objectQuote) + '</p>'
+                + (joined || !guarded ? '<p class="mb-1">' + (joined ? escape(t.connected) + ': '
+                    + checkedPath.map(i => i + 1).join(' → ') : escape(t.disconnected)) + '</p>' : '')
+                + (guarded ? '<p class="mb-1">' + escape(t.conditionalSequence) + ' · '
+                    + conditionalPath.map(i => i + 1).join(' → ') + '. ' + escape(t.conditionalReview) + '</p>' : '')
+                + (gap ? '<p class="small mb-1">' + escape(t.openTransition) + ': ' + escape(label(gap)) + '</p>' : '')
+                + '<details><summary>' + escape(t.transitions) + '</summary><ol>'
+                + steps.map(step => '<li class="mb-1 text-break"><strong>' + escape(label(step)) + '</strong> · '
+                    + escape(t[step.state]) + '<br>' + escape(t[step.position]) + ' · ' + escape(step.sourceId || t.unmapped)
+                    + ' → ' + escape(step.targetId || t.unmapped) + catalogueRelation(step) + (textPresent(step.condition) ? '<br>' + escape(t.condition) + ': ' + escape(step.condition) : '') + '</li>').join('')
+                + '</ol></details></article>');
+        }
+        return content.length ? '<section data-functional-flows>' + heading + content.join('') + '</section>' : '';
+    }
     function html(analysis, options) {
         options = options || {};
         const t = labels[language(options)], map = analysis?.nodeAssessments || {};
@@ -171,7 +275,8 @@
         }));
         const missing = Object.keys(analysis?.scores || {}).filter(code => !array(map[code]).length && (!options.nodeCode || code === options.nodeCode)).length;
         let result = '<section class="requirement-evidence border rounded p-3 my-3" data-requirement-evidence>'
-            + (options.nodeCode ? '' : sourceOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live', analysis?.analysisScope))
+            + (options.nodeCode ? '' : workflowEvidence(analysis, t)
+                + sourceOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live', analysis?.analysisScope))
             + '<h3 class="h6 mt-3">' + escape(t.title) + '</h3><p class="small text-body-secondary">' + escape(t.explanation) + '</p>';
         if (!entries.length) return result + '<p class="mb-0">' + badge('NOT_ASSESSED', t.NOT_ASSESSED) + '</p></section>';
         result += '<p class="small mb-2">' + escape(t.classified) + ': ' + entries.length + ' · ' + escape(t.missing) + ': ' + missing + '</p>';
@@ -212,10 +317,13 @@
         if (!anchor) return;
         let host = document.getElementById('taxonomyRequirementEvidence');
         if (!host) { host = document.createElement('div'); host.id = 'taxonomyRequirementEvidence'; anchor.insertAdjacentElement('afterend', host); }
-        const visible = Boolean(state.currentRequirementEvidence) || state.currentScores !== null || Object.keys(state.currentNodeAssessments || {}).length > 0;
+        const visible = Boolean(state.currentRequirementEvidence) || array(state.currentRelationSearchReport?.functionalFlows).length > 0
+            || state.currentRelationSearchReport?.functionalFlowSourcesOffered > 0
+            || state.currentScores !== null || Object.keys(state.currentNodeAssessments || {}).length > 0;
         host.hidden = !visible;
         if (!visible) views.delete("live");
-        const next = visible ? html({analysisScope:state.lastAnalysisScope, requirementEvidence:state.currentRequirementEvidence, nodeAssessments:state.currentNodeAssessments || {}, scores:state.currentScores || {}, tree:state.taxonomyData}) : '';
+        const next = visible ? html({analysisScope:state.lastAnalysisScope, requirementEvidence:state.currentRequirementEvidence,
+            relationSearchReport:state.currentRelationSearchReport, nodeAssessments:state.currentNodeAssessments || {}, scores:state.currentScores || {}, tree:state.taxonomyData}) : '';
         const openDetails = host.querySelector?.('[data-source-passages][open]');
         const openPage = Number(openDetails?.dataset.page || 0);
         if (host.__evidenceHtml === next) {

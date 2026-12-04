@@ -96,6 +96,17 @@ Eine virtuelle Wurzel mit genau einer strukturellen Kataloggruppe im selben Taxo
 
 Die Werte für Aufrufbudget und Gesamtbudget bei beiden Profilen gleich halten. Tatsächliche Provider-Aufrufe, logische Besuche, Korrekturanfragen, Wiederverwendung und offene Arbeit einzeln zählen. Unterbrechung und Wiederaufnahme nach dem gemeinsamen Aufruf prüfen. Die übernommene Gruppenentscheidung muss aus derselben archivierten Antwort stammen, am regulären Besuchspunkt erscheinen und ohne zusätzlichen Provider-Aufruf oder Budgetverbrauch nutzbar sein. Eine fehlende oder ungültige Gruppenentscheidung erhält bei verfügbarer Kapazität eine eigene Korrekturanfrage, die als tatsächlicher Aufruf zählt. Bei ausgeschöpftem Budget bleibt die Arbeit sichtbar. `ConditionalRootNavigationTest`, `RelationCallLedgerTest` und `RecoveryCheckpointPersistenceTest` sind ausführbare Protokollprüfungen. Die fachliche Auswertung vergleicht anschließend getrennt, welche gerichteten Pflichtpfade tatsächlich erreicht und bestätigt wurden.
 
+### Anforderungsspezifische Übergaben prüfen
+
+Für einen Paarvergleich dieselbe unveränderte Anforderung, denselben Katalog, dieselben Modell- und Budgeteinstellungen sowie getrennte frische Arbeitsbereiche verwenden. Der Antwortgeber erhält pro Aufruf ausschließlich den tatsächlich gesendeten Prompt einschließlich seines Antwortschemas. Ein über mehrere Anfragen behaltenes Gesprächsgedächtnis kann Übergaben scheinbar verbinden, die Taxonomy dem Modell nie mitgeteilt hat. Solche Versuche gesondert als Diagnose protokollieren.
+
+1. Im Quellenaufruf den angebotenen Katalog und die tatsächlich übermittelten früheren Zustände festhalten. Bei kleinem Eingabebudget kann die Anwendung weniger Gegenstellen anbieten oder zur gewöhnlichen Quellenprüfung zurückkehren. Ein begrenztes Angebot bleibt als Suchvorschlag erkennbar.
+2. Einen vorgeschlagenen Funktionsschritt von der Quellstelle über den Navigationsaufruf bis zur unabhängigen Verifikation verfolgen. Eine zulässige strukturelle Beziehung kann trotz positiver Relationsbewertung einen offenen Übergabeschritt hinterlassen.
+3. Am gespeicherten Snapshot ausgehend vom Original prüfen, ob Rolle, konkretes Objekt, Zustandswechsel und gerichtete Übergabe zusammenpassen. Eine vollständige Kette im Entwurf verlangt dieselbe Gegenstelle und denselben Übergabezustand an jeder Verbindung. Bedingungen, Alternativen, Ausnahmen und Anforderungen außerhalb der Kette separat prüfen. Ein angezeigter Modellbefund ersetzt das unabhängige Fachurteil nicht.
+4. Je Fall den Zeitpunkt der ersten fachlich belegten Kernkette oder »nicht erreicht«, Anzahl der abgeschlossenen Aufrufe und Größe der Eingaben ausweisen. Wenn der Provider keine Token meldet, die tatsächlichen HTTP-Bytes separat angeben. Queue, Modelltransport und gesamte Nutzerwartezeit getrennt erfassen. Beim erneuten Start gesicherte historische Ergebnisse und Budgets nachprüfen.
+
+Als Gegenproben dienen verwechselte Objektidentitäten, eine Rechercheberechtigung ohne Paketabruf, ein unterbrochener Worker-Ergebnisweg und widersprechende oder noch offene Bedingungen. Einen zuvor zurückgehaltenen dritten Fall mit eigenem Prüfmaßstab einbeziehen.
+
 ## 3. Fachliche Bewertung und Gleichwertigkeit
 
 Für jedes `oracle`-Kriterium genau einen Status vergeben: `ERFÜLLT`, `TEILWEISE`, `NICHT_ERFÜLLT`, `NICHT_PRÜFBAR`. Modell- oder Exportvalidität ist eine separate Bewertung. Ein Katalogscore ist weder Erfüllungsgrad noch Wahrscheinlichkeit einer richtigen Architektur.

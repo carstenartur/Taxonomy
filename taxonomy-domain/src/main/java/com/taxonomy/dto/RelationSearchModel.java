@@ -35,16 +35,55 @@ public final class RelationSearchModel {
         }
     }
 
+    /** A proposed transfer in functional (runtime) order. Catalogue direction is independently checked. */
+    public record Handoff(String goalQuote, String actorQuote, String objectQuote, String inputState,
+                          String outputState, String peerId, String type, Direction direction,
+                          Direction transfer, Position position) {
+        public enum Position { START, INTERMEDIATE, END }
+        public Handoff {
+            required(goalQuote, "flow goal"); required(actorQuote, "flow actor"); required(objectQuote, "flow object");
+            required(inputState, "input state"); required(outputState, "output state");
+            if (inputState.equals(outputState)) throw new IllegalArgumentException("A handoff must identify a state change");
+            Objects.requireNonNull(peerId); Objects.requireNonNull(type); Objects.requireNonNull(position);
+            if (peerId.isEmpty()) {
+                if (!type.isEmpty() || direction != null || transfer != null)
+                    throw new IllegalArgumentException("An unmapped handoff cannot name a route");
+            } else {
+                required(type, "relation type");
+                if (direction == null || transfer == null) throw new IllegalArgumentException("Mapped handoff requires both directions");
+            }
+        }
+        public boolean groundedIn(String original) {
+            int at = original.indexOf(goalQuote);
+            return at >= 0 && original.indexOf(goalQuote, at + 1) < 0
+                    && original.contains(actorQuote) && original.contains(objectQuote);
+        }
+        public boolean matches(String peer, String relation, Direction orientation) {
+            return !peerId.isEmpty() && peerId.equals(peer) && type.equals(relation) && direction == orientation;
+        }
+    }
+
     /** The exact original quote is distinct from the model's scoped interpretation. */
-    public record Contribution(Node source, String text, String quote, String condition) {
+    public record Contribution(Node source, String text, String quote, String condition,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) Handoff handoff) {
+        public Contribution(Node source, String text, String quote, String condition) {
+            this(source, text, quote, condition, null);
+        }
         public Contribution {
             Objects.requireNonNull(source); required(text, "contribution"); required(quote, "quote");
             condition = condition == null ? "" : condition;
+            if (handoff != null && source.id().equals(handoff.peerId()))
+                throw new IllegalArgumentException("Self handoff");
         }
     }
 
     public record SourceAssessment(Node node, List<Contribution> contributions, String rationale, String question,
-                                   @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner) {
+                                   @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner,
+                                   @JsonInclude(JsonInclude.Include.NON_NULL) Boolean flowPeersOffered) {
+        public SourceAssessment(Node node, List<Contribution> contributions, String rationale, String question,
+                                QuestionOwner questionOwner) {
+            this(node, contributions, rationale, question, questionOwner, null);
+        }
         public SourceAssessment(Node node, List<Contribution> contributions, String rationale, String question) {
             this(node, contributions, rationale, question, null);
         }
@@ -129,8 +168,20 @@ public final class RelationSearchModel {
                            String rationale, String question,
                            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
                            List<PreparedEvidence> preparedEvidence,
-                           @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner) {
+                           @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) Boolean handoffConfirmed) {
+        public Decision(String targetId, Outcome outcome, String contribution, String quote, Necessity necessity,
+                        String condition, String alternativeGroup, String rationale, String question, List<PreparedEvidence> evidence,
+                        QuestionOwner owner) {
+            this(targetId, outcome, contribution, quote, necessity, condition, alternativeGroup, rationale, question, evidence, owner, null);
+        }
+        public Decision withHandoffConfirmation(boolean confirmed) {
+            return new Decision(targetId, outcome, contribution, quote, necessity, condition, alternativeGroup, rationale,
+                    question, preparedEvidence, questionOwner, confirmed);
+        }
         public Decision {
+            if (Boolean.TRUE.equals(handoffConfirmed) && outcome != Outcome.VERIFIED)
+                throw new IllegalArgumentException("Only independently verified transfers can be confirmed");
             preparedEvidence = preparedEvidence == null ? List.of() : List.copyOf(preparedEvidence);
             if (questionOwner != null && (outcome != Outcome.UNRESOLVED || question == null || question.isBlank()))
                 throw new IllegalArgumentException("Only an unresolved relationship has a question owner");
@@ -150,13 +201,17 @@ public final class RelationSearchModel {
         }
         public Decision withPreparedEvidence(List<PreparedEvidence> values) {
             return new Decision(targetId, outcome, contribution, quote, necessity, condition, alternativeGroup, rationale,
-                    question, values, questionOwner);
+                    question, values, questionOwner, handoffConfirmed);
         }
     }
 
     public record Edge(Contribution contribution, Node target, String type, Direction direction,
                        Decision evidence) {
         public Edge {
+            if (evidence != null && Boolean.TRUE.equals(evidence.handoffConfirmed()) && (contribution == null
+                    || contribution.handoff() == null || target == null || !target.id().equals(evidence.targetId())
+                    || !contribution.handoff().matches(target.id(), type, direction)))
+                throw new IllegalArgumentException("Confirmation belongs to another handoff");
             if (evidence != null && !evidence.preparedEvidence().isEmpty()) {
                 String sourceCode = direction == Direction.OUTGOING ? contribution.source().id() : target.id();
                 String targetCode = direction == Direction.OUTGOING ? target.id() : contribution.source().id();
@@ -166,6 +221,25 @@ public final class RelationSearchModel {
                         throw new IllegalArgumentException("Catalogue evidence belongs to another directed relationship");
                 }
             }
+        }
+        public boolean confirmedHandoff() {
+            return evidence != null && Boolean.TRUE.equals(evidence.handoffConfirmed()) && evidence.outcome() == Outcome.VERIFIED
+                    && contribution != null && contribution.handoff() != null && !contribution.source().container()
+                    && target != null && !target.container() && target.id().equals(evidence.targetId())
+                    && contribution.handoff().matches(target.id(), type, direction)
+                    && evidence.necessity() != null && evidence.condition() != null && evidence.alternativeGroup() != null
+                    && evidence.question() != null && evidence.question().isEmpty() && evidence.questionOwner() == null
+                    && evidence.contribution() != null && !evidence.contribution().isBlank()
+                    && evidence.quote() != null && !evidence.quote().isBlank() && evidence.rationale() != null && !evidence.rationale().isBlank()
+                    && (evidence.necessity() == Necessity.ALTERNATIVE ? !evidence.alternativeGroup().isBlank() : evidence.alternativeGroup().isEmpty())
+                    && (evidence.necessity() != Necessity.OPTIONAL || !evidence.condition().isBlank())
+                    && evidence.preparedEvidence().stream().flatMap(h -> h.applicability().stream())
+                        .allMatch(c -> c.disposition() == Applicability.SATISFIED);
+        }
+        public boolean unconditionalHandoff() {
+            return confirmedHandoff() && evidence.necessity() == Necessity.REQUIRED && contribution.condition().isBlank()
+                    && evidence.condition().isEmpty()
+                    && evidence.preparedEvidence().stream().allMatch(e -> e.applicability().isEmpty());
         }
         public String sourceId() { return direction == Direction.OUTGOING ? contribution.source().id() : target.id(); }
         public String targetId() { return direction == Direction.OUTGOING ? target.id() : contribution.source().id(); }

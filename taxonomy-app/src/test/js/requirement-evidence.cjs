@@ -156,3 +156,135 @@ test('an open evidence page refreshes its witnesses when counts and original sta
     assert.match(list.innerHTML,/Catalogue &lt;condition&gt;.*Satisfied.*Separate condition check/);
     assert.doesNotMatch(list.innerHTML,/first-target/);
 });
+
+function workflowResult() {
+    const steps = [
+        {sourceId:'QUEUE',targetId:'WORKER',inputState:'pending <job>',outputState:'running',position:'START',state:'CHECKED'},
+        {sourceId:'WORKER',targetId:'RESULT',inputState:'running',outputState:'saved',position:'END',state:'CHECKED'}
+    ];
+    const flow = {goalQuote:'Store <result>',actorQuote:'<worker>',objectQuote:'job & result',steps,connectedPath:[0,1]};
+    return {relationSearchReport:{originalSha256:'revision',functionalFlows:[flow],sources:[
+        {node:{id:'QUEUE',root:'CR'}},{node:{id:'WORKER',root:'CR'}},{node:{id:'RESULT',root:'IP'}}]},
+        requirementEvidence:{sourceSha256:'revision',passages:[{span:{exactText:'Store <result> now.'}}],
+            overview:{passages:1,withEvidence:0,unvisited:1,unattributable:0,priorities:[],omittedIssues:0,modelVerifiedWitnesses:0}}};
+}
+
+test('live and saved workflows show source anchors and model checks including open handoffs', () => {
+    const data = workflowResult(), report = data.relationSearchReport;
+    const flow = report.functionalFlows[0];
+    flow.steps.push({sourceId:'WORKER',targetId:'',inputState:'failure',outputState:'retry',position:'INTERMEDIATE',state:'OPEN',
+        condition:'only when <requested>'});
+    const host = {querySelectorAll:() => [],querySelector:() => null};
+    const window = {TaxonomyState:{currentScores:null,currentRelationSearchReport:report,currentRequirementEvidence:data.requirementEvidence}};
+    const document = {documentElement:{lang:'de'},addEventListener:() => {},getElementById:id => id === 'statusArea' ? {} : host};
+    vm.runInNewContext(readFileSync(source, 'utf8'), {window,document,queueMicrotask:fn => fn()});
+    const saved = window.TaxonomyRequirementEvidence.html(data,{locale:'de',surface:'portfolio'});
+    for (const rendered of [host.innerHTML,saved]) {
+        assert.match(rendered,/Geforderte Abläufe/);
+        assert.match(rendered,/Zusammenhängender, modellgeprüfter Pfad: 1 → 2/);
+        assert.match(rendered,/Store &lt;result&gt; <button[^>]+data-show-passage="0"/);
+        assert.match(rendered,/&lt;worker&gt;.*job &amp; result/);
+        assert.match(rendered,/Offene Übergabe: failure → retry/);
+        assert.match(rendered,/Endpunkt offen.*only when &lt;requested&gt;/);
+        assert.doesNotMatch(rendered,/<worker>|<requested>|<result>/);
+    }
+    window.TaxonomyState.currentRelationSearchReport = null;
+    window.TaxonomyRequirementEvidence.refresh();
+    assert.doesNotMatch(host.innerHTML,/data-functional-flows/);
+});
+
+test('restricted scopes, node focus, superseded evidence and explicit revocation cannot reveal a workflow', () => {
+    const api = renderer(), data = workflowResult(), report = data.relationSearchReport;
+    for (const restricted of [
+        {...data,analysisScope:{taxonomyRoots:['CR']}},
+        {...data,analysisScope:{mode:'TAXONOMIES_ONLY'}},
+        {...data,relationSearchReport:null,architectureView:{relationSearchReport:report}},
+        {...data,requirementEvidence:{...data.requirementEvidence,sourceSha256:'other'}}
+    ]) assert.doesNotMatch(api.html(restricted,{locale:'en'}),/data-functional-flows|Store &lt;result&gt;/);
+    assert.doesNotMatch(api.html(data,{locale:'en',nodeCode:'QUEUE'}),/data-functional-flows/);
+    assert.match(api.html({...data,analysisScope:{taxonomyRoots:['CR','IP']}},{locale:'en'}),/Connected, model-checked path: 1 → 2/);
+    delete data.relationSearchReport;
+    data.architectureView = {relationSearchReport:report};
+    assert.match(api.html(data),/data-functional-flows/);
+});
+
+test('conditional steps, disconnected states and invalid path indices cannot be shown as a checked path', () => {
+    const api = renderer();
+    for (const change of [
+        f => {f.steps[1].state = 'CONDITIONAL'; f.steps[1].condition = 'Only with a receipt';},
+        f => {f.steps[1].inputState = 'unrelated';},
+        f => {f.steps[1].sourceId = 'other';},
+        f => {f.connectedPath = [0,17];},
+        f => {f.connectedPath = [1,0];},
+        f => {f.connectedPath = [0,0];}
+    ]) {
+        const data = workflowResult(), flow = data.relationSearchReport.functionalFlows[0];
+        change(flow);
+        const html = api.html(data);
+        assert.match(html,/No end-to-end path has been confirmed without conditions/);
+        if (flow.steps[1].state === 'CONDITIONAL') assert.match(html,/Conditional.*Only with a receipt/);
+    }
+    const data = workflowResult();
+    data.requirementEvidence.passages.push({span:{exactText:'Store <result>'}});
+    assert.doesNotMatch(api.html(data),/data-show-passage=/);
+});
+
+test('a conditionally linked path retains the conditions and catalogue direction on the saved and live panels', () => {
+    const api = renderer(), data = workflowResult(), flow = data.relationSearchReport.functionalFlows[0];
+    flow.connectedPath = [];
+    flow.conditionalPath = [0,1];
+    Object.assign(flow.steps[0], {catalogueSourceId:'WORKER',catalogueRelation:'CONSUMES',catalogueTargetId:'QUEUE'});
+    Object.assign(flow.steps[1], {state:'CONDITIONAL',condition:'Only for <owner>'});
+    for (const surface of ['live','portfolio']) {
+        const english = api.html(data,{surface,locale:'en'});
+        assert.match(english,/Handoffs linked under conditions · 1 → 2\. Whether all conditions can hold together remains open/);
+        assert.match(english,/Catalogue relationship · WORKER CONSUMES → QUEUE/);
+        assert.match(english,/Only for &lt;owner&gt;/);
+        assert.doesNotMatch(english,/Connected, model-checked path|No end-to-end path/);
+        const german = api.html(data,{surface,locale:'de'});
+        assert.match(german,/Unter Bedingungen verknüpfte Übergaben · 1 → 2\. Die gemeinsame Erfüllung der Bedingungen ist offen/);
+        assert.match(german,/Katalogbeziehung · WORKER CONSUMES → QUEUE/);
+    }
+    assert.doesNotMatch(api.html({...data,analysisScope:{taxonomyRoots:['CR']}}),/Handoffs linked|Store &lt;result&gt;/);
+    flow.steps[0].catalogueTargetId = 'OUT-OF-SCOPE';
+    assert.doesNotMatch(api.html(data),/Catalogue relationship|OUT-OF-SCOPE/);
+});
+
+test('guarded paths require a conditional step, exact connected endpoints and states, and valid distinct indices', () => {
+    const api = renderer();
+    for (const change of [
+        f => {f.steps[0].state = 'OPEN';},
+        f => {f.steps[1].state = 'CHECKED';},
+        f => {f.steps[1].inputState = 'unrelated';},
+        f => {f.steps[1].sourceId = 'other';},
+        f => {f.steps[1].position = 'INTERMEDIATE';},
+        f => {f.conditionalPath = [0,17];},
+        f => {f.conditionalPath = [0,'1'];},
+        f => {f.conditionalPath = [0,,1];},
+        f => {f.conditionalPath = [0,0];},
+        f => {f.conditionalPath = '0,1';}
+    ]) {
+        const data = workflowResult(), flow = data.relationSearchReport.functionalFlows[0];
+        flow.connectedPath = [];
+        flow.conditionalPath = [0,1];
+        flow.steps[1].state = 'CONDITIONAL';
+        change(flow);
+        const html = api.html(data);
+        assert.doesNotMatch(html,/Handoffs linked under conditions|Connected, model-checked path/);
+        assert.match(html,/No end-to-end path has been confirmed without conditions/);
+    }
+});
+
+test('recorded offers without proposed handoffs are distinguished from legacy absence in both scopes', () => {
+    const api=renderer(), data=workflowResult(), report=data.relationSearchReport;
+    delete report.functionalFlows;
+    assert.doesNotMatch(api.html(data),/data-functional-flows/);
+    report.functionalFlowSourcesOffered=3;
+    report.sources.forEach(s => {s.flowPeersOffered=true;});
+    assert.match(api.html(data,{locale:'de',surface:'portfolio'}),/Katalogelemente mit angefragten Übergaben: 3.*Bisher ist kein Ablaufvorschlag gespeichert/);
+    assert.match(api.html({...data,analysisScope:{taxonomyRoots:['IP']}}),/Catalogue elements queried for handoffs: 1/);
+    assert.doesNotMatch(api.html({...data,analysisScope:{taxonomyRoots:['UA']}}),/data-functional-flows/);
+    assert.doesNotMatch(api.html(data,{nodeCode:'QUEUE'}),/data-functional-flows/);
+    report.functionalFlowSourcesOffered=0;
+    assert.doesNotMatch(api.html(data),/data-functional-flows/);
+});

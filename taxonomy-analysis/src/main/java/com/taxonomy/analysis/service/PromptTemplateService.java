@@ -207,7 +207,8 @@ public class PromptTemplateService {
         templates.put(ROOT_RELEVANCE_POLICY, rootRelevanceContract());
         templates.put(RootPassageReview.POLICY, RootPassageReview.INSTRUCTIONS);
         if (includeRelationOverrides) {
-            templates.put("relation-prompt-policy", RelationSearchProtocol.promptPolicyFingerprint());
+            templates.put("relation-prompt-policy", RelationSearchProtocol.promptPolicyFingerprint(
+                    RelationSearchProtocol.Templates.current(templates)));
         }
         for (String code : RELATION_CODES) {
             if (!includeRelationOverrides || Objects.equals(templates.get(code), defaults.get(code))) {

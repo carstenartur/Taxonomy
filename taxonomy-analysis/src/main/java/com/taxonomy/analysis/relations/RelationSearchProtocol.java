@@ -49,14 +49,17 @@ public final class RelationSearchProtocol {
 
     /** Identity of the mandatory guidance and shipped phase instructions. */
     public static String promptPolicyFingerprint() {
-        return promptPolicyFingerprint(Templates.DEFAULT.withQuestionOwnership().withConditionalRootNavigation().withCompactInstructions());
+        return promptPolicyFingerprint(Templates.current(Map.of()));
     }
 
-    static String promptPolicyFingerprint(Templates templates) {
+    public static String promptPolicyFingerprint(Templates templates) {
         String fingerprint = templates != null && templates.ownsQuestions() ? PROMPT_POLICY_FINGERPRINT + "/"
                 + PromptTemplateService.QUESTION_OWNERSHIP_POLICY + "=" + AnalysisCheckpointSession.digest(OWNERSHIP_INSTRUCTIONS)
                 : PROMPT_POLICY_FINGERPRINT;
         if (templates != null && templates.pairsRootAndWrapper()) fingerprint += "/" + ConditionalRootNavigation.fingerprint();
+        if (templates != null && Boolean.TRUE.equals(templates.functionalHandoffs()))
+            fingerprint += "/functional-handoffs-v3=" + AnalysisCheckpointSession.digest(
+                    FunctionalHandoffProtocol.EXTRACT, FunctionalHandoffProtocol.CHECK);
         return templates != null && templates.usesCompactInstructions()
                 ? fingerprint + "/" + CompactRelationInstructions.fingerprint() : fingerprint;
     }
@@ -64,7 +67,18 @@ public final class RelationSearchProtocol {
     /** Only changed instructions are retained in a frozen relation plan. */
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Templates(String sources, String navigate, String verify, Boolean questionOwnership,
-                            Boolean conditionalRootNavigation, Boolean compactInstructions) {
+                            Boolean conditionalRootNavigation, Boolean compactInstructions,
+                            Boolean functionalHandoffs) {
+        public Templates(String sources, String navigate, String verify, Boolean questionOwnership,
+                         Boolean conditionalRootNavigation, Boolean compactInstructions) {
+            this(sources, navigate, verify, questionOwnership, conditionalRootNavigation, compactInstructions, null);
+        }
+
+        Templates withFunctionalHandoffs(boolean enabled) {
+            return new Templates(sources, navigate, verify, questionOwnership, conditionalRootNavigation,
+                    compactInstructions, enabled ? true : null);
+        }
+
         static final Templates DEFAULT = new Templates(null, null, null);
 
         public Templates(String sources, String navigate, String verify) {
@@ -120,6 +134,14 @@ public final class RelationSearchProtocol {
                     : new Templates(sources, null, verify, questionOwnership, conditionalRootNavigation, compactInstructions);
         }
 
+        /** Execution and snapshot identity use the same effective instructions and feature defaults. */
+        public static Templates current(Map<String, String> effective) {
+            var captured = capture(effective);
+            return (captured == null ? DEFAULT : captured)
+                    .withQuestionOwnership().withConditionalRootNavigation().withCompactInstructions()
+                    .withCompactNavigationDefault().withFunctionalHandoffs(captured == null);
+        }
+
         static Templates capture(Map<String, String> effective) {
             var changed = new Templates(override(effective.get("relation-sources"), SOURCES_TASK),
                     override(effective.get("relation-navigate"), NAVIGATE_TASK),
@@ -146,6 +168,57 @@ public final class RelationSearchProtocol {
     private final int maxPromptCharacters;
     private final Templates templates;
     private final PreparedRelationGraph.Focus preparedFocus;
+    private List<Node> flowCandidates = List.of();
+
+    private RelationTargetRoutes flowRoutes;
+    private final List<Contribution> priorHandoffs = new ArrayList<>();
+
+    void notePriorSources(List<SourceAssessment> assessments) {
+        priorHandoffs.clear();
+        for (var source : assessments) for (var contribution : source.contributions())
+            if (contribution.handoff() != null && !contribution.handoff().peerId().isEmpty()) priorHandoffs.add(contribution);
+    }
+
+    private record PriorBoundary(String endpoint, String state, String goalQuote, String actorQuote, String objectQuote) {}
+
+    private List<PriorBoundary> priorBoundaries(List<Node> batch, List<FunctionalHandoffProtocol.Peer> peers) {
+        if (priorHandoffs.isEmpty()) return List.of();
+        var current = batch.stream().map(Node::id).collect(java.util.stream.Collectors.toSet());
+        var available = peers.stream().map(FunctionalHandoffProtocol.Peer::id).collect(java.util.stream.Collectors.toSet());
+        var here = new LinkedHashSet<PriorBoundary>();
+        var reachable = new LinkedHashSet<PriorBoundary>();
+        for (var source : priorHandoffs) {
+            var h = source.handoff();
+            String endpoint = h.transfer() == Direction.OUTGOING ? h.peerId() : source.source().id();
+            var state = new PriorBoundary(endpoint, h.outputState(), h.goalQuote(), h.actorQuote(), h.objectQuote());
+            if (current.contains(endpoint)) here.add(state);
+            else if (available.contains(endpoint)) reachable.add(state);
+        }
+        here.addAll(reachable);
+        return here.stream().limit(6).toList();
+    }
+
+    void offerFlowPeers(List<Node> nodes, RelationTargetRoutes routes, Set<String> knownParents) {
+        if (Boolean.TRUE.equals(templates.functionalHandoffs())) {
+            // Prefer a concrete scored descendant to its scored umbrella. Keep score order for peers of equal specificity.
+            flowCandidates = nodes.stream().sorted(Comparator.comparing(n -> knownParents.contains(n.id()))).toList();
+            flowRoutes = routes;
+        }
+    }
+
+    private List<FunctionalHandoffProtocol.Peer> peersFor(List<Node> sources) {
+        var roots = new HashSet<String>();
+        var ids = new HashSet<String>();
+        for (Node source : sources) for (var route : flowRoutes.from(source.id())) {
+            for (Node target : route.targets()) {
+                if (target.container() && target.id().equals(target.root())) roots.add(target.root());
+                else ids.add(target.id());
+            }
+        }
+        String self = sources.size() == 1 ? sources.getFirst().id() : null;
+        return FunctionalHandoffProtocol.peers(flowCandidates.stream()
+                .filter(n -> !n.id().equals(self) && (roots.contains(n.root()) || ids.contains(n.id()))).toList());
+    }
 
     public RelationSearchProtocol(Function<String, String> complete) {
         this((step, nodes, prompt) -> complete.apply(prompt), "unspecified");
@@ -181,10 +254,10 @@ public final class RelationSearchProtocol {
     public List<SourceAssessment> contributions(String original, List<Node> nodes) {
         nodes = List.copyOf(nodes);
         List<String> candidateIds = ChildAssessmentContract.validateCandidates(nodes.stream().map(Node::id).toList());
-        String prompt = sourcePrompt(original, nodes, Map.of(), templates);
+        String prompt = currentSourcePrompt(original, nodes, Map.of());
         List<Node> offeredNodes = nodes;
         return exchange(Step.SOURCES, candidateIds, prompt,
-                raw -> parseContributions(original, offeredNodes, candidateIds, raw),
+                raw -> parseContributions(original, offeredNodes, candidateIds, raw, peersIn(prompt)),
                 answers -> answers.stream().filter(a -> !a.question().isBlank())
                         .map(a -> a.node().id() + ": " + a.question()).collect(java.util.stream.Collectors.joining("\n")));
     }
@@ -199,8 +272,63 @@ public final class RelationSearchProtocol {
                 + "INPUT\n" + JSON.writeValueAsString(input(original, nodes, errors));
     }
 
-    int sourceRequestCharacters(String original, List<Node> nodes) {
-        return requestCharacters(sourcePrompt(original, nodes, Map.of(), templates));
+    private List<FunctionalHandoffProtocol.Peer> peersIn(String prompt) {
+        if (flowCandidates.isEmpty()) return List.of();
+        var input = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+        if (!input.has("flowPeers")) return List.of();
+        var offered = new ArrayList<FunctionalHandoffProtocol.Peer>();
+        input.path("flowPeers").forEach(peer -> offered.add(JSON.treeToValue(peer, FunctionalHandoffProtocol.Peer.class)));
+        return List.copyOf(offered);
+    }
+
+    private String currentSourcePrompt(String original, List<Node> nodes, Map<String, String> errors) {
+        if (flowCandidates.isEmpty()) return sourcePrompt(original, nodes, errors, templates);
+        var flowPeers = peersFor(nodes);
+        if (flowPeers.isEmpty()) return sourcePrompt(original, nodes, errors, templates);
+        var values = input(original, nodes, errors);
+        var prefix = preamble(templates) + languageInstructions(templates) + FUNCTIONAL_SCOPE
+                + ownershipInstructions(templates) + instruction(templates.sources(), SOURCES_TASK)
+                + FunctionalHandoffProtocol.EXTRACT + "INPUT\n";
+        String directoryOnly = null;
+        for (int count = flowPeers.size(); count >= 1; count /= 2) {
+            var peers = flowPeers.subList(0, count);
+            var roots = peers.stream().map(FunctionalHandoffProtocol.Peer::root).collect(java.util.stream.Collectors.toSet());
+            var routes = new TreeMap<String, Set<String>>();
+            for (Node node : nodes) {
+                var directions = routes.computeIfAbsent(node.root(), unused -> new TreeSet<>());
+                for (var route : flowRoutes.from(node.id())) if (roots.contains(route.root()))
+                    directions.add(route.type() + ":" + route.direction() + ":" + route.root());
+            }
+            values.put("flowPeers", peers);
+            values.put("flowRoutes", routes);
+            var boundaries = priorBoundaries(nodes, peers);
+            // Reserve room for the last step's vocabulary before widening the directory.
+            // Otherwise two independent batches can only guess the same state description.
+            for (int n = boundaries.size(); n > 0; n /= 2) {
+                values.put("priorBoundaryProposals", boundaries.subList(0, n));
+                String withBoundaries = prefix + JSON.writeValueAsString(values);
+                if (requestCharacters(withBoundaries) <= maxPromptCharacters) return withBoundaries;
+            }
+            values.remove("priorBoundaryProposals");
+            if (directoryOnly == null) {
+                String prompt = prefix + JSON.writeValueAsString(values);
+                if (requestCharacters(prompt) <= maxPromptCharacters) directoryOnly = prompt;
+            }
+            if (directoryOnly != null && boundaries.isEmpty()) break;
+        }
+        return directoryOnly == null ? sourcePrompt(original, nodes, errors, templates) : directoryOnly;
+    }
+
+    /** Packing only asks whether these sources fit. Functional context is added at dispatch if there is room. */
+    int minimumSourceRequestSize(String original, List<Node> nodes) {
+        String prompt = sourcePrompt(original, nodes, Map.of(), templates);
+        var ids = nodes.stream().map(Node::id).toList();
+        boolean ownership = ownsQuestions(prompt, prompt.lastIndexOf("INPUT\n"));
+        var options = sourceOptions(original, ids, ownership, null, 1);
+        // The prompt ends in JSON and the schema envelope begins with a newline.
+        // Their UTF-8 lengths add exactly, and always bound the Unicode code-point count.
+        return Math.addExact(prompt.getBytes(java.nio.charset.StandardCharsets.UTF_8).length,
+                options.budgetText("").getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
     }
 
     private static Map<String, Object> input(String original, List<Node> nodes, Map<String, String> errors) {
@@ -239,28 +367,49 @@ public final class RelationSearchProtocol {
         JsonNode input = JSON.readTree(prompt.substring(marker + 6));
         boolean source = input.has("nodes");
         boolean verify = !source && "VERIFY".equals(input.path("phase").asString());
-        boolean ownership = prompt.substring(0, marker).contains(OWNERSHIP_INSTRUCTIONS)
-                || prompt.startsWith(CompactRelationInstructions.OWNED_PREFIX);
+        boolean ownership = ownsQuestions(prompt, marker);
         List<String> ids = new ArrayList<>();
         input.get(source ? "nodes" : "candidates").forEach(node -> ids.add(node.get("id").asString()));
         String original = input.get("original").asString();
-        Map<String, Object> quote = original.length() <= 128
-                ? Map.of("type", "string", "enum", source ? List.of(original) : List.of("", original))
-                : stringSchema(original.length());
+        if (source) return sourceOptions(original, ids, ownership, input.get("flowPeers"), maxOutputTokens);
+        var quote = quoteSchema(original, false);
         if (input.has(ConditionalRootNavigation.WRAPPER_INPUT)) {
             return ConditionalRootNavigation.completionOptions(input, maxOutputTokens,
                     offered -> targetDecisionSchema(input, offered, quote, false, ownership));
         }
-        String phase = source ? "sources" : verify ? "verify" : "navigate";
-        var decisions = source ? sourceSelectionSchema(ids, quote, ownership) : targetDecisionSchema(input, ids, quote, verify, ownership);
-        Map<String, Object> schema = objectSchema(Map.of(source ? "selections" : "decisions", Map.of(
-                "type", "array", "minItems", ids.size(), "maxItems", ids.size(), "items", decisions)));
+        var decisions = targetDecisionSchema(input, ids, quote, verify, ownership);
+        return responseOptions(verify ? "verify" : "navigate", "decisions", ids.size(), decisions, ownership, maxOutputTokens);
+    }
+
+    private static boolean ownsQuestions(String prompt, int marker) {
+        return prompt.startsWith(CompactRelationInstructions.OWNED_PREFIX)
+                || prompt.substring(0, marker).contains(OWNERSHIP_INSTRUCTIONS);
+    }
+
+    private static Map<String, Object> quoteSchema(String original, boolean source) {
+        return original.length() <= 128
+                ? Map.of("type", "string", "enum", source ? List.of(original) : List.of("", original))
+                : stringSchema(original.length());
+    }
+
+    private static com.taxonomy.analysis.service.LlmCompletionOptions sourceOptions(String original, List<String> ids,
+            boolean ownership, JsonNode peers, int maxOutputTokens) {
+        var selections = sourceSelectionSchema(ids, quoteSchema(original, true), ownership, peers);
+        return responseOptions("sources", "selections", ids.size(), selections, ownership, maxOutputTokens);
+    }
+
+    private static com.taxonomy.analysis.service.LlmCompletionOptions responseOptions(String phase, String field,
+            int count, Map<String, Object> item, boolean ownership, int maxOutputTokens) {
+        var schema = objectSchema(Map.of(field, Map.of(
+                "type", "array", "minItems", count, "maxItems", count, "items", item)));
         return new com.taxonomy.analysis.service.LlmCompletionOptions("relation_" + phase + (ownership ? "_v2" : ""),
                 schema, maxOutputTokens);
     }
 
-    private static Map<String, Object> sourceSelectionSchema(List<String> ids, Map<String, Object> quote, boolean ownership) {
-        var part = objectSchema(Map.of("text", stringSchema(800), "requirementQuote", quote, "condition", stringSchema(400)));
+    private static Map<String, Object> sourceSelectionSchema(List<String> ids, Map<String, Object> quote, boolean ownership, JsonNode peers) {
+        var fields = new LinkedHashMap<String, Object>(Map.of("text", stringSchema(800), "requirementQuote", quote, "condition", stringSchema(400)));
+        if (peers != null) fields.put("handoff", FunctionalHandoffProtocol.schema(peers));
+        var part = objectSchema(fields);
         var explicit = sourceFields(ids, "EXPLICIT");
         explicit.put("contributions", Map.of("type", "array", "minItems", 1, "maxItems", 4, "items", part));
         var reject = sourceFields(ids, "REJECT");
@@ -289,24 +438,26 @@ public final class RelationSearchProtocol {
                 conditioned.computeIfAbsent(target, unused -> new ArrayList<>()).add(hint);
         }
         var variants = new ArrayList<Map<String, Object>>();
+        boolean confirm = verify && input.has("functionalHandoff");
         var ordinary = ids.stream().filter(id -> !conditioned.containsKey(id)).toList();
-        if (!ordinary.isEmpty()) addTargetVariants(variants, targetFields(ordinary, quote, verify, outcomes), outcomes, ownership);
+        if (!ordinary.isEmpty()) addTargetVariants(variants, targetFields(ordinary, quote, verify, outcomes), outcomes, ownership, confirm);
         if (!conditioned.isEmpty()) {
             // Providers can reject or leave a conditioned candidate open without making a positive applicability claim.
             var nonpositive = verify ? List.of("REJECT", "UNRESOLVED") : List.of("REJECT", "UNRESOLVED", "DESCEND");
             addTargetVariants(variants, targetFields(List.copyOf(conditioned.keySet()), quote, verify, nonpositive),
-                    nonpositive, ownership);
+                    nonpositive, ownership, confirm);
             for (var entry : conditioned.entrySet()) {
                 var fields = targetFields(List.of(entry.getKey()), quote, verify, outcomes);
                 fields.put("applicability", applicabilitySchema(entry.getValue(), input.path("original").asString().length()));
-                addTargetVariants(variants, fields, outcomes, ownership);
+                addTargetVariants(variants, fields, outcomes, ownership, confirm);
             }
         }
         return variants.size() == 1 ? variants.getFirst() : Map.of("anyOf", variants);
     }
 
     private static void addTargetVariants(List<Map<String, Object>> variants, Map<String, Object> fields,
-                                          List<String> outcomes, boolean ownership) {
+                                          List<String> outcomes, boolean ownership, boolean confirm) {
+        if (confirm) fields.put("handoffConfirmed", Map.of("type", "boolean"));
         if (!ownership) {
             variants.add(objectSchema(fields));
             return;
@@ -398,7 +549,7 @@ public final class RelationSearchProtocol {
     }
 
     private List<SourceAssessment> parseContributions(String original, List<Node> nodes,
-                                                      List<String> candidateIds, String raw) {
+                                                      List<String> candidateIds, String raw, List<FunctionalHandoffProtocol.Peer> suppliedPeers) {
         JsonNode response = read(raw);
         fields(response, "selections");
         JsonNode selections = array(response, "selections");
@@ -422,17 +573,18 @@ public final class RelationSearchProtocol {
             List<Contribution> contributions = new ArrayList<>();
             for (JsonNode part : parts) {
                 String evidenceField = part.has("requirementQuote") ? "requirementQuote" : "quote";
-                fields(part, "text", evidenceField, "condition");
+                if (part.has("handoff") && !suppliedPeers.isEmpty()) fields(part, "text", evidenceField, "condition", "handoff");
+                else fields(part, "text", evidenceField, "condition");
                 String quote = text(part, evidenceField, false);
                 if (!original.contains(quote)) invalid("Contribution quote is not present in the original");
                 Contribution contribution = new Contribution(offered.get(id), text(part, "text", false),
-                        quote, text(part, "condition", true));
+                        quote, text(part, "condition", true), FunctionalHandoffProtocol.parse(part.get("handoff"), original, offered.get(id), suppliedPeers));
                 if (contributions.contains(contribution)) invalid("Duplicate source contribution");
                 contributions.add(contribution);
             }
             contributions.sort(Comparator.comparing(Contribution::text)
                     .thenComparing(Contribution::quote).thenComparing(Contribution::condition));
-            return new SourceAssessment(offered.get(id), contributions, rationale, question, owner);
+            return new SourceAssessment(offered.get(id), contributions, rationale, question, owner, suppliedPeers.isEmpty() ? null : true);
         });
     }
 
@@ -473,6 +625,10 @@ public final class RelationSearchProtocol {
         input.put("original", query.original()); input.put("contribution", promptContribution(query.contribution()));
         input.put("type", query.type()); input.put("direction", query.direction()); input.put("phase", query.phase());
         input.put("candidates", query.candidates().stream().map(node -> promptNode(node, false)).toList());
+        if (FunctionalHandoffProtocol.offered(query)) {
+            input.put("functionalHandoff", query.contribution().handoff());
+            task += FunctionalHandoffProtocol.CHECK;
+        }
         input.put("proposal", query.proposal() == null ? null : query.proposal().withPreparedEvidence(List.of()));
         if (query.proposal() != null) {
             var prior = query.proposal().preparedEvidence().stream().flatMap(origin -> origin.applicability().stream()
@@ -557,7 +713,19 @@ public final class RelationSearchProtocol {
                 copy.remove("applicability");
                 core = copy;
             }
+            boolean verifyHandoff = query.phase() == Phase.VERIFY && FunctionalHandoffProtocol.offered(query);
+            var confirmation = core.get("handoffConfirmed");
+            if (verifyHandoff) {
+                if (confirmation == null || !confirmation.isBoolean()) invalid("Missing independent handoff confirmation");
+                var copy = (tools.jackson.databind.node.ObjectNode) core.deepCopy();
+                copy.remove("handoffConfirmed"); core = copy;
+            }
             var decision = parseDecision(query, id, core);
+            if (verifyHandoff) {
+                if (confirmation.asBoolean() && decision.outcome() != Outcome.VERIFIED)
+                    invalid("Unverified transfer cannot be confirmed");
+                decision = decision.withHandoffConfirmation(confirmation.asBoolean());
+            }
             return assessApplicability(query, decision, item.get("applicability"));
         });
         return RelationSearchEngine.validateResponse(query, decisions);
@@ -677,9 +845,9 @@ public final class RelationSearchProtocol {
     SourceBatch contributionsRecovering(String original, List<Node> nodes,
                                        java.util.function.Consumer<SourceAssessment> accepted) {
         var result = recover(Step.SOURCES, nodes, "selections", "nodeId",
-                offered -> sourcePrompt(original, offered, Map.of(), templates),
-                (node, error) -> sourcePrompt(original, List.of(node), Map.of(node.id(), error), templates),
-                (offered, raw) -> parseContributions(original, offered, offered.stream().map(Node::id).toList(), raw),
+                offered -> currentSourcePrompt(original, offered, Map.of()),
+                (node, error) -> currentSourcePrompt(original, List.of(node), Map.of(node.id(), error)),
+                (offered, raw, sent) -> parseContributions(original, offered, offered.stream().map(Node::id).toList(), raw, peersIn(sent)),
                 SourceAssessment::question, accepted);
         return new SourceBatch(List.copyOf(result.accepted().values()), result.failures());
     }
@@ -689,7 +857,7 @@ public final class RelationSearchProtocol {
         var result = recover(step, query.candidates(), "decisions", "targetId",
                 offered -> decisionPrompt(withCandidates(query, offered), Map.of(), templates, preparedFocus),
                 (node, error) -> decisionPrompt(withCandidates(query, List.of(node)), Map.of(node.id(), error), templates, preparedFocus),
-                (offered, raw) -> parseDecisions(withCandidates(query, offered), offered.stream().map(Node::id).toList(), raw),
+                (offered, raw, sent) -> parseDecisions(withCandidates(query, offered), offered.stream().map(Node::id).toList(), raw),
                 decision -> decision.outcome() == Outcome.UNRESOLVED ? decision.question() : "", decision -> { });
         List<Decision> decisions = new ArrayList<>();
         for (Node node : query.candidates()) {
@@ -806,7 +974,7 @@ public final class RelationSearchProtocol {
         Node node = query.candidates().getFirst();
         String prompt = decisionPrompt(query, Map.of(node.id(), error), templates, preparedFocus);
         var result = exchangeBatch(Step.NAVIGATE, query.candidates(), prompt, "decisions", "targetId",
-                (offered, raw) -> parseDecisions(query, List.of(node.id()), raw),
+                (offered, raw, sent) -> parseDecisions(query, List.of(node.id()), raw),
                 decision -> decision.outcome() == Outcome.UNRESOLVED ? decision.question() : "", false);
         Decision accepted = result.accepted().get(node.id());
         return accepted == null ? unassessed(node, result.failures().get(node.id())) : accepted;
@@ -832,9 +1000,14 @@ public final class RelationSearchProtocol {
         return new Query(query.original(), query.contribution(), query.type(), query.direction(), query.phase(), candidates, query.proposal());
     }
 
+    @FunctionalInterface
+    private interface ReplyParser<T> {
+        List<T> parse(List<Node> offered, String raw, String prompt);
+    }
+
     private <T> Batch<T> recover(Step step, List<Node> nodes, String arrayField, String identityField,
             Function<List<Node>, String> prompt, java.util.function.BiFunction<Node, String, String> correction,
-            java.util.function.BiFunction<List<Node>, String, List<T>> parser, Function<T, String> question,
+            ReplyParser<T> parser, Function<T, String> question,
             java.util.function.Consumer<T> publish) {
         ChildAssessmentContract.validateCandidates(nodes.stream().map(Node::id).toList());
         Batch<T> first = exchangeBatch(step, nodes, prompt.apply(nodes), arrayField, identityField, parser, question, true);
@@ -887,7 +1060,7 @@ public final class RelationSearchProtocol {
     }
 
     private <T> Batch<T> exchangeBatch(Step step, List<Node> nodes, String prompt, String arrayField, String identityField,
-            java.util.function.BiFunction<List<Node>, String, List<T>> parser, Function<T, String> question, boolean decompose) {
+            ReplyParser<T> parser, Function<T, String> question, boolean decompose) {
         List<String> ids = nodes.stream().map(Node::id).toList();
         int characters = requestCharacters(prompt);
         if (characters > maxPromptCharacters) {
@@ -921,7 +1094,7 @@ public final class RelationSearchProtocol {
                 answer.setError("RELATION_FAILURE: no completion text was received");
                 return answer;
             }
-            Batch<T> batch = decodeBatch(nodes, raw, arrayField, identityField, parser); decoded.set(batch);
+            Batch<T> batch = decodeBatch(nodes, raw, arrayField, identityField, (offered, one) -> parser.parse(offered, one, prompt)); decoded.set(batch);
             String questions = batch.accepted().entrySet().stream().filter(entry -> !question.apply(entry.getValue()).isBlank())
                     .map(entry -> entry.getKey() + ": " + question.apply(entry.getValue())).collect(java.util.stream.Collectors.joining("\n"));
             if (!questions.isBlank()) {
@@ -950,7 +1123,7 @@ public final class RelationSearchProtocol {
             Map<String, String> failures = new LinkedHashMap<>(); ids.forEach(id -> failures.put(id, detail.getError()));
             return new Batch<>(Map.of(), failures, true);
         }
-        return decodeBatch(nodes, detail.getRawResponse(), arrayField, identityField, parser);
+        return decodeBatch(nodes, detail.getRawResponse(), arrayField, identityField, (offered, one) -> parser.parse(offered, one, prompt));
     }
 
     private <T> Batch<T> decodeBatch(List<Node> nodes, String raw, String arrayField, String identityField,

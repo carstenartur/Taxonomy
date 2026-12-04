@@ -49,7 +49,7 @@ public final class FrozenClusterRelationComputation implements ClusterRelationCo
         var ordinal = task.taskId().relationWorkOrdinal();
         var work = ordinal.isPresent() ? mapper.readValue(Objects.requireNonNull(input.taskInput()), RelationSearchDistribution.Work.class) : null;
         var plan = work == null ? null : Objects.requireNonNull(store.relationPlan(context), "persisted relation preparation");
-        if (work != null && (work.ordinal() != ordinal.getAsInt()
+        if (work != null && (work.ordinal() >= plan.items().size() || work.ordinal() != ordinal.getAsInt()
                 || !task.targetRoots().equals(List.of(work.targetRoot()))
                 || !work.preparationId().equals(context.operationId() + ":relations")
                 || !work.preparationId().equals(plan.preparationId())))
@@ -78,7 +78,8 @@ public final class FrozenClusterRelationComputation implements ClusterRelationCo
             }
             try (var profile = com.taxonomy.relations.service.AdmittedRelationRules.open(input.command().modelBinding());
                  var frozen = snapshots.bind(identity, required, roots)) {
-                var catalogue = catalogue(work == null || cohort != null);
+                String grantedPeer = work == null ? null : plan.items().get(work.ordinal()).directPeer();
+                var catalogue = catalogue(work == null || cohort != null, grantedPeer);
                 if (work != null) {
                     if (cohort == null && !relations.isEnabled()) throw new IllegalStateException("Hierarchical relation search is disabled");
                     return new Evaluation(relations.evaluate(input.command().businessText(), plan, work, catalogue));
@@ -126,13 +127,17 @@ public final class FrozenClusterRelationComputation implements ClusterRelationCo
         }
     }
 
-    private RequirementRelationSearch.InputCatalogue catalogue(boolean preparation) {
+    private RequirementRelationSearch.InputCatalogue catalogue(boolean preparation, String grantedPeer) {
         return new RequirementRelationSearch.InputCatalogue() {
             private final Map<String, List<Node>> children = new HashMap<>();
+            private final Set<String> parents = new HashSet<>();
             public Node find(String id) {
-                if (!preparation) throw new IllegalStateException("Target workers cannot reload source catalogue nodes");
-                requireFrozen(); return scalar(taxonomy.getNodeByCode(id));
+                if (!preparation && !id.equals(grantedPeer))
+                    throw new IllegalStateException("Target workers cannot reload source catalogue nodes");
+                requireFrozen();
+                return RequirementRelationSearchService.catalogueNode(taxonomy, id, parents);
             }
+            public Set<String> knownParents() { return Set.copyOf(parents); }
             public List<Node> roots() { requireFrozen(); return scalars(taxonomy.getRootNodes()); }
             public List<Node> children(Node node) {
                 requireFrozen(); return children.computeIfAbsent(node.id(), id -> scalars(taxonomy.getChildrenOf(id)));
@@ -142,7 +147,6 @@ public final class FrozenClusterRelationComputation implements ClusterRelationCo
     private static void requireFrozen() {
         if (FrozenCatalogueContext.current() == null) throw new IllegalStateException("Relation catalogue requires a frozen source binding");
     }
-    private Node scalar(TaxonomyNode node) { return node == null ? null : scalars(List.of(node)).getFirst(); }
     private List<Node> scalars(List<TaxonomyNode> nodes) {
         return RequirementRelationSearchService.catalogueNodes(taxonomy, nodes);
     }

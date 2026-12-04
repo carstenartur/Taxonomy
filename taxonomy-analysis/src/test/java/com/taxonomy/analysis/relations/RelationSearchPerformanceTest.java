@@ -27,6 +27,31 @@ class RelationSearchPerformanceTest {
     private static final Node ROOT = RequirementRelationSearchContract.ROOT;
     private static final Node TARGET = RequirementRelationSearchContract.TARGET;
 
+    @Test void progressMarksOnlyTheSingleProposedHandoffWithoutDisclosingSourceText() {
+        var plan = new RelationWorkPlan(List.of(SOURCE), List.of(ROOT), CatalogueDefinition.standard(), 12, false);
+        var h = new Handoff("private goal", "private actor", "private object", "unopened", "opened",
+                TARGET.id(), "CONSUMES", Direction.OUTGOING, Direction.OUTGOING, Handoff.Position.START);
+        var source = new Contribution(SOURCE, "private contribution", "private quote", "", h);
+        var proposal = new Decision(TARGET.id(), Outcome.MATCH, "private proposal", "", Necessity.REQUIRED, "", "", "", "");
+        for (Phase phase : List.of(Phase.NAVIGATE, Phase.VERIFY)) {
+            plan.started(new Query("private original", source, "CONSUMES", Direction.OUTGOING, phase,
+                    List.of(TARGET), phase == Phase.VERIFY ? proposal : null), 0);
+            var current = plan.snapshot().current();
+            assertEquals(Boolean.TRUE, current.functionalHandoff());
+            assertFalse(JSON.writeValueAsString(current).contains("private"));
+        }
+        for (var query : List.of(
+                new Query("private original", source, "CONSUMES", Direction.INCOMING, Phase.NAVIGATE, List.of(TARGET), null),
+                new Query("private original", source, "CONSUMES", Direction.OUTGOING, Phase.NAVIGATE, List.of(ROOT), null),
+                new Query("private original", source, "CONSUMES", Direction.OUTGOING, Phase.NAVIGATE, List.of(TARGET, ROOT), null))) {
+            plan.started(query, 0);
+            assertNull(plan.snapshot().current().functionalHandoff());
+            assertFalse(JSON.writeValueAsString(plan.snapshot().current()).contains("functionalHandoff"));
+        }
+        var legacy = new Current(SOURCE.id(), ROOT.root(), "CONSUMES", Direction.OUTGOING, 0, List.of(TARGET.id()));
+        assertEquals(legacy, JSON.readValue(JSON.writeValueAsBytes(legacy), Current.class));
+    }
+
     @Test void sourceProgressCompletesANodeOnlyAfterEveryTargetAndTypeAndKeepsUnknownSourcesOpen() {
         var a = new Node("BP-a", "BP", "A", "", false);
         var b = new Node("BP-b", "BP", "B", "", false);

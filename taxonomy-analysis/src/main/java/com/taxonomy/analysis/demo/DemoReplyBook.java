@@ -168,8 +168,12 @@ public final class DemoReplyBook {
                 String id = node.path("id").asString();
                 var own = iteration.relations().stream().filter(r -> r.source().equals(id)).toList();
                 var contributions = new ArrayList<Map<String, Object>>();
-                new LinkedHashSet<>(own.stream().map(DemoScenario.Relation::contribution).toList())
-                        .forEach(text -> contributions.add(Map.of("text", text, quoteField, original, "condition", "")));
+                for (String text : new LinkedHashSet<>(own.stream().map(DemoScenario.Relation::contribution).toList())) {
+                    var contribution = new LinkedHashMap<String, Object>();
+                    contribution.put("text", text); contribution.put(quoteField, original); contribution.put("condition", "");
+                    if (query.has("flowPeers")) contribution.put("handoff", null);
+                    contributions.add(contribution);
+                }
                 var selection = new LinkedHashMap<String, Object>();
                 selection.put("nodeId", id);
                 selection.put("outcome", contributions.isEmpty() ? "REJECT" : "EXPLICIT");

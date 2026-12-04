@@ -5,7 +5,6 @@ import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.repository.TaxonomyNodeRepository;
 import com.taxonomy.catalog.service.CatalogueOverlayService;
 import com.taxonomy.catalog.service.TaxonomyService;
-import com.taxonomy.dto.RelationSearchModel;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeAll;
@@ -123,8 +122,7 @@ class TaxonomyHierarchyContextTest {
     }
     @Test void relationAdapterUsesTheSameSemanticAncestorContext() {
         TaxonomyNode n = descendant("BP");
-        var adapter = new RequirementRelationSearchService(catalogue,null,null,null);
-        RelationSearchModel.Node candidate = ReflectionTestUtils.invokeMethod(adapter,"scalar",n);
+        var candidate = RequirementRelationSearchService.catalogueNodes(catalogue, List.of(n)).getFirst();
         assertThat(candidate.description()).contains(nodes.get(n.getParentCode()).getDescriptionEn()).contains(n.getDescriptionEn());
     }
     @Test void sourceBusinessProcessPathRemainsIntact() {

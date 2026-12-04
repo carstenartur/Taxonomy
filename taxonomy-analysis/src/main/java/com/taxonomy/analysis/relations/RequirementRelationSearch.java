@@ -24,6 +24,8 @@ public final class RequirementRelationSearch {
     public interface InputCatalogue extends Catalogue {
         Node find(String id);
         List<Node> roots();
+        /** Parents observed while loading this search's nodes, from the same catalogue authority. */
+        default Set<String> knownParents() { return Set.of(); }
     }
     public enum BatchSchedule { FAIR_COHORTS_ORDERED_DESCENT, FAIR_INTENTS_ORDERED_DESCENT_V1 }
 
@@ -242,9 +244,11 @@ public final class RequirementRelationSearch {
             plan.calls(budget.calls);
             var protocol = new RelationSearchProtocol(budget::complete, provider, (step, ids) -> {},
                     options.maxPromptCharacters(), options.templates(), options.preparedFocus());
+            protocol.offerFlowPeers(nodes, routes, catalogue.knownParents());
             assessSources(original, nodes, options, protocol, plan, sources, warnings, selected);
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
-                    : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents(), options.passageSchedule() == null ? null : original);
+                    : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents(), options.passageSchedule() == null ? null : original,
+                             options.templates() != null && Boolean.TRUE.equals(options.templates().functionalHandoffs()) ? original : null);
             Limits l = options.limits();
             plan.expect(intents);
             var engine = new RelationSearchEngine(node -> {
@@ -397,14 +401,17 @@ public final class RequirementRelationSearch {
                 }
                 charged[0]++; admittedSources.addAll(ids); charged[1] = Math.toIntExact(charged[1] + additional); progress.calls(charged[0]);
             }, options.maxPromptCharacters(), options.templates(), options.preparedFocus());
+            protocol.offerFlowPeers(nodes, routes, catalogue.knownParents());
             assessSources(original, nodes, options, protocol, progress, sources, warnings, selected);
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
-                    : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents(), options.passageSchedule() == null ? null : original);
+                    : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents(), options.passageSchedule() == null ? null : original,
+                             options.templates() != null && Boolean.TRUE.equals(options.templates().functionalHandoffs()) ? original : null);
             Map<String, Integer> bounds = new HashMap<>();
             int cap = Math.min(options.limits().maxCalls(), options.limits().maxWorkItems()) + 1;
             for (Intent intent : intents) {
                 Node root = intent.roots().getFirst();
-                int bound = selected == null
+                String peer = FunctionalHandoffPlanner.directPeer(intent);
+                int bound = peer != null ? 4 : selected == null
                         ? bounds.computeIfAbsent(root.root(), unused ->
                                 queryBound(List.of(root), 0, Set.of(), options.limits(), cap, new HashMap<>()))
                         : Math.min(cap, 4 * intent.roots().size());
@@ -415,7 +422,7 @@ public final class RequirementRelationSearch {
                     if (at >= 0) { sourceIndex = n; contributionIndex = at; break; }
                 }
                 items.add(new RelationSearchDistribution.Item(items.size(), sourceIndex, contributionIndex,
-                        intent.type(), intent.direction(), com.taxonomy.analysis.dag.TaxonomyShardRoot.of(root.root()), bound));
+                        intent.type(), intent.direction(), com.taxonomy.analysis.dag.TaxonomyShardRoot.of(root.root()), bound, peer));
             }
         } catch (RuntimeException failure) { stop = failureReason(failure); }
         sortSourcesByRank(sources, nodes);
@@ -458,13 +465,15 @@ public final class RequirementRelationSearch {
                 || work.maxWorkItems() > plan.options().limits().maxWorkItems())
             throw new IllegalArgumentException("Invalid relation work grant");
         Intent intent = RelationSearchDistribution.intent(plan, item);
+        if (intent.contribution().handoff() != null && !intent.contribution().handoff().groundedIn(original))
+            throw new IllegalArgumentException("Prepared functional handoff belongs to another source");
         Node target = plan.targetRoots().stream().filter(root -> root.root().equals(work.targetRoot().code()))
                 .findFirst().orElseThrow(() -> new IllegalArgumentException("Missing prepared target root"));
         List<Node> offered = List.copyOf(catalogue.roots());
         ChildAssessmentContract.validateCandidates(offered.stream().map(Node::id).toList());
         if (offered.stream().noneMatch(target::equals))
             throw new IllegalArgumentException("Missing or different frozen relation target shard");
-        if (reviewsCandidates(plan.options()) && intent.roots().stream()
+        if ((reviewsCandidates(plan.options()) || item.directPeer() != null) && intent.roots().stream()
                 .anyMatch(candidate -> !candidate.equals(catalogue.find(candidate.id()))))
             throw new IllegalArgumentException("Missing or different frozen target candidate");
         int[] calls = {0};
@@ -543,7 +552,7 @@ public final class RequirementRelationSearch {
             var batchesByTaxonomy = new ArrayList<List<List<Node>>>();
             for (List<Node> taxonomy : taxonomies.values()) {
                 batchesByTaxonomy.add(RelationCandidateBatches.split(taxonomy, options.limits().batchSize(), options.maxPromptCharacters(),
-                        offered -> protocol.sourceRequestCharacters(original, offered)));
+                        offered -> protocol.minimumSourceRequestSize(original, offered)));
             }
             if (!options.hasOrderedBatches()) {
                 // A legacy distributed grant must recount its original prefix on redelivery.
@@ -571,6 +580,7 @@ public final class RequirementRelationSearch {
                 processed += batch.size();
                 continue;
             }
+            protocol.notePriorSources(sources);
             plan.sourceBatch(offered.stream().map(Node::id).toList());
             try {
                 var result = protocol.contributionsRecovering(original, offered, answer -> {
@@ -618,7 +628,7 @@ public final class RequirementRelationSearch {
     }
 
     private List<Intent> intents(List<SourceAssessment> sources, List<Node> scoredNodes, RelationTargetRoutes choices,
-                                List<String> warnings, boolean directCandidates, boolean fairIntents, String originalPassages) {
+                                List<String> warnings, boolean directCandidates, boolean fairIntents, String originalPassages, String flowOriginal) {
         record GroundedScope(String root, String quote) { }
         Map<GroundedScope, Set<String>> quoted = new HashMap<>();
         for (SourceAssessment source : sources) for (Contribution contribution : source.contributions()) {
@@ -659,14 +669,16 @@ public final class RequirementRelationSearch {
             routesBySource.add(roundRobin(routesByContribution));
         }
         var ordered = roundRobin(routesBySource);
-        if (fairIntents) {
-            if (focused.isEmpty()) return RelationIntentOrder.fair(ordered, originalPassages);
-            // Explicit prepared focus remains the first cohort; both cohorts are fair internally.
+        List<Intent> baseline;
+        if (fairIntents && focused.isEmpty()) baseline = RelationIntentOrder.fair(ordered, originalPassages);
+        else if (fairIntents) {
             var prioritized = new ArrayList<>(RelationIntentOrder.fair(ordered.stream().filter(focused::contains).toList(), originalPassages));
             prioritized.addAll(RelationIntentOrder.fair(ordered.stream().filter(intent -> !focused.contains(intent)).toList(), originalPassages));
-            return List.copyOf(prioritized);
-        }
-        return focused.isEmpty() ? ordered : ordered.stream().sorted(Comparator.comparing(intent -> !focused.contains(intent))).toList();
+            baseline = prioritized;
+        } else baseline = focused.isEmpty() ? ordered : ordered.stream().sorted(Comparator.comparing(intent -> !focused.contains(intent))).toList();
+        if (flowOriginal == null) return baseline;
+        return FunctionalHandoffPlanner.prioritize(flowOriginal, baseline, scoredNodes, directCandidates,
+                AnalysisCheckpointSession.previousRelations());
     }
 
     static String reportPolicy(Options options) {

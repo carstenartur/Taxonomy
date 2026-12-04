@@ -45,10 +45,12 @@ final class MockRelationReplies {
             List<Map<String, Object>> selections = new ArrayList<>();
             for (JsonNode node : query.path("nodes")) {
                 boolean source = SOURCE.equals(node.path("id").asString());
+                var part = new LinkedHashMap<String, Object>(Map.of("text", LABEL + ": communication application",
+                        "requirementQuote", original, "condition", ""));
+                if (query.has("flowPeers")) part.put("handoff", null);
                 var selection = new LinkedHashMap<String, Object>(Map.of("nodeId", node.path("id").asString(),
                         "outcome", source ? "EXPLICIT" : "REJECT",
-                        "contributions", source ? List.of(Map.of("text", LABEL + ": communication application",
-                                "requirementQuote", original, "condition", "")) : List.of(),
+                        "contributions", source ? List.of(part) : List.of(),
                         "rationale", LABEL + (source ? ": selected fixture source" : ": not a fixture source"),
                         "question", ""));
                 if (declaresField(selectionSchema, "questionOwner")) selection.put("questionOwner", null);

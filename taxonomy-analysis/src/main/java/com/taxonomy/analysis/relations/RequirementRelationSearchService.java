@@ -193,12 +193,14 @@ public class RequirementRelationSearchService {
         return new RequirementRelationSearch.InputCatalogue() {
             private final Map<String, List<Node>> children = new HashMap<>();
             private final Map<String, Node> sources = new HashMap<>();
+            private final Set<String> parents = new HashSet<>();
             private List<Node> roots;
             public Node find(String id) {
                 // Include absent IDs: a later cohort cannot change this request's input.
-                if (!sources.containsKey(id)) sources.put(id, scalar(catalogue.getNodeByCode(id)));
+                if (!sources.containsKey(id)) sources.put(id, catalogueNode(catalogue, id, parents));
                 return sources.get(id);
             }
+            public Set<String> knownParents() { return Set.copyOf(parents); }
             public List<Node> roots() {
                 if (roots == null) roots = scalars(catalogue.getRootNodes());
                 return roots;
@@ -252,16 +254,15 @@ public class RequirementRelationSearchService {
     /** Capture all relation instructions from one revision for policy checks and execution. */
     public RelationSearchProtocol.Templates captureRelationTemplates() {
         if (!enabled || promptTemplates == null) return RelationSearchProtocol.Templates.DEFAULT;
-        var captured = RelationSearchProtocol.Templates.capture(promptTemplates.effectiveTemplates());
-        return (captured == null ? RelationSearchProtocol.Templates.DEFAULT : captured)
-                .withQuestionOwnership().withConditionalRootNavigation().withCompactInstructions().withCompactNavigationDefault();
+        return RelationSearchProtocol.Templates.current(promptTemplates.effectiveTemplates());
     }
 
     /** Reconstruct only previously shipped protocol variants that match the entire saved relation policy. */
     public RelationSearchProtocol.Templates captureRelationTemplates(String savedHash) {
         var current = captureRelationTemplates();
         if (savedHash == null || current == null) return current;
-        var candidates = new LinkedHashSet<>(List.of(current, current.withoutCompactNavigationDefault()));
+        var previous = current.withFunctionalHandoffs(false);
+        var candidates = new LinkedHashSet<>(List.of(current, previous, previous.withoutCompactNavigationDefault()));
         // Keep both bodies: a historical authored override may equal the new
         // default while still belonging to a full-instruction protocol variant.
         for (var navigation : List.copyOf(candidates)) {
@@ -342,8 +343,12 @@ public class RequirementRelationSearchService {
                 Objects.requireNonNull(descriptions.get(node.getCode()), "Captured relation catalogue context"))).toList();
     }
 
-    private Node scalar(TaxonomyNode node) {
-        return node == null ? null : scalars(List.of(node)).getFirst();
+    /** Resolve a single scoped source or target and collect its declared parent during that same lookup. */
+    public static Node catalogueNode(TaxonomyService catalogue, String id, Set<String> knownParents) {
+        var node = catalogue.getNodeByCode(id);
+        if (node == null) return null;
+        if (node.getParentCode() != null) knownParents.add(node.getParentCode());
+        return catalogueNodes(catalogue, List.of(node)).getFirst();
     }
 
     private static Node scalar(TaxonomyNode node, TaxonomyService.RelationAssessmentDescriptions descriptions) {

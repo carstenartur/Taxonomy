@@ -410,6 +410,11 @@
         var steps = { SOURCES: ['Anforderungsbeitrag bestimmen', 'Identify requested contribution'],
             NAVIGATE: ['Hierarchie durchsuchen', 'Search hierarchy'], VERIFY: ['Relationsvorschlag prüfen', 'Verify relationship proposal'] };
         var phase = steps[p.step];
+        if (c.functionalHandoff === true && p.step === 'NAVIGATE') {
+            phase = ['Vorgeschlagene Übergabe untersuchen', 'Examine the proposed handoff'];
+        } else if (c.functionalHandoff === true && p.step === 'VERIFY') {
+            phase = ['Übergabe unabhängig prüfen', 'Independently verify the handoff'];
+        }
         return nodeLabel(c.sourceId) + (c.targetRoot ? ' → ' + nodeLabel(c.targetRoot) : '')
             + (c.type ? ' · ' + c.type : '')
             + (c.direction ? ' · ' + (c.direction === 'INCOMING'

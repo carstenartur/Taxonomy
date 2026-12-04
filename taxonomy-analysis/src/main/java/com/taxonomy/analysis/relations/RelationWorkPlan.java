@@ -133,8 +133,12 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
     void budget(java.util.function.Supplier<com.taxonomy.dto.RelationSearchBudget> value) { budget = value; publish(); }
     @Override public void started(Query query, int depth) {
         step = query.phase() == Phase.VERIFY ? Step.VERIFY : Step.NAVIGATE;
+        boolean handoff = !query.contribution().source().container()
+                && query.candidates().size() == 1 && !query.candidates().getFirst().container()
+                && FunctionalHandoffProtocol.offered(query);
         current = new Current(query.contribution().source().id(), query.candidates().getFirst().root(),
-                query.type(), query.direction(), depth, query.candidates().stream().map(Node::id).toList());
+                query.type(), query.direction(), depth, query.candidates().stream().map(Node::id).toList(),
+                handoff ? Boolean.TRUE : null);
         Work value = work.get(new Pair(current.sourceId(), current.targetRoot()));
         if (value != null && (value.state == State.PENDING || value.state == State.UNRESOLVED && value.finished == 0))
             state(value, State.RUNNING);
