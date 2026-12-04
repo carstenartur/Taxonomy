@@ -27,10 +27,14 @@ class FunctionalHandoffTest {
                 RequirementRelationSearch.BatchSchedule.FAIR_INTENTS_ORDERED_DESCENT_V1, TEMPLATES);
     }
     private static RequirementRelationSearch engine(Function<String, String> complete) {
+        return engine(complete, Map.of());
+    }
+
+    private static RequirementRelationSearch engine(Function<String, String> complete, Map<Node, List<Node>> descendants) {
         var catalogue = new RequirementRelationSearch.InputCatalogue() {
             public Node find(String id) { return NODES.stream().filter(n -> n.id().equals(id)).findFirst().orElse(null); }
             public List<Node> roots() { return List.of(ROOT); }
-            public List<Node> children(Node parent) { return root(parent) ? NODES : List.of(); }
+            public List<Node> children(Node parent) { return root(parent) ? NODES : descendants.getOrDefault(parent, List.of()); }
             private boolean root(Node n) { return n.equals(ROOT); }
         };
         return new RequirementRelationSearch(catalogue, new RelationCompatibilityMatrix(), complete, () -> {});
@@ -167,6 +171,30 @@ class FunctionalHandoffTest {
         assertThat(plan.items().getFirst().directPeer()).isEqualTo("CR-2");
     }
 
+    @Test void aDirectDistributedGrantKeepsRequestedRefinementAtItsNamedPeer() {
+        var child = node("CR-child");
+        var engine = engine(prompt -> {
+            var json = JSON.readTree(answer(prompt, true, new ArrayList<>()));
+            for (var decision : json.path("decisions")) {
+                var d = (tools.jackson.databind.node.ObjectNode) decision;
+                if (!d.path("targetId").asString().equals(SECOND.id())) continue;
+                d.put("outcome", "DESCEND");
+                d.put("contribution", ""); d.put("requirementQuote", ""); d.putNull("necessity");
+            }
+            return JSON.writeValueAsString(json);
+        }, Map.of(SECOND, List.of(child)));
+        var plan = engine.prepare("refinement", GOAL, SCORES, List.of("scores"), options(8), true);
+        var work = RelationSearchDistribution.ready(plan, List.of()).getFirst();
+        assertThat(plan.items().get(work.ordinal()).directPeer()).isEqualTo(SECOND.id());
+        var result = engine.evaluate(GOAL, plan, work);
+        assertThat(result.result().trace()).extracting(Trace::targetId).containsExactly(SECOND.id());
+        assertThat(result.result().unfinished()).singleElement().satisfies(open -> {
+            assertThat(open.targets()).containsExactly(SECOND.id());
+            assertThat(open.reason()).isEqualTo("ENDPOINT_REFINEMENT");
+        });
+        assertThatCode(() -> RelationSearchDistribution.ready(plan, List.of(result))).doesNotThrowAnyException();
+    }
+
     @Test void aDisconnectedObjectStateCannotCompleteAPathEvenWhenBothEdgesAreChecked() {
         var engine = engine(prompt -> {
             String raw = answer(prompt, true, new ArrayList<>());
@@ -214,6 +242,29 @@ class FunctionalHandoffTest {
         json.putNull("direction");
         assertThatThrownBy(() -> FunctionalHandoffProtocol.parse(json, GOAL, FIRST, peers))
                 .isInstanceOf(RelationSearchEngine.InvalidResponseException.class);
+    }
+
+    @Test void packingAndDispatchAgreeAtTheByteLimitWithAndWithoutOptionalPeerContext() {
+        String original = "Un échange pour l’archive 文書 📂.";
+        var batch = List.of(FIRST, SECOND);
+        var sizing = new RelationSearchProtocol((step, ids, prompt) -> "", "test", (step, ids) -> {},
+                120_000, TEMPLATES);
+        int minimum = sizing.minimumSourceRequestSize(original, batch);
+        var routes = new RelationTargetRoutes(NODES, List.of(ROOT), new RelationCompatibilityMatrix(), false, null);
+        for (int limit : List.of(minimum - 1, minimum, minimum + 1, 120_000)) {
+            var queries = new ArrayList<String>();
+            var protocol = new RelationSearchProtocol((step, ids, prompt) -> {
+                assertThat(RelationSearchProtocol.requestCharacters(prompt)).isLessThanOrEqualTo(limit);
+                if (ids.size() == batch.size()) queries.add(prompt);
+                return JSON.writeValueAsString(Map.of("selections", ids.stream().map(id -> Map.of(
+                        "nodeId", id, "outcome", "REJECT", "rationale", "No direct function", "question", "",
+                        "contributions", List.of())).toList()));
+            }, "test", (step, ids) -> {}, limit, TEMPLATES);
+            protocol.offerFlowPeers(NODES, routes);
+            protocol.contributionsRecovering(original, batch, ignored -> {});
+            assertThat(queries).hasSize(minimum <= limit ? 1 : 0);
+            if (!queries.isEmpty()) assertThat(queries.getFirst().contains("\"flowPeers\"")).isEqualTo(limit == 120_000);
+        }
     }
 
     @Test void absentRepeatedAndForeignAnchorsCannotBecomeFlowPlans() {

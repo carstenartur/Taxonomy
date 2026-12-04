@@ -283,6 +283,12 @@ public final class RelationSearchEngine {
 
         private void descend(Work work, Node node) {
             Query q = work.query();
+            if (node.id().equals(FunctionalHandoffPlanner.directPeer(activeSeed.intent))) {
+                addUnfinished(new Unfinished(q.contribution().source().id(), q.type(), q.direction(), List.of(node.id()),
+                        "ENDPOINT_REFINEMENT", "Which specific counterpart performs the proposed transfer below " + node.name() + "?",
+                        contributionKey(q), node.root()));
+                return;
+            }
             if (work.depth() >= limits.maxDepth()) {
                 addUnfinished(new Unfinished(q.contribution().source().id(), q.type(), q.direction(),
                         List.of(node.id()), "DEPTH_LIMIT", "", contributionKey(q), node.root()));

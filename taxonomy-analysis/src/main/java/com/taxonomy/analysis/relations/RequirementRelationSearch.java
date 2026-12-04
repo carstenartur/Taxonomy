@@ -550,7 +550,7 @@ public final class RequirementRelationSearch {
             var batchesByTaxonomy = new ArrayList<List<List<Node>>>();
             for (List<Node> taxonomy : taxonomies.values()) {
                 batchesByTaxonomy.add(RelationCandidateBatches.split(taxonomy, options.limits().batchSize(), options.maxPromptCharacters(),
-                        offered -> protocol.sourceRequestCharacters(original, offered)));
+                        offered -> protocol.minimumSourceRequestSize(original, offered)));
             }
             if (!options.hasOrderedBatches()) {
                 // A legacy distributed grant must recount its original prefix on redelivery.

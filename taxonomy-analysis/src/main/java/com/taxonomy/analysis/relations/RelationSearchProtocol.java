@@ -294,8 +294,9 @@ public final class RelationSearchProtocol {
         return directoryOnly == null ? sourcePrompt(original, nodes, errors, templates) : directoryOnly;
     }
 
-    int sourceRequestCharacters(String original, List<Node> nodes) {
-        return requestCharacters(currentSourcePrompt(original, nodes, Map.of()));
+    /** Packing only asks whether these sources fit. Functional context is added at dispatch if there is room. */
+    int minimumSourceRequestSize(String original, List<Node> nodes) {
+        return requestCharacters(sourcePrompt(original, nodes, Map.of(), templates));
     }
 
     private static Map<String, Object> input(String original, List<Node> nodes, Map<String, String> errors) {
