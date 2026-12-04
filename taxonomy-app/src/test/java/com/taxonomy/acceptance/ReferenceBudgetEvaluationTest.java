@@ -30,6 +30,7 @@ class ReferenceBudgetEvaluationTest {
         assertThat(result.at("/observations/1/functionalReview/DUTY/MISSING").asInt()).isOne();
         assertThat(result.at("/observations/1/functionalReview/humanCorrectionSeconds").isNull()).isTrue();
         assertThat(result.at("/observations/1/functionalReview/openCriteria/0").asString()).isEqualTo("D1");
+        assertThat(result.at("/observations/1/relationCallsThisCycle").asInt()).isEqualTo(16);
         assertThat(result.at("/firstObservedSupportedPath/relationCalls").asInt()).isEqualTo(32);
         assertThat(result.at("/firstObservedUsableDraft").isNull()).isTrue();
         assertThat(result.at("/unobservedRelationBudgets").toString()).isEqualTo("[64]");
@@ -51,6 +52,18 @@ class ReferenceBudgetEvaluationTest {
         review.withArray("criteria").remove(0);
         JSON.writeValue(temp.resolve("2/independent-review.json").toFile(), review);
         assertThatThrownBy(() -> ReferenceBudgetEvaluation.evaluate(temp,oracle)).hasMessageContaining("every criterion");
+    }
+
+    @Test
+    void rejectAnInconsistentCycleEvenWhenTheCumulativeTotalMatches() throws Exception {
+        Path oracle = oracle();
+        slice(1, 16, "one");
+        slice(2, 32, "two");
+        Path file = temp.resolve("2/snapshot.json");
+        var snapshot = (ObjectNode) JSON.readTree(file.toFile());
+        ((ObjectNode) snapshot.at("/analysis/relationSearchReport/budget")).put("newCalls", 15);
+        JSON.writeValue(file.toFile(), snapshot);
+        assertThatThrownBy(() -> ReferenceBudgetEvaluation.evaluate(temp, oracle)).hasMessageContaining("budget");
     }
 
     @Test
@@ -108,8 +121,8 @@ class ReferenceBudgetEvaluationTest {
                 .put("taxonomyFingerprint","catalogue").put("promptFingerprint","prompt");
         var analysis=snapshot.putObject("analysis");
         analysis.putObject("requirementEvidence").put("sourceSha256",SOURCE);
-        var report=analysis.putObject("relationSearchReport").put("originalSha256",SOURCE).put("totalCalls",calls);
-        report.putObject("budget").put("spentCalls",calls);
+        var report=analysis.putObject("relationSearchReport").put("originalSha256",SOURCE).put("totalCalls",16);
+        report.putObject("budget").put("spentCalls",calls).put("newCalls",16);
         report.putArray("functionalFlows").addObject().put("goalQuote","Delivery");
         byte[] bytes=JSON.writeValueAsBytes(snapshot);Files.write(dir.resolve("snapshot.json"),bytes);
         JSON.writeValue(dir.resolve("observation.json").toFile(),Map.of("snapshotId",id,"caseId","R",

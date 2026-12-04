@@ -93,8 +93,13 @@ class NativeReferencePortfolioSessionTest {
             var observation=JSON.createObjectNode().put("at",Instant.now().toString()).put("start",start.toString())
                     .put("seconds",Duration.ofNanos(System.nanoTime()-started).toMillis()/1000d).put("caseId",caseId)
                     .put("versionId",version).put("sourceSha256",digest(source)).put("snapshotId",previous);
-            JsonNode calls=snapshot.at("/analysis/relationSearchReport/totalCalls");
-            if (calls.isIntegralNumber()) observation.set("relationCalls",calls); else observation.putNull("relationCalls");
+            JsonNode report = snapshot.at("/analysis/relationSearchReport");
+            if (report.isObject()) {
+                observation.set("relationCalls", report.required("budget").required("spentCalls"));
+                observation.set("relationCallsThisCycle", report.required("totalCalls"));
+            } else {
+                observation.putNull("relationCalls").putNull("relationCallsThisCycle");
+            }
             save(slice.resolve("observation.json"),observation);
             if (attempt == 4 || Boolean.getBoolean("taxonomy.reference.singleVersion")
                     || !item.path("status").asString().equals("PARTIAL")) break;

@@ -99,15 +99,21 @@ final class ReferenceBudgetEvaluation {
                 if (stopReason.isString()) row.put("relationStopReason", stopReason.asString());
                 if (report.isObject()) {
                     require(source.equals(text(report,"originalSha256")), "Search report belongs to a different source");
-                    long calls = number(report.required("budget"), "spentCalls");
-                    require(calls >= lastCalls && calls == number(report, "totalCalls") && calls == number(observation, "relationCalls"),
+                    JsonNode budget = report.required("budget");
+                    long calls = number(budget, "spentCalls");
+                    long cycleCalls = number(report, "totalCalls");
+                    require(cycleCalls <= calls && calls - cycleCalls >= lastCalls
+                                    && (!budget.has("newCalls") || number(budget, "newCalls") == cycleCalls)
+                                    && calls == number(observation, "relationCalls")
+                                    && (!observation.has("relationCallsThisCycle")
+                                        || number(observation, "relationCallsThisCycle") == cycleCalls),
                             "Relation budget does not match its observation");
-                    row.put("relationCalls", calls);
+                    row.put("relationCalls", calls).put("relationCallsThisCycle", cycleCalls);
                     if (calls <= Integer.MAX_VALUE && BUDGETS.contains((int) calls)) matched.add((int) calls);
                     lastCalls = calls;
                 } else {
                     require(lastCalls < 0 && observation.path("relationCalls").isNull(), "Unmeasured search count must be explicit");
-                    row.putNull("relationCalls");
+                    row.putNull("relationCalls").putNull("relationCallsThisCycle");
                 }
                 optionalCount(row, "journalAttemptedCalls", analysis.path("recovery"), "attemptedCalls");
                 optionalCount(row, "journalCompletedCalls", analysis.path("recovery"), "completedCalls");
