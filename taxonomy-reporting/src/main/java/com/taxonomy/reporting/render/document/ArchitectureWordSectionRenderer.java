@@ -14,6 +14,14 @@ import java.util.*;
 
 /** The same architecture evidence is embedded in both snapshot Word reports. */
 public final class ArchitectureWordSectionRenderer {
+    private final WordEvidenceTexts evidenceTexts;
+
+    public ArchitectureWordSectionRenderer() { this(null); }
+
+    public ArchitectureWordSectionRenderer(WordEvidenceTexts evidenceTexts) {
+        this.evidenceTexts = evidenceTexts;
+    }
+
     public void write(XWPFDocument document, ArchitectureReportDocument report) throws Exception {
         writeIntroduction(document, report);
         writeDetails(document, report);
@@ -156,7 +164,10 @@ public final class ArchitectureWordSectionRenderer {
                 var details = labels.german() && edge.metadata() != null && !edge.metadata().requirementEvidence().isEmpty()
                         ? DiagramPresentation.relationshipReportDetails(edge.metadata(), supplemental, true)
                         : relationshipDetails(edge.metadata(), supplemental, labels.german());
-                details.forEach(detail -> writer.paragraph(detail).setSpacingAfter(20));
+                for (String detail : details) {
+                    var paragraph = evidenceTexts == null ? writer.paragraph(detail) : evidenceTexts.detail(writer, detail);
+                    paragraph.setSpacingAfter(20);
+                }
             }
         }
         writer.heading(labels.architectureProvenance(), 1, "architecture_evidence");

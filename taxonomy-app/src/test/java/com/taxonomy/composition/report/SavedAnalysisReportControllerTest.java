@@ -113,6 +113,32 @@ class SavedAnalysisReportControllerTest {
         verifyNoInteractions(architecture, gaps, patterns, recommendations, proposals, metadata, cluster);
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void markdownRendersOnlyTheSourceRegisterForLiveAndOwnedInputs(boolean retained) throws Exception {
+        String original = "Frozen requirement";
+        var result = new AnalysisResult(Map.of(), List.of());
+        result.freezeRequirementEvidence(original);
+        var register = result.getRequirementEvidence();
+        var recovery = new AnalysisRecoveryView("inventory", 3, "COMPLETED", 0, 0, "", List.of());
+        when(continuations.read("inventory", "alice", workspace)).thenReturn(
+                new AnalysisContinuationStore.Snapshot(recovery, result, new AnalysisRequest(original)));
+        var live = Map.of("businessText", original, "requirementEvidence", register);
+        var owned = Map.of("analysisReference", Map.of("continuationId", "inventory", "workspaceId", "ws-a", "recoveryVersion", 3));
+        try (var context = context()) {
+            when(context.getBean(ReportRendererRegistry.class).getRequired("markdown"))
+                    .thenReturn(new MarkdownReportRendererExtension(new ArchitectureReportTextRenderer()));
+            var mvc = mvc(context);
+            var body = mvc.perform(post("/api/report/markdown").contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsBytes(retained ? owned : live))).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(body).contains(register.sourceSha256().substring(0, 12));
+            mvc.perform(post("/api/report/markdown").contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsBytes(Map.of("businessText", "Other", "requirementEvidence", register))))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
     @Test
     void liveEvidenceRequiresTheOriginalRequirementEvenWithAnOpenQuestion() throws Exception {
         var request = mapper.createObjectNode();

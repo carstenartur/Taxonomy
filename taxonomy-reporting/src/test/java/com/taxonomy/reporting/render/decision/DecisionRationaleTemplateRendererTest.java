@@ -69,8 +69,10 @@ class DecisionRationaleTemplateRendererTest {
                 "admin", original.length, parts.size(), TEMPLATE_SHA256);
         var source = new TemplateFile(manifest, TEMPLATE_COMMIT, original, Instant.EPOCH);
         var renderer = new DecisionRationaleTemplateRenderer(templates, contract);
+        var report = RepeatableWordLayoutTest.populatedReport();
+        var inventory = com.taxonomy.dto.RequirementEvidenceRegister.freeze(report.requirement(), new com.taxonomy.dto.AnalysisResult());
         byte[] generated = renderer.renderArtifact(new DecisionRationaleDocxRenderer(new DecisionChapterDiagramRenderer()),
-                RepeatableWordLayoutTest.populatedReport(), source).bytes();
+                report.withRequirementEvidence(inventory), source).bytes();
         try (var doc = new org.apache.poi.xwpf.usermodel.XWPFDocument(new ByteArrayInputStream(generated))) {
             var copies = doc.getParagraphs().stream().filter(p -> p.getText().startsWith("Custom prefix")).toList();
             assertThat(copies).extracting(org.apache.poi.xwpf.usermodel.XWPFParagraph::getText)
@@ -79,7 +81,7 @@ class DecisionRationaleTemplateRendererTest {
                 assertThat(p.getRuns().get(0).isBold()).isTrue();
                 assertThat(p.getRuns().get(1).isItalic()).isTrue();
             });
-            assertThat(doc.getDocument().xmlText()).contains("Frozen rationale", "First decision", "73.0")
+            assertThat(doc.getDocument().xmlText()).contains("Frozen rationale", "First decision", "73.0", "0 of 1 passages with evidence in scope")
                     .doesNotContain("taxonomy.repeat.", "taxonomy.field.", "Sample field", "{{taxonomy.");
             assertThat(doc.getPackagePart().getContentType()).endsWith("wordprocessingml.document.main+xml");
         }

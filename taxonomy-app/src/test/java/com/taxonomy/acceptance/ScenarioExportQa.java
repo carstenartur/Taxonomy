@@ -357,7 +357,7 @@ public final class ScenarioExportQa {
                 nativeDocument)).isEqualTo(Integer.toString(requirementPages));
     }
 
-    static void verifyReadyContents(XWPFDocument document, int depth, String reportStartAnchor) throws Exception {
+    public static void verifyReadyContents(XWPFDocument document, int depth, String reportStartAnchor) throws Exception {
         assertThat(document.getSettings().getCTSettings().isSetUpdateFields()).isFalse();
         verifyNoAutomaticTocFields(XmlSupport(document.getDocument().xmlText()));
         var body = document.getBodyElements();

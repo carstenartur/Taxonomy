@@ -213,6 +213,7 @@
                                 data.rawScores || data.scores || {}, true, true);
                         } else S.currentScores = data.scores || {};
                         S.currentReasons = data.reasons || {};
+                        S.currentRequirementEvidence = data.requirementEvidence || null;
                         S.currentNodeAssessments = data.nodeAssessments || {};
                         S.currentSiblingAssessmentReviews = data.siblingAssessmentReviews || [];
                         // Portable reports remain display evidence, not an owned execution reference.
@@ -1030,7 +1031,7 @@
             .some(v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100);
         const hasAssessments = Object.values(S.currentNodeAssessments || {})
             .some(claims => Array.isArray(claims) && claims.length > 0);
-        const hasEvidence = Boolean(hasScores || hasAssessments);
+        const hasEvidence = Boolean(hasScores || hasAssessments || S.currentRequirementEvidence);
         exportGroup.style.display = hasEvidence ? '' : 'none';
         if (exportHint) {
             exportHint.classList.toggle('d-none', hasEvidence);
@@ -1134,6 +1135,7 @@
                 scoreDetails: S.currentScoreDetails || {},
                 productSuitabilityScores: S.currentProductSuitabilityScores || {},
                 scoreSemanticsVersion: S.scoreSemanticsVersion || 0,
+                requirementEvidence: S.currentRequirementEvidence || null,
                 siblingAssessmentReviews: S.currentSiblingAssessmentReviews || [],
                 reasons: S.currentReasons || {}, nodeAssessments: S.currentNodeAssessments || {},
                 businessText: decisionText,
@@ -1191,6 +1193,7 @@
             var reference = session?.matchesAnalysisReference?.() ? session.runtime.analysisReference : null;
             var reportRequest = reference ? { analysisReference: reference } : {
                 scores: S.currentScores, businessText: businessText, minScore: 20,
+                requirementEvidence: S.currentRequirementEvidence || null,
                 siblingAssessmentReviews: S.currentSiblingAssessmentReviews || [],
                 reasons: S.currentReasons || {}, nodeAssessments: S.currentNodeAssessments || {}, analysisLanguage: S.lastAnalysisLanguage || null
             };
@@ -2366,6 +2369,7 @@
         S.analysisOperationId = null;
         S.analysisProviderId = null;
         S.currentReasons = {};
+        S.currentRequirementEvidence = null;
         S.currentNodeAssessments = {};
         S.currentSiblingAssessmentReviews = [];
         S.lastAnalysisReasonLength = null;
@@ -3182,6 +3186,7 @@
         S.currentView = 'list';
         SC().applyLocalRawScores({}, true);
         S.currentReasons = {};
+        S.currentRequirementEvidence = null;
         S.currentNodeAssessments = {};
         S.currentSiblingAssessmentReviews = [];
 
@@ -3254,6 +3259,7 @@
         S.activeAnalysisLanguage = null;
         window.TaxonomyAnalysisScope?.acceptResult?.(null);
         S.currentReasons = reasons;
+        S.currentRequirementEvidence = null;
         S.currentNodeAssessments = {};
         S.currentSiblingAssessmentReviews = [];
         window._taxonomyCurrentScores = S.currentScores;

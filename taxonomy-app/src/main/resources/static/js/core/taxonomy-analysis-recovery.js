@@ -19,7 +19,7 @@
             const sourceGeneration = generation, saved = {};
             for (const key of ['currentRawScores','currentEffectiveScores','currentScores','currentScoreDetails',
                 'currentProductSuitabilityScores','scoreSemanticsVersion','currentScoreSemanticsWarnings','lastAnalysisDurationMillis',
-                'lastAnalysisStatus','activeAnalysisLanguage','currentSiblingAssessmentReviews']) saved[key] = S[key];
+                'lastAnalysisStatus','activeAnalysisLanguage','currentRequirementEvidence','currentSiblingAssessmentReviews']) saved[key] = S[key];
             saved.currentReasons = Object.assign({}, S.currentReasons);
             saved.currentNodeAssessments = Object.assign({}, S.currentNodeAssessments);
             entry.restoreSource = () => {
@@ -372,6 +372,7 @@
         S.scoreSemanticsVersion = result.scoreSemanticsVersion || 0;
         S.currentScoreSemanticsWarnings = result.scoreSemanticsWarnings || [];
         S.currentReasons = result.reasons || {};
+        S.currentRequirementEvidence = result.requirementEvidence || null;
         S.currentNodeAssessments = result.nodeAssessments || {};
         S.currentSiblingAssessmentReviews = result.siblingAssessmentReviews || [];
         S.currentDiscrepancies = result.discrepancies || [];

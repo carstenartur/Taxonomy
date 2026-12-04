@@ -22,6 +22,12 @@ import java.util.Map;
  */
 public class SavedAnalysis {
 
+    /** Frozen passage inventory. Historical score files may omit it. */
+    private RequirementEvidenceRegister requirementEvidence;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public RequirementEvidenceRegister getRequirementEvidence() { return requirementEvidence; }
+    public void setRequirementEvidence(RequirementEvidenceRegister value) { requirementEvidence = value; }
+
     /** Informational model evidence from the score file. It grants no authority over a server operation. */
     private AnalysisModelBinding modelBinding;
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
@@ -70,6 +76,7 @@ public class SavedAnalysis {
     }
 
     public void validateNodeAssessments() {
+        if (requirementEvidence != null) requirementEvidence.requireSource(requirement);
         nodeAssessments.forEach((code, assessments) -> {
             if (code.length() > 256 || !code.equals(code.strip()))
                 throw new IllegalArgumentException("Invalid node assessment identity");

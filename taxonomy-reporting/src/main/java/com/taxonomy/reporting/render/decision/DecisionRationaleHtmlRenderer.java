@@ -106,6 +106,7 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
         }
         DecisionReportPresentation.sourceNotice(report).forEach(line -> html.append("<p>").append(text(line)).append("</p>"));
         html.append("</section>");
+        RequirementEvidenceSection.overviewHtml(html, report.requirementEvidence(), labels.german(), options.includes(DecisionReportOptions.Section.EVIDENCE));
         var navigation = new java.util.LinkedHashMap<String, String>();
         if (options.includes(DecisionReportOptions.Section.SUMMARY)) navigation.put("decision_summary", labels.executiveSummary());
         if (options.includes(DecisionReportOptions.Section.TREE)) navigation.put("decision_tree", labels.treeOverview());
@@ -202,7 +203,8 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
         }
         if (options.includes(DecisionReportOptions.Section.CHAPTERS)) { html.append("<div id=\"decision_chapters\">"); renderChapters(html, report, labels, visibleTree); html.append("</div>"); }
         renderRecordedReasons(html, nodeEvidence, labels);
-        if (options.includes(DecisionReportOptions.Section.EVIDENCE)) { html.append("<div id=\"decision_evidence\">"); renderAppendix(html, report, labels); html.append("</div>"); }
+        if (options.includes(DecisionReportOptions.Section.EVIDENCE)) { html.append("<div id=\"decision_evidence\">"); renderAppendix(html, report, labels);
+            RequirementEvidenceSection.inventoryHtml(html, report.requirementEvidence(), labels.german()); html.append("</div>"); }
         html.append("</body></html>");
         return html.toString();
     }

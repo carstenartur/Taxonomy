@@ -31,8 +31,10 @@ public final class ArchitectureReportDocxRenderer {
             document.getProperties().getCoreProperties().setSubjectProperty(report.requirement());
             writer.heading(report.title(), 0, null);
             writer.beginContentsScope();
-            var sections = new ArchitectureWordSectionRenderer();
+            var evidenceTexts = new WordEvidenceTexts();
+            var sections = new ArchitectureWordSectionRenderer(report.requirementEvidence() == null ? null : evidenceTexts);
             sections.writeIntroduction(document, report);
+            RequirementEvidenceSection.overviewWord(writer, report.requirementEvidence(), labels.german(), true);
             var navigation = new LinkedHashMap<String, String>();
             navigation.put("architecture_requirement", labels.requirement());
             navigation.put("architecture_figures", labels.architectureOverview());
@@ -44,6 +46,7 @@ public final class ArchitectureReportDocxRenderer {
             RequirementEvidenceSection.writeWord(writer, report.nodeAssessments(),
                     report.elements().stream().map(ArchitectureReportDocument.ElementRow::id).toList(),
                     report.siblingAssessmentReviews(), labels);
+            RequirementEvidenceSection.inventoryWord(writer, report.requirementEvidence(), labels.german(), evidenceTexts);
             writer.completeContents();
             document.write(output);
             return output.toByteArray();
@@ -74,6 +77,7 @@ public final class ArchitectureReportDocxRenderer {
             var w = new WordDocumentWriter(document, labels);
             runningIdentity(document, labels, labels.architectureTitle());
             w.heading(labels.architectureTitle(), 0, null);
+            RequirementEvidenceSection.overviewWord(w, report.getRequirementEvidence(), labels.german(), true);
             w.heading(labels.requirement(), 1, null);
             w.requirementParagraphs(report.getBusinessText());
             report.getAnalysisNotes().forEach(w::paragraph);
@@ -150,6 +154,7 @@ public final class ArchitectureReportDocxRenderer {
             }
             RequirementEvidenceSection.writeWord(w, report.getNodeAssessments(),
                     report.getScores() == null ? Set.of() : report.getScores().keySet(), report.getSiblingAssessmentReviews(), labels);
+            RequirementEvidenceSection.inventoryWord(w, report.getRequirementEvidence(), labels.german());
             if (nodeReasons != null && !nodeReasons.isEmpty()) {
                 w.heading(labels.recordedNodeReasons(), 1, null);
                 nodeReasons.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {

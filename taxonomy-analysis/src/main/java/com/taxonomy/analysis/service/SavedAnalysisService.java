@@ -122,7 +122,7 @@ public class SavedAnalysisService {
         if (saved.getRequirement() == null || saved.getRequirement().isBlank()) {
             throw new IllegalArgumentException("requirement must not be blank");
         }
-        if ((saved.getScores() == null || saved.getScores().isEmpty()) && saved.getNodeAssessments().isEmpty())
+        if ((saved.getScores() == null || saved.getScores().isEmpty()) && saved.getNodeAssessments().isEmpty() && saved.getRequirementEvidence() == null)
             throw new IllegalArgumentException("A saved analysis requires scores or requirement assessments");
         if (saved.getScores() == null) saved.setScores(Map.of());
 

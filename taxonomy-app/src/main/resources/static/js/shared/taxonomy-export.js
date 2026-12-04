@@ -264,7 +264,7 @@
         var hasAssessments = Object.values(nodeAssessments).some(function (claims) {
             return Array.isArray(claims) && claims.length > 0;
         });
-        if ((!scores || Object.keys(scores).length === 0) && !hasAssessments) {
+        if ((!scores || Object.keys(scores).length === 0) && !hasAssessments && !window.TaxonomyState?.currentRequirementEvidence) {
             return unavailable('export.json.no.scores');
         }
         var isCurrent = window.TaxonomyApiClient.captureContext();
@@ -273,6 +273,7 @@
             scores: scores || {},
             reasons: reasons || {},
             nodeAssessments: nodeAssessments,
+            requirementEvidence: window.TaxonomyState?.currentRequirementEvidence || null,
             siblingAssessmentReviews: window.TaxonomyState?.currentSiblingAssessmentReviews || [],
             provider: provider || '',
             copilot: window.TaxonomyState?.currentCopilot || null,

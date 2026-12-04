@@ -30,6 +30,28 @@
             classified:'Knoten mit aufgezeichneter Beurteilung', missing:'Bewertete Knoten ohne Beurteilungsmetadaten', relation:'Beitrag', basis:'Belegart', necessity:'Verbindlichkeit', scope:'Umfang', details:'Aufgezeichnete Passagen prüfen'
         }
     };
+    Object.assign(labels.en, {
+        verified:'Attributed model-verified relationship witnesses', passages:'Evidence by source passage', revision:'Source revision', roots:'Catalogue roots', allRoots:'All admitted roots', unrecorded:'Passage overview was not recorded for this revision.',
+        of:'of', withEvidence:'passages with evidence in scope', unvisited:'without attributed evidence', unattached:'unattributable records',
+        measured:'Counts refer to source passages. Functional fulfilment and acceptance were not assessed here.',
+        passage:'Passage', openPassage:'Open passage', more:'Additional open issues', all:'Inspect all passages and evidence', stop:'Recorded stop reason',
+        previous:'Previous', next:'Next', page:'Page', record:'Evidence record', CONDITIONAL:'Conditional',
+        EXACT:'Exact occurrence', NO_QUOTE:'No recorded quote', REPEATED:'Repeated quote', MULTIPLE_PASSAGES:'Cross-passage quote',
+        UNMATCHED:'No exact match', OTHER_SOURCE:'Different source revision',
+        SATISFIED:'Satisfied', catalogueCondition:'Catalogue condition', VERIFIED_RELATION:'Model-verified relationship', OPEN_RELATION:'Open architecture follow-up',
+        SOURCE_CONTRIBUTION:'Source contribution', NODE_ASSESSMENT:'Node assessment', INCOMING:'Incoming', OUTGOING:'Outgoing'
+    });
+    Object.assign(labels.de, {
+        verified:'Zugeordnete modellgeprüfte Beziehungsbelege', passages:'Belege nach Quellpassage', revision:'Quellstand', roots:'Katalogwurzeln', allRoots:'Alle zugelassenen Wurzeln', unrecorded:'Passagenübersicht für diesen Stand nicht aufgezeichnet.',
+        of:'von', withEvidence:'Passagen mit Belegen im betrachteten Umfang', unvisited:'ohne zugeordneten Beleg', unattached:'nicht zuordenbare Belege',
+        measured:'Gezählt werden Textpassagen. Funktionale Erfüllung und fachliche Abnahme wurden hier nicht bewertet.',
+        passage:'Passage', openPassage:'Passage öffnen', more:'Weitere offene Punkte', all:'Alle Passagen und Belege prüfen', stop:'Aufgezeichneter Stoppgrund',
+        previous:'Zurück', next:'Weiter', page:'Seite', record:'Beleg', CONDITIONAL:'Bedingt',
+        EXACT:'Eindeutige Fundstelle', NO_QUOTE:'Kein Zitat aufgezeichnet', REPEATED:'Mehrfach vorkommendes Zitat',
+        MULTIPLE_PASSAGES:'Passagenübergreifendes Zitat', UNMATCHED:'Keine exakte Fundstelle', OTHER_SOURCE:'Anderer Quellstand',
+        SATISFIED:'Erfüllt', catalogueCondition:'Katalogbedingung', VERIFIED_RELATION:'Modellgeprüfte Beziehung', OPEN_RELATION:'Offene Architekturfrage',
+        SOURCE_CONTRIBUTION:'Quellbeitrag', NODE_ASSESSMENT:'Knotenbeurteilung', INCOMING:'Eingehend', OUTGOING:'Ausgehend'
+    });
     const array = value => Array.isArray(value) ? value : [];
     const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     function language(options) {
@@ -60,6 +82,79 @@
         return '<span class="requirement-evidence-status text-bg-' + (colors[value] || 'secondary')
             + '" data-evidence-status="' + escape(value) + '">' + escape(text) + '</span>';
     }
+    const views = new Map();
+    const pageSize = 10;
+    function witnessText(w, t, compact) {
+        const loc = w.location || {};
+        const location = Number.isInteger(loc.passage) ? t.passage + ' ' + (loc.passage + 1) : t[loc.attribution];
+        const counterparts = array(w.counterparts);
+        const fields = [location, t[w.kind], w.nodeCode, t[w.direction], w.relationType,
+            ...(compact ? counterparts.slice(0, 3) : counterparts), compact && counterparts.length > 3 ? "…" : "",
+            t[w.state], t[w.necessity], t[w.scope], w.condition, w.quote && '“' + w.quote + '”',
+            w.interpretation, w.question, t[w.questionOwner]];
+        if (!compact) for (const c of array(w.catalogueConditions)) {
+            const position = c.location || {};
+            fields.push(t.catalogueCondition, c.hypothesisId, c.preparationId, c.condition,
+                t[c.disposition] || c.disposition, c.requirementQuote && '“' + c.requirementQuote + '”',
+                Number.isInteger(position.start) ? '[' + position.start + ', ' + position.end + ')' : t[position.attribution], c.rationale);
+        }
+        return fields.filter(Boolean)
+            .map(value => compact && String(value).length > 180 ? String(value).slice(0, 180) + '…' : value).join(' · ');
+    }
+    function sourcePage(register, t, page, pages) {
+        const start = page * pageSize;
+        const passages = array(register.passages), witnesses = array(register.witnesses);
+        const items = passages.slice(start, start + pageSize).map((p, i) =>
+            '<p><strong>' + escape(t.passage) + ' ' + (start + i + 1) + '</strong> [' + escape(p.span.start) + ', '
+            + escape(p.span.end) + ')<br><span style="white-space:pre-wrap">' + escape(p.span.exactText) + '</span></p>')
+            .concat(witnesses.slice(start, start + pageSize).map((w, i) =>
+                '<p><strong>' + escape(t.record) + ' ' + (start + i + 1) + '</strong> ' + escape(witnessText(w, t, false)) + '</p>'));
+        return items.join('') + '<div>' + escape(t.page) + ' ' + (page + 1) + ' / ' + pages + ' '
+            + [[page - 1,t.previous],[page + 1,t.next]].filter(([n]) => n >= 0 && n < pages)
+                .map(([n,label]) => '<button type="button" class="btn btn-sm btn-outline-secondary" data-passage-page="'
+                    + n + '">' + escape(label) + '</button>').join(' ') + '</div>';
+    }
+    function showPage(details, requestedPage) {
+        const view = views.get(details?.dataset?.sourcePassages);
+        if (!view || view.register.sourceSha256 !== details.dataset.sourceRevision) return;
+        const pages = Math.ceil(Math.max(array(view.register.passages).length, array(view.register.witnesses).length, 1) / pageSize);
+        const page = Math.max(0, Math.min(requestedPage, pages - 1));
+        details.dataset.page = String(page);
+        const pageHtml = sourcePage(view.register, view.t, page, pages);
+        const list = details.querySelector('[data-passage-list]');
+        if (list.__pageHtml !== pageHtml) {
+            list.innerHTML = pageHtml;
+            list.__pageHtml = pageHtml;
+        }
+    }
+    function sourceOverview(register, t, surface, scope) {
+        const heading = '<h3 class="h6">' + escape(t.passages) + '</h3>';
+        if (!register?.overview) {
+            views.delete(surface);
+            return heading + '<p>' + escape(t.unrecorded) + '</p>';
+        }
+        const o = register.overview;
+        views.set(surface, {register, t});
+        const lines = [t.revision + ' ' + String(register.sourceSha256).slice(0, 12),
+            o.withEvidence + ' ' + t.of + ' ' + o.passages + ' ' + t.withEvidence + ' · ' + o.unvisited + ' '
+                + t.unvisited + ' · ' + o.unattributable + ' ' + t.unattached,
+            Object.entries(o.passagesByState || {}).map(([k, n]) => (t[k] || k) + ' ' + n).join(' · '), t.verified + ': ' + o.modelVerifiedWitnesses, t.measured];
+        if (scope) lines.splice(1, 0, t.roots + ": " + (array(scope.taxonomyRoots).join(", ") || t.allRoots));
+        let body = lines.filter(Boolean).map(line => '<p class="small mb-1">' + escape(line) + '</p>').join('');
+        for (const i of array(o.priorities)) {
+            const w = register.witnesses?.[i];
+            if (!w) continue;
+            const p = w.location?.passage;
+            body += '<p class="small mb-1">' + escape(witnessText(w, t, true))
+                + (Number.isInteger(p) ? ' <button type="button" class="btn btn-link btn-sm" data-show-passage="' + p
+                    + '">' + escape(t.openPassage) + ' ' + (p + 1) + '</button>' : '') + '</p>';
+        }
+        lines.length = 0;
+        if (register.stopReason) lines.push(t.stop + ': ' + String(register.stopReason).slice(0, 180));
+        lines.push(t.more + ': ' + o.omittedIssues);
+        return heading + body + lines.filter(Boolean).map(line => '<p class="small mb-1">' + escape(line) + '</p>').join('')
+            + '<details data-source-passages="' + surface + '" data-source-revision="' + escape(register.sourceSha256) + '"><summary>' + escape(t.all) + '</summary><div data-passage-list></div></details>';
+    }
     function html(analysis, options) {
         options = options || {};
         const t = labels[language(options)], map = analysis?.nodeAssessments || {};
@@ -76,7 +171,8 @@
         }));
         const missing = Object.keys(analysis?.scores || {}).filter(code => !array(map[code]).length && (!options.nodeCode || code === options.nodeCode)).length;
         let result = '<section class="requirement-evidence border rounded p-3 my-3" data-requirement-evidence>'
-            + '<h3 class="h6">' + escape(t.title) + '</h3><p class="small text-body-secondary">' + escape(t.explanation) + '</p>';
+            + (options.nodeCode ? '' : sourceOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live', analysis?.analysisScope))
+            + '<h3 class="h6 mt-3">' + escape(t.title) + '</h3><p class="small text-body-secondary">' + escape(t.explanation) + '</p>';
         if (!entries.length) return result + '<p class="mb-0">' + badge('NOT_ASSESSED', t.NOT_ASSESSED) + '</p></section>';
         result += '<p class="small mb-2">' + escape(t.classified) + ': ' + entries.length + ' · ' + escape(t.missing) + ': ' + missing + '</p>';
         if (kinds.size) result += '<p class="small">' + escape(t.kinds) + ': ' + escape(Array.from(kinds).map(k => t[k] || k).join(' · ')) + '</p>';
@@ -116,13 +212,24 @@
         if (!anchor) return;
         let host = document.getElementById('taxonomyRequirementEvidence');
         if (!host) { host = document.createElement('div'); host.id = 'taxonomyRequirementEvidence'; anchor.insertAdjacentElement('afterend', host); }
-        const visible = state.currentScores !== null || Object.keys(state.currentNodeAssessments || {}).length > 0;
+        const visible = Boolean(state.currentRequirementEvidence) || state.currentScores !== null || Object.keys(state.currentNodeAssessments || {}).length > 0;
         host.hidden = !visible;
-        const next = visible ? html({nodeAssessments:state.currentNodeAssessments || {}, scores:state.currentScores || {}, tree:state.taxonomyData}) : '';
-        if (host.__evidenceHtml === next) return;
+        if (!visible) views.delete("live");
+        const next = visible ? html({analysisScope:state.lastAnalysisScope, requirementEvidence:state.currentRequirementEvidence, nodeAssessments:state.currentNodeAssessments || {}, scores:state.currentScores || {}, tree:state.taxonomyData}) : '';
+        const openDetails = host.querySelector?.('[data-source-passages][open]');
+        const openPage = Number(openDetails?.dataset.page || 0);
+        if (host.__evidenceHtml === next) {
+            if (openDetails) showPage(openDetails, openPage);
+            return;
+        }
         const opened = Array.from(host.querySelectorAll?.('details[open][data-evidence-node]') || []).map(node => node.dataset.evidenceNode);
         const listOpen = host.querySelector?.('.requirement-evidence-list')?.open;
         host.innerHTML = next; host.__evidenceHtml = next;
+        const details = host.querySelector?.('[data-source-passages]');
+        if (openDetails && details && details.dataset.sourceRevision === openDetails.dataset.sourceRevision) {
+            details.open = true;
+            showPage(details, openPage);
+        }
         const list = host.querySelector?.('.requirement-evidence-list'); if (list) list.open = Boolean(listOpen);
         host.querySelectorAll?.('[data-evidence-node]').forEach(node => { node.open = opened.includes(node.dataset.evidenceNode); });
     }
@@ -134,6 +241,20 @@
     }
     window.TaxonomyRequirementEvidence = {html, status, questions, hasAuthorQuestions, refresh:schedule};
     if (typeof document !== 'undefined' && document.addEventListener) {
+        document.addEventListener('toggle', event => {
+            if (event.target?.open && event.target.matches?.('[data-source-passages]')) showPage(event.target, Number(event.target.dataset.page || 0));
+        }, true);
+        document.addEventListener('click', event => {
+            const button = event.target?.closest?.('[data-passage-page],[data-show-passage]');
+            if (!button) return;
+            const details = button.closest('[data-requirement-evidence]').querySelector('[data-source-passages]');
+            const page = button.dataset.showPassage == null ? Number(button.dataset.passagePage)
+                : Math.floor(Number(button.dataset.showPassage) / pageSize);
+            details.dataset.page = String(page);
+            details.open = true;
+            showPage(details, page);
+            details.scrollIntoView?.({block:'nearest'});
+        });
         ['taxonomy:view-rendered','taxonomy:analysis-progress','taxonomy:analysis-invalidated','taxonomy:analysis-evidence-imported',
             'taxonomy:analysis-draft-restored','taxonomy:analysis-draft-reset'].forEach(name => document.addEventListener(name, schedule));
         schedule();

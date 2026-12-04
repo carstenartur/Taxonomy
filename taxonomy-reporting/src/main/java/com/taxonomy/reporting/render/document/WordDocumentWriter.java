@@ -413,6 +413,12 @@ public final class WordDocumentWriter {
     }
 
     public void bookmark(XWPFParagraph paragraph, String name) {
+        bookmarks(Map.of(name, paragraph));
+    }
+
+    /** Allocate all requested anchors in one scan, including all template stories. */
+    void bookmarks(Map<String, XWPFParagraph> anchors) {
+        if (anchors.isEmpty()) return;
         BigInteger id = BigInteger.ZERO;
         var stories = new ArrayList<org.apache.xmlbeans.XmlObject>();
         stories.add(document.getDocument());
@@ -449,13 +455,17 @@ public final class WordDocumentWriter {
                         attributes.getNamedItemNS(
                                 "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
                                 "name");
-                if (existingName != null && name.equals(existingName.getNodeValue()))
-                    throw new IllegalArgumentException("Duplicate Word bookmark: " + name);
+                if (existingName != null && anchors.containsKey(existingName.getNodeValue()))
+                    throw new IllegalArgumentException("Duplicate Word bookmark: " + existingName.getNodeValue());
             }
-        var start = paragraph.getCTP().addNewBookmarkStart();
-        start.setId(id);
-        start.setName(name);
-        paragraph.getCTP().addNewBookmarkEnd().setId(id);
+        for (var entry : anchors.entrySet()) {
+            var paragraph = entry.getValue().getCTP();
+            var start = paragraph.addNewBookmarkStart();
+            start.setId(id);
+            start.setName(entry.getKey());
+            paragraph.addNewBookmarkEnd().setId(id);
+            id = id.add(BigInteger.ONE);
+        }
     }
 
     public void link(XWPFParagraph paragraph, String anchor, String text) {
@@ -468,6 +478,10 @@ public final class WordDocumentWriter {
             separator.setText(" · ");
             separator.setFontSize(fontSize);
         }
+        appendLink(paragraph, anchor, text, fontSize);
+    }
+
+    void appendLink(XWPFParagraph paragraph, String anchor, String text, int fontSize) {
         var hyperlink = paragraph.getCTP().addNewHyperlink();
         hyperlink.setAnchor(anchor);
         var run = hyperlink.addNewR();

@@ -10,6 +10,24 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ScenarioDocumentQaTest {
     @Test
+    void renderedWitnessesUseTheFrozenReportScopeAndRetainEveryOccurrence() {
+        var witness = Map.of("nodeCode", "A", "quote", "Original text", "relationType", "SUPPORTS",
+                "counterparts", List.of("B"), "interpretation", "Rationale", "catalogueConditions",
+                List.of(Map.of("hypothesisId", "H-2", "condition", "Bounded condition")));
+        var register = Map.of("passages", List.of(Map.of("span", Map.of("start", 0, "end", 13, "exactText", "Original text")),
+                Map.of("span", Map.of("start", 13, "end", 14, "exactText", "\n"))),
+                "witnesses", List.of(witness, witness));
+        var source = Map.of("requirementEvidence", register);
+        var scoped = Map.of("requirementEvidence", register, "scope", Map.of("options", Map.of("sections", List.of("TREE"))),
+                "architecture", source);
+        assertThat(ScenarioDocumentQa.expectedWitnessInventory(source, "decision.docx")).containsExactlyInAnyOrder(
+                "Passage 1 [0, 13) · Original text", "Passage 2 [13, 14)", "Original text", "#1 A", "#2 A", "B", "SUPPORTS", "Rationale", "H-2", "Bounded condition");
+        assertThat(ScenarioDocumentQa.expectedWitnessInventory(scoped, "decision.docx")).isEmpty();
+        assertThat(ScenarioDocumentQa.expectedWitnessInventory(scoped, "report.docx")).contains("#1 A", "#2 A");
+        assertThat(ScenarioDocumentQa.expectedWitnessInventory(Map.of(), "report.docx")).isEmpty();
+    }
+
+    @Test
     void completeCapturedFloodFixtureSelectsItsReviewedDecisionPageBaseline() throws Exception {
         var run = completeFixture("run");
         var decision = completeFixture("decision");

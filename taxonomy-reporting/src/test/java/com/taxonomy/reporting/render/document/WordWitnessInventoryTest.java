@@ -1,0 +1,52 @@
+package com.taxonomy.reporting.render.document;
+
+import com.taxonomy.dto.RequirementEvidenceRegister;
+import com.taxonomy.dto.RequirementEvidenceRegister.*;
+import com.taxonomy.dto.RelationSearchModel.Direction;
+import com.taxonomy.reporting.render.decision.DecisionReportLabels;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class WordWitnessInventoryTest {
+    @Test
+    void sharesOnlyIdenticalTextAndKeepsEachWitnessEndpointAttributionAndReference() throws Exception {
+        String reason = "The published source explicitly assigns this responsibility to the receiving authority.";
+        String quote = "Residents can review the published warning and its source before choosing a notification channel.";
+        var origin = new Location(Attribution.REPEATED, null, null, null);
+        var foreign = new Location(Attribution.OTHER_SOURCE, null, null, null);
+        var witnesses = List.of(
+                relation("A", "B", Direction.OUTGOING, quote, origin, reason),
+                relation("B", "A", Direction.INCOMING, quote, origin, reason),
+                relation("C", "A", Direction.INCOMING, quote, foreign, reason + " Additional qualifier."));
+        var register = new RequirementEvidenceRegister(1, "0".repeat(64), List.of(), witnesses, "");
+        try (var doc = new XWPFDocument()) {
+            var writer = new WordDocumentWriter(doc, new DecisionReportLabels("en"));
+            var texts = new WordEvidenceTexts();
+            texts.detail(writer, "Rationale: " + reason);
+            RequirementEvidenceSection.inventoryWord(writer, register, false, texts);
+            var paragraphs = doc.getParagraphs().stream().map(XWPFParagraph::getText).toList();
+            assertThat(paragraphs).anyMatch(p -> p.contains("Repeated quote"))
+                    .anyMatch(p -> p.contains("Different source revision"))
+                    .anyMatch(p -> p.contains("#1 A Outgoing SUPPORTS B / #2 B Incoming SUPPORTS A"))
+                    .anyMatch(p -> p.contains("#3 C Incoming SUPPORTS A") && p.contains(reason + " Additional qualifier."));
+            assertThat(paragraphs.stream().filter(p -> p.contains(quote))).hasSize(2);
+            assertThat(paragraphs.getFirst()).contains(reason + " [T1]");
+            var links = doc.getParagraphs().stream().flatMap(p -> p.getCTP().getHyperlinkList().stream())
+                    .map(link -> link.getAnchor()).toList();
+            var anchors = doc.getParagraphs().stream().flatMap(p -> p.getCTP().getBookmarkStartList().stream())
+                    .map(anchor -> anchor.getName()).toList();
+            assertThat(links).containsExactly("evidence_text_T1");
+            assertThat(anchors).containsExactlyInAnyOrderElementsOf(links);
+        }
+    }
+
+    private Witness relation(String source, String target, Direction direction, String quote, Location location, String reason) {
+        return new Witness(Kind.VERIFIED_RELATION, source, List.of(target), "SUPPORTS", direction,
+                quote, location, State.SUPPORTED, "REQUIRED", null, "", reason, "", null, List.of());
+    }
+}

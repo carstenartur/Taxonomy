@@ -81,7 +81,7 @@ public class DecisionRationaleSnapshotReportService {
         String analysisPayload = snapshot.getAnalysisPayload();
         AnalysisResult analysis = jsonCodec.read(analysisPayload, AnalysisResult.class);
         if (analysis == null || (analysis.getScores() == null || analysis.getScores().isEmpty())
-                && analysis.getNodeAssessments().isEmpty()) {
+                && analysis.getNodeAssessments().isEmpty() && analysis.getRequirementEvidence() == null) {
             throw PortfolioException.conflict(
                     "The analysis snapshot does not contain reportable score evidence or requirement assessments");
         }
@@ -118,7 +118,7 @@ public class DecisionRationaleSnapshotReportService {
                 scoreDetails, analysis.getAnalysisDurationMillis()).withRecordedReasons(analysis.getReasons())
                 .withScope(jsonCodec.readField(analysisPayload, "analysisScope", com.taxonomy.dto.AnalysisScope.class), analysis.getAnalysisCoverage())
                 .withAnalysisReasonLength(analysis.getAnalysisReasonLength())
-                .withNodeAssessments(analysis.getNodeAssessments());
+                .withNodeAssessments(analysis.getNodeAssessments()).withRequirementEvidence(analysis.getRequirementEvidence());
         DecisionRationaleReport report = options == null
                 ? reportService.generate(input, workspaceContext, historicalViewContext, effectiveLocale)
                 : reportService.generate(input, workspaceContext, historicalViewContext, effectiveLocale, options);

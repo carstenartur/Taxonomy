@@ -238,6 +238,7 @@ public class AnalyzeRequirementUseCase {
             if (command.includeArchitectureView())
                 result.setCopilot(copilot.analyze(result, command.businessText()));
             result.setAnalysisDurationMillis(Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L));
+            result.freezeRequirementEvidence(command.businessText());
             return analysisResult(command, target, result);
         } finally {
             if (operation != null) operation.close();

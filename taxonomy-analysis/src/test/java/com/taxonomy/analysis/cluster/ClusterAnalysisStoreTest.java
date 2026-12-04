@@ -200,6 +200,10 @@ class ClusterAnalysisStoreTest {
             assertNotNull(restored.getCopilot());
             assertEquals("SKIPPED_PARTIAL", restored.getCopilot().state());
             assertEquals(source, restored.getArchitectureView().getOriginalRequirementText());
+            var register = restored.getRequirementEvidence();
+            register.requireSource(source);
+            assertEquals(register.passages().size(), register.getOverview().unvisited());
+            assertTrue(register.stopReason().contains(cancel ? "CANCELLED" : "TIME_LIMIT"));
             assertTrue(db.store.snapshot(context).state().terminal());
             assertEquals(1, db.sent.size(), "No new provider task is dispatched after the cooperative stop");
         }

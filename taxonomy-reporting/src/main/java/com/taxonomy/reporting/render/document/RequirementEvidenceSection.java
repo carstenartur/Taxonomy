@@ -1,5 +1,6 @@
 package com.taxonomy.reporting.render.document;
 
+import com.taxonomy.dto.RequirementEvidenceRegister;
 import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.dto.RequirementNodeAssessment.EvidenceStatus;
 import com.taxonomy.dto.SiblingAssessmentReview;
@@ -81,6 +82,135 @@ public final class RequirementEvidenceSection {
         });
     }
 
+    public static List<String> overview(RequirementEvidenceRegister register, boolean de) {
+        if (register == null) return List.of(de ? "Passagenübersicht für diesen Stand nicht aufgezeichnet."
+                : "Passage overview was not recorded for this revision.");
+        var summary = register.getOverview();
+        var lines = new ArrayList<String>();
+        lines.add((de ? "Quellstand " : "Source revision ") + register.sourceSha256().substring(0, 12));
+        lines.add((de ? "%d von %d Passagen mit Belegen im betrachteten Umfang · %d ohne zugeordneten Beleg · %d nicht zuordenbare Belege"
+                : "%d of %d passages with evidence in scope · %d without attributed evidence · %d unattributable records")
+                .formatted(summary.withEvidence(), summary.passages(), summary.unvisited(), summary.unattributable()));
+        var states = new ArrayList<String>();
+        for (var state : RequirementEvidenceRegister.State.values()) {
+            int count = summary.passagesByState().getOrDefault(state, 0);
+            if (count > 0) states.add(label(state, de) + " " + count);
+        }
+        if (!states.isEmpty()) lines.add(String.join(" · ", states));
+        lines.add((de ? "Zugeordnete modellgeprüfte Beziehungsbelege: " : "Attributed model-verified relationship witnesses: ")
+                + summary.modelVerifiedWitnesses());
+        lines.add(de ? "Gezählt werden Textpassagen. Funktionale Erfüllung und fachliche Abnahme wurden hier nicht bewertet."
+                : "Counts refer to source passages. Functional fulfilment and acceptance were not assessed here.");
+        for (int i : summary.priorities()) {
+            var w = register.witnesses().get(i);
+            String location = w.location().passage() == null ? (de ? "Ohne eindeutige Passage" : "No unique passage")
+                    : "Passage " + (w.location().passage() + 1);
+            var fields = new ArrayList<>(List.of(location, label(w.state(), de), excerpt(w.nodeCode())));
+            if (w.relationType() != null) fields.add(excerpt(w.relationType()));
+            if (w.necessity() != null) fields.add(label(RequirementNodeAssessment.Necessity.valueOf(w.necessity()), de));
+            if (w.scope() != null) fields.add(label(RequirementNodeAssessment.Scope.valueOf(w.scope()), de));
+            if (!w.condition().isBlank()) fields.add(excerpt(w.condition()));
+            if (!w.quote().isEmpty()) fields.add("“" + excerpt(w.quote()) + "”");
+            if (w.interpretation() != null && !w.interpretation().isBlank()) fields.add(excerpt(w.interpretation()));
+            if (w.question() != null && !w.question().isBlank()) fields.add(excerpt(w.question()));
+            if (w.questionOwner() != null) fields.add(label(w.questionOwner(), de));
+            lines.add(String.join(" · ", fields));
+        }
+        if (!register.stopReason().isBlank()) lines.add((de ? "Aufgezeichneter Stoppgrund: " : "Recorded stop reason: ") + excerpt(register.stopReason()));
+        lines.add((de ? "Weitere offene Punkte: %d. Alle Passagen und Belege stehen im JSON-Bericht."
+                : "Additional open issues: %d. The JSON report lists every passage and evidence record.").formatted(summary.omittedIssues()));
+        return List.copyOf(lines);
+    }
+
+    private static String excerpt(String value) {
+        return value.codePointCount(0, value.length()) > 180 ? value.substring(0, value.offsetByCodePoints(0, 180)) + "…" : value;
+    }
+
+    public static void overviewHtml(StringBuilder html, RequirementEvidenceRegister register, boolean de, boolean hasInventory) {
+        html.append("<section class=\"source-passage-overview\"><h2>").append(de ? "Belege nach Quellpassage" : "Evidence by source passage").append("</h2>");
+        overview(register, de).forEach(line -> html.append("<p>").append(escape(line)).append("</p>"));
+        if (hasInventory) priorityPassages(register).forEach(i -> html.append("<a href=\"#source_passage_").append(i)
+                .append("\">").append(de ? "Passage öffnen " : "Open passage ").append(i + 1).append("</a> "));
+        html.append("</section>");
+    }
+
+    private static List<Integer> priorityPassages(RequirementEvidenceRegister register) {
+        return register == null ? List.of() : register.getOverview().priorities().stream()
+                .map(i -> register.witnesses().get(i).location().passage()).filter(java.util.Objects::nonNull).distinct().toList();
+    }
+
+    public static void overviewWord(WordDocumentWriter writer, RequirementEvidenceRegister register, boolean de, boolean hasInventory) {
+        writer.heading(de ? "Belege nach Quellpassage" : "Evidence by source passage", 1, null);
+        overview(register, de).forEach(writer::paragraph);
+        if (hasInventory) priorityPassages(register).forEach(i -> writer.link(writer.paragraph(""), "source_passage_" + i,
+                (de ? "Passage öffnen " : "Open passage ") + (i + 1)));
+    }
+
+    /** The optional evidence appendix contains every occurrence and witness in report scope. */
+    private static void inventory(RequirementEvidenceRegister register, boolean de, BiConsumer<Integer, String> line) {
+        for (int i = 0; i < register.passages().size(); i++) {
+            var p = register.passages().get(i).span();
+            line.accept(i, "Passage " + (i + 1) + " [" + p.start() + ", " + p.end() + ") · " + p.exactText());
+        }
+        for (var w : register.witnesses()) {
+            var fields = new ArrayList<String>();
+            fields.add(label(w.kind(), de));
+            fields.add(w.nodeCode());
+            if (w.direction() != null) fields.add(label(w.direction(), de));
+            if (w.relationType() != null) fields.add(w.relationType());
+            fields.addAll(w.counterparts());
+            fields.add(label(w.state(), de));
+            var position = w.location();
+            fields.add(position.passage() == null ? label(position.attribution(), de) : "Passage " + (position.passage() + 1));
+            if (position.start() != null) fields.add("[" + position.start() + ", " + position.end() + ")");
+            if (!w.quote().isEmpty()) fields.add("“" + w.quote() + "”");
+            if (w.necessity() != null) fields.add(label(RequirementNodeAssessment.Necessity.valueOf(w.necessity()), de));
+            if (w.scope() != null) fields.add(label(RequirementNodeAssessment.Scope.valueOf(w.scope()), de));
+            if (!w.condition().isBlank()) fields.add(w.condition());
+            for (var c : w.catalogueConditions()) {
+                fields.add((de ? "Katalogbedingung " : "Catalogue condition ") + c.hypothesisId());
+                if (c.preparationId() != null) fields.add(c.preparationId());
+                fields.add(c.condition());
+                fields.add(de ? "Erfüllt" : "Satisfied");
+                fields.add("“" + c.requirementQuote() + "”");
+                var loc = c.location();
+                fields.add(loc.start() == null ? label(loc.attribution(), de) : "[" + loc.start() + ", " + loc.end() + ")");
+                fields.add(c.rationale());
+            }
+            if (!w.interpretation().isBlank()) fields.add(w.interpretation());
+            if (!w.question().isBlank()) fields.add(w.question());
+            if (w.questionOwner() != null) fields.add(label(w.questionOwner(), de));
+            line.accept(null, String.join(" · ", fields));
+        }
+    }
+
+    public static void inventoryHtml(StringBuilder html, RequirementEvidenceRegister register, boolean de) {
+        if (register == null) return;
+        html.append("<details><summary>").append(de ? "Alle Passagen und Belege" : "All passages and evidence").append("</summary>");
+        inventory(register, de, (i, line) -> html.append(i == null ? "<p" : "<p id=\"source_passage_" + i + "\"").append(" style=\"white-space:pre-wrap;overflow-wrap:anywhere\">")
+                .append(escape(line)).append("</p>"));
+        html.append("</details>");
+    }
+
+    public static void inventoryWord(WordDocumentWriter writer, RequirementEvidenceRegister register, boolean de) {
+        inventoryWord(writer, register, de, new WordEvidenceTexts());
+    }
+
+    public static void inventoryWord(WordDocumentWriter writer, RequirementEvidenceRegister register, boolean de,
+            WordEvidenceTexts texts) {
+        if (register == null) return;
+        writer.heading(de ? "Alle Passagen und Belege" : "All passages and evidence", 2, null);
+        var priorities = java.util.Set.copyOf(priorityPassages(register));
+        for (int i = 0; i < register.passages().size(); i++) {
+            var span = register.passages().get(i).span();
+            var paragraph = writer.paragraph("Passage " + (i + 1) + " [" + span.start() + ", " + span.end() + ") · " + span.exactText());
+            paragraph.setSpacingAfter(20);
+            if (priorities.contains(i)) writer.bookmark(paragraph, "source_passage_" + i);
+        }
+        new WordWitnessInventory(writer, texts, de).write(register.witnesses());
+        texts.complete(writer);
+    }
+
     private static String title(boolean german) {
         return german ? "Anforderungsbeiträge und Beleglage" : "Requirement contributions and evidence";
     }
@@ -88,8 +218,8 @@ public final class RequirementEvidenceSection {
     private static String summary(Map<String, List<RequirementNodeAssessment>> assessments,
             Collection<String> reportNodes, boolean german) {
         if (assessments.isEmpty())
-            return german ? "Es wurden keine Anforderungsnachweise erfasst."
-                    : "No requirement evidence was recorded.";
+            return german ? "Für einzelne Katalogknoten wurden keine Anforderungsnachweise erfasst."
+                    : "No requirement evidence was recorded for individual catalogue nodes.";
         long withoutEvidence = reportNodes.stream().distinct().filter(code -> !assessments.containsKey(code)).count();
         return german ? "Knoten mit erfassten Nachweisen: " + assessments.size() + " · Ohne erfassten Anforderungsnachweis: " + withoutEvidence
                 : "Nodes with recorded evidence: " + assessments.size() + " · Without recorded requirement evidence: " + withoutEvidence;
@@ -128,8 +258,22 @@ public final class RequirementEvidenceSection {
         return values.stream().map(value -> label(value, german)).collect(Collectors.joining(", "));
     }
 
-    private static String label(Enum<?> value, boolean german) {
+    static String label(Enum<?> value, boolean german) {
         String[] words = switch (value.name()) {
+            case "NODE_ASSESSMENT" -> new String[]{"Node assessment", "Knotenbeurteilung"};
+            case "SOURCE_CONTRIBUTION" -> new String[]{"Source contribution", "Quellbeitrag"};
+            case "VERIFIED_RELATION" -> new String[]{"Model-verified relationship", "Modellgeprüfte Beziehung"};
+            case "OPEN_RELATION" -> new String[]{"Open architecture follow-up", "Offene Architekturfrage"};
+            case "INCOMING" -> new String[]{"Incoming", "Eingehend"};
+            case "OUTGOING" -> new String[]{"Outgoing", "Ausgehend"};
+            case "NO_QUOTE" -> new String[]{"No recorded quote", "Kein Zitat aufgezeichnet"};
+            case "UNMATCHED" -> new String[]{"No exact match", "Keine exakte Fundstelle"};
+            case "REPEATED" -> new String[]{"Repeated quote", "Mehrfach vorkommendes Zitat"};
+            case "MULTIPLE_PASSAGES" -> new String[]{"Cross-passage quote", "Passagenübergreifendes Zitat"};
+            case "OTHER_SOURCE" -> new String[]{"Different source revision", "Anderer Quellstand"};
+            case "CONDITIONAL" -> new String[]{"Conditional", "Bedingt"};
+            case "ARCHITECTURE" -> new String[]{"Architecture", "Architektur"};
+            case "REQUIREMENT_AUTHOR" -> new String[]{"Requirement author", "Anforderungsautor"};
             case "PRODUCT" -> new String[]{"Product", "Produkt"};
             case "SERVICE" -> new String[]{"Service", "Dienstleistung"};
             case "PROCESS" -> new String[]{"Process", "Prozess"};

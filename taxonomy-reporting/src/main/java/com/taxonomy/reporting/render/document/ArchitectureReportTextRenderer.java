@@ -103,6 +103,9 @@ public final class ArchitectureReportTextRenderer {
         md.append("**").append(labels.generatedAt()).append(":** ").append(formatTimestamp(report.getGeneratedAt())).append("  \n");
         md.append("**").append(labels.requirement()).append(":** ").append(
                 report.getBusinessText() != null ? report.getBusinessText() : labels.unknown()).append("\n\n");
+        table(md, RequirementEvidenceSection.overview(report.getRequirementEvidence(), labels.german()).stream()
+                        .map(line -> List.of(tableCode(line))).toList(),
+                labels.german() ? "Belege nach Quellpassage" : "Evidence by source passage");
         if (!report.getAnalysisNotes().isEmpty())
             table(md, report.getAnalysisNotes().stream().map(List::of).toList(),
                     labels.german() ? "Hinweise zum Teilstand" : "Partial analysis notes");
@@ -371,6 +374,7 @@ public final class ArchitectureReportTextRenderer {
 
         RequirementEvidenceSection.appendHtml(html, report.getNodeAssessments(),
                 report.getScores() == null ? java.util.Set.of() : report.getScores().keySet(), report.getSiblingAssessmentReviews(), labels);
+        RequirementEvidenceSection.inventoryHtml(html, report.getRequirementEvidence(), labels.german());
         html.append("\n</body>\n</html>\n");
 
         return html.toString();

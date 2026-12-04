@@ -150,6 +150,9 @@ public class AnalysisProgressRegistry {
             result.setStatus(resultStatus());
             result.setWarnings(warnings(result.getWarnings()));
             result.setErrorMessage(message(result.getErrorMessage()));
+            var evidence = result.getRequirementEvidence();
+            if (stopReason != null && evidence != null)
+                result.setRequirementEvidence(evidence.withStopReason(message(evidence.stopReason())));
         }
     }
 

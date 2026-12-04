@@ -75,6 +75,9 @@ class RelationsExtensionTest {
             db.tx(em -> db.store(em).complete(claim, result, db.tree));
             var replay = db.tx(em -> db.store(em).begin(request, OWNER, "b".repeat(64), db.tree));
             assertThat(replay.completedResult().getRawScores()).containsExactlyEntriesOf(result.getRawScores());
+            var register = replay.completedResult().getRequirementEvidence();
+            register.requireSource(request.getBusinessText());
+            assertThat(register).isEqualTo(com.taxonomy.dto.RequirementEvidenceRegister.freeze(request.getBusinessText(), result));
         }
     }
 
