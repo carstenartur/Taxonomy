@@ -1,4 +1,6 @@
 package com.taxonomy.portfolio.reformulation;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.taxonomy.reformulation.*;
 import java.time.Instant;
 import com.taxonomy.extension.api.plugin.PluginInvocation;
@@ -29,7 +31,15 @@ public final class ReformulationDtos {
     }
     public record Run(String id,String proposalId,long sourceRevision,String status,String provider,String model,
             String promptVersion,String schemaVersion,String promptContent,String failureCode,Long resultRevision,ReformulationDocument candidate,
-            String actor,Instant createdAt,java.util.Map<String,String> reconcileContext,PluginInvocation providerBinding) {
+            String actor,Instant createdAt,java.util.Map<String,String> reconcileContext,PluginInvocation providerBinding,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            ReconciliationBudgetFailure budgetFailure) {
+        public Run(String id,String proposalId,long sourceRevision,String status,String provider,String model,
+                String promptVersion,String schemaVersion,String promptContent,String failureCode,Long resultRevision,ReformulationDocument candidate,
+                String actor,Instant createdAt,java.util.Map<String,String> reconcileContext,PluginInvocation providerBinding) {
+            this(id,proposalId,sourceRevision,status,provider,model,promptVersion,schemaVersion,promptContent,
+                    failureCode,resultRevision,candidate,actor,createdAt,reconcileContext,providerBinding,null);
+        }
         /** Legacy persisted built-in runs have no artifact binding. */
         public Run(String id,String proposalId,long sourceRevision,String status,String provider,String model,
                 String promptVersion,String schemaVersion,String promptContent,String failureCode,Long resultRevision,ReformulationDocument candidate,

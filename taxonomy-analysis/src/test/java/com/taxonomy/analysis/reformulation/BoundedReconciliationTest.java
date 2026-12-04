@@ -33,6 +33,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class BoundedReconciliationTest {
+    static java.util.function.Consumer<BoundedReconciliation.View> budget(java.util.function.Predicate<BoundedReconciliation.View> fits) {
+        var target = new AiTargetDescriptor("test", "test", "CUSTOM_OPENAI", "test", AiTargetMode.REMOTE,
+                AiTargetHealth.UNAVAILABLE, false, false, false, new PromptBudget(100, 100, 25), "test", null);
+        return view -> {
+            if (!fits.test(view)) throw new com.taxonomy.analysis.service.PromptBudgetExceededException(target, 101, 101, 26);
+        };
+    }
+
     private static final String ORIGINAL = "The capture channel is still open. Consider a terminal and a browser.";
     private static final String QUESTION = "capture-channel";
     private static final String DISCOVERY = "Archived discovery context and rejected alternatives. ".repeat(180);
@@ -116,8 +124,8 @@ class BoundedReconciliationTest {
         var input = new ReconciliationInput(baseline(source, false), 1, source.sections(), source.statements(), source.questions(),
                 List.of(), Map.of(), Map.of(), List.of());
 
-        var plan = new BoundedReconciliation(JSON).plan(input, view ->
-                view.scope() == BoundedReconciliation.Scope.DETAIL && view.input().sections().size() <= 2);
+        var plan = new BoundedReconciliation(JSON).plan(input, budget(view ->
+                view.scope() == BoundedReconciliation.Scope.DETAIL && view.input().sections().size() <= 2));
 
         assertThat(plan.hasOverview()).isFalse();
         assertThat(plan.views()).hasSizeGreaterThan(1).allSatisfy(view -> assertThat(view.input().sections()).hasSizeLessThanOrEqualTo(2));
@@ -134,8 +142,8 @@ class BoundedReconciliationTest {
                 List.of(), Map.of(), Map.of(), List.of());
         var builder = new ReconcilePromptBuilder(JSON);
 
-        assertThatThrownBy(() -> new BoundedReconciliation(JSON).plan(input, view ->
-                !builder.build(view, null).contains("q-archived")))
+        assertThatThrownBy(() -> new BoundedReconciliation(JSON).plan(input, budget(view ->
+                !builder.build(view, null).contains("q-archived"))))
                 .hasMessageContaining("INPUT_TOO_LARGE_FOR_PROVIDER");
     }
 
@@ -151,14 +159,14 @@ class BoundedReconciliationTest {
         var input = new ReconciliationInput(repeated, 1, source.sections(), source.statements(), source.questions(),
                 List.of(), Map.of(), Map.of(), List.of());
 
-        var plan = new BoundedReconciliation(JSON).plan(input, view -> view.scope() != BoundedReconciliation.Scope.ARCHIVE
-                || JSON.readTree(view.input().baseline().frozenContext().get("inheritedDecisionContext")).size() == 1);
+        var plan = new BoundedReconciliation(JSON).plan(input, budget(view -> view.scope() != BoundedReconciliation.Scope.ARCHIVE
+                || JSON.readTree(view.input().baseline().frozenContext().get("inheritedDecisionContext")).size() == 1));
 
         assertThat(plan.views().stream().filter(view -> view.scope() == BoundedReconciliation.Scope.ARCHIVE))
                 .hasSize(2).doesNotHaveDuplicates();
     }
 
-    private static ReformulationDocument phaseA() {
+    static ReformulationDocument phaseA() {
         var question = new DecisionQuestion(QUESTION, new DecisionQuestion.Key("capture", "channel", "global"),
                 "How will users capture time?", List.of(new DecisionQuestion.Discovery("BP", DISCOVERY,
                         "The channel is unresolved", List.of(), List.of("BP"), List.of())), List.of("s-BP"),
@@ -177,7 +185,7 @@ class BoundedReconciliationTest {
         return new ReformulationDocument("Draft", sections, statements, List.of(question), new ValidationReport(List.of()), List.of());
     }
 
-    private static ReformulationBaseline baseline(ReformulationDocument source) {
+    static ReformulationBaseline baseline(ReformulationDocument source) {
         return baseline(source, true);
     }
 

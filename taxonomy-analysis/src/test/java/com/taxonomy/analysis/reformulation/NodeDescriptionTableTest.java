@@ -469,9 +469,8 @@ class NodeDescriptionTableTest {
         try {
             // Use the productive preflight, including the completion schema and repair reserve.
             var nodes = new NodeReformulationService(null, config(), JSON);
-            var method = NodeReformulationService.class.getDeclaredMethod("nodeBudget", NodeSynthesisInput.class);
-            method.setAccessible(true);return (String)method.invoke(nodes, input);
-        } catch (ReflectiveOperationException failure) { throw new IllegalStateException(failure); }
+            return nodes.nodeBudget(input, new ReformulationPromptBuilder(JSON, input.baseline()));
+        }
         catch (Exception failure) { throw new IllegalStateException(failure); }
     }
 

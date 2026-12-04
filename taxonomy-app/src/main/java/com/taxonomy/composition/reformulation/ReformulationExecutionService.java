@@ -231,7 +231,9 @@ public class ReformulationExecutionService {
             // An unclaimed delivery cannot fail another worker. Expired owners also
             // cannot publish failures because finish verifies the exact epoch again.
             if(token==null)throw failure;
-            recovery.finish(token,null,failureCode(failure),local::beginFinalization);
+            if (failure instanceof ReconciliationBudgetException budget)
+                recovery.finish(token, null, "INPUT_TOO_LARGE_FOR_PROVIDER", budget.detail(), local::beginFinalization);
+            else recovery.finish(token,null,failureCode(failure),local::beginFinalization);
         }
     }
     private LlmTransportMeter.Journal usageJournal(Claim token, LocalExecution local) {
@@ -260,18 +262,14 @@ public class ReformulationExecutionService {
     private ReformulationStepExecutor checkpointExecutor(Long projectId,Long requirementId,String proposalId,Run run,String actor,WorkspaceContext context,Claim token,
             java.util.function.BooleanSupplier stopped) {
         var provider=providers.requireRegisteredProvider(run.provider());String endpoint=endpoint(provider);
+        var contract = new ReformulationStepFingerprint(provider.value(), run.model(), StableIdentityHash.sha256(endpoint),
+                run.promptContent(), run.promptVersion(), run.schemaVersion(), run.reconcileContext(), run.providerBinding());
         return ReformulationStepExecutor.of((kind,input,type,work)->{
             if (stopped.getAsBoolean()) throw new IllegalStateException("REFORMULATION_EXECUTOR_STOPPED");
             try (var providerScope=providers.withRequestProvider(run.provider(),run.providerBinding())) {
                 if(TransactionSynchronizationManager.isActualTransactionActive())throw new IllegalStateException("CHECKPOINT_EXECUTION_INSIDE_TRANSACTION");
                 if(!run.model().equals(model(provider)) || !endpoint.equals(endpoint(provider)))throw new IllegalStateException("MODEL_CONFIGURATION_CHANGED");
-                String fingerprint=StableIdentityHash.sha256Utf8(writer -> checkpointJson.writeValue(writer, Map.ofEntries(
-                        Map.entry("format","reformulation-step-v1"),Map.entry("inputEncoding",ReformulationPromptBuilder.INPUT_ENCODING_VERSION),Map.entry("provider",provider.value()),Map.entry("model",run.model()),
-                        Map.entry("endpointHash",StableIdentityHash.sha256(endpoint)),Map.entry("prompt",run.promptContent()),
-                        Map.entry("promptVersion",run.promptVersion()),Map.entry("schemaVersion",run.schemaVersion()),
-                        Map.entry("reconciliation",run.reconcileContext()),Map.entry("resultType",type.getName()),Map.entry("input",input))));
-                if (run.providerBinding()!=null)
-                    fingerprint=StableIdentityHash.sha256(fingerprint+"\n"+checkpointJson.writeValueAsString(run.providerBinding()));
+                String fingerprint = contract.forInput(checkpointJson, input, type);
                 var cached=token==null?proposals.checkpoint(projectId,requirementId,proposalId,run.id(),kind,fingerprint,actor,context)
                         :recovery.checkpoint(token,kind,fingerprint);
                 if(cached.isPresent())return checkpointJson.readValue(cached.get(),type);
