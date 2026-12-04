@@ -366,7 +366,13 @@ public final class RepositoryHistoryHttpContract implements AutoCloseable {
         try {
             return awaitPublication(copy, expectedCommit, deadline);
         } catch (HttpTimeoutException requestTimedOut) {
-            // A request capped by the remaining publication budget can expire before the next deadline check.
+            // A timeout of a request limited by the overall budget is a publication deadline
+            // failure even if the HTTP timer fires slightly before the monotonic deadline.
+            if (deadline.publicationLimitedRequest) {
+                var failure = deadline.exceeded();
+                failure.addSuppressed(requestTimedOut);
+                throw failure;
+            }
             try {
                 deadline.remaining();
             } catch (AssertionError deadlineExceeded) {
@@ -501,19 +507,30 @@ public final class RepositoryHistoryHttpContract implements AutoCloseable {
         private final long started = System.nanoTime();
         private String operation = "not yet admitted";
         private JsonNode lastReceipt;
+        private boolean publicationLimitedRequest;
+
+        private AssertionError exceeded() {
+            return new AssertionError("Publication %s exceeded its deadline; last receipt: %s".formatted(operation, lastReceipt));
+        }
 
         private long remaining() {
             long remaining = publicationTimeout.toNanos() - (System.nanoTime() - started);
-            assertThat(remaining).as("Publication %s exceeded its deadline; last receipt: %s", operation, lastReceipt).isPositive();
+            if (remaining <= 0) throw exceeded();
             return remaining;
         }
 
+        private Duration boundedRequestTimeout(Duration cap) {
+            long budget = remaining();
+            publicationLimitedRequest = budget <= cap.toNanos();
+            return Duration.ofNanos(Math.min(cap.toNanos(), budget));
+        }
+
         private Duration requestTimeout() {
-            return Duration.ofNanos(Math.min(publicationRequestTimeout.toNanos(), remaining()));
+            return boundedRequestTimeout(publicationRequestTimeout);
         }
 
         private Duration admissionTimeout() {
-            return Duration.ofNanos(Math.min(Duration.ofSeconds(90).toNanos(), remaining()));
+            return boundedRequestTimeout(Duration.ofSeconds(90));
         }
     }
 
