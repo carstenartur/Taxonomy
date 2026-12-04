@@ -2534,6 +2534,7 @@
             });
         }
 
+        const candidate = window.TaxonomyCandidateEvidence?.isCandidate({architectureView: view});
         var html = '<div class="summary-view">';
         html += '<div class="summary-header">📋 ' + escapeHtml(t('scoring.ui.summary')) + '</div>';
         if (requirement) {
@@ -2564,7 +2565,8 @@
 
             elements.sort(function (a, b) { return b.relevance - a.relevance; });
             elements.forEach(function (el) {
-                var pct = scoreText(el.relevance * 100);
+                var score = relevanceUnrecorded(el, candidate) ? t('graph.evidence.notRecorded')
+                    : scoreText(el.relevance * 100) + '%';
                 // Use full hierarchy path from backend (e.g. "CP > CP-1000 > CP-1023")
                 var path = el.hierarchyPath || el.nodeCode;
                 var titleParts = [path, architectureTitleWithOriginal(el), el.includedBecause || '']
@@ -2573,7 +2575,7 @@
                     '" title="' + escapeHtml(titleParts.join(' — ')) + '">';
                 html += escapeHtml(el.nodeCode);
                 if (el.title) html += ' \u2013 ' + escapeHtml(el.title.substring(0, 50));
-                html += ' <span class="summary-pct">[' + pct + '%]</span>';
+                html += ' <span class="summary-pct">[' + escapeHtml(score) + ']</span>';
                 if (el.anchor) html += ' ★';
                 html += '</button>';
             });

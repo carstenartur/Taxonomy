@@ -782,6 +782,20 @@ test('architecture result cards use the frozen German title and preserve edits a
     assert.match(tree.innerHTML, /Accounting/);
     assert.doesNotMatch(tree.innerHTML, /Rechnungswesen/);
     assert.equal(first.title, 'Accounting');
+    // Candidate DTOs use numeric zero as a wire placeholder. A recorded zero remains a real score.
+    window.TaxonomyCandidateEvidence = {isCandidate: result => result.architectureView.candidateReview === true};
+    state.currentArchView = {candidateReview: true, includedElements: [
+        {...first, relevance: 0}, {...edited, relevance: 0, scoreDetail: {rawScore: 0}}
+    ]};
+    window.TaxonomyScoring.renderSummaryView([], {});
+    assert.equal((tree.innerHTML.match(/\[graph\.evidence\.notRecorded\]/g) || []).length, 1);
+    assert.equal((tree.innerHTML.match(/\[0%\]/g) || []).length, 1);
+    state.currentArchView = {includedElements: [
+        {...first, relevance: 0, origin: 'RELATION_EVIDENCE'}, {...edited, relevance: 0}
+    ]};
+    window.TaxonomyScoring.renderSummaryView([], {});
+    assert.equal((tree.innerHTML.match(/\[graph\.evidence\.notRecorded\]/g) || []).length, 1);
+    assert.equal((tree.innerHTML.match(/\[0%\]/g) || []).length, 1);
 });
 
 function analysisArchitectureFixture() {

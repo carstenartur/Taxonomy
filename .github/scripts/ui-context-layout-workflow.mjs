@@ -327,6 +327,23 @@ export async function runWorkbenchContextLayoutWorkflow({ page, evidence }) {
     await expect(definition('Bedingungsstatus')).toHaveText('Erfüllt');
     await expect(details.getByText('Bedingung des Ziels', {exact: true})).toHaveCount(0);
     await expect(details.getByText('Shared original passage.', {exact: true})).toHaveCount(1);
+    // Long translated labels must leave a readable column for the actual quoted evidence.
+    for (const width of [1280, 768, 390]) {
+      await page.setViewportSize({width, height: 844});
+      await settleLayout(page);
+      const columns = await details.getByText('Shared original passage.', {exact: true}).evaluate(value => {
+        const frame = value.parentElement.getBoundingClientRect();
+        const label = value.previousElementSibling.getBoundingClientRect();
+        const field = value.getBoundingClientRect();
+        return {available: frame.width, text: field.width, stacked: label.bottom <= field.top + 1,
+          within: field.left >= frame.left - 1 && field.right <= frame.right + 1};
+      });
+      evidence.assert(columns.within && columns.text >= columns.available * .6,
+        'A long evidence label must leave at least 60% of the panel for its value: ' + JSON.stringify({width, columns}));
+      if (columns.available <= 390) {
+        evidence.assert(columns.stacked, 'Narrow relation details must place the label above its full-width evidence');
+      }
+    }
     await details.getByText('Originalfassung anzeigen', {exact: true}).click();
     await expect(details.getByText('Original stored relation evidence', {exact: true})).toBeVisible();
     await details.getByText('Originalfassung anzeigen', {exact: true}).click();
