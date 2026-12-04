@@ -113,7 +113,7 @@ final class DutyInventory {
         boolean prohibited = PROHIBITION.matcher(quote).find();
         boolean limited = LIMIT.matcher(quote).find();
         boolean restrictedPermission = RESTRICTED_PERMISSION.matcher(quote).find() && (prohibited || ONLY.matcher(quote).find());
-        if (!MANDATORY.matcher(quote).find() && !limited && !restrictedPermission) return;
+        if (!MANDATORY.matcher(quote).find() && !limited && !restrictedPermission && !PRESERVED_EFFECT.matcher(quote).find()) return;
         var span = new SourceSpan(start, end, quote);
         if (extracted.contains(span)) return;
         Kind kind = sourceKind(quote);
@@ -221,6 +221,8 @@ final class DutyInventory {
     private static Kind sourceKind(String quote) {
         if (LIMIT.matcher(quote).find()) return Kind.QUALITY;
         if (PROHIBITION.matcher(quote).find()) return Kind.PROHIBITION;
-        return RESTRICTED_PERMISSION.matcher(quote).find() && ONLY.matcher(quote).find() ? Kind.CONSTRAINT : Kind.FUNCTION;
+        if (PRESERVED_EFFECT.matcher(quote).find() || RESTRICTED_PERMISSION.matcher(quote).find() && ONLY.matcher(quote).find())
+            return Kind.CONSTRAINT;
+        return Kind.FUNCTION;
     }
 }

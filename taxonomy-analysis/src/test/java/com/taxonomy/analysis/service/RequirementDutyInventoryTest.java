@@ -28,6 +28,14 @@ class RequirementDutyInventoryTest {
         var historic = new RequirementEvidenceRegister(1, register.sourceSha256(), register.passages(), List.of(), "");
         assertThat(historic.duties()).isEmpty();
         assertThat(historic.getExtractionStatus()).isEqualTo("NOT_ASSESSED");
+        String implicit = "Nach fehlgeschlagener Prüfung bleibt das Gerät gesperrt.";
+        var retained = RequirementEvidenceRegister.freeze(implicit, Map.of(), null, null);
+        assertThat(retained.duties()).singleElement().satisfies(d -> {
+            assertThat(d.span().exactText()).isEqualTo(implicit);
+            assertThat(d.origin()).isEqualTo(RequirementDuty.Origin.SOURCE_CANDIDATE);
+            assertThat(d.kind()).isEqualTo(RequirementDuty.Kind.CONSTRAINT);
+            assertThat(d.state()).isEqualTo(RequirementDuty.State.OPEN);
+        });
     }
 
     @Test void parsesSemanticDutyAndRejectsForeignQualifiersOrUnknownFields() {

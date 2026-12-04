@@ -111,7 +111,7 @@
     }
     const views = new Map();
     const pageSize = 10;
-    function witnessText(w, t, compact) {
+    function witnessText(w, t, compact, displayedCriterion) {
         const loc = w.location || {};
         const location = Number.isInteger(loc.passage) ? t.passage + ' ' + (loc.passage + 1) : t[loc.attribution];
         const counterparts = array(w.counterparts);
@@ -119,7 +119,7 @@
             ...(compact ? counterparts.slice(0, 3) : counterparts), compact && counterparts.length > 3 ? "…" : "",
             t[w.state], t[w.necessity], t[w.scope], w.condition, w.quote && '“' + w.quote + '”',
             w.interpretation, w.question, t[w.questionOwner]];
-        if (!compact && w.duty?.requiredEvidence) fields.push(t.dutyEvidence, w.duty.requiredEvidence);
+        if (!compact && w.duty?.requiredEvidence && w.duty.requiredEvidence !== displayedCriterion) fields.push(t.dutyEvidence, w.duty.requiredEvidence);
         if (!compact && w.confirmedHandoff) fields.push(w.confirmedHandoff.inputState + ' → ' + w.confirmedHandoff.outputState);
         if (!compact) for (const c of array(w.catalogueConditions)) {
             const position = c.location || {};
@@ -206,7 +206,7 @@
                 + '<blockquote class="text-break mb-1">' + escape(duty.span.exactText) + '</blockquote>'
                 + '<dl class="requirement-evidence-meta">' + field(t.kinds, kinds[duty.kind]) + field(t.actor, duty.actor)
                 + field(t.object, duty.object) + field(t.condition, duty.condition) + field(t.dutyEvidence, duty.requiredEvidence)
-                + '</dl>' + sources.map(w => '<p class="small text-break">' + escape(witnessText(w, t, false)) + '</p>').join('')
+                + '</dl>' + sources.map(w => '<p class="small text-break">' + escape(witnessText(w, t, false, duty.requiredEvidence)) + '</p>').join('')
                 + '</li>';
         });
         return '<ol start="' + (page * pageSize + 1) + '">' + items.join('') + '</ol>' + pager(t, page, pages);
