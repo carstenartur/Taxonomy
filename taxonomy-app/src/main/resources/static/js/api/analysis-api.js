@@ -23,6 +23,18 @@ window.AnalysisApi = (function () {
         return Object.freeze(snapshot);
     }
 
+    // Capture the visible source before asynchronous readiness or an upload can change the working copy.
+    function administrativeTarget(path, query) {
+        const scope = window.TaxonomyArchitectureWorkflow?.getScope?.();
+        if (!scope?.repositoryId || !scope.branch || typeof scope.workspaceId !== 'string')
+            throw new Error('Select a repository and workspace scope for administrative references');
+        const params = new URLSearchParams(query || {});
+        params.set('repositoryId',scope.repositoryId);
+        params.set('workspaceId',scope.workspaceId);
+        params.set('workspaceScopeKey',scope.workspaceId || '__shared__');
+        params.set('branch',scope.branch);
+        return {url:path + '?' + params,policy:{pinnedWorkspaceId:scope.workspaceId,retries:0}};
+    }
     async function captureContext() {
         var lifecycle = window.TaxonomyArchitectureLifecycle;
         await lifecycle?.ready();
@@ -81,14 +93,16 @@ window.AnalysisApi = (function () {
             }));
         },
         administrativeRevisions: function () {
-            return client.getJson('/api/analysis/administrative-catalogues',{selectedRepository:true,retries:0});
+            const request = administrativeTarget('/api/analysis/administrative-catalogues');
+            return client.getJson(request.url,request.policy);
         },
         administrativeSources: function (revision) {
-            return client.getJson('/api/analysis/administrative-catalogues/' + encodeURIComponent(revision),{selectedRepository:true,retries:0});
+            const request = administrativeTarget('/api/analysis/administrative-catalogues/' + encodeURIComponent(revision));
+            return client.getJson(request.url,request.policy);
         },
         importAdministrativeFim: function (expected, file) {
-            return client.requestJson('/api/integrations/fim/administrative-catalogues?expectedHead=' + encodeURIComponent(expected),
-                {method:'POST',headers:{'Content-Type':'application/json'},body:file},{selectedRepository:true,retries:0});
+            const request = administrativeTarget('/api/integrations/fim/administrative-catalogues',{expectedHead:expected});
+            return client.requestJson(request.url,{method:'POST',headers:{'Content-Type':'application/json'},body:file},request.policy);
         },
         preparePreview: function (model, signal) {
             return client.sendJson('/api/analysis/preview/prepare', model, 'POST', {signal:signal, selectedRepository:true, retries:0});

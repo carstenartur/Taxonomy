@@ -1,0 +1,194 @@
+{
+  "FITKO": {
+    "inputSha256": "a3ff8c451dfd1e1f930f1cd533778cfa39a1135283780c57dd93195ef78b947b",
+    "consumerOutputSha256": "6011a10c972f007ad2300ed7e92af3ad95c5d99a658c10724c30a70e31d4ced1",
+    "comparison": {
+      "element": {
+        "input": 662,
+        "output": 662,
+        "missing": 0,
+        "added": 0
+      },
+      "relationship": {
+        "input": 1619,
+        "output": 1619,
+        "missing": 0,
+        "added": 0
+      },
+      "view": {
+        "input": 273,
+        "output": 273,
+        "missing": 0,
+        "added": 0
+      },
+      "node": {
+        "input": 4996,
+        "output": 4996,
+        "missing": 0,
+        "added": 0
+      },
+      "connection": {
+        "input": 1636,
+        "output": 1603,
+        "missing": 33,
+        "added": 0
+      },
+      "propertyValue": {
+        "input": 422,
+        "output": 422,
+        "missing": 51,
+        "added": 51
+      },
+      "propertyValueIgnoringWhitespace": {
+        "input": 422,
+        "output": 422,
+        "missing": 0,
+        "added": 0
+      }
+    }
+  },
+  "Taxonomy-Referenz": {
+    "inputSha256": "bb479bbec77b55f2afc70aa8639d479336b8ebeb69e17f6d02dbcb7f8b605851",
+    "consumerOutputSha256": "642bdcbac1bfd1851660889160bc2bc6cb6344072c0f798da33daa69d5dbff5c",
+    "comparison": {
+      "element": {
+        "input": 3,
+        "output": 3,
+        "missing": 0,
+        "added": 0
+      },
+      "relationship": {
+        "input": 2,
+        "output": 2,
+        "missing": 0,
+        "added": 0
+      },
+      "view": {
+        "input": 2,
+        "output": 2,
+        "missing": 0,
+        "added": 0
+      },
+      "node": {
+        "input": 5,
+        "output": 5,
+        "missing": 0,
+        "added": 0
+      },
+      "connection": {
+        "input": 3,
+        "output": 3,
+        "missing": 0,
+        "added": 0
+      },
+      "propertyValue": {
+        "input": 67,
+        "output": 67,
+        "missing": 0,
+        "added": 0
+      },
+      "propertyValueIgnoringWhitespace": {
+        "input": 67,
+        "output": 67,
+        "missing": 0,
+        "added": 0
+      }
+    }
+  },
+  "RAUM-Archiv": {
+    "inputSha256": "9e397300acccdcf6e3e21f44565800a69b0cff72d9d816e0a834e2c07d9ac35d",
+    "consumerOutputSha256": "1f4753e2e97ec4a07d6e2040117ffbbe3ddb7332da40135c6bd9b9222cdae236",
+    "comparison": {
+      "element": {
+        "input": 2,
+        "output": 2,
+        "missing": 0,
+        "added": 0
+      },
+      "relationship": {
+        "input": 1,
+        "output": 1,
+        "missing": 0,
+        "added": 0
+      },
+      "view": {
+        "input": 1,
+        "output": 1,
+        "missing": 0,
+        "added": 0
+      },
+      "node": {
+        "input": 2,
+        "output": 2,
+        "missing": 0,
+        "added": 0
+      },
+      "connection": {
+        "input": 1,
+        "output": 1,
+        "missing": 0,
+        "added": 0
+      },
+      "propertyValue": {
+        "input": 103,
+        "output": 103,
+        "missing": 11,
+        "added": 11
+      },
+      "propertyValueIgnoringWhitespace": {
+        "input": 103,
+        "output": 103,
+        "missing": 0,
+        "added": 0
+      }
+    }
+  },
+  "Fiktiver-Verwaltungsvorgang": {
+    "inputSha256": "9ae8fc1562622df30df83cbe35c76bc3c3bce080e9fde705cc80a1216bd17fe0",
+    "consumerOutputSha256": "c8e344090b9747d89755dff21c6d71a9d5514661a6630b1f6c4e8903688b282e",
+    "comparison": {
+      "element": {
+        "input": 4,
+        "output": 4,
+        "missing": 0,
+        "added": 0
+      },
+      "relationship": {
+        "input": 3,
+        "output": 3,
+        "missing": 0,
+        "added": 0
+      },
+      "view": {
+        "input": 1,
+        "output": 1,
+        "missing": 0,
+        "added": 0
+      },
+      "node": {
+        "input": 4,
+        "output": 4,
+        "missing": 0,
+        "added": 0
+      },
+      "connection": {
+        "input": 3,
+        "output": 3,
+        "missing": 0,
+        "added": 0
+      },
+      "propertyValue": {
+        "input": 182,
+        "output": 182,
+        "missing": 0,
+        "added": 0
+      },
+      "propertyValueIgnoringWhitespace": {
+        "input": 182,
+        "output": 182,
+        "missing": 0,
+        "added": 0
+      }
+    }
+  }
+}

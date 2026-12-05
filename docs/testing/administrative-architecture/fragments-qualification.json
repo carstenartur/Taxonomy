@@ -1,0 +1,142 @@
+[
+  {
+    "source": "HANNOVER-1283",
+    "catalogue": false,
+    "fragments": false,
+    "candidates": 72,
+    "sourceReferences": 0,
+    "suggested": [],
+    "addedCandidates": [],
+    "displacedCandidates": [],
+    "providerCalls": 19,
+    "promptsWithFragments": 0,
+    "acceptedWording": 56,
+    "unsupported": 15,
+    "refusedEvidence": 1
+  },
+  {
+    "source": "HANNOVER-1283",
+    "catalogue": true,
+    "fragments": false,
+    "candidates": 72,
+    "sourceReferences": 1,
+    "suggested": [],
+    "addedCandidates": [],
+    "displacedCandidates": [],
+    "providerCalls": 19,
+    "promptsWithFragments": 0,
+    "acceptedWording": 56,
+    "unsupported": 15,
+    "refusedEvidence": 1
+  },
+  {
+    "source": "HANNOVER-1283",
+    "catalogue": false,
+    "fragments": true,
+    "candidates": 74,
+    "sourceReferences": 0,
+    "suggested": [
+      "APPLICATION_DECISION"
+    ],
+    "addedCandidates": [
+      "BR-1117",
+      "CR-1065",
+      "UA-1584"
+    ],
+    "displacedCandidates": [
+      "CR-1150"
+    ],
+    "providerCalls": 20,
+    "promptsWithFragments": 2,
+    "acceptedWording": 55,
+    "unsupported": 18,
+    "refusedEvidence": 1
+  },
+  {
+    "source": "HANNOVER-1283",
+    "catalogue": true,
+    "fragments": true,
+    "candidates": 74,
+    "sourceReferences": 1,
+    "suggested": [
+      "APPLICATION_DECISION"
+    ],
+    "addedCandidates": [
+      "BR-1117",
+      "CR-1065",
+      "UA-1584"
+    ],
+    "displacedCandidates": [
+      "CR-1150"
+    ],
+    "providerCalls": 20,
+    "promptsWithFragments": 2,
+    "acceptedWording": 55,
+    "unsupported": 18,
+    "refusedEvidence": 1
+  },
+  {
+    "source": "RAUM-002",
+    "catalogue": false,
+    "fragments": false,
+    "candidates": 116,
+    "sourceReferences": 0,
+    "suggested": [],
+    "addedCandidates": [],
+    "displacedCandidates": [],
+    "providerCalls": 30,
+    "promptsWithFragments": 0,
+    "acceptedWording": 70,
+    "unsupported": 45,
+    "refusedEvidence": 1
+  },
+  {
+    "source": "RAUM-002",
+    "catalogue": true,
+    "fragments": false,
+    "candidates": 116,
+    "sourceReferences": 0,
+    "suggested": [],
+    "addedCandidates": [],
+    "displacedCandidates": [],
+    "providerCalls": 30,
+    "promptsWithFragments": 0,
+    "acceptedWording": 70,
+    "unsupported": 45,
+    "refusedEvidence": 1
+  },
+  {
+    "source": "RAUM-002",
+    "catalogue": false,
+    "fragments": true,
+    "candidates": 116,
+    "sourceReferences": 0,
+    "suggested": [
+      "WAITLIST_OFFER"
+    ],
+    "addedCandidates": [],
+    "displacedCandidates": [],
+    "providerCalls": 30,
+    "promptsWithFragments": 2,
+    "acceptedWording": 70,
+    "unsupported": 45,
+    "refusedEvidence": 1
+  },
+  {
+    "source": "RAUM-002",
+    "catalogue": true,
+    "fragments": true,
+    "candidates": 116,
+    "sourceReferences": 0,
+    "suggested": [
+      "WAITLIST_OFFER"
+    ],
+    "addedCandidates": [],
+    "displacedCandidates": [],
+    "providerCalls": 30,
+    "promptsWithFragments": 2,
+    "acceptedWording": 70,
+    "unsupported": 45,
+    "refusedEvidence": 1
+  }
+]

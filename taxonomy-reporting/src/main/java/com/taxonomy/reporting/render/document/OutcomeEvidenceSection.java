@@ -80,6 +80,30 @@ final class OutcomeEvidenceSection {
         }
     }
 
+    static Stream<String> lines(RequirementEvidenceRegister register, boolean de) {
+        if (register == null) return Stream.empty();
+        var trace = register.getOutcomeTrace();
+        var lines = Stream.<String>builder();
+        for (var outcome : trace.outcomes()) {
+            lines.add(outcome.goal()).add(identity(outcome, de)).add(status(outcome, de));
+            for (int i = 0; i < outcome.selectedPath().size(); i++) lines.add((i + 1) + ". " + detail(outcome.selectedPath().get(i), de));
+            if (!outcome.additionalSteps().isEmpty()) {
+                lines.add(other(de));
+                outcome.additionalSteps().forEach(s -> lines.add(detail(s, de)));
+            }
+        }
+        var constraints = constraints(register, trace);
+        if (!constraints.isEmpty()) {
+            lines.add(constraintTitle(de));
+            constraints.forEach(d -> lines.add(constraint(d, de)));
+        }
+        if (!trace.sourceDecisions().isEmpty()) {
+            lines.add(open(de));
+            trace.sourceDecisions().forEach(d -> lines.add(d.quote()));
+        }
+        return lines.build();
+    }
+
     static Stream<Integer> referencedPassages(RequirementEvidenceRegister register) {
         return register.getOutcomeTrace().outcomes().stream().flatMap(outcome ->
                 Stream.concat(outcome.selectedPath().stream(), outcome.additionalSteps().stream()))

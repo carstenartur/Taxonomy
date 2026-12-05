@@ -214,3 +214,12 @@ java taxonomy-reporting/src/main/java/com/taxonomy/reporting/render/decision/Vis
 Snapshot SVG and PDF exports display the recorded analysis status, unfinished-work warnings and source identity alongside the graph. Canonical architecture exports display repository, workspace and branch context plus the checkpoint, or an explicit uncheckpointed revision. Keep this context visible when reusing the drawing. A partial analysis does not become complete by exporting it.
 
 Generated labels and recognized system diagnostics use the requested report language. Stored requirement text, original explanations and unknown diagnostic text retain their recorded wording. Built-in Word template cleanup applies to the bootstrap template; user-authored template content remains under its own versioned contract.
+
+
+## Download the design evidence table
+
+Choose CSV or Excel (XLSX) in the export dialog for the current report selection. The stable English column names are shared across languages. `row_kind` identifies duties, outcomes, selected steps, additional verified handoffs, external handoffs and open decisions or questions. `sequence` starts at 1 on the selected path. `witness_indices_zero_based` and `passage_index_zero_based` refer to the JSON report for the same selection. UTF-16 source positions use an exclusive end.
+
+`source_sha256` identifies the source revision and `report_roots` lists the selected roots. Legacy snapshots can retain open duties without confirmed handoffs. Conditions and opposing decisions remain separate from duty status. Model evidence supports design review. Project acceptance is recorded separately.
+
+CSV uses UTF-8, commas and quoted text fields. Formula-like values receive a protective leading apostrophe. `csv_escaped_columns` names the protected fields so their exact values can be recovered. Excel writes strings as text cells. Very long fields span consecutive parts of the same `logical_row`.

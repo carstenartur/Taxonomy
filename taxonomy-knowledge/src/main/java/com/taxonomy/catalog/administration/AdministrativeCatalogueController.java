@@ -27,13 +27,14 @@ public class AdministrativeCatalogueController {
         this.guard = guard;
     }
 
-    public record Selection(String bundledRevision, String importedHead) {}
+    public record Selection(String bundledRevision, String importedHead,List<String> recentImports) {}
     @GetMapping("/api/analysis/administrative-catalogues")
     @Operation(summary = "Read the available administrative source revisions in the selected workspace")
     public ResponseEntity<Selection> revisions() throws IOException {
         var context = workspaces.resolveUnambiguousContextForRead();
-        String head = context.workspaceId() == null ? org.eclipse.jgit.lib.ObjectId.zeroId().name() : store.head(context);
-        return response(new Selection(AdministrativeSourceMatch.BUNDLED_REVISION, head));
+        var history = context.workspaceId() == null ? List.<String>of() : store.recent(context);
+        String head = history.isEmpty() ? org.eclipse.jgit.lib.ObjectId.zeroId().name() : history.getFirst();
+        return response(new Selection(AdministrativeSourceMatch.BUNDLED_REVISION, head,history));
     }
 
     @GetMapping("/api/analysis/administrative-catalogues/{revision}")
@@ -44,9 +45,21 @@ public class AdministrativeCatalogueController {
 
     @PostMapping(value = "/api/integrations/fim/administrative-catalogues", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Import FIM services, processes or reusable fields into a private workspace",
-            description = "Send the original JSON bytes with the expected catalogue head. The all-zero head designates the first import.")
+            description = "Send a FIM Portal v1 service or Baukasten field, a v0 process, or an items page (1–200 records, up to 2 MiB). "
+                    + "Requires integration:import, CSRF for browser sessions, and ownership of the selected writable workspace branch.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+                    content = @io.swagger.v3.oas.annotations.media.Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                            schema = @io.swagger.v3.oas.annotations.media.Schema(type = "object",
+                                    description = "Official FIM Portal FullLeistungSteckbriefOut, FullProzessOut, FullDatenfeldOut or corresponding search result page"))),
+            responses = {
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Imported revision or successful replay",useReturnTypeSchema = true),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid or outdated source record"),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Private workspace ownership or import permission required"),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Workspace state or expected import head changed"),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "413", description = "The file exceeds 2 MiB")})
     @Transactional
-    public ResponseEntity<Selection> upload(@RequestParam String expectedHead, InputStream input) throws IOException {
+    public ResponseEntity<Selection> upload(@io.swagger.v3.oas.annotations.Parameter(description =
+            "Exact previous import commit. Use 40 zeroes for the first import.",required = true) @RequestParam String expectedHead, InputStream input) throws IOException {
         var selected = workspaces.resolveUnambiguousRepositoryForRead();
         var context = WorkspaceResolver.workspaceContext(selected);
         if (!access.canUsePrivateWorkspace(selected) || !access.lockSelectedBranch(context)
@@ -56,7 +69,7 @@ public class AdministrativeCatalogueController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This workspace branch is not currently writable");
         var bytes = input.readNBytes(FimServiceImporter.MAX_BYTES + 1);
         if (bytes.length > FimServiceImporter.MAX_BYTES) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
-        return response(new Selection(AdministrativeSourceMatch.BUNDLED_REVISION,store.importFim(expectedHead, bytes, context)));
+        return response(new Selection(AdministrativeSourceMatch.BUNDLED_REVISION,store.importFim(expectedHead, bytes, context),List.of()));
     }
 
     private static <T> ResponseEntity<T> response(T body) {

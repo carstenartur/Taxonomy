@@ -82,6 +82,70 @@ class AdministrativeFragmentFactorialTest {
             List<String> suggested, List<String> addedCandidates, List<String> displacedCandidates, int providerCalls, int promptsWithFragments, int acceptedWording,
             int unsupported, int refusedEvidence) {}
 
+    @Test void strictWholeCheckpointPreservesPreviewAndDeepCandidatesUnderAllFourSelections() throws Exception {
+        var archive = archive();
+        var catalogue = new RetainedCataloguePreview(archive,mock(SemanticCataloguePreview.class));
+        var access = mock(AnalysisAdmissionModelPort.class,CALLS_REAL_METHODS);
+        var index = new CataloguePreviewRelationIndex(archive);
+        var resolver = mock(com.taxonomy.workspace.service.WorkspaceResolver.class);
+        when(resolver.resolveUnambiguousContextForRead()).thenReturn(CONTEXT);
+        var previewService = new PreviewRequirementUseCase(access,resolver,(k,v) -> 4000,catalogue,index);
+        var admission = new CandidateAnalysisAdmission(catalogue,index,Optional.of(access));
+        var administrative = new AdministrativeCatalogueService(null,JSON);
+        ReflectionTestUtils.setField(previewService,"administrativeCatalogue",administrative);
+        ReflectionTestUtils.setField(admission,"administrativeCatalogue",administrative);
+        var rule = new AnalysisModelBinding.Reference("strict","commission",null,null,
+                Map.of("rule",com.taxonomy.dsl.planning.ArchitectureBrief.ADMBW_WHOLE_CHECKPOINT,"role","binding",
+                        "scope","architecture","edition","2026","section","C1-S1"));
+        for (String source : List.of("HANNOVER-1283","RAUM-002")) {
+            String original = original(source);
+            CatalogueAnalysisPreview baselinePreview = null;
+            CandidateCohort baselineDeep = null;
+            for (boolean fragments : List.of(false,true)) for (boolean references : List.of(false,true)) {
+                var scope = new AnalysisScope(ROOTS,AnalysisMode.FULL,fragments,references ? "bundled-1" : null);
+                var model = new AnalysisModelBinding(AnalysisModelBinding.State.RESOLVED,"civic","desk","design",COMMIT,
+                        null,"GIT_CHECKPOINT","a".repeat(64),REVISION,"standard-v1",ROOTS,scope,"1",Map.of(),List.of(rule),Set.of(),null);
+                when(access.capture(eq(CONTEXT),eq(COMMIT),isNull(),any())).thenReturn(model);
+                var preview = previewService.preview(new CatalogueAnalysisPreview.Request(original,ROOTS,COMMIT,null,
+                        fragments,scope.publicAdministrationRevision()));
+                var deep = admission.capturePortfolio(original,model,CONTEXT,scope,"reader",7,3);
+                deep.requireSource(original);
+                if (baselinePreview == null) { baselinePreview = preview; baselineDeep = deep; }
+                assertThat(preview.nodes()).isEqualTo(baselinePreview.nodes());
+                assertThat(preview.relationships()).isEqualTo(baselinePreview.relationships());
+                assertThat(preview.preparedFocus()).isEqualTo(baselinePreview.preparedFocus());
+                assertThat(preview.architectureFragments()).allMatch(f -> f.status() == ArchitectureFragmentMatch.Status.PROFILE_SUPPRESSED
+                        && f.candidates().isEmpty() && f.roles().isEmpty() && f.recordedRelationships().isEmpty());
+                assertThat(preview.architectureFragments().isEmpty()).isEqualTo(!fragments);
+                assertThat(deep.codes()).isEqualTo(baselineDeep.codes());
+                assertThat(deep.preparedFocus()).isEqualTo(baselineDeep.preparedFocus());
+                assertThat(deep.rejectedRelations()).isEqualTo(baselineDeep.rejectedRelations());
+                assertThat(deep.retrievalPlan().architectureFragments()).isEmpty();
+                assertThat(deep.retrievalPlan().administrativeSources()).isEqualTo(preview.administrativeSources());
+                assertThat(preview.administrativeSources()).hasSize(references && source.startsWith("HANNOVER") ? 1 : 0);
+                var byCode = new HashMap<String,String>();
+                preview.nodes().forEach(n -> byCode.put(n.code(),n.taxonomyRoot()));
+                var definition = com.taxonomy.dsl.model.CatalogueDefinition.standard();
+                assertThat(preview.relationships()).allMatch(e -> com.taxonomy.dsl.admbw.AdmbwFffmlvProfile.allowsCatalogueRelation(
+                        definition,byCode.get(e.sourceCode()),e.relationType(),byCode.get(e.targetCode())));
+                var nativeCodes = deep.codes().stream().map(c -> new Node(c,c.split("-")[0],c,"",false)).toList();
+                assertThat(JSON.writeValueAsString(CandidateDutyReview.focus(original,nativeCodes,deep.retrievalPlan())))
+                        .doesNotContain("unverifiedFragmentRolesToCheckAgainstOriginal");
+                System.out.println("ADMBW_WHOLE_FACTORIAL " + JSON.writeValueAsString(Map.of("source",source,
+                        "catalogue",references,"fragments",fragments,"nativePreviewCandidates",preview.nodes().stream().filter(CatalogueAnalysisPreview.Node::architectureCandidate).count(),
+                        "nativePreviewRelationships",preview.relationships().size(),"nativeDeepCandidates",deep.codes().size(),
+                        "fragmentHints",deep.retrievalPlan().architectureFragments().size(),"administrativeSources",preview.administrativeSources().size())));
+            }
+        }
+    }
+
+    private static String original(String source) throws Exception {
+        Path root = Path.of(System.getProperty("maven.multiModuleProjectDirectory", "..")).toAbsolutePath();
+        while (root != null && !Files.isDirectory(root.resolve("docs/testing/municipal-acceptance/inputs"))) root = root.getParent();
+        if (root == null) throw new IllegalStateException("Municipal acceptance inputs are missing");
+        return Files.readString(root.resolve("docs/testing/municipal-acceptance/inputs/" + source + ".txt")).strip();
+    }
+
     @Test void twoCasesAndFourArmsUseTheSameCandidateBudgetAndValidateIndependentProviderEvidence() throws Exception {
         var archive = archive();
         var nodes = new HashMap<String,RootCatalogueSnapshot.Node>();
@@ -91,8 +155,7 @@ class AdministrativeFragmentFactorialTest {
         var admission = new CandidateAnalysisAdmission(catalogue,new CataloguePreviewRelationIndex(archive),Optional.of(access));
         ReflectionTestUtils.setField(admission,"administrativeCatalogue",new AdministrativeCatalogueService(null,JSON));
         for (String source : List.of("HANNOVER-1283","RAUM-002")) {
-            Path root = Path.of(System.getProperty("maven.multiModuleProjectDirectory", ".."));
-            String original = Files.readString(root.resolve("docs/testing/municipal-acceptance/inputs/" + source + ".txt")).strip();
+            String original = original(source);
             var rows = new ArrayList<Row>();
             var baseline = new TreeSet<String>();
             for (boolean fragments : List.of(false,true)) for (boolean references : List.of(false,true)) {

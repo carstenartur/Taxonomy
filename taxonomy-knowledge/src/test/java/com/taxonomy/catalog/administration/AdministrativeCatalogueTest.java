@@ -81,6 +81,29 @@ class AdministrativeCatalogueTest {
         assertThatIllegalArgumentException().isThrownBy(() -> FimServiceImporter.parse(mapper,mapper.writeValueAsBytes(page),"0".repeat(64)));
     }
 
+    @Test void concurrentImportsAtOneExpectedHeadHaveOneWinnerAndTheOtherCanRetry() throws Exception {
+        try (var repositories = new DslGitRepositoryFactory(null); var workers = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var store = new AdministrativeCatalogueStore(repositories,mapper);
+            var initial = store.importFim(ZERO,fixture("99107023037000"),context);
+            var gate = new java.util.concurrent.CyclicBarrier(2);
+            var files = List.of(fixture("field"),fixture("process"));
+            var results = new ArrayList<java.util.concurrent.Future<Boolean>>();
+            for (var input : files) results.add(workers.submit(() -> {
+                gate.await(5,java.util.concurrent.TimeUnit.SECONDS);
+                try { store.importFim(initial,input,context); return true; }
+                catch (ResponseStatusException changed) {
+                    assertThat(changed.getStatusCode().value()).isEqualTo(409);
+                    return false;
+                }
+            }));
+            boolean firstWon = results.getFirst().get(10,java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(results.getLast().get(10,java.util.concurrent.TimeUnit.SECONDS)).isNotEqualTo(firstWon);
+            var afterRetry = store.importFim(store.head(context),files.get(firstWon ? 1 : 0),context);
+            assertThat(store.read(afterRetry,context).sources()).hasSize(3);
+            assertThat(store.read(initial,context).sources()).hasSize(1);
+        }
+    }
+
     @Test void importIsAtomicScopedPinnedAndReplayableAcrossUpdates() throws Exception {
         try (var repositories = new DslGitRepositoryFactory(null)) {
             var store = new AdministrativeCatalogueStore(repositories,mapper);
@@ -88,6 +111,8 @@ class AdministrativeCatalogueTest {
             byte[] original = fixture("99107023037000");
             String first = store.importFim(ZERO,original,context);
             assertThat(store.importFim(ZERO,original,context)).isEqualTo(first);
+            assertThatThrownBy(() -> store.importFim("f".repeat(40),original,context))
+                    .isInstanceOf(ResponseStatusException.class).hasMessageContaining("409");
             var next = mapper.readTree(original).deepCopy().asObject();
             next.put("freigabe_status",7);
             next.put("geaendert_datum_zeit","2026-12-01T00:00:00Z");
@@ -95,6 +120,7 @@ class AdministrativeCatalogueTest {
             byte[] retired = mapper.writeValueAsBytes(next);
             assertThatThrownBy(() -> store.importFim(ZERO,retired,context)).isInstanceOf(ResponseStatusException.class);
             String second = store.importFim(first,retired,context);
+            assertThat(store.recent(context)).containsExactly(second,first);
             assertThat(service.search(first,"Wohngeld",context)).hasSize(1);
             assertThat(service.search(second,"Wohngeld",context)).isEmpty();
             assertThat(store.read(second,context).sources().getFirst().replacements()).containsExactly("99107023037001");

@@ -275,7 +275,7 @@
         const cards = [];
         for (const outcome of array(trace.outcomes)) {
             const selected = array(outcome?.selectedPath), others = array(outcome?.additionalSteps), all = [...selected, ...others];
-            if (!outcome?.id || !all.length || !all.every(s => {
+            if (typeof outcome?.id !== 'string' || !outcome.id || !all.length || !all.every(s => {
                 const w = register.witnesses?.[s?.witnessIndex], h = w?.confirmedHandoff, x = s?.transfer;
                 if (w?.kind !== 'VERIFIED_RELATION' || !h || !x || !Number.isSafeInteger(s.witnessIndex)
                     || h.goalQuote !== outcome.goal || h.actorQuote !== outcome.actor || h.objectQuote !== outcome.object

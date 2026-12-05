@@ -51,6 +51,22 @@ public class AdministrativeCatalogueStore {
         return current(repositories.resolveRepository(context), context).name();
     }
 
+    /** Recent source editions for interactive selection, newest first. Exact older pins remain readable. */
+    public List<String> recent(WorkspaceContext context) throws IOException {
+        var storage = repositories.resolveRepository(context);
+        var head = current(storage, context);
+        if (head.equals(ObjectId.zeroId())) return List.of();
+        try (var walk = new RevWalk(storage.getGitRepository())) {
+            var revisions = new ArrayList<String>();
+            var commit = walk.parseCommit(head);
+            while (commit != null && revisions.size() < 50) {
+                revisions.add(commit.name());
+                commit = commit.getParentCount() == 0 ? null : walk.parseCommit(commit.getParent(0));
+            }
+            return List.copyOf(revisions);
+        }
+    }
+
     public Snapshot read(String revision, WorkspaceContext context) throws IOException {
         if (revision == null || !ObjectId.isId(revision)) throw unavailable();
         var storage = repositories.resolveRepository(context);
@@ -87,7 +103,16 @@ public class AdministrativeCatalogueStore {
         var entries = new TreeMap<String, Source>();
         if (!head.equals(ObjectId.zeroId())) {
             var previous = read(head.name(), context);
-            if (previous.uploadSha256().equals(digest)) return head.name();
+            if (previous.uploadSha256().equals(digest)) {
+                if (head.name().equals(expectedHead)) return head.name();
+                // A network retry may repeat exactly the command that installed this head.
+                try (var walk = new RevWalk(repo)) {
+                    var commit = walk.parseCommit(head);
+                    var parent = commit.getParentCount() == 0 ? ObjectId.zeroId() : commit.getParent(0).getId();
+                    if (parent.name().equals(expectedHead)) return head.name();
+                }
+                throw conflict();
+            }
             previous.sources().forEach(source -> entries.put(source.scheme() + "/" + source.externalId(), source));
         }
         if (!head.name().equals(expectedHead)) throw conflict();

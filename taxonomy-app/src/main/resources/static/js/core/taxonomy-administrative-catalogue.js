@@ -92,9 +92,11 @@
         try {
             const available = await window.AnalysisApi.administrativeRevisions();
             if (id !== generation || scope !== source()) return;
-            const head = available.importedHead;
-            if (head && !/^0+$/.test(head) && !Array.from(selector.options).some(o => o.value === head))
-                selector.add(new Option('FIM · ' + head,head));
+            const revisions = available.recentImports || [available.importedHead];
+            for (const pin of revisions) {
+                if (pin && !/^0+$/.test(pin) && !Array.from(selector.options).some(o => o.value === pin))
+                    selector.add(new Option('FIM · ' + pin,pin));
+            }
             const revision = selector.value || 'bundled-1';
             const rows = await window.AnalysisApi.administrativeSources(revision);
             if (id !== generation || scope !== source()) return;

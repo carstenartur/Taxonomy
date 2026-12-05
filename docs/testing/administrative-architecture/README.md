@@ -1,0 +1,54 @@
+# Verwaltungsarchitekturen und strikte ADMBw-Lieferung
+
+Im Analysefenster sind **Verwaltungsquellen** und **C3-Teilarchitekturen** einzeln wählbar. Der Quellenbaum gliedert amtliche Einträge nach Ebene, Quellensystem und Art. Die Teilarchitekturen schlagen Prüfschritte und C3-Kandidaten mit ihren Originaltextstellen vor. Ein offener Zustellweg bleibt als offene Entscheidung sichtbar. [Verwaltungskatalog und FIM-Import](../../features/ADMINISTRATIVE_SOURCES.md)
+
+Im **Architektureditor → Architekturauftrag → Quellen und Modellierungsvorgaben** die Option **Strikte ADMBw-Lieferung für C1–S1 und R7 vorbereiten** wählen und die Quellenzuordnung im Modell übernehmen. Mit dieser verbindlichen Zuordnung gelten die C1–S1-Richtungen und die Pflicht zur vollständigen Objektabdeckung für die QEA-Vorprüfung und den Download. Der Prüfer kann die Befunde eines unvollständigen Checkpoints lesen. Die bestehende Wahl der reinen Richtungsregel und gezielter Teilabgaben bleibt verfügbar. Das Profil deckt die angegebenen Strukturregeln des FFFmLV-Leitfadens 2.0 und der MDG 2026.05 ab. Für das Vorhaben geforderte weitere Sichten, fachliche Bewertungen und Abnahme im Zielsystem gehören zur konkreten Lieferung. [Bedienung und Profilumfang](../../features/admbw-conformance-de.md)
+
+## Zwei Anforderungen, zwei unterschiedliche Ergebnisse
+
+Hannovers veröffentlichter Dienst 1283 behandelt zunächst eine Anfrage. Eine verbindliche Anmietung setzt sowohl die Prüfung als auch den Abschluss des Mietvertrags voraus. Der für die Abnahme verkürzte Originalausschnitt enthält keine Wartelistenpflicht. Der unabhängige fiktive Fall RAUM-002 verlangt bei einer Stornierung ein Angebot an die erste vorgemerkte Person. Eine Buchung durch das Angebot ist darin ausgeschlossen, der Zustellweg ist offen. Jeder Prüflauf verwendet denselben Anforderungstext in allen vier Einstellungen. [Stadt Hannover](https://hannover.gov.de/buergerservice/dienstleistungen/raumanfrage-in-einer-stadtteilkultureinrichtung-1283-0.html?myMedium=1) · [RAUM-002](../municipal-acceptance/inputs/RAUM-002.txt)
+
+| Betriebsart | Hannover | RAUM-002 |
+|---|---|---|
+| Basis | 60 C3-Vorschaukandidaten | 88 C3-Vorschaukandidaten |
+| Verwaltungskatalog | Zusätzlich genau ein amtlicher Quellentreffer | Kein amtlicher Quellentreffer |
+| Teilarchitekturen | Antrag, Prüfung und Entscheidung. Drei C3-Teilnehmer in der fokussierten Sicht. | Ressourcenangebot. Zwei C3-Teilnehmer in der fokussierten Sicht. Die gesonderte Antragsprüfung ist unvollständig. |
+| Beide Optionen | Gleiche vorgeschlagene Teilarchitektur und zusätzlich Hannover 1283 | Gleiche vorgeschlagene Teilarchitektur bei offener Wahl des Zustellwegs |
+
+Die fokussierte Sicht zeigt nur belegte Kandidaten der vorgeschlagenen Teilarchitektur und bereits aufgezeichnete Katalogbeziehungen. Die vollständige Übersicht lässt sich im selben Auswahlfeld öffnen. [Vorschau RAUM-002](raum-002-vorschau.png)
+
+## Antwortzeiten, Auswahl und Quellprüfung
+
+Chromium 150 bediente die regulären Steuerelemente einer lokalen Taxonomy-Distribution. Die lexikalische Vorschau lief mit deaktivierten Vektoreinbettungen. Drei Wiederholungen pro Fall und Einstellung ergaben 24 Messungen. Gemessen wurde vom Eingabeereignis bis nach der bestätigten Antwort und zwei Animationsframes. Jeder Textwechsel löste genau einen Preview-Aufruf aus. Die Kandidatenreihenfolge und die Musterklassifikation waren bei Wiederholung stabil. [Einzelmessungen](preview-observations.json)
+
+| Konfiguration | Median nach erster Aufwärmanfrage | Bereich |
+|---|---:|---:|
+| Basis | 125 ms | 102–139 ms |
+| Verwaltungskatalog | 114 ms | 75–152 ms |
+| Teilarchitekturen | 114,5 ms | 102–140 ms |
+| Beide | 114 ms | 60–373 ms |
+
+Die erste Anfrage im Basislauf dauerte 1.568 ms. Das ist eine lokale Laufzeitbeobachtung mit kleiner Stichprobe. Datenbank, Netz, Embedding-Modell und Browser beeinflussen die Laufzeit in einer Installation. Zur Wiederholung die Anwendung lokal starten, Anmeldedaten über `TAXONOMY_QA_USER` und `TAXONOMY_QA_PASSWORD` bereitstellen und `TAXONOMY_QA_ROUNDS=3 node .github/scripts/administrative-architecture-pilot.mjs` ausführen. Die Basis-URL lässt sich mit `TAXONOMY_QA_BASE_URL` setzen.
+
+Die vertiefte Prüfung lief mit der mitgelieferten C3-Arbeitsmappe, ihren Katalogbeziehungen und dem echten Aufnahme- und Quellenprüfpfad. Ein deterministischer Testanbieter erhielt die jeweiligen Prüfprompts. Für Hannover änderten sich die vertieften Kandidaten von 72 auf 74 und die logischen Anbieteraufrufe von 19 auf 20. Für RAUM-002 blieben es 116 Kandidaten und 30 Aufrufe. In beiden Fällen erreichten die Fragmentrollen bei eingeschalteter Option zwei Prüfprompts. Pro Fall und Konfiguration wurde eine absichtlich erfundene Textstelle auch nach der Korrekturrunde verworfen. Dieser Versuch misst das Verhalten des Prüfprotokolls. Qualität und Laufzeit eines externen Sprachmodells erfordern eigene Läufe mit dem jeweiligen Anbieter. [Vertiefte Prüfläufe](fragments-qualification.json)
+
+Unter dem verbindlichen Modus für die gesamte ADMBw-Lieferung blieben für Hannover alle 60 Vorschaukandidaten und 72 vertieften Kandidatencodes in allen vier Einstellungen identisch. Bei RAUM-002 waren es 88 und 116. In beiden Fällen kamen weder Fragmentrollen in den Prüfprompt noch zusätzliche Modellkanten in die Vorschau. Der amtliche Hannover-Beleg konnte bei gewähltem Katalog separat angezeigt werden. Die Fälle hatten jeweils null native Vorschaukanten. Positive gerichtete Modell- und Exportbeispiele werden separat in den ADMBw- und nativen QEA-Tests geprüft. [Strikte Prüfläufe](fragments-strict-qualification.json)
+
+## Beispieldateien und unabhängige Leser
+
+Das [Formatbeispiel als ZIP](formatbeispiel.zip) enthält einen eigens konstruierten Verwaltungsvorgang mit negativ bedingter Benachrichtigung, zwei ausgewählten Schritten, einer zusätzlich belegten Übergabe und offener Zustellung. Die Quellrevisionen und Datumsangaben im Beispiel sind Testwerte. JSON, CSV und XLSX dienen der maschinellen Prüfung. Für Besprechung und Freigabe stehen HTML und DOCX bereit. PDF, SVG und PNG zeigen das Diagramm. VSDX, ArchiMate-XML und das Sparx-XMI-Paket erlauben die Weiterbearbeitung mit ihren jeweiligen Projektionsgrenzen. Die PDF im Beispiel ist die Diagrammansicht. Die [mobile Prüfansicht](mobile-pruefansicht.png) zeigt die Unterscheidung zwischen ausgewähltem Pfad und zusätzlichem Beleg. Eine vollständige native QEA-Abgabe benötigt die konkrete QEA-Basis und ihre Katalog-GUIDs.
+
+| Unabhängiger Leser | Beobachtetes Ergebnis |
+|---|---|
+| LibreOffice Writer, Calc und Draw | Die erzeugten DOCX-, XLSX- und VSDX-Dateien des fiktiven Falls und des historischen Raum-Falls ließen sich öffnen und als PDF ausgeben. |
+| Chromium 150 | Mobile Ansicht bei 390 CSS-Pixeln. Das Diagramm-PNG wurde im Browser erzeugt und dekodiert. |
+| Archi 5.12.0 | Der fiktive Fall behielt beim echten XML-Import und Wiederausgeben 4 Elemente, 3 Beziehungen, 1 Sicht und alle 182 Eigenschaftswerte. Das historische Raumbeispiel behielt seine IDs und gerichteten Beziehungen. Bei 11 von 103 Eigenschaftswerten änderten sich Leerzeichen oder Zeilenumbrüche. |
+| Öffentliches FITKO-Modell als externe Kontrolle | Archi behielt alle 662 Elemente, 1.619 semantischen Beziehungen und 273 Sichten. Bei der Rückgabe fehlten 33 von 1.636 grafischen Verbindungen. 51 Eigenschaftswerte zeigten Unterschiede ausschließlich im Leerraum. Der Versuch vergleicht FITKO-XML mit einer Archi-Rückgabe. |
+| Native QEA | 39 Tests für Basiskatalog-Erkennung und native Ausgabe. Die öffentlich gelieferte ADMBw-MDG 2026.05 und die Projekt-Prüfreferenz stimmen nach Ausblenden der anonymisierten Supportadresse strukturell überein. Die Ausführung in Sparx Enterprise Architect, Require.7 und Microsoft Visio wurde in diesem Durchlauf nicht geprüft. |
+
+Die Messungen zur Austauschqualität zählen semantische Beziehungen und grafische Verbinder getrennt. Die Eigenschaftsprüfung berücksichtigt die Objekt-ID, den Eigenschaftsnamen und den Wert. Die ursprünglichen Quelltexte und exakten Nachweise sind im JSON-Prüfbericht nachvollziehbar. [Archi-Vergleich](archi-5.12.0.json) · [FITKO-Referenzarchitektur](https://docs.fitko.de/fit/fit-referenz/dokumentation_refarc/inanspruchnahme/archimate_inanspruchnahme/) · [MDG-Abgleich](mdg-comparison.json)
+
+Die Beispiele lassen sich mit Java 25 über `./mvnw -pl taxonomy-reporting -am -Dtest=RequirementOutcomeTraceTest -Dsurefire.failIfNoSpecifiedTests=false -Dtaxonomy.qa.outcome.directory=/tmp/taxonomy-outcome-example test` erzeugen. Die Bildschirmfotos und die PNG-Diagrammrasterung wurden separat in Chromium geprüft. Für die vertiefte Matrix `-pl taxonomy-analysis -am -Dtest=AdministrativeFragmentFactorialTest` verwenden. Für den MDG-Abgleich dient `bash .github/scripts/taxonomy-tooling.sh check-admbw-source <offizielle-MDG.zip>`, für einen eigenen Archi-Rundlauf `bash .github/scripts/taxonomy-tooling.sh compare-archimate-consumer <lieferung.xml> <rueckgabe.xml>`.
+
+
+Der MDG-Strukturhash verwendet die W3C Exclusive XML Canonicalization 1.0 ohne Kommentare in Java 25. Der Vergleich entfernt ausschließlich das Attribut `MDG.Technology/Documentation/@supportURI` aus dem geparsten Dokument. XML-Zeichencodierung und Attributreihenfolge werden vereinheitlicht, Textinhalte erhalten. Der frühere Strukturhash `ee1d721be1dd92daed371388b11a8fa45d6503979fc9ab81600efa0a946ada38` entstand mit einer anderen Namespace-Präfixdarstellung. Die SHA-256-Werte beider XML-Originale stehen im Prüfprotokoll. Bei `compare-archimate-consumer` bewirkt `--require-lossless` einen Fehlerstatus, sobald eine Vergleichsgruppe Verluste oder Ergänzungen aufweist.

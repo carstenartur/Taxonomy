@@ -108,6 +108,8 @@ class ArchitectureFragmentLibraryTest {
         var noDeadline = preview(RAUM.replace("Der Zustellweg für das Angebot ist noch offen.", "Es gilt keine Annahmefrist."), true, ROOTS);
         assertThat(fragment(noDeadline,"WAITLIST_OFFER").roles()).filteredOn(r -> r.id().equals("acceptancePeriod"))
                 .allMatch(r -> r.finding() == ArchitectureFragmentMatch.Finding.NEGATED);
+        assertThat(fragment(preview("Antrag prüfen\nNach der Prüfung entscheidet die Behörde.",true,ROOTS),
+                "APPLICATION_DECISION").status()).isEqualTo(Status.SUGGESTED);
         var evidence = preview("Die Behörde muss den Nachweis abrufen und dem Vorgang zuordnen.",true,ROOTS);
         assertThat(fragment(evidence,"EVIDENCE_ASSIGNMENT").roles()).allMatch(r -> r.evidence() != null);
     }
@@ -136,6 +138,13 @@ class ArchitectureFragmentLibraryTest {
             var deep = reviews.capture(source,model,WORKSPACE,model.scope());
             assertThat(deep.retrievalPlan().architectureFragments()).noneMatch(f -> f.status() == Status.SUGGESTED);
         }
+    }
+
+    @Test void aCodeMovedIntoAForeignRootCannotSupplyAPinnedRole() {
+        var foreign = root("IP","UA-1505","d5f74ee0-2ee2-4e01-9f93-647a6983774d");
+        var matches = ArchitectureFragmentLibrary.match(RAUM, null, List.of(foreign), Set.of("UA-1505"), List.of());
+        assertThat(matches).filteredOn(f -> f.id().equals("WAITLIST_OFFER")).singleElement()
+                .satisfies(f -> { assertThat(f.status()).isEqualTo(Status.INCOMPLETE); assertThat(f.candidates()).isEmpty(); });
     }
 
     @Test void historicalJsonRetainsItsBytesAndOmittedOptionsStayOff() {

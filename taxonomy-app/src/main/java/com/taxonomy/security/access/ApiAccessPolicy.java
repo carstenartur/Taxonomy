@@ -153,6 +153,12 @@ public final class ApiAccessPolicy {
         add(rules, "DELETE", ANALYSIS_RUN, "/api/workspace/history");
         add(rules, "DELETE", ARCHITECTURE_DELETE, "/api/workspace/*");
 
+        String administrativeCatalogue = "/api/analysis/administrative-catalogues";
+        add(rules, "GET", ARCHITECTURE_READ, administrativeCatalogue, administrativeCatalogue + "/*");
+        rules.add(rule(null, administrativeCatalogue + "/**", Access.DENIED, null, "The administrative catalogue can only be read."));
+        String fimImport = "/api/integrations/fim/administrative-catalogues";
+        add(rules, "POST", INTEGRATION_IMPORT, fimImport);
+        rules.add(rule(null, fimImport, Access.DENIED, null, "FIM imports require an explicit POST and a writable private workspace."));
         add(rules, "GET", INTEGRATION_EXPORT, "/api/integrations/**", "/oslc/**");
         add(rules, "POST", INTEGRATION_EXPORT, "/api/integrations/*/export-previews", "/api/integrations/*/files");
         add(rules, "POST", ARCHITECTURE_PUBLISH, "/api/integrations/*/publish");

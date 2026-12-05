@@ -1,6 +1,9 @@
 package com.taxonomy.reporting.render.decision;
 
+import com.taxonomy.archimate.exchange.ArchiMateXmlExporter;
+import com.taxonomy.diagram.*;
 import com.taxonomy.dto.*;
+import com.taxonomy.export.*;
 import com.taxonomy.dto.RelationSearchModel.*;
 import com.taxonomy.extension.api.report.ReportRenderContext;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
@@ -8,9 +11,12 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import tools.jackson.databind.json.JsonMapper;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -37,6 +43,45 @@ class RequirementOutcomeTraceTest {
         var f = DecisionRationaleTemplateRendererTest.report();
         return new DecisionRationaleReport("Formatprüfung – fiktiver Verwaltungsvorgang", "de", SOURCE, f.status(), f.metadata(),
                 f.executiveSummary(),List.of(),List.of(),List.of(),List.of(),List.of(),f.viewContext()).withRequirementEvidence(r);
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "taxonomy.qa.outcome.directory", matches = ".+")
+    void writeFormatExamples() throws Exception {
+        var dir = Path.of(System.getProperty("taxonomy.qa.outcome.directory"));
+        Files.createDirectories(dir);
+        var report = report();
+        var chapter = new DecisionChapterDiagramRenderer();
+        var context = ReportRenderContext.ofPayload(report);
+        Files.write(dir.resolve("entscheidungsbericht.docx"), new DecisionRationaleDocxRenderer(chapter).render(report));
+        Files.writeString(dir.resolve("entscheidungsbericht.html"), new DecisionRationaleHtmlRenderer(chapter).render(report));
+        Files.write(dir.resolve("entscheidungsbericht.json"), new DecisionRationaleJsonRenderer(JsonMapper.builder().build()).render(context).bytes());
+        Files.write(dir.resolve("nachweise.csv"), new DecisionEvidenceTable(false).render(context).bytes());
+        Files.write(dir.resolve("nachweise.xlsx"), new DecisionEvidenceTable(true).render(context).bytes());
+
+        var nodes = new LinkedHashMap<String,DiagramNode>();
+        var edges = new ArrayList<DiagramEdge>();
+        for (var w : report.requirementEvidence().witnesses()) {
+            var h = w.confirmedHandoff();
+            if (h == null) continue;
+            var process = new Node(w.nodeCode(),"BP","Vorgang " + w.nodeCode(),"",false);
+            var object = new Node(h.peerId(),"IP","Gegenstand " + h.peerId(),"",false);
+            nodes.putIfAbsent(process.id(), new DiagramNode(process.id(),process.name(),"Business Processes",.9,false,1));
+            nodes.putIfAbsent(object.id(), new DiagramNode(object.id(),object.name(),"Information Products",.9,false,2));
+            var c = new Contribution(process,"Testbeitrag",w.quote(),w.condition(),h);
+            var d = new Decision(object.id(),RelationSearchModel.Outcome.VERIFIED,"Testbeitrag",w.quote(),Necessity.REQUIRED,w.condition(),"",w.interpretation(),"")
+                    .withHandoffConfirmation(true);
+            var e = new Edge(c,object,h.type(),h.direction(),d);
+            var metadata = new DiagramRelationMetadata(null,RelationOrigin.LLM_SUPPORTED,null,"Testbeleg","","",null,List.of(e));
+            edges.add(new DiagramEdge("E" + (edges.size()+1), e.sourceId(),e.targetId(),e.type(),.9,"impact",metadata));
+        }
+        var graph = new DiagramModel("Fiktiver Verwaltungsvorgang – Formatprüfung",List.copyOf(nodes.values()),edges,new DiagramLayout("LR",true));
+        var scene = new LayeredDiagramLayoutService().layout(graph);
+        Files.writeString(dir.resolve("modell.svg"),new SvgDiagramRenderer().render(scene,Map.of(),Map.of(),Locale.GERMAN));
+        Files.write(dir.resolve("modell.pdf"),new ArchitecturePdfRenderer().renderWorkingView(scene,Map.of(),Map.of(),Locale.GERMAN));
+        Files.write(dir.resolve("modell.vsdx"),new VisioPackageBuilder().build(new VisioDiagramService().convert(graph)));
+        Files.write(dir.resolve("modell.archimate.xml"),new ArchiMateXmlExporter().export(new ArchiMateDiagramService().convert(graph)));
+        Files.write(dir.resolve("modell.sparx.zip"),SparxDiagramHandoff.build(graph,UUID.nameUUIDFromBytes("outcome-trace-fixture".getBytes(StandardCharsets.UTF_8))));
     }
 
     @Test void frozenScopeSourceAndPathRolesAgreeAcrossHtmlWordJsonCsvAndExcel() throws Exception {

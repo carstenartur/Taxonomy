@@ -119,3 +119,14 @@ controllers retain 85.51% / 62.50%, above their unchanged 81% / 58% floors. The
 default build still skips application integration and post-reactor quality gates.
 The documented full-reactor architecture-profile command also passes: 18 tests,
 zero failures/errors/skips, in 36.451 seconds, including the report ownership rule.
+
+
+### Reproduce the scoped outcome format fixture
+
+With JDK 25, run this command from the repository root. The directory is explicit so normal test runs create no sample downloads.
+
+```sh
+./mvnw -pl taxonomy-reporting -am -Dtest=RequirementOutcomeTraceTest -Dsurefire.failIfNoSpecifiedTests=false -Dtaxonomy.qa.outcome.directory=/tmp/taxonomy-outcome-example test
+```
+
+The fixture writes HTML, DOCX, JSON, CSV, XLSX, SVG, PDF, VSDX, ArchiMate XML and a Sparx XMI bundle for a fictional administrative process. Two handoffs form a conditional path. A third verified handoff accepts a different input. The negative branch, an independently open constraint and an open delivery decision remain explicit. PNG is generated through the browser's regular diagram export.

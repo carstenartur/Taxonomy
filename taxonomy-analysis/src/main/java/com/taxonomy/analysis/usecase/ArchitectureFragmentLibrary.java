@@ -1,6 +1,7 @@
 package com.taxonomy.analysis.usecase;
 
 import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal;
 import com.taxonomy.dsl.model.CatalogueDefinition;
 import com.taxonomy.dto.AnalysisModelBinding;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Node;
@@ -14,7 +15,7 @@ import com.taxonomy.relations.service.AdmittedRelationRules;
 import java.util.*;
 import java.util.regex.Pattern;
 
-/** Editorial, optional review patterns for civilian administrative duties. All state is request-local. */
+/** Optional C3 review patterns for public administration workflows. All state is request-local. */
 final class ArchitectureFragmentLibrary {
     private ArchitectureFragmentLibrary() {}
     private static final Set<String> WORKBOOKS = Set.of(
@@ -55,7 +56,7 @@ final class ArchitectureFragmentLibrary {
                     List.of(new Binding("UA-1505", "d5f74ee0-2ee2-4e01-9f93-647a6983774d", "offer"),
                             new Binding("IP-1384", "453b6118-cb5d-41a4-b074-d263b1b2bbc8", "offer"))));
 
-    private static final Pattern SENTENCE = Pattern.compile("[^.!?;\\r\\n]+(?:[.!?;]|$)");
+    private static final Pattern SENTENCE = Pattern.compile("[^.!?;\\r\\n]+(?:[.!?;]|(?=[\\r\\n])|$)");
     private static final Pattern BEFORE_NEGATION = Pattern.compile(
             "(?iu)\\b(?:kein(?:e[nmrs]?)?|nicht|ohne|no|not|without|never)\\s+(?:[\\p{L}-]+\\s+){0,3}$");
     private static final Pattern AFTER_NEGATION = Pattern.compile(
@@ -132,9 +133,11 @@ final class ArchitectureFragmentLibrary {
             Set<String> admitted, List<Relationship> recorded) {
         var nodes = new HashMap<String, RootCatalogueSnapshot.Node>();
         for (var root : snapshots) {
-            String hash = root.catalogueProvenance().workbook().sha256();
-            if (hash != null && WORKBOOKS.contains(hash)) for (var node : root.nodes()) {
-                if (admitted.contains(node.code())) nodes.put(node.code(), node);
+            var publication = root.catalogueProvenance().workbook();
+            if (publication.use() != CatalogueSourceJournal.Use.APPLIED || !WORKBOOKS.contains(publication.sha256())
+                    || (root.catalogueDefinition() != null && !CatalogueDefinition.standard().spec().equals(root.catalogueDefinition()))) continue;
+            for (var node : root.nodes()) {
+                if (admitted.contains(node.code()) && node.code().startsWith(root.rootCode() + "-")) nodes.put(node.code(), node);
             }
         }
         var catalogue = snapshots.isEmpty() || snapshots.getFirst().catalogueDefinition() == null

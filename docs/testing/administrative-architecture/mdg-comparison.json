@@ -1,0 +1,8 @@
+{
+  "edition": "2026.05",
+  "officialSha256": "c014ceda600b5bb9e42c2a8e58f02bf9655e8fe9b6a5e8df6a28693b3b701c84",
+  "fixtureSha256": "e2e8c69281dcc83ad4382bd1b196c23850a847defb33d0a0ffcb429d747f3643",
+  "comparedStructureSha256": "d002e7cbcfad1734cdb8ca317e4ea7f6bb44072ba10624cc542295aaea019ee1",
+  "excludedAttribute": "MDG.Technology/Documentation/@supportURI",
+  "equal": true
+}
