@@ -452,13 +452,33 @@ class FunctionalHandoffTest {
         }
     }
 
+    @Test void aSeparateStartCannotUseTheExplicitBranchTurnAfterTheFirstPathIsAnchored() {
+        var anchor = new Contribution(FIRST, "Receive the object", GOAL, "", proposal(FIRST.id()));
+        var otherStart = new Contribution(SECOND, "Send a notification", NOTICE, "",
+                new Handoff(NOTICE, "office", "record", "pending", "reported", THIRD.id(), "DEPENDS_ON",
+                        Direction.OUTGOING, Direction.OUTGOING, Handoff.Position.START));
+        var guard = new Contribution(THIRD, "Block after rejection", REJECTION, "on rejection",
+                new Handoff(REJECTION, "office", "record", "unapproved", "blocked", FIRST.id(), "DEPENDS_ON",
+                        Direction.OUTGOING, Direction.OUTGOING, Handoff.Position.END,
+                        new Handoff.Branch("approval decision", false, "on rejection")));
+        var routes = List.of(anchor, otherStart, guard).stream()
+                .map(part -> new Intent(part, "DEPENDS_ON", Direction.OUTGOING, List.of(ROOT))).toList();
+        for (boolean protect : List.of(false, true)) {
+            var ordered = FunctionalHandoffPlanner.prioritize(GUARDED_GOAL, routes, NODES, false, null, true, protect);
+            assertThat(ordered.subList(0, 3)).extracting(Intent::contribution)
+                    .containsExactlyElementsOf(protect ? List.of(anchor, guard, otherStart) : List.of(anchor, otherStart, guard));
+        }
+    }
+
     @Test void aGapCannotSpendTheOnlyIndependentBranchReviewInLocalOrPreparedWork() {
-        for (boolean distributed : List.of(false, true)) {
+        var workBound = new RequirementRelationSearch.Options(new Limits(20, 3, 10, 5), 8, 120_000, null,
+                RequirementRelationSearch.BatchSchedule.FAIR_INTENTS_ORDERED_DESCENT_V1, TEMPLATES);
+        for (var budget : List.of(options(6), workBound)) for (boolean distributed : List.of(false, true)) {
             var calls = new ArrayList<String>();
             var engine = engine(prompt -> branchAndGapReply(prompt, calls));
             RelationSearchReport report;
             if (distributed) {
-                var plan = engine.prepare("guarded-budget", GUARDED_GOAL, SCORES, List.of("scores"), options(6), true);
+                var plan = engine.prepare("guarded-budget", GUARDED_GOAL, SCORES, List.of("scores"), budget, true);
                 plan = JSON.readValue(JSON.writeValueAsBytes(plan), RelationSearchDistribution.Plan.class);
                 var completed = new ArrayList<RelationSearchDistribution.WorkResult>();
                 while (true) {
@@ -468,7 +488,7 @@ class FunctionalHandoffTest {
                 }
                 report = RelationSearchDistribution.combine(plan, completed);
             } else {
-                report = engine.search(GUARDED_GOAL, SCORES, options(6));
+                report = engine.search(GUARDED_GOAL, SCORES, budget);
             }
             assertThat(calls).containsSubsequence("NAVIGATE branch", "VERIFY branch").doesNotContain("GAP");
             assertThat(report.totalCalls()).isEqualTo(calls.size()).isLessThanOrEqualTo(6);

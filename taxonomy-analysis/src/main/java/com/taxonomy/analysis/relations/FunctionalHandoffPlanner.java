@@ -36,14 +36,20 @@ final class FunctionalHandoffPlanner {
         if (previous != null) for (var edge : previous.result().edges())
             if (eligiblePredecessor(edge, reviewBranches))
                 frontier.computeIfAbsent(boundary(edge.contribution(), false), unused -> new ArrayList<>()).add(edge);
+        // Anchor one initial path. After that, an explicit branch gets a turn before an
+        // unrelated additional start. Verified compatible continuations still come first.
+        var firstStart = direct.stream().filter(intent -> intent.contribution().handoff().position() == Handoff.Position.START)
+                .findFirst().orElse(null);
         var result = new LinkedHashSet<Intent>();
         direct.stream().sorted(Comparator.comparingInt(intent -> {
             var contribution = intent.contribution();
-            if (contribution.gapPredecessorKey() != null) return 4;
+            if (contribution.gapPredecessorKey() != null) return 5;
             var predecessors = frontier.get(boundary(contribution, true));
             if (predecessors != null && predecessors.stream().anyMatch(edge -> compatible(edge, contribution))) return 0;
-            if (contribution.handoff().position() == Handoff.Position.START) return 1;
-            return protectBranchReview && contribution.handoff().branch() != null ? 2 : 3;
+            boolean start = contribution.handoff().position() == Handoff.Position.START;
+            if (start && (!protectBranchReview || intent.equals(firstStart))) return 1;
+            if (protectBranchReview && contribution.handoff().branch() != null) return 2;
+            return start ? 3 : 4;
         })).forEach(result::add);
         result.addAll(baseline);
         return List.copyOf(result);
