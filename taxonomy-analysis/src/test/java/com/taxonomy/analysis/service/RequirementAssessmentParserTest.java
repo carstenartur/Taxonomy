@@ -252,6 +252,60 @@ class RequirementAssessmentParserTest {
     }
 
     @Test
+    void twoSelectedObjectOccurrencesInOneSentenceKeepTheirOwnDutiesCriteriaAndArchivedWitnesses() throws Exception {
+        String source = "Das Amt muss die Akte speichern und die Akte freigeben.";
+        String digest = com.taxonomy.identity.StableIdentityHash.sha256(source);
+        String base = CLAIM.replace("Use the existing archive.", source);
+        String first = base.replace("\"question\":", """
+                "duty":{"sourceId":"%s","kind":"FUNCTION","quote":"S1","actor":"[2,2]","object":"[4,5]",
+                        "condition":null,"requiredEvidence":"Speichern prüfen."},"question":
+                """.formatted(digest));
+        String second = first.replace("[4,5]", "[8,9]").replace("Speichern prüfen.", "Freigabe prüfen.");
+        var firstClaims = parse(response(first), source).nodeAssessments().get("BP");
+        var secondClaims = parse(response(second), source).nodeAssessments().get("BP");
+        var register = com.taxonomy.dto.RequirementEvidenceRegister.freeze(source, Map.of("BP", firstClaims, "AP", secondClaims), null, "");
+        var restored = JSON.readValue(JSON.writeValueAsBytes(register), com.taxonomy.dto.RequirementEvidenceRegister.class);
+        restored.requireSource(source);
+        assertEquals(3, restored.version());
+        assertEquals(2, restored.duties().size());
+        assertNotEquals(restored.duties().getFirst().id(), restored.duties().getLast().id());
+        for (var duty : restored.duties()) {
+            assertEquals(1, duty.witnessIndices().size());
+            var witness = restored.witnesses().get(duty.witnessIndices().getFirst());
+            boolean store = duty.requiredEvidence().equals("Speichern prüfen.");
+            assertEquals(store ? "BP" : "AP", witness.nodeCode());
+            assertEquals(store ? source.indexOf("die Akte") : source.lastIndexOf("die Akte"), witness.duty().selection().objectStart());
+        }
+        var swapped = (tools.jackson.databind.node.ObjectNode) JSON.valueToTree(restored);
+        var swappedDuty = (tools.jackson.databind.node.ObjectNode) swapped.path("duties").get(0);
+        swappedDuty.putArray("witnessIndices").add(restored.duties().getLast().witnessIndices().getFirst());
+        var forged = JSON.treeToValue(swapped, com.taxonomy.dto.RequirementEvidenceRegister.class);
+        assertThrows(IllegalArgumentException.class, () -> forged.requireSource(source));
+        var limited = restored.select(java.util.Set.of("AP"));
+        limited.requireSource(source);
+        assertEquals(List.of("Freigabe prüfen."), limited.duties().stream()
+                .filter(duty -> duty.origin() == com.taxonomy.dto.RequirementDuty.Origin.MODEL)
+                .map(com.taxonomy.dto.RequirementDuty::requiredEvidence).toList());
+
+        // Version 2 archives used one literal identity even when their source witnesses retained positions.
+        String legacyId = "d3c8d3dc99fb1163b6767b1f93906bc1d4f748c1c29209e7c3ee772f953ebc5c";
+        var oldDuty = new com.taxonomy.dto.RequirementDuty(legacyId, restored.duties().getFirst().span(),
+                com.taxonomy.dto.RequirementDuty.Kind.FUNCTION, com.taxonomy.dto.RequirementDuty.Origin.MODEL,
+                "Amt", "die Akte", "", "Speichern prüfen.", com.taxonomy.dto.RequirementDuty.State.OPEN, List.of(0, 1));
+        var old = new com.taxonomy.dto.RequirementEvidenceRegister(2, digest, restored.passages(), restored.witnesses(), "", List.of(oldDuty));
+        var reopened = JSON.readValue(JSON.writeValueAsBytes(old), com.taxonomy.dto.RequirementEvidenceRegister.class);
+        reopened.requireSource(source);
+        assertEquals(legacyId, reopened.select(java.util.Set.of("BP")).duties().getFirst().id());
+        String literal = base.replace("\"question\":", """
+                "duty":{"kind":"FUNCTION","quote":"%s","actor":"Amt","object":"die Akte",
+                        "condition":"","requiredEvidence":"Speichern prüfen."},"question":
+                """.formatted(source));
+        var unchanged = com.taxonomy.dto.RequirementEvidenceRegister.freeze(source, parse(response(literal), source).nodeAssessments(), null, "");
+        assertEquals(2, unchanged.version());
+        assertEquals(legacyId, unchanged.duties().getFirst().id());
+    }
+
+    @Test
     void printedSentenceLabelsQuotedTokenRangesAndUniqueVerbatimPhrasesResolveAgainstTheSameSentence() throws Exception {
         String sentence = "Das Amt darf bei Bedarf den Aktenstand lesen.";
         String source = "Start. Weiter. " + sentence;

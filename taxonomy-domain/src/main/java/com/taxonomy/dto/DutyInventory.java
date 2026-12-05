@@ -45,7 +45,7 @@ final class DutyInventory {
 
     static List<RequirementDuty> extract(String original, String digest, List<Witness> witnesses, RelationSearchReport report) {
         var result = new LinkedHashMap<String, RequirementDuty>();
-        var modelFindings = modelFindings(digest, witnesses);
+        var modelFindings = modelFindings(digest, witnesses, true);
         for (var entry : modelFindings.entrySet()) {
             var witness = witnesses.get(entry.getValue().getFirst());
             var claim = witness.duty();
@@ -68,7 +68,7 @@ final class DutyInventory {
             var references = modelFindings.get(id);
             if (references.stream().anyMatch(i -> witnesses.get(i).state() == RequirementEvidenceRegister.State.CONFLICT))
                 return duty.with(State.CONFLICT, references);
-            if (duty.kind() == Kind.FUNCTION) {
+            if (duty.kind() == Kind.FUNCTION && references.stream().noneMatch(i -> RequirementDuty.ambiguousHandoffAnchor(witnesses.get(i).duty()))) {
                 var flow = flows.get(new Key(duty.span().exactText(), duty.actor(), duty.object()));
                 if (flow != null) {
                     var path = flow.connectedPath().isEmpty() ? flow.conditionalPath() : flow.connectedPath();
@@ -144,15 +144,14 @@ final class DutyInventory {
         return new SourceSpan(start, start + quote.length(), quote);
     }
 
-    static Map<String, List<Integer>> modelFindings(String digest, List<Witness> witnesses) {
+    static Map<String, List<Integer>> modelFindings(String digest, List<Witness> witnesses, boolean bindFieldPositions) {
         var findings = new LinkedHashMap<String, List<Integer>>();
         for (int i = 0; i < witnesses.size(); i++) {
             var witness = witnesses.get(i);
             var span = claimSpan(witness);
             if (span == null) continue;
             var claim = witness.duty();
-            String id = RequirementDuty.identity(digest, span, claim.kind(), Origin.MODEL,
-                    claim.actor(), claim.object(), claim.condition());
+            String id = RequirementDuty.modelIdentity(digest, span, claim, bindFieldPositions);
             findings.computeIfAbsent(id, ignored -> new ArrayList<>()).add(i);
         }
         return findings;
@@ -200,8 +199,8 @@ final class DutyInventory {
 
     /** Filtering a report remaps every index and reopens any path whose witnesses were removed. */
     static List<RequirementDuty> select(String digest, List<RequirementDuty> duties, Map<Integer, Integer> indexMap,
-                                        List<Witness> witnesses) {
-        var findings = modelFindings(digest, witnesses);
+                                        List<Witness> witnesses, boolean bindFieldPositions) {
+        var findings = modelFindings(digest, witnesses, bindFieldPositions);
         var result = new LinkedHashMap<String, RequirementDuty>();
         for (var duty : duties) {
             if (duty.origin() == Origin.SOURCE_CANDIDATE) {

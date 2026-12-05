@@ -85,18 +85,35 @@ public record RequirementDuty(String id, SourceSpan span, Kind kind, Origin orig
                 + condition.length() + ":" + condition);
     }
 
+    static String modelIdentity(String digest, SourceSpan span, Claim claim, boolean bindFieldPositions) {
+        String base = identity(digest, span, claim.kind(), Origin.MODEL, claim.actor(), claim.object(), claim.condition());
+        var selected = claim.selection();
+        if (!bindFieldPositions || selected == null || selected.actorStart() == null
+                && selected.objectStart() == null && selected.conditionStart() == null) return base;
+        return StableIdentityHash.sha256("source-duty-fields-v1/" + base + "/" + selected.actorStart() + "/"
+                + selected.objectStart() + "/" + selected.conditionStart());
+    }
+
+    /** Handoff records carry text anchors. They cannot distinguish two occurrences of that text within one duty. */
+    static boolean ambiguousHandoffAnchor(Claim claim) {
+        if (claim.selection() == null) return false;
+        return List.of(claim.actor(), claim.object(), claim.condition()).stream()
+                .anyMatch(field -> !field.isEmpty() && claim.quote().indexOf(field) != claim.quote().lastIndexOf(field));
+    }
+
     boolean matches(Claim claim) {
         return claim != null && claim.kind() == kind && span.exactText().equals(claim.quote()) && actor.equals(claim.actor())
                 && object.equals(claim.object()) && condition.equals(claim.condition());
     }
 
-    void validate(String source, String digest, List<Witness> witnesses, List<Integer> extractionIndices) {
+    void validate(String source, String digest, List<Witness> witnesses, List<Integer> extractionIndices, boolean bindFieldPositions) {
         if (!span.matches(source) || !source.contains(actor) || !source.contains(object) || !source.contains(condition)
-                || !id.equals(identity(digest, span, kind, origin, actor, object, condition)))
+                || origin == Origin.SOURCE_CANDIDATE && !id.equals(identity(digest, span, kind, origin, actor, object, condition)))
             throw new IllegalArgumentException("Duty does not belong to the selected source");
         if (origin == Origin.SOURCE_CANDIDATE) return;
         if (extractionIndices.stream().map(witnesses::get).map(Witness::duty)
-                .noneMatch(claim -> requiredEvidence.equals(claim.requiredEvidence())))
+                .noneMatch(claim -> matches(claim) && id.equals(modelIdentity(digest, span, claim, bindFieldPositions))
+                        && requiredEvidence.equals(claim.requiredEvidence())))
             throw new IllegalArgumentException("Duty criterion requires an in-scope source assessment");
         boolean conflicting = extractionIndices.stream().anyMatch(i -> witnesses.get(i).state() == RequirementEvidenceRegister.State.CONFLICT);
         if (conflicting != (state == State.CONFLICT)) throw new IllegalArgumentException("Duty conflict differs from its source assessments");
@@ -105,13 +122,15 @@ public record RequirementDuty(String id, SourceSpan span, Kind kind, Origin orig
         for (int index : witnessIndices)
             if (index < 0 || index >= witnesses.size()) throw new IllegalArgumentException("Duty witness is out of scope");
         if (state == State.DESIGN_SUPPORTED || state == State.CONDITIONAL) {
-            if (!DutyInventory.provesPath(this, witnessIndices, witnesses))
+            if (bindFieldPositions && extractionIndices.stream().anyMatch(i -> ambiguousHandoffAnchor(witnesses.get(i).duty()))
+                    || !DutyInventory.provesPath(this, witnessIndices, witnesses))
                 throw new IllegalArgumentException("Duty path requires independently confirmed connected handoffs");
         } else {
             boolean conflict = false;
+            var assigned = new java.util.HashSet<>(extractionIndices);
             for (int index : witnessIndices) {
                 Witness item = witnesses.get(index);
-                if (!matches(item.duty())) throw new IllegalArgumentException("Duty witness references a different obligation");
+                if (!assigned.contains(index) || !matches(item.duty())) throw new IllegalArgumentException("Duty witness references a different obligation");
                 if (source.indexOf(span.exactText()) != source.lastIndexOf(span.exactText())) {
                     Integer anchor = item.location().start();
                     int within = item.quote().indexOf(span.exactText());

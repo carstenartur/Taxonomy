@@ -8,6 +8,12 @@ Only an independently computed local interpretation can be reused. Its entire mo
 
 For a source snapshot, every previous duty is linked to its original passage and recorded witnesses. The review includes explicit actor, object and condition references and catalogue conditions where attributable. Any source edit requires a fresh whole-target decision on every old duty. The **Analyze the complete target version** action starts the ordinary architecture analysis for that version. Passage categories and nearest changed passages are review suggestions. They confer no coverage, proof, or architecture acceptance.
 
+## Source selections and functional paths in a complete analysis
+
+On a fresh full analysis, scoring offers numbered sentences and token boundaries for sources up to 4,096 UTF-16 units and 320 tokens. The responder can select a duty occurrence and its actor, object and condition in that sentence. The application resolves the selection against the exact admitted source. A missing field can be left open. Multi-sentence duties and longer inputs use the existing verbatim form. The saved duty includes the original wording and, for selections, its source fingerprint and offsets. Older saved analyses remain readable. An unfinished analysis admitted under a different scoring fingerprint requires a fresh full analysis under the current scoring policy.
+
+The default relation search can pursue a missing connection from the result side within the existing call and work limits. The proposal must carry the source-bound goal, actor, object and compatible state. The planner submits the proposed connection to ordinary navigation and verification. The stored flow distinguishes checked conditional steps, exact connections between two adjacent steps, and a complete path. A set of partial steps can be inspected even when the final path is open. A scoped report uses only witnesses available in its selected catalogue scope.
+
 ## Repeat the native model check
 
 Provision the repository’s pinned multilingual MiniLM model using `.github/scripts/download-embedding-model.sh` and point `TAXONOMY_DUTY_REFERENCE_MODEL_DIR` to its directory. Run the following Maven checks from the repository root using the normal Maven environment.
