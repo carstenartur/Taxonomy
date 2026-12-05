@@ -638,34 +638,38 @@
 
     var startupResumeTimer = null;
 
-    function pauseStartupReads() {
+    function pausePageReads() {
+        startupPageActive = false;
         clearTimeout(startupResumeTimer);
         startupRetry?.cancel();
-        if (startupRead) startupRead.abort();
+        startupRead?.abort();
+        proposalRead?.abort();
     }
 
-    function resumeStartupReads() {
+    function resumePageReads() {
+        if (startupPageActive) return;
+        startupPageActive = true;
         if (taxonomyLoading) loadTaxonomy();
         else if (startupMonitoring) pollStartupStatus();
     }
 
-    // WebKit can run a due poll between beforeunload and pagehide. If the
-    // navigation is cancelled, the document still needs its outstanding work.
+    // Browsers can reject a fetch or its response body while leaving the page,
+    // before pagehide. A cancelled navigation must restore the current inbox.
     window.addEventListener('beforeunload', function () {
-        pauseStartupReads();
-        if (startupPageActive && (taxonomyLoading || startupMonitoring)) {
-            startupResumeTimer = setTimeout(resumeStartupReads, STARTUP_POLL_INTERVAL);
-        }
+        if (!startupPageActive) return;
+        pausePageReads();
+        startupResumeTimer = setTimeout(function () {
+            resumePageReads();
+            if (proposalRead && proposalRead.authorizationCurrent?.() !== false) {
+                loadProposals(S.currentProposalFilter);
+            }
+        }, STARTUP_POLL_INTERVAL);
     });
-    window.addEventListener('pagehide', function () {
-        startupPageActive = false;
-        pauseStartupReads();
-        if (proposalRead) proposalRead.abort();
-    });
+    window.addEventListener('pagehide', pausePageReads);
     window.addEventListener('pageshow', function (event) {
         if (!event.persisted || startupPageActive) return;
-        startupPageActive = true;
-        resumeStartupReads();
+        clearTimeout(startupResumeTimer);
+        resumePageReads();
         loadProposals(S.currentProposalFilter);
     });
 

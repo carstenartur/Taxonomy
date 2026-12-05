@@ -733,9 +733,8 @@ for (const stage of ['headers', 'body']) {
         const body = stage === 'body' ? read.bodyPending() : null;
         await settle();
         const retained = proposalPresentation(h);
-        h.beforeUnload();
         assert.equal(read.init.signal.aborted, false,
-            'This reproduces browser cancellation before the application receives pagehide');
+            'Browsers can also abort before a departure event reaches the application');
         (body || read).reject(new DOMException('The operation was aborted.', 'AbortError'));
         await settle();
         assert.deepEqual(h.errors, [], 'An explicit browser abort must not become a proposal network failure');
@@ -743,6 +742,51 @@ for (const stage of ['headers', 'body']) {
         assert.equal(h.requests('/api/proposals/pending').length, 1, 'Cancellation must not retry or replace the inbox');
     });
 }
+
+for (const stage of ['headers', 'body']) {
+    test(`departing proposal ${stage} reads stop at beforeunload, before Firefox rejects the fetch`, async () => {
+        const { h, read } = await proposalRead();
+        const body = stage === 'body' ? read.bodyPending() : null;
+        await settle();
+        const retained = proposalPresentation(h);
+        h.beforeUnload();
+        assert.equal(read.init.signal.aborted, true);
+        h.state.currentProposalFilter = 'ALL';
+        h.window.TaxonomyArchitectureWorkflow = {getScope: () => ({repositoryId:'next'})};
+        h.sourceChanged();
+        (body || read).reject(new TypeError('NetworkError when attempting to fetch resource.'));
+        await settle();
+        assert.deepEqual(h.errors, []);
+        assert.deepEqual(proposalPresentation(h), retained);
+        assert.equal(h.requests('/api/proposals').length, 0);
+        h.hide();
+        h.tick(5000);
+        await settle();
+        assert.equal(h.requests('/api/proposals').length, 0);
+        h.show();
+        await settle();
+        assert.equal(h.requests('/api/proposals').length, 1);
+    });
+}
+
+test('cancelling departure restores one proposal read with the current filter', async () => {
+    const { h, read } = await proposalRead();
+    h.beforeUnload();
+    h.state.currentProposalFilter = 'ALL';
+    h.tick(5000);
+    await settle();
+    const restored = h.requests('/api/proposals');
+    assert.equal(restored.length, 1);
+    restored[0].answer([]);
+    await settle();
+    const accepted = proposalPresentation(h);
+    read.reject(new TypeError('obsolete Firefox read'));
+    h.tick(5000);
+    await settle();
+    assert.deepEqual(h.errors, []);
+    assert.deepEqual(proposalPresentation(h), accepted);
+    assert.equal(h.requests('/api/proposals').length, 1);
+});
 
 test('proposal body rejection after pagehide cannot report an obsolete error', async () => {
     const { h, read } = await proposalRead();
