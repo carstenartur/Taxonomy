@@ -49,22 +49,29 @@
         return context.workspaceId !== undefined ? (context.workspaceId ?? '')
             : context.workspaceScopeKey === '__shared__' ? '' : context.workspaceScopeKey;
     }
+    function scopeUpdated(previous) {
+        const changed = previous[0] !== repositoryPin || previous[1] !== branchPin || previous[2] !== workspacePin;
+        if (changed) {
+            initialStatusScope = false;
+            if (typeof CustomEvent === 'function')
+                document.dispatchEvent?.(new CustomEvent('taxonomy:architecture-scope-changed'));
+        }
+        decorateLinks();
+    }
     function setScope(context) {
         if (!context) return;
         var previous = [repositoryPin, branchPin, workspacePin];
         if (context.repositoryId !== undefined) repositoryPin = context.repositoryId;
         if (context.branch !== undefined) branchPin = context.branch;
         if (workspaceId(context) !== undefined) workspacePin = workspaceId(context);
-        if (previous[0] !== repositoryPin || previous[1] !== branchPin || previous[2] !== workspacePin) initialStatusScope = false;
-        decorateLinks();
+        scopeUpdated(previous);
     }
     function replaceScope(context) {
         context=context || {};
         var previous = [repositoryPin, branchPin, workspacePin];
         repositoryPin=context.repositoryId ?? null;branchPin=context.branch ?? null;
         workspacePin=workspaceId(context) ?? null;
-        if (previous[0] !== repositoryPin || previous[1] !== branchPin || previous[2] !== workspacePin) initialStatusScope = false;
-        decorateLinks();
+        scopeUpdated(previous);
     }
     function unambiguousStatusScope(query) {
         if (['repositoryId','branch','workspaceId','workspaceScopeKey','architectureSource'].some(function (key) {

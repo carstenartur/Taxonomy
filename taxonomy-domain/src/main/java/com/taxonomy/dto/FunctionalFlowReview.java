@@ -80,13 +80,7 @@ public record FunctionalFlowReview(String goalQuote, String actorQuote, String o
                     && !edge.evidence().condition().equals(condition))
                 condition = condition.isBlank() ? edge.evidence().condition() : condition + " / " + edge.evidence().condition();
             String sourceId = source.source().id();
-            boolean reversed = h.transfer() == Direction.INCOMING;
-            boolean mapped = !h.peerId().isEmpty();
-            boolean outgoing = h.direction() == Direction.OUTGOING;
-            var step = new Step(reversed ? h.peerId() : sourceId, reversed ? sourceId : h.peerId(),
-                    h.inputState(), h.outputState(), h.position(), state, condition,
-                    mapped ? (outgoing ? sourceId : h.peerId()) : null, mapped ? h.type() : null,
-                    mapped ? (outgoing ? h.peerId() : sourceId) : null);
+            var step = step(sourceId, h, state, condition);
             var scope = new Scope(h.goalQuote(), h.actorQuote(), h.objectQuote());
             var branch = edge != null ? h.branch() : null;
             boolean completeGuard = branch != null && (edge.evidence().condition().isBlank()
@@ -97,19 +91,49 @@ public record FunctionalFlowReview(String goalQuote, String actorQuote, String o
         var reviews = new ArrayList<FunctionalFlowReview>();
         groups.forEach((scope, values) -> {
             var details = List.copyOf(values.keySet());
-            var steps = details.stream().map(GuardedStep::step).toList();
-            var connected = path(steps, new BitSet());
-            ConditionReview review = null;
-            if (connected.isEmpty()) {
-                var guarded = new BitSet(details.size());
-                for (int i = 0; i < details.size(); i++) if (values.get(details.get(i))) guarded.set(i);
-                if (!guarded.isEmpty()) review = reviewConditions(steps, details, guarded);
-            }
-            var conditional = review == null || review.state() == Compatibility.CONFLICT ? List.<Integer>of() : review.path();
-            reviews.add(new FunctionalFlowReview(scope.goal(), scope.actor(), scope.object(), steps, connected, conditional, review,
-                    branchEvidence(details, values)));
+            reviews.add(review(scope, details, values));
         });
         return List.copyOf(reviews);
+    }
+
+    static Step step(String sourceId, Handoff h, State state, String condition) {
+        boolean reversed = h.transfer() == Direction.INCOMING;
+        boolean mapped = !h.peerId().isEmpty();
+        boolean outgoing = h.direction() == Direction.OUTGOING;
+        return new Step(reversed ? h.peerId() : sourceId, reversed ? sourceId : h.peerId(),
+                h.inputState(), h.outputState(), h.position(), state, condition,
+                mapped ? (outgoing ? sourceId : h.peerId()) : null, mapped ? h.type() : null,
+                mapped ? (outgoing ? h.peerId() : sourceId) : null);
+    }
+
+    /** Scope is already filtered by the evidence register. Unrecorded or independently conditioned guards stay open. */
+    static FunctionalFlowReview reviewWitnesses(List<RequirementEvidenceRegister.Witness> witnesses) {
+        var first = witnesses.getFirst().confirmedHandoff();
+        var details = new ArrayList<GuardedStep>();
+        var eligibility = new HashMap<GuardedStep, Boolean>();
+        for (var witness : witnesses) {
+            var h = witness.confirmedHandoff();
+            boolean conditional = witness.state() == RequirementEvidenceRegister.State.CONDITIONAL;
+            var detail = new GuardedStep(step(witness.nodeCode(), h, conditional ? State.CONDITIONAL : State.CHECKED,
+                    witness.condition()), h.branch(), h.branch() != null && witness.condition().equals(h.branch().conditionQuote()));
+            details.add(detail);
+            eligibility.put(detail, conditional);
+        }
+        return review(new Scope(first.goalQuote(), first.actorQuote(), first.objectQuote()), details, eligibility);
+    }
+
+    private static FunctionalFlowReview review(Scope scope, List<GuardedStep> details, Map<GuardedStep, Boolean> eligibility) {
+        var steps = details.stream().map(GuardedStep::step).toList();
+        var connected = path(steps, new BitSet());
+        ConditionReview review = null;
+        if (connected.isEmpty()) {
+            var guarded = new BitSet(details.size());
+            for (int i = 0; i < details.size(); i++) if (eligibility.get(details.get(i))) guarded.set(i);
+            if (!guarded.isEmpty()) review = reviewConditions(steps, details, guarded);
+        }
+        var conditional = review == null || review.state() == Compatibility.CONFLICT ? List.<Integer>of() : review.path();
+        return new FunctionalFlowReview(scope.goal(), scope.actor(), scope.object(), steps, connected, conditional, review,
+                branchEvidence(details, eligibility));
     }
 
     private static List<BranchEvidence> branchEvidence(List<GuardedStep> details, Map<GuardedStep, Boolean> eligibility) {

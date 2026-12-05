@@ -47,6 +47,18 @@ final class CandidateDutyReview {
             if (!wording.isEmpty()) detail.put("inspectWording", wording);
             var note = plan.scopeNotes().get(node.id());
             if (note != null) detail.put("catalogueScope", note);
+            var patterns = new LinkedHashMap<String,Object>();
+            for (var fragment : plan.architectureFragments()) {
+                if (fragment.status() != com.taxonomy.dto.ArchitectureFragmentMatch.Status.SUGGESTED
+                        || fragment.candidates().stream().noneMatch(c -> c.code().equals(node.id()))) continue;
+                var wordingByRole = new LinkedHashMap<String,String>();
+                for (var role : fragment.roles()) {
+                    if (role.evidence() != null && role.evidence().matches(original))
+                        wordingByRole.put(role.id(), role.evidence().exactText());
+                }
+                patterns.put(fragment.id(), wordingByRole);
+            }
+            if (!patterns.isEmpty()) detail.put("unverifiedFragmentRolesToCheckAgainstOriginal", patterns);
             if (!detail.isEmpty()) focus.put(node.id(), detail);
         }
         return focus;

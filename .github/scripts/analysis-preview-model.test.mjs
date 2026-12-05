@@ -133,3 +133,20 @@ test('a reviewed candidate needed as an ancestor stays a path wrapper in the ope
     assert.ok(!view.includedElements.some(n=>n.nodeCode==='UA-1'));
     assert.ok(view.includedElements.some(n=>n.nodeCode==='UA-2'));
 });
+
+test('the fragment view admits suggested C3 roles and only their recorded directed edges', () => {
+    const {api,data,options}=fixture();
+    const edge=data.relationships[0];
+    data.architectureFragments=[
+        {status:'SUGGESTED',candidates:[{code:'UA-1'},{code:'CR-1'}],recordedRelationships:[]},
+        {status:'INCOMPLETE',candidates:[{code:'UA'}],recordedRelationships:[edge]}];
+    let view=api.perspective(api.create(data,options),'fragments');
+    assert.deepEqual(Array.from(view.includedElements,x=>x.nodeCode),['UA-1','CR-1']);
+    assert.equal(view.includedRelationships.length,0);
+    data.architectureFragments[0].recordedRelationships.push(edge);
+    view=api.perspective(api.create(data,options),'fragments');
+    assert.equal(view.includedRelationships.length,1);
+    assert.equal(view.includedRelationships[0].previewEvidence.every(e=>e.kind==='RECORDED'),true);
+    assert.equal(view.preparedFocus.hypotheses.length,0);
+    assert.equal(view.associations.length,0);
+});

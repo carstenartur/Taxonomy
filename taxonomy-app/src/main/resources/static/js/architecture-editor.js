@@ -129,6 +129,8 @@
         link.hidden = options.hidden || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(projectCode);
         var url = link.hidden ? null : api.admbwUrl(context(), projectCode, el('editorAdmbwView').value);
         if (url !== admbwUrl) {
+            if (el('editorAdmbwWholeCheckpoint').disabled) el('editorAdmbwWholeCheckpoint').checked = false;
+            el('editorAdmbwWholeCheckpoint').disabled = false;
             admbwUrl = url; checkedBasis = checkedRoot = null;
             admbwRequest = null;
             el('editorAdmbwResult').hidden = true;
@@ -166,6 +168,10 @@
             result.append(window.TaxonomyAdmbwCoverage.render(response.assessment.coverage, t, selectElement));
             var views = [response.assessment.capabilityToService, response.assessment.requirementDerivation];
             var qeaIssues = response.qeaIssues || [];
+            if (response.assessment.requireCompleteCoverage) {
+                el('editorAdmbwWholeCheckpoint').checked = true;
+                el('editorAdmbwWholeCheckpoint').disabled = true;
+            }
             admbwChecked = !!response.assessment.coverage && qeaIssues.length === 0
                 && views.every(function (reportView) { return reportView.status === 'REVIEW_REQUIRED'; });
             views.forEach(function (reportView) {
@@ -192,6 +198,7 @@
         }
     });
     function invalidateNativeCheck() {
+        admbwNativeRequest?.abort(); admbwNativeRequest = null;
         checkedBasis = checkedRoot = null;
         el('editorAdmbwQeaStatus').hidden = true;
         renderAdmbwExport();
@@ -205,13 +212,14 @@
         status.hidden = false;
         try {
             var result = await api.preflightAdmbw(context(), el('editorAdmbwProjectCode').value.trim(),
-                el('editorAdmbwView').value, guid, basis, ticket.signal);
+                el('editorAdmbwView').value, guid, basis, ticket.signal, el('editorAdmbwWholeCheckpoint').checked);
             if (admbwNativeRequest !== ticket) return;
             checkedBasis = basis; checkedRoot = guid;
             status.textContent = t('editor.prep.preflightReady') + ' · ' + (result.coverage.status || result.coverage);
         } catch (error) { if (admbwNativeRequest === ticket) report(error, status); }
         finally { if (ticket === admbwNativeRequest) { admbwNativeRequest = null; renderAdmbwExport(); } }
     });
+    el('editorAdmbwWholeCheckpoint').addEventListener('change', invalidateNativeCheck);
     el('editorAdmbwQeaBasis').addEventListener('change', invalidateNativeCheck);
     el('editorAdmbwRootGuid').addEventListener('input', invalidateNativeCheck);
     el('editorAdmbwQeaDownload').addEventListener('click', async function () {
@@ -223,7 +231,8 @@
         status.hidden = false;
         try {
             var blob = await api.admbwQea(context(), project, el('editorAdmbwView').value,
-                el('editorAdmbwRootGuid').value.trim(), el('editorAdmbwQeaBasis').files[0], request.signal);
+                el('editorAdmbwRootGuid').value.trim(), el('editorAdmbwQeaBasis').files[0], request.signal,
+                el('editorAdmbwWholeCheckpoint').checked);
             if (admbwNativeRequest !== request) return;
             var url = URL.createObjectURL(blob), anchor = document.createElement('a');
             anchor.href = url;

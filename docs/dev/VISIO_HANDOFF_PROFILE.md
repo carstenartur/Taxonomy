@@ -85,6 +85,8 @@ Unknown nonblank business types remain exact literal properties on generic block
 A connector with more than 64 flat properties uses numbered native string rows such as `taxonomy.evidence1Record` for its scoped evidence. Each row contains a JSON object whose member names are the original evidence field suffixes and whose values are exact strings. Record numbers preserve scope order. Empty strings remain distinct from absent members. A record too long for a single native cell retains its individual scalar rows if the complete connector still fits. The connector keeps its directed endpoints, review authority, and other typed fields alongside these records. The manifest describes the mapping for each affected relationship. Drawings without an appendix still carry the records in Shape Data. Saved question ownership is included where present. Visio explicitly rejects scoped prepared catalogue hypotheses and their applicability assessments.
 
 
+For a recorded functional handoff, indexed connector fields preserve its actor, goal, business object, input/output states, position, operational endpoints, catalogue direction, source condition and signed decision. Independent confirmation has its own field. A prepared relationship carries its original hypotheses and applicability checks in the `preparedEvidence` JSON field. The scoped decision report identifies which handoffs make up a selected path. These fields add no native model elements.
+
 ## Validation and bounds
 
 Validation runs before a download is returned, including every generated package:

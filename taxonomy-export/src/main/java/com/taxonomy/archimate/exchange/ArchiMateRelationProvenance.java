@@ -1,6 +1,9 @@
 package com.taxonomy.archimate.exchange;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.taxonomy.archimate.ArchiMateProperty;
+import com.taxonomy.dto.QuestionOwner;
 import com.taxonomy.diagram.DiagramRelationMetadata;
 import com.taxonomy.dto.RelationOrigin;
 import com.taxonomy.dto.RelationSearchModel.*;
@@ -14,6 +17,7 @@ import java.util.*;
  */
 public final class ArchiMateRelationProvenance {
     private static final String PREFIX = "taxonomy.provenance.";
+    private static final JsonMapper JSON = new JsonMapper();
     private ArchiMateRelationProvenance() { }
 
     public static Map<String, ArchiMateProperty> write(DiagramRelationMetadata metadata) {
@@ -21,7 +25,10 @@ public final class ArchiMateRelationProvenance {
         var fields = new LinkedHashMap<String, ArchiMateProperty>();
         boolean assessedContext = metadata.requirementEvidence().stream().anyMatch(e ->
                 e.contribution().source().assessedSourceDescription() != null || e.target().assessedSourceDescription() != null);
-        put(fields, "version", assessedContext ? "2" : "1");
+        boolean workflowEvidence = metadata.requirementEvidence().stream().anyMatch(e -> e.contribution().handoff() != null
+                || e.evidence() != null && (e.evidence().questionOwner() != null || e.evidence().handoffConfirmed() != null
+                || !e.evidence().preparedEvidence().isEmpty()));
+        put(fields, "version", workflowEvidence ? "3" : assessedContext ? "2" : "1");
         if (metadata.relationId() != null)
             fields.put(PREFIX + "relationId", new ArchiMateProperty("number", metadata.relationId().toString()));
         put(fields, "origin", metadata.origin());
@@ -38,6 +45,8 @@ public final class ArchiMateRelationProvenance {
             put(fields, key + "contribution.text", evidence.contribution().text());
             put(fields, key + "contribution.quote", evidence.contribution().quote());
             put(fields, key + "contribution.condition", evidence.contribution().condition());
+            if (evidence.contribution().handoff() != null) put(fields, key + "contribution.handoff", json(evidence.contribution().handoff()));
+            put(fields, key + "contribution.gapPredecessorKey", evidence.contribution().gapPredecessorKey());
             node(fields, key + "target.", evidence.target());
             put(fields, key + "type", evidence.type());
             put(fields, key + "direction", evidence.direction());
@@ -53,6 +62,9 @@ public final class ArchiMateRelationProvenance {
                 put(fields, key + "decision.alternativeGroup", d.alternativeGroup());
                 put(fields, key + "decision.rationale", d.rationale());
                 put(fields, key + "decision.question", d.question());
+                put(fields, key + "decision.questionOwner", d.questionOwner());
+                if (d.handoffConfirmed() != null) fields.put(PREFIX + key + "decision.handoffConfirmed", ArchiMateProperty.flag(d.handoffConfirmed()));
+                if (!d.preparedEvidence().isEmpty()) put(fields, key + "decision.preparedEvidence", json(d.preparedEvidence()));
             }
         }
         return fields;
@@ -66,7 +78,7 @@ public final class ArchiMateRelationProvenance {
         var f = new Fields(properties);
         if (f.values.isEmpty()) return unscored ? DiagramRelationMetadata.unscored() : null; // Legacy exchanges never asserted provenance.
         String version = f.required("version", "string");
-        if (!Set.of("1", "2").contains(version)) throw new IllegalArgumentException("Unsupported relationship provenance version");
+        if (!Set.of("1", "2", "3").contains(version)) throw new IllegalArgumentException("Unsupported relationship provenance version");
         String relationId = f.optional("relationId", "number");
         Long id = relationId == null ? null : new BigDecimal(relationId).longValueExact();
         RelationOrigin origin = f.enumeration("origin", RelationOrigin.class);
@@ -85,7 +97,9 @@ public final class ArchiMateRelationProvenance {
             String key = "evidence." + index + ".";
             var source = node(f, key + "contribution.source.", version);
             var contribution = new Contribution(source, f.required(key + "contribution.text", "string"),
-                    f.required(key + "contribution.quote", "string"), f.required(key + "contribution.condition", "string"));
+                    f.required(key + "contribution.quote", "string"), f.required(key + "contribution.condition", "string"),
+                    version.equals("3") ? parsed(f.optional(key + "contribution.handoff", "string"), new TypeReference<Handoff>() {}) : null,
+                    version.equals("3") ? f.optional(key + "contribution.gapPredecessorKey", "string") : null);
             var target = node(f, key + "target.", version);
             String type = f.required(key + "type", "string");
             Direction direction = Direction.valueOf(f.required(key + "direction", "string"));
@@ -96,7 +110,10 @@ public final class ArchiMateRelationProvenance {
                         f.optional(key + "decision.contribution", "string"), f.optional(key + "decision.quote", "string"),
                         f.enumeration(key + "decision.necessity", Necessity.class), f.optional(key + "decision.condition", "string"),
                         f.optional(key + "decision.alternativeGroup", "string"), f.optional(key + "decision.rationale", "string"),
-                        f.optional(key + "decision.question", "string"));
+                        f.optional(key + "decision.question", "string"), version.equals("3")
+                                ? parsed(f.optional(key + "decision.preparedEvidence", "string"), new TypeReference<List<PreparedEvidence>>() {}) : null,
+                        version.equals("3") ? f.enumeration(key + "decision.questionOwner", QuestionOwner.class) : null,
+                        version.equals("3") ? f.flag(key + "decision.handoffConfirmed") : null);
             }
             evidence.add(new Edge(contribution, target, type, direction, decision));
         }
@@ -115,7 +132,18 @@ public final class ArchiMateRelationProvenance {
         return new Node(fields.required(key + "id", "string"), fields.required(key + "root", "string"),
                 fields.required(key + "name", "string"), fields.required(key + "description", "string"),
                 Boolean.parseBoolean(fields.required(key + "container", "boolean")),
-                "2".equals(version) ? fields.optional(key + "assessedSourceDescription", "string") : null);
+                !"1".equals(version) ? fields.optional(key + "assessedSourceDescription", "string") : null);
+    }
+
+    private static String json(Object value) {
+        try { return JSON.writeValueAsString(value); }
+        catch (java.io.IOException ex) { throw new IllegalArgumentException("Cannot encode relationship evidence", ex); }
+    }
+
+    private static <T> T parsed(String json, TypeReference<T> type) {
+        if (json == null) return null;
+        try { return JSON.readerFor(type).with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readValue(json); }
+        catch (java.io.IOException ex) { throw new IllegalArgumentException("Invalid relationship evidence", ex); }
     }
 
     private static void put(Map<String, ArchiMateProperty> fields, String key, Object value) {
@@ -137,6 +165,13 @@ public final class ArchiMateRelationProvenance {
             if (value == null) return null;
             if (!type.equals(value.type())) throw new IllegalArgumentException("Wrongly typed relationship provenance property: " + key);
             return value.value();
+        }
+        Boolean flag(String key) {
+            String value = optional(key, "boolean");
+            if (value == null) return null;
+            if ("true".equals(value)) return true;
+            if ("false".equals(value)) return false;
+            throw new IllegalArgumentException("Invalid relationship evidence flag");
         }
         <T extends Enum<T>> T enumeration(String key, Class<T> type) {
             String value = optional(key, "string");

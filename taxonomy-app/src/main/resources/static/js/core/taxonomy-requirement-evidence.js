@@ -31,6 +31,8 @@
         }
     };
     Object.assign(labels.en, {
+        independent:'Independent prohibitions and constraints', pathTitle:'Selected design evidence path', conditionalPathTitle:'Selected conditional design evidence path', otherSteps:'Additional verified handoffs',
+        openDecisions:'Open decisions in the original requirement', operational:'Operational handoff', searchDetails:'Inspect the recorded workflow search',
         verified:'Attributed model-verified relationship witnesses', passages:'Evidence by source passage', revision:'Source revision', roots:'Catalogue roots', allRoots:'All admitted roots', unrecorded:'Passage overview was not recorded for this revision.',
         of:'of', withEvidence:'passages with evidence in scope', unvisited:'without attributed evidence', unattached:'unattributable records',
         measured:'Counts refer to source passages. Functional fulfilment and acceptance were not assessed here.',
@@ -57,6 +59,8 @@
         START:'Start', INTERMEDIATE:'Intermediate step', END:'End'
     });
     Object.assign(labels.de, {
+        independent:'Eigenständige Verbote und Randbedingungen', pathTitle:'Ausgewählter Nachweispfad im Entwurf', conditionalPathTitle:'Ausgewählter bedingter Nachweispfad im Entwurf', otherSteps:'Weitere geprüfte Einzelübergaben',
+        openDecisions:'Offene Entscheidungen im Originaltext', operational:'Operative Übergabe', searchDetails:'Aufgezeichnete Ablaufsuche prüfen',
         verified:'Zugeordnete modellgeprüfte Beziehungsbelege', passages:'Belege nach Quellpassage', revision:'Quellstand', roots:'Katalogwurzeln', allRoots:'Alle zugelassenen Wurzeln', unrecorded:'Passagenübersicht für diesen Stand nicht aufgezeichnet.',
         of:'von', withEvidence:'Passagen mit Belegen im betrachteten Umfang', unvisited:'ohne zugeordneten Beleg', unattached:'nicht zuordenbare Belege',
         measured:'Gezählt werden Textpassagen. Funktionale Erfüllung und fachliche Abnahme wurden hier nicht bewertet.',
@@ -242,6 +246,88 @@
                 + escape(register.sourceSha256) + '"><summary>' + escape(t.dutyAll) + '</summary><div data-passage-list tabindex="-1"></div></details>' : '')
             + '</section>';
     }
+    function outcomeEvidence(analysis, t) {
+        const register = analysis?.requirementEvidence, trace = register?.outcomeTrace;
+        const report = Object.hasOwn(analysis || {}, 'relationSearchReport')
+            ? analysis.relationSearchReport : analysis?.architectureView?.relationSearchReport;
+        if (trace?.version !== 1 || !trace.sourceSha256 || trace.sourceSha256 !== register.sourceSha256
+            || (report && report.originalSha256 !== trace.sourceSha256) || analysis?.analysisScope?.mode === 'TAXONOMIES_ONLY') return '';
+        const roots = new Set(array(analysis?.analysisScope?.taxonomyRoots));
+        const visible = new Set();
+        const admit = node => { if (node && roots.has(node.root)) visible.add(node.id); };
+        if (roots.size) {
+            array(report?.sources).forEach(source => admit(source?.node));
+            array(report?.result?.edges).forEach(edge => { admit(edge?.contribution?.source); admit(edge?.target); });
+        }
+        function stepLine(step) {
+            const h = step.transfer;
+            const guard = step.guard;
+            const passage = step.passageIndex;
+            return '<li class="mb-2 text-break"><strong>' + escape(h.inputState) + ' → ' + escape(h.outputState) + '</strong>'
+                + '<br>' + escape(t.operational) + ' · ' + escape(h.sourceId) + ' → ' + escape(h.targetId)
+                + '<br>' + escape(t.catalogueRelation) + ' · ' + escape(h.catalogueSourceId) + ' ' + escape(h.catalogueRelation) + ' → ' + escape(h.catalogueTargetId)
+                + (h.condition ? '<br>' + escape(t.condition) + ' · ' + escape(h.condition) : '')
+                + (typeof guard?.holds === 'boolean' ? ' · ' + escape(guard.holds ? t.holds : t.doesNotHold) + ' · ' + escape(guard.propositionQuote) : '')
+                + '<br><small>' + escape(t.record) + ' #' + (step.witnessIndex + 1) + '</small>'
+                + (Number.isInteger(passage) && register.passages?.[passage] ? ' <button type="button" class="btn btn-link btn-sm" data-show-passage="' + passage
+                    + '">' + escape(t.openPassage) + ' ' + (passage + 1) + '</button>' : '') + '</li>';
+        }
+        const cards = [];
+        for (const outcome of array(trace.outcomes)) {
+            const selected = array(outcome?.selectedPath), others = array(outcome?.additionalSteps), all = [...selected, ...others];
+            if (typeof outcome?.id !== 'string' || !outcome.id || !all.length || !all.every(s => {
+                const w = register.witnesses?.[s?.witnessIndex], h = w?.confirmedHandoff, x = s?.transfer;
+                if (w?.kind !== 'VERIFIED_RELATION' || !h || !x || !Number.isSafeInteger(s.witnessIndex)
+                    || h.goalQuote !== outcome.goal || h.actorQuote !== outcome.actor || h.objectQuote !== outcome.object
+                    || h.inputState !== x.inputState || h.outputState !== x.outputState || h.position !== x.position
+                    || x.condition !== (w.condition || '') || x.catalogueRelation !== w.relationType || h.type !== w.relationType
+                    || h.direction !== w.direction || w.counterparts?.length !== 1 || w.counterparts[0] !== h.peerId
+                    || (s.passageIndex ?? null) !== (w.location?.passage ?? null) || !['INCOMING','OUTGOING'].includes(h.transfer)
+                    || !['INCOMING','OUTGOING'].includes(h.direction)
+                    || x.state !== (w.state === 'CONDITIONAL' ? 'CONDITIONAL' : w.state === 'SUPPORTED' ? 'CHECKED' : '')
+                    || s.guard?.propositionQuote !== h.branch?.propositionQuote || s.guard?.conditionQuote !== h.branch?.conditionQuote
+                    || s.guard?.holds !== h.branch?.holds) return false;
+                const from = outgoing => outgoing ? w.nodeCode : h.peerId;
+                return x.sourceId === from(h.transfer === 'OUTGOING') && x.targetId === from(h.transfer === 'INCOMING')
+                    && x.catalogueSourceId === from(h.direction === 'OUTGOING') && x.catalogueTargetId === from(h.direction === 'INCOMING')
+                    && (!roots.size || [w.nodeCode, h.peerId].every(id => visible.has(id)));
+            })) continue;
+            const states = {CONNECTED:t.pathTitle, BRANCH_CONSISTENT:t.conditionalPathTitle, PARTIAL:t.disconnected,
+                COMPATIBILITY_OPEN:t.conditionalReview, CONFLICT:t.branchConflict};
+            if (!Object.hasOwn(states, outcome.state)) continue;
+            if (selected.length) {
+                const guarded = selected.filter(s => s.transfer.state === 'CONDITIONAL');
+                const first = guarded[0]?.guard;
+                if (selected.length < 2 || new Set(selected.map(s => s.witnessIndex)).size !== selected.length
+                    || !selected.some(s => s.transfer.catalogueRelation !== 'ASSIGNED_TO')
+                    || !selected.every((s, i) => s.transfer.position === (i === 0 ? 'START' : i === selected.length - 1 ? 'END' : 'INTERMEDIATE')
+                        && (i === 0 || selected[i - 1].transfer.targetId === s.transfer.sourceId && selected[i - 1].transfer.outputState === s.transfer.inputState))
+                    || (guarded.length ? outcome.state !== 'BRANCH_CONSISTENT' || !first || !guarded.every(s => s.guard
+                        && s.guard.holds === first.holds && s.guard.propositionQuote === first.propositionQuote
+                        && s.guard.conditionQuote === first.conditionQuote && s.transfer.condition === first.conditionQuote)
+                        : outcome.state !== 'CONNECTED')) continue;
+            } else if (['CONNECTED','BRANCH_CONSISTENT'].includes(outcome.state)) continue;
+            cards.push('<article class="mb-3 text-break" data-outcome-id="' + escape(outcome.id) + '"><blockquote class="mb-1">' + escape(outcome.goal)
+                + '</blockquote><p class="small mb-1">' + escape(t.actor) + ' · ' + escape(outcome.actor) + ' | ' + escape(t.object) + ' · ' + escape(outcome.object)
+                + ' | ID ' + escape(outcome.id.slice(0, 12)) + '</p><p class="mb-1"><strong>' + escape(states[outcome.state]) + '</strong></p>'
+                + (selected.length && ['CONNECTED','BRANCH_CONSISTENT'].includes(outcome.state) ? '<ol data-selected-handoffs>' + selected.map(stepLine).join('') + '</ol>' : '')
+                + (others.length ? '<details data-additional-handoffs><summary>' + escape(t.otherSteps) + ' (' + others.length + ')</summary><ul>'
+                    + others.map(stepLine).join('') + '</ul></details>' : '') + '</article>');
+        }
+        if (cards.length) {
+            const states = dutyStates(t);
+            const constraints = array(register.duties).filter(d => d?.span?.exactText && ['PROHIBITION','CONSTRAINT'].includes(d.kind));
+            if (constraints.length) cards.push('<section><h3 class="h6">' + escape(t.independent) + '</h3><ul>'
+                + constraints.map(d => '<li class="text-break">' + escape(states[d.state] || t.OPEN) + ' · ' + escape(d.span.exactText)
+                    + (d.requiredEvidence ? ' · ' + escape(d.requiredEvidence) : '') + '</li>').join('') + '</ul></section>');
+        }
+        const source = array(register.passages).map(p => p?.span?.exactText || '').join('');
+        const decisions = array(trace.sourceDecisions).filter(d => typeof d?.quote === 'string' && d.quote.trim()
+            && Number.isSafeInteger(d.start) && Number.isSafeInteger(d.end) && d.start >= 0 && d.end <= source.length
+            && d.quote === source.slice(d.start, d.end));
+        if (decisions.length) cards.push('<section><h3 class="h6">' + escape(t.openDecisions) + '</h3><ul>' + decisions.map(d => '<li class="text-break">' + escape(d.quote) + '</li>').join('') + '</ul></section>');
+        return cards.length ? '<section data-outcome-trace><h3 class="h6">' + escape(t.flows) + '</h3>' + cards.join('') + '</section>' : '';
+    }
     function workflowEvidence(analysis, t) {
         const report = Object.hasOwn(analysis || {}, 'relationSearchReport')
             ? analysis.relationSearchReport : analysis?.architectureView?.relationSearchReport;
@@ -347,6 +433,16 @@
             const guardLabels = array(review?.guards).filter(guard => textPresent(guard?.propositionQuote)
                 && typeof guard.holds === 'boolean').map(guard => (guard.holds ? t.holds : t.doesNotHold) + ' · ' + guard.propositionQuote);
             const gap = steps.find(step => step.state === 'OPEN');
+            const chosen = joined ? checkedPath : guarded && review?.state === 'BRANCH_CONSISTENT' ? conditionalPath : [];
+            const chosenSet = new Set(chosen);
+            const others = steps.map((_, i) => i).filter(i => !chosenSet.has(i));
+            function line(i) {
+                const step = steps[i];
+                return '<li class="mb-1 text-break"><strong>' + escape(label(step)) + '</strong> · '
+                    + escape(t[step.state]) + '<br>' + escape(t[step.position]) + ' · ' + escape(step.sourceId || t.unmapped)
+                    + ' → ' + escape(step.targetId || t.unmapped) + catalogueRelation(step) + (textPresent(step.condition) ? '<br>' + escape(t.condition) + ': ' + escape(step.condition) : '')
+                    + '<br><small>#' + (i + 1) + '</small></li>';
+            }
             content.push('<article class="mb-3"><blockquote class="mb-1 text-break">' + escape(flow.goalQuote) + goalLink(flow.goalQuote) + '</blockquote>'
                 + '<p class="small mb-1">' + escape(t.actor) + ': ' + escape(flow.actorQuote) + ' · ' + escape(t.object) + ': ' + escape(flow.objectQuote) + '</p>'
                 + (joined || !guarded ? '<p class="mb-1">' + (joined ? escape(t.connected) + ': '
@@ -358,11 +454,9 @@
                     ? '<ul class="small">' + guardLabels.map(line => '<li>' + escape(line) + '</li>').join('') + '</ul>' : '')
                 + branchEvidence(flow, steps)
                 + (gap ? '<p class="small mb-1">' + escape(t.openTransition) + ': ' + escape(label(gap)) + '</p>' : '')
-                + '<details><summary>' + escape(t.transitions) + '</summary><ol>'
-                + steps.map(step => '<li class="mb-1 text-break"><strong>' + escape(label(step)) + '</strong> · '
-                    + escape(t[step.state]) + '<br>' + escape(t[step.position]) + ' · ' + escape(step.sourceId || t.unmapped)
-                    + ' → ' + escape(step.targetId || t.unmapped) + catalogueRelation(step) + (textPresent(step.condition) ? '<br>' + escape(t.condition) + ': ' + escape(step.condition) : '') + '</li>').join('')
-                + '</ol></details></article>');
+                + (chosen.length ? '<ol data-selected-workflow-steps>' + chosen.map(line).join('') + '</ol>' : '')
+                + (others.length ? '<details><summary>' + escape(t.transitions) + ' (' + others.length + ')</summary><ul>'
+                    + others.map(line).join('') + '</ul></details>' : '') + '</article>');
         }
         return content.length ? '<section data-functional-flows>' + heading + content.join('') + '</section>' : '';
     }
@@ -407,8 +501,11 @@
             [...array(claim.subjectKinds), ...array(claim.requirementKinds)].forEach(kind => { if (kind !== 'UNSPECIFIED') kinds.add(kind); });
         }));
         const missing = Object.keys(analysis?.scores || {}).filter(code => !array(map[code]).length && (!options.nodeCode || code === options.nodeCode)).length;
+        const trace = options.nodeCode ? '' : outcomeEvidence(analysis, t);
+        const search = options.nodeCode ? '' : workflowEvidence(analysis, t);
         let result = '<section class="requirement-evidence border rounded p-3 my-3" data-requirement-evidence>'
-            + (options.nodeCode ? '' : dutyOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live') + workflowEvidence(analysis, t) + externalHandoffs(analysis, t)
+            + (options.nodeCode ? '' : trace + (trace.includes('data-outcome-id=') && search ? '<details><summary>' + escape(t.searchDetails) + '</summary>' + search + '</details>' : search)
+                + externalHandoffs(analysis, t) + dutyOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live')
                 + sourceOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live', analysis?.analysisScope))
             + '<h3 class="h6 mt-3">' + escape(t.title) + '</h3><p class="small text-body-secondary">' + escape(t.explanation) + '</p>';
         if (!entries.length) return result + '<p class="mb-0">' + badge('NOT_ASSESSED', t.NOT_ASSESSED) + '</p></section>';

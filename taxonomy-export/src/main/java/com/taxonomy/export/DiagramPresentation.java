@@ -224,6 +224,25 @@ public final class DiagramPresentation {
 
     private static void recordScopeFields(Map<String, List<String>> fields, String prefix, Edge edge, boolean german) {
         var contribution = edge.contribution();
+        var h = contribution.handoff();
+        if (h != null) {
+            String workflow = edge.confirmedHandoff() ? (german ? "Geprüfte Einzelübergabe" : "Verified individual handoff")
+                    : (german ? "Vorgeschlagene Einzelübergabe" : "Proposed individual handoff");
+            recordField(fields, prefix + workflow, h.inputState() + " → " + h.outputState());
+            recordField(fields, prefix + (german ? "Ziel" : "Goal"), h.goalQuote());
+            recordField(fields, prefix + (german ? "Akteur" : "Actor"), h.actorQuote());
+            recordField(fields, prefix + (german ? "Gegenstand" : "Business object"), h.objectQuote());
+            if (h.transfer() != null) {
+                boolean outgoing = h.transfer() == Direction.OUTGOING;
+                String node = contribution.source().id();
+                recordField(fields, prefix + (german ? "Operative Übergabe" : "Operational handoff"),
+                        (outgoing ? node : h.peerId()) + " → " + (outgoing ? h.peerId() : node));
+            }
+            if (h.branch() != null) {
+                String polarity = h.branch().holds() ? (german ? "Trifft zu" : "Applies") : (german ? "Trifft nicht zu" : "Does not apply");
+                recordField(fields, prefix + polarity, h.branch().propositionQuote() + " · " + h.branch().conditionQuote());
+            }
+        }
         recordField(fields, prefix + (german ? "Beitrag" : "Contribution"), contribution.text());
         recordField(fields, prefix + (german ? "Originalzitat" : "Original quote"), contribution.quote());
         recordField(fields, prefix + (german ? "Bedingung des Beitrags" : "Contribution condition"), contribution.condition());
@@ -353,6 +372,9 @@ public final class DiagramPresentation {
         var lines = new ArrayList<String>();
         lines.add(language.text("Exported view | Elements: ", "Exportierte Ansicht | Elemente: ") + (nodes.size() - containers) + language.text(" | Containers: ", " | Container: ") + containers
                 + language.text(" | Relationships: ", " | Beziehungen: ") + relationships);
+        if (scene.edges().stream().anyMatch(edge -> edge.metadata() != null && !edge.metadata().requirementEvidence().isEmpty()))
+            lines.add(language.text("Arrows show catalogue direction. The decision report (JSON, CSV, XLSX) identifies the selected operational path and open duties.",
+                    "Pfeile zeigen die Katalogrichtung. Der Entscheidungsbericht (JSON, CSV, XLSX) weist den ausgewählten operativen Pfad und offene Einzelpflichten aus."));
         taxonomies.forEach((type, count) -> lines.add(type + ": " + count));
         Map<String, Integer> statuses = new TreeMap<>();
         var seenEdges = new java.util.HashSet<String>();

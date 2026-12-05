@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const root = new URL('../../taxonomy-app/src/main/resources/static/js/', import.meta.url);
 const sources = new Map();
-for (const path of ['api/taxonomy-api-client.js', 'api/analysis-adapter-api.js', 'api/analysis-api.js', 'api/portfolio-api.js',
+for (const path of ['api/taxonomy-api-client.js', 'core/taxonomy-administrative-catalogue.js', 'api/analysis-adapter-api.js', 'api/analysis-api.js', 'api/portfolio-api.js',
   'api/workspace-api.js', 'api/architecture-lifecycle-api.js', 'shared/architecture-lifecycle.js',
   'shared/requirement-intake.js', 'api/search-api.js', 'versioning/taxonomy-context-bar.js',
   'api/import-api.js', 'api/analysis-session-api.js', 'core/taxonomy-analysis-session-core.js',
@@ -1277,4 +1277,154 @@ test('proposal adoption pins the exact preview target in the URL, workspace head
   assert.equal(headers.get('X-CSRF-TOKEN'),'csrf-fixture');
   assert.deepEqual(JSON.parse(calls[1][1].body), {sourceBranch:'main',sourceCommit:preview.sourceCommit,
     targetRepositoryId:'repo A',targetWorkspaceId:null,targetBranch:'draft/A'});
+});
+
+const emptyFimHead = '0'.repeat(40);
+const importedFimHead = 'a'.repeat(40);
+const fimScope = {repositoryId:'registry', workspaceId:'workspace-a', branch:'draft'};
+
+function fimForm(transport) {
+  const nodes = new Map();
+  for (const id of ['analysisAdministrativeCatalogue','analysisAdministrativeSources','administrativeCatalogueBrowser',
+    'administrativeCatalogueTree','administrativeCatalogueStatus','administrativeCatalogueReload',
+    'administrativeCatalogueImport','administrativeCatalogueFile']) {
+    const listeners = new Map();
+    nodes.set(id, {open:false, disabled:false, files:[], options:[],
+      addEventListener(type, listener) { listeners.set(type,listener); },
+      dispatchEvent(event) { return listeners.get(event.type)?.(event); },
+      replaceChildren() {},
+      set value(value) { this.storedValue=value; if (value==='') this.files=[]; },
+      get value() { return this.storedValue || ''; },
+      add(option) { this.options.push(option); option.remove=()=>this.options.splice(this.options.indexOf(option),1); }
+    });
+  }
+  const calls=[];
+  const app=boot((path, init)=>{
+    const request={url:new URL(path,'https://taxonomy.example'),init};
+    calls.push(request);
+    return transport?.(request) ?? Response.json(
+      init.method==='POST' ? {importedHead:importedFimHead} :
+        request.url.pathname.endsWith('/administrative-catalogues') ? {importedHead:emptyFimHead,recentImports:[]} : []);
+  },{nodes,workflow:true,search:'?repositoryId=registry&workspaceId=workspace-a&branch=draft'});
+  app.context.Event=Event;
+  app.context.Option=class { constructor(text,value) { this.text=text; this.value=value; } };
+  const file=nodes.get('administrativeCatalogueFile');
+  const select=nodes.get('analysisAdministrativeCatalogue');
+  for (const value of ['', 'bundled-1']) select.add(new app.context.Option(value,value));
+  const submit=nodes.get('administrativeCatalogueImport');
+  const browser=nodes.get('administrativeCatalogueBrowser');
+  app.load('core/taxonomy-administrative-catalogue.js');
+  return {app,calls,file,select,browser,
+    selectFile() { const input=new Blob(['{"items":[]}'],{type:'application/json'}); file.files=[input];file.dispatchEvent({type:'change'}); return input; },
+    submit:()=>submit.dispatchEvent({type:'click'}),
+    change:scope=>app.window.TaxonomyArchitectureWorkflow.replaceScope(scope)};
+}
+
+test('an unchanged administrative selection retains its file and submits the exact displayed source and head',async()=>{
+  const form=fimForm(), input=form.selectFile();
+  form.change({...fimScope});
+  form.app.document.dispatchEvent({type:'taxonomy:repository-context-changed',detail:{selectionChanged:false}});
+  await form.submit();
+  assert.deepEqual(form.calls.map(c=>c.init.method||'GET'),['GET','POST']);
+  for(const {url,init} of form.calls) {
+    for (const [key,value] of Object.entries(fimScope)) assert.equal(url.searchParams.get(key),value);
+    assert.equal(url.searchParams.get('workspaceScopeKey'),fimScope.workspaceId);
+    assert.equal(init.headers.get('X-Taxonomy-Workspace-Id'),fimScope.workspaceId);
+  }
+  assert.equal(form.calls[1].url.searchParams.get('expectedHead'),emptyFimHead);
+  assert.equal(form.calls[1].init.body,input);
+  assert.equal(form.select.value,importedFimHead);
+  assert.deepEqual(form.file.files,[]);
+});
+
+for (const [dimension,newValue] of Object.entries({repositoryId:'other-registry',workspaceId:'workspace-b',branch:'other-draft'}))
+  test('FIM file must be reselected after changing '+dimension+' even when both heads are empty',async()=>{
+    const form=fimForm();
+    form.selectFile();
+    form.change({...fimScope,[dimension]:newValue});
+    assert.deepEqual(form.file.files,[]);
+    await form.submit();
+    assert.equal(form.calls.length,0);
+    const current=form.selectFile();
+    await form.submit();
+    const command=form.calls.find(c=>c.init.method==='POST');
+    assert.equal(command.url.searchParams.get(dimension),newValue);
+    assert.equal(command.url.searchParams.get('expectedHead'),emptyFimHead);
+    assert.equal(command.init.body,current);
+  });
+
+test('switching scope cancels the FIM action while waiting for workspace readiness',async()=>{
+  const form=fimForm(), readiness=deferred();
+  form.app.window.TaxonomyArchitectureWorkspace={ready:()=>readiness.promise};
+  form.selectFile();
+  let settled=false;
+  const action=form.submit().then(()=>{settled=true;});
+  form.change({...fimScope,workspaceId:'workspace-b'});
+  await flush();
+  assert.equal(settled,true);
+  form.change(fimScope);
+  readiness.resolve(true);
+  await action;
+  assert.equal(form.calls.length,0);
+  assert.deepEqual(form.file.files,[]);
+});
+
+for (const phase of ['head','file','history'])
+  test('effective source change aborts the pending FIM '+phase+' request and discards late results',async()=>{
+    const response=deferred();
+    let pending;
+    const form=fimForm(request=>{
+      if (!pending && (phase==='head' || (phase==='file' && request.init.method==='POST')
+          || (phase==='history' && request.url.pathname.endsWith('/bundled-1')))) {
+        pending=request; return response.promise;
+      }
+    });
+    form.selectFile();
+    let operation;
+    if(phase==='history') {
+      form.browser.open=true; form.browser.dispatchEvent({type:'toggle'}); await flush(); form.browser.open=false;
+    } else operation=form.submit();
+    await flush();
+    assert.ok(pending);
+    assert.equal(pending.init.signal.aborted,false);
+    form.change({...fimScope,branch:'selected-later'});
+    assert.equal(pending.init.signal.aborted,true);
+    assert.deepEqual(form.file.files,[]);
+    response.resolve(Response.json(phase==='history'?[]:{importedHead:importedFimHead}));
+    await operation;
+    await flush();
+    assert.equal(form.select.value,'');
+    assert.equal(form.calls.some(c=>c.url.searchParams.get('branch')!=='draft'),false);
+    if(phase==='head') assert.equal(form.calls.some(c=>c.init.method==='POST'),false);
+  });
+
+test('historical administrative sources keep their selected edition on same-scope refresh',async()=>{
+  const older='b'.repeat(40);
+  const form=fimForm(({url})=>url.pathname.endsWith('/administrative-catalogues') ?
+    Response.json({importedHead:importedFimHead,recentImports:[importedFimHead,older]}) : Response.json([]));
+  form.browser.open=true;
+  form.browser.dispatchEvent({type:'toggle'});
+  await flush();
+  assert.deepEqual(form.select.options.map(o=>o.value),['','bundled-1',importedFimHead,older]);
+  form.select.value=older;
+  form.select.dispatchEvent({type:'change'});
+  await flush();
+  form.app.document.dispatchEvent({type:'taxonomy:repository-context-changed',detail:{selectionChanged:false}});
+  assert.equal(form.select.value,older);
+  const historyRead=form.calls.at(-1);
+  assert.ok(historyRead.url.pathname.endsWith('/'+older));
+  assert.equal(historyRead.url.searchParams.get('branch'),fimScope.branch);
+  assert.equal(historyRead.init.headers.get('X-Taxonomy-Workspace-Id'),fimScope.workspaceId);
+});
+
+test('the analysis API rejects a stale file pin before sending and never reconstructs it from the current source',async()=>{
+  const form=fimForm(), api=form.app.window.AnalysisApi;
+  const original=api.captureAdministrativeScope();
+  const gate=deferred();
+  form.app.window.TaxonomyArchitectureWorkspace={ready:()=>gate.promise};
+  const command=api.importAdministrativeFim(emptyFimHead,new Blob(['{}']),original);
+  form.change({...fimScope,repositoryId:'other'});
+  gate.resolve(true);
+  await assert.rejects(command, error=>error.code==='ABORTED');
+  assert.deepEqual(form.calls,[]);
 });

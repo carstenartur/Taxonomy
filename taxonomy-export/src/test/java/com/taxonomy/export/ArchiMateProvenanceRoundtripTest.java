@@ -17,6 +17,23 @@ class ArchiMateProvenanceRoundtripTest {
     private final ArchiMateXmlExporter exporter = new ArchiMateXmlExporter();
     private final ArchiMateExchangeReader reader = new ArchiMateExchangeReader();
 
+    @Test void typedHandoffAndIndependentConfirmationSurviveTheActualXml() {
+        var actor = new RelationSearchModel.Node("CP-1", "CP", "Office", "", false);
+        var object = new RelationSearchModel.Node("CR-1", "CR", "Record", "", false);
+        var guard = new RelationSearchModel.Handoff.Branch("the office approves", false, "Without approval");
+        var h = new RelationSearchModel.Handoff("Notify the applicant", "Office", "Record", "reviewed", "held",
+                object.id(), "USES", RelationSearchModel.Direction.OUTGOING, RelationSearchModel.Direction.INCOMING,
+                RelationSearchModel.Handoff.Position.END, guard);
+        var c = new RelationSearchModel.Contribution(actor, "Record the decision", "Without approval", "Without approval", h, "a".repeat(64));
+        var decision = new RelationSearchModel.Decision(object.id(), RelationSearchModel.Outcome.VERIFIED, "Hold",
+                "Without approval", RelationSearchModel.Necessity.REQUIRED, "Without approval", "", "Held in scope", "").withHandoffConfirmation(true);
+        var edge = new RelationSearchModel.Edge(c, object, "USES", RelationSearchModel.Direction.OUTGOING, decision);
+        var metadata = new DiagramRelationMetadata(null, RelationOrigin.LLM_SUPPORTED, null, "included", "", "", null, List.of(edge));
+        var xml = exporter.export(converter.convert(graph(metadata)));
+        var restored = reader.toDiagram(reader.read(xml));
+        assertEquals(List.of(edge), restored.edges().getFirst().metadata().requirementEvidence());
+    }
+
     @Test void fullProvenanceSurvivesRepeatedActualXmlRoundTrips() {
         var source = new RelationSearchModel.Node("CP-1", "CP", "Source 漢字", "description\r\n<&>", false);
         var target = new RelationSearchModel.Node("CR-1", "CR", "Target", "description", true);

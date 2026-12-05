@@ -173,7 +173,7 @@ final class DutyInventory {
         duties.put(id, new RequirementDuty(id, span, kind, Origin.SOURCE_CANDIDATE, "", "", "", "", State.OPEN, List.of()));
     }
 
-    private static boolean isOpenQuestion(String quote) {
+    static boolean isOpenQuestion(String quote) {
         return quote.endsWith("?") || UNDECIDED_QUESTION.matcher(quote).find();
     }
 

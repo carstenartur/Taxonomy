@@ -32,6 +32,7 @@ and the documentation for its tag.
 | --- | --- |
 | Inspect a model | [Flood information and subscriptions](#requirement-based-architecture-example) traces a published warning through subscriptions, delivery channels, routing and audit. The saved partial result contains 50 nodes and 36 directed relationships. |
 | Try the workflow | [Working-time recording](docs/en/EXAMPLES.md#working-time-demo) starts from one sentence. Enter `produktdemo` in the analysis field to see how five decisions change the architecture with replayed model replies. |
+| Compare administrative requirements | Inspect the Hannover and waiting-list controls, the four catalogue and fragment settings, and the editable download in the [acceptance report](docs/testing/administrative-architecture/README.md). |
 | Follow an architecture delivery | [Training portal](docs/features/admbw-conformance-de.md#bildfolge-zum-ausbildungsportal) shows six screenshots from an open audit-access question to a C1–S1 delivery view. Its four elements are a selection from a 40-element checkpoint. |
 
 [Fallbeispiele auf Deutsch](docs/de/EXAMPLES.md#architecture-case-studies) · [Case studies in English](docs/en/EXAMPLES.md#architecture-case-studies)

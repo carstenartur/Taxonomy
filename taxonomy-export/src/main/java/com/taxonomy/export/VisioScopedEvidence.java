@@ -98,12 +98,34 @@ final class VisioScopedEvidence {
         values.put("contribution", scope.contribution().text());
         values.put("quote", scope.contribution().quote());
         values.put("condition", scope.contribution().condition());
+        putOptional(values, "gapPredecessorKey", scope.contribution().gapPredecessorKey());
+        var h = scope.contribution().handoff();
+        if (h != null) {
+            values.put("goal", h.goalQuote());
+            values.put("actor", h.actorQuote());
+            values.put("object", h.objectQuote());
+            values.put("inputState", h.inputState());
+            values.put("outputState", h.outputState());
+            values.put("position", h.position().name());
+            if (h.transfer() != null) {
+                boolean outgoing = h.transfer() == com.taxonomy.dto.RelationSearchModel.Direction.OUTGOING;
+                values.put("operationalFrom", outgoing ? scope.contribution().source().id() : h.peerId());
+                values.put("operationalTo", outgoing ? h.peerId() : scope.contribution().source().id());
+                values.put("handoffPeer", h.peerId());
+                values.put("handoffType", h.type());
+                values.put("handoffDirection", h.direction().name());
+                values.put("transfer", h.transfer().name());
+            }
+            if (h.branch() != null) {
+                values.put("proposition", h.branch().propositionQuote());
+                values.put("holds", h.branch().holds().toString());
+                values.put("branchCondition", h.branch().conditionQuote());
+            }
+        }
         var decision = scope.evidence();
         if (decision != null) {
-            if (!decision.preparedEvidence().isEmpty()) {
-                throw new IllegalArgumentException("Visio scoped evidence does not support prepared catalogue hypotheses "
-                        + "and their applicability conditions");
-            }
+            if (!decision.preparedEvidence().isEmpty()) values.put("preparedEvidence", VisioHandoffProfile.json(decision.preparedEvidence()));
+            if (decision.handoffConfirmed() != null) values.put("handoffConfirmed", decision.handoffConfirmed().toString());
             values.put("outcome", String.valueOf(decision.outcome()));
             values.put("necessity", String.valueOf(decision.necessity()));
             putOptional(values, "decisionContribution", decision.contribution());

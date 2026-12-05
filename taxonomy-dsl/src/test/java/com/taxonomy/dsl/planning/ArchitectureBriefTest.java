@@ -88,6 +88,17 @@ class ArchitectureBriefTest {
         assertTrue(ArchitectureBrief.read(commands.model(reopened)).references().isEmpty());
     }
 
+    @Test void wholeDeliveryIsPinnedToTheCommissionAndRetainsTheDirectionRestrictions() {
+        var brief = ArchitectureBrief.store(MODEL, Map.of("objective", "Complete project deliverable"));
+        var source = Map.of("identifier", "ADMBw", "edition", "2026.05", "section", "C1–S1 and R7",
+                "scope", "architecture", "role", "binding", "rule", ArchitectureBrief.ADMBW_WHOLE_CHECKPOINT);
+        var strict = ArchitectureBrief.putReference(brief, "contract", source);
+        var snapshot = ArchitectureBrief.read(commands.model(strict));
+        assertTrue(snapshot.requiresAdmbwRelationDirections());
+        assertTrue(snapshot.requiresWholeAdmbwDelivery());
+        assertFalse(ArchitectureBrief.read(commands.model(brief)).requiresWholeAdmbwDelivery());
+    }
+
     @Test void unversionedCitationAndUnknownSchemaRemainInspectable() {
         var created = ArchitectureBrief.store(MODEL, Map.of("objective", "Document interfaces", "context", "european"));
         var cited = ArchitectureBrief.putReference(created, "design", Map.of(

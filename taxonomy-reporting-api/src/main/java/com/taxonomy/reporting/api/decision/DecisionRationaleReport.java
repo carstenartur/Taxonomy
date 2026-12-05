@@ -42,7 +42,39 @@ public record DecisionRationaleReport(
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
         List<SiblingAssessmentReview> siblingAssessmentReviews,
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-        com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence) {
+        com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        AdministrativeReferenceAppendix administrativeReferences) {
+    public DecisionRationaleReport(
+            String title,
+            String languageTag,
+            String requirement,
+            ReportStatus status,
+            ReportMetadata metadata,
+            ExecutiveSummary executiveSummary,
+            List<DecisionChapter> chapters,
+            List<LeafCandidate> leadingLeaves,
+            List<String> warnings,
+            List<ProductCoverageGap> productCoverageGaps,
+            List<TaxonomyDiscrepancy> discrepancies,
+            ViewContext viewContext,
+            Map<String, AnalysisScoreDetail> scoreDetails,
+            com.taxonomy.reporting.api.document.ArchitectureReportDocument architecture,
+            DecisionReportScope scope,
+            Map<String, List<RequirementNodeAssessment>> nodeAssessments,
+            List<SiblingAssessmentReview> siblingAssessmentReviews,
+            com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence) {
+        this(title, languageTag, requirement, status, metadata, executiveSummary, chapters, leadingLeaves, warnings,
+                productCoverageGaps, discrepancies, viewContext, scoreDetails, architecture, scope, nodeAssessments,
+                siblingAssessmentReviews, requirementEvidence, null);
+    }
+
+    public DecisionRationaleReport withAdministrativeReferences(AdministrativeReferenceAppendix references) {
+        return new DecisionRationaleReport(title, languageTag, requirement, status, metadata, executiveSummary, chapters, leadingLeaves,
+                warnings, productCoverageGaps, discrepancies, viewContext, scoreDetails, architecture, scope, nodeAssessments,
+                siblingAssessmentReviews, requirementEvidence, references);
+    }
+
     public DecisionRationaleReport(
             String title,
             String languageTag,
@@ -69,7 +101,7 @@ public record DecisionRationaleReport(
     public DecisionRationaleReport withRequirementEvidence(com.taxonomy.dto.RequirementEvidenceRegister value) {
         return new DecisionRationaleReport(title, languageTag, requirement, status, metadata, executiveSummary, chapters, leadingLeaves, warnings,
                 productCoverageGaps, discrepancies, viewContext, scoreDetails, architecture, scope, nodeAssessments,
-                siblingAssessmentReviews, value);
+                siblingAssessmentReviews, value, administrativeReferences);
     }
 
 
@@ -129,25 +161,25 @@ public record DecisionRationaleReport(
     public DecisionRationaleReport withSiblingAssessmentReviews(List<SiblingAssessmentReview> reviews) {
         return new DecisionRationaleReport(title, languageTag, requirement, status, metadata, executiveSummary,
                 chapters, leadingLeaves, warnings, productCoverageGaps, discrepancies, viewContext,
-                scoreDetails, architecture, scope, nodeAssessments, reviews, requirementEvidence);
+                scoreDetails, architecture, scope, nodeAssessments, reviews, requirementEvidence, administrativeReferences);
     }
 
     public DecisionRationaleReport withNodeAssessments(Map<String, List<RequirementNodeAssessment>> assessments) {
         return new DecisionRationaleReport(title, languageTag, requirement, status, metadata, executiveSummary,
                 chapters, leadingLeaves, warnings, productCoverageGaps, discrepancies, viewContext,
-                scoreDetails, architecture, scope, assessments, siblingAssessmentReviews, requirementEvidence);
+                scoreDetails, architecture, scope, assessments, siblingAssessmentReviews, requirementEvidence, administrativeReferences);
     }
 
     public DecisionRationaleReport withTitle(String displayTitle) {
         return new DecisionRationaleReport(displayTitle, languageTag, requirement, status, metadata, executiveSummary,
                 chapters, leadingLeaves, warnings, productCoverageGaps, discrepancies, viewContext,
-                scoreDetails, architecture, scope, nodeAssessments, siblingAssessmentReviews, requirementEvidence);
+                scoreDetails, architecture, scope, nodeAssessments, siblingAssessmentReviews, requirementEvidence, administrativeReferences);
     }
 
     public DecisionRationaleReport withScope(DecisionReportScope selection) {
         return new DecisionRationaleReport(title, languageTag, requirement, status, metadata, executiveSummary,
                 chapters, leadingLeaves, warnings, productCoverageGaps, discrepancies, viewContext,
-                scoreDetails, architecture, selection, nodeAssessments, siblingAssessmentReviews, requirementEvidence);
+                scoreDetails, architecture, selection, nodeAssessments, siblingAssessmentReviews, requirementEvidence, administrativeReferences);
     }
 
     public DecisionRationaleReport(String title, String languageTag, String requirement, ReportStatus status,
@@ -159,7 +191,7 @@ public record DecisionRationaleReport(
     }
     public DecisionRationaleReport withArchitecture(com.taxonomy.reporting.api.document.ArchitectureReportDocument document) {
         return new DecisionRationaleReport(title,languageTag,requirement,status,metadata,executiveSummary,chapters,
-                leadingLeaves,warnings,productCoverageGaps,discrepancies,viewContext,scoreDetails,document,scope,nodeAssessments,siblingAssessmentReviews, requirementEvidence);
+                leadingLeaves,warnings,productCoverageGaps,discrepancies,viewContext,scoreDetails,document,scope,nodeAssessments,siblingAssessmentReviews, requirementEvidence, administrativeReferences);
     }
 
     private static final java.util.regex.Pattern FAILED_QUESTION = java.util.regex.Pattern.compile("FAILED:[a-fA-F0-9]{64}");
@@ -211,7 +243,7 @@ public record DecisionRationaleReport(
                         + executiveSummary.conciseConclusion(), executiveSummary.methodologyNote());
         return new DecisionRationaleReport(title, languageTag, requirement, ReportStatus.DRAFT_INCOMPLETE,
                 metadata, summary, chapters, leadingLeaves, notes, productCoverageGaps,
-                discrepancies, viewContext, scoreDetails, architecture, scope.withCoverage(coverage), nodeAssessments, siblingAssessmentReviews, requirementEvidence);
+                discrepancies, viewContext, scoreDetails, architecture, scope.withCoverage(coverage), nodeAssessments, siblingAssessmentReviews, requirementEvidence, administrativeReferences);
     }
 
     /** Backward-compatible constructor used by the hierarchy builder before score adaptation. */

@@ -103,6 +103,29 @@
             'requirement-architecture.svg', 'text');
     }
 
+    // Canvas drops SVG metadata. Keep the projection/companion note as a UTF-8 PNG iTXt chunk.
+    async function rasterDescription(png) {
+        const source = new Uint8Array(await png.arrayBuffer());
+        const iend = source.length - 12;
+        if (iend < 8 || source[iend + 4] !== 73 || source[iend + 5] !== 69 || source[iend + 6] !== 78 || source[iend + 7] !== 68)
+            throw new Error(exportMessage('Invalid PNG data.', 'Ungültige PNG-Daten.'));
+        const note = exportMessage('Raster view. Requirement and handoff IDs, selected sequence and source locations are available in the scoped decision report (JSON, CSV, XLSX).',
+            'Rasteransicht. IDs der Pflichten und Übergaben, Schrittreihenfolge und Quellstellen sind im zugehörigen Entscheidungsbericht (JSON, CSV, XLSX) enthalten.');
+        const encoded = new TextEncoder().encode('Description\0\0\0\0\0' + note);
+        const chunk = new Uint8Array(encoded.length + 12);
+        const view = new DataView(chunk.buffer);
+        view.setUint32(0, encoded.length);
+        chunk.set([105, 84, 88, 116], 4);
+        chunk.set(encoded, 8);
+        let crc = 0xffffffff;
+        for (const byte of chunk.subarray(4, chunk.length - 4)) {
+            crc ^= byte;
+            for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+        }
+        view.setUint32(chunk.length - 4, (crc ^ 0xffffffff) >>> 0);
+        return new Blob([png.slice(0, iend), chunk, png.slice(iend)], {type:'image/png'});
+    }
+
     function rasterizeSvg(svgText, scaleFactor, filename) {
         var parsed = new DOMParser().parseFromString(svgText, 'image/svg+xml');
         var svg = parsed.documentElement;
@@ -134,8 +157,7 @@
                             'PNG-Konvertierung fehlgeschlagen.')));
                         return;
                     }
-                    downloadBlob(png, filename);
-                    resolve(true);
+                    rasterDescription(png).then(result => { downloadBlob(result, filename); resolve(true); }).catch(reject);
                 }, 'image/png');
             };
             image.onerror = function () {

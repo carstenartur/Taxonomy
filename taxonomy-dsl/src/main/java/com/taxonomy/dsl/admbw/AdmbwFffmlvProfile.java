@@ -55,7 +55,7 @@ public final class AdmbwFffmlvProfile {
 
     public record Report(String profile, String projectCode, String sourceViewId,
                          View capabilityToService, View requirementDerivation, AdmbwSourceProfile sourceProfile,
-                         AdmbwDeliveryCoverage coverage) { }
+                         AdmbwDeliveryCoverage coverage, boolean requireCompleteCoverage, String architectureBriefProblem) { }
 
     public record View(String viewpoint, String name, List<String> packagePath, String status,
                        List<Element> elements, List<Connector> connectors, List<Issue> issues,
@@ -146,8 +146,10 @@ public final class AdmbwFffmlvProfile {
         Map<String, String> catalogueIdentities = new HashMap<>();
         View capabilityView = capabilityToService(model, elements, projectCode, viewId, catalogueIdentities);
         View requirementView = requirementDerivation(model, elements, projectCode, catalogueIdentities);
+        var brief = com.taxonomy.dsl.planning.ArchitectureBrief.read(model);
         return new Report(ID, projectCode, viewId, capabilityView, requirementView, SOURCE_PROFILE,
-                AdmbwDeliveryCoverage.assess(model, viewId, capabilityView, requirementView));
+                AdmbwDeliveryCoverage.assess(model, viewId, capabilityView, requirementView),
+                brief.problem() == null && brief.requiresWholeAdmbwDelivery(), brief.problem());
     }
 
     private View capabilityToService(CanonicalArchitectureModel model, Map<String, ArchitectureElement> elements,

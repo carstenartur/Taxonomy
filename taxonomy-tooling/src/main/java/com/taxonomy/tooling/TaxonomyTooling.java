@@ -82,6 +82,8 @@ public final class TaxonomyTooling {
                     commandArguments, workingDirectory, output, error);
             case "check-release-history" -> checkReleaseHistory(
                     commandArguments, workingDirectory, output, error);
+            case "check-admbw-source", "compare-archimate-consumer" ->
+                    ArchitectureExchangeChecks.run(command, commandArguments, workingDirectory, output, error);
             case "compare-catalogue-leaves" -> CatalogueLeafComparison.run(commandArguments, workingDirectory, output, error);
             case "compare-versions" -> compareVersions(commandArguments, error);
             case "read-pom-version" -> readPomVersion(

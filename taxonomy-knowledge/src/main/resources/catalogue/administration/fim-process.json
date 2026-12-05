@@ -1,0 +1,14 @@
+{
+  "id": "99001056070000",
+  "version": "01.00.00",
+  "detaillierungsstufe": "101",
+  "verwaltungspolitische_kodierung": "13",
+  "name": "Antrag Abmeldung Abholung Bioabfälle bearbeiten (MV)",
+  "letzter_aenderungszeitpunkt": "2025-10-23T05:45:00Z",
+  "freigabe_status": 6,
+  "fachlich_freigebende_stelle": "Ministerium für Klimaschutz, Landwirtschaft, ländliche Räume und Umwelt M-V",
+  "leistungssteckbrief": {
+    "leistungsschluessel": "99001056070000",
+    "name": "Bioabfälle Abholung Abmeldung"
+  }
+}

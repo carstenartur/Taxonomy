@@ -31,7 +31,7 @@ class VisioEditableNativeTest {
     private static final String NS = "http://schemas.microsoft.com/office/visio/2012/main";
 
     @ParameterizedTest
-    @CsvSource({"7,3,4,3,6,3,2,1", "3,6,3,3.5,3,5.5,4,3", "7,6,4,3,6,6,2,1", "0.5,3,2,3,1.5,3,1,2"})
+    @CsvSource({"7,3,4,3,6,3,2,1", "3,6,3,3.5,3,5.5,4,3", "7,6,4,3,6,6,2,1", "0.5,3,2,3,1.5,3,1,2", "4.5,4.2,3,3.5,4.5,3.7,4,3"})
     void endpointsDependOnRealBoundaryPoints(double targetX, double targetY,
             double beginX, double beginY, double endX, double endY, int fromPoint, int toPoint) throws Exception {
         var document = pair(targetX, targetY);

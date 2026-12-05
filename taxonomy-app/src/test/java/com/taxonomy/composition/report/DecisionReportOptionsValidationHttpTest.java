@@ -147,7 +147,9 @@ class DecisionReportOptionsValidationHttpTest {
                 "test.xlsx", "revision", "hash", "fixture", null, null, null, null));
         var reports = new DecisionRationaleReportService(catalogue, metadata, new DecisionReportBuildMetadataService("1", "test"), "UTC");
         var json = new ObjectMapper();
-        var registry = new ReportRendererRegistry(List.of(new DecisionRationaleJsonRenderer(json)));
+        var registry = new ReportRendererRegistry(List.of(new DecisionRationaleJsonRenderer(json),
+                new com.taxonomy.reporting.render.decision.DecisionEvidenceTable(false),
+                new com.taxonomy.reporting.render.decision.DecisionEvidenceTable(true)));
         var workspace = mock(WorkspaceResolver.class);
         var state = mock(RepositoryStateService.class);
         var selected = new WorkspaceContext("owner", "workspace", "draft", "repository");
@@ -168,6 +170,16 @@ class DecisionReportOptionsValidationHttpTest {
         var request = post("/api/decision-report/json").contentType(MediaType.APPLICATION_JSON);
         var baseline = mvc.perform(request.content(json.writeValueAsBytes(body))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.siblingAssessmentReviews").doesNotExist()).andReturn().getResponse();
+        for (String format : List.of("csv", "xlsx")) {
+            var response = mvc.perform(post("/api/decision-report/" + format).contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsBytes(body))).andExpect(status().isOk()).andReturn().getResponse();
+            assertThat(response.getHeader("Content-Disposition")).endsWith("." + format + "\"");
+            assertThat(response.getHeader("X-Taxonomy-Analysis-SHA256")).isEqualTo(baseline.getHeader("X-Taxonomy-Analysis-SHA256"));
+            if (format.equals("csv")) assertThat(response.getContentAsString()).startsWith("row_kind,requirement_id,");
+            else try (var book = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(response.getContentAsByteArray()))) {
+                assertThat(book.getSheetAt(0).getRow(1).getCell(0).getStringCellValue()).isEqualTo("register");
+            }
+        }
         body.put("siblingAssessmentReviews", List.of(new SiblingAssessmentReview(
                 "CP", List.of(first, second))));
         var grouped = mvc.perform(request.content(json.writeValueAsBytes(body))).andExpect(status().isOk())

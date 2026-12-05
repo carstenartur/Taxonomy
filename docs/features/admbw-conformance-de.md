@@ -23,7 +23,7 @@ dienen der internen Projektbearbeitung. [Aktuelle Bundeswehr-Downloads](https://
 Die Profilregeln stützen sich auf die Abschnitte 3.2.6.1 und 3.2.8.3 des
 [FFFmLV-Leitfadens 2.0](https://www.bundeswehr.de/resource/blob/5932800/bc0578b2f8c9e9c132bb7dbf8dfc29ad/leitfaden-architekturen-fuer-die-fff-mit-loesungsvorschlag-pbn--data.pdf).
 Die öffentlichen Metamodellbeschreibungen dokumentieren die Verbindungsrollen.
-[ADMBw-Dokumentation 2024.06](https://www.bundeswehr.de/resource/blob/5572728/0a9c0aa01c45a261bd28079b75160bfc/dokumentation-admbw-version-2024-06-en-data.pdf)
+[ADMBw-Dokumentation 2026.05](https://www.bundeswehr.de/resource/blob/5570644/2df2e5da515c496b11d88588ed46443f/dokumentation-admbw--data.pdf)
 
 Die Sparx-EA-Anleitung beschreibt ein natives QEAX-Projekt. Das konkrete Lieferformat
 ergibt sich aus dem Vorhaben. [Sparx-EA-Anleitung der Bundeswehr](https://www.bundeswehr.de/resource/blob/5570650/237332d2cb398f280a68c45ebdeea384/dokumentation-verwendung-des-admbw-im-sparx-ea--data.pdf)
@@ -31,6 +31,18 @@ ergibt sich aus dem Vorhaben. [Sparx-EA-Anleitung der Bundeswehr](https://www.bu
 ## Im Architektureditor
 
 ### Beziehungsrichtungen schon beim Modellieren vorgeben
+
+Für eine verbindliche gesamte Lieferung **Strikte ADMBw-Lieferung für C1–S1 und R7 vorbereiten** wählen,
+die Fundstelle im Architekturauftrag prüfen und die Zuordnung übernehmen. Die Regel gilt auch nach
+einem erneuten Öffnen. Vorprüfung und nativer Download prüfen den gesamten ausgewählten
+Checkpoint serverseitig. Auch ein direkter API-Aufruf oder eine engere Diagrammauswahl
+kann die Vorgabe nicht aufheben. Die fachliche Abnahme und die im Auftrag verlangten
+weiteren Sichten bleiben eigene Prüfpunkte.
+
+Über **Verbindliche ADMBw-Regel für C1–S1 vorbereiten** lässt sich die
+Fassung 2026.05 mit FFFmLV 2.0 § 3.2.6.1 als Quellenzuordnung vorbefüllen.
+Die Zuordnung gilt nach Vorschau und Übernahme für diese Architektur. Eine
+bereits eingetragene verbindliche Zuordnung lässt sich über denselben Knopf öffnen.
 
 Im **Architekturauftrag** unter **Quellen und Modellierungsvorgaben** die Quelle mit
 Ausgabe und Abschnitt eintragen. **Verbindlich**, **Gesamte Architektur** und die
@@ -83,6 +95,14 @@ weiter einsehen. Das Aktivieren der Regel bereinigt sie nicht nachträglich.
    die im Prüfbericht genannten Kontrollen durchführen und die offenen
    vorhabenspezifischen Anforderungen ergänzen.
 
+Mit **Alle Quellobjekte des Checkpoints in der QEA-Lieferung verlangen** prüfen
+Vorprüfung und Download zusätzlich, ob sämtliche Elemente, Beziehungen,
+Anforderungen und Zuordnungen des Checkpoints in den zwei Liefersichten
+vertreten sind. Die Bewertung zeigt ausgelassene Objekte und Gründe auch dann,
+wenn die vollständige Lieferung gesperrt ist. Diese Wahl gilt für den jeweiligen
+Export. Die fachlichen Prüfpunkte im Bericht gelten auch bei vollständiger
+Objektabdeckung.
+
 Der Export erstellt die Paketpfade unter der ausgewählten Modellwurzel.
 Eindeutige vorhandene Pakete werden wiederverwendet. Ein bereits vorhandenes
 Diagramm mit demselben Namen im Zielpaket führt zum Abbruch. Die QEA-Basis und
@@ -98,7 +118,11 @@ Die nativen Typen und Verbindungen wurden mit der öffentlichen
 und der [MDG 2026.05](https://github.com/Mitchel85/EAM-Toolfamilie/blob/6b1baa03bb097d3aa9afc8bde4d56e275e8a0e93/packages/rules/NAFv4-ADMBw-MDG-2026.05.xml)
 abgeglichen. Die SQLite-Prüfung deckt Modellstruktur und Kopiererhalt ab.
 Das Öffnen und Prüfen in der vereinbarten EA-Version, die Require.7-Pflichtfelder
-und die projektbezogene Abnahme stehen separat an.
+und die projektbezogene Abnahme stehen separat an. Für den quellengebundenen
+Entwurfsnachweis lässt sich der Entscheidungsbericht derselben Anforderungsversion
+als JSON, CSV oder XLSX beilegen. Er ordnet Pflichten, ausgewählten Ablauf,
+weitere geprüfte Einzelübergaben und offene Entscheidungen dem Quellstand zu.
+Die Require.7-Pflichtfelder werden im Liefermodell geprüft.
 
 ## Vergleich am Ausbildungsportal
 

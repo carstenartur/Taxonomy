@@ -11,7 +11,22 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 /** Frozen local search provenance. A retrieved candidate is not a supported requirement claim. */
 public record CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages,
         List<String> wholeSourceCodes, List<Query> queries,
-        @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, String> scopeNotes) {
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, String> scopeNotes,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ArchitectureFragmentMatch> architectureFragments,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String publicAdministrationRevision,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<AdministrativeSourceMatch> administrativeSources) {
+    public CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages, List<String> wholeSourceCodes,
+            List<Query> queries, Map<String,String> scopeNotes, List<ArchitectureFragmentMatch> architectureFragments) {
+        this(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes, architectureFragments, null, List.of());
+    }
+    public CandidateRetrievalPlan withAdministrativeSources(String revision,List<AdministrativeSourceMatch> matches) {
+        return new CandidateRetrievalPlan(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes,
+                architectureFragments, revision, matches);
+    }
+    public CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages,
+            List<String> wholeSourceCodes, List<Query> queries, Map<String,String> scopeNotes) {
+        this(policy, originalSha256, totalPassages, wholeSourceCodes, queries, scopeNotes, List.of());
+    }
     public CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages,
             List<String> wholeSourceCodes, List<Query> queries) {
         this(policy, originalSha256, totalPassages, wholeSourceCodes, queries, Map.of());
@@ -35,8 +50,16 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     }
 
     public CandidateRetrievalPlan {
+        AdministrativeSourceMatch.checkRevision(publicAdministrationRevision);
+        administrativeSources = administrativeSources == null ? List.of() : List.copyOf(administrativeSources);
+        if (administrativeSources.size() > 12 || (publicAdministrationRevision == null && !administrativeSources.isEmpty()))
+            throw new IllegalArgumentException("Invalid administrative source selection");
         if (!(POLICY.equals(policy) || reviewsDuties(policy)) || originalSha256 == null || !originalSha256.matches("[0-9a-f]{64}"))
             throw new IllegalArgumentException("Invalid source retrieval identity");
+        architectureFragments = architectureFragments == null ? List.of() : List.copyOf(architectureFragments);
+        if (architectureFragments.size() > 3 || architectureFragments.stream().map(ArchitectureFragmentMatch::id)
+                .distinct().count() != architectureFragments.size() || (!architectureFragments.isEmpty() && !reviewsDuties(policy)))
+            throw new IllegalArgumentException("Invalid architecture fragment selection");
         scopeNotes = scopeNotes == null ? Map.of() : java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(scopeNotes));
         if (scopeNotes.size() > CandidateCohort.MAX_CANDIDATES || (!reviewsDuties(policy) && !scopeNotes.isEmpty())
                 || scopeNotes.values().stream().anyMatch(note -> note == null || note.isBlank() || note.length() > 512))
@@ -54,6 +77,8 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
 
     public void requireCohort(List<String> codes) {
         var admitted = Set.copyOf(codes);
+        if (architectureFragments.stream().flatMap(f -> f.candidates().stream()).anyMatch(c -> !admitted.contains(c.code())))
+            throw new IllegalArgumentException("Fragment binding outside admitted cohort");
         if (!admitted.containsAll(scopeNotes.keySet()) || !admitted.containsAll(wholeSourceCodes) || queries.stream().anyMatch(query -> !admitted.containsAll(query.codes())))
             throw new IllegalArgumentException("Source retrieval provenance is outside the admitted cohort");
     }
@@ -62,6 +87,8 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     public void requireSource(String original) {
         if (original == null || !originalSha256.equals(StableIdentityHash.sha256(original)))
             throw new IllegalArgumentException("Candidate retrieval belongs to another original requirement");
+        if (architectureFragments.stream().flatMap(f -> f.roles().stream()).anyMatch(r -> r.evidence() != null && !r.evidence().matches(original)))
+            throw new IllegalArgumentException("Fragment wording differs from the original requirement");
         var passages = sourceSpans(original, policy);
         if (passages.size() != totalPassages || queries.size() != Math.min(MAX_QUERIES, totalPassages))
             throw new IllegalArgumentException("Candidate retrieval source coverage differs");

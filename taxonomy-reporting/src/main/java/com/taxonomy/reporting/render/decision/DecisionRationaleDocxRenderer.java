@@ -219,6 +219,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             writer.paragraph(report.executiveSummary().methodologyNote());
             if (options.includes(DecisionReportOptions.Section.TITLE_PAGE)) renderTitleEvidence(document, report, labels);
         }
+        AdministrativeReferenceSection.word(writer, report.administrativeReferences(), labels.german());
         if (options.includes(DecisionReportOptions.Section.EVIDENCE)) {
             renderAppendix(document, report, labels);
             com.taxonomy.reporting.render.document.RequirementEvidenceSection.inventoryWord(writer, report.requirementEvidence(), labels.german(), evidenceTexts);

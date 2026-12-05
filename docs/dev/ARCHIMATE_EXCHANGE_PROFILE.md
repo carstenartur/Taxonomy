@@ -320,3 +320,7 @@ human-readable views; Mermaid/Structurizr are special-purpose textual projection
 canonical JSON evidence retains the richer evidence model. ArchiMate Exchange
 transports the declared model subset between tools; Git/DSL and semantic history
 remain Taxonomy's canonical persistence layers.
+
+### Scoped relationship evidence
+
+Relationship provenance version 3 preserves a proposed handoff, its predecessor key, independent confirmation, responsible question owner and preparation/applicability checks where recorded. It is carried by typed Exchange properties and mirrored in the Sparx handoff's evidence tags. Properties for typed compound values use JSON. Older relationships keep provenance versions 1 or 2 and remain readable. The scoped decision report records the ordered operational path and the additional checked handoffs.

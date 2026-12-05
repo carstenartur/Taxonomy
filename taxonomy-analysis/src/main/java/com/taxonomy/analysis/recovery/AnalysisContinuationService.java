@@ -175,6 +175,10 @@ public class AnalysisContinuationService {
     }
 
     private static void requireCandidateSource(AnalysisRequest decision, AnalysisRequest saved) {
+        if (!java.util.Objects.equals(decision.getAnalysisScope().publicAdministrationRevision(), saved.getAnalysisScope().publicAdministrationRevision()))
+            throw TaxonomyExtensionEvidence.conflict("Start a new analysis to change the administrative catalogue");
+        if (!decision.getAnalysisScope().architectureFragments().equals(saved.getAnalysisScope().architectureFragments()))
+            throw TaxonomyExtensionEvidence.conflict("Start a new analysis to change the architecture fragment selection");
         if (decision.isCandidateReview() && saved.getCandidateCohort() == null) {
             throw TaxonomyExtensionEvidence.conflict("Start a new candidate review to change the analysis strategy");
         }
@@ -238,7 +242,7 @@ public class AnalysisContinuationService {
                 frozen.setContinuationAuthority(saved.getContinuationAuthority() == null
                         ? mapper.writeValueAsString(authority) : saved.getContinuationAuthority());
             }
-            frozen.setAnalysisScope(new AnalysisScope(saved.getAnalysisScope().taxonomyRoots(), AnalysisMode.FULL));
+            frozen.setAnalysisScope(saved.getAnalysisScope().withSelection(saved.getAnalysisScope().taxonomyRoots(), AnalysisMode.FULL));
             frozen.setCandidateCohort(AnalysisContinuationStore.relationCandidateCohort(saved, result));
             frozen.setTaxonomySourceContinuationId(null); frozen.setTaxonomySourceVersion(null); frozen.setTaxonomyRequestedScope(null);
             frozen.setIncludeArchitectureView(true);
@@ -334,8 +338,8 @@ public class AnalysisContinuationService {
         } else if (original != null) {
             frozen.setCandidateCohort(original.getCandidateCohort());
             frozen.setCandidateReview(original.getCandidateCohort() != null);
-        } else if (request.isCandidateReview()) {
-            if (request.getExpectedCatalogueRevision() == null)
+        } else if (request.isCandidateReview() || com.taxonomy.analysis.usecase.CandidateAnalysisAdmission.usesFragments(request.getAnalysisScope(), model)) {
+            if (request.isCandidateReview() && request.getExpectedCatalogueRevision() == null)
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Candidate review requires the preview catalogue revision");
             if (candidateAdmission == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Catalogue candidate review is unavailable");
@@ -623,7 +627,8 @@ public class AnalysisContinuationService {
                 llm.recoveryPolicyFingerprint(request.getProvider())}, tree,
                 relationPolicy.fingerprint());
         // Preserve existing durable identities while freezing additional semantic inputs.
-        if (!request.getAnalysisScope().legacyFull()) legacy = AnalysisCheckpointSession.digest(legacy, "analysis-scope-v1",
+        if (!request.getAnalysisScope().legacyFull() || request.getAnalysisScope().architectureFragments()
+                || request.getAnalysisScope().publicAdministrationRevision() != null) legacy = AnalysisCheckpointSession.digest(legacy, "analysis-scope-v1",
                 mapper.writeValueAsString(request.getAnalysisScope()));
         String reasoned = request.getAnalysisReasonLength() == null ? legacy : AnalysisCheckpointSession.digest(legacy,
                 AnalysisReasonContext.POLICY, request.getAnalysisReasonLength().value());

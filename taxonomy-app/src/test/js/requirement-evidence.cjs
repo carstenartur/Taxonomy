@@ -391,3 +391,32 @@ test('external delivery evidence is escaped, localized, revision-bound and scope
     data.architectureView.relationSearchReport.originalSha256 = 'other';
     assert.doesNotMatch(html('en'), /data-external-handoffs/);
 });
+
+test('frozen outcomes separate the chosen sequence, protect source anchors and exclude invisible or tampered transfers', () => {
+    const api=renderer(), source='Issue the record. The delivery channel remains open.', goal='Issue the record.';
+    const guard={propositionQuote:'approval',conditionQuote:'without approval',holds:false};
+    const witnesses=[], steps=[];
+    function step(node,peer,input,output,position,reverse) {
+        const direction='OUTGOING', transfer=reverse?'INCOMING':'OUTGOING', type=reverse?'CONSUMES':'PRODUCES';
+        const h={goalQuote:goal,actorQuote:'office',objectQuote:'record',inputState:input,outputState:output,peerId:peer,type,direction,transfer,position,branch:guard};
+        witnesses.push({kind:'VERIFIED_RELATION',nodeCode:node,counterparts:[peer],relationType:type,direction,state:'CONDITIONAL',condition:guard.conditionQuote,confirmedHandoff:h,location:{passage:0}});
+        steps.push({id:'step'+steps.length,witnessIndex:steps.length,passageIndex:0,guard,transfer:{
+            sourceId:reverse?peer:node,targetId:reverse?node:peer,inputState:input,outputState:output,position,state:'CONDITIONAL',
+            condition:guard.conditionQuote,catalogueSourceId:node,catalogueTargetId:peer,catalogueRelation:type}});
+    }
+    step('A','B','request','ready','START',false);step('C','B','other input','archived','END',true);step('D','B','ready','delivered','END',true);
+    const outcome={id:'verified-outcome',goal,actor:'office',object:'record',state:'BRANCH_CONSISTENT',selectedPath:[steps[0],steps[2]],additionalSteps:[steps[1]]};
+    const trace={version:1,sourceSha256:'revision',outcomes:[outcome],sourceDecisions:[{quote:source.slice(18),start:18,end:source.length}]};
+    const data={requirementEvidence:{sourceSha256:'revision',witnesses,passages:[{span:{exactText:source}}],outcomeTrace:trace}};
+    const html=api.html(data,{locale:'en'});
+    assert.match(html,/data-selected-handoffs>[\s\S]*?ready → delivered[\s\S]*?<\/ol>/);
+    assert.match(html,/data-additional-handoffs>[\s\S]*?other input → archived/);
+    assert.match(html,/Catalogue relationship · D CONSUMES → B/);
+    assert.match(html,/Does not apply · approval/);
+    assert.match(html,/The delivery channel remains open/);
+    assert.doesNotMatch(api.html({...data,analysisScope:{taxonomyRoots:['OTHER']}}),/data-outcome-id/);
+    steps[2].transfer.catalogueTargetId='<forged>';
+    assert.doesNotMatch(api.html(data),/data-outcome-id|forged/);
+    trace.sourceDecisions[0].quote='<modified>';
+    assert.doesNotMatch(api.html(data),/modified|data-outcome-id/);
+});

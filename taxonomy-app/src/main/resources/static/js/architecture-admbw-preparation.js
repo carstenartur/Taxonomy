@@ -137,6 +137,10 @@
             el('prepDeliveryFile').hidden = el('prepDownload').hidden || !operation?.restored;
             el('prepBasisDigest').textContent = !el('prepDeliveryFile').hidden ? 'SHA-256 ' + operation.request.basisSha256 : '';
             el('prepPreflight').hidden = el('prepDownload').hidden;
+            el('prepWholeCheckpointLabel').hidden = el('prepPreflight').hidden;
+            const bindingRequiresCoverage = !!operation?.preview?.assessment?.requireCompleteCoverage;
+            el('prepWholeCheckpoint').disabled = bindingRequiresCoverage;
+            el('prepWholeCheckpoint').checked = bindingRequiresCoverage || !!operation?.requireCompleteCoverage;
             el('prepPreflight').disabled = !available || !!download || !operation?.file;
             el('prepDownload').disabled = !available || !!download || !operation?.checkedFile || operation.file !== operation.checkedFile;
         }
@@ -394,6 +398,14 @@
             operation.file = el('prepDeliveryBasis').files[0]; operation.checkedFile = null;
             status(''); controls();
         });
+        el('prepWholeCheckpoint').addEventListener('change', () => {
+            const operation = operations.get(scopeKey);
+            if (!operation) return;
+            download?.abort(); download = null;
+            operation.requireCompleteCoverage = el('prepWholeCheckpoint').checked;
+            operation.checkedFile = null;
+            status(''); controls();
+        });
         el('prepPreflight').addEventListener('click', async () => {
             const operation = operations.get(scopeKey);
             if (el('prepPreflight').disabled || !operation?.file) return;
@@ -401,7 +413,7 @@
             operation.checkedFile = null; controls();
             try {
                 const check = await api.preflightAdmbw(checkpointContext(operation), selected.projectCode, operation.preview.viewId,
-                    selected.rootPackageGuid, source, ticket.signal);
+                    selected.rootPackageGuid, source, ticket.signal, operation.requireCompleteCoverage);
                 if (ticket !== download || operation !== operations.get(scopeKey) || source !== operation.file) return;
                 operation.checkedFile = source;
                 status(text('preflightReady') + ' · ' + (check.coverage.status || check.coverage));
@@ -416,7 +428,7 @@
             try {
                 const selected = operation.request.selection;
                 const blob = await api.admbwQea(checkpointContext(operation), selected.projectCode, operation.preview.viewId,
-                    selected.rootPackageGuid, operation.file, ticket.signal);
+                    selected.rootPackageGuid, operation.file, ticket.signal, operation.requireCompleteCoverage);
                 if (ticket !== download || operation !== operations.get(scopeKey) || !available) return;
                 const link = document.createElement('a'), url = URL.createObjectURL(blob);
                 link.href = url; link.download = selected.projectCode + '-admbw.qea';

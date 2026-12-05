@@ -18,7 +18,7 @@ public record WorkspaceContext(
         String workspaceId,
         String currentBranch,
         String repositoryId
-) {
+) implements com.taxonomy.dto.AdministrativeSourceLookup.Scope {
     /**
      * Stable compatibility identity used only by direct legacy constructors,
      * predominantly focused tests outside a request. Productive HTTP requests

@@ -62,7 +62,7 @@
     // These questions change only the admitted presentation. They never retrieve,
     // assess or infer a relationship, and never widen the selected taxonomies.
     function perspective(model, question = 'overview') {
-        const id = ['overview','open','conditions'].includes(question) ? question : 'overview';
+        const id = ['overview','open','conditions','fragments'].includes(question) ? question : 'overview';
         const conditionState = edge => {
             const evidence = edge.previewEvidence || [];
             if (evidence.some(item => (Array.isArray(item.conditions) ? item.conditions : [item.condition])
@@ -73,13 +73,18 @@
         const edges = model.includedRelationships;
         const conditional = new Set(edges.filter(edge => conditionState(edge) === 'CONDITIONAL').map(edge => edge.id));
         const endpoints = new Set(edges.filter(edge => conditional.has(edge.id)).flatMap(edge => [edge.sourceCode,edge.targetCode]));
+        const identity = edge => JSON.stringify([edge.sourceCode,edge.targetCode,edge.relationType,edge.bidirectional === true]);
+        const fragments = id === 'fragments' ? (model.architectureFragments || []).filter(f => f.status === 'SUGGESTED') : [];
+        const fragmentCodes = new Set(fragments.flatMap(f => f.candidates.map(c => c.code)));
+        const fragmentEdges = new Set(fragments.flatMap(f => f.recordedRelationships.map(identity)));
         const elements = model.includedElements.filter(node => id === 'overview'
             || id === 'open' && ['UNREVIEWED','QUESTIONED'].includes(node.assessmentState)
-            || id === 'conditions' && endpoints.has(node.nodeCode));
+            || id === 'conditions' && endpoints.has(node.nodeCode)
+            || id === 'fragments' && fragmentCodes.has(node.nodeCode));
         const codes = new Set(elements.map(node => node.nodeCode));
         const includedRelationships = edges.filter(edge => codes.has(edge.sourceCode) && codes.has(edge.targetCode)
-            && (id !== 'conditions' || conditional.has(edge.id)));
-        const identity = edge => JSON.stringify([edge.sourceCode,edge.targetCode,edge.relationType,edge.bidirectional === true]);
+            && (id !== 'conditions' || conditional.has(edge.id)) && (id !== 'fragments' || fragmentEdges.has(identity(edge))))
+            .map(edge => id === 'fragments' ? {...edge, previewEvidence:edge.previewEvidence.filter(item => item.kind === 'RECORDED')} : edge);
         const admittedEdges = new Set(includedRelationships.map(identity));
         const admittedEdge = edge => admittedEdges.has(identity(edge));
         const paths = new Set(codes), byCode = new Map(model.nodes.map(node => [node.code,node]));
@@ -96,8 +101,8 @@
             includedElements:elements, includedRelationships,
             relationships:model.relationships.filter(admittedEdge),
             preparedFocus:model.preparedFocus ? {...model.preparedFocus,
-                hypotheses:model.preparedFocus.hypotheses.filter(admittedEdge)} : null,
-            associations:id === 'overview' ? model.associations : model.associations.filter(pair => codes.has(pair.sourceCode) && codes.has(pair.targetCode)),
+                hypotheses:id === 'fragments' ? [] : model.preparedFocus.hypotheses.filter(admittedEdge)} : null,
+            associations:id === 'fragments' ? [] : id === 'overview' ? model.associations : model.associations.filter(pair => codes.has(pair.sourceCode) && codes.has(pair.targetCode)),
             perspective:{id, nodes:elements.length, totalNodes:model.includedElements.length,
                 relationships:includedRelationships.length, totalRelationships:edges.length,
                 unknownAssessments:model.includedElements.filter(node => node.assessmentState === 'UNKNOWN').length,

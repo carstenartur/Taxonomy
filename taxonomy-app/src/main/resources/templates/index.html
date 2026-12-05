@@ -258,11 +258,14 @@
                             <p class="small text-body-secondary mt-2 mb-2" th:text="#{analysis.preview.workspaceHint}">Provisional catalogue matches. Detailed assessment checks their relevance to this requirement.</p>
                             <p id="analysisPreviewStatus" class="small mb-2" role="status" aria-live="polite"></p>
                             <a class="analysis-preview-input-link small" href="#businessText" th:text="#{analysis.preview.backToInput}">Back to requirement</a>
+                            <section id="analysisPreviewFragments" class="mb-2" hidden aria-live="polite"></section>
+                            <section id="analysisAdministrativeSources" class="small text-break my-3" hidden></section>
                             <div id="analysisPreviewResults" hidden>
                                 <div class="analysis-preview-question mb-2">
                                     <label for="analysisPreviewQuestion" class="form-label mb-1" th:text="#{analysis.preview.question}">What do you want to examine?</label>
                                     <select id="analysisPreviewQuestion" class="form-select form-select-sm" aria-describedby="analysisPreviewQuestionStatus">
                                         <option value="overview" th:text="#{analysis.preview.question.overview}">Architecture overview</option>
+                                        <option id="analysisPreviewFragmentQuestion" value="fragments" hidden disabled th:text="#{analysis.preview.question.fragments}">Suggested fragment elements</option>
                                         <option value="open" th:text="#{analysis.preview.question.open}">Open assessments</option>
                                         <option value="conditions" th:text="#{analysis.preview.question.conditions}">Relationships with conditions</option>
                                     </select>
@@ -325,7 +328,32 @@
                             </details>
                         </details><!-- /analysisPreview -->
                         <details id="analysisAdvancedControls" class="mt-2" open>
-                            <summary class="fw-semibold" th:text="#{analysis.preview.analysisOptions}">Analysis options and taxonomy selection</summary>
+                            <summary class="fw-semibold" th:text="#{analysis.preview.analysisOptions}">Analysis options, taxonomies, administrative sources and C3 fragments</summary>
+                        <div class="mt-2 mb-3" data-taxonomy-feature="analysis architecture">
+                            <label class="form-label" for="analysisAdministrativeCatalogue" th:text="#{analysis.administration.label}">Administrative sources</label>
+                            <select class="form-select form-select-sm" id="analysisAdministrativeCatalogue" aria-describedby="administrativeCatalogueHint">
+                                <option value="" th:text="#{analysis.administration.off}">Off</option>
+                                <option value="bundled-1" th:text="#{analysis.administration.bundled}">Reference catalogue · bundled-1</option>
+                            </select>
+                            <p id="administrativeCatalogueHint" class="form-text" th:text="#{analysis.administration.contextHint}">External references for review. Architecture generation uses its selected profile.</p>
+                            <details id="administrativeCatalogueBrowser">
+                                <summary th:text="#{analysis.administration.browse}">Browse sources by jurisdiction</summary>
+                                <button id="administrativeCatalogueReload" type="button" class="btn btn-sm btn-outline-secondary my-2" th:text="#{analysis.administration.refresh}">Reload</button>
+                                <div id="administrativeCatalogueTree" class="small text-break"></div>
+                                <div data-required-roles="ARCHITECT" hidden>
+                                    <label for="administrativeCatalogueFile" class="form-label mt-2" th:text="#{analysis.administration.file}">FIM Portal JSON file</label>
+                                    <input id="administrativeCatalogueFile" type="file" class="form-control form-control-sm" accept=".json,application/json">
+                                    <button id="administrativeCatalogueImport" type="button" class="btn btn-sm btn-outline-primary mt-2" th:text="#{analysis.administration.import}">Import into this workspace</button>
+                                </div>
+                                <div id="administrativeCatalogueStatus" class="form-text" role="status"></div>
+                            </details>
+                        </div>
+                        <div class="form-check mb-2" data-taxonomy-feature="analysis architecture">
+                            <input id="analysisArchitectureFragments" type="checkbox" class="form-check-input" autocomplete="off"
+                                   aria-describedby="analysisFragmentsHint" aria-controls="analysisPreviewFragments">
+                            <label class="form-check-label" for="analysisArchitectureFragments" th:text="#{analysis.preview.fragments.optIn}">Check reusable C3 architecture fragments</label>
+                            <div class="form-text" id="analysisFragmentsHint" th:text="#{analysis.preview.fragments.hint}">Check source wording and catalogue candidates in preview and detailed analysis.</div>
+                        </div>
                         <div class="form-check form-check-inline ms-2 mt-2">
                             <input class="form-check-input" type="checkbox" id="interactiveMode">
                             <label class="form-check-label" for="interactiveMode" th:title="#{analyze.interactive.title}" title="In Interactive Mode, the taxonomy is expanded level-by-level. Click the 🔍 icon on any node to drill deeper. This saves API quota by only analyzing branches you explore.">
@@ -1842,6 +1870,7 @@
 <script th:src="@{/js/shared/taxonomy-dsl-editor.js}"></script>
 <script type="module" th:src="@{/js/shared/taxonomy-dsl-codemirror.mjs}"></script>
 <script th:src="@{/js/shared/taxonomy-about.js}"></script>
+<script th:src="@{/js/core/taxonomy-administrative-catalogue.js}"></script>
 <script th:src="@{/js/core/taxonomy-analysis-scope.js}"></script>
 <script th:src="@{/js/core/taxonomy-preview-model.js}"></script>
 <script th:src="@{/js/core/taxonomy-analysis-preview.js}"></script>

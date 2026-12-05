@@ -931,6 +931,8 @@ for (const scenario of ['lost response', 'late component receipt', 'history supe
             }
             if (url.pathname.endsWith('.admbw.qea/preflight')) {
                 preflights++;
+                if (url.searchParams.get('requireCompleteCoverage') === 'true')
+                    return route.fulfill({status:400,json:{code:'ADMBW_QEA_INCOMPLETE_COVERAGE',detail:'Omitted source objects'}});
                 assert.equal(url.searchParams.get('commit'),'b'.repeat(40));
                 assert.equal(url.searchParams.get('rootPackageGuid'),'root');
                 return request.postData()==='fixture QEA'
@@ -1133,6 +1135,15 @@ for (const scenario of ['lost response', 'late component receipt', 'history supe
         await page.locator('#prepPreflight').click();
         await page.waitForFunction(()=>!document.querySelector('#prepDownload').disabled);
         assert.equal(preflights,2);
+        await page.locator('#prepWholeCheckpoint').check();
+        assert.equal(await page.locator('#prepDownload').isEnabled(), false);
+        await page.locator('#prepPreflight').click();
+        await page.waitForFunction(() => !document.querySelector('#prepPreflight').disabled);
+        assert.equal(await page.locator('#prepDownload').isEnabled(), false);
+        await page.locator('#prepWholeCheckpoint').uncheck();
+        await page.locator('#prepPreflight').click();
+        await page.waitForFunction(() => !document.querySelector('#prepDownload').disabled);
+        assert.equal(preflights,4);
         assert.equal(calls.filter(([p])=>p.endsWith('/accept')).length,2);
         const download=page.waitForEvent('download');
         await page.locator('#prepDownload').click();
@@ -1389,6 +1400,15 @@ test('architecture brief stages the ADMBw rule only for a binding whole-architec
 
     const field = name => page.locator('#editorBriefReferenceFields-' + name);
     assert.ok(await field('rule').isDisabled());
+    await page.locator('#editorBriefAdmbwPreset').click();
+    assert.equal(await page.locator('#editorBriefReference').inputValue(), 'profile');
+    assert.equal(await field('edition').inputValue(), '2026.05');
+    assert.equal(await page.evaluate(() => window.staged), undefined);
+    await page.locator('#editorBriefWholeAdmbwPreset').click();
+    assert.equal(await page.locator('#editorBriefReference').inputValue(), '');
+    assert.equal(await field('rule').inputValue(), 'admbw-2026.05-fffmlv-2.0-c1-s1-r7-whole-checkpoint');
+    assert.ok((await field('section').inputValue()).includes('R7'));
+    page.once('dialog', dialog => dialog.accept());
     // Existing exclusions remain editable even if the selected profile hides that catalogue type.
     await page.locator('#editorBriefReference').selectOption('earlier-rule');
     assert.equal(await field('relation').inputValue(), 'USES');

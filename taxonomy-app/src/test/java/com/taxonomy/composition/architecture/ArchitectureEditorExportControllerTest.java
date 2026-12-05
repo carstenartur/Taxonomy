@@ -224,6 +224,52 @@ class ArchitectureEditorExportControllerTest {
                 .andExpect(jsonPath("$.code").value("ADMBW_QEA_UNAVAILABLE"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "/preflight"})
+    void wholeCheckpointDeliveryChecksOmittedObjectsBeforeCallingTheNativeWriter(String suffix) throws Exception {
+        loadCheckpoint(deliverableDsl() + """
+                element procedure type Process {
+                  title: "Administrative procedure";
+                }
+                view selected {
+                  title: "Delivery";
+                  include: capability;
+                  include: service;
+                }
+                """);
+        standaloneSetup(exports).build().perform(nativeRequest("workspace-a", suffix)
+                        .param("viewId", "selected").param("requireCompleteCoverage", "true"))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.code").value("ADMBW_QEA_INCOMPLETE_COVERAGE"))
+                .andExpect(jsonPath("$.dependencies[0]").value("element:procedure · OUTSIDE_SELECTED_C1_S1_VIEW"));
+        verifyNoInteractions(catalog);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "/preflight"})
+    void authoredWholeArchitectureRuleCannotBeOverriddenByTheExportRequest(String suffix) throws Exception {
+        var source = deliverableDsl() + """
+                element extra type Process {
+                  title: "Outside delivery";
+                }
+                view focus {
+                  title: "Delivery";
+                  include: capability;
+                  include: service;
+                }
+                """;
+        var brief = com.taxonomy.dsl.planning.ArchitectureBrief.store(source, Map.of("objective", "Deliver a whole checkpoint"));
+        loadCheckpoint(com.taxonomy.dsl.planning.ArchitectureBrief.putReference(brief, "delivery",
+                Map.of("identifier", "ADMBw / FFFmLV", "edition", "2026.05 / 2.0", "section", "3.2.6.1, 3.2.8.3",
+                        "role", "binding", "scope", "architecture", "rule",
+                        com.taxonomy.dsl.planning.ArchitectureBrief.ADMBW_WHOLE_CHECKPOINT)));
+        standaloneSetup(exports).build().perform(nativeRequest("workspace-a", suffix)
+                        .param("viewId", "focus").param("requireCompleteCoverage", "false"))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.code").value("ADMBW_QEA_INCOMPLETE_COVERAGE"));
+        verifyNoInteractions(catalog);
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void preflightChecksTheExactDeliveryWithoutReturningOrExportingAFile() throws Exception {
@@ -235,7 +281,8 @@ class ArchitectureEditorExportControllerTest {
         when(writer.supportsCoverageNotes()).thenReturn(true);
         when(writer.supportsDeliveryPreflight()).thenReturn(true);
 
-        standaloneSetup(exports).build().perform(nativeRequest("workspace-a", "/preflight"))
+        standaloneSetup(exports).build().perform(nativeRequest("workspace-a", "/preflight")
+                        .param("requireCompleteCoverage", "true"))
                 .andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))

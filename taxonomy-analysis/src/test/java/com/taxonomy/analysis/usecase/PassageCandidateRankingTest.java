@@ -143,7 +143,7 @@ class PassageCandidateRankingTest {
         var nodes = new ArrayList<Node>();
         for (int i = 0; i < 16; i++) nodes.add(node("process-" + i, "BP", "BP", true));
         nodes.add(new Node("record", "IP", "IP", "Record", "Record", null, "SUBSTANTIVE", true, 1, "PREPARED_RELATION"));
-        var ordered = PassageCandidateRanking.fairCandidates(nodes);
+        var ordered = com.taxonomy.dto.CatalogueAnalysisPreview.Ranking.fairCandidates(nodes);
         assertThat(ordered.subList(0, 2)).extracting(Node::code).containsExactly("process-0", "record");
         assertThat(ordered.stream().filter(node -> node.taxonomyRoot().equals("BP")).map(Node::code))
                 .containsExactlyElementsOf(nodes.subList(0, 16).stream().map(Node::code).toList());

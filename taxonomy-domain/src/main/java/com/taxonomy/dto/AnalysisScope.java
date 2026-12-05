@@ -6,8 +6,24 @@ import java.util.TreeSet;
 import java.util.List;
 
 /** Immutable assessment scope. An empty selection means all available taxonomy roots. */
-public record AnalysisScope(Set<String> taxonomyRoots, AnalysisMode mode) {
+public record AnalysisScope(Set<String> taxonomyRoots, AnalysisMode mode,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+        Boolean architectureFragments,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        String publicAdministrationRevision) {
+    public AnalysisScope(Set<String> taxonomyRoots, AnalysisMode mode, boolean architectureFragments) {
+        this(taxonomyRoots, mode, architectureFragments, null);
+    }
+    public AnalysisScope(Set<String> taxonomyRoots, AnalysisMode mode) {
+        this(taxonomyRoots, mode, false);
+    }
+
+    public AnalysisScope withSelection(Set<String> roots, AnalysisMode selectedMode) {
+        return new AnalysisScope(roots, selectedMode, architectureFragments, publicAdministrationRevision);
+    }
     public AnalysisScope {
+        architectureFragments = Boolean.TRUE.equals(architectureFragments);
+        AdministrativeSourceMatch.checkRevision(publicAdministrationRevision);
         var ordered = new TreeSet<String>();
         if (taxonomyRoots != null) {
             for (String root : taxonomyRoots) {

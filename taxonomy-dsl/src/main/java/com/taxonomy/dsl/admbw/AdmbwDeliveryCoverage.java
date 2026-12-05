@@ -29,6 +29,10 @@ public record AdmbwDeliveryCoverage(String status, String sourceViewId,
         sourceAnalyses = List.copyOf(sourceAnalyses);
     }
 
+    public boolean allSourceObjectsRepresented() {
+        return "ALL_SOURCE_OBJECTS_REPRESENTED".equals(status);
+    }
+
     static AdmbwDeliveryCoverage assess(CanonicalArchitectureModel model, String viewId,
                                        AdmbwFffmlvProfile.View c1, AdmbwFffmlvProfile.View r7) {
         ArchitectureView selected = viewId == null || viewId.isBlank() ? null : model.getViews().stream()

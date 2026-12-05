@@ -1,0 +1,347 @@
+[
+  {
+    "source": {
+      "scheme": "HANNOVER-SERVICE",
+      "externalId": "1283",
+      "title": "Raumanfrage in einer Stadtteilkultureinrichtung",
+      "kind": "SERVICE",
+      "publisher": "Landeshauptstadt Hannover",
+      "jurisdiction": "DE-NI/Hannover",
+      "responsibilities": [
+        {
+          "level": "MUNICIPAL",
+          "role": "EXECUTION"
+        }
+      ],
+      "sourceUri": "https://hannover.gov.de/buergerservice/dienstleistungen/raumanfrage-in-einer-stadtteilkultureinrichtung-1283-0.html?myMedium=1",
+      "version": null,
+      "releaseStatus": "PUBLISHED",
+      "availableForMatching": true,
+      "replacements": [],
+      "sourceSha256": null
+    },
+    "terms": [
+      "Hannover",
+      "Raumanfrage",
+      "Stadtteilkultureinrichtung",
+      "Stadtteilkultur"
+    ],
+    "minimumTerms": 2
+  },
+  {
+    "source": {
+      "scheme": "NI-PRODUKTRAHMEN",
+      "externalId": "Produktrahmen 2027",
+      "title": "Kommunaler Produktrahmen Niedersachsen für 2027",
+      "kind": "CLASSIFICATION",
+      "publisher": "Landesamt für Statistik Niedersachsen",
+      "jurisdiction": "DE-NI",
+      "responsibilities": [
+        {
+          "level": "STATE",
+          "role": "PUBLICATION"
+        },
+        {
+          "level": "MUNICIPAL",
+          "role": "REFERENCE"
+        }
+      ],
+      "sourceUri": "https://www.statistik.niedersachsen.de/startseite/themen/finanzen_steuern_personal/finanzen_in_niedersachsen/kommunale_haushaltssystematik_in_niedersachsen/kommunale-haushaltssystematik-in-niedersachsen-87725.html",
+      "version": "2027",
+      "releaseStatus": "PUBLISHED",
+      "availableForMatching": true,
+      "replacements": [],
+      "sourceSha256": null
+    },
+    "terms": [
+      "Produktrahmen",
+      "Haushaltssystematik",
+      "kommunaler Produktplan",
+      "kommunalen Produktplan"
+    ],
+    "minimumTerms": 1
+  },
+  {
+    "source": {
+      "scheme": "DEUTSCHLAND-ARCHITEKTUR",
+      "externalId": "B-2026/40-IT / 1 / Authentifizierung",
+      "title": "Authentifizierung",
+      "kind": "COMPONENT",
+      "publisher": "IT-Planungsrat",
+      "jurisdiction": "DE",
+      "responsibilities": [
+        {
+          "level": "FEDERAL",
+          "role": "REFERENCE"
+        },
+        {
+          "level": "STATE",
+          "role": "REFERENCE"
+        }
+      ],
+      "sourceUri": "https://www.it-planungsrat.de/beschluss/b-2026-40-it",
+      "version": "2026-11-25",
+      "releaseStatus": "PUBLISHED",
+      "availableForMatching": true,
+      "replacements": [],
+      "sourceSha256": null,
+      "crosswalks": [
+        {
+          "relation": "skos:relatedMatch",
+          "status": "EDITORIAL_PROPOSAL",
+          "mappingRevision": "bundled-1",
+          "code": "CR-1006",
+          "uuid": "ba82b230-5e03-44bc-897a-ea5890dae4cb",
+          "targetTitle": "Authentication Services",
+          "workbookSha256": "6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130",
+          "rationale": "B-2026/40-IT names eID for authentication. C3 Authentication Services describes verifying a claimed identity using credentials."
+        }
+      ]
+    },
+    "terms": [
+      "eID",
+      "Authentifizierung"
+    ],
+    "minimumTerms": 1
+  },
+  {
+    "source": {
+      "scheme": "DEUTSCHLAND-ARCHITEKTUR",
+      "externalId": "B-2026/40-IT / 1 / Digitale Brieftasche",
+      "title": "Digitale Brieftasche",
+      "kind": "COMPONENT",
+      "publisher": "IT-Planungsrat",
+      "jurisdiction": "DE",
+      "responsibilities": [
+        {
+          "level": "FEDERAL",
+          "role": "REFERENCE"
+        },
+        {
+          "level": "STATE",
+          "role": "REFERENCE"
+        }
+      ],
+      "sourceUri": "https://www.it-planungsrat.de/beschluss/b-2026-40-it",
+      "version": "2026-11-25",
+      "releaseStatus": "PUBLISHED",
+      "availableForMatching": true,
+      "replacements": [],
+      "sourceSha256": null
+    },
+    "terms": [
+      "EUDI-Wallet",
+      "digitale Brieftasche"
+    ],
+    "minimumTerms": 1
+  },
+  {
+    "source": {
+      "scheme": "DEUTSCHLAND-ARCHITEKTUR",
+      "externalId": "B-2026/40-IT / 2 / Datenaustausch",
+      "title": "Datenaustausch",
+      "kind": "COMPONENT",
+      "publisher": "IT-Planungsrat",
+      "jurisdiction": "DE",
+      "responsibilities": [
+        {
+          "level": "FEDERAL",
+          "role": "REFERENCE"
+        },
+        {
+          "level": "STATE",
+          "role": "REFERENCE"
+        }
+      ],
+      "sourceUri": "https://www.it-planungsrat.de/beschluss/b-2026-40-it",
+      "version": "2026-11-25",
+      "releaseStatus": "PUBLISHED",
+      "availableForMatching": true,
+      "replacements": [],
+      "sourceSha256": null
+    },
+    "terms": [
+      "FIT-Connect"
+    ],
+    "minimumTerms": 1
+  },
+  {
+    "source": {
+      "scheme": "DEUTSCHLAND-ARCHITEKTUR",
+      "externalId": "B-2026/40-IT / 3 / Nachweisdatenabruf",
+      "title": "Nachweisdatenabruf",
+      "kind": "COMPONENT",
+      "publisher": "IT-Planungsrat",
+      "jurisdiction": "DE",
+      "responsibilities": [
+        {
+          "level": "FEDERAL",
+          "role": "REFERENCE"
+        },
+        {
+          "level": "STATE",
+          "role": "REFERENCE"
+        }
+      ],
+      "sourceUri": "https://www.it-planungsrat.de/beschluss/b-2026-40-it",
+      "version": "2026-11-25",
+      "releaseStatus": "PUBLISHED",
+      "availableForMatching": true,
+      "replacements": [],
+      "sourceSha256": null
+    },
+    "terms": [
+      "NOOTS",
+      "Nachweisdatenabruf"
+    ],
+    "minimumTerms": 1
+  },
+  {
+    "source": {
+      "scheme": "DEUTSCHLAND-ARCHITEKTUR",
+      "externalId": "B-2026/40-IT / 4 / Postfach",
+      "title": "Postfach",
+      "kind": "COMPONENT",
+      "publisher": "IT-Planungsrat",
+      "jurisdiction": "DE",
+      "responsibilities": [
+        {
+          "level": "FEDERAL",
+          "role": "REFERENCE"
+        },
+        {
+          "level": "STATE",
+          "role": "REFERENCE"
+        }
+      ],
+      "sourceUri": "https://www.it-planungsrat.de/beschluss/b-2026-40-it",
+      "version": "2026-11-25",
+      "releaseStatus": "PUBLISHED",
+      "availableForMatching": true,
+      "replacements": [],
+      "sourceSha256": null
+    },
+    "terms": [
+      "ZaPuK",
+      "D-Stack Postfach",
+      "Postfach D-Stack"
+    ],
+    "minimumTerms": 1
+  },
+  {
+    "source": {
+      "scheme": "DEUTSCHLAND-ARCHITEKTUR",
+      "externalId": "B-2026/40-IT / 5 / Ein- und Auszahlung",
+      "title": "Ein- und Auszahlung",
+      "kind": "COMPONENT",
+      "publisher": "IT-Planungsrat",
+      "jurisdiction": "DE",
+      "responsibilities": [
+        {
+          "level": "FEDERAL",
+          "role": "REFERENCE"
+        },
+        {
+          "level": "STATE",
+          "role": "REFERENCE"
+        }
+      ],
+      "sourceUri": "https://www.it-planungsrat.de/beschluss/b-2026-40-it",
+      "version": "2026-11-25",
+      "releaseStatus": "PUBLISHED",
+      "availableForMatching": true,
+      "replacements": [],
+      "sourceSha256": null
+    },
+    "terms": [
+      "ZBDS",
+      "Zahlungsabwicklung"
+    ],
+    "minimumTerms": 1
+  },
+  {
+    "source": {
+      "scheme": "FIT-REFERENZ",
+      "externalId": "Inanspruchnahme einer digitalen Verwaltungsleistung",
+      "title": "Inanspruchnahme einer digitalen Verwaltungsleistung",
+      "kind": "REFERENCE_ARCHITECTURE",
+      "publisher": "FITKO",
+      "jurisdiction": "DE",
+      "responsibilities": [
+        {
+          "level": "FEDERAL",
+          "role": "REFERENCE"
+        },
+        {
+          "level": "STATE",
+          "role": "REFERENCE"
+        }
+      ],
+      "sourceUri": "https://docs.fitko.de/fit/fit-referenz/dokumentation_refarc/inanspruchnahme/archimate_inanspruchnahme/",
+      "version": "2025-09-25",
+      "releaseStatus": "PUBLISHED",
+      "availableForMatching": true,
+      "replacements": [],
+      "sourceSha256": null
+    },
+    "terms": [
+      "Inanspruchnahme einer digitalen Verwaltungsleistung",
+      "FIT Referenzarchitektur"
+    ],
+    "minimumTerms": 1
+  },
+  {
+    "source": {
+      "scheme": "SEMIC",
+      "externalId": "CPSV-AP",
+      "title": "Core Public Service Vocabulary Application Profile",
+      "kind": "VOCABULARY",
+      "publisher": "Europäische Kommission / SEMIC",
+      "jurisdiction": "EU",
+      "responsibilities": [
+        {
+          "level": "EU",
+          "role": "REFERENCE"
+        }
+      ],
+      "sourceUri": "https://interoperable-europe.ec.europa.eu/collection/semic-support-centre/solution/core-vocabularies/core-public-service-vocabulary-application-profile",
+      "version": null,
+      "releaseStatus": "PUBLISHED",
+      "availableForMatching": true,
+      "replacements": [],
+      "sourceSha256": null
+    },
+    "terms": [
+      "CPSV-AP",
+      "Core Public Service Vocabulary"
+    ],
+    "minimumTerms": 1
+  },
+  {
+    "source": {
+      "scheme": "INTEROPERABLE-EUROPE",
+      "externalId": "EIRA",
+      "title": "European Interoperability Reference Architecture",
+      "kind": "REFERENCE_ARCHITECTURE",
+      "publisher": "Europäische Kommission",
+      "jurisdiction": "EU",
+      "responsibilities": [
+        {
+          "level": "EU",
+          "role": "REFERENCE"
+        }
+      ],
+      "sourceUri": "https://interoperable-europe.ec.europa.eu/collection/interoperability-architecture-solutions/solution/eira/release/700",
+      "version": "7.0.0",
+      "releaseStatus": "PUBLISHED",
+      "availableForMatching": true,
+      "replacements": [],
+      "sourceSha256": null
+    },
+    "terms": [
+      "EIRA",
+      "European Interoperability Reference Architecture"
+    ],
+    "minimumTerms": 1
+  }
+]

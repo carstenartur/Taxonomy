@@ -1,0 +1,13 @@
+{
+  "namespace": "baukasten",
+  "fim_id": "F00000000008",
+  "fim_version": "1.3.0",
+  "nummernkreis": "00000",
+  "xdf_version": "3.0.0",
+  "name": "Datum (aktuelles)",
+  "freigabe_status": 6,
+  "status_gesetzt_durch": "Bundesredaktion",
+  "feldart": "input",
+  "datentyp": "date",
+  "is_latest": true
+}

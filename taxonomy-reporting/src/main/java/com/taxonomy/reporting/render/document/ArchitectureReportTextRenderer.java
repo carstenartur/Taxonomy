@@ -103,7 +103,8 @@ public final class ArchitectureReportTextRenderer {
         md.append("**").append(labels.generatedAt()).append(":** ").append(formatTimestamp(report.getGeneratedAt())).append("  \n");
         md.append("**").append(labels.requirement()).append(":** ").append(
                 report.getBusinessText() != null ? report.getBusinessText() : labels.unknown()).append("\n\n");
-        table(md, RequirementEvidenceSection.overview(report.getRequirementEvidence(), labels.german()).stream()
+        table(md, java.util.stream.Stream.concat(OutcomeEvidenceSection.lines(report.getRequirementEvidence(), labels.german()),
+                        RequirementEvidenceSection.overview(report.getRequirementEvidence(), labels.german()).stream())
                         .map(line -> List.of(tableCode(line))).toList(),
                 labels.german() ? "Belege nach Quellpassage" : "Evidence by source passage");
         var duties = RequirementEvidenceSection.dutyInventory(report.getRequirementEvidence(), labels.german());

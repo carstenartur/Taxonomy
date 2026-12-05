@@ -215,3 +215,12 @@ java taxonomy-reporting/src/main/java/com/taxonomy/reporting/render/decision/Vis
 SVG- und PDF-Exporte eines Snapshots zeigen den gespeicherten Analysestatus, Hinweise zu offener Arbeit und die Quellenidentität neben dem Graphen. Exporte der kanonischen Architektur zeigen Repository, Arbeitsbereich und Branch sowie den Checkpoint oder eine ausdrücklich noch nicht eingecheckte Revision. Diesen Kontext bei der Weiterverwendung der Zeichnung sichtbar lassen. Ein Teilergebnis wird durch den Export nicht vollständig.
 
 Erzeugte Beschriftungen und erkannte Systemdiagnosen verwenden die angeforderte Berichtssprache. Gespeicherter Anforderungstext, ursprüngliche Begründungen und unbekannte Diagnosetexte behalten ihren aufgezeichneten Wortlaut. Die Bereinigung der eingebauten Word-Vorlage gilt für die Bootstrap-Vorlage; selbst verfasste Vorlageninhalte bleiben an ihren eigenen versionierten Vertrag gebunden.
+
+
+## Entwurfsnachweise als Tabelle
+
+Im Exportdialog stehen CSV und Excel (XLSX) für den aktuellen Berichtsfilter zur Verfügung. Die Kopfzeilen sind stabile englische Feldnamen. `row_kind` unterscheidet die registrierte Pflicht, das Ziel, ausgewählte Schritte, weitere geprüfte Einzelübergaben, externe Übergaben sowie offene Entscheidungen und Rückfragen. `sequence` zählt die ausgewählten Schritte ab 1. `witness_indices_zero_based` und `passage_index_zero_based` verweisen auf die Felder des JSON-Berichts derselben Auswahl. Die UTF-16-Quellstellen verwenden ein exklusives Ende.
+
+Die Quellrevision steht in `source_sha256`, die ausgewählten Wurzeln in `report_roots`. Ein ursprünglicher Snapshot ohne bestätigte Übergaben kann weiterhin offene Pflichten ausweisen. Bedingungen und gegensätzliche Entscheidungen bleiben separat vom Status der Pflicht erkennbar. Die Entwurfsprüfung gibt Auskunft über Modellbelege. Die fachliche Abnahme erfolgt im Vorhaben.
+
+CSV verwendet UTF-8, Komma und gekapselte Textfelder. Zum Schutz beim Öffnen in Tabellenkalkulationen erhalten formelähnliche Feldwerte ein führendes Apostroph. `csv_escaped_columns` nennt die betroffenen Spalten, sodass der Originalwert vollständig wiederherstellbar ist. Excel speichert Texte als Zeichenketten. Sehr lange Inhalte stehen in aufeinanderfolgenden Teilen derselben `logical_row`.

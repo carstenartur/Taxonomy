@@ -262,6 +262,7 @@ public final class RequirementEvidenceSection {
 
     public static void overviewHtml(StringBuilder html, RequirementEvidenceRegister register, boolean de, boolean hasInventory) {
         html.append("<section class=\"source-passage-overview\"><h2>").append(de ? "Belege nach Quellpassage" : "Evidence by source passage").append("</h2>");
+        OutcomeEvidenceSection.html(html, register, de, hasInventory);
         overview(register, de).forEach(line -> html.append("<p>").append(escape(line)).append("</p>"));
         if (hasInventory) priorityPassages(register).forEach(i -> html.append("<a href=\"#source_passage_").append(i)
                 .append("\">").append(de ? "Passage öffnen " : "Open passage ").append(i + 1).append("</a> "));
@@ -275,6 +276,7 @@ public final class RequirementEvidenceSection {
 
     public static void overviewWord(WordDocumentWriter writer, RequirementEvidenceRegister register, boolean de, boolean hasInventory) {
         writer.heading(de ? "Belege nach Quellpassage" : "Evidence by source passage", 1, null);
+        OutcomeEvidenceSection.word(writer, register, de, hasInventory);
         overview(register, de).forEach(writer::paragraph);
         if (hasInventory) priorityPassages(register).forEach(i -> writer.link(writer.paragraph(""), "source_passage_" + i,
                 (de ? "Passage öffnen " : "Open passage ") + (i + 1)));
@@ -336,7 +338,8 @@ public final class RequirementEvidenceSection {
         if (register == null) return;
         writer.heading(de ? "Alle Passagen und Belege" : "All passages and evidence", 2, null);
         dutyInventory(register, de).forEach(writer::paragraph);
-        var priorities = java.util.Set.copyOf(priorityPassages(register));
+        var priorities = new java.util.HashSet<>(priorityPassages(register));
+        OutcomeEvidenceSection.referencedPassages(register).forEach(priorities::add);
         for (int i = 0; i < register.passages().size(); i++) {
             var span = register.passages().get(i).span();
             var paragraph = writer.paragraph("Passage " + (i + 1) + " [" + span.start() + ", " + span.end() + ") · " + span.exactText());

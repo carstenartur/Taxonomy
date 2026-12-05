@@ -1,0 +1,649 @@
+[
+  {
+    "round": 0,
+    "id": "HANNOVER-1283",
+    "catalogue": false,
+    "fragments": false,
+    "inputHash": "b79897d185d23522555bfb97e043323156b2e4baccfd471d7263d50c375513ce",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 1568,
+    "candidateCount": 60,
+    "candidateOrderHash": "aa6a35c6ce7c334e702a572baaa9e323e96bb723f3057b94965034af949d42a4",
+    "display": "overview",
+    "fragmentCandidateCount": 0,
+    "families": [],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 0,
+    "id": "RAUM-002",
+    "catalogue": false,
+    "fragments": false,
+    "inputHash": "7914ba8364babfd9312eb16ffc8908b1fecb9349d6d0b818192f014ac245dab7",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 102,
+    "candidateCount": 88,
+    "candidateOrderHash": "dc1c4b882e5f000e1e1f239f5b0dd3043b66425a720ee1e716f8ed6f9ce6090f",
+    "display": "overview",
+    "fragmentCandidateCount": 0,
+    "families": [],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 0,
+    "id": "HANNOVER-1283",
+    "catalogue": true,
+    "fragments": false,
+    "inputHash": "b79897d185d23522555bfb97e043323156b2e4baccfd471d7263d50c375513ce",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 98,
+    "candidateCount": 60,
+    "candidateOrderHash": "aa6a35c6ce7c334e702a572baaa9e323e96bb723f3057b94965034af949d42a4",
+    "display": "overview",
+    "fragmentCandidateCount": 0,
+    "families": [],
+    "sources": [
+      [
+        "HANNOVER-SERVICE",
+        "1283"
+      ]
+    ],
+    "sourceCount": 1,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 0,
+    "id": "RAUM-002",
+    "catalogue": true,
+    "fragments": false,
+    "inputHash": "7914ba8364babfd9312eb16ffc8908b1fecb9349d6d0b818192f014ac245dab7",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 140,
+    "candidateCount": 88,
+    "candidateOrderHash": "dc1c4b882e5f000e1e1f239f5b0dd3043b66425a720ee1e716f8ed6f9ce6090f",
+    "display": "overview",
+    "fragmentCandidateCount": 0,
+    "families": [],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 0,
+    "id": "HANNOVER-1283",
+    "catalogue": true,
+    "fragments": true,
+    "inputHash": "b79897d185d23522555bfb97e043323156b2e4baccfd471d7263d50c375513ce",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview/prepare": 1,
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 91,
+    "candidateCount": 61,
+    "candidateOrderHash": "91e875a9109e0a2b3d95c03b16d8e56a4ed17e42952e8615ea71c0d6ed8964ad",
+    "display": "fragments",
+    "fragmentCandidateCount": 3,
+    "families": [
+      {
+        "id": "APPLICATION_DECISION",
+        "status": "SUGGESTED"
+      }
+    ],
+    "sources": [
+      [
+        "HANNOVER-SERVICE",
+        "1283"
+      ]
+    ],
+    "sourceCount": 1,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 0,
+    "id": "RAUM-002",
+    "catalogue": true,
+    "fragments": true,
+    "inputHash": "7914ba8364babfd9312eb16ffc8908b1fecb9349d6d0b818192f014ac245dab7",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1,
+      "/api/analysis/preview/prepare": 2
+    },
+    "inputToPaintMs": 67,
+    "candidateCount": 88,
+    "candidateOrderHash": "dc1c4b882e5f000e1e1f239f5b0dd3043b66425a720ee1e716f8ed6f9ce6090f",
+    "display": "fragments",
+    "fragmentCandidateCount": 2,
+    "families": [
+      {
+        "id": "APPLICATION_DECISION",
+        "status": "INCOMPLETE"
+      },
+      {
+        "id": "WAITLIST_OFFER",
+        "status": "SUGGESTED"
+      }
+    ],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": true,
+    "proposedWaitlist": true
+  },
+  {
+    "round": 0,
+    "id": "HANNOVER-1283",
+    "catalogue": false,
+    "fragments": true,
+    "inputHash": "b79897d185d23522555bfb97e043323156b2e4baccfd471d7263d50c375513ce",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 108,
+    "candidateCount": 61,
+    "candidateOrderHash": "91e875a9109e0a2b3d95c03b16d8e56a4ed17e42952e8615ea71c0d6ed8964ad",
+    "display": "fragments",
+    "fragmentCandidateCount": 3,
+    "families": [
+      {
+        "id": "APPLICATION_DECISION",
+        "status": "SUGGESTED"
+      }
+    ],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 0,
+    "id": "RAUM-002",
+    "catalogue": false,
+    "fragments": true,
+    "inputHash": "7914ba8364babfd9312eb16ffc8908b1fecb9349d6d0b818192f014ac245dab7",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 121,
+    "candidateCount": 88,
+    "candidateOrderHash": "dc1c4b882e5f000e1e1f239f5b0dd3043b66425a720ee1e716f8ed6f9ce6090f",
+    "display": "fragments",
+    "fragmentCandidateCount": 2,
+    "families": [
+      {
+        "id": "APPLICATION_DECISION",
+        "status": "INCOMPLETE"
+      },
+      {
+        "id": "WAITLIST_OFFER",
+        "status": "SUGGESTED"
+      }
+    ],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": true,
+    "proposedWaitlist": true
+  },
+  {
+    "round": 1,
+    "id": "RAUM-002",
+    "catalogue": false,
+    "fragments": true,
+    "inputHash": "7914ba8364babfd9312eb16ffc8908b1fecb9349d6d0b818192f014ac245dab7",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 102,
+    "candidateCount": 88,
+    "candidateOrderHash": "dc1c4b882e5f000e1e1f239f5b0dd3043b66425a720ee1e716f8ed6f9ce6090f",
+    "display": "fragments",
+    "fragmentCandidateCount": 2,
+    "families": [
+      {
+        "id": "APPLICATION_DECISION",
+        "status": "INCOMPLETE"
+      },
+      {
+        "id": "WAITLIST_OFFER",
+        "status": "SUGGESTED"
+      }
+    ],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": true,
+    "proposedWaitlist": true
+  },
+  {
+    "round": 1,
+    "id": "HANNOVER-1283",
+    "catalogue": false,
+    "fragments": true,
+    "inputHash": "b79897d185d23522555bfb97e043323156b2e4baccfd471d7263d50c375513ce",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 123,
+    "candidateCount": 61,
+    "candidateOrderHash": "91e875a9109e0a2b3d95c03b16d8e56a4ed17e42952e8615ea71c0d6ed8964ad",
+    "display": "fragments",
+    "fragmentCandidateCount": 3,
+    "families": [
+      {
+        "id": "APPLICATION_DECISION",
+        "status": "SUGGESTED"
+      }
+    ],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 1,
+    "id": "RAUM-002",
+    "catalogue": true,
+    "fragments": true,
+    "inputHash": "7914ba8364babfd9312eb16ffc8908b1fecb9349d6d0b818192f014ac245dab7",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 137,
+    "candidateCount": 88,
+    "candidateOrderHash": "dc1c4b882e5f000e1e1f239f5b0dd3043b66425a720ee1e716f8ed6f9ce6090f",
+    "display": "fragments",
+    "fragmentCandidateCount": 2,
+    "families": [
+      {
+        "id": "APPLICATION_DECISION",
+        "status": "INCOMPLETE"
+      },
+      {
+        "id": "WAITLIST_OFFER",
+        "status": "SUGGESTED"
+      }
+    ],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": true,
+    "proposedWaitlist": true
+  },
+  {
+    "round": 1,
+    "id": "HANNOVER-1283",
+    "catalogue": true,
+    "fragments": true,
+    "inputHash": "b79897d185d23522555bfb97e043323156b2e4baccfd471d7263d50c375513ce",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1,
+      "/api/analysis/preview/prepare": 1
+    },
+    "inputToPaintMs": 373,
+    "candidateCount": 61,
+    "candidateOrderHash": "91e875a9109e0a2b3d95c03b16d8e56a4ed17e42952e8615ea71c0d6ed8964ad",
+    "display": "fragments",
+    "fragmentCandidateCount": 3,
+    "families": [
+      {
+        "id": "APPLICATION_DECISION",
+        "status": "SUGGESTED"
+      }
+    ],
+    "sources": [
+      [
+        "HANNOVER-SERVICE",
+        "1283"
+      ]
+    ],
+    "sourceCount": 1,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 1,
+    "id": "RAUM-002",
+    "catalogue": true,
+    "fragments": false,
+    "inputHash": "7914ba8364babfd9312eb16ffc8908b1fecb9349d6d0b818192f014ac245dab7",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 130,
+    "candidateCount": 88,
+    "candidateOrderHash": "dc1c4b882e5f000e1e1f239f5b0dd3043b66425a720ee1e716f8ed6f9ce6090f",
+    "display": "overview",
+    "fragmentCandidateCount": 0,
+    "families": [],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 1,
+    "id": "HANNOVER-1283",
+    "catalogue": true,
+    "fragments": false,
+    "inputHash": "b79897d185d23522555bfb97e043323156b2e4baccfd471d7263d50c375513ce",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 86,
+    "candidateCount": 60,
+    "candidateOrderHash": "aa6a35c6ce7c334e702a572baaa9e323e96bb723f3057b94965034af949d42a4",
+    "display": "overview",
+    "fragmentCandidateCount": 0,
+    "families": [],
+    "sources": [
+      [
+        "HANNOVER-SERVICE",
+        "1283"
+      ]
+    ],
+    "sourceCount": 1,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 1,
+    "id": "RAUM-002",
+    "catalogue": false,
+    "fragments": false,
+    "inputHash": "7914ba8364babfd9312eb16ffc8908b1fecb9349d6d0b818192f014ac245dab7",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 125,
+    "candidateCount": 88,
+    "candidateOrderHash": "dc1c4b882e5f000e1e1f239f5b0dd3043b66425a720ee1e716f8ed6f9ce6090f",
+    "display": "overview",
+    "fragmentCandidateCount": 0,
+    "families": [],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 1,
+    "id": "HANNOVER-1283",
+    "catalogue": false,
+    "fragments": false,
+    "inputHash": "b79897d185d23522555bfb97e043323156b2e4baccfd471d7263d50c375513ce",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 134,
+    "candidateCount": 60,
+    "candidateOrderHash": "aa6a35c6ce7c334e702a572baaa9e323e96bb723f3057b94965034af949d42a4",
+    "display": "overview",
+    "fragmentCandidateCount": 0,
+    "families": [],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 2,
+    "id": "HANNOVER-1283",
+    "catalogue": false,
+    "fragments": false,
+    "inputHash": "b79897d185d23522555bfb97e043323156b2e4baccfd471d7263d50c375513ce",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 119,
+    "candidateCount": 60,
+    "candidateOrderHash": "aa6a35c6ce7c334e702a572baaa9e323e96bb723f3057b94965034af949d42a4",
+    "display": "overview",
+    "fragmentCandidateCount": 0,
+    "families": [],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 2,
+    "id": "RAUM-002",
+    "catalogue": false,
+    "fragments": false,
+    "inputHash": "7914ba8364babfd9312eb16ffc8908b1fecb9349d6d0b818192f014ac245dab7",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 139,
+    "candidateCount": 88,
+    "candidateOrderHash": "dc1c4b882e5f000e1e1f239f5b0dd3043b66425a720ee1e716f8ed6f9ce6090f",
+    "display": "overview",
+    "fragmentCandidateCount": 0,
+    "families": [],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 2,
+    "id": "HANNOVER-1283",
+    "catalogue": true,
+    "fragments": false,
+    "inputHash": "b79897d185d23522555bfb97e043323156b2e4baccfd471d7263d50c375513ce",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview/prepare": 1,
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 75,
+    "candidateCount": 60,
+    "candidateOrderHash": "aa6a35c6ce7c334e702a572baaa9e323e96bb723f3057b94965034af949d42a4",
+    "display": "overview",
+    "fragmentCandidateCount": 0,
+    "families": [],
+    "sources": [
+      [
+        "HANNOVER-SERVICE",
+        "1283"
+      ]
+    ],
+    "sourceCount": 1,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 2,
+    "id": "RAUM-002",
+    "catalogue": true,
+    "fragments": false,
+    "inputHash": "7914ba8364babfd9312eb16ffc8908b1fecb9349d6d0b818192f014ac245dab7",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 152,
+    "candidateCount": 88,
+    "candidateOrderHash": "dc1c4b882e5f000e1e1f239f5b0dd3043b66425a720ee1e716f8ed6f9ce6090f",
+    "display": "overview",
+    "fragmentCandidateCount": 0,
+    "families": [],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 2,
+    "id": "HANNOVER-1283",
+    "catalogue": true,
+    "fragments": true,
+    "inputHash": "b79897d185d23522555bfb97e043323156b2e4baccfd471d7263d50c375513ce",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview/prepare": 1,
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 60,
+    "candidateCount": 61,
+    "candidateOrderHash": "91e875a9109e0a2b3d95c03b16d8e56a4ed17e42952e8615ea71c0d6ed8964ad",
+    "display": "fragments",
+    "fragmentCandidateCount": 3,
+    "families": [
+      {
+        "id": "APPLICATION_DECISION",
+        "status": "SUGGESTED"
+      }
+    ],
+    "sources": [
+      [
+        "HANNOVER-SERVICE",
+        "1283"
+      ]
+    ],
+    "sourceCount": 1,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 2,
+    "id": "RAUM-002",
+    "catalogue": true,
+    "fragments": true,
+    "inputHash": "7914ba8364babfd9312eb16ffc8908b1fecb9349d6d0b818192f014ac245dab7",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 156,
+    "candidateCount": 88,
+    "candidateOrderHash": "dc1c4b882e5f000e1e1f239f5b0dd3043b66425a720ee1e716f8ed6f9ce6090f",
+    "display": "fragments",
+    "fragmentCandidateCount": 2,
+    "families": [
+      {
+        "id": "APPLICATION_DECISION",
+        "status": "INCOMPLETE"
+      },
+      {
+        "id": "WAITLIST_OFFER",
+        "status": "SUGGESTED"
+      }
+    ],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": true,
+    "proposedWaitlist": true
+  },
+  {
+    "round": 2,
+    "id": "HANNOVER-1283",
+    "catalogue": false,
+    "fragments": true,
+    "inputHash": "b79897d185d23522555bfb97e043323156b2e4baccfd471d7263d50c375513ce",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 107,
+    "candidateCount": 61,
+    "candidateOrderHash": "91e875a9109e0a2b3d95c03b16d8e56a4ed17e42952e8615ea71c0d6ed8964ad",
+    "display": "fragments",
+    "fragmentCandidateCount": 3,
+    "families": [
+      {
+        "id": "APPLICATION_DECISION",
+        "status": "SUGGESTED"
+      }
+    ],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": false,
+    "proposedWaitlist": false
+  },
+  {
+    "round": 2,
+    "id": "RAUM-002",
+    "catalogue": false,
+    "fragments": true,
+    "inputHash": "7914ba8364babfd9312eb16ffc8908b1fecb9349d6d0b818192f014ac245dab7",
+    "revision": "17e8a5cb-25c7-4399-aa20-cd5e2d514c23",
+    "method": "CATALOGUE_LEXICAL",
+    "calls": {
+      "/api/analysis/preview": 1
+    },
+    "inputToPaintMs": 140,
+    "candidateCount": 88,
+    "candidateOrderHash": "dc1c4b882e5f000e1e1f239f5b0dd3043b66425a720ee1e716f8ed6f9ce6090f",
+    "display": "fragments",
+    "fragmentCandidateCount": 2,
+    "families": [
+      {
+        "id": "APPLICATION_DECISION",
+        "status": "INCOMPLETE"
+      },
+      {
+        "id": "WAITLIST_OFFER",
+        "status": "SUGGESTED"
+      }
+    ],
+    "sources": [],
+    "sourceCount": 0,
+    "expectedWaitlist": true,
+    "proposedWaitlist": true
+  }
+]
