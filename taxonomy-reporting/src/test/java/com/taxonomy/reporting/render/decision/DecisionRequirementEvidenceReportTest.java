@@ -132,39 +132,58 @@ class DecisionRequirementEvidenceReportTest {
 
     @Test
     void reportKeepsBranchWitnessesAvailableEvenWhenNoDutyHasACompletePath() throws Exception {
-        String source = "The clerk receives the record on success. It stays pending on failure.";
+        String source = "The clerk must receive the record on success. It stays pending on failure.";
         var original = RequirementEvidenceRegister.freeze(source, Map.of(), null, null);
-        var witnesses = List.of(true, false).stream().map(holds -> {
+        assertThat(original.duties()).isNotEmpty().allMatch(duty -> duty.state() == RequirementDuty.State.OPEN);
+        var witnesses = java.util.Arrays.stream(Handoff.Position.values()).map(position -> {
+            boolean holds = position != Handoff.Position.END;
             String condition = holds ? "on success" : "on failure";
-            String destination = holds ? "PRINT" : "WAIT";
+            String peer = switch (position) {
+                case START -> "PRINT";
+                case INTERMEDIATE -> "FILE";
+                case END -> "WAIT";
+            };
             var branch = new Handoff.Branch("success", holds, condition);
-            var handoff = new Handoff("receives the record", "clerk", "record", "received", holds ? "printed" : "pending",
-                    destination, "PRODUCES", Direction.OUTGOING, Direction.OUTGOING, Handoff.Position.END, branch);
+            var handoff = new Handoff("receive the record", "clerk", "record", "received", holds ? "processed" : "pending",
+                    peer, "PRODUCES", Direction.OUTGOING, holds ? Direction.OUTGOING : Direction.INCOMING, position, branch);
             return new RequirementEvidenceRegister.Witness(RequirementEvidenceRegister.Kind.VERIFIED_RELATION,
-                    "WORK", List.of(destination), "PRODUCES", Direction.OUTGOING, condition,
+                    "WORK", List.of(peer), "PRODUCES", Direction.OUTGOING, condition,
                     new RequirementEvidenceRegister.Location(RequirementEvidenceRegister.Attribution.EXACT, 0,
                             source.indexOf(condition), source.indexOf(condition) + condition.length()),
                     RequirementEvidenceRegister.State.CONDITIONAL, "REQUIRED", null, condition,
                     "The work is attributable.", "", null, List.of(), null, handoff);
         }).toList();
-        var register = new RequirementEvidenceRegister(2, original.sourceSha256(), original.passages(), witnesses, "", List.of());
-        var fixture = baseReport();
-        var report = new DecisionRationaleReport(fixture.title(), fixture.languageTag(), source, fixture.status(),
-                fixture.metadata(), fixture.executiveSummary(), fixture.chapters(), fixture.leadingLeaves(),
-                fixture.warnings(), fixture.productCoverageGaps(), fixture.discrepancies(), fixture.viewContext())
-                .withRequirementEvidence(register);
-        var diagrams = new DecisionChapterDiagramRenderer();
-        String positive = "Applies · success · on success · #1";
-        String negative = "Does not apply · success · on failure · #2";
-        assertThat(new DecisionRationaleHtmlRenderer(diagrams).render(report)).contains(positive, negative);
-        try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(report)));
-                var extractor = new XWPFWordExtractor(document)) {
-            assertThat(extractor.getText()).contains(positive, negative);
-        }
+        var register = new RequirementEvidenceRegister(6, original.sourceSha256(), original.passages(), witnesses, "", original.duties());
         var scoped = register.select(java.util.Set.of("WORK", "WAIT"));
-        assertThat(com.taxonomy.reporting.render.document.RequirementEvidenceSection.overview(scoped, false))
-                .anyMatch(line -> line.contains("Does not apply · success · on failure · #1"))
-                .noneMatch(line -> line.contains(positive));
+        var fixture = baseReport();
+        var diagrams = new DecisionChapterDiagramRenderer();
+        for (String language : List.of("en", "de")) {
+            boolean de = language.equals("de");
+            String change = de ? "Zustandswechsel " : "State change ";
+            String success = de ? "Trifft zu · success · on success" : "Applies · success · on success";
+            String failure = de ? "Trifft nicht zu · success · on failure" : "Does not apply · success · on failure";
+            String start = (de ? "Startschritt" : "Start step") + " · WORK → PRINT · " + change + "received → processed";
+            String middle = (de ? "Zwischenschritt" : "Intermediate step") + " · WORK → FILE · " + change + "received → processed";
+            String end = (de ? "Endschritt" : "End step") + " · WAIT → WORK · " + change + "received → pending";
+            var report = new DecisionRationaleReport(fixture.title(), language, source, fixture.status(),
+                    fixture.metadata(), fixture.executiveSummary(), fixture.chapters(), fixture.leadingLeaves(),
+                    fixture.warnings(), fixture.productCoverageGaps(), fixture.discrepancies(), fixture.viewContext());
+            for (var evidence : List.of(register, scoped)) {
+                var selected = report.withRequirementEvidence(evidence);
+                var html = new DecisionRationaleHtmlRenderer(diagrams).render(selected);
+                try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(selected)));
+                        var extractor = new XWPFWordExtractor(document)) {
+                    for (String text : List.of(html, extractor.getText())) {
+                        assertThat(text).contains(failure, de ? "Als Nächstes prüfen" : "Next duty to review");
+                        if (evidence == register) {
+                            assertThat(text).contains(success, "#1 · " + start, "#2 · " + middle, "#3 · " + end);
+                        } else {
+                            assertThat(text).contains("#1 · " + end).doesNotContain(success, start, middle, "#3 · " + end);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     @Test
