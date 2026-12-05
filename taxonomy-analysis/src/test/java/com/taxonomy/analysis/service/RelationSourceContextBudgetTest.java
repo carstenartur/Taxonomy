@@ -319,6 +319,8 @@ class RelationSourceContextBudgetTest {
             assertThat(decisions).singleElement().satisfies(answer -> assertThat(answer.outcome()).isEqualTo(Outcome.REJECT));
             assertThat(sent).hasSize(1);
             String compact = sent.getFirst();
+            assertThat(compact).contains("Unconditional necessity must hold");
+            assertThat(historical).contains("Unconditional necessity must hold");
             assertThat(RelationSearchProtocol.requestCharacters(compact)).isLessThanOrEqualTo(16_000);
             assertThat(input(compact)).isEqualTo(input(historical));
             assertThat(RelationSearchProtocol.completionOptions(compact, 1))
