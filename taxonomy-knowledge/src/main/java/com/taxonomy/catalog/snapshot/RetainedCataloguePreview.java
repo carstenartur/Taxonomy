@@ -10,7 +10,9 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /** Reopens the retained archive for every caller. Passage search results are private to the admitted requirement and immutable index. */
 @Service
@@ -81,6 +83,20 @@ public class RetainedCataloguePreview {
 
         public List<RootCatalogueSnapshot> snapshots() {
             return snapshot;
+        }
+
+        /** English review notes for admitted candidates of this exact frozen publication. */
+        public Map<String, String> scopeNotes(Set<String> admittedCodes) {
+            var notes = new TreeMap<String, String>();
+            for (var root : snapshot) {
+                for (var node : root.nodes()) {
+                    if (admittedCodes.contains(node.code())) {
+                        CatalogueSearchVocabulary.lookup(root, node).ifPresent(entry ->
+                                notes.put(node.code(), entry.english().distinction()));
+                    }
+                }
+            }
+            return Map.copyOf(notes);
         }
 
         public void prepare() {
