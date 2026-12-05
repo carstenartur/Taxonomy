@@ -46,6 +46,8 @@ try {
         const arms = round % 2 ? [...armOrder].reverse() : armOrder;
         for (const [catalogue,fragments] of arms) {
             await businessText.fill('');
+            if (!(await page.locator('#analysisAdvancedControls').evaluate(el => el.open)))
+                await page.locator('#analysisAdvancedControls > summary').click();
             await page.locator('#analysisAdministrativeCatalogue').selectOption(catalogue ? 'bundled-1' : '');
             await page.locator('#analysisArchitectureFragments').setChecked(fragments);
             for (const id of round % 2 ? [...cases].reverse() : cases) {

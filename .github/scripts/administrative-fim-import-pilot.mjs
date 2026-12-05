@@ -22,6 +22,10 @@ try {
     await page.waitForFunction(() => window.TaxonomyAnalysisSession?.state?.().ready);
     if (await page.locator('#onboardingDismiss').isVisible()) await page.locator('#onboardingDismiss').click();
     const control = page.locator('#analysisAdministrativeCatalogue');
+    const openOptions = async () => {
+        if (!(await page.locator('#analysisAdvancedControls').evaluate(el => el.open)))
+            await page.locator('#analysisAdvancedControls > summary').click();
+    };
     const workspaceReady = () => page.waitForFunction(() => window.TaxonomyArchitectureWorkflow?.getScope?.()?.workspaceId
         && window.TaxonomyAnalysisSession?.state?.().ready);
     await workspaceReady();
@@ -34,8 +38,10 @@ try {
         assert.equal(response.status(),200);
         return response.json();
     };
+    await openOptions();
     await page.locator('#administrativeCatalogueBrowser > summary').click();
     await page.locator('#analysisPreviewLive').check();
+    await openOptions();
     const heads = [];
     for (const file of cases) {
         await page.locator('#administrativeCatalogueFile').setInputFiles({
@@ -53,11 +59,13 @@ try {
     assert.notEqual(heads[0],heads[1]);
     await page.reload();
     await workspaceReady();
+    await openOptions();
     await page.locator('#administrativeCatalogueBrowser > summary').click();
     await page.waitForFunction(old => Array.from(document.querySelector('#analysisAdministrativeCatalogue').options)
         .some(option => option.value === old),heads[0]);
     await control.selectOption(heads[0]);
     await page.locator('#analysisPreviewLive').check();
+    await openOptions();
     const first = await search('Wohngeld 99107023037000');
     assert.equal(first.publicAdministrationRevision,heads[0]);
     assert(first.administrativeSources.some(m => m.source.externalId === '99107023037000'));

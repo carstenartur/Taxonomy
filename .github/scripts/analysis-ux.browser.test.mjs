@@ -2957,6 +2957,14 @@ for (const locale of ['en','de']) for (const width of [390,781,1180]) {
                 assert.ok(editorBox.x+editorBox.width<=previewBox.x,'Requirement and architecture should be adjacent');
                 assert.ok(editorBox.y<900 && previewBox.y<900,'Both should be visible without scrolling');
             } else assert.ok(previewBox.y>editorBox.y && previewBox.y-editorBox.y<700,'Mobile preview stays close to its input');
+            const options = page.locator('#analysisAdvancedControls');
+            const optionsSummary = options.locator(':scope > summary');
+            await optionsSummary.click();
+            await expect(options.locator('#analysisAdministrativeCatalogue')).toBeVisible();
+            await expect(options.locator('#analysisArchitectureFragments')).toBeVisible();
+            assert.equal(await options.locator('#analysisAdministrativeCatalogue').inputValue(), '');
+            assert.equal(await options.locator('#analysisArchitectureFragments').isChecked(), false);
+            await optionsSummary.click();
             const readableTitles = await graph.evaluate(el => {
                 const canvas=el.querySelector('svg').getBoundingClientRect();
                 return [...el.querySelectorAll('.impact-map-node-title')].map(title=>{
