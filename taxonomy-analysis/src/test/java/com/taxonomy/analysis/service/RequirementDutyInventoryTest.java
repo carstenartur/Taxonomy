@@ -129,7 +129,11 @@ class RequirementDutyInventoryTest {
 
     @Test void aConnectedPositiveDeliveryCannotProveAnAbsentEffectOrAnOperatingLimitMisclassifiedAsAFunction() {
         for (String clause : List.of("A duplicate must not increase stock.", "Repeated release must leave stock unchanged.",
-                "Nach einer fehlgeschlagenen Prüfung bleibt das Gerät gesperrt.", "Delivery must finish within 200 ms.")) {
+                "Nach einer fehlgeschlagenen Prüfung bleibt das Gerät gesperrt.", "Delivery must finish within 200 ms.",
+                "The office must deliver the record in 200 ms.", "The office must deliver the record in less than 200 ms.",
+                "The office must deliver the record in under 200 ms.", "The office must deliver the record in < 200 ms.",
+                "The office must deliver the record in 0.2 seconds.", "Das Amt muss den Vorgang in 0,2 Sekunden übermitteln.",
+                "The office must deliver the record using 8 MiB.", "The office must deliver the record with 99.9% availability.")) {
             String original = clause + "\nThe office owns this record.";
             var first = edge(clause, "a", "b", Handoff.Position.START, "requested", "prepared", "");
             var last = edge(clause, "b", "c", Handoff.Position.END, "prepared", "delivered", "");
@@ -138,6 +142,22 @@ class RequirementDutyInventoryTest {
             assertThat(inventory.duties().getFirst().state()).as(clause).isEqualTo(RequirementDuty.State.OPEN);
             inventory.requireSource(original);
         }
+    }
+
+    @Test void standaloneQuantitiesRemainOpenAndAnIdentifierAloneCanStillBeDelivered() {
+        for (String clause : List.of("Antwortzeit 200ms.", "Response time 0.2 seconds.", "Payload < 12 records.")) {
+            var register = RequirementEvidenceRegister.freeze(clause, Map.of(), null, null);
+            assertThat(register.duties()).as(clause).singleElement().satisfies(duty -> {
+                assertThat(duty.span().exactText()).isEqualTo(clause);
+                assertThat(duty.kind()).isEqualTo(RequirementDuty.Kind.QUALITY);
+                assertThat(duty.state()).isEqualTo(RequirementDuty.State.OPEN);
+            });
+        }
+        String clause = "The office must deliver the ISO 27001 record.";
+        var delivery = run(clause, clause, List.of(edge(clause, "a", "b", Handoff.Position.START, "requested", "ready", ""),
+                edge(clause, "b", "c", Handoff.Position.END, "ready", "delivered", "")));
+        assertThat(delivery.duties()).singleElement().satisfies(duty ->
+                assertThat(duty.state()).isEqualTo(RequirementDuty.State.DESIGN_SUPPORTED));
     }
 
     @Test void importedPathWithOppositeBranchPolaritiesCannotKeepItsConditionalDutyVerdict() {

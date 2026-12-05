@@ -29,8 +29,15 @@ final class DutyInventory {
     private static final Pattern PRESERVED_EFFECT = Pattern.compile(
             "\\b(?:unchanged|unverändert|idempoten(?:t|ce|cy|z)|prevent(?:s|ed|ing)?|verhinder(?:n|t)|"
                     + "remains?\\s+(?:blocked|locked)|bleib(?:t|en)(?:\\s+[\\p{L}-]+){0,5}\\s+gesperrt)\\b", FLAGS);
+    private static final String NUMBER = "[+−-]?(?:\\d+(?:[.,]\\d+)?|[.,]\\d+)";
+    private static final String MEASUREMENT_UNIT = "(?:[%‰]|(?:ns|[µμu]s|ms|s|secs?|mins?|h|hrs?|"
+            + "nanoseconds?|microseconds?|milliseconds?|seconds?|minutes?|hours?|days?|weeks?|months?|years?|"
+            + "(?:nano|mikro|milli)?sekunden?|minuten?|stunden?|tag(?:e|en)?|wochen?|monat(?:e|en)?|jahr(?:e|en)?|"
+            + "(?:[kmgt]i?)?(?:b|bits?|bytes?)(?:/s|ps)?|hz|khz|mhz|ghz)\\b)";
     private static final Pattern LIMIT = Pattern.compile("[≤≥]|\\b(?:höchstens|mindestens|maximal|minimal|at least|at most|"
-            + "no more than|no less than|within|innerhalb)\\b", FLAGS);
+            + "no more than|no less than|within|innerhalb)\\b"
+            + "|(?:[<>]=?\\s*|\\b(?:less than|more than|under|over|weniger als|mehr als|unter|über)\\s+)" + NUMBER
+            + "|(?<![\\p{L}\\p{N}_-])" + NUMBER + "\\s*" + MEASUREMENT_UNIT, FLAGS);
 
     private record Key(String quote, String actor, String object) {}
     private record StepKey(Key scope, String source, String target, String type, String from, String to,
