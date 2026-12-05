@@ -24,7 +24,7 @@ public class ArchitecturePdfRenderer {
         if (projection == null || projection.scene() == null || projection.scene().isEmpty()) {
             throw new IllegalArgumentException("Architecture projection must contain a renderable scene");
         }
-        return delegate.render(projection.scene(), metadata(projection), projection.nodeReasons(), projection.relationReasons(), locale);
+        return delegate.render(projection.displayScene(locale), metadata(projection), projection.nodeReasons(), projection.relationReasons(), locale);
     }
 
     /** Both standalone formats use the same frozen snapshot fields, never the current editor state. */

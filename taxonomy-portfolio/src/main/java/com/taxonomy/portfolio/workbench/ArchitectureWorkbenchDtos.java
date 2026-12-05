@@ -98,6 +98,17 @@ public final class ArchitectureWorkbenchDtos {
                     diagram, scene, elements, relations, warnings, exportProvenance, policyTitleKey, persistedViewTitle, nodeReasons, null);
         }
 
+        DiagramScene displayScene(java.util.Locale locale) {
+            var coverage = assessmentSource == null ? null : assessmentSource.coverage();
+            if (scene == null || scene.title() == null || coverage == null || !coverage.hasOpenEvaluations()
+                    || locale == null || !"de".equals(locale.getLanguage())) return scene;
+            String generated = com.taxonomy.export.DiagramProjectionService.coverageTitleSuffix(coverage, false);
+            if (!scene.title().endsWith(generated)) return scene;
+            String title = scene.title().substring(0, scene.title().length() - generated.length())
+                    + com.taxonomy.export.DiagramProjectionService.coverageTitleSuffix(coverage, true);
+            return new DiagramScene(title, scene.width(), scene.height(), scene.direction(), scene.nodes(), scene.edges());
+        }
+
         List<String> assessmentSummary(java.util.Locale locale, DiagramModel graph) {
             return assessmentSource == null ? List.of() : assessmentSource.summary(locale, graph.nodes().size(), graph.edges().size());
         }
