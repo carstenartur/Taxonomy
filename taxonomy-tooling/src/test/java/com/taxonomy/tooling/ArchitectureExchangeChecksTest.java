@@ -2,6 +2,8 @@ package com.taxonomy.tooling;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -70,6 +72,59 @@ class ArchitectureExchangeChecksTest {
         var counts = (Map<?,?>) FlatJson.parseObject(whitespace.json()).get("comparison");
         assertThat(count(counts, "propertyValue", "missing")).isEqualTo(1);
         assertThat(count(counts, "propertyValueIgnoringWhitespace", "missing")).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"model", "element", "relationship", "view", "node", "connection"})
+    void changedNamesAndMissingOrAddedDocumentationFailLosslessComparison(String owner) throws IOException {
+        String kind = switch (owner) {
+            case "node", "connection" -> "label";
+            default -> "name";
+        };
+        String translation = "<documentation xml:lang='en'>Evidence</documentation>";
+        String content = "<" + kind + ">Quelle</" + kind + "><documentation>Beleg</documentation>" + translation;
+        String body = owner.equals("model") ? content : "<" + owner + " identifier='x'>" + content + "</" + owner + ">";
+        String model = "<model xmlns='http://www.opengroup.org/xsd/archimate/3.0/' identifier='m' xml:lang='de'>"
+                + body + "</model>";
+        Files.writeString(root.resolve("before.xml"), model);
+
+        var renamed = strictDifference(model.replace(">Quelle<", ">Umbenannt<"));
+        assertThat(count(renamed, kind, "missing")).isEqualTo(1);
+        assertThat(count(renamed, kind, "added")).isEqualTo(1);
+        var dropped = strictDifference(model.replace(translation, ""));
+        assertThat(count(dropped, "documentation", "missing")).isEqualTo(1);
+        var duplicated = strictDifference(model.replace(translation, translation + translation));
+        assertThat(count(duplicated, "documentation", "added")).isEqualTo(1);
+        var untagged = strictDifference(model.replace("xml:lang='en'", "xml:lang=''"));
+        assertThat(count(untagged, "documentation", "missing")).isEqualTo(1);
+        assertThat(count(untagged, "documentation", "added")).isEqualTo(1);
+        assertThat(count(untagged, "documentationIgnoringLanguage", "missing")).isZero();
+    }
+
+    @Test void localizedStringsKeepTheirOwnersAndLanguagesIndependentlyOfXmlOrder() throws IOException {
+        String model = """
+                <model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" identifier="m" xml:lang="de">
+                  <elements>
+                    <element identifier="a"><name>Quelle A</name><name xml:lang="en">Source</name></element>
+                    <element identifier="b"><name>Quelle B</name></element>
+                  </elements>
+                </model>""";
+        Files.writeString(root.resolve("before.xml"), model);
+        String reordered = model.replace("<name>Quelle A</name><name xml:lang=\"en\">Source</name>",
+                "<name xml:lang=\"EN\">Source</name><name xml:lang=\"de\">Quelle A</name>");
+        Files.writeString(root.resolve("after.xml"), reordered);
+        assertThat(run("compare-archimate-consumer", "before.xml", "after.xml", "--require-lossless").status()).isZero();
+        var moved = strictDifference(model.replace("Quelle A", "temporary").replace("Quelle B", "Quelle A")
+                .replace("temporary", "Quelle B"));
+        assertThat(count(moved, "name", "missing")).isEqualTo(2);
+        assertThat(count(moved, "name", "added")).isEqualTo(2);
+    }
+
+    private Map<?,?> strictDifference(String output) throws IOException {
+        Files.writeString(root.resolve("after.xml"), output);
+        var compared = run("compare-archimate-consumer", "before.xml", "after.xml", "--require-lossless");
+        assertThat(compared.status()).isEqualTo(1);
+        return (Map<?,?>) FlatJson.parseObject(compared.json()).get("comparison");
     }
 
     private static int count(Map<?,?> comparison, String group, String key) {

@@ -157,6 +157,10 @@ final class ArchitectureExchangeChecks {
         var groups = new LinkedHashMap<String,Map<List<String>,Integer>>();
         for (String kind : List.of("element","relationship","view","node","connection","propertyValue","propertyValueIgnoringWhitespace"))
             groups.put(kind, new HashMap<>());
+        for (String kind : List.of("name", "documentation", "label")) {
+            groups.put(kind, new HashMap<>());
+            groups.put(kind + "IgnoringLanguage", new HashMap<>());
+        }
         var owners = new ArrayList<Element>();
         owners.add(root);
         owners.addAll(elements(root.getElementsByTagName("*")));
@@ -172,6 +176,7 @@ final class ArchitectureExchangeChecks {
                     default -> List.of();
                 };
                 if (!fields.isEmpty()) groups.get(owner.getLocalName()).merge(fields, 1, Integer::sum);
+                if (owner == root || !fields.isEmpty()) collectLocalizedText(owner, id, groups);
             }
             for (var container : children(owner, "properties")) for (var p : children(container, "property")) {
                 String key = definitions.get(optional(p, "propertyDefinitionRef"));
@@ -186,6 +191,28 @@ final class ArchitectureExchangeChecks {
             }
         }
         return new Model(digest(xml), groups);
+    }
+
+    private static void collectLocalizedText(Element owner, String id, Map<String,Map<List<String>,Integer>> groups) {
+        for (Node n = owner.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (!(n instanceof Element child) || !ARCHIMATE.equals(child.getNamespaceURI())) continue;
+            String kind = child.getLocalName();
+            if (!"name".equals(kind) && !"documentation".equals(kind) && !"label".equals(kind)) continue;
+            String text = child.getTextContent();
+            String ownerType = owner.getLocalName();
+            groups.get(kind).merge(List.of(ownerType, id, language(child), text), 1, Integer::sum);
+            groups.get(kind + "IgnoringLanguage").merge(List.of(ownerType, id, text), 1, Integer::sum);
+        }
+    }
+
+    private static String language(Element text) {
+        for (Node n = text; n instanceof Element ancestor; n = n.getParentNode()) {
+            if (ancestor.hasAttributeNS(XMLConstants.XML_NS_URI, "lang")) {
+                // XML language is inherited. An empty value resets it and language tags are case-insensitive.
+                return ancestor.getAttributeNS(XMLConstants.XML_NS_URI, "lang").toLowerCase(Locale.ROOT);
+            }
+        }
+        return "";
     }
 
     private static int total(Map<List<String>,Integer> values) { return values.values().stream().mapToInt(Integer::intValue).sum(); }

@@ -53,7 +53,6 @@ final class ArchitectureFragmentLibrary {
                     List.of(new Binding("UA-1505", "d5f74ee0-2ee2-4e01-9f93-647a6983774d", "offer"),
                             new Binding("IP-1384", "453b6118-cb5d-41a4-b074-d263b1b2bbc8", "offer"))));
 
-    private static final Pattern SENTENCE = Pattern.compile("[^.!?;\\r\\n]+(?:[.!?;]|(?=[\\r\\n])|$)");
     private static final Pattern BEFORE_NEGATION = Pattern.compile(
             "(?iu)\\b(?:kein(?:e[nmrs]?)?|nicht|ohne|no|not|without|never)\\s+(?:[\\p{L}-]+\\s+){0,3}$");
     private static final Pattern AFTER_NEGATION = Pattern.compile(
@@ -144,11 +143,7 @@ final class ArchitectureFragmentLibrary {
 
     static List<ArchitectureFragmentMatch> match(String original, Map<String, RootCatalogueSnapshot.Node> nodes,
             List<Relationship> recorded, AnalysisModelBinding model, CatalogueDefinition catalogue) {
-        var sentences = new ArrayList<SourceSpan>();
-        var scan = SENTENCE.matcher(original);
-        while (scan.find()) {
-            if (!scan.group().isBlank()) sentences.add(new SourceSpan(scan.start(), scan.end(), scan.group()));
-        }
+        var sentences = sentences(original);
         var result = new ArrayList<ArchitectureFragmentMatch>();
         for (var definition : DEFINITIONS) {
             List<Role> roles = roles(definition, sentences);
@@ -173,6 +168,28 @@ final class ArchitectureFragmentLibrary {
             result.add(new ArchitectureFragmentMatch(definition.id(), ArchitectureFragmentMatch.VERSION, status, roles, bindings, edges));
         }
         return List.copyOf(result);
+    }
+
+    private static List<SourceSpan> sentences(String original) {
+        var spans = new ArrayList<SourceSpan>();
+        int start = 0;
+        for (int i = 0; i < original.length(); i++) {
+            int end;
+            switch (original.charAt(i)) {
+                case '.', '!', '?', ';' -> end = i + 1;
+                case '\r', '\n' -> end = i;
+                default -> { continue; }
+            }
+            if (i > start) addSentence(spans, original, start, end);
+            start = i + 1;
+        }
+        if (start < original.length()) addSentence(spans, original, start, original.length());
+        return spans;
+    }
+
+    private static void addSentence(List<SourceSpan> spans, String original, int start, int end) {
+        String text = original.substring(start, end);
+        if (!text.isBlank()) spans.add(new SourceSpan(start, end, text));
     }
 
     /** Prefer a single local sequence of duties. Never join a trigger and recipient from distant workflow branches. */

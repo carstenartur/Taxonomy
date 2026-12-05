@@ -12,8 +12,10 @@
     const reload = byId('administrativeCatalogueReload');
     const upload = byId('administrativeCatalogueImport');
     const file = byId('administrativeCatalogueFile');
-    let generation = 0;
-    const source = () => JSON.stringify(window.TaxonomyArchitectureWorkflow?.getScope?.() || {});
+    let ownsScope = window.TaxonomyApiClient.captureWorkspaceSource();
+    let selectedFile = null;
+    let reading = null;
+    let importing = null;
     const element = (tag, text) => {
         const node = document.createElement(tag);
         if (text) node.textContent = text;
@@ -86,40 +88,83 @@
         }
     }
     async function load() {
-        const id = ++generation, scope = source();
+        reading?.abort();
+        const request = new AbortController();
+        reading = request;
         message.textContent = '';
         tree.replaceChildren();
         try {
-            const available = await window.AnalysisApi.administrativeRevisions();
-            if (id !== generation || scope !== source()) return;
+            const pin = window.AnalysisApi.captureAdministrativeScope();
+            const available = await window.AnalysisApi.administrativeRevisions(pin, request.signal);
+            if (request.signal.aborted || !pin.isCurrent()) return;
             const revisions = available.recentImports || [available.importedHead];
             for (const pin of revisions) {
                 if (pin && !/^0+$/.test(pin) && !Array.from(selector.options).some(o => o.value === pin))
                     selector.add(new Option('FIM · ' + pin,pin));
             }
             const revision = selector.value || 'bundled-1';
-            const rows = await window.AnalysisApi.administrativeSources(revision);
-            if (id !== generation || scope !== source()) return;
-            showTree(rows);
+            const rows = await window.AnalysisApi.administrativeSources(revision, pin, request.signal);
+            if (!request.signal.aborted && pin.isCurrent()) showTree(rows);
         } catch (error) {
-            if (id === generation && scope === source()) message.textContent = t('loadFailure') + ' ' + (error.status || '');
+            if (!request.signal.aborted && error.code !== 'ABORTED')
+                message.textContent = t('loadFailure') + ' ' + (error.status || '');
+        } finally {
+            if (reading === request) reading = null;
         }
     }
+    function clearFile() {
+        selectedFile = null;
+        if (file) file.value = '';
+        importing?.abort();
+        importing = null;
+        if (upload) upload.disabled = false;
+    }
+    file?.addEventListener('change', () => {
+        importing?.abort();
+        importing = null;
+        upload.disabled = false;
+        selectedFile = null;
+        const input = file.files?.[0];
+        if (!input) return;
+        try {
+            selectedFile = {input, pin:window.AnalysisApi.captureAdministrativeScope()};
+            message.textContent = '';
+        } catch (error) {
+            clearFile();
+            message.textContent = t('importFailure');
+        }
+    });
     upload?.addEventListener('click', async () => {
-        if (!file.files?.length) { message.textContent = t('chooseFile'); return; }
-        const selected = file.files[0], scope = source(), id = ++generation;
-        if (selected.size > 2097152) { message.textContent = t('tooLarge'); return; }
+        const selected = selectedFile;
+        if (!selected || selected.input !== file.files?.[0] || !selected.pin.isCurrent()) {
+            clearFile();
+            message.textContent = t('chooseFile');
+            return;
+        }
+        if (selected.input.size > 2097152) { message.textContent = t('tooLarge'); return; }
+        if (importing) return;
+        const request = new AbortController();
+        importing = request;
         upload.disabled = true;
         try {
-            const current = await window.AnalysisApi.administrativeRevisions();
-            if (scope !== source() || id !== generation) return;
-            const result = await window.AnalysisApi.importAdministrativeFim(current.importedHead,selected);
-            if (scope !== source() || id !== generation) return;
+            const current = await window.AnalysisApi.administrativeRevisions(selected.pin, request.signal);
+            if (request.signal.aborted || !selected.pin.isCurrent()) return;
+            const result = await window.AnalysisApi.importAdministrativeFim(current.importedHead, selected.input,
+                selected.pin, request.signal);
+            if (request.signal.aborted || !selected.pin.isCurrent()) return;
+            selectedFile = null;
+            file.value = '';
             restore(result.importedHead);
             selector.dispatchEvent(new Event('change',{bubbles:true}));
         } catch (error) {
-            if (scope === source() && id === generation) message.textContent = t('importFailure') + ' ' + (error.status || '');
-        } finally { upload.disabled = false; }
+            if (!request.signal.aborted && selected.pin.isCurrent() && error.code !== 'ABORTED')
+                message.textContent = t('importFailure') + ' ' + (error.status || '');
+        } finally {
+            if (importing === request) {
+                importing = null;
+                upload.disabled = false;
+            }
+        }
     });
     browser?.addEventListener('toggle', () => { if (browser.open) load(); });
     reload?.addEventListener('click',load);
@@ -127,12 +172,19 @@
         render(null,[]);
         if (browser.open) load();
     });
-    document.addEventListener('taxonomy:repository-context-changed',() => {
-        generation++;
+    function sourceChanged() {
+        if (ownsScope()) return;
+        ownsScope = window.TaxonomyApiClient.captureWorkspaceSource();
+        clearFile();
+        reading?.abort();
+        reading = null;
+        message.textContent = '';
         for (const option of Array.from(selector.options).slice(2)) option.remove();
         render(null,[]);
         tree.replaceChildren();
         if (browser.open) load();
-    });
+    }
+    for (const event of ['taxonomy:architecture-scope-changed', 'taxonomy:repository-context-changed', 'taxonomy:analysis-source-ready'])
+        document.addEventListener(event, sourceChanged);
     window.TaxonomyAdministrativeCatalogue = {render,restore};
 })();

@@ -114,6 +114,21 @@ class ArchitectureFragmentLibraryTest {
         assertThat(fragment(evidence,"EVIDENCE_ASSIGNMENT").roles()).allMatch(r -> r.evidence() != null);
     }
 
+    @Test void sentenceEvidenceKeepsOriginalOffsetsAroundPunctuationAndLineBreaks() {
+        var binding = admit(false, true);
+        String source = "🗂 Übersicht;\r\n  \n??Antrag!\n  Prüfung\u2028für das Bürgerbüro?\rDie Verwaltung entscheidet";
+        var match = catalogue.open(SOURCE, REVISION)
+                .architectureFragments(source, binding, Set.of("CR-1065"), List.of()).getFirst();
+        assertThat(match.status()).isEqualTo(Status.SUGGESTED);
+        var spans = match.roles().stream().map(ArchitectureFragmentMatch.Role::evidence).toList();
+        assertThat(spans).extracting(span -> span.exactText())
+                .containsExactly("Antrag!", "  Prüfung\u2028für das Bürgerbüro?", "Die Verwaltung entscheidet");
+        assertThat(spans).allSatisfy(span -> {
+            assertThat(span.start()).isEqualTo(source.indexOf(span.exactText()));
+            assertThat(span.matches(source)).isTrue();
+        });
+    }
+
     @Test void strictOptInPreservesTheNativePreviewAndCohortAndContainsNoPromptHints() {
         var model = admit(true,true);
         var base = preview(RAUM,false,ROOTS);

@@ -24,16 +24,39 @@ window.AnalysisApi = (function () {
     }
 
     // Capture the visible source before asynchronous readiness or an upload can change the working copy.
-    function administrativeTarget(path, query) {
+    function captureAdministrativeScope() {
         const scope = window.TaxonomyArchitectureWorkflow?.getScope?.();
         if (!scope?.repositoryId || !scope.branch || typeof scope.workspaceId !== 'string')
             throw new Error('Select a repository and workspace scope for administrative references');
+        return Object.freeze({repositoryId:scope.repositoryId, workspaceId:scope.workspaceId, branch:scope.branch,
+            isCurrent:client.captureWorkspaceSource()});
+    }
+    async function administrativeRequest(path, query, pin, signal, file) {
+        const cancelled = () => new client.ApiError('The administrative source selection changed', 0, path, null, {code:'ABORTED'});
+        function requireOriginalScope() {
+            if (signal?.aborted || !pin?.isCurrent()) throw cancelled();
+        }
+        requireOriginalScope();
+        const workspace = window.TaxonomyArchitectureWorkspace;
+        if (workspace?.ready) {
+            let onAbort;
+            const ready = await new Promise((resolve, reject) => {
+                onAbort = () => reject(cancelled());
+                signal?.addEventListener('abort', onAbort, {once:true});
+                Promise.resolve(workspace.ready()).then(resolve, reject);
+            }).finally(() => signal?.removeEventListener('abort', onAbort));
+            requireOriginalScope();
+            if (ready === false) throw new client.ApiError('Select an available administrative source', 409, path);
+        }
         const params = new URLSearchParams(query || {});
-        params.set('repositoryId',scope.repositoryId);
-        params.set('workspaceId',scope.workspaceId);
-        params.set('workspaceScopeKey',scope.workspaceId || '__shared__');
-        params.set('branch',scope.branch);
-        return {url:path + '?' + params,policy:{pinnedWorkspaceId:scope.workspaceId,retries:0}};
+        params.set('repositoryId', pin.repositoryId);
+        params.set('workspaceId', pin.workspaceId);
+        params.set('workspaceScopeKey', pin.workspaceId || '__shared__');
+        params.set('branch', pin.branch);
+        const url = path + '?' + params;
+        const policy = {pinnedWorkspaceId:pin.workspaceId, retries:0, signal};
+        return file === undefined ? client.getJson(url, policy) :
+            client.requestJson(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:file}, policy);
     }
     async function captureContext() {
         var lifecycle = window.TaxonomyArchitectureLifecycle;
@@ -92,17 +115,16 @@ window.AnalysisApi = (function () {
                 timeoutMillis: options?.timeoutMillis === undefined ? 0 : options.timeoutMillis
             }));
         },
-        administrativeRevisions: function () {
-            const request = administrativeTarget('/api/analysis/administrative-catalogues');
-            return client.getJson(request.url,request.policy);
+        captureAdministrativeScope,
+        administrativeRevisions: function (pin = captureAdministrativeScope(), signal) {
+            return administrativeRequest('/api/analysis/administrative-catalogues', null, pin, signal);
         },
-        administrativeSources: function (revision) {
-            const request = administrativeTarget('/api/analysis/administrative-catalogues/' + encodeURIComponent(revision));
-            return client.getJson(request.url,request.policy);
+        administrativeSources: function (revision, pin = captureAdministrativeScope(), signal) {
+            return administrativeRequest('/api/analysis/administrative-catalogues/' + encodeURIComponent(revision),
+                null, pin, signal);
         },
-        importAdministrativeFim: function (expected, file) {
-            const request = administrativeTarget('/api/integrations/fim/administrative-catalogues',{expectedHead:expected});
-            return client.requestJson(request.url,{method:'POST',headers:{'Content-Type':'application/json'},body:file},request.policy);
+        importAdministrativeFim: function (expected, file, pin, signal) {
+            return administrativeRequest('/api/integrations/fim/administrative-catalogues', {expectedHead:expected}, pin, signal, file);
         },
         preparePreview: function (model, signal) {
             return client.sendJson('/api/analysis/preview/prepare', model, 'POST', {signal:signal, selectedRepository:true, retries:0});
