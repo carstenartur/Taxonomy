@@ -73,6 +73,7 @@ class NativeReferencePortfolioSessionTest {
         save(dir.resolve("admission.json"),job);
         String jobPath = project + "/analysis-jobs/" + job.required("id").asString();
         String previous = null;
+        JsonNode retainedSnapshot = null;
         for (int attempt = 1; attempt <= 4; attempt++) {
             String prior = previous;
             JsonNode terminal = poll(jobPath, j -> {
@@ -85,6 +86,7 @@ class NativeReferencePortfolioSessionTest {
             var item = terminal.at("/items/0");
             previous = item.required("snapshotId").asString();
             var snapshot = get(project + "/snapshots/" + previous);
+            retainedSnapshot = snapshot;
             assertThat(snapshot.at("/summary/requirementVersionId").asLong()).isEqualTo(version);
             assertThat(snapshot.at("/summary/modelName").asString()).isEqualTo(model);
             assertThat(snapshot.at("/analysis/requirementEvidence/sourceSha256").asString()).isEqualTo(digest(source));
@@ -118,15 +120,42 @@ class NativeReferencePortfolioSessionTest {
             assertThat(response.body()).isNotEmpty();
             Files.write(exports.resolve("report."+format),response.body(),StandardOpenOption.CREATE_NEW);
         }
-        String graph = project + "/architecture-workbench/" + previous;
-        var pdf = request("GET", graph + ".pdf?language=de", null, null, 200);
-        assertThat(pdf.headers().firstValue("Content-Type")).contains("application/pdf");
-        assertThat(new String(pdf.body(), 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
-        Files.write(exports.resolve("architecture.pdf"), pdf.body(), StandardOpenOption.CREATE_NEW);
-        var word = request("GET", project + "/snapshots/" + previous + "/architecture-report/docx?language=de", null, null, 200);
-        assertThat(word.headers().firstValue("X-Taxonomy-Snapshot-Id")).contains(previous);
-        Files.write(exports.resolve("architecture.docx"), word.body(), StandardOpenOption.CREATE_NEW);
+        assertThat(retainedSnapshot).isNotNull();
+        captureArchitectureReports(exports, project, retainedSnapshot);
         return previous;
+    }
+
+    private void captureArchitectureReports(Path exports, String project, JsonNode snapshot) throws Exception {
+        JsonNode summary = snapshot.required("summary");
+        String id = summary.required("id").asString();
+        JsonNode view = snapshot.required("analysis").path("architectureView");
+        boolean empty = view.path("includedElements").isEmpty() && view.path("includedRelationships").isEmpty()
+                && view.path("totalElements").asInt(0) == 0 && view.path("totalRelationships").asInt(0) == 0;
+        for (String format : List.of("pdf", "docx")) {
+            String path = format.equals("pdf") ? project + "/architecture-workbench/" + id + ".pdf"
+                    : project + "/snapshots/" + id + "/architecture-report/docx";
+            var response = request("GET", path + "?language=de", null, null, empty ? 409 : 200);
+            if (empty) {
+                var problem = JSON.readTree(response.body());
+                assertThat(problem.required("code").asString()).isEqualTo("SNAPSHOT_ARCHITECTURE_EMPTY");
+                assertThat(problem.required("instance").asString()).isEqualTo(path);
+                assertThat(problem.required("status").asInt()).isEqualTo(409);
+                for (String field : List.of("projectId", "requirementId")) {
+                    assertThat(problem.required(field).asLong()).isEqualTo(summary.required(field).asLong());
+                }
+                assertThat(problem.required("snapshotId").asString()).isEqualTo(id);
+                assertThat(problem.required("snapshotStatus").asString()).isEqualTo(summary.required("status").asString());
+                Files.write(exports.resolve("architecture-" + format + "-unavailable.json"), response.body(), StandardOpenOption.CREATE_NEW);
+            } else {
+                if (format.equals("pdf")) {
+                    assertThat(response.headers().firstValue("Content-Type")).contains("application/pdf");
+                    assertThat(new String(response.body(), 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
+                } else {
+                    assertThat(response.headers().firstValue("X-Taxonomy-Snapshot-Id")).contains(id);
+                }
+                Files.write(exports.resolve("architecture." + format), response.body(), StandardOpenOption.CREATE_NEW);
+            }
+        }
     }
 
     private String reviewAndAdopt(Path dir,String requirement,String snapshot) throws Exception {
