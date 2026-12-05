@@ -126,6 +126,25 @@ class PortfolioPassageDutyReviewTest {
         verify(embedding, times(2)).embedQuery(anyString());
     }
 
+    @Test void httpReviewUsesTheCurrentWorkspaceAndReturnsHistoricalDutiesWhenTheModelIsUnavailable() throws Exception {
+        when(versions.dutyInput(7L, 9L, request, ACTOR, workspace)).thenReturn(input());
+        var resolver = mock(WorkspaceResolver.class);
+        when(resolver.resolveCurrentUsername()).thenReturn(ACTOR);
+        when(resolver.resolveUnambiguousContextForRead()).thenReturn(workspace);
+        var mvc = MockMvcBuilders.standaloneSetup(new RequirementDutyReviewController(resolver, service)).build();
+
+        mvc.perform(post("/api/projects/7/requirements/9/version-comparison/duties")
+                        .contentType("application/json").content(mapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sourceVersionId").value(1))
+                .andExpect(jsonPath("$.targetVersionId").value(2))
+                .andExpect(jsonPath("$.status").value("MODEL_UNAVAILABLE"))
+                .andExpect(jsonPath("$.evaluatedPassages").value(0))
+                .andExpect(jsonPath("$.priorDuties").isNotEmpty());
+        verify(versions, atLeastOnce()).dutyInput(7L, 9L, request, ACTOR, workspace);
+        verify(embedding, never()).embedQuery(anyString());
+    }
+
     @Test @EnabledIfEnvironmentVariable(named="TAXONOMY_DUTY_REFERENCE_MODEL_DIR", matches=".+")
     void realPinnedModelReviewsTheEditedTargetWithOneNewSemanticQueryOverHttp() throws Exception {
         authorize();
