@@ -389,6 +389,94 @@ class FunctionalHandoffTest {
         assertThat(JSON.readValue(JSON.writeValueAsBytes(report), RelationSearchReport.class)).isEqualTo(report);
     }
 
+    private static final String REJECTION = "Act on rejection after an approval decision.";
+    private static final String NOTICE = "Notify the clerk.";
+    private static final String GUARDED_GOAL = GOAL + " " + NOTICE + " " + REJECTION;
+
+    private static String branchAndGapReply(String prompt, List<String> calls) {
+        var input = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+        var reply = JSON.readTree(gapReply(prompt, calls, true, true, true));
+        if (input.has("reachedBoundary")) return JSON.writeValueAsString(reply);
+        if (input.has("nodes")) {
+            for (var row : reply.path("selections")) {
+                if (!SECOND.id().equals(row.path("nodeId").asString())) continue;
+                var source = (tools.jackson.databind.node.ObjectNode) row;
+                source.put("outcome", "EXPLICIT");
+                var parts = source.putArray("contributions");
+                for (var goal : List.of(NOTICE, REJECTION)) {
+                    var branch = goal.equals(REJECTION) ? new Handoff.Branch("approval decision", false, "on rejection") : null;
+                    var handoff = new Handoff(goal, "office", "record", "pending", "reported", FIRST.id(), "DEPENDS_ON",
+                            Direction.OUTGOING, Direction.OUTGOING, Handoff.Position.END, branch);
+                    var part = parts.addObject();
+                    part.put("text", branch == null ? "Notify the responsible clerk" : "Block after rejection");
+                    part.put("requirementQuote", goal);
+                    part.put("condition", branch == null ? "" : branch.conditionQuote());
+                    part.set("handoff", JSON.valueToTree(handoff));
+                }
+            }
+        } else {
+            var handoff = input.path("functionalHandoff");
+            var goal = handoff.path("goalQuote").asString("");
+            if (goal.equals(NOTICE) || goal.equals(REJECTION)) {
+                calls.set(calls.size() - 1, calls.getLast() + (goal.equals(REJECTION) ? " branch" : " notice"));
+                if (input.path("phase").asString().equals("NAVIGATE"))
+                    for (var decision : reply.path("decisions"))
+                        ((tools.jackson.databind.node.ObjectNode) decision).put("requirementQuote", goal);
+            }
+        }
+        return JSON.writeValueAsString(reply);
+    }
+
+    @Test void theLastMatchedExceptionCanBeVerifiedAlongsideTheConnectedResultWithinTheSameNineCalls() {
+        var settings = options(9);
+        var oldTemplates = TEMPLATES.withoutGroundedBranchBudget();
+        var frozen = new RequirementRelationSearch.Options(settings.limits(), settings.maxSources(),
+                settings.maxPromptCharacters(), null, settings.standaloneBatchSchedule(), oldTemplates);
+        assertThat(RelationSearchProtocol.promptPolicyFingerprint(oldTemplates))
+                .isNotEqualTo(RelationSearchProtocol.promptPolicyFingerprint(TEMPLATES));
+        for (var mode : List.of(frozen, settings)) {
+            var calls = new ArrayList<String>();
+            var report = engine(prompt -> branchAndGapReply(prompt, calls)).search(GUARDED_GOAL, SCORES, mode);
+            assertThat(report.totalCalls()).isEqualTo(9);
+            assertThat(report.getFunctionalFlows()).anyMatch(flow -> flow.connectedPath().size() == 2);
+            assertThat(calls).containsSubsequence("GAP", "NAVIGATE", "VERIFY");
+            assertThat(calls).contains("NAVIGATE branch");
+            if (mode == frozen) {
+                assertThat(calls).endsWith("NAVIGATE branch").doesNotContain("VERIFY branch");
+                assertThat(report.result().edges()).noneMatch(edge -> edge.contribution().handoff().branch() != null);
+            } else {
+                assertThat(calls).containsSubsequence("NAVIGATE branch", "VERIFY branch", "NAVIGATE notice");
+                assertThat(report.result().edges()).filteredOn(edge -> edge.contribution().handoff().branch() != null)
+                        .singleElement().satisfies(edge -> assertThat(edge.requiredConditionalHandoff()).isTrue());
+            }
+        }
+    }
+
+    @Test void aGapCannotSpendTheOnlyIndependentBranchReviewInLocalOrPreparedWork() {
+        for (boolean distributed : List.of(false, true)) {
+            var calls = new ArrayList<String>();
+            var engine = engine(prompt -> branchAndGapReply(prompt, calls));
+            RelationSearchReport report;
+            if (distributed) {
+                var plan = engine.prepare("guarded-budget", GUARDED_GOAL, SCORES, List.of("scores"), options(6), true);
+                plan = JSON.readValue(JSON.writeValueAsBytes(plan), RelationSearchDistribution.Plan.class);
+                var completed = new ArrayList<RelationSearchDistribution.WorkResult>();
+                while (true) {
+                    var wave = RelationSearchDistribution.ready(plan, completed);
+                    if (wave.isEmpty()) break;
+                    for (var work : wave.reversed()) completed.add(engine.evaluate(GUARDED_GOAL, plan, work));
+                }
+                report = RelationSearchDistribution.combine(plan, completed);
+            } else {
+                report = engine.search(GUARDED_GOAL, SCORES, options(6));
+            }
+            assertThat(calls).containsSubsequence("NAVIGATE branch", "VERIFY branch").doesNotContain("GAP");
+            assertThat(report.totalCalls()).isEqualTo(calls.size()).isLessThanOrEqualTo(6);
+            assertThat(report.result().edges()).anyMatch(edge -> edge.requiredConditionalHandoff()
+                    && edge.contribution().handoff().branch().conditionQuote().equals("on rejection"));
+        }
+    }
+
     @Test void anInventedStateOrUnsupportedTransferCannotCloseTheGap() {
         for (boolean correctState : List.of(false, true)) {
             var calls = new ArrayList<String>();

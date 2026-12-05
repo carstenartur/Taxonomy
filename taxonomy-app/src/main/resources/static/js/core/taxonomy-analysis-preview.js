@@ -15,7 +15,7 @@
     const preparedRelationships = byId('analysisPreviewPreparedRelationships');
     const retry = byId('analysisPreviewRetry');
     const t = (key, ...args) => window.TaxonomyI18n.t('analysis.preview.' + key, ...args);
-    const candidatePolicy = policy => ['candidate-review-v1', 'candidate-review-v2/source-passages-v1'].includes(policy);
+    const candidatePolicy = policy => ['candidate-review-v1', 'candidate-review-v2/source-passages-v1', 'candidate-review-v3/source-duties-v2'].includes(policy);
     let page = window.location.hash.slice(1) || 'analyze';
     let timer, pendingRun, controller, requestKey, admittedContext;
     let lastStarted = -Infinity, composing = false;

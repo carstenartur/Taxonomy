@@ -2,7 +2,7 @@ package com.taxonomy.analysis.relations;
 
 import com.taxonomy.dto.RelationSearchModel.*;
 import java.util.*;
-import java.util.function.BooleanSupplier;
+import java.util.function.IntPredicate;
 
 /** One targeted search for the missing transfer. Its result is a proposal for normal navigation and verification. */
 final class FunctionalGapSearch {
@@ -15,11 +15,11 @@ final class FunctionalGapSearch {
     private final String original;
     private final List<SourceAssessment> sources;
     private final RelationSearchProtocol protocol;
-    private final BooleanSupplier funded;
+    private final IntPredicate funded;
     private boolean attempted;
 
     FunctionalGapSearch(String original, List<SourceAssessment> sources, RelationSearchProtocol protocol,
-                        BooleanSupplier funded) {
+                        IntPredicate funded) {
         this.original = original;
         this.sources = sources;
         this.protocol = protocol;
@@ -78,10 +78,25 @@ final class FunctionalGapSearch {
         }
     }
 
-    List<Intent> discover(Contribution predecessor, com.taxonomy.dto.RelationSearchProgress.Step budgetPhase) {
+    /** Preparation has no target queue yet. Leave one independent, admitted branch room to match and verify. */
+    int initialReviewAllowance(Contribution predecessor, com.taxonomy.dto.RelationSearchReport previous) {
+        var checked = new HashSet<Contribution>();
+        if (previous != null) for (Edge edge : previous.result().edges())
+            if (edge.confirmedHandoff()) checked.add(edge.contribution());
+        for (var source : sources) for (var part : source.contributions()) {
+            var handoff = part.handoff();
+            if (!part.equals(predecessor) && !checked.contains(part) && part.gapPredecessorKey() == null
+                    && handoff != null && handoff.branch() != null && handoff.groundedIn(original)
+                    && !handoff.peerId().isEmpty() && protocol.gapPeer(part) != null) return 2;
+        }
+        return 0;
+    }
+
+    List<Intent> discover(Contribution predecessor, com.taxonomy.dto.RelationSearchProgress.Step budgetPhase,
+                          int reviewAllowance) {
         if (attempted) return List.of();
         var lead = lead(predecessor, sources);
-        if (lead == null || !funded.getAsBoolean()) return List.of();
+        if (lead == null || !funded.test(reviewAllowance)) return List.of();
         attempted = true;
         var answer = protocol.searchGap(original, lead, budgetPhase);
         if (answer == null) return List.of();

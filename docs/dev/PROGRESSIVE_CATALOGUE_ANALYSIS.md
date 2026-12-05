@@ -113,3 +113,39 @@ quotes stay unclassified. The ordering neither changes route legality nor
 establishes functional completeness. Existing checkpoints prevent accepted
 concrete questions from being billed twice. Budget, cancellation and remaining
 frontier evidence retain their original meaning.
+
+## Grounded catalogue search and independent duty review
+
+The preview indexes reviewed English and German aliases, usage phrases and a small
+external reference branch from `/data/catalogue-search-vocabulary-v1.json`.
+Each entry is bound to the workbook digest, catalogue definition, node UUID,
+title and root. An external reference matches its local host candidate once,
+irrespective of the number of matching child functions. The OAIS Ingest
+crosswalk uses CCSDS 650.0-M-3 (December 2024), figure 4-2. Its entries help
+find CR-1004 in the 25 August 2025 C3 publication. The exported architecture
+continues to identify the admitted C3 node. See the offline
+[workbook comparison procedure](INFORMATION_PRODUCT_OVERLAY.md) for inspecting
+a more detailed C3 workbook on its own terms.
+
+New reviews freeze the `source-duty-candidates-v2` retrieval policy. It keeps
+conditional clauses with their consequences and can split coordinated actions
+when there are distinct predicate cues. If a bounded duty index cannot cover
+the input, the passage strategy covers the full text. The complete requirement
+always occupies a retrieval lane. The fast preview runs additional duty
+queries against lexical postings while the initial whole-text query retains
+hybrid retrieval when available. Candidate admission retains per-query methods,
+original UTF-16 ranges and surviving candidate IDs. Earlier plans reopen
+with their original segmentation.
+
+Independent review attaches up to two short, verbatim wording suggestions per
+offered node together with its catalogue scope when available. The model must
+check the full original, including actor, condition and polarity, before
+declaring an obligation. Hints are omitted when the wire envelope has no
+remaining space. The task fits within the existing model exchange. Only
+verified evidence enters the architecture.
+
+The frozen bilingual retrieval benchmark in
+`CatalogueVocabularyBenchmark` records per-root ranks and interleaved warm
+timings. Its ten held-out strings cover asset tracking, archive ingest,
+repair requests and two unrelated quality checks. Use the full catalogue and
+report positive retrieval and irrelevant matches separately.

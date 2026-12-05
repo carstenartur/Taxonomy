@@ -7,6 +7,7 @@ import ai.djl.repository.zoo.ZooModel;
 import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.snapshot.CatalogueRuntimePolicy;
 import com.taxonomy.catalog.snapshot.FrozenCatalogueContext;
+import com.taxonomy.dto.RequirementDutyHints;
 import com.taxonomy.dto.TaxonomyNodeDto;
 import com.taxonomy.error.SearchUnavailableException;
 import com.taxonomy.identity.StableIdentityHash;
@@ -474,7 +475,7 @@ public class LocalEmbeddingService {
 
     /** Each traversal may reuse its requirement vector; nested or later analyses get their own scope. */
     public static ScopedValue.Carrier analysisQuery(String businessText) {
-        return ScopedValue.where(ANALYSIS_QUERY, new AnalysisQuery(businessText));
+        return RequirementDutyHints.scope(businessText).where(ANALYSIS_QUERY, new AnalysisQuery(businessText));
     }
 
     private static final class AnalysisQuery {

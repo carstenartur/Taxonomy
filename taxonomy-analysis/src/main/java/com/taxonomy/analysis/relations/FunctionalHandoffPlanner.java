@@ -9,7 +9,7 @@ final class FunctionalHandoffPlanner {
     private FunctionalHandoffPlanner() { }
 
     static List<Intent> prioritize(String original, List<Intent> baseline, List<Node> offered, boolean concrete,
-                                    RelationSearchReport previous, boolean reviewBranches) {
+                                    RelationSearchReport previous, boolean reviewBranches, boolean protectBranchReview) {
         var peers = new HashMap<String, Node>();
         for (Node node : offered) if (!node.container()) peers.put(node.id(), node);
         var direct = new LinkedHashSet<Intent>();
@@ -39,10 +39,11 @@ final class FunctionalHandoffPlanner {
         var result = new LinkedHashSet<Intent>();
         direct.stream().sorted(Comparator.comparingInt(intent -> {
             var contribution = intent.contribution();
-            if (contribution.gapPredecessorKey() != null) return 3;
+            if (contribution.gapPredecessorKey() != null) return 4;
             var predecessors = frontier.get(boundary(contribution, true));
             if (predecessors != null && predecessors.stream().anyMatch(edge -> compatible(edge, contribution))) return 0;
-            return contribution.handoff().position() == Handoff.Position.START ? 1 : 2;
+            if (contribution.handoff().position() == Handoff.Position.START) return 1;
+            return protectBranchReview && contribution.handoff().branch() != null ? 2 : 3;
         })).forEach(result::add);
         result.addAll(baseline);
         return List.copyOf(result);

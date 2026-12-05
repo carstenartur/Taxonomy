@@ -48,6 +48,11 @@ public final class CataloguePreviewIndex {
     private final LanguageIndex german = new LanguageIndex();
 
     public CataloguePreviewIndex(List<RootCatalogueSnapshot> snapshots) {
+        this(snapshots, true);
+    }
+
+    /** Paired measurement can disable only the extra retrieval fields on exactly the same source. */
+    public CataloguePreviewIndex(List<RootCatalogueSnapshot> snapshots, boolean useSearchVocabulary) {
         if (snapshots.isEmpty()) throw new IllegalArgumentException("Catalogue snapshots are required");
         roots = snapshots.stream().map(RootCatalogueSnapshot::rootCode).collect(Collectors.toUnmodifiableSet());
         new FrozenCatalogueView(snapshots.getFirst().source(), roots, snapshots);
@@ -55,8 +60,12 @@ public final class CataloguePreviewIndex {
             for (var snapshot : snapshots) {
                 for (var node : snapshot.nodes()) {
                     nodes.put(node.code(), node);
-                    english.add(node.code(), node.nameEn(), node.descriptionEn(), en);
-                    german.add(node.code(), node.nameDe(), node.descriptionDe(), de);
+                    boolean hasEnglish = english.add(node.code(), node.nameEn(), node.descriptionEn(), en);
+                    boolean hasGerman = german.add(node.code(), node.nameDe(), node.descriptionDe(), de);
+                    if (useSearchVocabulary) CatalogueSearchVocabulary.lookup(snapshot, node).ifPresent(entry -> {
+                        english.addHints(node.code(), entry.english(), entry.references(), true, hasEnglish, en);
+                        german.addHints(node.code(), entry.german(), entry.references(), false, hasGerman, de);
+                    });
                 }
             }
         }
@@ -67,7 +76,9 @@ public final class CataloguePreviewIndex {
 
     /**
      * Scores express weighted query-term coverage, not model probabilities. A term in a description
-     * contributes 65% of its title weight. Rarer terms carry more weight, including unmatched terms
+     * contributes 65% of its title weight. A complete alias, usage cue or external reference cue
+     * contributes 90%, 78% or 74%. Each query term awards at most its strongest field weight per
+     * official host, including when several reference siblings hit. Rarer terms carry more weight, including unmatched terms
      * in the denominator. The better independently evaluated language wins. Path-only nodes have zero weight.
      */
     public Result query(String text, Set<String> selectedRoots) {
@@ -212,21 +223,48 @@ public final class CataloguePreviewIndex {
     }
 
     private static final class LanguageIndex {
+        private record Cue(String target, Set<String> terms, double weight) {}
+        private final Map<String, List<Cue>> cuesByTerm = new HashMap<>();
+        private final Map<String, Set<String>> additionalDocuments = new HashMap<>();
+
         private final Map<String, Map<String, Boolean>> postings = new HashMap<>();
         private final Map<String, Map<String, String>> titleForms = new HashMap<>();
         private final Map<String, List<Topic>> topics = new HashMap<>();
         private int documents;
 
-        void add(String code, String name, String description, Analyzer analyzer) {
+        boolean add(String code, String name, String description, Analyzer analyzer) {
             var title = terms(analyzer, name);
             var body = terms(analyzer, description);
-            if (title.isEmpty() && body.isEmpty()) return;
+            if (title.isEmpty() && body.isEmpty()) return false;
             documents++;
             for (String term : body.keySet()) postings.computeIfAbsent(term, key -> new HashMap<>()).put(code, false);
             title.forEach((term, form) -> {
                 postings.computeIfAbsent(term, key -> new HashMap<>()).put(code, true);
                 titleForms.computeIfAbsent(term, ignored -> new HashMap<>()).put(code, form);
             });
+            return true;
+        }
+
+        void addHints(String code, CatalogueSearchVocabulary.Fields fields, List<CatalogueSearchVocabulary.Reference> references,
+                      boolean isEnglish, boolean hasDocument, Analyzer analyzer) {
+            if (!hasDocument) documents++;
+            for (String alias : fields.aliases()) addCue(code, alias, 0.90, analyzer);
+            for (String example : fields.usage()) addCue(code, example, 0.78, analyzer);
+            for (var ref : references) {
+                var phrases = isEnglish ? ref.english() : ref.german();
+                for (String phrase : phrases) addCue(code, phrase, 0.74, analyzer);
+            }
+        }
+
+        private void addCue(String code, String phrase, double weight, Analyzer analyzer) {
+            var tokens = Set.copyOf(terms(analyzer, phrase).keySet());
+            if (tokens.isEmpty()) return;
+            var cue = new Cue(code, tokens, weight);
+            for (String token : tokens) {
+                cuesByTerm.computeIfAbsent(token, ignored -> new ArrayList<>()).add(cue);
+                if (!postings.getOrDefault(token, Map.of()).containsKey(code))
+                    additionalDocuments.computeIfAbsent(token, ignored -> new HashSet<>()).add(code);
+            }
         }
 
         /** Store cross-root topic groups once; common headings would produce uninformative dense networks. */
@@ -248,9 +286,22 @@ public final class CataloguePreviewIndex {
             double denominator = 0;
             for (String term : terms) {
                 var entries = postings.getOrDefault(term, Map.of());
-                double weight = 1 + Math.log((documents + 1.0) / (entries.size() + 1.0));
+                int frequency = entries.size() + additionalDocuments.getOrDefault(term, Set.of()).size();
+                double weight = 1 + Math.log((documents + 1.0) / (frequency + 1.0));
                 denominator += weight;
                 entries.forEach((code, title) -> numerator.merge(code, title ? weight : 0.65 * weight, Double::sum));
+                var cues = cuesByTerm.get(term);
+                if (cues == null) continue;
+                var strongest = new HashMap<String, Double>();
+                for (var cue : cues) {
+                    if (terms.containsAll(cue.terms())) strongest.merge(cue.target(), cue.weight(), Math::max);
+                }
+                strongest.forEach((code, strength) -> {
+                    // Replace the contribution already awarded for this host/term; aliases and siblings never stack.
+                    Boolean title = entries.get(code);
+                    double previous = title == null ? 0 : title ? 1 : 0.65;
+                    if (strength > previous) numerator.merge(code, (strength - previous) * weight, Double::sum);
+                });
             }
             double total = denominator;
             // Round only for display in callers. Preserve strict positive scores and deterministic ordering.

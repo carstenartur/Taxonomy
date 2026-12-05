@@ -1,0 +1,274 @@
+{
+  "source": "Project editorial search vocabulary v1, grounded in C3 Taxonomy Catalogue 25AUG2025",
+  "workbookSha256": [
+    "6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130",
+    "000b695bcd09a2ec7aff889cf62b2f83929861a3f147eaa3c2b60e2bf77b7f9d"
+  ],
+  "entries": [
+    {
+      "code": "CR-1004",
+      "uuid": "0bb2601d-2c89-4079-9819-88db2a4bfeb7",
+      "title": "Archiving Services",
+      "english": {
+        "aliases": [
+          "digital archiving",
+          "long-term preservation",
+          "records preservation"
+        ],
+        "usage": [
+          "preserve electronic records",
+          "manage digital archives"
+        ],
+        "distinction": "Service for preserving selected electronic records over the long term."
+      },
+      "german": {
+        "aliases": [
+          "Langzeitarchivierung",
+          "digitale Langzeitbewahrung",
+          "elektronisches Archiv"
+        ],
+        "usage": [
+          "elektronische Unterlagen dauerhaft aufbewahren",
+          "digitale Archivbestände verwalten"
+        ],
+        "distinction": "Dienst zur dauerhaften Aufbewahrung ausgewählter elektronischer Unterlagen."
+      }
+    },
+    {
+      "code": "CI-1013",
+      "uuid": "a11dd7a1-2d57-4c9e-8c20-44618879b9ff",
+      "title": "Asset Tracking Services",
+      "english": {
+        "aliases": [
+          "asset telemetry service",
+          "asset location feed"
+        ],
+        "usage": [
+          "automatically distribute asset positions",
+          "publish equipment status updates"
+        ],
+        "distinction": "Service that automatically collects or distributes equipment location, status and condition."
+      },
+      "german": {
+        "aliases": [
+          "Standortdatendienst",
+          "Ortungsdienst für Betriebsmittel"
+        ],
+        "usage": [
+          "Gerätestandorte automatisch übermitteln",
+          "Zustandsdaten von Betriebsmitteln verteilen"
+        ],
+        "distinction": "Dienst für den automatischen Abruf oder die Weitergabe von Geräteposition und Gerätezustand."
+      }
+    },
+    {
+      "code": "UA-1066",
+      "uuid": "c19a60d7-599e-4c67-a41a-4b5a898ad97d",
+      "title": "Asset Tracking Applications",
+      "english": {
+        "aliases": [
+          "asset locator dashboard",
+          "equipment tracking screen"
+        ],
+        "usage": [
+          "users view equipment movements",
+          "view shipment positions on screen"
+        ],
+        "distinction": "Application through which a person views or tracks equipment and its movements."
+      },
+      "german": {
+        "aliases": [
+          "Ortungsoberfläche",
+          "Geräteortungsanwendung"
+        ],
+        "usage": [
+          "Gerätestandorte am Bildschirm anzeigen",
+          "Nutzer verfolgen Betriebsmittel"
+        ],
+        "distinction": "Anwendung, in der Personen Standorte und Bewegungen ihrer Betriebsmittel einsehen."
+      }
+    },
+    {
+      "code": "IP-2015",
+      "uuid": "fc2004a9-02b9-4e06-882d-e9939d3c7e18",
+      "title": "Inventories",
+      "english": {
+        "aliases": [
+          "stock ledger",
+          "property register",
+          "warehouse stock list"
+        ],
+        "usage": [
+          "record items held in a warehouse",
+          "list of property on hand"
+        ],
+        "distinction": "Information product listing individual items held in stock or assigned to a custodian."
+      },
+      "german": {
+        "aliases": [
+          "Lagerbestandsliste",
+          "Inventarliste",
+          "Bestandsbuch"
+        ],
+        "usage": [
+          "Verzeichnis eingelagerter Gegenstände",
+          "vorhandene Sachmittel auflisten"
+        ],
+        "distinction": "Informationsprodukt mit Einzelpositionen des gelagerten oder zugewiesenen Bestands."
+      }
+    },
+    {
+      "code": "IP-2119",
+      "uuid": "75776e78-cd4b-4a08-8966-7daa4b781b34",
+      "title": "Logistics Support Requests",
+      "english": {
+        "aliases": [
+          "logistical assistance request",
+          "request for logistics support"
+        ],
+        "usage": [
+          "submit a request for supply assistance",
+          "request logistical resources"
+        ],
+        "distinction": "Information product conveying a request for logistical resources or assistance."
+      },
+      "german": {
+        "aliases": [
+          "logistisches Hilfeersuchen",
+          "logistische Unterstützungsanforderung"
+        ],
+        "usage": [
+          "logistische Unterstützung anfordern",
+          "Bedarf an Versorgungshilfe melden"
+        ],
+        "distinction": "Informationsprodukt, mit dem Personal logistische Unterstützung oder Ressourcen anfordert."
+      }
+    },
+    {
+      "code": "BP-2078",
+      "uuid": "5846266e-adcc-4f81-be30-762e3ec94962",
+      "title": "Task Management",
+      "english": {
+        "aliases": [
+          "task delegation",
+          "work assignment"
+        ],
+        "usage": [
+          "delegate and monitor tasks",
+          "assign tasks and report progress"
+        ],
+        "distinction": "Process for assigning, delegating and reporting the status of formal tasks."
+      },
+      "german": {
+        "aliases": [
+          "Aufgabendelegation",
+          "Auftragssteuerung"
+        ],
+        "usage": [
+          "Aufgaben delegieren und nachverfolgen",
+          "Arbeitsaufträge zuweisen und Fortschritt melden"
+        ],
+        "distinction": "Geschäftsprozess für das Zuweisen, Delegieren und Nachverfolgen formeller Aufgaben."
+      }
+    },
+    {
+      "code": "UA-1604",
+      "uuid": "3d89931f-fca2-4bca-bd95-dfb1ffa138fd",
+      "title": "Payroll Applications",
+      "english": {
+        "aliases": [
+          "salary processing application",
+          "employee payslip software"
+        ],
+        "usage": [
+          "calculate salary deductions",
+          "process employee pay and benefits"
+        ],
+        "distinction": "Application used to calculate salary payments, deductions and benefits."
+      },
+      "german": {
+        "aliases": [
+          "Entgeltabrechnungsprogramm",
+          "Lohnsoftware"
+        ],
+        "usage": [
+          "Gehaltsabzüge berechnen",
+          "Löhne und Leistungen abrechnen"
+        ],
+        "distinction": "Anwendung für die Abrechnung von Gehältern, Abzügen und Leistungen."
+      }
+    }
+  ],
+  "branches": [
+    {
+      "kind": "EXTERNAL_REFERENCE",
+      "edition": "CCSDS 650.0-M-3 (December 2024)",
+      "sourceUrl": "https://ccsds.org/Pubs/650x0m3.pdf#page=55",
+      "parentId": "§4.1.1.2, Figure 4-2",
+      "parentLabel": "Ingest",
+      "targetCode": "CR-1004",
+      "children": [
+        {
+          "label": "Receive Submission",
+          "english": [
+            "submission information package",
+            "OAIS submission",
+            "receive archival submission"
+          ],
+          "german": [
+            "Übergabeinformationspaket",
+            "Archivübernahme eines SIP",
+            "Übernahme eines archivischen Übergabepakets"
+          ]
+        },
+        {
+          "label": "Quality Assurance",
+          "english": [
+            "validate archival submission",
+            "archive ingest quality assurance",
+            "validate submission information package"
+          ],
+          "german": [
+            "archivisches Übergabepaket prüfen",
+            "Qualitätssicherung bei der Archivübernahme"
+          ]
+        },
+        {
+          "label": "Generate AIP",
+          "english": [
+            "archival information package",
+            "generate AIP",
+            "build preservation package"
+          ],
+          "german": [
+            "Archivinformationspaket",
+            "AIP erzeugen",
+            "Archivierungspaket zusammenstellen"
+          ]
+        },
+        {
+          "label": "Generate Descriptive Info",
+          "english": [
+            "create archival descriptive information",
+            "generate archive finding metadata"
+          ],
+          "german": [
+            "Erschließungsinformationen für Archivpakete erzeugen",
+            "archivische Erschließungsmetadaten"
+          ]
+        },
+        {
+          "label": "Co-ordinate Updates",
+          "english": [
+            "coordinate archival storage and data management updates",
+            "synchronise archival ingest updates"
+          ],
+          "german": [
+            "Archivspeicher und Datenverwaltung beim Ingest synchronisieren",
+            "Aktualisierungen der Archivübernahme koordinieren"
+          ]
+        }
+      ]
+    }
+  ]
+}

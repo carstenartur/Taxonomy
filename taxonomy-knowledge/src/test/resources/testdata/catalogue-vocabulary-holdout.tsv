@@ -1,0 +1,10 @@
+CI	CI-1013	Die Servicestelle möchte sehen, wo sich ihr ausgegebenes Gerät gerade befindet.
+CI	CI-1013	Follow the movements of each individually numbered company laptop.
+UA	UA-1066	Im Sachbearbeiterwerkzeug den aktuellen Standort eines verliehenen Geräts nachschlagen.
+UA	UA-1066	An employee needs a screen showing the whereabouts of every tagged item.
+CR	CR-1004	Die Registratur übernimmt abgelieferte Unterlagen zur Langzeitaufbewahrung.
+CR	CR-1004	Check the integrity of a submission information package when it reaches the digital repository.
+IP	IP-2119	Die Werkstatt bekommt eine schriftliche Bitte um Instandsetzung.
+IP	IP-2119	A depot receives a written request to have a broken unit repaired.
+CR	!CR-1004	Die Prüfstelle bewertet die Qualität einer neu lackierten Tür.
+CR	!CR-1004	The factory checks the quality of finished furniture.

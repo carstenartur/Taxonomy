@@ -1,6 +1,7 @@
 package com.taxonomy.analysis.usecase;
 
 import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.dto.CandidateRetrievalPlan;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Node;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Ranking;
 import com.taxonomy.reformulation.Statement.SourceSpan;
@@ -22,7 +23,7 @@ final class PassageCandidateRanking {
         var cache = new LinkedHashMap<String, Ranking>();
         Ranking whole = Objects.requireNonNull(retrieve.apply(text));
         cache.put(text, whole);
-        var passages = SourceSpan.passages(text).stream().filter(span -> !span.exactText().isBlank()).toList();
+        var passages = CandidateRetrievalPlan.sourceSpans(text, CandidateRetrievalPlan.DUTY_POLICY);
         var queries = new ArrayList<Query>();
         int count = Math.min(MAX_PASSAGE_QUERIES, passages.size());
         for (int i = 0; i < count; i++) {

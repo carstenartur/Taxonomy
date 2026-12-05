@@ -1,6 +1,7 @@
 package com.taxonomy.analysis.usecase;
 
 import com.taxonomy.catalog.snapshot.CataloguePreviewRelationIndex;
+import com.taxonomy.catalog.snapshot.CatalogueSearchVocabulary;
 import com.taxonomy.catalog.snapshot.RetainedCataloguePreview;
 import com.taxonomy.dto.AnalysisModelBinding;
 import com.taxonomy.dto.AnalysisScope;
@@ -57,10 +58,15 @@ public class CandidateAnalysisAdmission {
         var codes = PassageCandidateRanking.fairCandidates(ranking.nodes()).stream()
                 .map(CatalogueAnalysisPreview.Node::code).toList();
         var admittedCodes = java.util.Set.copyOf(codes);
-        var plan = new CandidateRetrievalPlan(CandidateRetrievalPlan.POLICY, StableIdentityHash.sha256(text),
+        var scopeNotes = new java.util.TreeMap<String, String>();
+        for (var snapshot : selection.snapshots()) for (var node : snapshot.nodes()) {
+            if (admittedCodes.contains(node.code())) CatalogueSearchVocabulary.lookup(snapshot, node).ifPresent(entry ->
+                    scopeNotes.put(node.code(), entry.english().distinction()));
+        }
+        var plan = new CandidateRetrievalPlan(CandidateRetrievalPlan.DUTY_POLICY, StableIdentityHash.sha256(text),
                 balanced.totalPassages(), survivingCodes(balanced.whole(), admittedCodes), balanced.queries().stream()
                 .map(query -> new CandidateRetrievalPlan.Query(query.span(), query.ranking().method(),
-                        survivingCodes(query.ranking(), admittedCodes))).toList());
+                        survivingCodes(query.ranking(), admittedCodes))).toList(), scopeNotes);
         return new CandidateCohort(revision, ranking.method(), codes, java.util.Set.of(), ranking.preparedFocus(),
                 relationIndex.rejectedWithin(admittedCodes), plan);
     }

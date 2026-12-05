@@ -149,3 +149,19 @@ Changes to the overlay should include:
 - overlay integrity tests;
 - review of the largest product-family sibling groups;
 - confirmation that the effective hierarchy remains acyclic and every `PRODUCT` is a leaf.
+
+## Compare actual descendants across workbook versions
+
+The offline comparison covers every catalogue sheet with the columns `Page`, `UUID`, `Title` and `Parent`. Supply the published base export first and the candidate detail export second. From the repository root run
+
+```sh
+./mvnw -pl taxonomy-tooling -am -DskipTests compile
+java -cp taxonomy-tooling/target/classes com.taxonomy.tooling.TaxonomyTooling \
+  compare-catalogue-leaves base.xlsx deeper.xlsx > leaf-comparison.json
+```
+
+The JSON records the input filenames and SHA-256 digests. `deeperRows` lists source IDs, UUIDs and parent paths. `MATCHED` requires a unique UUID on both sides and the same taxonomy root, derived from the source page prefix. An unchanged UUID can therefore connect a renamed or renumbered leaf. `NEW` identifies a unique source UUID absent from the base. Reused page IDs, duplicate or missing identities, and UUIDs that changed root have separate review statuses. Titles serve as display text.
+
+`leafExpansions` lists descendants connected to a matched former leaf by explicit page or UUID parent references. Each entry gives the former leaf, its counterpart in the detail export, the descendant and its distance from that counterpart. A relocated existing concept is marked `MATCHED`. `newDescendantCount` counts each new source node once, including grandchildren. Rows with unresolved parent references or cycles retain a path status. A blank parent cell ends the recorded source path. The comparison reads the two workbooks and writes its report to standard output. The active overlay and architecture exporter are independent of this diagnostic.
+
+The bundled English and bilingual C3 25AUG2025 files contain the same 2,564 source identities across eight sheets and yield zero expanded leaves. A release with additional source rows is needed to populate a real cross-version descendant list.

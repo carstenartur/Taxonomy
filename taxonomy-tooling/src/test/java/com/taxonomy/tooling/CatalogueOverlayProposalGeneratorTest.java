@@ -352,7 +352,7 @@ class CatalogueOverlayProposalGeneratorTest {
                 """.formatted(reviewedProductTitle);
     }
 
-    private static void writeWorkbook(Path destination, List<List<String>> rows)
+    static void writeWorkbook(Path destination, List<List<String>> rows)
             throws IOException {
         List<List<String>> allRows = new ArrayList<>();
         allRows.add(HEADERS);

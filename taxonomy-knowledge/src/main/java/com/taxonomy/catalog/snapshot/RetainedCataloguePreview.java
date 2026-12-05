@@ -96,6 +96,11 @@ public class RetainedCataloguePreview {
             return rank(businessText, roots, limitPerRoot, true);
         }
 
+        /** Additional interactive preview lanes reuse postings without a separate model embedding for each duty. */
+        public Ranking lexicalCandidates(String text, Set<String> roots, int limitPerRoot) {
+            return projection(index.query(text, roots, limitPerRoot, true), false);
+        }
+
         /** Reuse only direct passage retrieval. The complete requirement and prepared relation work
          * belong to the new admission and are computed against the current authorized selection. */
         public Ranking passageCandidates(String text, Set<String> roots, int limitPerRoot, String actor,
@@ -119,12 +124,16 @@ public class RetainedCataloguePreview {
             var semanticScores = semantic.scores(index, snapshot, businessText);
             var result = semanticScores.map(scores -> index.hybrid(businessText, roots, scores, limitPerRoot, substantiveOnly))
                     .orElseGet(() -> index.query(businessText, roots, limitPerRoot, substantiveOnly));
+            return projection(result, semanticScores.isPresent());
+        }
+
+        private static Ranking projection(CataloguePreviewIndex.Result result, boolean hybrid) {
             var nodes = new ArrayList<Node>();
             result.ancestors().forEach(match -> nodes.add(node(match, null)));
             result.matches().forEach(match -> nodes.add(node(match, match.score())));
             var associations = result.associations().stream()
                     .map(pair -> new Association(pair.sourceCode(), pair.targetCode(), pair.sharedTerms())).toList();
-            return new Ranking(semanticScores.isPresent() ? "CATALOGUE_HYBRID" : "CATALOGUE_LEXICAL",
+            return new Ranking(hybrid ? "CATALOGUE_HYBRID" : "CATALOGUE_LEXICAL",
                     List.copyOf(nodes), associations);
         }
 

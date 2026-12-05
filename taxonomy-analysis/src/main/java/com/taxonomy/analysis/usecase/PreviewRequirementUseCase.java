@@ -43,7 +43,15 @@ public class PreviewRequirementUseCase {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A requirement within the configured length limit is required");
         }
         var selection = admit(request);
-        var ranking = selection.catalogue().query(request.businessText(), selection.roots());
+        String text = request.businessText();
+        var ranking = com.taxonomy.dto.RequirementDutyHints.scope(text).call(() -> {
+            var whole = selection.catalogue().query(text, selection.roots());
+            if (com.taxonomy.dto.CandidateRetrievalPlan.sourceSpans(text,
+                    com.taxonomy.dto.CandidateRetrievalPlan.DUTY_POLICY).size() <= 1) return whole;
+            return PassageCandidateRanking.capture(text, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT,
+                    query -> text.equals(query) ? whole : selection.catalogue().lexicalCandidates(query, selection.roots(),
+                            RetainedCataloguePreview.PREVIEW_PER_ROOT)).ranking();
+        });
         var binding = selection.binding();
         return selection.relationships().expand(ranking, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT)
                 .at(binding.analysisCatalogueRevision(), binding.commit(), binding.semanticRevision(), selection.publishedCheckpoint());

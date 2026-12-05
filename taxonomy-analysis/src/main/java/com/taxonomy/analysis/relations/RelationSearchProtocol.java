@@ -1,5 +1,6 @@
 package com.taxonomy.analysis.relations;
 
+import com.taxonomy.dto.CandidateRetrievalPlan;
 import com.taxonomy.dto.QuestionOwner;
 
 import com.taxonomy.analysis.assessment.ChildAssessmentContract;
@@ -65,6 +66,7 @@ public final class RelationSearchProtocol {
                     FunctionalHandoffProtocol.BRANCH_EXTRACT, FunctionalHandoffProtocol.BRANCH_CHECK);
         if (templates != null && templates.searchesGaps())
             fingerprint += "/result-side-search-v1=" + AnalysisCheckpointSession.digest(FunctionalHandoffProtocol.GAP_SEARCH);
+        if (templates != null && templates.protectsBranchReview()) fingerprint += "/grounded-branch-budget-v1";
         return templates != null && templates.usesCompactInstructions()
                 ? fingerprint + "/" + CompactRelationInstructions.fingerprint() : fingerprint;
     }
@@ -73,7 +75,19 @@ public final class RelationSearchProtocol {
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Templates(String sources, String navigate, String verify, Boolean questionOwnership,
                             Boolean conditionalRootNavigation, Boolean compactInstructions,
-                            Boolean functionalHandoffs, Boolean branchReview, Boolean resultSideSearch) {
+                            Boolean functionalHandoffs, Boolean branchReview, Boolean resultSideSearch,
+                            Boolean groundedBranchBudget) {
+        public Templates(String sources, String navigate, String verify, Boolean questionOwnership,
+                         Boolean conditionalRootNavigation, Boolean compactInstructions, Boolean functionalHandoffs,
+                         Boolean branchReview, Boolean resultSideSearch) {
+            this(sources, navigate, verify, questionOwnership, conditionalRootNavigation, compactInstructions,
+                    functionalHandoffs, branchReview, resultSideSearch, null);
+        }
+        boolean protectsBranchReview() { return Boolean.TRUE.equals(groundedBranchBudget); }
+        Templates withoutGroundedBranchBudget() {
+            return new Templates(sources, navigate, verify, questionOwnership, conditionalRootNavigation,
+                    compactInstructions, functionalHandoffs, branchReview, resultSideSearch);
+        }
         public Templates(String sources, String navigate, String verify, Boolean questionOwnership,
                          Boolean conditionalRootNavigation, Boolean compactInstructions, Boolean functionalHandoffs, Boolean branchReview) {
             this(sources, navigate, verify, questionOwnership, conditionalRootNavigation, compactInstructions, functionalHandoffs, branchReview, null);
@@ -84,6 +98,8 @@ public final class RelationSearchProtocol {
                     compactInstructions, functionalHandoffs, branchReview);
         }
         public Templates {
+            if (Boolean.TRUE.equals(groundedBranchBudget) && !Boolean.TRUE.equals(resultSideSearch))
+                throw new IllegalArgumentException("Grounded branch budgeting requires result-side search");
             if (Boolean.TRUE.equals(resultSideSearch) && !Boolean.TRUE.equals(branchReview))
                 throw new IllegalArgumentException("Result-side search requires branch-aware handoff discovery");
             if (Boolean.TRUE.equals(branchReview) && !Boolean.TRUE.equals(functionalHandoffs))
@@ -106,7 +122,7 @@ public final class RelationSearchProtocol {
 
         Templates withFunctionalHandoffs(boolean enabled) {
             return new Templates(sources, navigate, verify, questionOwnership, conditionalRootNavigation,
-                    compactInstructions, enabled ? true : null, enabled ? true : null, enabled ? true : null);
+                    compactInstructions, enabled ? true : null, enabled ? true : null, enabled ? true : null, enabled ? true : null);
         }
 
         static final Templates DEFAULT = new Templates(null, null, null);
@@ -198,6 +214,9 @@ public final class RelationSearchProtocol {
     private final int maxPromptCharacters;
     private final Templates templates;
     private final PreparedRelationGraph.Focus preparedFocus;
+    private CandidateRetrievalPlan dutyReview;
+
+    void useDutyReview(CandidateRetrievalPlan plan) { dutyReview = plan; }
     private List<Node> flowCandidates = List.of();
 
     private RelationTargetRoutes flowRoutes;
@@ -359,6 +378,11 @@ public final class RelationSearchProtocol {
     }
 
     private String currentSourcePrompt(String original, List<Node> nodes, Map<String, String> errors) {
+        String base = sourcePromptWithPeers(original, nodes, errors);
+        return CandidateDutyReview.prompt(base, original, nodes, dutyReview, maxPromptCharacters);
+    }
+
+    private String sourcePromptWithPeers(String original, List<Node> nodes, Map<String, String> errors) {
         if (flowCandidates.isEmpty()) return sourcePrompt(original, nodes, errors, templates);
         var flowPeers = peersFor(nodes);
         if (flowPeers.isEmpty()) return sourcePrompt(original, nodes, errors, templates);

@@ -433,9 +433,13 @@ public class LlmService {
     public AnalysisResult analyzeWithBudget(String businessText, AnalysisScope requestedScope) {
         try (var reasons = withAnalysisReasonLength(null);
              var language = AnalysisLanguageContext.open(AnalysisLanguageContext.resolveCurrentRequest(null))) {
-            return LocalEmbeddingService.analysisQuery(businessText)
+            return scoringInput(businessText)
                     .call(() -> analyzeWithFrozenReasonLength(businessText, requestedScope));
         }
+    }
+
+    private static ScopedValue.Carrier scoringInput(String source) {
+        return com.taxonomy.analysis.assessment.AssessmentSourceSpans.bind(source, LocalEmbeddingService.analysisQuery(source));
     }
 
     private AnalysisResult analyzeWithFrozenReasonLength(String businessText, AnalysisScope requestedScope) {
@@ -749,7 +753,7 @@ public class LlmService {
     public void analyzeStreaming(String businessText, AnalysisScope requestedScope, AnalysisEventCallback callback) {
         try (var reasons = withAnalysisReasonLength(null);
              var language = AnalysisLanguageContext.open(AnalysisLanguageContext.resolveCurrentRequest(null))) {
-            LocalEmbeddingService.analysisQuery(businessText)
+            scoringInput(businessText)
                     .run(() -> analyzeStreamingWithFrozenReasonLength(businessText, requestedScope, callback));
         }
     }
@@ -856,7 +860,7 @@ public class LlmService {
             String businessText, List<TaxonomyNode> nodes, double parentScore) {
         try (var reasons = withAnalysisReasonLength(null);
              var language = AnalysisLanguageContext.open(AnalysisLanguageContext.resolveCurrentRequest(null))) {
-            return scoreSiblingBatchDetailed(businessText, nodes, parentScore);
+            return scoringInput(businessText).call(() -> scoreSiblingBatchDetailed(businessText, nodes, parentScore));
         } catch (ProductBatchFailure failure) {
             return failure.detail;
         } catch (LlmTimeoutException e) {

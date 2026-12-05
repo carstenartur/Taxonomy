@@ -25,6 +25,32 @@ class CandidateRelationReviewTest {
     private static final Node FOREIGN = new Node("unselected", "CR", "Unselected target", "Out of scope", false);
 
     @Test
+    void frozenDutyReviewNarrowsOnlyOfferedNodesAndKeepsTheExistingWireBudget() {
+        String original = "If a seal fails, the clerk must block release. The office can search the register.";
+        var spans = com.taxonomy.dto.CandidateRetrievalPlan.sourceSpans(original, com.taxonomy.dto.CandidateRetrievalPlan.DUTY_POLICY);
+        var plan = new com.taxonomy.dto.CandidateRetrievalPlan(com.taxonomy.dto.CandidateRetrievalPlan.DUTY_POLICY,
+                com.taxonomy.identity.StableIdentityHash.sha256(original), 2, List.of(SOURCE.id(), TARGET.id()), List.of(
+                new com.taxonomy.dto.CandidateRetrievalPlan.Query(spans.getFirst(), "CATALOGUE_LEXICAL", List.of(SOURCE.id())),
+                new com.taxonomy.dto.CandidateRetrievalPlan.Query(spans.getLast(), "CATALOGUE_LEXICAL", List.of(TARGET.id()))),
+                Map.of(SOURCE.id(), "Catalogue scope for the clerk."));
+        var batch = List.of(SOURCE);
+        String base = RelationSearchProtocol.sourcePrompt(original, batch, Map.of());
+        String guided = CandidateDutyReview.prompt(base, original, batch, plan, 120_000);
+        var payload = JSON.readTree(guided.substring(guided.lastIndexOf("INPUT\n") + 6));
+        assertThat(payload.path("original").asString()).isEqualTo(original);
+        var focus = payload.path("reviewFocus");
+        assertThat(focus.has(TARGET.id())).isFalse();
+        assertThat(focus.path(SOURCE.id()).path("inspectWording").get(0).asString()).isEqualTo(spans.getFirst().exactText());
+        assertThat(focus.path(SOURCE.id()).path("catalogueScope").asString()).contains("clerk");
+        assertThat(CandidateDutyReview.prompt(base, original, batch, plan, RelationSearchProtocol.requestCharacters(base))).isEqualTo(base);
+        assertThat(CandidateDutyReview.prompt(base, original, batch, null, 120_000)).isEqualTo(base);
+        var options = OPTIONS.withSourceRetrieval(plan);
+        var restored = JSON.readValue(JSON.writeValueAsString(options), RequirementRelationSearch.Options.class);
+        assertThat(restored.dutyReview()).isEqualTo(plan);
+        assertThat(RequirementRelationSearch.reportPolicy(restored)).isEqualTo(com.taxonomy.dto.CandidateCohort.DUTY_REVIEW_POLICY);
+    }
+
+    @Test
     void passageSchedulingSurvivesDistributionAndCannotReplaceAnOlderAdmittedPolicy() {
         var prompts = new ArrayList<String>();
         var engine = engine(prompts);

@@ -1,0 +1,44 @@
+package com.taxonomy.analysis.relations;
+
+import com.taxonomy.dto.CandidateRetrievalPlan;
+import com.taxonomy.dto.RelationSearchModel.Node;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Bounded, source-local questions within the existing independent candidate review exchange. */
+final class CandidateDutyReview {
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final String GUIDANCE = """
+            For each node, check the indicated source wording in its full context. Keep the actor, condition and negation.
+            A search hit or catalogue note supplies no obligation. Distinguish a required function from an optional tool.
+            If the source cannot settle this, use the appropriate unresolved or unsupported outcome.
+            """;
+
+    private CandidateDutyReview() {}
+
+    static String prompt(String base, String original, List<Node> nodes, CandidateRetrievalPlan plan, int budget) {
+        if (plan == null) return base;
+        var focus = new LinkedHashMap<String, Object>();
+        for (Node node : nodes) {
+            var leads = plan.queries().stream()
+                    .filter(q -> q.codes().contains(node.id()) && q.span().exactText().length() <= 256
+                            && !q.span().exactText().equals(original))
+                    .sorted(Comparator.comparingInt(q -> q.codes().indexOf(node.id())))
+                    .limit(2).map(q -> q.span().exactText()).distinct().toList();
+            var detail = new LinkedHashMap<String, Object>();
+            if (!leads.isEmpty()) detail.put("inspectWording", leads);
+            var note = plan.scopeNotes().get(node.id());
+            if (note != null) detail.put("catalogueScope", note);
+            if (!detail.isEmpty()) focus.put(node.id(), detail);
+        }
+        if (focus.isEmpty()) return base;
+        int marker = base.lastIndexOf("INPUT\n");
+        var input = (tools.jackson.databind.node.ObjectNode) JSON.readTree(base.substring(marker + 6));
+        input.set("reviewFocus", JSON.valueToTree(focus));
+        var guided = base.substring(0, marker) + GUIDANCE + "INPUT\n" + JSON.writeValueAsString(input);
+        // Keep already admitted source batches, peers and verification work under the same wire limit.
+        return RelationSearchProtocol.requestCharacters(guided) <= budget ? guided : base;
+    }
+}

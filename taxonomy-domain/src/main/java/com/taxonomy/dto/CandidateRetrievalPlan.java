@@ -5,11 +5,19 @@ import com.taxonomy.reformulation.Statement.SourceSpan;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.Map;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 /** Frozen local search provenance. A retrieved candidate is not a supported requirement claim. */
 public record CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages,
-        List<String> wholeSourceCodes, List<Query> queries) {
+        List<String> wholeSourceCodes, List<Query> queries,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, String> scopeNotes) {
+    public CandidateRetrievalPlan(String policy, String originalSha256, int totalPassages,
+            List<String> wholeSourceCodes, List<Query> queries) {
+        this(policy, originalSha256, totalPassages, wholeSourceCodes, queries, Map.of());
+    }
     public static final String POLICY = "source-passage-candidates-v1";
+    public static final String DUTY_POLICY = "source-duty-candidates-v2";
     public static final int MAX_QUERIES = 16;
 
     public record Query(SourceSpan span, String method, List<String> codes) {
@@ -22,8 +30,12 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     }
 
     public CandidateRetrievalPlan {
-        if (!POLICY.equals(policy) || originalSha256 == null || !originalSha256.matches("[0-9a-f]{64}"))
+        if (!(POLICY.equals(policy) || DUTY_POLICY.equals(policy)) || originalSha256 == null || !originalSha256.matches("[0-9a-f]{64}"))
             throw new IllegalArgumentException("Invalid source retrieval identity");
+        scopeNotes = scopeNotes == null ? Map.of() : java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(scopeNotes));
+        if (scopeNotes.size() > CandidateCohort.MAX_CANDIDATES || (!DUTY_POLICY.equals(policy) && !scopeNotes.isEmpty())
+                || scopeNotes.values().stream().anyMatch(note -> note == null || note.isBlank() || note.length() > 512))
+            throw new IllegalArgumentException("Invalid catalogue scope notes");
         wholeSourceCodes = checkedCodes(wholeSourceCodes);
         queries = List.copyOf(queries);
         if (totalPassages < queries.size() || queries.size() > MAX_QUERIES)
@@ -37,7 +49,7 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
 
     public void requireCohort(List<String> codes) {
         var admitted = Set.copyOf(codes);
-        if (!admitted.containsAll(wholeSourceCodes) || queries.stream().anyMatch(query -> !admitted.containsAll(query.codes())))
+        if (!admitted.containsAll(scopeNotes.keySet()) || !admitted.containsAll(wholeSourceCodes) || queries.stream().anyMatch(query -> !admitted.containsAll(query.codes())))
             throw new IllegalArgumentException("Source retrieval provenance is outside the admitted cohort");
     }
 
@@ -45,7 +57,7 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     public void requireSource(String original) {
         if (original == null || !originalSha256.equals(StableIdentityHash.sha256(original)))
             throw new IllegalArgumentException("Candidate retrieval belongs to another original requirement");
-        var passages = SourceSpan.passages(original).stream().filter(span -> !span.exactText().isBlank()).toList();
+        var passages = sourceSpans(original, policy);
         if (passages.size() != totalPassages || queries.size() != Math.min(MAX_QUERIES, totalPassages))
             throw new IllegalArgumentException("Candidate retrieval source coverage differs");
         for (int i = 0; i < queries.size(); i++) {
@@ -53,6 +65,25 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
             if (!queries.get(i).span().equals(passages.get(position)))
                 throw new IllegalArgumentException("Candidate retrieval source position differs");
         }
+    }
+
+    /** Reopening a historical cohort repeats its original segmentation and offsets. */
+    public static List<SourceSpan> sourceSpans(String original, String policy) {
+        var passages = SourceSpan.passages(original).stream().filter(span -> !span.exactText().isBlank()).toList();
+        if (POLICY.equals(policy)) return passages;
+        if (!DUTY_POLICY.equals(policy)) throw new IllegalArgumentException("Unknown source retrieval policy");
+        var hints = RequirementDutyHints.analyze(original);
+        if (!hints.isComplete() || hints.fragments().isEmpty()) return passages;
+        var fragments = hints.fragments().stream().map(RequirementDutyHints.Fragment::span).toList();
+        // Reuse the former keys and their verbatim whitespace when semantic boundaries agree.
+        if (fragments.size() == passages.size()) {
+            boolean same = true;
+            for (int i = 0; i < fragments.size() && same; i++) {
+                same = passages.get(i).exactText().strip().equals(fragments.get(i).exactText());
+            }
+            if (same) return passages;
+        }
+        return fragments;
     }
 
     private static List<String> checkedCodes(List<String> codes) {
