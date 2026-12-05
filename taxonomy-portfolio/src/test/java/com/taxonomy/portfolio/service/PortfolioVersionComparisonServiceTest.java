@@ -87,6 +87,7 @@ class PortfolioVersionComparisonServiceTest {
         var actors = new WorkspaceActorAccess() {
             public void requireActive(String username) {}
             public Optional<UUID> currentOwnerPrincipal(String username) { return Optional.of(principal); }
+            public Optional<UUID> currentNavigationPrincipal(String username) { return Optional.of(principal); }
             public AnalysisOwner admitAnalysisOwner(String username, UserWorkspace workspace) {
                 return AnalysisOwner.forWorkspace(username, workspace.getWorkspaceId(), principal, () -> {});
             }
@@ -160,6 +161,14 @@ class PortfolioVersionComparisonServiceTest {
                     .andReturn().getResponse().getContentAsString();
             var reviewedChange = new PortfolioVersionComparisonService.Request(source, snapshot.summary().id(),
                     current.currentVersionId(), choice, false, f.json.readTree(response).get("requirementRevision").asLong());
+            var semanticInput = service.dutyInput(f.projectId, f.requirementId, reviewedChange, "owner", f.scope);
+            assertThat(semanticInput.source()).isEqualTo(ProjectAnalysisBudgetContinuationTest.Fixture.TEXT);
+            assertThat(semanticInput.target()).isNotEqualTo(semanticInput.source());
+            assertThat(semanticInput.originalEvidence()).isEqualTo(snapshot.analysis().getRequirementEvidence());
+            assertThatThrownBy(() -> service.dutyInput(f.projectId, f.requirementId, requested, "owner", f.scope))
+                    .isInstanceOf(PortfolioException.class).hasMessage("REQUIREMENT_CHANGED");
+            assertThatThrownBy(() -> service.dutyInput(f.projectId, f.requirementId, reviewedChange, "other", f.scope))
+                    .isInstanceOf(PortfolioException.class).hasMessage("Analysis workspace not found");
             mvc.perform(post(route + "/export").contentType("application/json").content(f.json.writeValueAsString(reviewedChange)))
                     .andExpect(status().isOk()).andExpect(header().string("Content-Disposition", "attachment; filename=version-comparison.json"))
                     .andExpect(jsonPath("$.decision").value("WHOLE_SOURCE_CHANGED"));

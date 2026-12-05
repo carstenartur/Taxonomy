@@ -170,6 +170,47 @@ class FunctionalFlowReviewTest {
         }
     }
 
+    private static Edge branch(Edge base, String proposition, boolean holds, String condition) {
+        var source = base.contribution();
+        var h = source.handoff();
+        var b = new Handoff.Branch(proposition, holds, condition);
+        var handoff = new Handoff(h.goalQuote(), h.actorQuote(), h.objectQuote(), h.inputState(), h.outputState(),
+                h.peerId(), h.type(), h.direction(), h.transfer(), h.position(), b);
+        return new Edge(new Contribution(source.source(), source.text(), source.quote(), condition, handoff),
+                base.target(), base.type(), base.direction(), base.evidence());
+    }
+
+    @Test void oppositeOutcomesOfTheSameFixedDecisionExcludeTheCandidatePath() {
+        var first = branch(start(FLOW), "inspection succeeds", true, "on success");
+        var last = branch(end(FLOW, REQUIRED, "", true), "inspection succeeds", false, "on failure");
+        var result = review(first, last);
+        assertTrue(result.conditionalPath().isEmpty());
+        assertEquals(FunctionalFlowReview.Compatibility.CONFLICT, result.conditionReview().state());
+        assertEquals(List.of(0, 1), result.conditionReview().path());
+        assertEquals(List.of(true, false), result.conditionReview().guards().stream().map(Handoff.Branch::holds).toList());
+    }
+
+    @Test void aConflictingFirstCandidateDoesNotHideAConsistentAlternative() {
+        var first = branch(start(FLOW), "inspection succeeds", true, "on success");
+        var incompatible = branch(end(FLOW, REQUIRED, "", true), "inspection succeeds", false, "on failure");
+        var compatible = branch(end(FLOW, REQUIRED, "", true), "inspection succeeds", true, "on success");
+        var result = review(first, incompatible, compatible);
+        assertTrue(result.connectedPath().isEmpty());
+        assertEquals(List.of(0, 2), result.conditionalPath());
+        assertEquals(FunctionalFlowReview.Compatibility.BRANCH_CONSISTENT, result.conditionReview().state());
+    }
+
+    @Test void additionalProseAndIndependentlyNamedDecisionsRetainOpenJointCompatibility() {
+        var first = branch(start(FLOW), "inspection succeeds", true, "on success");
+        for (Edge last : List.of(end(FLOW, REQUIRED, GUARD, true),
+                branch(end(FLOW, REQUIRED, GUARD, true), "inspection succeeds", true, "on success"),
+                branch(end(FLOW, REQUIRED, "", true), "release is cancelled", false, "unless release is cancelled"))) {
+            var result = review(first, last);
+            assertEquals(List.of(0, 1), result.conditionalPath());
+            assertEquals(FunctionalFlowReview.Compatibility.COMPATIBILITY_OPEN, result.conditionReview().state());
+        }
+    }
+
     @Test void aGuardCannotBridgeMismatchedObjectStates() {
         var last = step("office", "target", FLOW, OUTGOING, OUTGOING, "awaiting review", "delivered",
                 END, REQUIRED, "", GUARD, true);

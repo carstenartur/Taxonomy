@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
 @Service
 public class PromptTemplateService {
 
-    public static final String NODE_ASSESSMENT_POLICY = "requirement-node-assessment-v4";
+    public static final String NODE_ASSESSMENT_POLICY = "requirement-node-assessment-v5";
     public static final String FUNCTIONAL_SCOPE_POLICY = "functional-necessity-v3";
     public static final String ROOT_RELEVANCE_POLICY = "root-relevance-v5";
 
@@ -317,6 +317,15 @@ public class PromptTemplateService {
                   Preserve spelling, punctuation, spacing and language. Never quote catalogue descriptions, generated
                   summaries or translations as requirement evidence. Use "" only for unresolved or neutral claims that assert no fact.
                   EXPLICIT evidence always requires a quote.
+                - duty: extract one distinct, explicitly required effect from the original passage independently of
+                  this node's relevance. Record a duty even for a zero score or absent design support. Use null for
+                  optional choices, background and unsupported interpretations. For multiple obligations use separate
+                  claims. Return {kind,quote,actor,object,condition,requiredEvidence}. Use FUNCTION, PROHIBITION,
+                  QUALITY or CONSTRAINT for kind. Copy an atomic verbatim quote from requirementQuote that preserves
+                  negation, limits and units. For actor, object and condition copy exact wording from the original
+                  or use "" if unspecified. requiredEvidence describes the specific design or test evidence needed
+                  to establish the effect, including the appropriate failure, duplicate or threshold case. It is a
+                  proposed acceptance criterion, never a claim that a system or design already passes.
                 - subjectKinds: one or more distinct values from PRODUCT, SERVICE, PROCESS, INFORMATION, ROLE, CAPABILITY, UNSPECIFIED.
                   Classify what the original passage is about. Its subject may differ from the offered catalogue node's kind.
                 - requirementKinds: one or more distinct values from FUNCTIONAL, QUALITY, CONSTRAINT, ORGANIZATIONAL, CONTEXT, GOAL, UNSPECIFIED.

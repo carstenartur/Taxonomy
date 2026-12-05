@@ -60,6 +60,9 @@ public final class RelationSearchProtocol {
         if (templates != null && Boolean.TRUE.equals(templates.functionalHandoffs()))
             fingerprint += "/functional-handoffs-v3=" + AnalysisCheckpointSession.digest(
                     FunctionalHandoffProtocol.EXTRACT, FunctionalHandoffProtocol.CHECK);
+        if (templates != null && templates.usesBranchReview())
+            fingerprint += "/handoff-branches-v1=" + AnalysisCheckpointSession.digest(
+                    FunctionalHandoffProtocol.BRANCH_EXTRACT, FunctionalHandoffProtocol.BRANCH_CHECK);
         return templates != null && templates.usesCompactInstructions()
                 ? fingerprint + "/" + CompactRelationInstructions.fingerprint() : fingerprint;
     }
@@ -68,7 +71,21 @@ public final class RelationSearchProtocol {
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Templates(String sources, String navigate, String verify, Boolean questionOwnership,
                             Boolean conditionalRootNavigation, Boolean compactInstructions,
-                            Boolean functionalHandoffs) {
+                            Boolean functionalHandoffs, Boolean branchReview) {
+        public Templates {
+            if (Boolean.TRUE.equals(branchReview) && !Boolean.TRUE.equals(functionalHandoffs))
+                throw new IllegalArgumentException("Branch review requires handoff discovery");
+        }
+        public Templates(String sources, String navigate, String verify, Boolean questionOwnership,
+                         Boolean conditionalRootNavigation, Boolean compactInstructions, Boolean functionalHandoffs) {
+            this(sources, navigate, verify, questionOwnership, conditionalRootNavigation, compactInstructions,
+                    functionalHandoffs, null);
+        }
+        boolean usesBranchReview() { return Boolean.TRUE.equals(branchReview); }
+        Templates withoutBranchReview() {
+            return new Templates(sources, navigate, verify, questionOwnership, conditionalRootNavigation,
+                    compactInstructions, functionalHandoffs, null);
+        }
         public Templates(String sources, String navigate, String verify, Boolean questionOwnership,
                          Boolean conditionalRootNavigation, Boolean compactInstructions) {
             this(sources, navigate, verify, questionOwnership, conditionalRootNavigation, compactInstructions, null);
@@ -76,7 +93,7 @@ public final class RelationSearchProtocol {
 
         Templates withFunctionalHandoffs(boolean enabled) {
             return new Templates(sources, navigate, verify, questionOwnership, conditionalRootNavigation,
-                    compactInstructions, enabled ? true : null);
+                    compactInstructions, enabled ? true : null, enabled ? true : null);
         }
 
         static final Templates DEFAULT = new Templates(null, null, null);
@@ -179,7 +196,9 @@ public final class RelationSearchProtocol {
             if (contribution.handoff() != null && !contribution.handoff().peerId().isEmpty()) priorHandoffs.add(contribution);
     }
 
-    private record PriorBoundary(String endpoint, String state, String goalQuote, String actorQuote, String objectQuote) {}
+    private record PriorBoundary(String endpoint, String state, String goalQuote, String actorQuote, String objectQuote,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            Handoff.Branch branch) {}
 
     private List<PriorBoundary> priorBoundaries(List<Node> batch, List<FunctionalHandoffProtocol.Peer> peers) {
         if (priorHandoffs.isEmpty()) return List.of();
@@ -190,7 +209,7 @@ public final class RelationSearchProtocol {
         for (var source : priorHandoffs) {
             var h = source.handoff();
             String endpoint = h.transfer() == Direction.OUTGOING ? h.peerId() : source.source().id();
-            var state = new PriorBoundary(endpoint, h.outputState(), h.goalQuote(), h.actorQuote(), h.objectQuote());
+            var state = new PriorBoundary(endpoint, h.outputState(), h.goalQuote(), h.actorQuote(), h.objectQuote(), h.branch());
             if (current.contains(endpoint)) here.add(state);
             else if (available.contains(endpoint)) reachable.add(state);
         }
@@ -286,9 +305,10 @@ public final class RelationSearchProtocol {
         var flowPeers = peersFor(nodes);
         if (flowPeers.isEmpty()) return sourcePrompt(original, nodes, errors, templates);
         var values = input(original, nodes, errors);
+        if (templates.usesBranchReview()) values.put("branchReview", true);
         var prefix = preamble(templates) + languageInstructions(templates) + FUNCTIONAL_SCOPE
                 + ownershipInstructions(templates) + instruction(templates.sources(), SOURCES_TASK)
-                + FunctionalHandoffProtocol.EXTRACT + "INPUT\n";
+                + FunctionalHandoffProtocol.EXTRACT + (templates.usesBranchReview() ? FunctionalHandoffProtocol.BRANCH_EXTRACT : "") + "INPUT\n";
         String directoryOnly = null;
         for (int count = flowPeers.size(); count >= 1; count /= 2) {
             var peers = flowPeers.subList(0, count);
@@ -324,7 +344,7 @@ public final class RelationSearchProtocol {
         String prompt = sourcePrompt(original, nodes, Map.of(), templates);
         var ids = nodes.stream().map(Node::id).toList();
         boolean ownership = ownsQuestions(prompt, prompt.lastIndexOf("INPUT\n"));
-        var options = sourceOptions(original, ids, ownership, null, 1);
+        var options = sourceOptions(original, ids, ownership, null, false, 1);
         // The prompt ends in JSON and the schema envelope begins with a newline.
         // Their UTF-8 lengths add exactly, and always bound the Unicode code-point count.
         return Math.addExact(prompt.getBytes(java.nio.charset.StandardCharsets.UTF_8).length,
@@ -371,7 +391,7 @@ public final class RelationSearchProtocol {
         List<String> ids = new ArrayList<>();
         input.get(source ? "nodes" : "candidates").forEach(node -> ids.add(node.get("id").asString()));
         String original = input.get("original").asString();
-        if (source) return sourceOptions(original, ids, ownership, input.get("flowPeers"), maxOutputTokens);
+        if (source) return sourceOptions(original, ids, ownership, input.get("flowPeers"), input.path("branchReview").asBoolean(false), maxOutputTokens);
         var quote = quoteSchema(original, false);
         if (input.has(ConditionalRootNavigation.WRAPPER_INPUT)) {
             return ConditionalRootNavigation.completionOptions(input, maxOutputTokens,
@@ -393,8 +413,8 @@ public final class RelationSearchProtocol {
     }
 
     private static com.taxonomy.analysis.service.LlmCompletionOptions sourceOptions(String original, List<String> ids,
-            boolean ownership, JsonNode peers, int maxOutputTokens) {
-        var selections = sourceSelectionSchema(ids, quoteSchema(original, true), ownership, peers);
+            boolean ownership, JsonNode peers, boolean branches, int maxOutputTokens) {
+        var selections = sourceSelectionSchema(ids, quoteSchema(original, true), ownership, peers, branches);
         return responseOptions("sources", "selections", ids.size(), selections, ownership, maxOutputTokens);
     }
 
@@ -406,9 +426,9 @@ public final class RelationSearchProtocol {
                 schema, maxOutputTokens);
     }
 
-    private static Map<String, Object> sourceSelectionSchema(List<String> ids, Map<String, Object> quote, boolean ownership, JsonNode peers) {
+    private static Map<String, Object> sourceSelectionSchema(List<String> ids, Map<String, Object> quote, boolean ownership, JsonNode peers, boolean branches) {
         var fields = new LinkedHashMap<String, Object>(Map.of("text", stringSchema(800), "requirementQuote", quote, "condition", stringSchema(400)));
-        if (peers != null) fields.put("handoff", FunctionalHandoffProtocol.schema(peers));
+        if (peers != null) fields.put("handoff", FunctionalHandoffProtocol.schema(peers, branches));
         var part = objectSchema(fields);
         var explicit = sourceFields(ids, "EXPLICIT");
         explicit.put("contributions", Map.of("type", "array", "minItems", 1, "maxItems", 4, "items", part));
@@ -577,8 +597,12 @@ public final class RelationSearchProtocol {
                 else fields(part, "text", evidenceField, "condition");
                 String quote = text(part, evidenceField, false);
                 if (!original.contains(quote)) invalid("Contribution quote is not present in the original");
-                Contribution contribution = new Contribution(offered.get(id), text(part, "text", false),
-                        quote, text(part, "condition", true), FunctionalHandoffProtocol.parse(part.get("handoff"), original, offered.get(id), suppliedPeers));
+                String condition = text(part, "condition", true);
+                Handoff handoff = FunctionalHandoffProtocol.parse(part.get("handoff"), original, offered.get(id),
+                        suppliedPeers, templates.usesBranchReview());
+                if (handoff != null && handoff.branch() != null && !condition.equals(handoff.branch().conditionQuote()))
+                    invalid("Branch does not describe the contribution condition");
+                Contribution contribution = new Contribution(offered.get(id), text(part, "text", false), quote, condition, handoff);
                 if (contributions.contains(contribution)) invalid("Duplicate source contribution");
                 contributions.add(contribution);
             }
@@ -628,6 +652,7 @@ public final class RelationSearchProtocol {
         if (FunctionalHandoffProtocol.offered(query)) {
             input.put("functionalHandoff", query.contribution().handoff());
             task += FunctionalHandoffProtocol.CHECK;
+            if (templates.usesBranchReview()) task += FunctionalHandoffProtocol.BRANCH_CHECK;
         }
         input.put("proposal", query.proposal() == null ? null : query.proposal().withPreparedEvidence(List.of()));
         if (query.proposal() != null) {

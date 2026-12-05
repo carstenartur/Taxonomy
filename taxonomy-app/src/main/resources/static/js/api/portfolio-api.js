@@ -220,6 +220,9 @@ window.TaxonomyPortfolioApi = (function () {
         compareVersions: function (projectId, requirementId, body) {
             return sendJson(requirementPath(projectId, requirementId) + '/version-comparison', 'POST', body);
         },
+        reviewVersionDuties: function (projectId, requirementId, body) {
+            return sendJson(requirementPath(projectId, requirementId) + '/version-comparison/duties', 'POST', body);
+        },
         exportVersionComparison: function (projectId, requirementId, body) {
             return sendJsonResponse(requirementPath(projectId, requirementId) + '/version-comparison/export', 'POST', body);
         },

@@ -262,7 +262,7 @@ public class RequirementRelationSearchService {
         var current = captureRelationTemplates();
         if (savedHash == null || current == null) return current;
         var previous = current.withFunctionalHandoffs(false);
-        var candidates = new LinkedHashSet<>(List.of(current, previous, previous.withoutCompactNavigationDefault()));
+        var candidates = new LinkedHashSet<>(List.of(current, current.withoutBranchReview(), previous, previous.withoutCompactNavigationDefault()));
         // Keep both bodies: a historical authored override may equal the new
         // default while still belonging to a full-instruction protocol variant.
         for (var navigation : List.copyOf(candidates)) {

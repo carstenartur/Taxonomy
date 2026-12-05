@@ -1,6 +1,7 @@
 package com.taxonomy.reporting.render.document;
 
 import com.taxonomy.dto.RequirementEvidenceRegister;
+import com.taxonomy.dto.RequirementDuty;
 import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.dto.RequirementNodeAssessment.EvidenceStatus;
 import com.taxonomy.dto.SiblingAssessmentReview;
@@ -87,6 +88,7 @@ public final class RequirementEvidenceSection {
                 : "Passage overview was not recorded for this revision.");
         var summary = register.getOverview();
         var lines = new ArrayList<String>();
+        dutySummary(lines, register, de);
         lines.add((de ? "Quellstand " : "Source revision ") + register.sourceSha256().substring(0, 12));
         lines.add((de ? "%d von %d Passagen mit Belegen im betrachteten Umfang · %d ohne zugeordneten Beleg · %d nicht zuordenbare Belege"
                 : "%d of %d passages with evidence in scope · %d without attributed evidence · %d unattributable records")
@@ -120,6 +122,85 @@ public final class RequirementEvidenceSection {
         lines.add((de ? "Weitere offene Punkte: %d. Alle Passagen und Belege stehen im JSON-Bericht."
                 : "Additional open issues: %d. The JSON report lists every passage and evidence record.").formatted(summary.omittedIssues()));
         return List.copyOf(lines);
+    }
+
+    private static String dutyState(RequirementDuty.State state, boolean de) {
+        return switch (state) {
+            case OPEN -> de ? "Offen" : "Open";
+            case CONDITIONAL -> de ? "Bedingt" : "Conditional";
+            case CONFLICT -> de ? "Widersprüchliche Belege" : "Conflicting evidence";
+            case DESIGN_SUPPORTED -> de ? "Im Entwurf belegt" : "Supported in the design";
+        };
+    }
+
+    private static void dutySummary(List<String> lines, RequirementEvidenceRegister register, boolean de) {
+        if (!"PARTIAL".equals(register.getExtractionStatus())) return;
+        var duties = register.duties();
+        lines.add(de ? "Einzelne Pflichten der Anforderung · Die Liste kann unvollständig sein."
+                : "Requirement duties · The inventory may be incomplete.");
+        if (duties.isEmpty()) {
+            lines.add(de ? "Originaltext auf noch zu erfassende Pflichten prüfen." : "Review the source for duties that still need recording.");
+            return;
+        }
+        var counts = duties.stream().collect(Collectors.groupingBy(RequirementDuty::state, Collectors.counting()));
+        long sourceOccurrences = duties.stream().map(RequirementDuty::span).distinct().count();
+        if (sourceOccurrences < duties.size())
+            lines.add((de ? "Verschiedene Originalstellen " : "Distinct source occurrences ") + sourceOccurrences
+                    + (de ? " · Einträge zu diesen Stellen " : " · Entries across those occurrences ") + duties.size());
+        var summary = new ArrayList<String>();
+        RequirementDuty next = null;
+        for (var state : List.of(RequirementDuty.State.CONFLICT, RequirementDuty.State.OPEN,
+                RequirementDuty.State.CONDITIONAL, RequirementDuty.State.DESIGN_SUPPORTED)) {
+            if (counts.containsKey(state)) {
+                summary.add(dutyState(state, de) + " " + counts.get(state));
+                if (next == null && state != RequirementDuty.State.DESIGN_SUPPORTED)
+                    next = duties.stream().filter(duty -> duty.state() == state).findFirst().orElseThrow();
+            }
+        }
+        lines.add(String.join(" · ", summary));
+        if (next != null) {
+            lines.add((de ? "Als Nächstes prüfen · " : "Next duty to review · ") + excerpt(next.span().exactText()));
+            if (next.origin() == RequirementDuty.Origin.SOURCE_CANDIDATE)
+                lines.add(de ? "Zuständige Stelle, betroffenes Objekt und einen überprüfbaren Nachweis für diese Passage festlegen."
+                        : "Identify the responsible actor, the affected object and how to verify this clause.");
+            if (next.state() == RequirementDuty.State.CONFLICT) lines.add(de ? "Widersprüchliche Belege klären." : "Resolve conflicting evidence.");
+            if (next.state() == RequirementDuty.State.CONDITIONAL) lines.add(de ? "Bedingungen prüfen." : "Check conditions.");
+            next.witnessIndices().stream().map(register.witnesses()::get).filter(w -> !w.question().isBlank()).findFirst()
+                    .ifPresent(w -> lines.add((w.questionOwner() == null ? "" : label(w.questionOwner(), de) + " · ") + w.question()));
+            if (!next.requiredEvidence().isEmpty()) lines.add((de ? "Vorgeschlagener Nachweis · " : "Proposed verification · ") + next.requiredEvidence());
+        }
+    }
+
+    static List<String> dutyInventory(RequirementEvidenceRegister register, boolean de) {
+        if (register == null || register.duties().isEmpty()) return List.of();
+        return register.duties().stream().map(duty -> {
+            var fields = new ArrayList<String>();
+            fields.add(dutyState(duty.state(), de));
+            fields.add(duty.origin() == RequirementDuty.Origin.MODEL ? (de ? "Modellinterpretation" : "Model interpretation")
+                    : (de ? "Vorschlag aus dem Quelltext" : "Source candidate"));
+            fields.add("[" + duty.span().start() + ", " + duty.span().end() + ") “" + duty.span().exactText() + "”");
+            if (!duty.actor().isEmpty()) fields.add((de ? "Akteur · " : "Actor · ") + duty.actor());
+            if (!duty.object().isEmpty()) fields.add((de ? "Fachliches Objekt · " : "Business object · ") + duty.object());
+            if (!duty.condition().isEmpty()) fields.add((de ? "Bedingung · " : "Condition · ") + duty.condition());
+            if (!duty.requiredEvidence().isEmpty()) fields.add((de ? "Vorgeschlagener Nachweis · " : "Proposed verification · ") + duty.requiredEvidence());
+            for (int index : duty.witnessIndices()) {
+                var witness = register.witnesses().get(index);
+                if (witness.duty() != null && !duty.requiredEvidence().equals(witness.duty().requiredEvidence()))
+                    fields.add((de ? "Vorgeschlagener Nachweis · " : "Proposed verification · ") + witness.duty().requiredEvidence());
+                var handoff = witness.confirmedHandoff();
+                if (handoff != null) {
+                    fields.add(handoff.inputState() + " → " + handoff.outputState());
+                    if (!witness.condition().isEmpty()) fields.add((de ? "Bedingung · " : "Condition · ") + witness.condition());
+                    if (handoff.branch() != null) {
+                        String decision = handoff.branch().holds() ? (de ? "Trifft zu" : "Applies") : (de ? "Trifft nicht zu" : "Does not apply");
+                        fields.add(decision + " · " + handoff.branch().propositionQuote());
+                    }
+                }
+                fields.add(witness.nodeCode() + (witness.counterparts().isEmpty() ? "" : " · " + witness.relationType()
+                        + " · " + String.join(", ", witness.counterparts())) + " · " + witness.interpretation());
+            }
+            return String.join(" · ", fields);
+        }).toList();
     }
 
     private static String excerpt(String value) {
@@ -187,6 +268,7 @@ public final class RequirementEvidenceSection {
     public static void inventoryHtml(StringBuilder html, RequirementEvidenceRegister register, boolean de) {
         if (register == null) return;
         html.append("<details><summary>").append(de ? "Alle Passagen und Belege" : "All passages and evidence").append("</summary>");
+        dutyInventory(register, de).forEach(line -> html.append("<p>").append(escape(line)).append("</p>"));
         inventory(register, de, (i, line) -> html.append(i == null ? "<p" : "<p id=\"source_passage_" + i + "\"").append(" style=\"white-space:pre-wrap;overflow-wrap:anywhere\">")
                 .append(escape(line)).append("</p>"));
         html.append("</details>");
@@ -200,6 +282,7 @@ public final class RequirementEvidenceSection {
             WordEvidenceTexts texts) {
         if (register == null) return;
         writer.heading(de ? "Alle Passagen und Belege" : "All passages and evidence", 2, null);
+        dutyInventory(register, de).forEach(writer::paragraph);
         var priorities = java.util.Set.copyOf(priorityPassages(register));
         for (int i = 0; i < register.passages().size(); i++) {
             var span = register.passages().get(i).span();
@@ -263,7 +346,7 @@ public final class RequirementEvidenceSection {
             case "NODE_ASSESSMENT" -> new String[]{"Node assessment", "Knotenbeurteilung"};
             case "SOURCE_CONTRIBUTION" -> new String[]{"Source contribution", "Quellbeitrag"};
             case "VERIFIED_RELATION" -> new String[]{"Model-verified relationship", "Modellgeprüfte Beziehung"};
-            case "OPEN_RELATION" -> new String[]{"Open architecture follow-up", "Offene Architekturfrage"};
+            case "OPEN_RELATION" -> new String[]{"Pending catalogue relationship review", "Offene Beziehungsprüfung im Katalog"};
             case "INCOMING" -> new String[]{"Incoming", "Eingehend"};
             case "OUTGOING" -> new String[]{"Outgoing", "Ausgehend"};
             case "NO_QUOTE" -> new String[]{"No recorded quote", "Kein Zitat aufgezeichnet"};

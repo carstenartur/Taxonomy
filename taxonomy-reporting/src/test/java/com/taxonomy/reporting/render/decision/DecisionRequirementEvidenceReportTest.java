@@ -1,6 +1,8 @@
 package com.taxonomy.reporting.render.decision;
 
 import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.dto.RequirementEvidenceRegister;
 import com.taxonomy.extension.api.report.ReportRenderContext;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
@@ -80,6 +82,50 @@ class DecisionRequirementEvidenceReportTest {
     void legacyReportsDisplayNeutralAbsence() {
         var html = new DecisionRationaleHtmlRenderer(new DecisionChapterDiagramRenderer()).render(baseReport());
         assertThat(html).contains("Passage overview was not recorded", "Requirement contributions and evidence", "No requirement evidence was recorded for individual catalogue nodes.");
+    }
+
+    @Test
+    void partialDesignMakesTheUnverifiedEffectVisibleInForwardedReports() throws Exception {
+        String source = "A repeated release must not increase <stock> twice.";
+        var analysis = new com.taxonomy.dto.AnalysisResult();
+        analysis.freezeRequirementEvidence(source);
+        var fixture = baseReport();
+        var report = new DecisionRationaleReport(fixture.title(), fixture.languageTag(), source, fixture.status(),
+                fixture.metadata(), fixture.executiveSummary(), fixture.chapters(), fixture.leadingLeaves(),
+                fixture.warnings(), fixture.productCoverageGaps(), fixture.discrepancies(), fixture.viewContext())
+                .withRequirementEvidence(analysis.getRequirementEvidence());
+        var diagrams = new DecisionChapterDiagramRenderer();
+        var html = new DecisionRationaleHtmlRenderer(diagrams).render(report);
+        assertThat(html).contains("Next duty to review", "Open 1", "&lt;stock&gt;", "The inventory may be incomplete.");
+        try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(report)));
+                var extractor = new XWPFWordExtractor(document)) {
+            assertThat(extractor.getText()).contains("Next duty to review", "Open 1", source);
+        }
+    }
+
+    @Test
+    void countsSeparateReadingsOfTheSameSourceOccurrenceInBothForwardedFormats() throws Exception {
+        String quote = "A repeated release must leave the available inventory unchanged.";
+        var interpretations = List.of("available inventory", "inventory").stream().map(object ->
+                new RequirementNodeAssessment(quote, List.of(SubjectKind.INFORMATION), List.of(RequirementKind.CONSTRAINT),
+                        ContributionType.CONSTRAINS, EvidenceStatus.SUPPORTED, EvidenceBasis.EXPLICIT, Necessity.REQUIRED,
+                        Scope.DELIVERY, "", "The release is constrained.", "", null,
+                        new RequirementDuty.Claim(quote, RequirementDuty.Kind.PROHIBITION, "", object, "repeated release",
+                                "Compare the balances before and after the repeated event."))).toList();
+        var register = RequirementEvidenceRegister.freeze(quote, Map.of("BP", interpretations), null, null);
+        register.requireSource(quote);
+        var fixture = baseReport();
+        var report = new DecisionRationaleReport(fixture.title(), fixture.languageTag(), quote, fixture.status(),
+                fixture.metadata(), fixture.executiveSummary(), fixture.chapters(), fixture.leadingLeaves(),
+                fixture.warnings(), fixture.productCoverageGaps(), fixture.discrepancies(), fixture.viewContext())
+                .withRequirementEvidence(register);
+        var diagrams = new DecisionChapterDiagramRenderer();
+        String counts = "Distinct source occurrences 1 · Entries across those occurrences 2";
+        assertThat(new DecisionRationaleHtmlRenderer(diagrams).render(report)).contains(counts, "Proposed verification", "Open 2");
+        try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(report)));
+                var extractor = new XWPFWordExtractor(document)) {
+            assertThat(extractor.getText()).contains(counts, "Proposed verification", "Open 2");
+        }
     }
 
     private DecisionRationaleReport assessedReport() {

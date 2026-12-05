@@ -269,7 +269,8 @@ public class PortfolioAnalysisPersistenceService {
         if (candidateReview) {
             long started = System.nanoTime();
             for (var item : items) {
-                var cohort = candidateAdmission.capture(item.getRequirementVersion().getText(), model, context, model.scope());
+                var cohort = candidateAdmission.capturePortfolio(item.getRequirementVersion().getText(), model, context,
+                        model.scope(), job.getRequestedBy(), projectId, item.getRequirementId());
                 item.recordCandidateCohort(jsonCodec.write(Objects.requireNonNull(cohort)));
             }
             log.debug("Admitted candidate cohorts for {} items in {} ms",

@@ -50,7 +50,7 @@ class PortfolioCandidateAdmissionTest {
         try (var f = new ProjectAnalysisBudgetContinuationTest.Fixture(database, model)) {
             var second = addSecondRequirement(f);
             ReflectionTestUtils.setField(f.persistence, "candidateAdmission", ranker);
-            when(ranker.capture(anyString(), eq(model), eq(f.scope), eq(model.scope()))).thenReturn(selected);
+            when(ranker.capturePortfolio(anyString(), eq(model), eq(f.scope), eq(model.scope()), eq("owner"), eq(f.projectId), anyLong())).thenReturn(selected);
             when(f.llm.unscoredCandidateBase(model.scope())).thenAnswer(call -> {
                 var base = new AnalysisResult(Map.of(), f.tree);
                 base.setStatus("SUCCESS");
@@ -102,14 +102,14 @@ class PortfolioCandidateAdmissionTest {
             var ids = List.of(f.requirementId, second);
             String original = ProjectAnalysisBudgetContinuationTest.Fixture.TEXT;
             String revised = original + " The archive retains access history.";
-            when(ranker.capture(original, model, f.scope, model.scope())).thenReturn(selected);
-            when(ranker.capture(revised, model, f.scope, model.scope())).thenThrow(new IllegalStateException("changed model"));
+            when(ranker.capturePortfolio(original, model, f.scope, model.scope(), "owner", f.projectId, f.requirementId)).thenReturn(selected);
+            when(ranker.capturePortfolio(revised, model, f.scope, model.scope(), "owner", f.projectId, second)).thenThrow(new IllegalStateException("changed model"));
             var key = new CopilotOperationKey(false, "a".repeat(64), 1, 2, AnalysisAutomationProfile.EXHAUSTIVE, false, false);
             var request = new AnalyzeProjectRequest(ids, false, "MOCK", 25, key.value(), null, null, null, true);
             assertThatThrownBy(() -> f.service.enqueueProject(f.projectId, request, "owner", f.scope))
                     .hasMessageContaining("changed model");
             assertThat(f.queue).isEmpty();
-            doReturn(empty).when(ranker).capture(revised, model, f.scope, model.scope());
+            doReturn(empty).when(ranker).capturePortfolio(revised, model, f.scope, model.scope(), "owner", f.projectId, second);
             clearInvocations(ranker);
             var admitted = f.service.enqueueProject(f.projectId, request, "owner", f.scope);
             assertThat(admitted.candidateReview()).isTrue();
@@ -141,8 +141,8 @@ class PortfolioCandidateAdmissionTest {
             assertThat(retry.attempt()).isEqualTo(pass.attempt() + 1);
             assertThat(retry.requirementVersionId()).isEqualTo(pass.requirementVersionId());
             assertThat(retry.candidateCohort()).isEqualTo(selected);
-            verify(ranker).capture(original, model, f.scope, model.scope());
-            verify(ranker).capture(revised, model, f.scope, model.scope());
+            verify(ranker).capturePortfolio(original, model, f.scope, model.scope(), "owner", f.projectId, f.requirementId);
+            verify(ranker).capturePortfolio(revised, model, f.scope, model.scope(), "owner", f.projectId, second);
             verifyNoMoreInteractions(ranker);
         }
     }
@@ -152,7 +152,7 @@ class PortfolioCandidateAdmissionTest {
         try (var f = new ProjectAnalysisBudgetContinuationTest.Fixture(database, model)) {
             if (!journal) f.service.budgetContinuations(null);
             ReflectionTestUtils.setField(f.persistence, "candidateAdmission", ranker);
-            when(ranker.capture(anyString(), eq(model), eq(f.scope), eq(model.scope()))).thenReturn(selected);
+            when(ranker.capturePortfolio(anyString(), eq(model), eq(f.scope), eq(model.scope()), eq("owner"), eq(f.projectId), anyLong())).thenReturn(selected);
             when(f.llm.unscoredCandidateBase(model.scope())).thenAnswer(call -> {
                 var base = new AnalysisResult(Map.of(), f.tree);
                 base.setStatus("SUCCESS");
@@ -171,7 +171,7 @@ class PortfolioCandidateAdmissionTest {
             assertThat(result.getRecovery() != null).isEqualTo(journal);
             verify(f.llm, never()).analyzeWithBudget(anyString());
             verify(f.llm, never()).analyzeWithBudget(anyString(), any());
-            verify(ranker).capture(ProjectAnalysisBudgetContinuationTest.Fixture.TEXT, model, f.scope, model.scope());
+            verify(ranker).capturePortfolio(ProjectAnalysisBudgetContinuationTest.Fixture.TEXT, model, f.scope, model.scope(), "owner", f.projectId, f.requirementId);
             verifyNoMoreInteractions(ranker);
         }
     }

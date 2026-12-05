@@ -623,26 +623,41 @@ contracts.set('requirement-version-comparison', async () => {
   const panel = document.createElement('section'); document.body.appendChild(panel);
   const calls = [];
   let decision = 'WHOLE_SOURCE_CHANGED';
+  let semanticRequests = 0, completeRequests = 0;
   const options = {model:null, candidateReview:true, analysisLanguage:'en'};
   let context = 'before-initial-snapshot';
   const api = {async compareVersions(project, requirement, request) {
     calls.push(request);
-    return {decision, requirementRevision:13, passages:{previous:[{match:'UNCHANGED',counterpart:0,
+    return {decision, sourceSha256:'old', targetSha256:'new', requirementRevision:13, passages:{previous:[{match:'UNCHANGED',counterpart:0,
       historicalWitnesses:1,span:{exactText:'An old assertion.'}}],target:[]}};
+  }, async reviewVersionDuties(project, requirement, request) {
+    semanticRequests++; assert.equal(request.expectedRequirementRevision,13);
+    return {sourceVersionId:5,targetVersionId:5,sourceSha256:'old',targetSha256:'new',status:'CANDIDATES',
+      evaluatedPassages:1,reusedPassages:2,wholeSourceChanged:true,rows:[{passage:1,span:{exactText:'New permission.'},
+        first:'CONSTRAINT',second:'FUNCTION',relatedChanges:[]}],priorDuties:[{quote:'Release device.',
+        historicalWitnesses:[0],review:'RECHECK_WHOLE_SOURCE'}]};
   }, async selectReusableSnapshot(project, requirement, request) { calls.push(request); return {snapshotId:'s1'}; }};
   window.TaxonomyVersionComparison.mount(panel, {projectId:7,requirementId:9,targetVersion:{id:5,versionNumber:1},
     previous:null,versions:[{id:5,versionNumber:1}],snapshots:[{id:'s1',requirementVersionId:5,status:'SUCCESS'}],
     locale:'en',api,escape:String,options:()=>options,captureContext:()=>{
       const captured = context; return ()=>context === captured;
-    },selected:id=>calls.push(id)});
+    },analyze:async()=>{completeRequests++;},selected:id=>calls.push(id)});
   context = 'initial-snapshot';
   panel.querySelector('select').value='1';
   await panel.querySelector('[data-compare]').click();
   assert.match(panel.textContent,/All model judgments need reassessment/);
+  assert.match(panel.textContent,/local search results for identical passages/);
   assert.match(panel.textContent,/Evidenced for the source version only/);
   assert.equal(panel.querySelector('[data-select]'),null);
   assert.equal(calls[0].snapshotId,'s1');assert.equal(calls[0].candidateReview,true);
   assert.equal(calls[0].analysisLanguage,'en');
+  assert.equal(semanticRequests,0,'Opening the comparison must not run the model');
+  await panel.querySelector('[data-result]').onclick({target:panel.querySelector('[data-duties]')});
+  assert.equal(semanticRequests,1);
+  assert.match(panel.textContent,/Reused local interpretations 2/);
+  assert.match(panel.textContent,/Review again against the edited requirement/);
+  await panel.querySelector('[data-result]').onclick({target:panel.querySelector('[data-review-target]')});
+  assert.equal(completeRequests,1);
   context = 'another-snapshot';
   decision='REUSABLE';await panel.querySelector('[data-compare]').click();
   const select=panel.querySelector('[data-select]');

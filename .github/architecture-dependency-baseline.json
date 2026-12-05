@@ -1847,7 +1847,7 @@
       "fromPackage": "com.taxonomy.portfolio.controller",
       "toContext": "workspace",
       "toPackage": "com.taxonomy.workspace.service",
-      "classDependencyCount": 27
+      "classDependencyCount": 28
     },
     {
       "fromContext": "portfolio",
@@ -1938,7 +1938,7 @@
       "fromPackage": "com.taxonomy.portfolio.service",
       "toContext": "analysis",
       "toPackage": "com.taxonomy.analysis.usecase",
-      "classDependencyCount": 8
+      "classDependencyCount": 9
     },
     {
       "fromContext": "portfolio",
@@ -1966,7 +1966,7 @@
       "fromPackage": "com.taxonomy.portfolio.service",
       "toContext": "knowledge",
       "toPackage": "com.taxonomy.catalog.service",
-      "classDependencyCount": 1
+      "classDependencyCount": 2
     },
     {
       "fromContext": "portfolio",
@@ -1994,7 +1994,7 @@
       "fromPackage": "com.taxonomy.portfolio.service",
       "toContext": "workspace",
       "toPackage": "com.taxonomy.workspace.service",
-      "classDependencyCount": 55
+      "classDependencyCount": 56
     },
     {
       "fromContext": "portfolio",

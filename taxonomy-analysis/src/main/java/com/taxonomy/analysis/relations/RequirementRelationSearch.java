@@ -78,6 +78,7 @@ public final class RequirementRelationSearch {
             return new Options(limits, maxSources, maxPromptCharacters, budget, standaloneBatchSchedule, templates,
                     true, preparedFocus, rejectedRelations, admittedDirections, PASSAGE_SCHEDULE);
         }
+        boolean reviewsBranches() { return templates != null && templates.usesBranchReview(); }
         Options withAdmittedDirections(Set<CatalogueDefinition.Direction> directions) {
             return new Options(limits, maxSources, maxPromptCharacters, budget, standaloneBatchSchedule, templates,
                     candidateReview, preparedFocus, rejectedRelations, directions, passageSchedule);
@@ -248,7 +249,7 @@ public final class RequirementRelationSearch {
             assessSources(original, nodes, options, protocol, plan, sources, warnings, selected);
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
                     : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents(), options.passageSchedule() == null ? null : original,
-                             options.templates() != null && Boolean.TRUE.equals(options.templates().functionalHandoffs()) ? original : null);
+                             options.templates() != null && Boolean.TRUE.equals(options.templates().functionalHandoffs()) ? original : null, options.reviewsBranches());
             Limits l = options.limits();
             plan.expect(intents);
             var engine = new RelationSearchEngine(node -> {
@@ -259,7 +260,7 @@ public final class RequirementRelationSearch {
                 return children;
             }, protocol::evaluateRecovering, checkpoint, plan, true, options.maxPromptCharacters(), protocol::decisionRequestCharacters,
                     selected == null ? protocol.wrapperEvaluator(budget::canStartTarget) : null);
-            result = engine.search(original, intents, l, options.hasOrderedBatches(), options.hasFairIntents());
+            result = engine.search(original, intents, l, options.hasOrderedBatches(), options.hasFairIntents(), options.reviewsBranches());
         } catch (RelationSearchEngine.InterruptedSearchException interrupted) {
             result = interrupted.partialResult();
             stop = failureReason(interrupted.getCause());
@@ -405,7 +406,7 @@ public final class RequirementRelationSearch {
             assessSources(original, nodes, options, protocol, progress, sources, warnings, selected);
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
                     : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents(), options.passageSchedule() == null ? null : original,
-                             options.templates() != null && Boolean.TRUE.equals(options.templates().functionalHandoffs()) ? original : null);
+                             options.templates() != null && Boolean.TRUE.equals(options.templates().functionalHandoffs()) ? original : null, options.reviewsBranches());
             Map<String, Integer> bounds = new HashMap<>();
             int cap = Math.min(options.limits().maxCalls(), options.limits().maxWorkItems()) + 1;
             for (Intent intent : intents) {
@@ -502,7 +503,7 @@ public final class RequirementRelationSearch {
         Result result = new Result(List.of(), List.of(), List.of(), 0, 0, 0);
         String stop = "";
         try {
-            result = engine.search(original, List.of(intent), limits, plan.options().hasOrderedBatches(), plan.options().hasFairIntents());
+            result = engine.search(original, List.of(intent), limits, plan.options().hasOrderedBatches(), plan.options().hasFairIntents(), plan.options().reviewsBranches());
         } catch (RelationSearchEngine.InterruptedSearchException interrupted) {
             result = interrupted.partialResult(); stop = failureReason(interrupted.getCause());
         } catch (RuntimeException failure) { stop = failureReason(failure); }
@@ -628,7 +629,7 @@ public final class RequirementRelationSearch {
     }
 
     private List<Intent> intents(List<SourceAssessment> sources, List<Node> scoredNodes, RelationTargetRoutes choices,
-                                List<String> warnings, boolean directCandidates, boolean fairIntents, String originalPassages, String flowOriginal) {
+                                List<String> warnings, boolean directCandidates, boolean fairIntents, String originalPassages, String flowOriginal, boolean reviewBranches) {
         record GroundedScope(String root, String quote) { }
         Map<GroundedScope, Set<String>> quoted = new HashMap<>();
         for (SourceAssessment source : sources) for (Contribution contribution : source.contributions()) {
@@ -678,7 +679,7 @@ public final class RequirementRelationSearch {
         } else baseline = focused.isEmpty() ? ordered : ordered.stream().sorted(Comparator.comparing(intent -> !focused.contains(intent))).toList();
         if (flowOriginal == null) return baseline;
         return FunctionalHandoffPlanner.prioritize(flowOriginal, baseline, scoredNodes, directCandidates,
-                AnalysisCheckpointSession.previousRelations());
+                AnalysisCheckpointSession.previousRelations(), reviewBranches);
     }
 
     static String reportPolicy(Options options) {

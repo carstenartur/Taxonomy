@@ -86,10 +86,15 @@ public final class RelationSearchEngine {
     }
 
     Result search(String original, List<Intent> intents, Limits limits, boolean orderedDescendants, boolean fairIntents) {
+        return search(original, intents, limits, orderedDescendants, fairIntents, false);
+    }
+
+    Result search(String original, List<Intent> intents, Limits limits, boolean orderedDescendants,
+                  boolean fairIntents, boolean reviewBranches) {
         Objects.requireNonNull(intents); Objects.requireNonNull(limits);
         if (original == null || original.isBlank()) throw new IllegalArgumentException("Missing original requirement");
         if (fairIntents && !orderedDescendants) throw new IllegalArgumentException("Fair intents require ordered descendants");
-        return new Run(original, limits, orderedDescendants, fairIntents).execute(List.copyOf(intents));
+        return new Run(original, limits, orderedDescendants, fairIntents, reviewBranches).execute(List.copyOf(intents));
     }
 
     private record Work(Query query, int depth, Set<String> path) { }
@@ -99,6 +104,7 @@ public final class RelationSearchEngine {
         private final Limits limits;
         private final boolean orderedDescendants;
         private final boolean fairIntents;
+        private final boolean reviewBranches;
         private final long started = System.nanoTime();
         private final Deque<Seed> active = new ArrayDeque<>();
         private final List<Work> followups = new ArrayList<>();
@@ -114,6 +120,7 @@ public final class RelationSearchEngine {
         private final Map<FunctionalHandoffPlanner.Boundary, List<Integer>> flowContinuations = new HashMap<>();
         private final ArrayDeque<Integer> preferred = new ArrayDeque<>();
         private final BitSet admitted = new BitSet();
+        private final BitSet promoted = new BitSet();
         private Seed activeSeed;
         private boolean admitNext = true;
 
@@ -126,11 +133,12 @@ public final class RelationSearchEngine {
             Seed(Intent intent) { this.intent = intent; }
         }
 
-        Run(String original, Limits limits, boolean orderedDescendants, boolean fairIntents) {
+        Run(String original, Limits limits, boolean orderedDescendants, boolean fairIntents, boolean reviewBranches) {
             this.original = original;
             this.limits = limits;
             this.orderedDescendants = orderedDescendants;
             this.fairIntents = fairIntents;
+            this.reviewBranches = reviewBranches;
         }
 
         Result execute(List<Intent> intents) {
@@ -206,11 +214,8 @@ public final class RelationSearchEngine {
                             Edge edge = new Edge(q.contribution(), node, q.type(), q.direction(), decision);
                             if (edges.add(edge)) {
                                 observer.verified(edge);
-                                if (edge.unconditionalHandoff()) {
-                                    checkedHandoffs.add(edge.contribution());
-                                    var next = flowContinuations.remove(FunctionalHandoffPlanner.boundary(edge.contribution(), false));
-                                    if (next != null) for (int index : next) if (!admitted.get(index)) preferred.add(index);
-                                }
+                                if (edge.unconditionalHandoff()) checkedHandoffs.add(edge.contribution());
+                                prioritizeSuccessors(edge);
                             }
                         }
                         case DESCEND -> descend(work, node);
@@ -220,6 +225,19 @@ public final class RelationSearchEngine {
             }
             finishReadySeeds();
             return snapshot();
+        }
+
+        private void prioritizeSuccessors(Edge edge) {
+            if (!FunctionalHandoffPlanner.eligiblePredecessor(edge, reviewBranches)) return;
+            var boundary = FunctionalHandoffPlanner.boundary(edge.contribution(), false);
+            var candidates = flowContinuations.get(boundary);
+            if (candidates == null) return;
+            // A later confirmed predecessor at this boundary may make the opposite branch worth exploring.
+            for (int index : candidates) if (!admitted.get(index) && !promoted.get(index)
+                    && FunctionalHandoffPlanner.compatible(edge, seeds.get(index).contribution())) {
+                preferred.add(index);
+                promoted.set(index);
+            }
         }
 
         private Work withoutCheckedHandoff(Work work) {
@@ -459,10 +477,13 @@ public final class RelationSearchEngine {
         // The enclosing report separately binds and validates the original requirement hash.
         if (source.handoff() != null) {
             var h = source.handoff();
-            return com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest("functional-handoff-v1", source.source().id(),
+            String key = com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest("functional-handoff-v1", source.source().id(),
                     source.text(), source.quote(), source.condition(), type, direction.name(), h.goalQuote(), h.actorQuote(),
                     h.objectQuote(), h.inputState(), h.outputState(), h.peerId(), h.type(), Objects.toString(h.direction(), ""),
                     Objects.toString(h.transfer(), ""), h.position().name());
+            if (h.branch() == null) return key;
+            return com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest("functional-branch-v1", key,
+                    h.branch().propositionQuote(), h.branch().holds().toString(), h.branch().conditionQuote());
         }
         return com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest(source.source().id(),
                 source.text(), source.quote(), source.condition(), type, direction.name());

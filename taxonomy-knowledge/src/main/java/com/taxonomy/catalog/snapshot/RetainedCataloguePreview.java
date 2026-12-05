@@ -12,14 +12,34 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 
-/** Reopens the retained archive for every caller. Only derived, requirement-independent data are shared. */
+/** Reopens the retained archive for every caller. Passage search results are private to the admitted requirement and immutable index. */
 @Service
 public class RetainedCataloguePreview {
     public static final int PREVIEW_PER_ROOT = 12;
     private final CatalogueSnapshotService catalogues;
     private final SemanticCataloguePreview semantic;
     private record IndexIdentity(CatalogueSourceJournal.Snapshot provenance, CatalogueDefinition.Spec definition) {}
-    private final LinkedHashMap<IndexIdentity, CataloguePreviewIndex> indexes =
+    private record PassageKey(CatalogueSourceIdentity source, String actor, long project, long requirement,
+                              Long semanticRevision, Set<String> roots, int limit, Object rankingIdentity, String text) {}
+    private static final class IndexedCatalogue {
+        private final CataloguePreviewIndex index;
+        private final LinkedHashMap<PassageKey, Ranking> passages = new LinkedHashMap<>(16, 0.75f, true);
+
+        private IndexedCatalogue(List<RootCatalogueSnapshot> roots) {
+            index = new CataloguePreviewIndex(roots);
+        }
+
+        synchronized Ranking lookup(PassageKey key) { return passages.get(key); }
+
+        synchronized void remember(PassageKey key, Ranking ranking) {
+            // Limit both a single projection and the number held. Texts live only in this process.
+            if (ranking.nodes().size() > 512) return;
+            passages.put(key, ranking);
+            if (passages.size() > 64) passages.pollFirstEntry();
+        }
+    }
+
+    private final LinkedHashMap<IndexIdentity, IndexedCatalogue> indexes =
             new LinkedHashMap<>(4, 0.75f, true);
 
     public RetainedCataloguePreview(CatalogueSnapshotService catalogues, SemanticCataloguePreview semantic) {
@@ -36,11 +56,11 @@ public class RetainedCataloguePreview {
         return new Selection(index(roots), roots);
     }
 
-    private synchronized CataloguePreviewIndex index(List<RootCatalogueSnapshot> roots) {
+    private synchronized IndexedCatalogue index(List<RootCatalogueSnapshot> roots) {
         var generation = new IndexIdentity(roots.getFirst().catalogueProvenance(), roots.getFirst().catalogueDefinition());
         var result = indexes.get(generation);
         if (result == null) {
-            result = new CataloguePreviewIndex(roots);
+            result = new IndexedCatalogue(roots);
             if (indexes.size() == 2) indexes.pollFirstEntry();
             indexes.put(generation, result);
         }
@@ -51,8 +71,11 @@ public class RetainedCataloguePreview {
         private final CataloguePreviewIndex index;
         private final List<RootCatalogueSnapshot> snapshot;
 
-        private Selection(CataloguePreviewIndex index, List<RootCatalogueSnapshot> snapshot) {
-            this.index = index;
+        private final IndexedCatalogue catalogue;
+
+        private Selection(IndexedCatalogue catalogue, List<RootCatalogueSnapshot> snapshot) {
+            this.catalogue = catalogue;
+            this.index = catalogue.index;
             this.snapshot = List.copyOf(snapshot);
         }
 
@@ -71,6 +94,25 @@ public class RetainedCataloguePreview {
         /** Direct, all-depth review candidates. Wrappers cannot consume the per-root review budget. */
         public Ranking candidates(String businessText, Set<String> roots, int limitPerRoot) {
             return rank(businessText, roots, limitPerRoot, true);
+        }
+
+        /** Reuse only direct passage retrieval. The complete requirement and prepared relation work
+         * belong to the new admission and are computed against the current authorized selection. */
+        public Ranking passageCandidates(String text, Set<String> roots, int limitPerRoot, String actor,
+                long projectId, long requirementId, Long semanticRevision) {
+            Object identity = semantic.rankingIdentity(index);
+            if (identity == null || actor == null || actor.isBlank() || text.length() > 4096)
+                return candidates(text, roots, limitPerRoot);
+            var key = new PassageKey(snapshot.getFirst().source(), actor, projectId, requirementId,
+                    semanticRevision, Set.copyOf(roots), limitPerRoot, identity, text);
+            var cached = catalogue.lookup(key);
+            if (cached != null) return cached;
+            var result = candidates(text, roots, limitPerRoot);
+            boolean lexical = "CATALOGUE_LEXICAL".equals(result.method());
+            if (lexical == (identity == SemanticCataloguePreview.LEXICAL_ONLY)
+                    && semantic.rankingIdentity(index) == identity)
+                catalogue.remember(key, result);
+            return result;
         }
 
         private Ranking rank(String businessText, Set<String> roots, int limitPerRoot, boolean substantiveOnly) {

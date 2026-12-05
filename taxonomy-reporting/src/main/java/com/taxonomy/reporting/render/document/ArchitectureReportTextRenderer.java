@@ -106,6 +106,10 @@ public final class ArchitectureReportTextRenderer {
         table(md, RequirementEvidenceSection.overview(report.getRequirementEvidence(), labels.german()).stream()
                         .map(line -> List.of(tableCode(line))).toList(),
                 labels.german() ? "Belege nach Quellpassage" : "Evidence by source passage");
+        var duties = RequirementEvidenceSection.dutyInventory(report.getRequirementEvidence(), labels.german());
+        if (!duties.isEmpty())
+            table(md, duties.stream().map(line -> List.of(tableCode(line))).toList(),
+                    labels.german() ? "Pflichten und Entwurfsbelege" : "Duties and design evidence");
         if (!report.getAnalysisNotes().isEmpty())
             table(md, report.getAnalysisNotes().stream().map(List::of).toList(),
                     labels.german() ? "Hinweise zum Teilstand" : "Partial analysis notes");

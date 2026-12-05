@@ -65,6 +65,35 @@ public class PortfolioVersionComparisonService {
         return evaluate(projectId, requirementId, request, actor, scope, false);
     }
 
+    record DutyInput(String scopeKey, long revision, String source, String target, AnalysisModelBinding model,
+                     RequirementEvidenceRegister originalEvidence) {}
+
+    /** Freeze authorized source data before inference and verify again before returning the review. */
+    @Transactional(readOnly = true)
+    public DutyInput dutyInput(Long projectId, Long requirementId, Request request, String actor, WorkspaceContext scope) {
+        if (scope == null || actor == null || !actor.equals(scope.username()) || scope.workspaceId() != null
+                && !workspaces.canReadWorkspaceMetadata(scope.workspaceId(), actor))
+            throw PortfolioException.notFound("Analysis workspace not found");
+        if (request == null || request.sourceVersionId() == null || request.targetVersionId() == null)
+            throw PortfolioException.validation("Explicit source and target versions are required");
+        var requirement = projects.requireRequirement(projectId, requirementId, actor, scope);
+        if (!Objects.equals(request.expectedRequirementRevision(), requirement.getRowVersion()))
+            throw PortfolioException.conflict("REQUIREMENT_CHANGED");
+        var source = version(requirementId, request.sourceVersionId(), requirement.getScopeKey());
+        var target = version(requirementId, request.targetVersionId(), requirement.getScopeKey());
+        var snapshot = request.snapshotId() == null ? null : persistence.getSnapshot(projectId, request.snapshotId(), actor, scope);
+        if (snapshot != null && (!requirementId.equals(snapshot.summary().requirementId())
+                || !source.getId().equals(snapshot.summary().requirementVersionId())))
+            throw PortfolioException.notFound("Analysis snapshot not found for the selected source version");
+        var evidence = snapshot == null || snapshot.analysis() == null ? null : snapshot.analysis().getRequirementEvidence();
+        if (evidence != null) evidence.requireSource(source.getText());
+        var choice = request.model();
+        var model = AnalysisRequestModelAdmission.capture(models, scope, choice == null ? null : choice.expectedCommit(),
+                choice == null ? null : choice.expectedSemanticRevision(), AnalysisScope.orDefault(choice == null ? null : choice.scope()));
+        if (model != null) com.taxonomy.analysis.usecase.AdmittedCatalogue.requireWorkspace(model, scope);
+        return new DutyInput(requirement.getScopeKey(), requirement.getRowVersion(), source.getText(), target.getText(), model, evidence);
+    }
+
     @Transactional
     public Comparison select(Long projectId, Long requirementId, Request request, String actor, WorkspaceContext scope) {
         // This physical fence clears stale managed entities and prevents concurrent branch or lifecycle
