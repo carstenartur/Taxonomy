@@ -369,6 +369,62 @@
         ],
         "distinction": "Werkzeug zur Steuerung von Arbeitsabläufen. Die Zuständigkeit für einen konkreten Einzelschritt braucht einen eigenen Beleg."
       }
+    },
+    {
+      "code": "UA-1505",
+      "uuid": "d5f74ee0-2ee2-4e01-9f93-647a6983774d",
+      "title": "Resource Request and Allocation Applications",
+      "english": {
+        "aliases": [
+          "resource allocation system",
+          "equipment allocation",
+          "room allocation"
+        ],
+        "usage": [
+          "register equipment requests",
+          "distribute approved allocations"
+        ],
+        "distinction": "Manages and communicates requests for resources and their allocation. The ordering of requests and any notification channel need separate evidence."
+      },
+      "german": {
+        "aliases": [
+          "Ressourcenvergabe",
+          "Gerätevergabe",
+          "Raumvergabe"
+        ],
+        "usage": [
+          "Geräteanfragen verwalten",
+          "Zuteilungen bekanntgeben"
+        ],
+        "distinction": "Unterstützt Anfragen nach Ressourcen sowie die Verwaltung und Bekanntgabe ihrer Zuweisung. Reihenfolge und Zustellweg sind gesondert zu prüfen."
+      }
+    },
+    {
+      "code": "BP-1160",
+      "uuid": "54e9e305-296f-46b9-8dff-ad0690ec369b",
+      "title": "Commit Resources",
+      "english": {
+        "aliases": [
+          "resource commitment",
+          "firm reservation"
+        ],
+        "usage": [
+          "commit capacity to a project",
+          "firm commitment of resources"
+        ],
+        "distinction": "Commits a resource required for a plan. A request or offer alone does not establish a commitment."
+      },
+      "german": {
+        "aliases": [
+          "Ressourcenzusage",
+          "verbindliche Reservierung"
+        ],
+        "usage": [
+          "Kapazität verbindlich zusagen",
+          "Ressourcen für ein Vorhaben binden"
+        ],
+        "distinction": "Bindet die zur Durchführung eines Plans benötigte Ressource. Ob eine Anfrage oder ein Angebot bereits eine Zusage ist, hängt vom jeweiligen Verfahren ab."
+      }
     }
   ],
   "branches": [
