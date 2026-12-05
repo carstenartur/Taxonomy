@@ -8,6 +8,8 @@ Nur `cases[i].requirement.text` wird als ursprüngliche Anforderung in die Anwen
 
 Die [vier Originaltexte](municipal-acceptance/inputs/) werden einzeln als neue Anforderungen eingegeben. Vor der Ausführung den SHA-256 des UTF-8-Originals prüfen. Im ersten Modellaufruf erhält der Anbieter nur die von der Anwendung erzeugte Anfrage. [Fachkriterien für Auszahlung, Statistik und Raumvergabe](municipal-acceptance/oracle.json) und [Kriterien für die Buchausleihe](municipal-acceptance/leihe-oracle.json) sind ausschließlich zur anschließenden Auswertung bestimmt.
 
+Der [Laufnachweis für die Raumvergabe](municipal-acceptance/raum-002-angebotsnachweis.md) dokumentiert die Stornierung und das Angebot an die erste vorgemerkte Person mit Vergleichslauf, Originalzitaten und Exportprüfung.
+
 | Fall | Entscheidend für die Abnahme | Gegenprobe |
 | --- | --- | --- |
 | Auszahlung | Die Grenze von 5.000 Euro bestimmt die Zuständigkeit. Eine Änderung entwertet sämtliche Freigaben. Die Kasse führt nur einen gültigen Auftrag aus. | Genau 5.000 und 5.000,01 Euro prüfen. Einen bereits freigegebenen Auftrag ändern und anschließend die Auszahlung versuchen. |
