@@ -85,11 +85,18 @@ public final class RelationSearchModel {
 
     /** The exact original quote is distinct from the model's scoped interpretation. */
     public record Contribution(Node source, String text, String quote, String condition,
-                               @JsonInclude(JsonInclude.Include.NON_NULL) Handoff handoff) {
+                               @JsonInclude(JsonInclude.Include.NON_NULL) Handoff handoff,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) String gapPredecessorKey) {
+        public Contribution(Node source, String text, String quote, String condition, Handoff handoff) {
+            this(source, text, quote, condition, handoff, null);
+        }
         public Contribution(Node source, String text, String quote, String condition) {
             this(source, text, quote, condition, null);
         }
         public Contribution {
+            if (gapPredecessorKey != null && (handoff == null || handoff.peerId().isEmpty()
+                    || !gapPredecessorKey.matches("[0-9a-f]{64}")))
+                throw new IllegalArgumentException("A result-side proposal requires a mapped handoff and its predecessor identity");
             Objects.requireNonNull(source); required(text, "contribution"); required(quote, "quote");
             condition = condition == null ? "" : condition;
             if (handoff != null && handoff.branch() != null && !condition.equals(handoff.branch().conditionQuote()))

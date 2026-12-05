@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
 @Service
 public class PromptTemplateService {
 
-    public static final String NODE_ASSESSMENT_POLICY = "requirement-node-assessment-v5";
+    public static final String NODE_ASSESSMENT_POLICY = "requirement-node-assessment-v7";
     public static final String FUNCTIONAL_SCOPE_POLICY = "functional-necessity-v3";
     public static final String ROOT_RELEVANCE_POLICY = "root-relevance-v5";
 
@@ -243,7 +243,8 @@ public class PromptTemplateService {
                 "{{PARENT_SCORE}}", com.taxonomy.dto.AnalysisPercentages.canonical(parentScore),
                 "{{EXPECTED_KEYS}}", expectedKeys != null ? expectedKeys : "")) + numericContract()
                 + childAllocationContract(parentScore) + functionalScopeContract() + reasonContract()
-                + nodeAssessmentContract() + AnalysisLanguageContext.promptContract();
+                + nodeAssessmentContract() + com.taxonomy.analysis.assessment.AssessmentSourceSpans.prompt(businessText)
+                + AnalysisLanguageContext.promptContract();
     }
 
     /** Evaluates one catalogue root independently, without a child allocation budget. */
@@ -255,7 +256,8 @@ public class PromptTemplateService {
                 "{{TAXONOMY_NAME}}", TAXONOMY_NAMES.getOrDefault(taxonomyCode, taxonomyCode),
                 "{{EXPECTED_KEYS}}", taxonomyCode)) + numericContract() + "This root is assessed independently, not normalized across taxonomy roots.\n"
                 + functionalScopeContract() + rootRelevanceContract() + reasonContract()
-                + nodeAssessmentContract() + AnalysisLanguageContext.promptContract();
+                + nodeAssessmentContract() + com.taxonomy.analysis.assessment.AssessmentSourceSpans.prompt(businessText)
+                + AnalysisLanguageContext.promptContract();
     }
 
     /** Root relevance has an explicit undecided outcome, unlike an allocated child budget. */
@@ -326,6 +328,16 @@ public class PromptTemplateService {
                   or use "" if unspecified. requiredEvidence describes the specific design or test evidence needed
                   to establish the effect, including the appropriate failure, duplicate or threshold case. It is a
                   proposed acceptance criterion, never a claim that a system or design already passes.
+                  When a numbered source selection table follows, prefer its selection form for an atomic whole
+                  sentence: {sourceId,kind,quote,actor,object,condition,requiredEvidence}. Copy sourceId exactly.
+                  For duty.quote copy the printed sentence label as a JSON string, for example "S3". Keep
+                  requirementQuote as the exact original sentence. For duty.actor, duty.object and duty.condition
+                  use a quoted range such as "[23,24]" for tokens 23 through 24 of that sentence, or null if
+                  unspecified. A verbatim phrase occurring exactly once in that sentence at token boundaries is
+                  also accepted. When a field depends on another sentence, use the verbatim form above.
+                  Keep negation, exceptions, limits and units. For a sentence containing several distinct duties,
+                  a finer clause or an unavailable selection, use the verbatim form above. Leave an unsupported
+                  interpretation open. The table indexes original text only; its numeric labels are not evidence.
                 - subjectKinds: one or more distinct values from PRODUCT, SERVICE, PROCESS, INFORMATION, ROLE, CAPABILITY, UNSPECIFIED.
                   Classify what the original passage is about. Its subject may differ from the offered catalogue node's kind.
                 - requirementKinds: one or more distinct values from FUNCTIONAL, QUALITY, CONSTRAINT, ORGANIZATIONAL, CONTEXT, GOAL, UNSPECIFIED.
@@ -419,7 +431,8 @@ public class PromptTemplateService {
                 "{{EXPECTED_KEYS}}", expectedKeys != null ? expectedKeys : "",
                 "{{MIN_SCORE}}", String.valueOf(minimumScore))) + numericContract() + "Product suitability is independent of parent relevance; do not divide the category budget between products.\n"
                 + functionalScopeContract() + reasonContract()
-                + nodeAssessmentContract() + AnalysisLanguageContext.promptContract();
+                + nodeAssessmentContract() + com.taxonomy.analysis.assessment.AssessmentSourceSpans.prompt(businessText)
+                + AnalysisLanguageContext.promptContract();
     }
 
     private static String reasonContract() {

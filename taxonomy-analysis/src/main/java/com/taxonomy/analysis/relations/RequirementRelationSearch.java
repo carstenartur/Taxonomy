@@ -247,6 +247,16 @@ public final class RequirementRelationSearch {
                     options.maxPromptCharacters(), options.templates(), options.preparedFocus());
             protocol.offerFlowPeers(nodes, routes, catalogue.knownParents());
             assessSources(original, nodes, options, protocol, plan, sources, warnings, selected);
+            var gaps = new FunctionalGapSearch(original, sources, protocol, () -> options.templates() != null
+                    && options.templates().searchesGaps() && budget.reserveGapSearch());
+            if (options.templates() != null && options.templates().searchesGaps()
+                    && previous != null && previous.policy().equals(reportPolicy(options)) && (selected == null || selected.searchTargets())) {
+                FunctionalGapSearch.retain(sources, previous, protocol);
+                for (var edge : previous.result().edges()) {
+                    if (!FunctionalHandoffPlanner.eligiblePredecessor(edge, true) || protocol.gapPeer(edge.contribution()) == null) continue;
+                    if (!tryGap(gaps, edge.contribution(), Step.NAVIGATE, warnings).isEmpty()) break;
+                }
+            }
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
                     : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents(), options.passageSchedule() == null ? null : original,
                              options.templates() != null && Boolean.TRUE.equals(options.templates().functionalHandoffs()) ? original : null, options.reviewsBranches());
@@ -260,7 +270,13 @@ public final class RequirementRelationSearch {
                 return children;
             }, protocol::evaluateRecovering, checkpoint, plan, true, options.maxPromptCharacters(), protocol::decisionRequestCharacters,
                     selected == null ? protocol.wrapperEvaluator(budget::canStartTarget) : null);
-            result = engine.search(original, intents, l, options.hasOrderedBatches(), options.hasFairIntents(), options.reviewsBranches());
+            var workPlan = plan;
+            result = engine.search(original, intents, l, options.hasOrderedBatches(), options.hasFairIntents(), options.reviewsBranches(), edge -> {
+                if (options.templates() == null || !options.templates().searchesGaps()) return List.of();
+                var proposals = tryGap(gaps, edge.contribution(), Step.NAVIGATE, warnings);
+                workPlan.expect(proposals);
+                return proposals;
+            });
         } catch (RelationSearchEngine.InterruptedSearchException interrupted) {
             result = interrupted.partialResult();
             stop = failureReason(interrupted.getCause());
@@ -404,6 +420,25 @@ public final class RequirementRelationSearch {
             }, options.maxPromptCharacters(), options.templates(), options.preparedFocus());
             protocol.offerFlowPeers(nodes, routes, catalogue.knownParents());
             assessSources(original, nodes, options, protocol, progress, sources, warnings, selected);
+            // A distributed work list is immutable after admission. Prepare at most one reverse lead
+            // within its source allowance, then dispatch it through the ordinary catalogue grants.
+            if (options.templates() != null && options.templates().searchesGaps() && (selected == null || selected.searchTargets())) {
+                var gaps = new FunctionalGapSearch(original, sources, protocol, () -> charged[0] < sourceAllowance[0]
+                        && options.limits().maxCalls() - charged[0] >= 5 && options.limits().maxWorkItems() >= 4);
+                var earlier = AnalysisCheckpointSession.previousRelations();
+                var leads = new LinkedHashSet<Contribution>();
+                if (earlier != null && earlier.originalSha256().equals(sha256(original)) && earlier.policy().equals(reportPolicy(options))) {
+                    FunctionalGapSearch.retain(sources, earlier, protocol);
+                    for (var edge : earlier.result().edges()) if (FunctionalHandoffPlanner.eligiblePredecessor(edge, true))
+                        leads.add(edge.contribution());
+                }
+                for (var source : sources) for (var part : source.contributions())
+                    if (part.handoff() != null && part.handoff().position() == Handoff.Position.START) leads.add(part);
+                for (var lead : leads) {
+                    if (protocol.gapPeer(lead) == null) continue;
+                    if (!tryGap(gaps, lead, Step.SOURCES, warnings).isEmpty()) break;
+                }
+            }
             List<Intent> intents = selected != null && !selected.searchTargets() ? List.of()
                     : intents(sources, nodes, routes, warnings, selected != null, options.hasFairIntents(), options.passageSchedule() == null ? null : original,
                              options.templates() != null && Boolean.TRUE.equals(options.templates().functionalHandoffs()) ? original : null, options.reviewsBranches());
@@ -628,6 +663,17 @@ public final class RequirementRelationSearch {
         sources.sort(Comparator.comparingInt(source -> rank.getOrDefault(source.node().id(), Integer.MAX_VALUE)));
     }
 
+    private static List<Intent> tryGap(FunctionalGapSearch gaps, Contribution predecessor, Step budgetPhase, List<String> warnings) {
+        try {
+            return gaps.discover(predecessor, budgetPhase);
+        } catch (RelationSearchEngine.InvalidResponseException invalid) {
+            warnings.add("INVALID_GAP_PROPOSAL: " + invalid.getMessage());
+        } catch (AnalysisCheckpointSession.DeferredException deferred) {
+            warnings.add(deferred.getMessage());
+        }
+        return List.of();
+    }
+
     private List<Intent> intents(List<SourceAssessment> sources, List<Node> scoredNodes, RelationTargetRoutes choices,
                                 List<String> warnings, boolean directCandidates, boolean fairIntents, String originalPassages, String flowOriginal, boolean reviewBranches) {
         record GroundedScope(String root, String quote) { }
@@ -679,7 +725,9 @@ public final class RequirementRelationSearch {
         } else baseline = focused.isEmpty() ? ordered : ordered.stream().sorted(Comparator.comparing(intent -> !focused.contains(intent))).toList();
         if (flowOriginal == null) return baseline;
         return FunctionalHandoffPlanner.prioritize(flowOriginal, baseline, scoredNodes, directCandidates,
-                AnalysisCheckpointSession.previousRelations(), reviewBranches);
+                AnalysisCheckpointSession.previousRelations(), reviewBranches).stream()
+                .filter(intent -> intent.contribution().gapPredecessorKey() == null || FunctionalHandoffPlanner.directPeer(intent) != null)
+                .toList();
     }
 
     static String reportPolicy(Options options) {
@@ -721,6 +769,13 @@ public final class RequirementRelationSearch {
         void nextSourceCohort() {
             newSources.clear(); sourceLimitReached = false; sourceCalls = 0;
             sourceAllowance = sourceCallAllowance(options.limits().maxCalls() - calls);
+        }
+        private boolean gapReserved;
+        boolean reserveGapSearch() {
+            // Leave room for ordinary independent navigation and verification after the proposal.
+            if (gapReserved || options.limits().maxCalls() - calls < 3 || options.limits().maxWorkItems() - newWork < 3) return false;
+            gapReserved = true;
+            return true;
         }
         boolean canStartTarget() {
             return calls < options.limits().maxCalls() && newWork < options.limits().maxWorkItems();

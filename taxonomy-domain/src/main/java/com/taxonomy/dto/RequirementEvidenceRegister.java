@@ -75,7 +75,8 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                         || !RelationSearchModel.Necessity.REQUIRED.name().equals(necessity) || condition != null && !condition.isBlank()))
                     throw new IllegalArgumentException("Invalid verified relationship state");
             } else if (!catalogueConditions.isEmpty()) throw new IllegalArgumentException("Catalogue conditions require a verified relationship");
-            if (duty != null && (kind != Kind.NODE_ASSESSMENT || quote == null || !quote.contains(duty.quote())))
+            if (duty != null && (kind != Kind.NODE_ASSESSMENT || quote == null || !quote.contains(duty.quote())
+                    || duty.selection() != null && !quote.equals(duty.quote())))
                 throw new IllegalArgumentException("Duty extraction requires a source assessment quotation");
             if (confirmedHandoff != null && (kind != Kind.VERIFIED_RELATION || !"REQUIRED".equals(necessity) || !confirmedHandoff.matches(
                     counterparts.getFirst(), relationType, direction) || location.attribution() == Attribution.OTHER_SOURCE))
@@ -144,7 +145,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                 }
                 continue;
             }
-            if (!location.equals(resolver.locate(witness.quote())))
+            if (!location.equals(resolver.locate(witness.quote(), witness.duty())))
                 throw new IllegalArgumentException("Evidence does not match the recorded source occurrence");
             for (var condition : witness.catalogueConditions()) {
                 var expected = resolver.locate(condition.requirementQuote());
@@ -253,7 +254,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                 State state = State.valueOf(a.evidenceStatus().name());
                 if (state == State.SUPPORTED && !a.condition().isBlank()) state = State.CONDITIONAL;
                 witnesses.add(new Witness(Kind.NODE_ASSESSMENT, code, List.of(), null, null, a.requirementQuote(),
-                        resolver.locate(a.requirementQuote()), state, a.necessity().name(), a.scope().name(),
+                        resolver.locate(a.requirementQuote(), a.duty()), state, a.necessity().name(), a.scope().name(),
                         a.condition(), a.rationale(), a.question(), a.questionOwner(), List.of(), a.duty(), null));
             }
         });
@@ -329,6 +330,12 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         Resolver(String original, List<Passage> passages) { this.original = original; this.passages = passages; }
         Location locate(String quote, boolean bound) { return bound ? locate(quote) : missing(Attribution.OTHER_SOURCE); }
         Location locate(String quote) { return cache.computeIfAbsent(Objects.toString(quote, ""), this::find); }
+        Location locate(String quote, RequirementDuty.Claim duty) {
+            if (duty == null || duty.selection() == null) return locate(quote);
+            duty.requireSource(original);
+            if (!quote.equals(duty.quote())) throw new IllegalArgumentException("Quote and selected duty differ");
+            return at(duty.selection().quoteStart(), quote.length());
+        }
         private static Location missing(Attribution reason) { return new Location(reason, null, null, null); }
         private Location find(String quote) {
             if (quote.isEmpty()) return missing(Attribution.NO_QUOTE);
@@ -345,7 +352,10 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
             if (start == SourceQuoteIndex.REPEATED) return missing(Attribution.REPEATED);
             if (start < 0) return missing(Attribution.UNMATCHED);
             if (quoteIndex == null && original.indexOf(quote, start + 1) >= 0) return missing(Attribution.REPEATED);
-            int end = start + quote.length();
+            return at(start, quote.length());
+        }
+        private Location at(int start, int length) {
+            int end = start + length;
             int low = 0, high = passages.size();
             if (passageAtOffset != null) low = passageAtOffset[start];
             else while (low < high) {

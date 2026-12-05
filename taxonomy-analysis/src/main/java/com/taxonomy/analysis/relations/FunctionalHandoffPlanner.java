@@ -16,6 +16,10 @@ final class FunctionalHandoffPlanner {
         var alreadyChecked = new HashSet<Contribution>();
         if (previous != null) for (var edge : previous.result().edges())
             if (fullyChecked(edge)) alreadyChecked.add(edge.contribution());
+        var dependencies = new HashSet<String>();
+        for (Intent route : baseline) if (route.contribution().gapPredecessorKey() != null)
+            dependencies.add(route.contribution().gapPredecessorKey());
+        if (!dependencies.isEmpty()) alreadyChecked.removeIf(source -> dependencies.contains(key(source)));
         for (Intent route : baseline) {
             var source = route.contribution();
             var h = source.handoff();
@@ -35,12 +39,17 @@ final class FunctionalHandoffPlanner {
         var result = new LinkedHashSet<Intent>();
         direct.stream().sorted(Comparator.comparingInt(intent -> {
             var contribution = intent.contribution();
+            if (contribution.gapPredecessorKey() != null) return 3;
             var predecessors = frontier.get(boundary(contribution, true));
             if (predecessors != null && predecessors.stream().anyMatch(edge -> compatible(edge, contribution))) return 0;
             return contribution.handoff().position() == Handoff.Position.START ? 1 : 2;
         })).forEach(result::add);
         result.addAll(baseline);
         return List.copyOf(result);
+    }
+
+    static String key(Contribution source) {
+        return RelationSearchEngine.contributionKey(source, source.handoff().type(), source.handoff().direction());
     }
 
     static boolean eligiblePredecessor(Edge edge, boolean reviewBranches) {

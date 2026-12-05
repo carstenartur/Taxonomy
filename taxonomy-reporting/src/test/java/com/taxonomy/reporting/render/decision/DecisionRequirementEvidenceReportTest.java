@@ -2,6 +2,8 @@ package com.taxonomy.reporting.render.decision;
 
 import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.dto.RelationSearchModel.Direction;
+import com.taxonomy.dto.RelationSearchModel.Handoff;
 import com.taxonomy.dto.RequirementEvidenceRegister;
 import com.taxonomy.extension.api.report.ReportRenderContext;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
@@ -126,6 +128,43 @@ class DecisionRequirementEvidenceReportTest {
                 var extractor = new XWPFWordExtractor(document)) {
             assertThat(extractor.getText()).contains(counts, "Proposed verification", "Open 2");
         }
+    }
+
+    @Test
+    void reportKeepsBranchWitnessesAvailableEvenWhenNoDutyHasACompletePath() throws Exception {
+        String source = "The clerk receives the record on success. It stays pending on failure.";
+        var original = RequirementEvidenceRegister.freeze(source, Map.of(), null, null);
+        var witnesses = List.of(true, false).stream().map(holds -> {
+            String condition = holds ? "on success" : "on failure";
+            String destination = holds ? "PRINT" : "WAIT";
+            var branch = new Handoff.Branch("success", holds, condition);
+            var handoff = new Handoff("receives the record", "clerk", "record", "received", holds ? "printed" : "pending",
+                    destination, "PRODUCES", Direction.OUTGOING, Direction.OUTGOING, Handoff.Position.END, branch);
+            return new RequirementEvidenceRegister.Witness(RequirementEvidenceRegister.Kind.VERIFIED_RELATION,
+                    "WORK", List.of(destination), "PRODUCES", Direction.OUTGOING, condition,
+                    new RequirementEvidenceRegister.Location(RequirementEvidenceRegister.Attribution.EXACT, 0,
+                            source.indexOf(condition), source.indexOf(condition) + condition.length()),
+                    RequirementEvidenceRegister.State.CONDITIONAL, "REQUIRED", null, condition,
+                    "The work is attributable.", "", null, List.of(), null, handoff);
+        }).toList();
+        var register = new RequirementEvidenceRegister(2, original.sourceSha256(), original.passages(), witnesses, "", List.of());
+        var fixture = baseReport();
+        var report = new DecisionRationaleReport(fixture.title(), fixture.languageTag(), source, fixture.status(),
+                fixture.metadata(), fixture.executiveSummary(), fixture.chapters(), fixture.leadingLeaves(),
+                fixture.warnings(), fixture.productCoverageGaps(), fixture.discrepancies(), fixture.viewContext())
+                .withRequirementEvidence(register);
+        var diagrams = new DecisionChapterDiagramRenderer();
+        String positive = "Applies · success · on success · #1";
+        String negative = "Does not apply · success · on failure · #2";
+        assertThat(new DecisionRationaleHtmlRenderer(diagrams).render(report)).contains(positive, negative);
+        try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(report)));
+                var extractor = new XWPFWordExtractor(document)) {
+            assertThat(extractor.getText()).contains(positive, negative);
+        }
+        var scoped = register.select(java.util.Set.of("WORK", "WAIT"));
+        assertThat(com.taxonomy.reporting.render.document.RequirementEvidenceSection.overview(scoped, false))
+                .anyMatch(line -> line.contains("Does not apply · success · on failure · #1"))
+                .noneMatch(line -> line.contains(positive));
     }
 
     private DecisionRationaleReport assessedReport() {

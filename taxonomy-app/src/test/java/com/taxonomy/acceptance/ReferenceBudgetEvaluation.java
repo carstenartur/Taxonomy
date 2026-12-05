@@ -38,6 +38,10 @@ final class ReferenceBudgetEvaluation {
                     "Declare each duty/path criterion once");
         });
         var result = JSON.createObjectNode().put("oracleSha256", oracleHash);
+        var selectedPaths = benchmarkPaths(oracleContent, expectedIds);
+        if (!selectedPaths.isEmpty()) result.set("benchmarkPaths", oracleContent.required("benchmarkPaths"));
+        var firstByPath = result.putObject("firstObservedBenchmarkPaths");
+        selectedPaths.keySet().forEach(firstByPath::putNull);
         var rows = result.putArray("observations");
         var matched = new HashSet<Integer>();
         var snapshots = new HashSet<String>();
@@ -123,6 +127,7 @@ final class ReferenceBudgetEvaluation {
                     JsonNode review = JSON.readTree(reviewFile.toFile());
                     ObjectNode counts = verifyReview(snapshot, review, expectedIds, oracleHash, row);
                     row.set("functionalReview", counts);
+                    recordPathMilestones(row, review, counts, selectedPaths, firstByPath);
                     if (counts.at("/PATH/SUPPORTED").asInt() > 0 && !result.has("firstObservedSupportedPath")) {
                         var first = result.putObject("firstObservedSupportedPath");
                         first.put("snapshotId", id).put("elapsedMs", elapsed);
@@ -141,6 +146,39 @@ final class ReferenceBudgetEvaluation {
         ArrayNode missing = result.putArray("unobservedRelationBudgets");
         BUDGETS.stream().filter(b -> !matched.contains(b)).forEach(b -> missing.add(b.intValue()));
         return result;
+    }
+
+    private static Map<String, String> benchmarkPaths(JsonNode oracle, Map<String, String> criteria) {
+        if (!oracle.has("benchmarkPaths")) return Map.of();
+        JsonNode targets = oracle.required("benchmarkPaths");
+        require(targets.isObject() && targets.size() == 2, "Define one main path and one exception or repetition path");
+        var ids = new LinkedHashMap<String, String>();
+        for (String role : List.of("main", "exception")) {
+            String criterion = text(targets, role);
+            require("PATH".equals(criteria.get(criterion)) && !ids.containsValue(criterion),
+                    "Benchmark paths must identify distinct PATH criteria in this oracle");
+            ids.put(role, criterion);
+        }
+        return ids;
+    }
+
+    private static void recordPathMilestones(ObjectNode row, JsonNode review, ObjectNode counts,
+                                             Map<String, String> targets, ObjectNode firstByPath) {
+        if (targets.isEmpty()) return;
+        var findings = new LinkedHashMap<String, String>();
+        for (JsonNode finding : review.required("criteria")) findings.put(text(finding, "id"), text(finding, "verdict"));
+        var verdicts = counts.putObject("benchmarkPathVerdicts");
+        targets.forEach((role, criterion) -> {
+            String verdict = findings.get(criterion);
+            verdicts.put(role, verdict);
+            if ("SUPPORTED".equals(verdict) && firstByPath.required(role).isNull()) {
+                var first = firstByPath.putObject(role).put("criterionId", criterion);
+                first.set("snapshotId", row.required("snapshotId"));
+                first.set("elapsedMs", row.required("elapsedToObservedSnapshotMs"));
+                first.set("relationCalls", row.required("relationCalls"));
+                first.putNull("freshModelCalls");
+            }
+        });
     }
 
     private static void verifyJob(JsonNode job, JsonNode summary) {

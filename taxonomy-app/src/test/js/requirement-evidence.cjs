@@ -331,3 +331,23 @@ test('guard compatibility is scoped to the candidate route and keeps opposed cho
     assert.match(opposite,/Trifft nicht zu · Inspection &lt;passed&gt;/);
     assert.doesNotMatch(opposite,/Unter Bedingungen verknüpfte Übergaben ·/);
 });
+
+test('incomplete branches show their checked steps and exact neighbouring states without claiming a workflow', () => {
+    const api = renderer(), data = workflowResult(), flow = data.relationSearchReport.functionalFlows[0];
+    flow.connectedPath = [];
+    Object.assign(flow.steps[0], {catalogueRelation:'PRODUCES'});
+    Object.assign(flow.steps[1], {position:'INTERMEDIATE',state:'CONDITIONAL',condition:'on <failure>',catalogueRelation:'CONSUMES'});
+    const guard = {propositionQuote:'check <passed>',holds:false,conditionQuote:'on <failure>'};
+    flow.branchEvidence = [{guard,stepIndices:[1],joins:[{before:0,after:1},{before:1,after:0}]}];
+    const english = api.html(data,{locale:'en'});
+    assert.match(english,/data-branch-evidence/);
+    assert.match(english,/Does not apply · check &lt;passed&gt;/);
+    assert.match(english,/Verified handoffs for this decision outcome: 2/);
+    assert.match(english,/Examples with matching endpoint and state: 1 → 2/);
+    assert.doesNotMatch(english,/2 → 1|Handoffs linked under conditions|Connected, model-checked path/);
+    assert.match(api.html(data,{locale:'de'}),/Geprüfte Übergaben für diesen Entscheidungsausgang/);
+    flow.steps[1].inputState = 'a different record';
+    assert.doesNotMatch(api.html(data),/Examples with matching endpoint/);
+    flow.branchEvidence[0].stepIndices.push(7);
+    assert.doesNotMatch(api.html(data),/data-branch-evidence/);
+});

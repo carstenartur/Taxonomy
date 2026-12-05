@@ -91,10 +91,15 @@ public final class RelationSearchEngine {
 
     Result search(String original, List<Intent> intents, Limits limits, boolean orderedDescendants,
                   boolean fairIntents, boolean reviewBranches) {
+        return search(original, intents, limits, orderedDescendants, fairIntents, reviewBranches, ignored -> List.of());
+    }
+
+    Result search(String original, List<Intent> intents, Limits limits, boolean orderedDescendants,
+                  boolean fairIntents, boolean reviewBranches, java.util.function.Function<Edge, List<Intent>> searchGap) {
         Objects.requireNonNull(intents); Objects.requireNonNull(limits);
         if (original == null || original.isBlank()) throw new IllegalArgumentException("Missing original requirement");
         if (fairIntents && !orderedDescendants) throw new IllegalArgumentException("Fair intents require ordered descendants");
-        return new Run(original, limits, orderedDescendants, fairIntents, reviewBranches).execute(List.copyOf(intents));
+        return new Run(original, limits, orderedDescendants, fairIntents, reviewBranches, searchGap).execute(List.copyOf(intents));
     }
 
     private record Work(Query query, int depth, Set<String> path) { }
@@ -105,6 +110,7 @@ public final class RelationSearchEngine {
         private final boolean orderedDescendants;
         private final boolean fairIntents;
         private final boolean reviewBranches;
+        private final java.util.function.Function<Edge, List<Intent>> searchGap;
         private final long started = System.nanoTime();
         private final Deque<Seed> active = new ArrayDeque<>();
         private final List<Work> followups = new ArrayList<>();
@@ -133,7 +139,9 @@ public final class RelationSearchEngine {
             Seed(Intent intent) { this.intent = intent; }
         }
 
-        Run(String original, Limits limits, boolean orderedDescendants, boolean fairIntents, boolean reviewBranches) {
+        Run(String original, Limits limits, boolean orderedDescendants, boolean fairIntents, boolean reviewBranches,
+            java.util.function.Function<Edge, List<Intent>> searchGap) {
+            this.searchGap = searchGap;
             this.original = original;
             this.limits = limits;
             this.orderedDescendants = orderedDescendants;
@@ -152,7 +160,7 @@ public final class RelationSearchEngine {
                     throw new IllegalArgumentException("A navigation-only source cannot assert a contribution");
                 }
             }
-            seeds = intents;
+            seeds = new ArrayList<>(intents);
             for (int i = 0; i < intents.size(); i++) {
                 var intent = intents.get(i);
                 if (FunctionalHandoffPlanner.directPeer(intent) != null && intent.contribution().handoff().position() != Handoff.Position.START)
@@ -231,10 +239,32 @@ public final class RelationSearchEngine {
             if (!FunctionalHandoffPlanner.eligiblePredecessor(edge, reviewBranches)) return;
             var boundary = FunctionalHandoffPlanner.boundary(edge.contribution(), false);
             var candidates = flowContinuations.get(boundary);
-            if (candidates == null) return;
-            // A later confirmed predecessor at this boundary may make the opposite branch worth exploring.
-            for (int index : candidates) if (!admitted.get(index) && !promoted.get(index)
-                    && FunctionalHandoffPlanner.compatible(edge, seeds.get(index).contribution())) {
+            boolean found = false;
+            for (int index : candidates == null ? List.<Integer>of() : candidates) {
+                if (!FunctionalHandoffPlanner.compatible(edge, seeds.get(index).contribution())) continue;
+                found = true;
+                if (!admitted.get(index) && !promoted.get(index)) {
+                    preferred.add(index);
+                    promoted.set(index);
+                }
+            }
+            if (found || edge.contribution().handoff().position() == Handoff.Position.END) return;
+            List<Intent> proposals;
+            try {
+                proposals = searchGap.apply(edge);
+            } catch (RuntimeException stopped) {
+                // This edge is settled. A target provider/cancellation failure while seeking its successor
+                // must retain the verified predecessor and the still-open ordinary queues.
+                scheduleFollowups();
+                drain("INTERRUPTED");
+                throw new InterruptedSearchException(stopped, snapshot());
+            }
+            for (var proposal : proposals) {
+                if (!boundary.equals(FunctionalHandoffPlanner.boundary(proposal.contribution(), true))
+                        || FunctionalHandoffPlanner.directPeer(proposal) == null || seeds.contains(proposal)) continue;
+                int index = seeds.size();
+                seeds.add(proposal);
+                flowContinuations.computeIfAbsent(boundary, unused -> new ArrayList<>()).add(index);
                 preferred.add(index);
                 promoted.set(index);
             }
@@ -481,6 +511,8 @@ public final class RelationSearchEngine {
                     source.text(), source.quote(), source.condition(), type, direction.name(), h.goalQuote(), h.actorQuote(),
                     h.objectQuote(), h.inputState(), h.outputState(), h.peerId(), h.type(), Objects.toString(h.direction(), ""),
                     Objects.toString(h.transfer(), ""), h.position().name());
+            if (source.gapPredecessorKey() != null)
+                key = com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest("result-side-proposal-v1", source.gapPredecessorKey(), key);
             if (h.branch() == null) return key;
             return com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest("functional-branch-v1", key,
                     h.branch().propositionQuote(), h.branch().holds().toString(), h.branch().conditionQuote());

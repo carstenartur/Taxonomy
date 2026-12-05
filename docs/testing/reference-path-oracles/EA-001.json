@@ -1,0 +1,19 @@
+{
+  "caseId": "EA-001",
+  "benchmarkPaths": {
+    "main": "EA-ACCEPT",
+    "exception": "EA-NO-ACK"
+  },
+  "criteria": [
+    {
+      "id": "EA-ACCEPT",
+      "kind": "PATH",
+      "description": "Die Übergabe eines eindeutig identifizierten Datenpakets führt über die dokumentierte Übernahme im Zwischenarchiv zu einer zugeordneten Quittung vor der Entfernung der zugehörigen Primärdaten."
+    },
+    {
+      "id": "EA-NO-ACK",
+      "kind": "PATH",
+      "description": "Bei fehlender Übernahmebestätigung bleibt die Entfernung der Primärdaten für dasselbe Paket gesperrt. Ein möglicher vollständiger Eingang ohne Quittung wird von einem gescheiterten Transfer unterschieden."
+    }
+  ]
+}

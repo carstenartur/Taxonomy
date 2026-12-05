@@ -63,6 +63,8 @@ public final class RelationSearchProtocol {
         if (templates != null && templates.usesBranchReview())
             fingerprint += "/handoff-branches-v1=" + AnalysisCheckpointSession.digest(
                     FunctionalHandoffProtocol.BRANCH_EXTRACT, FunctionalHandoffProtocol.BRANCH_CHECK);
+        if (templates != null && templates.searchesGaps())
+            fingerprint += "/result-side-search-v1=" + AnalysisCheckpointSession.digest(FunctionalHandoffProtocol.GAP_SEARCH);
         return templates != null && templates.usesCompactInstructions()
                 ? fingerprint + "/" + CompactRelationInstructions.fingerprint() : fingerprint;
     }
@@ -71,8 +73,19 @@ public final class RelationSearchProtocol {
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Templates(String sources, String navigate, String verify, Boolean questionOwnership,
                             Boolean conditionalRootNavigation, Boolean compactInstructions,
-                            Boolean functionalHandoffs, Boolean branchReview) {
+                            Boolean functionalHandoffs, Boolean branchReview, Boolean resultSideSearch) {
+        public Templates(String sources, String navigate, String verify, Boolean questionOwnership,
+                         Boolean conditionalRootNavigation, Boolean compactInstructions, Boolean functionalHandoffs, Boolean branchReview) {
+            this(sources, navigate, verify, questionOwnership, conditionalRootNavigation, compactInstructions, functionalHandoffs, branchReview, null);
+        }
+        boolean searchesGaps() { return Boolean.TRUE.equals(resultSideSearch); }
+        Templates withoutResultSideSearch() {
+            return new Templates(sources, navigate, verify, questionOwnership, conditionalRootNavigation,
+                    compactInstructions, functionalHandoffs, branchReview);
+        }
         public Templates {
+            if (Boolean.TRUE.equals(resultSideSearch) && !Boolean.TRUE.equals(branchReview))
+                throw new IllegalArgumentException("Result-side search requires branch-aware handoff discovery");
             if (Boolean.TRUE.equals(branchReview) && !Boolean.TRUE.equals(functionalHandoffs))
                 throw new IllegalArgumentException("Branch review requires handoff discovery");
         }
@@ -93,7 +106,7 @@ public final class RelationSearchProtocol {
 
         Templates withFunctionalHandoffs(boolean enabled) {
             return new Templates(sources, navigate, verify, questionOwnership, conditionalRootNavigation,
-                    compactInstructions, enabled ? true : null, enabled ? true : null);
+                    compactInstructions, enabled ? true : null, enabled ? true : null, enabled ? true : null);
         }
 
         static final Templates DEFAULT = new Templates(null, null, null);
@@ -226,6 +239,10 @@ public final class RelationSearchProtocol {
     }
 
     private List<FunctionalHandoffProtocol.Peer> peersFor(List<Node> sources) {
+        return peersFor(sources, null);
+    }
+
+    private List<FunctionalHandoffProtocol.Peer> peersFor(List<Node> sources, String requiredPeer) {
         var roots = new HashSet<String>();
         var ids = new HashSet<String>();
         for (Node source : sources) for (var route : flowRoutes.from(source.id())) {
@@ -236,6 +253,7 @@ public final class RelationSearchProtocol {
         }
         String self = sources.size() == 1 ? sources.getFirst().id() : null;
         return FunctionalHandoffProtocol.peers(flowCandidates.stream()
+                .filter(n -> requiredPeer == null || requiredPeer.equals(n.id()))
                 .filter(n -> !n.id().equals(self) && (roots.contains(n.root()) || ids.contains(n.id()))).toList());
     }
 
@@ -268,6 +286,46 @@ public final class RelationSearchProtocol {
         this.admission = Objects.requireNonNull(admission);
         this.maxPromptCharacters = maxPromptCharacters;
         this.templates = templates == null ? Templates.DEFAULT : templates;
+    }
+
+    /** A backward navigation question uses an already assessed catalogue source and the ordinary target budget. */
+    SourceAssessment searchGap(String original, FunctionalGapSearch.Lead lead, Step budgetPhase) {
+        var node = lead.reviewer();
+        var batch = List.of(node);
+        var peers = peersFor(batch, lead.reached().endpoint().equals(node.id()) ? null : lead.reached().endpoint());
+        if (peers.isEmpty()) return null;
+        var values = input(original, batch, Map.of());
+        values.put("branchReview", true);
+        values.put("reachedBoundary", lead.reached());
+        if (lead.needed() != null) values.put("neededBoundary", lead.needed());
+        if (lead.branch() != null) values.put("reachedBranch", lead.branch());
+        if (!lead.condition().isBlank()) values.put("reachedCondition", lead.condition());
+        var prefix = preamble(templates) + languageInstructions(templates) + FUNCTIONAL_SCOPE
+                + ownershipInstructions(templates) + instruction(templates.sources(), SOURCES_TASK)
+                + FunctionalHandoffProtocol.EXTRACT + FunctionalHandoffProtocol.BRANCH_EXTRACT
+                + FunctionalHandoffProtocol.GAP_SEARCH + "INPUT\n";
+        for (int count = peers.size(); count > 0; count /= 2) {
+            var offered = peers.subList(0, count);
+            var roots = offered.stream().map(FunctionalHandoffProtocol.Peer::root).collect(java.util.stream.Collectors.toSet());
+            var directions = new TreeSet<String>();
+            for (var route : flowRoutes.from(node.id())) if (roots.contains(route.root()))
+                directions.add(route.type() + ":" + route.direction() + ":" + route.root());
+            values.put("flowRoutes", Map.of(node.root(), directions));
+            values.put("flowPeers", offered);
+            String prompt = prefix + JSON.writeValueAsString(values);
+            if (requestCharacters(prompt) > maxPromptCharacters) continue;
+            var ids = List.of(node.id());
+            return exchange(budgetPhase, ids, prompt,
+                    raw -> parseContributions(original, batch, ids, raw, offered).getFirst(), SourceAssessment::question);
+        }
+        return null;
+    }
+
+    Node gapPeer(Contribution proposal) {
+        var h = proposal.handoff();
+        var peer = flowCandidates.stream().filter(n -> !n.container() && n.id().equals(h.peerId())).findFirst().orElse(null);
+        if (peer == null) return null;
+        return flowRoutes.permitsPeer(proposal.source().id(), h.type(), h.direction(), peer) ? peer : null;
     }
 
     public List<SourceAssessment> contributions(String original, List<Node> nodes) {

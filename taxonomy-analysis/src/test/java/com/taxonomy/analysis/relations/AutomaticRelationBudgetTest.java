@@ -123,7 +123,7 @@ class AutomaticRelationBudgetTest {
         };
     }
 
-    private static class Journal implements AnalysisCheckpointSession.Store {
+    static class Journal implements AnalysisCheckpointSession.Store {
         final Map<String, AnalysisCheckpointSession.Checkpoint> entries = new LinkedHashMap<>();
         RelationSearchReport previous;
         int spent;

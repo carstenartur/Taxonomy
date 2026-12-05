@@ -8,7 +8,8 @@ import java.util.*;
 public record FunctionalFlowReview(String goalQuote, String actorQuote, String objectQuote,
                                     List<Step> steps, List<Integer> connectedPath,
                                     @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Integer> conditionalPath,
-                                    @JsonInclude(JsonInclude.Include.NON_NULL) ConditionReview conditionReview) {
+                                    @JsonInclude(JsonInclude.Include.NON_NULL) ConditionReview conditionReview,
+                                    @JsonInclude(JsonInclude.Include.NON_EMPTY) List<BranchEvidence> branchEvidence) {
     public enum Compatibility { BRANCH_CONSISTENT, COMPATIBILITY_OPEN, CONFLICT }
     /** The path is one witnessed route. A conflict describes that route only. */
     public record ConditionReview(Compatibility state, List<Integer> path, List<Handoff.Branch> guards) {
@@ -17,6 +18,16 @@ public record FunctionalFlowReview(String goalQuote, String actorQuote, String o
             guards = List.copyOf(guards);
         }
     }
+    /** Verified individual handoffs under one recorded decision. Joins are representative adjacent pairs, not a path. */
+    public record BranchEvidence(Handoff.Branch guard, List<Integer> stepIndices, List<Join> joins) {
+        public BranchEvidence {
+            Objects.requireNonNull(guard);
+            stepIndices = List.copyOf(stepIndices);
+            joins = List.copyOf(joins);
+        }
+    }
+    public record Join(int before, int after) {}
+    private record BranchEndpoint(Handoff.Branch guard, Endpoint endpoint) {}
     public enum State { OPEN, CONDITIONAL, CHECKED }
     public record Step(String sourceId, String targetId, String inputState, String outputState,
                        Handoff.Position position, State state, String condition,
@@ -35,12 +46,19 @@ public record FunctionalFlowReview(String goalQuote, String actorQuote, String o
 
     public FunctionalFlowReview(String goalQuote, String actorQuote, String objectQuote,
                                 List<Step> steps, List<Integer> connectedPath) {
-        this(goalQuote, actorQuote, objectQuote, steps, connectedPath, List.of(), null);
+        this(goalQuote, actorQuote, objectQuote, steps, connectedPath, List.of(), null, List.of());
+    }
+
+    public FunctionalFlowReview(String goalQuote, String actorQuote, String objectQuote,
+                                List<Step> steps, List<Integer> connectedPath, List<Integer> conditionalPath,
+                                ConditionReview conditionReview) {
+        this(goalQuote, actorQuote, objectQuote, steps, connectedPath, conditionalPath, conditionReview, List.of());
     }
 
     public FunctionalFlowReview {
         steps = List.copyOf(steps);
         connectedPath = List.copyOf(connectedPath);
+        branchEvidence = branchEvidence == null ? List.of() : List.copyOf(branchEvidence);
         conditionalPath = conditionalPath == null ? List.of() : List.copyOf(conditionalPath);
     }
 
@@ -88,9 +106,59 @@ public record FunctionalFlowReview(String goalQuote, String actorQuote, String o
                 if (!guarded.isEmpty()) review = reviewConditions(steps, details, guarded);
             }
             var conditional = review == null || review.state() == Compatibility.CONFLICT ? List.<Integer>of() : review.path();
-            reviews.add(new FunctionalFlowReview(scope.goal(), scope.actor(), scope.object(), steps, connected, conditional, review));
+            reviews.add(new FunctionalFlowReview(scope.goal(), scope.actor(), scope.object(), steps, connected, conditional, review,
+                    branchEvidence(details, values)));
         });
         return List.copyOf(reviews);
+    }
+
+    private static List<BranchEvidence> branchEvidence(List<GuardedStep> details, Map<GuardedStep, Boolean> eligibility) {
+        var branches = new LinkedHashMap<Handoff.Branch, List<Integer>>();
+        for (int i = 0; i < details.size(); i++) {
+            var detail = details.get(i);
+            if (detail.branch() != null && eligibility.get(detail))
+                branches.computeIfAbsent(detail.branch(), unused -> new ArrayList<>()).add(i);
+        }
+        if (branches.isEmpty()) return List.of();
+
+        // Index once per flow. Prefer one exact neighbour per side over a quadratic list of all pairs.
+        var arrivals = new HashMap<BranchEndpoint, Integer>();
+        var departures = new HashMap<BranchEndpoint, Integer>();
+        for (int i = 0; i < details.size(); i++) {
+            var detail = details.get(i);
+            var step = detail.step();
+            if (!functionalRelation(step) || (step.state() != State.CHECKED
+                    && !(eligibility.get(detail) && detail.completeGuard()))) continue;
+            if (step.position() != Handoff.Position.END)
+                arrivals.putIfAbsent(new BranchEndpoint(detail.branch(), new Endpoint(step.targetId(), step.outputState())), i);
+            if (step.position() != Handoff.Position.START)
+                departures.putIfAbsent(new BranchEndpoint(detail.branch(), new Endpoint(step.sourceId(), step.inputState())), i);
+        }
+        var evidence = new ArrayList<BranchEvidence>();
+        branches.forEach((guard, indices) -> {
+            var joins = new LinkedHashSet<Join>();
+            for (int i : indices) {
+                var detail = details.get(i);
+                var step = detail.step();
+                if (!functionalRelation(step) || !detail.completeGuard()) continue;
+                if (step.position() != Handoff.Position.START) {
+                    Integer before = neighbour(arrivals, guard, step.sourceId(), step.inputState());
+                    if (before != null) joins.add(new Join(before, i));
+                }
+                if (step.position() != Handoff.Position.END) {
+                    Integer after = neighbour(departures, guard, step.targetId(), step.outputState());
+                    if (after != null) joins.add(new Join(i, after));
+                }
+            }
+            evidence.add(new BranchEvidence(guard, indices, List.copyOf(joins)));
+        });
+        return List.copyOf(evidence);
+    }
+
+    private static Integer neighbour(Map<BranchEndpoint, Integer> index, Handoff.Branch guard, String id, String state) {
+        var endpoint = new Endpoint(id, state);
+        Integer matched = index.get(new BranchEndpoint(guard, endpoint));
+        return matched != null ? matched : index.get(new BranchEndpoint(null, endpoint));
     }
 
     private static int confirmationRank(Edge edge) {

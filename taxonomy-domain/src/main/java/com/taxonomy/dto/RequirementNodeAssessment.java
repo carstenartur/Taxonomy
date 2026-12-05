@@ -84,7 +84,8 @@ public record RequirementNodeAssessment(
             if ((necessity == Necessity.OPTIONAL || necessity == Necessity.ALTERNATIVE) && condition.isBlank())
                 throw new IllegalArgumentException("Supported optional or alternative node evidence requires a condition");
         }
-        if (duty != null && !requirementQuote.contains(duty.quote()))
+        if (duty != null && (!requirementQuote.contains(duty.quote())
+                || duty.selection() != null && !requirementQuote.equals(duty.quote())))
             throw new IllegalArgumentException("The extracted duty must occur in the assessment quotation");
         if (evidenceStatus == EvidenceStatus.CONFLICT && requirementQuote.isEmpty())
             throw new IllegalArgumentException("Conflicting node evidence requires an original quote");

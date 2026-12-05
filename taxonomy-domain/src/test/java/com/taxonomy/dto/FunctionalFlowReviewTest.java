@@ -218,4 +218,43 @@ class FunctionalFlowReviewTest {
         assertTrue(review.connectedPath().isEmpty());
         assertTrue(review.conditionalPath().isEmpty());
     }
+
+    @Test void incompleteBranchesRetainIndividualWitnessesAndOnlyExactAdjacentHandoffs() {
+        var start = start(FLOW);
+        var work = branch(step("office", "store", FLOW, OUTGOING, OUTGOING, "received", "written",
+                INTERMEDIATE, REQUIRED, "", "", true), "approved", true, "on approval");
+        var failure = branch(step("store", "desk", FLOW, OUTGOING, OUTGOING, "written", "withheld",
+                END, REQUIRED, "", "", true), "approved", false, "on refusal");
+        var unrelated = branch(step("store", "desk", FLOW, OUTGOING, OUTGOING, "already released", "visible",
+                END, REQUIRED, "", "", true), "approved", true, "on approval");
+        var optional = branch(end(FLOW, OPTIONAL, "on approval", true), "approved", true, "on approval");
+        var unconfirmed = branch(step("store", "courier", FLOW, OUTGOING, OUTGOING, "written", "dispatched",
+                END, REQUIRED, "", "on approval", false), "approved", true, "on approval");
+        var roleOnly = branch(step("store", "desk", ROLE, OUTGOING, OUTGOING, "written", "assigned",
+                INTERMEDIATE, REQUIRED, "", "", true), "approved", true, "on approval");
+        var extraGuard = branch(step("store", "desk", FLOW, OUTGOING, OUTGOING, "written", "issued",
+                INTERMEDIATE, REQUIRED, "", "when stock is available", true), "approved", true, "on approval");
+        var result = review(start, work, failure, unrelated, optional, unconfirmed, roleOnly, extraGuard);
+        assertTrue(result.connectedPath().isEmpty());
+        assertTrue(result.conditionalPath().isEmpty());
+        assertEquals(2, result.branchEvidence().size());
+        var positive = result.branchEvidence().getFirst();
+        assertTrue(positive.guard().holds());
+        assertEquals(List.of(1, 3, 6, 7), positive.stepIndices());
+        assertEquals(List.of(new FunctionalFlowReview.Join(0, 1)), positive.joins());
+        var negative = result.branchEvidence().getLast();
+        assertFalse(negative.guard().holds());
+        assertEquals(List.of(2), negative.stepIndices());
+        assertTrue(negative.joins().isEmpty());
+    }
+
+    @Test void intermediateWitnessesOnTheSameBranchCanJoinWithoutAStartOrEnd() {
+        var a = branch(step("office", "store", FLOW, OUTGOING, OUTGOING, "received", "written",
+                INTERMEDIATE, REQUIRED, "", "", true), "approved", true, "on approval");
+        var b = branch(step("store", "desk", FLOW, OUTGOING, OUTGOING, "written", "issued",
+                INTERMEDIATE, REQUIRED, "", "", true), "approved", true, "on approval");
+        var result = review(a, b);
+        assertTrue(result.conditionalPath().isEmpty());
+        assertEquals(List.of(new FunctionalFlowReview.Join(0, 1)), result.branchEvidence().getFirst().joins());
+    }
 }

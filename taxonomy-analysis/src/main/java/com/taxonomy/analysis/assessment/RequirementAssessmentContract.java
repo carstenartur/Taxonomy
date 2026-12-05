@@ -21,17 +21,22 @@ public final class RequirementAssessmentContract {
 
     public static List<RequirementNodeAssessment> decode(Map<?, ?> node, String originalRequirement) {
         if (!node.containsKey("assessments")) return List.of();
-        var assessments = decodeRecorded(node.get("assessments"));
+        var assessments = decodeValues(node.get("assessments"), originalRequirement, false);
         assessments.forEach(assessment -> assessment.requireOriginalSource(originalRequirement));
         return assessments;
     }
 
     /** Revalidates the shape of retained evidence at a boundary that only has the source fingerprint. */
     public static List<RequirementNodeAssessment> decodeRecorded(Object raw) {
+        return decodeValues(raw, null, true);
+    }
+
+    private static List<RequirementNodeAssessment> decodeValues(Object raw, String source, boolean recorded) {
         if (!(raw instanceof List<?> values) || values.size() > MAX_PER_NODE)
             throw new IllegalArgumentException("Node assessments must be an array of at most " + MAX_PER_NODE + " entries");
 
         var assessments = new LinkedHashSet<RequirementNodeAssessment>();
+        AssessmentSourceSpans offer = null;
         for (Object value : values) {
             if (!(value instanceof Map<?, ?> object) || !object.keySet().containsAll(FIELDS)
                     || object.size() != FIELDS.size() + (object.containsKey("questionOwner") ? 1 : 0) + (object.containsKey("duty") ? 1 : 0))
@@ -39,8 +44,19 @@ public final class RequirementAssessmentContract {
             var status = enumValue(object.get("evidenceStatus"), "evidenceStatus", EvidenceStatus.class);
             var owner = object.containsKey("questionOwner")
                     ? QuestionOwner.fromWire(object.get("questionOwner"), status == EvidenceStatus.UNRESOLVED) : null;
+            Object quote = object.get("requirementQuote");
+            Object rawDuty = object.get("duty");
+            RequirementDuty.Claim claim;
+            if (!recorded && rawDuty instanceof Map<?, ?> row && row.containsKey("sourceId")) {
+                if (offer == null) offer = AssessmentSourceSpans.offer(source);
+                if (offer == null || !row.keySet().equals(Set.of("sourceId", "kind", "quote", "actor", "object",
+                        "condition", "requiredEvidence")))
+                    throw new IllegalArgumentException("Invalid duty selection for this source");
+                claim = offer.claim(row, enumValue(row.get("kind"), "kind", RequirementDuty.Kind.class),
+                        text(row.get("requiredEvidence"), "requiredEvidence"));
+            } else claim = duty(rawDuty, recorded);
             var assessment = new RequirementNodeAssessment(
-                    text(object.get("requirementQuote"), "requirementQuote"),
+                    text(quote, "requirementQuote"),
                     kinds(object, "subjectKinds", SubjectKind.class),
                     kinds(object, "requirementKinds", RequirementKind.class),
                     enumValue(object.get("contributionType"), "contributionType", ContributionType.class),
@@ -50,21 +66,38 @@ public final class RequirementAssessmentContract {
                     enumValue(object.get("scope"), "scope", Scope.class),
                     text(object.get("condition"), "condition"),
                     text(object.get("rationale"), "rationale"),
-                    text(object.get("question"), "question"), owner, duty(object.get("duty")));
+                    text(object.get("question"), "question"), owner, claim);
             if (!assessments.add(assessment)) throw new IllegalArgumentException("Duplicate node assessment");
         }
         return List.copyOf(assessments);
     }
 
-    private static RequirementDuty.Claim duty(Object raw) {
+    private static RequirementDuty.Claim duty(Object raw, boolean recorded) {
         if (raw == null) return null;
-        if (!(raw instanceof Map<?, ?> row) || !row.keySet().equals(Set.of(
-                "quote", "kind", "actor", "object", "condition", "requiredEvidence")))
+        var fields = new LinkedHashSet<>(List.of("quote", "kind", "actor", "object", "condition", "requiredEvidence"));
+        if (recorded && raw instanceof Map<?, ?> map && map.containsKey("selection")) fields.add("selection");
+        if (!(raw instanceof Map<?, ?> row) || !row.keySet().equals(fields))
             throw new IllegalArgumentException("Unexpected duty fields");
         return new RequirementDuty.Claim(text(row.get("quote"), "quote"),
                 enumValue(row.get("kind"), "kind", RequirementDuty.Kind.class),
                 text(row.get("actor"), "actor"), text(row.get("object"), "object"),
-                text(row.get("condition"), "condition"), text(row.get("requiredEvidence"), "requiredEvidence"));
+                text(row.get("condition"), "condition"), text(row.get("requiredEvidence"), "requiredEvidence"),
+                recordedSelection(row.get("selection")));
+    }
+
+    private static RequirementDuty.Selection recordedSelection(Object raw) {
+        if (raw == null) return null;
+        if (!(raw instanceof Map<?, ?> row) || !row.keySet().containsAll(Set.of("sourceId", "quoteStart"))
+                || !Set.of("sourceId", "quoteStart", "actorStart", "objectStart", "conditionStart").containsAll(row.keySet())
+                || !(row.get("quoteStart") instanceof Integer quote))
+            throw new IllegalArgumentException("Invalid recorded selection");
+        return new RequirementDuty.Selection(text(row.get("sourceId"), "sourceId"), quote,
+                offset(row.get("actorStart")), offset(row.get("objectStart")), offset(row.get("conditionStart")));
+    }
+
+    private static Integer offset(Object raw) {
+        if (raw == null || raw instanceof Integer) return (Integer) raw;
+        throw new IllegalArgumentException("Invalid recorded selection offset");
     }
 
     /** Validate archived or observed evidence against the text and its recorded catalogue authority. */

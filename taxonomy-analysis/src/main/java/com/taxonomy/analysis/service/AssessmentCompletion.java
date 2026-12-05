@@ -1,6 +1,7 @@
 package com.taxonomy.analysis.service;
 
 import com.taxonomy.dto.RootAssessment.Status;
+import com.taxonomy.analysis.assessment.AssessmentSourceSpans;
 
 import java.text.BreakIterator;
 import java.util.Arrays;
@@ -15,8 +16,8 @@ import static com.taxonomy.dto.RequirementNodeAssessment.*;
 
 /** Constrains the generated decision shape without supplying any application scores. */
 final class AssessmentCompletion {
-    static final String ROOT_SCHEMA = "root_assessment_v6";
-    static final String CHILD_SCHEMA = "child_assessments_v6";
+    static final String ROOT_SCHEMA = "root_assessment_v8";
+    static final String CHILD_SCHEMA = "child_assessments_v8";
 
     private static final int MAX_ENUMERATED_SOURCE_LENGTH = 1024;
     private static final int MAX_ENUMERATED_SENTENCES = 12;
@@ -67,6 +68,7 @@ final class AssessmentCompletion {
 
     private static Map<String, Object> passageDefinitions(String source) {
         var definitions = new LinkedHashMap<String, Object>();
+        var offer = AssessmentSourceSpans.offer(source);
         definitions.put("requirementQuote", quoteSchema(source, true));
         definitions.put("quotedEvidence", quoteSchema(source, false));
         var duty = new LinkedHashMap<String, Object>();
@@ -74,7 +76,18 @@ final class AssessmentCompletion {
         duty.put("quote", text(1, MAX_QUOTE_LENGTH));
         for (String field : List.of("actor", "object", "condition")) duty.put(field, text(0, MAX_CONDITION_LENGTH));
         duty.put("requiredEvidence", text(1, MAX_CONDITION_LENGTH));
-        definitions.put("duty", Map.of("anyOf", List.of(object(duty), Map.of("type", "null"))));
+        var dutyChoices = new java.util.ArrayList<Map<String, ?>>();
+        dutyChoices.add(object(duty));
+        if (offer != null) {
+            var selected = new LinkedHashMap<>(duty);
+            selected.put("sourceId", Map.of("type", "string", "enum", List.of(offer.revision())));
+            selected.put("quote", Map.of("type", "string", "enum", offer.sentenceLabels()));
+            definitions.put("sourceRange", Map.of("anyOf", List.of(text(1, MAX_CONDITION_LENGTH), Map.of("type", "null"))));
+            for (String field : List.of("actor", "object", "condition")) selected.put(field, ref("sourceRange"));
+            dutyChoices.add(object(selected));
+        }
+        dutyChoices.add(Map.of("type", "null"));
+        definitions.put("duty", Map.of("anyOf", dutyChoices));
         definitions.put("subjectKinds", kinds(SubjectKind.class));
         definitions.put("requirementKinds", kinds(RequirementKind.class));
         definitions.put("contributionType", enumeration(ContributionType.class));

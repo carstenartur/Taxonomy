@@ -60,6 +60,22 @@ class InteractiveCompletionRelayTest {
         }
     }
 
+    @Test void recordsOneFreshAttestationAndRejectsItsReuseForAnIdenticalRequest() throws Exception {
+        try (var relay = InteractiveCompletionRelay.start(temporary, 0, "assistant-qa", Duration.ofSeconds(5))) {
+            var first = post(relay, requestWith(""));
+            String id = stem(awaitRequest(1));
+            String reply = FlatJson.pretty(Map.of("content", "Fresh answer", "freshForRequestId", id));
+            atomicReply(id, reply);
+            assertThat(first.get(5, TimeUnit.SECONDS).statusCode()).isEqualTo(200);
+            assertThat(awaitReceipt(id)).containsEntry("freshForRequestId", id);
+            var second = post(relay, requestWith(""));
+            String next = stem(awaitRequest(2));
+            atomicReply(next, reply);
+            assertThat(second.get(5, TimeUnit.SECONDS).statusCode()).isEqualTo(502);
+            assertThat(awaitReceipt(next)).containsEntry("outcome","invalid_response").doesNotContainKey("freshForRequestId");
+        }
+    }
+
     @Test void advertisesOnlyConfiguredModelAndUsesExactRoutes() throws Exception {
         try (var relay = InteractiveCompletionRelay.start(temporary, 0, "assistant-qa", Duration.ofSeconds(2))) {
             var models = client.send(HttpRequest.newBuilder(uri(relay, "/v1/models")).GET().build(), HttpResponse.BodyHandlers.ofString());

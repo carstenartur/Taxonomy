@@ -1,0 +1,19 @@
+{
+  "caseId": "WQW-001",
+  "benchmarkPaths": {
+    "main": "WQW-RESULT",
+    "exception": "WQW-RESTART"
+  },
+  "criteria": [
+    {
+      "id": "WQW-RESULT",
+      "kind": "PATH",
+      "description": "Von der dauerhaft bestätigten Annahme über die unabhängige Verarbeitung bis zum für den berechtigten Eigentümer abrufbaren Ergebnis ist dieselbe Auftragskennung an jeder Übergabe nachvollziehbar."
+    },
+    {
+      "id": "WQW-RESTART",
+      "kind": "PATH",
+      "description": "Nach einer Unterbrechung zwischen Annahme und Verarbeitung wird derselbe Auftrag wiedergefunden und weiterbearbeitet. Eine erneute Zustellung erzeugt keine zweite fachliche Ergebniswirkung."
+    }
+  ]
+}

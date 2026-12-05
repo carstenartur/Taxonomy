@@ -31,6 +31,16 @@ final class FunctionalHandoffProtocol {
             describes the operational transfer relative to that node. If unmapped use empty peerId/type and null directions.
             Explanations and implementation choices are design proposals. Keep uncertainty, alternatives and constraints.
             """;
+    static final String GAP_SEARCH = """
+            Search backwards from the result actually required by the original text. The reachedBoundary and any
+            neededBoundary are search leads only. Which concrete catalogue function takes the SAME object in the
+            reached state, and transfers it to the result side? If one step is supported, identify its exact
+            goalQuote, actorQuote and objectQuote and reuse the precise boundary state. Describe an END only if this
+            step delivers the requested outcome. An INTERMEDIATE step must identify the actual next state and node.
+            Do not equate a role, access permission or similar name with delivery or assume that a retry succeeded.
+            If no offered node can make this transfer, return REJECT or UNRESOLVED. Preserve all conditions.
+            """;
+
     static final String CHECK = """
             For the named peer, independently examine the proposed functional handoff against the original and both
             catalogue descriptions. Check the same actor, object identity, state change, operational direction and

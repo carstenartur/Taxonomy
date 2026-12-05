@@ -1,5 +1,6 @@
 package com.taxonomy.analysis.relations;
 
+import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
 import com.taxonomy.dto.FunctionalFlowReview;
 import com.taxonomy.dto.RelationSearchModel.*;
 import com.taxonomy.dto.RelationSearchReport;
@@ -331,6 +332,185 @@ class FunctionalHandoffTest {
         var input = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
         assertThat(input.path("flowPeers")).extracting(n -> n.path("id").asString())
                 .containsExactly(THIRD.id(), SECOND.id());
+    }
+
+    /** Initially the receiver reports its required outcome but knows neither its counterpart nor an admitted route. */
+    private static String gapReply(String prompt, List<String> calls, boolean correctState, boolean proveEnd, boolean proveStart) {
+        var input = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+        if (!input.has("nodes")) {
+            String phase = input.path("phase").asString();
+            calls.add(phase);
+            boolean end = input.path("functionalHandoff").path("position").asString("").equals("END");
+            return answer(prompt, end ? proveEnd : proveStart, new ArrayList<>());
+        }
+        boolean gap = input.has("reachedBoundary");
+        calls.add(gap ? "GAP" : "SOURCES");
+        var reply = JSON.readTree(answer(prompt, true, new ArrayList<>()));
+        for (var row : reply.path("selections")) {
+            var entry = (tools.jackson.databind.node.ObjectNode) row;
+            String id = entry.path("nodeId").asString();
+            if (id.equals(FIRST.id())) continue;
+            var parts = entry.putArray("contributions");
+            if (id.equals(SECOND.id())) {
+                entry.put("outcome", "REJECT");
+                continue;
+            }
+            entry.put("outcome", "EXPLICIT");
+            var part = parts.addObject();
+            part.put("text", "The receiving office needs the identified record");
+            part.put("requirementQuote", GOAL); part.put("condition", "");
+            var handoff = new Handoff(GOAL, "office", "record",
+                    gap && correctState ? "identified" : "unresolved input", "delivered",
+                    gap ? SECOND.id() : "", gap ? "DEPENDS_ON" : "", gap ? Direction.OUTGOING : null,
+                    gap ? Direction.INCOMING : null, Handoff.Position.END);
+            part.set("handoff", JSON.valueToTree(handoff));
+            if (gap) {
+                assertThat(input.path("reachedBoundary").path("endpoint").asString()).isEqualTo(SECOND.id());
+                assertThat(input.path("reachedBoundary").path("state").asString()).isEqualTo("identified");
+                assertThat(input.path("flowPeers")).extracting(peer -> peer.path("id").asString()).containsExactly(SECOND.id());
+            }
+        }
+        return JSON.writeValueAsString(reply);
+    }
+
+    @Test void aCheckedStepDiscoversAnAbsentCounterpartFromTheReceivingSideInsideTheSameBudget() {
+        var calls = new ArrayList<String>();
+        var engine = engine(prompt -> gapReply(prompt, calls, true, true, true));
+        var report = engine.search(GOAL, SCORES, options(6));
+        assertThat(calls).containsExactly("SOURCES", "NAVIGATE", "VERIFY", "GAP", "NAVIGATE", "VERIFY");
+        assertThat(report.totalCalls()).isEqualTo(6);
+        assertThat(report.result().edges()).hasSize(2);
+        assertThat(report.getFunctionalFlows()).singleElement().satisfies(flow -> {
+            assertThat(flow.connectedPath()).hasSize(2);
+            var end = flow.steps().get(flow.connectedPath().getLast());
+            assertThat(end.sourceId()).isEqualTo(SECOND.id());
+            assertThat(end.targetId()).isEqualTo(THIRD.id());
+        });
+        assertThat(JSON.readValue(JSON.writeValueAsBytes(report), RelationSearchReport.class)).isEqualTo(report);
+    }
+
+    @Test void anInventedStateOrUnsupportedTransferCannotCloseTheGap() {
+        for (boolean correctState : List.of(false, true)) {
+            var calls = new ArrayList<String>();
+            var report = engine(prompt -> gapReply(prompt, calls, correctState, false, true)).search(GOAL, SCORES, options(7));
+            assertThat(Collections.frequency(calls, "GAP")).isOne();
+            assertThat(report.getFunctionalFlows()).allSatisfy(flow -> assertThat(flow.connectedPath()).isEmpty());
+            assertThat(report.totalCalls()).isLessThanOrEqualTo(7);
+        }
+    }
+
+    @Test void aNewBridgeMustConnectBothTheVerifiedOutputAndTheInputOfAnExistingResultWitness() {
+        var fourth = node("CR-4");
+        var nodes = List.of(FIRST, SECOND, THIRD, fourth);
+        var catalogue = new RequirementRelationSearch.InputCatalogue() {
+            public Node find(String id) { return nodes.stream().filter(n -> n.id().equals(id)).findFirst().orElse(null); }
+            public List<Node> roots() { return List.of(ROOT); }
+            public List<Node> children(Node parent) { return parent.equals(ROOT) ? nodes : List.of(); }
+        };
+        for (boolean correctDelivery : List.of(true, false)) {
+            var calls = new ArrayList<String>();
+            var engine = new RequirementRelationSearch(catalogue, new RelationCompatibilityMatrix(), prompt -> {
+                var input = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+                var reply = JSON.readTree(gapReply(prompt, calls, true, true, true));
+                for (var row : reply.path("selections")) {
+                    var choice = (tools.jackson.databind.node.ObjectNode) row;
+                    if (choice.path("nodeId").asString().equals(fourth.id())) {
+                        choice.put("outcome", "REJECT"); choice.putArray("contributions"); continue;
+                    }
+                    if (!choice.path("nodeId").asString().equals(THIRD.id())) continue;
+                    var part = (tools.jackson.databind.node.ObjectNode) choice.path("contributions").get(0);
+                    if (input.has("reachedBoundary")) {
+                        assertThat(input.path("neededBoundary").path("endpoint").asString()).isEqualTo(THIRD.id());
+                        assertThat(input.path("neededBoundary").path("state").asString()).isEqualTo("retrieved");
+                        part.set("handoff", JSON.valueToTree(new Handoff(GOAL, "office", "record", "identified",
+                                correctDelivery ? "retrieved" : "access granted", SECOND.id(), "DEPENDS_ON", Direction.OUTGOING,
+                                Direction.INCOMING, Handoff.Position.INTERMEDIATE)));
+                    } else {
+                        part.set("handoff", JSON.valueToTree(new Handoff(GOAL, "office", "record", "retrieved", "delivered",
+                                fourth.id(), "DEPENDS_ON", Direction.OUTGOING, Direction.OUTGOING, Handoff.Position.END)));
+                    }
+                }
+                return JSON.writeValueAsString(reply);
+            }, () -> {});
+            var report = engine.search(GOAL, Map.of(FIRST.id(), 95d, SECOND.id(), 90d, THIRD.id(), 80d, fourth.id(), 70d), options(8));
+            assertThat(Collections.frequency(calls, "GAP")).isOne();
+            assertThat(report.getFunctionalFlows().getFirst().connectedPath()).hasSize(correctDelivery ? 3 : 0);
+            assertThat(report.totalCalls()).isLessThanOrEqualTo(8);
+        }
+    }
+
+    @Test void aGapProviderFailurePreservesTheSettledPredecessor() {
+        var engine = engine(prompt -> {
+            if (prompt.contains("\"reachedBoundary\"")) throw new IllegalStateException("provider unavailable");
+            return gapReply(prompt, new ArrayList<>(), true, true, true);
+        });
+        var report = engine.search(GOAL, SCORES, options(8));
+        assertThat(report.result().edges()).singleElement().satisfies(edge -> assertThat(edge.unconditionalHandoff()).isTrue());
+        assertThat(report.getFunctionalFlows().getFirst().connectedPath()).isEmpty();
+        assertThat(report.stopReason()).isNotBlank();
+    }
+
+    @Test void aVerifiedSavedPrefixCanDiscoverTheMissingReturnOnContinuation() {
+        var journal = new AutomaticRelationBudgetTest.Journal();
+        var calls = new ArrayList<String>();
+        var engine = engine(prompt -> gapReply(prompt, calls, true, true, true));
+        try (var session = new AnalysisCheckpointSession(journal)) {
+            journal.previous = engine.search(GOAL, SCORES, options(3));
+            assertThat(journal.previous.result().edges()).hasSize(1);
+            calls.clear();
+            var report = engine.search(GOAL, SCORES, options(8));
+            assertThat(calls).doesNotContain("SOURCES");
+            assertThat(calls).contains("GAP");
+            assertThat(report.getFunctionalFlows().getFirst().connectedPath()).hasSize(2);
+            assertThat(report.result().edges()).anyMatch(edge -> edge.contribution().gapPredecessorKey() != null);
+        }
+    }
+
+    @Test void aStructuralOnlyPredecessorAndAnInsufficientBudgetDoNotStartAnAdaptiveQuestion() {
+        for (boolean proveStart : List.of(false, true)) {
+            var calls = new ArrayList<String>();
+            int budget = proveStart ? 5 : 9;
+            var report = engine(prompt -> gapReply(prompt, calls, true, true, proveStart)).search(GOAL, SCORES, options(budget));
+            assertThat(calls).doesNotContain("GAP");
+            assertThat(report.totalCalls()).isLessThanOrEqualTo(budget);
+            assertThat(report.getFunctionalFlows()).allSatisfy(flow -> assertThat(flow.connectedPath()).isEmpty());
+        }
+    }
+
+    @Test void distributedPreparationFreezesADiscoveredLeadAndTheTargetGrantsVerifyItIndependently() {
+        var calls = new ArrayList<String>();
+        var engine = engine(prompt -> gapReply(prompt, calls, true, true, true));
+        var plan = engine.prepare("gap-test", GOAL, SCORES, List.of("scores"), options(11), true);
+        plan = JSON.readValue(JSON.writeValueAsBytes(plan), RelationSearchDistribution.Plan.class);
+        assertThat(calls).containsExactly("SOURCES", "GAP");
+        var results = new ArrayList<RelationSearchDistribution.WorkResult>();
+        while (true) {
+            var ready = RelationSearchDistribution.ready(plan, results);
+            if (ready.isEmpty()) break;
+            for (var work : ready.reversed()) results.add(engine.evaluate(GOAL, plan, work));
+        }
+        var report = RelationSearchDistribution.combine(plan, results);
+        assertThat(report.getFunctionalFlows()).singleElement().satisfies(flow -> assertThat(flow.connectedPath()).hasSize(2));
+        assertThat(calls.stream().filter("VERIFY"::equals).count()).isGreaterThanOrEqualTo(2);
+        assertThat(report.totalCalls()).isEqualTo(calls.size()).isLessThanOrEqualTo(11);
+    }
+
+    @Test void distributedWorkCannotDispatchAReverseLeadBeforeItsSpecificPredecessorIsConfirmed() {
+        var calls = new ArrayList<String>();
+        var engine = engine(prompt -> gapReply(prompt, calls, true, true, false));
+        var plan = engine.prepare("gap-rejected", GOAL, SCORES, List.of("scores"), options(12), true);
+        assertThat(plan.sources()).flatMap(SourceAssessment::contributions).anyMatch(c -> c.gapPredecessorKey() != null);
+        var results = new ArrayList<RelationSearchDistribution.WorkResult>();
+        while (true) {
+            var ready = RelationSearchDistribution.ready(plan, results);
+            if (ready.isEmpty()) break;
+            for (var grant : ready) {
+                var part = RelationSearchDistribution.intent(plan, plan.items().get(grant.ordinal())).contribution();
+                assertThat(part.gapPredecessorKey()).isNull();
+                results.add(engine.evaluate(GOAL, plan, grant));
+            }
+        }
+        assertThat(RelationSearchDistribution.combine(plan, results).getFunctionalFlows().getFirst().connectedPath()).isEmpty();
     }
 
     @Test void absentRepeatedAndForeignAnchorsCannotBecomeFlowPlans() {

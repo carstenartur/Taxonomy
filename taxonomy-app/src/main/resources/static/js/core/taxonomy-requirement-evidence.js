@@ -42,6 +42,7 @@
         SOURCE_CONTRIBUTION:'Source contribution', NODE_ASSESSMENT:'Node assessment', INCOMING:'Incoming', OUTGOING:'Outgoing',
         flows:'Required workflows', actor:'Actor', object:'Business object', transitions:'Inspect handoffs', openTransition:'Open handoff',
         connected:'Connected, model-checked path', disconnected:'No end-to-end path has been confirmed without conditions.',
+        branchSteps:'Verified handoffs for this decision outcome', matchedSteps:'Examples with matching endpoint and state',
         conditionalSequence:'Handoffs linked under conditions', conditionalReview:'Whether all conditions can hold together remains open.',
         catalogueRelation:'Catalogue relationship', offeredCount:'Catalogue elements queried for handoffs', noWorkflow:'No workflow proposal has been recorded yet.',
         dutyTitle:'Requirement duties', dutyPartial:'The inventory may be incomplete. Review the original requirement.',
@@ -66,6 +67,7 @@
         SOURCE_CONTRIBUTION:'Quellbeitrag', NODE_ASSESSMENT:'Knotenbeurteilung', INCOMING:'Eingehend', OUTGOING:'Ausgehend',
         flows:'Geforderte Abläufe', actor:'Akteur', object:'Fachliches Objekt', transitions:'Übergaben prüfen', openTransition:'Offene Übergabe',
         connected:'Zusammenhängender, modellgeprüfter Pfad', disconnected:'Für diesen Ablauf ist noch kein durchgehend und ohne Vorbehalt bestätigter Pfad dokumentiert.',
+        branchSteps:'Geprüfte Übergaben für diesen Entscheidungsausgang', matchedSteps:'Beispiele mit übereinstimmendem Katalogelement und Zustand',
         conditionalSequence:'Unter Bedingungen verknüpfte Übergaben', conditionalReview:'Die gemeinsame Erfüllung der Bedingungen ist offen.',
         catalogueRelation:'Katalogbeziehung', offeredCount:'Katalogelemente mit angefragten Übergaben', noWorkflow:'Bisher ist kein Ablaufvorschlag gespeichert.',
         dutyTitle:'Einzelne Pflichten der Anforderung', dutyPartial:'Die Liste kann unvollständig sein. Zur Prüfung den Originaltext heranziehen.',
@@ -285,6 +287,31 @@
             return '<br>' + escape(t.catalogueRelation) + ' · ' + escape(from) + ' '
                 + escape(step.catalogueRelation) + ' → ' + escape(to);
         }
+        function branchEvidence(flow, steps) {
+            const groups = [];
+            for (const branch of array(flow.branchEvidence)) {
+                const guard = branch?.guard;
+                const indices = array(branch?.stepIndices);
+                if (!textPresent(guard?.propositionQuote) || !textPresent(guard.conditionQuote)
+                        || typeof guard.holds !== 'boolean' || !indices.length
+                        || !indices.every(i => Number.isSafeInteger(i) && steps[i]?.state === 'CONDITIONAL'
+                            && textPresent(steps[i].condition))) continue;
+                const included = new Set(indices);
+                const links = array(branch.joins).filter(join => {
+                    const a = steps[join?.before], b = steps[join?.after];
+                    return Number.isSafeInteger(join?.before) && Number.isSafeInteger(join.after) && join.before !== join.after
+                        && (included.has(join.before) || included.has(join.after)) && a && b
+                        && (included.has(join.before) || a.state === 'CHECKED') && (included.has(join.after) || b.state === 'CHECKED')
+                        && a.position !== 'END' && b.position !== 'START' && a.targetId === b.sourceId && a.outputState === b.inputState
+                        && [a,b].every(step => textPresent(step.catalogueRelation) && step.catalogueRelation !== 'ASSIGNED_TO');
+                });
+                groups.push('<li>' + escape(guard.holds ? t.holds : t.doesNotHold) + ' · ' + escape(guard.propositionQuote)
+                    + ' · ' + escape(t.condition) + ': ' + escape(guard.conditionQuote) + '<br>' + escape(t.branchSteps)
+                    + ': ' + indices.map(i => i + 1).join(', ') + (links.length ? '<br>' + escape(t.matchedSteps) + ': '
+                        + links.map(join => (join.before + 1) + ' → ' + (join.after + 1)).join(', ') : '') + '</li>');
+            }
+            return groups.length ? '<ul class="small" data-branch-evidence>' + groups.join('') + '</ul>' : '';
+        }
         function goalLink(quote) {
             if (!register?.overview || !report.originalSha256 || report.originalSha256 !== register.sourceSha256) return '';
             let index = -1;
@@ -327,6 +354,7 @@
                 + (review?.state === 'CONFLICT' ? '<p class="mb-1">' + escape(t.branchConflict) + '</p>' : '')
                 + ((guarded || review?.state === 'CONFLICT') && guardLabels.length
                     ? '<ul class="small">' + guardLabels.map(line => '<li>' + escape(line) + '</li>').join('') + '</ul>' : '')
+                + branchEvidence(flow, steps)
                 + (gap ? '<p class="small mb-1">' + escape(t.openTransition) + ': ' + escape(label(gap)) + '</p>' : '')
                 + '<details><summary>' + escape(t.transitions) + '</summary><ol>'
                 + steps.map(step => '<li class="mb-1 text-break"><strong>' + escape(label(step)) + '</strong> · '

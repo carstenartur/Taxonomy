@@ -466,6 +466,7 @@ public final class RelationSearchDistribution {
             if (previous != null && !previous.equals(result)) throw new IllegalArgumentException("Conflicting relation result");
         }
         Map<Integer, WorkResult> checked = new TreeMap<>();
+        Set<String> reached = new HashSet<>();
         int calls = plan.options().limits().maxCalls() - plan.sourceCalls();
         int totalCalls = plan.sourceCalls();
         int workItems = plan.options().limits().maxWorkItems();
@@ -487,6 +488,14 @@ public final class RelationSearchDistribution {
                 if (!wave.isEmpty() && next <= focused && plan.items().get(wave.getFirst().ordinal()).directPeer() != null
                         && (next == focused || wave.size() >= 2)) break;
                 Item item = plan.items().get(order[next]);
+                String prerequisite = plan.sources().get(item.sourceIndex()).contributions().get(item.contributionIndex()).gapPredecessorKey();
+                if (prerequisite != null && !reached.contains(prerequisite)) {
+                    // A result-side hypothesis can use only the verified boundary that triggered its preparation.
+                    // Wait for ordinary work already in this wave before deciding an orphan lead remains open.
+                    if (!wave.isEmpty()) break;
+                    next++;
+                    continue;
+                }
                 int callQuota = Math.min(item.maxQueries(), calls - reserved);
                 int workQuota = Math.min(item.maxQueries(), workItems - reserved);
                 int quota = Math.min(callQuota, workQuota);
@@ -510,20 +519,24 @@ public final class RelationSearchDistribution {
             }
             if (stopped) { reason = "INTERRUPTED"; break; }
             if (!missing.isEmpty()) { ready = List.copyOf(missing); break; }
-            var frontier = new LinkedHashSet<FunctionalHandoffPlanner.Boundary>();
+            var frontier = new LinkedHashMap<FunctionalHandoffPlanner.Boundary, List<Edge>>();
             for (Work grant : wave) {
                 var delivered = byOrdinal.get(grant.ordinal());
                 int spent = delivered.calls(); calls -= spent; workItems -= spent;
-                if (next < focused) for (var edge : delivered.result().edges())
-                    if (edge.unconditionalHandoff())
-                        frontier.add(FunctionalHandoffPlanner.boundary(edge.contribution(), false));
+                for (var edge : delivered.result().edges())
+                    if (FunctionalHandoffPlanner.eligiblePredecessor(edge, plan.options().templates() != null
+                            && plan.options().templates().searchesGaps())) {
+                        if (next < focused) frontier.computeIfAbsent(FunctionalHandoffPlanner.boundary(edge.contribution(), false),
+                                ignored -> new ArrayList<>()).add(edge);
+                        if (plan.options().templates() != null && plan.options().templates().searchesGaps()) reached.add(FunctionalHandoffPlanner.key(edge.contribution()));
+                    }
             }
             if (!frontier.isEmpty()) {
                 // Stable partition of unissued concrete work. Frozen ordinal and grant ownership never change.
                 var pending = Arrays.copyOfRange(order, next, focused);
                 int first = next;
-                for (int id : pending) if (frontier.contains(inputBoundary(plan, id))) order[first++] = id;
-                for (int id : pending) if (!frontier.contains(inputBoundary(plan, id))) order[first++] = id;
+                for (int id : pending) if (continuesFrontier(plan, id, frontier)) order[first++] = id;
+                for (int id : pending) if (!continuesFrontier(plan, id, frontier)) order[first++] = id;
             }
         }
         if (ready.isEmpty() && next == taskLimit && taskLimit < plan.items().size() && reason.equals("PENDING"))
@@ -532,9 +545,11 @@ public final class RelationSearchDistribution {
         return new Schedule(ready, Map.copyOf(checked), reason, totalCalls);
     }
 
-    private static FunctionalHandoffPlanner.Boundary inputBoundary(Plan plan, int ordinal) {
+    private static boolean continuesFrontier(Plan plan, int ordinal, Map<FunctionalHandoffPlanner.Boundary, List<Edge>> frontier) {
         Item item = plan.items().get(ordinal);
-        return FunctionalHandoffPlanner.boundary(plan.sources().get(item.sourceIndex()).contributions().get(item.contributionIndex()), true);
+        var source = plan.sources().get(item.sourceIndex()).contributions().get(item.contributionIndex());
+        var predecessors = frontier.get(FunctionalHandoffPlanner.boundary(source, true));
+        return predecessors != null && predecessors.stream().anyMatch(edge -> FunctionalHandoffPlanner.compatible(edge, source));
     }
 
     private static boolean matchesPreparedEvidence(Plan plan, Edge edge) {
