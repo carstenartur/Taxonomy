@@ -114,7 +114,7 @@ class RelationCompactInstructionsTest {
     }
 
     private static String prompt(Query query, Map<String, String> errors, RelationSearchProtocol.Templates templates) {
-        return ReflectionTestUtils.invokeMethod(RelationSearchProtocol.class, "decisionPrompt", query, errors, templates, null);
+        return ReflectionTestUtils.invokeMethod(RelationSearchProtocol.class, "decisionPrompt", query, errors, templates, null, false);
     }
 
     private static JsonNode input(String prompt) {
