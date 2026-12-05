@@ -120,6 +120,28 @@ class RelationsExtensionTest {
         }
     }
 
+    @Test void journalContinuationClearsThePreviousMemoryStopAndRetainsAcceptedNodeEvidence() {
+        try (var db = new Database()) {
+            var request = db.extension(db.source("COMPLETED", "SUCCESS"));
+            var claim = db.tx(em -> db.store(em).begin(request, OWNER, "b".repeat(64), db.tree));
+            var interrupted = claim.retainedAnalysis();
+            interrupted.setStatus("PARTIAL");
+            interrupted.setRelationSearchReport(new RelationSearchReport(1, "hash", "policy", List.of(),
+                    new RelationSearchModel.Result(List.of(), List.of(), List.of(), 1, 0, 0),
+                    1, 12, 0, List.of(), "MEMORY_PRESSURE"));
+            interrupted.setErrorMessage("MEMORY_PRESSURE: analysis stopped before starting further work; completed results are retained.");
+            var saved = db.tx(em -> db.store(em).complete(claim, interrupted, db.tree));
+            assertThat(saved.getRecovery().state()).isEqualTo("STOPPED");
+
+            request.setContinuationAction("CONTINUE");
+            request.setContinuationVersion(saved.getRecovery().version());
+            var resumed = db.tx(em -> db.store(em).begin(request, OWNER, "b".repeat(64), db.tree));
+            assertThat(resumed.retainedAnalysis().getErrorMessage()).isNull();
+            assertThat(resumed.retainedAnalysis().getRawScores()).containsExactlyEntriesOf(Map.of("CP", 71.125));
+            assertThat(resumed.previousRelations().stopReason()).isEqualTo("MEMORY_PRESSURE");
+        }
+    }
+
     @Test void cancellationRetainsPartialRelationsAndCannotReplaceAcceptedNodeEvidence() {
         try (var db = new Database()) {
             var source = db.source("COMPLETED", "SUCCESS"); var request = db.extension(source);

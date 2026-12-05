@@ -375,7 +375,7 @@ public class AnalyzeRequirementUseCase {
                 if (!"ERROR".equals(result.getStatus())) result.setStatus("PARTIAL");
                 String summary = relationDiagnostic(report, command.analysisLanguage());
                 if (result.getErrorMessage() == null) {
-                    String primary = summary;
+                    String primary = AnalysisStoppedException.primaryRelationDiagnostic(report.stopReason(), summary);
                     if (noRelationWork(report) && report.warnings().stream().allMatch(w -> w.startsWith("ROOT_SOURCE_UNRESOLVED"))) {
                         var question = AnalysisClarification.from(result).stream()
                                 .filter(q -> "ROOT".equals(q.kind()) || "REQUIREMENT_CONTRIBUTION".equals(q.kind())).findFirst();

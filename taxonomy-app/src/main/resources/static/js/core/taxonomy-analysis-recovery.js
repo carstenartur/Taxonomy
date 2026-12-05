@@ -235,7 +235,11 @@
         return text('Gesamtbudget der Relationssuche: ', 'Total budget for relationship search: ')
             + b.spentCalls + ' / ' + b.maxTotalCalls;
     }
+    function memoryStop(context) {
+        return /^MEMORY_PRESSURE(:|$)/m.test(context?.pauseReason || '');
+    }
     function budgetStop(context) {
+        if (memoryStop(context)) return null;
         return /^(CALL_BUDGET|TOTAL_CALL_BUDGET|SOURCE_LIMIT|WORK_LIMIT)(:|$)/m.exec(context?.pauseReason || '')?.[1];
     }
     function budgetStopGuidance(context) {
@@ -765,8 +769,11 @@
             var guidance = recoveryGuidance(c);
             if (guidance) { var statusNote = el('p', guidance); statusNote.id = 'analysisRecoveryGuidance'; statusNote.setAttribute('role', 'status'); body.append(statusNote); }
             if (statusKnown() && ['PAUSED', 'STOPPED'].includes(r.state)) {
-                var budgetGuidance = budgetStopGuidance(c);
-                if (budgetGuidance) body.append(el('p', budgetGuidance));
+                var stopGuidance = memoryStop(c) ? text(
+                    'Speicherschutz aktiv. Setzen Sie die Analyse fort, sobald wieder genügend Serverspeicher verfügbar ist. Gespeicherte Antworten bleiben erhalten.',
+                    'The memory guard stopped this analysis. Continue when sufficient server memory is available. Saved answers are retained.')
+                    : budgetStopGuidance(c);
+                if (stopGuidance) body.append(el('p', stopGuidance));
                 // A semantic question is independent of why execution stopped.
                 // Always retain the actual stop diagnostics above the selection.
                 var reason = el('p', text('Grund der Unterbrechung: ', 'Reason for interruption: ')

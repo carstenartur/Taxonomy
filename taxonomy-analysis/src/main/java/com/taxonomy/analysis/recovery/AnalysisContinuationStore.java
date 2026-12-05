@@ -1,5 +1,6 @@
 package com.taxonomy.analysis.recovery;
 
+import com.taxonomy.analysis.service.AnalysisStoppedException;
 import com.taxonomy.analysis.service.RootAssessmentEvidence;
 import com.taxonomy.architecture.service.AnalysisCopilotService;
 import com.taxonomy.dto.*;
@@ -1368,8 +1369,10 @@ public class AnalysisContinuationStore {
         }
         result.setWarnings(result.getWarnings().stream().filter(warning -> !relationAttemptMessage(warning)
                 && !relationWarnings.contains(warning)).collect(java.util.stream.Collectors.toCollection(ArrayList::new)));
-        if (relationAttemptMessage(result.getErrorMessage())
-                || report != null && Objects.equals(result.getErrorMessage(), report.stopReason())) result.setErrorMessage(null);
+        String error = result.getErrorMessage();
+        if (relationAttemptMessage(error) || report != null && (Objects.equals(error, report.stopReason())
+                || Objects.equals(error, AnalysisStoppedException.primaryRelationDiagnostic(report.stopReason(), null))))
+            result.setErrorMessage(null);
         result.setStatus(request.isRelationSourcePartial() ? "PARTIAL" : "SUCCESS");
     }
     private boolean relationAttemptMessage(String message) {

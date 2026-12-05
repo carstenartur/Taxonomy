@@ -951,7 +951,9 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
                 String summary = "RELATION_SEARCH_PARTIAL: " + report.totalCalls() + "/" + report.maxCalls()
                         + " evaluation attempts; " + report.result().unfinished().size() + " unfinished search batches."
                         + (report.stopReason().isEmpty() ? "" : " " + report.stopReason());
-                result.setErrorMessage(summary); warnings.add(summary); warnings.addAll(report.warnings());
+                result.setErrorMessage(com.taxonomy.analysis.service.AnalysisStoppedException
+                        .primaryRelationDiagnostic(report.stopReason(), summary));
+                warnings.add(summary); warnings.addAll(report.warnings());
             }
         }
         if (run.relationPlanJson == null) {

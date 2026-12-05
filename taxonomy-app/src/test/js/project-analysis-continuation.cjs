@@ -74,7 +74,9 @@ async function uiFixture(options = {}) {
             getAccount: async () => options.account || {architectureMutationAllowed: true, analysisExecutionAllowed: true},
             getAnalysisContinuation: async (project, job, item) => {
                 requests.push({method: 'GET', project, job, item});
-                return {available: options.unavailable !== job, reason: 'A failed provider attempt needs its own recovery decision',
+                return {available: !options.totalBudgetReason && !options.memoryPressure && options.unavailable !== job, reason: options.totalBudgetReason || (options.memoryPressure
+                    ? 'MEMORY_PRESSURE: start a new project analysis when sufficient memory is available'
+                    : 'A failed provider attempt needs its own recovery decision'),
                     snapshotId: 'snapshot-old-' + (item - 10), continuationVersion: 100 + item, continuationId: job, state: 'STOPPED'};
             },
             continueAnalysis: async (project, job, item, decision) => {
@@ -121,6 +123,31 @@ test('reading a restored partial operation offers only server-authorized explici
     assert.equal(f.redirects.length, 0);
     assert.match(f.nodes.get('copilotOpenResult').href, /snapshot=snapshot-old-1/);
 });
+
+test('memory-stopped passes show the server decision without budget continuation guidance', async () => {
+    const f = await uiFixture({memoryPressure: true});
+    assert.ok(f.buttons().every(button => button.disabled));
+    assert.ok(f.nodes.get('copilotContinuationActions').querySelectorAll('span')
+        .every(reason => reason.textContent.startsWith('MEMORY_PRESSURE:')));
+    assert.ok(!f.nodes.get('copilotContinuationActions').children.some(child => /Gesamtbudget/.test(child.textContent)));
+    assert.deepEqual(f.requests.map(request => request.method), ['GET', 'GET']);
+});
+
+for (const [language, reason] of [
+    ['de', 'TOTAL_CALL_BUDGET: 48/48 Relationsprüfungen verbraucht. Für die Fortsetzung muss das Gesamtbudget in den Servereinstellungen erhöht werden.'],
+    ['en', 'TOTAL_CALL_BUDGET: 48/48 relation evaluations spent. Increase the total budget in Server settings to continue.']
+]) {
+    test(`${language} exhausted project budget displays the server decision without offering a new cycle`, async () => {
+        const f = await uiFixture({language, totalBudgetReason: reason});
+        assert.equal(f.buttons().length, 2);
+        assert.ok(f.buttons().every(button => button.disabled));
+        const explanations = f.nodes.get('copilotContinuationActions').querySelectorAll('span');
+        assert.equal(explanations.length, 2);
+        assert.ok(explanations.every(span => span.textContent === reason));
+        await f.buttons()[0].click();
+        assert.deepEqual(f.requests.map(request => request.method), ['GET', 'GET']);
+    });
+}
 
 test('restoring and polling an unfinished operation never resumes it until an explicit authorized click', async () => {
     const f = await uiFixture({restoredStatus: 'PENDING'});

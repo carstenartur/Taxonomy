@@ -6,6 +6,7 @@ import com.taxonomy.dto.RelationSearchReport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 
 import java.util.List;
 import java.util.Map;
@@ -64,6 +65,54 @@ class ProjectAnalysisContinuationPolicyTest {
         var analysis = partial("SOURCE_LIMIT");
         analysis.setErrorMessage(stop + ": analysis stopped");
         assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).isNotNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"RELATION_SEARCH_PARTIAL: 1/12 evaluation attempts", "MEMORY_PRESSURE: completed evidence retained"})
+    void currentAndHistoricalMemoryStopsExplainRecoveryEvenWithAnEarlierBudgetWarning(String diagnostic) {
+        var analysis = partial("SOURCE_LIMIT");
+        analysis.setErrorMessage(diagnostic);
+        var report = analysis.getRelationSearchReport();
+        analysis.setRelationSearchReport(new RelationSearchReport(1, "0".repeat(64), "reference", List.of(),
+                report.result(), 1, 12, 0, report.warnings(), "MEMORY_PRESSURE: completed evidence retained"));
+        var previous = LocaleContextHolder.getLocaleContext();
+        try {
+            LocaleContextHolder.setLocale(java.util.Locale.ENGLISH);
+            assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).startsWith("MEMORY_PRESSURE:")
+                    .contains("new project analysis", "sufficient server memory", "snapshot");
+            LocaleContextHolder.setLocale(java.util.Locale.GERMAN);
+            assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).startsWith("MEMORY_PRESSURE:")
+                    .contains("neue Projektanalyse", "Serverspeicher", "Teilergebnis");
+        } finally {
+            LocaleContextHolder.setLocaleContext(previous);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void cumulativeCountersTakePrecedenceOverSliceLimitsForCurrentAndHistoricalSnapshots(boolean progressOnly) {
+        var analysis = partial("SOURCE_LIMIT");
+        var report = analysis.getRelationSearchReport();
+        var progress = new com.taxonomy.dto.RelationSearchProgress(44, 31, 88, 56, 5, 27, 12, 12, 1,
+                com.taxonomy.dto.RelationSearchProgress.Step.PAUSED, null, List.of());
+        for (int spent : List.of(12, 48, 50)) {
+            var usage = new com.taxonomy.dto.RelationSearchBudget(12, 48, 12, spent, false, 1, 12, 4096, 12);
+            analysis.setRelationSearchReport(new RelationSearchReport(1, "0".repeat(64), "reference", List.of(),
+                    report.result(), 12, 12, 0, report.warnings(), "", progress.withBudget(usage), List.of(),
+                    progressOnly ? null : usage));
+            String decision = ProjectAnalysisContinuationService.budgetProblem(analysis);
+            if (spent < 48) assertThat(decision).isNull();
+            else assertThat(decision).startsWith("TOTAL_CALL_BUDGET: " + spent + "/48");
+        }
+        var previous = LocaleContextHolder.getLocaleContext();
+        try {
+            LocaleContextHolder.setLocale(java.util.Locale.GERMAN);
+            assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).contains("50/48", "Gesamtbudget");
+            LocaleContextHolder.setLocale(java.util.Locale.ENGLISH);
+            assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).contains("50/48", "total budget");
+        } finally {
+            LocaleContextHolder.setLocaleContext(previous);
+        }
     }
 
     @Test

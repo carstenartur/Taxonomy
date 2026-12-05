@@ -72,11 +72,13 @@ admission check, without making its surrounding read transaction rollback-only.
 | --- | --- |
 | More work remains after `CALL_BUDGET`, `SOURCE_LIMIT` or `WORK_LIMIT` | Save a `PARTIAL` snapshot with `analysis.recovery.state=STOPPED`; expose the explicit action when remaining open evidence consists only of already accepted `CLARIFICATION` answers. A snapshot without open questions is also eligible. |
 | User submits an eligible continuation | Same item becomes `PENDING`, then `RUNNING`; previously saved answers are retained. |
+| The saved search has spent its full cumulative call budget | The eligibility read reports `available=false` and `TOTAL_CALL_BUDGET` with the spent/current limit. A continuation request returns **409 Conflict** without advancing the item, journal or snapshot. If an administrator raises the total above the spent calls, eligibility is checked again against the new limit. |
 | A further cycle reaches another budget | Save another immutable `PARTIAL` snapshot at the new recovery revision; require a new explicit action. |
 | The complete procedure finishes | Save a `SUCCESS` snapshot with completed recovery state and no unassessed sources or unfinished relation searches under the declared procedure. |
 | Independent budget work finishes while accepted domain questions remain | Save a `PARTIAL` snapshot with `analysis.recovery.state=COMPLETED_WITH_GAPS`; retain the same questions and evidence, and offer no further budget action. |
 | An assessment failed, is unassessed, was skipped or has an uncertain provider outcome | Retain that partial state; the budget action cannot retry, skip or reinterpret it, even if another part reached a budget. Eligibility checks actual persisted checkpoint states, not similar error texts. |
-| Cancellation, memory or time interruption | Do not expose the budget action as a substitute for the corresponding recovery decision. |
+| Memory interruption | The analysis and its evidence register report `MEMORY_PRESSURE`. The project budget action is unavailable, including for historical snapshots with a generic partial summary and a recorded memory stop in the relation report. Once sufficient server memory is available, start a new project analysis. The original snapshot retains the completed work. |
+| Cancellation or time interruption | Do not expose the budget action as a substitute for the corresponding recovery decision. |
 | Application restarts after a partial snapshot | Read the same SQL journal and immutable snapshot; no provider work starts from a continuation eligibility read. |
 | Application restarts after continuation was admitted but before its pending item ran | The retained snapshot reference is the durable continuation instruction. Re-dispatching the existing pending job resumes that already authorized attempt without creating a new journal or budget decision. |
 

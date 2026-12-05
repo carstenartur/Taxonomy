@@ -509,6 +509,12 @@ public class AnalysisContinuationService {
         }
         return original.orElse(null);
     }
+    /** The same committed ceiling captured when the next journal execution is admitted. */
+    public java.util.OptionalInt currentRelationCallLimit() {
+        return relations == null ? java.util.OptionalInt.empty()
+                : java.util.OptionalInt.of(relations.executionBudget().maxTotalCalls());
+    }
+
     private RequirementRelationSearch.BudgetPolicy captureBudgetPolicy(AnalysisContinuationStore.Claim claim,
             RelationRecoveryPolicy.Compatible compatible) {
         if (claim.completedResult() != null || relations == null) return null;

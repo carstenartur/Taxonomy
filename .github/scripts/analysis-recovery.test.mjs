@@ -1106,6 +1106,22 @@ for (const language of ['de', 'en']) {
    assert.equal(h.analyses.length,1,'reading diagnostics cannot authorize another provider call');
   }
  });
+ test(`${language} a memory stop offers saved journal recovery after pressure clears, even with an earlier budget warning`, async () => {
+  const h=harness(language); h.recovery.startCopilot();
+  h.window.TaxonomyRoleSurface={isAdministrator:()=>true};
+  h.window.navigateToPage=()=>{};
+  h.fields['pref-relations-section']=node();
+  const result=h.complete('STOPPED');
+  result.errorMessage='RELATION_SEARCH_PARTIAL: 1/12 evaluation attempts';
+  result.relationSearchReport={stopReason:'MEMORY_PRESSURE: completed evidence retained', warnings:['SOURCE_LIMIT: more work remains']};
+  await settle();
+  const body=renderedText(h.ui.body);
+  assert.match(body,language==='de' ? /genügend Serverspeicher/ : /sufficient server memory/);
+  assert.doesNotMatch(body,language==='de' ? /Quellengrenze dieses Abschnitts/ : /source limit for this section/);
+  assert(!h.options().some(option=>option.id==='analysisRecoveryBudgetSettings'));
+  assert(h.options().some(option=>option.id==='analysisRecoveryContinue'));
+  assert.equal(h.analyses.length,1,'reading the stop reason does not resume work');
+ });
  test(`${language} budget-stop navigation closes the dialog, focuses server settings and never starts work`, async () => {
   for (const code of ['CALL_BUDGET', 'TOTAL_CALL_BUDGET', 'SOURCE_LIMIT', 'WORK_LIMIT']) {
    const h=harness(language), actions=[]; let administrator=true;
