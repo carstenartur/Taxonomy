@@ -25,7 +25,9 @@ public class AdministrativeCatalogueController {
 
     public record Selection(String bundledRevision, String importedHead,List<String> recentImports) {}
     @GetMapping("/api/analysis/administrative-catalogues")
-    @Operation(summary = "Read the available administrative source revisions in the selected workspace")
+    @Operation(summary = "Read the available administrative source revisions in the selected workspace",
+            description = "Returns the bundled edition ID and up to 50 import commits for the selected workspace branch, "
+                    + "newest first. The import head is 40 zeroes when the selected scope has no import history.")
     public ResponseEntity<Selection> revisions() throws IOException {
         var context = workspaces.currentReadScope();
         var history = context.workspaceId() == null ? List.<String>of() : store.recent(context);
@@ -34,7 +36,10 @@ public class AdministrativeCatalogueController {
     }
 
     @GetMapping("/api/analysis/administrative-catalogues/{revision}")
-    @Operation(summary = "Inspect the external source IDs, versions, authorities and responsibilities at one revision")
+    @Operation(summary = "Inspect the external source IDs, versions, authorities and responsibilities at one revision",
+            description = "Use the bundled edition ID or an exact import commit reachable from the selected workspace branch. "
+                    + "An imported edition combines its saved FIM records with the bundled sources. "
+                    + "Each record identifies its source scheme, external ID, publisher, jurisdiction and source URI.")
     public ResponseEntity<List<AdministrativeSourceMatch.Source>> sources(@PathVariable String revision) {
         return response(catalogue.sources(revision, workspaces.currentReadScope()));
     }
