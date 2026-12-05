@@ -294,12 +294,22 @@ class RelationCallLedgerTest {
         }
     }
 
-    @Test void aSavedCumulativeReportTakesPrecedenceOverItsLastExecutionCalls() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aSavedCumulativeReportTakesPrecedenceOverItsLastExecutionCalls(boolean progressOnly) {
         try (var db = new Database(2)) {
             db.tx(em -> {
                 var previous = result(2);
                 previous.setRelationSearchReport(previous.getRelationSearchReport().withBudget(
                         new com.taxonomy.dto.RelationSearchBudget(2, 20, 2, 9, true, 1, 32, 512, 32)));
+                if (progressOnly) {
+                    var report = previous.getRelationSearchReport();
+                    var progress = new com.taxonomy.dto.RelationSearchProgress(1, 0, 1, 0, 0, 1, 2, 2, 0,
+                            com.taxonomy.dto.RelationSearchProgress.Step.PAUSED, null, List.of()).withBudget(report.budget());
+                    previous.setRelationSearchReport(new RelationSearchReport(report.schemaVersion(), report.originalSha256(),
+                            report.policy(), report.sources(), report.result(), report.totalCalls(), report.maxCalls(),
+                            report.durationMillis(), report.warnings(), report.stopReason(), progress, report.tasks(), null));
+                }
                 em.find(AnalysisContinuationRun.class, db.id).resultJson = db.json.writeValueAsString(previous);
                 return null;
             });

@@ -1,6 +1,7 @@
 package com.taxonomy.portfolio.service;
 
 import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.RelationSearchBudget;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -20,7 +21,8 @@ record ContinuationPolicyInputs(String status, Recovery recovery, String errorMe
 
     record OpenQuestion(String key, String error, boolean skipped, boolean outcomeUncertain) { }
 
-    record RelationEvidence(String stopReason, List<Source> sources, List<Unfinished> unfinished, List<String> warnings) {
+    record RelationEvidence(String stopReason, List<Source> sources, List<Unfinished> unfinished, List<String> warnings,
+                            RelationSearchBudget budget) {
         RelationEvidence {
             sources = List.copyOf(sources);
             unfinished = List.copyOf(unfinished);
@@ -45,7 +47,8 @@ record ContinuationPolicyInputs(String status, Recovery recovery, String errorMe
                         report.sources().stream().map(source -> new Source(
                                 source.node() == null ? null : source.node().id(), source.question())).toList(),
                         report.result().unfinished().stream().map(work -> new Unfinished(work.reason(), work.question())).toList(),
-                        report.warnings()),
+                        report.warnings(), report.budget() != null || report.progress() == null
+                                ? report.budget() : report.progress().budget()),
                 analysis.getModelBinding() != null);
     }
 
@@ -60,6 +63,7 @@ record ContinuationPolicyInputs(String status, Recovery recovery, String errorMe
         }
         if (relation != null) {
             bytes += 320L + stringBytes(relation.stopReason()) + stringsBytes(relation.warnings());
+            if (relation.budget() != null) bytes += 64L;
             for (var source : relation.sources()) {
                 bytes += 80L + stringBytes(source.nodeId()) + stringBytes(source.question());
             }

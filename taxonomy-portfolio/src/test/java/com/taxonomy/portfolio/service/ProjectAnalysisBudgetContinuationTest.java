@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.core.task.support.TaskExecutorAdapter;
 import org.springframework.data.jpa.repository.support.JpaRepositoryFactory;
@@ -62,6 +63,134 @@ import static org.mockito.Mockito.*;
 /** Real SQL, claims, durable questions, relation procedure and immutable snapshots; no external provider. */
 class ProjectAnalysisBudgetContinuationTest {
     @TempDir Path database;
+
+    @Test
+    void exhaustedTotalRefusesReadAndEnqueueUntilTheConfiguredLimitIsRaised() throws Exception {
+        try (var f = new Fixture(database)) {
+            when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(1, 1, false, 32, 512));
+            var job = f.start("exhausted-total");
+            var item = job.items().getFirst();
+            var saved = f.snapshot(job).analysis();
+            assertThat(saved.getRelationSearchReport().budget().spentCalls()).isEqualTo(1);
+            var request = new ContinueAnalysisRequest(item.snapshotId(), saved.getRecovery().version());
+            int providerCalls = f.prompts.size();
+
+            for (int attempt = 0; attempt < 2; attempt++) {
+                var decision = f.eligibility(job);
+                assertThat(decision.available()).isFalse();
+                assertThat(decision.reason()).startsWith("TOTAL_CALL_BUDGET:").contains("1/1");
+                assertThatThrownBy(() -> f.continueWith(job, request)).isInstanceOfSatisfying(PortfolioException.class,
+                        error -> {
+                            assertThat(error.getKind()).isEqualTo(PortfolioException.Kind.CONFLICT);
+                            assertThat(error.getMessage()).isEqualTo(decision.reason());
+                        });
+            }
+            assertThat(f.current(job).items().getFirst().attempt()).isEqualTo(item.attempt());
+            assertThat(f.current(job).items().getFirst().snapshotId()).isEqualTo(item.snapshotId());
+            assertThat(f.prompts).hasSize(providerCalls);
+            assertThat(f.queue).isEmpty();
+
+            when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(1, 2, false, 32, 512));
+            var funded = f.eligibility(job);
+            assertThat(funded.available()).as(funded.reason()).isTrue();
+            assertThat(f.continueWith(job, request).status()).isEqualTo(AnalysisStatus.PENDING);
+            f.runQueued();
+            var continued = f.snapshot(f.current(job)).analysis();
+            assertThat(continued.getRecovery().id()).isEqualTo(saved.getRecovery().id());
+            assertThat(continued.getRelationSearchReport().budget().spentCalls()).isEqualTo(2);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void historicalProjectAndJournalUseTheLedgerOrItsOriginalFallbackBeforeEnqueue(boolean initialized) throws Exception {
+        try (var f = new Fixture(database)) {
+            when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(12, 48, false, 32, 512));
+            var job = f.start("historical-funding");
+            var item = job.items().getFirst();
+            var analysis = f.snapshot(job).analysis();
+            var recovery = analysis.getRecovery();
+            var report = analysis.getRelationSearchReport();
+            var historical = new RelationSearchReport(report.schemaVersion(), report.originalSha256(), report.policy(),
+                    report.sources(), report.result(), initialized ? 12 : 48, 12, report.durationMillis(),
+                    report.warnings(), report.stopReason(), report.progress().withBudget(null), report.tasks(), null);
+            analysis.setRelationSearchReport(historical);
+            String json = f.json.writeValueAsString(analysis);
+            // Recreate historical persistence in both sources consulted by read and admission.
+            f.transaction(em -> {
+                em.createNativeQuery("update req_analysis_snapshot set analysis_payload=:payload where id=:id")
+                        .setParameter("payload", json).setParameter("id", item.snapshotId()).executeUpdate();
+                em.createNativeQuery("update analysis_continuation set result_json=:payload, relation_calls_spent="
+                                + (initialized ? "48" : "null") + " where id=:id")
+                        .setParameter("payload", json).setParameter("id", recovery.id()).executeUpdate();
+            });
+            var decision = f.eligibility(job);
+            assertThat(decision.available()).isFalse();
+            assertThat(decision.reason()).startsWith("TOTAL_CALL_BUDGET: 48/48");
+            var request = new ContinueAnalysisRequest(item.snapshotId(), recovery.version());
+            assertThatThrownBy(() -> f.continueWith(job, request)).isInstanceOfSatisfying(PortfolioException.class,
+                    error -> {
+                        assertThat(error.getKind()).isEqualTo(PortfolioException.Kind.CONFLICT);
+                        assertThat(error.getMessage()).isEqualTo(decision.reason());
+                    });
+            assertThat(f.queue).isEmpty();
+            assertThat(f.current(job).items().getFirst().attempt()).isEqualTo(item.attempt());
+            if (!initialized) f.transaction(em -> assertThat(em.createNativeQuery(
+                    "select count(*) from analysis_continuation where id=:id and relation_calls_spent is null", Long.class)
+                    .setParameter("id", recovery.id()).getSingleResult()).isEqualTo(1L));
+
+            when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(12, 49, false, 32, 512));
+            var funded = f.eligibility(job);
+            assertThat(funded.available()).as(funded.reason()).isTrue();
+            f.continueWith(job, request);
+            f.runQueued();
+            var continued = f.snapshot(f.current(job)).analysis();
+            assertThat(continued.getRecovery().id()).isEqualTo(recovery.id());
+            assertThat(continued.getRelationSearchReport().budget().spentCalls()).isEqualTo(49);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false,false", "false,true", "true,false", "true,true"})
+    void aZeroStartBudgetCannotQueueAnEmptyManualOrAutomaticCycle(boolean automatic, boolean historical) throws Exception {
+        try (var f = new Fixture(database)) {
+            when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(0, 48, automatic, 32, 512));
+            var job = f.start("zero-slice");
+            var item = job.items().getFirst();
+            var saved = f.snapshot(job).analysis();
+            assertThat(saved.getRelationSearchReport().budget().spentCalls()).isZero();
+            if (historical) {
+                saved.setRelationSearchReport(saved.getRelationSearchReport().withBudget(null));
+                String json = f.json.writeValueAsString(saved);
+                f.transaction(em -> {
+                    em.createNativeQuery("update req_analysis_snapshot set analysis_payload=:payload where id=:id")
+                            .setParameter("payload", json).setParameter("id", item.snapshotId()).executeUpdate();
+                    em.createNativeQuery("update analysis_continuation set result_json=:payload, relation_calls_spent=null where id=:id")
+                            .setParameter("payload", json).setParameter("id", saved.getRecovery().id()).executeUpdate();
+                });
+            }
+            var request = new ContinueAnalysisRequest(item.snapshotId(), saved.getRecovery().version());
+            var decision = f.eligibility(job);
+            assertThat(decision.available()).isFalse();
+            assertThat(decision.reason()).startsWith("CALL_BUDGET:").contains("initial budget");
+            assertThatThrownBy(() -> f.continueWith(job, request)).isInstanceOfSatisfying(PortfolioException.class,
+                    error -> {
+                        assertThat(error.getKind()).isEqualTo(PortfolioException.Kind.CONFLICT);
+                        assertThat(error.getMessage()).isEqualTo(decision.reason());
+                    });
+            assertThat(f.queue).isEmpty();
+            assertThat(f.current(job).items().getFirst().snapshotId()).isEqualTo(item.snapshotId());
+            assertThat(f.current(job).items().getFirst().attempt()).isEqualTo(item.attempt());
+            when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(1, 48, automatic, 32, 512));
+            var funded = f.eligibility(job);
+            assertThat(funded.available()).as(funded.reason()).isTrue();
+            f.continueWith(job, request);
+            f.runQueued();
+            var continued = f.snapshot(f.current(job)).analysis();
+            assertThat(continued.getRecovery().id()).isEqualTo(saved.getRecovery().id());
+            assertThat(continued.getRelationSearchReport().budget().spentCalls()).isBetween(1, 48);
+        }
+    }
 
     @Test
     void queuedBoundWorkspaceRetainsItsOwnerForOneAuthorizedBudgetCycle() throws Exception {
@@ -721,6 +850,7 @@ class ProjectAnalysisBudgetContinuationTest {
         final WorkspaceContext scope = new WorkspaceContext("owner", "owned-workspace", "draft", "repository");
         final JsonMapper json = JsonMapper.builder().build();
         final AtomicInteger classifications = new AtomicInteger();
+        final RelationSearchBudgetSettings relationBudgets = mock(RelationSearchBudgetSettings.class);
         final List<String> prompts = new ArrayList<>();
         final List<String> sql = new ArrayList<>();
         final ArrayDeque<Runnable> queue = new ArrayDeque<>();
@@ -871,7 +1001,6 @@ class ProjectAnalysisBudgetContinuationTest {
             var budget = mock(AiPromptBudgetPolicy.class);
             var relations = new RequirementRelationSearchService(catalogue, new RelationCompatibilityMatrix(), llm, budget);
             // Exercise explicit manual continuation with fixed source and prompt packing.
-            var relationBudgets = mock(RelationSearchBudgetSettings.class);
             when(relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(24, 4096, false, 32, 512));
             ReflectionTestUtils.setField(relations, "budgetSettings", relationBudgets);
             ReflectionTestUtils.setField(relations, "batchSize", 3);

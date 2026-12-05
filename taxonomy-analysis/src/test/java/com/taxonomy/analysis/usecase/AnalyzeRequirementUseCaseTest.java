@@ -334,6 +334,31 @@ class AnalyzeRequirementUseCaseTest {
         assertThat(result.getRequirementEvidence().getOverview().unvisited()).isEqualTo(1);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"MEMORY_PRESSURE", "MEMORY_PRESSURE: completed evidence retained; no further model evaluations."})
+    void recordedRelationInterruptionIsThePrimaryDiagnosticAndRetainsCompletedWork(String stop) {
+        var scope = new AnalysisScope(java.util.Set.of("BP"), AnalysisMode.FULL);
+        var command = new AnalyzeRequirementCommand("requirement", false, 20, null, "alice",
+                new WorkspaceContext("alice", "work", "draft"), null, scope);
+        var evidence = assessedBusinessProcess();
+        var report = new RelationSearchReport(1, "hash", "policy", List.of(),
+                new RelationSearchModel.Result(List.of(), List.of(), List.of(), 1, 0, 0), 1, 12, 0,
+                List.of("SOURCE_LIMIT: 43 sources remain unassessed."), stop);
+        when(llmService.analyzeWithBudget("requirement", scope)).thenReturn(evidence);
+        when(requirementRelationSearchService.isEnabled()).thenReturn(true);
+        when(requirementRelationSearchService.search("requirement", evidence.getScores())).thenReturn(report);
+
+        var result = useCase.analyze(command).analysisResult();
+
+        assertThat(result.getStatus()).isEqualTo("PARTIAL");
+        assertThat(result.getErrorMessage()).startsWith("MEMORY_PRESSURE:");
+        if (stop.contains(":")) assertThat(result.getErrorMessage()).isEqualTo(stop);
+        assertThat(result.getRequirementEvidence().stopReason()).isEqualTo(result.getErrorMessage());
+        assertThat(result.getWarnings()).anyMatch(warning -> warning.contains("1/12 evaluation attempts"));
+        assertThat(result.getRelationSearchReport()).isSameAs(report);
+        assertThat(result.getRawScores()).containsEntry("BP-1017", 20d);
+    }
+
     @Test
     void cooperativeStopInsideTheRelationTaskKeepsPartialEvidenceAndProjectsOnlyRetainedAssessments() {
         var scope = new AnalysisScope(java.util.Set.of("BP"), AnalysisMode.FULL);

@@ -509,6 +509,34 @@ public class AnalysisContinuationService {
         }
         return original.orElse(null);
     }
+    /** Check funding for a project continuation without claiming work or initializing the call ledger. */
+    public String portfolioRelationFundingProblem(String id, String username, WorkspaceContext scope,
+            WorkspaceActorAccess.AnalysisOwner owner, RelationSearchBudget recordedBudget) {
+        authorize(username, scope, owner);
+        var configured = relations == null ? null : relations.executionBudget();
+        if (configured == null && recordedBudget == null) return null;
+        int spent = store.observedRelationCallsSpent(id, scope);
+        int slice = configured == null ? recordedBudget.callsPerSlice() : configured.maxCalls();
+        int total = configured == null ? recordedBudget.maxTotalCalls() : configured.maxTotalCalls();
+        return relationFundingProblem(spent, slice, total);
+    }
+
+    public static String relationFundingProblem(int spent, int callsPerSlice, int total) {
+        boolean german = "de".equals(org.springframework.context.i18n.LocaleContextHolder.getLocale().getLanguage());
+        if (spent >= total) {
+            String usage = spent + "/" + total;
+            return german
+                    ? "TOTAL_CALL_BUDGET: " + usage + " Relationsprüfungen verbraucht. Für die Fortsetzung muss das Gesamtbudget in den Servereinstellungen erhöht werden."
+                    : "TOTAL_CALL_BUDGET: " + usage + " relation evaluations spent. Increase the total budget in Server settings to continue.";
+        }
+        if (callsPerSlice == 0) {
+            return german
+                    ? "CALL_BUDGET: Das Startbudget erlaubt 0 Relationsprüfungen. Erhöhen Sie das Startbudget in den Servereinstellungen, um fortzusetzen."
+                    : "CALL_BUDGET: The initial budget allows 0 relation evaluations. Increase the initial budget in Server settings to continue.";
+        }
+        return null;
+    }
+
     private RequirementRelationSearch.BudgetPolicy captureBudgetPolicy(AnalysisContinuationStore.Claim claim,
             RelationRecoveryPolicy.Compatible compatible) {
         if (claim.completedResult() != null || relations == null) return null;

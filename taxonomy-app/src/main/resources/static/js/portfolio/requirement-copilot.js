@@ -639,10 +639,12 @@
             window.TaxonomyPortfolioApi.getAnalysisContinuation(projectId, candidate.job.id, candidate.item.id)));
         if (generation !== continuationGeneration || activeOperation?.operationId !== operation.operationId) return;
         surface.classList.remove('d-none');
-        const hint = document.createElement('p');
-        hint.className = 'small mb-2';
-        hint.textContent = t('continueHint');
-        surface.appendChild(hint);
+        if (results.some(result => result.status === 'fulfilled' && result.value?.available)) {
+            const hint = document.createElement('p');
+            hint.className = 'small mb-2';
+            hint.textContent = t('continueHint');
+            surface.appendChild(hint);
+        }
         results.forEach(function (result, index) {
             const candidate = candidates[index];
             const decision = result.status === 'fulfilled' ? result.value : null;
