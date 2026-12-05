@@ -1,0 +1,611 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RelationSearchEngine.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">RelationSearchEngine.java</span></div><h1>RelationSearchEngine.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.analysis.assessment.ChildAssessmentContract;
+import java.util.*;
+import java.util.function.Supplier;
+import java.util.function.ToIntFunction;
+import static com.taxonomy.dto.RelationSearchModel.*;
+
+/** Bounded, request-local hierarchy search. Navigation never implies an architectural edge. */
+public final class RelationSearchEngine {
+    private final Catalogue catalogue;
+    private final Evaluator evaluator;
+    private final Runnable checkpoint;
+    private final Observer observer;
+    private final boolean externalBudget;
+    private final int maxPromptCharacters;
+    private final ToIntFunction&lt;Query&gt; requestCharacters;
+    private final WrapperEvaluator wrapperEvaluator;
+
+    @FunctionalInterface
+    interface WrapperEvaluator {
+        WrapperEvaluation evaluate(Query root, Query wrapper);
+    }
+
+    /** The wrapper's answer becomes effective only at its ordinary queued turn. */
+<span class="fc" id="L26">    record WrapperEvaluation(Decision root, Supplier&lt;Decision&gt; wrapper) { }</span>
+
+    public interface Observer {
+<span class="fc" id="L29">        default void started(Query query, int depth) { }</span>
+<span class="fc" id="L30">        default void finished(Intent intent, boolean complete) { }</span>
+<span class="fc" id="L31">        default void verified(Edge edge) { }</span>
+    }
+
+    public RelationSearchEngine(Catalogue catalogue, Evaluator evaluator, Runnable checkpoint) {
+<span class="fc" id="L35">        this(catalogue, evaluator, checkpoint, new Observer() { }, false);</span>
+<span class="fc" id="L36">    }</span>
+
+    public RelationSearchEngine(Catalogue catalogue, Evaluator evaluator, Runnable checkpoint,
+                                Observer observer, boolean externalBudget) {
+<span class="fc" id="L40">        this(catalogue, evaluator, checkpoint, observer, externalBudget, 16_000);</span>
+<span class="fc" id="L41">    }</span>
+    public RelationSearchEngine(Catalogue catalogue, Evaluator evaluator, Runnable checkpoint,
+                                Observer observer, boolean externalBudget, int maxPromptCharacters) {
+<span class="fc" id="L44">        this(catalogue, evaluator, checkpoint, observer, externalBudget, maxPromptCharacters,</span>
+<span class="fc" id="L45">                query -&gt; RelationSearchProtocol.requestCharacters(RelationSearchProtocol.decisionPrompt(query, Map.of())));</span>
+<span class="fc" id="L46">    }</span>
+    RelationSearchEngine(Catalogue catalogue, Evaluator evaluator, Runnable checkpoint, Observer observer,
+                         boolean externalBudget, int maxPromptCharacters, ToIntFunction&lt;Query&gt; requestCharacters) {
+<span class="fc" id="L49">        this(catalogue, evaluator, checkpoint, observer, externalBudget, maxPromptCharacters, requestCharacters, null);</span>
+<span class="fc" id="L50">    }</span>
+    RelationSearchEngine(Catalogue catalogue, Evaluator evaluator, Runnable checkpoint, Observer observer,
+                         boolean externalBudget, int maxPromptCharacters, ToIntFunction&lt;Query&gt; requestCharacters,
+<span class="fc" id="L53">                         WrapperEvaluator wrapperEvaluator) {</span>
+<span class="fc" id="L54">        this.catalogue = Objects.requireNonNull(catalogue);</span>
+<span class="fc" id="L55">        this.evaluator = Objects.requireNonNull(evaluator);</span>
+<span class="fc" id="L56">        this.checkpoint = Objects.requireNonNull(checkpoint);</span>
+<span class="fc" id="L57">        this.observer = Objects.requireNonNull(observer);</span>
+<span class="fc" id="L58">        this.externalBudget = externalBudget;</span>
+<span class="fc" id="L59">        this.maxPromptCharacters = maxPromptCharacters;</span>
+<span class="fc" id="L60">        this.requestCharacters = Objects.requireNonNull(requestCharacters);</span>
+<span class="fc" id="L61">        this.wrapperEvaluator = wrapperEvaluator;</span>
+<span class="fc" id="L62">    }</span>
+
+    /** Malformed provider output is distinct from a negative semantic decision. */
+    public static final class InvalidResponseException extends IllegalArgumentException {
+        private static final long serialVersionUID = 1L;
+<span class="fc" id="L67">        public InvalidResponseException(String message) { super(message); }</span>
+    }
+
+    /** Carries already verified results when cancellation, memory pressure or an upstream call stops work. */
+    public static final class InterruptedSearchException extends IllegalStateException {
+        private static final long serialVersionUID = 1L;
+        private final transient Result partialResult;
+        InterruptedSearchException(RuntimeException cause, Result partialResult) {
+<span class="fc" id="L75">            super(cause.getMessage(), cause); this.partialResult = partialResult;</span>
+<span class="fc" id="L76">        }</span>
+<span class="fc" id="L77">        public Result partialResult() { return partialResult; }</span>
+    }
+
+    public Result search(String original, List&lt;Intent&gt; intents, Limits limits) {
+<span class="fc" id="L81">        return search(original, intents, limits, true);</span>
+    }
+
+    Result search(String original, List&lt;Intent&gt; intents, Limits limits, boolean orderedDescendants) {
+<span class="fc" id="L85">        return search(original, intents, limits, orderedDescendants, false);</span>
+    }
+
+    Result search(String original, List&lt;Intent&gt; intents, Limits limits, boolean orderedDescendants, boolean fairIntents) {
+<span class="fc" id="L89">        return search(original, intents, limits, orderedDescendants, fairIntents, false);</span>
+    }
+
+    Result search(String original, List&lt;Intent&gt; intents, Limits limits, boolean orderedDescendants,
+                  boolean fairIntents, boolean reviewBranches) {
+<span class="fc" id="L94">        return search(original, intents, limits, orderedDescendants, fairIntents, reviewBranches, false, (edge, review) -&gt; List.of());</span>
+    }
+
+    Result search(String original, List&lt;Intent&gt; intents, Limits limits, boolean orderedDescendants,
+                  boolean fairIntents, boolean reviewBranches, boolean protectBranchReview, GapSearch searchGap) {
+<span class="fc" id="L99">        Objects.requireNonNull(intents); Objects.requireNonNull(limits);</span>
+<span class="pc bpc" id="L100" title="2 of 4 branches missed.">        if (original == null || original.isBlank()) throw new IllegalArgumentException(&quot;Missing original requirement&quot;);</span>
+<span class="pc bpc" id="L101" title="1 of 4 branches missed.">        if (fairIntents &amp;&amp; !orderedDescendants) throw new IllegalArgumentException(&quot;Fair intents require ordered descendants&quot;);</span>
+<span class="fc" id="L102">        return new Run(original, limits, orderedDescendants, fairIntents, reviewBranches, protectBranchReview, searchGap).execute(List.copyOf(intents));</span>
+    }
+
+    @FunctionalInterface
+    interface GapSearch {
+        List&lt;Intent&gt; discover(Edge predecessor, int reservedReviewCalls);
+    }
+
+<span class="fc" id="L110">    private record Work(Query query, int depth, Set&lt;String&gt; path) { }</span>
+
+    private final class Run {
+        private final String original;
+        private final Limits limits;
+        private final boolean orderedDescendants;
+        private final boolean fairIntents;
+        private final boolean reviewBranches;
+        private final GapSearch searchGap;
+        private final boolean protectBranchReview;
+<span class="fc" id="L120">        private final BitSet unstartedBranches = new BitSet();</span>
+<span class="fc" id="L121">        private final long started = System.nanoTime();</span>
+<span class="fc" id="L122">        private final Deque&lt;Seed&gt; active = new ArrayDeque&lt;&gt;();</span>
+<span class="fc" id="L123">        private final List&lt;Work&gt; followups = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L124">        private final Set&lt;Query&gt; scheduled = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L125">        private final Set&lt;Edge&gt; edges = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc" id="L126">        private final Set&lt;Contribution&gt; checkedHandoffs = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L127">        private final List&lt;Unfinished&gt; unfinished = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L128">        private final List&lt;Trace&gt; trace = new ArrayList&lt;&gt;();</span>
+        private int calls;
+        private int visited;
+<span class="fc" id="L131">        private List&lt;Intent&gt; seeds = List.of();</span>
+        private int nextSeed;
+<span class="fc" id="L133">        private final Map&lt;FunctionalHandoffPlanner.Boundary, List&lt;Integer&gt;&gt; flowContinuations = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L134">        private final ArrayDeque&lt;Integer&gt; preferred = new ArrayDeque&lt;&gt;();</span>
+<span class="fc" id="L135">        private final BitSet admitted = new BitSet();</span>
+<span class="fc" id="L136">        private final BitSet promoted = new BitSet();</span>
+        private Seed activeSeed;
+<span class="fc" id="L138">        private boolean admitNext = true;</span>
+
+        private final class Seed {
+            final Intent intent;
+<span class="fc" id="L142">            final Deque&lt;Work&gt; queue = new ArrayDeque&lt;&gt;();</span>
+<span class="fc" id="L143">            final Map&lt;String, Unfinished&gt; refinementGaps = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L144">            final Map&lt;Work, Supplier&lt;Decision&gt;&gt; wrapperAnswers = new HashMap&lt;&gt;();</span>
+            boolean incomplete;
+<span class="fc" id="L146">            Seed(Intent intent) { this.intent = intent; }</span>
+        }
+
+        Run(String original, Limits limits, boolean orderedDescendants, boolean fairIntents, boolean reviewBranches,
+<span class="fc" id="L150">            boolean protectBranchReview, GapSearch searchGap) {</span>
+<span class="fc" id="L151">            this.protectBranchReview = protectBranchReview;</span>
+<span class="fc" id="L152">            this.searchGap = searchGap;</span>
+<span class="fc" id="L153">            this.original = original;</span>
+<span class="fc" id="L154">            this.limits = limits;</span>
+<span class="fc" id="L155">            this.orderedDescendants = orderedDescendants;</span>
+<span class="fc" id="L156">            this.fairIntents = fairIntents;</span>
+<span class="fc" id="L157">            this.reviewBranches = reviewBranches;</span>
+<span class="fc" id="L158">        }</span>
+
+        Result execute(List&lt;Intent&gt; intents) {
+<span class="fc bfc" id="L161" title="All 2 branches covered.">            for (Intent intent : intents) {</span>
+                // All supplied root sets are known before the first remote evaluation.
+<span class="fc" id="L163">                validateCandidates(intent.roots());</span>
+<span class="pc bpc" id="L164" title="1 of 2 branches missed.">                if (!original.contains(intent.contribution().quote())) {</span>
+<span class="nc" id="L165">                    throw new IllegalArgumentException(&quot;Contribution evidence is not an original quote&quot;);</span>
+                }
+<span class="pc bpc" id="L167" title="1 of 2 branches missed.">                if (intent.contribution().source().container()) {</span>
+<span class="nc" id="L168">                    throw new IllegalArgumentException(&quot;A navigation-only source cannot assert a contribution&quot;);</span>
+                }
+<span class="fc" id="L170">            }</span>
+<span class="fc" id="L171">            seeds = new ArrayList&lt;&gt;(intents);</span>
+<span class="fc bfc" id="L172" title="All 2 branches covered.">            for (int i = 0; i &lt; intents.size(); i++) {</span>
+<span class="fc" id="L173">                var intent = intents.get(i);</span>
+<span class="fc bfc" id="L174" title="All 2 branches covered.">                if (FunctionalHandoffPlanner.directPeer(intent) == null) continue;</span>
+<span class="fc bfc" id="L175" title="All 4 branches covered.">                if (protectBranchReview &amp;&amp; intent.contribution().gapPredecessorKey() == null</span>
+<span class="fc bfc" id="L176" title="All 2 branches covered.">                        &amp;&amp; intent.contribution().handoff().branch() != null) unstartedBranches.set(i);</span>
+<span class="fc bfc" id="L177" title="All 2 branches covered.">                if (intent.contribution().handoff().position() != Handoff.Position.START)</span>
+<span class="fc" id="L178">                    flowContinuations.computeIfAbsent(FunctionalHandoffPlanner.boundary(intent.contribution(), true),</span>
+<span class="fc" id="L179">                            unused -&gt; new ArrayList&lt;&gt;()).add(i);</span>
+            }
+<span class="fc bfc" id="L181" title="All 4 branches covered.">            while (!active.isEmpty() || nextSeed &lt; seeds.size()) {</span>
+<span class="fc" id="L182">                Work work = nextWork();</span>
+<span class="fc bfc" id="L183" title="All 2 branches covered.">                if (work == null) break;</span>
+<span class="fc" id="L184">                work = withoutCheckedHandoff(work);</span>
+<span class="pc bpc" id="L185" title="1 of 2 branches missed.">                if (work == null) continue;</span>
+<span class="fc" id="L186">                Query q = work.query();</span>
+<span class="fc" id="L187">                try { checkpoint.run(); }</span>
+<span class="pc" id="L188">                catch (RuntimeException stopped) { interrupt(work, stopped); }</span>
+<span class="fc bfc" id="L189" title="All 4 branches covered.">                if (!externalBudget &amp;&amp; calls &gt;= limits.maxCalls()) {</span>
+<span class="fc" id="L190">                    issue(q, &quot;CALL_BUDGET&quot;, &quot;&quot;); drain(&quot;CALL_BUDGET&quot;); break;</span>
+                }
+<span class="fc" id="L192">                calls++;</span>
+                List&lt;Decision&gt; decisions;
+                try {
+<span class="fc" id="L195">                    observer.started(q, work.depth());</span>
+<span class="fc" id="L196">                    decisions = validate(q, evaluate(work));</span>
+<span class="fc" id="L197">                } catch (com.taxonomy.analysis.recovery.AnalysisCheckpointSession.DeferredException deferred) {</span>
+<span class="fc" id="L198">                    issue(q, deferred.getMessage(), &quot;&quot;); drain(deferred.getMessage()); break;</span>
+<span class="fc" id="L199">                } catch (InvalidResponseException invalid) {</span>
+<span class="fc" id="L200">                    issue(q, &quot;INVALID_RESPONSE&quot;, invalid.getMessage());</span>
+<span class="fc" id="L201">                    continue;</span>
+<span class="fc" id="L202">                } catch (RuntimeException stopped) {</span>
+<span class="nc" id="L203">                    interrupt(work, stopped);</span>
+<span class="nc" id="L204">                    throw new AssertionError(&quot;unreachable&quot;);</span>
+<span class="fc" id="L205">                }</span>
+<span class="fc" id="L206">                visited++;</span>
+<span class="fc" id="L207">                String contributionKey = contributionKey(q);</span>
+<span class="fc bfc" id="L208" title="All 2 branches covered.">                for (int i = 0; i &lt; q.candidates().size(); i++) {</span>
+<span class="fc" id="L209">                    Node node = q.candidates().get(i);</span>
+<span class="fc" id="L210">                    Decision decision = decisions.get(i);</span>
+<span class="fc bfc" id="L211" title="All 4 branches covered.">                    if (decision.outcome() == Outcome.MATCH &amp;&amp; node.container()) {</span>
+<span class="fc" id="L212">                        trace.add(new Trace(q.contribution().source().id(), q.type(), q.direction(),</span>
+<span class="fc" id="L213">                                q.phase(), node.id(), Outcome.DESCEND,</span>
+<span class="fc" id="L214">                                &quot;Generic match led to refinement: &quot; + decision.rationale(), contributionKey));</span>
+<span class="fc" id="L215">                        activeSeed.refinementGaps.putIfAbsent(node.id(), new Unfinished(q.contribution().source().id(), q.type(), q.direction(),</span>
+<span class="fc" id="L216">                                List.of(node.id()), &quot;ENDPOINT_REFINEMENT&quot;,</span>
+<span class="fc" id="L217">                                &quot;Which specific catalogue counterpart performs the required function below &quot; + node.name() + &quot;?&quot;,</span>
+<span class="fc" id="L218">                                contributionKey, node.root()));</span>
+<span class="fc" id="L219">                        descend(work, node);</span>
+<span class="fc" id="L220">                        continue;</span>
+                    }
+<span class="fc" id="L222">                    trace.add(new Trace(q.contribution().source().id(), q.type(), q.direction(),</span>
+<span class="fc" id="L223">                            q.phase(), node.id(), decision.outcome(), decision.rationale(), contributionKey));</span>
+<span class="pc bpc" id="L224" title="1 of 6 branches missed.">                    switch (decision.outcome()) {</span>
+<span class="fc" id="L225">                        case REJECT -&gt; { /* Pruned by policy; trace retains the negative assessment. */ }</span>
+<span class="fc" id="L226">                        case UNRESOLVED -&gt; addUnfinished(new Unfinished(q.contribution().source().id(),</span>
+<span class="fc" id="L227">                                q.type(), q.direction(), List.of(node.id()), unfinishedReason(decision.question()),</span>
+<span class="fc" id="L228">                                decision.question(), contributionKey, node.root(), decision.questionOwner()));</span>
+<span class="fc" id="L229">                        case MATCH -&gt; enqueue(q.contribution(), q.type(), q.direction(), Phase.VERIFY,</span>
+<span class="fc" id="L230">                                List.of(node), decision, work.depth(), work.path());</span>
+                        case VERIFIED -&gt; {
+<span class="fc" id="L232">                            work.path().forEach(activeSeed.refinementGaps::remove);</span>
+<span class="fc" id="L233">                            Edge edge = new Edge(q.contribution(), node, q.type(), q.direction(), decision);</span>
+<span class="pc bpc" id="L234" title="1 of 2 branches missed.">                            if (edges.add(edge)) {</span>
+<span class="fc" id="L235">                                observer.verified(edge);</span>
+<span class="fc bfc" id="L236" title="All 2 branches covered.">                                if (edge.unconditionalHandoff()) checkedHandoffs.add(edge.contribution());</span>
+<span class="fc" id="L237">                                prioritizeSuccessors(edge);</span>
+                            }
+<span class="fc" id="L239">                        }</span>
+<span class="fc" id="L240">                        case DESCEND -&gt; descend(work, node);</span>
+                    }
+                }
+<span class="fc" id="L243">                scheduleFollowups();</span>
+<span class="fc" id="L244">            }</span>
+<span class="fc" id="L245">            finishReadySeeds();</span>
+<span class="fc" id="L246">            return snapshot();</span>
+        }
+
+        private void prioritizeSuccessors(Edge edge) {
+<span class="fc bfc" id="L250" title="All 2 branches covered.">            if (!FunctionalHandoffPlanner.eligiblePredecessor(edge, reviewBranches)) return;</span>
+<span class="fc" id="L251">            var boundary = FunctionalHandoffPlanner.boundary(edge.contribution(), false);</span>
+<span class="fc" id="L252">            var candidates = flowContinuations.get(boundary);</span>
+<span class="fc" id="L253">            boolean found = false;</span>
+<span class="fc bfc" id="L254" title="All 4 branches covered.">            for (int index : candidates == null ? List.&lt;Integer&gt;of() : candidates) {</span>
+<span class="fc bfc" id="L255" title="All 2 branches covered.">                if (!FunctionalHandoffPlanner.compatible(edge, seeds.get(index).contribution())) continue;</span>
+<span class="fc" id="L256">                found = true;</span>
+<span class="pc bpc" id="L257" title="2 of 4 branches missed.">                if (!admitted.get(index) &amp;&amp; !promoted.get(index)) {</span>
+<span class="fc" id="L258">                    preferred.add(index);</span>
+<span class="fc" id="L259">                    promoted.set(index);</span>
+                }
+<span class="fc" id="L261">            }</span>
+<span class="fc bfc" id="L262" title="All 4 branches covered.">            if (found || edge.contribution().handoff().position() == Handoff.Position.END) return;</span>
+            List&lt;Intent&gt; proposals;
+            try {
+<span class="fc" id="L265">                proposals = searchGap.discover(edge, reservedReviewCalls());</span>
+<span class="fc" id="L266">            } catch (RuntimeException stopped) {</span>
+                // This edge is settled. A target provider/cancellation failure while seeking its successor
+                // must retain the verified predecessor and the still-open ordinary queues.
+<span class="fc" id="L269">                scheduleFollowups();</span>
+<span class="fc" id="L270">                drain(&quot;INTERRUPTED&quot;);</span>
+<span class="fc" id="L271">                throw new InterruptedSearchException(stopped, snapshot());</span>
+<span class="fc" id="L272">            }</span>
+<span class="fc bfc" id="L273" title="All 2 branches covered.">            for (var proposal : proposals) {</span>
+<span class="pc bpc" id="L274" title="1 of 2 branches missed.">                if (!boundary.equals(FunctionalHandoffPlanner.boundary(proposal.contribution(), true))</span>
+<span class="pc bpc" id="L275" title="2 of 4 branches missed.">                        || FunctionalHandoffPlanner.directPeer(proposal) == null || seeds.contains(proposal)) continue;</span>
+<span class="fc" id="L276">                int index = seeds.size();</span>
+<span class="fc" id="L277">                seeds.add(proposal);</span>
+<span class="fc" id="L278">                flowContinuations.computeIfAbsent(boundary, unused -&gt; new ArrayList&lt;&gt;()).add(index);</span>
+<span class="fc" id="L279">                preferred.add(index);</span>
+<span class="fc" id="L280">                promoted.set(index);</span>
+<span class="fc" id="L281">            }</span>
+<span class="fc" id="L282">        }</span>
+
+        private int reservedReviewCalls() {
+<span class="fc bfc" id="L285" title="All 2 branches covered.">            if (!protectBranchReview) return 0;</span>
+            // Each concrete MATCH already consumed navigation. Preserve every outstanding verification,
+            // and one navigation/verification pair for an as-yet unexamined source-grounded branch.
+<span class="fc bfc" id="L288" title="All 2 branches covered.">            int calls = unstartedBranches.isEmpty() ? 0 : 2;</span>
+<span class="pc bpc" id="L289" title="1 of 4 branches missed.">            for (var seed : active) for (var work : seed.queue)</span>
+<span class="nc bnc" id="L290" title="All 2 branches missed.">                if (work.query().phase() == Phase.VERIFY) calls++;</span>
+<span class="fc" id="L291">            return calls;</span>
+        }
+
+        private Work withoutCheckedHandoff(Work work) {
+<span class="fc" id="L295">            var q = work.query();</span>
+<span class="fc bfc" id="L296" title="All 4 branches covered.">            if (q.phase() != Phase.NAVIGATE || !checkedHandoffs.contains(q.contribution())) return work;</span>
+<span class="fc" id="L297">            var h = q.contribution().handoff();</span>
+<span class="pc bpc" id="L298" title="1 of 4 branches missed.">            if (q.direction() != h.direction() || !q.type().equals(h.type())) return work;</span>
+<span class="pc bpc" id="L299" title="1 of 2 branches missed.">            var remaining = q.candidates().stream().filter(n -&gt; !n.id().equals(h.peerId())).toList();</span>
+<span class="pc bpc" id="L300" title="1 of 2 branches missed.">            if (remaining.size() == q.candidates().size()) return work;</span>
+<span class="nc bnc" id="L301" title="All 2 branches missed.">            if (remaining.isEmpty()) return null;</span>
+<span class="nc" id="L302">            return new Work(new Query(q.original(), q.contribution(), q.type(), q.direction(), q.phase(), remaining, null),</span>
+<span class="nc" id="L303">                    work.depth(), work.path());</span>
+        }
+
+        private Work nextWork() {
+            while (true) {
+<span class="fc" id="L308">                finishReadySeeds();</span>
+<span class="fc bfc" id="L309" title="All 4 branches covered.">                if (active.isEmpty() &amp;&amp; nextSeed == seeds.size()) return null;</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">                if (fairIntents) {</span>
+                    // A concrete proposal is already paid for. Verify it before widening the search.
+<span class="fc bfc" id="L312" title="All 4 branches covered.">                    for (Seed seed : active) if (seed.queue.getFirst().query().phase() == Phase.VERIFY) {</span>
+<span class="fc" id="L313">                        activeSeed = seed;</span>
+<span class="fc" id="L314">                        return seed.queue.removeFirst();</span>
+                    }
+                }
+<span class="fc bfc" id="L317" title="All 10 branches covered.">                if (nextSeed &lt; seeds.size() &amp;&amp; (!preferred.isEmpty() || active.isEmpty() || fairIntents &amp;&amp; admitNext)) {</span>
+<span class="fc bfc" id="L318" title="All 2 branches covered.">                    int index = preferred.isEmpty() ? nextSeed : preferred.removeFirst();</span>
+<span class="fc" id="L319">                    unstartedBranches.clear(index);</span>
+<span class="fc" id="L320">                    admitted.set(index);</span>
+<span class="fc" id="L321">                    nextSeed = admitted.nextClearBit(nextSeed);</span>
+<span class="fc" id="L322">                    Intent intent = seeds.get(index);</span>
+<span class="fc" id="L323">                    activeSeed = new Seed(intent); active.addLast(activeSeed);</span>
+<span class="fc" id="L324">                    enqueue(intent.contribution(), intent.type(), intent.direction(), Phase.NAVIGATE,</span>
+<span class="fc" id="L325">                            intent.roots(), null, 0, Set.of());</span>
+<span class="fc bfc" id="L326" title="All 2 branches covered.">                    if (activeSeed.queue.isEmpty()) continue;</span>
+<span class="fc" id="L327">                    admitNext = false;</span>
+<span class="fc" id="L328">                    return activeSeed.queue.removeFirst();</span>
+                }
+<span class="fc" id="L330">                activeSeed = active.getFirst();</span>
+<span class="fc bfc" id="L331" title="All 2 branches covered.">                if (fairIntents) {</span>
+<span class="fc" id="L332">                    active.addLast(active.removeFirst());</span>
+                    // Alternate an existing navigation quantum with one unstarted intent.
+<span class="fc" id="L334">                    admitNext = true;</span>
+                }
+<span class="fc" id="L336">                return activeSeed.queue.removeFirst();</span>
+            }
+        }
+
+        private void finishReadySeeds() {
+<span class="fc bfc" id="L341" title="All 4 branches covered.">            for (Seed seed : List.copyOf(active)) if (seed.queue.isEmpty()) finishSeed(seed);</span>
+<span class="fc" id="L342">        }</span>
+
+        private void finishSeed(Seed seed) {
+<span class="fc bfc" id="L345" title="All 2 branches covered.">            if (!seed.refinementGaps.isEmpty()) {</span>
+<span class="fc" id="L346">                unfinished.addAll(seed.refinementGaps.values());</span>
+<span class="fc" id="L347">                seed.incomplete = true;</span>
+            }
+<span class="fc" id="L349">            active.remove(seed);</span>
+<span class="fc bfc" id="L350" title="All 2 branches covered.">            observer.finished(seed.intent, !seed.incomplete);</span>
+<span class="fc bfc" id="L351" title="All 2 branches covered.">            if (activeSeed == seed) activeSeed = null;</span>
+<span class="fc" id="L352">        }</span>
+
+        private void descend(Work work, Node node) {
+<span class="fc" id="L355">            Query q = work.query();</span>
+<span class="fc bfc" id="L356" title="All 2 branches covered.">            if (node.id().equals(FunctionalHandoffPlanner.directPeer(activeSeed.intent))) {</span>
+<span class="fc" id="L357">                addUnfinished(new Unfinished(q.contribution().source().id(), q.type(), q.direction(), List.of(node.id()),</span>
+<span class="fc" id="L358">                        &quot;ENDPOINT_REFINEMENT&quot;, &quot;Which specific counterpart performs the proposed transfer below &quot; + node.name() + &quot;?&quot;,</span>
+<span class="fc" id="L359">                        contributionKey(q), node.root()));</span>
+<span class="fc" id="L360">                return;</span>
+            }
+<span class="fc bfc" id="L362" title="All 2 branches covered.">            if (work.depth() &gt;= limits.maxDepth()) {</span>
+<span class="fc" id="L363">                addUnfinished(new Unfinished(q.contribution().source().id(), q.type(), q.direction(),</span>
+<span class="fc" id="L364">                        List.of(node.id()), &quot;DEPTH_LIMIT&quot;, &quot;&quot;, contributionKey(q), node.root()));</span>
+<span class="fc" id="L365">                return;</span>
+            }
+            List&lt;Node&gt; children;
+            try {
+<span class="fc" id="L369">                children = List.copyOf(catalogue.children(node));</span>
+                // Newly discovered invalid candidates stop with the same partial-result
+                // contract as other catalogue failures, preserving verified evidence.
+<span class="fc" id="L372">                validateCandidates(children);</span>
+            }
+<span class="pc" id="L374">            catch (RuntimeException failed) { interrupt(work, failed); return; }</span>
+<span class="fc bfc" id="L375" title="All 2 branches covered.">            if (children.isEmpty()) {</span>
+<span class="fc" id="L376">                addUnfinished(new Unfinished(q.contribution().source().id(), q.type(), q.direction(),</span>
+<span class="fc" id="L377">                        List.of(node.id()), &quot;NO_CHILDREN&quot;, &quot;Refinement was requested but the catalogue has no children.&quot;, contributionKey(q), node.root()));</span>
+<span class="fc" id="L378">                return;</span>
+            }
+<span class="fc" id="L380">            Set&lt;String&gt; path = new HashSet&lt;&gt;(work.path()); path.add(node.id());</span>
+<span class="fc" id="L381">            List&lt;Node&gt; safe = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L382" title="All 2 branches covered.">            for (Node child : children) {</span>
+<span class="fc bfc" id="L383" title="All 2 branches covered.">                if (path.contains(child.id())) {</span>
+<span class="fc" id="L384">                    addUnfinished(new Unfinished(q.contribution().source().id(), q.type(), q.direction(),</span>
+<span class="fc" id="L385">                            List.of(child.id()), &quot;CYCLE&quot;, &quot;&quot;, contributionKey(q), child.root()));</span>
+<span class="fc" id="L386">                } else { safe.add(child); }</span>
+<span class="fc" id="L387">            }</span>
+<span class="fc" id="L388">            enqueue(q.contribution(), q.type(), q.direction(), Phase.NAVIGATE, safe, null,</span>
+<span class="fc" id="L389">                    work.depth() + 1, Set.copyOf(path));</span>
+<span class="fc" id="L390">        }</span>
+
+        private void enqueue(Contribution contribution, String type, Direction direction, Phase phase,
+                             List&lt;Node&gt; candidates, Decision proposal, int depth, Set&lt;String&gt; path) {
+<span class="fc bfc" id="L394" title="All 4 branches covered.">            boolean followup = phase == Phase.VERIFY || depth &gt; 0;</span>
+<span class="fc bfc" id="L395" title="All 2 branches covered.">            for (Query query : queries(contribution, type, direction, phase, candidates, proposal)) {</span>
+<span class="fc" id="L396">                Work work = new Work(query, depth, path);</span>
+<span class="fc bfc" id="L397" title="All 4 branches covered.">                if (followup &amp;&amp; orderedDescendants) {</span>
+<span class="fc" id="L398">                    followups.add(work);</span>
+<span class="fc bfc" id="L399" title="All 2 branches covered.">                } else if (admit(query)) {</span>
+<span class="fc bfc" id="L400" title="All 2 branches covered.">                    if (followup) activeSeed.queue.addFirst(work); // Historical grants replay the original paid prefix.</span>
+<span class="fc" id="L401">                    else activeSeed.queue.addLast(work);</span>
+                }
+<span class="fc" id="L403">            }</span>
+<span class="fc" id="L404">        }</span>
+
+        private boolean admit(Query query) {
+<span class="fc bfc" id="L407" title="All 2 branches covered.">            if (scheduled.contains(query)) return false;</span>
+<span class="fc bfc" id="L408" title="All 4 branches covered.">            if (!externalBudget &amp;&amp; scheduled.size() &gt;= limits.maxWorkItems()) {</span>
+<span class="fc" id="L409">                issue(query, &quot;WORK_LIMIT&quot;, &quot;&quot;);</span>
+<span class="fc" id="L410">                return false;</span>
+            }
+<span class="fc" id="L412">            return scheduled.add(query);</span>
+        }
+
+        private void scheduleFollowups() {
+<span class="fc bfc" id="L416" title="All 2 branches covered.">            if (followups.isEmpty()) return;</span>
+            // Stable sort preserves candidate and split-batch order within each phase.
+            // Admit verification before exploration, even when only one work slot remains.
+<span class="fc bfc" id="L419" title="All 2 branches covered.">            followups.sort(Comparator.comparing(work -&gt; work.query().phase() != Phase.VERIFY));</span>
+<span class="fc bfc" id="L420" title="All 2 branches covered.">            followups.removeIf(work -&gt; !admit(work.query()));</span>
+<span class="fc" id="L421">            followups.reversed().forEach(activeSeed.queue::addFirst);</span>
+<span class="fc" id="L422">            followups.clear();</span>
+<span class="fc" id="L423">        }</span>
+
+        private List&lt;Query&gt; queries(Contribution contribution, String type, Direction direction, Phase phase,
+                                    List&lt;Node&gt; candidates, Decision proposal) {
+<span class="fc" id="L427">            validateCandidates(candidates);</span>
+<span class="fc" id="L428">            Map&lt;String, Node&gt; unique = new TreeMap&lt;&gt;();</span>
+<span class="fc bfc" id="L429" title="All 2 branches covered.">            for (Node node : candidates) unique.put(node.id(), node);</span>
+<span class="fc" id="L430">            List&lt;Node&gt; ordered = List.copyOf(unique.values());</span>
+<span class="fc" id="L431">            List&lt;Query&gt; batches = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L432" title="All 2 branches covered.">            for (List&lt;Node&gt; batch : RelationCandidateBatches.split(ordered, limits.batchSize(), maxPromptCharacters,</span>
+<span class="fc" id="L433">                    offered -&gt; requestCharacters.applyAsInt(new Query(original, contribution, type, direction, phase, offered, proposal)))) {</span>
+<span class="fc" id="L434">                batches.add(new Query(original, contribution, type, direction, phase, batch, proposal));</span>
+<span class="fc" id="L435">            }</span>
+<span class="fc" id="L436">            return batches;</span>
+        }
+
+        private List&lt;Decision&gt; validate(Query q, List&lt;Decision&gt; response) {
+<span class="fc" id="L440">            return validateResponse(q, response);</span>
+        }
+
+        private List&lt;Decision&gt; evaluate(Work work) {
+<span class="fc" id="L444">            Query query = work.query();</span>
+<span class="fc" id="L445">            var wrapperAnswer = activeSeed.wrapperAnswers.remove(work);</span>
+<span class="fc bfc" id="L446" title="All 2 branches covered.">            if (wrapperAnswer != null) {</span>
+<span class="fc" id="L447">                Decision accepted = wrapperAnswer.get();</span>
+<span class="fc bfc" id="L448" title="All 2 branches covered.">                if (accepted != null) return List.of(accepted);</span>
+            }
+<span class="pc bpc" id="L450" title="1 of 6 branches missed.">            if (wrapperEvaluator != null &amp;&amp; work.depth() == 0 &amp;&amp; limits.maxDepth() &gt; 0</span>
+<span class="pc bpc" id="L451" title="1 of 4 branches missed.">                    &amp;&amp; query.phase() == Phase.NAVIGATE &amp;&amp; query.candidates().size() == 1) {</span>
+<span class="fc" id="L452">                Node root = query.candidates().getFirst();</span>
+<span class="pc bpc" id="L453" title="1 of 4 branches missed.">                if (root.container() &amp;&amp; root.id().equals(root.root())) {</span>
+<span class="fc" id="L454">                    var combined = evaluateRootAndWrapper(work, root);</span>
+<span class="fc bfc" id="L455" title="All 2 branches covered.">                    if (combined != null) return List.of(combined);</span>
+                }
+            }
+<span class="fc" id="L458">            return evaluator.evaluate(query);</span>
+        }
+
+        private Decision evaluateRootAndWrapper(Work work, Node root) {
+            List&lt;Node&gt; children;
+            try {
+<span class="fc" id="L464">                children = List.copyOf(catalogue.children(root));</span>
+<span class="fc" id="L465">                validateCandidates(children);</span>
+<span class="nc" id="L466">            } catch (com.taxonomy.analysis.service.AnalysisStoppedException stopped) {</span>
+<span class="nc" id="L467">                throw stopped;</span>
+<span class="nc" id="L468">            } catch (RuntimeException unavailable) {</span>
+<span class="nc" id="L469">                com.taxonomy.analysis.service.AnalysisExecutionFailures.rethrow(unavailable);</span>
+                // The ordinary descent owns catalogue failures if the root is actually entered.
+<span class="nc" id="L471">                return null;</span>
+<span class="fc" id="L472">            }</span>
+<span class="fc bfc" id="L473" title="All 4 branches covered.">            if (children.size() != 1 || !ConditionalRootNavigation.isRootWithWrapper(root, children.getFirst())) return null;</span>
+<span class="fc" id="L474">            Query query = work.query();</span>
+<span class="fc" id="L475">            var wrapperQuery = new Query(query.original(), query.contribution(), query.type(), query.direction(),</span>
+                    Phase.NAVIGATE, children, null);
+<span class="fc" id="L477">            var combined = wrapperEvaluator.evaluate(query, wrapperQuery);</span>
+<span class="fc bfc" id="L478" title="All 2 branches covered.">            if (combined == null) return null;</span>
+<span class="pc bpc" id="L479" title="3 of 6 branches missed.">            if (combined.wrapper() != null &amp;&amp; (combined.root().outcome() == Outcome.DESCEND || combined.root().outcome() == Outcome.MATCH)) {</span>
+<span class="fc" id="L480">                var path = new HashSet&lt;&gt;(work.path());</span>
+<span class="fc" id="L481">                path.add(root.id());</span>
+<span class="fc" id="L482">                activeSeed.wrapperAnswers.put(new Work(wrapperQuery, work.depth() + 1, Set.copyOf(path)), combined.wrapper());</span>
+            }
+<span class="fc" id="L484">            return combined.root();</span>
+        }
+
+        private void interrupt(Work current, RuntimeException stopped) {
+<span class="fc" id="L488">            scheduleFollowups(); // Include work already identified in this response before a later sibling failed.</span>
+<span class="fc" id="L489">            issue(current.query(), &quot;INTERRUPTED&quot;, &quot;&quot;); drain(&quot;INTERRUPTED&quot;);</span>
+<span class="fc" id="L490">            throw new InterruptedSearchException(stopped, snapshot());</span>
+        }
+        private void drain(String reason) {
+<span class="fc bfc" id="L493" title="All 2 branches covered.">            for (Seed seed : List.copyOf(active)) {</span>
+<span class="fc" id="L494">                activeSeed = seed;</span>
+<span class="fc bfc" id="L495" title="All 2 branches covered.">                while (!seed.queue.isEmpty()) issue(seed.queue.removeFirst().query(), reason, &quot;&quot;);</span>
+<span class="fc" id="L496">            }</span>
+<span class="fc" id="L497">            activeSeed = null;</span>
+<span class="fc" id="L498">            Set&lt;Query&gt; reported = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L499" title="All 2 branches covered.">            while (nextSeed &lt; seeds.size()) {</span>
+<span class="fc" id="L500">                Intent seed = seeds.get(nextSeed);</span>
+<span class="fc" id="L501">                nextSeed = admitted.nextClearBit(nextSeed + 1);</span>
+<span class="fc bfc" id="L502" title="All 2 branches covered.">                for (Query query : queries(seed.contribution(), seed.type(), seed.direction(), Phase.NAVIGATE, seed.roots(), null)) {</span>
+<span class="pc bpc" id="L503" title="2 of 4 branches missed.">                    if (!scheduled.contains(query) &amp;&amp; reported.add(query)) issue(query, reason, &quot;&quot;);</span>
+<span class="fc" id="L504">                }</span>
+<span class="fc" id="L505">            }</span>
+            // Historical reports list remaining batches before unresolved refinement gaps.
+<span class="fc" id="L507">            finishReadySeeds();</span>
+<span class="fc" id="L508">        }</span>
+        private void issue(Query q, String reason, String question) {
+<span class="pc bpc" id="L510" title="1 of 2 branches missed.">            String root = q.candidates().stream().map(Node::root).distinct().count() == 1 ? q.candidates().getFirst().root() : null;</span>
+<span class="fc" id="L511">            addUnfinished(new Unfinished(q.contribution().source().id(), q.type(), q.direction(),</span>
+<span class="fc" id="L512">                    q.candidates().stream().map(Node::id).toList(), reason, question, contributionKey(q), root));</span>
+<span class="fc" id="L513">        }</span>
+        private void addUnfinished(Unfinished issue) {
+<span class="fc" id="L515">            unfinished.add(issue);</span>
+<span class="fc bfc" id="L516" title="All 2 branches covered.">            if (activeSeed != null) activeSeed.incomplete = true;</span>
+<span class="fc" id="L517">        }</span>
+        private Result snapshot() {
+<span class="fc" id="L519">            return new Result(List.copyOf(edges), unfinished, trace, calls, visited,</span>
+<span class="fc" id="L520">                    (System.nanoTime() - started) / 1_000_000);</span>
+        }
+    }
+
+    /** A target decision belongs to one contribution, independently of batching and navigation/verification. */
+    private static String contributionKey(Query query) {
+<span class="fc" id="L526">        return contributionKey(query.contribution(), query.type(), query.direction());</span>
+    }
+    static String contributionKey(Contribution source, String type, Direction direction) {
+        // The enclosing report separately binds and validates the original requirement hash.
+<span class="fc bfc" id="L530" title="All 2 branches covered.">        if (source.handoff() != null) {</span>
+<span class="fc" id="L531">            var h = source.handoff();</span>
+<span class="fc" id="L532">            String key = com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest(&quot;functional-handoff-v1&quot;, source.source().id(),</span>
+<span class="fc" id="L533">                    source.text(), source.quote(), source.condition(), type, direction.name(), h.goalQuote(), h.actorQuote(),</span>
+<span class="fc" id="L534">                    h.objectQuote(), h.inputState(), h.outputState(), h.peerId(), h.type(), Objects.toString(h.direction(), &quot;&quot;),</span>
+<span class="fc" id="L535">                    Objects.toString(h.transfer(), &quot;&quot;), h.position().name());</span>
+<span class="fc bfc" id="L536" title="All 2 branches covered.">            if (source.gapPredecessorKey() != null)</span>
+<span class="fc" id="L537">                key = com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest(&quot;result-side-proposal-v1&quot;, source.gapPredecessorKey(), key);</span>
+<span class="fc bfc" id="L538" title="All 2 branches covered.">            if (h.branch() == null) return key;</span>
+<span class="fc" id="L539">            return com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest(&quot;functional-branch-v1&quot;, key,</span>
+<span class="fc" id="L540">                    h.branch().propositionQuote(), h.branch().holds().toString(), h.branch().conditionQuote());</span>
+        }
+<span class="fc" id="L542">        return com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest(source.source().id(),</span>
+<span class="fc" id="L543">                source.text(), source.quote(), source.condition(), type, direction.name());</span>
+    }
+
+    /** Shared with the protocol so durable answers are validated before they are committed. */
+    static List&lt;Decision&gt; validateResponse(Query q, List&lt;Decision&gt; response) {
+<span class="pc bpc" id="L548" title="1 of 4 branches missed.">        if (response == null || response.size() != q.candidates().size()) invalid(&quot;Every offered candidate requires exactly one decision&quot;);</span>
+<span class="fc" id="L549">        Map&lt;String, Decision&gt; byId = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L550" title="All 2 branches covered.">        for (Decision d : response) {</span>
+<span class="pc bpc" id="L551" title="4 of 8 branches missed.">            if (d == null || d.targetId() == null || d.outcome() == null || blank(d.rationale())</span>
+<span class="pc bpc" id="L552" title="1 of 2 branches missed.">                    || byId.putIfAbsent(d.targetId(), d) != null) invalid(&quot;Missing or duplicate decision fields&quot;);</span>
+<span class="fc" id="L553">        }</span>
+<span class="fc" id="L554">        List&lt;Decision&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L555" title="All 2 branches covered.">        for (Node node : q.candidates()) {</span>
+<span class="fc" id="L556">            Decision d = byId.get(node.id());</span>
+<span class="pc bpc" id="L557" title="1 of 2 branches missed.">            if (d == null) invalid(&quot;Response contains an unknown or missing target ID&quot;);</span>
+<span class="pc bpc" id="L558" title="1 of 4 branches missed.">            if ((q.phase() == Phase.NAVIGATE &amp;&amp; d.outcome() == Outcome.VERIFIED)</span>
+<span class="pc bpc" id="L559" title="1 of 6 branches missed.">                    || (q.phase() == Phase.VERIFY &amp;&amp; (d.outcome() == Outcome.DESCEND || d.outcome() == Outcome.MATCH))) {</span>
+<span class="nc" id="L560">                invalid(&quot;Decision is not permitted in this phase&quot;);</span>
+            }
+<span class="pc bpc" id="L562" title="1 of 4 branches missed.">            if (d.outcome() == Outcome.UNRESOLVED &amp;&amp; blank(d.question())) invalid(&quot;Unresolved decision requires a question&quot;);</span>
+<span class="pc bpc" id="L563" title="1 of 8 branches missed.">            if (d.outcome() == Outcome.REJECT &amp;&amp; (!blank(d.question()) || !blank(d.contribution()) || !blank(d.quote())</span>
+<span class="pc bpc" id="L564" title="3 of 6 branches missed.">                    || d.necessity() != null || !blank(d.condition()) || !blank(d.alternativeGroup()))) {</span>
+<span class="nc" id="L565">                invalid(&quot;A rejection cannot carry an open question or a positive claim&quot;);</span>
+            }
+<span class="fc bfc" id="L567" title="All 4 branches covered.">            if (d.outcome() == Outcome.MATCH || d.outcome() == Outcome.VERIFIED) {</span>
+                // A well-formed container match is routing evidence. The walk
+                // refines it without paying for verification of an umbrella.
+<span class="pc bpc" id="L570" title="2 of 6 branches missed.">                if (node.id().equals(q.contribution().source().id()) || d.outcome() == Outcome.VERIFIED &amp;&amp; node.container()) {</span>
+<span class="nc" id="L571">                    invalid(&quot;Not a concrete distinct endpoint&quot;);</span>
+                }
+<span class="pc bpc" id="L573" title="3 of 8 branches missed.">                if (blank(d.contribution()) || blank(d.quote()) || !q.original().contains(d.quote()) || d.necessity() == null) {</span>
+<span class="nc" id="L574">                    invalid(&quot;Positive relation requires a scoped contribution and exact original evidence&quot;);</span>
+                }
+<span class="pc bpc" id="L576" title="1 of 2 branches missed.">                if (!d.preparedConditionsSupportedBy(q.original()))</span>
+<span class="nc" id="L577">                    invalid(&quot;Positive relation requires an exact original quote supporting every catalogue condition&quot;);</span>
+<span class="pc bpc" id="L578" title="1 of 2 branches missed.">                if (!blank(d.question())) invalid(&quot;A positive decision with an open question must be unresolved&quot;);</span>
+<span class="pc bpc" id="L579" title="1 of 4 branches missed.">                if (d.necessity() == Necessity.ALTERNATIVE &amp;&amp; blank(d.alternativeGroup())) invalid(&quot;Alternative requires an explicit choice group&quot;);</span>
+<span class="pc bpc" id="L580" title="1 of 4 branches missed.">                if (d.necessity() != Necessity.ALTERNATIVE &amp;&amp; !blank(d.alternativeGroup())) invalid(&quot;Only alternatives may name a choice group&quot;);</span>
+<span class="pc bpc" id="L581" title="1 of 4 branches missed.">                if (d.necessity() == Necessity.OPTIONAL &amp;&amp; blank(d.condition())) invalid(&quot;Optional relation requires an explicit condition&quot;);</span>
+<span class="pc bpc" id="L582" title="1 of 4 branches missed.">                if (q.phase() == Phase.VERIFY &amp;&amp; !sameClaim(q.proposal(), d)) invalid(&quot;Verification must not replace the proposed claim&quot;);</span>
+            }
+<span class="fc" id="L584">            result.add(d);</span>
+<span class="fc" id="L585">        }</span>
+<span class="fc" id="L586">        return List.copyOf(result);</span>
+    }
+
+    private static void validateCandidates(List&lt;Node&gt; candidates) {
+<span class="fc" id="L590">        ChildAssessmentContract.validateCandidates(candidates.stream().map(Node::id).toList());</span>
+<span class="fc" id="L591">    }</span>
+
+    private static boolean sameClaim(Decision a, Decision b) {
+<span class="pc bpc" id="L594" title="1 of 2 branches missed.">        if (a.preparedEvidence().size() != b.preparedEvidence().size()) return false;</span>
+<span class="fc bfc" id="L595" title="All 2 branches covered.">        for (int i = 0; i &lt; a.preparedEvidence().size(); i++)</span>
+<span class="fc bfc" id="L596" title="All 2 branches covered.">            if (!a.preparedEvidence().get(i).sameClaim(b.preparedEvidence().get(i))) return false;</span>
+<span class="pc bpc" id="L597" title="1 of 4 branches missed.">        return Objects.equals(a.targetId(), b.targetId()) &amp;&amp; Objects.equals(a.contribution(), b.contribution())</span>
+<span class="pc bpc" id="L598" title="2 of 4 branches missed.">                &amp;&amp; Objects.equals(a.quote(), b.quote()) &amp;&amp; a.necessity() == b.necessity()</span>
+<span class="pc bpc" id="L599" title="2 of 4 branches missed.">                &amp;&amp; Objects.equals(a.condition(), b.condition()) &amp;&amp; Objects.equals(a.alternativeGroup(), b.alternativeGroup());</span>
+    }
+<span class="pc bpc" id="L601" title="1 of 4 branches missed.">    private static boolean blank(String s) { return s == null || s.isBlank(); }</span>
+    private static String unfinishedReason(String question) {
+<span class="fc bfc" id="L603" title="All 2 branches covered.">        if (&quot;RELATION_LEFT_OPEN&quot;.equals(question)) return &quot;LEFT_OPEN&quot;;</span>
+<span class="fc bfc" id="L604" title="All 2 branches covered.">        if (!question.startsWith(&quot;TECHNICAL_ASSESSMENT_FAILURE:&quot;)) return &quot;UNRESOLVED&quot;;</span>
+<span class="fc bfc" id="L605" title="All 2 branches covered.">        for (String reason : List.of(&quot;CALL_BUDGET&quot;, &quot;TOTAL_CALL_BUDGET&quot;, &quot;WORK_LIMIT&quot;, &quot;SOURCE_LIMIT&quot;, &quot;PROMPT_BUDGET&quot;))</span>
+<span class="fc bfc" id="L606" title="All 2 branches covered.">            if (question.startsWith(&quot;TECHNICAL_ASSESSMENT_FAILURE: &quot; + reason + &quot;:&quot;)) return reason;</span>
+<span class="fc" id="L607">        return &quot;INVALID_RESPONSE&quot;;</span>
+    }
+<span class="fc" id="L609">    private static void invalid(String reason) { throw new InvalidResponseException(reason); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

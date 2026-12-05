@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CatalogueWorkbookReview.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-workspace</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.editor</a> &gt; <span class="el_source">CatalogueWorkbookReview.java</span></div><h1>CatalogueWorkbookReview.java</h1><pre class="source lang-java linenums">package com.taxonomy.editor;
+
+import com.taxonomy.dsl.command.ArchitectureCommand.ImportCatalogueResponsibilities;
+import com.taxonomy.dsl.command.ArchitectureDslCommands;
+import com.taxonomy.dsl.model.ArchitectureOrganization;
+import com.taxonomy.editor.ArchitectureCommandPort.Command;
+import com.taxonomy.editor.ArchitectureCommandPort.Context;
+import com.taxonomy.editor.ArchitectureCommandPort.Metadata;
+import com.taxonomy.editor.ArchitectureCommandPort.SemanticCommand;
+import com.taxonomy.workspace.service.RepositoryContext;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.UUID;
+
+/** Review counts cover the entire worksheet. Only a valid, nonempty review can be accepted. */
+<span class="fc" id="L17">public record CatalogueWorkbookReview(ReviewedCommand command, int changed, int unchanged,</span>
+                                      List&lt;String&gt; newOrganizations, List&lt;CatalogueResponsibilityMapping.Issue&gt; issues,
+                                      List&lt;CatalogueResponsibilityMapping.Change&gt; changes) {
+<span class="fc" id="L20">    public record ReviewedCommand(Context context, Metadata metadata, String kind,</span>
+                                  ImportCatalogueResponsibilities catalogueImport) {}
+
+    static CatalogueWorkbookReview prepare(ArchitectureEditorService service, RepositoryContext repository,
+                                           Context context, CatalogueResponsibilityMapping.Mapping mapping) throws IOException {
+<span class="fc" id="L25">        ReviewedCommand reviewed = null;</span>
+<span class="fc bfc" id="L26" title="All 4 branches covered.">        if (mapping.issues().isEmpty() &amp;&amp; !mapping.assignments().isEmpty()) {</span>
+<span class="fc" id="L27">            String id = UUID.randomUUID().toString();</span>
+<span class="fc" id="L28">            var metadata = new Metadata(id, id, id, &quot;Import catalogue responsibilities from Excel&quot;);</span>
+<span class="fc" id="L29">            var operation = new ImportCatalogueResponsibilities(mapping.newOrganizations(), mapping.assignments());</span>
+<span class="fc" id="L30">            var preview = service.preview(repository, new Command(context, metadata, new SemanticCommand(operation)));</span>
+<span class="fc" id="L31">            var generation = new ArchitectureDslCommands().model(preview.change().dsl()).responsibilityCatalogueRevision();</span>
+<span class="fc" id="L32">            reviewed = new ReviewedCommand(context, metadata, &quot;IMPORT_CATALOGUE_RESPONSIBILITIES&quot;,</span>
+<span class="fc" id="L33">                    new ImportCatalogueResponsibilities(mapping.newOrganizations(), mapping.assignments(), generation));</span>
+        }
+<span class="fc" id="L35">        return new CatalogueWorkbookReview(reviewed, mapping.assignments().size(), mapping.unchanged(),</span>
+<span class="fc" id="L36">                mapping.newOrganizations().stream().map(ArchitectureOrganization::title).toList(), mapping.issues(), mapping.changes());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

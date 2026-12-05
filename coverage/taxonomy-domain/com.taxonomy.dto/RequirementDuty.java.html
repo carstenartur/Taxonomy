@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RequirementDuty.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">RequirementDuty.java</span></div><h1>RequirementDuty.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.taxonomy.dto.RequirementEvidenceRegister.Witness;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+
+import java.util.List;
+import java.util.Objects;
+
+/** A source obligation, its proposed acceptance criterion and the evidence available in this architecture view. */
+public record RequirementDuty(String id, SourceSpan span, Kind kind, Origin origin, String actor, String object,
+                              String condition, String requiredEvidence, State state, List&lt;Integer&gt; witnessIndices) {
+<span class="fc" id="L14">    public enum Kind { FUNCTION, PROHIBITION, QUALITY, CONSTRAINT }</span>
+<span class="fc" id="L15">    public enum Origin { MODEL, SOURCE_CANDIDATE }</span>
+<span class="fc" id="L16">    public enum State { OPEN, CONDITIONAL, CONFLICT, DESIGN_SUPPORTED }</span>
+
+    /** Exact UTF-16 occurrences selected from one issued source revision. Empty fields have no position. */
+    public record Selection(String sourceId, int quoteStart, Integer actorStart, Integer objectStart, Integer conditionStart) {
+<span class="fc" id="L20">        public Selection {</span>
+<span class="pc bpc" id="L21" title="3 of 8 branches missed.">            if (sourceId == null || !sourceId.matches(&quot;[0-9a-f]{64}&quot;) || quoteStart &lt; 0</span>
+<span class="pc bpc" id="L22" title="2 of 8 branches missed.">                    || actorStart != null &amp;&amp; actorStart &lt; 0 || objectStart != null &amp;&amp; objectStart &lt; 0</span>
+<span class="pc bpc" id="L23" title="1 of 2 branches missed.">                    || conditionStart != null &amp;&amp; conditionStart &lt; 0)</span>
+<span class="nc" id="L24">                throw new IllegalArgumentException(&quot;Invalid selected source positions&quot;);</span>
+<span class="fc" id="L25">        }</span>
+        private boolean matchesField(String source, String text, Integer start, int quoteEnd) {
+<span class="pc bpc" id="L27" title="2 of 6 branches missed.">            return text.isEmpty() ? start == null : start != null &amp;&amp; start &gt;= quoteStart</span>
+<span class="pc bpc" id="L28" title="3 of 6 branches missed.">                    &amp;&amp; start &lt;= quoteEnd - text.length() &amp;&amp; source.startsWith(text, start);</span>
+        }
+        private void requireSource(String source, Claim claim) {
+<span class="fc" id="L31">            int quoteEnd = quoteStart + claim.quote().length();</span>
+<span class="pc bpc" id="L32" title="2 of 4 branches missed.">            if (!source.startsWith(claim.quote(), quoteStart) || !sourceId.equals(StableIdentityHash.sha256(source))</span>
+<span class="pc bpc" id="L33" title="1 of 2 branches missed.">                    || !matchesField(source, claim.actor(), actorStart, quoteEnd)</span>
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">                    || !matchesField(source, claim.object(), objectStart, quoteEnd)</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">                    || !matchesField(source, claim.condition(), conditionStart, quoteEnd))</span>
+<span class="nc" id="L36">                throw new IllegalArgumentException(&quot;Selected duty occurrence belongs to another source&quot;);</span>
+<span class="fc" id="L37">        }</span>
+    }
+
+    /** Atomic, verbatim scope supplied separately from the model's assessment of a catalogue node. */
+    public record Claim(String quote, Kind kind, String actor, String object, String condition, String requiredEvidence,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) Selection selection) {
+        public Claim(String quote, Kind kind, String actor, String object, String condition, String requiredEvidence) {
+<span class="fc" id="L44">            this(quote, kind, actor, object, condition, requiredEvidence, null);</span>
+<span class="fc" id="L45">        }</span>
+<span class="fc" id="L46">        public Claim {</span>
+<span class="fc" id="L47">            Objects.requireNonNull(kind);</span>
+<span class="pc bpc" id="L48" title="3 of 6 branches missed.">            if (quote == null || quote.isBlank() || quote.length() &gt; RequirementNodeAssessment.MAX_QUOTE_LENGTH)</span>
+<span class="nc" id="L49">                throw new IllegalArgumentException(&quot;Missing or oversized duty quote&quot;);</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">            for (String value : List.of(actor, object, condition, requiredEvidence))</span>
+<span class="pc bpc" id="L51" title="2 of 6 branches missed.">                if (value.length() &gt; RequirementNodeAssessment.MAX_CONDITION_LENGTH || !value.isEmpty() &amp;&amp; value.isBlank())</span>
+<span class="nc" id="L52">                    throw new IllegalArgumentException(&quot;Invalid duty metadata&quot;);</span>
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">            if (requiredEvidence.isBlank()) throw new IllegalArgumentException(&quot;A proposed duty needs a verification criterion&quot;);</span>
+<span class="fc" id="L54">        }</span>
+
+        public void requireSource(String original) {
+<span class="pc bpc" id="L57" title="2 of 6 branches missed.">            if (original == null || !original.contains(quote) || !original.contains(actor)</span>
+<span class="pc bpc" id="L58" title="2 of 4 branches missed.">                    || !original.contains(object) || !original.contains(condition))</span>
+<span class="fc" id="L59">                throw new IllegalArgumentException(&quot;Duty fields must identify the original requirement&quot;);</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">            if (selection != null) selection.requireSource(original, this);</span>
+<span class="fc" id="L61">        }</span>
+    }
+
+<span class="fc" id="L64">    public RequirementDuty {</span>
+<span class="fc" id="L65">        Objects.requireNonNull(id);</span>
+<span class="fc" id="L66">        Objects.requireNonNull(span);</span>
+<span class="fc" id="L67">        Objects.requireNonNull(kind);</span>
+<span class="fc" id="L68">        Objects.requireNonNull(origin);</span>
+<span class="fc" id="L69">        Objects.requireNonNull(actor);</span>
+<span class="fc" id="L70">        Objects.requireNonNull(object);</span>
+<span class="fc" id="L71">        Objects.requireNonNull(condition);</span>
+<span class="fc" id="L72">        Objects.requireNonNull(requiredEvidence);</span>
+<span class="fc" id="L73">        Objects.requireNonNull(state);</span>
+<span class="fc" id="L74">        witnessIndices = List.copyOf(witnessIndices);</span>
+<span class="pc bpc" id="L75" title="2 of 6 branches missed.">        if (origin == Origin.SOURCE_CANDIDATE &amp;&amp; (state != State.OPEN || !witnessIndices.isEmpty()</span>
+<span class="pc bpc" id="L76" title="4 of 8 branches missed.">                || !actor.isEmpty() || !object.isEmpty() || !condition.isEmpty() || !requiredEvidence.isEmpty()))</span>
+<span class="nc" id="L77">            throw new IllegalArgumentException(&quot;An unreviewed source candidate cannot claim design evidence&quot;);</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        if (origin == Origin.MODEL) new Claim(span.exactText(), kind, actor, object, condition, requiredEvidence);</span>
+<span class="fc" id="L79">    }</span>
+
+    static String identity(String digest, SourceSpan span, Kind kind, Origin origin, String actor, String object, String condition) {
+        // Each variable field is length-framed, including when source wording contains delimiters.
+<span class="fc" id="L83">        return StableIdentityHash.sha256(&quot;source-duty-v1/&quot; + digest + &quot;/&quot; + span.start() + &quot;/&quot; + span.end()</span>
+<span class="fc" id="L84">                + &quot;/&quot; + kind + &quot;/&quot; + origin + &quot;/&quot; + actor.length() + &quot;:&quot; + actor + object.length() + &quot;:&quot; + object</span>
+<span class="fc" id="L85">                + condition.length() + &quot;:&quot; + condition);</span>
+    }
+
+    static String modelIdentity(String digest, SourceSpan span, Claim claim, boolean bindFieldPositions) {
+<span class="fc" id="L89">        String base = identity(digest, span, claim.kind(), Origin.MODEL, claim.actor(), claim.object(), claim.condition());</span>
+<span class="fc" id="L90">        var selected = claim.selection();</span>
+<span class="pc bpc" id="L91" title="1 of 6 branches missed.">        if (!bindFieldPositions || selected == null || selected.actorStart() == null</span>
+<span class="pc bnc" id="L92" title="All 4 branches missed.">                &amp;&amp; selected.objectStart() == null &amp;&amp; selected.conditionStart() == null) return base;</span>
+<span class="fc" id="L93">        return StableIdentityHash.sha256(&quot;source-duty-fields-v1/&quot; + base + &quot;/&quot; + selected.actorStart() + &quot;/&quot;</span>
+<span class="fc" id="L94">                + selected.objectStart() + &quot;/&quot; + selected.conditionStart());</span>
+    }
+
+    /** Handoff records carry text anchors. They cannot distinguish two occurrences of that text within one duty. */
+    static boolean ambiguousHandoffAnchor(Claim claim) {
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        if (claim.selection() == null) return false;</span>
+<span class="fc" id="L100">        return List.of(claim.actor(), claim.object(), claim.condition()).stream()</span>
+<span class="pc bpc" id="L101" title="1 of 4 branches missed.">                .anyMatch(field -&gt; !field.isEmpty() &amp;&amp; claim.quote().indexOf(field) != claim.quote().lastIndexOf(field));</span>
+    }
+
+    boolean matches(Claim claim) {
+<span class="pc bpc" id="L105" title="4 of 8 branches missed.">        return claim != null &amp;&amp; claim.kind() == kind &amp;&amp; span.exactText().equals(claim.quote()) &amp;&amp; actor.equals(claim.actor())</span>
+<span class="pc bpc" id="L106" title="2 of 4 branches missed.">                &amp;&amp; object.equals(claim.object()) &amp;&amp; condition.equals(claim.condition());</span>
+    }
+
+    void validate(String source, String digest, List&lt;Witness&gt; witnesses, List&lt;Integer&gt; extractionIndices, int inventoryVersion) {
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        boolean bindFieldPositions = inventoryVersion &gt;= 3;</span>
+<span class="pc bpc" id="L111" title="4 of 10 branches missed.">        if (!span.matches(source) || !source.contains(actor) || !source.contains(object) || !source.contains(condition)</span>
+<span class="pc bpc" id="L112" title="1 of 2 branches missed.">                || origin == Origin.SOURCE_CANDIDATE &amp;&amp; !id.equals(identity(digest, span, kind, origin, actor, object, condition)))</span>
+<span class="nc" id="L113">            throw new IllegalArgumentException(&quot;Duty does not belong to the selected source&quot;);</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        if (origin == Origin.SOURCE_CANDIDATE) return;</span>
+<span class="fc" id="L115">        if (extractionIndices.stream().map(witnesses::get).map(Witness::duty)</span>
+<span class="pc bpc" id="L116" title="2 of 6 branches missed.">                .noneMatch(claim -&gt; matches(claim) &amp;&amp; id.equals(modelIdentity(digest, span, claim, bindFieldPositions))</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">                        &amp;&amp; requiredEvidence.equals(claim.requiredEvidence())))</span>
+<span class="fc" id="L118">            throw new IllegalArgumentException(&quot;Duty criterion requires an in-scope source assessment&quot;);</span>
+<span class="pc bpc" id="L119" title="1 of 2 branches missed.">        boolean conflicting = extractionIndices.stream().anyMatch(i -&gt; witnesses.get(i).state() == RequirementEvidenceRegister.State.CONFLICT);</span>
+<span class="pc bpc" id="L120" title="2 of 4 branches missed.">        if (conflicting != (state == State.CONFLICT)) throw new IllegalArgumentException(&quot;Duty conflict differs from its source assessments&quot;);</span>
+<span class="pc bpc" id="L121" title="1 of 2 branches missed.">        if (witnessIndices.stream().distinct().count() != witnessIndices.size())</span>
+<span class="nc" id="L122">            throw new IllegalArgumentException(&quot;Repeated duty witness&quot;);</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        for (int index : witnessIndices)</span>
+<span class="pc bpc" id="L124" title="2 of 4 branches missed.">            if (index &lt; 0 || index &gt;= witnesses.size()) throw new IllegalArgumentException(&quot;Duty witness is out of scope&quot;);</span>
+<span class="fc bfc" id="L125" title="All 4 branches covered.">        if (state == State.DESIGN_SUPPORTED || state == State.CONDITIONAL) {</span>
+<span class="pc bpc" id="L126" title="2 of 4 branches missed.">            if (bindFieldPositions &amp;&amp; extractionIndices.stream().anyMatch(i -&gt; ambiguousHandoffAnchor(witnesses.get(i).duty()))</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">                    || !DutyInventory.provesPath(this, witnessIndices, witnesses, inventoryVersion))</span>
+<span class="fc" id="L128">                throw new IllegalArgumentException(&quot;Duty path requires independently confirmed connected handoffs&quot;);</span>
+        } else {
+<span class="fc" id="L130">            boolean conflict = false;</span>
+<span class="fc" id="L131">            var assigned = new java.util.HashSet&lt;&gt;(extractionIndices);</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">            for (int index : witnessIndices) {</span>
+<span class="fc" id="L133">                Witness item = witnesses.get(index);</span>
+<span class="pc bpc" id="L134" title="1 of 4 branches missed.">                if (!assigned.contains(index) || !matches(item.duty())) throw new IllegalArgumentException(&quot;Duty witness references a different obligation&quot;);</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">                if (source.indexOf(span.exactText()) != source.lastIndexOf(span.exactText())) {</span>
+<span class="fc" id="L136">                    Integer anchor = item.location().start();</span>
+<span class="fc" id="L137">                    int within = item.quote().indexOf(span.exactText());</span>
+<span class="pc bpc" id="L138" title="4 of 8 branches missed.">                    if (anchor == null || within &lt; 0 || within != item.quote().lastIndexOf(span.exactText()) || anchor + within != span.start())</span>
+<span class="nc" id="L139">                        throw new IllegalArgumentException(&quot;Duty witness references another source occurrence&quot;);</span>
+                }
+<span class="pc bpc" id="L141" title="1 of 2 branches missed.">                conflict |= item.state() == RequirementEvidenceRegister.State.CONFLICT;</span>
+<span class="fc" id="L142">            }</span>
+<span class="pc bpc" id="L143" title="2 of 4 branches missed.">            if (conflict != (state == State.CONFLICT)) throw new IllegalArgumentException(&quot;Incorrect duty conflict attribution&quot;);</span>
+        }
+<span class="fc" id="L145">    }</span>
+
+    RequirementDuty with(State value, List&lt;Integer&gt; indices) {
+<span class="fc" id="L148">        return new RequirementDuty(id, span, kind, origin, actor, object, condition, requiredEvidence, value, indices);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

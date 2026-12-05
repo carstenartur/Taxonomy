@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>DslValidator.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-dsl</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dsl.validation</a> &gt; <span class="el_source">DslValidator.java</span></div><h1>DslValidator.java</h1><pre class="source lang-java linenums">package com.taxonomy.dsl.validation;
+
+import com.taxonomy.dsl.model.*;
+
+import java.util.*;
+import java.util.function.Function;
+
+/**
+ * Validates a {@link CanonicalArchitectureModel} for structural and semantic correctness.
+ *
+ * &lt;p&gt;Checks include:
+ * &lt;ul&gt;
+ *   &lt;li&gt;Duplicate element/requirement/view/evidence IDs&lt;/li&gt;
+ *   &lt;li&gt;Relations referencing unknown element IDs&lt;/li&gt;
+ *   &lt;li&gt;Mappings referencing unknown requirement or element IDs&lt;/li&gt;
+ *   &lt;li&gt;Invalid relation types against the type matrix&lt;/li&gt;
+ *   &lt;li&gt;Invalid type combinations for relation source/target&lt;/li&gt;
+ *   &lt;li&gt;Invalid status values on relations&lt;/li&gt;
+ *   &lt;li&gt;Missing required fields&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+public class DslValidator {
+
+    private final CatalogueDefinitionResolver catalogues;
+    private final Function&lt;CatalogueDefinitionResolver.UnknownRevision, String&gt; unknownRevisionMessage;
+
+<span class="fc" id="L27">    public DslValidator() { this(CatalogueDefinitionResolver.standard()); }</span>
+
+    public DslValidator(CatalogueDefinitionResolver catalogues) {
+<span class="fc" id="L30">        this(catalogues, CatalogueDefinitionResolver.UnknownRevision::getMessage);</span>
+<span class="fc" id="L31">    }</span>
+
+    public DslValidator(CatalogueDefinitionResolver catalogues,
+<span class="fc" id="L34">            Function&lt;CatalogueDefinitionResolver.UnknownRevision, String&gt; unknownRevisionMessage) {</span>
+<span class="fc" id="L35">        this.catalogues = Objects.requireNonNull(catalogues);</span>
+<span class="fc" id="L36">        this.unknownRevisionMessage = Objects.requireNonNull(unknownRevisionMessage);</span>
+<span class="fc" id="L37">    }</span>
+
+<span class="fc" id="L39">    private static final Set&lt;String&gt; VALID_RELATION_TYPES = RelationMetamodel.relationTypes();</span>
+<span class="fc" id="L40">    private static final Set&lt;String&gt; VALID_STATUSES = Set.of(&quot;proposed&quot;, &quot;provisional&quot;, &quot;accepted&quot;, &quot;rejected&quot;);</span>
+<span class="fc" id="L41">    public static Set&lt;String&gt; relationTypes() { return RelationMetamodel.relationTypes(); }</span>
+<span class="fc" id="L42">    public static Set&lt;String&gt; relationStatuses() { return VALID_STATUSES; }</span>
+
+    /**
+     * Validate a canonical architecture model.
+     */
+    public DslValidationResult validate(CanonicalArchitectureModel model) {
+<span class="fc" id="L48">        DslValidationResult result = new DslValidationResult();</span>
+
+<span class="fc" id="L50">        Set&lt;String&gt; elementIds = checkDuplicateIds(model.getElements(), &quot;element&quot;, result);</span>
+<span class="fc" id="L51">        Set&lt;String&gt; requirementIds = checkDuplicateRequirementIds(model.getRequirements(), result);</span>
+<span class="fc" id="L52">        checkDuplicateViewIds(model.getViews(), result);</span>
+<span class="fc" id="L53">        checkDuplicateEvidenceIds(model.getEvidence(), result);</span>
+
+        // Combine all known IDs for reference resolution
+<span class="fc" id="L56">        Set&lt;String&gt; allIds = new HashSet&lt;&gt;(elementIds);</span>
+<span class="fc" id="L57">        allIds.addAll(requirementIds);</span>
+
+        // Build element type lookup for type-combination validation
+<span class="fc" id="L60">        Map&lt;String, String&gt; elementTypeMap = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        for (ArchitectureElement el : model.getElements()) {</span>
+<span class="fc bfc" id="L62" title="All 4 branches covered.">            if (el.getId() != null &amp;&amp; el.getType() != null) {</span>
+<span class="fc" id="L63">                elementTypeMap.put(el.getId(), el.getType());</span>
+            }
+<span class="fc" id="L65">        }</span>
+
+        try {
+<span class="fc" id="L68">            validateRelations(model.getRelations(), allIds, elementTypeMap, catalogues.forModel(model), result);</span>
+<span class="fc" id="L69">        } catch (CatalogueDefinitionResolver.UnknownRevision unknown) {</span>
+<span class="fc" id="L70">            result.addError(unknownRevisionMessage.apply(unknown));</span>
+<span class="fc" id="L71">        }</span>
+<span class="fc" id="L72">        validateMappings(model.getMappings(), requirementIds, elementIds, result);</span>
+<span class="fc" id="L73">        validateElements(model.getElements(), result);</span>
+<span class="fc" id="L74">        ArchitectureOrganization.validate(model, (code, message) -&gt; result.addError(code + &quot;: &quot; + message));</span>
+<span class="fc" id="L75">        ArchitecturePackageHierarchy.validate(model, (code, message) -&gt; result.addError(code + &quot;: &quot; + message));</span>
+
+<span class="fc" id="L77">        return result;</span>
+    }
+
+    private Set&lt;String&gt; checkDuplicateIds(List&lt;ArchitectureElement&gt; elements, String kind,
+                                          DslValidationResult result) {
+<span class="fc" id="L82">        Set&lt;String&gt; seen = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        for (ArchitectureElement el : elements) {</span>
+<span class="pc bpc" id="L84" title="1 of 4 branches missed.">            if (el.getId() == null || el.getId().isBlank()) {</span>
+<span class="fc" id="L85">                result.addError(&quot;Element is missing an ID&quot;);</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">            } else if (!seen.add(el.getId())) {</span>
+<span class="fc" id="L87">                result.addError(&quot;Duplicate &quot; + kind + &quot; ID: &quot; + el.getId());</span>
+            }
+<span class="fc" id="L89">        }</span>
+<span class="fc" id="L90">        return seen;</span>
+    }
+
+    private Set&lt;String&gt; checkDuplicateRequirementIds(List&lt;ArchitectureRequirement&gt; requirements,
+                                                     DslValidationResult result) {
+<span class="fc" id="L95">        Set&lt;String&gt; seen = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">        for (ArchitectureRequirement req : requirements) {</span>
+<span class="pc bpc" id="L97" title="2 of 4 branches missed.">            if (req.getId() == null || req.getId().isBlank()) {</span>
+<span class="nc" id="L98">                result.addError(&quot;Requirement is missing an ID&quot;);</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">            } else if (!seen.add(req.getId())) {</span>
+<span class="fc" id="L100">                result.addError(&quot;Duplicate requirement ID: &quot; + req.getId());</span>
+            }
+<span class="fc" id="L102">        }</span>
+<span class="fc" id="L103">        return seen;</span>
+    }
+
+    private void checkDuplicateViewIds(List&lt;ArchitectureView&gt; views, DslValidationResult result) {
+<span class="fc" id="L107">        Set&lt;String&gt; seen = new HashSet&lt;&gt;();</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">        for (ArchitectureView view : views) {</span>
+<span class="nc bnc" id="L109" title="All 4 branches missed.">            if (view.getId() == null || view.getId().isBlank()) {</span>
+<span class="nc" id="L110">                result.addError(&quot;View is missing an ID&quot;);</span>
+<span class="nc bnc" id="L111" title="All 2 branches missed.">            } else if (!seen.add(view.getId())) {</span>
+<span class="nc" id="L112">                result.addError(&quot;Duplicate view ID: &quot; + view.getId());</span>
+            }
+<span class="nc" id="L114">        }</span>
+<span class="fc" id="L115">    }</span>
+
+    private void checkDuplicateEvidenceIds(List&lt;ArchitectureEvidence&gt; evidence, DslValidationResult result) {
+<span class="fc" id="L118">        Set&lt;String&gt; seen = new HashSet&lt;&gt;();</span>
+<span class="pc bpc" id="L119" title="1 of 2 branches missed.">        for (ArchitectureEvidence ev : evidence) {</span>
+<span class="nc bnc" id="L120" title="All 4 branches missed.">            if (ev.getId() == null || ev.getId().isBlank()) {</span>
+<span class="nc" id="L121">                result.addError(&quot;Evidence is missing an ID&quot;);</span>
+<span class="nc bnc" id="L122" title="All 2 branches missed.">            } else if (!seen.add(ev.getId())) {</span>
+<span class="nc" id="L123">                result.addError(&quot;Duplicate evidence ID: &quot; + ev.getId());</span>
+            }
+<span class="nc" id="L125">        }</span>
+<span class="fc" id="L126">    }</span>
+
+    private void validateRelations(List&lt;ArchitectureRelation&gt; relations, Set&lt;String&gt; allIds,
+                                   Map&lt;String, String&gt; elementTypeMap, CatalogueDefinition definition,
+                                   DslValidationResult result) {
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        for (ArchitectureRelation rel : relations) {</span>
+<span class="pc bpc" id="L132" title="2 of 4 branches missed.">            if (rel.getSourceId() == null || rel.getSourceId().isBlank()) {</span>
+<span class="nc" id="L133">                result.addError(&quot;Relation is missing a source ID&quot;);</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">            } else if (!allIds.contains(rel.getSourceId())) {</span>
+<span class="fc" id="L135">                result.addWarning(&quot;Relation references unknown source ID: &quot; + rel.getSourceId());</span>
+            }
+
+<span class="pc bpc" id="L138" title="2 of 4 branches missed.">            if (rel.getTargetId() == null || rel.getTargetId().isBlank()) {</span>
+<span class="nc" id="L139">                result.addError(&quot;Relation is missing a target ID&quot;);</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">            } else if (!allIds.contains(rel.getTargetId())) {</span>
+<span class="fc" id="L141">                result.addWarning(&quot;Relation references unknown target ID: &quot; + rel.getTargetId());</span>
+            }
+
+<span class="pc bpc" id="L144" title="1 of 4 branches missed.">            if (rel.getRelationType() != null &amp;&amp; !VALID_RELATION_TYPES.contains(rel.getRelationType())) {</span>
+<span class="fc" id="L145">                result.addWarning(&quot;Unknown relation type: &quot; + rel.getRelationType());</span>
+            }
+
+<span class="fc bfc" id="L148" title="All 4 branches covered.">            if (rel.getStatus() != null &amp;&amp; !VALID_STATUSES.contains(rel.getStatus())) {</span>
+<span class="fc" id="L149">                result.addError(&quot;Invalid relation status: &quot; + rel.getStatus()</span>
+                        + &quot; (valid: &quot; + VALID_STATUSES + &quot;)&quot;);
+            }
+
+            // Type-combination validation using the type matrix
+<span class="pc bpc" id="L154" title="3 of 6 branches missed.">            if (rel.getRelationType() != null &amp;&amp; rel.getSourceId() != null &amp;&amp; rel.getTargetId() != null) {</span>
+<span class="fc" id="L155">                validateTypeCombination(rel, elementTypeMap, definition, result);</span>
+            }
+<span class="fc" id="L157">        }</span>
+<span class="fc" id="L158">    }</span>
+
+    /**
+     * Check that the source and target element types are compatible with the relation type,
+     * using the type matrix (e.g., REALIZES requires CP→CR).
+     */
+    private void validateTypeCombination(ArchitectureRelation rel,
+                                         Map&lt;String, String&gt; elementTypeMap, CatalogueDefinition definition,
+                                         DslValidationResult result) {
+<span class="fc bfc" id="L167" title="All 2 branches covered.">        if (!RelationMetamodel.relationTypes().contains(rel.getRelationType())) return;</span>
+<span class="fc" id="L168">        String sourceRoot = resolveTaxonomyRootCode(rel.getSourceId(), elementTypeMap, definition);</span>
+<span class="fc" id="L169">        String targetRoot = resolveTaxonomyRootCode(rel.getTargetId(), elementTypeMap, definition);</span>
+
+<span class="fc bfc" id="L171" title="All 4 branches covered.">        if (sourceRoot == null || targetRoot == null) {</span>
+<span class="fc" id="L172">            return; // Can't determine type — skip validation</span>
+        }
+
+<span class="fc" id="L175">        var domain = definition.targetDomain(sourceRoot, rel.getRelationType());</span>
+<span class="fc" id="L176">        Set&lt;String&gt; allowedTargets = domain.roots();</span>
+<span class="fc bfc" id="L177" title="All 2 branches covered.">        if (domain.state() == RelationMetamodel.DomainState.FORBIDDEN) {</span>
+<span class="fc" id="L178">            result.addWarning(&quot;Relation &quot; + rel.getRelationType() + &quot;: source &quot;</span>
+<span class="fc" id="L179">                    + rel.getSourceId() + &quot; (root &quot; + sourceRoot</span>
+<span class="fc" id="L180">                    + &quot;) is not a valid source type for &quot; + rel.getRelationType());</span>
+<span class="fc bfc" id="L181" title="All 2 branches covered.">        } else if (!domain.allows(targetRoot)) {</span>
+<span class="fc" id="L182">            result.addWarning(&quot;Relation &quot; + rel.getRelationType() + &quot;: target &quot;</span>
+<span class="fc" id="L183">                    + rel.getTargetId() + &quot; (root &quot; + targetRoot</span>
+                    + &quot;) is not a valid target type; expected one of &quot; + allowedTargets);
+        }
+<span class="fc" id="L186">    }</span>
+
+    /**
+     * Resolve the taxonomy root code for an element ID, using either the
+     * element type map (from DSL) or the ID prefix (e.g., CP-1023 → CP).
+     */
+    private String resolveTaxonomyRootCode(String elementId, Map&lt;String, String&gt; elementTypeMap, CatalogueDefinition definition) {
+        // Try element type from DSL model first
+<span class="fc" id="L194">        String typeName = elementTypeMap.get(elementId);</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">        if (typeName != null) {</span>
+<span class="fc" id="L196">            String root = definition.rootFor(typeName);</span>
+<span class="fc bfc" id="L197" title="All 2 branches covered.">            if (root != null) return root;</span>
+        }
+        // Fall back to ID prefix
+<span class="fc" id="L200">        return definition.rootFromId(elementId);</span>
+    }
+
+    private void validateMappings(List&lt;RequirementMapping&gt; mappings,
+                                  Set&lt;String&gt; requirementIds,
+                                  Set&lt;String&gt; elementIds,
+                                  DslValidationResult result) {
+<span class="fc bfc" id="L207" title="All 2 branches covered.">        for (RequirementMapping m : mappings) {</span>
+<span class="pc bpc" id="L208" title="2 of 4 branches missed.">            if (m.getRequirementId() == null || m.getRequirementId().isBlank()) {</span>
+<span class="nc" id="L209">                result.addError(&quot;Mapping is missing a requirement ID&quot;);</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">            } else if (!requirementIds.contains(m.getRequirementId())) {</span>
+<span class="fc" id="L211">                result.addWarning(&quot;Mapping references unknown requirement ID: &quot; + m.getRequirementId());</span>
+            }
+
+<span class="pc bpc" id="L214" title="2 of 4 branches missed.">            if (m.getElementId() == null || m.getElementId().isBlank()) {</span>
+<span class="nc" id="L215">                result.addError(&quot;Mapping is missing an element ID&quot;);</span>
+<span class="fc bfc" id="L216" title="All 2 branches covered.">            } else if (!elementIds.contains(m.getElementId())) {</span>
+<span class="fc" id="L217">                result.addWarning(&quot;Mapping references unknown element ID: &quot; + m.getElementId());</span>
+            }
+<span class="fc" id="L219">        }</span>
+<span class="fc" id="L220">    }</span>
+
+    private void validateElements(List&lt;ArchitectureElement&gt; elements, DslValidationResult result) {
+<span class="fc bfc" id="L223" title="All 2 branches covered.">        for (ArchitectureElement el : elements) {</span>
+<span class="pc bpc" id="L224" title="1 of 4 branches missed.">            if (el.getTitle() == null || el.getTitle().isBlank()) {</span>
+<span class="fc" id="L225">                result.addWarning(&quot;Element &quot; + el.getId() + &quot; is missing a title&quot;);</span>
+            }
+<span class="fc" id="L227">        }</span>
+<span class="fc" id="L228">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

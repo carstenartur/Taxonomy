@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>SnapshotClarifications.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.reformulation</a> &gt; <span class="el_source">SnapshotClarifications.java</span></div><h1>SnapshotClarifications.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.reformulation;
+
+import com.taxonomy.dto.AnalysisClarification;
+import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.TaxonomyNodeDto;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.portfolio.dto.RequirementDecisionSection;
+import com.taxonomy.portfolio.service.PortfolioJsonCodec;
+import com.taxonomy.reformulation.DecisionQuestion;
+import com.taxonomy.reformulation.Section;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/** Human questions recorded by a completed analysis. Interrupted provider work is not a domain question. */
+<span class="fc" id="L18">record SnapshotClarifications(List&lt;DecisionQuestion&gt; questions, List&lt;Section&gt; sections) {</span>
+<span class="fc" id="L19">    private static final DecisionQuestion.AnswerSchema TEXT =</span>
+<span class="fc" id="L20">            new DecisionQuestion.AnswerSchema(DecisionQuestion.AnswerSchema.Kind.TEXT, List.of(), null, null, null);</span>
+
+    static SnapshotClarifications from(AnalysisResult analysis, String snapshot, PortfolioJsonCodec json) {
+<span class="fc" id="L23">        var questions = new LinkedHashMap&lt;String, DecisionQuestion&gt;();</span>
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        if (analysis == null) return new SnapshotClarifications(List.of(), List.of());</span>
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        for (var question : AnalysisClarification.from(analysis)) {</span>
+            // Preserve the historical evidence bytes used in the stable IDs of claim-specific questions.
+<span class="fc bfc" id="L27" title="All 2 branches covered.">            String context = question.assessment() == null ? question.context() : json.write(question.assessment());</span>
+<span class="fc" id="L28">            add(questions, snapshot, question.kind(), question.nodes(), question.wording(), context, question.contribution(), json);</span>
+<span class="fc" id="L29">        }</span>
+<span class="fc" id="L30">        var byNode = new LinkedHashMap&lt;String, List&lt;String&gt;&gt;();</span>
+<span class="fc" id="L31">        questions.values().forEach(question -&gt; question.discoveries().getFirst().nodeIds().forEach(node -&gt;</span>
+<span class="fc" id="L32">                byNode.computeIfAbsent(node, unused -&gt; new ArrayList&lt;&gt;()).add(question.id())));</span>
+<span class="fc" id="L33">        var roots = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc bfc" id="L34" title="All 4 branches covered.">        if (!byNode.isEmpty() &amp;&amp; analysis.getTree() != null)</span>
+<span class="fc" id="L35">            analysis.getTree().forEach(root -&gt; collectRoots(root, root.getCode(), roots));</span>
+<span class="fc" id="L36">        var sections = byNode.entrySet().stream().map(entry -&gt; new Section(entry.getKey(),</span>
+<span class="fc" id="L37">                roots.getOrDefault(entry.getKey(), &quot;&quot;), entry.getKey(), &quot;&quot;, List.of(), List.of(), entry.getValue())).toList();</span>
+<span class="fc" id="L38">        return new SnapshotClarifications(List.copyOf(questions.values()), sections);</span>
+    }
+
+    SnapshotClarifications withSourceQuestions(String original, String snapshot, PortfolioJsonCodec json) {
+<span class="fc" id="L42">        var authored = RequirementDecisionSection.questions(original);</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (authored.isEmpty()) return this;</span>
+<span class="fc" id="L44">        var combined = new ArrayList&lt;&gt;(questions);</span>
+<span class="fc" id="L45">        var combinedSections = new ArrayList&lt;&gt;(sections);</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        for (var entry : authored) {</span>
+            // A source decision has no inferred catalogue owner. Refine the exact passage in its own section.
+<span class="fc" id="L48">            String id = &quot;source-question-&quot; + StableIdentityHash.sha256(json.write(List.of(</span>
+<span class="fc" id="L49">                    entry.heading(), entry.question(), entry.paragraph())));</span>
+<span class="fc" id="L50">            var discovery = new DecisionQuestion.Discovery(snapshot, entry.heading(), &quot;&quot;,</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">                    entry.paragraph().equals(entry.question()) ? List.of(entry.question()) : List.of(entry.paragraph(), entry.question()),</span>
+<span class="fc" id="L52">                    List.of(), List.of());</span>
+<span class="fc" id="L53">            combined.add(new DecisionQuestion(id, new DecisionQuestion.Key(id, &quot;SOURCE_DECISION&quot;, id), entry.question().exactText(),</span>
+<span class="fc" id="L54">                    List.of(discovery), List.of(), TEXT, List.of(), List.of(), &quot;&quot;, DecisionQuestion.State.OPEN));</span>
+<span class="fc" id="L55">            combinedSections.add(new Section(id, &quot;&quot;, entry.heading(), entry.paragraph().exactText(), List.of(), List.of(), List.of(id)));</span>
+<span class="fc" id="L56">        }</span>
+<span class="fc" id="L57">        return new SnapshotClarifications(List.copyOf(combined), List.copyOf(combinedSections));</span>
+    }
+
+    private static void collectRoots(TaxonomyNodeDto node, String root, Map&lt;String, String&gt; roots) {
+<span class="fc" id="L61">        roots.put(node.getCode(), root);</span>
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">        if (node.getChildren() != null) node.getChildren().forEach(child -&gt; collectRoots(child, root, roots));</span>
+<span class="fc" id="L63">    }</span>
+
+    private static void add(Map&lt;String, DecisionQuestion&gt; questions, String snapshot, String kind, List&lt;String&gt; nodes,
+                            String wording, String context, String contribution, PortfolioJsonCodec json) {
+<span class="pc bpc" id="L67" title="2 of 4 branches missed.">        if (wording == null || wording.isBlank()) return;</span>
+<span class="fc" id="L68">        String recorded = wording.strip();</span>
+<span class="fc" id="L69">        String id = &quot;analysis-&quot; + StableIdentityHash.sha256(json.write(List.of(snapshot, kind, nodes, recorded,</span>
+<span class="fc" id="L70">                Objects.toString(context, &quot;&quot;), contribution)));</span>
+<span class="fc" id="L71">        var discovery = new DecisionQuestion.Discovery(snapshot, Objects.toString(context, &quot;&quot;), &quot;&quot;, List.of(), nodes, List.of());</span>
+<span class="fc" id="L72">        questions.putIfAbsent(id, new DecisionQuestion(id, new DecisionQuestion.Key(nodes.getFirst(), kind + &quot;-&quot; + id, nodes.getFirst()),</span>
+<span class="fc" id="L73">                recorded, List.of(discovery), List.of(), TEXT, List.of(), List.of(), &quot;&quot;, DecisionQuestion.State.OPEN));</span>
+<span class="fc" id="L74">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FunctionalGapSearch.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">FunctionalGapSearch.java</span></div><h1>FunctionalGapSearch.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.dto.RelationSearchModel.*;
+import com.taxonomy.dto.ExternalHandoffEvidence;
+import java.util.*;
+import java.util.function.IntPredicate;
+
+/** One targeted search for the missing transfer. Its result is a proposal for normal navigation and verification. */
+final class FunctionalGapSearch {
+<span class="fc" id="L10">    record Goal(String goalQuote, String actorQuote, String objectQuote) {</span>
+<span class="fc" id="L11">        static Goal of(Handoff h) { return new Goal(h.goalQuote(), h.actorQuote(), h.objectQuote()); }</span>
+    }
+<span class="fc" id="L13">    record Lead(FunctionalHandoffPlanner.Boundary reached, FunctionalHandoffPlanner.Boundary needed,</span>
+                Handoff.Branch branch, String condition, Node reviewer) {}
+
+    private final String original;
+    private final List&lt;SourceAssessment&gt; sources;
+    private final RelationSearchProtocol protocol;
+    private final IntPredicate funded;
+    private boolean attempted;
+
+    FunctionalGapSearch(String original, List&lt;SourceAssessment&gt; sources, RelationSearchProtocol protocol,
+<span class="fc" id="L23">                        IntPredicate funded) {</span>
+<span class="fc" id="L24">        this.original = original;</span>
+<span class="fc" id="L25">        this.sources = sources;</span>
+<span class="fc" id="L26">        this.protocol = protocol;</span>
+<span class="fc" id="L27">        this.funded = funded;</span>
+<span class="fc" id="L28">    }</span>
+
+    static Lead lead(Contribution source, List&lt;SourceAssessment&gt; assessments) {
+<span class="fc" id="L31">        var h = source.handoff();</span>
+<span class="pc bpc" id="L32" title="3 of 6 branches missed.">        if (h == null || h.peerId().isEmpty() || h.position() == Handoff.Position.END) return null;</span>
+<span class="fc" id="L33">        var reached = FunctionalHandoffPlanner.boundary(source, false);</span>
+<span class="fc" id="L34">        Node reachedNode = null, resultNode = null;</span>
+<span class="fc" id="L35">        FunctionalHandoffPlanner.Boundary needed = null;</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        for (var assessment : assessments) {</span>
+<span class="fc" id="L37">            var node = assessment.node();</span>
+<span class="pc bpc" id="L38" title="1 of 4 branches missed.">            if (node.id().equals(reached.endpoint()) &amp;&amp; assessment.question().isBlank()) reachedNode = node;</span>
+<span class="pc bpc" id="L39" title="2 of 4 branches missed.">            if (node.container() || !assessment.question().isBlank()) continue;</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">            for (var proposal : assessment.contributions()) {</span>
+<span class="fc" id="L41">                var end = proposal.handoff();</span>
+<span class="pc bpc" id="L42" title="1 of 6 branches missed.">                if (end == null || end.position() == Handoff.Position.START || !Goal.of(h).equals(Goal.of(end))</span>
+<span class="pc bpc" id="L43" title="3 of 4 branches missed.">                        || h.branch() != null &amp;&amp; h.branch().opposes(end.branch())) continue;</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">                if (!end.peerId().isEmpty()) {</span>
+<span class="fc" id="L45">                    var input = FunctionalHandoffPlanner.boundary(proposal, true);</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">                    if (reached.equals(input)) return null;</span>
+<span class="pc bpc" id="L47" title="2 of 6 branches missed.">                    if (end.position() == Handoff.Position.END &amp;&amp; needed == null &amp;&amp; !input.endpoint().equals(reached.endpoint()))</span>
+<span class="fc" id="L48">                        needed = input;</span>
+<span class="pc bpc" id="L49" title="3 of 6 branches missed.">                } else if (end.position() == Handoff.Position.END &amp;&amp; resultNode == null &amp;&amp; !node.id().equals(reached.endpoint())) {</span>
+<span class="fc" id="L50">                    resultNode = node;</span>
+                }
+<span class="fc" id="L52">            }</span>
+<span class="fc" id="L53">        }</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        if (needed != null) {</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">            for (var assessment : assessments)</span>
+<span class="pc bpc" id="L56" title="2 of 6 branches missed.">                if (assessment.node().id().equals(needed.endpoint()) &amp;&amp; !assessment.node().container() &amp;&amp; assessment.question().isBlank())</span>
+<span class="fc" id="L57">                    return new Lead(reached, needed, h.branch(), source.condition(), assessment.node());</span>
+        }
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        if (resultNode != null) return new Lead(reached, null, h.branch(), source.condition(), resultNode);</span>
+<span class="pc bpc" id="L60" title="2 of 4 branches missed.">        if (reachedNode == null || reachedNode.container()) return null;</span>
+<span class="fc" id="L61">        return new Lead(reached, null, h.branch(), source.condition(), reachedNode);</span>
+    }
+
+    /** Only separately obtained, already admitted gap proposals are absent from a normal replay of source extraction. */
+    static void retain(String original, List&lt;SourceAssessment&gt; sources, com.taxonomy.dto.RelationSearchReport previous, RelationSearchProtocol protocol) {
+<span class="pc bpc" id="L66" title="1 of 2 branches missed.">        if (previous == null) return;</span>
+<span class="fc" id="L67">        var historical = new HashMap&lt;Node, SourceAssessment&gt;();</span>
+<span class="fc" id="L68">        previous.sources().forEach(value -&gt; historical.put(value.node(), value));</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        for (int i = 0; i &lt; sources.size(); i++) {</span>
+<span class="fc" id="L70">            var source = sources.get(i);</span>
+<span class="fc" id="L71">            var prior = historical.get(source.node());</span>
+<span class="pc bpc" id="L72" title="1 of 4 branches missed.">            if (prior == null || !source.question().isBlank()) continue;</span>
+<span class="fc" id="L73">            var combined = new LinkedHashSet&lt;&gt;(source.contributions());</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            for (var proposal : prior.contributions())</span>
+<span class="pc bpc" id="L75" title="3 of 4 branches missed.">                if (proposal.gapPredecessorKey() != null &amp;&amp; protocol.gapPeer(proposal) != null) combined.add(proposal);</span>
+<span class="fc" id="L76">            var external = new LinkedHashSet&lt;&gt;(source.externalHandoffs());</span>
+<span class="pc bpc" id="L77" title="1 of 4 branches missed.">            if (protocol.reviewsExternalHandoffs()) for (var entry : prior.externalHandoffs())</span>
+<span class="pc bpc" id="L78" title="2 of 4 branches missed.">                if (entry.groundedIn(original) &amp;&amp; protocol.gapPeer(entry.predecessor()) != null) external.add(entry);</span>
+<span class="pc bpc" id="L79" title="1 of 4 branches missed.">            if (combined.size() &gt; source.contributions().size() || external.size() &gt; source.externalHandoffs().size())</span>
+<span class="fc" id="L80">                sources.set(i, new SourceAssessment(source.node(), List.copyOf(combined), prior.rationale(),</span>
+<span class="fc" id="L81">                        source.question(), source.questionOwner(), true, List.copyOf(external)));</span>
+        }
+<span class="fc" id="L83">    }</span>
+
+    /** Preparation has no target queue yet. Leave one independent, admitted branch room to match and verify. */
+    int initialReviewAllowance(Contribution predecessor, com.taxonomy.dto.RelationSearchReport previous) {
+<span class="fc" id="L87">        var checked = new HashSet&lt;Contribution&gt;();</span>
+<span class="fc bfc" id="L88" title="All 4 branches covered.">        if (previous != null) for (Edge edge : previous.result().edges())</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">            if (edge.confirmedHandoff()) checked.add(edge.contribution());</span>
+<span class="fc bfc" id="L90" title="All 4 branches covered.">        for (var source : sources) for (var part : source.contributions()) {</span>
+<span class="fc" id="L91">            var handoff = part.handoff();</span>
+<span class="pc bpc" id="L92" title="3 of 8 branches missed.">            if (!part.equals(predecessor) &amp;&amp; !checked.contains(part) &amp;&amp; part.gapPredecessorKey() == null</span>
+<span class="pc bpc" id="L93" title="1 of 4 branches missed.">                    &amp;&amp; handoff != null &amp;&amp; handoff.branch() != null &amp;&amp; handoff.groundedIn(original)</span>
+<span class="pc bpc" id="L94" title="2 of 4 branches missed.">                    &amp;&amp; !handoff.peerId().isEmpty() &amp;&amp; protocol.gapPeer(part) != null) return 2;</span>
+<span class="fc" id="L95">        }</span>
+<span class="fc" id="L96">        return 0;</span>
+    }
+
+    List&lt;Intent&gt; discover(Contribution predecessor, com.taxonomy.dto.RelationSearchProgress.Step budgetPhase,
+                          int reviewAllowance) {
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">        if (attempted) return List.of();</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        if (protocol.reviewsExternalHandoffs()) {</span>
+<span class="fc bfc" id="L103" title="All 4 branches covered.">            for (var source : sources) for (var entry : source.externalHandoffs()) {</span>
+<span class="pc bpc" id="L104" title="2 of 4 branches missed.">                if (!entry.predecessor().equals(predecessor) || !entry.groundedIn(original)) continue;</span>
+<span class="pc bpc" id="L105" title="3 of 4 branches missed.">                if (entry.review() == null &amp;&amp; funded.test(reviewAllowance)) {</span>
+<span class="nc" id="L106">                    attempted = true;</span>
+<span class="nc" id="L107">                    review(entry, budgetPhase);</span>
+                }
+<span class="fc" id="L109">                return List.of();</span>
+            }
+        }
+<span class="fc" id="L112">        var lead = lead(predecessor, sources);</span>
+<span class="fc bfc" id="L113" title="All 4 branches covered.">        if (lead == null || !funded.test(reviewAllowance)) return List.of();</span>
+<span class="fc" id="L114">        attempted = true;</span>
+<span class="fc" id="L115">        var answer = protocol.searchGap(original, lead, budgetPhase);</span>
+<span class="pc bpc" id="L116" title="1 of 2 branches missed.">        if (answer == null) return List.of();</span>
+<span class="fc" id="L117">        var accepted = new ArrayList&lt;Contribution&gt;();</span>
+<span class="fc" id="L118">        var intents = new ArrayList&lt;Intent&gt;();</span>
+<span class="fc bfc" id="L119" title="All 2 branches covered.">        for (var proposal : answer.contributions()) {</span>
+<span class="fc" id="L120">            var h = proposal.handoff();</span>
+<span class="fc bfc" id="L121" title="All 4 branches covered.">            if (protocol.reviewsExternalHandoffs() &amp;&amp; lead.needed() == null</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">                    &amp;&amp; ExternalHandoffEvidence.continues(predecessor, proposal)) {</span>
+<span class="fc" id="L123">                var entry = new ExternalHandoffEvidence(predecessor, proposal, null);</span>
+<span class="pc bpc" id="L124" title="1 of 2 branches missed.">                if (entry.groundedIn(original)) {</span>
+<span class="fc" id="L125">                    store(entry);</span>
+<span class="fc" id="L126">                    review(entry, budgetPhase);</span>
+<span class="fc" id="L127">                    break;</span>
+                }
+            }
+<span class="pc bpc" id="L130" title="1 of 6 branches missed.">            if (h == null || h.peerId().isEmpty() || h.position() == Handoff.Position.START</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">                    || !lead.reached().equals(FunctionalHandoffPlanner.boundary(proposal, true))</span>
+<span class="pc bpc" id="L132" title="3 of 4 branches missed.">                    || lead.branch() != null &amp;&amp; lead.branch().opposes(h.branch())</span>
+<span class="pc bpc" id="L133" title="1 of 4 branches missed.">                    || lead.needed() != null &amp;&amp; (h.position() != Handoff.Position.INTERMEDIATE</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">                        || !lead.needed().equals(FunctionalHandoffPlanner.boundary(proposal, false)))) continue;</span>
+<span class="fc" id="L135">            var peer = protocol.gapPeer(proposal);</span>
+<span class="pc bpc" id="L136" title="1 of 2 branches missed.">            if (peer == null) continue;</span>
+<span class="fc" id="L137">            String predecessorKey = FunctionalHandoffPlanner.key(predecessor);</span>
+<span class="fc" id="L138">            var scoped = new Contribution(proposal.source(), proposal.text(), proposal.quote(), proposal.condition(), h, predecessorKey);</span>
+<span class="fc" id="L139">            accepted.add(scoped);</span>
+<span class="fc" id="L140">            intents.add(new Intent(scoped, h.type(), h.direction(), List.of(peer)));</span>
+<span class="fc" id="L141">            break; // One hypothesis per search. Independently verify it before widening.</span>
+        }
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        if (!accepted.isEmpty()) {</span>
+<span class="pc bpc" id="L144" title="1 of 2 branches missed.">            for (int i = 0; i &lt; sources.size(); i++) {</span>
+<span class="fc" id="L145">                var prior = sources.get(i);</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">                if (!prior.node().equals(answer.node())) continue;</span>
+<span class="fc" id="L147">                var combined = new LinkedHashSet&lt;&gt;(prior.contributions());</span>
+<span class="fc" id="L148">                combined.addAll(accepted);</span>
+<span class="pc bpc" id="L149" title="1 of 2 branches missed.">                if (combined.size() == prior.contributions().size()) break;</span>
+<span class="fc" id="L150">                sources.set(i, new SourceAssessment(prior.node(), List.copyOf(combined), prior.rationale() + &quot;\n&quot; + answer.rationale(),</span>
+<span class="fc" id="L151">                        prior.question(), prior.questionOwner(), true, prior.externalHandoffs()));</span>
+<span class="fc" id="L152">                break;</span>
+            }
+        }
+<span class="fc" id="L155">        return List.copyOf(intents);</span>
+    }
+
+    private void review(ExternalHandoffEvidence entry, com.taxonomy.dto.RelationSearchProgress.Step phase) {
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        var reviewPhase = phase == com.taxonomy.dto.RelationSearchProgress.Step.SOURCES ? phase</span>
+<span class="fc" id="L160">                : com.taxonomy.dto.RelationSearchProgress.Step.VERIFY;</span>
+<span class="fc" id="L161">        var independent = protocol.reviewExternal(original, entry, reviewPhase);</span>
+<span class="pc bpc" id="L162" title="1 of 2 branches missed.">        if (independent != null) store(new ExternalHandoffEvidence(entry.predecessor(), entry.proposal(), independent));</span>
+<span class="fc" id="L163">    }</span>
+
+    private void store(ExternalHandoffEvidence entry) {
+<span class="pc bpc" id="L166" title="1 of 2 branches missed.">        for (int i = 0; i &lt; sources.size(); i++) {</span>
+<span class="fc" id="L167">            var source = sources.get(i);</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">            if (!source.node().equals(entry.proposal().source())) continue;</span>
+<span class="fc" id="L169">            var entries = new ArrayList&lt;&gt;(source.externalHandoffs());</span>
+<span class="pc bpc" id="L170" title="2 of 4 branches missed.">            entries.removeIf(old -&gt; old.predecessor().equals(entry.predecessor()) &amp;&amp; old.proposal().equals(entry.proposal()));</span>
+<span class="fc" id="L171">            entries.add(entry);</span>
+<span class="fc" id="L172">            sources.set(i, new SourceAssessment(source.node(), source.contributions(), source.rationale(), source.question(),</span>
+<span class="fc" id="L173">                    source.questionOwner(), source.flowPeersOffered(), entries));</span>
+<span class="fc" id="L174">            return;</span>
+        }
+<span class="nc" id="L176">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

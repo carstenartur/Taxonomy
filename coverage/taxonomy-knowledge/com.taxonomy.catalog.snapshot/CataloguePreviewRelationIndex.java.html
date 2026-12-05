@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CataloguePreviewRelationIndex.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.snapshot</a> &gt; <span class="el_source">CataloguePreviewRelationIndex.java</span></div><h1>CataloguePreviewRelationIndex.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.snapshot;
+
+import com.taxonomy.catalog.relations.CatalogueRelationPreparationStore;
+import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Ranking;
+import com.taxonomy.dto.PreparedRelationGraph;
+import com.taxonomy.dto.PreparedRelationGraph.Hypothesis;
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal.Snapshot;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dsl.model.CatalogueReference;
+import com.taxonomy.dsl.validation.DslValidator;
+import com.taxonomy.dto.AnalysisModelBinding;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Node;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Relationship;
+import com.taxonomy.model.RelationType;
+import com.taxonomy.model.WorkspaceOverlayScope;
+import com.taxonomy.relations.service.AdmittedRelationRules;
+import com.taxonomy.relations.service.RelationCompatibilityMatrix;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/** Sparse adjacency of retained catalogue assertions and exact TaxDSL assertions. */
+@Service
+public class CataloguePreviewRelationIndex {
+    private static final int MAX_SHOWN = 24;
+    private final CatalogueSnapshotService archives;
+    private final CatalogueRelationPreparationStore prepared;
+<span class="fc" id="L37">    private final LinkedHashMap&lt;CatalogueKey, CatalogueEdges&gt; catalogues = new LinkedHashMap&lt;&gt;(4, .75f, true);</span>
+<span class="fc" id="L38">    private final LinkedHashMap&lt;ProjectKey, ProjectEdges&gt; projects = new LinkedHashMap&lt;&gt;(8, .75f, true);</span>
+
+<span class="fc" id="L40">    private record CatalogueKey(Snapshot generation, int schema, CatalogueDefinition.Spec definition, Set&lt;String&gt; roots) { }</span>
+<span class="fc" id="L41">    private record ProjectKey(CatalogueKey catalogue, CatalogueSourceIdentity source, Long semanticRevision,</span>
+                              String modelSource, String modelDigest) { }
+<span class="fc" id="L43">    private record EdgeKey(String sourceCode, String targetCode, String type) {</span>
+<span class="fc" id="L44">        EdgeKey(Relationship edge) { this(edge.sourceCode(), edge.targetCode(), edge.relationType()); }</span>
+    }
+<span class="fc" id="L46">    private record Endpoint(String root, String uuid) { }</span>
+<span class="fc" id="L47">    private record CatalogueEdges(CatalogueDefinition definition, Map&lt;String, Endpoint&gt; endpoints,</span>
+                                  Map&lt;String, List&lt;Relationship&gt;&gt; adjacency, Set&lt;EdgeKey&gt; recorded,
+                                  Map&lt;String, RootCatalogueSnapshot.Node&gt; nodes) { }
+<span class="fc" id="L50">    private record ProjectEdges(Map&lt;String, List&lt;Relationship&gt;&gt; adjacency, Set&lt;EdgeKey&gt; overrides, Set&lt;EdgeKey&gt; rejections) { }</span>
+
+<span class="fc" id="L52">    public record ProjectRelation(Relationship relationship, String sourceRoot, String targetRoot,</span>
+                                  String sourceUuid, String targetUuid) {
+        public ProjectRelation(Relationship relationship, String sourceRoot, String targetRoot) {
+<span class="fc" id="L55">            this(relationship, sourceRoot, targetRoot, null, null);</span>
+<span class="fc" id="L56">        }</span>
+    }
+
+    public CataloguePreviewRelationIndex(CatalogueSnapshotService archives) {
+<span class="fc" id="L60">        this(archives, null);</span>
+<span class="fc" id="L61">    }</span>
+
+    @org.springframework.beans.factory.annotation.Autowired
+<span class="fc" id="L64">    public CataloguePreviewRelationIndex(CatalogueSnapshotService archives, CatalogueRelationPreparationStore prepared) {</span>
+<span class="fc" id="L65">        this.archives = archives;</span>
+<span class="fc" id="L66">        this.prepared = prepared;</span>
+<span class="fc" id="L67">    }</span>
+
+    public Selection open(AnalysisModelBinding binding, List&lt;RootCatalogueSnapshot&gt; roots, List&lt;ProjectRelation&gt; recorded) {
+<span class="fc" id="L70">        var first = roots.getFirst();</span>
+<span class="fc" id="L71">        var source = first.source();</span>
+<span class="pc bpc" id="L72" title="1 of 4 branches missed.">        if (!source.repositoryId().equals(binding.repositoryId()) || !source.branch().equals(binding.branch())</span>
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">                || !WorkspaceOverlayScope.keyFor(source.workspaceId()).equals(binding.workspaceScopeKey())</span>
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">                || !Objects.equals(source.sourceCommit(), binding.commit())</span>
+<span class="fc bfc" id="L75" title="All 4 branches covered.">                || source.semanticModelSha256() != null &amp;&amp; !binding.modelSha256().equals(source.semanticModelSha256())</span>
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">                || !first.catalogueProvenance().id().equals(binding.analysisCatalogueRevision())) {</span>
+<span class="fc" id="L77">            throw new IllegalArgumentException(&quot;Preview relationship authority differs from the admitted snapshot&quot;);</span>
+        }
+<span class="pc bpc" id="L79" title="1 of 2 branches missed.">        var spec = first.catalogueDefinition() == null ? CatalogueDefinition.standard().spec() : first.catalogueDefinition();</span>
+<span class="fc" id="L80">        var available = roots.stream().map(RootCatalogueSnapshot::rootCode).collect(Collectors.toUnmodifiableSet());</span>
+<span class="pc bpc" id="L81" title="2 of 4 branches missed.">        if (available.size() != roots.size() || !available.containsAll(binding.rootCodes())</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">                || !spec.version().equals(binding.catalogueDefinitionVersion())</span>
+<span class="pc bpc" id="L83" title="2 of 4 branches missed.">                || roots.stream().anyMatch(root -&gt; !source.equals(root.source())</span>
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">                || !first.catalogueProvenance().equals(root.catalogueProvenance())</span>
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">                || !Objects.equals(first.catalogueDefinition(), root.catalogueDefinition()))) {</span>
+<span class="nc" id="L86">            throw new IllegalArgumentException(&quot;Preview relationship catalogue is inconsistent&quot;);</span>
+        }
+
+        // Verify applied relation input bytes before consulting either cache.
+<span class="fc" id="L90">        List&lt;Relationship&gt; official = archives.previewRelationships(roots);</span>
+<span class="fc" id="L91">        var key = new CatalogueKey(first.catalogueProvenance(), first.schemaVersion(), spec, available);</span>
+<span class="fc" id="L92">        var project = new ProjectKey(key, source, binding.semanticRevision(), binding.modelSource(), binding.modelSha256());</span>
+<span class="fc" id="L93">        return cachedSelection(binding, key, project, roots, official, recorded);</span>
+    }
+
+    private synchronized Selection cachedSelection(AnalysisModelBinding binding, CatalogueKey key, ProjectKey project,
+            List&lt;RootCatalogueSnapshot&gt; roots, List&lt;Relationship&gt; official, List&lt;ProjectRelation&gt; recorded) {
+<span class="fc" id="L98">        var catalogue = catalogues.get(key);</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        if (catalogue == null) {</span>
+<span class="fc" id="L100">            catalogue = buildCatalogue(roots, official, key.definition().definition());</span>
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">            if (catalogues.size() == 2) catalogues.pollFirstEntry();</span>
+<span class="fc" id="L102">            catalogues.put(key, catalogue);</span>
+        }
+<span class="fc" id="L104">        var edges = projects.get(project);</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        if (edges == null) {</span>
+<span class="fc" id="L106">            edges = buildProject(catalogue.endpoints(), recorded, catalogue.definition());</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">            if (projects.size() == 4) projects.pollFirstEntry();</span>
+<span class="fc" id="L108">            projects.put(project, edges);</span>
+        }
+<span class="fc" id="L110">        return new Selection(binding, catalogue, edges, roots);</span>
+    }
+
+    private static CatalogueEdges buildCatalogue(List&lt;RootCatalogueSnapshot&gt; roots, List&lt;Relationship&gt; official,
+                                                  CatalogueDefinition definition) {
+<span class="fc" id="L115">        var nodes = roots.stream().flatMap(root -&gt; root.nodes().stream())</span>
+<span class="fc" id="L116">                .collect(Collectors.toMap(RootCatalogueSnapshot.Node::code, node -&gt; node));</span>
+<span class="fc" id="L117">        Set&lt;String&gt; navigation = CataloguePreviewIndex.navigationOnly(nodes);</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">        Map&lt;String, Endpoint&gt; endpoints = nodes.values().stream().filter(node -&gt; !navigation.contains(node.code()))</span>
+<span class="fc" id="L119">                .collect(Collectors.toUnmodifiableMap(RootCatalogueSnapshot.Node::code,</span>
+<span class="fc" id="L120">                        node -&gt; new Endpoint(node.taxonomyRoot(), catalogueUuid(node.uuid()))));</span>
+<span class="fc" id="L121">        var edges = official.stream().filter(edge -&gt; valid(edge, endpoints, definition)).toList();</span>
+<span class="fc" id="L122">        return new CatalogueEdges(definition, endpoints, adjacency(edges), recordedKeys(edges), Map.copyOf(nodes));</span>
+    }
+
+    private static ProjectEdges buildProject(Map&lt;String, Endpoint&gt; endpoints, List&lt;ProjectRelation&gt; recorded,
+                                              CatalogueDefinition definition) {
+<span class="fc" id="L127">        var edges = recorded.stream().filter(row -&gt; valid(row.relationship(), endpoints, definition))</span>
+<span class="fc bfc" id="L128" title="All 2 branches covered.">                .filter(row -&gt; matches(endpoints.get(row.relationship().sourceCode()), row.sourceRoot(), row.sourceUuid())</span>
+<span class="pc bpc" id="L129" title="1 of 2 branches missed.">                        &amp;&amp; matches(endpoints.get(row.relationship().targetCode()), row.targetRoot(), row.targetUuid()))</span>
+<span class="fc" id="L130">                .map(ProjectRelation::relationship).toList();</span>
+<span class="fc" id="L131">        var overrides = recordedKeys(edges);</span>
+<span class="fc" id="L132">        var rejections = recordedKeys(edges.stream().filter(edge -&gt; &quot;rejected&quot;.equals(edge.status())).toList());</span>
+<span class="fc" id="L133">        return new ProjectEdges(adjacency(edges), overrides, rejections);</span>
+    }
+
+    private static Set&lt;EdgeKey&gt; recordedKeys(List&lt;Relationship&gt; edges) {
+<span class="fc" id="L137">        var keys = new java.util.HashSet&lt;EdgeKey&gt;();</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">        for (var edge : edges) {</span>
+<span class="fc" id="L139">            keys.add(new EdgeKey(edge));</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">            if (edge.bidirectional()) keys.add(new EdgeKey(edge.targetCode(), edge.sourceCode(), edge.relationType()));</span>
+<span class="fc" id="L141">        }</span>
+<span class="fc" id="L142">        return Set.copyOf(keys);</span>
+    }
+
+    private static boolean matches(Endpoint endpoint, String recordedRoot, String recordedUuid) {
+<span class="fc bfc" id="L146" title="All 4 branches covered.">        return endpoint.root().equals(recordedRoot) &amp;&amp; (recordedUuid == null</span>
+<span class="pc bpc" id="L147" title="3 of 4 branches missed.">                || endpoint.uuid() != null &amp;&amp; endpoint.uuid().equals(catalogueUuid(recordedUuid)));</span>
+    }
+
+    private static String catalogueUuid(String value) {
+<span class="fc" id="L151">        var reference = CatalogueReference.from(value, null, null);</span>
+<span class="fc bfc" id="L152" title="All 2 branches covered.">        return reference == null ? null : reference.uuid();</span>
+    }
+
+    private static boolean valid(Relationship edge, Map&lt;String, Endpoint&gt; endpoints, CatalogueDefinition definition) {
+<span class="pc bpc" id="L156" title="3 of 6 branches missed.">        if (edge.sourceCode() == null || edge.targetCode() == null || edge.relationType() == null</span>
+<span class="pc bpc" id="L157" title="2 of 4 branches missed.">                || edge.sourceCode().equals(edge.targetCode()) || !DslValidator.relationTypes().contains(edge.relationType())</span>
+<span class="pc bpc" id="L158" title="2 of 4 branches missed.">                || edge.status() != null &amp;&amp; !DslValidator.relationStatuses().contains(edge.status())) return false;</span>
+<span class="fc" id="L159">        var source = endpoints.get(edge.sourceCode());</span>
+<span class="fc" id="L160">        var target = endpoints.get(edge.targetCode());</span>
+<span class="pc bpc" id="L161" title="1 of 6 branches missed.">        return source != null &amp;&amp; target != null &amp;&amp; definition.allows(source.root(), edge.relationType(), target.root())</span>
+<span class="pc bpc" id="L162" title="1 of 4 branches missed.">                &amp;&amp; (!edge.bidirectional() || definition.allows(target.root(), edge.relationType(), source.root()));</span>
+    }
+
+    private static Map&lt;String, List&lt;Relationship&gt;&gt; adjacency(List&lt;Relationship&gt; edges) {
+<span class="fc" id="L166">        Map&lt;EdgeKey, List&lt;Relationship&gt;&gt; assertions = edges.stream().distinct().collect(Collectors.groupingBy(EdgeKey::new));</span>
+<span class="pc bpc" id="L167" title="1 of 2 branches missed.">        return Map.copyOf(assertions.values().stream().filter(rows -&gt; rows.size() == 1)</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">                .map(List::getFirst).filter(edge -&gt; !&quot;rejected&quot;.equals(edge.status()))</span>
+<span class="fc" id="L169">                .collect(Collectors.groupingBy(Relationship::sourceCode, Collectors.toUnmodifiableList())));</span>
+    }
+
+    public final class Selection {
+        private final AnalysisModelBinding binding;
+        private final RelationCompatibilityMatrix matrix;
+        private final CatalogueEdges catalogue;
+        private final ProjectEdges project;
+        private final List&lt;RootCatalogueSnapshot&gt; snapshots;
+
+<span class="fc" id="L179">        private Selection(AnalysisModelBinding binding, CatalogueEdges catalogue, ProjectEdges project, List&lt;RootCatalogueSnapshot&gt; snapshots) {</span>
+<span class="fc" id="L180">            this.binding = binding;</span>
+<span class="fc" id="L181">            this.matrix = new RelationCompatibilityMatrix(catalogue.definition());</span>
+<span class="fc" id="L182">            this.catalogue = catalogue;</span>
+<span class="fc" id="L183">            this.project = project;</span>
+<span class="fc" id="L184">            this.snapshots = List.copyOf(snapshots);</span>
+<span class="fc" id="L185">        }</span>
+
+        /** Project decisions, retained endpoint identities and profile direction are checked before either endpoint is added. */
+        public Ranking expand(Ranking ranking, Set&lt;String&gt; selectedRoots, int limitPerRoot) {
+<span class="fc" id="L189">            var direct = ranking.nodes().stream().filter(Node::architectureCandidate)</span>
+<span class="fc" id="L190">                    .filter(node -&gt; inScope(node.code(), selectedRoots)).limit(CandidateCohort.MAX_CANDIDATES).toList();</span>
+<span class="fc" id="L191">            var seeds = direct.stream().map(Node::code).collect(Collectors.toUnmodifiableSet());</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">            var graph = prepared == null ? null : prepared.readCurrent(snapshots, seeds).orElse(null);</span>
+<span class="fc bfc" id="L193" title="All 2 branches covered.">            if (graph == null) return ranking.withRelationships(select(ranking.nodes(), selectedRoots));</span>
+<span class="pc bpc" id="L194" title="1 of 2 branches missed.">            if (!binding.analysisCatalogueRevision().equals(graph.catalogueRevision()))</span>
+<span class="nc" id="L195">                throw new IllegalStateException(&quot;Prepared catalogue revision differs from admission&quot;);</span>
+            List&lt;Hypothesis&gt; allowed;
+<span class="fc" id="L197">            try (var ignored = AdmittedRelationRules.open(binding)) {</span>
+<span class="fc" id="L198">                allowed = graph.hypotheses().stream()</span>
+<span class="pc bpc" id="L199" title="1 of 4 branches missed.">                        .filter(h -&gt; seeds.contains(h.sourceCode()) || seeds.contains(h.targetCode()))</span>
+<span class="pc bpc" id="L200" title="1 of 4 branches missed.">                        .filter(h -&gt; inScope(h.sourceCode(), selectedRoots) &amp;&amp; inScope(h.targetCode(), selectedRoots))</span>
+<span class="fc" id="L201">                        .filter(this::permittedHypothesis).toList();</span>
+            }
+<span class="fc" id="L203">            var expanded = CatalogueCandidateExpansion.expand(ranking, direct, graph, allowed, catalogue.nodes(), limitPerRoot);</span>
+<span class="fc" id="L204">            return expanded.withRelationships(select(expanded.nodes(), selectedRoots));</span>
+        }
+
+        private boolean inScope(String code, Set&lt;String&gt; selectedRoots) {
+<span class="fc" id="L208">            var node = catalogue.endpoints().get(code);</span>
+<span class="pc bpc" id="L209" title="2 of 4 branches missed.">            return node != null &amp;&amp; binding.rootCodes().contains(node.root())</span>
+<span class="fc bfc" id="L210" title="All 4 branches covered.">                    &amp;&amp; (selectedRoots.isEmpty() || selectedRoots.contains(node.root()));</span>
+        }
+
+        private boolean permittedHypothesis(Hypothesis h) {
+<span class="fc" id="L214">            var key = new EdgeKey(h.sourceCode(), h.targetCode(), h.relationType());</span>
+<span class="pc bpc" id="L215" title="1 of 4 branches missed.">            if (project.overrides().contains(key) || catalogue.recorded().contains(key)</span>
+<span class="pc bpc" id="L216" title="1 of 2 branches missed.">                    || !DslValidator.relationTypes().contains(h.relationType())) return false;</span>
+<span class="fc" id="L217">            var source = catalogue.endpoints().get(h.sourceCode());</span>
+<span class="fc" id="L218">            var target = catalogue.endpoints().get(h.targetCode());</span>
+<span class="pc bpc" id="L219" title="1 of 2 branches missed.">            return Objects.equals(catalogue.nodes().get(h.sourceCode()).uuid(), h.sourceUuid())</span>
+<span class="pc bpc" id="L220" title="1 of 2 branches missed.">                    &amp;&amp; Objects.equals(catalogue.nodes().get(h.targetCode()).uuid(), h.targetUuid())</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">                    &amp;&amp; matrix.isCompatible(source.root(), target.root(), RelationType.valueOf(h.relationType()));</span>
+        }
+
+        public Set&lt;CandidateCohort.RejectedRelation&gt; rejectedWithin(Set&lt;String&gt; candidates) {
+<span class="fc bfc" id="L225" title="All 2 branches covered.">            return project.rejections().stream().filter(edge -&gt; candidates.contains(edge.sourceCode())</span>
+<span class="fc bfc" id="L226" title="All 2 branches covered.">                    &amp;&amp; candidates.contains(edge.targetCode())).map(edge -&gt; new CandidateCohort.RejectedRelation(</span>
+<span class="fc" id="L227">                            edge.sourceCode(), edge.targetCode(), edge.type())).collect(Collectors.toUnmodifiableSet());</span>
+        }
+
+        public List&lt;Relationship&gt; select(List&lt;Node&gt; rankedNodes, Set&lt;String&gt; selectedRoots) {
+<span class="fc" id="L231">            Map&lt;String, Node&gt; candidates = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L232" title="All 2 branches covered.">            for (var node : rankedNodes) {</span>
+<span class="fc" id="L233">                var endpoint = catalogue.endpoints().get(node.code());</span>
+<span class="pc bpc" id="L234" title="1 of 6 branches missed.">                if (endpoint != null &amp;&amp; endpoint.root().equals(node.taxonomyRoot()) &amp;&amp; node.architectureCandidate()</span>
+<span class="pc bpc" id="L235" title="2 of 6 branches missed.">                        &amp;&amp; (node.score() != null &amp;&amp; Double.isFinite(node.score()) &amp;&amp; node.score() &gt; 0</span>
+<span class="fc bfc" id="L236" title="All 2 branches covered.">                            || &quot;PREPARED_RELATION&quot;.equals(node.retrievalProvenance()))</span>
+<span class="pc bpc" id="L237" title="1 of 2 branches missed.">                        &amp;&amp; binding.rootCodes().contains(endpoint.root())</span>
+<span class="fc bfc" id="L238" title="All 4 branches covered.">                        &amp;&amp; (selectedRoots.isEmpty() || selectedRoots.contains(endpoint.root()))) {</span>
+<span class="fc" id="L239">                    candidates.put(node.code(), node);</span>
+                }
+<span class="fc" id="L241">            }</span>
+<span class="fc" id="L242">            var available = new ArrayList&lt;Relationship&gt;();</span>
+<span class="fc bfc" id="L243" title="All 2 branches covered.">            for (String source : candidates.keySet()) {</span>
+<span class="fc" id="L244">                catalogue.adjacency().getOrDefault(source, List.of()).stream()</span>
+<span class="fc bfc" id="L245" title="All 2 branches covered.">                        .filter(edge -&gt; !project.overrides().contains(new EdgeKey(edge))).forEach(available::add);</span>
+<span class="fc" id="L246">                available.addAll(project.adjacency().getOrDefault(source, List.of()));</span>
+<span class="fc" id="L247">            }</span>
+<span class="fc" id="L248">            try (var ignored = AdmittedRelationRules.open(binding)) {</span>
+<span class="fc bfc" id="L249" title="All 4 branches covered.">                return available.stream().filter(edge -&gt; candidates.containsKey(edge.targetCode()) &amp;&amp; permits(edge))</span>
+<span class="fc" id="L250">                        .sorted(Comparator.comparing((Relationship edge) -&gt;</span>
+<span class="fc" id="L251">                                        jointScore(candidates.get(edge.sourceCode()), candidates.get(edge.targetCode())),</span>
+<span class="fc" id="L252">                                        Comparator.nullsLast(Comparator.reverseOrder()))</span>
+<span class="fc" id="L253">                                .thenComparing(Relationship::sourceCode).thenComparing(Relationship::targetCode)</span>
+<span class="fc" id="L254">                                .thenComparing(Relationship::relationType)).limit(MAX_SHOWN).toList();</span>
+            }
+        }
+
+        private static Double jointScore(Node from, Node to) {
+<span class="pc bpc" id="L259" title="2 of 4 branches missed.">            return from.score() == null || to.score() == null ? null : Math.min(from.score(), to.score());</span>
+        }
+
+        private boolean permits(Relationship edge) {
+<span class="fc" id="L263">            var source = catalogue.endpoints().get(edge.sourceCode()).root();</span>
+<span class="fc" id="L264">            var target = catalogue.endpoints().get(edge.targetCode()).root();</span>
+<span class="fc" id="L265">            var type = RelationType.valueOf(edge.relationType());</span>
+<span class="fc bfc" id="L266" title="All 2 branches covered.">            return matrix.isCompatible(source, target, type)</span>
+<span class="pc bpc" id="L267" title="3 of 4 branches missed.">                    &amp;&amp; (!edge.bidirectional() || matrix.isCompatible(target, source, type));</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

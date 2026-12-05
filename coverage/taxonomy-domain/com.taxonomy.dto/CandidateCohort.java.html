@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CandidateCohort.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">CandidateCohort.java</span></div><h1>CandidateCohort.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+/** Exact ordered catalogue IDs admitted to independent candidate review. */
+public record CandidateCohort(String catalogueRevision, String method, List&lt;String&gt; codes,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) Set&lt;String&gt; retainedSourceCodes,
+        @JsonInclude(JsonInclude.Include.NON_NULL) PreparedRelationGraph.Focus preparedFocus,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) Set&lt;RejectedRelation&gt; rejectedRelations,
+        @JsonInclude(JsonInclude.Include.NON_NULL) CandidateRetrievalPlan retrievalPlan) {
+    /** Project-local canonical direction. Kept out of the shared catalogue preparation. */
+    public record RejectedRelation(String sourceCode, String targetCode, String relationType) {
+<span class="fc" id="L16">        public RejectedRelation {</span>
+<span class="pc bpc" id="L17" title="4 of 8 branches missed.">            if (sourceCode == null || sourceCode.isBlank() || targetCode == null || targetCode.isBlank()</span>
+<span class="pc bpc" id="L18" title="1 of 2 branches missed.">                    || sourceCode.equals(targetCode)) throw new IllegalArgumentException(&quot;Invalid rejected endpoints&quot;);</span>
+<span class="fc" id="L19">            com.taxonomy.model.RelationType.valueOf(relationType);</span>
+<span class="fc" id="L20">        }</span>
+        public static Set&lt;RejectedRelation&gt; ordered(Set&lt;RejectedRelation&gt; values) {
+<span class="fc bfc" id="L22" title="All 4 branches covered.">            if (values == null || values.isEmpty()) return Set.of();</span>
+<span class="fc" id="L23">            var sorted = new java.util.TreeSet&lt;&gt;(java.util.Comparator.comparing(RejectedRelation::sourceCode)</span>
+<span class="fc" id="L24">                    .thenComparing(RejectedRelation::targetCode).thenComparing(RejectedRelation::relationType));</span>
+<span class="fc" id="L25">            sorted.addAll(values);</span>
+<span class="fc" id="L26">            return java.util.Collections.unmodifiableSet(sorted);</span>
+        }
+    }
+
+    public static final int MAX_CANDIDATES = 512;
+    public static final String REVIEW_POLICY = &quot;candidate-review-v1&quot;;
+    public static final String PASSAGE_REVIEW_POLICY = &quot;candidate-review-v2/source-passages-v1&quot;;
+
+    public static final String DUTY_REVIEW_POLICY = &quot;candidate-review-v3/source-duties-v2&quot;;
+
+    public static final String SHARED_CONTEXT_REVIEW_POLICY = &quot;candidate-review-v4/source-duties-v3&quot;;
+    public String reviewPolicy() {
+<span class="fc bfc" id="L38" title="All 2 branches covered.">        if (retrievalPlan == null) return REVIEW_POLICY;</span>
+<span class="fc" id="L39">        return reviewPolicy(retrievalPlan);</span>
+    }
+    public static String reviewPolicy(CandidateRetrievalPlan plan) {
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        if (CandidateRetrievalPlan.SHARED_CONTEXT_POLICY.equals(plan.policy())) return SHARED_CONTEXT_REVIEW_POLICY;</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        return plan.reviewsDuties() ? DUTY_REVIEW_POLICY : PASSAGE_REVIEW_POLICY;</span>
+    }
+    public static boolean isReviewPolicy(String policy) {
+<span class="fc bfc" id="L46" title="All 4 branches covered.">        return REVIEW_POLICY.equals(policy) || PASSAGE_REVIEW_POLICY.equals(policy)</span>
+<span class="pc bpc" id="L47" title="2 of 4 branches missed.">                || DUTY_REVIEW_POLICY.equals(policy) || SHARED_CONTEXT_REVIEW_POLICY.equals(policy);</span>
+    }
+
+    public CandidateCohort(String catalogueRevision, String method, List&lt;String&gt; codes) {
+<span class="fc" id="L51">        this(catalogueRevision, method, codes, Set.of());</span>
+<span class="fc" id="L52">    }</span>
+
+    public CandidateCohort(String catalogueRevision, String method, List&lt;String&gt; codes, Set&lt;String&gt; retainedSourceCodes) {
+<span class="fc" id="L55">        this(catalogueRevision, method, codes, retainedSourceCodes, null);</span>
+<span class="fc" id="L56">    }</span>
+
+    public CandidateCohort(String catalogueRevision, String method, List&lt;String&gt; codes, Set&lt;String&gt; retainedSourceCodes,
+                           PreparedRelationGraph.Focus preparedFocus) {
+<span class="fc" id="L60">        this(catalogueRevision, method, codes, retainedSourceCodes, preparedFocus, Set.of());</span>
+<span class="fc" id="L61">    }</span>
+
+    public CandidateCohort(String catalogueRevision, String method, List&lt;String&gt; codes, Set&lt;String&gt; retainedSourceCodes,
+                           PreparedRelationGraph.Focus preparedFocus, Set&lt;RejectedRelation&gt; rejectedRelations) {
+<span class="fc" id="L65">        this(catalogueRevision, method, codes, retainedSourceCodes, preparedFocus, rejectedRelations, null);</span>
+<span class="fc" id="L66">    }</span>
+
+    public void requireSource(String original) {
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        if (retrievalPlan != null) retrievalPlan.requireSource(original);</span>
+<span class="fc" id="L70">    }</span>
+
+<span class="fc" id="L72">    public CandidateCohort {</span>
+<span class="pc bpc" id="L73" title="1 of 4 branches missed.">        if (catalogueRevision == null || catalogueRevision.isBlank()</span>
+<span class="pc bpc" id="L74" title="1 of 4 branches missed.">                || (!&quot;CATALOGUE_HYBRID&quot;.equals(method) &amp;&amp; !&quot;CATALOGUE_LEXICAL&quot;.equals(method))) {</span>
+<span class="fc" id="L75">            throw new IllegalArgumentException(&quot;Candidate retrieval provenance is required&quot;);</span>
+        }
+<span class="fc" id="L77">        codes = List.copyOf(codes);</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        retainedSourceCodes = retainedSourceCodes == null ? Set.of()</span>
+<span class="fc" id="L79">                : java.util.Collections.unmodifiableSet(new java.util.TreeSet&lt;&gt;(retainedSourceCodes));</span>
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">        if (!codes.containsAll(retainedSourceCodes))</span>
+<span class="nc" id="L81">            throw new IllegalArgumentException(&quot;Retained source decisions are outside the admitted cohort&quot;);</span>
+<span class="fc" id="L82">        var admitted = Set.copyOf(codes);</span>
+<span class="fc" id="L83">        rejectedRelations = RejectedRelation.ordered(rejectedRelations);</span>
+<span class="pc bpc" id="L84" title="3 of 6 branches missed.">        if (rejectedRelations.stream().anyMatch(edge -&gt; !admitted.contains(edge.sourceCode()) || !admitted.contains(edge.targetCode())))</span>
+<span class="nc" id="L85">            throw new IllegalArgumentException(&quot;Rejected relationship is outside the admitted cohort&quot;);</span>
+<span class="fc" id="L86">        var rejected = rejectedRelations;</span>
+<span class="pc bpc" id="L87" title="1 of 4 branches missed.">        if (preparedFocus != null &amp;&amp; (!catalogueRevision.equals(preparedFocus.catalogueRevision())</span>
+<span class="pc bpc" id="L88" title="2 of 4 branches missed.">                || preparedFocus.hypotheses().stream().anyMatch(edge -&gt; !admitted.contains(edge.sourceCode())</span>
+<span class="pc bpc" id="L89" title="2 of 4 branches missed.">                        || !admitted.contains(edge.targetCode()) || rejected.contains(new RejectedRelation(</span>
+<span class="fc" id="L90">                                edge.sourceCode(), edge.targetCode(), edge.relationType())))))</span>
+<span class="nc" id="L91">            throw new IllegalArgumentException(&quot;Prepared relation focus is outside the admitted cohort&quot;);</span>
+<span class="pc bpc" id="L92" title="2 of 4 branches missed.">        if (codes.size() &gt; MAX_CANDIDATES || new HashSet&lt;&gt;(codes).size() != codes.size()</span>
+<span class="pc bpc" id="L93" title="3 of 6 branches missed.">                || codes.stream().anyMatch(code -&gt; code.isBlank() || code.length() &gt; 256)) {</span>
+<span class="nc" id="L94">            throw new IllegalArgumentException(&quot;Invalid candidate cohort&quot;);</span>
+        }
+<span class="fc bfc" id="L96" title="All 2 branches covered.">        if (retrievalPlan != null) retrievalPlan.requireCohort(codes);</span>
+<span class="fc" id="L97">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

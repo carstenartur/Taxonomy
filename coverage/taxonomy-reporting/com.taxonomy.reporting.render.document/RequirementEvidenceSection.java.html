@@ -1,0 +1,457 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RequirementEvidenceSection.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.document</a> &gt; <span class="el_source">RequirementEvidenceSection.java</span></div><h1>RequirementEvidenceSection.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.document;
+
+import com.taxonomy.dto.RequirementEvidenceRegister;
+import com.taxonomy.dto.RelationSearchModel.Direction;
+import com.taxonomy.dto.RelationSearchModel.Handoff;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.RequirementNodeAssessment.EvidenceStatus;
+import com.taxonomy.dto.SiblingAssessmentReview;
+import com.taxonomy.reporting.api.document.SiblingAssessmentReviewSummary;
+import com.taxonomy.reporting.render.decision.DecisionReportLabels;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.springframework.web.util.HtmlUtils;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.stream.Collectors;
+
+/** Common presentation of the recorded, source-bound node evidence in HTML and Word. */
+public final class RequirementEvidenceSection {
+
+    private RequirementEvidenceSection() {}
+
+    public static void appendHtml(StringBuilder html,
+            Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; assessments, Collection&lt;String&gt; reportNodes,
+            List&lt;SiblingAssessmentReview&gt; reviews, DecisionReportLabels labels) {
+<span class="fc" id="L31">        boolean german = labels.german();</span>
+<span class="fc" id="L32">        html.append(&quot;&lt;section class=\&quot;report-section requirement-evidence\&quot;&gt;&lt;h2&gt;&quot;)</span>
+<span class="fc" id="L33">                .append(title(german)).append(&quot;&lt;/h2&gt;&lt;p&gt;&quot;).append(summary(assessments, reportNodes, german)).append(&quot;&lt;/p&gt;&quot;);</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        if (!assessments.isEmpty()) html.append(&quot;&lt;p&gt;&quot;).append(reviewNotice(german)).append(&quot;&lt;/p&gt;&quot;);</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        for (String line : SiblingAssessmentReviewSummary.lines(reviews, german))</span>
+<span class="fc" id="L36">            html.append(&quot;&lt;p&gt;&quot;).append(escape(line)).append(&quot;&lt;/p&gt;&quot;);</span>
+<span class="fc" id="L37">        assessments.forEach((code, claims) -&gt; {</span>
+<span class="fc" id="L38">            html.append(&quot;&lt;h3&gt;&quot;).append(escape(code)).append(&quot;&lt;/h3&gt;&quot;);</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">            for (var claim : claims) {</span>
+<span class="fc" id="L40">                html.append(&quot;&lt;article data-evidence-status=\&quot;&quot;).append(claim.evidenceStatus().name()).append(&quot;\&quot;&gt;&quot;)</span>
+<span class="fc" id="L41">                        .append(&quot;&lt;p&gt;&lt;strong style=\&quot;color:#&quot;).append(color(claim.evidenceStatus())).append(&quot;\&quot;&gt;&quot;)</span>
+<span class="fc" id="L42">                        .append(label(claim.evidenceStatus(), german)).append(&quot;&lt;/strong&gt; · &quot;)</span>
+<span class="fc" id="L43">                        .append(label(claim.contributionType(), german)).append(&quot;&lt;/p&gt;&quot;);</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">                if (!claim.requirementQuote().isEmpty()) {</span>
+<span class="fc" id="L45">                    html.append(&quot;&lt;p&gt;&lt;strong&gt;&quot;).append(originalQuote(german)).append(&quot;&lt;/strong&gt;&lt;/p&gt;&quot;)</span>
+<span class="fc" id="L46">                            .append(&quot;&lt;blockquote style=\&quot;white-space:pre-wrap;overflow-wrap:anywhere\&quot;&gt;&quot;)</span>
+<span class="fc" id="L47">                            .append(escape(claim.requirementQuote())).append(&quot;&lt;/blockquote&gt;&quot;);</span>
+                }
+<span class="fc" id="L49">                html.append(&quot;&lt;dl&gt;&quot;);</span>
+<span class="fc" id="L50">                fields(claim, german, (name, value) -&gt; html.append(&quot;&lt;dt&gt;&quot;).append(name)</span>
+<span class="fc" id="L51">                        .append(&quot;&lt;/dt&gt;&lt;dd style=\&quot;white-space:pre-wrap;overflow-wrap:anywhere\&quot;&gt;&quot;)</span>
+<span class="fc" id="L52">                        .append(escape(value)).append(&quot;&lt;/dd&gt;&quot;));</span>
+<span class="fc" id="L53">                html.append(&quot;&lt;/dl&gt;&lt;/article&gt;&quot;);</span>
+<span class="fc" id="L54">            }</span>
+<span class="fc" id="L55">        });</span>
+<span class="fc" id="L56">        html.append(&quot;&lt;/section&gt;&quot;);</span>
+<span class="fc" id="L57">    }</span>
+
+    public static void writeWord(WordDocumentWriter writer,
+            Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; assessments, Collection&lt;String&gt; reportNodes,
+            List&lt;SiblingAssessmentReview&gt; reviews, DecisionReportLabels labels) {
+<span class="fc" id="L62">        boolean german = labels.german();</span>
+<span class="fc" id="L63">        writer.heading(title(german), 1, null);</span>
+<span class="fc" id="L64">        writer.paragraph(summary(assessments, reportNodes, german));</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        if (!assessments.isEmpty()) writer.paragraph(reviewNotice(german));</span>
+<span class="fc" id="L66">        SiblingAssessmentReviewSummary.lines(reviews, german).forEach(writer::paragraph);</span>
+<span class="fc" id="L67">        assessments.forEach((code, claims) -&gt; {</span>
+<span class="fc" id="L68">            writer.heading(code, 2, null);</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">            for (var claim : claims) {</span>
+<span class="fc" id="L70">                var paragraphs = new ArrayList&lt;XWPFParagraph&gt;();</span>
+<span class="fc" id="L71">                var status = writer.paragraph(label(claim.evidenceStatus(), german));</span>
+<span class="fc" id="L72">                paragraphs.add(status);</span>
+<span class="fc" id="L73">                status.getRuns().getFirst().setBold(true);</span>
+<span class="fc" id="L74">                status.getRuns().getFirst().setColor(color(claim.evidenceStatus()));</span>
+<span class="fc" id="L75">                var contribution = status.createRun();</span>
+<span class="fc" id="L76">                contribution.setFontSize(10);</span>
+<span class="fc" id="L77">                contribution.setText(&quot; · &quot; + label(claim.contributionType(), german));</span>
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">                if (!claim.requirementQuote().isEmpty()) {</span>
+<span class="fc" id="L79">                    paragraphs.add(writer.paragraph(originalQuote(german)));</span>
+<span class="fc" id="L80">                    paragraphs.add(writer.paragraph(claim.requirementQuote()));</span>
+                }
+<span class="fc" id="L82">                fields(claim, german, (name, value) -&gt; paragraphs.add(writer.paragraph(name + &quot;: &quot; + value)));</span>
+                // Keep the claim together and allow a page break before the next claim.
+<span class="fc" id="L84">                paragraphs.subList(0, paragraphs.size() - 1).forEach(paragraph -&gt; paragraph.setKeepNext(true));</span>
+<span class="fc" id="L85">            }</span>
+<span class="fc" id="L86">        });</span>
+<span class="fc" id="L87">    }</span>
+
+    public static List&lt;String&gt; overview(RequirementEvidenceRegister register, boolean de) {
+<span class="fc bfc" id="L90" title="All 4 branches covered.">        if (register == null) return List.of(de ? &quot;Passagenübersicht für diesen Stand nicht aufgezeichnet.&quot;</span>
+<span class="fc" id="L91">                : &quot;Passage overview was not recorded for this revision.&quot;);</span>
+<span class="fc" id="L92">        var summary = register.getOverview();</span>
+<span class="fc" id="L93">        var lines = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L94">        dutySummary(lines, register, de);</span>
+<span class="fc" id="L95">        branchSummary(lines, register, de);</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">        if (!register.externalHandoffs().isEmpty())</span>
+<span class="pc bpc" id="L97" title="1 of 2 branches missed.">            lines.add(de ? &quot;Übergaben an externe Empfänger&quot; : &quot;Handoffs to external recipients&quot;);</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">        for (var entry : register.externalHandoffs()) {</span>
+<span class="pc bpc" id="L99" title="2 of 3 branches missed.">            String status = switch (entry.state()) {</span>
+<span class="pc bpc" id="L100" title="1 of 2 branches missed.">                case VERIFIED_DESIGN -&gt; de ? &quot;Im Entwurf bestätigt&quot; : &quot;Verified in the design&quot;;</span>
+<span class="nc bnc" id="L101" title="All 2 branches missed.">                case OPEN -&gt; de ? &quot;Prüfung offen&quot; : &quot;Review open&quot;;</span>
+<span class="nc bnc" id="L102" title="All 2 branches missed.">                case REJECTED -&gt; de ? &quot;Im Entwurf verworfen&quot; : &quot;Rejected in design review&quot;;</span>
+            };
+<span class="fc" id="L104">            lines.add(status + &quot; · &quot; + entry.sourceId() + &quot; · &quot; + entry.goalQuote());</span>
+<span class="pc bpc" id="L105" title="1 of 2 branches missed.">            if (!entry.recipientQuote().isBlank())</span>
+<span class="pc bpc" id="L106" title="1 of 2 branches missed.">                lines.add((de ? &quot;Empfänger laut Anforderung · &quot; : &quot;Recipient in the requirement · &quot;) + entry.recipientQuote());</span>
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">            if (!entry.condition().isBlank())</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">                lines.add((de ? &quot;Bedingung · &quot; : &quot;Condition · &quot;) + entry.condition());</span>
+<span class="fc" id="L109">            lines.add(entry.inputState() + &quot; → &quot; + entry.outputState());</span>
+<span class="pc bpc" id="L110" title="1 of 2 branches missed.">            if (!entry.rationale().isBlank()) lines.add(entry.rationale());</span>
+<span class="fc" id="L111">        }</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        lines.add((de ? &quot;Quellstand &quot; : &quot;Source revision &quot;) + register.sourceSha256().substring(0, 12));</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        lines.add((de ? &quot;%d von %d Passagen mit Belegen im betrachteten Umfang · %d ohne zugeordneten Beleg · %d nicht zuordenbare Belege&quot;</span>
+<span class="fc" id="L114">                : &quot;%d of %d passages with evidence in scope · %d without attributed evidence · %d unattributable records&quot;)</span>
+<span class="fc" id="L115">                .formatted(summary.withEvidence(), summary.passages(), summary.unvisited(), summary.unattributable()));</span>
+<span class="fc" id="L116">        var states = new ArrayList&lt;String&gt;();</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        for (var state : RequirementEvidenceRegister.State.values()) {</span>
+<span class="fc" id="L118">            int count = summary.passagesByState().getOrDefault(state, 0);</span>
+<span class="fc bfc" id="L119" title="All 2 branches covered.">            if (count &gt; 0) states.add(label(state, de) + &quot; &quot; + count);</span>
+        }
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        if (!states.isEmpty()) lines.add(String.join(&quot; · &quot;, states));</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        lines.add((de ? &quot;Zugeordnete modellgeprüfte Beziehungsbelege: &quot; : &quot;Attributed model-verified relationship witnesses: &quot;)</span>
+<span class="fc" id="L123">                + summary.modelVerifiedWitnesses());</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        lines.add(de ? &quot;Gezählt werden Textpassagen. Funktionale Erfüllung und fachliche Abnahme wurden hier nicht bewertet.&quot;</span>
+<span class="fc" id="L125">                : &quot;Counts refer to source passages. Functional fulfilment and acceptance were not assessed here.&quot;);</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        for (int i : summary.priorities()) {</span>
+<span class="fc" id="L127">            var w = register.witnesses().get(i);</span>
+<span class="pc bpc" id="L128" title="1 of 4 branches missed.">            String location = w.location().passage() == null ? (de ? &quot;Ohne eindeutige Passage&quot; : &quot;No unique passage&quot;)</span>
+<span class="fc" id="L129">                    : &quot;Passage &quot; + (w.location().passage() + 1);</span>
+<span class="fc" id="L130">            var fields = new ArrayList&lt;&gt;(List.of(location, label(w.state(), de), excerpt(w.nodeCode())));</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">            if (w.relationType() != null) fields.add(excerpt(w.relationType()));</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">            if (w.necessity() != null) fields.add(label(RequirementNodeAssessment.Necessity.valueOf(w.necessity()), de));</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">            if (w.scope() != null) fields.add(label(RequirementNodeAssessment.Scope.valueOf(w.scope()), de));</span>
+<span class="pc bpc" id="L134" title="1 of 2 branches missed.">            if (!w.condition().isBlank()) fields.add(excerpt(w.condition()));</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">            if (!w.quote().isEmpty()) fields.add(&quot;“&quot; + excerpt(w.quote()) + &quot;”&quot;);</span>
+<span class="pc bpc" id="L136" title="2 of 4 branches missed.">            if (w.interpretation() != null &amp;&amp; !w.interpretation().isBlank()) fields.add(excerpt(w.interpretation()));</span>
+<span class="pc bpc" id="L137" title="2 of 4 branches missed.">            if (w.question() != null &amp;&amp; !w.question().isBlank()) fields.add(excerpt(w.question()));</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">            if (w.questionOwner() != null) fields.add(label(w.questionOwner(), de));</span>
+<span class="fc" id="L139">            lines.add(String.join(&quot; · &quot;, fields));</span>
+<span class="fc" id="L140">        }</span>
+<span class="pc bpc" id="L141" title="1 of 4 branches missed.">        if (!register.stopReason().isBlank()) lines.add((de ? &quot;Aufgezeichneter Stoppgrund: &quot; : &quot;Recorded stop reason: &quot;) + excerpt(register.stopReason()));</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        lines.add((de ? &quot;Weitere offene Punkte: %d. Alle Passagen und Belege stehen im JSON-Bericht.&quot;</span>
+<span class="fc" id="L143">                : &quot;Additional open issues: %d. The JSON report lists every passage and evidence record.&quot;).formatted(summary.omittedIssues()));</span>
+<span class="fc" id="L144">        return List.copyOf(lines);</span>
+    }
+
+<span class="fc" id="L147">    private record DecisionScope(String goal, String actor, String object, Handoff.Branch guard) {}</span>
+
+    /** Witness ordinals come from the already scoped register in this report. */
+    private static void branchSummary(List&lt;String&gt; lines, RequirementEvidenceRegister register, boolean de) {
+<span class="fc" id="L151">        var groups = new LinkedHashMap&lt;DecisionScope, List&lt;String&gt;&gt;();</span>
+<span class="fc bfc" id="L152" title="All 2 branches covered.">        for (int i = 0; i &lt; register.witnesses().size(); i++) {</span>
+<span class="fc" id="L153">            var witness = register.witnesses().get(i);</span>
+<span class="fc" id="L154">            var handoff = witness.confirmedHandoff();</span>
+<span class="pc bpc" id="L155" title="1 of 4 branches missed.">            if (handoff == null || handoff.branch() == null) continue;</span>
+<span class="fc" id="L156">            var scope = new DecisionScope(handoff.goalQuote(), handoff.actorQuote(), handoff.objectQuote(), handoff.branch());</span>
+<span class="fc bfc" id="L157" title="All 3 branches covered.">            String position = switch (handoff.position()) {</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">                case START -&gt; de ? &quot;Startschritt&quot; : &quot;Start step&quot;;</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">                case INTERMEDIATE -&gt; de ? &quot;Zwischenschritt&quot; : &quot;Intermediate step&quot;;</span>
+<span class="fc bfc" id="L160" title="All 2 branches covered.">                case END -&gt; de ? &quot;Endschritt&quot; : &quot;End step&quot;;</span>
+            };
+<span class="fc bfc" id="L162" title="All 2 branches covered.">            boolean outgoing = handoff.transfer() == Direction.OUTGOING;</span>
+<span class="fc bfc" id="L163" title="All 2 branches covered.">            String from = outgoing ? witness.nodeCode() : handoff.peerId();</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">            String to = outgoing ? handoff.peerId() : witness.nodeCode();</span>
+<span class="fc" id="L165">            groups.computeIfAbsent(scope, unused -&gt; new ArrayList&lt;&gt;()).add(String.join(&quot; · &quot;, &quot;#&quot; + (i + 1),</span>
+<span class="fc bfc" id="L166" title="All 2 branches covered.">                    position, from + &quot; → &quot; + to, (de ? &quot;Zustandswechsel &quot; : &quot;State change &quot;)</span>
+<span class="fc" id="L167">                            + handoff.inputState() + &quot; → &quot; + handoff.outputState()));</span>
+        }
+<span class="fc bfc" id="L169" title="All 4 branches covered.">        if (!groups.isEmpty()) lines.add(de ? &quot;Geprüfte Einzelübergaben je Entscheidungsausgang. Die Nummern verweisen auf Belege im Umfang dieses Berichts.&quot;</span>
+<span class="fc" id="L170">                : &quot;Verified individual handoffs by decision outcome. Numbers identify evidence records in this report’s scope.&quot;);</span>
+<span class="fc" id="L171">        groups.forEach((scope, records) -&gt; {</span>
+<span class="fc" id="L172">            var guard = scope.guard();</span>
+<span class="fc bfc" id="L173" title="All 6 branches covered.">            String polarity = guard.holds() ? (de ? &quot;Trifft zu&quot; : &quot;Applies&quot;) : (de ? &quot;Trifft nicht zu&quot; : &quot;Does not apply&quot;);</span>
+<span class="fc" id="L174">            lines.add(String.join(&quot; · &quot;, scope.goal(), scope.actor(), scope.object(), polarity, guard.propositionQuote(),</span>
+<span class="fc" id="L175">                    guard.conditionQuote()));</span>
+<span class="fc" id="L176">            lines.addAll(records);</span>
+<span class="fc" id="L177">        });</span>
+<span class="fc" id="L178">    }</span>
+
+    private static String dutyState(RequirementDuty.State state, boolean de) {
+<span class="pc bpc" id="L181" title="3 of 4 branches missed.">        return switch (state) {</span>
+<span class="fc bfc" id="L182" title="All 2 branches covered.">            case OPEN -&gt; de ? &quot;Offen&quot; : &quot;Open&quot;;</span>
+<span class="nc bnc" id="L183" title="All 2 branches missed.">            case CONDITIONAL -&gt; de ? &quot;Bedingt&quot; : &quot;Conditional&quot;;</span>
+<span class="nc bnc" id="L184" title="All 2 branches missed.">            case CONFLICT -&gt; de ? &quot;Widersprüchliche Belege&quot; : &quot;Conflicting evidence&quot;;</span>
+<span class="nc bnc" id="L185" title="All 2 branches missed.">            case DESIGN_SUPPORTED -&gt; de ? &quot;Im Entwurf belegt&quot; : &quot;Supported in the design&quot;;</span>
+        };
+    }
+
+    private static void dutySummary(List&lt;String&gt; lines, RequirementEvidenceRegister register, boolean de) {
+<span class="pc bpc" id="L190" title="1 of 2 branches missed.">        if (!&quot;PARTIAL&quot;.equals(register.getExtractionStatus())) return;</span>
+<span class="fc" id="L191">        var duties = register.duties();</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">        lines.add(de ? &quot;Einzelne Pflichten der Anforderung · Die Liste kann unvollständig sein.&quot;</span>
+<span class="fc" id="L193">                : &quot;Requirement duties · The inventory may be incomplete.&quot;);</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">        if (duties.isEmpty()) {</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">            lines.add(de ? &quot;Originaltext auf noch zu erfassende Pflichten prüfen.&quot; : &quot;Review the source for duties that still need recording.&quot;);</span>
+<span class="fc" id="L196">            return;</span>
+        }
+<span class="fc" id="L198">        var counts = duties.stream().collect(Collectors.groupingBy(RequirementDuty::state, Collectors.counting()));</span>
+<span class="fc" id="L199">        long sourceOccurrences = duties.stream().map(RequirementDuty::span).distinct().count();</span>
+<span class="fc bfc" id="L200" title="All 2 branches covered.">        if (sourceOccurrences &lt; duties.size())</span>
+<span class="pc bpc" id="L201" title="1 of 2 branches missed.">            lines.add((de ? &quot;Verschiedene Originalstellen &quot; : &quot;Distinct source occurrences &quot;) + sourceOccurrences</span>
+<span class="pc bpc" id="L202" title="1 of 2 branches missed.">                    + (de ? &quot; · Einträge zu diesen Stellen &quot; : &quot; · Entries across those occurrences &quot;) + duties.size());</span>
+<span class="fc" id="L203">        var summary = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L204">        RequirementDuty next = null;</span>
+<span class="fc bfc" id="L205" title="All 2 branches covered.">        for (var state : List.of(RequirementDuty.State.CONFLICT, RequirementDuty.State.OPEN,</span>
+                RequirementDuty.State.CONDITIONAL, RequirementDuty.State.DESIGN_SUPPORTED)) {
+<span class="fc bfc" id="L207" title="All 2 branches covered.">            if (counts.containsKey(state)) {</span>
+<span class="fc" id="L208">                summary.add(dutyState(state, de) + &quot; &quot; + counts.get(state));</span>
+<span class="pc bpc" id="L209" title="2 of 4 branches missed.">                if (next == null &amp;&amp; state != RequirementDuty.State.DESIGN_SUPPORTED)</span>
+<span class="pc bpc" id="L210" title="1 of 2 branches missed.">                    next = duties.stream().filter(duty -&gt; duty.state() == state).findFirst().orElseThrow();</span>
+            }
+<span class="fc" id="L212">        }</span>
+<span class="fc" id="L213">        lines.add(String.join(&quot; · &quot;, summary));</span>
+<span class="pc bpc" id="L214" title="1 of 2 branches missed.">        if (next != null) {</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">            lines.add((de ? &quot;Als Nächstes prüfen · &quot; : &quot;Next duty to review · &quot;) + excerpt(next.span().exactText()));</span>
+<span class="fc bfc" id="L216" title="All 2 branches covered.">            if (next.origin() == RequirementDuty.Origin.SOURCE_CANDIDATE)</span>
+<span class="fc bfc" id="L217" title="All 2 branches covered.">                lines.add(de ? &quot;Zuständige Stelle, betroffenes Objekt und einen überprüfbaren Nachweis für diese Passage festlegen.&quot;</span>
+<span class="fc" id="L218">                        : &quot;Identify the responsible actor, the affected object and how to verify this clause.&quot;);</span>
+<span class="pc bpc" id="L219" title="3 of 4 branches missed.">            if (next.state() == RequirementDuty.State.CONFLICT) lines.add(de ? &quot;Widersprüchliche Belege klären.&quot; : &quot;Resolve conflicting evidence.&quot;);</span>
+<span class="pc bpc" id="L220" title="3 of 4 branches missed.">            if (next.state() == RequirementDuty.State.CONDITIONAL) lines.add(de ? &quot;Bedingungen prüfen.&quot; : &quot;Check conditions.&quot;);</span>
+<span class="pc bpc" id="L221" title="1 of 2 branches missed.">            next.witnessIndices().stream().map(register.witnesses()::get).filter(w -&gt; !w.question().isBlank()).findFirst()</span>
+<span class="pc bnc" id="L222" title="All 2 branches missed.">                    .ifPresent(w -&gt; lines.add((w.questionOwner() == null ? &quot;&quot; : label(w.questionOwner(), de) + &quot; · &quot;) + w.question()));</span>
+<span class="pc bpc" id="L223" title="1 of 4 branches missed.">            if (!next.requiredEvidence().isEmpty()) lines.add((de ? &quot;Vorgeschlagener Nachweis · &quot; : &quot;Proposed verification · &quot;) + next.requiredEvidence());</span>
+        }
+<span class="fc" id="L225">    }</span>
+
+    static List&lt;String&gt; dutyInventory(RequirementEvidenceRegister register, boolean de) {
+<span class="fc bfc" id="L228" title="All 4 branches covered.">        if (register == null || register.duties().isEmpty()) return List.of();</span>
+<span class="fc" id="L229">        return register.duties().stream().map(duty -&gt; {</span>
+<span class="fc" id="L230">            var fields = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L231">            fields.add(dutyState(duty.state(), de));</span>
+<span class="pc bpc" id="L232" title="1 of 4 branches missed.">            fields.add(duty.origin() == RequirementDuty.Origin.MODEL ? (de ? &quot;Modellinterpretation&quot; : &quot;Model interpretation&quot;)</span>
+<span class="fc bfc" id="L233" title="All 2 branches covered.">                    : (de ? &quot;Vorschlag aus dem Quelltext&quot; : &quot;Source candidate&quot;));</span>
+<span class="fc" id="L234">            fields.add(&quot;[&quot; + duty.span().start() + &quot;, &quot; + duty.span().end() + &quot;) “&quot; + duty.span().exactText() + &quot;”&quot;);</span>
+<span class="pc bpc" id="L235" title="3 of 4 branches missed.">            if (!duty.actor().isEmpty()) fields.add((de ? &quot;Akteur · &quot; : &quot;Actor · &quot;) + duty.actor());</span>
+<span class="pc bpc" id="L236" title="1 of 4 branches missed.">            if (!duty.object().isEmpty()) fields.add((de ? &quot;Fachliches Objekt · &quot; : &quot;Business object · &quot;) + duty.object());</span>
+<span class="pc bpc" id="L237" title="1 of 4 branches missed.">            if (!duty.condition().isEmpty()) fields.add((de ? &quot;Bedingung · &quot; : &quot;Condition · &quot;) + duty.condition());</span>
+<span class="pc bpc" id="L238" title="1 of 4 branches missed.">            if (!duty.requiredEvidence().isEmpty()) fields.add((de ? &quot;Vorgeschlagener Nachweis · &quot; : &quot;Proposed verification · &quot;) + duty.requiredEvidence());</span>
+<span class="fc bfc" id="L239" title="All 2 branches covered.">            for (int index : duty.witnessIndices()) {</span>
+<span class="fc" id="L240">                var witness = register.witnesses().get(index);</span>
+<span class="pc bpc" id="L241" title="2 of 4 branches missed.">                if (witness.duty() != null &amp;&amp; !duty.requiredEvidence().equals(witness.duty().requiredEvidence()))</span>
+<span class="nc bnc" id="L242" title="All 2 branches missed.">                    fields.add((de ? &quot;Vorgeschlagener Nachweis · &quot; : &quot;Proposed verification · &quot;) + witness.duty().requiredEvidence());</span>
+<span class="fc" id="L243">                var handoff = witness.confirmedHandoff();</span>
+<span class="pc bpc" id="L244" title="1 of 2 branches missed.">                if (handoff != null) {</span>
+<span class="nc" id="L245">                    fields.add(handoff.inputState() + &quot; → &quot; + handoff.outputState());</span>
+<span class="nc bnc" id="L246" title="All 4 branches missed.">                    if (!witness.condition().isEmpty()) fields.add((de ? &quot;Bedingung · &quot; : &quot;Condition · &quot;) + witness.condition());</span>
+<span class="nc bnc" id="L247" title="All 2 branches missed.">                    if (handoff.branch() != null) {</span>
+<span class="nc bnc" id="L248" title="All 6 branches missed.">                        String decision = handoff.branch().holds() ? (de ? &quot;Trifft zu&quot; : &quot;Applies&quot;) : (de ? &quot;Trifft nicht zu&quot; : &quot;Does not apply&quot;);</span>
+<span class="nc" id="L249">                        fields.add(decision + &quot; · &quot; + handoff.branch().propositionQuote());</span>
+                    }
+                }
+<span class="pc bpc" id="L252" title="1 of 2 branches missed.">                fields.add(witness.nodeCode() + (witness.counterparts().isEmpty() ? &quot;&quot; : &quot; · &quot; + witness.relationType()</span>
+<span class="pc" id="L253">                        + &quot; · &quot; + String.join(&quot;, &quot;, witness.counterparts())) + &quot; · &quot; + witness.interpretation());</span>
+<span class="fc" id="L254">            }</span>
+<span class="fc" id="L255">            return String.join(&quot; · &quot;, fields);</span>
+<span class="fc" id="L256">        }).toList();</span>
+    }
+
+    private static String excerpt(String value) {
+<span class="pc bpc" id="L260" title="1 of 2 branches missed.">        return value.codePointCount(0, value.length()) &gt; 180 ? value.substring(0, value.offsetByCodePoints(0, 180)) + &quot;…&quot; : value;</span>
+    }
+
+    public static void overviewHtml(StringBuilder html, RequirementEvidenceRegister register, boolean de, boolean hasInventory) {
+<span class="fc bfc" id="L264" title="All 2 branches covered.">        html.append(&quot;&lt;section class=\&quot;source-passage-overview\&quot;&gt;&lt;h2&gt;&quot;).append(de ? &quot;Belege nach Quellpassage&quot; : &quot;Evidence by source passage&quot;).append(&quot;&lt;/h2&gt;&quot;);</span>
+<span class="fc" id="L265">        OutcomeEvidenceSection.html(html, register, de, hasInventory);</span>
+<span class="fc" id="L266">        overview(register, de).forEach(line -&gt; html.append(&quot;&lt;p&gt;&quot;).append(escape(line)).append(&quot;&lt;/p&gt;&quot;));</span>
+<span class="fc bfc" id="L267" title="All 2 branches covered.">        if (hasInventory) priorityPassages(register).forEach(i -&gt; html.append(&quot;&lt;a href=\&quot;#source_passage_&quot;).append(i)</span>
+<span class="pc bpc" id="L268" title="1 of 2 branches missed.">                .append(&quot;\&quot;&gt;&quot;).append(de ? &quot;Passage öffnen &quot; : &quot;Open passage &quot;).append(i + 1).append(&quot;&lt;/a&gt; &quot;));</span>
+<span class="fc" id="L269">        html.append(&quot;&lt;/section&gt;&quot;);</span>
+<span class="fc" id="L270">    }</span>
+
+    private static List&lt;Integer&gt; priorityPassages(RequirementEvidenceRegister register) {
+<span class="fc bfc" id="L273" title="All 2 branches covered.">        return register == null ? List.of() : register.getOverview().priorities().stream()</span>
+<span class="fc" id="L274">                .map(i -&gt; register.witnesses().get(i).location().passage()).filter(java.util.Objects::nonNull).distinct().toList();</span>
+    }
+
+    public static void overviewWord(WordDocumentWriter writer, RequirementEvidenceRegister register, boolean de, boolean hasInventory) {
+<span class="fc bfc" id="L278" title="All 2 branches covered.">        writer.heading(de ? &quot;Belege nach Quellpassage&quot; : &quot;Evidence by source passage&quot;, 1, null);</span>
+<span class="fc" id="L279">        OutcomeEvidenceSection.word(writer, register, de, hasInventory);</span>
+<span class="fc" id="L280">        overview(register, de).forEach(writer::paragraph);</span>
+<span class="fc bfc" id="L281" title="All 2 branches covered.">        if (hasInventory) priorityPassages(register).forEach(i -&gt; writer.link(writer.paragraph(&quot;&quot;), &quot;source_passage_&quot; + i,</span>
+<span class="pc bpc" id="L282" title="1 of 2 branches missed.">                (de ? &quot;Passage öffnen &quot; : &quot;Open passage &quot;) + (i + 1)));</span>
+<span class="fc" id="L283">    }</span>
+
+    /** The optional evidence appendix contains every occurrence and witness in report scope. */
+    private static void inventory(RequirementEvidenceRegister register, boolean de, BiConsumer&lt;Integer, String&gt; line) {
+<span class="fc bfc" id="L287" title="All 2 branches covered.">        for (int i = 0; i &lt; register.passages().size(); i++) {</span>
+<span class="fc" id="L288">            var p = register.passages().get(i).span();</span>
+<span class="fc" id="L289">            line.accept(i, &quot;Passage &quot; + (i + 1) + &quot; [&quot; + p.start() + &quot;, &quot; + p.end() + &quot;) · &quot; + p.exactText());</span>
+        }
+<span class="fc bfc" id="L291" title="All 2 branches covered.">        for (var w : register.witnesses()) {</span>
+<span class="fc" id="L292">            var fields = new ArrayList&lt;String&gt;();</span>
+<span class="fc" id="L293">            fields.add(label(w.kind(), de));</span>
+<span class="fc" id="L294">            fields.add(w.nodeCode());</span>
+<span class="fc bfc" id="L295" title="All 2 branches covered.">            if (w.direction() != null) fields.add(label(w.direction(), de));</span>
+<span class="fc bfc" id="L296" title="All 2 branches covered.">            if (w.relationType() != null) fields.add(w.relationType());</span>
+<span class="fc" id="L297">            fields.addAll(w.counterparts());</span>
+<span class="fc" id="L298">            fields.add(label(w.state(), de));</span>
+<span class="fc" id="L299">            var position = w.location();</span>
+<span class="fc bfc" id="L300" title="All 2 branches covered.">            fields.add(position.passage() == null ? label(position.attribution(), de) : &quot;Passage &quot; + (position.passage() + 1));</span>
+<span class="fc bfc" id="L301" title="All 2 branches covered.">            if (position.start() != null) fields.add(&quot;[&quot; + position.start() + &quot;, &quot; + position.end() + &quot;)&quot;);</span>
+<span class="fc bfc" id="L302" title="All 2 branches covered.">            if (!w.quote().isEmpty()) fields.add(&quot;“&quot; + w.quote() + &quot;”&quot;);</span>
+<span class="fc bfc" id="L303" title="All 2 branches covered.">            if (w.necessity() != null) fields.add(label(RequirementNodeAssessment.Necessity.valueOf(w.necessity()), de));</span>
+<span class="fc bfc" id="L304" title="All 2 branches covered.">            if (w.scope() != null) fields.add(label(RequirementNodeAssessment.Scope.valueOf(w.scope()), de));</span>
+<span class="fc bfc" id="L305" title="All 2 branches covered.">            if (!w.condition().isBlank()) fields.add(w.condition());</span>
+<span class="pc bpc" id="L306" title="1 of 2 branches missed.">            for (var c : w.catalogueConditions()) {</span>
+<span class="nc bnc" id="L307" title="All 2 branches missed.">                fields.add((de ? &quot;Katalogbedingung &quot; : &quot;Catalogue condition &quot;) + c.hypothesisId());</span>
+<span class="nc bnc" id="L308" title="All 2 branches missed.">                if (c.preparationId() != null) fields.add(c.preparationId());</span>
+<span class="nc" id="L309">                fields.add(c.condition());</span>
+<span class="nc bnc" id="L310" title="All 2 branches missed.">                fields.add(de ? &quot;Erfüllt&quot; : &quot;Satisfied&quot;);</span>
+<span class="nc" id="L311">                fields.add(&quot;“&quot; + c.requirementQuote() + &quot;”&quot;);</span>
+<span class="nc" id="L312">                var loc = c.location();</span>
+<span class="nc bnc" id="L313" title="All 2 branches missed.">                fields.add(loc.start() == null ? label(loc.attribution(), de) : &quot;[&quot; + loc.start() + &quot;, &quot; + loc.end() + &quot;)&quot;);</span>
+<span class="nc" id="L314">                fields.add(c.rationale());</span>
+<span class="nc" id="L315">            }</span>
+<span class="pc bpc" id="L316" title="1 of 2 branches missed.">            if (!w.interpretation().isBlank()) fields.add(w.interpretation());</span>
+<span class="fc bfc" id="L317" title="All 2 branches covered.">            if (!w.question().isBlank()) fields.add(w.question());</span>
+<span class="fc bfc" id="L318" title="All 2 branches covered.">            if (w.questionOwner() != null) fields.add(label(w.questionOwner(), de));</span>
+<span class="fc" id="L319">            line.accept(null, String.join(&quot; · &quot;, fields));</span>
+<span class="fc" id="L320">        }</span>
+<span class="fc" id="L321">    }</span>
+
+    public static void inventoryHtml(StringBuilder html, RequirementEvidenceRegister register, boolean de) {
+<span class="fc bfc" id="L324" title="All 2 branches covered.">        if (register == null) return;</span>
+<span class="fc bfc" id="L325" title="All 2 branches covered.">        html.append(&quot;&lt;details&gt;&lt;summary&gt;&quot;).append(de ? &quot;Alle Passagen und Belege&quot; : &quot;All passages and evidence&quot;).append(&quot;&lt;/summary&gt;&quot;);</span>
+<span class="fc" id="L326">        dutyInventory(register, de).forEach(line -&gt; html.append(&quot;&lt;p&gt;&quot;).append(escape(line)).append(&quot;&lt;/p&gt;&quot;));</span>
+<span class="fc bfc" id="L327" title="All 2 branches covered.">        inventory(register, de, (i, line) -&gt; html.append(i == null ? &quot;&lt;p&quot; : &quot;&lt;p id=\&quot;source_passage_&quot; + i + &quot;\&quot;&quot;).append(&quot; style=\&quot;white-space:pre-wrap;overflow-wrap:anywhere\&quot;&gt;&quot;)</span>
+<span class="fc" id="L328">                .append(escape(line)).append(&quot;&lt;/p&gt;&quot;));</span>
+<span class="fc" id="L329">        html.append(&quot;&lt;/details&gt;&quot;);</span>
+<span class="fc" id="L330">    }</span>
+
+    public static void inventoryWord(WordDocumentWriter writer, RequirementEvidenceRegister register, boolean de) {
+<span class="fc" id="L333">        inventoryWord(writer, register, de, new WordEvidenceTexts());</span>
+<span class="fc" id="L334">    }</span>
+
+    public static void inventoryWord(WordDocumentWriter writer, RequirementEvidenceRegister register, boolean de,
+            WordEvidenceTexts texts) {
+<span class="fc bfc" id="L338" title="All 2 branches covered.">        if (register == null) return;</span>
+<span class="fc bfc" id="L339" title="All 2 branches covered.">        writer.heading(de ? &quot;Alle Passagen und Belege&quot; : &quot;All passages and evidence&quot;, 2, null);</span>
+<span class="fc" id="L340">        dutyInventory(register, de).forEach(writer::paragraph);</span>
+<span class="fc" id="L341">        var priorities = new java.util.HashSet&lt;&gt;(priorityPassages(register));</span>
+<span class="fc" id="L342">        OutcomeEvidenceSection.referencedPassages(register).forEach(priorities::add);</span>
+<span class="fc bfc" id="L343" title="All 2 branches covered.">        for (int i = 0; i &lt; register.passages().size(); i++) {</span>
+<span class="fc" id="L344">            var span = register.passages().get(i).span();</span>
+<span class="fc" id="L345">            var paragraph = writer.paragraph(&quot;Passage &quot; + (i + 1) + &quot; [&quot; + span.start() + &quot;, &quot; + span.end() + &quot;) · &quot; + span.exactText());</span>
+<span class="fc" id="L346">            paragraph.setSpacingAfter(20);</span>
+<span class="fc bfc" id="L347" title="All 2 branches covered.">            if (priorities.contains(i)) writer.bookmark(paragraph, &quot;source_passage_&quot; + i);</span>
+        }
+<span class="fc" id="L349">        new WordWitnessInventory(writer, texts, de).write(register.witnesses());</span>
+<span class="fc" id="L350">        texts.complete(writer);</span>
+<span class="fc" id="L351">    }</span>
+
+    private static String title(boolean german) {
+<span class="fc bfc" id="L354" title="All 2 branches covered.">        return german ? &quot;Anforderungsbeiträge und Beleglage&quot; : &quot;Requirement contributions and evidence&quot;;</span>
+    }
+
+    private static String summary(Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; assessments,
+            Collection&lt;String&gt; reportNodes, boolean german) {
+<span class="fc bfc" id="L359" title="All 2 branches covered.">        if (assessments.isEmpty())</span>
+<span class="fc bfc" id="L360" title="All 2 branches covered.">            return german ? &quot;Für einzelne Katalogknoten wurden keine Anforderungsnachweise erfasst.&quot;</span>
+<span class="fc" id="L361">                    : &quot;No requirement evidence was recorded for individual catalogue nodes.&quot;;</span>
+<span class="fc bfc" id="L362" title="All 2 branches covered.">        long withoutEvidence = reportNodes.stream().distinct().filter(code -&gt; !assessments.containsKey(code)).count();</span>
+<span class="fc bfc" id="L363" title="All 2 branches covered.">        return german ? &quot;Knoten mit erfassten Nachweisen: &quot; + assessments.size() + &quot; · Ohne erfassten Anforderungsnachweis: &quot; + withoutEvidence</span>
+<span class="fc" id="L364">                : &quot;Nodes with recorded evidence: &quot; + assessments.size() + &quot; · Without recorded requirement evidence: &quot; + withoutEvidence;</span>
+    }
+
+    private static String reviewNotice(boolean german) {
+<span class="fc bfc" id="L368" title="All 2 branches covered.">        return german ? &quot;KI-Interpretationen zur fachlichen Prüfung. Die Übernahme in die Architektur erfordert eine separate Prüfung.&quot;</span>
+<span class="fc" id="L369">                : &quot;AI interpretations for review. Adoption into the architecture requires a separate review.&quot;;</span>
+    }
+
+    private static String originalQuote(boolean german) {
+<span class="fc bfc" id="L373" title="All 2 branches covered.">        return german ? &quot;Originalpassage&quot; : &quot;Original passage&quot;;</span>
+    }
+
+    private static void fields(RequirementNodeAssessment claim, boolean de, BiConsumer&lt;String, String&gt; show) {
+<span class="fc bfc" id="L377" title="All 2 branches covered.">        show.accept(de ? &quot;Gegenstandsarten&quot; : &quot;Subject kinds&quot;, labels(claim.subjectKinds(), de));</span>
+<span class="fc bfc" id="L378" title="All 2 branches covered.">        show.accept(de ? &quot;Anforderungsarten&quot; : &quot;Requirement kinds&quot;, labels(claim.requirementKinds(), de));</span>
+<span class="fc bfc" id="L379" title="All 2 branches covered.">        show.accept(de ? &quot;Belegart&quot; : &quot;Evidence basis&quot;, label(claim.evidenceBasis(), de));</span>
+<span class="fc bfc" id="L380" title="All 2 branches covered.">        show.accept(de ? &quot;Verbindlichkeit&quot; : &quot;Necessity&quot;, label(claim.necessity(), de));</span>
+<span class="fc bfc" id="L381" title="All 2 branches covered.">        show.accept(de ? &quot;Geltungsbereich&quot; : &quot;Scope&quot;, label(claim.scope(), de));</span>
+<span class="pc bpc" id="L382" title="1 of 4 branches missed.">        if (!claim.condition().isBlank()) show.accept(de ? &quot;Bedingung&quot; : &quot;Condition&quot;, claim.condition());</span>
+<span class="fc" id="L383">        show.accept(&quot;Interpretation&quot;, claim.rationale());</span>
+<span class="pc bpc" id="L384" title="1 of 4 branches missed.">        if (!claim.question().isBlank()) show.accept(de ? &quot;Offene Frage&quot; : &quot;Open question&quot;, claim.question());</span>
+<span class="fc" id="L385">    }</span>
+
+    private static String color(EvidenceStatus status) {
+<span class="pc bpc" id="L388" title="2 of 4 branches missed.">        return switch (status) {</span>
+<span class="fc" id="L389">            case SUPPORTED -&gt; &quot;166534&quot;;</span>
+<span class="fc" id="L390">            case UNRESOLVED -&gt; &quot;92400E&quot;;</span>
+<span class="nc" id="L391">            case CONFLICT -&gt; &quot;991B1B&quot;;</span>
+<span class="nc" id="L392">            case NOT_APPLICABLE, OUT_OF_SCOPE -&gt; &quot;475569&quot;;</span>
+        };
+    }
+
+    private static String labels(List&lt;? extends Enum&lt;?&gt;&gt; values, boolean german) {
+<span class="fc" id="L397">        return values.stream().map(value -&gt; label(value, german)).collect(Collectors.joining(&quot;, &quot;));</span>
+    }
+
+    static String label(Enum&lt;?&gt; value, boolean german) {
+<span class="pc bpc" id="L401" title="17 of 47 branches missed.">        String[] words = switch (value.name()) {</span>
+<span class="fc" id="L402">            case &quot;NODE_ASSESSMENT&quot; -&gt; new String[]{&quot;Node assessment&quot;, &quot;Knotenbeurteilung&quot;};</span>
+<span class="fc" id="L403">            case &quot;SOURCE_CONTRIBUTION&quot; -&gt; new String[]{&quot;Source contribution&quot;, &quot;Quellbeitrag&quot;};</span>
+<span class="fc" id="L404">            case &quot;VERIFIED_RELATION&quot; -&gt; new String[]{&quot;Model-verified relationship&quot;, &quot;Modellgeprüfte Beziehung&quot;};</span>
+<span class="fc" id="L405">            case &quot;OPEN_RELATION&quot; -&gt; new String[]{&quot;Pending catalogue relationship review&quot;, &quot;Offene Beziehungsprüfung im Katalog&quot;};</span>
+<span class="fc" id="L406">            case &quot;INCOMING&quot; -&gt; new String[]{&quot;Incoming&quot;, &quot;Eingehend&quot;};</span>
+<span class="fc" id="L407">            case &quot;OUTGOING&quot; -&gt; new String[]{&quot;Outgoing&quot;, &quot;Ausgehend&quot;};</span>
+<span class="fc" id="L408">            case &quot;NO_QUOTE&quot; -&gt; new String[]{&quot;No recorded quote&quot;, &quot;Kein Zitat aufgezeichnet&quot;};</span>
+<span class="nc" id="L409">            case &quot;UNMATCHED&quot; -&gt; new String[]{&quot;No exact match&quot;, &quot;Keine exakte Fundstelle&quot;};</span>
+<span class="fc" id="L410">            case &quot;REPEATED&quot; -&gt; new String[]{&quot;Repeated quote&quot;, &quot;Mehrfach vorkommendes Zitat&quot;};</span>
+<span class="fc" id="L411">            case &quot;MULTIPLE_PASSAGES&quot; -&gt; new String[]{&quot;Cross-passage quote&quot;, &quot;Passagenübergreifendes Zitat&quot;};</span>
+<span class="fc" id="L412">            case &quot;OTHER_SOURCE&quot; -&gt; new String[]{&quot;Different source revision&quot;, &quot;Anderer Quellstand&quot;};</span>
+<span class="fc" id="L413">            case &quot;CONDITIONAL&quot; -&gt; new String[]{&quot;Conditional&quot;, &quot;Bedingt&quot;};</span>
+<span class="nc" id="L414">            case &quot;ARCHITECTURE&quot; -&gt; new String[]{&quot;Architecture&quot;, &quot;Architektur&quot;};</span>
+<span class="fc" id="L415">            case &quot;REQUIREMENT_AUTHOR&quot; -&gt; new String[]{&quot;Requirement author&quot;, &quot;Anforderungsautor&quot;};</span>
+<span class="nc" id="L416">            case &quot;PRODUCT&quot; -&gt; new String[]{&quot;Product&quot;, &quot;Produkt&quot;};</span>
+<span class="fc" id="L417">            case &quot;SERVICE&quot; -&gt; new String[]{&quot;Service&quot;, &quot;Dienstleistung&quot;};</span>
+<span class="fc" id="L418">            case &quot;PROCESS&quot; -&gt; new String[]{&quot;Process&quot;, &quot;Prozess&quot;};</span>
+<span class="fc" id="L419">            case &quot;INFORMATION&quot; -&gt; new String[]{&quot;Information&quot;, &quot;Information&quot;};</span>
+<span class="nc" id="L420">            case &quot;ROLE&quot; -&gt; new String[]{&quot;Role&quot;, &quot;Rolle&quot;};</span>
+<span class="fc" id="L421">            case &quot;CAPABILITY&quot; -&gt; new String[]{&quot;Capability&quot;, &quot;Fähigkeit&quot;};</span>
+<span class="fc" id="L422">            case &quot;FUNCTIONAL&quot; -&gt; new String[]{&quot;Functional&quot;, &quot;Funktional&quot;};</span>
+<span class="fc" id="L423">            case &quot;QUALITY&quot; -&gt; new String[]{&quot;Quality&quot;, &quot;Qualität&quot;};</span>
+<span class="nc" id="L424">            case &quot;CONSTRAINT&quot; -&gt; new String[]{&quot;Constraint&quot;, &quot;Randbedingung&quot;};</span>
+<span class="nc" id="L425">            case &quot;ORGANIZATIONAL&quot; -&gt; new String[]{&quot;Organizational&quot;, &quot;Organisatorisch&quot;};</span>
+<span class="nc" id="L426">            case &quot;CONTEXT&quot; -&gt; new String[]{&quot;Context&quot;, &quot;Kontext&quot;};</span>
+<span class="nc" id="L427">            case &quot;GOAL&quot; -&gt; new String[]{&quot;Goal&quot;, &quot;Ziel&quot;};</span>
+<span class="fc" id="L428">            case &quot;DIRECT_SUBJECT&quot; -&gt; new String[]{&quot;Direct subject&quot;, &quot;Direkter Gegenstand&quot;};</span>
+<span class="nc" id="L429">            case &quot;PROVIDES&quot; -&gt; new String[]{&quot;Provides&quot;, &quot;Stellt bereit&quot;};</span>
+<span class="fc" id="L430">            case &quot;SUPPORTS&quot; -&gt; new String[]{&quot;Supports&quot;, &quot;Unterstützt&quot;};</span>
+<span class="fc" id="L431">            case &quot;REQUIRES&quot; -&gt; new String[]{&quot;Requires&quot;, &quot;Setzt voraus&quot;};</span>
+<span class="nc" id="L432">            case &quot;CONSTRAINS&quot; -&gt; new String[]{&quot;Constrains&quot;, &quot;Schränkt ein&quot;};</span>
+<span class="fc" id="L433">            case &quot;UNDETERMINED&quot; -&gt; new String[]{&quot;Undetermined&quot;, &quot;Unbestimmt&quot;};</span>
+<span class="fc" id="L434">            case &quot;SUPPORTED&quot; -&gt; new String[]{&quot;Supported&quot;, &quot;Belegt&quot;};</span>
+<span class="fc" id="L435">            case &quot;UNRESOLVED&quot; -&gt; new String[]{&quot;Clarification needed&quot;, &quot;Klärung erforderlich&quot;};</span>
+<span class="nc" id="L436">            case &quot;CONFLICT&quot; -&gt; new String[]{&quot;Conflicting evidence&quot;, &quot;Widersprüchliche Belege&quot;};</span>
+<span class="nc" id="L437">            case &quot;NOT_APPLICABLE&quot; -&gt; new String[]{&quot;Not applicable&quot;, &quot;Nicht anwendbar&quot;};</span>
+<span class="nc" id="L438">            case &quot;OUT_OF_SCOPE&quot; -&gt; new String[]{&quot;Outside the considered scope&quot;, &quot;Außerhalb des betrachteten Umfangs&quot;};</span>
+<span class="fc" id="L439">            case &quot;EXPLICIT&quot; -&gt; new String[]{&quot;Explicit source&quot;, &quot;Explizite Quelle&quot;};</span>
+<span class="nc" id="L440">            case &quot;INFERRED&quot; -&gt; new String[]{&quot;Inferred from source&quot;, &quot;Aus Quelle abgeleitet&quot;};</span>
+<span class="fc" id="L441">            case &quot;UNSPECIFIED&quot; -&gt; new String[]{&quot;Unspecified&quot;, &quot;Nicht angegeben&quot;};</span>
+<span class="fc" id="L442">            case &quot;REQUIRED&quot; -&gt; new String[]{&quot;Required&quot;, &quot;Erforderlich&quot;};</span>
+<span class="fc" id="L443">            case &quot;OPTIONAL&quot; -&gt; new String[]{&quot;Optional&quot;, &quot;Optional&quot;};</span>
+<span class="nc" id="L444">            case &quot;ALTERNATIVE&quot; -&gt; new String[]{&quot;Alternative&quot;, &quot;Alternative&quot;};</span>
+<span class="fc" id="L445">            case &quot;DELIVERY&quot; -&gt; new String[]{&quot;Requested delivery&quot;, &quot;Geforderter Leistungsumfang&quot;};</span>
+<span class="fc" id="L446">            case &quot;EXISTING_ENVIRONMENT&quot; -&gt; new String[]{&quot;Existing environment&quot;, &quot;Bestehende Umgebung&quot;};</span>
+<span class="nc" id="L447">            case &quot;EXCLUDED&quot; -&gt; new String[]{&quot;Excluded&quot;, &quot;Ausgeschlossen&quot;};</span>
+<span class="nc" id="L448">            default -&gt; throw new IllegalArgumentException(&quot;Unknown requirement evidence label: &quot; + value);</span>
+        };
+<span class="fc bfc" id="L450" title="All 2 branches covered.">        return words[german ? 1 : 0];</span>
+    }
+
+    private static String escape(String value) {
+<span class="fc" id="L454">        return HtmlUtils.htmlEscape(value, &quot;UTF-8&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

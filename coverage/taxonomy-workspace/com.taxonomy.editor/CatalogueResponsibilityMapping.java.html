@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CatalogueResponsibilityMapping.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-workspace</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.editor</a> &gt; <span class="el_source">CatalogueResponsibilityMapping.java</span></div><h1>CatalogueResponsibilityMapping.java</h1><pre class="source lang-java linenums">package com.taxonomy.editor;
+
+import com.taxonomy.dsl.command.ArchitectureCommand.ImportCatalogueResponsibilities;
+import com.taxonomy.dsl.command.ArchitectureCommand.SetCatalogueResponsibility;
+import com.taxonomy.dsl.model.ArchitectureOrganization;
+import com.taxonomy.dsl.model.CatalogueResponsibility;
+import com.taxonomy.editor.ArchitectureEditorController.CatalogueDirectory;
+import com.taxonomy.exchange.CatalogueResponsibilityWorkbook.Assignment;
+import com.taxonomy.exchange.CatalogueResponsibilityWorkbook.SelectedRow;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+/** Maps worksheet values against the organizations and catalogue of the selected editor revision. */
+final class CatalogueResponsibilityMapping {
+<span class="fc" id="L27">    private record Input(int rowNumber, String code, String organization) {}</span>
+<span class="fc" id="L28">    record Issue(int rowNumber, String code, String value) {}</span>
+<span class="fc" id="L29">    record Change(String code, String organization) {}</span>
+<span class="fc" id="L30">    record Mapping(List&lt;ArchitectureOrganization&gt; newOrganizations, List&lt;SetCatalogueResponsibility&gt; assignments,</span>
+                   int unchanged, List&lt;Issue&gt; issues, List&lt;Change&gt; changes) {}
+
+<span class="fc" id="L33">    private static final Pattern LEADING_ID = Pattern.compile(&quot;[\\p{L}\\p{N}_.-]+&quot;);</span>
+<span class="fc" id="L34">    private static final Pattern HYPHENATED_TITLE = Pattern.compile(&quot;[\\p{L}][\\p{L}-]*&quot;);</span>
+    private static final String PATH_SEPARATOR = &quot; / &quot;;
+
+    private CatalogueResponsibilityMapping() {}
+
+    static List&lt;Assignment&gt; export(List&lt;ArchitectureOrganization&gt; organizations, List&lt;CatalogueResponsibility&gt; assignments) {
+<span class="fc" id="L40">        var units = new Units(organizations);</span>
+<span class="fc" id="L41">        return assignments.stream()</span>
+<span class="fc" id="L42">                .sorted(Comparator.comparing(CatalogueResponsibility::code))</span>
+<span class="fc" id="L43">                .map(a -&gt; new Assignment(a.code(), units.exportLabel(a.organizationId())))</span>
+<span class="fc" id="L44">                .toList();</span>
+    }
+
+    static Mapping plan(CatalogueDirectory directory, List&lt;SelectedRow&gt; rows) {
+<span class="fc" id="L48">        var units = new Units(directory.organizations());</span>
+<span class="fc" id="L49">        var catalogue = new HashMap&lt;String, Set&lt;String&gt;&gt;();</span>
+<span class="fc" id="L50">        directory.catalogue().forEach(n -&gt; addLabel(catalogue, n.code(), n.code()));</span>
+<span class="fc" id="L51">        var current = new HashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L52">        directory.assignments().forEach(a -&gt; current.put(a.code(), a.organizationId()));</span>
+<span class="fc" id="L53">        var inputs = new ArrayList&lt;Input&gt;();</span>
+<span class="fc" id="L54">        var issues = new ArrayList&lt;Issue&gt;();</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        for (var row : rows) {</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">            if (row.organization().isBlank()) continue;</span>
+<span class="fc" id="L57">            var code = leadingCode(row.taxonomyId(), catalogue);</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">            if (code.size() != 1) {</span>
+<span class="pc bpc" id="L59" title="1 of 2 branches missed.">                String issue = code.isEmpty() ? &quot;UNKNOWN_TAXONOMY_ID&quot; : &quot;AMBIGUOUS_TAXONOMY_ID&quot;;</span>
+<span class="fc" id="L60">                issues.add(new Issue(row.rowNumber(), issue, row.taxonomyId()));</span>
+<span class="fc" id="L61">                continue;</span>
+            }
+<span class="fc" id="L63">            inputs.add(new Input(row.rowNumber(), code.iterator().next(), row.organization().strip()));</span>
+<span class="fc" id="L64">        }</span>
+
+        // Materialize explicit paths first so that a bare name matches the same set of units in any worksheet order.
+<span class="fc" id="L67">        var resolved = new HashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L68">        var errors = new HashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L69">        inputs.stream().map(Input::organization).distinct()</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">                .sorted(Comparator.comparing(name -&gt; !name.contains(PATH_SEPARATOR))).forEach(name -&gt; {</span>
+                    try {
+<span class="fc" id="L72">                        resolved.put(name, units.resolve(name));</span>
+<span class="fc" id="L73">                    } catch (InvalidUnit ex) {</span>
+<span class="fc" id="L74">                        errors.put(name, ex.getMessage());</span>
+<span class="fc" id="L75">                    }</span>
+<span class="fc" id="L76">                });</span>
+
+<span class="fc" id="L78">        var selected = new HashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L79">        var changes = new ArrayList&lt;SetCatalogueResponsibility&gt;();</span>
+<span class="fc" id="L80">        int unchanged = 0;</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        for (var row : inputs) {</span>
+<span class="fc" id="L82">            String error = errors.get(row.organization());</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">            if (error != null) {</span>
+<span class="fc" id="L84">                issues.add(new Issue(row.rowNumber(), error, row.organization()));</span>
+<span class="fc" id="L85">                continue;</span>
+            }
+<span class="fc" id="L87">            String unit = resolved.get(row.organization());</span>
+<span class="fc" id="L88">            String previous = selected.putIfAbsent(row.code(), unit);</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">            if (previous != null) {</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">                if (!previous.equals(unit)) issues.add(new Issue(row.rowNumber(), &quot;CONFLICTING_ASSIGNMENTS&quot;, row.code()));</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">            } else if (unit.equals(current.get(row.code()))) {</span>
+<span class="fc" id="L92">                unchanged++;</span>
+            } else {
+<span class="fc" id="L94">                changes.add(new SetCatalogueResponsibility(row.code(), unit));</span>
+            }
+<span class="fc" id="L96">        }</span>
+<span class="fc" id="L97">        issues.sort(Comparator.comparingInt(Issue::rowNumber));</span>
+<span class="fc" id="L98">        var sample = changes.stream().limit(20)</span>
+<span class="fc" id="L99">                .map(a -&gt; new Change(a.code(), units.exportLabel(a.organizationId()))).toList();</span>
+<span class="fc" id="L100">        return new Mapping(List.copyOf(units.created), List.copyOf(changes), unchanged, List.copyOf(issues), sample);</span>
+    }
+
+    private static Set&lt;String&gt; leadingCode(String value, Map&lt;String, Set&lt;String&gt;&gt; catalogue) {
+<span class="fc" id="L104">        var matcher = LEADING_ID.matcher(value.strip());</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        if (!matcher.lookingAt()) return Set.of();</span>
+<span class="fc" id="L106">        String token = matcher.group();</span>
+        // Try catalogue IDs longest first. A longer number or numbered child never matches a shorter ID.
+<span class="fc" id="L108">        int end = token.length();</span>
+<span class="pc bpc" id="L109" title="1 of 2 branches missed.">        while (end &gt; 0) {</span>
+<span class="pc bpc" id="L110" title="1 of 2 branches missed.">            if (end &lt;= 128) {</span>
+<span class="fc" id="L111">                String candidate = token.substring(0, end);</span>
+<span class="fc" id="L112">                var codes = catalogue.get(key(candidate));</span>
+<span class="fc bfc" id="L113" title="All 4 branches covered.">                if (codes != null) return codes.contains(candidate) ? Set.of(candidate) : codes;</span>
+            }
+<span class="fc" id="L115">            char last = token.charAt(end - 1);</span>
+<span class="pc bpc" id="L116" title="1 of 4 branches missed.">            if (last == '.' || last == '-') {</span>
+<span class="fc" id="L117">                end--;</span>
+            } else {
+<span class="fc" id="L119">                int hyphen = token.lastIndexOf('-', end - 1);</span>
+<span class="fc bfc" id="L120" title="All 4 branches covered.">                if (hyphen &lt; 1 || !HYPHENATED_TITLE.matcher(token).region(hyphen + 1, end).matches()) break;</span>
+<span class="fc" id="L121">                end = hyphen;</span>
+                // An alphabetic suffix after a numeric ID can be an attached title (BP-1000-Beschreibung).
+                // Never reduce an unknown BP-... entry to its top-level root BP.
+<span class="pc bpc" id="L124" title="1 of 4 branches missed.">                if (!Character.isDigit(token.charAt(end - 1)) &amp;&amp; token.lastIndexOf('-', end - 1) &lt; 0) break;</span>
+            }
+<span class="fc" id="L126">        }</span>
+<span class="fc" id="L127">        return Set.of();</span>
+    }
+
+    private static String key(String value) {
+<span class="fc" id="L131">        return value.strip().toLowerCase(Locale.ROOT);</span>
+    }
+
+    private static void addLabel(Map&lt;String, Set&lt;String&gt;&gt; labels, String name, String id) {
+<span class="fc" id="L135">        labels.computeIfAbsent(key(name), ignored -&gt; new HashSet&lt;&gt;()).add(id);</span>
+<span class="fc" id="L136">    }</span>
+
+    private static final class InvalidUnit extends IllegalArgumentException {
+<span class="fc" id="L139">        private InvalidUnit(String code) { super(code); }</span>
+    }
+
+    private static final class Units {
+<span class="fc" id="L143">        private final Map&lt;String, ArchitectureOrganization&gt; byId = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L144">        private final Map&lt;String, Set&lt;String&gt;&gt; labels = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L145">        private final Map&lt;String, Map&lt;String, Set&lt;String&gt;&gt;&gt; children = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L146">        private final List&lt;ArchitectureOrganization&gt; created = new ArrayList&lt;&gt;();</span>
+
+<span class="fc" id="L148">        Units(List&lt;ArchitectureOrganization&gt; initial) {</span>
+<span class="fc" id="L149">            initial.forEach(u -&gt; byId.put(u.id(), u));</span>
+<span class="fc" id="L150">            initial.forEach(this::index);</span>
+<span class="fc" id="L151">        }</span>
+
+        private void index(ArchitectureOrganization unit) {
+<span class="fc" id="L154">            addLabel(labels, unit.title(), unit.id());</span>
+<span class="fc" id="L155">            addLabel(children.computeIfAbsent(unit.parentId(), ignored -&gt; new HashMap&lt;&gt;()), unit.title(), unit.id());</span>
+<span class="fc" id="L156">        }</span>
+
+        private String exportLabel(String id) {
+<span class="fc" id="L159">            var titles = new ArrayDeque&lt;String&gt;();</span>
+<span class="fc" id="L160">            var seen = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L161">            int length = 0;</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">            for (var unit = byId.get(id); unit != null; unit = byId.get(unit.parentId())) {</span>
+<span class="pc bpc" id="L163" title="1 of 2 branches missed.">                if (!seen.add(unit.id())) throw new IllegalArgumentException(&quot;Cyclic organization directory&quot;);</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">                length += unit.title().length() + (titles.isEmpty() ? 0 : PATH_SEPARATOR.length());</span>
+<span class="pc bpc" id="L165" title="1 of 2 branches missed.">                if (length &gt; 32767) return id; // Excel's maximum text length per cell.</span>
+<span class="fc" id="L166">                titles.push(unit.title());</span>
+            }
+<span class="pc bpc" id="L168" title="1 of 2 branches missed.">            if (titles.isEmpty()) return id;</span>
+<span class="fc" id="L169">            String path = String.join(PATH_SEPARATOR, titles);</span>
+<span class="fc bfc" id="L170" title="All 2 branches covered.">            return matches(path.strip()).equals(Set.of(id)) ? path : id;</span>
+        }
+
+        private Set&lt;String&gt; matches(String value) {
+<span class="fc bfc" id="L174" title="All 2 branches covered.">            if (byId.containsKey(value)) return Set.of(value);</span>
+<span class="fc" id="L175">            Set&lt;String&gt; names = labels.getOrDefault(key(value), Set.of());</span>
+<span class="fc bfc" id="L176" title="All 2 branches covered.">            if (!value.contains(PATH_SEPARATOR)) return names;</span>
+            // A literal title can be identical to another unit's hierarchy path.
+<span class="fc" id="L178">            Set&lt;String&gt; parents = Collections.singleton(null);</span>
+<span class="fc bfc" id="L179" title="All 2 branches covered.">            for (String part : value.split(PATH_SEPARATOR, -1)) {</span>
+<span class="fc" id="L180">                var next = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L181" title="All 2 branches covered.">                for (var parent : parents) {</span>
+<span class="fc" id="L182">                    next.addAll(children.getOrDefault(parent, Map.of()).getOrDefault(key(part), Set.of()));</span>
+<span class="fc" id="L183">                }</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">                if (next.isEmpty()) return names;</span>
+<span class="fc" id="L185">                parents = next;</span>
+            }
+<span class="fc" id="L187">            parents.addAll(names);</span>
+<span class="fc" id="L188">            return parents;</span>
+        }
+
+        private String resolve(String label) {
+<span class="fc" id="L192">            String existing = unique(matches(label));</span>
+<span class="fc bfc" id="L193" title="All 2 branches covered.">            if (existing != null) return existing;</span>
+
+            // The directory uses ' / ' for hierarchy. A slash within a name, e.g. IT/OT, stays literal.
+<span class="fc" id="L196">            String parent = null;</span>
+<span class="fc bfc" id="L197" title="All 2 branches covered.">            for (String component : label.split(PATH_SEPARATOR, -1)) {</span>
+<span class="fc" id="L198">                String title = component.strip();</span>
+<span class="fc bfc" id="L199" title="All 2 branches covered.">                if (!ArchitectureOrganization.validTitle(title)) {</span>
+<span class="fc" id="L200">                    throw new InvalidUnit(&quot;INVALID_ORGANIZATION&quot;);</span>
+                }
+<span class="fc" id="L202">                String child = unique(children.getOrDefault(parent, Map.of()).get(key(title)));</span>
+<span class="fc bfc" id="L203" title="All 2 branches covered.">                if (child == null) {</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">                    String source = &quot;catalogue-responsibility\0&quot; + (parent == null ? &quot;&quot; : parent) + &quot;\0&quot; + key(title);</span>
+<span class="fc" id="L205">                    child = UUID.nameUUIDFromBytes(source.getBytes(StandardCharsets.UTF_8)).toString();</span>
+<span class="pc bpc" id="L206" title="2 of 4 branches missed.">                    if (byId.containsKey(child) || created.size() &gt;= ImportCatalogueResponsibilities.MAX_ROWS) {</span>
+<span class="nc" id="L207">                        throw new InvalidUnit(&quot;INVALID_ORGANIZATION&quot;);</span>
+                    }
+<span class="fc" id="L209">                    var unit = new ArchitectureOrganization(child, title, parent);</span>
+<span class="fc" id="L210">                    created.add(unit);</span>
+<span class="fc" id="L211">                    byId.put(child, unit);</span>
+<span class="fc" id="L212">                    index(unit);</span>
+                }
+<span class="fc" id="L214">                parent = child;</span>
+            }
+<span class="fc" id="L216">            return parent;</span>
+        }
+
+        private static String unique(Set&lt;String&gt; ids) {
+<span class="fc bfc" id="L220" title="All 4 branches covered.">            if (ids == null || ids.isEmpty()) return null;</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">            if (ids.size() &gt; 1) throw new InvalidUnit(&quot;AMBIGUOUS_ORGANIZATION&quot;);</span>
+<span class="fc" id="L222">            return ids.iterator().next();</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

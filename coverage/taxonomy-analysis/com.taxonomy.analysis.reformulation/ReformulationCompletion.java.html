@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ReformulationCompletion.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.reformulation</a> &gt; <span class="el_source">ReformulationCompletion.java</span></div><h1>ReformulationCompletion.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.reformulation;
+
+import com.taxonomy.analysis.service.LlmCompletionOptions;
+import com.taxonomy.reformulation.NodeSynthesisInput;
+import com.taxonomy.reformulation.ReconciliationInput;
+import com.taxonomy.reformulation.ReformulationBaseline;
+
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+import java.util.function.Consumer;
+
+/** Frozen wire contract for providers that can constrain JSON before generation. */
+final class ReformulationCompletion {
+    static final String VERSION = &quot;reformulation-structured-v4&quot;;
+    static final String COMPACT_V3 = &quot;reformulation-structured-v3&quot;;
+    static final String COMPACT_V2 = &quot;reformulation-structured-v2&quot;;
+    private static final String PREVIOUS_VERSION = &quot;reformulation-structured-v1&quot;;
+    static final String NODE_INSTRUCTION = &quot;Return one JSON object matching the supplied response format. &quot;
+            + &quot;Copy the required preserved IDs. Do not repeat retained source contributions as new proposals. &quot;
+            + &quot;For new questions encode optionMeanings as a list of {option, meaning} pairs. &quot;
+            + &quot;Use empty arrays when no grounded proposal, question or finding is available.\n&quot;;
+<span class="fc" id="L25">    private static final Map&lt;String, Object&gt; TEXT = Map.of(&quot;type&quot;, &quot;string&quot;, &quot;minLength&quot;, 1);</span>
+<span class="fc" id="L26">    private static final Map&lt;String, Object&gt; TEXTS = array(TEXT);</span>
+<span class="fc" id="L27">    private static final Map&lt;String, Object&gt; NULLABLE_TEXT = Map.of(&quot;type&quot;, List.of(&quot;string&quot;, &quot;null&quot;));</span>
+<span class="fc" id="L28">    private static final Map&lt;String, Object&gt; NULLABLE_NUMBER = Map.of(&quot;type&quot;, List.of(&quot;number&quot;, &quot;null&quot;));</span>
+<span class="fc" id="L29">    private static final Map&lt;String, Object&gt; SPANS = array(Map.of(&quot;$ref&quot;, &quot;#/$defs/span&quot;));</span>
+<span class="fc" id="L30">    private static final Map&lt;String, Object&gt; FINDINGS = array(Map.of(&quot;$ref&quot;, &quot;#/$defs/finding&quot;));</span>
+
+    private ReformulationCompletion() { }
+
+    static boolean enabled(ReformulationBaseline baseline) {
+<span class="fc" id="L35">        String version = baseline.frozenContext().get(&quot;reformulationCompletionVersion&quot;);</span>
+<span class="pc bpc" id="L36" title="1 of 6 branches missed.">        return usesDirectQuestions(baseline) || COMPACT_V2.equals(version) || PREVIOUS_VERSION.equals(version);</span>
+    }
+
+    static boolean usesDirectQuestions(ReformulationBaseline baseline) {
+<span class="fc" id="L40">        String version = baseline.frozenContext().get(&quot;reformulationCompletionVersion&quot;);</span>
+<span class="pc bpc" id="L41" title="1 of 4 branches missed.">        return VERSION.equals(version) || COMPACT_V3.equals(version);</span>
+    }
+
+    static LlmCompletionOptions node(NodeSynthesisInput in, int maxTokens) {
+<span class="fc" id="L45">        var statements = new TreeSet&lt;String&gt;();</span>
+<span class="fc" id="L46">        var questions = new TreeSet&lt;String&gt;();</span>
+<span class="fc" id="L47">        in.directContributions().forEach(s -&gt; statements.add(s.id()));</span>
+<span class="fc" id="L48">        in.openDecisions().forEach(q -&gt; questions.add(q.id()));</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        for (var child : in.children()) {</span>
+<span class="fc" id="L50">            child.statementProposals().forEach(s -&gt; statements.add(s.id()));</span>
+<span class="fc" id="L51">            statements.addAll(child.preservedStatementIds());</span>
+<span class="fc" id="L52">            child.questionProposals().forEach(q -&gt; questions.add(q.id()));</span>
+<span class="fc" id="L53">            questions.addAll(child.preservedQuestionIds());</span>
+<span class="fc" id="L54">        }</span>
+<span class="fc" id="L55">        var statement = object(p -&gt; {</span>
+<span class="fc" id="L56">            p.put(&quot;wording&quot;, TEXT);</span>
+<span class="fc" id="L57">            p.put(&quot;provenance&quot;, enumeration(&quot;MODEL_ADDITION&quot;, &quot;ARCHITECTURE_HYPOTHESIS&quot;, &quot;CATALOGUE_INSPIRATION&quot;, &quot;ORIGINAL&quot;));</span>
+<span class="fc" id="L58">            p.put(&quot;sourceSpans&quot;, SPANS);</span>
+<span class="fc" id="L59">            p.put(&quot;architectureLinks&quot;, TEXTS);</span>
+<span class="fc" id="L60">            p.put(&quot;questionDependencies&quot;, TEXTS);</span>
+<span class="fc" id="L61">            p.put(&quot;conditionalValidity&quot;, NULLABLE_TEXT);</span>
+<span class="fc" id="L62">        });</span>
+<span class="fc" id="L63">        var question = object(p -&gt; {</span>
+<span class="fc" id="L64">            p.put(&quot;subject&quot;, TEXT);</span>
+<span class="fc" id="L65">            p.put(&quot;dimension&quot;, TEXT);</span>
+<span class="fc" id="L66">            p.put(&quot;scope&quot;, TEXT);</span>
+<span class="fc" id="L67">            p.put(&quot;wording&quot;, TEXT);</span>
+<span class="fc" id="L68">            p.put(&quot;rationale&quot;, TEXT);</span>
+<span class="fc" id="L69">            p.put(&quot;affectedStatementIds&quot;, TEXTS);</span>
+<span class="fc" id="L70">            p.put(&quot;sourceSpans&quot;, SPANS);</span>
+<span class="fc" id="L71">            p.put(&quot;nodeIds&quot;, TEXTS);</span>
+<span class="fc" id="L72">            p.put(&quot;edgeIds&quot;, TEXTS);</span>
+<span class="fc" id="L73">            p.put(&quot;answerSchema&quot;, answerSchema());</span>
+<span class="fc" id="L74">            p.put(&quot;prerequisites&quot;, TEXTS);</span>
+<span class="fc" id="L75">            p.put(&quot;consequences&quot;, TEXT);</span>
+<span class="fc" id="L76">        });</span>
+<span class="fc" id="L77">        var root = object(p -&gt; {</span>
+<span class="fc" id="L78">            p.put(&quot;summary&quot;, TEXT);</span>
+<span class="fc" id="L79">            p.put(&quot;preservedStatementIds&quot;, preserved(statements));</span>
+<span class="fc" id="L80">            p.put(&quot;preservedQuestionIds&quot;, preserved(questions));</span>
+<span class="fc" id="L81">            p.put(&quot;statementProposals&quot;, array(statement));</span>
+<span class="fc" id="L82">            p.put(&quot;questionProposals&quot;, array(question));</span>
+<span class="fc" id="L83">            p.put(&quot;uncoveredSourceRefs&quot;, SPANS);</span>
+<span class="fc" id="L84">            p.put(&quot;conflictCandidates&quot;, FINDINGS);</span>
+<span class="fc" id="L85">        });</span>
+<span class="fc" id="L86">        root.put(&quot;$defs&quot;, definitions(enumeration(&quot;CONFLICT&quot;, &quot;SEMANTIC_REVIEW&quot;, &quot;STRUCTURAL_LOSS&quot;, &quot;UNMAPPED_SOURCE&quot;)));</span>
+<span class="fc" id="L87">        return new LlmCompletionOptions(&quot;reformulation_node_v1&quot;, root, maxTokens);</span>
+    }
+
+    static LlmCompletionOptions reconcile(ReconciliationInput in, int maxTokens) {
+<span class="fc" id="L91">        var sections = in.sections().stream().map(s -&gt; s.id()).sorted().toList();</span>
+<span class="fc" id="L92">        var questions = in.questions().stream().flatMap(q -&gt; q.referenceIds().stream()).distinct().sorted().toList();</span>
+<span class="fc" id="L93">        var resolution = object(p -&gt; {</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">            p.put(&quot;questionId&quot;, questions.isEmpty() ? TEXT : allowed(questions));</span>
+<span class="fc" id="L95">            p.put(&quot;values&quot;, TEXTS);</span>
+<span class="fc" id="L96">            p.put(&quot;rationale&quot;, TEXT);</span>
+<span class="fc" id="L97">            p.put(&quot;sourceSpans&quot;, SPANS);</span>
+<span class="fc" id="L98">        });</span>
+<span class="fc" id="L99">        var root = object(p -&gt; {</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">            p.put(&quot;affectedSectionIds&quot;, sections.isEmpty() ? emptyArray(TEXT) : array(allowed(sections)));</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">            p.put(&quot;sourceResolutions&quot;, questions.isEmpty() ? emptyArray(resolution) : array(resolution));</span>
+<span class="fc" id="L102">            p.put(&quot;findings&quot;, FINDINGS);</span>
+<span class="fc" id="L103">        });</span>
+<span class="fc" id="L104">        root.put(&quot;$defs&quot;, definitions(enumeration(&quot;CONFLICT&quot;, &quot;SEMANTIC_REVIEW&quot;)));</span>
+<span class="fc" id="L105">        return new LlmCompletionOptions(&quot;reformulation_reconcile_v1&quot;, root, maxTokens);</span>
+    }
+
+    private static Map&lt;String, Object&gt; answerSchema() {
+<span class="fc" id="L109">        var meaning = object(p -&gt; {</span>
+<span class="fc" id="L110">            p.put(&quot;option&quot;, TEXT);</span>
+<span class="fc" id="L111">            p.put(&quot;meaning&quot;, enumeration(&quot;VALUE&quot;, &quot;OTHER&quot;, &quot;OPEN&quot;, &quot;NOT_NEEDED&quot;));</span>
+<span class="fc" id="L112">        });</span>
+<span class="fc" id="L113">        var condition = object(p -&gt; {</span>
+<span class="fc" id="L114">            p.put(&quot;questionId&quot;, TEXT);</span>
+<span class="fc" id="L115">            p.put(&quot;anyOf&quot;, TEXTS);</span>
+<span class="fc" id="L116">        });</span>
+<span class="fc" id="L117">        return object(p -&gt; {</span>
+<span class="fc" id="L118">            p.put(&quot;kind&quot;, enumeration(&quot;TEXT&quot;, &quot;NUMBER&quot;, &quot;BOOLEAN&quot;, &quot;SINGLE_CHOICE&quot;, &quot;MULTIPLE_CHOICE&quot;));</span>
+<span class="fc" id="L119">            p.put(&quot;options&quot;, TEXTS);</span>
+<span class="fc" id="L120">            p.put(&quot;unit&quot;, NULLABLE_TEXT);</span>
+<span class="fc" id="L121">            p.put(&quot;minimum&quot;, NULLABLE_NUMBER);</span>
+<span class="fc" id="L122">            p.put(&quot;maximum&quot;, NULLABLE_NUMBER);</span>
+<span class="fc" id="L123">            p.put(&quot;optionMeanings&quot;, array(meaning));</span>
+<span class="fc" id="L124">            p.put(&quot;incompatibleOptions&quot;, array(TEXTS));</span>
+<span class="fc" id="L125">            p.put(&quot;applicability&quot;, array(condition));</span>
+<span class="fc" id="L126">        });</span>
+    }
+
+    private static Map&lt;String, Object&gt; definitions(Map&lt;String, Object&gt; kinds) {
+<span class="fc" id="L130">        var span = object(p -&gt; {</span>
+<span class="fc" id="L131">            p.put(&quot;start&quot;, Map.of(&quot;type&quot;, &quot;integer&quot;, &quot;minimum&quot;, 0));</span>
+<span class="fc" id="L132">            p.put(&quot;end&quot;, Map.of(&quot;type&quot;, &quot;integer&quot;, &quot;minimum&quot;, 1));</span>
+<span class="fc" id="L133">            p.put(&quot;exactText&quot;, TEXT);</span>
+<span class="fc" id="L134">        });</span>
+<span class="fc" id="L135">        var finding = object(p -&gt; {</span>
+<span class="fc" id="L136">            p.put(&quot;kind&quot;, kinds);</span>
+<span class="fc" id="L137">            p.put(&quot;code&quot;, TEXT);</span>
+<span class="fc" id="L138">            p.put(&quot;message&quot;, TEXT);</span>
+<span class="fc" id="L139">            p.put(&quot;statementIds&quot;, TEXTS);</span>
+<span class="fc" id="L140">            p.put(&quot;sourceSpans&quot;, SPANS);</span>
+<span class="fc" id="L141">        });</span>
+<span class="fc" id="L142">        return Map.of(&quot;span&quot;, span, &quot;finding&quot;, finding);</span>
+    }
+
+    private static Map&lt;String, Object&gt; preserved(Collection&lt;String&gt; ids) {
+        // The domain owns these IDs. The model has no choice about retaining any of them.
+<span class="fc bfc" id="L147" title="All 2 branches covered.">        return ids.isEmpty() ? emptyArray(TEXT) : Map.of(&quot;type&quot;, &quot;array&quot;, &quot;items&quot;, allowed(ids),</span>
+<span class="fc" id="L148">                &quot;minItems&quot;, ids.size(), &quot;maxItems&quot;, ids.size());</span>
+    }
+
+<span class="fc" id="L151">    private static Map&lt;String, Object&gt; enumeration(String... values) { return allowed(List.of(values)); }</span>
+<span class="fc" id="L152">    private static Map&lt;String, Object&gt; allowed(Collection&lt;String&gt; values) { return Map.of(&quot;type&quot;, &quot;string&quot;, &quot;enum&quot;, List.copyOf(values)); }</span>
+<span class="fc" id="L153">    private static Map&lt;String, Object&gt; array(Map&lt;String, Object&gt; items) { return Map.of(&quot;type&quot;, &quot;array&quot;, &quot;items&quot;, items); }</span>
+<span class="fc" id="L154">    private static Map&lt;String, Object&gt; emptyArray(Map&lt;String, Object&gt; items) { return Map.of(&quot;type&quot;, &quot;array&quot;, &quot;items&quot;, items, &quot;maxItems&quot;, 0); }</span>
+
+    static Map&lt;String, Object&gt; object(Consumer&lt;Map&lt;String, Object&gt;&gt; define) {
+<span class="fc" id="L157">        var fields = new LinkedHashMap&lt;String, Object&gt;();</span>
+<span class="fc" id="L158">        define.accept(fields);</span>
+<span class="fc" id="L159">        var schema = new LinkedHashMap&lt;String, Object&gt;();</span>
+<span class="fc" id="L160">        schema.put(&quot;type&quot;, &quot;object&quot;);</span>
+<span class="fc" id="L161">        schema.put(&quot;properties&quot;, fields);</span>
+<span class="fc" id="L162">        schema.put(&quot;required&quot;, List.copyOf(fields.keySet()));</span>
+<span class="fc" id="L163">        schema.put(&quot;additionalProperties&quot;, false);</span>
+<span class="fc" id="L164">        return schema;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

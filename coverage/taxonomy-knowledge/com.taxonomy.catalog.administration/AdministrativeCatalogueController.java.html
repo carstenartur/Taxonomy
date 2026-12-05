@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AdministrativeCatalogueController.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.administration</a> &gt; <span class="el_source">AdministrativeCatalogueController.java</span></div><h1>AdministrativeCatalogueController.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.administration;
+
+import com.taxonomy.dto.AdministrativeSourceMatch;
+import com.taxonomy.dto.AdministrativeEditionArchive;
+import io.swagger.v3.oas.annotations.Operation;
+import org.springframework.http.*;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import java.io.*;
+import java.util.List;
+
+@RestController
+public class AdministrativeCatalogueController {
+    private final AdministrativeCatalogueStore store;
+    private final AdministrativeCatalogueService catalogue;
+    private final AdministrativeEditionArchive.Access workspaces;
+
+    public AdministrativeCatalogueController(AdministrativeCatalogueStore store, AdministrativeCatalogueService catalogue,
+<span class="fc" id="L20">            AdministrativeEditionArchive.Access workspaces) {</span>
+<span class="fc" id="L21">        this.store = store;</span>
+<span class="fc" id="L22">        this.catalogue = catalogue;</span>
+<span class="fc" id="L23">        this.workspaces = workspaces;</span>
+<span class="fc" id="L24">    }</span>
+
+<span class="nc" id="L26">    public record Selection(String bundledRevision, String importedHead,List&lt;String&gt; recentImports) {}</span>
+    @GetMapping(&quot;/api/analysis/administrative-catalogues&quot;)
+    @Operation(summary = &quot;Read the available administrative source revisions in the selected workspace&quot;,
+            description = &quot;Returns the bundled edition ID and up to 50 import commits for the selected workspace branch, &quot;
+                    + &quot;newest first. The import head is 40 zeroes when the selected scope has no import history.&quot;)
+    public ResponseEntity&lt;Selection&gt; revisions() throws IOException {
+<span class="nc" id="L32">        var context = workspaces.currentReadScope();</span>
+<span class="nc bnc" id="L33" title="All 2 branches missed.">        var history = context.workspaceId() == null ? List.&lt;String&gt;of() : store.recent(context);</span>
+<span class="nc bnc" id="L34" title="All 2 branches missed.">        String head = history.isEmpty() ? org.eclipse.jgit.lib.ObjectId.zeroId().name() : history.getFirst();</span>
+<span class="nc" id="L35">        return response(new Selection(AdministrativeSourceMatch.BUNDLED_REVISION, head,history));</span>
+    }
+
+    @GetMapping(&quot;/api/analysis/administrative-catalogues/{revision}&quot;)
+    @Operation(summary = &quot;Inspect the external source IDs, versions, authorities and responsibilities at one revision&quot;,
+            description = &quot;Use the bundled edition ID or an exact import commit reachable from the selected workspace branch. &quot;
+                    + &quot;An imported edition combines its saved FIM records with the bundled sources. &quot;
+                    + &quot;Each record identifies its source scheme, external ID, publisher, jurisdiction and source URI.&quot;)
+    public ResponseEntity&lt;List&lt;AdministrativeSourceMatch.Source&gt;&gt; sources(@PathVariable String revision) {
+<span class="nc" id="L44">        return response(catalogue.sources(revision, workspaces.currentReadScope()));</span>
+    }
+
+    @PostMapping(value = &quot;/api/integrations/fim/administrative-catalogues&quot;, consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = &quot;Import FIM services, processes or reusable fields into a private workspace&quot;,
+            description = &quot;Send a FIM Portal v1 service or Baukasten field, a v0 process, or an items page (1–200 records, up to 2 MiB). &quot;
+                    + &quot;Requires integration:import, CSRF for browser sessions, and ownership of the selected writable workspace branch.&quot;,
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+                    content = @io.swagger.v3.oas.annotations.media.Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                            schema = @io.swagger.v3.oas.annotations.media.Schema(type = &quot;object&quot;,
+                                    description = &quot;Official FIM Portal FullLeistungSteckbriefOut, FullProzessOut, FullDatenfeldOut or corresponding search result page&quot;))),
+            responses = {
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = &quot;200&quot;, description = &quot;Imported revision or successful replay&quot;,useReturnTypeSchema = true),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = &quot;400&quot;, description = &quot;Invalid or outdated source record&quot;),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = &quot;403&quot;, description = &quot;Private workspace ownership or import permission required&quot;),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = &quot;409&quot;, description = &quot;Workspace state or expected import head changed&quot;),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = &quot;413&quot;, description = &quot;The file exceeds 2 MiB&quot;)})
+    @Transactional
+    public ResponseEntity&lt;Selection&gt; upload(@io.swagger.v3.oas.annotations.Parameter(description =
+            &quot;Exact previous import commit. Use 40 zeroes for the first import.&quot;,required = true) @RequestParam String expectedHead, InputStream input) throws IOException {
+<span class="nc" id="L64">        var context = workspaces.acquireImportScope();</span>
+<span class="nc" id="L65">        var bytes = input.readNBytes(FimServiceImporter.MAX_BYTES + 1);</span>
+<span class="nc bnc" id="L66" title="All 2 branches missed.">        if (bytes.length &gt; FimServiceImporter.MAX_BYTES) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);</span>
+<span class="nc" id="L67">        return response(new Selection(AdministrativeSourceMatch.BUNDLED_REVISION,store.importFim(expectedHead, bytes, context),List.of()));</span>
+    }
+
+    private static &lt;T&gt; ResponseEntity&lt;T&gt; response(T body) {
+<span class="nc" id="L71">        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);</span>
+    }
+    @ExceptionHandler(IllegalArgumentException.class)
+<span class="nc" id="L74">    ResponseEntity&lt;Void&gt; invalid() { return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).build(); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ConditionalRootNavigation.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">ConditionalRootNavigation.java</span></div><h1>ConditionalRootNavigation.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
+import com.taxonomy.analysis.service.LlmCompletionOptions;
+import com.taxonomy.dto.RelationSearchModel.Decision;
+import com.taxonomy.dto.RelationSearchModel.Node;
+import com.taxonomy.dto.RelationSearchModel.Outcome;
+import com.taxonomy.dto.RelationSearchModel.Query;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+
+/** An optional navigation exchange for a virtual root and its only structural wrapper. */
+final class ConditionalRootNavigation {
+    static final String WRAPPER_INPUT = &quot;conditionalWrapper&quot;;
+    private static final String ROOT_DECISION = &quot;rootDecision&quot;;
+    private static final String WRAPPER_DECISION = &quot;wrapperDecision&quot;;
+    private static final String SCHEMA = &quot;relation_navigate_root_wrapper_v1&quot;;
+    private static final String INPUT_MARKER = &quot;INPUT\n&quot;;
+<span class="fc" id="L31">    private static final JsonMapper JSON = JsonMapper.builder()</span>
+<span class="fc" id="L32">            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)</span>
+<span class="fc" id="L33">            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();</span>
+<span class="fc" id="L34">    private static final String GUIDANCE = readGuidance();</span>
+
+    private ConditionalRootNavigation() { }
+
+    static String fingerprint() {
+<span class="fc" id="L39">        return SCHEMA + &quot;=&quot; + AnalysisCheckpointSession.digest(GUIDANCE);</span>
+    }
+
+    static boolean isRootWithWrapper(Node root, Node wrapper) {
+<span class="pc bpc" id="L43" title="2 of 6 branches missed.">        return root.container() &amp;&amp; root.id().equals(root.root()) &amp;&amp; wrapper.container()</span>
+<span class="pc bpc" id="L44" title="2 of 4 branches missed.">                &amp;&amp; root.root().equals(wrapper.root()) &amp;&amp; !root.id().equals(wrapper.id());</span>
+    }
+
+    static String prompt(String rootPrompt, Map&lt;String, Object&gt; wrapper) {
+<span class="fc" id="L48">        int marker = inputMarker(rootPrompt);</span>
+<span class="fc" id="L49">        var input = input(rootPrompt, marker);</span>
+<span class="fc" id="L50">        input.set(WRAPPER_INPUT, JSON.valueToTree(wrapper));</span>
+<span class="fc" id="L51">        return rootPrompt.substring(0, marker) + GUIDANCE + INPUT_MARKER + JSON.writeValueAsString(input);</span>
+    }
+
+    static boolean matchesDerivative(String parentPrompt, String childPrompt, JsonNode parentAnswer, JsonNode childAnswer) {
+<span class="fc" id="L55">        int parentMarker = inputMarker(parentPrompt);</span>
+<span class="fc" id="L56">        int childMarker = inputMarker(childPrompt);</span>
+<span class="pc bpc" id="L57" title="1 of 2 branches missed.">        if (!parentPrompt.substring(0, parentMarker).equals(childPrompt.substring(0, childMarker) + GUIDANCE)) return false;</span>
+<span class="fc" id="L58">        var parentInput = input(parentPrompt, parentMarker);</span>
+<span class="fc" id="L59">        var childInput = input(childPrompt, childMarker);</span>
+<span class="fc" id="L60">        var wrapper = parentInput.remove(WRAPPER_INPUT);</span>
+<span class="pc bpc" id="L61" title="2 of 4 branches missed.">        if (wrapper == null || !wrapper.isObject()) return false;</span>
+<span class="fc" id="L62">        parentInput.set(&quot;candidates&quot;, JSON.valueToTree(List.of(wrapper)));</span>
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">        if (!parentInput.equals(childInput)) return false;</span>
+<span class="fc" id="L64">        var rootOutcome = parentAnswer.path(ROOT_DECISION).path(&quot;outcome&quot;).asString();</span>
+<span class="pc bpc" id="L65" title="3 of 4 branches missed.">        if (!&quot;DESCEND&quot;.equals(rootOutcome) &amp;&amp; !&quot;MATCH&quot;.equals(rootOutcome)) return false;</span>
+<span class="fc" id="L66">        var wrapperDecision = parentAnswer.path(WRAPPER_DECISION);</span>
+<span class="fc" id="L67">        var childDecisions = childAnswer.path(&quot;decisions&quot;);</span>
+<span class="pc bpc" id="L68" title="2 of 4 branches missed.">        return wrapperDecision.isObject() &amp;&amp; childAnswer.propertyNames().equals(Set.of(&quot;decisions&quot;))</span>
+<span class="pc bpc" id="L69" title="3 of 6 branches missed.">                &amp;&amp; childDecisions.isArray() &amp;&amp; childDecisions.size() == 1 &amp;&amp; wrapperDecision.equals(childDecisions.get(0))</span>
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">                &amp;&amp; wrapper.path(&quot;id&quot;).asString().equals(wrapperDecision.path(&quot;targetId&quot;).asString());</span>
+    }
+
+    private static int inputMarker(String prompt) {
+<span class="fc" id="L74">        int marker = prompt.lastIndexOf(INPUT_MARKER);</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">        if (marker &lt; 0) throw new IllegalArgumentException(&quot;Missing navigation input&quot;);</span>
+<span class="fc" id="L76">        return marker;</span>
+    }
+
+    private static ObjectNode input(String prompt, int marker) {
+<span class="fc" id="L80">        return (ObjectNode) JSON.readTree(prompt.substring(marker + INPUT_MARKER.length()));</span>
+    }
+
+    static LlmCompletionOptions completionOptions(JsonNode input, int maxOutputTokens,
+            Function&lt;List&lt;String&gt;, Map&lt;String, Object&gt;&gt; decisionSchema) {
+<span class="fc" id="L85">        var candidates = input.path(&quot;candidates&quot;);</span>
+<span class="fc" id="L86">        var root = candidates.path(0);</span>
+<span class="fc" id="L87">        var wrapper = input.path(WRAPPER_INPUT);</span>
+<span class="fc" id="L88">        String rootId = root.path(&quot;id&quot;).asString();</span>
+<span class="fc" id="L89">        String wrapperId = wrapper.path(&quot;id&quot;).asString();</span>
+<span class="pc bpc" id="L90" title="3 of 6 branches missed.">        if (!&quot;NAVIGATE&quot;.equals(input.path(&quot;phase&quot;).asString()) || !candidates.isArray() || candidates.size() != 1</span>
+<span class="pc bpc" id="L91" title="3 of 6 branches missed.">                || rootId.isBlank() || !rootId.equals(root.path(&quot;root&quot;).asString()) || !root.path(&quot;container&quot;).asBoolean()</span>
+<span class="pc bpc" id="L92" title="3 of 6 branches missed.">                || wrapperId.isBlank() || wrapperId.equals(rootId) || !rootId.equals(wrapper.path(&quot;root&quot;).asString())</span>
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">                || !wrapper.path(&quot;container&quot;).asBoolean()) {</span>
+<span class="nc" id="L94">            throw new IllegalArgumentException(&quot;Composite navigation requires one virtual root and its structural wrapper&quot;);</span>
+        }
+<span class="fc" id="L96">        Map&lt;String, Object&gt; properties = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L97">        properties.put(ROOT_DECISION, decisionSchema.apply(List.of(rootId)));</span>
+<span class="fc" id="L98">        properties.put(WRAPPER_DECISION, Map.of(&quot;anyOf&quot;, List.of(decisionSchema.apply(List.of(wrapperId)), Map.of(&quot;type&quot;, &quot;null&quot;))));</span>
+<span class="fc" id="L99">        return new LlmCompletionOptions(SCHEMA, Map.of(&quot;type&quot;, &quot;object&quot;, &quot;additionalProperties&quot;, false,</span>
+<span class="fc" id="L100">                &quot;required&quot;, List.copyOf(properties.keySet()), &quot;properties&quot;, properties), maxOutputTokens);</span>
+    }
+
+<span class="fc" id="L103">    record Reply(Decision root, Decision wrapper, String wrapperEvidence, String wrapperError) { }</span>
+
+    static Reply decode(JsonNode envelope, Query rootQuery, Query wrapperQuery,
+            BiFunction&lt;Query, String, Decision&gt; decodeSingleton) {
+<span class="pc bpc" id="L107" title="1 of 4 branches missed.">        if (!envelope.isObject() || !envelope.has(ROOT_DECISION)</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">                || !Set.of(ROOT_DECISION, WRAPPER_DECISION).containsAll(envelope.propertyNames())) {</span>
+<span class="fc" id="L109">            throw new RelationSearchEngine.InvalidResponseException(&quot;Unexpected composite navigation fields&quot;);</span>
+        }
+<span class="fc" id="L111">        Decision root = decodeSingleton.apply(rootQuery, singleton(envelope.get(ROOT_DECISION)));</span>
+<span class="fc" id="L112">        JsonNode wrapper = envelope.get(WRAPPER_DECISION);</span>
+<span class="pc bpc" id="L113" title="1 of 4 branches missed.">        if (root.outcome() != Outcome.DESCEND &amp;&amp; root.outcome() != Outcome.MATCH) {</span>
+<span class="pc bpc" id="L114" title="1 of 4 branches missed.">            String failure = wrapper != null &amp;&amp; wrapper.isNull() ? null : &quot;A non-descending root requires a null wrapper decision&quot;;</span>
+<span class="fc" id="L115">            return new Reply(root, null, null, failure);</span>
+        }
+<span class="pc bpc" id="L117" title="2 of 4 branches missed.">        if (wrapper == null || wrapper.isNull()) {</span>
+<span class="nc" id="L118">            return new Reply(root, null, null, &quot;Missing decision for the structural wrapper&quot;);</span>
+        }
+        try {
+<span class="fc" id="L121">            String evidence = singleton(wrapper);</span>
+<span class="fc" id="L122">            return new Reply(root, decodeSingleton.apply(wrapperQuery, evidence), evidence, null);</span>
+<span class="fc" id="L123">        } catch (RelationSearchEngine.InvalidResponseException invalid) {</span>
+<span class="fc" id="L124">            return new Reply(root, null, null, invalid.getMessage());</span>
+        }
+    }
+
+    private static String singleton(JsonNode decision) {
+<span class="fc" id="L129">        return JSON.writeValueAsString(Map.of(&quot;decisions&quot;, List.of(decision)));</span>
+    }
+
+    private static String readGuidance() {
+<span class="fc" id="L133">        try (var stream = ConditionalRootNavigation.class.getResourceAsStream(&quot;/prompts/internal/relation-navigate-root-wrapper-v1.txt&quot;)) {</span>
+<span class="pc bpc" id="L134" title="1 of 2 branches missed.">            if (stream == null) throw new IllegalStateException(&quot;Missing composite navigation guidance&quot;);</span>
+<span class="fc" id="L135">            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);</span>
+<span class="nc" id="L136">        } catch (IOException error) {</span>
+<span class="nc" id="L137">            throw new IllegalStateException(&quot;Could not load composite navigation guidance&quot;, error);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

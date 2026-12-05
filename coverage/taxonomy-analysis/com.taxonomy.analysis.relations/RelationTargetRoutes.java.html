@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RelationTargetRoutes.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">RelationTargetRoutes.java</span></div><h1>RelationTargetRoutes.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dto.PreparedRelationGraph.Focus;
+import com.taxonomy.dto.CandidateCohort.RejectedRelation;
+import com.taxonomy.model.RelationType;
+import com.taxonomy.relations.service.RelationCompatibilityMatrix;
+
+import java.util.*;
+import static com.taxonomy.dto.RelationSearchModel.*;
+
+/** Resolves one admitted typed direction at a time. Other directions and roots keep their ordinary candidates. */
+final class RelationTargetRoutes {
+<span class="fc" id="L14">    record Route(String type, Direction direction, String root, List&lt;Node&gt; targets, boolean focused, List&lt;String&gt; omitted) { }</span>
+
+    private final List&lt;String&gt; rootOrder;
+    private final boolean concrete;
+<span class="fc" id="L18">    private final Map&lt;String, List&lt;Route&gt;&gt; routes = new LinkedHashMap&lt;&gt;();</span>
+
+    RelationTargetRoutes(List&lt;Node&gt; sources, List&lt;Node&gt; roots, RelationCompatibilityMatrix rules,
+                         boolean concrete, Focus focus) {
+<span class="fc" id="L22">        this(sources, roots, rules, concrete, focus, Set.of(), null);</span>
+<span class="fc" id="L23">    }</span>
+
+    RelationTargetRoutes(List&lt;Node&gt; sources, List&lt;Node&gt; roots, RelationCompatibilityMatrix rules,
+<span class="fc" id="L26">                         boolean concrete, Focus focus, Set&lt;RejectedRelation&gt; rejected, Set&lt;CatalogueDefinition.Direction&gt; admittedDirections) {</span>
+<span class="fc" id="L27">        this.concrete = concrete;</span>
+<span class="fc" id="L28">        rootOrder = roots.stream().map(Node::root).distinct().toList();</span>
+<span class="fc" id="L29">        var byRoot = new HashMap&lt;String, List&lt;Node&gt;&gt;();</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">        for (var source : sources) byRoot.computeIfAbsent(source.root(), unused -&gt; new ArrayList&lt;&gt;()).add(source);</span>
+<span class="fc" id="L31">        var shared = new HashMap&lt;String, List&lt;Route&gt;&gt;();</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">        for (Node source : sources) {</span>
+<span class="fc bfc" id="L33" title="All 4 branches covered.">            if (!concrete &amp;&amp; shared.containsKey(source.root())) {</span>
+<span class="fc" id="L34">                routes.put(source.id(), shared.get(source.root()));</span>
+<span class="fc" id="L35">                continue;</span>
+            }
+<span class="fc" id="L37">            var available = new ArrayList&lt;Route&gt;();</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">            for (RelationType type : RelationType.values()) {</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">                if (!RelationDiscoveryPolicy.automatic(type)) continue;</span>
+<span class="fc bfc" id="L40" title="All 4 branches covered.">                for (var direction : Direction.values()) for (Node root : roots) {</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">                    var from = direction == Direction.OUTGOING ? source.root() : root.root();</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">                    var to = direction == Direction.OUTGOING ? root.root() : source.root();</span>
+<span class="fc bfc" id="L43" title="All 4 branches covered.">                    if (!rules.isCompatible(from, to, type) || admittedDirections != null</span>
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">                            &amp;&amp; !admittedDirections.contains(new CatalogueDefinition.Direction(from, type.name(), to))) continue;</span>
+<span class="fc" id="L45">                    var route = resolve(source, root, type.name(), direction, byRoot.getOrDefault(root.root(), List.of()),</span>
+                            concrete, focus, rejected);
+<span class="fc bfc" id="L47" title="All 2 branches covered.">                    if (!route.targets().isEmpty()) available.add(route);</span>
+<span class="fc" id="L48">                }</span>
+            }
+<span class="fc" id="L50">            var resolved = List.copyOf(available);</span>
+<span class="fc" id="L51">            routes.put(source.id(), resolved);</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">            if (!concrete) shared.put(source.root(), resolved);</span>
+<span class="fc" id="L53">        }</span>
+<span class="fc" id="L54">    }</span>
+
+    static Route resolve(Node source, Node root, String type, Direction direction, List&lt;Node&gt; candidates,
+                         boolean concrete, Focus focus, Set&lt;RejectedRelation&gt; rejected) {
+<span class="fc bfc" id="L58" title="All 2 branches covered.">        if (!concrete) return new Route(type, direction, root.root(), List.of(root), false, List.of());</span>
+<span class="pc bpc" id="L59" title="1 of 4 branches missed.">        var direct = candidates.stream().filter(n -&gt; root.root().equals(n.root()) &amp;&amp; !source.id().equals(n.id()))</span>
+<span class="fc bfc" id="L60" title="All 6 branches covered.">                .filter(n -&gt; rejected.isEmpty() || !rejected.contains(direction == Direction.OUTGOING</span>
+<span class="fc" id="L61">                        ? new RejectedRelation(source.id(), n.id(), type) : new RejectedRelation(n.id(), source.id(), type))).toList();</span>
+<span class="fc bfc" id="L62" title="All 4 branches covered.">        if (focus != null &amp;&amp; !focus.hypotheses().isEmpty()) {</span>
+<span class="fc" id="L63">            var ids = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">            for (var h : focus.hypotheses()) {</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">                if (!type.equals(h.relationType())) continue;</span>
+<span class="fc bfc" id="L66" title="All 4 branches covered.">                if (direction == Direction.OUTGOING &amp;&amp; source.id().equals(h.sourceCode())) ids.add(h.targetCode());</span>
+<span class="fc bfc" id="L67" title="All 4 branches covered.">                if (direction == Direction.INCOMING &amp;&amp; source.id().equals(h.targetCode())) ids.add(h.sourceCode());</span>
+<span class="fc" id="L68">            }</span>
+<span class="fc" id="L69">            var targets = direct.stream().filter(node -&gt; ids.contains(node.id())).toList();</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">            if (!targets.isEmpty()) return new Route(type, direction, root.root(), targets, true,</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">                    direct.stream().map(Node::id).filter(id -&gt; !ids.contains(id)).toList());</span>
+        }
+<span class="fc" id="L73">        return new Route(type, direction, root.root(), direct, false, List.of());</span>
+    }
+
+    Set&lt;CatalogueDefinition.Direction&gt; canonicalDirections(List&lt;Node&gt; sources) {
+<span class="fc" id="L77">        var directions = new LinkedHashSet&lt;CatalogueDefinition.Direction&gt;();</span>
+<span class="pc bpc" id="L78" title="1 of 4 branches missed.">        for (Node source : sources) for (Route route : from(source.id())) {</span>
+<span class="nc bnc" id="L79" title="All 2 branches missed.">            directions.add(route.direction() == Direction.OUTGOING</span>
+<span class="nc" id="L80">                    ? new CatalogueDefinition.Direction(source.root(), route.type(), route.root())</span>
+<span class="nc" id="L81">                    : new CatalogueDefinition.Direction(route.root(), route.type(), source.root()));</span>
+<span class="nc" id="L82">        }</span>
+<span class="fc" id="L83">        return Collections.unmodifiableSet(directions);</span>
+    }
+
+<span class="fc" id="L86">    List&lt;String&gt; rootOrder() { return rootOrder; }</span>
+<span class="fc" id="L87">    List&lt;Route&gt; from(String source) { return routes.getOrDefault(source, List.of()); }</span>
+    boolean offers(String source, String type, Direction direction, String target) {
+<span class="nc bnc" id="L89" title="All 4 branches missed.">        return from(source).stream().filter(route -&gt; route.type().equals(type) &amp;&amp; route.direction() == direction)</span>
+<span class="nc" id="L90">                .anyMatch(route -&gt; route.targets().stream().anyMatch(node -&gt; node.id().equals(target)));</span>
+    }
+
+    boolean permitsPeer(String source, String type, Direction direction, Node peer) {
+<span class="pc bpc" id="L94" title="1 of 4 branches missed.">        return from(source).stream().filter(route -&gt; route.type().equals(type) &amp;&amp; route.direction() == direction)</span>
+<span class="pc bpc" id="L95" title="1 of 2 branches missed.">                .anyMatch(route -&gt; concrete ? route.targets().contains(peer) : route.root().equals(peer.root()));</span>
+    }
+<span class="fc bfc" id="L97" title="All 2 branches covered.">    boolean available() { return routes.values().stream().anyMatch(values -&gt; !values.isEmpty()); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

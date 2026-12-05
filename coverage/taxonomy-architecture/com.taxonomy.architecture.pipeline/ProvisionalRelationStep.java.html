@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ProvisionalRelationStep.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-architecture</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.architecture.pipeline</a> &gt; <span class="el_source">ProvisionalRelationStep.java</span></div><h1>ProvisionalRelationStep.java</h1><pre class="source lang-java linenums">package com.taxonomy.architecture.pipeline;
+
+import com.taxonomy.catalog.model.TaxonomyNode;
+import com.taxonomy.catalog.repository.TaxonomyNodeRepository;
+import com.taxonomy.catalog.service.TaxonomyService;
+import com.taxonomy.dto.NodeOrigin;
+import com.taxonomy.dto.RelationHypothesisDto;
+import com.taxonomy.dto.RequirementElementView;
+import com.taxonomy.dto.RequirementRelationshipView;
+import com.taxonomy.dto.RelationOrigin;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * Injects provisional (AI-suggested) relation hypotheses as virtual edges
+ * when no confirmed relations exist.
+ *
+ * &lt;p&gt;When the relationship list is empty but provisional relations are available,
+ * this step adds the hypothesis endpoints to the element list (if not already present)
+ * and creates corresponding {@link RequirementRelationshipView} entries marked as
+ * {@code provisional (AI-suggested, not yet confirmed)}.
+ *
+ * &lt;p&gt;This ensures the architecture view is immediately useful even before any
+ * confirmed taxonomy relations have been saved.
+ *
+ * &lt;p&gt;&lt;b&gt;Safe extension point&lt;/b&gt; — this step may be replaced or augmented
+ * to change how provisional relations are injected, provided the context
+ * element and relationship lists remain in a consistent state on exit.
+ */
+@Service
+public class ProvisionalRelationStep implements ArchitecturePipelineStep {
+
+    /** Stable pipeline step ID. */
+    public static final String STEP_ID = &quot;provisional-relation&quot;;
+
+    private final TaxonomyNodeRepository nodeRepository;
+    private final TaxonomyService taxonomyService;
+
+    public ProvisionalRelationStep(TaxonomyNodeRepository nodeRepository,
+<span class="fc" id="L44">                                   TaxonomyService taxonomyService) {</span>
+<span class="fc" id="L45">        this.nodeRepository = nodeRepository;</span>
+<span class="fc" id="L46">        this.taxonomyService = taxonomyService;</span>
+<span class="fc" id="L47">    }</span>
+
+    @Override
+<span class="fc" id="L50">    public String id() { return STEP_ID; }</span>
+
+    @Override
+<span class="fc" id="L53">    public int order() { return 600; }</span>
+
+    @Override
+    public void apply(ArchitectureViewContext ctx) {
+<span class="fc" id="L57">        List&lt;RequirementRelationshipView&gt; relationships = ctx.getRelationships();</span>
+<span class="fc" id="L58">        List&lt;RelationHypothesisDto&gt; provisionalRelations = ctx.getProvisionalRelations();</span>
+
+<span class="fc bfc" id="L60" title="All 4 branches covered.">        if (!relationships.isEmpty()</span>
+                || provisionalRelations == null
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">                || provisionalRelations.isEmpty()) {</span>
+<span class="fc" id="L63">            return;</span>
+        }
+
+<span class="fc" id="L66">        List&lt;RequirementElementView&gt; elements = ctx.getElements();</span>
+<span class="fc" id="L67">        Set&lt;String&gt; includedCodes = elements.stream()</span>
+<span class="fc" id="L68">                .map(RequirementElementView::getNodeCode)</span>
+<span class="fc" id="L69">                .collect(Collectors.toSet());</span>
+
+<span class="fc" id="L71">        boolean restricted = ctx.hasRelationRestrictions();</span>
+<span class="fc" id="L72">        boolean addedProvisional = false;</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        for (RelationHypothesisDto hyp : provisionalRelations) {</span>
+<span class="fc bfc" id="L74" title="All 4 branches covered.">            if (!hasText(hyp.getSourceCode()) || !hasText(hyp.getTargetCode())) {</span>
+<span class="fc" id="L75">                continue;</span>
+            }
+
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            if (restricted) {</span>
+<span class="fc" id="L79">                String sourceRoot = ctx.catalogueNode(hyp.getSourceCode(), nodeRepository)</span>
+<span class="fc" id="L80">                        .map(TaxonomyNode::getTaxonomyRoot).orElse(null);</span>
+<span class="fc" id="L81">                String targetRoot = ctx.catalogueNode(hyp.getTargetCode(), nodeRepository)</span>
+<span class="fc" id="L82">                        .map(TaxonomyNode::getTaxonomyRoot).orElse(null);</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">                if (!ctx.admitsRelation(hyp.getSourceCode(), sourceRoot, hyp.getRelationType(),</span>
+<span class="fc" id="L84">                        hyp.getTargetCode(), targetRoot)) continue;</span>
+            }
+<span class="fc" id="L86">            ensureElement(elements, includedCodes, hyp.getSourceCode(), hyp.getSourceName(),</span>
+                    ctx);
+<span class="fc" id="L88">            ensureElement(elements, includedCodes, hyp.getTargetCode(), hyp.getTargetName(),</span>
+                    ctx);
+
+<span class="fc" id="L91">            RequirementRelationshipView rv = new RequirementRelationshipView();</span>
+<span class="fc" id="L92">            rv.setSourceCode(hyp.getSourceCode());</span>
+<span class="fc" id="L93">            rv.setTargetCode(hyp.getTargetCode());</span>
+<span class="fc" id="L94">            rv.setRelationType(hyp.getRelationType());</span>
+<span class="fc" id="L95">            rv.setPropagatedRelevance(hyp.getConfidence());</span>
+<span class="fc" id="L96">            rv.setHopDistance(0);</span>
+<span class="fc" id="L97">            rv.setIncludedBecause(&quot;provisional (AI-suggested, not yet confirmed)&quot;);</span>
+<span class="fc" id="L98">            rv.setOrigin(RelationOrigin.SUGGESTED_CANDIDATE);</span>
+<span class="fc" id="L99">            rv.setConfidence(hyp.getConfidence());</span>
+<span class="fc" id="L100">            rv.setDerivationReason(hyp.getReasoning());</span>
+<span class="fc" id="L101">            rv.setPresenceReason(&quot;AI-suggested hypothesis; human approval not recorded&quot;);</span>
+<span class="fc" id="L102">            relationships.add(rv);</span>
+<span class="fc" id="L103">            addedProvisional = true;</span>
+<span class="fc" id="L104">        }</span>
+
+<span class="fc" id="L106">        ctx.setUsedProvisional(addedProvisional);</span>
+<span class="fc" id="L107">    }</span>
+
+    private void ensureElement(List&lt;RequirementElementView&gt; elements,
+                                Set&lt;String&gt; includedCodes,
+                                String nodeCode, String nodeName,
+                                ArchitectureViewContext ctx) {
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        if (includedCodes.contains(nodeCode)) {</span>
+<span class="fc" id="L114">            return;</span>
+        }
+<span class="fc" id="L116">        RequirementElementView element = new RequirementElementView();</span>
+<span class="fc" id="L117">        element.setNodeCode(nodeCode);</span>
+<span class="fc" id="L118">        element.setRelevance(ctx.getScores().getOrDefault(nodeCode, 0d) / 100.0);</span>
+<span class="fc" id="L119">        element.setHopDistance(0);</span>
+<span class="fc" id="L120">        element.setAnchor(false);</span>
+<span class="fc" id="L121">        element.setIncludedBecause(&quot;provisional relation endpoint&quot;);</span>
+<span class="fc" id="L122">        element.setOrigin(NodeOrigin.SEED_CONTEXT);</span>
+<span class="fc" id="L123">        element.setDirectLlmScore(ctx.getScores().getOrDefault(nodeCode, 0d));</span>
+<span class="fc" id="L124">        element.setTitle(nodeName);</span>
+
+<span class="fc" id="L126">        Optional&lt;TaxonomyNode&gt; nodeOpt = ctx.catalogueNode(nodeCode, nodeRepository);</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">        if (nodeOpt.isPresent()) {</span>
+<span class="fc" id="L128">            TaxonomyNode node = nodeOpt.get();</span>
+<span class="pc bpc" id="L129" title="1 of 2 branches missed.">            if (element.getTitle() == null) {</span>
+<span class="nc" id="L130">                element.setTitle(node.getNameEn());</span>
+            }
+<span class="fc" id="L132">            element.retainCatalogueTitles(node.getNameEn(), node.getNameDe());</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">            element.setCatalogueUuid(node.getLevel() &gt; 0 ? node.getUuid() : null);</span>
+<span class="fc" id="L134">            element.setTaxonomySheet(node.getTaxonomyRoot());</span>
+        }
+
+<span class="fc" id="L137">        element.setHierarchyPath(ctx.buildHierarchyPath(nodeCode, taxonomyService));</span>
+
+<span class="fc" id="L139">        elements.add(element);</span>
+<span class="fc" id="L140">        includedCodes.add(nodeCode);</span>
+<span class="fc" id="L141">    }</span>
+
+    private static boolean hasText(String value) {
+<span class="fc bfc" id="L144" title="All 4 branches covered.">        return value != null &amp;&amp; !value.isBlank();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

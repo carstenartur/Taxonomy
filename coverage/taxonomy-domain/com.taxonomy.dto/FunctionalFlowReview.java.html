@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FunctionalFlowReview.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">FunctionalFlowReview.java</span></div><h1>FunctionalFlowReview.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.taxonomy.dto.RelationSearchModel.*;
+import java.util.*;
+
+/** Model-reviewed design evidence for a single quoted outcome, actor and business object. */
+public record FunctionalFlowReview(String goalQuote, String actorQuote, String objectQuote,
+                                    List&lt;Step&gt; steps, List&lt;Integer&gt; connectedPath,
+                                    @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;Integer&gt; conditionalPath,
+                                    @JsonInclude(JsonInclude.Include.NON_NULL) ConditionReview conditionReview,
+                                    @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;BranchEvidence&gt; branchEvidence) {
+<span class="fc" id="L13">    public enum Compatibility { BRANCH_CONSISTENT, COMPATIBILITY_OPEN, CONFLICT }</span>
+    /** The path is one witnessed route. A conflict describes that route only. */
+    public record ConditionReview(Compatibility state, List&lt;Integer&gt; path, List&lt;Handoff.Branch&gt; guards) {
+<span class="fc" id="L16">        public ConditionReview {</span>
+<span class="fc" id="L17">            path = List.copyOf(path);</span>
+<span class="fc" id="L18">            guards = List.copyOf(guards);</span>
+<span class="fc" id="L19">        }</span>
+    }
+    /** Verified individual handoffs under one recorded decision. Joins are representative adjacent pairs, not a path. */
+    public record BranchEvidence(Handoff.Branch guard, List&lt;Integer&gt; stepIndices, List&lt;Join&gt; joins) {
+<span class="fc" id="L23">        public BranchEvidence {</span>
+<span class="fc" id="L24">            Objects.requireNonNull(guard);</span>
+<span class="fc" id="L25">            stepIndices = List.copyOf(stepIndices);</span>
+<span class="fc" id="L26">            joins = List.copyOf(joins);</span>
+<span class="fc" id="L27">        }</span>
+    }
+<span class="fc" id="L29">    public record Join(int before, int after) {}</span>
+<span class="fc" id="L30">    private record BranchEndpoint(Handoff.Branch guard, Endpoint endpoint) {}</span>
+<span class="fc" id="L31">    public enum State { OPEN, CONDITIONAL, CHECKED }</span>
+<span class="fc" id="L32">    public record Step(String sourceId, String targetId, String inputState, String outputState,</span>
+                       Handoff.Position position, State state, String condition,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) String catalogueSourceId,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) String catalogueRelation,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) String catalogueTargetId) {
+        public Step(String sourceId, String targetId, String inputState, String outputState,
+                    Handoff.Position position, State state, String condition) {
+<span class="nc" id="L39">            this(sourceId, targetId, inputState, outputState, position, state, condition, null, null, null);</span>
+<span class="nc" id="L40">        }</span>
+    }
+<span class="fc" id="L42">    private record GuardedStep(Step step, Handoff.Branch branch, boolean completeGuard) {}</span>
+<span class="fc" id="L43">    private record Scope(String goal, String actor, String object) {}</span>
+<span class="fc" id="L44">    private record Endpoint(String id, String state) {}</span>
+<span class="fc" id="L45">    private record Arrival(Endpoint endpoint, boolean hasFunctionalRelation) {}</span>
+
+    public FunctionalFlowReview(String goalQuote, String actorQuote, String objectQuote,
+                                List&lt;Step&gt; steps, List&lt;Integer&gt; connectedPath) {
+<span class="nc" id="L49">        this(goalQuote, actorQuote, objectQuote, steps, connectedPath, List.of(), null, List.of());</span>
+<span class="nc" id="L50">    }</span>
+
+    public FunctionalFlowReview(String goalQuote, String actorQuote, String objectQuote,
+                                List&lt;Step&gt; steps, List&lt;Integer&gt; connectedPath, List&lt;Integer&gt; conditionalPath,
+                                ConditionReview conditionReview) {
+<span class="nc" id="L55">        this(goalQuote, actorQuote, objectQuote, steps, connectedPath, conditionalPath, conditionReview, List.of());</span>
+<span class="nc" id="L56">    }</span>
+
+<span class="fc" id="L58">    public FunctionalFlowReview {</span>
+<span class="fc" id="L59">        steps = List.copyOf(steps);</span>
+<span class="fc" id="L60">        connectedPath = List.copyOf(connectedPath);</span>
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">        branchEvidence = branchEvidence == null ? List.of() : List.copyOf(branchEvidence);</span>
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">        conditionalPath = conditionalPath == null ? List.of() : List.copyOf(conditionalPath);</span>
+<span class="fc" id="L63">    }</span>
+
+    static List&lt;FunctionalFlowReview&gt; evaluate(List&lt;SourceAssessment&gt; assessments, List&lt;Edge&gt; edges) {
+<span class="fc" id="L66">        var confirmations = new HashMap&lt;Contribution, Edge&gt;();</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        for (Edge edge : edges) {</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">            if (!edge.confirmedHandoff()) continue;</span>
+<span class="fc" id="L69">            confirmations.merge(edge.contribution(), edge, (first, second) -&gt;</span>
+<span class="nc bnc" id="L70" title="All 2 branches missed.">                    confirmationRank(first) &gt;= confirmationRank(second) ? first : second);</span>
+<span class="fc" id="L71">        }</span>
+<span class="fc" id="L72">        var groups = new LinkedHashMap&lt;Scope, Map&lt;GuardedStep, Boolean&gt;&gt;();</span>
+<span class="fc bfc" id="L73" title="All 4 branches covered.">        for (var assessment : assessments) for (var source : assessment.contributions()) {</span>
+<span class="fc" id="L74">            var h = source.handoff();</span>
+<span class="pc bpc" id="L75" title="1 of 4 branches missed.">            if (h == null || !assessment.node().equals(source.source())) continue;</span>
+<span class="fc" id="L76">            var edge = confirmations.get(source);</span>
+<span class="fc bfc" id="L77" title="All 4 branches covered.">            State state = edge == null ? State.OPEN : edge.unconditionalHandoff() ? State.CHECKED : State.CONDITIONAL;</span>
+<span class="fc" id="L78">            String condition = source.condition();</span>
+<span class="fc bfc" id="L79" title="All 4 branches covered.">            if (edge != null &amp;&amp; !edge.evidence().condition().isBlank()</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">                    &amp;&amp; !edge.evidence().condition().equals(condition))</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">                condition = condition.isBlank() ? edge.evidence().condition() : condition + &quot; / &quot; + edge.evidence().condition();</span>
+<span class="fc" id="L82">            String sourceId = source.source().id();</span>
+<span class="fc" id="L83">            var step = step(sourceId, h, state, condition);</span>
+<span class="fc" id="L84">            var scope = new Scope(h.goalQuote(), h.actorQuote(), h.objectQuote());</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">            var branch = edge != null ? h.branch() : null;</span>
+<span class="fc bfc" id="L86" title="All 4 branches covered.">            boolean completeGuard = branch != null &amp;&amp; (edge.evidence().condition().isBlank()</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">                    || edge.evidence().condition().equals(branch.conditionQuote()));</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">            groups.computeIfAbsent(scope, unused -&gt; new LinkedHashMap&lt;&gt;()).merge(new GuardedStep(step, branch, completeGuard),</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">                    state == State.CONDITIONAL &amp;&amp; edge.requiredConditionalHandoff(), Boolean::logicalOr);</span>
+<span class="fc" id="L90">        }</span>
+<span class="fc" id="L91">        var reviews = new ArrayList&lt;FunctionalFlowReview&gt;();</span>
+<span class="fc" id="L92">        groups.forEach((scope, values) -&gt; {</span>
+<span class="fc" id="L93">            var details = List.copyOf(values.keySet());</span>
+<span class="fc" id="L94">            reviews.add(review(scope, details, values));</span>
+<span class="fc" id="L95">        });</span>
+<span class="fc" id="L96">        return List.copyOf(reviews);</span>
+    }
+
+    static Step step(String sourceId, Handoff h, State state, String condition) {
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        boolean reversed = h.transfer() == Direction.INCOMING;</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        boolean mapped = !h.peerId().isEmpty();</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        boolean outgoing = h.direction() == Direction.OUTGOING;</span>
+<span class="fc bfc" id="L103" title="All 4 branches covered.">        return new Step(reversed ? h.peerId() : sourceId, reversed ? sourceId : h.peerId(),</span>
+<span class="fc" id="L104">                h.inputState(), h.outputState(), h.position(), state, condition,</span>
+<span class="fc bfc" id="L105" title="All 6 branches covered.">                mapped ? (outgoing ? sourceId : h.peerId()) : null, mapped ? h.type() : null,</span>
+<span class="fc bfc" id="L106" title="All 4 branches covered.">                mapped ? (outgoing ? h.peerId() : sourceId) : null);</span>
+    }
+
+    /** Scope is already filtered by the evidence register. Unrecorded or independently conditioned guards stay open. */
+    static FunctionalFlowReview reviewWitnesses(List&lt;RequirementEvidenceRegister.Witness&gt; witnesses) {
+<span class="fc" id="L111">        var first = witnesses.getFirst().confirmedHandoff();</span>
+<span class="fc" id="L112">        var details = new ArrayList&lt;GuardedStep&gt;();</span>
+<span class="fc" id="L113">        var eligibility = new HashMap&lt;GuardedStep, Boolean&gt;();</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        for (var witness : witnesses) {</span>
+<span class="fc" id="L115">            var h = witness.confirmedHandoff();</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">            boolean conditional = witness.state() == RequirementEvidenceRegister.State.CONDITIONAL;</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">            var detail = new GuardedStep(step(witness.nodeCode(), h, conditional ? State.CONDITIONAL : State.CHECKED,</span>
+<span class="pc bpc" id="L118" title="1 of 4 branches missed.">                    witness.condition()), h.branch(), h.branch() != null &amp;&amp; witness.condition().equals(h.branch().conditionQuote()));</span>
+<span class="fc" id="L119">            details.add(detail);</span>
+<span class="fc" id="L120">            eligibility.put(detail, conditional);</span>
+<span class="fc" id="L121">        }</span>
+<span class="fc" id="L122">        return review(new Scope(first.goalQuote(), first.actorQuote(), first.objectQuote()), details, eligibility);</span>
+    }
+
+    private static FunctionalFlowReview review(Scope scope, List&lt;GuardedStep&gt; details, Map&lt;GuardedStep, Boolean&gt; eligibility) {
+<span class="fc" id="L126">        var steps = details.stream().map(GuardedStep::step).toList();</span>
+<span class="fc" id="L127">        var connected = path(steps, new BitSet());</span>
+<span class="fc" id="L128">        ConditionReview review = null;</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">        if (connected.isEmpty()) {</span>
+<span class="fc" id="L130">            var guarded = new BitSet(details.size());</span>
+<span class="fc bfc" id="L131" title="All 4 branches covered.">            for (int i = 0; i &lt; details.size(); i++) if (eligibility.get(details.get(i))) guarded.set(i);</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">            if (!guarded.isEmpty()) review = reviewConditions(steps, details, guarded);</span>
+        }
+<span class="fc bfc" id="L134" title="All 4 branches covered.">        var conditional = review == null || review.state() == Compatibility.CONFLICT ? List.&lt;Integer&gt;of() : review.path();</span>
+<span class="fc" id="L135">        return new FunctionalFlowReview(scope.goal(), scope.actor(), scope.object(), steps, connected, conditional, review,</span>
+<span class="fc" id="L136">                branchEvidence(details, eligibility));</span>
+    }
+
+    private static List&lt;BranchEvidence&gt; branchEvidence(List&lt;GuardedStep&gt; details, Map&lt;GuardedStep, Boolean&gt; eligibility) {
+<span class="fc" id="L140">        var branches = new LinkedHashMap&lt;Handoff.Branch, List&lt;Integer&gt;&gt;();</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        for (int i = 0; i &lt; details.size(); i++) {</span>
+<span class="fc" id="L142">            var detail = details.get(i);</span>
+<span class="fc bfc" id="L143" title="All 4 branches covered.">            if (detail.branch() != null &amp;&amp; eligibility.get(detail))</span>
+<span class="fc" id="L144">                branches.computeIfAbsent(detail.branch(), unused -&gt; new ArrayList&lt;&gt;()).add(i);</span>
+        }
+<span class="fc bfc" id="L146" title="All 2 branches covered.">        if (branches.isEmpty()) return List.of();</span>
+
+        // Index once per flow. Prefer one exact neighbour per side over a quadratic list of all pairs.
+<span class="fc" id="L149">        var arrivals = new HashMap&lt;BranchEndpoint, Integer&gt;();</span>
+<span class="fc" id="L150">        var departures = new HashMap&lt;BranchEndpoint, Integer&gt;();</span>
+<span class="fc bfc" id="L151" title="All 2 branches covered.">        for (int i = 0; i &lt; details.size(); i++) {</span>
+<span class="fc" id="L152">            var detail = details.get(i);</span>
+<span class="fc" id="L153">            var step = detail.step();</span>
+<span class="fc bfc" id="L154" title="All 4 branches covered.">            if (!functionalRelation(step) || (step.state() != State.CHECKED</span>
+<span class="fc bfc" id="L155" title="All 4 branches covered.">                    &amp;&amp; !(eligibility.get(detail) &amp;&amp; detail.completeGuard()))) continue;</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">            if (step.position() != Handoff.Position.END)</span>
+<span class="fc" id="L157">                arrivals.putIfAbsent(new BranchEndpoint(detail.branch(), new Endpoint(step.targetId(), step.outputState())), i);</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">            if (step.position() != Handoff.Position.START)</span>
+<span class="fc" id="L159">                departures.putIfAbsent(new BranchEndpoint(detail.branch(), new Endpoint(step.sourceId(), step.inputState())), i);</span>
+        }
+<span class="fc" id="L161">        var evidence = new ArrayList&lt;BranchEvidence&gt;();</span>
+<span class="fc" id="L162">        branches.forEach((guard, indices) -&gt; {</span>
+<span class="fc" id="L163">            var joins = new LinkedHashSet&lt;Join&gt;();</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">            for (int i : indices) {</span>
+<span class="fc" id="L165">                var detail = details.get(i);</span>
+<span class="fc" id="L166">                var step = detail.step();</span>
+<span class="fc bfc" id="L167" title="All 4 branches covered.">                if (!functionalRelation(step) || !detail.completeGuard()) continue;</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">                if (step.position() != Handoff.Position.START) {</span>
+<span class="fc" id="L169">                    Integer before = neighbour(arrivals, guard, step.sourceId(), step.inputState());</span>
+<span class="fc bfc" id="L170" title="All 2 branches covered.">                    if (before != null) joins.add(new Join(before, i));</span>
+                }
+<span class="fc bfc" id="L172" title="All 2 branches covered.">                if (step.position() != Handoff.Position.END) {</span>
+<span class="fc" id="L173">                    Integer after = neighbour(departures, guard, step.targetId(), step.outputState());</span>
+<span class="fc bfc" id="L174" title="All 2 branches covered.">                    if (after != null) joins.add(new Join(i, after));</span>
+                }
+<span class="fc" id="L176">            }</span>
+<span class="fc" id="L177">            evidence.add(new BranchEvidence(guard, indices, List.copyOf(joins)));</span>
+<span class="fc" id="L178">        });</span>
+<span class="fc" id="L179">        return List.copyOf(evidence);</span>
+    }
+
+    private static Integer neighbour(Map&lt;BranchEndpoint, Integer&gt; index, Handoff.Branch guard, String id, String state) {
+<span class="fc" id="L183">        var endpoint = new Endpoint(id, state);</span>
+<span class="fc" id="L184">        Integer matched = index.get(new BranchEndpoint(guard, endpoint));</span>
+<span class="fc bfc" id="L185" title="All 2 branches covered.">        return matched != null ? matched : index.get(new BranchEndpoint(null, endpoint));</span>
+    }
+
+    private static int confirmationRank(Edge edge) {
+<span class="nc bnc" id="L189" title="All 4 branches missed.">        return edge.unconditionalHandoff() ? 2 : edge.requiredConditionalHandoff() ? 1 : 0;</span>
+    }
+
+    /**
+     * Resolve a concrete contradiction by trying each polarity separately. Unrelated textual predicates
+     * still require semantic review. Bound alternative exploration on large cyclic or contradictory imports.
+     */
+    private static ConditionReview reviewConditions(List&lt;Step&gt; steps, List&lt;GuardedStep&gt; details, BitSet guarded) {
+<span class="fc" id="L197">        var alternatives = new ArrayDeque&lt;BitSet&gt;();</span>
+<span class="fc" id="L198">        var visited = new HashSet&lt;BitSet&gt;();</span>
+<span class="fc" id="L199">        alternatives.add(guarded);</span>
+<span class="fc" id="L200">        ConditionReview firstConflict = null;</span>
+<span class="pc bpc" id="L201" title="1 of 4 branches missed.">        for (int attempts = 0; !alternatives.isEmpty() &amp;&amp; attempts &lt; 64; attempts++) {</span>
+<span class="fc" id="L202">            var allowed = alternatives.removeFirst();</span>
+<span class="pc bpc" id="L203" title="1 of 2 branches missed.">            if (!visited.add(allowed)) continue;</span>
+<span class="fc" id="L204">            var witness = path(steps, allowed);</span>
+<span class="fc bfc" id="L205" title="All 2 branches covered.">            if (witness.isEmpty()) continue;</span>
+<span class="fc" id="L206">            var choices = new LinkedHashMap&lt;String, Boolean&gt;();</span>
+<span class="fc" id="L207">            var guards = new LinkedHashSet&lt;Handoff.Branch&gt;();</span>
+<span class="fc" id="L208">            String conflict = null;</span>
+<span class="fc" id="L209">            boolean complete = true;</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">            for (int index : witness) {</span>
+<span class="fc bfc" id="L211" title="All 2 branches covered.">                if (!guarded.get(index)) continue;</span>
+<span class="fc" id="L212">                var detail = details.get(index);</span>
+<span class="fc" id="L213">                var branch = detail.branch();</span>
+<span class="fc" id="L214">                complete &amp;= detail.completeGuard();</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">                if (branch == null) continue;</span>
+<span class="fc" id="L216">                guards.add(branch);</span>
+<span class="fc" id="L217">                var earlier = choices.putIfAbsent(branch.propositionQuote(), branch.holds());</span>
+<span class="fc bfc" id="L218" title="All 4 branches covered.">                if (earlier != null &amp;&amp; !earlier.equals(branch.holds())) conflict = branch.propositionQuote();</span>
+<span class="fc" id="L219">            }</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">            if (conflict == null) {</span>
+                // Two different propositions can be semantic opposites in natural language.
+<span class="fc bfc" id="L222" title="All 4 branches covered.">                var state = complete &amp;&amp; guards.size() == 1 ? Compatibility.BRANCH_CONSISTENT : Compatibility.COMPATIBILITY_OPEN;</span>
+<span class="fc" id="L223">                return new ConditionReview(state, witness, List.copyOf(guards));</span>
+            }
+<span class="pc bpc" id="L225" title="1 of 2 branches missed.">            if (firstConflict == null) firstConflict = new ConditionReview(Compatibility.CONFLICT, witness, List.copyOf(guards));</span>
+<span class="fc" id="L226">            var positive = (BitSet) allowed.clone();</span>
+<span class="fc" id="L227">            var negative = (BitSet) allowed.clone();</span>
+<span class="fc bfc" id="L228" title="All 2 branches covered.">            for (int i = allowed.nextSetBit(0); i &gt;= 0; i = allowed.nextSetBit(i + 1)) {</span>
+<span class="fc" id="L229">                var branch = details.get(i).branch();</span>
+<span class="pc bpc" id="L230" title="2 of 4 branches missed.">                if (branch != null &amp;&amp; branch.propositionQuote().equals(conflict))</span>
+<span class="fc bfc" id="L231" title="All 2 branches covered.">                    (branch.holds() ? negative : positive).clear(i);</span>
+            }
+<span class="fc" id="L233">            alternatives.add(positive);</span>
+<span class="fc" id="L234">            alternatives.add(negative);</span>
+        }
+<span class="fc" id="L236">        return firstConflict;</span>
+    }
+
+    private static boolean functionalRelation(Step step) {
+<span class="pc bpc" id="L240" title="1 of 4 branches missed.">        return step.catalogueRelation() != null &amp;&amp; !&quot;ASSIGNED_TO&quot;.equals(step.catalogueRelation());</span>
+    }
+
+    /** Reachability distinguishes arrivals backed only by role assignments from those with a functional relation. */
+    private static List&lt;Integer&gt; path(List&lt;Step&gt; steps, BitSet guarded) {
+<span class="fc" id="L245">        Map&lt;Endpoint, List&lt;Integer&gt;&gt; followers = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L246">        var expanded = new HashSet&lt;Arrival&gt;();</span>
+<span class="fc" id="L247">        int[] previous = new int[steps.size() * 2];</span>
+<span class="fc" id="L248">        Arrays.fill(previous, -2);</span>
+<span class="fc" id="L249">        var queue = new ArrayDeque&lt;Integer&gt;();</span>
+<span class="fc bfc" id="L250" title="All 2 branches covered.">        for (int i = 0; i &lt; steps.size(); i++) {</span>
+<span class="fc" id="L251">            var step = steps.get(i);</span>
+<span class="fc bfc" id="L252" title="All 4 branches covered.">            if (step.state() != State.CHECKED &amp;&amp; !guarded.get(i)) continue;</span>
+<span class="fc bfc" id="L253" title="All 2 branches covered.">            if (step.position() == Handoff.Position.START) {</span>
+<span class="fc bfc" id="L254" title="All 2 branches covered.">                int start = 2 * i + (functionalRelation(step) ? 1 : 0);</span>
+<span class="fc" id="L255">                previous[start] = -1;</span>
+<span class="fc" id="L256">                queue.add(start);</span>
+<span class="fc" id="L257">            } else followers.computeIfAbsent(new Endpoint(step.sourceId(), step.inputState()), unused -&gt; new ArrayList&lt;&gt;()).add(i);</span>
+        }
+<span class="fc bfc" id="L259" title="All 2 branches covered.">        while (!queue.isEmpty()) {</span>
+<span class="fc" id="L260">            int slot = queue.remove();</span>
+<span class="fc" id="L261">            var step = steps.get(slot / 2);</span>
+<span class="fc bfc" id="L262" title="All 2 branches covered.">            boolean hasFunctionalRelation = (slot &amp; 1) != 0;</span>
+<span class="fc bfc" id="L263" title="All 2 branches covered.">            if (step.position() == Handoff.Position.END) {</span>
+<span class="fc bfc" id="L264" title="All 2 branches covered.">                if (hasFunctionalRelation) {</span>
+<span class="fc" id="L265">                    var path = new ArrayList&lt;Integer&gt;();</span>
+<span class="fc" id="L266">                    var seen = new HashSet&lt;Integer&gt;();</span>
+<span class="fc bfc" id="L267" title="All 4 branches covered.">                    for (int i = slot; i &gt;= 0 &amp;&amp; seen.add(i / 2); i = previous[i]) path.add(i / 2);</span>
+<span class="fc bfc" id="L268" title="All 2 branches covered.">                    if (steps.get(path.getLast()).position() == Handoff.Position.START</span>
+<span class="pc bpc" id="L269" title="1 of 4 branches missed.">                            &amp;&amp; (guarded.isEmpty() || path.stream().anyMatch(guarded::get)))</span>
+<span class="fc" id="L270">                        return List.copyOf(path.reversed());</span>
+<span class="fc" id="L271">                }</span>
+                continue;
+            }
+<span class="fc" id="L274">            var endpoint = new Endpoint(step.targetId(), step.outputState());</span>
+<span class="pc bpc" id="L275" title="1 of 2 branches missed.">            if (!expanded.add(new Arrival(endpoint, hasFunctionalRelation))) continue;</span>
+<span class="fc bfc" id="L276" title="All 2 branches covered.">            for (int child : followers.getOrDefault(endpoint, List.of())) {</span>
+<span class="fc bfc" id="L277" title="All 4 branches covered.">                int next = 2 * child + (hasFunctionalRelation || functionalRelation(steps.get(child)) ? 1 : 0);</span>
+<span class="fc bfc" id="L278" title="All 2 branches covered.">                if (previous[next] != -2) continue;</span>
+<span class="fc" id="L279">                previous[next] = slot;</span>
+<span class="fc" id="L280">                queue.add(next);</span>
+<span class="fc" id="L281">            }</span>
+<span class="fc" id="L282">        }</span>
+<span class="fc" id="L283">        return List.of();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

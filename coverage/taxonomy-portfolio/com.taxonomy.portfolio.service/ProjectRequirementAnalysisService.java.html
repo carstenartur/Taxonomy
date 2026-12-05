@@ -1,0 +1,643 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ProjectRequirementAnalysisService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.service</a> &gt; <span class="el_source">ProjectRequirementAnalysisService.java</span></div><h1>ProjectRequirementAnalysisService.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.service;
+
+import com.taxonomy.analysis.recovery.AnalysisContinuationService;
+import com.taxonomy.analysis.recovery.AnalysisContinuationStore.LocalClaimLost;
+import com.taxonomy.analysis.service.LlmService;
+import com.taxonomy.analysis.usecase.AnalyzeRequirementCommand;
+import com.taxonomy.analysis.usecase.AnalyzeRequirementUseCase;
+import com.taxonomy.architecture.service.AnalysisCopilotService;
+import com.taxonomy.architecture.service.ArchitectureGapService;
+import com.taxonomy.architecture.service.ArchitecturePatternService;
+import com.taxonomy.architecture.service.ArchitectureRecommendationService;
+import com.taxonomy.dto.AnalysisProvenance;
+import com.taxonomy.dto.AnalysisCopilotResult;
+import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.ArchitectureRecommendation;
+import com.taxonomy.dto.GapAnalysisView;
+import com.taxonomy.dto.PatternDetectionView;
+import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisJobView;
+import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisContinuationView;
+import com.taxonomy.portfolio.dto.PortfolioDtos.AnalyzeProjectRequest;
+import com.taxonomy.portfolio.dto.PortfolioDtos.ContinueAnalysisRequest;
+import com.taxonomy.portfolio.dto.PortfolioDtos.RecoverAnalysisRequest;
+import com.taxonomy.portfolio.dto.PortfolioDtos.AnalysisJournalRecoveryView;
+import com.taxonomy.portfolio.dto.PortfolioDtos.SnapshotDetail;
+import com.taxonomy.portfolio.dto.SnapshotSelection;
+import com.taxonomy.portfolio.dto.PortfolioDtos.SnapshotDiff;
+import com.taxonomy.portfolio.dto.PortfolioDtos.SnapshotSummary;
+import com.taxonomy.portfolio.model.PortfolioTypes.AnalysisStatus;
+import com.taxonomy.workspace.service.WorkspaceActorAccess.AnalysisOwner;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.task.AsyncTaskExecutor;
+import org.springframework.core.task.TaskRejectedException;
+import org.springframework.stereotype.Service;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.UUID;
+
+/** Orchestrates independent analyses while keeping LLM calls outside persistence transactions. */
+@Service
+public class ProjectRequirementAnalysisService {
+
+<span class="fc" id="L49">    private static final Logger LOGGER = LoggerFactory.getLogger(ProjectRequirementAnalysisService.class);</span>
+    private static final int DEFAULT_ARCHITECTURE_NODES = 25;
+    private static final int MAX_CLAIM_TRANSACTION_ATTEMPTS = 3;
+
+    private final ProjectPortfolioService projectService;
+    private final PortfolioAnalysisPersistenceService persistenceService;
+    private final PortfolioAnalysisClaimPersistenceService claimPersistenceService;
+    private final PortfolioAnalysisWorkQueue workQueue;
+    private final PortfolioAnalysisRecoveryService recoveryService;
+    private final AnalyzeRequirementUseCase analyzeRequirementUseCase;
+    private final AnalysisCopilotService copilotService;
+    private final PortfolioFingerprintService fingerprintService;
+    private final LlmService llmService;
+    private final AsyncTaskExecutor analysisExecutor;
+    private final int maximumArchitectureNodes;
+    private final int maximumBatchRequirements;
+    private final long claimTimeoutSeconds;
+    private ProjectAnalysisContinuationService budgetContinuations;
+    private ProjectAnalysisJournalRecoveryService journalRecoveries;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void budgetContinuations(ProjectAnalysisContinuationService service) {
+<span class="fc" id="L71">        this.budgetContinuations = service;</span>
+<span class="fc" id="L72">    }</span>
+
+    @org.springframework.beans.factory.annotation.Autowired
+<span class="fc" id="L75">    void journalRecoveries(ProjectAnalysisJournalRecoveryService service) { this.journalRecoveries = service; }</span>
+
+    public ProjectRequirementAnalysisService(
+            ProjectPortfolioService projectService,
+            PortfolioAnalysisPersistenceService persistenceService,
+            PortfolioAnalysisClaimPersistenceService claimPersistenceService,
+            PortfolioAnalysisWorkQueue workQueue,
+            PortfolioAnalysisRecoveryService recoveryService,
+            AnalyzeRequirementUseCase analyzeRequirementUseCase,
+            ArchitectureGapService gapService,
+            ArchitecturePatternService patternService,
+            ArchitectureRecommendationService recommendationService,
+            PortfolioFingerprintService fingerprintService,
+            LlmService llmService,
+            @Qualifier(&quot;portfolioAnalysisExecutor&quot;)
+            AsyncTaskExecutor analysisExecutor,
+            @Value(&quot;${taxonomy.limits.max-architecture-nodes:100}&quot;)
+            int maximumArchitectureNodes,
+            @Value(&quot;${taxonomy.portfolio.max-analysis-batch:100}&quot;)
+            int maximumBatchRequirements,
+            @Value(&quot;${taxonomy.portfolio.analysis-claim-timeout-seconds:900}&quot;)
+            long claimTimeoutSeconds) {
+<span class="fc" id="L97">        this(projectService, persistenceService, claimPersistenceService, workQueue, recoveryService,</span>
+                analyzeRequirementUseCase, new AnalysisCopilotService(), fingerprintService, llmService,
+                analysisExecutor, maximumArchitectureNodes, maximumBatchRequirements, claimTimeoutSeconds);
+<span class="fc" id="L100">    }</span>
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ProjectRequirementAnalysisService(
+            ProjectPortfolioService projectService,
+            PortfolioAnalysisPersistenceService persistenceService,
+            PortfolioAnalysisClaimPersistenceService claimPersistenceService,
+            PortfolioAnalysisWorkQueue workQueue,
+            PortfolioAnalysisRecoveryService recoveryService,
+            AnalyzeRequirementUseCase analyzeRequirementUseCase,
+            AnalysisCopilotService copilotService,
+            PortfolioFingerprintService fingerprintService,
+            LlmService llmService,
+            @Qualifier(&quot;portfolioAnalysisExecutor&quot;)
+            AsyncTaskExecutor analysisExecutor,
+            @Value(&quot;${taxonomy.limits.max-architecture-nodes:100}&quot;)
+            int maximumArchitectureNodes,
+            @Value(&quot;${taxonomy.portfolio.max-analysis-batch:100}&quot;)
+            int maximumBatchRequirements,
+            @Value(&quot;${taxonomy.portfolio.analysis-claim-timeout-seconds:900}&quot;)
+<span class="fc" id="L120">            long claimTimeoutSeconds) {</span>
+<span class="fc" id="L121">        this.projectService = projectService;</span>
+<span class="fc" id="L122">        this.persistenceService = persistenceService;</span>
+<span class="fc" id="L123">        this.claimPersistenceService = claimPersistenceService;</span>
+<span class="fc" id="L124">        this.workQueue = workQueue;</span>
+<span class="fc" id="L125">        this.recoveryService = recoveryService;</span>
+<span class="fc" id="L126">        this.analyzeRequirementUseCase = analyzeRequirementUseCase;</span>
+<span class="fc" id="L127">        this.copilotService = Objects.requireNonNull(copilotService);</span>
+<span class="fc" id="L128">        this.fingerprintService = fingerprintService;</span>
+<span class="fc" id="L129">        this.llmService = llmService;</span>
+<span class="fc" id="L130">        this.analysisExecutor = analysisExecutor;</span>
+<span class="fc" id="L131">        this.maximumArchitectureNodes = Math.max(1, maximumArchitectureNodes);</span>
+<span class="fc" id="L132">        this.maximumBatchRequirements = Math.max(1, maximumBatchRequirements);</span>
+<span class="fc" id="L133">        this.claimTimeoutSeconds = Math.max(60L, claimTimeoutSeconds);</span>
+<span class="fc" id="L134">    }</span>
+
+    /** Executes a persisted job in the caller thread. Kept for internal batch use and deterministic tests. */
+    public AnalysisJobView analyzeProject(Long projectId,
+                                          AnalyzeProjectRequest request,
+                                          String username,
+                                          WorkspaceContext context) {
+<span class="fc" id="L141">        var owner = admitOwner(username, context);</span>
+<span class="fc" id="L142">        AnalysisJobView job = prepareJob(projectId, request, username, context);</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        if (job.status() != AnalysisStatus.PENDING) {</span>
+<span class="fc" id="L144">            return job;</span>
+        }
+<span class="fc" id="L146">        return executePendingItems(job.id(), projectId, username, context, owner);</span>
+    }
+
+    /** Persists and dispatches a job, returning before any LLM request is made. */
+    public AnalysisJobView enqueueProject(Long projectId,
+                                          AnalyzeProjectRequest request,
+                                          String username,
+                                          WorkspaceContext context) {
+<span class="fc" id="L154">        var owner = admitOwner(username, context);</span>
+<span class="fc" id="L155">        AnalysisJobView job = prepareJob(projectId, request, username, context);</span>
+<span class="fc" id="L156">        return dispatchPending(job, projectId, username, context, owner);</span>
+    }
+
+    public AnalysisJobView enqueueVerificationPass(Long projectId, Long requirementId, CopilotOperationKey key,
+                                                  String username, WorkspaceContext context) {
+<span class="nc" id="L161">        var owner = admitOwner(username, context);</span>
+<span class="nc" id="L162">        var job = persistenceService.createOrReuseVerificationPass(projectId, requirementId, key, username, context);</span>
+<span class="nc" id="L163">        return dispatchPending(job, projectId, username, context, owner);</span>
+    }
+
+    /** Recheck the original request's workspace and login before any scheduled pass or promotion. */
+    void checkCopilotOwner(AnalysisOwner owner, String username, WorkspaceContext context) {
+<span class="pc bpc" id="L168" title="1 of 2 branches missed.">        if (owner != null) budgetContinuations.checkOwner(owner, username, context);</span>
+<span class="fc" id="L169">    }</span>
+
+    AnalysisJobView enqueueAdmittedPass(Long projectId, Long requirementId, CopilotOperationKey key,
+            String provider, int maxNodes, String username, WorkspaceContext context, AnalysisOwner owner) {
+<span class="fc" id="L173">        checkCopilotOwner(owner, username, context);</span>
+<span class="fc bfc" id="L174" title="All 2 branches covered.">        var job = key.pass() == 1</span>
+<span class="fc" id="L175">                ? prepareJob(projectId, requestForRequirement(requirementId, provider, maxNodes, key.value()), username, context)</span>
+<span class="fc" id="L176">                : persistenceService.createOrReuseVerificationPass(projectId, requirementId, key, username, context);</span>
+<span class="fc" id="L177">        return dispatchPending(job, projectId, username, context, owner);</span>
+    }
+
+    private AnalysisJobView dispatchPending(AnalysisJobView job, Long projectId, String username, WorkspaceContext context,
+                                            AnalysisOwner owner) {
+<span class="pc bpc" id="L182" title="1 of 2 branches missed.">        if (job.status() == AnalysisStatus.PENDING) {</span>
+<span class="fc" id="L183">            dispatch(job.id(), projectId, username, context, owner);</span>
+        }
+<span class="fc" id="L185">        return job;</span>
+    }
+
+    public AnalysisJobView analyzeRequirement(Long projectId,
+                                              Long requirementId,
+                                              String provider,
+                                              Integer maxArchitectureNodes,
+                                              String idempotencyKey,
+                                              String username,
+                                              WorkspaceContext context) {
+<span class="fc" id="L195">        return analyzeProject(projectId,</span>
+<span class="fc" id="L196">                requestForRequirement(requirementId, provider, maxArchitectureNodes, idempotencyKey),</span>
+                username,
+                context);
+    }
+
+    public AnalysisJobView enqueueRequirement(Long projectId,
+                                              Long requirementId,
+                                              String provider,
+                                              Integer maxArchitectureNodes,
+                                              String idempotencyKey,
+                                              String username,
+                                              WorkspaceContext context) {
+<span class="fc" id="L208">        return enqueueProject(projectId,</span>
+<span class="fc" id="L209">                requestForRequirement(requirementId, provider, maxArchitectureNodes, idempotencyKey),</span>
+                username,
+                context);
+    }
+
+    public AnalysisJobView enqueueRequirement(Long projectId, Long requirementId, String provider,
+                                              Integer maxArchitectureNodes, String idempotencyKey, String username,
+                                              WorkspaceContext context, com.taxonomy.dto.AnalysisLanguage language) {
+<span class="nc" id="L217">        return enqueueProject(projectId, new AnalyzeProjectRequest(List.of(requirementId), false, provider,</span>
+                maxArchitectureNodes, idempotencyKey, language), username, context);
+    }
+
+    public AnalysisJobView retryFailed(String jobId,
+                                       Long projectId,
+                                       String username,
+                                       WorkspaceContext context) {
+<span class="fc" id="L225">        var owner = admitOwner(username, context);</span>
+<span class="fc" id="L226">        recoveryService.prepareRetryableItems(</span>
+                jobId,
+                projectId,
+                username,
+                context,
+<span class="fc" id="L231">                Instant.now().minusSeconds(claimTimeoutSeconds));</span>
+<span class="fc" id="L232">        return executePendingItems(jobId, projectId, username, context, owner);</span>
+    }
+
+    /** Re-dispatches pending jobs or recovers failed/expired claims without holding the HTTP request. */
+    public AnalysisJobView enqueueRetryFailed(String jobId,
+                                              Long projectId,
+                                              String username,
+                                              WorkspaceContext context) {
+<span class="fc" id="L240">        var owner = admitOwner(username, context);</span>
+<span class="fc" id="L241">        AnalysisJobView job = persistenceService.getJob(jobId, projectId, username, context);</span>
+<span class="fc bfc" id="L242" title="All 2 branches covered.">        if (job.status() == AnalysisStatus.PENDING) {</span>
+<span class="fc" id="L243">            requireJobProviderBinding(job, username, context);</span>
+        } else {
+<span class="fc" id="L245">            recoveryService.prepareRetryableItems(</span>
+                    jobId,
+                    projectId,
+                    username,
+                    context,
+<span class="fc" id="L250">                    Instant.now().minusSeconds(claimTimeoutSeconds));</span>
+<span class="fc" id="L251">            job = persistenceService.getJob(jobId, projectId, username, context);</span>
+        }
+<span class="fc" id="L253">        dispatch(jobId, projectId, username, context, owner);</span>
+<span class="fc" id="L254">        return job;</span>
+    }
+
+    public AnalysisJobView getJob(String jobId,
+                                  Long projectId,
+                                  String username,
+                                  WorkspaceContext context) {
+<span class="fc" id="L261">        return persistenceService.getJob(jobId, projectId, username, context);</span>
+    }
+
+    public AnalysisContinuationView getContinuation(String jobId, Long projectId, Long itemId,
+            String username, WorkspaceContext context) {
+<span class="fc" id="L266">        return requireContinuations().read(jobId, projectId, itemId, username, context);</span>
+    }
+
+    public AnalysisJournalRecoveryView getRecovery(String jobId, Long projectId, Long itemId,
+            String username, WorkspaceContext context) {
+<span class="fc" id="L271">        return requireJournalRecoveries().read(jobId, projectId, itemId, username, context, admitOwner(username, context));</span>
+    }
+
+    public AnalysisJobView enqueueRecovery(String jobId, Long projectId, Long itemId,
+            RecoverAnalysisRequest request, String username, WorkspaceContext context) {
+<span class="fc" id="L276">        var owner = admitOwner(username, context);</span>
+<span class="fc" id="L277">        requireJournalRecoveries().prepare(jobId, projectId, itemId, request, username, context, owner);</span>
+<span class="fc" id="L278">        var prepared = persistenceService.getJob(jobId, projectId, username, context);</span>
+<span class="fc" id="L279">        dispatch(jobId, projectId, username, context, owner);</span>
+<span class="fc" id="L280">        return prepared;</span>
+    }
+
+    private ProjectAnalysisJournalRecoveryService requireJournalRecoveries() {
+<span class="pc bpc" id="L284" title="1 of 2 branches missed.">        if (journalRecoveries == null) throw PortfolioException.conflict(&quot;Portfolio journal recovery is unavailable&quot;);</span>
+<span class="fc" id="L285">        return journalRecoveries;</span>
+    }
+
+    /** One explicit action authorizes one further ordinary, bounded worker attempt. */
+    public AnalysisJobView enqueueContinuation(String jobId, Long projectId, Long itemId,
+            ContinueAnalysisRequest request, String username, WorkspaceContext context) {
+<span class="fc" id="L291">        var owner = admitOwner(username, context);</span>
+<span class="fc" id="L292">        requireContinuations().prepare(jobId, projectId, itemId, request, username, context);</span>
+<span class="fc" id="L293">        AnalysisJobView prepared = persistenceService.getJob(jobId, projectId, username, context);</span>
+<span class="fc" id="L294">        dispatch(jobId, projectId, username, context, owner);</span>
+<span class="fc" id="L295">        return prepared;</span>
+    }
+
+    private ProjectAnalysisContinuationService requireContinuations() {
+<span class="pc bpc" id="L299" title="1 of 2 branches missed.">        if (budgetContinuations == null) throw PortfolioException.conflict(&quot;Project budget continuation is unavailable&quot;);</span>
+<span class="fc" id="L300">        return budgetContinuations;</span>
+    }
+
+    public List&lt;AnalysisJobView&gt; listJobs(Long projectId,
+                                          String username,
+                                          WorkspaceContext context) {
+<span class="fc" id="L306">        return persistenceService.listJobs(projectId, username, context);</span>
+    }
+
+    public List&lt;AnalysisJobView&gt; listJobsForOperation(Long projectId, String operationId,
+                                                      String username, WorkspaceContext context) {
+<span class="fc" id="L311">        return persistenceService.listJobsForOperation(projectId, operationId, username, context);</span>
+    }
+
+    public List&lt;SnapshotSummary&gt; listSnapshots(Long projectId,
+                                               Long requirementId,
+                                               String username,
+                                               WorkspaceContext context) {
+<span class="fc" id="L318">        return persistenceService.listRequirementSnapshots(</span>
+                projectId, requirementId, username, context);
+    }
+
+    public SnapshotDetail getSnapshot(Long projectId,
+                                      String snapshotId,
+                                      String username,
+                                      WorkspaceContext context) {
+<span class="fc" id="L326">        return persistenceService.getSnapshot(projectId, snapshotId, username, context);</span>
+    }
+
+    public SnapshotSelection getSnapshotSelection(Long projectId, String snapshotId,
+                                                   String username, WorkspaceContext context) {
+<span class="fc" id="L331">        return persistenceService.getSnapshotSelection(projectId, snapshotId, username, context);</span>
+    }
+
+    public SnapshotDiff diffSnapshots(Long projectId,
+                                      String olderSnapshotId,
+                                      String newerSnapshotId,
+                                      String username,
+                                      WorkspaceContext context) {
+<span class="fc" id="L339">        return persistenceService.diffSnapshots(</span>
+                projectId, olderSnapshotId, newerSnapshotId, username, context);
+    }
+
+    private AnalysisJobView prepareJob(Long projectId,
+                                       AnalyzeProjectRequest request,
+                                       String username,
+                                       WorkspaceContext context) {
+<span class="fc bfc" id="L347" title="All 2 branches covered.">        if (request == null) throw PortfolioException.validation(&quot;analysis request is required&quot;);</span>
+<span class="fc" id="L348">        projectService.requireProject(projectId, username, context);</span>
+
+<span class="fc" id="L350">        List&lt;Long&gt; requirementIds = selectRequirementIds(projectId, request, username, context);</span>
+<span class="fc" id="L351">        int maxNodes = normalizeMaxNodes(request.maxArchitectureNodes());</span>
+<span class="fc bfc" id="L352" title="All 6 branches covered.">        if (request.requirementVersionId() != null || request.model() != null || request.candidateReview()) {</span>
+<span class="pc bpc" id="L353" title="1 of 4 branches missed.">            if (request.requirementVersionId() != null &amp;&amp; request.analyzeAll()) throw PortfolioException.validation(&quot;Select one requirement to analyze a specific version&quot;);</span>
+<span class="fc" id="L354">            return persistenceService.createOrReuseJob(projectId, requirementIds, normalizeProvider(request.provider()),</span>
+<span class="fc" id="L355">                    maxNodes, request.idempotencyKey(), username, context, request.analysisLanguage(),</span>
+<span class="fc" id="L356">                    request.requirementVersionId(), request.model(), request.candidateReview());</span>
+        }
+<span class="pc bpc" id="L358" title="1 of 2 branches missed.">        if (request.analysisLanguage() != null) return persistenceService.createOrReuseJob(</span>
+<span class="nc" id="L359">                projectId, requirementIds, normalizeProvider(request.provider()), maxNodes, request.idempotencyKey(),</span>
+<span class="nc" id="L360">                username, context, request.analysisLanguage());</span>
+<span class="fc" id="L361">        return persistenceService.createOrReuseJob(</span>
+                projectId,
+                requirementIds,
+<span class="fc" id="L364">                normalizeProvider(request.provider()),</span>
+                maxNodes,
+<span class="fc" id="L366">                request.idempotencyKey(),</span>
+                username,
+                context);
+    }
+
+    private static AnalyzeProjectRequest requestForRequirement(Long requirementId,
+                                                               String provider,
+                                                               Integer maxArchitectureNodes,
+                                                               String idempotencyKey) {
+<span class="fc" id="L375">        return new AnalyzeProjectRequest(</span>
+<span class="fc" id="L376">                List.of(requirementId), false, provider, maxArchitectureNodes, idempotencyKey);</span>
+    }
+
+    private void dispatch(String jobId,
+                          Long projectId,
+                          String username,
+                          WorkspaceContext context,
+                          AnalysisOwner owner) {
+        try {
+<span class="fc" id="L385">            analysisExecutor.execute(() -&gt; {</span>
+                try {
+<span class="fc" id="L387">                    executePendingItems(jobId, projectId, username, context, owner);</span>
+<span class="nc" id="L388">                } catch (RuntimeException failure) {</span>
+<span class="nc" id="L389">                    LOGGER.error(&quot;Asynchronous portfolio analysis job {} for project {} stopped unexpectedly&quot;,</span>
+                            jobId, projectId, failure);
+<span class="fc" id="L391">                }</span>
+<span class="fc" id="L392">            });</span>
+<span class="fc" id="L393">        } catch (TaskRejectedException rejected) {</span>
+<span class="fc" id="L394">            throw PortfolioException.unavailable(</span>
+                    &quot;Portfolio analysis capacity is currently exhausted; persisted job &quot;
+                            + jobId + &quot; can be submitted again&quot;,
+                    rejected);
+<span class="fc" id="L398">        }</span>
+<span class="fc" id="L399">    }</span>
+
+    private void requireJobProviderBinding(AnalysisJobView job, String username, WorkspaceContext context) {
+<span class="fc" id="L402">        var targets = job.items().stream().map(item -&gt; new ProjectProviderBinding.Target(</span>
+<span class="fc" id="L403">                item.requirementId(), item.requirementVersionId())).toList();</span>
+<span class="fc" id="L404">        persistenceService.requireRetainedProviderBinding(job.projectId(), job.id(), job.provider(),</span>
+                targets, username, context);
+<span class="fc" id="L406">    }</span>
+
+    AnalysisOwner admitOwner(String username, WorkspaceContext context) {
+<span class="fc bfc" id="L409" title="All 2 branches covered.">        return budgetContinuations == null ? null : budgetContinuations.admitOwner(username, context);</span>
+    }
+
+    private AnalysisJobView executePendingItems(String jobId,
+                                                Long projectId,
+                                                String username,
+                                                WorkspaceContext context,
+                                                AnalysisOwner owner) {
+<span class="fc" id="L417">        String scopeKey = PortfolioScope.key(username, context);</span>
+<span class="fc" id="L418">        AnalysisJobView job = persistenceService.getJob(jobId, projectId, username, context);</span>
+<span class="fc" id="L419">        var admittedModel = persistenceService.admittedModel(jobId, projectId, username, context);</span>
+<span class="fc bfc" id="L420" title="All 2 branches covered.">        String taxonomyFingerprint = admittedModel == null ? fingerprintService.taxonomyFingerprint() : null;</span>
+<span class="fc" id="L421">        String promptFingerprint = fingerprintService.promptFingerprint();</span>
+<span class="fc bfc" id="L422" title="All 2 branches covered.">        if (job.analysisLanguage() != null) promptFingerprint = com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest(</span>
+<span class="fc" id="L423">                promptFingerprint, com.taxonomy.analysis.service.AnalysisLanguageContext.POLICY, job.analysisLanguage().value());</span>
+
+<span class="fc bfc" id="L425" title="All 2 branches covered.">        if (journalRecoveries != null) {</span>
+<span class="fc bfc" id="L426" title="All 2 branches covered.">            for (String receipt : journalRecoveries.pending(jobId, projectId, scopeKey)) {</span>
+                // beginPortfolio opens the journal on this worker thread. Its claim and the
+                // new portfolio attempt commit together before executeWork can call a provider.
+<span class="fc" id="L429">                try (var providerScope = llmService.withProviderBinding(job.provider(), job.providerBinding());</span>
+<span class="fc" id="L430">                     var language = com.taxonomy.analysis.service.AnalysisLanguageContext.open(job.analysisLanguage())) {</span>
+<span class="fc" id="L431">                    var recovered = journalRecoveries.claim(receipt, job, username, context, admittedModel, owner);</span>
+<span class="pc bpc" id="L432" title="1 of 2 branches missed.">                    if (recovered != null) executeWork(recovered.work(), job, username, context, owner, admittedModel,</span>
+<span class="fc" id="L433">                            taxonomyFingerprint, promptFingerprint, recovered.execution());</span>
+<span class="fc" id="L434">                } catch (Exception rejected) {</span>
+<span class="fc" id="L435">                    journalRecoveries.rejected(receipt, jobId, projectId, scopeKey, rejected.getMessage());</span>
+<span class="fc" id="L436">                    LOGGER.info(&quot;Portfolio recovery admission rejected for receipt {}&quot;, receipt);</span>
+<span class="fc" id="L437">                }</span>
+<span class="fc" id="L438">            }</span>
+        }
+<span class="fc" id="L440">        List&lt;PortfolioAnalysisWorkQueue.WorkItem&gt; workItems = claimPendingItems(jobId, projectId, scopeKey);</span>
+<span class="fc bfc" id="L441" title="All 2 branches covered.">        if (workItems.isEmpty()) {</span>
+<span class="fc" id="L442">            return reconcileJobState(jobId, projectId, username, context, scopeKey);</span>
+        }
+<span class="fc bfc" id="L444" title="All 2 branches covered.">        for (PortfolioAnalysisWorkQueue.WorkItem workItem : workItems) {</span>
+<span class="fc" id="L445">            executeWork(workItem, job, username, context, owner, admittedModel, taxonomyFingerprint, promptFingerprint, null);</span>
+<span class="fc" id="L446">        }</span>
+<span class="fc" id="L447">        return reconcileJobState(jobId, projectId, username, context, scopeKey);</span>
+    }
+
+    private void executeWork(PortfolioAnalysisWorkQueue.WorkItem workItem, AnalysisJobView job,
+            String username, WorkspaceContext context, AnalysisOwner owner, com.taxonomy.dto.AnalysisModelBinding admittedModel,
+            String taxonomyFingerprint, String promptFingerprint,
+            AnalysisContinuationService.Execution recovered) {
+<span class="fc" id="L454">        Long projectId = workItem.projectId();</span>
+<span class="fc" id="L455">        String snapshotId = UUID.randomUUID().toString();</span>
+<span class="fc" id="L456">        String analysisSessionId = &quot;portfolio:&quot; + snapshotId;</span>
+<span class="fc" id="L457">        long startedAt = System.nanoTime();</span>
+<span class="fc" id="L458">        AnalysisContinuationService.Execution continuation = recovered;</span>
+        // The guard also closes an already admitted recovery if provider/owner validation
+        // fails before the inner journal scope. Execution.close is idempotent.
+<span class="fc" id="L461">        try (var recoveryGuard = recovered;</span>
+<span class="fc" id="L462">             var providerScope = llmService.withProviderBinding(job.provider(), job.providerBinding());</span>
+<span class="fc" id="L463">             var languageScope = com.taxonomy.analysis.service.AnalysisLanguageContext.open(job.analysisLanguage())) {</span>
+            // A rejection after dispatch belongs to this claim's normal failure and reconciliation path.
+<span class="fc" id="L465">            persistenceService.requireRetainedProviderBinding(workItem.projectId(), workItem.jobId(), job.provider(),</span>
+<span class="fc" id="L466">                    List.of(new ProjectProviderBinding.Target(workItem.requirementId(), workItem.requirementVersionId())),</span>
+                    username, context);
+<span class="fc" id="L468">            AnalyzeRequirementCommand command = new AnalyzeRequirementCommand(</span>
+<span class="fc" id="L469">                            workItem.requirementText(),</span>
+                            true,
+<span class="fc" id="L471">                            job.maxArchitectureNodes(),</span>
+<span class="fc" id="L472">                            job.provider(),</span>
+                            username,
+                            context,
+                            new AnalysisProvenance(
+                                    projectId,
+<span class="fc" id="L477">                                    workItem.requirementId(),</span>
+                                    snapshotId,
+<span class="fc" id="L479">                                    analysisSessionId, workItem.requirementVersionId(),</span>
+<span class="fc" id="L480">                                    workItem.jobId(), workItem.itemId(), workItem.attempt()),</span>
+<span class="fc bfc" id="L481" title="All 2 branches covered.">                            admittedModel == null ? com.taxonomy.dto.AnalysisScope.full() : admittedModel.scope(),</span>
+<span class="fc" id="L482">                            job.providerBinding())</span>
+<span class="fc bfc" id="L483" title="All 2 branches covered.">                            .withAnalysisReasonLength(job.analysisReasonLength() == null</span>
+<span class="fc" id="L484">                                    ? com.taxonomy.dto.AnalysisReasonLength.STANDARD : job.analysisReasonLength())</span>
+<span class="fc" id="L485">                            .withAnalysisLanguage(job.analysisLanguage())</span>
+<span class="fc" id="L486">                            .withModelBinding(admittedModel)</span>
+<span class="fc" id="L487">                            .withCandidateCohort(workItem.candidateCohort());</span>
+            AnalysisResult analysis;
+            // Close the question journal before optional snapshot enrichment. Only
+            // the actual classification/relation procedure owns these checkpoints.
+<span class="fc bfc" id="L491" title="All 4 branches covered.">            if (continuation == null &amp;&amp; budgetContinuations != null) {</span>
+<span class="fc" id="L492">                continuation = budgetContinuations.begin(workItem, job, username, context, admittedModel, owner);</span>
+            }
+<span class="fc" id="L494">            try (var execution = continuation) {</span>
+<span class="pc bpc" id="L495" title="1 of 4 branches missed.">                if (execution != null &amp;&amp; execution.replay() != null) {</span>
+<span class="nc" id="L496">                    analysis = execution.replay();</span>
+                } else {
+<span class="fc bfc" id="L498" title="All 2 branches covered.">                    analysis = analyzeRequirementUseCase.analyze(execution == null</span>
+<span class="fc" id="L499">                            ? command : execution.bind(command)).analysisResult();</span>
+<span class="fc bfc" id="L500" title="All 2 branches covered.">                    if (execution != null) {</span>
+<span class="pc bpc" id="L501" title="1 of 2 branches missed.">                        if (owner != null) budgetContinuations.checkOwner(owner, username, context);</span>
+<span class="fc" id="L502">                        analysis = execution.complete(analysis);</span>
+                    }
+                }
+            }
+<span class="pc bpc" id="L506" title="1 of 4 branches missed.">            if (analysis == null || analysis.getScores() == null</span>
+<span class="fc bfc" id="L507" title="All 2 branches covered.">                    || &quot;ERROR&quot;.equalsIgnoreCase(analysis.getStatus())) {</span>
+<span class="pc bpc" id="L508" title="1 of 4 branches missed.">                throw new IllegalStateException(analysis != null &amp;&amp; analysis.getErrorMessage() != null</span>
+<span class="fc" id="L509">                        ? analysis.getErrorMessage() : &quot;Analysis produced no usable scores&quot;);</span>
+            }
+
+<span class="fc" id="L512">            AnalysisCopilotResult copilot = analysis.getCopilot();</span>
+<span class="fc bfc" id="L513" title="All 2 branches covered.">            if (copilot == null) {</span>
+                // Historical/local producers may not have a report yet. Use their
+                // retained evidence, never a newer global catalogue or model call.
+<span class="fc" id="L516">                copilot = copilotService.analyze(analysis, workItem.requirementText());</span>
+<span class="fc" id="L517">                analysis.setCopilot(copilot);</span>
+            }
+<span class="fc" id="L519">            GapAnalysisView gaps = copilot.gaps();</span>
+<span class="fc" id="L520">            PatternDetectionView patterns = copilot.patterns();</span>
+<span class="fc" id="L521">            ArchitectureRecommendation recommendation = copilot.recommendation();</span>
+<span class="fc" id="L522">            long durationMs = (System.nanoTime() - startedAt) / 1_000_000L;</span>
+<span class="fc bfc" id="L523" title="All 2 branches covered.">            if (owner != null) budgetContinuations.checkOwner(owner, username, context);</span>
+<span class="fc" id="L524">            claimPersistenceService.persistSnapshot(</span>
+                    workItem,
+                    snapshotId,
+                    analysisSessionId,
+                    analysis,
+                    gaps,
+                    patterns,
+                    recommendation,
+<span class="fc bfc" id="L532" title="All 2 branches covered.">                    analysis.getAnalysisProviderId() != null ? analysis.getAnalysisProviderId() : job.provider(),</span>
+<span class="fc" id="L533">                    analysis.getAnalysisModelName(),</span>
+                    promptFingerprint,
+<span class="fc bfc" id="L535" title="All 2 branches covered.">                    admittedModel == null ? taxonomyFingerprint</span>
+<span class="fc" id="L536">                            : com.taxonomy.dto.TaxonomyDataFingerprint.sha256(analysis.getTree()),</span>
+                    username,
+                    context,
+                    durationMs);
+<span class="fc" id="L540">        } catch (Exception failure) {</span>
+<span class="pc bpc" id="L541" title="2 of 6 branches missed.">            if (failure instanceof LocalClaimLost || continuation != null &amp;&amp; !continuation.canSettlePortfolioFailure()) {</span>
+<span class="fc" id="L542">                LOGGER.info(&quot;Analysis item {} attempt {} remains available for journal recovery after losing settlement authority&quot;,</span>
+<span class="fc" id="L543">                        workItem.itemId(), workItem.attempt());</span>
+<span class="fc" id="L544">                return;</span>
+            }
+            try {
+<span class="fc" id="L547">                claimPersistenceService.failItem(workItem, failure);</span>
+<span class="nc" id="L548">            } catch (PortfolioException claimFailure) {</span>
+<span class="nc bnc" id="L549" title="All 2 branches missed.">                if (claimFailure.getKind() != PortfolioException.Kind.CONFLICT) {</span>
+<span class="nc" id="L550">                    throw claimFailure;</span>
+                }
+<span class="nc" id="L552">                LOGGER.info(</span>
+                        &quot;Discarded late result for analysis item {} attempt {} because its claim is no longer active&quot;,
+<span class="nc" id="L554">                        workItem.itemId(),</span>
+<span class="nc" id="L555">                        workItem.attempt());</span>
+<span class="fc" id="L556">            }</span>
+<span class="fc" id="L557">        }</span>
+<span class="fc" id="L558">    }</span>
+
+    private List&lt;PortfolioAnalysisWorkQueue.WorkItem&gt; claimPendingItems(String jobId, Long projectId, String scopeKey) {
+        // Each call starts a new transaction. Only retry a rolled-back claim, before any provider work.
+<span class="fc" id="L562">        for (int attempt = 1; ; attempt++) {</span>
+            try {
+<span class="fc" id="L564">                return workQueue.pending(jobId, projectId, scopeKey);</span>
+<span class="fc" id="L565">            } catch (org.springframework.dao.PessimisticLockingFailureException contention) {</span>
+<span class="pc bpc" id="L566" title="1 of 2 branches missed.">                if (attempt == MAX_CLAIM_TRANSACTION_ATTEMPTS) throw contention;</span>
+            }
+        }
+    }
+
+    private AnalysisJobView reconcileJobState(String jobId,
+                                              Long projectId,
+                                              String username,
+                                              WorkspaceContext context,
+                                              String scopeKey) {
+<span class="fc" id="L576">        AnalysisJobView current = persistenceService.getJob(</span>
+                jobId, projectId, username, context);
+<span class="fc bfc" id="L578" title="All 2 branches covered.">        if (isTerminal(current.status())) {</span>
+<span class="fc" id="L579">            return current;</span>
+        }
+<span class="pc bpc" id="L581" title="1 of 2 branches missed.">        if (recoveryService.markPendingWhenOnlyPreparedItemsRemain(</span>
+                jobId, projectId, scopeKey)) {
+<span class="nc" id="L583">            return persistenceService.getJob(jobId, projectId, username, context);</span>
+        }
+<span class="fc" id="L585">        return persistenceService.completeJob(jobId, projectId, scopeKey);</span>
+    }
+
+    private static boolean isTerminal(AnalysisStatus status) {
+<span class="pc bpc" id="L589" title="3 of 8 branches missed.">        return status == AnalysisStatus.SUCCESS</span>
+                || status == AnalysisStatus.PARTIAL
+                || status == AnalysisStatus.FAILED
+                || status == AnalysisStatus.CANCELLED;
+    }
+
+    private List&lt;Long&gt; selectRequirementIds(Long projectId,
+                                            AnalyzeProjectRequest request,
+                                            String username,
+                                            WorkspaceContext context) {
+<span class="fc bfc" id="L599" title="All 2 branches covered.">        if (request.analyzeAll()) {</span>
+<span class="fc" id="L600">            List&lt;Long&gt; ids = projectService.listRequirements(projectId, username, context).stream()</span>
+<span class="fc" id="L601">                    .map(requirement -&gt; requirement.id())</span>
+<span class="fc" id="L602">                    .toList();</span>
+<span class="fc bfc" id="L603" title="All 2 branches covered.">            if (ids.isEmpty()) throw PortfolioException.validation(&quot;Project has no requirements to analyze&quot;);</span>
+<span class="fc" id="L604">            return requireAllowedBatch(ids);</span>
+        }
+<span class="pc bpc" id="L606" title="1 of 4 branches missed.">        if (request.requirementIds() == null || request.requirementIds().isEmpty()) {</span>
+<span class="fc" id="L607">            throw PortfolioException.validation(&quot;requirementIds must be supplied unless all=true&quot;);</span>
+        }
+<span class="fc" id="L609">        List&lt;Long&gt; ids = request.requirementIds().stream()</span>
+<span class="fc" id="L610">                .filter(java.util.Objects::nonNull)</span>
+<span class="fc" id="L611">                .distinct()</span>
+<span class="fc" id="L612">                .toList();</span>
+<span class="fc bfc" id="L613" title="All 2 branches covered.">        if (ids.isEmpty()) {</span>
+<span class="fc" id="L614">            throw PortfolioException.validation(&quot;At least one valid requirementId is required&quot;);</span>
+        }
+<span class="fc" id="L616">        return requireAllowedBatch(ids);</span>
+    }
+
+    private List&lt;Long&gt; requireAllowedBatch(List&lt;Long&gt; requirementIds) {
+<span class="fc bfc" id="L620" title="All 2 branches covered.">        if (requirementIds.size() &gt; maximumBatchRequirements) {</span>
+<span class="fc" id="L621">            throw PortfolioException.validation(</span>
+<span class="fc" id="L622">                    &quot;Analysis batch contains &quot; + requirementIds.size()</span>
+                            + &quot; requirements; maximum is &quot; + maximumBatchRequirements);
+        }
+<span class="fc" id="L625">        return requirementIds;</span>
+    }
+
+    private int normalizeMaxNodes(Integer requested) {
+<span class="fc bfc" id="L629" title="All 2 branches covered.">        int value = requested != null ? requested : DEFAULT_ARCHITECTURE_NODES;</span>
+<span class="fc bfc" id="L630" title="All 4 branches covered.">        if (value &lt; 1 || value &gt; maximumArchitectureNodes) {</span>
+<span class="fc" id="L631">            throw PortfolioException.validation(</span>
+                    &quot;maxArchitectureNodes must be between 1 and &quot; + maximumArchitectureNodes);
+        }
+<span class="fc" id="L634">        return value;</span>
+    }
+
+    private static String normalizeProvider(String provider) {
+<span class="pc bpc" id="L638" title="1 of 4 branches missed.">        if (provider == null || provider.isBlank()) return null;</span>
+<span class="fc" id="L639">        return provider.strip().toUpperCase(Locale.ROOT);</span>
+    }
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

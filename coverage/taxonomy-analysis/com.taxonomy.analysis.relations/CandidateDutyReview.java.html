@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CandidateDutyReview.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">CandidateDutyReview.java</span></div><h1>CandidateDutyReview.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.dto.CandidateRetrievalPlan;
+import com.taxonomy.dto.RelationSearchModel.Node;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.nio.charset.StandardCharsets;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Bounded, source-local questions within the existing independent candidate review exchange. */
+final class CandidateDutyReview {
+<span class="fc" id="L14">    private static final JsonMapper JSON = JsonMapper.builder().build();</span>
+    private static final String GUIDANCE = &quot;&quot;&quot;
+            For each node, check the indicated source wording in its full context. Keep the actor, condition and negation.
+            A search hit or catalogue note supplies no obligation. Distinguish a required function from an optional tool.
+            If the source cannot settle this, use the appropriate unresolved or unsupported outcome.
+            &quot;&quot;&quot;;
+
+    private CandidateDutyReview() {}
+
+    static List&lt;CandidateRetrievalPlan.Query&gt; leads(String original, Node node, CandidateRetrievalPlan plan) {
+<span class="fc" id="L24">        return plan.queries().stream()</span>
+<span class="pc bpc" id="L25" title="1 of 4 branches missed.">                .filter(q -&gt; q.codes().contains(node.id()) &amp;&amp; q.span().exactText().length() &lt;= 256</span>
+<span class="pc bpc" id="L26" title="1 of 2 branches missed.">                        &amp;&amp; !q.span().exactText().equals(original))</span>
+<span class="fc" id="L27">                .sorted(Comparator.comparingInt(q -&gt; q.codes().indexOf(node.id())))</span>
+<span class="fc" id="L28">                .limit(2).toList();</span>
+    }
+
+    /** Rank admitted possible counterparts by their best place in the same passage's search results. */
+    static List&lt;Node&gt; peers(String original, List&lt;Node&gt; sources, List&lt;Node&gt; eligible, CandidateRetrievalPlan plan) {
+<span class="fc" id="L33">        var ranks = new java.util.HashMap&lt;String, Integer&gt;();</span>
+<span class="fc bfc" id="L34" title="All 4 branches covered.">        for (var node : sources) for (var query : leads(original, node, plan)) {</span>
+<span class="fc" id="L35">            var codes = query.codes();</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">            for (int i = 0; i &lt; codes.size(); i++) ranks.merge(codes.get(i), i, Math::min);</span>
+<span class="fc" id="L37">        }</span>
+<span class="fc" id="L38">        return eligible.stream().sorted(Comparator.comparingInt(n -&gt; ranks.getOrDefault(n.id(), Integer.MAX_VALUE))).toList();</span>
+    }
+
+    static Map&lt;String, Object&gt; focus(String original, List&lt;Node&gt; nodes, CandidateRetrievalPlan plan) {
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        if (plan == null) return Map.of();</span>
+<span class="fc" id="L43">        var focus = new LinkedHashMap&lt;String, Object&gt;();</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        for (Node node : nodes) {</span>
+<span class="fc" id="L45">            var wording = leads(original, node, plan).stream().map(q -&gt; q.span().exactText()).distinct().toList();</span>
+<span class="fc" id="L46">            var detail = new LinkedHashMap&lt;String, Object&gt;();</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">            if (!wording.isEmpty()) detail.put(&quot;inspectWording&quot;, wording);</span>
+<span class="fc" id="L48">            var note = plan.scopeNotes().get(node.id());</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">            if (note != null) detail.put(&quot;catalogueScope&quot;, note);</span>
+<span class="fc" id="L50">            var patterns = new LinkedHashMap&lt;String,Object&gt;();</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">            for (var fragment : plan.architectureFragments()) {</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">                if (fragment.status() != com.taxonomy.dto.ArchitectureFragmentMatch.Status.SUGGESTED</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">                        || fragment.candidates().stream().noneMatch(c -&gt; c.code().equals(node.id()))) continue;</span>
+<span class="fc" id="L54">                var wordingByRole = new LinkedHashMap&lt;String,String&gt;();</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">                for (var role : fragment.roles()) {</span>
+<span class="pc bpc" id="L56" title="1 of 4 branches missed.">                    if (role.evidence() != null &amp;&amp; role.evidence().matches(original))</span>
+<span class="fc" id="L57">                        wordingByRole.put(role.id(), role.evidence().exactText());</span>
+<span class="fc" id="L58">                }</span>
+<span class="fc" id="L59">                patterns.put(fragment.id(), wordingByRole);</span>
+<span class="fc" id="L60">            }</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">            if (!patterns.isEmpty()) detail.put(&quot;unverifiedFragmentRolesToCheckAgainstOriginal&quot;, patterns);</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">            if (!detail.isEmpty()) focus.put(node.id(), detail);</span>
+<span class="fc" id="L63">        }</span>
+<span class="fc" id="L64">        return focus;</span>
+    }
+
+    static int focusBytes(Map&lt;String, Object&gt; focus) {
+<span class="pc bpc" id="L68" title="1 of 2 branches missed.">        return focus.isEmpty() ? 0 : (GUIDANCE + &quot;,\&quot;reviewFocus\&quot;:&quot; + JSON.writeValueAsString(focus))</span>
+<span class="fc" id="L69">                .getBytes(StandardCharsets.UTF_8).length;</span>
+    }
+
+    static String prompt(String base, Map&lt;String, Object&gt; focus, int budget) {
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        if (focus.isEmpty()) return base;</span>
+<span class="fc" id="L74">        int marker = base.lastIndexOf(&quot;INPUT\n&quot;);</span>
+<span class="fc" id="L75">        var input = (tools.jackson.databind.node.ObjectNode) JSON.readTree(base.substring(marker + 6));</span>
+<span class="fc" id="L76">        input.set(&quot;reviewFocus&quot;, JSON.valueToTree(focus));</span>
+<span class="fc" id="L77">        var guided = base.substring(0, marker) + GUIDANCE + &quot;INPUT\n&quot; + JSON.writeValueAsString(input);</span>
+        // Keep already admitted source batches, peers and verification work under the same wire limit.
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        return RelationSearchProtocol.requestCharacters(guided) &lt;= budget ? guided : base;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

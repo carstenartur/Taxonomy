@@ -1,0 +1,362 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RequirementRelationSearchService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">RequirementRelationSearchService.java</span></div><h1>RequirementRelationSearchService.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.dto.CandidateRetrievalPlan;
+import com.taxonomy.analysis.service.*;
+import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
+import com.taxonomy.catalog.model.TaxonomyNode;
+import com.taxonomy.catalog.service.TaxonomyService;
+import com.taxonomy.dto.LlmCallDetail;
+import com.taxonomy.dto.RelationSearchReport;
+import com.taxonomy.dto.CandidateCohort;
+import com.taxonomy.dto.PreparedRelationGraph.Focus;
+import com.taxonomy.relations.service.RelationCompatibilityMatrix;
+import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import java.util.*;
+import static com.taxonomy.dto.RelationSearchModel.*;
+
+/** Spring adapter; scalar catalogue reads end before any remote model evaluation. */
+@Service
+public class RequirementRelationSearchService {
+    private final TaxonomyService catalogue;
+    private final RelationCompatibilityMatrix rules;
+    private final LlmService llm;
+    private final AiPromptBudgetPolicy promptBudget;
+
+    @Autowired(required = false)
+    private RelationSearchBudgetSettings budgetSettings;
+    @Autowired(required = false)
+    private PromptTemplateService promptTemplates;
+
+<span class="fc" id="L33">    @Value(&quot;${taxonomy.analysis.relations.hierarchical.enabled:true}&quot;)</span>
+    private boolean enabled = true;
+<span class="fc" id="L35">    @Value(&quot;${taxonomy.analysis.relations.hierarchical.max-calls:256}&quot;)</span>
+    private int maxCalls = 256;
+<span class="fc" id="L37">    @Value(&quot;${taxonomy.analysis.relations.hierarchical.max-total-calls:4096}&quot;)</span>
+    private int maxTotalCalls = 4096;
+<span class="fc" id="L39">    @Value(&quot;${taxonomy.analysis.relations.hierarchical.auto-continue:true}&quot;)</span>
+    private boolean autoContinue = true;
+<span class="fc" id="L41">    @Value(&quot;${taxonomy.analysis.relations.hierarchical.max-depth:8}&quot;)</span>
+    private int maxDepth = 8;
+    @Value(&quot;${taxonomy.analysis.relations.hierarchical.batch-size:${TAXONOMY_RELATION_BATCH_SIZE:#{null}}}&quot;)
+    private Integer batchSize;
+    @Value(&quot;${taxonomy.analysis.relations.hierarchical.max-prompt-characters:${TAXONOMY_RELATION_MAX_PROMPT_CHARACTERS:#{null}}}&quot;)
+    private Integer maxPromptCharacters;
+<span class="fc" id="L47">    @Value(&quot;${custom.llm.max-output-tokens:4096}&quot;)</span>
+    private int maxOutputTokens = 4096;
+<span class="fc" id="L49">    @Value(&quot;${taxonomy.analysis.relations.hierarchical.max-work-items:4096}&quot;)</span>
+    private int maxWorkItems = 4096;
+<span class="fc" id="L51">    @Value(&quot;${taxonomy.analysis.relations.hierarchical.max-sources:128}&quot;)</span>
+    private int maxSources = 128;
+
+    public RequirementRelationSearchService(TaxonomyService catalogue, RelationCompatibilityMatrix rules,
+<span class="fc" id="L55">                                            LlmService llm, AiPromptBudgetPolicy promptBudget) {</span>
+<span class="fc" id="L56">        this.catalogue = catalogue; this.rules = rules; this.llm = llm; this.promptBudget = promptBudget;</span>
+<span class="fc" id="L57">    }</span>
+<span class="fc" id="L58">    public boolean isEnabled() { return enabled; }</span>
+
+    /** Capture once at admission; a later preference commit only affects the next execution. */
+    public RelationSearchBudgetSettings.Snapshot executionBudget() {
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        return budgetSettings == null</span>
+<span class="fc" id="L63">                ? new RelationSearchBudgetSettings.Snapshot(maxCalls, maxTotalCalls, autoContinue, maxSources, maxWorkItems)</span>
+<span class="fc" id="L64">                : budgetSettings.snapshot();</span>
+    }
+
+    @PostConstruct
+<span class="fc" id="L68">    void validate() { options(false, executionBudget()); }</span>
+    private RequirementRelationSearch.Options options(boolean custom, RelationSearchBudgetSettings.Snapshot budget) {
+<span class="fc bfc" id="L70" title="All 4 branches covered.">        int batch = batchSize == null ? custom ? 3 : 10 : batchSize;</span>
+<span class="fc bfc" id="L71" title="All 4 branches covered.">        int prompt = maxPromptCharacters == null ? custom ? 16_000 : 120_000 : maxPromptCharacters;</span>
+<span class="fc" id="L72">        return new RequirementRelationSearch.Options(new Limits(budget.maxCalls(), maxDepth, batch, budget.maxWorkItems()),</span>
+<span class="fc" id="L73">                budget.maxSources(), prompt);</span>
+    }
+
+    private RequirementRelationSearch.Options runtimeOptions() {
+<span class="fc" id="L77">        return runtimeOptions(executionBudget());</span>
+    }
+
+    private RequirementRelationSearch.Options runtimeOptions(RelationSearchBudgetSettings.Snapshot budget) {
+<span class="fc" id="L81">        String provider = budgetProvider();</span>
+<span class="fc" id="L82">        var configured = options(&quot;CUSTOM_OPENAI&quot;.equals(provider), budget);</span>
+<span class="fc" id="L83">        var target = promptBudget.requireWithinBudget(&quot;&quot;, provider);</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        int cap = target == null ? configured.maxPromptCharacters()</span>
+<span class="fc" id="L85">                : Math.min(configured.maxPromptCharacters(), Math.min(target.promptBudget().maxInputCharacters(), target.promptBudget().maxInputBytes()));</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">        if (cap &lt; 1) throw new IllegalArgumentException(&quot;Configured model context leaves no input budget after reserving the answer&quot;);</span>
+<span class="fc" id="L87">        return new RequirementRelationSearch.Options(configured.limits(), configured.maxSources(), cap);</span>
+    }
+
+    private RequirementRelationSearch.Options executionOptions(RelationSearchBudgetSettings.Snapshot configuredBudget,
+            RelationSearchProtocol.Templates templates) {
+<span class="fc" id="L92">        var policy = AnalysisCheckpointSession.relationBudget();</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">        if (policy == null) {</span>
+<span class="fc" id="L94">            int spent = AnalysisCheckpointSession.relationCallsSpent();</span>
+<span class="fc" id="L95">            var previous = AnalysisCheckpointSession.previousRelations();</span>
+<span class="pc bpc" id="L96" title="1 of 4 branches missed.">            int cohort = previous != null &amp;&amp; previous.budget() != null ? previous.budget().sourceCohortSize()</span>
+<span class="fc" id="L97">                    : AnalysisCheckpointSession.sourceCohortSize();</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">            if (cohort == 0) cohort = configuredBudget.maxSources();</span>
+<span class="fc" id="L99">            policy = new RequirementRelationSearch.BudgetPolicy(configuredBudget.maxCalls(), configuredBudget.maxTotalCalls(),</span>
+<span class="fc" id="L100">                    spent, configuredBudget.autoContinue(), configuredBudget.maxSources(), configuredBudget.maxWorkItems(), cohort,</span>
+<span class="pc bpc" id="L101" title="1 of 4 branches missed.">                    previous != null &amp;&amp; !previous.policy().contains(&quot;/fair-intents-v1/&quot;)</span>
+<span class="nc" id="L102">                            ? RequirementRelationSearch.BatchSchedule.FAIR_COHORTS_ORDERED_DESCENT</span>
+<span class="fc" id="L103">                            : RequirementRelationSearch.BatchSchedule.FAIR_INTENTS_ORDERED_DESCENT_V1);</span>
+        }
+<span class="fc" id="L105">        var frozen = new RelationSearchBudgetSettings.Snapshot(policy.callsPerSlice(), policy.maxTotalCalls(),</span>
+<span class="fc" id="L106">                policy.automatic(), policy.sourcesPerSlice(), policy.workItemsPerSlice());</span>
+<span class="fc" id="L107">        var configured = runtimeOptions(frozen);</span>
+<span class="fc" id="L108">        int remaining = Math.max(0, policy.maxTotalCalls() - policy.callsBeforeExecution());</span>
+<span class="fc bfc" id="L109" title="All 4 branches covered.">        int calls = policy.callsPerSlice() == 0 ? 0 : policy.automatic() ? remaining : Math.min(policy.callsPerSlice(), remaining);</span>
+        // Automatic sections remain inside one operation, so their shared envelope
+        // must allow all funded work while the original per-section limits stay visible.
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        int work = policy.automatic() ? Math.max(policy.workItemsPerSlice(), calls) : policy.workItemsPerSlice();</span>
+<span class="fc" id="L113">        var limits = configured.limits();</span>
+<span class="fc" id="L114">        return new RequirementRelationSearch.Options(new Limits(calls, limits.maxDepth(), limits.batchSize(), work),</span>
+<span class="fc" id="L115">                policy.sourcesPerSlice(), configured.maxPromptCharacters(), policy, null,</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">                RelationSearchProtocol.Templates.DEFAULT.equals(templates) ? null : templates);</span>
+    }
+
+    public RelationSearchReport search(String original, Map&lt;String,Double&gt; scores) {
+<span class="fc" id="L120">        var budget = executionBudget();</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        if (!llm.supportsGenerativeCompletion()) {</span>
+<span class="fc" id="L122">            return RequirementRelationSearch.unassessed(original, budget.maxCalls(),</span>
+<span class="fc" id="L123">                    &quot;GENERATION_UNSUPPORTED: &quot; + llm.getActiveProviderId().value()</span>
+                            + &quot; provides embeddings, not requirement-scoped relation assessments; &quot;
+                            + &quot;all relationships remain unassessed.&quot;);
+        }
+<span class="fc" id="L127">        var templates = AnalysisCheckpointSession.relationTemplates();</span>
+<span class="fc bfc" id="L128" title="All 2 branches covered.">        var options = executionOptions(budget, templates == null ? captureRelationTemplates() : templates);</span>
+<span class="fc" id="L129">        var engine = engine(catalogueAdapter());</span>
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        return options.budget().automatic() ? engine.searchWithSourceContinuation(original, scores, options)</span>
+<span class="fc" id="L131">                : engine.search(original, scores, options);</span>
+    }
+
+    public RelationSearchReport searchCandidates(String original, List&lt;String&gt; codes, Set&lt;String&gt; selectedRoots,
+            boolean searchTargets, Set&lt;String&gt; retainedSourceCodes) {
+<span class="nc" id="L136">        return searchCandidates(original, codes, selectedRoots, searchTargets, retainedSourceCodes, null, Set.of(), null);</span>
+    }
+
+    public RelationSearchReport searchCandidates(String original, CandidateCohort cohort, Set&lt;String&gt; roots, boolean searchTargets) {
+<span class="fc" id="L140">        cohort.requireSource(original);</span>
+<span class="fc" id="L141">        return searchCandidates(original, cohort.codes(), roots, searchTargets, cohort.retainedSourceCodes(),</span>
+<span class="fc" id="L142">                cohort.preparedFocus(), cohort.rejectedRelations(), cohort.retrievalPlan());</span>
+    }
+
+    private RelationSearchReport searchCandidates(String original, List&lt;String&gt; codes, Set&lt;String&gt; selectedRoots,
+            boolean searchTargets, Set&lt;String&gt; retainedSourceCodes, Focus focus, Set&lt;CandidateCohort.RejectedRelation&gt; rejected,
+            CandidateRetrievalPlan retrieval) {
+<span class="fc" id="L148">        var templates = AnalysisCheckpointSession.relationTemplates();</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">        var options = executionOptions(executionBudget(), templates == null ? captureRelationTemplates() : templates);</span>
+<span class="fc" id="L150">        var candidates = candidateOptions(options).withCandidateRelations(focus, rejected);</span>
+<span class="fc" id="L151">        candidates = candidates.withSourceRetrieval(retrieval);</span>
+<span class="fc" id="L152">        return engine(catalogueAdapter()).searchCandidates(original, codes, selectedRoots, candidates, searchTargets, retainedSourceCodes);</span>
+    }
+
+    public RelationSearchDistribution.Plan prepareCandidates(String preparationId, String original, List&lt;String&gt; codes,
+            Set&lt;String&gt; selectedRoots, List&lt;String&gt; sourceResultIds, RequirementRelationSearch.InputCatalogue frozenCatalogue,
+            boolean searchTargets, Set&lt;String&gt; retainedSourceCodes, RelationSearchProtocol.Templates templates) {
+<span class="nc" id="L158">        return prepareCandidates(preparationId, original, codes, selectedRoots, sourceResultIds, frozenCatalogue,</span>
+<span class="nc" id="L159">                searchTargets, retainedSourceCodes, templates, null, Set.of(), null);</span>
+    }
+
+    public RelationSearchDistribution.Plan prepareCandidates(String preparationId, String original, CandidateCohort cohort,
+            Set&lt;String&gt; roots, List&lt;String&gt; sourceResultIds, RequirementRelationSearch.InputCatalogue catalogue,
+            boolean searchTargets, RelationSearchProtocol.Templates templates) {
+<span class="fc" id="L165">        cohort.requireSource(original);</span>
+<span class="fc" id="L166">        return prepareCandidates(preparationId, original, cohort.codes(), roots, sourceResultIds, catalogue, searchTargets,</span>
+<span class="fc" id="L167">                cohort.retainedSourceCodes(), templates, cohort.preparedFocus(), cohort.rejectedRelations(), cohort.retrievalPlan());</span>
+    }
+
+    private RelationSearchDistribution.Plan prepareCandidates(String preparationId, String original, List&lt;String&gt; codes,
+            Set&lt;String&gt; selectedRoots, List&lt;String&gt; sourceResultIds, RequirementRelationSearch.InputCatalogue frozenCatalogue,
+            boolean searchTargets, Set&lt;String&gt; retainedSourceCodes, RelationSearchProtocol.Templates templates,
+            Focus focus, Set&lt;CandidateCohort.RejectedRelation&gt; rejected, CandidateRetrievalPlan retrieval) {
+<span class="fc" id="L174">        var options = executionOptions(executionBudget(), templates);</span>
+<span class="fc" id="L175">        var candidates = candidateOptions(options).withCandidateRelations(focus, rejected);</span>
+<span class="fc" id="L176">        candidates = candidates.withSourceRetrieval(retrieval);</span>
+<span class="fc" id="L177">        return engine(frozenCatalogue).prepareCandidates(preparationId, original, codes, selectedRoots,</span>
+                sourceResultIds, candidates, searchTargets, retainedSourceCodes);
+    }
+
+    private RequirementRelationSearch.Options candidateOptions(RequirementRelationSearch.Options options) {
+<span class="pc bpc" id="L182" title="1 of 2 branches missed.">        if (llm.supportsGenerativeCompletion()) return options;</span>
+<span class="nc" id="L183">        var limits = options.limits();</span>
+<span class="nc" id="L184">        return new RequirementRelationSearch.Options(new Limits(0, limits.maxDepth(), limits.batchSize(),</span>
+<span class="nc" id="L185">                limits.maxWorkItems()), options.maxSources(), options.maxPromptCharacters(), options.budget(),</span>
+<span class="nc" id="L186">                options.standaloneBatchSchedule(), options.templates());</span>
+    }
+
+    private RequirementRelationSearch engine(RequirementRelationSearch.InputCatalogue input) {
+<span class="fc" id="L190">        return new RequirementRelationSearch(input, rules, this::complete, AnalysisRunControl::checkpoint, llm.getActiveProviderName());</span>
+    }
+
+    private RequirementRelationSearch.InputCatalogue catalogueAdapter() {
+<span class="fc" id="L194">        return new RequirementRelationSearch.InputCatalogue() {</span>
+<span class="fc" id="L195">            private final Map&lt;String, List&lt;Node&gt;&gt; children = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L196">            private final Map&lt;String, Node&gt; sources = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L197">            private final Set&lt;String&gt; parents = new HashSet&lt;&gt;();</span>
+            private List&lt;Node&gt; roots;
+            public Node find(String id) {
+                // Include absent IDs: a later cohort cannot change this request's input.
+<span class="fc bfc" id="L201" title="All 2 branches covered.">                if (!sources.containsKey(id)) sources.put(id, catalogueNode(catalogue, id, parents));</span>
+<span class="fc" id="L202">                return sources.get(id);</span>
+            }
+<span class="fc" id="L204">            public Set&lt;String&gt; knownParents() { return Set.copyOf(parents); }</span>
+            public List&lt;Node&gt; roots() {
+<span class="fc bfc" id="L206" title="All 2 branches covered.">                if (roots == null) roots = scalars(catalogue.getRootNodes());</span>
+<span class="fc" id="L207">                return roots;</span>
+            }
+            public List&lt;Node&gt; children(Node node) {
+                // Retain only successfully materialized immutable scalars, including
+                // empty lists. This adapter and its cache belong to one search.
+<span class="fc" id="L212">                return children.computeIfAbsent(node.id(), id -&gt; scalars(catalogue.getChildrenOf(id)));</span>
+            }
+        };
+    }
+
+    /** Source preparation must receive the admission snapshot; there is no live-catalogue fallback. */
+    public RelationSearchDistribution.Plan prepare(String preparationId, String original, Map&lt;String, Double&gt; scores,
+            List&lt;String&gt; sourceResultIds, RequirementRelationSearch.InputCatalogue frozenCatalogue,
+            boolean includeRelations) {
+<span class="fc" id="L221">        return prepare(preparationId, original, scores, sourceResultIds, frozenCatalogue, includeRelations,</span>
+<span class="fc" id="L222">                captureRelationTemplates());</span>
+    }
+
+    public RelationSearchDistribution.Plan prepare(String preparationId, String original, Map&lt;String, Double&gt; scores,
+            List&lt;String&gt; sourceResultIds, RequirementRelationSearch.InputCatalogue frozenCatalogue,
+            boolean includeRelations, RelationSearchProtocol.Templates templates) {
+<span class="fc" id="L228">        var distributed = executionOptions(executionBudget(), templates);</span>
+<span class="fc" id="L229">        var engine = new RequirementRelationSearch(Objects.requireNonNull(frozenCatalogue), rules, this::complete,</span>
+<span class="fc" id="L230">                AnalysisRunControl::checkpoint, llm.getActiveProviderName());</span>
+<span class="pc bpc" id="L231" title="1 of 4 branches missed.">        if (includeRelations &amp;&amp; !llm.supportsGenerativeCompletion()) {</span>
+<span class="fc" id="L232">            var disabled = engine.prepare(preparationId, original, scores, sourceResultIds, distributed, false);</span>
+<span class="fc" id="L233">            String reason = &quot;GENERATION_UNSUPPORTED: &quot; + llm.getActiveProviderId().value()</span>
+                    + &quot; provides embeddings, not requirement-scoped relation assessments; &quot;
+                    + &quot;all relationships remain unassessed.&quot;;
+<span class="fc" id="L236">            return new RelationSearchDistribution.Plan(disabled.schemaVersion(), disabled.preparationId(),</span>
+<span class="fc" id="L237">                    disabled.originalSha256(), disabled.sourceResultIds(), disabled.options(), List.of(), List.of(),</span>
+<span class="fc" id="L238">                    List.of(), List.of(), 0, disabled.durationMillis(), List.of(reason), reason, true, null, disabled.catalogueDefinition());</span>
+        }
+<span class="fc" id="L240">        return engine.prepare(preparationId, original, scores, sourceResultIds, distributed, includeRelations);</span>
+    }
+
+    /** Target workers load only the exact frozen target shard and the persisted preparation. */
+    public RelationSearchDistribution.WorkResult evaluate(String original, RelationSearchDistribution.Plan plan,
+            RelationSearchDistribution.Work work, RequirementRelationSearch.InputCatalogue frozenTargetCatalogue) {
+<span class="pc bpc" id="L246" title="1 of 2 branches missed.">        if (!llm.supportsGenerativeCompletion()) throw new IllegalStateException(&quot;GENERATION_UNSUPPORTED&quot;);</span>
+<span class="fc" id="L247">        return new RequirementRelationSearch(Objects.requireNonNull(frozenTargetCatalogue), rules, this::complete,</span>
+<span class="fc" id="L248">                AnalysisRunControl::checkpoint, llm.getActiveProviderName()).evaluate(original, plan, work);</span>
+    }
+
+    public String recoveryPolicyFingerprint() {
+<span class="fc" id="L252">        return recoveryPolicyFingerprint(captureRelationTemplates());</span>
+    }
+
+    /** Capture all relation instructions from one revision for policy checks and execution. */
+    public RelationSearchProtocol.Templates captureRelationTemplates() {
+<span class="fc bfc" id="L257" title="All 4 branches covered.">        if (!enabled || promptTemplates == null) return RelationSearchProtocol.Templates.DEFAULT;</span>
+<span class="fc" id="L258">        return RelationSearchProtocol.Templates.current(promptTemplates.effectiveTemplates());</span>
+    }
+
+    /** Reconstruct only previously shipped protocol variants that match the entire saved relation policy. */
+    public RelationSearchProtocol.Templates captureRelationTemplates(String savedHash) {
+<span class="fc" id="L263">        var current = captureRelationTemplates();</span>
+<span class="pc bpc" id="L264" title="1 of 4 branches missed.">        if (savedHash == null || current == null) return current;</span>
+<span class="fc" id="L265">        var previous = current.withFunctionalHandoffs(false);</span>
+<span class="fc" id="L266">        var candidates = new LinkedHashSet&lt;&gt;(List.of(current, current.withoutExternalHandoffReview(), current.withoutGroundedBranchBudget(),</span>
+<span class="fc" id="L267">                current.withoutResultSideSearch(), current.withoutBranchReview(), previous, previous.withoutCompactNavigationDefault()));</span>
+        // Keep both bodies: a historical authored override may equal the new
+        // default while still belonging to a full-instruction protocol variant.
+<span class="fc bfc" id="L270" title="All 2 branches covered.">        for (var navigation : List.copyOf(candidates)) {</span>
+<span class="fc" id="L271">            var beforeCompaction = navigation.withoutCompactInstructions();</span>
+<span class="fc" id="L272">            var beforePairing = beforeCompaction.withoutConditionalRootNavigation();</span>
+<span class="fc" id="L273">            candidates.add(beforeCompaction);</span>
+<span class="fc" id="L274">            candidates.add(beforePairing);</span>
+<span class="fc" id="L275">            candidates.add(beforePairing.withoutQuestionOwnership());</span>
+<span class="fc" id="L276">        }</span>
+<span class="fc bfc" id="L277" title="All 2 branches covered.">        for (var candidate : candidates) {</span>
+<span class="fc bfc" id="L278" title="All 2 branches covered.">            if (compatibleRecoveryPolicy(savedHash, recoveryPolicyFingerprint(candidate)) != null) return candidate;</span>
+<span class="fc" id="L279">        }</span>
+        // The caller retains the normal exact authority check if no shipped variant matches.
+<span class="fc" id="L281">        return current;</span>
+    }
+
+    public String recoveryPolicyFingerprint(RelationSearchProtocol.Templates templates) {
+        // Request/provider scope owns model identity separately. Keep the policy identity
+        // stable when a background worker restores that scope after admission.
+        // Execution resources can be raised without discarding validated answers.
+        // Depth and packing still shape questions and retain semantic authority.
+<span class="fc" id="L289">        String fingerprint = &quot;relation-downwalk-v10/hierarchy-specificity-v1/source-call-reservation=half/relation-semantics-v2/relation-source-context-v1/provider-profiles/taxonomy-cohorts/custom-defaults=3,16000/&quot; + enabled</span>
+<span class="fc bfc" id="L290" title="All 2 branches covered.">                + &quot;/max-depth=&quot; + maxDepth + &quot;/standard-batch=&quot; + (batchSize == null ? 10 : batchSize)</span>
+<span class="fc bfc" id="L291" title="All 2 branches covered.">                + &quot;/standard-prompt=&quot; + (maxPromptCharacters == null ? 120_000 : maxPromptCharacters)</span>
+                + &quot;/batch-override=&quot; + batchSize + &quot;/prompt-override=&quot; + maxPromptCharacters
+<span class="fc" id="L293">                + &quot;/&quot; + RelationSearchProtocol.promptPolicyFingerprint(templates);</span>
+<span class="pc bpc" id="L294" title="1 of 4 branches missed.">        if (templates != null &amp;&amp; !RelationSearchProtocol.Templates.DEFAULT.equals(templates)) {</span>
+<span class="fc" id="L295">            fingerprint += &quot;/relation-templates-v1=&quot; + AnalysisCheckpointSession.digest(</span>
+<span class="fc" id="L296">                    templates.sources(), templates.navigate(), templates.verify());</span>
+        }
+<span class="fc" id="L298">        var language = com.taxonomy.analysis.service.AnalysisLanguageContext.current();</span>
+<span class="fc bfc" id="L299" title="All 2 branches covered.">        if (language != null) fingerprint += &quot;/&quot;</span>
+<span class="fc" id="L300">                + com.taxonomy.analysis.service.AnalysisLanguageContext.POLICY + &quot;/&quot; + language.value();</span>
+<span class="fc" id="L301">        return fingerprint + RelationRecoveryPolicy.FAIR_INTENT_SCHEDULE_SUFFIX;</span>
+    }
+
+<span class="fc" id="L304">    public String scoringPolicyFingerprint(String provider) { return llm.recoveryPolicyFingerprint(provider); }</span>
+
+    /** Retain an exact saved identity only when its non-resource policy still matches. */
+    public RelationRecoveryPolicy.Compatible compatibleRecoveryPolicy(String savedHash) {
+<span class="fc" id="L308">        return compatibleRecoveryPolicy(savedHash, recoveryPolicyFingerprint());</span>
+    }
+
+    public RelationRecoveryPolicy.Compatible compatibleRecoveryPolicy(String savedHash, String currentFingerprint) {
+<span class="fc" id="L312">        return RelationRecoveryPolicy.compatible(savedHash, currentFingerprint, enabled, maxDepth,</span>
+                batchSize, maxPromptCharacters, maxCalls, maxWorkItems, maxSources);
+    }
+
+    private String complete(String prompt) {
+<span class="fc" id="L317">        String provider = llm.getActiveProviderName();</span>
+        // Presentation labels (notably Custom OpenAI-compatible and Local ONNX)
+        // are not stable provider keys. Preserve them in logs, not in budget lookup.
+<span class="fc" id="L320">        String budgetProvider = budgetProvider();</span>
+<span class="fc" id="L321">        promptBudget.requireWithinBudget(prompt, budgetProvider);</span>
+<span class="fc" id="L322">        return AnalysisRunControl.call(provider, &quot;RELATION_SEARCH&quot;, () -&gt; {</span>
+<span class="fc" id="L323">            LlmCallDetail detail = new LlmCallDetail();</span>
+<span class="fc" id="L324">            detail.setPrompt(prompt); detail.setProvider(provider);</span>
+<span class="fc bfc" id="L325" title="All 2 branches covered.">            int outputLimit = &quot;CUSTOM_OPENAI&quot;.equals(budgetProvider) ? maxOutputTokens : 4096;</span>
+<span class="fc" id="L326">            String raw = llm.callLlmRaw(prompt, RelationSearchProtocol.completionOptions(prompt, outputLimit));</span>
+<span class="fc" id="L327">            detail.setRawResponse(raw);</span>
+<span class="pc bpc" id="L328" title="2 of 4 branches missed.">            if (raw == null || raw.isBlank()) detail.setError(&quot;Missing relation-search response&quot;);</span>
+<span class="fc" id="L329">            return detail;</span>
+<span class="fc" id="L330">        }).getRawResponse();</span>
+    }
+
+    private String budgetProvider() {
+<span class="fc bfc" id="L334" title="All 2 branches covered.">        return llm.isMockMode() ? &quot;MOCK&quot; : llm.getActiveProviderId().value();</span>
+    }
+
+    private List&lt;Node&gt; scalars(List&lt;TaxonomyNode&gt; nodes) {
+<span class="fc" id="L338">        return catalogueNodes(catalogue, nodes);</span>
+    }
+
+    /** Live and frozen workers use the same captured hierarchy and descriptions. */
+    public static List&lt;Node&gt; catalogueNodes(TaxonomyService catalogue, List&lt;TaxonomyNode&gt; nodes) {
+<span class="fc" id="L343">        var descriptions = catalogue.getRelationAssessmentDescriptions(nodes);</span>
+<span class="fc" id="L344">        return nodes.stream().map(node -&gt; scalar(node,</span>
+<span class="fc" id="L345">                Objects.requireNonNull(descriptions.get(node.getCode()), &quot;Captured relation catalogue context&quot;))).toList();</span>
+    }
+
+    /** Resolve a single scoped source or target and collect its declared parent during that same lookup. */
+    public static Node catalogueNode(TaxonomyService catalogue, String id, Set&lt;String&gt; knownParents) {
+<span class="fc" id="L350">        var node = catalogue.getNodeByCode(id);</span>
+<span class="pc bpc" id="L351" title="1 of 2 branches missed.">        if (node == null) return null;</span>
+<span class="fc bfc" id="L352" title="All 2 branches covered.">        if (node.getParentCode() != null) knownParents.add(node.getParentCode());</span>
+<span class="fc" id="L353">        return catalogueNodes(catalogue, List.of(node)).getFirst();</span>
+    }
+
+    private static Node scalar(TaxonomyNode node, TaxonomyService.RelationAssessmentDescriptions descriptions) {
+<span class="fc" id="L357">        return new Node(node.getCode(), node.getTaxonomyRoot(), node.getNameEn(), descriptions.full(),</span>
+<span class="pc bpc" id="L358" title="1 of 6 branches missed.">                descriptions.navigationOnly() || node.getParentCode() == null || node.getParentCode().isBlank(),</span>
+<span class="fc" id="L359">                descriptions.assessedSource());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

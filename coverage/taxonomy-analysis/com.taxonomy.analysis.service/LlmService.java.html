@@ -1,0 +1,2163 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>LlmService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.service</a> &gt; <span class="el_source">LlmService.java</span></div><h1>LlmService.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.service;
+
+import com.taxonomy.dto.SiblingAssessmentReview;
+import com.taxonomy.extension.api.llm.ProviderId;
+
+import tools.jackson.databind.ObjectMapper;
+import jakarta.annotation.PostConstruct;
+import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.AnalysisLanguage;
+import com.taxonomy.dto.AnalysisScope;
+import com.taxonomy.dto.AnalysisReasonLength;
+import com.taxonomy.dto.AnalysisCoverage;
+import com.taxonomy.dto.AnalysisScoreSemantics;
+import com.taxonomy.dto.RootAssessment;
+import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.ProductCoverageGap;
+import com.taxonomy.dto.TaxonomyDiscrepancy;
+import com.taxonomy.dto.TaxonomyNodeDto;
+import com.taxonomy.analysis.usecase.UnknownAnalysisProviderException;
+import com.taxonomy.analysis.assessment.ChildAssessmentContract;
+import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
+import com.taxonomy.catalog.model.TaxonomyNode;
+import com.taxonomy.catalog.service.CatalogueOverlayService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import com.taxonomy.dto.SavedAnalysis;
+
+import java.time.Instant;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
+
+import com.taxonomy.catalog.service.TaxonomyService;
+import com.taxonomy.dto.AiAvailabilityLevel;
+import com.taxonomy.dto.AiStatusResponse;
+import com.taxonomy.dto.LlmCallDetail;
+import com.taxonomy.catalog.service.LocalEmbeddingService;
+import com.taxonomy.analysis.service.PromptTemplateService;
+import com.taxonomy.analysis.dag.AnalysisOperationContext;
+import com.taxonomy.analysis.dag.AnalysisSourceAuthority;
+import com.taxonomy.analysis.dag.AnalysisTaskOutcome;
+import com.taxonomy.analysis.dag.RequirementReference;
+import com.taxonomy.analysis.dag.SubtaxonomyAnalysisCompleted;
+import com.taxonomy.analysis.dag.SubtaxonomyAnalysisTask;
+import com.taxonomy.analysis.dag.TaxonomyShardRoot;
+import com.taxonomy.analysis.dag.inprocess.InProcessAnalysisOperation;
+
+/**
+ * Provider-agnostic LLM service for taxonomy analysis.
+ * Supports Gemini, OpenAI, DeepSeek, Qwen, Llama, and Mistral.
+ *
+ * &lt;p&gt;Provider selection and configuration is delegated to {@link LlmProviderConfig}.
+ * HTTP call logic and per-provider rate-limiting are delegated to {@link LlmGateway}
+ * implementations, accessed via {@link LlmGatewayRegistry}.
+ * This class focuses on analysis orchestration, prompt construction, and response parsing.
+ */
+@Service
+public class LlmService {
+<span class="fc" id="L62">    private static final Logger log = LoggerFactory.getLogger(LlmService.class);</span>
+
+    /**
+     * Holds the parsed scores, optional reasons, and an optional discrepancy from an LLM response.
+     * Backward-compatible: if the LLM returns the old number-only format, reasons will be empty.
+     * A non-null {@code discrepancy} indicates the LLM's raw child scores exceeded the parent
+     * budget — a taxonomy inconsistency signal.
+     */
+    record ScoreParseResult(Map&lt;String, Double&gt; scores, Map&lt;String, String&gt; reasons,
+                            TaxonomyDiscrepancy discrepancy, Map&lt;String, RootAssessment&gt; rootAssessments,
+                            Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; nodeAssessments) {
+<span class="fc" id="L73">        ScoreParseResult {</span>
+<span class="fc" id="L74">            nodeAssessments = RequirementNodeAssessment.immutableMap(nodeAssessments);</span>
+<span class="fc" id="L75">        }</span>
+
+        ScoreParseResult(Map&lt;String, Double&gt; scores, Map&lt;String, String&gt; reasons, TaxonomyDiscrepancy discrepancy) {
+<span class="fc" id="L78">            this(scores, reasons, discrepancy, Map.of(), Map.of());</span>
+<span class="fc" id="L79">        }</span>
+        ScoreParseResult(Map&lt;String, Double&gt; scores, Map&lt;String, String&gt; reasons) {
+<span class="nc" id="L81">            this(scores, reasons, null);</span>
+<span class="nc" id="L82">        }</span>
+        List&lt;SiblingAssessmentReview&gt; siblingReviews(List&lt;TaxonomyNode&gt; nodes) {
+<span class="fc bfc" id="L84" title="All 4 branches covered.">            if (nodeAssessments.isEmpty() || nodes.size() &lt; 2) return List.of();</span>
+<span class="fc" id="L85">            var candidates = nodes.stream().map(node -&gt; new SiblingAssessmentReviews.Candidate(</span>
+<span class="fc" id="L86">                    node.getCode(), node.getParentCode(), node.getDescriptionEn(), node.getDescriptionDe())).toList();</span>
+<span class="fc" id="L87">            return SiblingAssessmentReviews.fromCompletion(candidates, scores, reasons, nodeAssessments);</span>
+        }
+
+        static ScoreParseResult empty(List&lt;TaxonomyNode&gt; nodes) {
+<span class="nc" id="L91">            Map&lt;String, Double&gt; zeros = new HashMap&lt;&gt;();</span>
+<span class="nc bnc" id="L92" title="All 2 branches missed.">            for (TaxonomyNode n : nodes) zeros.put(n.getCode(), 0d);</span>
+<span class="nc" id="L93">            return new ScoreParseResult(zeros, Map.of(), null);</span>
+        }
+    }
+
+    /** Minimum score (inclusive) for a node to appear as a cross-reference in leaf justification. */
+    private static final int MIN_CROSS_REFERENCE_SCORE = 50;
+
+    /** Maximum number of cross-reference nodes included in a leaf justification prompt. */
+    private static final int MAX_CROSS_REFERENCES = 5;
+
+    private final LlmProviderConfig providerConfig;
+    private final LlmGatewayRegistry gatewayRegistry;
+    private final ObjectMapper objectMapper;
+    private final TaxonomyService taxonomyService;
+    private final PromptTemplateService promptTemplateService;
+    private final LocalEmbeddingService localEmbeddingService;
+    private final SavedAnalysisService savedAnalysisService;
+    private final LlmResponseParser responseParser;
+
+    /** Optional — LLM record/replay service for test recordings. May be {@code null}. */
+    @Autowired(required = false)
+    private LlmRecordReplayService recordReplayService;
+
+    @Autowired(required = false)
+    private CatalogueOverlayService catalogueOverlayService;
+
+    @Autowired(required = false)
+    private AnalysisRuntimeSettings analysisRuntimeSettings;
+
+    @Autowired(required = false)
+    private CustomOpenAiConnectivity customOpenAiConnectivity;
+
+    /** Resolve once before admitting an operation or a standalone follow-up. */
+    public AnalysisReasonLength resolveAnalysisReasonLength(AnalysisReasonLength requested) {
+<span class="fc" id="L127">        return AnalysisReasonContext.resolve(requested, analysisRuntimeSettings);</span>
+    }
+
+    public AnalysisReasonContext.Scope withAnalysisReasonLength(AnalysisReasonLength requested) {
+<span class="fc" id="L131">        return AnalysisReasonContext.open(resolveAnalysisReasonLength(requested));</span>
+    }
+
+<span class="fc" id="L134">    @Value(&quot;${taxonomy.analysis.product.batch-size:10}&quot;)</span>
+    private int productBatchSize = 10;
+
+<span class="fc" id="L137">    @Value(&quot;${taxonomy.analysis.product.min-score:50}&quot;)</span>
+    private int productMinimumScore = 50;
+
+    @PostConstruct
+    void validateProductScoringConfiguration() {
+<span class="pc bpc" id="L142" title="1 of 4 branches missed.">        if (productBatchSize &lt; 1 || productBatchSize &gt; 10) {</span>
+<span class="fc" id="L143">            throw new IllegalStateException(</span>
+                    &quot;taxonomy.analysis.product.batch-size must be between 1 and 10&quot;);
+        }
+<span class="pc bpc" id="L146" title="2 of 4 branches missed.">        if (productMinimumScore &lt; 0 || productMinimumScore &gt; 100) {</span>
+<span class="nc" id="L147">            throw new IllegalStateException(</span>
+                    &quot;taxonomy.analysis.product.min-score must be between 0 and 100&quot;);
+        }
+<span class="fc" id="L150">    }</span>
+
+    /**
+     * Returns {@code true} when an API key is not strictly required because replay mode
+     * is active and may serve a recorded response (possibly with live fallback).
+     */
+    private boolean isReplayActive() {
+<span class="fc bfc" id="L157" title="All 4 branches covered.">        return recordReplayService != null &amp;&amp; recordReplayService.isReplayMode();</span>
+    }
+
+    // ── Cached mock data loaded from classpath ────────────────────────────────
+<span class="fc" id="L161">    private volatile SavedAnalysis cachedMockAnalysis = null;</span>
+
+    // ── Mock-mode scores for &quot;Provide an integrated communication platform for hospital staff,
+    //    enabling real-time voice and data exchange between departments&quot; ──
+    // These are used as per-taxonomy independent scores (0–100 each), NOT a pie-chart that sums to 100.
+    // Each value represents &quot;how well does this taxonomy cover the requirement?&quot; independently.
+<span class="fc" id="L167">    private static final Map&lt;String, Double&gt; MOCK_ROOT_SCORES = Map.of(</span>
+<span class="fc" id="L168">            &quot;CO&quot;, 90d,</span>
+<span class="fc" id="L169">            &quot;CR&quot;, 70d,</span>
+<span class="fc" id="L170">            &quot;CP&quot;, 55d,</span>
+<span class="fc" id="L171">            &quot;IP&quot;, 30d,</span>
+<span class="fc" id="L172">            &quot;BP&quot;, 25d,</span>
+<span class="fc" id="L173">            &quot;CI&quot;, 15d,</span>
+<span class="fc" id="L174">            &quot;UA&quot;, 10d,</span>
+<span class="fc" id="L175">            &quot;BR&quot;,  0d</span>
+    );
+
+<span class="fc" id="L178">    private static final Map&lt;String, String&gt; MOCK_ROOT_REASONS = Map.of(</span>
+            &quot;CO&quot;, &quot;Directly related to providing integrated communication channels and coordination services for hospital staff.&quot;,
+            &quot;CR&quot;, &quot;Communications resources are needed to establish the integrated hospital communication platform.&quot;,
+            &quot;CP&quot;, &quot;Capability packages enable the implementation of integrated communication services for clinical teams.&quot;,
+            &quot;IP&quot;, &quot;Infrastructure products form the physical foundation for hospital communication services.&quot;,
+            &quot;BP&quot;, &quot;Business processes govern the use of integrated communication and workflow management services.&quot;,
+            &quot;CI&quot;, &quot;COI services may leverage integrated hospital communication channels.&quot;,
+            &quot;UA&quot;, &quot;User applications provide interfaces for hospital staff communication.&quot;,
+            &quot;BR&quot;, &quot;Business rules define policies for hospital communication service usage.&quot;
+    );
+
+    // ── Diagnostics tracking ──────────────────────────────────────────────────
+<span class="fc" id="L190">    private final AtomicLong totalCalls       = new AtomicLong(0);</span>
+<span class="fc" id="L191">    private final AtomicLong successfulCalls  = new AtomicLong(0);</span>
+<span class="fc" id="L192">    private final AtomicLong failedCalls      = new AtomicLong(0);</span>
+<span class="fc" id="L193">    private volatile Instant lastCallTime     = null;</span>
+<span class="fc" id="L194">    private volatile boolean lastCallSuccess  = false;</span>
+<span class="fc" id="L195">    private volatile String  lastError        = null;</span>
+
+    public LlmService(LlmProviderConfig providerConfig,
+                      LlmGatewayRegistry gatewayRegistry,
+                      ObjectMapper objectMapper,
+                      TaxonomyService taxonomyService,
+                      PromptTemplateService promptTemplateService,
+                      LocalEmbeddingService localEmbeddingService,
+<span class="fc" id="L203">                      SavedAnalysisService savedAnalysisService) {</span>
+<span class="fc" id="L204">        this.providerConfig = providerConfig;</span>
+<span class="fc" id="L205">        this.gatewayRegistry = gatewayRegistry;</span>
+<span class="fc" id="L206">        this.objectMapper = objectMapper;</span>
+<span class="fc" id="L207">        this.taxonomyService = taxonomyService;</span>
+<span class="fc" id="L208">        this.promptTemplateService = promptTemplateService;</span>
+<span class="fc" id="L209">        this.localEmbeddingService = localEmbeddingService;</span>
+<span class="fc" id="L210">        this.savedAnalysisService = savedAnalysisService;</span>
+<span class="fc" id="L211">        this.responseParser = new LlmResponseParser(objectMapper);</span>
+<span class="fc" id="L212">    }</span>
+
+    // ── Provider delegation (public API) ─────────────────────────────────────
+
+    /** Delegates to {@link LlmProviderConfig#setRequestProvider}. */
+    public void setRequestProvider(LlmProvider provider) {
+<span class="fc" id="L218">        providerConfig.setRequestProvider(provider);</span>
+<span class="fc" id="L219">    }</span>
+
+    /** Delegates to {@link LlmProviderConfig#clearRequestProvider}. */
+    public void clearRequestProvider() {
+<span class="fc" id="L223">        providerConfig.clearRequestProvider();</span>
+<span class="fc" id="L224">    }</span>
+
+    /** Compatibility accessor for built-in integrations, delegated to {@link LlmProviderConfig#getActiveProvider}. */
+<span class="fc" id="L227">    public LlmProvider getActiveProvider() { return providerConfig.getActiveProvider(); }</span>
+
+<span class="fc" id="L229">    public void setRequestProviderId(ProviderId provider) { providerConfig.setRequestProviderId(provider); }</span>
+
+    /** A scenario replay is admitted only for a persisted analysis whose run explicitly binds it. */
+    public void requireProviderAdmissible(String provider, boolean persistedRun) {
+<span class="pc bpc" id="L233" title="1 of 6 branches missed.">        if (persistedRun || provider == null || provider.isBlank()) return;</span>
+<span class="pc bpc" id="L234" title="1 of 2 branches missed.">        if (providerConfig.isScenarioReplay(provider))</span>
+<span class="nc" id="L235">            throw new UnknownAnalysisProviderException(provider);</span>
+<span class="fc" id="L236">    }</span>
+
+    /** A durable job may execute only with its admitted artifact/configuration. */
+    public LlmProviderConfig.RequestProviderScope withProviderBinding(String provider,
+            com.taxonomy.extension.api.plugin.PluginInvocation binding) {
+<span class="pc bpc" id="L241" title="2 of 4 branches missed.">        String admitted = provider == null || provider.isBlank()</span>
+<span class="pc bnc" id="L242" title="All 2 branches missed.">                ? providerConfig.isMockMode() ? &quot;MOCK&quot; : providerConfig.getActiveProviderId().value() : provider;</span>
+<span class="fc" id="L243">        return providerConfig.withRequestProvider(admitted, binding);</span>
+    }
+
+    public ProviderId getActiveProviderId() {
+<span class="fc" id="L247">        return providerConfig.getActiveProviderId();</span>
+    }
+
+    /** Execution mode remains explicit when a MOCK request hides the worker's transport. */
+<span class="fc bfc" id="L251" title="All 4 branches covered.">    public boolean isMockMode() { return providerConfig != null &amp;&amp; providerConfig.isMockMode(); }</span>
+
+    /** Mock mode supplies explicit synthetic JSON independently of the selected transport. */
+    public boolean supportsGenerativeCompletion() {
+<span class="fc bfc" id="L255" title="All 4 branches covered.">        return (providerConfig != null &amp;&amp; providerConfig.isMockMode())</span>
+<span class="fc bfc" id="L256" title="All 2 branches covered.">                || !getActiveProviderId().equals(LlmProvider.LOCAL_ONNX.id());</span>
+    }
+
+    /** Delegates to {@link LlmProviderConfig#getAvailabilityLevel}. */
+    public com.taxonomy.dto.AiAvailabilityLevel getAvailabilityLevel() {
+<span class="fc" id="L261">        return providerConfig.getAvailabilityLevel();</span>
+    }
+
+    /** Delegates to {@link LlmProviderConfig#isAvailable}. */
+    public boolean isAvailable() {
+<span class="fc" id="L266">        return providerConfig.isAvailable();</span>
+    }
+
+    /** Delegates to {@link LlmProviderConfig#getActiveProviderName}. */
+    public String getActiveProviderName() {
+<span class="fc" id="L271">        return providerConfig.getActiveProviderName();</span>
+    }
+
+    /** Delegates to {@link LlmProviderConfig#getAvailableProviders}. */
+    public List&lt;String&gt; getAvailableProviders() {
+<span class="fc" id="L276">        return providerConfig.getAvailableProviders();</span>
+    }
+
+    /** Status for the active provider; custom compatible servers are checked without generation. */
+    public AiStatusResponse getAiStatus() {
+<span class="fc" id="L281">        return getAiStatus(null);</span>
+    }
+
+    /** An explicitly selected custom provider can differ from the server default. */
+    public AiStatusResponse getAiStatus(String requestedProvider) {
+<span class="fc" id="L286">        var level = getAvailabilityLevel();</span>
+<span class="fc bfc" id="L287" title="All 2 branches covered.">        String provider = level != AiAvailabilityLevel.UNAVAILABLE ? getActiveProviderName() : null;</span>
+<span class="fc" id="L288">        List&lt;String&gt; availableProviders = getAvailableProviders();</span>
+<span class="pc bpc" id="L289" title="1 of 4 branches missed.">        boolean customSelected = &quot;CUSTOM_OPENAI&quot;.equals(requestedProvider) &amp;&amp; !isMockMode();</span>
+<span class="fc bfc" id="L290" title="All 2 branches covered.">        if (customSelected) {</span>
+<span class="fc" id="L291">            provider = &quot;Custom OpenAI-compatible&quot;;</span>
+<span class="pc bpc" id="L292" title="1 of 2 branches missed.">            level = availableProviders.contains(&quot;CUSTOM_OPENAI&quot;)</span>
+<span class="pc" id="L293">                    ? AiAvailabilityLevel.FULL : AiAvailabilityLevel.UNAVAILABLE;</span>
+        }
+<span class="fc" id="L295">        String connectionStatus = &quot;NOT_CHECKED&quot;;</span>
+<span class="fc bfc" id="L296" title="All 6 branches covered.">        if (level == AiAvailabilityLevel.FULL &amp;&amp; !isMockMode()</span>
+<span class="pc bpc" id="L297" title="1 of 2 branches missed.">                &amp;&amp; (customSelected || LlmProvider.CUSTOM_OPENAI.id().equals(getActiveProviderId()))) {</span>
+<span class="fc bfc" id="L298" title="All 2 branches covered.">            String key = providerConfig.hasConfiguredApiKey(LlmProvider.CUSTOM_OPENAI)</span>
+<span class="fc" id="L299">                    ? providerConfig.getApiKey(LlmProvider.CUSTOM_OPENAI) : null;</span>
+<span class="pc bpc" id="L300" title="1 of 2 branches missed.">            var result = customOpenAiConnectivity == null ? CustomOpenAiConnectivity.Result.UNKNOWN</span>
+<span class="fc" id="L301">                    : customOpenAiConnectivity.check(providerConfig.getOpenAiCompatibleUrl(LlmProvider.CUSTOM_OPENAI), key);</span>
+<span class="fc" id="L302">            connectionStatus = result.name();</span>
+<span class="fc bfc" id="L303" title="All 3 branches covered.">            level = switch (result) {</span>
+<span class="fc" id="L304">                case REACHABLE -&gt; AiAvailabilityLevel.FULL;</span>
+<span class="fc" id="L305">                case UNREACHABLE, AUTHENTICATION_FAILED -&gt; AiAvailabilityLevel.UNAVAILABLE;</span>
+<span class="fc" id="L306">                case UNKNOWN -&gt; AiAvailabilityLevel.UNKNOWN;</span>
+            };
+        }
+<span class="fc" id="L309">        return new AiStatusResponse(level, provider, availableProviders, connectionStatus);</span>
+    }
+
+    // ── Mock-mode helpers ─────────────────────────────────────────────────────
+
+    /**
+     * Loads the mock {@link SavedAnalysis} from classpath, caching it after first load.
+     * Falls back to the hardcoded score maps if the file cannot be read.
+     */
+    private SavedAnalysis loadMockAnalysis() {
+<span class="fc bfc" id="L319" title="All 2 branches covered.">        if (cachedMockAnalysis != null) { return cachedMockAnalysis; }</span>
+        try {
+<span class="fc" id="L321">            cachedMockAnalysis = savedAnalysisService.loadFromClasspath(</span>
+                    &quot;mock-scores/communication-demo.json&quot;);
+<span class="fc" id="L323">            log.info(&quot;MOCK — loaded mock scores from classpath:mock-scores/communication-demo.json&quot;);</span>
+<span class="fc" id="L324">        } catch (Exception e) {</span>
+<span class="fc" id="L325">            AnalysisExecutionFailures.rethrow(e);</span>
+<span class="fc" id="L326">            log.warn(&quot;MOCK — failed to load mock scores from classpath, using hardcoded fallback: {}&quot;, e.getMessage());</span>
+<span class="fc" id="L327">        }</span>
+<span class="fc" id="L328">        return cachedMockAnalysis;</span>
+    }
+
+    /**
+     * Builds mock {@link ScoreParseResult} for the given nodes.
+     *
+     * &lt;p&gt;First tries to look up each node's score in the saved analysis JSON loaded from
+     * {@code classpath:mock-scores/communication-demo.json}. This explicitly synthetic, bounded demo selects only the paths used by
+     * {@link MockRelationReplies}; it is not a semantic evaluation of arbitrary input.
+     *
+     * &lt;p&gt;When &lt;em&gt;all&lt;/em&gt; nodes are found in the JSON the pre-computed scores are returned
+     * as-is, without any re-normalization.  Re-normalizing would distort the carefully computed
+     * values: for example, a root node scored alone against {@code parentScore=100} would be
+     * scaled up to 100, causing all roots to appear equally relevant and breaking the
+     * parent&amp;gt;=child constraint deeper in the tree.
+     *
+     * &lt;p&gt;If any node is missing from the JSON (rare, only for taxonomy nodes that were not
+     * present when the JSON was generated), the fallback scores are capped at {@code parentScore}
+     * and the whole batch is normalized so children sum to the parent budget.
+     *
+     * @param nodes       the nodes to score
+     * @param parentScore the budget the child scores must sum to (used only in the fallback path)
+     */
+    private ScoreParseResult buildMockScores(List&lt;TaxonomyNode&gt; nodes, double parentScore) {
+<span class="nc" id="L352">        return buildMockScores(nodes, parentScore, ScoreAssessmentKind.CHILD_BUDGET);</span>
+    }
+
+    private ScoreParseResult buildMockScores(List&lt;TaxonomyNode&gt; nodes, double parentScore,
+                                             ScoreAssessmentKind kind) {
+<span class="fc" id="L357">        SavedAnalysis mockAnalysis = loadMockAnalysis();</span>
+<span class="fc" id="L358">        Map&lt;String, Double&gt; scores = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L359">        Map&lt;String, String&gt; reasons = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L360">        boolean allFromJson = true;</span>
+<span class="fc bfc" id="L361" title="All 2 branches covered.">        for (TaxonomyNode node : nodes) {</span>
+            // Try to look up score from the saved analysis JSON
+<span class="pc bpc" id="L363" title="1 of 4 branches missed.">            if (mockAnalysis != null &amp;&amp; mockAnalysis.getScores() != null</span>
+<span class="pc bpc" id="L364" title="1 of 2 branches missed.">                    &amp;&amp; mockAnalysis.getScores().containsKey(node.getCode())) {</span>
+<span class="fc" id="L365">                scores.put(node.getCode(), mockAnalysis.getScores().get(node.getCode()));</span>
+<span class="fc bfc" id="L366" title="All 2 branches covered.">                String reason = (mockAnalysis.getReasons() != null)</span>
+<span class="fc" id="L367">                        ? mockAnalysis.getReasons().get(node.getCode()) : null;</span>
+<span class="fc bfc" id="L368" title="All 2 branches covered.">                if (reason == null) {</span>
+<span class="pc bpc" id="L369" title="1 of 2 branches missed.">                    String root = node.getTaxonomyRoot() != null ? node.getTaxonomyRoot() : node.getCode();</span>
+<span class="fc" id="L370">                    reason = MOCK_ROOT_REASONS.getOrDefault(root,</span>
+                            &quot;Relevant to the integrated hospital communication services requirement.&quot;);
+                }
+<span class="fc" id="L373">                reasons.put(node.getCode(), reason);</span>
+<span class="fc" id="L374">            } else {</span>
+<span class="fc" id="L375">                allFromJson = false;</span>
+                // Fallback: use hardcoded root scores with deterministic variation,
+                // capped at parentScore so individual scores never exceed the parent budget.
+<span class="fc bfc" id="L378" title="All 2 branches covered.">                String root = node.getTaxonomyRoot() != null ? node.getTaxonomyRoot() : node.getCode();</span>
+<span class="fc" id="L379">                double baseScore = MOCK_ROOT_SCORES.getOrDefault(root, 30d);</span>
+                // Add deterministic variation ±15 based on the node code
+<span class="fc" id="L381">                int variation = Math.floorMod(node.getCode().hashCode(), 31) - 15;</span>
+<span class="fc" id="L382">                double score = Math.max(0, Math.min(parentScore, baseScore + variation));</span>
+<span class="fc" id="L383">                scores.put(node.getCode(), score);</span>
+<span class="fc" id="L384">                String reason = MOCK_ROOT_REASONS.getOrDefault(root,</span>
+                        &quot;Relevant to the integrated hospital communication services requirement.&quot;);
+<span class="fc" id="L386">                reasons.put(node.getCode(), reason);</span>
+            }
+<span class="fc" id="L388">        }</span>
+
+        // When every score came from the pre-computed JSON the distribution is already correct:
+        // The bounded demo supplies complete sibling sets, including explicit zeros.
+        // Return the JSON values directly — re-normalizing would distort them.
+<span class="fc bfc" id="L393" title="All 4 branches covered.">        if (allFromJson || kind == ScoreAssessmentKind.ROOT_RELEVANCE) {</span>
+<span class="fc" id="L394">            recordSuccess();</span>
+<span class="fc" id="L395">            return new ScoreParseResult(scores, reasons, null);</span>
+        }
+
+        // Fallback path (one or more nodes missing from JSON): normalize so the batch sums to
+        // parentScore, and record a discrepancy if the raw sum already exceeds the budget.
+<span class="fc" id="L400">        double rawSum = scores.values().stream().mapToDouble(Double::doubleValue).sum();</span>
+
+<span class="fc" id="L402">        TaxonomyDiscrepancy discrepancy = null;</span>
+<span class="fc bfc" id="L403" title="All 2 branches covered.">        if (rawSum &gt; parentScore) {</span>
+<span class="fc" id="L404">            String parentCode = responseParser.deriveParentCode(nodes);</span>
+<span class="fc" id="L405">            discrepancy = new TaxonomyDiscrepancy(parentCode, parentScore, rawSum);</span>
+<span class="fc" id="L406">            log.warn(&quot;Mock discrepancy detected: children of '{}' sum to {} but parent score is {}&quot;,</span>
+<span class="fc" id="L407">                    parentCode, rawSum, parentScore);</span>
+        }
+
+        Map&lt;String, Double&gt; finalScores;
+<span class="pc bpc" id="L411" title="1 of 4 branches missed.">        if (rawSum == parentScore || rawSum == 0) {</span>
+<span class="fc" id="L412">            finalScores = scores;</span>
+        } else {
+<span class="fc" id="L414">            finalScores = normalizeToParent(scores, parentScore);</span>
+        }
+
+<span class="fc" id="L417">        recordSuccess();</span>
+<span class="fc" id="L418">        return new ScoreParseResult(finalScores, reasons, discrepancy);</span>
+    }
+
+    /**
+     * Analyses business text sequentially in the displayed catalogue order.
+     * Each root is scored independently (0–100), then children distribute the root's score.
+     * Handles rate-limit errors gracefully by returning partial results.
+     *
+     * @param businessText the business requirement text
+     * @return an {@link AnalysisResult} with status SUCCESS, PARTIAL, or ERROR
+     */
+    public AnalysisResult analyzeWithBudget(String businessText) {
+<span class="fc" id="L430">        return analyzeWithBudget(businessText, AnalysisScope.full());</span>
+    }
+
+    public AnalysisResult analyzeWithBudget(String businessText, AnalysisScope requestedScope) {
+<span class="fc" id="L434">        try (var reasons = withAnalysisReasonLength(null);</span>
+<span class="fc" id="L435">             var language = AnalysisLanguageContext.open(AnalysisLanguageContext.resolveCurrentRequest(null))) {</span>
+<span class="fc" id="L436">            return scoringInput(businessText)</span>
+<span class="fc" id="L437">                    .call(() -&gt; analyzeWithFrozenReasonLength(businessText, requestedScope));</span>
+        }
+    }
+
+    private static ScopedValue.Carrier scoringInput(String source) {
+<span class="fc" id="L442">        return com.taxonomy.analysis.assessment.AssessmentSourceSpans.bind(source, LocalEmbeddingService.analysisQuery(source));</span>
+    }
+
+    private AnalysisResult analyzeWithFrozenReasonLength(String businessText, AnalysisScope requestedScope) {
+<span class="fc" id="L446">        AnalysisScope scope = AnalysisScope.orDefault(requestedScope);</span>
+<span class="fc" id="L447">        List&lt;TaxonomyNode&gt; roots = selectedRoots(scope);</span>
+<span class="fc bfc" id="L448" title="All 4 branches covered.">        List&lt;TaxonomyNodeDto&gt; plannedTree = AnalysisRunControl.active() || !scope.legacyFull()</span>
+<span class="fc" id="L449">                ? taxonomyService.getFullTree() : null;</span>
+<span class="fc bfc" id="L450" title="All 2 branches covered.">        if (plannedTree != null) AnalysisRunControl.planNodes(scope.selectedTree(plannedTree));</span>
+<span class="fc" id="L451">        RootScoringRun run = new RootScoringRun();</span>
+
+        // Each root is one SubtaxonomyAnalysisTask of the operation's task graph. The
+        // in-process transport executes them on this thread in catalogue order, so
+        // provider selection, run control and call semantics remain those of one run.
+<span class="fc" id="L456">        Map&lt;String, TaxonomyNode&gt; rootsByCode = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L457">        roots.forEach(root -&gt; rootsByCode.put(root.getCode(), root));</span>
+<span class="fc" id="L458">        List&lt;TaxonomyShardRoot&gt; shardRoots = roots.stream().map(root -&gt; TaxonomyShardRoot.of(root.getCode())).toList();</span>
+<span class="fc" id="L459">        InProcessAnalysisOperation joined = InProcessAnalysisOperation.current()</span>
+<span class="fc" id="L460">                .filter(InProcessAnalysisOperation::canPlan)</span>
+<span class="fc" id="L461">                .filter(operation -&gt; operation.context().requirement().matches(businessText))</span>
+<span class="fc" id="L462">                .orElse(null);</span>
+<span class="fc bfc" id="L463" title="All 2 branches covered.">        try (InProcessAnalysisOperation ephemeral = joined != null ? null</span>
+<span class="fc" id="L464">                : InProcessAnalysisOperation.open(ephemeralOperation(businessText), null)) {</span>
+<span class="fc bfc" id="L465" title="All 2 branches covered.">            InProcessAnalysisOperation operation = joined != null ? joined : ephemeral;</span>
+<span class="fc" id="L466">            operation.plan(shardRoots, scope.includesRelations());</span>
+<span class="fc" id="L467">            operation.runSubtaxonomyTasks(task -&gt; {</span>
+<span class="pc bpc" id="L468" title="1 of 2 branches missed.">                if (!task.envelope().requirement().matches(businessText)) {</span>
+<span class="nc" id="L469">                    throw new IllegalStateException(&quot;Task requirement reference does not match the analysed requirement&quot;);</span>
+                }
+<span class="fc" id="L471">                TaxonomyNode root = rootsByCode.get(task.root().code());</span>
+<span class="pc bpc" id="L472" title="1 of 2 branches missed.">                if (root == null) {</span>
+<span class="nc" id="L473">                    throw new IllegalStateException(&quot;Task root is not part of the selected catalogue roots&quot;);</span>
+                }
+<span class="fc" id="L475">                return scoreRootTask(operation, task, businessText, root, run);</span>
+            });
+        }
+
+        List&lt;TaxonomyNodeDto&gt; rawTree;
+<span class="fc bfc" id="L480" title="All 4 branches covered.">        if (run.stop != null &amp;&amp; scope.legacyFull()) {</span>
+            // Under pressure, reuse only admitted branches with evidence; never load another catalogue.
+<span class="fc bfc" id="L482" title="All 2 branches covered.">            rawTree = plannedTree == null ? List.of() : plannedTree.stream()</span>
+<span class="fc" id="L483">                    .filter(root -&gt; run.allScores.containsKey(root.getCode())).toList();</span>
+        } else {
+<span class="fc bfc" id="L485" title="All 2 branches covered.">            rawTree = plannedTree == null ? taxonomyService.getFullTree() : plannedTree;</span>
+        }
+<span class="fc" id="L487">        List&lt;TaxonomyNodeDto&gt; annotatedTree = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L488" title="All 2 branches covered.">        for (TaxonomyNodeDto rootDto : rawTree) {</span>
+<span class="fc" id="L489">            annotatedTree.add(taxonomyService.applyScores(rootDto, run.allScores));</span>
+<span class="fc" id="L490">        }</span>
+
+<span class="fc" id="L492">        AnalysisResult result = new AnalysisResult(run.allScores, annotatedTree);</span>
+<span class="fc bfc" id="L493" title="All 2 branches covered.">        if (run.stop != null) {</span>
+<span class="fc" id="L494">            run.scoreContexts.keySet().retainAll(run.allScores.keySet());</span>
+<span class="fc" id="L495">            result.setScoreSemanticsContext(run.scoreContexts);</span>
+        }
+<span class="fc" id="L497">        result.setAnalysisScope(scope);</span>
+<span class="fc" id="L498">        result.setAnalysisReasonLength(AnalysisReasonContext.current());</span>
+<span class="fc" id="L499">        result.setAnalysisLanguage(AnalysisLanguageContext.current());</span>
+<span class="fc" id="L500">        result.setReasons(run.allReasons);</span>
+<span class="fc" id="L501">        result.setNodeAssessments(run.nodeAssessments);</span>
+<span class="fc" id="L502">        result.setProvider(getActiveProviderName());</span>
+<span class="fc" id="L503">        result.setDiscrepancies(run.allDiscrepancies);</span>
+<span class="fc" id="L504">        result.setProductCoverageGaps(run.productCoverageGaps);</span>
+<span class="fc" id="L505">        result.setSiblingAssessmentReviews(run.siblingReviews);</span>
+<span class="fc" id="L506">        result.setWarnings(run.warnings);</span>
+
+<span class="fc bfc" id="L508" title="All 2 branches covered.">        if (run.stop != null) {</span>
+<span class="fc" id="L509">            result.setStatus(&quot;PARTIAL&quot;);</span>
+<span class="fc" id="L510">            result.setErrorMessage(run.stop.getMessage());</span>
+<span class="fc bfc" id="L511" title="All 2 branches covered.">        } else if (run.rateLimitHit) {</span>
+<span class="fc" id="L512">            String msg = &quot;Rate limit reached after processing: &quot; +</span>
+<span class="fc" id="L513">                    String.join(&quot;, &quot;, run.completedRoots) + &quot;. Skipped: &quot; +</span>
+<span class="fc" id="L514">                    String.join(&quot;, &quot;, run.skippedRoots) + &quot;.&quot;;</span>
+<span class="fc" id="L515">            result.setStatus(&quot;PARTIAL&quot;);</span>
+<span class="fc" id="L516">            result.setErrorMessage(msg);</span>
+<span class="fc" id="L517">            result.getWarnings().add(0, msg);</span>
+<span class="fc bfc" id="L518" title="All 2 branches covered.">        } else if (!run.warnings.isEmpty()) {</span>
+<span class="fc" id="L519">            result.setStatus(&quot;PARTIAL&quot;);</span>
+        } else {
+<span class="fc" id="L521">            result.setStatus(&quot;SUCCESS&quot;);</span>
+        }
+
+<span class="fc bfc" id="L524" title="All 2 branches covered.">        List&lt;TaxonomyNodeDto&gt; coverageTree = plannedTree == null ? rawTree : plannedTree;</span>
+<span class="fc bfc" id="L525" title="All 6 branches covered.">        if (!coverageTree.isEmpty() || !scope.legacyFull() || !run.failedAssessments.isEmpty()) {</span>
+<span class="fc" id="L526">            result.setAnalysisCoverage(AnalysisCoverage.deriveWithDiagnostics(scope.selectedTree(coverageTree), run.allScores,</span>
+<span class="fc bfc" id="L527" title="All 2 branches covered.">                    result.getScores(), run.failedAssessments, run.stop == null ? null : &quot;INTERRUPTED:&quot; + run.stop.reason().name()));</span>
+        }
+<span class="fc" id="L529">        return result;</span>
+    }
+
+    /** Retains frozen context for candidate review without evaluating numeric scores. */
+    public AnalysisResult unscoredCandidateBase(AnalysisScope scope) {
+<span class="pc bpc" id="L534" title="1 of 2 branches missed.">        if (com.taxonomy.catalog.snapshot.FrozenCatalogueContext.current() == null)</span>
+<span class="nc" id="L535">            throw new IllegalStateException(&quot;Candidate review requires a frozen catalogue&quot;);</span>
+<span class="fc" id="L536">        var tree = scope.selectedTree(taxonomyService.getFullTree());</span>
+<span class="fc" id="L537">        var result = new AnalysisResult(Map.of(), tree);</span>
+<span class="fc" id="L538">        result.setProvider(getActiveProviderName());</span>
+<span class="fc" id="L539">        result.setAnalysisScope(scope);</span>
+<span class="fc" id="L540">        result.setAnalysisCoverage(AnalysisCoverage.derive(tree, Map.of(), Map.of(), Map.of()));</span>
+<span class="fc" id="L541">        result.setStatus(&quot;SUCCESS&quot;);</span>
+<span class="fc" id="L542">        return result;</span>
+    }
+
+    /** Mutable, thread-confined accumulation of one operation's root task results. */
+<span class="fc" id="L546">    private static final class RootScoringRun {</span>
+<span class="fc" id="L547">        final Map&lt;String, Double&gt; allScores = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L548">        final Map&lt;String, AnalysisScoreSemantics.NodeContext&gt; scoreContexts = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L549">        final Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; nodeAssessments = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L550">        final Map&lt;String, String&gt; allReasons = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L551">        final Map&lt;String, AnalysisCoverage.Diagnostic&gt; failedAssessments = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L552">        final List&lt;SiblingAssessmentReview&gt; siblingReviews = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L553">        final List&lt;TaxonomyDiscrepancy&gt; allDiscrepancies = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L554">        final List&lt;ProductCoverageGap&gt; productCoverageGaps = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L555">        final List&lt;String&gt; warnings = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L556">        final List&lt;String&gt; completedRoots = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L557">        final List&lt;String&gt; skippedRoots = new ArrayList&lt;&gt;();</span>
+        boolean rateLimitHit;
+        AnalysisStoppedException stop;
+    }
+
+    /**
+     * Process-local operation identity for callers that score without a coordinating
+     * use case. It reads the shared compatibility scope and is never persisted.
+     */
+    private static AnalysisOperationContext ephemeralOperation(String businessText) {
+<span class="fc" id="L567">        String runId = AnalysisRunControl.currentOperationId();</span>
+<span class="fc bfc" id="L568" title="All 2 branches covered.">        String operationId = runId != null ? runId : UUID.randomUUID().toString();</span>
+<span class="fc" id="L569">        var shared = com.taxonomy.workspace.service.WorkspaceContext.SHARED;</span>
+<span class="fc" id="L570">        return new AnalysisOperationContext(operationId,</span>
+<span class="fc" id="L571">                new AnalysisSourceAuthority(shared.repositoryId(), shared.workspaceId(), shared.currentBranch(), null),</span>
+<span class="fc" id="L572">                RequirementReference.adHoc(businessText), operationId);</span>
+    }
+
+    /** Executes one {@link SubtaxonomyAnalysisTask}: root relevance followed by hierarchical descent. */
+    private SubtaxonomyAnalysisCompleted scoreRootTask(InProcessAnalysisOperation operation,
+                                                       SubtaxonomyAnalysisTask task, String businessText,
+                                                       TaxonomyNode root, RootScoringRun run) {
+<span class="fc" id="L579">        var messages = operation.messages();</span>
+<span class="fc bfc" id="L580" title="All 2 branches covered.">        if (run.rateLimitHit) {</span>
+<span class="fc" id="L581">            run.skippedRoots.add(root.getName());</span>
+<span class="fc" id="L582">            return messages.completed(task, AnalysisTaskOutcome.SKIPPED, null, 0, null);</span>
+        }
+<span class="fc" id="L584">        int scoresBefore = run.allScores.size();</span>
+        try {
+            // Capture scalar context before the provider can return a cooperative stop.
+<span class="fc" id="L587">            captureScoreContexts(List.of(root), run.scoreContexts);</span>
+            // Score root independently (0-100) to gauge branch relevance
+<span class="fc" id="L589">            LlmCallDetail rootDetail = callLlmPropagatingDetailed(</span>
+<span class="fc" id="L590">                    businessText, List.of(root), 100, ScoreAssessmentKind.ROOT_RELEVANCE);</span>
+<span class="fc" id="L591">            Map&lt;String, Double&gt; rootScore = rootDetail.getScores();</span>
+<span class="fc" id="L592">            run.allScores.putAll(rootScore);</span>
+<span class="fc" id="L593">            run.nodeAssessments.putAll(rootDetail.getNodeAssessments());</span>
+<span class="pc bpc" id="L594" title="1 of 2 branches missed.">            if (rootDetail.getReasons() != null) {</span>
+<span class="fc" id="L595">                run.allReasons.putAll(rootDetail.getReasons());</span>
+            }
+<span class="pc bpc" id="L597" title="1 of 2 branches missed.">            if (rootDetail.getDiscrepancy() != null) {</span>
+<span class="nc" id="L598">                run.allDiscrepancies.add(rootDetail.getDiscrepancy());</span>
+            }
+<span class="fc" id="L600">            int warningsBefore = run.warnings.size();</span>
+<span class="fc" id="L601">            addAnalysisWarning(run.warnings, root.getCode(), rootDetail);</span>
+<span class="fc" id="L602">            recordUnassessed(List.of(root), rootDetail, run.failedAssessments);</span>
+<span class="fc" id="L603">            double score = rootScore.getOrDefault(root.getCode(), 0d);</span>
+
+<span class="fc bfc" id="L605" title="All 2 branches covered.">            if (score &gt; 0) {</span>
+                // Score Level-1 children distributing the root's score
+<span class="fc" id="L607">                List&lt;TaxonomyNode&gt; level1Children = taxonomyService.getChildrenOf(root.getCode());</span>
+<span class="fc bfc" id="L608" title="All 2 branches covered.">                if (!level1Children.isEmpty()) {</span>
+<span class="fc" id="L609">                    analyzeNodesPropagating(</span>
+                            businessText, level1Children, run.allScores, run.allReasons, run.nodeAssessments,
+                            run.allDiscrepancies, run.productCoverageGaps, run.siblingReviews, run.warnings, score,
+                            run.scoreContexts, run.failedAssessments, null);
+                }
+            }
+
+<span class="fc" id="L616">            run.completedRoots.add(root.getName());</span>
+<span class="fc" id="L617">            return messages.completed(task,</span>
+<span class="fc bfc" id="L618" title="All 2 branches covered.">                    run.warnings.size() &gt; warningsBefore ? AnalysisTaskOutcome.PARTIAL : AnalysisTaskOutcome.COMPLETED,</span>
+<span class="fc" id="L619">                    boundedScore(rootScore.get(root.getCode())), Math.max(0, run.allScores.size() - scoresBefore), null);</span>
+
+<span class="fc" id="L621">        } catch (AnalysisStoppedException stopped) {</span>
+<span class="fc" id="L622">            run.allScores.putAll(stopped.partialScores());</span>
+<span class="fc" id="L623">            run.allReasons.putAll(stopped.partialReasons());</span>
+<span class="fc" id="L624">            run.nodeAssessments.putAll(stopped.partialNodeAssessments());</span>
+<span class="fc" id="L625">            run.siblingReviews.addAll(stopped.partialSiblingReviews());</span>
+<span class="fc" id="L626">            run.allDiscrepancies.addAll(stopped.partialDiscrepancies());</span>
+<span class="fc" id="L627">            retainRootClarification(stopped.completedCallEvidence(), run.failedAssessments);</span>
+<span class="fc" id="L628">            run.warnings.add(stopped.getMessage());</span>
+<span class="fc" id="L629">            run.stop = stopped;</span>
+<span class="fc" id="L630">            return messages.completed(task, AnalysisTaskOutcome.STOPPED, null,</span>
+<span class="fc" id="L631">                    Math.max(0, run.allScores.size() - scoresBefore), stopped.reason().name());</span>
+<span class="fc" id="L632">        } catch (LlmRateLimitException e) {</span>
+<span class="fc" id="L633">            run.rateLimitHit = true;</span>
+<span class="fc" id="L634">            run.skippedRoots.add(root.getName());</span>
+<span class="fc" id="L635">            log.warn(&quot;Rate limit hit while processing '{}': {}&quot;, root.getName(), e.getMessage());</span>
+<span class="fc" id="L636">            return messages.completed(task, AnalysisTaskOutcome.SKIPPED, null,</span>
+<span class="fc" id="L637">                    Math.max(0, run.allScores.size() - scoresBefore), null);</span>
+<span class="fc" id="L638">        } catch (Exception e) {</span>
+<span class="fc" id="L639">            AnalysisExecutionFailures.rethrow(e);</span>
+<span class="fc" id="L640">            log.error(&quot;Error processing root '{}': {}&quot;, root.getName(), e.getMessage(), e);</span>
+<span class="fc" id="L641">            run.warnings.add(&quot;Error processing &quot; + root.getName() + &quot;: &quot; + e.getMessage());</span>
+<span class="fc" id="L642">            run.completedRoots.add(root.getName());</span>
+<span class="fc" id="L643">            return messages.completed(task, AnalysisTaskOutcome.FAILED, null,</span>
+<span class="fc" id="L644">                    Math.max(0, run.allScores.size() - scoresBefore), null);</span>
+        }
+    }
+
+    private void recordUnassessed(List&lt;TaxonomyNode&gt; nodes, LlmCallDetail detail,
+                                         Map&lt;String, AnalysisCoverage.Diagnostic&gt; failures) {
+<span class="pc bpc" id="L650" title="1 of 4 branches missed.">        if (failures == null || !hasError(detail)) return;</span>
+<span class="fc bfc" id="L651" title="All 2 branches covered.">        if (retainRootClarification(detail, failures)) return;</span>
+<span class="fc" id="L652">        String reason = &quot;FAILED:&quot; + detail.getError();</span>
+<span class="pc bpc" id="L653" title="1 of 2 branches missed.">        if (reason.length() &gt; 4096) reason = reason.substring(0, 4096);</span>
+<span class="fc bfc" id="L654" title="All 2 branches covered.">        for (TaxonomyNode node : nodes) {</span>
+<span class="fc bfc" id="L655" title="All 2 branches covered.">            if (!detail.getScores().containsKey(node.getCode()))</span>
+<span class="fc" id="L656">                failures.put(node.getCode(), new AnalysisCoverage.Diagnostic(reason));</span>
+<span class="fc" id="L657">        }</span>
+<span class="fc" id="L658">    }</span>
+
+    private static boolean retainRootClarification(LlmCallDetail detail, Map&lt;String, AnalysisCoverage.Diagnostic&gt; open) {
+<span class="pc bpc" id="L661" title="1 of 6 branches missed.">        if (detail == null || open == null || !RootAssessmentEvidence.isClarification(detail)) return false;</span>
+<span class="fc" id="L662">        detail.getRootAssessments().forEach((code, assessment) -&gt; open.put(code, assessment.coverageDiagnostic()));</span>
+<span class="fc" id="L663">        return true;</span>
+    }
+
+    private static Double boundedScore(Double score) {
+<span class="fc bfc" id="L667" title="All 2 branches covered.">        return score == null ? null : Math.max(0, Math.min(100, score));</span>
+    }
+
+    private List&lt;TaxonomyNode&gt; selectedRoots(AnalysisScope scope) {
+<span class="fc" id="L671">        List&lt;TaxonomyNode&gt; roots = taxonomyService.getRootNodes();</span>
+<span class="fc" id="L672">        scope.validateRoots(roots.stream().map(TaxonomyNode::getCode).collect(java.util.stream.Collectors.toSet()));</span>
+<span class="fc" id="L673">        return roots.stream().filter(root -&gt; scope.selects(root.getCode())).toList();</span>
+    }
+
+    private void analyzeNodesPropagating(String businessText,
+                                          List&lt;TaxonomyNode&gt; nodes,
+                                          Map&lt;String, Double&gt; allScores,
+                                          Map&lt;String, String&gt; allReasons,
+                                          Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; nodeAssessments,
+                                          List&lt;TaxonomyDiscrepancy&gt; allDiscrepancies,
+                                          List&lt;ProductCoverageGap&gt; productCoverageGaps,
+                                          List&lt;SiblingAssessmentReview&gt; siblingReviews, List&lt;String&gt; warnings,
+                                          double parentScore,
+                                          Map&lt;String, AnalysisScoreSemantics.NodeContext&gt; scoreContexts,
+                                          Map&lt;String, AnalysisCoverage.Diagnostic&gt; failedAssessments,
+                                          AnalysisEventCallback callback) {
+<span class="pc bpc" id="L688" title="2 of 4 branches missed.">        if (nodes == null || nodes.isEmpty()) return;</span>
+<span class="fc bfc" id="L689" title="All 2 branches covered.">        if (scoreContexts != null) captureScoreContexts(nodes, scoreContexts);</span>
+
+        SiblingBatchResult batch;
+<span class="fc" id="L692">        ProductBatchFailure pendingFailure = null;</span>
+        try {
+<span class="fc" id="L694">            batch = scoreSiblingBatch(businessText, nodes, parentScore);</span>
+<span class="fc" id="L695">        } catch (ProductBatchFailure failure) {</span>
+<span class="fc" id="L696">            pendingFailure = failure;</span>
+<span class="fc" id="L697">            batch = new SiblingBatchResult(failure.detail, false);</span>
+<span class="fc" id="L698">        }</span>
+<span class="fc" id="L699">        LlmCallDetail detail = batch.detail();</span>
+<span class="fc" id="L700">        Map&lt;String, Double&gt; scores = detail.getScores();</span>
+<span class="fc" id="L701">        allScores.putAll(scores);</span>
+<span class="fc" id="L702">        nodeAssessments.putAll(detail.getNodeAssessments());</span>
+<span class="fc" id="L703">        siblingReviews.addAll(detail.getSiblingAssessmentReviews());</span>
+<span class="fc bfc" id="L704" title="All 2 branches covered.">        for (var review : detail.getSiblingAssessmentReviews())</span>
+<span class="pc bpc" id="L705" title="1 of 2 branches missed.">            warnings.add(review.message(AnalysisLanguageContext.current() == AnalysisLanguage.GERMAN));</span>
+<span class="pc bpc" id="L706" title="1 of 2 branches missed.">        if (detail.getReasons() != null) {</span>
+<span class="fc" id="L707">            allReasons.putAll(detail.getReasons());</span>
+        }
+<span class="pc bpc" id="L709" title="1 of 2 branches missed.">        if (detail.getDiscrepancy() != null) {</span>
+<span class="nc" id="L710">            allDiscrepancies.add(detail.getDiscrepancy());</span>
+        }
+<span class="fc" id="L712">        addAnalysisWarning(warnings, siblingScope(nodes), detail);</span>
+<span class="fc" id="L713">        recordUnassessed(nodes, detail, failedAssessments);</span>
+<span class="fc bfc" id="L714" title="All 2 branches covered.">        if (callback != null) callback.onScores(scores, detail.getReasons(),</span>
+<span class="fc" id="L715">                &quot;Evaluated &quot; + nodes.size() + &quot; node(s)&quot;, detail);</span>
+<span class="fc bfc" id="L716" title="All 2 branches covered.">        if (pendingFailure != null) throw pendingFailure.failure;</span>
+
+<span class="fc" id="L718">        List&lt;TaxonomyNode&gt; productNodes = nodes.stream().filter(this::isProduct).toList();</span>
+<span class="pc bpc" id="L719" title="1 of 6 branches missed.">        if (!productNodes.isEmpty() &amp;&amp; minimumProductScore() &gt; 0 &amp;&amp; batch.productEvaluationComplete()</span>
+<span class="fc bfc" id="L720" title="All 2 branches covered.">                &amp;&amp; productNodes.stream().noneMatch(</span>
+<span class="fc bfc" id="L721" title="All 2 branches covered.">                        node -&gt; scores.getOrDefault(node.getCode(), 0d) &gt; 0)) {</span>
+<span class="fc" id="L722">            addProductCoverageGap(productCoverageGaps, productNodes, parentScore, detail.getAssessedProductScores());</span>
+        }
+
+<span class="fc bfc" id="L725" title="All 2 branches covered.">        for (Map.Entry&lt;String, Double&gt; entry : scores.entrySet()) {</span>
+<span class="fc bfc" id="L726" title="All 4 branches covered.">            if (entry.getValue() &gt; 0 &amp;&amp; !isProductCode(entry.getKey())) {</span>
+<span class="fc" id="L727">                List&lt;TaxonomyNode&gt; children = taxonomyService.getChildrenOf(entry.getKey());</span>
+<span class="fc bfc" id="L728" title="All 2 branches covered.">                if (!children.isEmpty()) {</span>
+<span class="fc bfc" id="L729" title="All 2 branches covered.">                    if (callback != null) callback.onExpanding(entry.getKey(),</span>
+<span class="fc" id="L730">                            children.stream().map(TaxonomyNode::getCode).toList());</span>
+<span class="fc" id="L731">                    analyzeNodesPropagating(</span>
+                            businessText, children, allScores, allReasons, nodeAssessments,
+<span class="fc" id="L733">                            allDiscrepancies, productCoverageGaps, siblingReviews, warnings, entry.getValue(), scoreContexts, failedAssessments, callback);</span>
+                }
+            }
+<span class="fc" id="L736">        }</span>
+<span class="fc" id="L737">    }</span>
+
+    /**
+     * Processes root nodes one at a time, firing {@link AnalysisEventCallback} events so callers
+     * can forward results incrementally (e.g. via Server-Sent Events).
+     *
+     * &lt;p&gt;Each root is scored independently (0–100) to determine how relevant that taxonomy
+     * branch is to the business requirement. Children then distribute the root's score.
+     *
+     * @param businessText the text to analyse
+     * @param callback     receives phase, scores, expanding, complete and error events
+     */
+    public void analyzeStreaming(String businessText, AnalysisEventCallback callback) {
+<span class="fc" id="L750">        analyzeStreaming(businessText, AnalysisScope.full(), callback);</span>
+<span class="fc" id="L751">    }</span>
+
+    public void analyzeStreaming(String businessText, AnalysisScope requestedScope, AnalysisEventCallback callback) {
+<span class="fc" id="L754">        try (var reasons = withAnalysisReasonLength(null);</span>
+<span class="fc" id="L755">             var language = AnalysisLanguageContext.open(AnalysisLanguageContext.resolveCurrentRequest(null))) {</span>
+<span class="fc" id="L756">            scoringInput(businessText)</span>
+<span class="fc" id="L757">                    .run(() -&gt; analyzeStreamingWithFrozenReasonLength(businessText, requestedScope, callback));</span>
+        }
+<span class="fc" id="L759">    }</span>
+
+    private void analyzeStreamingWithFrozenReasonLength(String businessText, AnalysisScope requestedScope, AnalysisEventCallback callback) {
+<span class="fc" id="L762">        AnalysisScope scope = AnalysisScope.orDefault(requestedScope);</span>
+<span class="fc" id="L763">        List&lt;TaxonomyNode&gt; roots = selectedRoots(scope);</span>
+<span class="fc" id="L764">        List&lt;TaxonomyNodeDto&gt; plannedTree = scope.selectedTree(taxonomyService.getFullTree());</span>
+<span class="fc bfc" id="L765" title="All 2 branches covered.">        if (AnalysisRunControl.active()) AnalysisRunControl.planNodes(plannedTree);</span>
+<span class="fc" id="L766">        Map&lt;String, Double&gt; allScores = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L767">        Map&lt;String, String&gt; allReasons = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L768">        Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; nodeAssessments = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L769">        List&lt;TaxonomyDiscrepancy&gt; allDiscrepancies = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L770">        List&lt;ProductCoverageGap&gt; productCoverageGaps = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L771">        List&lt;String&gt; warnings = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L772">        List&lt;SiblingAssessmentReview&gt; siblingReviews = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L773">        Map&lt;String, AnalysisCoverage.Diagnostic&gt; openAssessments = new LinkedHashMap&lt;&gt;();</span>
+        try {
+<span class="fc bfc" id="L775" title="All 2 branches covered.">            for (int i = 0; i &lt; roots.size(); i++) {</span>
+<span class="fc" id="L776">                TaxonomyNode root = roots.get(i);</span>
+<span class="fc" id="L777">                int progress = (i * 100) / roots.size();</span>
+<span class="fc" id="L778">                callback.onPhase(</span>
+<span class="fc" id="L779">                        &quot;Evaluating &quot; + root.getName() + &quot; (&quot; + (i + 1) + &quot;/&quot; + roots.size() + &quot;)…&quot;,</span>
+                        progress);
+
+                // Score root independently (0-100) to gauge branch relevance
+<span class="fc" id="L783">                LlmCallDetail rootDetail = callLlmPropagatingDetailed(businessText, List.of(root), 100,</span>
+                        ScoreAssessmentKind.ROOT_RELEVANCE);
+<span class="fc" id="L785">                double rootScore = rootDetail.getScores().getOrDefault(root.getCode(), 0d);</span>
+<span class="fc" id="L786">                allScores.putAll(rootDetail.getScores());</span>
+<span class="fc" id="L787">                nodeAssessments.putAll(rootDetail.getNodeAssessments());</span>
+<span class="pc bpc" id="L788" title="1 of 2 branches missed.">                if (rootDetail.getReasons() != null) allReasons.putAll(rootDetail.getReasons());</span>
+<span class="pc bpc" id="L789" title="1 of 2 branches missed.">                if (rootDetail.getDiscrepancy() != null) {</span>
+<span class="nc" id="L790">                    allDiscrepancies.add(rootDetail.getDiscrepancy());</span>
+                }
+<span class="fc" id="L792">                addAnalysisWarning(warnings, root.getCode(), rootDetail);</span>
+<span class="fc" id="L793">                recordUnassessed(List.of(root), rootDetail, openAssessments);</span>
+<span class="fc" id="L794">                callback.onScores(rootDetail.getScores(), rootDetail.getReasons(),</span>
+<span class="fc bfc" id="L795" title="All 2 branches covered.">                        hasError(rootDetail) ? &quot;Incomplete assessment for &quot; + root.getName()</span>
+<span class="fc" id="L796">                                : root.getName() + &quot; scored &quot; + rootScore + &quot;/100&quot;, rootDetail);</span>
+
+<span class="fc bfc" id="L798" title="All 2 branches covered.">                if (rootScore &gt; 0) {</span>
+                    // Score Level-1 children distributing the root's score
+<span class="fc" id="L800">                    List&lt;TaxonomyNode&gt; level1Children = taxonomyService.getChildrenOf(root.getCode());</span>
+<span class="fc bfc" id="L801" title="All 2 branches covered.">                    if (!level1Children.isEmpty()) {</span>
+<span class="fc" id="L802">                        callback.onExpanding(root.getCode(),</span>
+<span class="fc" id="L803">                                level1Children.stream().map(TaxonomyNode::getCode).toList());</span>
+<span class="fc" id="L804">                        analyzeNodesPropagating(businessText, level1Children, allScores, allReasons, nodeAssessments,</span>
+                                allDiscrepancies, productCoverageGaps, siblingReviews, warnings, rootScore, null, openAssessments, callback);
+                    }
+                }
+            }
+
+<span class="fc" id="L810">            callback.onSiblingAssessmentReviews(siblingReviews.stream().distinct().toList());</span>
+<span class="fc bfc" id="L811" title="All 2 branches covered.">            callback.onComplete(warnings.isEmpty() ? &quot;SUCCESS&quot; : &quot;PARTIAL&quot;, allScores, allReasons,</span>
+                    warnings, allDiscrepancies, productCoverageGaps,
+<span class="fc" id="L813">                    streamingCoverage(scope, plannedTree, allScores, openAssessments, null), nodeAssessments);</span>
+<span class="fc" id="L814">        } catch (AnalysisStoppedException stopped) {</span>
+<span class="fc" id="L815">            allScores.putAll(stopped.partialScores());</span>
+<span class="fc" id="L816">            allReasons.putAll(stopped.partialReasons());</span>
+<span class="fc" id="L817">            nodeAssessments.putAll(stopped.partialNodeAssessments());</span>
+<span class="fc" id="L818">            allDiscrepancies.addAll(stopped.partialDiscrepancies());</span>
+<span class="fc" id="L819">            siblingReviews.addAll(stopped.partialSiblingReviews());</span>
+<span class="fc" id="L820">            retainRootClarification(stopped.completedCallEvidence(), openAssessments);</span>
+<span class="fc" id="L821">            warnings.add(stopped.getMessage());</span>
+<span class="fc" id="L822">            callback.onSiblingAssessmentReviews(siblingReviews.stream().distinct().toList());</span>
+<span class="fc" id="L823">            callback.onError(&quot;PARTIAL&quot;, stopped.getMessage(),</span>
+                    allScores, allReasons, warnings, allDiscrepancies, productCoverageGaps,
+<span class="fc" id="L825">                    streamingCoverage(scope, plannedTree, allScores, openAssessments, &quot;INTERRUPTED:&quot; + stopped.reason().name()),</span>
+                    nodeAssessments);
+<span class="fc" id="L827">        } catch (Exception e) {</span>
+<span class="fc" id="L828">            AnalysisExecutionFailures.rethrow(e);</span>
+<span class="fc" id="L829">            log.error(&quot;Streaming analysis failed&quot;, e);</span>
+<span class="fc" id="L830">            callback.onSiblingAssessmentReviews(siblingReviews.stream().distinct().toList());</span>
+<span class="fc" id="L831">            callback.onError(&quot;PARTIAL&quot;, &quot;Analysis failed: &quot; + e.getMessage(),</span>
+                    allScores, allReasons, warnings, allDiscrepancies, productCoverageGaps,
+<span class="fc" id="L833">                    streamingCoverage(scope, plannedTree, allScores, openAssessments, &quot;INTERRUPTED:FAILURE&quot;), nodeAssessments);</span>
+<span class="fc" id="L834">        }</span>
+<span class="fc" id="L835">    }</span>
+
+    private AnalysisCoverage streamingCoverage(AnalysisScope scope, List&lt;TaxonomyNodeDto&gt; tree, Map&lt;String, Double&gt; scores,
+                                               Map&lt;String, AnalysisCoverage.Diagnostic&gt; open, String interruption) {
+<span class="fc bfc" id="L839" title="All 8 branches covered.">        if (tree.isEmpty() &amp;&amp; scope.legacyFull() &amp;&amp; open.isEmpty() &amp;&amp; interruption == null) return null;</span>
+<span class="fc" id="L840">        var evidence = new AnalysisResult(scores, tree);</span>
+<span class="fc" id="L841">        return AnalysisCoverage.deriveWithDiagnostics(tree, evidence.getRawScores(), evidence.getScores(), open, interruption);</span>
+    }
+
+    /**
+     * Evaluates a single batch of nodes against the business text.
+     * Category batches make one provider call; concrete-product batches may make multiple
+     * bounded calls. The method does not recurse into children.
+     * Used by interactive mode. Delegates to {@link #analyzeSingleBatchDetailed}.
+     */
+    public Map&lt;String, Double&gt; analyzeSingleBatch(String businessText, List&lt;TaxonomyNode&gt; nodes, double parentScore) {
+<span class="fc" id="L851">        return analyzeSingleBatchDetailed(businessText, nodes, parentScore).getScores();</span>
+    }
+
+    /**
+     * Like {@link #analyzeSingleBatch} but also returns the prompt, raw LLM response,
+     * provider name, and call duration. Used by the interactive-mode API endpoint so
+     * the frontend can display the LLM communication log.
+     */
+    public LlmCallDetail analyzeSingleBatchDetailed(
+            String businessText, List&lt;TaxonomyNode&gt; nodes, double parentScore) {
+<span class="fc" id="L861">        try (var reasons = withAnalysisReasonLength(null);</span>
+<span class="fc" id="L862">             var language = AnalysisLanguageContext.open(AnalysisLanguageContext.resolveCurrentRequest(null))) {</span>
+<span class="fc" id="L863">            return scoringInput(businessText).call(() -&gt; scoreSiblingBatchDetailed(businessText, nodes, parentScore));</span>
+<span class="fc" id="L864">        } catch (ProductBatchFailure failure) {</span>
+<span class="fc" id="L865">            return failure.detail;</span>
+<span class="nc" id="L866">        } catch (LlmTimeoutException e) {</span>
+<span class="nc" id="L867">            log.warn(&quot;LLM API call timed out: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L868">            LlmCallDetail detail = new LlmCallDetail();</span>
+<span class="nc" id="L869">            detail.setScores(Map.of());</span>
+<span class="nc" id="L870">            detail.setProvider(getActiveProviderName());</span>
+<span class="nc" id="L871">            detail.setPrompt(&quot;&quot;);</span>
+<span class="nc" id="L872">            detail.setRawResponse(&quot;&quot;);</span>
+<span class="nc" id="L873">            detail.setDurationMs(0);</span>
+<span class="nc" id="L874">            String errorMsg = e.getMessage();</span>
+<span class="nc" id="L875">            detail.setError(errorMsg);</span>
+<span class="nc" id="L876">            recordFailure(errorMsg);</span>
+<span class="nc" id="L877">            return detail;</span>
+<span class="fc" id="L878">        } catch (AnalysisStoppedException stopped) {</span>
+<span class="fc" id="L879">            throw stopped;</span>
+<span class="fc" id="L880">        } catch (Exception e) {</span>
+<span class="fc" id="L881">            AnalysisExecutionFailures.rethrow(e);</span>
+<span class="fc" id="L882">            log.error(&quot;Error in detailed LLM call&quot;, e);</span>
+<span class="fc" id="L883">            LlmCallDetail detail = new LlmCallDetail();</span>
+<span class="fc" id="L884">            detail.setScores(Map.of());</span>
+<span class="fc" id="L885">            detail.setProvider(getActiveProviderName());</span>
+<span class="fc" id="L886">            detail.setPrompt(&quot;&quot;);</span>
+<span class="fc" id="L887">            detail.setRawResponse(&quot;&quot;);</span>
+<span class="fc" id="L888">            detail.setDurationMs(0);</span>
+<span class="fc" id="L889">            String errorMsg = &quot;LLM call failed: &quot; + e.getMessage();</span>
+<span class="fc" id="L890">            detail.setError(errorMsg);</span>
+<span class="fc" id="L891">            recordFailure(errorMsg);</span>
+<span class="fc" id="L892">            return detail;</span>
+        }
+    }
+
+    /**
+     * Scores a sibling set while keeping hierarchical categories and concrete products
+     * semantically separate. Categories consume the parent budget; concrete products are scored
+     * independently in deterministic bounded batches.
+     */
+<span class="fc" id="L901">    private record SiblingBatchResult(</span>
+            LlmCallDetail detail,
+            boolean productEvaluationComplete) {
+    }
+
+    private LlmCallDetail scoreSiblingBatchDetailed(
+            String businessText, List&lt;TaxonomyNode&gt; nodes, double parentScore) {
+<span class="fc" id="L908">        return scoreSiblingBatch(businessText, nodes, parentScore).detail();</span>
+    }
+
+    private SiblingBatchResult scoreSiblingBatch(
+            String businessText, List&lt;TaxonomyNode&gt; nodes, double parentScore) {
+<span class="pc bpc" id="L913" title="2 of 4 branches missed.">        if (nodes == null || nodes.isEmpty()) {</span>
+<span class="nc" id="L914">            LlmCallDetail empty = new LlmCallDetail();</span>
+<span class="nc" id="L915">            empty.setProvider(getActiveProviderName());</span>
+<span class="nc" id="L916">            empty.setScores(Map.of());</span>
+<span class="nc" id="L917">            empty.setReasons(Map.of());</span>
+<span class="nc" id="L918">            empty.setPrompt(&quot;&quot;);</span>
+<span class="nc" id="L919">            empty.setRawResponse(&quot;&quot;);</span>
+<span class="nc" id="L920">            return new SiblingBatchResult(empty, true);</span>
+        }
+
+        // Validate the offered set before splitting/sorting or spending a provider call.
+<span class="fc" id="L924">        ChildAssessmentContract.validateCandidates(nodes.stream().map(TaxonomyNode::getCode).toList());</span>
+
+<span class="fc" id="L926">        List&lt;TaxonomyNode&gt; categories = nodes.stream()</span>
+<span class="fc bfc" id="L927" title="All 2 branches covered.">                .filter(node -&gt; !isProduct(node))</span>
+<span class="fc" id="L928">                .sorted(Comparator.comparing(TaxonomyNode::getCode))</span>
+<span class="fc" id="L929">                .toList();</span>
+<span class="fc" id="L930">        List&lt;TaxonomyNode&gt; products = nodes.stream()</span>
+<span class="fc" id="L931">                .filter(this::isProduct)</span>
+<span class="fc" id="L932">                .sorted(Comparator.comparing(TaxonomyNode::getCode))</span>
+<span class="fc" id="L933">                .toList();</span>
+
+<span class="fc bfc" id="L935" title="All 2 branches covered.">        if (products.isEmpty()) {</span>
+<span class="fc" id="L936">            return new SiblingBatchResult(</span>
+<span class="fc" id="L937">                    callLlmPropagatingDetailed(businessText, categories, parentScore),</span>
+                    true);
+        }
+<span class="fc bfc" id="L940" title="All 2 branches covered.">        if (categories.isEmpty()) {</span>
+<span class="fc" id="L941">            LlmCallDetail productDetail = callProductBatchesDetailed(businessText, products);</span>
+<span class="fc bfc" id="L942" title="All 2 branches covered.">            return new SiblingBatchResult(productDetail, !hasError(productDetail));</span>
+        }
+
+<span class="fc" id="L945">        LlmCallDetail categoryDetail =</span>
+<span class="fc" id="L946">                callLlmPropagatingDetailed(businessText, categories, parentScore);</span>
+        LlmCallDetail productDetail;
+        try {
+<span class="fc" id="L949">            productDetail = callProductBatchesDetailed(businessText, products);</span>
+<span class="fc" id="L950">        } catch (AnalysisStoppedException stopped) {</span>
+<span class="fc" id="L951">            throw stopped.withPartial(categoryDetail);</span>
+<span class="fc" id="L952">        } catch (ProductBatchFailure failure) {</span>
+<span class="fc" id="L953">            throw new ProductBatchFailure(failure.failure, mergeDetails(List.of(categoryDetail, failure.detail)));</span>
+<span class="fc" id="L954">        }</span>
+<span class="fc" id="L955">        return new SiblingBatchResult(</span>
+<span class="fc" id="L956">                mergeDetails(List.of(categoryDetail, productDetail)),</span>
+<span class="pc bpc" id="L957" title="1 of 2 branches missed.">                !hasError(productDetail));</span>
+    }
+
+    private LlmCallDetail callProductBatchesDetailed(String businessText,
+                                                      List&lt;TaxonomyNode&gt; products) {
+<span class="fc" id="L962">        List&lt;TaxonomyNode&gt; ordered = products.stream()</span>
+<span class="fc" id="L963">                .sorted(Comparator.comparing(TaxonomyNode::getCode,</span>
+<span class="fc" id="L964">                        Comparator.nullsLast(String::compareTo)))</span>
+<span class="fc" id="L965">                .toList();</span>
+<span class="fc" id="L966">        int batchSize = Math.max(1, Math.min(10, productBatchSize));</span>
+<span class="fc" id="L967">        LlmDetailAccumulator accumulator = new LlmDetailAccumulator();</span>
+<span class="fc bfc" id="L968" title="All 2 branches covered.">        for (int from = 0; from &lt; ordered.size(); from += batchSize) {</span>
+<span class="fc" id="L969">            List&lt;TaxonomyNode&gt; batch = ordered.subList(from, Math.min(from + batchSize, ordered.size()));</span>
+            try {
+<span class="fc" id="L971">                accumulator.add(callProductBatchDetailed(businessText, batch));</span>
+<span class="fc" id="L972">            } catch (AnalysisStoppedException stopped) {</span>
+<span class="fc" id="L973">                throw stopped.withPartial(accumulator.result());</span>
+<span class="fc" id="L974">            } catch (RuntimeException failure) {</span>
+<span class="fc" id="L975">                AnalysisExecutionFailures.rethrow(failure);</span>
+<span class="fc" id="L976">                LlmCallDetail diagnostic = new LlmCallDetail();</span>
+<span class="fc" id="L977">                diagnostic.setProvider(getActiveProviderName());</span>
+<span class="fc" id="L978">                diagnostic.setScores(Map.of());</span>
+<span class="fc" id="L979">                diagnostic.setReasons(Map.of());</span>
+<span class="fc" id="L980">                diagnostic.setError(&quot;Product evaluation failed: &quot; + failure.getMessage());</span>
+<span class="fc" id="L981">                accumulator.add(diagnostic);</span>
+<span class="fc" id="L982">                recordFailure(diagnostic.getError());</span>
+<span class="fc" id="L983">                throw new ProductBatchFailure(failure, accumulator.result());</span>
+<span class="fc" id="L984">            }</span>
+        }
+<span class="fc" id="L986">        LlmCallDetail result = accumulator.result();</span>
+<span class="pc bpc" id="L987" title="1 of 2 branches missed.">        if (result.getProvider() == null) result.setProvider(getActiveProviderName());</span>
+<span class="fc" id="L988">        return result;</span>
+    }
+
+    /** Retains accepted evidence while preserving the original stop policy at the traversal boundary. */
+    private static final class ProductBatchFailure extends RuntimeException {
+        final RuntimeException failure;
+        final LlmCallDetail detail;
+        ProductBatchFailure(RuntimeException failure, LlmCallDetail detail) {
+<span class="fc" id="L996">            super(failure.getMessage(), failure);</span>
+<span class="fc" id="L997">            this.failure = failure;</span>
+<span class="fc" id="L998">            this.detail = detail;</span>
+<span class="fc" id="L999">        }</span>
+    }
+
+    /** Semantic input identity deliberately excludes credentials and transport-only retry settings. */
+    public String recoveryPolicyFingerprint(String requestedProvider) {
+<span class="fc" id="L1004">        try (var reasons = withAnalysisReasonLength(null)) {</span>
+<span class="fc" id="L1005">            String fingerprint = com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest(</span>
+<span class="fc" id="L1006">                    recoveryProviderPolicyFingerprint(requestedProvider), PromptTemplateService.childAllocationContract(100),</span>
+<span class="fc" id="L1007">                    PromptTemplateService.functionalScopeContract(),</span>
+<span class="fc" id="L1008">                    PromptTemplateService.rootRelevanceContract(),</span>
+<span class="fc" id="L1009">                    PromptTemplateService.nodeAssessmentContract(),</span>
+                    RootPassageReview.INSTRUCTIONS,
+                    TaxonomyService.ROOT_ASSESSMENT_CONTEXT_POLICY,
+                    AnalysisReasonContext.POLICY,
+<span class="fc" id="L1013">                    AnalysisReasonContext.current().value());</span>
+<span class="fc bfc" id="L1014" title="All 2 branches covered.">            return AnalysisLanguageContext.current() == null ? fingerprint</span>
+<span class="fc" id="L1015">                    : com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest(fingerprint,</span>
+<span class="fc" id="L1016">                            AnalysisLanguageContext.POLICY, AnalysisLanguageContext.current().value());</span>
+        }
+    }
+
+    private String recoveryProviderPolicyFingerprint(String requestedProvider) {
+        ProviderId provider;
+<span class="pc bpc" id="L1022" title="2 of 6 branches missed.">        if (requestedProvider == null || requestedProvider.isBlank() || &quot;MOCK&quot;.equalsIgnoreCase(requestedProvider)) {</span>
+<span class="fc" id="L1023">            provider = getActiveProviderId();</span>
+        } else {
+            try {
+<span class="fc" id="L1026">                provider = providerConfig.requireRegisteredProvider(requestedProvider);</span>
+<span class="fc" id="L1027">            } catch (IllegalArgumentException invalidProvider) {</span>
+<span class="fc" id="L1028">                throw new com.taxonomy.analysis.usecase.UnknownAnalysisProviderException(requestedProvider);</span>
+<span class="fc" id="L1029">            }</span>
+        }
+<span class="fc bfc" id="L1031" title="All 2 branches covered.">        if (providerConfig.isScenarioReplay(provider)) {</span>
+            // Replay identity is the exact authored reply content, never a live provider configuration.
+<span class="fc" id="L1033">            var replay = providerConfig.requireScenarioReplay(provider);</span>
+<span class="fc" id="L1034">            return com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest(com.taxonomy.dto.AnalysisPercentages.POLICY, provider.value(), &quot;SCENARIO_REPLAY&quot;,</span>
+<span class="fc" id="L1035">                    replay.contentIdentity(), replay.model(), Integer.toString(productBatchSize),</span>
+<span class="fc" id="L1036">                    Integer.toString(minimumProductScore()), scoringTemplates());</span>
+        }
+<span class="fc bfc" id="L1038" title="All 2 branches covered.">        String endpoint = provider.equals(LlmProvider.GEMINI.id()) ? providerConfig.getGeminiUrl()</span>
+<span class="pc bpc" id="L1039" title="1 of 2 branches missed.">                : provider.equals(LlmProvider.LOCAL_ONNX.id()) ? &quot;LOCAL_ONNX&quot; : providerConfig.getOpenAiCompatibleUrl(provider);</span>
+<span class="pc bpc" id="L1040" title="1 of 4 branches missed.">        String model = provider.equals(LlmProvider.GEMINI.id()) || provider.equals(LlmProvider.LOCAL_ONNX.id()) ? endpoint</span>
+<span class="fc" id="L1041">                : providerConfig.getOpenAiCompatibleModel(provider);</span>
+<span class="fc" id="L1042">        String fingerprint = com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest(com.taxonomy.dto.AnalysisPercentages.POLICY, provider.value(), endpoint, model,</span>
+<span class="fc" id="L1043">                Boolean.toString(providerConfig.isMockMode()), Integer.toString(productBatchSize),</span>
+<span class="fc" id="L1044">                Integer.toString(minimumProductScore()), scoringTemplates());</span>
+<span class="fc bfc" id="L1045" title="All 2 branches covered.">        String tokenContract = providerConfig.isMockMode() ? null : providerConfig.tokenContractRevision(provider);</span>
+<span class="fc bfc" id="L1046" title="All 2 branches covered.">        if (tokenContract != null) fingerprint = com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest(fingerprint, tokenContract);</span>
+<span class="fc bfc" id="L1047" title="All 2 branches covered.">        String completionConfiguration = providerConfig.isMockMode() ? null : providerConfig.completionConfigurationRevision(provider);</span>
+<span class="fc bfc" id="L1048" title="All 2 branches covered.">        if (completionConfiguration != null) fingerprint = com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest(fingerprint, completionConfiguration);</span>
+        // Numeric-policy changes invalidate old answer reuse; external transports
+        // must never reuse checkpoints produced by another artifact or configuration.
+<span class="fc bfc" id="L1051" title="All 2 branches covered.">        if (LlmProvider.builtin(provider).isEmpty()) {</span>
+<span class="fc" id="L1052">            var binding = providerConfig.captureProviderBinding(provider.value());</span>
+<span class="fc" id="L1053">            var plugin = binding.plugin();</span>
+<span class="fc" id="L1054">            return com.taxonomy.analysis.recovery.AnalysisCheckpointSession.digest(fingerprint,</span>
+<span class="fc" id="L1055">                    plugin.id(), plugin.version(), plugin.artifactSha256(), binding.configurationRevision());</span>
+        }
+<span class="fc" id="L1057">        return fingerprint;</span>
+    }
+
+    private String scoringTemplates() {
+<span class="fc" id="L1061">        return promptTemplateService.analysisFingerprintTemplates(false).entrySet().stream()</span>
+<span class="fc" id="L1062">                .map(entry -&gt; entry.getKey() + &quot;:&quot; + entry.getValue())</span>
+<span class="fc" id="L1063">                .collect(java.util.stream.Collectors.joining(&quot;\n&quot;));</span>
+    }
+
+    private String productQuestionPrompt(String text, List&lt;TaxonomyNode&gt; nodes) {
+<span class="fc" id="L1067">        return promptTemplateService.renderProductPrompt(text, buildNodeListWithContext(nodes),</span>
+<span class="fc" id="L1068">                String.join(&quot;, &quot;, nodes.stream().map(TaxonomyNode::getCode).toList()), minimumProductScore());</span>
+    }
+    private String categoryQuestionPrompt(String text, List&lt;TaxonomyNode&gt; nodes, double parentScore) {
+<span class="pc bpc" id="L1071" title="1 of 2 branches missed.">        return promptTemplateService.renderPrompt(nodes.isEmpty() ? &quot;default&quot; : nodes.get(0).getTaxonomyRoot(),</span>
+<span class="fc" id="L1072">                text, buildNodeListWithContext(nodes), parentScore,</span>
+<span class="fc" id="L1073">                String.join(&quot;, &quot;, nodes.stream().map(TaxonomyNode::getCode).toList()));</span>
+    }
+
+    private String assessmentPrompt(String text, List&lt;TaxonomyNode&gt; nodes, double parentScore,
+                                    ScoreAssessmentKind kind) {
+<span class="fc bfc" id="L1078" title="All 2 branches covered.">        return kind == ScoreAssessmentKind.ROOT_RELEVANCE</span>
+<span class="fc" id="L1079">                ? promptTemplateService.renderRootPrompt(nodes.getFirst().getCode(), text, buildNodeListWithContext(nodes))</span>
+<span class="fc" id="L1080">                : categoryQuestionPrompt(text, nodes, parentScore);</span>
+    }
+
+    private LlmCallDetail callProductBatchDetailed(String businessText, List&lt;TaxonomyNode&gt; products) {
+<span class="fc bfc" id="L1084" title="All 2 branches covered.">        if (!com.taxonomy.analysis.recovery.AnalysisCheckpointSession.active())</span>
+<span class="fc" id="L1085">            return AnalysisRunControl.call(getActiveProviderName(), siblingScope(products),</span>
+<span class="fc" id="L1086">                    () -&gt; performProductBatchDetailed(businessText, products, null));</span>
+<span class="fc" id="L1087">        String prompt = productQuestionPrompt(businessText, products);</span>
+<span class="fc" id="L1088">        return AnalysisRunControl.assessment(com.taxonomy.analysis.recovery.AnalysisCheckpointSession.evaluate(</span>
+<span class="fc" id="L1089">                &quot;PRODUCT&quot;, getActiveProviderName(), products.stream().map(TaxonomyNode::getCode).toList(), prompt,</span>
+<span class="fc" id="L1090">                () -&gt; AnalysisRunControl.call(getActiveProviderName(), siblingScope(products),</span>
+<span class="fc" id="L1091">                        () -&gt; performProductBatchDetailed(businessText, products, prompt))));</span>
+    }
+
+    private LlmCallDetail callLlmPropagatingDetailed(String businessText, List&lt;TaxonomyNode&gt; nodes, double parentScore) {
+<span class="fc" id="L1095">        return callLlmPropagatingDetailed(businessText, nodes, parentScore, ScoreAssessmentKind.CHILD_BUDGET);</span>
+    }
+
+    private LlmCallDetail callLlmPropagatingDetailed(String businessText, List&lt;TaxonomyNode&gt; nodes,
+                                                      double parentScore, ScoreAssessmentKind kind) {
+<span class="fc bfc" id="L1100" title="All 4 branches covered.">        if (kind == ScoreAssessmentKind.ROOT_RELEVANCE &amp;&amp; !providerConfig.isMockMode()</span>
+<span class="fc bfc" id="L1101" title="All 4 branches covered.">                &amp;&amp; !providerConfig.isScenarioReplay(getActiveProviderId()) &amp;&amp; !getActiveProviderId().equals(LlmProvider.LOCAL_ONNX.id())) {</span>
+<span class="fc" id="L1102">            return assessLiveRoot(businessText, nodes);</span>
+        }
+<span class="fc bfc" id="L1104" title="All 2 branches covered.">        if (!com.taxonomy.analysis.recovery.AnalysisCheckpointSession.active())</span>
+<span class="fc" id="L1105">            return AnalysisRunControl.call(getActiveProviderName(), siblingScope(nodes),</span>
+<span class="fc" id="L1106">                    () -&gt; performLlmPropagatingDetailed(businessText, nodes, parentScore, null, kind));</span>
+<span class="fc" id="L1107">        String prompt = assessmentPrompt(businessText, nodes, parentScore, kind);</span>
+<span class="fc" id="L1108">        return AnalysisRunControl.assessment(com.taxonomy.analysis.recovery.AnalysisCheckpointSession.evaluate(</span>
+<span class="fc bfc" id="L1109" title="All 2 branches covered.">                kind == ScoreAssessmentKind.ROOT_RELEVANCE ? &quot;ROOT_RELEVANCE&quot; : &quot;CATEGORY&quot;,</span>
+<span class="fc" id="L1110">                getActiveProviderName(), nodes.stream().map(TaxonomyNode::getCode).toList(), prompt,</span>
+<span class="fc" id="L1111">                () -&gt; AnalysisRunControl.call(getActiveProviderName(), siblingScope(nodes),</span>
+<span class="fc" id="L1112">                        () -&gt; performLlmPropagatingDetailed(businessText, nodes, parentScore, prompt, kind))));</span>
+    }
+
+<span class="fc" id="L1115">    private record InitialRootAssessment(LlmCallDetail detail, RootPassageReview review) { }</span>
+
+    private LlmCallDetail assessLiveRoot(String source, List&lt;TaxonomyNode&gt; nodes) {
+<span class="fc" id="L1118">        var root = nodes.getFirst();</span>
+<span class="fc" id="L1119">        String providerName = getActiveProviderName();</span>
+<span class="fc" id="L1120">        String catalogue = buildNodeListWithContext(nodes);</span>
+<span class="fc" id="L1121">        String prompt = promptTemplateService.renderRootPrompt(root.getCode(), source, catalogue);</span>
+<span class="pc bpc" id="L1122" title="1 of 4 branches missed.">        boolean recordedRoot = isReplayActive() &amp;&amp; recordReplayService.hasRecording(prompt);</span>
+<span class="fc" id="L1123">        var result = AnalysisCheckpointSession.evaluateRoot(providerName, List.of(root.getCode()), prompt, checkpoint -&gt; {</span>
+<span class="fc" id="L1124">            var saved = checkpoint.initialResponse();</span>
+<span class="pc bpc" id="L1125" title="1 of 2 branches missed.">            var initial = saved != null ? initialRoot(root.getCode(), source, saved, catalogue, recordedRoot)</span>
+<span class="fc" id="L1126">                    : AnalysisRunControl.call(providerName, root.getCode(), () -&gt; {</span>
+<span class="fc" id="L1127">                        var detail = performLlmPropagatingDetailed(source, nodes, 100, prompt, ScoreAssessmentKind.ROOT_RELEVANCE);</span>
+<span class="fc" id="L1128">                        var reading = initialRoot(root.getCode(), source, detail, catalogue, recordedRoot);</span>
+<span class="fc bfc" id="L1129" title="All 2 branches covered.">                        if (reading.review() != null) checkpoint.retainInitial(detail);</span>
+<span class="fc" id="L1130">                        return reading;</span>
+<span class="fc bfc" id="L1131" title="All 2 branches covered.">                    }, reading -&gt; reading.review() == null ? reading.detail() : pendingRootReview(reading.detail()));</span>
+<span class="fc bfc" id="L1132" title="All 2 branches covered.">            if (initial.review() == null) return initial.detail();</span>
+<span class="fc" id="L1133">            return AnalysisRunControl.call(providerName, root.getCode(),</span>
+<span class="fc" id="L1134">                    () -&gt; reviewRootPassages(initial, catalogue, root.getNameEn(), getActiveProviderId()));</span>
+        });
+<span class="fc" id="L1136">        return AnalysisRunControl.assessment(result);</span>
+    }
+
+    private InitialRootAssessment initialRoot(String code, String source, LlmCallDetail detail, String catalogue, boolean recordedRoot) {
+<span class="fc bfc" id="L1140" title="All 2 branches covered.">        var review = hasError(detail) ? null : RootPassageReview.forExclusion(code, source,</span>
+<span class="fc" id="L1141">                detail.getRootAssessments().get(code), detail.getNodeAssessments().get(code));</span>
+        // Preserve historical single-call recordings. A recorded paired assessment replays both wire responses.
+<span class="fc bfc" id="L1143" title="All 6 branches covered.">        if (review != null &amp;&amp; recordedRoot &amp;&amp; !recordReplayService.hasRecording(review.prompt(catalogue, objectMapper)))</span>
+<span class="fc" id="L1144">            review = null;</span>
+<span class="fc" id="L1145">        return new InitialRootAssessment(detail, review);</span>
+    }
+
+    /** A provisional exclusion may be audited, but cannot count as a scored root on interruption. */
+    private static LlmCallDetail pendingRootReview(LlmCallDetail primary) {
+<span class="fc" id="L1150">        var detail = AnalysisCheckpointSession.copy(primary);</span>
+<span class="fc" id="L1151">        detail.setScores(Map.of());</span>
+<span class="fc" id="L1152">        detail.setReasons(Map.of());</span>
+<span class="fc" id="L1153">        detail.setRootAssessments(Map.of());</span>
+<span class="fc" id="L1154">        return detail;</span>
+    }
+
+    private LlmCallDetail reviewRootPassages(InitialRootAssessment initial, String catalogue, String domainName, ProviderId provider) {
+<span class="fc" id="L1158">        var review = initial.review();</span>
+<span class="fc" id="L1159">        var primary = initial.detail();</span>
+<span class="fc" id="L1160">        var result = pendingRootReview(primary);</span>
+<span class="fc" id="L1161">        var prompt = review.prompt(catalogue, objectMapper);</span>
+<span class="fc" id="L1162">        result.setPrompt(joinReviewEvidence(primary.getPrompt(), prompt));</span>
+<span class="fc" id="L1163">        var gateway = gatewayRegistry.getGatewayById(provider);</span>
+<span class="fc" id="L1164">        long start = System.currentTimeMillis();</span>
+        try {
+<span class="fc" id="L1166">            String key = getApiKey(provider);</span>
+<span class="pc bpc" id="L1167" title="1 of 4 branches missed.">            String body = provider.equals(LlmProvider.CUSTOM_OPENAI.id()) &amp;&amp; providerConfig.isCustomLlmStructuredOutputEnabled()</span>
+<span class="fc" id="L1168">                    ? gateway.sendHttpRequest(prompt, key, review.options(providerConfig.getCustomLlmMaxOutputTokens()))</span>
+<span class="fc" id="L1169">                    : gateway.sendHttpRequest(prompt, key);</span>
+<span class="pc bpc" id="L1170" title="1 of 2 branches missed.">            String raw = body == null ? null : gateway.extractResponseText(body);</span>
+<span class="fc" id="L1171">            result.setRawResponse(joinReviewEvidence(primary.getRawResponse(), raw));</span>
+<span class="pc bpc" id="L1172" title="2 of 4 branches missed.">            if (raw == null || raw.isBlank()) throw new IllegalArgumentException(&quot;Missing root passage review response&quot;);</span>
+<span class="fc" id="L1173">            review.apply(review.read(raw, catalogue, domainName, responseParser), primary, result, domainName);</span>
+<span class="fc" id="L1174">            recordSuccess();</span>
+<span class="nc" id="L1175">        } catch (LlmRateLimitException | AnalysisStoppedException stopped) {</span>
+<span class="nc" id="L1176">            throw stopped;</span>
+<span class="fc" id="L1177">        } catch (RuntimeException failure) {</span>
+<span class="fc" id="L1178">            AnalysisExecutionFailures.rethrow(failure);</span>
+<span class="pc bpc" id="L1179" title="1 of 2 branches missed.">            if (failure instanceof LlmIncompleteResponseException incomplete)</span>
+<span class="nc" id="L1180">                result.setRawResponse(joinReviewEvidence(primary.getRawResponse(), incomplete.rawText()));</span>
+<span class="fc" id="L1181">            result.setError(&quot;ROOT_REVIEW_INCOMPLETE: &quot; + failure.getMessage());</span>
+<span class="fc" id="L1182">            recordFailure(result.getError());</span>
+<span class="fc" id="L1183">        }</span>
+<span class="fc" id="L1184">        result.setDurationMs(primary.getDurationMs() + System.currentTimeMillis() - start);</span>
+<span class="fc" id="L1185">        return result;</span>
+    }
+
+    private static String joinReviewEvidence(String first, String review) {
+<span class="fc" id="L1189">        var combined = new StringBuilder();</span>
+<span class="pc bpc" id="L1190" title="1 of 2 branches missed.">        LlmDetailAccumulator.append(combined, first == null ? &quot;&quot; : first);</span>
+<span class="fc" id="L1191">        LlmDetailAccumulator.append(combined, &quot;\n\n--- Root passage review ---\n&quot;);</span>
+<span class="pc bpc" id="L1192" title="1 of 2 branches missed.">        LlmDetailAccumulator.append(combined, review == null ? &quot;&quot; : review);</span>
+<span class="fc" id="L1193">        return combined.toString();</span>
+    }
+
+    private LlmCallDetail performProductBatchDetailed(
+            String businessText, List&lt;TaxonomyNode&gt; products, String preparedPrompt) {
+<span class="fc" id="L1198">        LlmCallDetail detail = new LlmCallDetail();</span>
+<span class="fc" id="L1199">        detail.setProvider(getActiveProviderName());</span>
+<span class="fc" id="L1200">        int minimumScore = minimumProductScore();</span>
+
+<span class="fc bfc" id="L1202" title="All 2 branches covered.">        if (providerConfig.isMockMode()) {</span>
+<span class="fc" id="L1203">            ScoreParseResult mock = buildMockProductScores(products);</span>
+<span class="fc" id="L1204">            recordProductScores(detail, mock.scores(), products, minimumScore);</span>
+<span class="fc" id="L1205">            detail.setReasons(mock.reasons());</span>
+<span class="fc" id="L1206">            detail.setPrompt(&quot;(mock mode – independent product scores)&quot;);</span>
+<span class="fc" id="L1207">            detail.setRawResponse(&quot;(mock product suitability scores)&quot;);</span>
+<span class="fc" id="L1208">            detail.setDurationMs(0);</span>
+<span class="fc" id="L1209">            return detail;</span>
+        }
+
+<span class="fc" id="L1212">        ProviderId provider = getActiveProviderId();</span>
+<span class="fc bfc" id="L1213" title="All 2 branches covered.">        if (provider.equals(LlmProvider.LOCAL_ONNX.id())) {</span>
+<span class="pc bpc" id="L1214" title="1 of 2 branches missed.">            if (!localEmbeddingService.isAvailable()) {</span>
+<span class="nc" id="L1215">                String error = &quot;LOCAL_ONNX embedding model is not available. Product scoring is disabled.&quot;;</span>
+<span class="nc" id="L1216">                detail.setScores(Map.of());</span>
+<span class="nc" id="L1217">                detail.setReasons(Map.of());</span>
+<span class="nc" id="L1218">                detail.setPrompt(&quot;(local embedding – no prompt sent)&quot;);</span>
+<span class="nc" id="L1219">                detail.setRawResponse(&quot;&quot;);</span>
+<span class="nc" id="L1220">                detail.setError(error);</span>
+<span class="nc" id="L1221">                recordFailure(error);</span>
+<span class="nc" id="L1222">                return detail;</span>
+            }
+<span class="fc" id="L1224">            long start = System.currentTimeMillis();</span>
+<span class="fc" id="L1225">            detail.setReasons(Map.of());</span>
+<span class="fc" id="L1226">            detail.setPrompt(&quot;(local embedding – independent product suitability)&quot;);</span>
+            try {
+<span class="fc" id="L1228">                Map&lt;String, Double&gt; rawScores = scoreLocalNodes(businessText, products);</span>
+<span class="fc" id="L1229">                recordProductScores(detail, rawScores, products, minimumScore);</span>
+<span class="fc" id="L1230">                detail.setRawResponse(&quot;(cosine similarity scores computed via local ONNX embeddings)&quot;);</span>
+<span class="fc" id="L1231">                detail.setError(missingLocalScores(rawScores, products));</span>
+<span class="fc bfc" id="L1232" title="All 2 branches covered.">                if (hasError(detail)) recordFailure(detail.getError()); else recordSuccess();</span>
+<span class="fc" id="L1233">            } catch (RuntimeException failure) {</span>
+<span class="fc" id="L1234">                AnalysisExecutionFailures.rethrow(failure);</span>
+<span class="fc" id="L1235">                detail.setScores(Map.of());</span>
+<span class="fc" id="L1236">                detail.setRawResponse(&quot;&quot;);</span>
+<span class="fc" id="L1237">                detail.setError(&quot;LOCAL_ONNX assessment failed: &quot; + failure.getMessage());</span>
+<span class="fc" id="L1238">                recordFailure(detail.getError());</span>
+<span class="fc" id="L1239">            }</span>
+<span class="fc" id="L1240">            detail.setDurationMs(System.currentTimeMillis() - start);</span>
+<span class="fc" id="L1241">            return detail;</span>
+        }
+
+<span class="fc" id="L1244">        String apiKey = getApiKey(provider);</span>
+<span class="pc bpc" id="L1245" title="3 of 4 branches missed.">        if (missingCredential(provider, apiKey) &amp;&amp; !isReplayActive()) {</span>
+<span class="nc" id="L1246">            String error = &quot;No API key configured for provider &quot; + provider</span>
+<span class="nc" id="L1247">                    + &quot;. Set environment variable &quot; + provider.value() + &quot;_API_KEY.&quot;;</span>
+<span class="nc" id="L1248">            detail.setScores(Map.of());</span>
+<span class="nc" id="L1249">            detail.setReasons(Map.of());</span>
+<span class="nc" id="L1250">            detail.setPrompt(&quot;&quot;);</span>
+<span class="nc" id="L1251">            detail.setRawResponse(&quot;&quot;);</span>
+<span class="nc" id="L1252">            detail.setError(error);</span>
+<span class="nc" id="L1253">            recordFailure(error);</span>
+<span class="nc" id="L1254">            return detail;</span>
+        }
+
+<span class="fc" id="L1257">        String nodeList = buildNodeListWithContext(products);</span>
+<span class="fc" id="L1258">        String expectedKeys = String.join(&quot;, &quot;,</span>
+<span class="fc" id="L1259">                products.stream().map(TaxonomyNode::getCode).toList());</span>
+<span class="fc bfc" id="L1260" title="All 2 branches covered.">        String prompt = preparedPrompt != null ? preparedPrompt : productQuestionPrompt(businessText, products);</span>
+<span class="fc" id="L1261">        detail.setPrompt(prompt);</span>
+
+<span class="fc" id="L1263">        log.info(&quot;LLM Request [{}] — independently scoring {} concrete products&quot;, provider,</span>
+<span class="fc" id="L1264">                products.size());</span>
+<span class="fc" id="L1265">        log.debug(&quot;Full product suitability prompt:\n{}&quot;, prompt);</span>
+
+<span class="fc" id="L1267">        long start = System.currentTimeMillis();</span>
+<span class="fc" id="L1268">        LlmGateway gateway = gatewayRegistry.getGatewayById(provider);</span>
+        String responseBody;
+        try {
+<span class="fc" id="L1271">            responseBody = gateway.sendHttpRequest(prompt, apiKey);</span>
+<span class="fc" id="L1272">        } catch (LlmTimeoutException exception) {</span>
+<span class="fc" id="L1273">            detail.setDurationMs(System.currentTimeMillis() - start);</span>
+<span class="fc" id="L1274">            detail.setScores(Map.of());</span>
+<span class="fc" id="L1275">            detail.setReasons(Map.of());</span>
+<span class="fc" id="L1276">            detail.setRawResponse(&quot;&quot;);</span>
+<span class="fc" id="L1277">            detail.setError(exception.getMessage());</span>
+<span class="fc" id="L1278">            recordFailure(exception.getMessage());</span>
+<span class="fc" id="L1279">            return detail;</span>
+<span class="fc" id="L1280">        }</span>
+<span class="fc" id="L1281">        detail.setDurationMs(System.currentTimeMillis() - start);</span>
+
+<span class="fc bfc" id="L1283" title="All 2 branches covered.">        if (responseBody == null) {</span>
+<span class="fc" id="L1284">            String error = &quot;LLM API call returned no response while scoring products.&quot;;</span>
+<span class="fc" id="L1285">            detail.setScores(Map.of());</span>
+<span class="fc" id="L1286">            detail.setReasons(Map.of());</span>
+<span class="fc" id="L1287">            detail.setRawResponse(&quot;&quot;);</span>
+<span class="fc" id="L1288">            detail.setError(error);</span>
+<span class="fc" id="L1289">            recordFailure(error);</span>
+<span class="fc" id="L1290">            return detail;</span>
+        }
+
+<span class="fc" id="L1293">        String rawText = gateway.extractResponseText(responseBody);</span>
+<span class="pc bpc" id="L1294" title="1 of 2 branches missed.">        detail.setRawResponse(rawText != null ? rawText : &quot;&quot;);</span>
+<span class="pc bpc" id="L1295" title="1 of 2 branches missed.">        if (rawText == null) {</span>
+<span class="nc" id="L1296">            String error = &quot;LLM response contained no usable product-scoring text.&quot;;</span>
+<span class="nc" id="L1297">            detail.setScores(Map.of());</span>
+<span class="nc" id="L1298">            detail.setReasons(Map.of());</span>
+<span class="nc" id="L1299">            detail.setError(error);</span>
+<span class="nc" id="L1300">            recordFailure(error);</span>
+<span class="nc" id="L1301">            return detail;</span>
+        }
+
+        try {
+<span class="fc" id="L1305">            ScoreParseResult parsed = responseParser.parseIndependentScoreParseResult(</span>
+                    rawText, products, 0, businessText);
+<span class="fc" id="L1307">            recordProductScores(detail, parsed.scores(), products, minimumScore);</span>
+<span class="fc" id="L1308">            detail.setReasons(parsed.reasons());</span>
+<span class="fc" id="L1309">            detail.setNodeAssessments(parsed.nodeAssessments());</span>
+<span class="fc" id="L1310">            detail.setSiblingAssessmentReviews(parsed.siblingReviews(products));</span>
+<span class="fc" id="L1311">            recordSuccess();</span>
+<span class="nc" id="L1312">        } catch (AnalysisStoppedException stopped) {</span>
+<span class="nc" id="L1313">            throw stopped;</span>
+<span class="fc" id="L1314">        } catch (Exception exception) {</span>
+<span class="fc" id="L1315">            AnalysisExecutionFailures.rethrow(exception);</span>
+<span class="fc" id="L1316">            String error = &quot;Failed to parse independent product response: &quot; + exception.getMessage();</span>
+<span class="fc" id="L1317">            log.error(error, exception);</span>
+<span class="fc" id="L1318">            detail.setScores(Map.of());</span>
+<span class="fc" id="L1319">            detail.setReasons(Map.of());</span>
+<span class="fc" id="L1320">            detail.setError(error);</span>
+<span class="fc" id="L1321">            recordFailure(error);</span>
+<span class="fc" id="L1322">        }</span>
+<span class="fc" id="L1323">        return detail;</span>
+    }
+
+    private ScoreParseResult buildMockProductScores(List&lt;TaxonomyNode&gt; products) {
+<span class="fc" id="L1327">        SavedAnalysis mockAnalysis = loadMockAnalysis();</span>
+<span class="fc" id="L1328">        Map&lt;String, Double&gt; scores = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L1329">        Map&lt;String, String&gt; reasons = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L1330" title="All 2 branches covered.">        for (TaxonomyNode product : products) {</span>
+<span class="pc bpc" id="L1331" title="1 of 4 branches missed.">            Double raw = mockAnalysis != null &amp;&amp; mockAnalysis.getScores() != null</span>
+<span class="fc" id="L1332">                    ? mockAnalysis.getScores().get(product.getCode()) : null;</span>
+<span class="fc bfc" id="L1333" title="All 2 branches covered.">            if (raw == null) {</span>
+<span class="fc" id="L1334">                raw = (double) Math.floorMod(product.getCode().hashCode(), 101);</span>
+            }
+<span class="fc" id="L1336">            double score = Math.max(0, Math.min(100, raw));</span>
+<span class="fc" id="L1337">            scores.put(product.getCode(), score);</span>
+<span class="pc bpc" id="L1338" title="1 of 4 branches missed.">            String reason = mockAnalysis != null &amp;&amp; mockAnalysis.getReasons() != null</span>
+<span class="fc" id="L1339">                    ? mockAnalysis.getReasons().get(product.getCode()) : null;</span>
+<span class="fc bfc" id="L1340" title="All 2 branches covered.">            reasons.put(product.getCode(), reason != null ? reason</span>
+                    : &quot;Deterministic mock suitability for concrete information product &quot;
+<span class="fc" id="L1342">                            + product.getCode() + &quot;.&quot;);</span>
+<span class="fc" id="L1343">        }</span>
+<span class="fc" id="L1344">        recordSuccess();</span>
+<span class="fc" id="L1345">        return new ScoreParseResult(scores, reasons, null);</span>
+    }
+
+    private void recordProductScores(LlmCallDetail detail,
+            Map&lt;String, Double&gt; rawScores,
+            List&lt;TaxonomyNode&gt; products,
+            int minimumScore) {
+<span class="fc" id="L1352">        Map&lt;String, Double&gt; scores = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L1353" title="All 2 branches covered.">        for (TaxonomyNode product : products) {</span>
+<span class="fc" id="L1354">            Double raw = rawScores.get(product.getCode());</span>
+<span class="fc bfc" id="L1355" title="All 2 branches covered.">            if (raw == null) continue;</span>
+<span class="fc" id="L1356">            double clamped = com.taxonomy.dto.AnalysisPercentages.require(raw);</span>
+<span class="fc bfc" id="L1357" title="All 2 branches covered.">            scores.put(product.getCode(), clamped &gt;= minimumScore ? clamped : 0);</span>
+<span class="fc" id="L1358">        }</span>
+<span class="fc" id="L1359">        detail.setAssessedProductScores(rawScores);</span>
+<span class="fc" id="L1360">        detail.setScores(scores);</span>
+<span class="fc" id="L1361">    }</span>
+
+    private static String missingLocalScores(Map&lt;String, Double&gt; scores, List&lt;TaxonomyNode&gt; nodes) {
+<span class="fc bfc" id="L1364" title="All 2 branches covered.">        String missing = nodes.stream().map(TaxonomyNode::getCode).filter(code -&gt; scores.get(code) == null)</span>
+<span class="fc" id="L1365">                .collect(java.util.stream.Collectors.joining(&quot;, &quot;));</span>
+<span class="fc bfc" id="L1366" title="All 2 branches covered.">        if (missing.isEmpty()) return null;</span>
+<span class="fc" id="L1367">        String reason = &quot;LOCAL_ONNX did not assess indexed nodes: &quot; + missing;</span>
+<span class="pc bpc" id="L1368" title="1 of 2 branches missed.">        return reason.length() &lt;= 4096 ? reason : reason.substring(0, 4096);</span>
+    }
+
+    private LlmCallDetail mergeDetails(List&lt;LlmCallDetail&gt; details) {
+<span class="fc" id="L1372">        LlmDetailAccumulator accumulator = new LlmDetailAccumulator();</span>
+<span class="fc" id="L1373">        details.forEach(accumulator::add);</span>
+<span class="fc" id="L1374">        LlmCallDetail result = accumulator.result();</span>
+<span class="fc bfc" id="L1375" title="All 2 branches covered.">        if (result.getProvider() == null) result.setProvider(getActiveProviderName());</span>
+<span class="fc" id="L1376">        return result;</span>
+    }
+
+    private void addAnalysisWarning(List&lt;String&gt; warnings,
+                                    String scopeCode,
+                                    LlmCallDetail detail) {
+<span class="fc bfc" id="L1382" title="All 2 branches covered.">        if (!hasError(detail)) {</span>
+<span class="fc" id="L1383">            return;</span>
+        }
+<span class="pc bpc" id="L1385" title="2 of 4 branches missed.">        String scope = scopeCode == null || scopeCode.isBlank()</span>
+<span class="pc" id="L1386">                ? &quot;unknown taxonomy scope&quot; : scopeCode;</span>
+<span class="fc" id="L1387">        String warning = &quot;Incomplete analysis for &quot; + scope + &quot;: &quot;</span>
+<span class="fc" id="L1388">                + detail.getError().strip();</span>
+<span class="pc bpc" id="L1389" title="1 of 2 branches missed.">        if (!warnings.contains(warning)) {</span>
+<span class="fc" id="L1390">            warnings.add(warning);</span>
+        }
+<span class="fc" id="L1392">    }</span>
+
+    private String siblingScope(List&lt;TaxonomyNode&gt; nodes) {
+<span class="pc bpc" id="L1395" title="2 of 4 branches missed.">        if (nodes == null || nodes.isEmpty()) {</span>
+<span class="nc" id="L1396">            return &quot;unknown taxonomy scope&quot;;</span>
+        }
+<span class="fc" id="L1398">        String parentCode = nodes.get(0).getParentCode();</span>
+<span class="pc bpc" id="L1399" title="1 of 4 branches missed.">        return parentCode == null || parentCode.isBlank()</span>
+<span class="fc" id="L1400">                ? nodes.get(0).getCode() : parentCode;</span>
+    }
+
+
+    private boolean hasError(LlmCallDetail detail) {
+<span class="pc bpc" id="L1405" title="2 of 6 branches missed.">        return detail != null &amp;&amp; detail.getError() != null &amp;&amp; !detail.getError().isBlank();</span>
+    }
+
+    private void addProductCoverageGap(List&lt;ProductCoverageGap&gt; gaps,
+                                       List&lt;TaxonomyNode&gt; products,
+                                       double familyScore, Map&lt;String, Double&gt; assessedScores) {
+<span class="fc" id="L1411">        String parentCode = products.get(0).getParentCode();</span>
+<span class="pc bpc" id="L1412" title="1 of 2 branches missed.">        if (gaps.stream().anyMatch(gap -&gt; Objects.equals(gap.productFamilyCode(), parentCode))) {</span>
+<span class="nc" id="L1413">            return;</span>
+        }
+<span class="fc" id="L1415">        TaxonomyNode parent = taxonomyService.getNodeByCode(parentCode);</span>
+<span class="pc bpc" id="L1416" title="1 of 2 branches missed.">        String parentName = parent != null ? parent.getName() : parentCode;</span>
+<span class="fc" id="L1417">        List&lt;String&gt; candidateCodes = products.stream()</span>
+<span class="fc" id="L1418">                .map(TaxonomyNode::getCode)</span>
+<span class="fc" id="L1419">                .sorted()</span>
+<span class="fc" id="L1420">                .toList();</span>
+<span class="fc" id="L1421">        Map&lt;String, Double&gt; retained = new LinkedHashMap&lt;&gt;(assessedScores);</span>
+<span class="fc" id="L1422">        retained.keySet().retainAll(candidateCodes);</span>
+<span class="fc" id="L1423">        gaps.add(new ProductCoverageGap(</span>
+                parentCode,
+                parentName,
+                familyScore,
+                candidateCodes,
+<span class="fc" id="L1428">                &quot;The product family is relevant, but none of its &quot; + candidateCodes.size()</span>
+                        + &quot; catalogued products reached the suitability threshold of &quot;
+<span class="fc" id="L1430">                        + minimumProductScore() + &quot;.&quot;, minimumProductScore(), retained));</span>
+<span class="fc" id="L1431">    }</span>
+
+    private void captureScoreContexts(List&lt;TaxonomyNode&gt; nodes,
+            Map&lt;String, AnalysisScoreSemantics.NodeContext&gt; contexts) {
+<span class="fc bfc" id="L1435" title="All 2 branches covered.">        for (TaxonomyNode node : nodes) {</span>
+<span class="fc" id="L1436">            contexts.putIfAbsent(node.getCode(), new AnalysisScoreSemantics.NodeContext(</span>
+<span class="fc bfc" id="L1437" title="All 2 branches covered.">                    node.getParentCode(), isProduct(node) ? &quot;PRODUCT&quot; : &quot;CATEGORY&quot;));</span>
+<span class="fc" id="L1438">        }</span>
+<span class="fc" id="L1439">    }</span>
+
+    private boolean isProduct(TaxonomyNode node) {
+<span class="pc bpc" id="L1442" title="1 of 4 branches missed.">        return node != null &amp;&amp; isProductCode(node.getCode());</span>
+    }
+
+    private boolean isProductCode(String code) {
+<span class="fc bfc" id="L1446" title="All 4 branches covered.">        return catalogueOverlayService != null &amp;&amp; catalogueOverlayService.isProduct(code);</span>
+    }
+
+    private int minimumProductScore() {
+<span class="fc" id="L1450">        return Math.max(0, Math.min(100, productMinimumScore));</span>
+    }
+
+    private Map&lt;String, Double&gt; callLlm(String businessText, List&lt;TaxonomyNode&gt; nodes, double parentScore) {
+        try {
+<span class="nc" id="L1455">            return callLlmPropagating(businessText, nodes, parentScore);</span>
+<span class="nc" id="L1456">        } catch (AnalysisStoppedException stopped) {</span>
+<span class="nc" id="L1457">            throw stopped;</span>
+<span class="nc" id="L1458">        } catch (Exception e) {</span>
+<span class="nc" id="L1459">            AnalysisExecutionFailures.rethrow(e);</span>
+<span class="nc" id="L1460">            log.error(&quot;Error calling LLM API&quot;, e);</span>
+<span class="nc" id="L1461">            return responseParser.zeroScores(nodes);</span>
+        }
+    }
+
+    /**
+     * Like {@link #callLlm} but returns both scores and reasons (backward-compatible).
+     * Reasons will be empty when using LOCAL_ONNX or when the LLM returns the old number-only format.
+     */
+    private ScoreParseResult callLlmResult(String businessText, List&lt;TaxonomyNode&gt; nodes, double parentScore) {
+        try {
+<span class="nc bnc" id="L1471" title="All 2 branches missed.">            if (providerConfig.isMockMode()) {</span>
+<span class="nc" id="L1472">                log.info(&quot;MOCK — returning hardcoded scores for {} nodes&quot;, nodes.size());</span>
+<span class="nc" id="L1473">                return buildMockScores(nodes, parentScore);</span>
+            }
+
+<span class="nc" id="L1476">            ProviderId provider = getActiveProviderId();</span>
+
+<span class="nc bnc" id="L1478" title="All 2 branches missed.">            if (provider.equals(LlmProvider.LOCAL_ONNX.id())) {</span>
+<span class="nc bnc" id="L1479" title="All 2 branches missed.">                if (!localEmbeddingService.isAvailable()) {</span>
+<span class="nc" id="L1480">                    log.warn(&quot;⚠️ LOCAL_ONNX embedding model is not available; returning empty scores&quot;);</span>
+<span class="nc" id="L1481">                    recordFailure(&quot;LOCAL_ONNX embedding model is not available&quot;);</span>
+<span class="nc" id="L1482">                    return ScoreParseResult.empty(nodes);</span>
+                }
+<span class="nc" id="L1484">                log.info(&quot;LOCAL_ONNX — computing cosine-similarity scores for {} nodes&quot;, nodes.size());</span>
+<span class="nc" id="L1485">                Map&lt;String, Double&gt; scores = normalizeToParent(</span>
+<span class="nc" id="L1486">                        scoreLocalNodes(businessText, nodes), parentScore);</span>
+<span class="nc" id="L1487">                recordSuccess();</span>
+<span class="nc" id="L1488">                return new ScoreParseResult(scores, Map.of());</span>
+            }
+
+<span class="nc" id="L1491">            String apiKey = getApiKey(provider);</span>
+<span class="nc bnc" id="L1492" title="All 4 branches missed.">            if (missingCredential(provider, apiKey) &amp;&amp; !isReplayActive()) {</span>
+<span class="nc" id="L1493">                log.warn(&quot;⚠️ LLM analysis skipped: No API key configured for provider {}. &quot;</span>
+                        + &quot;Set environment variable {}_API_KEY to enable AI analysis.&quot;,
+<span class="nc" id="L1495">                        provider, provider.value());</span>
+<span class="nc" id="L1496">                return ScoreParseResult.empty(nodes);</span>
+            }
+
+<span class="nc" id="L1499">            String nodeList = buildNodeListWithContext(nodes);</span>
+<span class="nc bnc" id="L1500" title="All 2 branches missed.">            String taxonomyCode = nodes.isEmpty() ? &quot;default&quot; : nodes.get(0).getTaxonomyRoot();</span>
+<span class="nc" id="L1501">            String expectedKeys = String.join(&quot;, &quot;, nodes.stream().map(TaxonomyNode::getCode).toList());</span>
+<span class="nc" id="L1502">            String prompt = promptTemplateService.renderPrompt(taxonomyCode, businessText, nodeList, parentScore, expectedKeys);</span>
+
+<span class="nc" id="L1504">            log.info(&quot;LLM Request [{}] — sending prompt for {} nodes: {}&quot;,</span>
+<span class="nc" id="L1505">                    provider, nodes.size(), nodeList.substring(0, Math.min(nodeList.length(), 200)));</span>
+<span class="nc" id="L1506">            log.debug(&quot;Full LLM prompt:\n{}&quot;, prompt);</span>
+
+            String rawText;
+<span class="nc" id="L1509">            LlmGateway gateway = gatewayRegistry.getGatewayById(provider);</span>
+<span class="nc" id="L1510">            String body = gateway.sendHttpRequest(prompt, apiKey);</span>
+<span class="nc bnc" id="L1511" title="All 2 branches missed.">            rawText = body != null ? gateway.extractResponseText(body) : null;</span>
+
+<span class="nc bnc" id="L1513" title="All 2 branches missed.">            if (rawText == null) {</span>
+<span class="nc" id="L1514">                return ScoreParseResult.empty(nodes);</span>
+            }
+            try {
+<span class="nc" id="L1517">                ScoreParseResult result = responseParser.parseScoreParseResult(rawText, nodes, parentScore, ScoreAssessmentKind.CHILD_BUDGET, businessText);</span>
+<span class="nc" id="L1518">                recordSuccess();</span>
+<span class="nc" id="L1519">                return result;</span>
+<span class="nc" id="L1520">            } catch (AnalysisStoppedException stopped) {</span>
+<span class="nc" id="L1521">            throw stopped;</span>
+<span class="nc" id="L1522">        } catch (Exception e) {</span>
+<span class="nc" id="L1523">            AnalysisExecutionFailures.rethrow(e);</span>
+<span class="nc" id="L1524">                log.error(&quot;Failed to parse LLM response in callLlmResult&quot;, e);</span>
+<span class="nc" id="L1525">                recordFailure(e.getMessage());</span>
+<span class="nc" id="L1526">                return ScoreParseResult.empty(nodes);</span>
+            }
+<span class="nc" id="L1528">        } catch (AnalysisStoppedException stopped) {</span>
+<span class="nc" id="L1529">            throw stopped;</span>
+<span class="nc" id="L1530">        } catch (Exception e) {</span>
+<span class="nc" id="L1531">            AnalysisExecutionFailures.rethrow(e);</span>
+<span class="nc" id="L1532">            log.error(&quot;Error calling LLM API&quot;, e);</span>
+<span class="nc" id="L1533">            return ScoreParseResult.empty(nodes);</span>
+        }
+    }
+
+    /** Frozen workers do not enter the legacy global-index transaction. */
+    private Map&lt;String, Double&gt; scoreLocalNodes(String businessText, List&lt;TaxonomyNode&gt; nodes) {
+<span class="fc bfc" id="L1539" title="All 2 branches covered.">        return com.taxonomy.catalog.snapshot.FrozenCatalogueContext.current() == null</span>
+<span class="fc" id="L1540">                ? localEmbeddingService.scoreNodesForAnalysis(businessText, nodes)</span>
+<span class="fc" id="L1541">                : localEmbeddingService.scoreFrozenNodes(businessText, nodes);</span>
+    }
+
+    /** Like {@link #callLlm}, but propagates {@link LlmRateLimitException}. */
+    private Map&lt;String, Double&gt; callLlmPropagating(String businessText, List&lt;TaxonomyNode&gt; nodes, double parentScore) {
+<span class="nc bnc" id="L1546" title="All 2 branches missed.">        if (providerConfig.isMockMode()) {</span>
+<span class="nc" id="L1547">            log.info(&quot;MOCK — returning hardcoded scores for {} nodes&quot;, nodes.size());</span>
+<span class="nc" id="L1548">            return buildMockScores(nodes, parentScore).scores();</span>
+        }
+
+<span class="nc" id="L1551">        ProviderId provider = getActiveProviderId();</span>
+
+<span class="nc bnc" id="L1553" title="All 2 branches missed.">        if (provider.equals(LlmProvider.LOCAL_ONNX.id())) {</span>
+<span class="nc bnc" id="L1554" title="All 2 branches missed.">            if (!localEmbeddingService.isAvailable()) {</span>
+<span class="nc" id="L1555">                log.warn(&quot;⚠️ LOCAL_ONNX embedding model is not available; returning zero scores&quot;);</span>
+<span class="nc" id="L1556">                recordFailure(&quot;LOCAL_ONNX embedding model is not available&quot;);</span>
+<span class="nc" id="L1557">                return responseParser.zeroScores(nodes);</span>
+            }
+<span class="nc" id="L1559">            log.info(&quot;LOCAL_ONNX — computing cosine-similarity scores for {} nodes&quot;, nodes.size());</span>
+<span class="nc" id="L1560">            Map&lt;String, Double&gt; scores = normalizeToParent(</span>
+<span class="nc" id="L1561">                    scoreLocalNodes(businessText, nodes), parentScore);</span>
+<span class="nc" id="L1562">            recordSuccess();</span>
+<span class="nc" id="L1563">            return scores;</span>
+        }
+
+<span class="nc" id="L1566">        String apiKey = getApiKey(provider);</span>
+
+<span class="nc bnc" id="L1568" title="All 4 branches missed.">        if (missingCredential(provider, apiKey) &amp;&amp; !isReplayActive()) {</span>
+<span class="nc" id="L1569">            log.warn(&quot;⚠️ LLM analysis skipped: No API key configured for provider {}. &quot;</span>
+                    + &quot;Set environment variable {}_API_KEY to enable AI analysis.&quot;,
+<span class="nc" id="L1571">                    provider, provider.value());</span>
+<span class="nc" id="L1572">            return responseParser.zeroScores(nodes);</span>
+        }
+
+<span class="nc" id="L1575">        String nodeList = buildNodeListWithContext(nodes);</span>
+<span class="nc bnc" id="L1576" title="All 2 branches missed.">        String taxonomyCode = nodes.isEmpty() ? &quot;default&quot; : nodes.get(0).getTaxonomyRoot();</span>
+<span class="nc" id="L1577">        String expectedKeys = String.join(&quot;, &quot;, nodes.stream().map(TaxonomyNode::getCode).toList());</span>
+<span class="nc" id="L1578">        String prompt = promptTemplateService.renderPrompt(taxonomyCode, businessText, nodeList, parentScore, expectedKeys);</span>
+
+<span class="nc" id="L1580">        log.info(&quot;LLM Request [{}] — sending prompt for {} nodes: {}&quot;,</span>
+<span class="nc" id="L1581">                provider, nodes.size(), nodeList.substring(0, Math.min(nodeList.length(), 200)));</span>
+<span class="nc" id="L1582">        log.debug(&quot;Full LLM prompt:\n{}&quot;, prompt);</span>
+
+<span class="nc" id="L1584">        LlmGateway gateway = gatewayRegistry.getGatewayById(provider);</span>
+<span class="nc" id="L1585">        String apiResponseBody = gateway.sendHttpRequest(prompt, apiKey);</span>
+<span class="nc bnc" id="L1586" title="All 2 branches missed.">        if (apiResponseBody == null) return responseParser.zeroScores(nodes);</span>
+<span class="nc" id="L1587">        String rawText = gateway.extractResponseText(apiResponseBody);</span>
+<span class="nc bnc" id="L1588" title="All 2 branches missed.">        if (rawText == null) return responseParser.zeroScores(nodes);</span>
+        try {
+<span class="nc" id="L1590">            return responseParser.parseScoreParseResult(rawText, nodes, parentScore, ScoreAssessmentKind.CHILD_BUDGET, businessText).scores();</span>
+<span class="nc" id="L1591">        } catch (AnalysisStoppedException stopped) {</span>
+<span class="nc" id="L1592">            throw stopped;</span>
+<span class="nc" id="L1593">        } catch (Exception e) {</span>
+<span class="nc" id="L1594">            AnalysisExecutionFailures.rethrow(e);</span>
+<span class="nc" id="L1595">            log.error(&quot;Failed to parse LLM response in callLlmPropagating&quot;, e);</span>
+<span class="nc" id="L1596">            return responseParser.zeroScores(nodes);</span>
+        }
+    }
+
+    /**
+     * Like {@link #callLlmPropagating} but also captures timing, the prompt, and the
+     * raw LLM text response, returning them in a {@link com.taxonomy.dto.LlmCallDetail}.
+     */
+    private LlmCallDetail performLlmPropagatingDetailed(
+            String businessText, List&lt;TaxonomyNode&gt; nodes, double parentScore, String preparedPrompt,
+            ScoreAssessmentKind kind) {
+<span class="fc" id="L1607">        LlmCallDetail detail = new LlmCallDetail();</span>
+<span class="fc" id="L1608">        detail.setReasons(Map.of());</span>
+<span class="fc" id="L1609">        detail.setProvider(getActiveProviderName());</span>
+
+        // ── Mock path ─────────────────────────────────────────────────────────
+<span class="fc bfc" id="L1612" title="All 2 branches covered.">        if (providerConfig.isMockMode()) {</span>
+<span class="fc" id="L1613">            log.info(&quot;MOCK — returning hardcoded scores for {} nodes&quot;, nodes.size());</span>
+<span class="fc" id="L1614">            ScoreParseResult mock = buildMockScores(nodes, parentScore, kind);</span>
+<span class="fc" id="L1615">            detail.setScores(mock.scores());</span>
+<span class="fc" id="L1616">            detail.setReasons(mock.reasons());</span>
+<span class="fc" id="L1617">            detail.setDiscrepancy(mock.discrepancy());</span>
+<span class="fc" id="L1618">            detail.setPrompt(&quot;(mock mode – no prompt sent)&quot;);</span>
+<span class="fc" id="L1619">            detail.setRawResponse(&quot;(hardcoded mock scores)&quot;);</span>
+<span class="fc" id="L1620">            detail.setDurationMs(0);</span>
+<span class="fc" id="L1621">            return detail;</span>
+        }
+
+<span class="fc" id="L1624">        ProviderId provider = getActiveProviderId();</span>
+
+        // ── Local embedding path ──────────────────────────────────────────────
+<span class="fc bfc" id="L1627" title="All 2 branches covered.">        if (provider.equals(LlmProvider.LOCAL_ONNX.id())) {</span>
+<span class="fc bfc" id="L1628" title="All 2 branches covered.">            if (!localEmbeddingService.isAvailable()) {</span>
+<span class="fc" id="L1629">                String errorMsg = &quot;LOCAL_ONNX embedding model is not available. &quot;</span>
+                        + &quot;Semantic scoring is disabled.&quot;;
+<span class="fc" id="L1631">                detail.setError(errorMsg);</span>
+<span class="fc" id="L1632">                detail.setScores(Map.of());</span>
+<span class="fc" id="L1633">                detail.setPrompt(&quot;(local embedding – no prompt sent)&quot;);</span>
+<span class="fc" id="L1634">                detail.setRawResponse(&quot;&quot;);</span>
+<span class="fc" id="L1635">                detail.setDurationMs(0);</span>
+<span class="fc" id="L1636">                recordFailure(errorMsg);</span>
+<span class="fc" id="L1637">                return detail;</span>
+            }
+<span class="fc" id="L1639">            long start = System.currentTimeMillis();</span>
+<span class="fc" id="L1640">            detail.setPrompt(&quot;(local embedding – no prompt sent)&quot;);</span>
+<span class="fc" id="L1641">            detail.setReasons(Map.of());</span>
+            try {
+<span class="fc" id="L1643">                Map&lt;String, Double&gt; similarityScores = scoreLocalNodes(businessText, nodes);</span>
+<span class="fc" id="L1644">                String missing = missingLocalScores(similarityScores, nodes);</span>
+<span class="fc bfc" id="L1645" title="All 2 branches covered.">                if (missing != null) {</span>
+                    // A category budget cannot be redistributed while sibling evidence is missing.
+<span class="fc" id="L1647">                    detail.setScores(Map.of());</span>
+<span class="fc" id="L1648">                    detail.setError(missing);</span>
+<span class="fc" id="L1649">                    detail.setRawResponse(&quot;&quot;);</span>
+<span class="fc" id="L1650">                    recordFailure(missing);</span>
+                } else {
+<span class="fc bfc" id="L1652" title="All 2 branches covered.">                    detail.setScores(kind == ScoreAssessmentKind.ROOT_RELEVANCE</span>
+<span class="fc" id="L1653">                            ? similarityScores : normalizeToParent(similarityScores, parentScore));</span>
+<span class="fc" id="L1654">                    detail.setRawResponse(&quot;(cosine similarity scores computed via local ONNX embeddings)&quot;);</span>
+<span class="fc" id="L1655">                    recordSuccess();</span>
+                }
+<span class="fc" id="L1657">            } catch (RuntimeException failure) {</span>
+<span class="fc" id="L1658">                AnalysisExecutionFailures.rethrow(failure);</span>
+<span class="fc" id="L1659">                detail.setScores(Map.of());</span>
+<span class="fc" id="L1660">                detail.setError(&quot;LOCAL_ONNX assessment failed: &quot; + failure.getMessage());</span>
+<span class="fc" id="L1661">                detail.setRawResponse(&quot;&quot;);</span>
+<span class="fc" id="L1662">                recordFailure(detail.getError());</span>
+<span class="fc" id="L1663">            }</span>
+<span class="fc" id="L1664">            detail.setDurationMs(System.currentTimeMillis() - start);</span>
+<span class="fc" id="L1665">            return detail;</span>
+        }
+
+        // ── API-based path ────────────────────────────────────────────────────
+<span class="fc" id="L1669">        String apiKey = getApiKey(provider);</span>
+
+<span class="pc bpc" id="L1671" title="1 of 4 branches missed.">        if (missingCredential(provider, apiKey) &amp;&amp; !isReplayActive()) {</span>
+<span class="fc" id="L1672">            String errorMsg = &quot;No API key configured for provider &quot; + provider</span>
+<span class="fc" id="L1673">                    + &quot;. Set environment variable &quot; + provider.value() + &quot;_API_KEY.&quot;;</span>
+<span class="fc" id="L1674">            log.warn(&quot;⚠️ LLM analysis skipped: {}&quot;, errorMsg);</span>
+<span class="fc" id="L1675">            detail.setScores(Map.of());</span>
+<span class="fc" id="L1676">            detail.setPrompt(&quot;&quot;);</span>
+<span class="fc" id="L1677">            detail.setRawResponse(&quot;&quot;);</span>
+<span class="fc" id="L1678">            detail.setDurationMs(0);</span>
+<span class="fc" id="L1679">            detail.setError(errorMsg);</span>
+<span class="fc" id="L1680">            recordFailure(errorMsg);</span>
+<span class="fc" id="L1681">            return detail;</span>
+        }
+
+<span class="fc bfc" id="L1684" title="All 2 branches covered.">        String prompt = preparedPrompt != null ? preparedPrompt : assessmentPrompt(businessText, nodes, parentScore, kind);</span>
+<span class="fc" id="L1685">        detail.setPrompt(prompt);</span>
+
+<span class="fc" id="L1687">        log.info(&quot;LLM Request [{}] — sending prompt for {} nodes: {}&quot;,</span>
+<span class="fc" id="L1688">                provider, nodes.size(), nodes.stream().map(TaxonomyNode::getCode).toList());</span>
+<span class="fc" id="L1689">        log.debug(&quot;Full LLM prompt:\n{}&quot;, prompt);</span>
+
+<span class="fc" id="L1691">        long start = System.currentTimeMillis();</span>
+<span class="fc" id="L1692">        LlmGateway gateway = gatewayRegistry.getGatewayById(provider);</span>
+        String apiResponseBody;
+        try {
+<span class="fc" id="L1695">            apiResponseBody = sendAssessment(gateway, provider, prompt, apiKey, nodes, kind, businessText);</span>
+<span class="fc" id="L1696">        } catch (LlmTimeoutException e) {</span>
+<span class="fc" id="L1697">            detail.setDurationMs(System.currentTimeMillis() - start);</span>
+<span class="fc" id="L1698">            String errorMsg = e.getMessage();</span>
+<span class="fc" id="L1699">            detail.setScores(Map.of());</span>
+<span class="fc" id="L1700">            detail.setRawResponse(&quot;&quot;);</span>
+<span class="fc" id="L1701">            detail.setError(errorMsg);</span>
+<span class="fc" id="L1702">            recordFailure(errorMsg);</span>
+<span class="fc" id="L1703">            return detail;</span>
+<span class="fc" id="L1704">        }</span>
+<span class="fc" id="L1705">        detail.setDurationMs(System.currentTimeMillis() - start);</span>
+
+<span class="fc bfc" id="L1707" title="All 2 branches covered.">        if (apiResponseBody == null) {</span>
+<span class="fc" id="L1708">            String errorMsg = &quot;LLM API call returned no response (possible network error or invalid key).&quot;;</span>
+<span class="fc" id="L1709">            detail.setScores(Map.of());</span>
+<span class="fc" id="L1710">            detail.setRawResponse(&quot;&quot;);</span>
+<span class="fc" id="L1711">            detail.setError(errorMsg);</span>
+<span class="fc" id="L1712">            recordFailure(errorMsg);</span>
+<span class="fc" id="L1713">            return detail;</span>
+        }
+
+        String rawText;
+<span class="fc" id="L1717">        boolean singleCompletion = true;</span>
+        try {
+<span class="fc" id="L1719">            rawText = gateway.extractResponseText(apiResponseBody);</span>
+<span class="fc bfc" id="L1720" title="All 2 branches covered.">            detail.setRawResponse(rawText != null ? rawText : &quot;&quot;);</span>
+<span class="fc" id="L1721">        } catch (LlmIncompleteResponseException incomplete) {</span>
+<span class="pc bpc" id="L1722" title="1 of 4 branches missed.">            if (!&quot;length&quot;.equals(incomplete.finishReason()) || kind != ScoreAssessmentKind.CHILD_BUDGET</span>
+<span class="fc bfc" id="L1723" title="All 2 branches covered.">                    || nodes.size() &lt; 2) throw incomplete;</span>
+<span class="fc" id="L1724">            singleCompletion = false;</span>
+<span class="fc" id="L1725">            rawText = recoverTruncatedChildren(detail, incomplete, gateway, provider, apiKey, businessText, nodes, prompt);</span>
+<span class="fc" id="L1726">            detail.setDurationMs(System.currentTimeMillis() - start);</span>
+<span class="fc bfc" id="L1727" title="All 2 branches covered.">            if (rawText == null) {</span>
+<span class="fc" id="L1728">                detail.setScores(Map.of());</span>
+<span class="fc" id="L1729">                recordFailure(detail.getError());</span>
+<span class="fc" id="L1730">                return detail;</span>
+            }
+<span class="fc" id="L1732">        }</span>
+
+<span class="fc bfc" id="L1734" title="All 2 branches covered.">        if (rawText != null) {</span>
+            try {
+<span class="fc" id="L1736">                ScoreParseResult parsed = responseParser.parseScoreParseResult(rawText, nodes, parentScore, kind, businessText);</span>
+<span class="fc" id="L1737">                detail.setScores(parsed.scores());</span>
+<span class="fc" id="L1738">                detail.setReasons(parsed.reasons());</span>
+<span class="fc" id="L1739">                detail.setNodeAssessments(parsed.nodeAssessments());</span>
+<span class="fc bfc" id="L1740" title="All 4 branches covered.">                if (singleCompletion &amp;&amp; kind == ScoreAssessmentKind.CHILD_BUDGET)</span>
+<span class="fc" id="L1741">                    detail.setSiblingAssessmentReviews(parsed.siblingReviews(nodes));</span>
+<span class="fc" id="L1742">                detail.setDiscrepancy(parsed.discrepancy());</span>
+<span class="fc" id="L1743">                detail.setRootAssessments(parsed.rootAssessments());</span>
+<span class="fc" id="L1744">                parsed.rootAssessments().values().stream().filter(RootAssessment::unresolved).findFirst()</span>
+<span class="fc" id="L1745">                        .ifPresent(assessment -&gt; detail.setError(&quot;ROOT_UNRESOLVED: &quot;</span>
+<span class="fc" id="L1746">                                + assessment.reason() + &quot; &quot; + assessment.question()));</span>
+<span class="fc" id="L1747">                recordSuccess();</span>
+<span class="nc" id="L1748">            } catch (AnalysisStoppedException stopped) {</span>
+<span class="nc" id="L1749">            throw stopped;</span>
+<span class="fc" id="L1750">        } catch (Exception e) {</span>
+<span class="fc" id="L1751">            AnalysisExecutionFailures.rethrow(e);</span>
+<span class="fc" id="L1752">                log.error(&quot;Failed to parse scores in detailed LLM call&quot;, e);</span>
+<span class="fc" id="L1753">                detail.setScores(Map.of());</span>
+<span class="fc" id="L1754">                String errorMsg = &quot;Failed to parse LLM response: &quot; + e.getMessage();</span>
+<span class="fc" id="L1755">                detail.setError(errorMsg);</span>
+<span class="fc" id="L1756">                recordFailure(errorMsg);</span>
+<span class="fc" id="L1757">            }</span>
+        } else {
+<span class="fc" id="L1759">            detail.setScores(Map.of());</span>
+<span class="fc" id="L1760">            String errorMsg = &quot;LLM response contained no usable text.&quot;;</span>
+<span class="fc" id="L1761">            detail.setError(errorMsg);</span>
+<span class="fc" id="L1762">            recordFailure(errorMsg);</span>
+        }
+<span class="fc" id="L1764">        return detail;</span>
+    }
+
+    /** Reassemble a single allocation before checking evidence and normalizing the shared parent budget. */
+    private String recoverTruncatedChildren(LlmCallDetail detail, LlmIncompleteResponseException initial,
+            LlmGateway gateway, ProviderId provider, String apiKey, String source, List&lt;TaxonomyNode&gt; siblings,
+            String originalPrompt) {
+<span class="fc" id="L1771">        int midpoint = (siblings.size() + 1) / 2;</span>
+<span class="fc" id="L1772">        var entries = new LinkedHashMap&lt;String, Object&gt;();</span>
+<span class="fc" id="L1773">        var prompts = new StringBuilder();</span>
+<span class="fc" id="L1774">        var replies = new StringBuilder(&quot;Initial response (output limit):\n&quot;);</span>
+<span class="fc" id="L1775">        LlmDetailAccumulator.append(prompts, originalPrompt);</span>
+<span class="fc" id="L1776">        LlmDetailAccumulator.append(replies, initial.rawText());</span>
+<span class="fc bfc" id="L1777" title="All 2 branches covered.">        for (var group : List.of(siblings.subList(0, midpoint), siblings.subList(midpoint, siblings.size()))) {</span>
+<span class="fc" id="L1778">            var ids = group.stream().map(TaxonomyNode::getCode).toList();</span>
+<span class="fc" id="L1779">            String subset = String.join(&quot;, &quot;, ids);</span>
+<span class="fc" id="L1780">            String partitionInstruction = &quot;\n\nResponse partition: allocate the one parent budget across ALL &quot;</span>
+                    + &quot;siblings above as originally requested. Return entries ONLY for these IDs: &quot; + subset
+                    + &quot;. Their subtotal may be less than the parent budget. Preserve the original evidence requirements.&quot;;
+<span class="fc" id="L1783">            String prompt = originalPrompt + partitionInstruction;</span>
+<span class="fc" id="L1784">            com.taxonomy.analysis.recovery.AnalysisCheckpointSession.checkpoint();</span>
+<span class="fc" id="L1785">            var part = AnalysisRunControl.call(provider.value(), siblingScope(group),</span>
+<span class="fc" id="L1786">                    () -&gt; readChildPartition(gateway, provider, apiKey, source, group, prompt));</span>
+<span class="fc" id="L1787">            LlmDetailAccumulator.append(prompts, partitionInstruction);</span>
+<span class="fc" id="L1788">            LlmDetailAccumulator.append(replies, &quot;\n\n--- Response partition &quot; + subset + &quot; ---\n&quot;);</span>
+<span class="fc" id="L1789">            LlmDetailAccumulator.append(replies, part.getRawResponse());</span>
+<span class="fc" id="L1790">            detail.setPrompt(prompts.toString());</span>
+<span class="fc" id="L1791">            detail.setRawResponse(replies.toString());</span>
+<span class="fc bfc" id="L1792" title="All 2 branches covered.">            if (hasError(part)) {</span>
+<span class="fc" id="L1793">                detail.setError(&quot;Incomplete sibling allocation (&quot; + subset + &quot;): &quot; + part.getError());</span>
+<span class="fc" id="L1794">                return null;</span>
+            }
+            try {
+<span class="fc" id="L1797">                entries.putAll(responseParser.parseChildAssessment(part.getRawResponse(), ids, (id, value) -&gt; value));</span>
+<span class="nc" id="L1798">            } catch (IllegalArgumentException invalid) {</span>
+<span class="nc" id="L1799">                detail.setError(&quot;Incomplete sibling allocation (&quot; + subset + &quot;): &quot; + invalid.getMessage());</span>
+<span class="nc" id="L1800">                return null;</span>
+<span class="fc" id="L1801">            }</span>
+<span class="fc" id="L1802">        }</span>
+<span class="fc" id="L1803">        return objectMapper.writeValueAsString(entries);</span>
+    }
+
+    private LlmCallDetail readChildPartition(LlmGateway gateway, ProviderId provider, String apiKey, String source,
+            List&lt;TaxonomyNode&gt; group, String prompt) {
+<span class="fc" id="L1808">        var part = new LlmCallDetail();</span>
+<span class="fc" id="L1809">        part.setProvider(provider.value());</span>
+<span class="fc" id="L1810">        part.setPrompt(prompt);</span>
+<span class="fc" id="L1811">        part.setScores(Map.of());</span>
+<span class="fc" id="L1812">        part.setReasons(Map.of());</span>
+        try {
+<span class="fc" id="L1814">            String body = sendAssessment(gateway, provider, prompt, apiKey, group, ScoreAssessmentKind.CHILD_BUDGET, source);</span>
+<span class="pc bpc" id="L1815" title="1 of 2 branches missed.">            String text = body == null ? null : gateway.extractResponseText(body);</span>
+<span class="pc bpc" id="L1816" title="1 of 2 branches missed.">            part.setRawResponse(text == null ? &quot;&quot; : text);</span>
+<span class="pc bpc" id="L1817" title="2 of 4 branches missed.">            if (text == null || text.isBlank()) part.setError(&quot;The provider returned no assessment text.&quot;);</span>
+<span class="fc" id="L1818">        } catch (LlmIncompleteResponseException incomplete) {</span>
+<span class="fc" id="L1819">            part.setRawResponse(incomplete.rawText());</span>
+<span class="fc" id="L1820">            part.setError(incomplete.getMessage());</span>
+<span class="fc" id="L1821">        }</span>
+<span class="fc" id="L1822">        return part;</span>
+    }
+
+    private String sendAssessment(LlmGateway gateway, ProviderId provider, String prompt, String apiKey,
+                                  List&lt;TaxonomyNode&gt; nodes, ScoreAssessmentKind kind, String businessText) {
+<span class="fc bfc" id="L1827" title="All 4 branches covered.">        if (!provider.equals(LlmProvider.CUSTOM_OPENAI.id()) || !providerConfig.isCustomLlmStructuredOutputEnabled()) {</span>
+<span class="fc" id="L1828">            return gateway.sendHttpRequest(prompt, apiKey);</span>
+        }
+<span class="fc" id="L1830">        int outputTokens = providerConfig.getCustomLlmMaxOutputTokens();</span>
+<span class="fc bfc" id="L1831" title="All 2 branches covered.">        var options = kind == ScoreAssessmentKind.ROOT_RELEVANCE</span>
+<span class="fc" id="L1832">                ? AssessmentCompletion.forRoot(nodes.getFirst().getCode(), businessText, outputTokens)</span>
+<span class="fc" id="L1833">                : AssessmentCompletion.forChildren(nodes.stream().map(TaxonomyNode::getCode).toList(), businessText, outputTokens);</span>
+<span class="fc" id="L1834">        return gateway.sendHttpRequest(prompt, apiKey, options);</span>
+    }
+
+    // ── Score normalization (public API) ─────────────────────────────────────
+
+    /**
+     * Normalizes a set of scores proportionally so that their sum equals {@code target}.
+     * Preserves the ratio between scores. If all scores are zero, they are returned unchanged.
+     * Rounding is adjusted using the largest-remainder method to ensure the exact sum equals {@code target}.
+     *
+     * @param scores raw scores to normalize
+     * @param target the target sum (e.g. parent node's score, or 100 for root-level nodes)
+     */
+    public Map&lt;String, Double&gt; normalizeToParent(Map&lt;String, ? extends Number&gt; scores, double target) {
+<span class="fc" id="L1848">        return responseParser.normalizeToParent(scores, target);</span>
+    }
+
+    /**
+     * Normalizes a set of scores proportionally so that their sum equals 100.
+     * Delegates to {@link #normalizeToParent(Map, int)} with target = 100.
+     * Preserved for backward compatibility.
+     */
+    public Map&lt;String, Double&gt; normalizeToHundred(Map&lt;String, ? extends Number&gt; scores) {
+<span class="fc" id="L1857">        return responseParser.normalizeToHundred(scores);</span>
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    public com.taxonomy.extension.api.plugin.PluginInvocation captureInteractiveProvider(String provider) {
+<span class="fc" id="L1863">        return providerConfig.captureProviderBinding(provider);</span>
+    }
+
+    /** Interactive operations reserve durable work only when the selected provider can perform inference. */
+    public boolean interactiveDispatchAvailable(boolean scoring) {
+<span class="pc bpc" id="L1868" title="1 of 4 branches missed.">        if (providerConfig.isMockMode() || isReplayActive()) return false;</span>
+<span class="fc" id="L1869">        var provider = getActiveProviderId();</span>
+<span class="pc bpc" id="L1870" title="1 of 2 branches missed.">        if (providerConfig.isScenarioReplay(provider)) return false;</span>
+<span class="pc bpc" id="L1871" title="5 of 6 branches missed.">        if (provider.equals(LlmProvider.LOCAL_ONNX.id())) return scoring &amp;&amp; localEmbeddingService.isAvailable();</span>
+<span class="fc bfc" id="L1872" title="All 2 branches covered.">        return !missingCredential(provider, getApiKey(provider));</span>
+    }
+
+    /** Captures the exact catalogue evidence used by interactive assessment, including root context and product roles. */
+    public String interactiveSource(List&lt;TaxonomyNode&gt; nodes, boolean scoring) {
+<span class="fc" id="L1877">        var evidence = new java.util.ArrayList&lt;String&gt;();</span>
+<span class="pc bpc" id="L1878" title="1 of 2 branches missed.">        var contexts = scoring ? taxonomyService.getAssessmentContexts(nodes) : Map.&lt;String,String&gt;of();</span>
+<span class="fc bfc" id="L1879" title="All 2 branches covered.">        for (var node : nodes) {</span>
+<span class="fc" id="L1880">            evidence.add(com.taxonomy.analysis.operation.AnalysisAdapterStore.digest(node.getCode(), node.getParentCode(),</span>
+<span class="fc" id="L1881">                    node.getNameEn(), node.getNameDe(), node.getDescriptionEn(), node.getDescriptionDe(),</span>
+<span class="pc bpc" id="L1882" title="1 of 2 branches missed.">                    contexts.get(node.getCode()), scoring ? Boolean.toString(isProduct(node)) : null));</span>
+<span class="fc" id="L1883">        }</span>
+<span class="fc" id="L1884">        return com.taxonomy.analysis.operation.AnalysisAdapterStore.digest(evidence.toArray(String[]::new));</span>
+    }
+
+    private boolean missingCredential(ProviderId provider, String key) {
+<span class="fc bfc" id="L1888" title="All 4 branches covered.">        if (key != null &amp;&amp; !key.isBlank()) return false;</span>
+        // Existing built-ins retain their credential/no-auth-marker behavior.
+<span class="pc bpc" id="L1890" title="1 of 4 branches missed.">        return LlmProvider.builtin(provider).isPresent() || providerConfig.requiresApiKey(provider);</span>
+    }
+
+    private String getApiKey(ProviderId provider) {
+<span class="fc" id="L1894">        return providerConfig.getApiKey(provider);</span>
+    }
+
+    private String buildNodeList(List&lt;TaxonomyNode&gt; nodes) {
+<span class="fc" id="L1898">        StringBuilder sb = new StringBuilder();</span>
+<span class="fc bfc" id="L1899" title="All 2 branches covered.">        for (TaxonomyNode n : nodes) {</span>
+<span class="fc" id="L1900">            sb.append(n.getCode()).append(&quot;: &quot;).append(n.getName());</span>
+<span class="pc bpc" id="L1901" title="1 of 4 branches missed.">            if (n.getDescription() != null &amp;&amp; !n.getDescription().isBlank()) {</span>
+<span class="fc" id="L1902">                sb.append(&quot; - &quot;).append(n.getDescription());</span>
+            }
+<span class="fc" id="L1904">            sb.append(&quot;\n&quot;);</span>
+<span class="fc" id="L1905">        }</span>
+<span class="fc" id="L1906">        return sb.toString();</span>
+    }
+
+    /** Shared source context is sent once per sibling group, never inferred from the first node. */
+    private String buildNodeListWithContext(List&lt;TaxonomyNode&gt; nodes) {
+<span class="pc bpc" id="L1911" title="1 of 2 branches missed.">        if (nodes.isEmpty()) return buildNodeList(nodes);</span>
+<span class="fc" id="L1912">        var frozen = com.taxonomy.catalog.snapshot.FrozenCatalogueContext.current();</span>
+<span class="fc bfc" id="L1913" title="All 2 branches covered.">        if (frozen != null) nodes = frozen.canonicalNodes(nodes);</span>
+<span class="fc" id="L1914">        Map&lt;String, String&gt; contexts = taxonomyService.getAssessmentContexts(nodes);</span>
+<span class="fc" id="L1915">        Map&lt;String, List&lt;TaxonomyNode&gt;&gt; groups = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L1916" title="All 2 branches covered.">        for (TaxonomyNode node : nodes) {</span>
+<span class="fc" id="L1917">            groups.computeIfAbsent(contexts.getOrDefault(node.getCode(), &quot;&quot;), unused -&gt; new ArrayList&lt;&gt;())</span>
+<span class="fc" id="L1918">                    .add(node);</span>
+<span class="fc" id="L1919">        }</span>
+<span class="fc" id="L1920">        StringBuilder text = new StringBuilder();</span>
+<span class="fc bfc" id="L1921" title="All 2 branches covered.">        for (Map.Entry&lt;String, List&lt;TaxonomyNode&gt;&gt; group : groups.entrySet()) {</span>
+<span class="fc bfc" id="L1922" title="All 2 branches covered.">            if (!group.getKey().isBlank()) text.append(group.getKey())</span>
+<span class="fc" id="L1923">                    .append(&quot;\nNodes to evaluate (only the following candidates):\n&quot;);</span>
+<span class="fc" id="L1924">            text.append(buildNodeList(group.getValue()));</span>
+<span class="fc" id="L1925">        }</span>
+<span class="fc" id="L1926">        return text.toString();</span>
+    }
+
+    private String buildPrompt(String businessText, String nodeList) {
+<span class="nc" id="L1930">        return &quot;You are an expert in C3 taxonomy classification. &quot; +</span>
+                &quot;Given the following taxonomy categories and a business requirement, &quot; +
+                &quot;estimate the percentage match (0-100) for each category.\n\n&quot; +
+                &quot;Business Requirement: &quot; + businessText + &quot;\n\n&quot; +
+                &quot;Categories:\n&quot; + nodeList + &quot;\n&quot; +
+                &quot;Respond ONLY with a valid JSON object where keys are the category codes &quot; +
+                &quot;and values are numeric percentages (0-100; decimals such as 0.5 and 0.125 are allowed). &quot; +
+                &quot;Example: {\&quot;C1\&quot;: 0, \&quot;C2\&quot;: 15, \&quot;C3\&quot;: 80}&quot;;
+    }
+
+    // ── Diagnostics helpers ───────────────────────────────────────────────────
+
+    private synchronized void recordSuccess() {
+<span class="fc" id="L1943">        totalCalls.incrementAndGet();</span>
+<span class="fc" id="L1944">        successfulCalls.incrementAndGet();</span>
+<span class="fc" id="L1945">        lastCallTime = Instant.now();</span>
+<span class="fc" id="L1946">        lastCallSuccess = true;</span>
+<span class="fc" id="L1947">        lastError = null;</span>
+<span class="fc" id="L1948">    }</span>
+
+    private synchronized void recordFailure(String error) {
+<span class="fc" id="L1951">        totalCalls.incrementAndGet();</span>
+<span class="fc" id="L1952">        failedCalls.incrementAndGet();</span>
+<span class="fc" id="L1953">        lastCallTime = Instant.now();</span>
+<span class="fc" id="L1954">        lastCallSuccess = false;</span>
+<span class="fc" id="L1955">        lastError = error;</span>
+<span class="fc" id="L1956">    }</span>
+
+    /**
+     * Returns a snapshot of diagnostics information for the {@code /api/diagnostics} endpoint.
+     */
+    public Map&lt;String, Object&gt; getDiagnostics() {
+<span class="fc" id="L1962">        ProviderId provider = getActiveProviderId();</span>
+<span class="fc" id="L1963">        String apiKey = getApiKey(provider);</span>
+<span class="pc bpc" id="L1964" title="1 of 4 branches missed.">        boolean hasRealKey = !provider.equals(LlmProvider.LOCAL_ONNX.id())</span>
+<span class="fc bfc" id="L1965" title="All 2 branches covered.">                &amp;&amp; apiKey != null &amp;&amp; !apiKey.isBlank();</span>
+<span class="fc bfc" id="L1966" title="All 4 branches covered.">        boolean apiKeyConfigured = providerConfig.isMockMode() || hasRealKey;</span>
+<span class="fc bfc" id="L1967" title="All 2 branches covered.">        String apiKeyPrefix = hasRealKey</span>
+<span class="pc bpc" id="L1968" title="1 of 2 branches missed.">                ? (apiKey.length() &gt; 4 ? apiKey.substring(0, 4) + &quot;****&quot; : &quot;****&quot;)</span>
+<span class="fc" id="L1969">                : null;</span>
+
+<span class="fc" id="L1971">        Map&lt;String, Object&gt; result = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L1972" title="All 2 branches covered.">        result.put(&quot;provider&quot;,        providerConfig.isMockMode() ? &quot;Mock&quot; : getActiveProviderName());</span>
+<span class="fc" id="L1973">        result.put(&quot;apiKeyConfigured&quot;, apiKeyConfigured);</span>
+<span class="fc" id="L1974">        result.put(&quot;apiKeyPrefix&quot;,     apiKeyPrefix);</span>
+<span class="pc bpc" id="L1975" title="1 of 2 branches missed.">        result.put(&quot;localModel&quot;,       provider.equals(LlmProvider.LOCAL_ONNX.id())</span>
+<span class="pc" id="L1976">                ? LocalEmbeddingService.DEFAULT_MODEL_URL : null);</span>
+<span class="fc bfc" id="L1977" title="All 2 branches covered.">        result.put(&quot;lastCallTime&quot;,     lastCallTime != null ? lastCallTime.toString() : null);</span>
+<span class="fc" id="L1978">        result.put(&quot;lastCallSuccess&quot;,  lastCallSuccess);</span>
+<span class="fc" id="L1979">        result.put(&quot;lastError&quot;,        lastError);</span>
+<span class="fc" id="L1980">        result.put(&quot;totalCalls&quot;,       totalCalls.get());</span>
+<span class="fc" id="L1981">        result.put(&quot;successfulCalls&quot;,  successfulCalls.get());</span>
+<span class="fc" id="L1982">        result.put(&quot;failedCalls&quot;,      failedCalls.get());</span>
+<span class="fc" id="L1983">        result.put(&quot;serverTime&quot;,       Instant.now().toString());</span>
+<span class="fc" id="L1984">        return result;</span>
+    }
+
+    /**
+     * Generates a leaf-node justification by sending a dedicated prompt to the LLM.
+     * Describes why the given leaf node was chosen, referencing the full path and cross-references
+     * to other high-scoring nodes.
+     *
+     * @param businessText  the original business requirement text
+     * @param leafCode      the code of the leaf taxonomy node
+     * @param pathNodes     the nodes from root to leaf (in order)
+     * @param allScores     all accumulated scores from the analysis session
+     * @param allReasons    all accumulated inline reasons from the analysis session
+     * @return a multi-sentence justification string, or an error message
+     */
+    public String generateLeafJustification(String businessText,
+                                             String leafCode,
+                                             List&lt;TaxonomyNode&gt; pathNodes,
+                                             Map&lt;String, Double&gt; allScores,
+                                             Map&lt;String, String&gt; allReasons) {
+        try {
+<span class="fc" id="L2005">            return requireLeafJustification(businessText, leafCode, pathNodes, allScores, allReasons);</span>
+<span class="fc" id="L2006">        } catch (LeafJustificationUnavailable unavailable) {</span>
+<span class="fc" id="L2007">            return unavailable.getMessage();</span>
+        }
+    }
+
+    private static final class LeafJustificationUnavailable extends RuntimeException {
+<span class="fc" id="L2012">        private LeafJustificationUnavailable(String publicMessage) { super(publicMessage); }</span>
+    }
+
+    /** A durable caller settles an unavailable result as failed instead of saving an error as an explanation. */
+    public String requireLeafJustification(String businessText, String leafCode, List&lt;TaxonomyNode&gt; pathNodes,
+                                           Map&lt;String, Double&gt; allScores, Map&lt;String, String&gt; allReasons) {
+<span class="fc" id="L2018">        try (var reasons = withAnalysisReasonLength(null);</span>
+<span class="fc" id="L2019">             var language = AnalysisLanguageContext.open(AnalysisLanguageContext.resolveCurrentRequest(null))) {</span>
+<span class="fc" id="L2020">            return generateLeafJustificationWithFrozenReasonLength(businessText, leafCode, pathNodes, allScores, allReasons);</span>
+        }
+    }
+
+    private String generateLeafJustificationWithFrozenReasonLength(String businessText, String leafCode,
+            List&lt;TaxonomyNode&gt; pathNodes, Map&lt;String, Double&gt; allScores, Map&lt;String, String&gt; allReasons) {
+<span class="fc bfc" id="L2026" title="All 2 branches covered.">        if (providerConfig.isMockMode()) {</span>
+<span class="fc" id="L2027">            recordSuccess();</span>
+<span class="fc" id="L2028">            return &quot;Node &quot; + leafCode + &quot; is relevant because it supports the requirement to &quot;</span>
+<span class="fc" id="L2029">                    + businessText.toLowerCase()</span>
+                    + &quot;. The node's position within the taxonomy hierarchy indicates a direct &quot;
+                    + &quot;contribution to the required capability.&quot;;
+        }
+
+<span class="fc" id="L2034">        ProviderId provider = getActiveProviderId();</span>
+
+<span class="fc bfc" id="L2036" title="All 2 branches covered.">        if (provider.equals(LlmProvider.LOCAL_ONNX.id())) {</span>
+<span class="fc" id="L2037">            throw new LeafJustificationUnavailable(&quot;Leaf justification is not available for the LOCAL_ONNX provider &quot;</span>
+                    + &quot;(cosine-similarity scores do not produce textual reasons).&quot;);
+        }
+
+<span class="fc" id="L2041">        String apiKey = getApiKey(provider);</span>
+<span class="fc bfc" id="L2042" title="All 2 branches covered.">        if (missingCredential(provider, apiKey)) {</span>
+<span class="fc" id="L2043">            throw new LeafJustificationUnavailable(&quot;Leaf justification unavailable: no API key configured for provider &quot; + provider + &quot;.&quot;);</span>
+        }
+
+        // Build the path description
+<span class="fc" id="L2047">        StringBuilder pathDesc = new StringBuilder();</span>
+<span class="fc bfc" id="L2048" title="All 2 branches covered.">        for (TaxonomyNode n : pathNodes) {</span>
+<span class="fc" id="L2049">            pathDesc.append(&quot;  &quot;).append(n.getCode()).append(&quot;: &quot;).append(n.getName());</span>
+<span class="fc" id="L2050">            double score = allScores.getOrDefault(n.getCode(), 0d);</span>
+<span class="fc" id="L2051">            pathDesc.append(&quot; [&quot;).append(score).append(&quot;%]&quot;);</span>
+<span class="fc" id="L2052">            String reason = allReasons.get(n.getCode());</span>
+<span class="pc bpc" id="L2053" title="2 of 4 branches missed.">            if (reason != null &amp;&amp; !reason.isBlank()) {</span>
+<span class="fc" id="L2054">                pathDesc.append(&quot; — &quot;).append(reason);</span>
+            }
+<span class="fc" id="L2056">            pathDesc.append(&quot;\n&quot;);</span>
+<span class="fc" id="L2057">        }</span>
+
+        // Collect cross-references: other nodes with high scores (&gt;= 50) not on the current path
+<span class="fc" id="L2060">        Set&lt;String&gt; pathCodes = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L2061" title="All 2 branches covered.">        for (TaxonomyNode n : pathNodes) pathCodes.add(n.getCode());</span>
+
+<span class="fc" id="L2063">        StringBuilder crossRefs = new StringBuilder();</span>
+<span class="fc" id="L2064">        allScores.entrySet().stream()</span>
+<span class="pc bpc" id="L2065" title="1 of 4 branches missed.">                .filter(e -&gt; e.getValue() &gt;= MIN_CROSS_REFERENCE_SCORE &amp;&amp; !pathCodes.contains(e.getKey()))</span>
+<span class="fc" id="L2066">                .sorted(Map.Entry.&lt;String, Double&gt;comparingByValue().reversed())</span>
+<span class="fc" id="L2067">                .limit(MAX_CROSS_REFERENCES)</span>
+<span class="fc" id="L2068">                .forEach(e -&gt; {</span>
+<span class="fc" id="L2069">                    crossRefs.append(&quot;  &quot;).append(e.getKey()).append(&quot;: &quot;).append(e.getValue()).append(&quot;%&quot;);</span>
+<span class="fc" id="L2070">                    String reason = allReasons.get(e.getKey());</span>
+<span class="pc bpc" id="L2071" title="2 of 4 branches missed.">                    if (reason != null &amp;&amp; !reason.isBlank()) {</span>
+<span class="fc" id="L2072">                        crossRefs.append(&quot; — &quot;).append(reason);</span>
+                    }
+<span class="fc" id="L2074">                    crossRefs.append(&quot;\n&quot;);</span>
+<span class="fc" id="L2075">                });</span>
+
+<span class="fc" id="L2077">        String prompt = promptTemplateService.renderLeafJustificationPrompt(</span>
+<span class="fc" id="L2078">                businessText, leafCode, pathDesc.toString(),</span>
+<span class="fc bfc" id="L2079" title="All 2 branches covered.">                crossRefs.length() &gt; 0 ? crossRefs.toString() : &quot;  (none)&quot;);</span>
+
+<span class="fc" id="L2081">        log.info(&quot;Generating leaf justification for node {} via {}&quot;, leafCode, provider);</span>
+<span class="fc" id="L2082">        log.debug(&quot;Leaf justification prompt:\n{}&quot;, prompt);</span>
+
+        String rawText;
+        try {
+<span class="fc" id="L2086">            LlmGateway gateway = gatewayRegistry.getGatewayById(provider);</span>
+<span class="fc" id="L2087">            String body = gateway.sendHttpRequest(prompt, apiKey);</span>
+<span class="pc bpc" id="L2088" title="1 of 2 branches missed.">            rawText = body != null ? gateway.extractResponseText(body) : null;</span>
+<span class="nc" id="L2089">        } catch (AnalysisStoppedException stopped) {</span>
+<span class="nc" id="L2090">            throw stopped;</span>
+<span class="fc" id="L2091">        } catch (Exception e) {</span>
+<span class="fc" id="L2092">            AnalysisExecutionFailures.rethrow(e);</span>
+<span class="fc" id="L2093">            log.error(&quot;Failed to generate leaf justification for {}&quot;, leafCode, e);</span>
+<span class="fc" id="L2094">            recordFailure(e.getMessage());</span>
+<span class="fc bfc" id="L2095" title="All 2 branches covered.">            if (providerConfig.isScenarioReplay(provider))</span>
+<span class="fc" id="L2096">                throw new LeafJustificationUnavailable(&quot;DEMO_REPLAY: No authored justification is available.&quot;);</span>
+<span class="fc" id="L2097">            throw new LeafJustificationUnavailable(&quot;Error generating justification. Please try again.&quot;);</span>
+<span class="fc" id="L2098">        }</span>
+<span class="pc bpc" id="L2099" title="1 of 4 branches missed.">        if (rawText == null || rawText.isBlank())</span>
+<span class="fc" id="L2100">            throw new LeafJustificationUnavailable(&quot;The LLM did not return a justification. Please try again.&quot;);</span>
+<span class="fc" id="L2101">        recordSuccess();</span>
+<span class="fc" id="L2102">        return rawText.trim();</span>
+    }
+
+    // ── Raw LLM call (free-form prompt → raw text) ────────────────────────────
+
+    /**
+     * Sends a free-form prompt to the active LLM provider and returns the raw text response.
+     * This method is provider-agnostic and handles Gemini / OpenAI-compatible endpoints.
+     *
+     * @param prompt the prompt text to send
+     * @return the raw text response, or {@code null} if the LLM is unavailable or the call failed
+     */
+    public String callLlmRaw(String prompt) {
+<span class="fc" id="L2115">        return callLlmRaw(prompt, null);</span>
+    }
+
+    /** Sends an opted completion while retaining the same provider and execution boundary. */
+    public String callLlmRaw(String prompt, LlmCompletionOptions options) {
+<span class="fc bfc" id="L2120" title="All 2 branches covered.">        if (providerConfig.isMockMode()) {</span>
+<span class="fc" id="L2121">            recordSuccess();</span>
+<span class="fc" id="L2122">            return MockRelationReplies.reply(prompt, options);</span>
+        }
+
+<span class="fc" id="L2125">        ProviderId provider = getActiveProviderId();</span>
+<span class="fc bfc" id="L2126" title="All 2 branches covered.">        if (provider.equals(LlmProvider.LOCAL_ONNX.id())) {</span>
+<span class="fc" id="L2127">            log.warn(&quot;callLlmRaw is not supported for LOCAL_ONNX provider&quot;);</span>
+<span class="fc" id="L2128">            return null;</span>
+        }
+
+<span class="fc" id="L2131">        String apiKey = getApiKey(provider);</span>
+<span class="pc bpc" id="L2132" title="1 of 4 branches missed.">        if (missingCredential(provider, apiKey) &amp;&amp; !isReplayActive()) {</span>
+<span class="fc" id="L2133">            log.warn(&quot;No API key for provider {} — cannot call LLM&quot;, provider);</span>
+<span class="fc" id="L2134">            return null;</span>
+        }
+
+        try {
+<span class="fc" id="L2138">            LlmGateway gateway = gatewayRegistry.getGatewayById(provider);</span>
+<span class="fc bfc" id="L2139" title="All 2 branches covered.">            String body = options == null ? gateway.sendHttpRequest(prompt, apiKey)</span>
+<span class="fc" id="L2140">                    : gateway.sendHttpRequest(prompt, apiKey, options);</span>
+<span class="fc bfc" id="L2141" title="All 2 branches covered.">            return body != null ? gateway.extractResponseText(body) : null;</span>
+<span class="fc" id="L2142">        } catch (LlmIncompleteResponseException incomplete) {</span>
+<span class="fc" id="L2143">            recordFailure(incomplete.getMessage());</span>
+<span class="fc" id="L2144">            throw incomplete;</span>
+<span class="fc" id="L2145">        } catch (LlmRateLimitException e) {</span>
+<span class="fc" id="L2146">            recordFailure(e.getMessage());</span>
+<span class="fc" id="L2147">            throw e;</span>
+<span class="fc" id="L2148">        } catch (LlmTimeoutException e) {</span>
+<span class="fc" id="L2149">            log.warn(&quot;LLM API call timed out: {}&quot;, e.getMessage());</span>
+<span class="fc" id="L2150">            recordFailure(e.getMessage());</span>
+<span class="fc" id="L2151">            throw e;</span>
+<span class="nc" id="L2152">        } catch (AnalysisStoppedException stopped) {</span>
+<span class="nc" id="L2153">            throw stopped;</span>
+<span class="fc" id="L2154">        } catch (Exception e) {</span>
+<span class="fc" id="L2155">            AnalysisExecutionFailures.rethrow(e);</span>
+<span class="fc" id="L2156">            log.error(&quot;Failed to call LLM raw&quot;, e);</span>
+<span class="fc" id="L2157">            recordFailure(e.getMessage());</span>
+<span class="fc" id="L2158">            return null;</span>
+        }
+    }
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

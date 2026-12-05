@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>SvgEdgeCaptions.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.export</a> &gt; <span class="el_source">SvgEdgeCaptions.java</span></div><h1>SvgEdgeCaptions.java</h1><pre class="source lang-java linenums">package com.taxonomy.export;
+
+import com.taxonomy.diagram.DiagramScene;
+import com.taxonomy.diagram.DiagramSceneEdge;
+import com.taxonomy.export.DiagramEdgeRouting.Detour;
+import com.taxonomy.export.DiagramEdgeRouting.Point;
+
+import java.awt.Font;
+import java.awt.font.FontRenderContext;
+import java.awt.geom.Line2D;
+import java.awt.geom.Rectangle2D;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/** Places measured labels beside a segment of their own route, after all routes are known. */
+final class SvgEdgeCaptions {
+<span class="fc" id="L18">    record Label(double x, double baseline, String text) { }</span>
+<span class="fc" id="L19">    private record Stroke(Line2D line, double radius) {</span>
+        boolean intersects(Rectangle2D box) {
+<span class="fc" id="L21">            return line.intersects(box.getX() - radius, box.getY() - radius,</span>
+<span class="fc" id="L22">                    box.getWidth() + 2 * radius, box.getHeight() + 2 * radius);</span>
+        }
+    }
+
+    private static final double HORIZONTAL_CAPTION_GAP = 4;
+
+    // Small adjustments find the free space between tightly spaced parallel strokes.
+<span class="fc" id="L29">    private static final double[] FINE_OFFSETS = {-9, -11, -13, -15, -17, -19, -21, -23, -26, -28, -30,</span>
+            12, 14, 18, 20, 22, 24, 26, 30};
+    private final DiagramScene scene;
+    private final Font font;
+<span class="fc" id="L33">    private final FontRenderContext context = new FontRenderContext(null, true, true);</span>
+<span class="fc" id="L34">    private final List&lt;Rectangle2D&gt; occupied = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L35">    private final List&lt;Stroke&gt; strokes = new ArrayList&lt;&gt;();</span>
+
+<span class="fc" id="L37">    SvgEdgeCaptions(DiagramScene scene, Map&lt;DiagramSceneEdge, Detour&gt; detours, Font font) {</span>
+<span class="fc" id="L38">        this.scene = scene;</span>
+<span class="fc" id="L39">        this.font = font;</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">        for (var edge : scene.edges()) {</span>
+<span class="fc" id="L41">            var path = points(edge, detours.get(edge));</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">            for (int i = 1; i &lt; path.size(); i++) {</span>
+<span class="fc" id="L43">                var a = path.get(i - 1);</span>
+<span class="fc" id="L44">                var b = path.get(i);</span>
+<span class="fc" id="L45">                strokes.add(new Stroke(new Line2D.Double(a.x(), a.y(), b.x(), b.y()), strokeWidth(edge) / 2 + 1));</span>
+            }
+<span class="fc" id="L47">        }</span>
+<span class="fc" id="L48">    }</span>
+
+    static double strokeWidth(DiagramSceneEdge edge) {
+<span class="fc" id="L51">        return 1.2 + Math.max(0, edge.relevance()) * 1.8;</span>
+    }
+
+    private static List&lt;Point&gt; points(DiagramSceneEdge edge, Detour detour) {
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        return detour == null ? List.of(new Point(edge.sourceX(), edge.sourceY()), new Point(edge.targetX(), edge.targetY()))</span>
+<span class="fc" id="L56">                : detour.points();</span>
+    }
+
+    List&lt;Label&gt; place(DiagramSceneEdge edge, Detour detour, String kind, String status) {
+<span class="fc" id="L60">        var path = points(edge, detour);</span>
+<span class="fc" id="L61">        var anchors = new ArrayList&lt;Point&gt;();</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        int middle = detour == null ? 1 : 3;</span>
+<span class="fc" id="L63">        addAnchors(anchors, path.get(middle - 1), path.get(middle));</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        for (int i = 1; i &lt; path.size(); i++) {</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">            if (i != middle) addAnchors(anchors, path.get(i - 1), path.get(i));</span>
+        }
+<span class="fc" id="L67">        var labels = new ArrayList&lt;Label&gt;();</span>
+        double[] above, below;
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        if (detour == null) {</span>
+            // A straight SVG marker scales with the stroke width.
+<span class="fc" id="L71">            var metrics = font.getLineMetrics(&quot;Ag&quot;, context);</span>
+<span class="fc" id="L72">            double marker = 4 * strokeWidth(edge) + 2;</span>
+<span class="fc" id="L73">            double top = -Math.max(15, marker + metrics.getDescent());</span>
+<span class="fc" id="L74">            double bottom = Math.max(23, marker + metrics.getAscent());</span>
+<span class="fc" id="L75">            above = new double[]{top, bottom, -24, 32};</span>
+<span class="fc" id="L76">            below = new double[]{bottom, top, -24, 32};</span>
+<span class="fc" id="L77">        } else {</span>
+<span class="fc" id="L78">            above = new double[]{-6, 16, -18, 28, -24, 32};</span>
+<span class="fc" id="L79">            below = new double[]{16, -6, 28, -18, -24, 32};</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">            if (placeLabel(labels, anchors, kind + &quot; · &quot; + status, above, false)) return labels;</span>
+        }
+<span class="fc" id="L82">        placeLabel(labels, anchors, kind, above, true);</span>
+<span class="fc" id="L83">        placeLabel(labels, anchors, status, below, true);</span>
+<span class="fc" id="L84">        return labels;</span>
+    }
+
+    private static void addAnchors(List&lt;Point&gt; anchors, Point a, Point b) {
+<span class="fc" id="L88">        double dx = b.x() - a.x(), dy = b.y() - a.y();</span>
+<span class="fc" id="L89">        int intervals = Math.min(100, (int) Math.ceil(Math.hypot(dx, dy) / 8));</span>
+<span class="fc" id="L90">        anchors.add(new Point(a.x() + dx / 2, a.y() + dy / 2));</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        for (int step = 1; step &lt; intervals; step++) {</span>
+<span class="fc" id="L92">            double offset = .5 * step / intervals;</span>
+<span class="fc" id="L93">            anchors.add(new Point(a.x() + dx * (.5 + offset), a.y() + dy * (.5 + offset)));</span>
+<span class="fc" id="L94">            anchors.add(new Point(a.x() + dx * (.5 - offset), a.y() + dy * (.5 - offset)));</span>
+        }
+<span class="fc" id="L96">        anchors.add(a);</span>
+<span class="fc" id="L97">        anchors.add(b);</span>
+<span class="fc" id="L98">    }</span>
+
+    private boolean placeLabel(List&lt;Label&gt; labels, List&lt;Point&gt; anchors,
+                               String value, double[] offsets, boolean keepVisible) {
+<span class="fc" id="L102">        String text = DiagramTextWrapper.wrapMeasured(value, font, 210, 1, &quot;&quot;).getFirst();</span>
+<span class="fc" id="L103">        var glyphs = font.getStringBounds(text, context);</span>
+<span class="fc" id="L104">        Label fallback = null;</span>
+<span class="fc" id="L105">        Rectangle2D fallbackBox = null;</span>
+        // Keep even a side-aligned label within four units horizontally of its anchor.
+        // The final band is at most two text-line heights from this segment's anchor.
+<span class="fc" id="L108">        double h = glyphs.getHeight();</span>
+<span class="fc" id="L109">        double[] outer = { -glyphs.getMaxY() - 1.5 * h, -glyphs.getMinY() + 1.5 * h,</span>
+<span class="fc" id="L110">                -glyphs.getMaxY() - 2 * h, -glyphs.getMinY() + 2 * h };</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">        for (var candidates : List.of(offsets, FINE_OFFSETS, outer)) {</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">            for (double side : new double[]{0, -1, 1, -.5, .5}) {</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">                for (var anchor : anchors) {</span>
+<span class="fc" id="L114">                    double x = anchor.x() + side * (glyphs.getWidth() / 2 + 4);</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">                    for (double offset : candidates) {</span>
+<span class="fc" id="L116">                        double baseline = anchor.y() + offset;</span>
+<span class="fc" id="L117">                        var box = new Rectangle2D.Double(x - glyphs.getWidth() / 2, baseline + glyphs.getY(),</span>
+<span class="fc" id="L118">                                glyphs.getWidth(), glyphs.getHeight());</span>
+<span class="pc bpc" id="L119" title="1 of 6 branches missed.">                        if (box.getMinX() &lt; 0 || box.getMaxX() &gt; scene.width() || box.getMinY() &lt; 0</span>
+<span class="fc bfc" id="L120" title="All 4 branches covered.">                                || box.getMaxY() &gt; scene.height() || occupied.stream().anyMatch(box::intersects)</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">                                || scene.nodes().stream().anyMatch(n -&gt; box.intersects(n.x(), n.y(), n.width(), n.height())))</span>
+<span class="fc" id="L122">                            continue;</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">                        if (strokes.stream().noneMatch(stroke -&gt; stroke.intersects(box))) {</span>
+<span class="fc" id="L124">                            labels.add(new Label(x, baseline, text));</span>
+<span class="fc" id="L125">                            reserve(box);</span>
+<span class="fc" id="L126">                            return true;</span>
+                        }
+<span class="fc bfc" id="L128" title="All 4 branches covered.">                        if (keepVisible &amp;&amp; fallback == null) {</span>
+<span class="fc" id="L129">                            fallback = new Label(x, baseline, text);</span>
+<span class="fc" id="L130">                            fallbackBox = box;</span>
+                        }
+                    }
+<span class="fc" id="L133">                }</span>
+            }
+<span class="fc" id="L135">        }</span>
+        // When every local position has foreign ink, retain the visible label beside its route.
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        if (fallback == null) return false;</span>
+<span class="fc" id="L138">        reserve(fallbackBox);</span>
+<span class="fc" id="L139">        labels.add(fallback);</span>
+<span class="fc" id="L140">        return true;</span>
+    }
+
+    /** Reserve horizontal whitespace so adjacent labels in the same text band remain distinct. */
+    private void reserve(Rectangle2D box) {
+<span class="fc" id="L145">        occupied.add(new Rectangle2D.Double(box.getX() - HORIZONTAL_CAPTION_GAP, box.getY(),</span>
+<span class="fc" id="L146">                box.getWidth() + 2 * HORIZONTAL_CAPTION_GAP, box.getHeight()));</span>
+<span class="fc" id="L147">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

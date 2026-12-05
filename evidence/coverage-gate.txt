@@ -1,0 +1,198 @@
+Taxonomy reactor-wide JaCoCo coverage
+
+Source: /home/runner/work/Taxonomy/Taxonomy/taxonomy-coverage/target/site/jacoco-aggregate/jacoco.xml
+Policy: versioned multi-counter aggregate ratchet
+
+Per-module coverage:
+- taxonomy-analysis
+  - INSTRUCTION: 93.26% (128870/138179)
+  - LINE: 94.42% (19161/20293)
+  - BRANCH: 77.04% (13220/17160)
+  - METHOD: 95.88% (3884/4051)
+  - CLASS: 99.26% (540/544)
+- taxonomy-app
+  - INSTRUCTION: 90.19% (123499/136928)
+  - LINE: 92.14% (18890/20501)
+  - BRANCH: 70.96% (10740/15136)
+  - METHOD: 93.49% (3979/4256)
+  - CLASS: 97.92% (754/770)
+- taxonomy-architecture
+  - INSTRUCTION: 93.78% (18672/19911)
+  - LINE: 94.80% (3462/3652)
+  - BRANCH: 80.65% (1776/2202)
+  - METHOD: 94.96% (584/615)
+  - CLASS: 98.84% (85/86)
+- taxonomy-domain
+  - INSTRUCTION: 94.96% (29441/31003)
+  - LINE: 95.00% (4260/4484)
+  - BRANCH: 77.95% (2976/3818)
+  - METHOD: 95.27% (1692/1776)
+  - CLASS: 99.73% (363/364)
+- taxonomy-dsl
+  - INSTRUCTION: 94.36% (27296/28929)
+  - LINE: 95.64% (4370/4569)
+  - BRANCH: 78.25% (2612/3338)
+  - METHOD: 97.26% (995/1023)
+  - CLASS: 99.37% (158/159)
+- taxonomy-export
+  - INSTRUCTION: 94.67% (68483/72341)
+  - LINE: 96.14% (9851/10247)
+  - BRANCH: 81.76% (6830/8354)
+  - METHOD: 98.17% (1502/1530)
+  - CLASS: 100.00% (200/200)
+- taxonomy-extension-api
+  - INSTRUCTION: 92.68% (6448/6957)
+  - LINE: 92.23% (522/566)
+  - BRANCH: 72.08% (333/462)
+  - METHOD: 92.45% (245/265)
+  - CLASS: 97.47% (154/158)
+- taxonomy-extension-runtime
+  - INSTRUCTION: 85.99% (2836/3298)
+  - LINE: 89.66% (477/532)
+  - BRANCH: 73.88% (297/402)
+  - METHOD: 92.16% (94/102)
+  - CLASS: 94.74% (18/19)
+- taxonomy-interop
+  - INSTRUCTION: 90.60% (36463/40247)
+  - LINE: 92.44% (4123/4460)
+  - BRANCH: 74.75% (3484/4661)
+  - METHOD: 90.08% (926/1028)
+  - CLASS: 93.92% (139/148)
+- taxonomy-knowledge
+  - INSTRUCTION: 92.65% (56542/61030)
+  - LINE: 93.51% (10601/11337)
+  - BRANCH: 77.86% (4712/6052)
+  - METHOD: 94.66% (2218/2343)
+  - CLASS: 99.49% (387/389)
+- taxonomy-mermaid-plugin
+  - INSTRUCTION: 100.00% (66/66)
+  - LINE: 100.00% (13/13)
+  - BRANCH: 75.00% (3/4)
+  - METHOD: 100.00% (7/7)
+  - CLASS: 100.00% (2/2)
+- taxonomy-portfolio
+  - INSTRUCTION: 94.77% (72102/76082)
+  - LINE: 96.05% (11955/12446)
+  - BRANCH: 77.93% (5946/7630)
+  - METHOD: 95.42% (2414/2530)
+  - CLASS: 99.77% (443/444)
+- taxonomy-reporting
+  - INSTRUCTION: 91.86% (36682/39932)
+  - LINE: 93.34% (5842/6259)
+  - BRANCH: 79.51% (3217/4046)
+  - METHOD: 95.07% (926/974)
+  - CLASS: 100.00% (71/71)
+- taxonomy-reporting-api
+  - INSTRUCTION: 97.21% (4145/4264)
+  - LINE: 96.41% (510/529)
+  - BRANCH: 83.38% (271/325)
+  - METHOD: 97.27% (107/110)
+  - CLASS: 100.00% (32/32)
+- taxonomy-sparx-mapping
+  - INSTRUCTION: 93.79% (468/499)
+  - LINE: 96.43% (54/56)
+  - BRANCH: 91.67% (22/24)
+  - METHOD: 91.30% (21/23)
+  - CLASS: 80.00% (4/5)
+- taxonomy-templates
+  - INSTRUCTION: 89.61% (9311/10391)
+  - LINE: 89.73% (1991/2219)
+  - BRANCH: 71.64% (854/1192)
+  - METHOD: 96.44% (325/337)
+  - CLASS: 98.08% (51/52)
+- taxonomy-templates-api
+  - INSTRUCTION: 91.41% (298/326)
+  - LINE: 88.46% (46/52)
+  - BRANCH: 70.00% (21/30)
+  - METHOD: 87.50% (14/16)
+  - CLASS: 100.00% (11/11)
+- taxonomy-workspace
+  - INSTRUCTION: 93.29% (86167/92360)
+  - LINE: 94.45% (14644/15504)
+  - BRANCH: 77.06% (7128/9250)
+  - METHOD: 96.56% (3141/3253)
+  - CLASS: 99.37% (474/477)
+
+Aggregate coverage:
+- INSTRUCTION: 92.80% (707789/762743); required 81.00%; PASS
+- LINE: 94.10% (110772/117719); required 82.00%; PASS
+- BRANCH: 76.64% (64442/84086); required 64.00%; PASS
+- METHOD: 95.19% (23074/24239); required 85.00%; PASS
+- CLASS: 98.86% (3886/3931); required 92.00%; PASS
+Additional report groups: taxonomy-extension-runtime, taxonomy-mermaid-plugin, taxonomy-reporting, taxonomy-reporting-api, taxonomy-templates-api
+Result: PASS
+
+Taxonomy release-critical coverage
+
+Source: /home/runner/work/Taxonomy/Taxonomy/taxonomy-coverage/target/site/jacoco-aggregate/jacoco.xml
+Policy: critical package and changed-source ratchets
+
+Critical package coverage:
+- package:taxonomy-app:com/taxonomy/security/config
+  - LINE: 97.08% (664/684); required 79.00%; PASS
+  - BRANCH: 87.74% (365/416); required 66.00%; PASS
+- package:taxonomy-app:com/taxonomy/security/service
+  - LINE: 95.44% (963/1009); required 89.00%; PASS
+  - BRANCH: 76.21% (583/765); required 66.00%; PASS
+- package:taxonomy-app:com/taxonomy/security/controller
+  - LINE: 97.92% (235/240); required 64.00%; PASS
+  - BRANCH: 89.61% (69/77); required 60.00%; PASS
+- package:taxonomy-app:com/taxonomy/security/keycloak
+  - LINE: 99.39% (162/163); required 75.00%; PASS
+  - BRANCH: 91.07% (51/56); required 67.00%; PASS
+- package:taxonomy-app:com/taxonomy/provenance/service
+  - LINE: 88.07% (576/654); required 86.00%; PASS
+  - BRANCH: 73.11% (242/331); required 69.00%; PASS
+- package:taxonomy-app:com/taxonomy/provenance/controller
+  - LINE: 97.30% (144/148); required 37.00%; PASS
+  - BRANCH: 98.15% (53/54); required 37.00%; PASS
+- package:taxonomy-knowledge:com/taxonomy/catalog/service/importer
+  - LINE: 97.63% (330/338); required 84.00%; PASS
+  - BRANCH: 84.44% (217/257); required 58.00%; PASS
+- package:taxonomy-app:com/taxonomy/composition/importer
+  - LINE: 98.02% (99/101); required 84.00%; PASS
+  - BRANCH: 100.00% (2/2); required 58.00%; PASS
+- package:taxonomy-workspace:com/taxonomy/workspace/storage
+  - LINE: 92.48% (2004/2167); required 87.00%; PASS
+  - BRANCH: 74.40% (831/1117); required 71.00%; PASS
+- package:taxonomy-app:com/taxonomy/composition/persistence
+  - LINE: 94.31% (530/562); required 87.00%; PASS
+  - BRANCH: 74.70% (251/336); required 71.00%; PASS
+- package:taxonomy-workspace:com/taxonomy/versioning/controller
+  - LINE: 95.81% (549/573); required 81.00%; PASS
+  - BRANCH: 85.51% (183/214); required 58.00%; PASS
+- package:taxonomy-knowledge:com/taxonomy/relations/controller
+  - LINE: 93.13% (1220/1310); required 81.00%; PASS
+  - BRANCH: 85.05% (421/495); required 58.00%; PASS
+- package:taxonomy-app:com/taxonomy/composition/report
+  - LINE: 97.92% (377/385); required 81.00%; PASS
+  - BRANCH: 80.00% (288/360); required 58.00%; PASS
+- package:taxonomy-app:com/taxonomy/composition/dsl/controller
+  - LINE: 97.35% (184/189); required 81.00%; PASS
+  - BRANCH: 76.79% (43/56); required 58.00%; PASS
+- package:taxonomy-app:com/taxonomy/composition/dsl/service
+  - LINE: 100.00% (67/67); required 77.00%; PASS
+  - BRANCH: 96.43% (27/28); required 59.00%; PASS
+- package:taxonomy-workspace:com/taxonomy/versioning/service
+  - LINE: 93.54% (1708/1826); required 77.00%; PASS
+  - BRANCH: 79.21% (705/890); required 59.00%; PASS
+- package:taxonomy-knowledge:com/taxonomy/relations/service
+  - LINE: 95.47% (2802/2935); required 77.00%; PASS
+  - BRANCH: 81.41% (968/1189); required 59.00%; PASS
+- package:taxonomy-workspace:com/taxonomy/workspace/controller
+  - LINE: 95.38% (744/780); required 77.00%; PASS
+  - BRANCH: 84.44% (228/270); required 70.00%; PASS
+- package:taxonomy-workspace:com/taxonomy/workspace/service
+  - LINE: 94.85% (4585/4834); required 82.00%; PASS
+  - BRANCH: 79.01% (2416/3058); required 58.00%; PASS
+- package:taxonomy-portfolio:com/taxonomy/portfolio/controller
+  - LINE: 97.90% (559/571); required 45.00%; PASS
+  - BRANCH: 90.72% (176/194); required 52.00%; PASS
+- package:taxonomy-portfolio:com/taxonomy/portfolio/service
+  - LINE: 95.40% (6208/6507); required 74.00%; PASS
+  - BRANCH: 77.81% (3008/3866); required 52.00%; PASS
+
+Changed critical source coverage:
+- Discovery: not a pull-request checkout; aggregate and package gates only; 0 file(s) are release-critical
+- No changed critical Java source requires a diff gate.
+Result: PASS

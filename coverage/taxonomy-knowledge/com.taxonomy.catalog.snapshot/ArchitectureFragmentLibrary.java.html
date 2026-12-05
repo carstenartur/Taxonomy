@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureFragmentLibrary.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.snapshot</a> &gt; <span class="el_source">ArchitectureFragmentLibrary.java</span></div><h1>ArchitectureFragmentLibrary.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.snapshot;
+
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dto.AnalysisModelBinding;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Node;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Ranking;
+import com.taxonomy.dto.ArchitectureFragmentMatch;
+import com.taxonomy.dto.ArchitectureFragmentMatch.*;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Relationship;
+import com.taxonomy.reformulation.Statement.SourceSpan;
+import java.util.*;
+import java.util.regex.Pattern;
+
+/** Optional C3 review patterns for public administration workflows. All state is request-local. */
+final class ArchitectureFragmentLibrary {
+    private ArchitectureFragmentLibrary() {}
+<span class="fc" id="L18">    private static final Set&lt;String&gt; WORKBOOKS = Set.of(</span>
+            &quot;6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130&quot;,
+            &quot;000b695bcd09a2ec7aff889cf62b2f83929861a3f147eaa3c2b60e2bf77b7f9d&quot;);
+    private static Pattern words(String expression) {
+<span class="fc" id="L22">        return Pattern.compile(&quot;(?iu)\\b(?:&quot; + expression + &quot;)\\b&quot;);</span>
+    }
+<span class="fc" id="L24">    private record Slot(String id, boolean required, Pattern expression) {}</span>
+<span class="fc" id="L25">    private record Definition(String id, List&lt;Slot&gt; slots, List&lt;Binding&gt; bindings) {}</span>
+<span class="fc" id="L26">    private static Slot required(String id, String expression) { return new Slot(id, true, words(expression)); }</span>
+<span class="fc" id="L27">    private static Slot optional(String id, String expression) { return new Slot(id, false, words(expression)); }</span>
+<span class="fc" id="L28">    private static final List&lt;Definition&gt; DEFINITIONS = List.of(</span>
+<span class="fc" id="L29">            new Definition(&quot;APPLICATION_DECISION&quot;, List.of(</span>
+<span class="fc" id="L30">                    required(&quot;application&quot;, &quot;antrag|anträge|antrags|anfrage[n]?|application[s]?|request[s]?&quot;),</span>
+<span class="fc" id="L31">                    required(&quot;review&quot;, &quot;prüf(?:ung|en|t)|geprüft|sachprüfung|bewert(?:ung|et)|review(?:ed|s)?|assessment&quot;),</span>
+<span class="fc" id="L32">                    required(&quot;decision&quot;, &quot;entscheid(?:ung|et|en)|genehmig(?:ung|t)|bewillig(?:ung|t)|ablehn(?:ung|en)|abgelehnt|bestätig(?:ung|t)|abschluss (?:des |eines )?mietvertrag(?:s|es)?|mietvertrag (?:wurde |wird )?abgeschlossen|decision|approv(?:al|ed)|reject(?:ion|ed)&quot;)),</span>
+<span class="fc" id="L33">                    List.of(new Binding(&quot;CR-1065&quot;, &quot;9a740413-5005-459b-9100-7e7cc08fa41d&quot;, &quot;review&quot;),</span>
+                            new Binding(&quot;UA-1584&quot;, &quot;0ca1d6cd-c11e-4f74-8a71-f2a3bc46c867&quot;, &quot;application&quot;),
+                            new Binding(&quot;BR-1117&quot;, &quot;fe66526c-4392-4025-bf15-b51de3c04adc&quot;, &quot;decision&quot;))),
+<span class="fc" id="L36">            new Definition(&quot;EVIDENCE_ASSIGNMENT&quot;, List.of(</span>
+<span class="fc" id="L37">                    required(&quot;evidence&quot;, &quot;nachweis(?:e|en|es)?|beleg(?:e|en)?|bescheinigung(?:en)?|evidence|certificate[s]?&quot;),</span>
+<span class="fc" id="L38">                    required(&quot;retrieval&quot;, &quot;abruf(?:en)?|abgerufen|abruft|fordert?|anfordern|angefordert|retrieve[ds]?|retrieval|fetch(?:ed)?&quot;),</span>
+<span class="fc" id="L39">                    required(&quot;assignment&quot;, &quot;zuordn(?:en|ung)|zugeordnet|ordnet|verknüpf(?:t|en|ung)|link(?:ed|s)?|assign(?:ed|ment)?&quot;),</span>
+<span class="fc" id="L40">                    required(&quot;case&quot;, &quot;akte[n]?|fall(?:s)?|vorgang(?:s)?|antrag|case|file|application&quot;)),</span>
+<span class="fc" id="L41">                    List.of(new Binding(&quot;CR-1086&quot;, &quot;6143f4be-fb3c-40ac-b38a-4926edc272f2&quot;, &quot;retrieval&quot;),</span>
+                            new Binding(&quot;CR-1198&quot;, &quot;37e0f1d2-056a-4f48-a168-744d349ff274&quot;, &quot;assignment&quot;),
+                            new Binding(&quot;BP-1535&quot;, &quot;2312aea1-475e-49fd-85d7-7b0b9d71873e&quot;, &quot;retrieval&quot;))),
+<span class="fc" id="L44">            new Definition(&quot;WAITLIST_OFFER&quot;, List.of(</span>
+<span class="fc" id="L45">                    required(&quot;release&quot;, &quot;storniert|stornierung|freigabe|frei(?:gegeben|geworden)|cancell?ation|cancell?ed|released?&quot;),</span>
+<span class="fc" id="L46">                    required(&quot;offer&quot;, &quot;angebot(?:s|e)?|anbieten|angeboten|offer(?:ed|s)?&quot;),</span>
+<span class="fc" id="L47">                    required(&quot;recipient&quot;, &quot;vorgemerkte[nmrs]? (?:person|bewerber[in]*|verein)|wartende[nmrs]?(?: person)?|nachrückende[nmrs]?(?: person)?|person on (?:the )?wait(?:ing)?[ -]?list|waitlisted (?:person|applicant)&quot;),</span>
+<span class="fc" id="L48">                    required(&quot;receipt&quot;, &quot;erhält|erhalten|erhielt|zugestellt|zugesandt|unterbreitet|receive[sd]?|sent|offered&quot;),</span>
+<span class="fc" id="L49">                    required(&quot;priority&quot;, &quot;(?:erste[nmrs]?|nächste[nmrs]?|first|next)\\s+(?:(?:berechtigte[nmrs]?|eligible|qualified)\\s+)?(?:vorgemerkte[nmrs]?|wartende[nmrs]?|nachrückende[nmrs]?|person on (?:the )?wait(?:ing)?[ -]?list|waitlisted (?:person|applicant))&quot;),</span>
+<span class="fc" id="L50">                    optional(&quot;acceptancePeriod&quot;, &quot;annahmefrist|acceptance deadline|within [0-9]+ (?:hours|days)|innerhalb (?:von )?[0-9]+ (?:stunden|tagen)&quot;),</span>
+<span class="fc" id="L51">                    optional(&quot;nonBinding&quot;, &quot;(?:keine|keinen|ohne) (?:neue |verbindliche )(?:reservierung|buchung)|no binding (?:reservation|booking)&quot;),</span>
+<span class="fc" id="L52">                    optional(&quot;openChannel&quot;, &quot;(?:zustellweg|benachrichtigungsweg|delivery channel)[^.!?;]{0,50}?(?:offen|undecided|open)&quot;)),</span>
+<span class="fc" id="L53">                    List.of(new Binding(&quot;UA-1505&quot;, &quot;d5f74ee0-2ee2-4e01-9f93-647a6983774d&quot;, &quot;offer&quot;),</span>
+                            new Binding(&quot;IP-1384&quot;, &quot;453b6118-cb5d-41a4-b074-d263b1b2bbc8&quot;, &quot;offer&quot;))));
+
+<span class="fc" id="L56">    private static final Pattern BEFORE_NEGATION = Pattern.compile(</span>
+            &quot;(?iu)\\b(?:kein(?:e[nmrs]?)?|nicht|ohne|no|not|without|never)\\s+(?:[\\p{L}-]+\\s+){0,3}$&quot;);
+<span class="fc" id="L58">    private static final Pattern AFTER_NEGATION = Pattern.compile(</span>
+            &quot;(?iu)^\\s+(?:(?:ist|sind|wird|werden|darf|soll|erfolgt|findet|erfolgen|is|are|must|does|shall)\\s+)?(?:entfällt|widerrufen|zurückgezogen|gestrichen|ausgeschlossen|untersagt|nicht|not|withdrawn|revoked|forbidden|prohibited)\\b&quot;);
+
+<span class="fc" id="L61">    private static final Pattern UNRESOLVED = Pattern.compile(</span>
+            &quot;(?iu)\\b(?:noch offen|offen(?: ist)?,? ob|ungeklärt|zu klären|undecided|unclear whether|to be determined)\\b&quot;);
+
+    /** Reserve bounded candidate slots for evidenced roles that local search missed, before expanding recorded relations. */
+    static Ranking augment(String original, AnalysisModelBinding model, RetainedCataloguePreview.Selection selection,
+            Ranking ranking, Set&lt;String&gt; roots, int perRoot) {
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        if (!RetainedCataloguePreview.permitsArchitectureFragments(model)) return ranking;</span>
+<span class="fc" id="L68">        var retained = new LinkedHashMap&lt;String, RootCatalogueSnapshot.Node&gt;();</span>
+<span class="fc" id="L69">        var eligible = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">        for (var root : selection.snapshots()) {</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">            if (!roots.contains(root.rootCode())) continue;</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">            for (var node : root.nodes()) {</span>
+<span class="fc" id="L73">                retained.put(node.code(), node);</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">                if (selection.architectureCandidate(node.code())) eligible.add(node.code());</span>
+<span class="fc" id="L75">            }</span>
+<span class="fc" id="L76">        }</span>
+<span class="fc" id="L77">        var existing = new LinkedHashMap&lt;String,Node&gt;();</span>
+<span class="fc" id="L78">        ranking.nodes().forEach(n -&gt; existing.put(n.code(), n));</span>
+<span class="fc" id="L79">        var additions = new LinkedHashMap&lt;String,Node&gt;();</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        for (var match : match(original, model, selection.snapshots(), eligible, List.of())) {</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">            if (match.status() != Status.SUGGESTED) continue;</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">            for (var binding : match.candidates()) {</span>
+<span class="fc" id="L83">                String code = binding.code();</span>
+<span class="fc" id="L84">                Node found = existing.get(code);</span>
+<span class="pc bpc" id="L85" title="1 of 4 branches missed.">                if (found == null || !found.architectureCandidate())</span>
+<span class="fc" id="L86">                    additions.putIfAbsent(code, project(retained.get(code), true));</span>
+<span class="fc" id="L87">            }</span>
+<span class="fc" id="L88">        }</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (additions.isEmpty()) return ranking;</span>
+<span class="fc" id="L90">        var ordered = new ArrayList&lt;&gt;(additions.values());</span>
+<span class="fc" id="L91">        ranking.nodes().stream().filter(Node::architectureCandidate).forEach(ordered::add);</span>
+<span class="fc" id="L92">        var counts = new HashMap&lt;String, Integer&gt;();</span>
+<span class="fc" id="L93">        var selected = new LinkedHashMap&lt;String, Node&gt;();</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">        for (var node : Ranking.fairCandidates(ordered)) {</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">            if (counts.getOrDefault(node.taxonomyRoot(), 0) &gt;= perRoot) continue;</span>
+<span class="fc" id="L96">            counts.merge(node.taxonomyRoot(), 1, Integer::sum);</span>
+<span class="fc" id="L97">            selected.put(node.code(), node);</span>
+<span class="fc" id="L98">        }</span>
+<span class="fc" id="L99">        var ancestors = new LinkedHashMap&lt;String, Node&gt;();</span>
+        // Scored navigational matches are independently visible in the ordinary preview.
+<span class="pc bpc" id="L101" title="1 of 4 branches missed.">        existing.values().stream().filter(n -&gt; !n.architectureCandidate() &amp;&amp; n.score() != null)</span>
+<span class="pc" id="L102">                .forEach(n -&gt; ancestors.put(n.code(), n));</span>
+<span class="fc" id="L103">        var visible = new ArrayList&lt;&gt;(selected.values());</span>
+<span class="fc" id="L104">        visible.addAll(ancestors.values());</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        for (var node : visible) {</span>
+<span class="fc" id="L106">            String parent = node.parentCode();</span>
+<span class="fc bfc" id="L107" title="All 4 branches covered.">            while (parent != null &amp;&amp; !selected.containsKey(parent)) {</span>
+<span class="fc" id="L108">                var source = retained.get(parent);</span>
+<span class="pc bpc" id="L109" title="1 of 2 branches missed.">                if (source == null) break;</span>
+<span class="pc bpc" id="L110" title="1 of 4 branches missed.">                ancestors.putIfAbsent(parent, existing.containsKey(parent) &amp;&amp; !existing.get(parent).architectureCandidate()</span>
+<span class="fc" id="L111">                        ? existing.get(parent) : project(source, false));</span>
+<span class="fc" id="L112">                parent = source.parentCode();</span>
+<span class="fc" id="L113">            }</span>
+<span class="fc" id="L114">        }</span>
+<span class="fc" id="L115">        selected.keySet().forEach(ancestors::remove);</span>
+<span class="fc" id="L116">        var nodes = new ArrayList&lt;&gt;(ancestors.values());</span>
+<span class="fc" id="L117">        nodes.addAll(selected.values());</span>
+<span class="fc" id="L118">        return new Ranking(ranking.method(), List.copyOf(nodes), ranking.associations().stream()</span>
+<span class="pc bpc" id="L119" title="2 of 4 branches missed.">                .filter(pair -&gt; selected.containsKey(pair.sourceCode()) &amp;&amp; selected.containsKey(pair.targetCode())).toList());</span>
+    }
+
+    private static Node project(RootCatalogueSnapshot.Node node, boolean candidate) {
+<span class="fc" id="L123">        return new Node(node.code(), node.parentCode(), node.taxonomyRoot(), node.nameEn(), node.nameDe(), null,</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">                node.analysisRole(), candidate, node.sortOrder(), candidate ? &quot;ARCHITECTURE_FRAGMENT&quot; : &quot;ANCESTOR&quot;);</span>
+    }
+
+    /** Detect role mentions first. Catalogue roles bind only to UUIDs in an admitted, unmodified C3 workbook. */
+    static List&lt;ArchitectureFragmentMatch&gt; match(String original, AnalysisModelBinding model, List&lt;RootCatalogueSnapshot&gt; snapshots,
+            Set&lt;String&gt; admitted, List&lt;Relationship&gt; recorded) {
+<span class="fc" id="L130">        var nodes = new HashMap&lt;String, RootCatalogueSnapshot.Node&gt;();</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        for (var root : snapshots) {</span>
+<span class="fc" id="L132">            var publication = root.catalogueProvenance().workbook();</span>
+<span class="pc bpc" id="L133" title="2 of 4 branches missed.">            if (publication.use() != CatalogueSourceJournal.Use.APPLIED || !WORKBOOKS.contains(publication.sha256())</span>
+<span class="pc bpc" id="L134" title="3 of 4 branches missed.">                    || (root.catalogueDefinition() != null &amp;&amp; !CatalogueDefinition.standard().spec().equals(root.catalogueDefinition()))) continue;</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">            for (var node : root.nodes()) {</span>
+<span class="fc bfc" id="L136" title="All 4 branches covered.">                if (admitted.contains(node.code()) &amp;&amp; node.code().startsWith(root.rootCode() + &quot;-&quot;)) nodes.put(node.code(), node);</span>
+<span class="fc" id="L137">            }</span>
+<span class="fc" id="L138">        }</span>
+<span class="pc bpc" id="L139" title="2 of 4 branches missed.">        var catalogue = snapshots.isEmpty() || snapshots.getFirst().catalogueDefinition() == null</span>
+<span class="pc" id="L140">                ? CatalogueDefinition.standard() : snapshots.getFirst().catalogueDefinition().definition();</span>
+<span class="fc" id="L141">        return match(original, nodes, recorded, model, catalogue);</span>
+    }
+
+    static List&lt;ArchitectureFragmentMatch&gt; match(String original, Map&lt;String, RootCatalogueSnapshot.Node&gt; nodes,
+            List&lt;Relationship&gt; recorded, AnalysisModelBinding model, CatalogueDefinition catalogue) {
+<span class="fc" id="L146">        var sentences = sentences(original);</span>
+<span class="fc" id="L147">        var result = new ArrayList&lt;ArchitectureFragmentMatch&gt;();</span>
+<span class="fc bfc" id="L148" title="All 2 branches covered.">        for (var definition : DEFINITIONS) {</span>
+<span class="fc" id="L149">            List&lt;Role&gt; roles = roles(definition, sentences);</span>
+<span class="fc bfc" id="L150" title="All 2 branches covered.">            if (roles.isEmpty()) continue;</span>
+<span class="fc bfc" id="L151" title="All 2 branches covered.">            if (!RetainedCataloguePreview.permitsArchitectureFragments(model)) {</span>
+<span class="fc" id="L152">                result.add(new ArchitectureFragmentMatch(definition.id(), ArchitectureFragmentMatch.VERSION,</span>
+<span class="fc" id="L153">                        Status.PROFILE_SUPPRESSED, List.of(), List.of(), List.of()));</span>
+<span class="fc" id="L154">                continue;</span>
+            }
+<span class="fc bfc" id="L156" title="All 2 branches covered.">            var present = roles.stream().filter(r -&gt; r.finding() == Finding.PRESENT).map(Role::id).toList();</span>
+<span class="fc" id="L157">            var bindings = definition.bindings().stream().filter(b -&gt; present.contains(b.role()))</span>
+<span class="fc bfc" id="L158" title="All 4 branches covered.">                    .filter(b -&gt; nodes.containsKey(b.code()) &amp;&amp; b.uuid().equalsIgnoreCase(nodes.get(b.code()).uuid())).toList();</span>
+<span class="fc bfc" id="L159" title="All 4 branches covered.">            boolean excluded = roles.stream().anyMatch(r -&gt; r.required() &amp;&amp; r.finding() == Finding.NEGATED);</span>
+<span class="fc bfc" id="L160" title="All 4 branches covered.">            boolean complete = roles.stream().allMatch(r -&gt; !r.required() || r.finding() == Finding.PRESENT);</span>
+<span class="fc bfc" id="L161" title="All 6 branches covered.">            Status status = excluded ? Status.EXCLUDED : complete &amp;&amp; !bindings.isEmpty() ? Status.SUGGESTED : Status.INCOMPLETE;</span>
+<span class="fc" id="L162">            var codes = bindings.stream().map(Binding::code).toList();</span>
+<span class="fc bfc" id="L163" title="All 2 branches covered.">            var edges = status != Status.SUGGESTED ? List.&lt;Relationship&gt;of() : recorded.stream()</span>
+<span class="pc bnc" id="L164" title="All 4 branches missed.">                    .filter(e -&gt; codes.contains(e.sourceCode()) &amp;&amp; codes.contains(e.targetCode()))</span>
+<span class="pc bnc" id="L165" title="All 4 branches missed.">                    .filter(e -&gt; model == null || !model.excludedRelationTypes().contains(e.relationType()))</span>
+<span class="pc" id="L166">                    .filter(e -&gt; catalogue.allows(nodes.get(e.sourceCode()).taxonomyRoot(), e.relationType(), nodes.get(e.targetCode()).taxonomyRoot()))</span>
+<span class="fc" id="L167">                    .distinct().toList();</span>
+<span class="fc" id="L168">            result.add(new ArchitectureFragmentMatch(definition.id(), ArchitectureFragmentMatch.VERSION, status, roles, bindings, edges));</span>
+<span class="fc" id="L169">        }</span>
+<span class="fc" id="L170">        return List.copyOf(result);</span>
+    }
+
+    private static List&lt;SourceSpan&gt; sentences(String original) {
+<span class="fc" id="L174">        var spans = new ArrayList&lt;SourceSpan&gt;();</span>
+<span class="fc" id="L175">        int start = 0;</span>
+<span class="fc bfc" id="L176" title="All 2 branches covered.">        for (int i = 0; i &lt; original.length(); i++) {</span>
+            int end;
+<span class="fc bfc" id="L178" title="All 3 branches covered.">            switch (original.charAt(i)) {</span>
+<span class="fc" id="L179">                case '.', '!', '?', ';' -&gt; end = i + 1;</span>
+<span class="fc" id="L180">                case '\r', '\n' -&gt; end = i;</span>
+<span class="fc" id="L181">                default -&gt; { continue; }</span>
+            }
+<span class="fc bfc" id="L183" title="All 2 branches covered.">            if (i &gt; start) addSentence(spans, original, start, end);</span>
+<span class="fc" id="L184">            start = i + 1;</span>
+        }
+<span class="fc bfc" id="L186" title="All 2 branches covered.">        if (start &lt; original.length()) addSentence(spans, original, start, original.length());</span>
+<span class="fc" id="L187">        return spans;</span>
+    }
+
+    private static void addSentence(List&lt;SourceSpan&gt; spans, String original, int start, int end) {
+<span class="fc" id="L191">        String text = original.substring(start, end);</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">        if (!text.isBlank()) spans.add(new SourceSpan(start, end, text));</span>
+<span class="fc" id="L193">    }</span>
+
+    /** Prefer a single local sequence of duties. Never join a trigger and recipient from distant workflow branches. */
+    private static List&lt;Role&gt; roles(Definition definition, List&lt;SourceSpan&gt; sentences) {
+<span class="fc" id="L197">        List&lt;Role&gt; best = List.of();</span>
+<span class="fc" id="L198">        int bestScore = 1;</span>
+<span class="fc bfc" id="L199" title="All 2 branches covered.">        for (int start = 0; start &lt; sentences.size(); start++) {</span>
+<span class="fc" id="L200">            var roles = new ArrayList&lt;Role&gt;();</span>
+<span class="fc" id="L201">            int score = 0;</span>
+<span class="fc bfc" id="L202" title="All 2 branches covered.">            int window = definition.id().equals(&quot;WAITLIST_OFFER&quot;) ? 1 : 3;</span>
+<span class="fc bfc" id="L203" title="All 2 branches covered.">            for (Slot slot : definition.slots()) {</span>
+<span class="fc" id="L204">                Role role = new Role(slot.id(), slot.required(), Finding.MISSING, null);</span>
+                // A later explicit withdrawal in the surrounding source cancels an earlier positive lead.
+<span class="fc" id="L206">                int count = window + 2;</span>
+<span class="fc bfc" id="L207" title="All 2 branches covered.">                for (int i = start; i &lt; Math.min(start + count, sentences.size()); i++) {</span>
+<span class="fc" id="L208">                    SourceSpan sentence = sentences.get(i);</span>
+<span class="fc" id="L209">                    var m = slot.expression().matcher(sentence.exactText());</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">                    if (!m.find()) continue;</span>
+<span class="fc bfc" id="L211" title="All 4 branches covered.">                    boolean polarityApplies = slot.required() || slot.id().equals(&quot;acceptancePeriod&quot;);</span>
+<span class="fc bfc" id="L212" title="All 4 branches covered.">                    boolean negated = polarityApplies &amp;&amp; (BEFORE_NEGATION.matcher(sentence.exactText().substring(0, m.start())).find()</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">                            || AFTER_NEGATION.matcher(sentence.exactText().substring(m.end())).find());</span>
+<span class="fc bfc" id="L214" title="All 6 branches covered.">                    if (slot.required() &amp;&amp; i &gt;= start + window &amp;&amp; !negated) continue;</span>
+<span class="fc" id="L215">                    int left = Math.max(0, m.start() - 72), right = Math.min(sentence.exactText().length(), m.end() + 72);</span>
+<span class="fc bfc" id="L216" title="All 4 branches covered.">                    boolean unresolved = polarityApplies &amp;&amp; UNRESOLVED.matcher(sentence.exactText()).find();</span>
+<span class="fc bfc" id="L217" title="All 4 branches covered.">                    role = new Role(slot.id(), slot.required(), negated ? Finding.NEGATED : unresolved ? Finding.UNRESOLVED : Finding.PRESENT,</span>
+<span class="fc" id="L218">                            new SourceSpan(sentence.start() + left, sentence.start() + right, sentence.exactText().substring(left, right)));</span>
+<span class="fc bfc" id="L219" title="All 2 branches covered.">                    if (negated) break;</span>
+                }
+<span class="fc bfc" id="L221" title="All 4 branches covered.">                if (slot.required() &amp;&amp; role.finding() != Finding.MISSING) score++;</span>
+<span class="fc" id="L222">                roles.add(role);</span>
+<span class="fc" id="L223">            }</span>
+            // The subject (application, evidence, or waitlisted recipient) distinguishes the families.
+<span class="fc bfc" id="L225" title="All 2 branches covered.">            String subject = definition.id().equals(&quot;WAITLIST_OFFER&quot;) ? &quot;recipient&quot; : definition.slots().getFirst().id();</span>
+<span class="fc bfc" id="L226" title="All 6 branches covered.">            if (roles.stream().noneMatch(r -&gt; r.id().equals(subject) &amp;&amp; r.finding() != Finding.MISSING)) continue;</span>
+<span class="pc bpc" id="L227" title="2 of 6 branches missed.">            if (score &gt; bestScore || score == bestScore &amp;&amp; !best.isEmpty()</span>
+<span class="pc bpc" id="L228" title="3 of 6 branches missed.">                    &amp;&amp; roles.stream().anyMatch(r -&gt; r.required() &amp;&amp; r.finding() == Finding.NEGATED)) {</span>
+<span class="fc" id="L229">                best = roles;</span>
+<span class="fc" id="L230">                bestScore = score;</span>
+            }
+        }
+<span class="fc" id="L233">        return best;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

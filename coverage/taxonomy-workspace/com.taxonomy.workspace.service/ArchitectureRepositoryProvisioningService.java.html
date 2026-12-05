@@ -1,0 +1,327 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureRepositoryProvisioningService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-workspace</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.workspace.service</a> &gt; <span class="el_source">ArchitectureRepositoryProvisioningService.java</span></div><h1>ArchitectureRepositoryProvisioningService.java</h1><pre class="source lang-java linenums">package com.taxonomy.workspace.service;
+
+import com.taxonomy.workspace.storage.DslGitRepository;
+import com.taxonomy.workspace.storage.DslGitRepositoryFactory;
+import com.taxonomy.workspace.storage.GitHistoryTransfer;
+import com.taxonomy.workspace.storage.GitUpstreamRef;
+import com.taxonomy.workspace.model.RepositoryLifecycleState;
+import com.taxonomy.workspace.model.RepositoryVisibility;
+import com.taxonomy.workspace.model.SystemRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.server.ResponseStatusException;
+import org.eclipse.jgit.lib.Constants;
+import org.eclipse.jgit.lib.FileMode;
+import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.revwalk.ObjectWalk;
+import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.treewalk.TreeWalk;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+/** Provisions central repositories and durable forks in logical JGit storage. */
+@Service
+public class ArchitectureRepositoryProvisioningService {
+
+    private static final String MINIMAL_DSL = &quot;meta { language: \&quot;taxdsl\&quot;; }\n&quot;;
+    private static final String INITIAL_MESSAGE = &quot;Initialize architecture repository&quot;;
+
+    private final ProjectCatalogueSeed projectSeed;
+    private final SystemRepositoryService systemRepositoryService;
+    private final RepositoryMembershipService membershipService;
+    private final DslGitRepositoryFactory repositoryFactory;
+
+    public ArchitectureRepositoryProvisioningService(
+            SystemRepositoryService systemRepositoryService,
+            RepositoryMembershipService membershipService,
+            DslGitRepositoryFactory repositoryFactory,
+<span class="fc" id="L41">            ProjectCatalogueSeed projectSeed) {</span>
+<span class="fc" id="L42">        this.projectSeed = projectSeed;</span>
+<span class="fc" id="L43">        this.systemRepositoryService = systemRepositoryService;</span>
+<span class="fc" id="L44">        this.membershipService = membershipService;</span>
+<span class="fc" id="L45">        this.repositoryFactory = repositoryFactory;</span>
+<span class="fc" id="L46">    }</span>
+
+    private CentralForkInitialTransfer initialTransfers;
+
+    @org.springframework.beans.factory.annotation.Autowired
+<span class="fc" id="L51">    void useInitialTransfers(CentralForkInitialTransfer transfers) { this.initialTransfers = transfers; }</span>
+
+    /** Create a new independent central repository with a valid initial DSL commit. */
+    public SystemRepository createRepository(
+            String displayName,
+            String slug,
+            String description,
+            RepositoryVisibility visibility,
+            String ownerId,
+            String defaultBranch) {
+<span class="fc" id="L61">        SystemRepository metadata = systemRepositoryService.createCentralRepository(</span>
+                displayName, slug, description, visibility, ownerId, defaultBranch);
+<span class="fc" id="L63">        return provisionRepository(metadata, ownerId);</span>
+    }
+
+    /** Stable-slug lifecycle creation and recovery share the catalog's durable claim. */
+    public SystemRepositoryService.CreationClaim createOrResumePrivateRepository(
+            String displayName, String slug, String description, String ownerId) {
+<span class="fc" id="L69">        return createOrResumePrivateRepository(displayName, slug, description, ownerId, null);</span>
+    }
+
+<span class="nc" id="L72">    public List&lt;ProjectCatalogueSeed.Choice&gt; projectDataProviders() { return projectSeed.choices(); }</span>
+
+    public SystemRepositoryService.CreationClaim createOrResumePrivateRepository(
+            String displayName, String slug, String description, String ownerId, String provider) {
+<span class="fc" id="L76">        String prepared = null;</span>
+<span class="fc bfc" id="L77" title="All 4 branches covered.">        if (provider != null &amp;&amp; systemRepositoryService.byCreationSlug(slug, displayName).isEmpty()) {</span>
+<span class="fc" id="L78">            ProjectCatalogueSeed.requireProvider(provider);</span>
+<span class="fc" id="L79">            prepared = projectSeed.newProject(&quot;default&quot;, provider);</span>
+        }
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        var claim = provider == null ? systemRepositoryService.claimPrivateCreation(displayName, slug, description, ownerId)</span>
+<span class="fc" id="L82">                : systemRepositoryService.claimPrivateCreation(displayName, slug, description, ownerId, provider);</span>
+<span class="fc" id="L83">        SystemRepository metadata = claim.repository();</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        if (metadata.getLifecycleState() == RepositoryLifecycleState.ACTIVE) return claim;</span>
+<span class="fc" id="L85">        String repositoryId = metadata.getRepositoryId();</span>
+        try {
+<span class="fc" id="L87">            membershipService.assignOwner(repositoryId, ownerId);</span>
+<span class="fc" id="L88">            DslGitRepository git = repositoryFactory.createCentralRepository(repositoryId, metadata.getStorageRepositoryName());</span>
+<span class="fc" id="L89">            initializeOrVerifyCreation(git, metadata, ownerId, prepared);</span>
+<span class="fc" id="L90">            return new SystemRepositoryService.CreationClaim(systemRepositoryService.markProvisioningReady(repositoryId), claim.created());</span>
+<span class="fc" id="L91">        } catch (IOException | RuntimeException failure) {</span>
+            // A failed catalogue completion can follow a successful Git write. Retain that exact
+            // source for the next retry; recovery must never delete existing logical Git storage.
+<span class="fc" id="L94">            try { systemRepositoryService.markProvisioningFailed(repositoryId, safeMessage(failure)); }</span>
+<span class="pc" id="L95">            catch (RuntimeException stateFailure) { failure.addSuppressed(stateFailure); }</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">            if (failure instanceof ResponseStatusException conflict) throw conflict;</span>
+<span class="fc" id="L97">            throw new IllegalStateException(&quot;Could not initialize central repository &quot; + repositoryId, failure);</span>
+        }
+    }
+
+    private void initializeOrVerifyCreation(DslGitRepository git, SystemRepository metadata, String owner, String prepared) throws IOException {
+<span class="fc" id="L102">        String branch = metadata.getDefaultBranch();</span>
+<span class="fc" id="L103">        var repository = git.getGitRepository();</span>
+<span class="fc" id="L104">        synchronized (repository) {</span>
+<span class="fc" id="L105">            var refs = repository.getRefDatabase().getRefsByPrefix(Constants.R_REFS);</span>
+<span class="fc" id="L106">            String head = git.getHeadCommit(branch);</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">            if (head == null) {</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">                if (!refs.isEmpty()) throw retainedSourceConflict();</span>
+<span class="fc" id="L109">                String provider = metadata.getProjectDataProvider();</span>
+<span class="fc" id="L110">                String source = prepared;</span>
+<span class="pc bpc" id="L111" title="1 of 4 branches missed.">                if (source == null) source = provider == null ? projectSeed.newProject(&quot;default&quot;) : projectSeed.newProject(&quot;default&quot;, provider);</span>
+<span class="fc" id="L112">                git.commitDslIfHeadMatches(branch, null, source, owner, initialMessage(provider, source));</span>
+<span class="fc" id="L113">                return;</span>
+            }
+<span class="pc bpc" id="L115" title="2 of 4 branches missed.">            if (refs.size() != 1 || !refs.getFirst().getName().equals(Constants.R_HEADS + branch)) throw retainedSourceConflict();</span>
+<span class="fc" id="L116">            String retained = git.getDslAtCommit(head);</span>
+<span class="pc bpc" id="L117" title="1 of 4 branches missed.">            if (metadata.getProjectDataProvider() == null &amp;&amp; !MINIMAL_DSL.equals(retained)</span>
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">                    &amp;&amp; !com.taxonomy.dsl.model.ProjectCatalogue.isInitial(retained, &quot;default&quot;))</span>
+<span class="fc" id="L119">                throw retainedSourceConflict();</span>
+<span class="fc" id="L120">            try (var walk = new RevWalk(repository); var tree = new TreeWalk(repository)) {</span>
+<span class="fc" id="L121">                var initial = walk.parseCommit(ObjectId.fromString(head));</span>
+<span class="pc bpc" id="L122" title="2 of 4 branches missed.">                if (initial.getParentCount() != 0 || !initialMessage(metadata.getProjectDataProvider(), retained).equals(initial.getFullMessage())</span>
+<span class="pc bpc" id="L123" title="1 of 2 branches missed.">                        || !owner.equals(initial.getAuthorIdent().getName())</span>
+<span class="pc bpc" id="L124" title="1 of 2 branches missed.">                        || !owner.equals(initial.getCommitterIdent().getName())) throw retainedSourceConflict();</span>
+<span class="fc" id="L125">                tree.addTree(initial.getTree());</span>
+<span class="pc bpc" id="L126" title="2 of 4 branches missed.">                if (!tree.next() || !DslGitRepository.DSL_FILENAME.equals(tree.getPathString())</span>
+<span class="pc bpc" id="L127" title="2 of 4 branches missed.">                        || !FileMode.REGULAR_FILE.equals(tree.getFileMode(0)) || tree.next()) throw retainedSourceConflict();</span>
+            }
+<span class="fc" id="L129">            git.verifyExpectedHead(branch, head);</span>
+<span class="fc" id="L130">        }</span>
+<span class="fc" id="L131">    }</span>
+
+    private static String initialMessage(String provider, String source) {
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        return provider == null ? INITIAL_MESSAGE : INITIAL_MESSAGE + &quot;\n\nProject data: &quot; + provider</span>
+<span class="fc" id="L135">                + &quot;\nSource SHA-256: &quot; + com.taxonomy.identity.StableIdentityHash.sha256(source);</span>
+    }
+
+    private static ResponseStatusException retainedSourceConflict() {
+<span class="fc" id="L139">        return new ResponseStatusException(HttpStatus.CONFLICT,</span>
+                &quot;This creation already retains different Git content; it was preserved and requires explicit review&quot;);
+    }
+
+    /** Create a durable central fork from the selected source repository/branch. */
+    public SystemRepository createFork(
+            String sourceRepositoryId,
+            String requestedSourceBranch,
+            String displayName,
+            String slug,
+            String description,
+            RepositoryVisibility visibility,
+            String ownerId) {
+<span class="fc" id="L152">        SystemRepository source = systemRepositoryService.getRepository(sourceRepositoryId);</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">        if (source.getLifecycleState() != RepositoryLifecycleState.ACTIVE) {</span>
+<span class="fc" id="L154">            throw new IllegalStateException(</span>
+                    &quot;Source repository is not active: &quot; + sourceRepositoryId);
+        }
+<span class="fc" id="L157">        requireForkSource(source, ownerId, visibility);</span>
+<span class="pc bpc" id="L158" title="1 of 4 branches missed.">        String sourceBranch = requestedSourceBranch == null || requestedSourceBranch.isBlank()</span>
+<span class="fc" id="L159">                ? source.getDefaultBranch()</span>
+<span class="fc" id="L160">                : requestedSourceBranch.strip();</span>
+
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        if (initialTransfers != null) {</span>
+<span class="fc" id="L163">            var existing = systemRepositoryService.byCreationSlug(slug, displayName).orElse(null);</span>
+<span class="pc bpc" id="L164" title="1 of 4 branches missed.">            if (existing != null &amp;&amp; initialTransfers.isJournalled(existing.getRepositoryId())) {</span>
+<span class="pc bpc" id="L165" title="1 of 2 branches missed.">                if (!SystemRepositoryService.matchesForkRequest(existing, sourceRepositoryId, sourceBranch, displayName.strip(),</span>
+<span class="nc" id="L166">                        description, visibility, ownerId)) throw retainedSourceConflict();</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">                if (existing.getLifecycleState() == RepositoryLifecycleState.ACTIVE) verifyRetainedFork(existing);</span>
+<span class="fc" id="L168">                return initialTransfers.complete(existing, ownerId);</span>
+            }
+        }
+
+<span class="fc" id="L172">        var recovered = systemRepositoryService.acknowledgePublishedFork(sourceRepositoryId, sourceBranch,</span>
+                displayName, slug, description, visibility, ownerId, retained -&gt; {
+<span class="fc" id="L174">                    verifyRetainedFork(retained);</span>
+<span class="fc" id="L175">                    systemRepositoryService.readCurrentAuthorization(sourceRepositoryId, current -&gt; {</span>
+<span class="pc bpc" id="L176" title="1 of 2 branches missed.">                        if (current.getLifecycleState() != RepositoryLifecycleState.ACTIVE) throw retainedSourceConflict();</span>
+<span class="fc" id="L177">                        requireForkSource(current, ownerId, retained.getVisibility());</span>
+<span class="fc" id="L178">                    });</span>
+<span class="fc" id="L179">                });</span>
+<span class="fc bfc" id="L180" title="All 2 branches covered.">        if (recovered != null) return recovered;</span>
+
+        DslGitRepository sourceGit;
+        String sourceCommit;
+        try {
+<span class="fc" id="L185">            sourceGit = repositoryFactory.getCentralRepository(source.getRepositoryId());</span>
+<span class="fc" id="L186">            sourceCommit = sourceGit.getHeadCommit(sourceBranch);</span>
+<span class="pc bpc" id="L187" title="1 of 2 branches missed.">            if (sourceCommit == null) throw new IOException(&quot;Source branch has no commit&quot;);</span>
+<span class="fc" id="L188">            verifyForkSnapshot(sourceGit, sourceCommit);</span>
+<span class="nc" id="L189">        } catch (IOException | RuntimeException exception) {</span>
+<span class="nc" id="L190">            throw new IllegalStateException(</span>
+                    &quot;Could not read source repository &quot; + sourceRepositoryId,
+                    exception);
+<span class="fc" id="L193">        }</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">        if (initialTransfers != null) {</span>
+<span class="fc" id="L195">            var fork = initialTransfers.admit(sourceRepositoryId, sourceBranch, sourceCommit, displayName, slug, description, visibility, ownerId);</span>
+<span class="fc" id="L196">            return initialTransfers.complete(fork, ownerId);</span>
+        }
+<span class="fc" id="L198">        SystemRepository fork = systemRepositoryService.createForkMetadata(</span>
+<span class="fc" id="L199">                source.getRepositoryId(),</span>
+                sourceBranch,
+                sourceCommit,
+                displayName,
+                slug,
+                description,
+                visibility,
+                ownerId);
+<span class="fc" id="L207">        return provisionFork(fork, sourceGit, ownerId);</span>
+    }
+
+    private void verifyRetainedFork(SystemRepository fork) {
+<span class="fc" id="L211">        verifyRetainedFork(repositoryFactory.getCentralRepository(fork.getRepositoryId()), fork);</span>
+<span class="fc" id="L212">    }</span>
+
+    static void verifyRetainedFork(DslGitRepository target, SystemRepository fork) {
+<span class="fc" id="L215">        String commit = fork.getForkPointCommit();</span>
+<span class="fc" id="L216">        var upstream = new GitUpstreamRef(fork.getUpstreamRepositoryId(), fork.getUpstreamBranch());</span>
+        try {
+<span class="fc" id="L218">            String branch = Constants.R_HEADS + fork.getDefaultBranch();</span>
+<span class="fc" id="L219">            var git = target.getGitRepository();</span>
+<span class="fc" id="L220">            target.readFreshRef(branch);</span>
+<span class="fc" id="L221">            var refs = git.getRefDatabase().getRefsByPrefix(Constants.R_REFS);</span>
+<span class="pc bpc" id="L222" title="3 of 8 branches missed.">            if (refs.size() != 2 || refs.stream().anyMatch(ref -&gt; ref.isSymbolic() || ref.getObjectId() == null</span>
+<span class="pc bpc" id="L223" title="1 of 6 branches missed.">                    || !commit.equals(ref.getObjectId().name()) || !(branch.equals(ref.getName()) || upstream.name().equals(ref.getName()))))</span>
+<span class="fc" id="L224">                throw retainedSourceConflict();</span>
+<span class="fc" id="L225">            verifyForkSnapshot(target, commit);</span>
+<span class="fc" id="L226">            try (var objects = new ObjectWalk(git)) {</span>
+<span class="fc" id="L227">                objects.markStart(objects.parseCommit(ObjectId.fromString(commit)));</span>
+<span class="fc" id="L228">                objects.checkConnectivity();</span>
+            }
+<span class="fc" id="L230">            target.verifyIncoming(commit, null);</span>
+<span class="fc" id="L231">            target.verifyExpectedHead(fork.getDefaultBranch(), commit);</span>
+<span class="pc bpc" id="L232" title="1 of 2 branches missed.">            if (!commit.equals(upstream.head(target))) throw retainedSourceConflict();</span>
+<span class="nc" id="L233">        } catch (IOException failure) {</span>
+<span class="nc" id="L234">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;The retained fork cannot be verified&quot;, failure);</span>
+<span class="fc" id="L235">        }</span>
+<span class="fc" id="L236">    }</span>
+
+    static void verifyForkSnapshot(DslGitRepository source, String commit) throws IOException {
+<span class="fc" id="L239">        source.verifySnapshot(commit);</span>
+<span class="fc" id="L240">        var repository = source.getGitRepository();</span>
+<span class="fc" id="L241">        try (var walk = new RevWalk(repository)) {</span>
+<span class="fc" id="L242">            var tip = walk.parseCommit(ObjectId.fromString(commit));</span>
+<span class="fc" id="L243">            try (var tree = TreeWalk.forPath(repository, DslGitRepository.DSL_FILENAME, tip.getTree())) {</span>
+<span class="pc bpc" id="L244" title="2 of 4 branches missed.">                if (tree == null || !FileMode.REGULAR_FILE.equals(tree.getFileMode(0))) {</span>
+<span class="nc" id="L245">                    throw new IOException(&quot;Source branch has no regular architecture DSL document&quot;);</span>
+                }
+<span class="fc" id="L247">                var loader = repository.open(tree.getObjectId(0), Constants.OBJ_BLOB);</span>
+<span class="pc bpc" id="L248" title="1 of 2 branches missed.">                if (new String(loader.getBytes(GitHistoryTransfer.MAX_OBJECT_BYTES), StandardCharsets.UTF_8).isBlank()) {</span>
+<span class="nc" id="L249">                    throw new IOException(&quot;Source branch has no architecture content&quot;);</span>
+                }
+            }
+        }
+<span class="fc" id="L253">    }</span>
+
+    private void requireForkSource(SystemRepository source, String actor, RepositoryVisibility visibility) {
+<span class="fc bfc" id="L256" title="All 2 branches covered.">        if (!membershipService.canContribute(source, actor)) {</span>
+<span class="fc" id="L257">            throw new AccessDeniedException(&quot;Current source repository CONTRIBUTOR role is required&quot;);</span>
+        }
+<span class="fc" id="L259">        SystemRepositoryService.requirePermittedForkVisibility(source, visibility);</span>
+<span class="fc" id="L260">    }</span>
+
+    private SystemRepository provisionFork(SystemRepository fork, DslGitRepository source, String ownerId) {
+<span class="fc" id="L263">        String repositoryId = fork.getRepositoryId();</span>
+<span class="fc" id="L264">        String branch = fork.getDefaultBranch();</span>
+<span class="fc" id="L265">        String forkPoint = fork.getForkPointCommit();</span>
+        try {
+<span class="fc" id="L267">            membershipService.assignOwner(repositoryId, ownerId);</span>
+<span class="fc" id="L268">            var destination = repositoryFactory.createCentralRepository(repositoryId, fork.getStorageRepositoryName());</span>
+<span class="fc" id="L269">            destination.verifyExpectedHead(branch, null);</span>
+<span class="fc" id="L270">            GitHistoryTransfer.copyCommitClosure(source, destination, forkPoint, List.of());</span>
+<span class="fc" id="L271">            systemRepositoryService.readCurrentAuthorization(fork.getUpstreamRepositoryId(),</span>
+<span class="fc" id="L272">                    current -&gt; requireForkSource(current, ownerId, fork.getVisibility()));</span>
+<span class="fc" id="L273">            source.verifyExpectedHead(fork.getUpstreamBranch(), forkPoint);</span>
+<span class="fc" id="L274">            destination.recordUpstreamForkPoint(fork.getUpstreamRepositoryId(), fork.getUpstreamBranch(), forkPoint, ownerId);</span>
+<span class="fc" id="L275">            destination.fastForwardIfHeadMatches(branch, null, forkPoint, ownerId, &quot;Provision repository fork&quot;);</span>
+<span class="fc" id="L276">            return systemRepositoryService.markProvisioningReady(repositoryId);</span>
+<span class="fc" id="L277">        } catch (BranchHeadConflictException conflict) {</span>
+<span class="fc" id="L278">            recordProvisioningFailure(repositoryId, conflict);</span>
+<span class="fc" id="L279">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;A branch changed while provisioning the fork&quot;, conflict);</span>
+<span class="fc" id="L280">        } catch (AccessDeniedException | IllegalArgumentException rejected) {</span>
+<span class="fc" id="L281">            recordProvisioningFailure(repositoryId, rejected);</span>
+<span class="fc" id="L282">            throw rejected;</span>
+<span class="fc" id="L283">        } catch (IOException | RuntimeException failure) {</span>
+            // Keep any published ref for recovery if catalog completion failed after Git publication.
+<span class="fc" id="L285">            recordProvisioningFailure(repositoryId, failure);</span>
+<span class="fc" id="L286">            throw new IllegalStateException(&quot;Could not initialize fork repository &quot; + repositoryId, failure);</span>
+        }
+    }
+
+    private SystemRepository provisionRepository(SystemRepository metadata, String ownerId) {
+<span class="fc" id="L291">        String repositoryId = metadata.getRepositoryId();</span>
+<span class="fc" id="L292">        boolean storageAttempted = false;</span>
+        try {
+<span class="fc" id="L294">            membershipService.assignOwner(repositoryId, ownerId);</span>
+<span class="fc" id="L295">            storageAttempted = true;</span>
+<span class="fc" id="L296">            DslGitRepository git = repositoryFactory.createCentralRepository(</span>
+<span class="fc" id="L297">                    repositoryId, metadata.getStorageRepositoryName());</span>
+<span class="fc" id="L298">            git.commitDsl(metadata.getDefaultBranch(), projectSeed.newProject(&quot;default&quot;), ownerId, INITIAL_MESSAGE);</span>
+<span class="fc" id="L299">            return systemRepositoryService.markProvisioningReady(repositoryId);</span>
+<span class="fc" id="L300">        } catch (IOException | RuntimeException exception) {</span>
+<span class="fc bfc" id="L301" title="All 2 branches covered.">            if (storageAttempted) {</span>
+                try {
+<span class="fc" id="L303">                    repositoryFactory.deleteCentralRepository(repositoryId);</span>
+<span class="nc" id="L304">                } catch (RuntimeException cleanupException) {</span>
+<span class="nc" id="L305">                    exception.addSuppressed(cleanupException);</span>
+<span class="fc" id="L306">                }</span>
+            }
+<span class="fc" id="L308">            recordProvisioningFailure(repositoryId, exception);</span>
+<span class="fc" id="L309">            throw new IllegalStateException(&quot;Could not initialize central repository &quot; + repositoryId, exception);</span>
+        }
+    }
+
+    private void recordProvisioningFailure(String repositoryId, Exception failure) {
+        try {
+<span class="fc" id="L315">            systemRepositoryService.markProvisioningFailed(repositoryId, safeMessage(failure));</span>
+<span class="fc" id="L316">        } catch (RuntimeException stateFailure) {</span>
+<span class="fc" id="L317">            failure.addSuppressed(stateFailure);</span>
+<span class="fc" id="L318">        }</span>
+<span class="fc" id="L319">    }</span>
+
+    private static String safeMessage(Throwable throwable) {
+<span class="pc bpc" id="L322" title="1 of 2 branches missed.">        return throwable.getMessage() == null</span>
+<span class="nc" id="L323">                ? throwable.getClass().getSimpleName()</span>
+<span class="fc" id="L324">                : throwable.getMessage();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

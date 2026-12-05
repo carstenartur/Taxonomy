@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CatalogueRelationCandidates.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.relations</a> &gt; <span class="el_source">CatalogueRelationCandidates.java</span></div><h1>CatalogueRelationCandidates.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.relations;
+
+import com.taxonomy.catalog.service.EmbeddingRuntimeInformation.State;
+import com.taxonomy.catalog.service.LocalEmbeddingService;
+import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
+import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot.Node;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import org.apache.lucene.analysis.standard.StandardAnalyzer;
+import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
+import org.apache.lucene.document.*;
+import org.apache.lucene.index.*;
+import org.apache.lucene.search.*;
+import org.apache.lucene.store.ByteBuffersDirectory;
+import org.apache.lucene.util.BytesRef;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+import java.io.IOException;
+import java.util.*;
+
+/** Ephemeral search index of retained text only. Search ranks candidate pairs; it produces no relationship assertion. */
+@Component
+public class CatalogueRelationCandidates {
+    static final String VERSION = &quot;retained-bilingual-bm25-knn-v1&quot;;
+    static final int MAX_PER_SOURCE = 12;
+    private final LocalEmbeddingService embeddings;
+
+<span class="fc" id="L27">    public CatalogueRelationCandidates() { this(null); }</span>
+<span class="fc" id="L28">    @Autowired public CatalogueRelationCandidates(LocalEmbeddingService embeddings) { this.embeddings = embeddings; }</span>
+
+    public record Pair(String sourceCode, String targetCode, List&lt;String&gt; allowedTypes, String fingerprint) {
+<span class="fc" id="L31">        public Pair { allowedTypes = List.copyOf(allowedTypes); }</span>
+    }
+
+    String retrievalIdentity() {
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        if (embeddings != null) {</span>
+<span class="fc" id="L36">            var runtime = embeddings.runtimeInformation();</span>
+<span class="pc bpc" id="L37" title="1 of 2 branches missed.">            if (runtime.state() == State.READY) return runtime.loadedArtifact().inferenceIdentity();</span>
+        }
+<span class="fc" id="L39">        return &quot;lexical&quot;;</span>
+    }
+
+    public List&lt;Pair&gt; select(List&lt;RootCatalogueSnapshot&gt; snapshots, Set&lt;String&gt; sourceRoots, int perSource) {
+<span class="fc" id="L43">        return select(snapshots, sourceRoots, perSource, retrievalIdentity());</span>
+    }
+
+    List&lt;Pair&gt; select(List&lt;RootCatalogueSnapshot&gt; snapshots, Set&lt;String&gt; sourceRoots, int perSource, String retrieval) {
+<span class="fc" id="L47">        var catalogue = RelationCatalogue.of(snapshots);</span>
+<span class="pc bpc" id="L48" title="3 of 6 branches missed.">        if (perSource &lt; 1 || perSource &gt; MAX_PER_SOURCE || !catalogue.definition().rootCodes().containsAll(sourceRoots))</span>
+<span class="nc" id="L49">            throw new IllegalArgumentException(&quot;Invalid source roots or candidate limit&quot;);</span>
+<span class="fc" id="L50">        var nodes = RelationCatalogue.nodes(snapshots);</span>
+<span class="fc" id="L51">        var records = new LinkedHashMap&lt;String,Entry&gt;();</span>
+        // Keep deterministic insertion order for tied Lucene hits. Virtual roots have no retained UUID.
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        for (var node : nodes.values()) {</span>
+<span class="pc bpc" id="L54" title="2 of 6 branches missed.">            if (node.parentCode() == null || node.uuid() == null || node.uuid().isBlank()) continue;</span>
+<span class="fc" id="L55">            var lineage = new ArrayList&lt;List&lt;String&gt;&gt;();</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">            for (String code = node.parentCode(); code != null; ) {</span>
+<span class="fc" id="L57">                var parent = nodes.get(code);</span>
+<span class="fc" id="L58">                code = parent.parentCode();</span>
+<span class="fc" id="L59">                lineage.add(Arrays.asList(parent.code(), parent.uuid(), parent.nameEn(), parent.nameDe(),</span>
+<span class="fc" id="L60">                        parent.descriptionEn(), parent.descriptionDe()));</span>
+<span class="fc" id="L61">            }</span>
+<span class="fc" id="L62">            var context = new StringJoiner(&quot; &quot;);</span>
+<span class="fc" id="L63">            lineage.forEach(ancestor -&gt; {</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">                if (ancestor.get(2) != null) context.add(ancestor.get(2));</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">                if (ancestor.get(3) != null) context.add(ancestor.get(3));</span>
+<span class="fc" id="L66">            });</span>
+            // Exclude row ids and operation-specific projections from reusable endpoint identity.
+<span class="fc" id="L68">            var endpoint = RelationCatalogue.hash(node.code(), node.uuid(), node.taxonomyRoot(), node.nameEn(), node.nameDe(),</span>
+<span class="fc" id="L69">                    node.descriptionEn(), node.descriptionDe(), node.dataset(), node.externalId(), node.source(), node.reference(),</span>
+<span class="fc" id="L70">                    node.state(), node.level(), node.metadata(), node.parentPatch(), lineage);</span>
+<span class="fc" id="L71">            records.put(node.code(), new Entry(node, text(node.nameEn(), node.nameDe(), node.descriptionEn(), node.descriptionDe()),</span>
+<span class="fc" id="L72">                    context.toString(), endpoint));</span>
+<span class="fc" id="L73">        }</span>
+<span class="fc" id="L74">        try (var directory = new ByteBuffersDirectory(); var analyzer = new StandardAnalyzer()) {</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">            boolean semantic = !&quot;lexical&quot;.equals(retrieval);</span>
+<span class="fc" id="L76">            var vectors = new HashMap&lt;String,float[]&gt;();</span>
+<span class="fc" id="L77">            try (var writer = new IndexWriter(directory, new IndexWriterConfig(analyzer))) {</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">                for (var entry : records.values()) {</span>
+<span class="fc" id="L79">                    var doc = new Document();</span>
+<span class="fc" id="L80">                    doc.add(new StringField(&quot;code&quot;, entry.node.code(), Field.Store.YES));</span>
+<span class="fc" id="L81">                    doc.add(new StringField(&quot;root&quot;, entry.node.taxonomyRoot(), Field.Store.NO));</span>
+<span class="fc" id="L82">                    doc.add(new TextField(&quot;content&quot;, entry.content, Field.Store.NO));</span>
+<span class="fc" id="L83">                    doc.add(new TextField(&quot;hierarchy&quot;, entry.context, Field.Store.NO));</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">                    if (semantic) {</span>
+<span class="fc" id="L85">                        var vector = embeddings.embedDocument(entry.content);</span>
+<span class="fc" id="L86">                        vectors.put(entry.node.code(), vector);</span>
+<span class="fc" id="L87">                        doc.add(new KnnFloatVectorField(&quot;vector&quot;, vector, VectorSimilarityFunction.COSINE));</span>
+                    }
+<span class="fc" id="L89">                    writer.addDocument(doc);</span>
+<span class="fc" id="L90">                }</span>
+            }
+<span class="fc" id="L92">            var result = new ArrayList&lt;Pair&gt;();</span>
+<span class="fc" id="L93">            var domains = domains(catalogue.definition());</span>
+<span class="fc" id="L94">            try (var reader = DirectoryReader.open(directory)) {</span>
+<span class="fc" id="L95">                var searcher = new IndexSearcher(reader);</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">                for (var source : records.values()) {</span>
+<span class="fc" id="L97">                    String root = source.node.taxonomyRoot();</span>
+<span class="pc bpc" id="L98" title="1 of 4 branches missed.">                    if (!sourceRoots.isEmpty() &amp;&amp; !sourceRoots.contains(root)) continue;</span>
+<span class="fc" id="L99">                    var admissible = domains.get(root);</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">                    if (admissible.isEmpty()) continue;</span>
+<span class="fc" id="L101">                    var filter = new BooleanQuery.Builder()</span>
+<span class="fc" id="L102">                            .add(new TermInSetQuery(&quot;root&quot;, admissible.keySet().stream().map(BytesRef::new).toList()), BooleanClause.Occur.FILTER)</span>
+<span class="fc" id="L103">                            .add(new TermQuery(new Term(&quot;code&quot;, source.node.code())), BooleanClause.Occur.MUST_NOT).build();</span>
+<span class="fc" id="L104">                    var lexical = new BooleanQuery.Builder();</span>
+<span class="fc" id="L105">                    addTerms(lexical, analyzer, source.content, &quot;content&quot;, 1f);</span>
+<span class="fc" id="L106">                    addTerms(lexical, analyzer, source.context, &quot;hierarchy&quot;, .15f);</span>
+<span class="fc" id="L107">                    var query = new BooleanQuery.Builder().add(filter, BooleanClause.Occur.FILTER)</span>
+<span class="fc" id="L108">                            .add(lexical.build(), BooleanClause.Occur.MUST).build();</span>
+<span class="fc" id="L109">                    var scores = new HashMap&lt;String,Double&gt;();</span>
+<span class="fc" id="L110">                    ranked(searcher, query, perSource * 2, scores);</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">                    if (semantic) ranked(searcher, new KnnFloatVectorQuery(&quot;vector&quot;, vectors.get(source.node.code()),</span>
+                            perSource * 2, filter), perSource * 2, scores);
+<span class="fc" id="L113">                    scores.entrySet().stream().sorted(Map.Entry.&lt;String,Double&gt;comparingByValue().reversed()</span>
+<span class="fc" id="L114">                                    .thenComparing(Map.Entry.comparingByKey())).limit(perSource).forEach(hit -&gt; {</span>
+<span class="fc" id="L115">                        var target = records.get(hit.getKey());</span>
+<span class="fc" id="L116">                        var types = admissible.get(target.node.taxonomyRoot());</span>
+<span class="fc" id="L117">                        result.add(new Pair(source.node.code(), target.node.code(), types, RelationCatalogue.hash(</span>
+<span class="fc" id="L118">                                catalogue.definitionFingerprint(), source.fingerprint, target.fingerprint, types)));</span>
+<span class="fc" id="L119">                    });</span>
+<span class="fc" id="L120">                }</span>
+            }
+<span class="pc bpc" id="L122" title="1 of 4 branches missed.">            if (semantic &amp;&amp; !retrieval.equals(retrievalIdentity())) throw new IllegalStateException(&quot;Local retrieval model changed during preparation&quot;);</span>
+<span class="fc" id="L123">            return List.copyOf(result);</span>
+<span class="nc" id="L124">        } catch (Exception failure) {</span>
+<span class="nc" id="L125">            throw new IllegalStateException(&quot;Cannot prepare candidate pairs from retained catalogue text&quot;, failure);</span>
+        }
+    }
+
+<span class="fc" id="L129">    private record Entry(Node node, String content, String context, String fingerprint) {}</span>
+
+    private static Map&lt;String,Map&lt;String,List&lt;String&gt;&gt;&gt; domains(CatalogueDefinition definition) {
+<span class="fc" id="L132">        var domains = new HashMap&lt;String,Map&lt;String,List&lt;String&gt;&gt;&gt;();</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        for (String source : definition.rootCodes()) {</span>
+<span class="fc" id="L134">            var targets = new TreeMap&lt;String,List&lt;String&gt;&gt;();</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">            for (String target : definition.rootCodes()) {</span>
+<span class="pc bpc" id="L136" title="1 of 2 branches missed.">                var types = definition.relationDomains().keySet().stream().filter(type -&gt; !type.equals(&quot;RELATED_TO&quot;)</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">                        &amp;&amp; definition.allows(source, type, target)).sorted().toList();</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">                if (!types.isEmpty()) targets.put(target, types);</span>
+<span class="fc" id="L139">            }</span>
+<span class="fc" id="L140">            domains.put(source, targets);</span>
+<span class="fc" id="L141">        }</span>
+<span class="fc" id="L142">        return domains;</span>
+    }
+
+    private static String text(String... values) {
+<span class="fc" id="L146">        var joined = new StringJoiner(&quot; &quot;);</span>
+<span class="fc bfc" id="L147" title="All 4 branches covered.">        for (var value : values) if (value != null) joined.add(value);</span>
+<span class="fc" id="L148">        return joined.toString();</span>
+    }
+
+    private static void addTerms(BooleanQuery.Builder query, StandardAnalyzer analyzer, String text, String field, float weight)
+            throws IOException {
+<span class="fc" id="L153">        var terms = new LinkedHashSet&lt;String&gt;();</span>
+<span class="fc" id="L154">        try (var tokens = analyzer.tokenStream(field, text)) {</span>
+<span class="fc" id="L155">            var attribute = tokens.addAttribute(CharTermAttribute.class);</span>
+<span class="fc" id="L156">            tokens.reset();</span>
+<span class="pc bpc" id="L157" title="1 of 4 branches missed.">            while (tokens.incrementToken() &amp;&amp; terms.size() &lt; 192) {</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">                if (attribute.length() &gt; 2) terms.add(attribute.toString());</span>
+            }
+<span class="fc" id="L160">            tokens.end();</span>
+        }
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        for (var term : terms) query.add(new BoostQuery(new TermQuery(new Term(field, term)), weight), BooleanClause.Occur.SHOULD);</span>
+<span class="fc" id="L163">    }</span>
+
+    private static void ranked(IndexSearcher searcher, Query query, int limit, Map&lt;String,Double&gt; scores) throws IOException {
+<span class="fc" id="L166">        int rank = 0;</span>
+<span class="fc" id="L167">        var fields = searcher.storedFields();</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">        for (var hit : searcher.search(query, limit).scoreDocs) {</span>
+<span class="fc" id="L169">            String code = fields.document(hit.doc).get(&quot;code&quot;);</span>
+<span class="fc" id="L170">            scores.merge(code, 1.0 / (60 + (++rank)), Double::sum);</span>
+        }
+<span class="fc" id="L172">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

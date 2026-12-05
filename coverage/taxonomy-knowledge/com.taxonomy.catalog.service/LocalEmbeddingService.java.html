@@ -1,0 +1,829 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>LocalEmbeddingService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.service</a> &gt; <span class="el_source">LocalEmbeddingService.java</span></div><h1>LocalEmbeddingService.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.service;
+
+import ai.djl.huggingface.translator.TextEmbeddingTranslatorFactory;
+import ai.djl.inference.Predictor;
+import ai.djl.repository.zoo.Criteria;
+import ai.djl.repository.zoo.ZooModel;
+import com.taxonomy.catalog.model.TaxonomyNode;
+import com.taxonomy.catalog.snapshot.CatalogueRuntimePolicy;
+import com.taxonomy.catalog.snapshot.FrozenCatalogueContext;
+import com.taxonomy.dto.RequirementDutyHints;
+import com.taxonomy.dto.TaxonomyNodeDto;
+import com.taxonomy.error.SearchUnavailableException;
+import com.taxonomy.identity.StableIdentityHash;
+
+import com.taxonomy.catalog.service.EmbeddingRuntimeInformation.ConfiguredProfile;
+import com.taxonomy.catalog.service.EmbeddingRuntimeInformation.LoadedArtifact;
+import com.taxonomy.catalog.service.EmbeddingRuntimeInformation.Provenance;
+import com.taxonomy.catalog.service.EmbeddingRuntimeInformation.Source;
+import com.taxonomy.catalog.service.EmbeddingRuntimeInformation.State;
+import jakarta.annotation.PreDestroy;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.hibernate.search.mapper.orm.Search;
+import org.hibernate.search.mapper.orm.session.SearchSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
+
+/**
+ * Local embedding service that scores taxonomy nodes against a business requirement using
+ * an explicitly selected 384-dimensional ONNX model loaded via DJL. The default
+ * multilingual MiniLM contract supports German requirements against the English catalogue;
+ * {@code BGE_SMALL_EN} retains the English-only BGE inference contract.
+ *
+ * &lt;h2&gt;Architecture&lt;/h2&gt;
+ * &lt;p&gt;The DJL model is &lt;em&gt;lazily initialised&lt;/em&gt; on first use — application startup is not
+ * slowed down and no model is downloaded unless actually needed.
+ *
+ * &lt;p&gt;Vector storage and KNN retrieval are handled by Hibernate Search (Lucene backend).
+ * The {@code @VectorField(name = &quot;embedding&quot;)} on {@link TaxonomyNode} (via
+ * {@link NodeEmbeddingBinder}) stores the pre-computed embedding.
+ * Queries use {@code f.knn(k).field(&quot;embedding&quot;).matching(queryVector)}.
+ *
+ * &lt;h2&gt;Configuration&lt;/h2&gt;
+ * &lt;ul&gt;
+ *   &lt;li&gt;{@code TAXONOMY_EMBEDDING_ENABLED} (default {@code true}) — set to {@code false} to
+ *       disable all embedding and semantic search globally.&lt;/li&gt;
+ *   &lt;li&gt;{@code TAXONOMY_EMBEDDING_MODEL_DIR} — path to a pre-downloaded model directory;
+ *       empty = auto-download from HuggingFace into {@code ~/.djl.ai/cache/taxonomy/}.&lt;/li&gt;
+ *   &lt;li&gt;{@code TAXONOMY_EMBEDDING_MODEL_NAME} — HuggingFace model URL or local path;
+ *       empty = the selected profile's pinned upstream export.&lt;/li&gt;
+ *   &lt;li&gt;{@code TAXONOMY_EMBEDDING_ALLOW_DOWNLOAD} (default {@code false}) — set to
+ *       {@code false} to prevent runtime model downloads. When disabled, a local
+ *       model must be provided via {@code TAXONOMY_EMBEDDING_MODEL_DIR}.&lt;/li&gt;
+ * &lt;/ul&gt;
+ *
+ * &lt;h2&gt;Lifecycle&lt;/h2&gt;
+ * &lt;p&gt;The service owns the lazily loaded {@link ZooModel}. Every predictor is closed after
+ * one inference and the model is closed exactly once during Spring shutdown. A lifecycle
+ * read/write lock prevents shutdown from closing native ONNX resources while an inference
+ * is active.&lt;/p&gt;
+ *
+ * &lt;h2&gt;Graceful degradation&lt;/h2&gt;
+ * &lt;p&gt;When embedding is disabled or the model fails to load, {@link #isAvailable()}
+ * returns {@code false}. Search methods report unavailable execution explicitly;
+ * an empty result represents a completed search only.
+ *
+ * &lt;h2&gt;Scoring&lt;/h2&gt;
+ * &lt;p&gt;Hibernate Search's KNN query returns cosine similarity scores in [0, 1].
+ * Raw cosine similarity is recovered as {@code 2 * luceneScore - 1} and mapped to 0–100.
+ *
+ * &lt;p&gt;Enable as the LLM provider with {@code LLM_PROVIDER=LOCAL_ONNX}. No API key required.
+ */
+@Service
+<span class="fc" id="L86">public class LocalEmbeddingService {</span>
+
+<span class="fc" id="L88">    private static final Logger log = LoggerFactory.getLogger(LocalEmbeddingService.class);</span>
+
+    public static final String DEFAULT_MODEL_URL =
+            &quot;https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2&quot;;
+
+    private static final String HF_RESOLVE_PATTERN = &quot;%s/resolve/main/%s&quot;;
+
+<span class="fc" id="L95">    private static final String[] HF_MODEL_FILES = {</span>
+            &quot;onnx/model.onnx&quot;,
+            &quot;tokenizer.json&quot;
+    };
+
+    static final String DEFAULT_QUERY_PREFIX =
+            &quot;Represent this sentence for searching relevant passages: &quot;;
+
+    static final double THRESHOLD = 0.25;
+
+    @Value(&quot;${embedding.enabled:true}&quot;)
+    private boolean embeddingEnabled;
+
+    @Value(&quot;${embedding.model.dir:}&quot;)
+    private String modelDir;
+
+    @Value(&quot;${embedding.model.name:}&quot;)
+    private String modelName;
+
+<span class="fc" id="L114">    @Value(&quot;${embedding.model.profile:MULTILINGUAL_MINILM_L12}&quot;)</span>
+    private EmbeddingModelProfile modelProfile = EmbeddingModelProfile.MULTILINGUAL_MINILM_L12;
+
+    @Value(&quot;${embedding.query.prefix:${TAXONOMY_EMBEDDING_QUERY_PREFIX:#{null}}}&quot;)
+    private String queryPrefix;
+
+    @Value(&quot;${embedding.allow-download:false}&quot;)
+    private boolean allowDownload;
+
+    private volatile ZooModel&lt;String, float[]&gt; model;
+    private volatile EmbeddingModelIdentity loadedModelIdentity;
+    private volatile boolean modelLoadFailed;
+    private volatile boolean modelLoading;
+    private volatile boolean closed;
+<span class="fc" id="L128">    private final Object modelLock = new Object();</span>
+<span class="fc" id="L129">    private final ReentrantReadWriteLock modelLifecycleLock = new ReentrantReadWriteLock();</span>
+<span class="fc" id="L130">    private final FrozenEmbeddingCache frozenCache = new FrozenEmbeddingCache();</span>
+    // Bound native activation memory even when index loading and requests overlap.
+<span class="fc" id="L132">    private final java.util.concurrent.Semaphore inferenceSlots = new java.util.concurrent.Semaphore(2, true);</span>
+
+<span class="fc" id="L134">    @Value(&quot;${embedding.frozen.cache.max-vectors:8192}&quot;)</span>
+    private int frozenCacheMaxVectors = 8192;
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+<span class="fc" id="L140">    @Autowired</span>
+<span class="fc" id="L141">    private CatalogueRuntimePolicy catalogueRuntimePolicy = CatalogueRuntimePolicy.fullCatalogue();</span>
+
+    public boolean isEnabled() {
+<span class="fc" id="L144">        return embeddingEnabled;</span>
+    }
+
+    public boolean isAvailable() {
+<span class="fc bfc" id="L148" title="All 6 branches covered.">        return embeddingEnabled &amp;&amp; !modelLoadFailed &amp;&amp; !closed;</span>
+    }
+
+    public String effectiveModelUrl() {
+<span class="pc bpc" id="L152" title="1 of 4 branches missed.">        return modelDir != null &amp;&amp; !modelDir.isBlank() ? modelDir</span>
+<span class="pc bpc" id="L153" title="3 of 4 branches missed.">                : modelName != null &amp;&amp; !modelName.isBlank() ? modelName : modelProfile.modelUrl();</span>
+    }
+
+    /** Returns the lazily loaded DJL model, downloading it on first use when allowed. */
+    ZooModel&lt;String, float[]&gt; getModel() throws Exception {
+<span class="fc bfc" id="L158" title="All 2 branches covered.">        if (closed) {</span>
+<span class="fc" id="L159">            throw new IllegalStateException(&quot;Embedding model service is shutting down&quot;);</span>
+        }
+<span class="pc bpc" id="L161" title="1 of 2 branches missed.">        if (!embeddingEnabled) {</span>
+<span class="nc" id="L162">            throw new IllegalStateException(</span>
+                    &quot;Embedding is disabled (TAXONOMY_EMBEDDING_ENABLED=false)&quot;);
+        }
+<span class="pc bpc" id="L165" title="1 of 2 branches missed.">        if (modelLoadFailed) {</span>
+<span class="nc" id="L166">            throw new IllegalStateException(</span>
+                    &quot;DJL model failed to load previously; embedding unavailable&quot;);
+        }
+<span class="fc bfc" id="L169" title="All 2 branches covered.">        if (model == null) {</span>
+<span class="fc" id="L170">            synchronized (modelLock) {</span>
+<span class="pc bpc" id="L171" title="1 of 2 branches missed.">                if (closed) {</span>
+<span class="nc" id="L172">                    throw new IllegalStateException(&quot;Embedding model service is shutting down&quot;);</span>
+                }
+<span class="fc bfc" id="L174" title="All 2 branches covered.">                if (model == null) {</span>
+<span class="fc" id="L175">                    String url = effectiveModelUrl();</span>
+<span class="pc bpc" id="L176" title="2 of 4 branches missed.">                    if (!allowDownload &amp;&amp; (url.startsWith(&quot;http://&quot;)</span>
+<span class="fc bfc" id="L177" title="All 2 branches covered.">                            || url.startsWith(&quot;https://&quot;)</span>
+<span class="pc bpc" id="L178" title="1 of 2 branches missed.">                            || url.startsWith(&quot;djl://&quot;))) {</span>
+<span class="fc" id="L179">                        modelLoadFailed = true;</span>
+<span class="fc" id="L180">                        log.error(&quot;Model download disabled (embedding.allow-download=false) &quot;</span>
+                                + &quot;and no local model found. Set TAXONOMY_EMBEDDING_MODEL_DIR.&quot;);
+<span class="fc" id="L182">                        throw new IllegalStateException(</span>
+                                &quot;No local model and download disabled &quot;
+                                        + &quot;(TAXONOMY_EMBEDDING_ALLOW_DOWNLOAD=false)&quot;);
+                    }
+<span class="fc" id="L186">                    log.info(&quot;Loading embedding model via DJL / ONNX Runtime (profile={})&quot;, modelProfile);</span>
+<span class="fc" id="L187">                    modelLoading = true;</span>
+                    try {
+<span class="fc" id="L189">                        model = loadModel(url);</span>
+<span class="fc" id="L190">                        log.info(&quot;Embedding model loaded successfully.&quot;);</span>
+<span class="fc" id="L191">                    } catch (Exception | LinkageError primary) {</span>
+<span class="fc" id="L192">                        modelLoadFailed = true;</span>
+<span class="fc" id="L193">                        log.error(&quot;Embedding model load failed; semantic search disabled (code=MODEL_LOAD_FAILED)&quot;);</span>
+<span class="pc bpc" id="L194" title="1 of 2 branches missed.">                        if (primary instanceof Exception exception) {</span>
+<span class="fc" id="L195">                            throw exception;</span>
+                        }
+<span class="nc" id="L197">                        throw new Exception(&quot;Native library loading failed&quot;, primary);</span>
+                    } finally {
+<span class="fc" id="L199">                        modelLoading = false;</span>
+                    }
+                }
+<span class="fc" id="L202">            }</span>
+        }
+<span class="fc" id="L204">        return model;</span>
+    }
+
+    private ZooModel&lt;String, float[]&gt; loadModel(String url) throws Exception {
+        String localPath;
+
+<span class="pc bpc" id="L210" title="1 of 2 branches missed.">        if (url.startsWith(&quot;https://huggingface.co/&quot;)</span>
+<span class="pc bpc" id="L211" title="1 of 2 branches missed.">                || url.startsWith(&quot;http://huggingface.co/&quot;)) {</span>
+<span class="nc" id="L212">            localPath = downloadHuggingFaceModel(url);</span>
+<span class="pc bpc" id="L213" title="1 of 2 branches missed.">        } else if (url.startsWith(&quot;djl://&quot;)) {</span>
+<span class="nc" id="L214">            String modelId = url.replaceFirst(&quot;djl://[^/]+/&quot;, &quot;&quot;);</span>
+<span class="nc" id="L215">            String hfUrl = &quot;https://huggingface.co/&quot; + modelId;</span>
+<span class="nc" id="L216">            log.warn(&quot;Migrating legacy DJL model location to HuggingFace download&quot;);</span>
+<span class="nc" id="L217">            localPath = downloadHuggingFaceModel(hfUrl);</span>
+<span class="pc bpc" id="L218" title="1 of 2 branches missed.">        } else if (url.startsWith(&quot;file:&quot;)) {</span>
+            try {
+<span class="nc" id="L220">                localPath = java.nio.file.Paths.get(java.net.URI.create(url)).toString();</span>
+<span class="nc" id="L221">            } catch (IllegalArgumentException exception) {</span>
+<span class="nc" id="L222">                log.warn(&quot;Invalid model file URI; trying raw path handling (code=MODEL_FILE_URI_INVALID)&quot;);</span>
+<span class="nc" id="L223">                localPath = url.replaceFirst(&quot;^file:(//)?&quot;, &quot;&quot;);</span>
+<span class="nc" id="L224">            }</span>
+        } else {
+<span class="fc" id="L226">            localPath = url;</span>
+        }
+
+<span class="fc" id="L229">        ensureServingProperties(localPath);</span>
+
+<span class="fc" id="L231">        java.nio.file.Path modelPath = java.nio.file.Path.of(localPath);</span>
+<span class="fc" id="L232">        log.info(&quot;Loading local embedding model artifacts (profile={})&quot;, modelProfile);</span>
+        try {
+<span class="fc" id="L234">            EmbeddingModelIdentity before = EmbeddingModelIdentity.capture(modelPath, effectiveQueryPrefix(), modelProfile);</span>
+<span class="fc bfc" id="L235" title="All 2 branches covered.">            for (EmbeddingModelProfile knownProfile : EmbeddingModelProfile.values()) {</span>
+<span class="fc bfc" id="L236" title="All 4 branches covered.">                if (knownProfile != modelProfile &amp;&amp; knownProfile.modelSha256().equals(before.modelSha256())) {</span>
+<span class="fc" id="L237">                    throw new IllegalStateException(&quot;Embedding weights belong to &quot; + knownProfile.name()</span>
+<span class="fc" id="L238">                            + &quot; but the selected profile is &quot; + modelProfile.name()</span>
+<span class="fc" id="L239">                            + &quot;. Set TAXONOMY_EMBEDDING_MODEL_PROFILE=&quot; + knownProfile.name()</span>
+                            + &quot; or re-provision the selected profile's model bundle.&quot;);
+                }
+            }
+<span class="fc" id="L243">            ZooModel&lt;String, float[]&gt; loaded = modelCriteria(modelPath, modelProfile).loadModel();</span>
+            try {
+<span class="pc bpc" id="L245" title="1 of 2 branches missed.">                if (!before.equals(EmbeddingModelIdentity.capture(modelPath, effectiveQueryPrefix(), modelProfile))) {</span>
+<span class="nc" id="L246">                    throw new IllegalStateException(&quot;Embedding artifacts changed while the model was loading&quot;);</span>
+                }
+<span class="fc" id="L248">                loadedModelIdentity = new EmbeddingModelIdentity(before.modelSha256(), before.tokenizerSha256(),</span>
+<span class="fc" id="L249">                        before.configurationSha256(), before.queryPrefix(), before.inferenceVersion()</span>
+<span class="fc" id="L250">                        + &quot;:runtime-&quot; + loaded.getNDManager().getEngine().getVersion());</span>
+<span class="fc" id="L251">                return loaded;</span>
+<span class="nc" id="L252">            } catch (Exception failure) {</span>
+<span class="nc" id="L253">                loaded.close();</span>
+<span class="nc" id="L254">                throw failure;</span>
+            }
+<span class="fc" id="L256">        } catch (Exception exception) {</span>
+<span class="fc" id="L257">            log.error(&quot;Local embedding artifacts could not be loaded (code=MODEL_ARTIFACT_LOAD_FAILED)&quot;);</span>
+<span class="fc" id="L258">            throw exception;</span>
+        }
+    }
+
+    /**
+     * Shared by queries, index bridges and frozen workers. Model-specific pooling
+     * and trained token limits are explicit; selecting a file never changes them.
+     * Both profiles produce unit-normalized vectors of 384 dimensions.
+     */
+    static Criteria&lt;String, float[]&gt; modelCriteria(java.nio.file.Path modelPath) {
+<span class="fc" id="L268">        return modelCriteria(modelPath, EmbeddingModelProfile.MULTILINGUAL_MINILM_L12);</span>
+    }
+
+    static Criteria&lt;String, float[]&gt; modelCriteria(java.nio.file.Path modelPath, EmbeddingModelProfile profile) {
+<span class="fc" id="L272">        return Criteria.builder()</span>
+<span class="fc" id="L273">                .setTypes(String.class, float[].class)</span>
+<span class="fc" id="L274">                .optModelPath(modelPath)</span>
+<span class="fc" id="L275">                .optModelName(&quot;model&quot;)</span>
+<span class="fc" id="L276">                .optEngine(&quot;OnnxRuntime&quot;)</span>
+                // The two inference permits bound callers; keep each operator on its
+                // caller instead of letting background indexing enlist every CPU core.
+<span class="fc" id="L279">                .optOption(&quot;intraOpNumThreads&quot;, &quot;1&quot;)</span>
+<span class="fc" id="L280">                .optArgument(&quot;includeTokenTypes&quot;, true)</span>
+<span class="fc" id="L281">                .optArgument(&quot;pooling&quot;, profile.pooling())</span>
+<span class="fc" id="L282">                .optArgument(&quot;maxLength&quot;, profile.maxTokens())</span>
+<span class="fc" id="L283">                .optArgument(&quot;truncation&quot;, true)</span>
+<span class="fc" id="L284">                .optArgument(&quot;normalize&quot;, true)</span>
+<span class="fc" id="L285">                .optTranslatorFactory(new TextEmbeddingTranslatorFactory())</span>
+<span class="fc" id="L286">                .build();</span>
+    }
+
+    private String downloadHuggingFaceModel(String hfRepoUrl) throws Exception {
+<span class="pc bpc" id="L290" title="1 of 2 branches missed.">        String baseUrl = hfRepoUrl.endsWith(&quot;/&quot;)</span>
+<span class="pc" id="L291">                ? hfRepoUrl.substring(0, hfRepoUrl.length() - 1) : hfRepoUrl;</span>
+<span class="fc" id="L292">        boolean pinnedProfile = baseUrl.equals(modelProfile.modelUrl());</span>
+<span class="fc" id="L293">        String repoId = baseUrl.replaceFirst(&quot;https?://huggingface\\.co/&quot;, &quot;&quot;)</span>
+<span class="fc" id="L294">                .replaceAll(&quot;[/\\\\]&quot;, &quot;--&quot;);</span>
+<span class="fc" id="L295">        java.nio.file.Path cacheDir = java.nio.file.Path.of(</span>
+<span class="fc" id="L296">                System.getProperty(&quot;user.home&quot;), &quot;.djl.ai&quot;, &quot;cache&quot;, &quot;taxonomy&quot;, repoId);</span>
+<span class="fc bfc" id="L297" title="All 2 branches covered.">        if (pinnedProfile) {</span>
+<span class="fc" id="L298">            cacheDir = cacheDir.resolve(modelProfile.name()).resolve(modelProfile.revision());</span>
+        }
+<span class="fc bfc" id="L300" title="All 2 branches covered.">        Map&lt;String, String&gt; pinnedDigests = pinnedProfile ? modelProfile.fileSha256() : Map.of();</span>
+<span class="fc bfc" id="L301" title="All 2 branches covered.">        List&lt;String&gt; localNames = pinnedProfile ? List.of(&quot;model.onnx&quot;, &quot;tokenizer.json&quot;,</span>
+                &quot;tokenizer_config.json&quot;, &quot;special_tokens_map.json&quot;, &quot;config.json&quot;)
+<span class="fc" id="L303">                : List.of(&quot;model.onnx&quot;, &quot;tokenizer.json&quot;);</span>
+
+        // Reject corrupt existing pinned files before any network request. Missing files may be
+        // fetched once, but a checksum failure must never trigger a blind retry or cache fallback.
+<span class="fc" id="L307">        boolean complete = true;</span>
+<span class="fc bfc" id="L308" title="All 2 branches covered.">        for (String name : localNames) {</span>
+<span class="fc" id="L309">            java.nio.file.Path file = cacheDir.resolve(name);</span>
+<span class="fc bfc" id="L310" title="All 4 branches covered.">            if (java.nio.file.Files.exists(file) &amp;&amp; pinnedProfile) {</span>
+<span class="fc" id="L311">                verifyPinnedFile(file, pinnedDigests.get(name));</span>
+            }
+<span class="pc bpc" id="L313" title="1 of 4 branches missed.">            if (!java.nio.file.Files.isRegularFile(file) || java.nio.file.Files.size(file) == 0) {</span>
+<span class="fc" id="L314">                complete = false;</span>
+            }
+<span class="fc" id="L316">        }</span>
+<span class="fc bfc" id="L317" title="All 2 branches covered.">        if (complete) return cacheDir.toAbsolutePath().toString();</span>
+
+<span class="fc" id="L319">        java.nio.file.Files.createDirectories(cacheDir.getParent());</span>
+<span class="fc" id="L320">        java.nio.file.Path temporary = java.nio.file.Files.createTempDirectory(</span>
+<span class="fc" id="L321">                cacheDir.getParent(), cacheDir.getFileName() + &quot;.download.&quot;);</span>
+        try {
+<span class="fc bfc" id="L323" title="All 2 branches covered.">            for (String name : localNames) {</span>
+<span class="fc" id="L324">                java.nio.file.Path existing = cacheDir.resolve(name);</span>
+<span class="fc" id="L325">                java.nio.file.Path target = temporary.resolve(name);</span>
+<span class="pc bpc" id="L326" title="1 of 4 branches missed.">                if (java.nio.file.Files.isRegularFile(existing) &amp;&amp; java.nio.file.Files.size(existing) &gt; 0) {</span>
+<span class="fc" id="L327">                    java.nio.file.Files.copy(existing, target);</span>
+<span class="fc" id="L328">                    continue;</span>
+                }
+<span class="fc bfc" id="L330" title="All 2 branches covered.">                String remotePath = name.equals(&quot;model.onnx&quot;)</span>
+<span class="pc bpc" id="L331" title="1 of 2 branches missed.">                        ? pinnedProfile ? modelProfile.modelFile() : HF_MODEL_FILES[0] : name;</span>
+<span class="pc bpc" id="L332" title="1 of 2 branches missed.">                String fileUrl = pinnedProfile</span>
+<span class="fc" id="L333">                        ? baseUrl + &quot;/resolve/&quot; + modelProfile.revision() + &quot;/&quot; + remotePath</span>
+<span class="pc" id="L334">                        : String.format(HF_RESOLVE_PATTERN, baseUrl, remotePath);</span>
+<span class="fc" id="L335">                downloadModelFile(fileUrl, target);</span>
+<span class="fc" id="L336">            }</span>
+<span class="pc bpc" id="L337" title="1 of 2 branches missed.">            if (pinnedProfile) {</span>
+<span class="fc bfc" id="L338" title="All 2 branches covered.">                for (String name : localNames) verifyPinnedFile(temporary.resolve(name), pinnedDigests.get(name));</span>
+            }
+<span class="fc" id="L340">            java.nio.file.Files.createDirectories(cacheDir);</span>
+<span class="fc bfc" id="L341" title="All 2 branches covered.">            for (String name : localNames) {</span>
+<span class="fc" id="L342">                java.nio.file.Files.move(temporary.resolve(name), cacheDir.resolve(name),</span>
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+<span class="fc" id="L344">            }</span>
+<span class="fc" id="L345">            return cacheDir.toAbsolutePath().toString();</span>
+        } finally {
+<span class="fc" id="L347">            try (var paths = java.nio.file.Files.walk(temporary)) {</span>
+<span class="fc bfc" id="L348" title="All 2 branches covered.">                for (var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {</span>
+<span class="fc" id="L349">                    java.nio.file.Files.deleteIfExists(path);</span>
+<span class="fc" id="L350">                }</span>
+            }
+        }
+    }
+
+    private static void verifyPinnedFile(java.nio.file.Path file, String expected) throws java.io.IOException {
+<span class="pc bpc" id="L356" title="2 of 4 branches missed.">        if (!java.nio.file.Files.isRegularFile(file) || java.nio.file.Files.size(file) == 0) {</span>
+<span class="nc" id="L357">            throw new java.io.IOException(&quot;Pinned embedding artifact &quot; + file.getFileName()</span>
+                    + &quot; is missing or empty; remove the invalid cache and re-provision the pinned bundle.&quot;);
+        }
+        try {
+<span class="fc" id="L361">            java.security.MessageDigest digest = java.security.MessageDigest.getInstance(&quot;SHA-256&quot;);</span>
+<span class="fc" id="L362">            try (java.io.InputStream input = java.nio.file.Files.newInputStream(file)) {</span>
+<span class="fc" id="L363">                byte[] buffer = new byte[65536];</span>
+                int read;
+<span class="fc bfc" id="L365" title="All 2 branches covered.">                while ((read = input.read(buffer)) != -1) digest.update(buffer, 0, read);</span>
+            }
+<span class="fc bfc" id="L367" title="All 2 branches covered.">            if (!java.util.HexFormat.of().formatHex(digest.digest()).equals(expected)) {</span>
+<span class="fc" id="L368">                throw new java.io.IOException(&quot;Pinned embedding artifact &quot; + file.getFileName()</span>
+                        + &quot; failed SHA-256 verification; remove the invalid cache and re-provision the pinned bundle.&quot;);
+            }
+<span class="nc" id="L371">        } catch (java.security.NoSuchAlgorithmException impossible) {</span>
+<span class="nc" id="L372">            throw new IllegalStateException(&quot;SHA-256 unavailable&quot;, impossible);</span>
+<span class="fc" id="L373">        }</span>
+<span class="fc" id="L374">    }</span>
+
+    private void downloadModelFile(String fileUrl, java.nio.file.Path target) throws Exception {
+<span class="fc" id="L377">        log.info(&quot;Downloading embedding model artifact&quot;);</span>
+<span class="fc" id="L378">        java.net.http.HttpClient httpClient = java.net.http.HttpClient.newBuilder()</span>
+<span class="fc" id="L379">                .connectTimeout(java.time.Duration.ofSeconds(30))</span>
+<span class="fc" id="L380">                .followRedirects(java.net.http.HttpClient.Redirect.NORMAL).build();</span>
+<span class="fc" id="L381">        java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()</span>
+<span class="fc" id="L382">                .uri(java.net.URI.create(fileUrl)).timeout(java.time.Duration.ofMinutes(5)).GET().build();</span>
+        java.net.http.HttpResponse&lt;java.io.InputStream&gt; response;
+        try {
+<span class="fc" id="L385">            response = httpClient.send(request, java.net.http.HttpResponse.BodyHandlers.ofInputStream());</span>
+<span class="nc" id="L386">        } catch (InterruptedException exception) {</span>
+<span class="nc" id="L387">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L388">            throw new java.io.IOException(&quot;Download interrupted for &quot; + fileUrl, exception);</span>
+<span class="fc" id="L389">        }</span>
+<span class="fc" id="L390">        try (java.io.InputStream input = response.body()) {</span>
+<span class="pc bpc" id="L391" title="1 of 2 branches missed.">            if (response.statusCode() != 200) {</span>
+<span class="nc" id="L392">                modelLoadFailed = true;</span>
+<span class="nc" id="L393">                throw new java.io.IOException(&quot;Failed to download &quot; + fileUrl + &quot;: HTTP &quot; + response.statusCode());</span>
+            }
+<span class="fc" id="L395">            java.nio.file.Files.copy(input, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);</span>
+        }
+<span class="fc" id="L397">    }</span>
+
+    private static final String SERVING_PROPERTIES_CONTENT =
+            &quot;engine=OnnxRuntime\n&quot;
+                    + &quot;option.modelName=model\n&quot;
+                    + &quot;translatorFactory=ai.djl.huggingface.translator.TextEmbeddingTranslatorFactory\n&quot;
+                    + &quot;option.mapLocation=true\n&quot;
+                    + &quot;option.includeTokenTypes=true\n&quot;;
+
+<span class="fc" id="L406">    private static final String SERVING_PROPERTIES_SHA256 = StableIdentityHash.sha256(SERVING_PROPERTIES_CONTENT);</span>
+
+    private void ensureServingProperties(String url) {
+        try {
+<span class="pc bpc" id="L410" title="1 of 2 branches missed.">            String path = url.startsWith(&quot;file://&quot;)</span>
+<span class="nc" id="L411">                    ? url.substring(&quot;file://&quot;.length())</span>
+<span class="fc" id="L412">                    : url;</span>
+<span class="fc" id="L413">            java.nio.file.Path directory = java.nio.file.Path.of(path);</span>
+<span class="pc bpc" id="L414" title="1 of 2 branches missed.">            if (!java.nio.file.Files.isDirectory(directory)) {</span>
+<span class="nc" id="L415">                return;</span>
+            }
+<span class="fc" id="L417">            java.nio.file.Path servingProperties = directory.resolve(&quot;serving.properties&quot;);</span>
+
+<span class="fc bfc" id="L419" title="All 2 branches covered.">            if (java.nio.file.Files.exists(servingProperties)) {</span>
+<span class="fc" id="L420">                String existing = java.nio.file.Files.readString(servingProperties);</span>
+<span class="pc bpc" id="L421" title="1 of 2 branches missed.">                if (existing.contains(&quot;engine=OnnxRuntime&quot;)</span>
+<span class="pc bpc" id="L422" title="1 of 2 branches missed.">                        &amp;&amp; existing.contains(&quot;TextEmbeddingTranslatorFactory&quot;)</span>
+<span class="pc bpc" id="L423" title="1 of 2 branches missed.">                        &amp;&amp; existing.contains(&quot;includeTokenTypes=true&quot;)) {</span>
+<span class="fc" id="L424">                    return;</span>
+                }
+<span class="nc" id="L426">                log.warn(&quot;serving.properties exists but is missing required ONNX settings; &quot;</span>
+                        + &quot;regenerating&quot;);
+            }
+
+            boolean hasOnnx;
+<span class="fc" id="L431">            try (var files = java.nio.file.Files.list(directory)) {</span>
+<span class="pc" id="L432">                hasOnnx = files.anyMatch(file -&gt; file.getFileName().toString().endsWith(&quot;.onnx&quot;));</span>
+            }
+<span class="pc bpc" id="L434" title="1 of 2 branches missed.">            if (!hasOnnx) {</span>
+<span class="fc" id="L435">                return;</span>
+            }
+<span class="nc" id="L437">            java.nio.file.Files.writeString(servingProperties, SERVING_PROPERTIES_CONTENT);</span>
+<span class="nc" id="L438">            log.info(&quot;Generated local embedding serving.properties&quot;);</span>
+<span class="nc" id="L439">        } catch (Exception exception) {</span>
+<span class="nc" id="L440">            log.warn(&quot;Could not generate embedding serving.properties (code=MODEL_SERVING_CONFIG_FAILED)&quot;);</span>
+<span class="nc" id="L441">        }</span>
+<span class="nc" id="L442">    }</span>
+
+    @Transactional(readOnly = true)
+    public int indexedNodeCount() {
+<span class="fc" id="L446">        catalogueRuntimePolicy.requireGlobalIndexAllowed();</span>
+        try {
+<span class="fc" id="L448">            SearchSession session = Search.session(entityManager);</span>
+<span class="fc" id="L449">            return (int) session.search(TaxonomyNode.class)</span>
+<span class="fc" id="L450">                    .where(factory -&gt; factory.matchAll())</span>
+<span class="fc" id="L451">                    .fetchTotalHitCount();</span>
+<span class="nc" id="L452">        } catch (Exception exception) {</span>
+<span class="nc" id="L453">            return 0;</span>
+        }
+    }
+
+    public float[] embed(String text) throws Exception {
+<span class="fc" id="L458">        inferenceSlots.acquire();</span>
+<span class="fc" id="L459">        var readLock = modelLifecycleLock.readLock();</span>
+<span class="fc" id="L460">        readLock.lock();</span>
+        try {
+<span class="pc bpc" id="L462" title="1 of 2 branches missed.">            if (closed) {</span>
+<span class="nc" id="L463">                throw new IllegalStateException(&quot;Embedding model service is shutting down&quot;);</span>
+            }
+<span class="fc" id="L465">            try (Predictor&lt;String, float[]&gt; predictor = getModel().newPredictor()) {</span>
+<span class="fc" id="L466">                return predictor.predict(text);</span>
+            }
+        } finally {
+<span class="fc" id="L469">            readLock.unlock();</span>
+<span class="fc" id="L470">            inferenceSlots.release();</span>
+        }
+    }
+
+<span class="fc" id="L474">    private static final ScopedValue&lt;AnalysisQuery&gt; ANALYSIS_QUERY = ScopedValue.newInstance();</span>
+
+    /** Each traversal may reuse its requirement vector; nested or later analyses get their own scope. */
+    public static ScopedValue.Carrier analysisQuery(String businessText) {
+<span class="fc" id="L478">        return RequirementDutyHints.scope(businessText).where(ANALYSIS_QUERY, new AnalysisQuery(businessText));</span>
+    }
+
+    private static final class AnalysisQuery {
+        private final String text;
+        private String modelKey;
+        private float[] vector;
+
+<span class="fc" id="L486">        private AnalysisQuery(String text) {</span>
+<span class="fc" id="L487">            this.text = text;</span>
+<span class="fc" id="L488">        }</span>
+
+        synchronized float[] vector(String key, LocalEmbeddingService model) throws Exception {
+<span class="pc bpc" id="L491" title="1 of 4 branches missed.">            if (vector == null || !key.equals(modelKey)) {</span>
+<span class="fc" id="L492">                vector = model.embedQuery(text);</span>
+<span class="fc" id="L493">                modelKey = key;</span>
+            }
+<span class="fc" id="L495">            return vector;</span>
+        }
+    }
+
+    float[] embedScoringQuery(String text, String modelKey) throws Exception {
+<span class="fc bfc" id="L500" title="All 2 branches covered.">        var current = ANALYSIS_QUERY.isBound() ? ANALYSIS_QUERY.get() : null;</span>
+<span class="pc bpc" id="L501" title="1 of 4 branches missed.">        return current != null &amp;&amp; text.equals(current.text) ? current.vector(modelKey, this) : embedQuery(text);</span>
+    }
+
+    public float[] embedQuery(String text) throws Exception {
+<span class="fc" id="L505">        return embed(effectiveQueryPrefix() + text);</span>
+    }
+
+    /** Document inference follows the same explicit contract in the index and frozen workers. */
+    public float[] embedDocument(String text) throws Exception {
+<span class="fc" id="L510">        return embed(modelProfile.documentPrefix() + text);</span>
+    }
+
+<span class="fc" id="L513">    public EmbeddingModelProfile modelProfile() { return modelProfile; }</span>
+
+    /** Safe configured profile label; custom paths and URLs are never exposed as a model identifier. */
+    public String configuredModelId() {
+<span class="fc bfc" id="L517" title="All 2 branches covered.">        return modelProfile == EmbeddingModelProfile.BGE_SMALL_EN ? &quot;bge-small-en-v1.5&quot;</span>
+<span class="fc" id="L518">                : modelProfile.modelUrl().substring(&quot;https://huggingface.co/&quot;.length());</span>
+    }
+
+    public String effectiveQueryPrefix() {
+<span class="fc bfc" id="L522" title="All 2 branches covered.">        return queryPrefix == null ? modelProfile.queryPrefix() : queryPrefix;</span>
+    }
+
+<span class="fc" id="L525">    public String embeddingIndexKey() throws Exception { return embeddingIdentity().globalIndexKey(); }</span>
+
+    /** Observes the current model without waiting for a load, touching files or starting inference. */
+    public EmbeddingRuntimeInformation runtimeInformation() {
+<span class="fc" id="L529">        String url = effectiveModelUrl();</span>
+<span class="pc bpc" id="L530" title="1 of 4 branches missed.">        boolean profileDefault = (modelDir == null || modelDir.isBlank())</span>
+<span class="pc bpc" id="L531" title="3 of 4 branches missed.">                &amp;&amp; (url.equals(modelProfile.modelUrl()) || url.equals(modelProfile.modelUrl() + &quot;/&quot;));</span>
+<span class="fc" id="L532">        var configured = new ConfiguredProfile(modelProfile.name(),</span>
+<span class="fc bfc" id="L533" title="All 2 branches covered.">                profileDefault ? Source.PROFILE_DEFAULT : Source.OPERATOR_OVERRIDE, modelProfile.upstreamModel());</span>
+        // Read the identity before closed because shutdown clears it after publishing closed.
+        // A model becomes observable as ready only after both its handle and its identity are published.
+<span class="fc bfc" id="L536" title="All 2 branches covered.">        var identity = model == null ? null : loadedModelIdentity;</span>
+<span class="fc" id="L537">        State state = observedState(identity);</span>
+<span class="fc" id="L538">        LoadedArtifact artifact = null;</span>
+<span class="fc bfc" id="L539" title="All 2 branches covered.">        if (state == State.READY) {</span>
+<span class="fc" id="L540">            boolean verified = modelProfile.matchesLoadedBundle(identity, SERVING_PROPERTIES_SHA256);</span>
+<span class="fc bfc" id="L541" title="All 2 branches covered.">            artifact = new LoadedArtifact(verified ? Provenance.VERIFIED_UPSTREAM : Provenance.CUSTOM_OR_UNKNOWN,</span>
+<span class="fc bfc" id="L542" title="All 2 branches covered.">                    verified ? configured.upstream() : null, identity.modelSha256(), identity.tokenizerSha256(),</span>
+<span class="fc" id="L543">                    identity.inferenceVersion(), identity.indexKey());</span>
+        }
+<span class="fc" id="L545">        return new EmbeddingRuntimeInformation(state, configured, artifact);</span>
+    }
+
+    private State observedState(EmbeddingModelIdentity identity) {
+<span class="fc bfc" id="L549" title="All 2 branches covered.">        if (closed) return State.STOPPED;</span>
+<span class="fc bfc" id="L550" title="All 2 branches covered.">        if (!embeddingEnabled) return State.DISABLED;</span>
+<span class="fc bfc" id="L551" title="All 2 branches covered.">        if (identity != null) return State.READY;</span>
+<span class="fc bfc" id="L552" title="All 2 branches covered.">        if (modelLoadFailed) return State.FAILED;</span>
+<span class="fc bfc" id="L553" title="All 2 branches covered.">        return modelLoading ? State.LOADING : State.NOT_LOADED;</span>
+    }
+
+    /** Exact loaded artifact identity. Does not confuse a configured URL with the bytes used for inference. */
+    public EmbeddingModelIdentity embeddingIdentity() throws Exception {
+<span class="fc" id="L558">        var readLock = modelLifecycleLock.readLock();</span>
+<span class="fc" id="L559">        readLock.lock();</span>
+        try {
+<span class="fc" id="L561">            getModel();</span>
+<span class="pc bpc" id="L562" title="1 of 2 branches missed.">            if (loadedModelIdentity == null) throw new IllegalStateException(&quot;Loaded embedding model identity is unavailable&quot;);</span>
+<span class="fc" id="L563">            return new EmbeddingModelIdentity(loadedModelIdentity.modelSha256(), loadedModelIdentity.tokenizerSha256(),</span>
+<span class="fc" id="L564">                    loadedModelIdentity.configurationSha256(), effectiveQueryPrefix(),</span>
+<span class="fc" id="L565">                    loadedModelIdentity.inferenceVersion());</span>
+        } finally {
+<span class="fc" id="L567">            readLock.unlock();</span>
+        }
+    }
+
+    /** Preflight all bound roots before traversal, so incompatible or absent evidence fails the durable task. */
+    public void validateFrozenModel() {
+<span class="fc bfc" id="L573" title="All 2 branches covered.">        if (TransactionSynchronizationManager.isActualTransactionActive()) {</span>
+<span class="fc" id="L574">            throw new IllegalStateException(&quot;Frozen embedding validation requires no database transaction&quot;);</span>
+        }
+<span class="fc" id="L576">        var catalogue = FrozenCatalogueContext.current();</span>
+<span class="pc bpc" id="L577" title="1 of 2 branches missed.">        if (catalogue == null) throw new IllegalStateException(&quot;Frozen embedding validation requires a bound catalogue&quot;);</span>
+<span class="pc bpc" id="L578" title="1 of 2 branches missed.">        if (!isAvailable()) throw new IllegalStateException(&quot;Frozen embedding model is unavailable&quot;);</span>
+        try {
+<span class="fc" id="L580">            var roots = catalogue.rootNodes();</span>
+<span class="fc" id="L581">            catalogueRuntimePolicy.requireConfiguredRoots(roots.stream().map(TaxonomyNode::getCode).collect(Collectors.toSet()));</span>
+<span class="fc" id="L582">            roots.forEach(root -&gt; catalogue.embeddingSnapshot(root.getCode()));</span>
+<span class="fc" id="L583">            var identity = embeddingIdentity();</span>
+<span class="fc bfc" id="L584" title="All 2 branches covered.">            for (var root : roots) {</span>
+<span class="fc bfc" id="L585" title="All 2 branches covered.">                if (!identity.equals(catalogue.embeddingSnapshot(root.getCode()).model())) {</span>
+<span class="fc" id="L586">                    throw new IllegalStateException(&quot;Frozen embedding model does not match the worker model configuration&quot;);</span>
+                }
+<span class="fc" id="L588">            }</span>
+<span class="fc" id="L589">        } catch (IllegalStateException failure) {</span>
+<span class="fc" id="L590">            throw failure;</span>
+<span class="nc" id="L591">        } catch (Exception failure) {</span>
+<span class="nc" id="L592">            throw new IllegalStateException(&quot;Frozen embedding validation failed&quot;, failure);</span>
+<span class="fc" id="L593">        }</span>
+<span class="fc" id="L594">    }</span>
+
+    /** Worker inference is deliberately outside a database transaction and reads only its frozen candidate texts. */
+    public Map&lt;String, Double&gt; scoreFrozenNodes(String businessText, List&lt;TaxonomyNode&gt; nodes) {
+<span class="fc bfc" id="L598" title="All 2 branches covered.">        if (TransactionSynchronizationManager.isActualTransactionActive()) {</span>
+<span class="fc" id="L599">            throw new IllegalStateException(&quot;Frozen embedding inference requires no database transaction&quot;);</span>
+        }
+<span class="fc" id="L601">        var catalogue = FrozenCatalogueContext.current();</span>
+<span class="pc bpc" id="L602" title="1 of 2 branches missed.">        if (catalogue == null) throw new IllegalStateException(&quot;Frozen embedding inference requires a bound catalogue&quot;);</span>
+<span class="fc" id="L603">        catalogueRuntimePolicy.requireConfiguredRoots(nodes.stream().map(TaxonomyNode::getTaxonomyRoot)</span>
+<span class="fc" id="L604">                .collect(Collectors.toSet()));</span>
+<span class="pc bpc" id="L605" title="1 of 2 branches missed.">        if (!isAvailable()) throw new IllegalStateException(&quot;Frozen embedding model is unavailable&quot;);</span>
+<span class="fc" id="L606">        var readLock = modelLifecycleLock.readLock();</span>
+<span class="fc" id="L607">        readLock.lock();</span>
+        try {
+<span class="fc" id="L609">            return frozenCache.score(catalogue, embeddingIdentity(), businessText, nodes, this, frozenCacheMaxVectors);</span>
+<span class="fc" id="L610">        } catch (IllegalArgumentException | IllegalStateException failure) {</span>
+<span class="fc" id="L611">            throw failure;</span>
+<span class="nc" id="L612">        } catch (Exception failure) {</span>
+<span class="nc" id="L613">            throw new IllegalStateException(&quot;Frozen embedding inference failed&quot;, failure);</span>
+        } finally {
+<span class="fc" id="L615">            readLock.unlock();</span>
+        }
+    }
+
+<span class="fc" id="L619">    public record FrozenCacheStatistics(int vectors, long vectorBytes) { }</span>
+
+    /** Vector payload only; excludes Java object overhead and native model memory. */
+<span class="fc" id="L622">    public FrozenCacheStatistics frozenCacheStatistics() { return frozenCache.statistics(); }</span>
+
+    @Transactional(readOnly = true)
+    public Map&lt;String, Double&gt; scoreNodes(String businessText, List&lt;TaxonomyNode&gt; nodes) {
+<span class="fc" id="L626">        catalogueRuntimePolicy.requireGlobalIndexAllowed();</span>
+<span class="fc" id="L627">        Map&lt;String, Double&gt; scores = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L628" title="All 2 branches covered.">        for (TaxonomyNode node : nodes) {</span>
+<span class="fc" id="L629">            scores.put(node.getCode(), 0d);</span>
+<span class="fc" id="L630">        }</span>
+
+<span class="pc bpc" id="L632" title="1 of 2 branches missed.">        if (!isAvailable()) {</span>
+<span class="nc" id="L633">            return scores;</span>
+        }
+
+        try {
+<span class="fc" id="L637">            queryNodeScores(businessText, nodes, scores);</span>
+
+<span class="fc" id="L639">            log.info(&quot;LOCAL_ONNX scores: {}&quot;, scores);</span>
+<span class="nc" id="L640">        } catch (Exception exception) {</span>
+<span class="nc" id="L641">            log.error(&quot;Error in KNN vector scoring; returning zero scores&quot;, exception);</span>
+<span class="fc" id="L642">        }</span>
+
+<span class="fc" id="L644">        return scores;</span>
+    }
+
+    /** Analysis evidence contains only actual index hits; inference/index failures are never negative assessments. */
+    @Transactional(readOnly = true)
+    public Map&lt;String, Double&gt; scoreNodesForAnalysis(String businessText, List&lt;TaxonomyNode&gt; nodes) {
+<span class="fc" id="L650">        catalogueRuntimePolicy.requireGlobalIndexAllowed();</span>
+<span class="pc bpc" id="L651" title="1 of 2 branches missed.">        if (!isAvailable()) throw new IllegalStateException(&quot;LOCAL_ONNX embedding model is unavailable&quot;);</span>
+<span class="pc bpc" id="L652" title="1 of 2 branches missed.">        if (nodes.isEmpty()) return Map.of();</span>
+        try {
+<span class="fc" id="L654">            Map&lt;String, Double&gt; scores = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L655">            queryNodeScores(businessText, nodes, scores);</span>
+<span class="fc" id="L656">            return scores;</span>
+<span class="fc" id="L657">        } catch (Exception failure) {</span>
+<span class="fc" id="L658">            throw new IllegalStateException(&quot;LOCAL_ONNX inference or index scoring failed&quot;, failure);</span>
+        }
+    }
+
+    private void queryNodeScores(String businessText, List&lt;TaxonomyNode&gt; nodes,
+                                 Map&lt;String, Double&gt; scores) throws Exception {
+<span class="fc" id="L664">        String indexKey = embeddingIndexKey();</span>
+<span class="fc" id="L665">        float[] queryVector = embedScoringQuery(businessText, indexKey);</span>
+<span class="fc" id="L666">        List&lt;String&gt; nodeCodes = nodes.stream()</span>
+<span class="fc" id="L667">                .map(TaxonomyNode::getCode)</span>
+<span class="fc" id="L668">                .collect(Collectors.toList());</span>
+
+<span class="fc" id="L670">        SearchSession session = Search.session(entityManager);</span>
+<span class="fc" id="L671">        List&lt;List&lt;?&gt;&gt; hits = session.search(TaxonomyNode.class)</span>
+<span class="fc" id="L672">                .select(factory -&gt; factory.composite(</span>
+<span class="fc" id="L673">                    factory.entity(TaxonomyNode.class),</span>
+<span class="fc" id="L674">                    factory.score()))</span>
+<span class="fc" id="L675">                .where(factory -&gt; factory.knn(nodes.size())</span>
+<span class="fc" id="L676">                    .field(&quot;embedding&quot;)</span>
+<span class="fc" id="L677">                    .matching(queryVector)</span>
+<span class="fc" id="L678">                    .filter(factory.bool()</span>
+<span class="fc" id="L679">                        .must(factory.terms().field(&quot;code&quot;).matchingAny(nodeCodes))</span>
+<span class="fc" id="L680">                        .must(factory.match().field(&quot;embeddingModel&quot;).matching(indexKey))))</span>
+<span class="fc" id="L681">                .fetchHits(nodes.size());</span>
+
+<span class="fc bfc" id="L683" title="All 2 branches covered.">        for (List&lt;?&gt; hit : hits) {</span>
+<span class="fc" id="L684">            TaxonomyNode node = (TaxonomyNode) hit.get(0);</span>
+<span class="fc" id="L685">            float luceneScore = (Float) hit.get(1);</span>
+<span class="fc" id="L686">            double percentage = (2.0 * luceneScore - 1.0) * 100.0;</span>
+<span class="fc" id="L687">            percentage = Math.max(0, Math.min(100, percentage));</span>
+<span class="fc" id="L688">            scores.put(node.getCode(), percentage);</span>
+<span class="fc" id="L689">        }</span>
+
+<span class="fc" id="L691">    }</span>
+
+    @Transactional(readOnly = true)
+    public List&lt;TaxonomyNodeDto&gt; semanticSearch(String queryText, int topK) {
+<span class="fc" id="L695">        catalogueRuntimePolicy.requireGlobalIndexAllowed();</span>
+<span class="fc bfc" id="L696" title="All 2 branches covered.">        if (topK &lt;= 0) return Collections.emptyList();</span>
+<span class="fc bfc" id="L697" title="All 2 branches covered.">        if (!isAvailable()) {</span>
+<span class="fc" id="L698">            throw new SearchUnavailableException();</span>
+        }
+        try {
+<span class="fc" id="L701">            float[] queryVector = embedQuery(queryText);</span>
+<span class="fc" id="L702">            String indexKey = embeddingIndexKey();</span>
+<span class="fc" id="L703">            SearchSession session = Search.session(entityManager);</span>
+<span class="fc" id="L704">            List&lt;TaxonomyNode&gt; hits = session.search(TaxonomyNode.class)</span>
+                    // Lucene's approximate search uses k for graph exploration too.
+                    // A top-10 response must not restrict the search to 10 candidates:
+                    // a nearer vector can otherwise remain undiscovered.
+<span class="fc" id="L708">                    .where(factory -&gt; factory.knn(semanticCandidateCount(topK))</span>
+<span class="fc" id="L709">                            .field(&quot;embedding&quot;)</span>
+<span class="fc" id="L710">                            .matching(queryVector)</span>
+<span class="fc" id="L711">                            .filter(factory.match().field(&quot;embeddingModel&quot;).matching(indexKey)))</span>
+<span class="fc" id="L712">                    .fetchHits(topK);</span>
+<span class="fc" id="L713">            return hits.stream()</span>
+<span class="fc" id="L714">                    .map(this::toFlatDto)</span>
+<span class="fc" id="L715">                    .collect(Collectors.toList());</span>
+<span class="fc" id="L716">        } catch (Exception | LinkageError exception) {</span>
+<span class="fc bfc" id="L717" title="All 2 branches covered.">            if (exception instanceof InterruptedException) Thread.currentThread().interrupt();</span>
+<span class="fc" id="L718">            log.error(&quot;Semantic search failed (code=SEMANTIC_SEARCH_FAILED)&quot;);</span>
+<span class="fc" id="L719">            throw new SearchUnavailableException();</span>
+        }
+    }
+
+    /**
+     * Keep ANN candidate exploration separate from the caller's result limit.
+     * Oversample small pages by ten, with a 100-candidate floor and a 1000-candidate
+     * ceiling on extra work. The API already bounds result pages; larger internal
+     * callers must still receive their requested count. Long arithmetic avoids
+     * overflow before applying the ceiling. This improves recall, not exactness.
+     */
+    static int semanticCandidateCount(int requestedResults) {
+<span class="fc bfc" id="L731" title="All 2 branches covered.">        if (requestedResults &lt;= 0) {</span>
+<span class="fc" id="L732">            throw new IllegalArgumentException(&quot;Semantic result count must be positive&quot;);</span>
+        }
+<span class="fc" id="L734">        long candidates = Math.min(1000L, Math.max(100L, 10L * requestedResults));</span>
+<span class="fc" id="L735">        return (int) Math.max(requestedResults, candidates);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;TaxonomyNodeDto&gt; findSimilarNodes(String nodeCode, int topK) {
+<span class="fc" id="L740">        catalogueRuntimePolicy.requireGlobalIndexAllowed();</span>
+<span class="fc bfc" id="L741" title="All 2 branches covered.">        if (topK &lt;= 0) return Collections.emptyList();</span>
+<span class="fc bfc" id="L742" title="All 2 branches covered.">        if (!isAvailable()) {</span>
+<span class="fc" id="L743">            throw new SearchUnavailableException();</span>
+        }
+        try {
+<span class="fc" id="L746">            TaxonomyNode node = entityManager.createQuery(</span>
+                            &quot;SELECT n FROM TaxonomyNode n WHERE n.code = :code&quot;,
+                            TaxonomyNode.class)
+<span class="fc" id="L749">                    .setParameter(&quot;code&quot;, nodeCode)</span>
+<span class="fc" id="L750">                    .getResultStream()</span>
+<span class="fc" id="L751">                    .findFirst()</span>
+<span class="fc" id="L752">                    .orElse(null);</span>
+<span class="fc bfc" id="L753" title="All 2 branches covered.">            if (node == null) {</span>
+<span class="fc" id="L754">                log.warn(&quot;Similar-node source was not found (code=SIMILAR_NODE_NOT_FOUND)&quot;);</span>
+<span class="fc" id="L755">                return Collections.emptyList();</span>
+            }
+
+<span class="fc" id="L758">            float[] queryVector = embedDocument(NodeEmbeddingText.globalReferenceText(node));</span>
+<span class="fc" id="L759">            String indexKey = embeddingIndexKey();</span>
+<span class="fc" id="L760">            SearchSession session = Search.session(entityManager);</span>
+<span class="fc" id="L761">            List&lt;TaxonomyNode&gt; hits = session.search(TaxonomyNode.class)</span>
+<span class="fc" id="L762">                    .where(factory -&gt; factory.knn(topK + 1)</span>
+<span class="fc" id="L763">                            .field(&quot;embedding&quot;)</span>
+<span class="fc" id="L764">                            .matching(queryVector)</span>
+<span class="fc" id="L765">                            .filter(factory.match().field(&quot;embeddingModel&quot;).matching(indexKey)))</span>
+<span class="fc" id="L766">                    .fetchHits(topK + 1);</span>
+
+<span class="fc" id="L768">            return hits.stream()</span>
+<span class="fc bfc" id="L769" title="All 2 branches covered.">                    .filter(candidate -&gt; !nodeCode.equals(candidate.getCode()))</span>
+<span class="fc" id="L770">                    .limit(topK)</span>
+<span class="fc" id="L771">                    .map(this::toFlatDto)</span>
+<span class="fc" id="L772">                    .collect(Collectors.toList());</span>
+<span class="fc" id="L773">        } catch (Exception | LinkageError exception) {</span>
+<span class="pc bpc" id="L774" title="1 of 2 branches missed.">            if (exception instanceof InterruptedException) Thread.currentThread().interrupt();</span>
+<span class="fc" id="L775">            log.error(&quot;Similar-node search failed (code=SIMILAR_SEARCH_FAILED)&quot;);</span>
+<span class="fc" id="L776">            throw new SearchUnavailableException();</span>
+        }
+    }
+
+    @PreDestroy
+    void closeModel() {
+<span class="fc" id="L782">        var writeLock = modelLifecycleLock.writeLock();</span>
+<span class="fc" id="L783">        writeLock.lock();</span>
+        try {
+<span class="fc" id="L785">            synchronized (modelLock) {</span>
+<span class="fc bfc" id="L786" title="All 2 branches covered.">                if (closed) {</span>
+<span class="fc" id="L787">                    return;</span>
+                }
+<span class="fc" id="L789">                closed = true;</span>
+<span class="fc" id="L790">                frozenCache.clear();</span>
+<span class="fc" id="L791">                ZooModel&lt;String, float[]&gt; currentModel = model;</span>
+<span class="fc" id="L792">                model = null;</span>
+<span class="fc" id="L793">                loadedModelIdentity = null;</span>
+<span class="fc bfc" id="L794" title="All 2 branches covered.">                if (currentModel != null) {</span>
+                    try {
+<span class="fc" id="L796">                        currentModel.close();</span>
+<span class="fc" id="L797">                        log.info(&quot;Closed DJL embedding model.&quot;);</span>
+<span class="nc" id="L798">                    } catch (RuntimeException exception) {</span>
+<span class="nc" id="L799">                        log.warn(&quot;Failed to close DJL embedding model cleanly&quot;, exception);</span>
+<span class="fc" id="L800">                    }</span>
+                }
+<span class="fc" id="L802">            }</span>
+        } finally {
+<span class="fc" id="L804">            writeLock.unlock();</span>
+        }
+<span class="fc" id="L806">    }</span>
+
+    private TaxonomyNodeDto toFlatDto(TaxonomyNode node) {
+<span class="fc" id="L809">        TaxonomyNodeDto dto = new TaxonomyNodeDto();</span>
+<span class="fc" id="L810">        dto.setId(node.getId());</span>
+<span class="fc" id="L811">        dto.setCode(node.getCode());</span>
+<span class="fc" id="L812">        dto.setUuid(node.getUuid());</span>
+<span class="fc" id="L813">        dto.setNameEn(node.getNameEn());</span>
+<span class="fc" id="L814">        dto.setNameDe(node.getNameDe());</span>
+<span class="fc" id="L815">        dto.setDescriptionEn(node.getDescriptionEn());</span>
+<span class="fc" id="L816">        dto.setDescriptionDe(node.getDescriptionDe());</span>
+<span class="fc" id="L817">        dto.setParentCode(node.getParentCode());</span>
+<span class="fc" id="L818">        dto.setTaxonomyRoot(node.getTaxonomyRoot());</span>
+<span class="fc" id="L819">        dto.setLevel(node.getLevel());</span>
+<span class="fc" id="L820">        dto.setDataset(node.getDataset());</span>
+<span class="fc" id="L821">        dto.setExternalId(node.getExternalId());</span>
+<span class="fc" id="L822">        dto.setSource(node.getSource());</span>
+<span class="fc" id="L823">        dto.setReference(node.getReference());</span>
+<span class="fc" id="L824">        dto.setSortOrder(node.getSortOrder());</span>
+<span class="fc" id="L825">        dto.setState(node.getState());</span>
+<span class="fc" id="L826">        return dto;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

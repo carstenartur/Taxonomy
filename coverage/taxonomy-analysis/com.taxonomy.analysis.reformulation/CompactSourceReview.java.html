@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>CompactSourceReview.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.reformulation</a> &gt; <span class="el_source">CompactSourceReview.java</span></div><h1>CompactSourceReview.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.reformulation;
+
+import com.taxonomy.analysis.service.LlmCompletionOptions;
+import com.taxonomy.analysis.service.PromptTemplateService;
+import com.taxonomy.reformulation.*;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.*;
+
+import static com.taxonomy.analysis.reformulation.ReformulationCompletion.object;
+
+/** A single fresh source-only section has no peers to reconcile. Review model additions
+ * against the original and retain unanswered questions for their responsible human. */
+final class CompactSourceReview {
+<span class="fc" id="L17">    private static final String DEFAULT_PROMPT = ReconcilePromptBuilder.template();</span>
+<span class="fc" id="L18">    private static final String V3_PROMPT = PromptTemplateService.shippedTemplate(ReconcilePromptBuilder.V3_TEMPLATE_CODE);</span>
+    private final ReconciliationInput input;
+    private final ObjectMapper json;
+<span class="fc" id="L21">    private final Map&lt;String, List&lt;String&gt;&gt; statementRefs = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L22">    private final Map&lt;String, String&gt; records = new LinkedHashMap&lt;&gt;();</span>
+
+<span class="fc" id="L24">    CompactSourceReview(ReconciliationInput input, ObjectMapper json) {</span>
+<span class="fc" id="L25">        this.input = input;</span>
+<span class="fc" id="L26">        this.json = json;</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">        for (var statement : input.statements()) {</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">            if (statement.provenance() == Statement.Provenance.ORIGINAL) continue;</span>
+<span class="fc" id="L29">            records.put(statement.id(), statement.wording());</span>
+<span class="fc" id="L30">            statementRefs.put(statement.id(), List.of(statement.id()));</span>
+<span class="fc" id="L31">        }</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">        for (var question : input.questions()) {</span>
+<span class="fc" id="L33">            records.put(question.id(), question.wording());</span>
+<span class="fc" id="L34">            statementRefs.put(question.id(), question.affectedStatementIds());</span>
+<span class="fc" id="L35">        }</span>
+<span class="fc" id="L36">    }</span>
+
+    static boolean applies(ReconciliationInput in) {
+<span class="fc" id="L39">        var b = in.baseline();</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">        String defaultPrompt = ReconcilePromptBuilder.PROMPT_VERSION.equals(b.frozenContext().get(&quot;reconcilePromptVersion&quot;))</span>
+<span class="fc" id="L41">                ? DEFAULT_PROMPT : V3_PROMPT;</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        if (!ReformulationCompletion.VERSION.equals(b.frozenContext().get(&quot;reformulationCompletionVersion&quot;))</span>
+<span class="pc bpc" id="L43" title="1 of 4 branches missed.">                || !CompactSourceReformulation.usesDefaultTemplate(b) || !defaultPrompt.equals(b.frozenContext().get(&quot;reconcilePrompt&quot;))</span>
+<span class="pc bpc" id="L44" title="1 of 4 branches missed.">                || b.frozenContext().containsKey(&quot;inheritedDecisionContext&quot;) || b.frozenContext().containsKey(&quot;adoptedLineage&quot;)</span>
+<span class="pc bpc" id="L45" title="1 of 4 branches missed.">                || b.originalText().length() &gt; CompactSourceReformulation.MAX_SOURCE || in.round() != 1</span>
+<span class="pc bpc" id="L46" title="1 of 4 branches missed.">                || in.sections().size() != 1 || !in.sections().getFirst().children().isEmpty()</span>
+<span class="pc bpc" id="L47" title="2 of 6 branches missed.">                || !in.boundaryEdges().isEmpty() || !in.sharedInformation().isEmpty() || !in.answers().isEmpty()</span>
+<span class="pc bpc" id="L48" title="3 of 6 branches missed.">                || in.globalConstraintIds().size() != 1 || in.statements().size() &gt; 3 || in.questions().size() &gt; 2) return false;</span>
+<span class="fc" id="L49">        String sourceId = in.globalConstraintIds().getFirst();</span>
+<span class="fc" id="L50">        var source = in.statements().stream().filter(s -&gt; sourceId.equals(s.id())).findFirst().orElse(null);</span>
+<span class="pc bpc" id="L51" title="3 of 6 branches missed.">        if (source == null || source.provenance() != Statement.Provenance.ORIGINAL || source.editingOrigin() != Statement.EditingOrigin.SOURCE</span>
+<span class="pc bpc" id="L52" title="2 of 4 branches missed.">                || !source.wording().equals(b.originalText()) || source.sourceSpans().size() != 1</span>
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">                || !source.sourceSpans().getFirst().exactText().equals(b.originalText())</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">                || !source.sourceSpans().getFirst().matches(b.originalText())) return false;</span>
+<span class="fc bfc" id="L55" title="All 4 branches covered.">        if (in.statements().size() == 1 &amp;&amp; in.questions().isEmpty()) return false;</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        for (var s : in.statements()) {</span>
+<span class="pc bpc" id="L57" title="1 of 4 branches missed.">            if (!&quot;UNREVIEWED&quot;.equals(s.reviewState()) || !s.questionDependencies().isEmpty()</span>
+<span class="pc bpc" id="L58" title="2 of 4 branches missed.">                    || !s.architectureLinks().isEmpty() || s.conditionalValidity() != null) return false;</span>
+<span class="pc bpc" id="L59" title="1 of 4 branches missed.">            if (!s.id().equals(sourceId) &amp;&amp; (s.provenance() != Statement.Provenance.MODEL_ADDITION</span>
+<span class="pc bpc" id="L60" title="2 of 4 branches missed.">                    || s.editingOrigin() != Statement.EditingOrigin.MODEL || !s.sourceSpans().isEmpty())) return false;</span>
+<span class="fc" id="L61">        }</span>
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">        return in.questions().stream().allMatch(q -&gt; q.state() == DecisionQuestion.State.OPEN</span>
+<span class="pc bpc" id="L63" title="1 of 4 branches missed.">                &amp;&amp; &quot;clarification&quot;.equals(q.key().dimension()) &amp;&amp; q.key().scope().equals(in.sections().getFirst().id())</span>
+<span class="pc bpc" id="L64" title="2 of 4 branches missed.">                &amp;&amp; q.answerSchema().kind() == DecisionQuestion.AnswerSchema.Kind.TEXT &amp;&amp; q.prerequisites().isEmpty()</span>
+<span class="pc bpc" id="L65" title="2 of 4 branches missed.">                &amp;&amp; q.sourceResolutions().isEmpty() &amp;&amp; q.affectedStatementIds().equals(List.of(sourceId)));</span>
+    }
+
+    String prompt(String error) {
+<span class="fc" id="L69">        boolean german = &quot;de&quot;.equals(input.baseline().language());</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">        String instruction = german</span>
+<span class="fc" id="L71">                ? &quot;Prüfen Sie die offenen Fragen und ungeprüften Ergänzungen anhand des Originalauftrags. &quot;</span>
+                + &quot;Nennen Sie höchstens zwei konkrete Punkte, die die Fachseite prüfen sollte. &quot;
+                + &quot;Achten Sie insbesondere auf angenommene Zuständigkeiten, Zeitvorgaben oder Fragen, deren Antwort bereits im Original steht. &quot;
+                + &quot;Wählen Sie den zu prüfenden Eintrag anhand seiner ID. Liegt kein solcher Punkt vor, liefern Sie eine leere Liste. &quot;
+                + &quot;Es gibt keine menschlichen Antworten und keine zweite Quelle. Aussagen im Entwurf sind keine Belege. &quot;
+                + &quot;Antworten Sie in deutscher Sprache gemäß dem JSON-Schema.&quot;
+<span class="fc" id="L77">                : &quot;Review the open questions and unconfirmed additions against the original requirement. Identify up to two &quot;</span>
+                + &quot;concrete issues for the business owner, especially assumed responsibilities, timing or questions already answered &quot;
+                + &quot;by the original. Select the record to review by its ID. Return an empty list if none. There are no human &quot;
+                + &quot;answers or additional sources. Draft statements are not evidence. Respond in English using the JSON schema.&quot;;
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        if (ReconcilePromptBuilder.PROMPT_VERSION.equals(input.baseline().frozenContext().get(&quot;reconcilePromptVersion&quot;))) {</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">            instruction += CompactSourceReformulation.responsibilityGuidance(german) + (german</span>
+<span class="fc" id="L83">                    ? &quot; Markieren Sie eine Frage zu einer delegierten Entscheidung anhand ihrer ID zur Architekturprüfung.&quot;</span>
+<span class="fc" id="L84">                    : &quot; Flag a question about a delegated decision by its ID for architecture review.&quot;);</span>
+        }
+<span class="fc" id="L86">        return instruction + input.baseline().frozenContext().getOrDefault(&quot;analysisLanguageContract&quot;, &quot;&quot;)</span>
+<span class="fc" id="L87">                + &quot;\nDATA\n&quot; + json.writeValueAsString(Map.of(&quot;original&quot;, input.baseline().originalText(), &quot;records&quot;, records))</span>
+<span class="pc bpc" id="L88" title="1 of 2 branches missed.">                + (error == null ? &quot;&quot; : &quot;\nVALIDATION_ERRORS: &quot; + json.writeValueAsString(error));</span>
+    }
+
+    LlmCompletionOptions options(int cap) {
+<span class="fc" id="L92">        var item = object(p -&gt; {</span>
+<span class="fc" id="L93">            p.put(&quot;recordId&quot;, Map.of(&quot;type&quot;, &quot;string&quot;, &quot;enum&quot;, List.copyOf(records.keySet())));</span>
+<span class="fc" id="L94">            p.put(&quot;observation&quot;, Map.of(&quot;type&quot;, &quot;string&quot;, &quot;minLength&quot;, 1, &quot;maxLength&quot;, 240));</span>
+<span class="fc" id="L95">        });</span>
+<span class="fc" id="L96">        return new LlmCompletionOptions(&quot;reformulation_short_review_v1&quot;, object(p -&gt;</span>
+<span class="fc" id="L97">                p.put(&quot;reviewNotes&quot;, Map.of(&quot;type&quot;, &quot;array&quot;, &quot;maxItems&quot;, 2, &quot;items&quot;, item))), Math.min(cap, 512));</span>
+    }
+
+    ReconciliationResult parse(String raw) {
+        try {
+<span class="fc" id="L102">            var document = json.reader().with(StreamReadFeature.STRICT_DUPLICATE_DETECTION)</span>
+<span class="fc" id="L103">                    .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(raw);</span>
+<span class="fc" id="L104">            var notes = document.path(&quot;reviewNotes&quot;);</span>
+<span class="pc bpc" id="L105" title="3 of 8 branches missed.">            if (!document.isObject() || document.size() != 1 || !notes.isArray() || notes.size() &gt; 2)</span>
+<span class="fc" id="L106">                throw new IllegalArgumentException(&quot;Expected up to two reviewNotes&quot;);</span>
+<span class="fc" id="L107">            var findings = new LinkedHashSet&lt;ValidationReport.Finding&gt;();</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">            for (var note : notes) {</span>
+<span class="fc" id="L109">                var record = note.path(&quot;recordId&quot;);</span>
+<span class="fc" id="L110">                var observation = note.path(&quot;observation&quot;);</span>
+<span class="pc bpc" id="L111" title="3 of 8 branches missed.">                if (!note.isObject() || note.size() != 2 || !record.isString() || !records.containsKey(record.asString())</span>
+<span class="pc bpc" id="L112" title="2 of 4 branches missed.">                        || !observation.isString() || observation.asString().isBlank()</span>
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">                        || observation.asString().codePointCount(0, observation.asString().length()) &gt; 240)</span>
+<span class="fc" id="L114">                    throw new IllegalArgumentException(&quot;Expected a supplied recordId and short observation&quot;);</span>
+<span class="fc" id="L115">                String message = observation.asString();</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">                if (ReconcilePromptBuilder.PROMPT_VERSION.equals(input.baseline().frozenContext().get(&quot;reconcilePromptVersion&quot;)))</span>
+<span class="fc" id="L117">                    message = &quot;[&quot; + record.asString() + &quot;] &quot; + message;</span>
+<span class="fc" id="L118">                findings.add(new ValidationReport.Finding(ValidationReport.Kind.SEMANTIC_REVIEW, &quot;MODEL_DRAFT_REVIEW&quot;,</span>
+<span class="fc" id="L119">                        message, statementRefs.get(record.asString()), List.of()));</span>
+<span class="fc" id="L120">            }</span>
+<span class="fc" id="L121">            return new ReconciliationResult(List.of(), Map.of(), List.copyOf(findings));</span>
+<span class="fc" id="L122">        } catch (IllegalArgumentException invalid) { throw invalid; }</span>
+<span class="nc" id="L123">        catch (RuntimeException invalid) { throw new IllegalArgumentException(&quot;Invalid review JSON&quot;, invalid); }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

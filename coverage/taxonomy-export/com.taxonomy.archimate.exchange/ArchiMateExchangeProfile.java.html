@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchiMateExchangeProfile.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-export</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.archimate.exchange</a> &gt; <span class="el_source">ArchiMateExchangeProfile.java</span></div><h1>ArchiMateExchangeProfile.java</h1><pre class="source lang-java linenums">package com.taxonomy.archimate.exchange;
+
+import com.taxonomy.archimate.ArchiMateRelationship;
+import com.taxonomy.exchange.ArchiMateEndpointOrder;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Versioned Taxonomy-to-ArchiMate projection and its bounded endpoint rules. */
+public final class ArchiMateExchangeProfile {
+    public static final String VERSION = ArchiMateEndpointOrder.PROFILE_V4;
+    public static final String LEGACY_VERSION = &quot;taxonomy-archimate-3.1-v2&quot;;
+    public static final String RESOURCE = &quot;/archimate/profile-v4.tsv&quot;;
+<span class="fc" id="L21">    private static final Map&lt;String, Map&lt;String, Mapping&gt;&gt; PROFILES = Map.of(</span>
+<span class="fc" id="L22">            VERSION, load(RESOURCE, VERSION),</span>
+<span class="fc" id="L23">            ArchiMateEndpointOrder.PROFILE_V3, load(&quot;/archimate/profile-v3.tsv&quot;, ArchiMateEndpointOrder.PROFILE_V3),</span>
+<span class="fc" id="L24">            LEGACY_VERSION, load(&quot;/archimate/profile-v2.tsv&quot;, LEGACY_VERSION));</span>
+
+    private ArchiMateExchangeProfile() { }
+
+<span class="fc" id="L28">    public record Mapping(String scope, String sourceType, String targetType, String accessType,</span>
+                          List&lt;String&gt; properties, String kind, String rationale, String profileVersion,
+                          Set&lt;String&gt; allowedRelationships) { }
+
+<span class="fc" id="L32">    public static Mapping element(String sourceType) { return element(VERSION, sourceType); }</span>
+<span class="fc" id="L33">    static Mapping element(String version, String sourceType) { return mapping(version, &quot;element&quot;, sourceType); }</span>
+    /** Primary projection before endpoint validation. */
+<span class="fc" id="L35">    public static Mapping relationship(String sourceType) { return mapping(VERSION, &quot;relationship&quot;, sourceType); }</span>
+    public static List&lt;Mapping&gt; mappings() {
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        return PROFILES.get(VERSION).values().stream().filter(mapping -&gt; !&quot;endpoints&quot;.equals(mapping.scope())).toList();</span>
+    }
+
+    public static Mapping relationship(String version, String sourceType, Mapping source, Mapping target) {
+<span class="fc" id="L41">        Mapping base = mapping(version, &quot;relationship&quot;, sourceType);</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        if (LEGACY_VERSION.equals(version)) return base;</span>
+<span class="fc" id="L43">        String from = source.targetType(), to = target.targetType();</span>
+<span class="fc" id="L44">        boolean reversed = reversedEndpoints(version, sourceType, base.targetType());</span>
+<span class="fc bfc" id="L45" title="All 4 branches covered.">        String nativeFrom = reversed ? to : from, nativeTo = reversed ? from : to;</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        if (allowed(version, nativeFrom, nativeTo, base.targetType())) return base;</span>
+<span class="pc bpc" id="L47" title="1 of 2 branches missed.">        if (!allowed(version, from, to, &quot;Association&quot;)) {</span>
+<span class="nc" id="L48">            throw new IllegalArgumentException(&quot;No supported ArchiMate projection for &quot; + sourceType + &quot; from &quot; + from + &quot; to &quot; + to);</span>
+        }
+<span class="fc" id="L50">        return new Mapping(base.scope(), sourceType, &quot;Association&quot;, null, base.properties(), &quot;APPROXIMATED&quot;,</span>
+<span class="fc" id="L51">                base.targetType() + &quot; from &quot; + nativeFrom + &quot; to &quot; + nativeTo</span>
+                        + &quot; is unavailable. A directed Association retains endpoint order; taxonomy.type records &quot; + sourceType + &quot;.&quot;,
+<span class="fc" id="L53">                version, Set.of());</span>
+    }
+
+    private static boolean allowed(String version, String from, String to, String type) {
+<span class="fc" id="L57">        Mapping endpoints = PROFILES.get(version).get(&quot;endpoints:&quot; + from + &quot;:&quot; + to);</span>
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">        if (endpoints == null) throw new IllegalArgumentException(&quot;No ArchiMate endpoint rule for &quot; + from + &quot; to &quot; + to);</span>
+<span class="fc" id="L59">        return endpoints.allowedRelationships().contains(type);</span>
+    }
+
+    public static boolean reversedEndpoints(String version, ArchiMateRelationship relation) {
+<span class="fc" id="L63">        var type = relation.properties().get(&quot;taxonomy.type&quot;);</span>
+<span class="pc bpc" id="L64" title="1 of 4 branches missed.">        return type != null &amp;&amp; reversedEndpoints(version, type.value(), relation.archiMateType());</span>
+    }
+
+    public static boolean reversedEndpoints(String profileVersion, String taxonomyType, String nativeType) {
+<span class="fc" id="L68">        return ArchiMateEndpointOrder.reversed(profileVersion, taxonomyType, nativeType);</span>
+    }
+
+    static boolean directedAssociation(String profileVersion, String taxonomyType, String nativeType) {
+<span class="pc bpc" id="L72" title="1 of 4 branches missed.">        return ArchiMateEndpointOrder.usesNativeDirections(profileVersion) &amp;&amp; taxonomyType != null</span>
+<span class="fc bfc" id="L73" title="All 4 branches covered.">                &amp;&amp; !&quot;RELATED_TO&quot;.equals(taxonomyType) &amp;&amp; &quot;Association&quot;.equals(nativeType);</span>
+    }
+
+    public static byte[] resourceBytes() {
+<span class="fc" id="L77">        return resourceBytes(RESOURCE);</span>
+    }
+
+    private static byte[] resourceBytes(String resource) {
+<span class="fc" id="L81">        try (InputStream input = ArchiMateExchangeProfile.class.getResourceAsStream(resource)) {</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">            if (input == null) throw new IllegalStateException(&quot;Missing exchange mapping profile &quot; + resource);</span>
+<span class="fc" id="L83">            return input.readAllBytes();</span>
+<span class="nc" id="L84">        } catch (IOException exception) {</span>
+<span class="nc" id="L85">            throw new UncheckedIOException(exception);</span>
+        }
+    }
+
+    static boolean supported(String version) {
+<span class="pc bpc" id="L90" title="1 of 4 branches missed.">        return version != null &amp;&amp; PROFILES.containsKey(version);</span>
+    }
+
+    private static Mapping mapping(String version, String scope, String sourceType) {
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">        if (!supported(version)) throw new IllegalArgumentException(&quot;Unsupported Taxonomy ArchiMate exchange profile: &quot; + version);</span>
+<span class="fc" id="L95">        Mapping mapping = PROFILES.get(version).get(scope + &quot;:&quot; + sourceType);</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">        if (mapping == null) {</span>
+<span class="fc" id="L97">            throw new IllegalArgumentException(&quot;Unsupported ArchiMate &quot; + scope + &quot; source type: &quot;</span>
+                    + sourceType + &quot; (profile &quot; + version + &quot;)&quot;);
+        }
+<span class="fc" id="L100">        return mapping;</span>
+    }
+
+    private static Map&lt;String, Mapping&gt; load(String resource, String version) {
+<span class="fc" id="L104">        Map&lt;String, Mapping&gt; result = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        boolean endpointRules = !LEGACY_VERSION.equals(version);</span>
+<span class="fc" id="L106">        new String(resourceBytes(resource), StandardCharsets.UTF_8).lines().skip(1).forEach(line -&gt; {</span>
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">            if (line.isBlank()) return;</span>
+<span class="fc" id="L108">            String[] fields = line.split(&quot;\t&quot;, -1);</span>
+<span class="pc bpc" id="L109" title="2 of 6 branches missed.">            if (fields.length != (endpointRules ? 9 : 8) || !version.equals(fields[fields.length - 1])) {</span>
+<span class="nc" id="L110">                throw new IllegalStateException(&quot;Invalid exchange profile row&quot;);</span>
+            }
+<span class="fc" id="L112">            Mapping mapping = new Mapping(fields[0], fields[1], fields[2],</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">                    fields[3].isEmpty() ? null : fields[3], List.of(fields[4].split(&quot;;&quot;)), fields[5], fields[6], version,</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">                    endpointRules ? concepts(fields[7]) : Set.of());</span>
+<span class="fc" id="L115">            String key = mapping.scope() + &quot;:&quot; + mapping.sourceType();</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">            if (&quot;endpoints&quot;.equals(mapping.scope())) key += &quot;:&quot; + mapping.targetType();</span>
+<span class="pc bpc" id="L117" title="1 of 2 branches missed.">            if (result.putIfAbsent(key, mapping) != null) {</span>
+<span class="nc" id="L118">                throw new IllegalStateException(&quot;Duplicate exchange mapping&quot;);</span>
+            }
+<span class="fc" id="L120">        });</span>
+<span class="fc" id="L121">        return Collections.unmodifiableMap(result);</span>
+    }
+
+    private static Set&lt;String&gt; concepts(String field) {
+<span class="fc bfc" id="L125" title="All 2 branches covered.">        return field.isEmpty() ? Set.of() : Set.of(field.split(&quot;;&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

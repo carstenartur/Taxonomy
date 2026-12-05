@@ -1,0 +1,352 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>ArchitectureReportDocxRenderer.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-reporting</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.reporting.render.document</a> &gt; <span class="el_source">ArchitectureReportDocxRenderer.java</span></div><h1>ArchitectureReportDocxRenderer.java</h1><pre class="source lang-java linenums">package com.taxonomy.reporting.render.document;
+
+import com.taxonomy.reporting.api.document.ArchitectureReportDocument;
+
+import com.taxonomy.reporting.render.decision.DecisionReportLabels;
+import com.taxonomy.dto.*;
+import com.taxonomy.export.*;
+
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.springframework.stereotype.Component;
+
+import java.io.ByteArrayOutputStream;
+import java.math.BigInteger;
+import java.util.*;
+
+/** Native Word rendering of frozen documents and architecture analysis reports. */
+@Component
+<span class="fc" id="L18">public final class ArchitectureReportDocxRenderer {</span>
+    public byte[] render(ArchitectureReportDocument report) {
+<span class="fc" id="L20">        try (var document = new XWPFDocument();</span>
+<span class="fc" id="L21">                var output = new ByteArrayOutputStream()) {</span>
+<span class="fc" id="L22">            page(document);</span>
+<span class="fc" id="L23">            var labels = new DecisionReportLabels(report.languageTag());</span>
+<span class="fc" id="L24">            var writer = new WordDocumentWriter(document, labels);</span>
+<span class="fc" id="L25">            String snapshot = report.evidence().snapshotId();</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">            String shortSnapshot = snapshot == null ? labels.unknown()</span>
+<span class="fc" id="L27">                    : snapshot.substring(0, Math.min(12, snapshot.length()));</span>
+<span class="fc" id="L28">            runningIdentity(document, labels, labels.architectureTitle() + &quot; · &quot; + shortSnapshot</span>
+<span class="fc" id="L29">                    + &quot; · &quot; + labels.requirementVersion() + &quot; &quot; + Objects.toString(report.evidence().requirementVersionNumber(), labels.unknown()));</span>
+<span class="fc" id="L30">            document.getProperties().getCoreProperties().setTitle(report.title());</span>
+<span class="fc" id="L31">            document.getProperties().getCoreProperties().setSubjectProperty(report.requirement());</span>
+<span class="fc" id="L32">            writer.heading(report.title(), 0, null);</span>
+<span class="fc" id="L33">            writer.beginContentsScope();</span>
+<span class="fc" id="L34">            var evidenceTexts = new WordEvidenceTexts();</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">            var sections = new ArchitectureWordSectionRenderer(report.requirementEvidence() == null ? null : evidenceTexts);</span>
+<span class="fc" id="L36">            sections.writeIntroduction(document, report);</span>
+<span class="fc" id="L37">            RequirementEvidenceSection.overviewWord(writer, report.requirementEvidence(), labels.german(), true);</span>
+<span class="fc" id="L38">            var navigation = new LinkedHashMap&lt;String, String&gt;();</span>
+<span class="fc" id="L39">            navigation.put(&quot;architecture_requirement&quot;, labels.requirement());</span>
+<span class="fc" id="L40">            navigation.put(&quot;architecture_figures&quot;, labels.architectureOverview());</span>
+<span class="fc" id="L41">            navigation.put(&quot;architecture_elements&quot;, labels.elements());</span>
+<span class="fc" id="L42">            navigation.put(&quot;architecture_relations&quot;, labels.relations());</span>
+<span class="fc" id="L43">            navigation.put(&quot;architecture_evidence&quot;, labels.provenance());</span>
+<span class="fc" id="L44">            writer.contents(navigation, 1);</span>
+<span class="fc" id="L45">            sections.writeDetails(document, report);</span>
+<span class="fc" id="L46">            RequirementEvidenceSection.writeWord(writer, report.nodeAssessments(),</span>
+<span class="fc" id="L47">                    report.elements().stream().map(ArchitectureReportDocument.ElementRow::id).toList(),</span>
+<span class="fc" id="L48">                    report.siblingAssessmentReviews(), labels);</span>
+<span class="fc" id="L49">            RequirementEvidenceSection.inventoryWord(writer, report.requirementEvidence(), labels.german(), evidenceTexts);</span>
+<span class="fc" id="L50">            writer.completeContents();</span>
+<span class="fc" id="L51">            document.write(output);</span>
+<span class="fc" id="L52">            return output.toByteArray();</span>
+<span class="nc" id="L53">        } catch (com.taxonomy.reporting.render.document.WordReportLayoutException exception) {</span>
+<span class="nc" id="L54">            throw exception;</span>
+<span class="nc" id="L55">        } catch (Exception exception) {</span>
+<span class="nc" id="L56">            throw new IllegalStateException(&quot;Could not render architecture Word report&quot;, exception);</span>
+        }
+    }
+
+    public byte[] render(ArchitectureReport report) {
+<span class="fc" id="L61">        return render(report, report.getLanguageTag());</span>
+    }
+
+    public byte[] render(ArchitectureReport report, String language) {
+<span class="fc" id="L65">        return render(report, language, report.getNodeReasons());</span>
+    }
+
+    public byte[] render(ArchitectureReport report, String language, Map&lt;String, String&gt; nodeReasons) {
+<span class="fc" id="L69">        return render(report, language, nodeReasons, null);</span>
+    }
+
+    byte[] render(ArchitectureReport report, String language, Map&lt;String, String&gt; nodeReasons, Boolean retainedAnalysis) {
+<span class="fc" id="L73">        try (var document = new XWPFDocument();</span>
+<span class="fc" id="L74">                var output = new ByteArrayOutputStream()) {</span>
+<span class="fc" id="L75">            page(document);</span>
+<span class="fc" id="L76">            var labels = new DecisionReportLabels(language);</span>
+<span class="fc" id="L77">            var w = new WordDocumentWriter(document, labels);</span>
+<span class="fc" id="L78">            runningIdentity(document, labels, labels.architectureTitle());</span>
+<span class="fc" id="L79">            w.heading(labels.architectureTitle(), 0, null);</span>
+<span class="fc" id="L80">            RequirementEvidenceSection.overviewWord(w, report.getRequirementEvidence(), labels.german(), true);</span>
+<span class="fc" id="L81">            w.heading(labels.requirement(), 1, null);</span>
+<span class="fc" id="L82">            w.requirementParagraphs(report.getBusinessText());</span>
+<span class="fc" id="L83">            report.getAnalysisNotes().forEach(w::paragraph);</span>
+<span class="fc" id="L84">            var view = report.getArchitectureView();</span>
+<span class="fc" id="L85">            var coverage = report.getAnalysisCoverage();</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">            if (coverage != null) {</span>
+<span class="fc" id="L87">                w.paragraph(labels.catalogueAssessmentCoverage(coverage));</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">                if (coverage.hasOpenEvaluations()) w.paragraph(labels.reviewOpenCatalogueAssessments());</span>
+<span class="fc bfc" id="L89" title="All 4 branches covered.">            } else if (report.getScores() != null &amp;&amp; !report.getScores().isEmpty()) {</span>
+<span class="fc" id="L90">                w.paragraph(labels.recordedScoresWithoutCatalogueScope(report.getScores().size()));</span>
+            }
+<span class="fc" id="L92">            boolean skipped = ArchitectureReportTextRenderer.copilotSkipped(report);</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">            if (report.getCopilot() != null) {</span>
+<span class="fc" id="L94">                w.paragraph(&quot;Copilot: &quot; + labels.retainedCopilotStatus(report.getCopilot().state()));</span>
+<span class="fc" id="L95">                ArchitectureReportTextRenderer.copilotNotes(report, labels).forEach(w::paragraph);</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">            } else if (Boolean.TRUE.equals(retainedAnalysis)) {</span>
+<span class="fc" id="L97">                w.paragraph(labels.retainedReportNotice());</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">            } else if (Boolean.FALSE.equals(retainedAnalysis)) {</span>
+<span class="fc" id="L99">                w.paragraph(labels.liveReportNotice());</span>
+            } else {
+<span class="fc" id="L101">                w.paragraph(labels.reportSourceUnspecified());</span>
+            }
+<span class="fc bfc" id="L103" title="All 2 branches covered.">            if (ArchitectureReportTextRenderer.showArchitectureCounts(view, skipped)) {</span>
+<span class="fc" id="L104">                w.heading(labels.architectureSummary(), 1, null);</span>
+<span class="fc" id="L105">                w.table(List.of(labels.metric(), labels.value()), ArchitectureReportTextRenderer.architectureCounts(view, labels));</span>
+<span class="fc bfc" id="L106" title="All 2 branches covered.">                if (!view.getAnchors().isEmpty()) {</span>
+<span class="fc" id="L107">                    w.heading(labels.anchorNodes(), 2, null);</span>
+<span class="fc" id="L108">                    var anchors = w.table(List.of(labels.node(), labels.directScore(), labels.rationale()), view.getAnchors().stream()</span>
+<span class="fc" id="L109">                            .map(anchor -&gt; List.of(value(anchor.getNodeCode(), labels), anchor.getDirectScore() + &quot;%&quot;, value(anchor.getReason(), labels)))</span>
+<span class="fc" id="L110">                            .toList());</span>
+<span class="fc" id="L111">                    w.columnWidths(anchors, 20, 17, 63);</span>
+                }
+            }
+<span class="fc bfc" id="L114" title="All 4 branches covered.">            if (report.getScores() != null &amp;&amp; !report.getScores().isEmpty()) {</span>
+<span class="fc" id="L115">                w.heading(labels.score(), 1, null);</span>
+<span class="fc" id="L116">                w.table(List.of(labels.node(), labels.score()), report.getScores().entrySet().stream()</span>
+<span class="fc" id="L117">                        .sorted(Map.Entry.comparingByKey())</span>
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">                        .map(e -&gt; List.of(e.getKey(), e.getValue() == null ? labels.notEvaluated() : e.getValue() + &quot;%&quot;))</span>
+<span class="fc" id="L119">                        .toList());</span>
+            }
+<span class="fc bfc" id="L121" title="All 2 branches covered.">            if (view != null</span>
+<span class="pc bpc" id="L122" title="1 of 2 branches missed.">                    &amp;&amp; view.getIncludedElements() != null</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">                    &amp;&amp; !view.getIncludedElements().isEmpty()) {</span>
+<span class="fc" id="L124">                var graph =</span>
+<span class="fc" id="L125">                        PersistedDiagramProjection.project(</span>
+<span class="fc" id="L126">                                new DiagramProjectionService(), view, labels.architectureTitle(), labels.german());</span>
+<span class="fc" id="L127">                var scene = new LayeredDiagramLayoutService().layout(graph);</span>
+<span class="fc" id="L128">                var plan = new ArchitectureFigurePlanner().plan(graph, scene);</span>
+<span class="fc" id="L129">                w.heading(labels.architectureOverview(), 1, null);</span>
+<span class="fc bfc" id="L130" title="All 2 branches covered.">                if (!graph.edges().isEmpty()) w.paragraph(labels.relationKeyNotice());</span>
+<span class="fc" id="L131">                var renderer = new ArchitectureFigureRenderer();</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">                for (var panel : plan.figures()) {</span>
+<span class="fc" id="L133">                    var figure = renderer.render(panel, language);</span>
+<span class="fc" id="L134">                    w.architecturePicture(figure, panel.overview());</span>
+<span class="fc" id="L135">                    w.caption(figure.caption(), true);</span>
+<span class="fc" id="L136">                }</span>
+<span class="fc" id="L137">                w.heading(labels.elements(), 1, null);</span>
+<span class="fc" id="L138">                w.table(</span>
+<span class="fc" id="L139">                        List.of(</span>
+<span class="fc" id="L140">                                labels.node(),</span>
+<span class="fc" id="L141">                                labels.titleLabel(),</span>
+<span class="fc" id="L142">                                labels.score(),</span>
+<span class="fc" id="L143">                                labels.rationale()),</span>
+<span class="fc" id="L144">                        view.getIncludedElements().stream()</span>
+<span class="fc" id="L145">                                .map(</span>
+                                        e -&gt;
+<span class="fc" id="L147">                                                List.of(</span>
+<span class="fc" id="L148">                                                        value(e.getNodeCode(), labels),</span>
+<span class="fc" id="L149">                                                        value(e.displayTitle(labels.german()), labels),</span>
+<span class="fc bfc" id="L150" title="All 2 branches covered.">                                                        e.recordedRelevance() == null ? labels.notEvaluated() : percent(e.recordedRelevance()),</span>
+<span class="fc" id="L151">                                                        value(e.getIncludedBecause(), labels)))</span>
+<span class="fc" id="L152">                                .toList());</span>
+<span class="fc" id="L153">                ArchitectureWordSectionRenderer.writeResponsibilities(w, labels, graph);</span>
+            }
+<span class="fc" id="L155">            RequirementEvidenceSection.writeWord(w, report.getNodeAssessments(),</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">                    report.getScores() == null ? Set.of() : report.getScores().keySet(), report.getSiblingAssessmentReviews(), labels);</span>
+<span class="fc" id="L157">            RequirementEvidenceSection.inventoryWord(w, report.getRequirementEvidence(), labels.german());</span>
+<span class="fc bfc" id="L158" title="All 4 branches covered.">            if (nodeReasons != null &amp;&amp; !nodeReasons.isEmpty()) {</span>
+<span class="fc" id="L159">                w.heading(labels.recordedNodeReasons(), 1, null);</span>
+<span class="fc" id="L160">                nodeReasons.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -&gt; {</span>
+<span class="fc" id="L161">                    w.heading(entry.getKey(), 2, null);</span>
+<span class="fc" id="L162">                    w.paragraph(entry.getValue());</span>
+<span class="fc" id="L163">                });</span>
+            }
+<span class="fc bfc" id="L165" title="All 4 branches covered.">            if (view != null &amp;&amp; !view.getIncludedRelationships().isEmpty()) {</span>
+<span class="fc" id="L166">                w.heading(labels.relations(), 1, null);</span>
+<span class="fc" id="L167">                w.table(</span>
+<span class="fc" id="L168">                        List.of(labels.identifier(), labels.source(), labels.target(), labels.type(),</span>
+<span class="fc" id="L169">                                labels.category(), labels.rationale()),</span>
+<span class="fc" id="L170">                        view.getIncludedRelationships().stream()</span>
+<span class="fc" id="L171">                                .map(e -&gt; List.of(</span>
+<span class="fc bfc" id="L172" title="All 2 branches covered.">                                        e.getRelationId() == null ? labels.unknown() : e.getRelationId().toString(),</span>
+<span class="fc" id="L173">                                        value(e.getSourceCode(), labels), value(e.getTargetCode(), labels),</span>
+<span class="fc" id="L174">                                        value(e.getRelationType(), labels), value(e.getRelationCategory(), labels),</span>
+<span class="fc" id="L175">                                        ArchitectureReportTextRenderer.relationshipReasons(e, labels)))</span>
+<span class="fc" id="L176">                                .toList());</span>
+            }
+<span class="fc" id="L178">            var gaps = report.getGapAnalysis();</span>
+<span class="fc bfc" id="L179" title="All 4 branches covered.">            if (!skipped &amp;&amp; gaps != null) {</span>
+<span class="fc" id="L180">                w.heading(labels.gaps(), 1, null);</span>
+<span class="fc" id="L181">                w.paragraph(labels.totalGaps() + &quot;: &quot; + gaps.getTotalGaps());</span>
+<span class="fc" id="L182">                w.paragraph(&quot;Profile: &quot; + gaps.getProfileId() + &quot; @ &quot; + gaps.getProfileVersion());</span>
+<span class="fc" id="L183">                w.paragraph(&quot;Evidence: &quot; + gaps.getEvidenceAuthority() + &quot; / &quot; + gaps.getEvidenceCompleteness() + &quot;; revision &quot; + gaps.getCommitId());</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">                if (!gaps.getJudgments().isEmpty()) {</span>
+<span class="fc" id="L185">                    var judgments = w.table(List.of(labels.gapRule(), labels.source(), &quot;Status&quot;, labels.gapCardinality(), labels.rationale()),</span>
+<span class="fc" id="L186">                            gaps.getJudgments().stream().map(e -&gt; List.of(value(e.ruleId(), labels), value(e.sourceNodeCode(), labels),</span>
+<span class="fc" id="L187">                                    e.status().name(), ArchitectureReportTextRenderer.cardinality(e), value(e.description(), labels))).toList());</span>
+<span class="fc" id="L188">                    w.columnWidths(judgments, 14, 14, 16, 18, 38);</span>
+                }
+<span class="fc" id="L190">                gaps.getNotes().forEach(w::paragraph);</span>
+            }
+<span class="fc" id="L192">            var patterns = report.getPatternDetection();</span>
+<span class="fc bfc" id="L193" title="All 4 branches covered.">            if (!skipped &amp;&amp; patterns != null) {</span>
+<span class="fc" id="L194">                w.heading(labels.detectedPatterns(), 1, null);</span>
+<span class="fc" id="L195">                patterns.getNotes().forEach(w::paragraph);</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">                w.paragraph(labels.patternCoverage() + &quot;: &quot; + (patterns.getPatternCoverage() == null ? labels.notAssessed() : String.format(Locale.ROOT, &quot;%.1f%%&quot;,</span>
+<span class="fc" id="L197">                        boundedPatternPercentage(patterns.getPatternCoverage()))));</span>
+<span class="fc" id="L198">                var all = new ArrayList&lt;DetectedPattern&gt;(patterns.getMatchedPatterns());</span>
+<span class="fc" id="L199">                all.addAll(patterns.getIncompletePatterns());</span>
+<span class="fc" id="L200">                w.table(</span>
+<span class="fc" id="L201">                        List.of(labels.titleLabel(), labels.completeness(), labels.gaps()),</span>
+<span class="fc" id="L202">                        all.stream()</span>
+<span class="fc" id="L203">                                .map(</span>
+                                        e -&gt;
+<span class="fc" id="L205">                                                List.of(</span>
+<span class="fc" id="L206">                                                        value(e.getPatternName(), labels),</span>
+<span class="fc" id="L207">                                                        String.format(</span>
+                                                                Locale.ROOT,
+                                                                &quot;%.0f%%&quot;,
+<span class="fc" id="L210">                                                                boundedPatternPercentage(e.getCompleteness())),</span>
+<span class="fc" id="L211">                                                        String.join(&quot;, &quot;, e.getMissingSteps())))</span>
+<span class="fc" id="L212">                                .toList());</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">                for (var pattern : all) {</span>
+<span class="pc bpc" id="L214" title="3 of 4 branches missed.">                    if (pattern.getExpectedSteps().isEmpty() &amp;&amp; pattern.getPresentSteps().isEmpty()) continue;</span>
+<span class="fc" id="L215">                    w.heading(pattern.getPatternName(), 2, null);</span>
+<span class="pc bpc" id="L216" title="1 of 2 branches missed.">                    if (!pattern.getExpectedSteps().isEmpty()) w.paragraph(labels.expectedSteps() + &quot;: &quot;</span>
+<span class="fc" id="L217">                            + String.join(&quot;, &quot;, pattern.getExpectedSteps()));</span>
+<span class="fc bfc" id="L218" title="All 2 branches covered.">                    if (!pattern.getPresentSteps().isEmpty()) w.paragraph(labels.retainedSteps() + &quot;: &quot;</span>
+<span class="fc" id="L219">                            + String.join(&quot;, &quot;, pattern.getPresentSteps()));</span>
+<span class="fc" id="L220">                }</span>
+            }
+<span class="fc" id="L222">            var recommendation = report.getRecommendation();</span>
+<span class="fc bfc" id="L223" title="All 4 branches covered.">            if (!skipped &amp;&amp; recommendation != null) {</span>
+<span class="fc" id="L224">                w.heading(labels.recommendation(), 1, null);</span>
+<span class="fc" id="L225">                recommendation.getReasoning().forEach(w::paragraph);</span>
+<span class="fc bfc" id="L226" title="All 2 branches covered.">                w.paragraph(labels.meanRelevance() + &quot;: &quot; + (recommendation.getMeanRelevance() == null ? labels.unknown() : String.format(Locale.ROOT, &quot;%.1f%%&quot;, recommendation.getMeanRelevance())));</span>
+<span class="pc bpc" id="L227" title="1 of 2 branches missed.">                if (!recommendation.getAcceptedElements().isEmpty()) {</span>
+<span class="nc" id="L228">                    w.heading(labels.acceptedModelElements(), 2, null);</span>
+<span class="nc" id="L229">                    w.table(List.of(labels.node(), labels.titleLabel(), labels.taxonomyRoot(), labels.rationale()),</span>
+<span class="nc" id="L230">                            recommendation.getAcceptedElements().stream().map(e -&gt; List.of(value(e.getNodeCode(), labels),</span>
+<span class="nc" id="L231">                                    value(e.getTitle(), labels), value(e.getTaxonomyRoot(), labels), value(e.getReasoning(), labels))).toList());</span>
+                }
+<span class="fc bfc" id="L233" title="All 2 branches covered.">                if (!recommendation.getMatchedElements().isEmpty()) {</span>
+<span class="fc" id="L234">                    w.heading(labels.matchedElements(), 2, null);</span>
+<span class="fc" id="L235">                    w.paragraph(labels.matchedElementNotice());</span>
+<span class="fc" id="L236">                    recommendationElements(w, labels, recommendation.getMatchedElements());</span>
+                }
+<span class="fc bfc" id="L238" title="All 2 branches covered.">                if (!recommendation.getProposedElements().isEmpty()) {</span>
+<span class="fc" id="L239">                    w.heading(labels.proposedElements(), 2, null);</span>
+<span class="fc" id="L240">                    recommendationElements(w, labels, recommendation.getProposedElements());</span>
+                }
+<span class="fc bfc" id="L242" title="All 2 branches covered.">                if (!recommendation.getSuggestedRelations().isEmpty()) {</span>
+<span class="fc" id="L243">                    w.heading(labels.suggestedRelations(), 2, null);</span>
+<span class="fc" id="L244">                    w.table(</span>
+<span class="fc" id="L245">                            List.of(labels.source(), labels.target(), labels.type(), labels.rationale()),</span>
+<span class="fc" id="L246">                            recommendation.getSuggestedRelations().stream()</span>
+<span class="fc" id="L247">                                    .map(e -&gt; List.of(value(e.getSourceCode(), labels), value(e.getTargetCode(), labels),</span>
+<span class="fc" id="L248">                                            value(e.getRelationType(), labels), value(e.getReasoning(), labels)))</span>
+<span class="fc" id="L249">                                    .toList());</span>
+                }
+<span class="fc" id="L251">                recommendation.getNotes().forEach(w::paragraph);</span>
+            }
+<span class="pc bpc" id="L253" title="1 of 4 branches missed.">            if (report.getPendingProposals() != null &amp;&amp; !report.getPendingProposals().isEmpty()) {</span>
+<span class="fc" id="L254">                w.heading(labels.pendingRelationProposals(), 1, null);</span>
+<span class="fc" id="L255">                w.table(</span>
+<span class="fc" id="L256">                        List.of(</span>
+<span class="fc" id="L257">                                labels.identifier(),</span>
+<span class="fc" id="L258">                                labels.source(),</span>
+<span class="fc" id="L259">                                labels.target(),</span>
+<span class="fc" id="L260">                                labels.type(),</span>
+<span class="fc" id="L261">                                labels.confidence(),</span>
+<span class="fc" id="L262">                                labels.status(),</span>
+<span class="fc" id="L263">                                labels.rationale()),</span>
+<span class="fc" id="L264">                        report.getPendingProposals().stream()</span>
+<span class="fc" id="L265">                                .map(</span>
+                                        e -&gt;
+<span class="fc" id="L267">                                                List.of(</span>
+<span class="pc bpc" id="L268" title="1 of 2 branches missed.">                                                        e.getId() == null ? labels.unknown() : e.getId().toString(),</span>
+<span class="fc" id="L269">                                                        value(e.getSourceCode(), labels),</span>
+<span class="fc" id="L270">                                                        value(e.getTargetCode(), labels),</span>
+<span class="fc" id="L271">                                                        value(e.getRelationType(), labels),</span>
+<span class="fc" id="L272">                                                        percent(e.getConfidence()),</span>
+<span class="fc" id="L273">                                                        value(e.getStatus(), labels),</span>
+<span class="fc" id="L274">                                                        ArchitectureReportTextRenderer.proposalReasons(e, labels)))</span>
+<span class="fc" id="L275">                                .toList());</span>
+            }
+<span class="fc" id="L277">            w.heading(labels.provenance(), 1, null);</span>
+<span class="fc" id="L278">            w.paragraph(labels.generatedAt() + &quot;: &quot; + report.getGeneratedAt());</span>
+<span class="fc" id="L279">            var provenance = new ArrayList&lt;&gt;(AnalysisModelEvidence.rows(report, labels));</span>
+<span class="fc" id="L280">            provenance.addAll(ArchitectureReportTextRenderer.graphProvenance(report.getViewContext(), labels));</span>
+<span class="fc bfc" id="L281" title="All 2 branches covered.">            if (!provenance.isEmpty()) w.table(List.of(labels.titleLabel(), labels.value()), provenance);</span>
+<span class="fc" id="L282">            document.write(output);</span>
+<span class="fc" id="L283">            return output.toByteArray();</span>
+<span class="nc" id="L284">        } catch (com.taxonomy.reporting.render.document.WordReportLayoutException exception) {</span>
+<span class="nc" id="L285">            throw exception;</span>
+<span class="nc" id="L286">        } catch (Exception exception) {</span>
+<span class="nc" id="L287">            throw new IllegalStateException(</span>
+                    &quot;Could not render legacy architecture Word report&quot;, exception);
+        }
+    }
+
+    private static void recommendationElements(WordDocumentWriter writer, DecisionReportLabels labels,
+            List&lt;RecommendedElement&gt; elements) {
+<span class="fc" id="L294">        writer.table(</span>
+<span class="fc" id="L295">                List.of(labels.node(), labels.titleLabel(), labels.taxonomyRoot(), labels.score(), labels.rationale()),</span>
+<span class="fc" id="L296">                elements.stream().map(e -&gt; List.of(value(e.getNodeCode(), labels), value(e.getTitle(), labels),</span>
+<span class="fc" id="L297">                        value(e.getTaxonomyRoot(), labels), e.getScore() + &quot;%&quot;, value(e.getReasoning(), labels))).toList());</span>
+<span class="fc" id="L298">    }</span>
+
+    /** Pattern DTO percentages already use the 0–100 scale, unlike element relevance. */
+    private static double boundedPatternPercentage(double value) {
+<span class="fc bfc" id="L302" title="All 2 branches covered.">        return Double.isFinite(value) ? Math.max(0.0, Math.min(100.0, value)) : 0.0;</span>
+    }
+
+    private static String value(String text, DecisionReportLabels labels) {
+<span class="fc bfc" id="L306" title="All 2 branches covered.">        return text == null ? labels.unknown() : text;</span>
+    }
+
+    private static String percent(double value) {
+<span class="fc" id="L310">        return com.taxonomy.dto.AnalysisPercentages.display(value * 100);</span>
+    }
+
+    private static void runningIdentity(XWPFDocument document, DecisionReportLabels labels, String identity) {
+<span class="fc" id="L314">        var header = document.createHeader(org.apache.poi.wp.usermodel.HeaderFooterType.DEFAULT);</span>
+<span class="fc" id="L315">        var headerParagraph = header.createParagraph();</span>
+<span class="fc" id="L316">        var run = headerParagraph.createRun();</span>
+<span class="fc" id="L317">        run.setFontSize(9);</span>
+<span class="fc" id="L318">        run.setText(identity);</span>
+<span class="fc" id="L319">        var footer = document.createFooter(org.apache.poi.wp.usermodel.HeaderFooterType.DEFAULT);</span>
+<span class="fc" id="L320">        var paragraph = footer.createParagraph();</span>
+<span class="fc" id="L321">        paragraph.setAlignment(org.apache.poi.xwpf.usermodel.ParagraphAlignment.RIGHT);</span>
+<span class="fc" id="L322">        paragraph.createRun().setText(labels.page() + &quot; &quot;);</span>
+<span class="fc" id="L323">        paragraph.getCTP().addNewFldSimple().setInstr(&quot;PAGE&quot;);</span>
+<span class="fc" id="L324">        paragraph.createRun().setText(&quot; &quot; + labels.of() + &quot; &quot;);</span>
+<span class="fc" id="L325">        paragraph.getCTP().addNewFldSimple().setInstr(&quot;NUMPAGES&quot;);</span>
+<span class="fc" id="L326">        paragraph.getRuns().forEach(r -&gt; r.setFontSize(9));</span>
+<span class="fc" id="L327">    }</span>
+
+    private static void page(XWPFDocument document) {
+        // Only fresh standalone documents reach this setup; custom DOTX styles stay authoritative.
+<span class="fc" id="L331">        var styles = document.createStyles();</span>
+<span class="fc" id="L332">        var fonts = org.openxmlformats.schemas.wordprocessingml.x2006.main.CTFonts.Factory.newInstance();</span>
+<span class="fc" id="L333">        fonts.setAscii(&quot;Aptos&quot;);</span>
+<span class="fc" id="L334">        fonts.setHAnsi(&quot;Aptos&quot;);</span>
+<span class="fc" id="L335">        fonts.setCs(&quot;Aptos&quot;);</span>
+<span class="fc" id="L336">        fonts.setEastAsia(&quot;Aptos&quot;);</span>
+<span class="fc" id="L337">        styles.setDefaultFonts(fonts);</span>
+<span class="fc" id="L338">        styles.getDefaultRunStyle().getRPr().addNewSz().setVal(BigInteger.valueOf(20));</span>
+<span class="fc" id="L339">        var section = document.getDocument().getBody().addNewSectPr();</span>
+<span class="fc" id="L340">        var size = section.addNewPgSz();</span>
+<span class="fc" id="L341">        size.setW(BigInteger.valueOf(11906));</span>
+<span class="fc" id="L342">        size.setH(BigInteger.valueOf(16838));</span>
+<span class="fc" id="L343">        var margin = section.addNewPgMar();</span>
+<span class="fc" id="L344">        margin.setLeft(BigInteger.valueOf(1050));</span>
+<span class="fc" id="L345">        margin.setRight(BigInteger.valueOf(1050));</span>
+<span class="fc" id="L346">        margin.setTop(BigInteger.valueOf(1020));</span>
+<span class="fc" id="L347">        margin.setBottom(BigInteger.valueOf(1160));</span>
+<span class="fc" id="L348">        margin.setHeader(BigInteger.valueOf(420));</span>
+<span class="fc" id="L349">        margin.setFooter(BigInteger.valueOf(560));</span>
+<span class="fc" id="L350">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AnalysisAdmissionModelPort.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.usecase</a> &gt; <span class="el_source">AnalysisAdmissionModelPort.java</span></div><h1>AnalysisAdmissionModelPort.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.usecase;
+
+import com.taxonomy.catalog.snapshot.CataloguePreviewRelationIndex.ProjectRelation;
+import com.taxonomy.dto.AnalysisModelBinding;
+import com.taxonomy.dto.AnalysisScope;
+import com.taxonomy.workspace.service.WorkspaceContext;
+
+import java.util.List;
+
+/** Read at admission under the authenticated request. Workers replay the operation's saved binding. */
+@FunctionalInterface
+public interface AnalysisAdmissionModelPort {
+    AnalysisModelBinding capture(WorkspaceContext authorizedWorkspace, String expectedCommit,
+                                 Long expectedSemanticRevision, AnalysisScope scope);
+
+    default PreviewAdmission capturePreview(WorkspaceContext authorizedWorkspace, String expectedCommit,
+                                            Long expectedSemanticRevision, AnalysisScope scope) {
+<span class="fc" id="L18">        return new PreviewAdmission(capture(authorizedWorkspace, expectedCommit, expectedSemanticRevision, scope),</span>
+<span class="fc" id="L19">                List.of());</span>
+    }
+
+    /** The binding and assertions originate from the same authorized, immutable model document. */
+    record PreviewAdmission(AnalysisModelBinding binding, List&lt;ProjectRelation&gt; projectRelations, boolean publishedCheckpoint) {
+        public PreviewAdmission(AnalysisModelBinding binding, List&lt;ProjectRelation&gt; projectRelations) {
+<span class="pc bpc" id="L25" title="2 of 6 branches missed.">            this(binding, projectRelations, binding != null &amp;&amp; binding.commit() != null &amp;&amp; &quot;GIT_CHECKPOINT&quot;.equals(binding.modelSource()));</span>
+<span class="fc" id="L26">        }</span>
+
+<span class="fc" id="L28">        public PreviewAdmission {</span>
+<span class="fc" id="L29">            projectRelations = List.copyOf(projectRelations);</span>
+<span class="fc" id="L30">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

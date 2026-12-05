@@ -1,0 +1,348 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>SelectedArchitectureAdmissionModel.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-app</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.composition.analysis</a> &gt; <span class="el_source">SelectedArchitectureAdmissionModel.java</span></div><h1>SelectedArchitectureAdmissionModel.java</h1><pre class="source lang-java linenums">package com.taxonomy.composition.analysis;
+
+import com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort;
+import com.taxonomy.catalog.definition.RetainedCatalogueDefinitions;
+import com.taxonomy.catalog.definition.RetainedCatalogueDefinitions.AppliedGeneration;
+import com.taxonomy.catalog.snapshot.CataloguePreviewRelationIndex.ProjectRelation;
+import com.taxonomy.dsl.ast.BlockAst;
+import com.taxonomy.dsl.ast.DocumentAst;
+import com.taxonomy.dsl.command.ArchitectureDslCommands;
+import com.taxonomy.dsl.mapper.AstToModelMapper;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dsl.model.CatalogueReference;
+import com.taxonomy.dsl.model.ArchitectureOrganization;
+import com.taxonomy.dsl.parser.TaxDslParser;
+import com.taxonomy.dsl.planning.ArchitectureBrief;
+import com.taxonomy.dto.AnalysisModelBinding;
+import com.taxonomy.dto.AnalysisScope;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Relationship;
+import com.taxonomy.dto.TaxonomyResponsibilityLookup;
+import com.taxonomy.editor.ArchitectureResponsibility;
+import com.taxonomy.editor.ArchitectureEditorService;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.model.WorkspaceOverlayScope;
+import com.taxonomy.shared.features.ConditionalOnFeature;
+import com.taxonomy.workspace.model.SystemRepository;
+import com.taxonomy.workspace.service.RepositoryContext;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import com.taxonomy.workspace.service.WorkspaceResolver;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/** Bind the authenticated selection before enqueueing, while the request's routing and access decisions are available. */
+@Service
+@ConditionalOnFeature({&quot;architecture&quot;, &quot;analysis&quot;})
+public class SelectedArchitectureAdmissionModel implements AnalysisAdmissionModelPort, TaxonomyResponsibilityLookup {
+    private final WorkspaceResolver workspaces;
+    private final ArchitectureEditorService editor;
+    private final RetainedCatalogueDefinitions definitions;
+
+    public SelectedArchitectureAdmissionModel(WorkspaceResolver workspaces, ArchitectureEditorService editor,
+<span class="fc" id="L51">            RetainedCatalogueDefinitions definitions) {</span>
+<span class="fc" id="L52">        this.workspaces = workspaces;</span>
+<span class="fc" id="L53">        this.editor = editor;</span>
+<span class="fc" id="L54">        this.definitions = definitions;</span>
+<span class="fc" id="L55">    }</span>
+
+    @Override
+    public AnalysisModelBinding capture(WorkspaceContext workspace, String expectedCommit, Long expectedRevision,
+                                        AnalysisScope scope) {
+<span class="fc" id="L60">        return capture(contextFor(workspace), expectedCommit, expectedRevision, scope, false).binding();</span>
+    }
+
+    @Override
+    public PreviewAdmission capturePreview(WorkspaceContext workspace, String expectedCommit, Long expectedRevision,
+                                           AnalysisScope scope) {
+<span class="fc" id="L66">        return capture(contextFor(workspace), expectedCommit, expectedRevision, scope, true);</span>
+    }
+
+    private RepositoryContext contextFor(WorkspaceContext workspace) {
+<span class="fc" id="L70">        RepositoryContext context = workspaces.resolveCurrentRepositoryContextForRead();</span>
+<span class="pc bpc" id="L71" title="1 of 4 branches missed.">        if (workspace == null || !context.username().equals(workspace.username())</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">                || !context.repositoryId().equals(workspace.repositoryId())</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">                || !Objects.equals(context.workspaceId(), workspace.workspaceId())</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">                || !context.branch().equals(workspace.currentBranch())) {</span>
+<span class="fc" id="L75">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;Selected architecture context has changed&quot;);</span>
+        }
+
+<span class="fc" id="L78">        return context;</span>
+    }
+
+    /** The mailbox worker reads the authorized primary branch without a browser session or active workspace. */
+    public AnalysisModelBinding capturePrimary(SystemRepository primary, String actor, AnalysisScope scope) {
+<span class="fc" id="L83">        return capture(primaryReadContext(primary, actor), null, null, scope, false).binding();</span>
+    }
+
+    /** Mail intake can wait for the exact primary source before classifying a new request. */
+    public boolean hasPrimarySource(SystemRepository primary, String actor) throws IOException {
+<span class="fc" id="L88">        return editor.hasSourceAtHead(primaryReadContext(primary, actor));</span>
+    }
+
+    private static RepositoryContext primaryReadContext(SystemRepository primary, String actor) {
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">        if (!primary.isPrimaryRepo()) throw new IllegalArgumentException(&quot;Expected the primary catalogue&quot;);</span>
+<span class="fc" id="L93">        return RepositoryContext.centralRead(primary.getRepositoryId(), primary.getDefaultBranch(), actor);</span>
+    }
+
+    private PreviewAdmission capture(RepositoryContext context, String expectedCommit, Long expectedRevision,
+                                     AnalysisScope scope, boolean includeRelations) {
+<span class="fc" id="L98">        var version = select(context, expectedCommit, expectedRevision);</span>
+<span class="fc" id="L99">        var document = version.document();</span>
+<span class="fc" id="L100">        var selected = document.context();</span>
+<span class="fc" id="L101">        var parsed = new TaxDslParser().parse(document.dsl());</span>
+<span class="fc" id="L102">        var model = new AstToModelMapper().map(parsed);</span>
+<span class="fc" id="L103">        var brief = ArchitectureBrief.read(model);</span>
+<span class="fc" id="L104">        String catalogueRevision = model.responsibilityCatalogueRevision();</span>
+<span class="fc" id="L105">        var execution = retained(catalogueRevision);</span>
+<span class="fc" id="L106">        CatalogueDefinition definition = execution.map(AppliedGeneration::definition).orElse(null);</span>
+<span class="fc" id="L107">        AnalysisScope requested = AnalysisScope.orDefault(scope);</span>
+<span class="fc" id="L108">        Set&lt;String&gt; roots = Set.of();</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">        if (definition != null) {</span>
+<span class="fc" id="L110">            requested.validateRoots(definition.rootCodes());</span>
+<span class="fc" id="L111">            roots = definition.rootCodes().stream().filter(requested::selects).collect(Collectors.toSet());</span>
+        }
+<span class="fc" id="L113">        var references = brief.references().stream().map(ref -&gt; new AnalysisModelBinding.Reference(ref.id(),</span>
+<span class="fc" id="L114">                ref.sourceId(), ref.sourceVersionId(), ref.sourceFragmentId(), ref.values())).toList();</span>
+<span class="fc" id="L115">        var profile = ProfilePreview.decision(brief);</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        String profileProblem = brief.problem() != null ? brief.problem()</span>
+<span class="fc bfc" id="L117" title="All 4 branches covered.">                : brief.present() &amp;&amp; profile != ProfilePreview.Decision.ASSIGNED ? &quot;REFERENCE_PROFILE_&quot; + profile.name() : null;</span>
+<span class="fc bfc" id="L118" title="All 4 branches covered.">        boolean validRules = brief.problem() == null &amp;&amp; profile != ProfilePreview.Decision.CONFLICTING_EDITIONS;</span>
+<span class="fc" id="L119">        Map&lt;String, Assignment&gt; responsibilities = Map.of();</span>
+<span class="fc bfc" id="L120" title="All 4 branches covered.">        if (definition != null &amp;&amp; !model.getCatalogueResponsibilities().isEmpty()) {</span>
+<span class="fc" id="L121">            var nodes = definitions.analysisNodes(execution.orElseThrow().revision());</span>
+<span class="fc" id="L122">            var assigned = ArchitectureResponsibility.forAnalysis(model,</span>
+<span class="fc" id="L123">                    com.taxonomy.dsl.model.CatalogueDefinitionResolver.parentLinks(nodes));</span>
+<span class="pc bpc" id="L124" title="1 of 4 branches missed.">            responsibilities = nodes.stream().filter(node -&gt; requested.selects(node.root()) &amp;&amp; assigned.containsKey(node.code()))</span>
+<span class="fc" id="L125">                    .collect(Collectors.toUnmodifiableMap(node -&gt; node.code(), node -&gt; assigned.get(node.code())));</span>
+        }
+<span class="fc" id="L127">        var binding = new AnalysisModelBinding(state(version.published(), catalogueRevision, definition, brief, profileProblem), selected.repositoryId(), selected.workspaceScopeKey(),</span>
+<span class="fc" id="L128">                selected.branch(), version.commit(), version.revision(), document.source(), StableIdentityHash.sha256(document.dsl()),</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">                catalogueRevision, definition == null ? null : definition.version(), roots, requested,</span>
+<span class="fc" id="L130">                brief.version(), brief.fields(), references,</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">                validRules ? brief.excludedRelationTypes() : Set.of(), profileProblem,</span>
+<span class="fc" id="L132">                execution.map(AppliedGeneration::revision).orElse(null), responsibilities);</span>
+<span class="pc bpc" id="L133" title="1 of 4 branches missed.">        return new PreviewAdmission(binding, includeRelations &amp;&amp; definition != null</span>
+<span class="fc" id="L134">                ? projectRelations(parsed, definition) : List.of(), version.published());</span>
+    }
+
+    private static List&lt;ProjectRelation&gt; projectRelations(DocumentAst parsed, CatalogueDefinition definition) {
+<span class="fc" id="L138">        var elements = parsed.getBlocks().stream()</span>
+<span class="pc bpc" id="L139" title="1 of 4 branches missed.">                .filter(block -&gt; &quot;element&quot;.equals(block.getKind()) &amp;&amp; !block.getHeaderTokens().isEmpty())</span>
+<span class="fc" id="L140">                .collect(Collectors.groupingBy(block -&gt; block.getHeaderTokens().getFirst()));</span>
+<span class="fc" id="L141">        var relations = new ArrayList&lt;ProjectRelation&gt;();</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        for (var block : parsed.getBlocks()) {</span>
+<span class="fc" id="L143">            var ids = block.getHeaderTokens();</span>
+<span class="pc bpc" id="L144" title="1 of 4 branches missed.">            if (!&quot;relation&quot;.equals(block.getKind()) || ids.size() != 3</span>
+<span class="pc bpc" id="L145" title="1 of 2 branches missed.">                    || block.propertyValues(&quot;status&quot;).size() &gt; 1</span>
+<span class="pc bpc" id="L146" title="1 of 2 branches missed.">                    || block.propertyValues(&quot;provenance&quot;).size() &gt; 1</span>
+<span class="pc bpc" id="L147" title="1 of 2 branches missed.">                    || !validConfidence(block.propertyValues(&quot;confidence&quot;))) continue;</span>
+<span class="fc" id="L148">            var source = projectEndpoint(elements.get(ids.getFirst()), definition);</span>
+<span class="fc" id="L149">            var target = projectEndpoint(elements.get(ids.getLast()), definition);</span>
+<span class="pc bpc" id="L150" title="1 of 4 branches missed.">            if (source == null || target == null) continue;</span>
+<span class="fc" id="L151">            var edge = new Relationship(ids.getFirst(), ids.getLast(), ids.get(1),</span>
+<span class="fc" id="L152">                    Objects.toString(block.property(&quot;provenance&quot;), &quot;TaxDSL&quot;), block.property(&quot;status&quot;), false);</span>
+<span class="fc" id="L153">            relations.add(new ProjectRelation(edge, source.root(), target.root(), source.uuid(), target.uuid()));</span>
+<span class="fc" id="L154">        }</span>
+<span class="fc" id="L155">        return List.copyOf(relations);</span>
+    }
+
+    private static boolean validConfidence(List&lt;String&gt; values) {
+<span class="pc bpc" id="L159" title="1 of 2 branches missed.">        if (values.isEmpty()) return true;</span>
+<span class="nc bnc" id="L160" title="All 2 branches missed.">        if (values.size() != 1) return false;</span>
+        try {
+<span class="nc" id="L162">            double confidence = Double.parseDouble(values.getFirst());</span>
+<span class="nc bnc" id="L163" title="All 4 branches missed.">            return confidence &gt;= 0 &amp;&amp; confidence &lt;= 1;</span>
+<span class="nc" id="L164">        } catch (NumberFormatException invalid) {</span>
+<span class="nc" id="L165">            return false;</span>
+        }
+    }
+
+<span class="fc" id="L169">    private record ProjectEndpoint(String root, String uuid) { }</span>
+
+    private static ProjectEndpoint projectEndpoint(List&lt;BlockAst&gt; declarations, CatalogueDefinition definition) {
+<span class="pc bpc" id="L172" title="1 of 4 branches missed.">        if (declarations == null || declarations.size() != 1) return null;</span>
+<span class="fc" id="L173">        var element = declarations.getFirst();</span>
+<span class="fc" id="L174">        var header = element.getHeaderTokens();</span>
+<span class="pc bpc" id="L175" title="2 of 4 branches missed.">        if (header.size() != 3 || !&quot;type&quot;.equals(header.get(1))</span>
+<span class="pc bpc" id="L176" title="1 of 2 branches missed.">                || element.propertyValues(CatalogueReference.UUID_PROPERTY).size() &gt; 1) return null;</span>
+<span class="fc" id="L177">        String root = definition.rootFor(header.getLast());</span>
+<span class="pc bpc" id="L178" title="1 of 2 branches missed.">        return root == null ? null : new ProjectEndpoint(root, element.getExtensions().get(CatalogueReference.UUID_PROPERTY));</span>
+    }
+
+    @Override
+    public Map&lt;String, Assignment&gt; resolve(AnalysisModelBinding binding) {
+<span class="pc bpc" id="L183" title="3 of 6 branches missed.">        if (binding == null || binding.commit() == null &amp;&amp; binding.semanticRevision() == null) return Map.of();</span>
+        try {
+<span class="fc" id="L185">            return responsibilities(binding.repositoryId(), binding.workspaceScopeKey(), binding.branch(), binding.commit(),</span>
+<span class="fc" id="L186">                    binding.semanticRevision(), binding.modelSha256(), binding.analysisCatalogueRevision(), false);</span>
+<span class="nc" id="L187">        } catch (ResponseStatusException failure) {</span>
+            // Reports remain readable when their source is no longer available to this caller.
+<span class="nc bnc" id="L189" title="All 4 branches missed.">            if (failure.getStatusCode().equals(HttpStatus.NOT_FOUND) || failure.getStatusCode().equals(HttpStatus.CONFLICT))</span>
+<span class="nc" id="L190">                return Map.of();</span>
+<span class="nc" id="L191">            throw failure;</span>
+        }
+    }
+
+    @Override
+    public Map&lt;String, Assignment&gt; current() {
+<span class="nc" id="L197">        var context = workspaces.resolveCurrentRepositoryContextForRead();</span>
+<span class="nc" id="L198">        return assignments(select(context, null, null).document(), null, true);</span>
+    }
+
+    Map&lt;String, Assignment&gt; responsibilities(String repository, String workspaceScope, String branch, String commit,
+            Long revision, String hash, String catalogueRevision, boolean live) {
+<span class="fc" id="L203">        var context = workspaces.resolveCurrentRepositoryContextForRead();</span>
+<span class="pc bpc" id="L204" title="2 of 4 branches missed.">        if (!context.repositoryId().equals(repository) || !context.branch().equals(branch)</span>
+<span class="fc bfc" id="L205" title="All 2 branches covered.">                || !WorkspaceOverlayScope.keyFor(context.workspaceId()).equals(workspaceScope)) {</span>
+<span class="fc" id="L206">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;Selected architecture context has changed&quot;);</span>
+        }
+<span class="fc bfc" id="L208" title="All 2 branches covered.">        if (live) {</span>
+<span class="pc bpc" id="L209" title="4 of 8 branches missed.">            if (commit != null || revision != null || hash != null || catalogueRevision != null)</span>
+<span class="nc" id="L210">                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, &quot;A live selection cannot include historical coordinates&quot;);</span>
+<span class="fc" id="L211">            return assignments(select(context, null, null).document(), null, true);</span>
+        }
+<span class="pc bpc" id="L213" title="3 of 10 branches missed.">        if (hash == null || !hash.matches(&quot;[0-9a-f]{64}&quot;) || commit == null &amp;&amp; revision == null</span>
+<span class="pc bpc" id="L214" title="2 of 8 branches missed.">                || commit != null &amp;&amp; !commit.matches(&quot;[0-9a-f]{40}&quot;) || revision != null &amp;&amp; revision &lt; 0</span>
+<span class="pc bpc" id="L215" title="2 of 4 branches missed.">                || catalogueRevision != null &amp;&amp; (catalogueRevision.isBlank() || catalogueRevision.length() &gt; 128))</span>
+<span class="fc" id="L216">            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, &quot;The recorded architecture version and content hash are required&quot;);</span>
+        // The commit recorded on an unpublished workspace revision may be its Git parent. Its own
+        // retained journal bytes and content digest are the authority, even after another checkpoint.
+<span class="fc" id="L219">        ArchitectureEditorService.Document document = null;</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">        if (revision != null) {</span>
+            try {
+<span class="fc" id="L222">                document = read(context, null, revision);</span>
+<span class="fc" id="L223">                requireSelectedContext(context, document);</span>
+<span class="pc bpc" id="L224" title="2 of 4 branches missed.">                if (!&quot;WORKSPACE_REVISION&quot;.equals(document.source()) || revision.longValue() != document.context().revision())</span>
+<span class="nc" id="L225">                    throw new ResponseStatusException(HttpStatus.NOT_FOUND, &quot;The recorded workspace revision is unavailable&quot;);</span>
+<span class="nc" id="L226">            } catch (ResponseStatusException missing) {</span>
+<span class="nc bnc" id="L227" title="All 4 branches missed.">                if (commit == null || !missing.getStatusCode().equals(HttpStatus.NOT_FOUND)) throw missing;</span>
+<span class="fc" id="L228">            }</span>
+        }
+<span class="pc bpc" id="L230" title="2 of 6 branches missed.">        if (commit != null &amp;&amp; (document == null || !hash.equals(StableIdentityHash.sha256(document.dsl()))))</span>
+<span class="fc" id="L231">            document = select(context, commit, null).document();</span>
+<span class="pc bpc" id="L232" title="1 of 4 branches missed.">        if (document == null || !hash.equals(StableIdentityHash.sha256(document.dsl())))</span>
+<span class="fc" id="L233">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;The retained architecture differs from the recorded model&quot;);</span>
+<span class="fc" id="L234">        return assignments(document, catalogueRevision, false);</span>
+    }
+
+    private Map&lt;String, Assignment&gt; assignments(ArchitectureEditorService.Document document, String executionCatalogue,
+                                               boolean live) {
+<span class="fc" id="L239">        var model = new ArchitectureDslCommands().model(document.dsl());</span>
+<span class="fc" id="L240">        String revision = model.responsibilityCatalogueRevision();</span>
+<span class="fc bfc" id="L241" title="All 6 branches covered.">        if (revision != null &amp;&amp; executionCatalogue != null &amp;&amp; !revision.equals(executionCatalogue))</span>
+<span class="fc" id="L242">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;The architecture and decision catalogue revisions differ&quot;);</span>
+<span class="fc bfc" id="L243" title="All 2 branches covered.">        if (revision == null) revision = executionCatalogue;</span>
+<span class="fc bfc" id="L244" title="All 2 branches covered.">        if (!hasResponsibilities(model)) return Map.of();</span>
+<span class="pc bpc" id="L245" title="1 of 4 branches missed.">        if (live &amp;&amp; revision == null) revision = retained(null).map(AppliedGeneration::revision).orElse(null);</span>
+        try {
+<span class="fc bfc" id="L247" title="All 2 branches covered.">            var parents = model.getCatalogueResponsibilities().isEmpty() ? definitions.analysisParents(model, revision)</span>
+<span class="fc" id="L248">                    : com.taxonomy.dsl.model.CatalogueDefinitionResolver.parentLinks(definitions.analysisNodes(revision));</span>
+<span class="fc" id="L249">            return ArchitectureResponsibility.forAnalysis(model, parents);</span>
+<span class="nc" id="L250">        } catch (java.util.NoSuchElementException unavailable) {</span>
+<span class="nc" id="L251">            throw new ResponseStatusException(HttpStatus.NOT_FOUND, &quot;The recorded decision catalogue is unavailable&quot;, unavailable);</span>
+<span class="nc" id="L252">        } catch (IllegalStateException unreadable) {</span>
+<span class="nc" id="L253">            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, &quot;Cannot read the recorded decision catalogue&quot;, unreadable);</span>
+        }
+    }
+
+    private static boolean hasResponsibilities(com.taxonomy.dsl.model.CanonicalArchitectureModel model) {
+<span class="fc bfc" id="L258" title="All 4 branches covered.">        return !model.getCatalogueResponsibilities().isEmpty() || model.getElements().stream().anyMatch(element -&gt;</span>
+<span class="fc bfc" id="L259" title="All 2 branches covered.">                element.getExtensions().containsKey(ArchitectureOrganization.RESPONSIBLE_ID)</span>
+<span class="pc bpc" id="L260" title="1 of 2 branches missed.">                        || element.getExtensions().containsKey(ArchitectureOrganization.CAPTURED_UNIT)</span>
+<span class="pc bpc" id="L261" title="1 of 2 branches missed.">                        || element.getExtensions().containsKey(&quot;x-responsible-organization&quot;));</span>
+    }
+
+<span class="fc" id="L264">    private record Selection(ArchitectureEditorService.Document document, String commit, Long revision, boolean published) {}</span>
+
+    ProfilePreview preview(String repository, String workspaceScope, String branch, String expectedCommit,
+                           Long expectedRevision, boolean mayEdit) {
+<span class="fc" id="L268">        var context = workspaces.resolveCurrentRepositoryContextForRead();</span>
+<span class="pc bpc" id="L269" title="2 of 4 branches missed.">        if (!context.repositoryId().equals(repository) || !context.branch().equals(branch)</span>
+<span class="fc bfc" id="L270" title="All 2 branches covered.">                || !WorkspaceOverlayScope.keyFor(context.workspaceId()).equals(workspaceScope)) {</span>
+<span class="fc" id="L271">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;Selected architecture context has changed&quot;);</span>
+        }
+<span class="fc" id="L273">        var selected = select(context, expectedCommit, expectedRevision);</span>
+<span class="fc" id="L274">        var document = selected.document();</span>
+<span class="fc" id="L275">        var brief = ArchitectureBrief.read(new ArchitectureDslCommands().model(document.dsl()));</span>
+<span class="fc" id="L276">        return new ProfilePreview(repository, workspaceScope, branch, selected.commit(), selected.revision(),</span>
+<span class="pc bpc" id="L277" title="1 of 4 branches missed.">                document.source(), com.taxonomy.editor.ArchitectureEditorProjection.editable(document, mayEdit) &amp;&amp; brief.problem() == null,</span>
+<span class="fc" id="L278">                brief, ProfilePreview.decision(brief));</span>
+    }
+
+    private Selection select(RepositoryContext context, String expectedCommit, Long expectedRevision) {
+<span class="fc bfc" id="L282" title="All 6 branches covered.">        if (expectedCommit != null &amp;&amp; !expectedCommit.matches(&quot;[0-9a-f]{40}&quot;)</span>
+<span class="pc bpc" id="L283" title="1 of 2 branches missed.">                || expectedRevision != null &amp;&amp; expectedRevision &lt; 0) {</span>
+<span class="fc" id="L284">            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, &quot;Invalid requested architecture version&quot;);</span>
+        }
+<span class="fc bfc" id="L286" title="All 2 branches covered.">        var document = read(context, expectedRevision == null ? expectedCommit : null, expectedRevision);</span>
+<span class="fc" id="L287">        var selected = document.context();</span>
+<span class="fc" id="L288">        requireSelectedContext(context, document);</span>
+<span class="fc" id="L289">        boolean semantic = &quot;WORKSPACE_REVISION&quot;.equals(document.source());</span>
+<span class="pc bpc" id="L290" title="1 of 4 branches missed.">        if ((!semantic &amp;&amp; !&quot;GIT_CHECKPOINT&quot;.equals(document.source()))</span>
+<span class="fc bfc" id="L291" title="All 4 branches covered.">                || !&quot;READY&quot;.equals(document.projectionState()) &amp;&amp; !&quot;HISTORICAL&quot;.equals(document.projectionState())) {</span>
+<span class="fc" id="L292">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;Selected architecture version is unavailable&quot;);</span>
+        }
+<span class="fc bfc" id="L294" title="All 2 branches covered.">        Long revision = semantic ? selected.revision() : null;</span>
+<span class="fc" id="L295">        String commit = selected.commit();</span>
+<span class="fc bfc" id="L296" title="All 6 branches covered.">        boolean published = commit != null &amp;&amp; (!semantic || document.checkpointRevision() == selected.revision());</span>
+        // A reconciliation can advance the workspace's next Git parent before publishing its checkpoint.
+        // For historical journal bytes only a completed receipt identifies their published Git object.
+<span class="fc bfc" id="L299" title="All 4 branches covered.">        if (semantic &amp;&amp; &quot;HISTORICAL&quot;.equals(document.projectionState())) {</span>
+<span class="fc" id="L300">            commit = editor.historicalCheckpoint(context, document, expectedCommit);</span>
+<span class="fc bfc" id="L301" title="All 2 branches covered.">            published = commit != null;</span>
+        }
+<span class="fc bfc" id="L303" title="All 6 branches covered.">        if (expectedCommit != null &amp;&amp; !expectedCommit.equals(commit)</span>
+<span class="pc bpc" id="L304" title="1 of 2 branches missed.">                || expectedRevision != null &amp;&amp; !expectedRevision.equals(revision)) {</span>
+<span class="fc" id="L305">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;Selected architecture version does not match the request&quot;);</span>
+        }
+
+<span class="fc" id="L308">        return new Selection(document, commit, revision, published);</span>
+    }
+
+    private static void requireSelectedContext(RepositoryContext context, ArchitectureEditorService.Document document) {
+<span class="fc" id="L312">        var selected = document.context();</span>
+<span class="pc bpc" id="L313" title="2 of 4 branches missed.">        if (!context.username().equals(selected.actor()) || !context.repositoryId().equals(selected.repositoryId())</span>
+<span class="pc bpc" id="L314" title="1 of 2 branches missed.">                || !context.branch().equals(selected.branch())</span>
+<span class="pc bpc" id="L315" title="1 of 2 branches missed.">                || !WorkspaceOverlayScope.keyFor(context.workspaceId()).equals(selected.workspaceScopeKey())) {</span>
+<span class="nc" id="L316">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;Selected architecture context has changed&quot;);</span>
+        }
+<span class="fc" id="L318">    }</span>
+
+    private ArchitectureEditorService.Document read(RepositoryContext context, String commit, Long revision) {
+        try {
+<span class="fc" id="L322">            return editor.readSource(context, commit, revision);</span>
+<span class="fc" id="L323">        } catch (ArchitectureDslCommands.CommandProblem failure) {</span>
+<span class="pc bpc" id="L324" title="1 of 2 branches missed.">            var status = &quot;NOT_FOUND&quot;.equals(failure.code()) ? HttpStatus.NOT_FOUND : HttpStatus.CONFLICT;</span>
+<span class="fc" id="L325">            throw new ResponseStatusException(status, failure.getMessage(), failure);</span>
+<span class="fc" id="L326">        } catch (IOException failure) {</span>
+<span class="fc" id="L327">            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, &quot;Cannot read the selected architecture version&quot;, failure);</span>
+        }
+    }
+
+    private Optional&lt;AppliedGeneration&gt; retained(String projectRevision) {
+        try {
+<span class="fc" id="L333">            return definitions.appliedGeneration(projectRevision);</span>
+<span class="nc" id="L334">        } catch (IllegalStateException unreadable) {</span>
+<span class="nc" id="L335">            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, &quot;Cannot read the retained project catalogue&quot;, unreadable);</span>
+        }
+    }
+
+    private static AnalysisModelBinding.State state(boolean published, String projectRevision, CatalogueDefinition definition,
+                                                    ArchitectureBrief.Snapshot brief, String profileProblem) {
+<span class="fc bfc" id="L341" title="All 4 branches covered.">        if (projectRevision == null || definition == null) return AnalysisModelBinding.State.CATALOGUE_UNRESOLVED;</span>
+<span class="fc bfc" id="L342" title="All 2 branches covered.">        if (!published) return AnalysisModelBinding.State.MODEL_UNCOMMITTED;</span>
+<span class="fc bfc" id="L343" title="All 2 branches covered.">        if (profileProblem != null) return AnalysisModelBinding.State.PROFILE_UNRESOLVED;</span>
+<span class="fc bfc" id="L344" title="All 2 branches covered.">        if (!brief.present()) return AnalysisModelBinding.State.BRIEF_UNASSIGNED;</span>
+<span class="fc" id="L345">        return AnalysisModelBinding.State.RESOLVED;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

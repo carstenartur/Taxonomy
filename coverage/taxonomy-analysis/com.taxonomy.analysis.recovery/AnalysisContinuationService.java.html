@@ -1,0 +1,791 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AnalysisContinuationService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.recovery</a> &gt; <span class="el_source">AnalysisContinuationService.java</span></div><h1>AnalysisContinuationService.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.recovery;
+
+import com.taxonomy.analysis.relations.RelationRecoveryPolicy;
+import com.taxonomy.analysis.relations.RelationSearchProtocol;
+import com.taxonomy.analysis.relations.RequirementRelationSearch;
+import com.taxonomy.analysis.service.*;
+import com.taxonomy.analysis.usecase.AdmittedCatalogue;
+import com.taxonomy.analysis.usecase.CandidateAnalysisAdmission;
+import com.taxonomy.analysis.usecase.AnalysisAdmissionModelPort;
+import com.taxonomy.analysis.usecase.AnalysisRequestModelAdmission;
+import com.taxonomy.catalog.snapshot.CatalogueSnapshotService;
+import com.taxonomy.catalog.service.TaxonomyService;
+import com.taxonomy.dto.*;
+import com.taxonomy.extension.api.plugin.PluginInvocation;
+import com.taxonomy.workspace.service.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.ObjectMapper;
+import java.util.Objects;
+
+@Service
+public class AnalysisContinuationService {
+<span class="fc" id="L26">    private com.taxonomy.workspace.service.WorkspaceActorAccess workspaceActors =</span>
+<span class="fc" id="L27">            com.taxonomy.workspace.service.WorkspaceActorAccess.unavailable();</span>
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void configureWorkspaceActors(com.taxonomy.workspace.service.WorkspaceActorAccess actors) {
+<span class="fc" id="L31">        this.workspaceActors = java.util.Objects.requireNonNull(actors);</span>
+<span class="fc" id="L32">    }</span>
+
+    private final AnalysisContinuationStore store;
+    private final AnalysisContinuationHeartbeat heartbeat;
+    private final TaxonomyService catalogue;
+    private final LlmService llm;
+    private final WorkspaceManager workspaces;
+    private final ObjectMapper mapper;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AnalysisAdmissionModelPort admissionModels;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CatalogueSnapshotService catalogueSnapshots;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CandidateAnalysisAdmission candidateAdmission;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.taxonomy.analysis.relations.RequirementRelationSearchService relations;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private LlmProviderConfig providers;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.taxonomy.analysis.cluster.ClusterAnalysisStore clusterStore;
+    /** Standalone construction has no application-owned scheduler and uses the static claim path. */
+    public AnalysisContinuationService(AnalysisContinuationStore store, TaxonomyService catalogue,
+            LlmService llm, WorkspaceManager workspaces, ObjectMapper mapper) {
+<span class="fc" id="L55">        this(store, catalogue, llm, workspaces, mapper, null);</span>
+<span class="fc" id="L56">    }</span>
+
+    @org.springframework.beans.factory.annotation.Autowired
+    AnalysisContinuationService(AnalysisContinuationStore store, TaxonomyService catalogue,
+<span class="fc" id="L60">            LlmService llm, WorkspaceManager workspaces, ObjectMapper mapper, AnalysisContinuationHeartbeat heartbeat) {</span>
+<span class="fc" id="L61">        this.store = store; this.catalogue = catalogue; this.llm = llm; this.workspaces = workspaces; this.mapper = mapper;</span>
+<span class="fc" id="L62">        this.heartbeat = heartbeat;</span>
+<span class="fc" id="L63">    }</span>
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private WorkspaceViewContextReadPort views;
+    /** Authority admitted with a specific portfolio item, including an intentionally absent plugin. */
+<span class="fc" id="L67">    public record PortfolioAdmission(CandidateCohort cohort, String provider,</span>
+            PluginInvocation binding, String decisionBasis) {
+        public PortfolioAdmission(CandidateCohort cohort, String provider, PluginInvocation binding) {
+<span class="fc" id="L70">            this(cohort, provider, binding, null);</span>
+<span class="fc" id="L71">        }</span>
+<span class="pc bpc" id="L72" title="1 of 4 branches missed.">        private boolean hasProvider() { return provider != null &amp;&amp; !provider.isBlank(); }</span>
+    }
+
+<span class="fc" id="L75">    private record Authority(String provider, PluginInvocation binding,</span>
+            String scoringPolicy, String relationPolicy, String catalogueHash,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            ReuseBasis reuse) {
+        Authority withReuse(ReuseBasis basis) {
+<span class="fc" id="L80">            return new Authority(provider, binding, scoringPolicy, relationPolicy, catalogueHash, basis);</span>
+        }
+    }
+<span class="fc" id="L83">    private record ReuseBasis(String decisionBasis, String modelIdentity, String executionBudget) { }</span>
+
+    private ReuseBasis reuseBasis(PortfolioAdmission admission) {
+<span class="pc bpc" id="L86" title="2 of 8 branches missed.">        if (admission == null || admission.decisionBasis() == null || providers == null || relations == null) return null;</span>
+<span class="fc" id="L87">        String identity = observedInferenceIdentity(admission.provider());</span>
+<span class="pc bpc" id="L88" title="1 of 2 branches missed.">        return identity == null ? null : new ReuseBasis(admission.decisionBasis(), identity,</span>
+<span class="fc" id="L89">                AnalysisEvidenceFingerprint.digestJson(mapper, relations.executionBudget()));</span>
+    }
+    private String observedInferenceIdentity(String provider) {
+        try {
+<span class="fc" id="L93">            return providers.verifiedInferenceIdentity(provider);</span>
+<span class="nc" id="L94">        } catch (RuntimeException unavailable) {</span>
+            // Supplementary reuse evidence must not prevent ordinary analysis from completing.
+<span class="nc" id="L96">            return null;</span>
+        }
+    }
+
+<span class="fc" id="L100">    private record RelationPromptPolicy(RelationSearchProtocol.Templates templates, String fingerprint) { }</span>
+
+    /** Adds selected node work to one immutable, owned source revision. Browser scores are never input. */
+    public AnalysisRequest resolveTaxonomiesRequest(AnalysisRequest decision, String username, WorkspaceContext scope) {
+<span class="fc" id="L104">        authorize(username, scope);</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        if (!decision.isResumable())</span>
+<span class="fc" id="L106">            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, &quot;Taxonomy extension requires a durable source revision&quot;);</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        if (decision.getTaxonomySourceVersion() == null)</span>
+<span class="fc" id="L108">            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, &quot;Taxonomy extension requires a durable source revision&quot;);</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">        if (decision.getRelationSourceContinuationId() != null)</span>
+<span class="fc" id="L110">            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, &quot;Taxonomy and relations sources are mutually exclusive&quot;);</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">        if (decision.getRelationSourceVersion() != null)</span>
+<span class="fc" id="L112">            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, &quot;Taxonomy and relations sources are mutually exclusive&quot;);</span>
+<span class="fc" id="L113">        var input = store.taxonomyInput(decision, scope);</span>
+<span class="fc" id="L114">        var saved = input.request();</span>
+<span class="fc" id="L115">        requireCandidateSource(decision, saved);</span>
+<span class="fc" id="L116">        AnalysisRequestModelAdmission.requireCatalogue(saved.getModelBinding(), decision.getExpectedCatalogueRevision());</span>
+<span class="fc" id="L117">        AnalysisRequestModelAdmission.requireExpected(saved.getModelBinding(), decision.getExpectedCommit(), decision.getExpectedSemanticRevision());</span>
+<span class="fc" id="L118">        requireTaxonomyExpectations(decision, saved);</span>
+<span class="fc" id="L119">        var frozen = mapper.readValue(mapper.writeValueAsString(saved), AnalysisRequest.class);</span>
+<span class="fc" id="L120">        boolean replay = Objects.equals(input.recovery().id(), decision.getContinuationId());</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        if (!replay) {</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">            var requested = decision.getTaxonomyRequestedScope() == null ? decision.getAnalysisScope() : decision.getTaxonomyRequestedScope();</span>
+<span class="fc" id="L123">            var tree = treeFor(saved, scope);</span>
+            AnalysisScope extendedScope;
+            try {
+<span class="fc" id="L126">                extendedScope = TaxonomyExtensionEvidence.extensionScope(saved, requested, tree);</span>
+<span class="fc" id="L127">            } catch (IllegalArgumentException invalid) {</span>
+<span class="fc" id="L128">                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);</span>
+<span class="fc" id="L129">            }</span>
+<span class="fc" id="L130">            String provider = saved.getProvider();</span>
+<span class="pc bpc" id="L131" title="3 of 6 branches missed.">            if (provider == null || provider.isBlank() || saved.getContinuationAuthority() == null)</span>
+<span class="nc" id="L132">                throw TaxonomyExtensionEvidence.conflict(&quot;The original taxonomy provider authority is unavailable; start a new analysis&quot;);</span>
+<span class="pc bpc" id="L133" title="1 of 6 branches missed.">            if (providers != null &amp;&amp; (decision.getProvider() == null || decision.getProvider().isBlank())) {</span>
+                // Resolve Server Default before entering the source's frozen provider
+                // scope. Existing target receipts deliberately bypass this live check.
+<span class="pc bpc" id="L136" title="1 of 2 branches missed.">                String currentDefault = providers.isMockMode() ? &quot;MOCK&quot; : providers.getActiveProviderId().value();</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">                if (!provider.equalsIgnoreCase(currentDefault))</span>
+<span class="fc" id="L138">                    throw TaxonomyExtensionEvidence.conflict(&quot;The server default provider changed; select the retained provider or start a new analysis&quot;);</span>
+            }
+<span class="fc" id="L140">            Authority authority = mapper.readValue(saved.getContinuationAuthority(), Authority.class);</span>
+<span class="pc bpc" id="L141" title="1 of 2 branches missed.">            var binding = providers == null ? null : providers.captureProviderBinding(provider);</span>
+<span class="pc bpc" id="L142" title="1 of 2 branches missed.">            try (var ignored = providers == null ? null : providers.withRequestProvider(provider, binding);</span>
+<span class="fc" id="L143">                 var reasons = AnalysisReasonContext.open(saved.getAnalysisReasonLength());</span>
+<span class="fc" id="L144">                 var language = AnalysisLanguageContext.open(saved.getAnalysisLanguage())) {</span>
+<span class="fc" id="L145">                requireProvider(authority, provider, binding);</span>
+<span class="fc" id="L146">                validateAuthority(authority, tree);</span>
+<span class="fc" id="L147">                store.verifySourceSignature(decision.getTaxonomySourceContinuationId(), scope, signature(saved, tree));</span>
+            }
+<span class="fc bfc" id="L149" title="All 2 branches covered.">            if (saved.getModelBinding() == null) requireCurrentSource(input.result(), scope);</span>
+            else {
+<span class="fc" id="L151">                AdmittedCatalogue.requireWorkspace(saved.getModelBinding(), scope);</span>
+<span class="pc bpc" id="L152" title="1 of 2 branches missed.">                if (admissionModels != null) {</span>
+<span class="fc" id="L153">                    var current = AnalysisRequestModelAdmission.capture(admissionModels, scope,</span>
+<span class="fc" id="L154">                            decision.getExpectedCommit(), decision.getExpectedSemanticRevision(), saved.getModelBinding().scope());</span>
+<span class="pc bpc" id="L155" title="1 of 2 branches missed.">                    if (!Objects.equals(current, saved.getModelBinding()))</span>
+<span class="nc" id="L156">                        throw TaxonomyExtensionEvidence.conflict(&quot;The architecture or catalogue basis changed; start a new analysis&quot;);</span>
+                }
+            }
+<span class="fc" id="L159">            frozen.setAnalysisScope(extendedScope);</span>
+<span class="fc" id="L160">            frozen.setTaxonomyRequestedScope(requested);</span>
+<span class="fc" id="L161">            frozen.setTaxonomySourceContinuationId(decision.getTaxonomySourceContinuationId());</span>
+<span class="fc" id="L162">            frozen.setTaxonomySourceVersion(decision.getTaxonomySourceVersion());</span>
+<span class="fc" id="L163">            frozen.setRelationSourceContinuationId(null); frozen.setRelationSourceVersion(null); frozen.setRelationSourcePartial(false);</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">            frozen.setModelBinding(saved.getModelBinding() == null ? null : saved.getModelBinding().withScope(extendedScope));</span>
+<span class="fc" id="L165">            frozen.setIncludeArchitectureView(decision.isIncludeArchitectureView());</span>
+<span class="fc bfc" id="L166" title="All 2 branches covered.">            if (decision.getMaxArchitectureNodes() != null) frozen.setMaxArchitectureNodes(decision.getMaxArchitectureNodes());</span>
+<span class="pc bpc" id="L167" title="1 of 2 branches missed.">        } else if (decision.isIncludeArchitectureView() != saved.isIncludeArchitectureView()</span>
+<span class="pc bpc" id="L168" title="1 of 4 branches missed.">                || decision.getMaxArchitectureNodes() != null &amp;&amp; !Objects.equals(decision.getMaxArchitectureNodes(), saved.getMaxArchitectureNodes())) {</span>
+<span class="nc" id="L169">            throw TaxonomyExtensionEvidence.conflict(&quot;The target analysis options differ from its admitted request&quot;);</span>
+        }
+<span class="fc" id="L171">        frozen.setResumable(true); frozen.setContinuationId(decision.getContinuationId());</span>
+<span class="fc" id="L172">        frozen.setContinuationAction(decision.getContinuationAction()); frozen.setContinuationVersion(decision.getContinuationVersion());</span>
+<span class="fc" id="L173">        frozen.setContinuationQuestion(decision.getContinuationQuestion()); frozen.setContinuationQuestions(decision.getContinuationQuestions());</span>
+<span class="fc" id="L174">        return frozen;</span>
+    }
+
+    private static void requireCandidateSource(AnalysisRequest decision, AnalysisRequest saved) {
+<span class="pc bpc" id="L178" title="1 of 2 branches missed.">        if (!java.util.Objects.equals(decision.getAnalysisScope().publicAdministrationRevision(), saved.getAnalysisScope().publicAdministrationRevision()))</span>
+<span class="nc" id="L179">            throw TaxonomyExtensionEvidence.conflict(&quot;Start a new analysis to change the administrative catalogue&quot;);</span>
+<span class="pc bpc" id="L180" title="1 of 2 branches missed.">        if (!decision.getAnalysisScope().architectureFragments().equals(saved.getAnalysisScope().architectureFragments()))</span>
+<span class="nc" id="L181">            throw TaxonomyExtensionEvidence.conflict(&quot;Start a new analysis to change the architecture fragment selection&quot;);</span>
+<span class="pc bpc" id="L182" title="3 of 4 branches missed.">        if (decision.isCandidateReview() &amp;&amp; saved.getCandidateCohort() == null) {</span>
+<span class="nc" id="L183">            throw TaxonomyExtensionEvidence.conflict(&quot;Start a new candidate review to change the analysis strategy&quot;);</span>
+        }
+<span class="fc" id="L185">    }</span>
+
+    private static void requireTaxonomyExpectations(AnalysisRequest requested, AnalysisRequest saved) {
+<span class="pc bpc" id="L188" title="1 of 4 branches missed.">        if (requested.getBusinessText() != null &amp;&amp; !Objects.equals(requested.getBusinessText(), saved.getBusinessText()))</span>
+<span class="fc" id="L189">            throw TaxonomyExtensionEvidence.conflict(&quot;Requirement text differs from the retained taxonomy source; start a new analysis&quot;);</span>
+<span class="fc bfc" id="L190" title="All 4 branches covered.">        if (requested.getProvider() != null &amp;&amp; !requested.getProvider().isBlank()</span>
+<span class="fc bfc" id="L191" title="All 2 branches covered.">                &amp;&amp; !requested.getProvider().equalsIgnoreCase(saved.getProvider()))</span>
+<span class="fc" id="L192">            throw TaxonomyExtensionEvidence.conflict(&quot;The selected provider differs from the retained taxonomy source; start a new analysis&quot;);</span>
+<span class="fc bfc" id="L193" title="All 4 branches covered.">        if (requested.getAnalysisLanguage() != null &amp;&amp; requested.getAnalysisLanguage() != saved.getAnalysisLanguage())</span>
+<span class="fc" id="L194">            throw TaxonomyExtensionEvidence.conflict(&quot;The selected language differs from the retained taxonomy source; start a new analysis&quot;);</span>
+<span class="fc bfc" id="L195" title="All 4 branches covered.">        if (requested.getAnalysisReasonLength() != null &amp;&amp; requested.getAnalysisReasonLength() != AnalysisReasonContext.effective(saved.getAnalysisReasonLength()))</span>
+<span class="fc" id="L196">            throw TaxonomyExtensionEvidence.conflict(&quot;The selected reason length differs from the retained taxonomy source; start a new analysis&quot;);</span>
+<span class="fc" id="L197">    }</span>
+
+    /** The only HTTP input for an extension is an owned source revision and a new target identity. */
+    public AnalysisRequest resolveRelationsRequest(AnalysisRequest decision, String username, WorkspaceContext scope) {
+<span class="fc" id="L201">        authorize(username, scope);</span>
+<span class="fc bfc" id="L202" title="All 2 branches covered.">        if (!decision.isResumable())</span>
+<span class="fc" id="L203">            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, &quot;Relations extension requires a durable source revision&quot;);</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">        if (decision.getRelationSourceVersion() == null)</span>
+<span class="fc" id="L205">            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, &quot;Relations extension requires a durable source revision&quot;);</span>
+<span class="fc" id="L206">        var input = store.relationInput(decision, scope);</span>
+<span class="fc" id="L207">        var saved = input.request();</span>
+<span class="fc" id="L208">        requireCandidateSource(decision, saved);</span>
+<span class="fc" id="L209">        AnalysisRequestModelAdmission.requireCatalogue(saved.getModelBinding(), decision.getExpectedCatalogueRevision());</span>
+<span class="fc" id="L210">        AnalysisRequestModelAdmission.requireExpected(saved.getModelBinding(),</span>
+<span class="fc" id="L211">                decision.getExpectedCommit(), decision.getExpectedSemanticRevision());</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">        boolean replay = saved.getRelationSourceContinuationId() != null;</span>
+<span class="fc bfc" id="L213" title="All 4 branches covered.">        if (decision.getBusinessText() != null &amp;&amp; !Objects.equals(decision.getBusinessText(), saved.getBusinessText()))</span>
+<span class="fc" id="L214">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;Requirement text differs from the retained source&quot;);</span>
+<span class="fc" id="L215">        var frozen = mapper.readValue(mapper.writeValueAsString(saved), AnalysisRequest.class);</span>
+<span class="fc bfc" id="L216" title="All 2 branches covered.">        if (!replay) {</span>
+<span class="fc" id="L217">            var result = input.result();</span>
+<span class="fc" id="L218">            String provider = result.getAnalysisProviderId();</span>
+<span class="pc bpc" id="L219" title="2 of 4 branches missed.">            if (provider == null || provider.isBlank()) provider = saved.getProvider();</span>
+<span class="pc bpc" id="L220" title="2 of 4 branches missed.">            if (provider == null || provider.isBlank()) throw new ResponseStatusException(HttpStatus.CONFLICT,</span>
+                    &quot;The original provider authority is unavailable; imported legacy evidence cannot authorize relation calls&quot;);
+<span class="pc bpc" id="L222" title="1 of 2 branches missed.">            var binding = providers == null ? null : providers.captureProviderBinding(provider);</span>
+<span class="pc bpc" id="L223" title="3 of 4 branches missed.">            if (input.clusterOperationId() != null &amp;&amp; clusterStore != null) {</span>
+<span class="nc" id="L224">                var original = clusterStore.command(clusterStore.authorize(input.clusterOperationId(), username, scope));</span>
+<span class="nc bnc" id="L225" title="All 2 branches missed.">                if (!Objects.equals(provider, original.provider())) throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;Saved provider authority differs&quot;);</span>
+<span class="nc" id="L226">                binding = original.providerBinding();</span>
+<span class="pc bpc" id="L227" title="1 of 4 branches missed.">            } else if (saved.getContinuationAuthority() == null &amp;&amp; binding != null) {</span>
+<span class="nc" id="L228">                throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;The original plugin provider binding is unavailable&quot;);</span>
+            }
+<span class="pc bpc" id="L230" title="1 of 2 branches missed.">            try (var ignored = providers == null ? null : providers.withRequestProvider(provider, binding);</span>
+<span class="fc" id="L231">                 var reasons = AnalysisReasonContext.open(saved.getAnalysisReasonLength());</span>
+<span class="fc" id="L232">                 var language = AnalysisLanguageContext.open(saved.getAnalysisLanguage())) {</span>
+<span class="fc" id="L233">                var tree = treeFor(saved, scope);</span>
+<span class="fc" id="L234">                store.verifySourceSignature(decision.getRelationSourceContinuationId(), scope, signature(saved, tree));</span>
+<span class="fc bfc" id="L235" title="All 2 branches covered.">                Authority authority = saved.getContinuationAuthority() == null</span>
+<span class="fc" id="L236">                        ? authority(provider, binding, tree) : mapper.readValue(saved.getContinuationAuthority(), Authority.class);</span>
+<span class="fc" id="L237">                requireProvider(authority, provider, binding);</span>
+<span class="fc" id="L238">                validateAuthority(authority, tree);</span>
+<span class="fc bfc" id="L239" title="All 2 branches covered.">                if (saved.getModelBinding() == null) requireCurrentSource(result, scope);</span>
+<span class="fc" id="L240">                else AdmittedCatalogue.requireWorkspace(saved.getModelBinding(), scope);</span>
+<span class="fc" id="L241">                frozen.setProvider(authority.provider());</span>
+<span class="fc bfc" id="L242" title="All 2 branches covered.">                frozen.setContinuationAuthority(saved.getContinuationAuthority() == null</span>
+<span class="fc" id="L243">                        ? mapper.writeValueAsString(authority) : saved.getContinuationAuthority());</span>
+            }
+<span class="fc" id="L245">            frozen.setAnalysisScope(saved.getAnalysisScope().withSelection(saved.getAnalysisScope().taxonomyRoots(), AnalysisMode.FULL));</span>
+<span class="fc" id="L246">            frozen.setCandidateCohort(AnalysisContinuationStore.relationCandidateCohort(saved, result));</span>
+<span class="fc" id="L247">            frozen.setTaxonomySourceContinuationId(null); frozen.setTaxonomySourceVersion(null); frozen.setTaxonomyRequestedScope(null);</span>
+<span class="fc" id="L248">            frozen.setIncludeArchitectureView(true);</span>
+<span class="fc" id="L249">            frozen.setRelationSourceContinuationId(decision.getRelationSourceContinuationId());</span>
+<span class="fc" id="L250">            frozen.setRelationSourceVersion(decision.getRelationSourceVersion());</span>
+<span class="pc bpc" id="L251" title="2 of 4 branches missed.">            frozen.setRelationSourcePartial(!&quot;SUCCESS&quot;.equals(result.getStatus()) || result.getAnalysisCoverage().hasOpenEvaluations());</span>
+        }
+<span class="fc" id="L253">        frozen.setResumable(true); frozen.setContinuationId(decision.getContinuationId());</span>
+<span class="fc" id="L254">        frozen.setContinuationAction(decision.getContinuationAction()); frozen.setContinuationVersion(decision.getContinuationVersion());</span>
+<span class="fc" id="L255">        frozen.setContinuationQuestion(decision.getContinuationQuestion()); frozen.setContinuationQuestions(decision.getContinuationQuestions());</span>
+<span class="fc" id="L256">        return frozen;</span>
+    }
+    private void requireCurrentSource(AnalysisResult result, WorkspaceContext scope) {
+<span class="fc" id="L259">        var original = result.getViewContext();</span>
+<span class="pc bpc" id="L260" title="4 of 8 branches missed.">        if (views == null || original == null || original.basedOnCommit() == null || original.basedOnBranch() == null)</span>
+<span class="nc" id="L261">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;The exact original source authority is unavailable&quot;);</span>
+<span class="fc" id="L262">        var current = views.getViewContext(scope.username(), scope.currentBranch(), scope);</span>
+<span class="pc bpc" id="L263" title="1 of 4 branches missed.">        if (current == null || !Objects.equals(original.basedOnCommit(), current.basedOnCommit())</span>
+<span class="pc bpc" id="L264" title="1 of 2 branches missed.">                || !Objects.equals(original.basedOnBranch(), current.basedOnBranch()))</span>
+<span class="fc" id="L265">            throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;The requirement source changed; the saved analysis cannot be extended&quot;);</span>
+<span class="fc" id="L266">    }</span>
+    private Authority authority(String provider, PluginInvocation binding,
+            java.util.List&lt;TaxonomyNodeDto&gt; tree) {
+<span class="fc" id="L269">        return authority(provider, binding, tree, currentRelationFingerprint());</span>
+    }
+    private Authority authority(String provider, PluginInvocation binding,
+            java.util.List&lt;TaxonomyNodeDto&gt; tree, String relationFingerprint) {
+<span class="fc" id="L273">        return new Authority(provider, binding, llm.recoveryPolicyFingerprint(provider),</span>
+<span class="fc" id="L274">                AnalysisCheckpointSession.digest(relationFingerprint),</span>
+<span class="fc" id="L275">                AnalysisEvidenceFingerprint.digestJson(mapper, tree), null);</span>
+    }
+    private void validateAuthority(Authority saved, java.util.List&lt;TaxonomyNodeDto&gt; tree) {
+<span class="fc" id="L278">        validateAuthority(saved, tree, captureRelationPolicy(saved).fingerprint());</span>
+<span class="fc" id="L279">    }</span>
+    private RelationRecoveryPolicy.Compatible validateAuthority(Authority saved, java.util.List&lt;TaxonomyNodeDto&gt; tree,
+            String relationFingerprint) {
+<span class="fc" id="L282">        return validateAuthority(saved, tree, relationFingerprint, null);</span>
+    }
+    private RelationRecoveryPolicy.Compatible validateAuthority(Authority saved, java.util.List&lt;TaxonomyNodeDto&gt; tree,
+            String relationFingerprint, PortfolioAdmission portfolio) {
+<span class="fc bfc" id="L286" title="All 4 branches covered.">        var binding = portfolio != null &amp;&amp; portfolio.hasProvider() ? portfolio.binding()</span>
+<span class="fc bfc" id="L287" title="All 2 branches covered.">                : providers == null ? null : providers.captureProviderBinding(saved.provider());</span>
+<span class="fc" id="L288">        var current = authority(saved.provider(), binding, tree, relationFingerprint);</span>
+<span class="pc bpc" id="L289" title="2 of 4 branches missed.">        if (!Objects.equals(saved.provider(), current.provider()) || !Objects.equals(saved.binding(), current.binding())</span>
+<span class="fc bfc" id="L290" title="All 2 branches covered.">                || !Objects.equals(saved.scoringPolicy(), current.scoringPolicy())</span>
+<span class="fc bfc" id="L291" title="All 2 branches covered.">                || !Objects.equals(saved.catalogueHash(), current.catalogueHash())) throw changedAuthority();</span>
+<span class="fc" id="L292">        return relationPolicy(saved, relationFingerprint);</span>
+    }
+    private static void requireProvider(Authority saved, String provider,
+            PluginInvocation binding) {
+<span class="fc bfc" id="L296" title="All 4 branches covered.">        if (!Objects.equals(saved.provider(), provider) || !Objects.equals(saved.binding(), binding)) throw changedAuthority();</span>
+<span class="fc" id="L297">    }</span>
+    private static ResponseStatusException changedAuthority() {
+<span class="fc" id="L299">        return new ResponseStatusException(HttpStatus.CONFLICT,</span>
+                &quot;Saved provider, catalogue or analysis policy changed; refresh the source context before extending relations&quot;);
+    }
+    private String currentRelationFingerprint() {
+<span class="fc bfc" id="L303" title="All 2 branches covered.">        return relations == null ? &quot;&quot; : relations.recoveryPolicyFingerprint();</span>
+    }
+    private RelationPromptPolicy captureRelationPolicy(Authority saved) {
+<span class="fc bfc" id="L306" title="All 2 branches covered.">        if (relations == null) return new RelationPromptPolicy(null, &quot;&quot;);</span>
+<span class="fc bfc" id="L307" title="All 2 branches covered.">        var templates = saved == null ? relations.captureRelationTemplates()</span>
+<span class="fc" id="L308">                : relations.captureRelationTemplates(saved.relationPolicy());</span>
+<span class="fc" id="L309">        return new RelationPromptPolicy(templates, relations.recoveryPolicyFingerprint(templates));</span>
+    }
+    private RelationRecoveryPolicy.Compatible relationPolicy(Authority saved, String current) {
+<span class="fc bfc" id="L312" title="All 4 branches covered.">        if (saved == null || Objects.equals(saved.relationPolicy(), AnalysisCheckpointSession.digest(current)))</span>
+<span class="fc" id="L313">            return new RelationRecoveryPolicy.Compatible(current, 0);</span>
+<span class="pc bpc" id="L314" title="1 of 2 branches missed.">        var compatible = relations == null ? null : relations.compatibleRecoveryPolicy(saved.relationPolicy(), current);</span>
+<span class="fc bfc" id="L315" title="All 2 branches covered.">        if (compatible == null) throw changedAuthority();</span>
+<span class="fc" id="L316">        return compatible;</span>
+    }
+    private AnalysisRequest frozenRequest(AnalysisRequest request, String username, WorkspaceContext scope, int maxNodes,
+            AnalysisAdmissionModelPort initialModel, PortfolioAdmission portfolio) {
+<span class="fc bfc" id="L320" title="All 2 branches covered.">        if (request.getTaxonomySourceContinuationId() != null) return resolveTaxonomiesRequest(request, username, scope);</span>
+<span class="fc bfc" id="L321" title="All 2 branches covered.">        if (request.getRelationSourceContinuationId() != null) return resolveRelationsRequest(request, username, scope);</span>
+<span class="fc" id="L322">        var frozen = mapper.readValue(mapper.writeValueAsString(request), AnalysisRequest.class);</span>
+<span class="fc" id="L323">        frozen.setMaxArchitectureNodes(maxNodes);</span>
+<span class="fc" id="L324">        var original = freezeGenerationContract(frozen, scope);</span>
+<span class="fc bfc" id="L325" title="All 2 branches covered.">        var model = original == null</span>
+<span class="fc" id="L326">                ? AnalysisRequestModelAdmission.capture(initialModel, scope, request.getExpectedCommit(),</span>
+<span class="fc" id="L327">                        request.getExpectedSemanticRevision(), request.getAnalysisScope())</span>
+<span class="fc" id="L328">                : AnalysisRequestModelAdmission.requireExpected(original.getModelBinding(),</span>
+<span class="fc" id="L329">                        request.getExpectedCommit(), request.getExpectedSemanticRevision());</span>
+<span class="fc" id="L330">        AnalysisRequestModelAdmission.requireCatalogue(model, request.getExpectedCatalogueRevision());</span>
+<span class="fc" id="L331">        frozen.setModelBinding(model);</span>
+<span class="fc bfc" id="L332" title="All 2 branches covered.">        if (portfolio != null) {</span>
+<span class="fc bfc" id="L333" title="All 4 branches covered.">            if (original != null &amp;&amp; !Objects.equals(original.getCandidateCohort(), portfolio.cohort())) throw changedAuthority();</span>
+<span class="fc bfc" id="L334" title="All 2 branches covered.">            var cohort = original == null ? portfolio.cohort() : original.getCandidateCohort();</span>
+<span class="fc bfc" id="L335" title="All 2 branches covered.">            if (cohort != null) AnalysisRequestModelAdmission.requireCatalogue(model, cohort.catalogueRevision());</span>
+<span class="fc" id="L336">            frozen.setCandidateCohort(cohort);</span>
+<span class="fc bfc" id="L337" title="All 2 branches covered.">            frozen.setCandidateReview(cohort != null);</span>
+<span class="fc bfc" id="L338" title="All 2 branches covered.">        } else if (original != null) {</span>
+<span class="fc" id="L339">            frozen.setCandidateCohort(original.getCandidateCohort());</span>
+<span class="pc bpc" id="L340" title="1 of 2 branches missed.">            frozen.setCandidateReview(original.getCandidateCohort() != null);</span>
+<span class="pc bpc" id="L341" title="1 of 4 branches missed.">        } else if (request.isCandidateReview() || com.taxonomy.analysis.usecase.CandidateAnalysisAdmission.usesFragments(request.getAnalysisScope(), model)) {</span>
+<span class="pc bpc" id="L342" title="2 of 4 branches missed.">            if (request.isCandidateReview() &amp;&amp; request.getExpectedCatalogueRevision() == null)</span>
+<span class="nc" id="L343">                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, &quot;Candidate review requires the preview catalogue revision&quot;);</span>
+<span class="pc bpc" id="L344" title="1 of 2 branches missed.">            if (candidateAdmission == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,</span>
+                    &quot;Catalogue candidate review is unavailable&quot;);
+<span class="fc" id="L346">            frozen.setCandidateCohort(candidateAdmission.capture(frozen.getBusinessText(), model, scope, frozen.getAnalysisScope()));</span>
+<span class="fc" id="L347">        } else frozen.setCandidateCohort(null);</span>
+<span class="fc bfc" id="L348" title="All 2 branches covered.">        String originalAuthority = original == null ? null : original.getContinuationAuthority();</span>
+<span class="fc bfc" id="L349" title="All 2 branches covered.">        Authority savedAuthority = originalAuthority == null ? null : mapper.readValue(originalAuthority, Authority.class);</span>
+<span class="fc" id="L350">        frozen.setRelationSourcePartial(false);</span>
+<span class="fc bfc" id="L351" title="All 4 branches covered.">        boolean recorded = portfolio != null &amp;&amp; portfolio.hasProvider();</span>
+<span class="fc bfc" id="L352" title="All 2 branches covered.">        if (recorded) {</span>
+<span class="fc" id="L353">            frozen.setProvider(portfolio.provider());</span>
+<span class="fc bfc" id="L354" title="All 4 branches covered.">            if (original != null &amp;&amp; !Objects.equals(original.getProvider(), portfolio.provider())) throw changedAuthority();</span>
+<span class="pc bpc" id="L355" title="1 of 4 branches missed.">            if (providers == null &amp;&amp; portfolio.binding() != null) throw changedAuthority();</span>
+        }
+<span class="fc bfc" id="L357" title="All 2 branches covered.">        if (providers != null) {</span>
+<span class="fc" id="L358">            String requested = request.getProvider();</span>
+<span class="pc bpc" id="L359" title="1 of 6 branches missed.">            if (recorded &amp;&amp; original != null &amp;&amp; savedAuthority == null) throw changedAuthority();</span>
+<span class="fc bfc" id="L360" title="All 2 branches covered.">            String provider = recorded ? portfolio.provider() : resolveProvider(requested);</span>
+<span class="fc" id="L361">            frozen.setProvider(provider);</span>
+<span class="fc bfc" id="L362" title="All 2 branches covered.">            var binding = recorded ? portfolio.binding() : providers.captureProviderBinding(provider);</span>
+<span class="fc" id="L363">            try (var ignored = providers.withRequestProvider(provider, binding);</span>
+<span class="fc" id="L364">                 var reasons = AnalysisReasonContext.open(frozen.getAnalysisReasonLength());</span>
+<span class="fc" id="L365">                 var language = AnalysisLanguageContext.open(frozen.getAnalysisLanguage())) {</span>
+<span class="fc" id="L366">                var tree = treeFor(frozen, scope);</span>
+<span class="fc bfc" id="L367" title="All 2 branches covered.">                if (savedAuthority == null) frozen.setContinuationAuthority(mapper.writeValueAsString(</span>
+<span class="fc" id="L368">                        authority(provider, binding, tree).withReuse(reuseBasis(portfolio))));</span>
+                else {
+<span class="fc" id="L370">                    requireProvider(savedAuthority, provider, binding);</span>
+<span class="fc" id="L371">                    validateAuthority(savedAuthority, tree, captureRelationPolicy(savedAuthority).fingerprint(), portfolio);</span>
+<span class="fc" id="L372">                    frozen.setContinuationAuthority(originalAuthority);</span>
+                }
+            }
+<span class="pc bpc" id="L375" title="1 of 2 branches missed.">        } else if (savedAuthority != null) {</span>
+<span class="nc" id="L376">            requireProvider(savedAuthority, frozen.getProvider(), null);</span>
+<span class="nc" id="L377">            try (var reasons = AnalysisReasonContext.open(frozen.getAnalysisReasonLength());</span>
+<span class="nc" id="L378">                 var language = AnalysisLanguageContext.open(frozen.getAnalysisLanguage())) {</span>
+<span class="nc" id="L379">                validateAuthority(savedAuthority, treeFor(frozen, scope));</span>
+<span class="nc" id="L380">                frozen.setContinuationAuthority(originalAuthority);</span>
+            }
+<span class="fc" id="L382">        } else frozen.setContinuationAuthority(null);</span>
+<span class="fc" id="L383">        return frozen;</span>
+    }
+    private String resolveProvider(String requested) {
+<span class="pc bpc" id="L386" title="3 of 6 branches missed.">        if (&quot;MOCK&quot;.equalsIgnoreCase(requested) || providers.isMockMode() &amp;&amp; !providers.isScenarioReplay(requested)) return &quot;MOCK&quot;;</span>
+<span class="pc bpc" id="L387" title="1 of 4 branches missed.">        return requested == null || requested.isBlank() ? providers.getActiveProviderId().value() : requested.toUpperCase(java.util.Locale.ROOT);</span>
+    }
+
+    private Execution extensionReplay(AnalysisRequest request, WorkspaceContext scope) {
+<span class="fc bfc" id="L391" title="All 2 branches covered.">        if (request.getTaxonomySourceContinuationId() != null</span>
+<span class="fc bfc" id="L392" title="All 2 branches covered.">                &amp;&amp; &quot;START&quot;.equals(Objects.toString(request.getContinuationAction(), &quot;START&quot;))) {</span>
+<span class="fc" id="L393">            var input = store.taxonomyInput(request, scope);</span>
+<span class="pc bpc" id="L394" title="1 of 4 branches missed.">            if (Objects.equals(input.recovery().id(), request.getContinuationId()) &amp;&amp; !&quot;RUNNING&quot;.equals(input.recovery().state())) {</span>
+                // A lost response asks for the already accepted receipt, not new provider authority.
+<span class="fc" id="L396">                var frozen = resolveTaxonomiesRequest(request, scope.username(), scope);</span>
+<span class="fc" id="L397">                var result = input.result(); result.setRecovery(input.recovery());</span>
+<span class="fc" id="L398">                return new Execution(new AnalysisContinuationStore.Claim(request.getContinuationId(), null, result), null, frozen, null, scope);</span>
+            }
+<span class="fc" id="L400">            return null;</span>
+        }
+<span class="fc bfc" id="L402" title="All 2 branches covered.">        if (request.getRelationSourceContinuationId() == null</span>
+<span class="pc bpc" id="L403" title="1 of 2 branches missed.">                || !&quot;START&quot;.equals(Objects.toString(request.getContinuationAction(), &quot;START&quot;))) return null;</span>
+<span class="fc" id="L404">        var input = store.relationInput(request, scope);</span>
+<span class="fc" id="L405">        AnalysisRequestModelAdmission.requireCatalogue(input.request().getModelBinding(), request.getExpectedCatalogueRevision());</span>
+<span class="fc" id="L406">        AnalysisRequestModelAdmission.requireExpected(input.request().getModelBinding(),</span>
+<span class="fc" id="L407">                request.getExpectedCommit(), request.getExpectedSemanticRevision());</span>
+<span class="pc bpc" id="L408" title="1 of 4 branches missed.">        return input.request().getRelationSourceContinuationId() != null &amp;&amp; !&quot;RUNNING&quot;.equals(input.recovery().state())</span>
+<span class="fc" id="L409">                ? new Execution(new AnalysisContinuationStore.Claim(request.getContinuationId(), null, input.result()), null, input.request(), null, scope) : null;</span>
+    }
+    public Execution begin(AnalysisRequest request, String username, WorkspaceContext scope, int maxNodes) {
+<span class="fc" id="L412">        authorize(username, scope);</span>
+<span class="fc bfc" id="L413" title="All 2 branches covered.">        var replay = extensionReplay(request, scope); if (replay != null) return replay;</span>
+<span class="fc" id="L414">        return beginFrozen(frozenRequest(request, username, scope, maxNodes, admissionModels, null), scope, null);</span>
+    }
+
+    /** A claimed portfolio item uses the model stored with its authorized job, including on a background thread. */
+    public Execution beginPortfolio(AnalysisRequest request, String username, WorkspaceContext scope, int maxNodes,
+            AnalysisModelBinding model) {
+<span class="fc" id="L420">        return beginPortfolio(request, username, scope, maxNodes, model, workspaceActors::owns);</span>
+    }
+
+    public Execution beginPortfolio(AnalysisRequest request, String username, WorkspaceContext scope, int maxNodes,
+            AnalysisModelBinding model, WorkspaceActorAccess.AnalysisOwner owner) {
+<span class="fc" id="L425">        return beginPortfolio(request, username, scope, maxNodes, model, owner, new PortfolioAdmission(null, null, null));</span>
+    }
+
+    public Execution beginPortfolio(AnalysisRequest request, String username, WorkspaceContext scope, int maxNodes,
+            AnalysisModelBinding model, WorkspaceActorAccess.AnalysisOwner owner, PortfolioAdmission admission) {
+<span class="fc" id="L430">        Objects.requireNonNull(admission);</span>
+<span class="fc" id="L431">        authorize(username, scope, owner);</span>
+<span class="fc bfc" id="L432" title="All 2 branches covered.">        if (model != null) {</span>
+<span class="fc" id="L433">            AdmittedCatalogue.requireWorkspace(model, scope);</span>
+<span class="pc bpc" id="L434" title="1 of 2 branches missed.">            if (!Objects.equals(model.scope(), request.getAnalysisScope())) throw changedAuthority();</span>
+        }
+<span class="fc" id="L436">        var frozen = frozenRequest(request, username, scope, maxNodes, (workspace, commit, revision, roots) -&gt; model, admission);</span>
+<span class="pc bpc" id="L437" title="1 of 2 branches missed.">        if (!Objects.equals(frozen.getModelBinding(), model)) throw changedAuthority();</span>
+<span class="fc" id="L438">        return beginFrozen(frozen, scope, admission);</span>
+    }
+
+    private Execution beginFrozen(AnalysisRequest frozen, WorkspaceContext scope, PortfolioAdmission portfolio) {
+<span class="fc" id="L442">        var tree = treeFor(frozen, scope);</span>
+        try {
+<span class="fc" id="L444">            frozen.getAnalysisScope().validateRoots(tree.stream().map(TaxonomyNodeDto::getCode)</span>
+<span class="fc" id="L445">                    .collect(java.util.stream.Collectors.toSet()));</span>
+<span class="nc" id="L446">        } catch (IllegalArgumentException invalid) {</span>
+<span class="nc" id="L447">            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid);</span>
+<span class="fc" id="L448">        }</span>
+<span class="fc bfc" id="L449" title="All 2 branches covered.">        Authority authority = frozen.getContinuationAuthority() == null ? null : mapper.readValue(frozen.getContinuationAuthority(), Authority.class);</span>
+<span class="fc bfc" id="L450" title="All 2 branches covered.">        var binding = authority == null ? null : authority.binding();</span>
+<span class="fc bfc" id="L451" title="All 2 branches covered.">        try (var ignored = providers == null ? null : providers.withRequestProvider(frozen.getProvider(), binding);</span>
+<span class="fc" id="L452">             var reasons = AnalysisReasonContext.open(frozen.getAnalysisReasonLength());</span>
+<span class="fc" id="L453">                 var language = AnalysisLanguageContext.open(frozen.getAnalysisLanguage())) {</span>
+            // A claim may authorize execution only after its server-captured authority matches.
+            // Standalone local callers without a provider envelope bind their policy in this scope.
+<span class="fc" id="L456">            var relation = captureRelationPolicy(authority);</span>
+<span class="fc bfc" id="L457" title="All 2 branches covered.">            var compatible = validateAuthority(authority == null</span>
+<span class="fc" id="L458">                    ? authority(frozen.getProvider(), binding, tree, relation.fingerprint()) : authority, tree, relation.fingerprint(), portfolio);</span>
+<span class="fc" id="L459">            String signature = signature(frozen, tree, compatible);</span>
+<span class="fc bfc" id="L460" title="All 2 branches covered.">            var claim = heartbeat == null ? store.begin(frozen, scope, signature, tree)</span>
+<span class="fc" id="L461">                    : store.beginLocal(frozen, scope, signature, tree);</span>
+<span class="fc" id="L462">            return new Execution(claim, null, frozen, binding, scope, captureBudgetPolicy(claim, compatible), relation.templates());</span>
+        }
+    }
+    public Execution beginDistributed(AnalysisRequest request, String username, WorkspaceContext scope, int maxNodes) {
+<span class="fc" id="L466">        authorize(username, scope);</span>
+<span class="pc bpc" id="L467" title="1 of 2 branches missed.">        var replay = extensionReplay(request, scope); if (replay != null) return replay;</span>
+<span class="pc bpc" id="L468" title="1 of 2 branches missed.">        if (providers == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, &quot;Frozen provider authority is unavailable&quot;);</span>
+<span class="fc" id="L469">        var frozen = frozenRequest(request, username, scope, maxNodes, admissionModels, null);</span>
+<span class="fc" id="L470">        String provider = frozen.getProvider();</span>
+<span class="fc" id="L471">        var tree = treeFor(frozen, scope);</span>
+<span class="fc" id="L472">        try { frozen.getAnalysisScope().validateRoots(tree.stream().map(TaxonomyNodeDto::getCode).collect(java.util.stream.Collectors.toSet())); }</span>
+<span class="pc" id="L473">        catch (IllegalArgumentException invalid) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage(), invalid); }</span>
+<span class="pc bpc" id="L474" title="1 of 2 branches missed.">        Authority authority = frozen.getContinuationAuthority() == null ? null : mapper.readValue(frozen.getContinuationAuthority(), Authority.class);</span>
+<span class="pc bpc" id="L475" title="1 of 2 branches missed.">        var pluginBinding = authority == null ? providers.captureProviderBinding(provider) : authority.binding();</span>
+<span class="fc" id="L476">        try (var ignored = providers.withRequestProvider(provider, pluginBinding);</span>
+<span class="fc" id="L477">             var reasons = AnalysisReasonContext.open(frozen.getAnalysisReasonLength());</span>
+<span class="fc" id="L478">                 var language = AnalysisLanguageContext.open(frozen.getAnalysisLanguage())) {</span>
+<span class="fc" id="L479">            var relation = captureRelationPolicy(authority);</span>
+<span class="pc bpc" id="L480" title="1 of 2 branches missed.">            var compatible = validateAuthority(authority == null</span>
+<span class="pc" id="L481">                    ? authority(provider, pluginBinding, tree, relation.fingerprint()) : authority, tree, relation.fingerprint());</span>
+<span class="fc" id="L482">            String signature = signature(frozen, tree, compatible);</span>
+<span class="fc" id="L483">            var claim = store.begin(frozen, scope, signature, tree);</span>
+<span class="fc" id="L484">            var budget = captureBudgetPolicy(claim, compatible);</span>
+<span class="fc bfc" id="L485" title="All 2 branches covered.">            var binding = claim.completedResult() == null ? new AnalysisContinuationBinding(claim.id(), claim.token(), signature,</span>
+<span class="fc" id="L486">                    llm.recoveryPolicyFingerprint(provider), AnalysisCheckpointSession.digest(relation.fingerprint()),</span>
+<span class="fc bfc" id="L487" title="All 2 branches covered.">                    budget == null ? 0 : budget.sourceCohortSize(), budget) : null;</span>
+<span class="fc" id="L488">            return new Execution(claim, binding, frozen, pluginBinding, scope, budget, null);</span>
+        }
+    }
+    private AnalysisRequest freezeGenerationContract(AnalysisRequest request, WorkspaceContext scope) {
+<span class="fc" id="L492">        var original = store.originalRequest(request.getContinuationId(), scope);</span>
+<span class="fc bfc" id="L493" title="All 2 branches covered.">        if (original.isPresent()) {</span>
+<span class="fc" id="L494">            var saved = original.get().getAnalysisReasonLength();</span>
+<span class="fc bfc" id="L495" title="All 2 branches covered.">            if (request.getAnalysisReasonLength() != null</span>
+<span class="fc bfc" id="L496" title="All 2 branches covered.">                    &amp;&amp; request.getAnalysisReasonLength() != AnalysisReasonContext.effective(saved))</span>
+<span class="fc" id="L497">                throw new ResponseStatusException(HttpStatus.CONFLICT,</span>
+                        &quot;The analysis reason length belongs to the saved run; start a new analysis to change it&quot;);
+<span class="fc" id="L499">            request.setAnalysisReasonLength(saved);</span>
+<span class="fc" id="L500">            var savedLanguage = original.get().getAnalysisLanguage();</span>
+<span class="fc bfc" id="L501" title="All 4 branches covered.">            if (request.getAnalysisLanguage() != null &amp;&amp; request.getAnalysisLanguage() != savedLanguage)</span>
+<span class="fc" id="L502">                throw new ResponseStatusException(HttpStatus.CONFLICT,</span>
+                        &quot;The analysis language belongs to the saved run; start a new analysis to change it&quot;);
+<span class="fc" id="L504">            request.setAnalysisLanguage(savedLanguage);</span>
+<span class="fc" id="L505">        } else {</span>
+<span class="fc bfc" id="L506" title="All 2 branches covered.">            request.setAnalysisReasonLength(request.getAnalysisReasonLength() != null</span>
+<span class="fc" id="L507">                    ? request.getAnalysisReasonLength() : AnalysisReasonContext.effective(llm.resolveAnalysisReasonLength(null)));</span>
+<span class="fc" id="L508">            request.setAnalysisLanguage(AnalysisLanguageContext.resolveCurrentRequest(request.getAnalysisLanguage()));</span>
+        }
+<span class="fc" id="L510">        return original.orElse(null);</span>
+    }
+    private RequirementRelationSearch.BudgetPolicy captureBudgetPolicy(AnalysisContinuationStore.Claim claim,
+            RelationRecoveryPolicy.Compatible compatible) {
+<span class="fc bfc" id="L514" title="All 4 branches covered.">        if (claim.completedResult() != null || relations == null) return null;</span>
+<span class="fc" id="L515">        var budget = relations.executionBudget();</span>
+<span class="fc" id="L516">        var previous = claim.previousRelations();</span>
+<span class="fc bfc" id="L517" title="All 4 branches covered.">        int cohort = previous != null &amp;&amp; previous.budget() != null ? previous.budget().sourceCohortSize()</span>
+<span class="pc bpc" id="L518" title="1 of 2 branches missed.">                : compatible == null ? 0 : compatible.sourceCohortSize();</span>
+<span class="fc bfc" id="L519" title="All 2 branches covered.">        if (cohort == 0) cohort = budget.maxSources();</span>
+<span class="fc" id="L520">        cohort = store.freezeRelationSourceCohort(claim, cohort);</span>
+<span class="fc" id="L521">        return new RequirementRelationSearch.BudgetPolicy(budget.maxCalls(), budget.maxTotalCalls(), store.relationCallsSpent(claim),</span>
+<span class="fc" id="L522">                budget.autoContinue(), budget.maxSources(), budget.maxWorkItems(), cohort,</span>
+<span class="pc bpc" id="L523" title="1 of 2 branches missed.">                compatible == null ? RequirementRelationSearch.BatchSchedule.FAIR_COHORTS_ORDERED_DESCENT : compatible.batchSchedule());</span>
+    }
+    /** Exact equality for snapshot reuse. A compatible legacy continuation policy cannot satisfy this check. */
+    public String portfolioReuseProblem(AnalysisResult snapshot, AnalysisRequest target,
+            PortfolioAdmission admission, String username, WorkspaceContext scope) {
+<span class="fc" id="L528">        authorize(username, scope);</span>
+<span class="fc" id="L529">        var expected = snapshot.getRecovery();</span>
+<span class="fc" id="L530">        var retained = store.findEvidence(expected.id(), scope).orElse(null);</span>
+<span class="fc bfc" id="L531" title="All 2 branches covered.">        if (retained == null) return &quot;CONTEXT_UNRECORDED&quot;;</span>
+<span class="pc bpc" id="L532" title="2 of 4 branches missed.">        if (!expected.equals(retained.recovery()) || !&quot;COMPLETED&quot;.equals(expected.state())</span>
+<span class="pc bpc" id="L533" title="2 of 4 branches missed.">                || retained.clusterOperationId() != null || !expected.openQuestions().isEmpty())</span>
+<span class="nc" id="L534">            return &quot;SOURCE_INCOMPLETE&quot;;</span>
+<span class="pc bpc" id="L535" title="1 of 2 branches missed.">        if (retained.result() == null || !AnalysisEvidenceFingerprint.digestJson(mapper, snapshot)</span>
+<span class="pc bpc" id="L536" title="1 of 2 branches missed.">                .equals(AnalysisEvidenceFingerprint.digestJson(mapper, retained.result())))</span>
+<span class="nc" id="L537">            return &quot;SOURCE_EVIDENCE_CHANGED&quot;;</span>
+<span class="fc" id="L538">        var saved = retained.request();</span>
+<span class="pc bpc" id="L539" title="2 of 4 branches missed.">        if (saved == null || saved.getContinuationAuthority() == null) return &quot;CONTEXT_UNRECORDED&quot;;</span>
+<span class="pc bpc" id="L540" title="1 of 2 branches missed.">        if (!Objects.equals(saved.getBusinessText(), target.getBusinessText())) return &quot;WHOLE_SOURCE_CHANGED&quot;;</span>
+<span class="pc bpc" id="L541" title="1 of 2 branches missed.">        if (!Objects.equals(saved.getModelBinding(), target.getModelBinding())) return &quot;PROJECT_MODEL_CHANGED&quot;;</span>
+<span class="pc bpc" id="L542" title="1 of 2 branches missed.">        if (!Objects.equals(saved.getAnalysisScope(), target.getAnalysisScope())</span>
+<span class="pc bpc" id="L543" title="1 of 2 branches missed.">                || !Objects.equals(saved.getMaxArchitectureNodes(), target.getMaxArchitectureNodes())</span>
+<span class="pc bpc" id="L544" title="1 of 2 branches missed.">                || saved.isIncludeArchitectureView() != target.isIncludeArchitectureView()</span>
+<span class="pc bpc" id="L545" title="1 of 2 branches missed.">                || saved.getAnalysisReasonLength() != target.getAnalysisReasonLength()</span>
+<span class="fc bfc" id="L546" title="All 2 branches covered.">                || saved.getAnalysisLanguage() != target.getAnalysisLanguage()) return &quot;ANALYSIS_OPTIONS_CHANGED&quot;;</span>
+<span class="pc bpc" id="L547" title="1 of 2 branches missed.">        if (!Objects.equals(saved.getCandidateCohort(), admission.cohort())) return &quot;CANDIDATES_CHANGED&quot;;</span>
+<span class="fc" id="L548">        var original = mapper.readValue(saved.getContinuationAuthority(), Authority.class);</span>
+<span class="pc bpc" id="L549" title="1 of 2 branches missed.">        if (!Objects.equals(original.provider(), admission.provider())</span>
+<span class="pc bpc" id="L550" title="1 of 2 branches missed.">                || !Objects.equals(original.binding(), admission.binding())) return &quot;PROVIDER_CHANGED&quot;;</span>
+<span class="pc bpc" id="L551" title="2 of 4 branches missed.">        if (providers == null || relations == null) return &quot;CONTEXT_UNRECORDED&quot;;</span>
+<span class="fc" id="L552">        try (var ignored = providers.withRequestProvider(admission.provider(), admission.binding());</span>
+<span class="fc" id="L553">             var reasons = AnalysisReasonContext.open(target.getAnalysisReasonLength());</span>
+<span class="fc" id="L554">             var language = AnalysisLanguageContext.open(target.getAnalysisLanguage())) {</span>
+<span class="fc bfc" id="L555" title="All 2 branches covered.">            if (observedInferenceIdentity(admission.provider()) == null) return &quot;MODEL_REVISION_UNAVAILABLE&quot;;</span>
+<span class="fc" id="L556">            var basis = reuseBasis(admission);</span>
+<span class="pc bpc" id="L557" title="3 of 6 branches missed.">            if (original.reuse() == null || basis == null || !Objects.equals(snapshot.getPortfolioReuseWitness(),</span>
+<span class="pc" id="L558">                    AnalysisEvidenceFingerprint.digestJson(mapper, original.reuse()))) return &quot;CONTEXT_UNRECORDED&quot;;</span>
+<span class="fc bfc" id="L559" title="All 2 branches covered.">            if (!Objects.equals(original.reuse().decisionBasis(), basis.decisionBasis())) return &quot;DECISION_BASIS_CHANGED&quot;;</span>
+<span class="pc bpc" id="L560" title="1 of 2 branches missed.">            if (!Objects.equals(original.reuse().modelIdentity(), basis.modelIdentity())) return &quot;PROVIDER_CHANGED&quot;;</span>
+<span class="pc bpc" id="L561" title="1 of 2 branches missed.">            if (!Objects.equals(original.reuse().executionBudget(), basis.executionBudget())) return &quot;ANALYSIS_OPTIONS_CHANGED&quot;;</span>
+<span class="fc" id="L562">            var tree = treeFor(target, scope);</span>
+<span class="fc" id="L563">            String policy = currentRelationFingerprint();</span>
+<span class="fc" id="L564">            var current = authority(admission.provider(), admission.binding(), tree, policy);</span>
+<span class="pc bpc" id="L565" title="1 of 2 branches missed.">            if (!Objects.equals(original.catalogueHash(), current.catalogueHash())) return &quot;CATALOGUE_CHANGED&quot;;</span>
+<span class="fc bfc" id="L566" title="All 2 branches covered.">            if (!Objects.equals(original.scoringPolicy(), current.scoringPolicy())</span>
+<span class="pc bpc" id="L567" title="1 of 2 branches missed.">                    || !Objects.equals(original.relationPolicy(), current.relationPolicy())) return &quot;PROMPT_POLICY_CHANGED&quot;;</span>
+            // The execution signature binds the complete serialized cohort and its review policy.
+<span class="fc" id="L569">            String signature = signature(target, tree, new RelationRecoveryPolicy.Compatible(policy, 0));</span>
+<span class="pc bpc" id="L570" title="1 of 2 branches missed.">            return store.matchesSourceSignature(expected.id(), scope, signature) ? null : &quot;PROCEDURE_CHANGED&quot;;</span>
+<span class="pc bpc" id="L571" title="33 of 42 branches missed.">        }</span>
+    }
+
+    /** Authorized read-only evidence lookup; ordinary recovery reads retain their existing expiry lifecycle. */
+    public AnalysisContinuationStore.Snapshot readEvidence(String id, String username, WorkspaceContext scope) {
+<span class="fc" id="L576">        authorize(username, scope); return store.readEvidence(id, scope);</span>
+    }
+    public AnalysisContinuationStore.Snapshot read(String id, String username, WorkspaceContext scope) {
+<span class="fc" id="L579">        authorize(username, scope); return store.read(id, scope);</span>
+    }
+    public boolean hasBlockingBudgetQuestions(String id, String username, WorkspaceContext scope) {
+<span class="nc" id="L582">        return hasBlockingBudgetQuestions(id, username, scope, workspaceActors::owns);</span>
+    }
+    public boolean hasBlockingBudgetQuestions(String id, String username, WorkspaceContext scope,
+            WorkspaceActorAccess.AnalysisOwner owner) {
+<span class="fc" id="L586">        authorize(username, scope, owner);</span>
+<span class="fc" id="L587">        return store.hasBlockingBudgetQuestions(id, scope);</span>
+    }
+    public AnalysisContinuationStore.Snapshot cancel(String id, String username, WorkspaceContext scope) {
+<span class="fc" id="L590">        authorize(username, scope);</span>
+<span class="fc" id="L591">        var snapshot = store.read(id, scope);</span>
+<span class="pc bpc" id="L592" title="2 of 4 branches missed.">        if (snapshot.result() == null || snapshot.result().getTree() == null) {</span>
+<span class="nc" id="L593">            var tree = treeFor(snapshot.request(), scope);</span>
+<span class="nc" id="L594">            snapshot = store.cancel(id, scope, tree, signature(snapshot.request(), tree));</span>
+<span class="pc" id="L595">        } else snapshot = store.cancel(id, scope);</span>
+<span class="fc" id="L596">        var cancelled = snapshot;</span>
+<span class="fc" id="L597">        String operation = store.boundOperation(id);</span>
+<span class="pc bpc" id="L598" title="2 of 4 branches missed.">        if (operation != null &amp;&amp; clusterStore != null) {</span>
+<span class="fc" id="L599">            clusterStore.cancel(clusterStore.authorize(operation, username, scope));</span>
+<span class="fc" id="L600">            return store.read(id, scope); // Include relation work committed before cluster cancellation.</span>
+        }
+<span class="nc" id="L602">        return cancelled;</span>
+    }
+    public LlmCallDetail detail(String id, String key, String username, WorkspaceContext scope) {
+<span class="nc" id="L605">        authorize(username, scope); return store.detail(id, key, scope);</span>
+    }
+    private java.util.List&lt;TaxonomyNodeDto&gt; treeFor(AnalysisRequest request, WorkspaceContext workspace) {
+<span class="fc bfc" id="L608" title="All 4 branches covered.">        try (var ignored = request != null &amp;&amp; request.getCandidateCohort() != null</span>
+<span class="fc" id="L609">                ? AdmittedCatalogue.openForCandidates(catalogueSnapshots, request.getModelBinding(), workspace)</span>
+<span class="fc bfc" id="L610" title="All 2 branches covered.">                : AdmittedCatalogue.open(catalogueSnapshots, request == null ? null : request.getModelBinding(), workspace)) {</span>
+<span class="fc" id="L611">            return catalogue.getFullTree();</span>
+        }
+    }
+
+    private String signature(AnalysisRequest request, java.util.List&lt;TaxonomyNodeDto&gt; tree) {
+<span class="fc" id="L616">        return signature(request, tree, null);</span>
+    }
+    private String signature(AnalysisRequest request, java.util.List&lt;TaxonomyNodeDto&gt; tree,
+            RelationRecoveryPolicy.Compatible compatible) {
+<span class="fc" id="L620">        try (var reasons = AnalysisReasonContext.open(request.getAnalysisReasonLength());</span>
+<span class="fc" id="L621">                 var language = AnalysisLanguageContext.open(request.getAnalysisLanguage())) {</span>
+<span class="fc bfc" id="L622" title="All 2 branches covered.">        var saved = request.getContinuationAuthority() == null ? null</span>
+<span class="fc" id="L623">                : mapper.readValue(request.getContinuationAuthority(), Authority.class);</span>
+<span class="fc bfc" id="L624" title="All 2 branches covered.">        var relationPolicy = compatible == null ? relationPolicy(saved, captureRelationPolicy(saved).fingerprint()) : compatible;</span>
+<span class="fc" id="L625">        String legacy = AnalysisEvidenceFingerprint.digestJson(mapper, new String[]{&quot;resumable-scoring-v1&quot;, request.getBusinessText(),</span>
+<span class="fc" id="L626">                Boolean.toString(request.isIncludeArchitectureView()), String.valueOf(request.getMaxArchitectureNodes()),</span>
+<span class="fc" id="L627">                llm.recoveryPolicyFingerprint(request.getProvider())}, tree,</span>
+<span class="fc" id="L628">                relationPolicy.fingerprint());</span>
+        // Preserve existing durable identities while freezing additional semantic inputs.
+<span class="pc bpc" id="L630" title="1 of 4 branches missed.">        if (!request.getAnalysisScope().legacyFull() || request.getAnalysisScope().architectureFragments()</span>
+<span class="pc bpc" id="L631" title="1 of 2 branches missed.">                || request.getAnalysisScope().publicAdministrationRevision() != null) legacy = AnalysisCheckpointSession.digest(legacy, &quot;analysis-scope-v1&quot;,</span>
+<span class="fc" id="L632">                mapper.writeValueAsString(request.getAnalysisScope()));</span>
+<span class="fc bfc" id="L633" title="All 2 branches covered.">        String reasoned = request.getAnalysisReasonLength() == null ? legacy : AnalysisCheckpointSession.digest(legacy,</span>
+<span class="fc" id="L634">                AnalysisReasonContext.POLICY, request.getAnalysisReasonLength().value());</span>
+<span class="fc bfc" id="L635" title="All 2 branches covered.">        if (request.getAnalysisLanguage() != null) reasoned = AnalysisCheckpointSession.digest(reasoned,</span>
+<span class="fc" id="L636">                AnalysisLanguageContext.POLICY, request.getAnalysisLanguage().value());</span>
+<span class="fc bfc" id="L637" title="All 2 branches covered.">        if (request.getModelBinding() != null) reasoned = AnalysisCheckpointSession.digest(reasoned,</span>
+<span class="fc" id="L638">                &quot;architecture-model-v1&quot;, mapper.writeValueAsString(request.getModelBinding()));</span>
+<span class="fc bfc" id="L639" title="All 2 branches covered.">        if (request.getCandidateCohort() != null) reasoned = AnalysisCheckpointSession.digest(reasoned,</span>
+<span class="fc" id="L640">                request.getCandidateCohort().reviewPolicy(), mapper.writeValueAsString(request.getCandidateCohort()));</span>
+<span class="fc bfc" id="L641" title="All 2 branches covered.">        if (request.getTaxonomySourceContinuationId() != null) reasoned = AnalysisCheckpointSession.digest(reasoned,</span>
+<span class="fc" id="L642">                &quot;retained-taxonomies-v1&quot;, request.getTaxonomySourceContinuationId(), String.valueOf(request.getTaxonomySourceVersion()),</span>
+<span class="fc" id="L643">                mapper.writeValueAsString(request.getTaxonomyRequestedScope()));</span>
+<span class="fc bfc" id="L644" title="All 2 branches covered.">        return request.getRelationSourceContinuationId() == null ? reasoned</span>
+<span class="fc" id="L645">                : AnalysisCheckpointSession.digest(reasoned, &quot;retained-relations-v1&quot;, request.getRelationSourceContinuationId(),</span>
+<span class="fc" id="L646">                        String.valueOf(request.getRelationSourceVersion()));</span>
+        }
+    }
+    private void authorize(String username, WorkspaceContext scope) {
+<span class="fc" id="L650">        authorize(username, scope, workspaceActors::owns);</span>
+<span class="fc" id="L651">    }</span>
+    private void authorize(String username, WorkspaceContext scope, WorkspaceActorAccess.AnalysisOwner owner) {
+<span class="pc bpc" id="L653" title="3 of 6 branches missed.">        if (scope == null || !Objects.equals(username, scope.username()) || scope.workspaceId() == null)</span>
+<span class="nc" id="L654">            throw new ResponseStatusException(HttpStatus.FORBIDDEN, &quot;An owned workspace is required&quot;);</span>
+<span class="fc" id="L655">        var workspace = workspaces.getWorkspaceById(scope.workspaceId());</span>
+<span class="pc bpc" id="L656" title="2 of 6 branches missed.">        if (workspace == null || workspace.isArchived() || workspace.isShared()</span>
+<span class="fc bfc" id="L657" title="All 2 branches covered.">                || !owner.owns(username, workspace))</span>
+<span class="fc" id="L658">            throw new ResponseStatusException(HttpStatus.NOT_FOUND, &quot;Analysis workspace not found&quot;);</span>
+<span class="fc" id="L659">    }</span>
+    public final class Execution implements AutoCloseable {
+        private final AnalysisContinuationStore.Claim claim;
+        private final AnalysisCheckpointSession session;
+        private boolean completed;
+        private boolean closed;
+        private boolean interruptionAuthorized;
+        private final AnalysisContinuationBinding distributedBinding;
+        private final AnalysisRequest frozenRequest;
+        private final WorkspaceContext workspace;
+        private final PluginInvocation providerBinding;
+        private final RequirementRelationSearch.BudgetPolicy relationBudget;
+<span class="fc" id="L671">        Execution(AnalysisContinuationStore.Claim claim) { this(claim, null, null, null, null); }</span>
+        Execution(AnalysisContinuationStore.Claim claim, AnalysisContinuationBinding binding, AnalysisRequest request,
+                PluginInvocation pluginBinding, WorkspaceContext workspace) {
+<span class="fc" id="L674">            this(claim, binding, request, pluginBinding, workspace,</span>
+<span class="pc bpc" id="L675" title="1 of 2 branches missed.">                    binding == null ? captureBudgetPolicy(claim, null) : binding.relationBudget(), null);</span>
+<span class="fc" id="L676">        }</span>
+        private Execution(AnalysisContinuationStore.Claim claim, AnalysisContinuationBinding binding, AnalysisRequest request,
+                PluginInvocation pluginBinding, WorkspaceContext workspace,
+<span class="fc" id="L679">                RequirementRelationSearch.BudgetPolicy budget, RelationSearchProtocol.Templates templates) {</span>
+<span class="fc" id="L680">            this.workspace = workspace;</span>
+<span class="fc" id="L681">            this.claim = claim; distributedBinding = binding; frozenRequest = request; providerBinding = pluginBinding;</span>
+<span class="fc" id="L682">            relationBudget = budget;</span>
+<span class="fc bfc" id="L683" title="All 2 branches covered.">            java.util.function.Predicate&lt;AnalysisCheckpointSession.Question&gt; work = request == null || request.getTaxonomyRequestedScope() == null</span>
+<span class="pc bpc" id="L684" title="1 of 6 branches missed.">                    || claim.completedResult() != null || binding != null ? null : store.taxonomyWork(claim);</span>
+<span class="fc bfc" id="L685" title="All 4 branches covered.">            session = claim.completedResult() != null || binding != null ? null : new AnalysisCheckpointSession(new AnalysisCheckpointSession.Store() {</span>
+                public AnalysisCheckpointSession.Checkpoint prepare(AnalysisCheckpointSession.Question q) {
+<span class="fc bfc" id="L687" title="All 2 branches covered.">                    return work == null ? store.prepare(claim, q) : store.prepare(claim, q, work.test(q));</span>
+                }
+                public RelationSearchReport previousRelations() {
+<span class="fc" id="L690">                    return claim.previousRelations();</span>
+                }
+<span class="pc bpc" id="L692" title="1 of 2 branches missed.">                public int sourceCohortSize() { return relationBudget == null ? 0 : relationBudget.sourceCohortSize(); }</span>
+<span class="fc" id="L693">                public RequirementRelationSearch.BudgetPolicy relationBudget() { return relationBudget; }</span>
+<span class="fc" id="L694">                public int relationCallsSpent() { return store.relationCallsSpent(claim); }</span>
+<span class="fc" id="L695">                public void beforeRelationCall(int maximum) { store.beforeRelationCall(claim, maximum); }</span>
+<span class="fc" id="L696">                public boolean supportsDerivedRelationEvidence() { return true; }</span>
+                public boolean hasRelationEvidence(AnalysisCheckpointSession.Question question) {
+<span class="fc" id="L698">                    return store.hasRelationEvidence(claim, question, null);</span>
+                }
+                public boolean adoptRelationEvidence(AnalysisCheckpointSession.Question parent, AnalysisCheckpointSession.Question child,
+                        String parentDigest, LlmCallDetail detail) {
+<span class="fc" id="L702">                    return store.adoptRelationEvidence(claim, parent, child, parentDigest, detail, null);</span>
+                }
+                public void supersedeEvidence(String kind, String provider, java.util.function.Predicate&lt;AnalysisCheckpointSession.Question&gt; covered) {
+<span class="nc" id="L705">                    store.supersedeEvidence(claim, kind, provider, covered, null);</span>
+<span class="nc" id="L706">                }</span>
+                public void supersedeEvidence(String kind, String provider, java.util.Set&lt;String&gt; singletonCodes,
+                        java.util.function.Predicate&lt;AnalysisCheckpointSession.Question&gt; covered) {
+<span class="fc" id="L709">                    store.supersedeEvidence(claim, kind, provider, singletonCodes, covered, null);</span>
+<span class="fc" id="L710">                }</span>
+                public void finish(AnalysisCheckpointSession.Question q, String state, LlmCallDetail detail) {
+<span class="fc" id="L712">                    var completion = store.finish(claim, q, state, detail);</span>
+<span class="fc bfc" id="L713" title="All 4 branches covered.">                    if (&quot;SUCCESS&quot;.equals(state) &amp;&amp; completion == AnalysisContinuationStore.CheckpointCompletion.STORAGE_LIMIT)</span>
+<span class="fc" id="L714">                        throw new AnalysisStoppedException(AnalysisStoppedException.Reason.AWAITING_DECISION);</span>
+<span class="fc" id="L715">                }</span>
+                public void checkActive() {
+<span class="fc" id="L717">                    String state = store.state(claim);</span>
+<span class="fc bfc" id="L718" title="All 2 branches covered.">                    if (&quot;CANCELLED&quot;.equals(state)) throw new AnalysisStoppedException(AnalysisStoppedException.Reason.CANCELLED);</span>
+<span class="fc bfc" id="L719" title="All 2 branches covered.">                    if (&quot;PAUSED&quot;.equals(state)) throw new AnalysisStoppedException(AnalysisStoppedException.Reason.AWAITING_DECISION);</span>
+<span class="fc" id="L720">                }</span>
+            }, templates);
+<span class="fc" id="L722">            watchAfterCommit();</span>
+<span class="fc" id="L723">        }</span>
+
+        private void watchAfterCommit() {
+<span class="fc bfc" id="L726" title="All 2 branches covered.">            if (!claim.renewable()) return;</span>
+<span class="pc bpc" id="L727" title="1 of 2 branches missed.">            if (!TransactionSynchronizationManager.isSynchronizationActive()) {</span>
+<span class="nc" id="L728">                heartbeat.watch(claim);</span>
+<span class="nc" id="L729">                return;</span>
+            }
+<span class="fc" id="L731">            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {</span>
+                @Override public void afterCommit() {
+<span class="pc bpc" id="L733" title="2 of 4 branches missed.">                    if (!closed &amp;&amp; !completed) heartbeat.watch(claim);</span>
+<span class="fc" id="L734">                }</span>
+            });
+<span class="fc" id="L736">        }</span>
+
+<span class="fc" id="L738">        public AnalysisContinuationBinding binding() { return distributedBinding; }</span>
+        public AnalysisLanguage analysisLanguage() {
+<span class="fc bfc" id="L740" title="All 2 branches covered.">            return frozenRequest == null ? null : frozenRequest.getAnalysisLanguage();</span>
+        }
+        public AnalysisReasonLength analysisReasonLength() {
+<span class="fc bfc" id="L743" title="All 2 branches covered.">            return AnalysisReasonContext.effective(frozenRequest == null ? null : frozenRequest.getAnalysisReasonLength());</span>
+        }
+        public com.taxonomy.analysis.usecase.AnalyzeRequirementCommand bind(com.taxonomy.analysis.usecase.AnalyzeRequirementCommand command) {
+<span class="fc bfc" id="L746" title="All 2 branches covered.">            if (frozenRequest == null) return command.withContinuationBinding(distributedBinding);</span>
+<span class="fc" id="L747">            return new com.taxonomy.analysis.usecase.AnalyzeRequirementCommand(frozenRequest.getBusinessText(), frozenRequest.isIncludeArchitectureView(),</span>
+<span class="fc" id="L748">                    frozenRequest.getMaxArchitectureNodes(), frozenRequest.getProvider(), command.username(), command.workspaceContext(), command.provenance(),</span>
+<span class="fc" id="L749">                    frozenRequest.getAnalysisScope(), providerBinding, distributedBinding, analysisReasonLength(), claim.retainedAnalysis(), analysisLanguage(), frozenRequest.getModelBinding(),</span>
+<span class="fc" id="L750">                    frozenRequest.getCandidateCohort());</span>
+        }
+<span class="fc" id="L752">        public AnalysisResult replay() { return claim.completedResult(); }</span>
+        public AnalysisResult complete(AnalysisResult result) {
+<span class="pc bpc" id="L754" title="1 of 2 branches missed.">            if (result != null) {</span>
+<span class="fc" id="L755">                result.setPortfolioReuseWitness(null);</span>
+<span class="pc bpc" id="L756" title="2 of 6 branches missed.">                if (claim.firstClaim() &amp;&amp; distributedBinding == null &amp;&amp; frozenRequest != null</span>
+<span class="fc bfc" id="L757" title="All 2 branches covered.">                        &amp;&amp; frozenRequest.getContinuationAuthority() != null) {</span>
+<span class="fc" id="L758">                    var authority = mapper.readValue(frozenRequest.getContinuationAuthority(), Authority.class);</span>
+<span class="fc" id="L759">                    var basis = authority.reuse();</span>
+<span class="pc bpc" id="L760" title="1 of 4 branches missed.">                    if (basis != null &amp;&amp; providers != null</span>
+<span class="pc bpc" id="L761" title="1 of 2 branches missed.">                            &amp;&amp; Objects.equals(basis.modelIdentity(), observedInferenceIdentity(authority.provider())))</span>
+<span class="fc" id="L762">                        result.setPortfolioReuseWitness(AnalysisEvidenceFingerprint.digestJson(mapper, basis));</span>
+                }
+            }
+<span class="fc" id="L765">            AnalysisResult completedResult = store.completeWithFallback(claim, result, () -&gt; treeFor(frozenRequest, workspace));</span>
+<span class="fc" id="L766">            completed = true;</span>
+<span class="fc bfc" id="L767" title="All 2 branches covered.">            if (claim.renewable()) heartbeat.unwatch(claim);</span>
+<span class="fc" id="L768">            return completedResult;</span>
+        }
+
+        /** Only an authorized settlement may turn the exact running portfolio item into a failure. */
+        public boolean canSettlePortfolioFailure() {
+<span class="pc bpc" id="L773" title="3 of 6 branches missed.">            return !claim.renewable() || completed || interruptionAuthorized;</span>
+        }
+
+        @Override public void close() {
+<span class="fc bfc" id="L777" title="All 2 branches covered.">            if (closed) return;</span>
+<span class="fc" id="L778">            closed = true;</span>
+<span class="fc bfc" id="L779" title="All 2 branches covered.">            if (claim.renewable()) heartbeat.unwatch(claim);</span>
+<span class="fc bfc" id="L780" title="All 2 branches covered.">            if (session != null) session.close();</span>
+<span class="fc bfc" id="L781" title="All 4 branches covered.">            if (!completed &amp;&amp; claim.completedResult() == null) {</span>
+<span class="fc bfc" id="L782" title="All 2 branches covered.">                if (claim.renewable()) interruptionAuthorized = store.interruptLocal(claim);</span>
+                else {
+<span class="fc bfc" id="L784" title="All 2 branches covered.">                    String operation = distributedBinding == null ? null : store.boundOperation(claim.id());</span>
+<span class="pc bpc" id="L785" title="1 of 4 branches missed.">                    if (operation == null || !store.owns(claim, operation)) store.interrupted(claim);</span>
+                }
+            }
+<span class="fc" id="L788">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

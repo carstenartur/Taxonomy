@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RequirementAssessmentContract.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.assessment</a> &gt; <span class="el_source">RequirementAssessmentContract.java</span></div><h1>RequirementAssessmentContract.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.assessment;
+
+import com.taxonomy.dto.RequirementNodeAssessment;
+import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.dto.QuestionOwner;
+import com.taxonomy.dto.RequirementNodeAssessment.*;
+import static com.taxonomy.dto.RequirementNodeAssessment.MAX_PER_NODE;
+
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Strict provider wire validation before the scoring result is accepted. */
+public final class RequirementAssessmentContract {
+<span class="fc" id="L16">    private static final Set&lt;String&gt; FIELDS = Set.of(</span>
+            &quot;requirementQuote&quot;, &quot;subjectKinds&quot;, &quot;requirementKinds&quot;, &quot;contributionType&quot;, &quot;evidenceStatus&quot;,
+            &quot;evidenceBasis&quot;, &quot;necessity&quot;, &quot;scope&quot;, &quot;condition&quot;, &quot;rationale&quot;, &quot;question&quot;);
+
+    private RequirementAssessmentContract() { }
+
+    public static List&lt;RequirementNodeAssessment&gt; decode(Map&lt;?, ?&gt; node, String originalRequirement) {
+<span class="fc bfc" id="L23" title="All 2 branches covered.">        if (!node.containsKey(&quot;assessments&quot;)) return List.of();</span>
+<span class="fc" id="L24">        var assessments = decodeValues(node.get(&quot;assessments&quot;), originalRequirement, false);</span>
+<span class="fc" id="L25">        assessments.forEach(assessment -&gt; assessment.requireOriginalSource(originalRequirement));</span>
+<span class="fc" id="L26">        return assessments;</span>
+    }
+
+    /** Revalidates the shape of retained evidence at a boundary that only has the source fingerprint. */
+    public static List&lt;RequirementNodeAssessment&gt; decodeRecorded(Object raw) {
+<span class="fc" id="L31">        return decodeValues(raw, null, true);</span>
+    }
+
+    private static List&lt;RequirementNodeAssessment&gt; decodeValues(Object raw, String source, boolean recorded) {
+<span class="pc bpc" id="L35" title="1 of 4 branches missed.">        if (!(raw instanceof List&lt;?&gt; values) || values.size() &gt; MAX_PER_NODE)</span>
+<span class="fc" id="L36">            throw new IllegalArgumentException(&quot;Node assessments must be an array of at most &quot; + MAX_PER_NODE + &quot; entries&quot;);</span>
+
+<span class="fc" id="L38">        var assessments = new LinkedHashSet&lt;RequirementNodeAssessment&gt;();</span>
+<span class="fc" id="L39">        AssessmentSourceSpans offer = null;</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">        for (Object value : values) {</span>
+<span class="pc bpc" id="L41" title="2 of 4 branches missed.">            if (!(value instanceof Map&lt;?, ?&gt; object) || !object.keySet().containsAll(FIELDS)</span>
+<span class="fc bfc" id="L42" title="All 6 branches covered.">                    || object.size() != FIELDS.size() + (object.containsKey(&quot;questionOwner&quot;) ? 1 : 0) + (object.containsKey(&quot;duty&quot;) ? 1 : 0))</span>
+<span class="fc" id="L43">                throw new IllegalArgumentException(&quot;Node assessment fields do not match the evidence contract&quot;);</span>
+<span class="fc" id="L44">            var status = enumValue(object.get(&quot;evidenceStatus&quot;), &quot;evidenceStatus&quot;, EvidenceStatus.class);</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">            var owner = object.containsKey(&quot;questionOwner&quot;)</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">                    ? QuestionOwner.fromWire(object.get(&quot;questionOwner&quot;), status == EvidenceStatus.UNRESOLVED) : null;</span>
+<span class="fc" id="L47">            Object quote = object.get(&quot;requirementQuote&quot;);</span>
+<span class="fc" id="L48">            Object rawDuty = object.get(&quot;duty&quot;);</span>
+            RequirementDuty.Claim claim;
+<span class="fc bfc" id="L50" title="All 6 branches covered.">            if (!recorded &amp;&amp; rawDuty instanceof Map&lt;?, ?&gt; row &amp;&amp; row.containsKey(&quot;sourceId&quot;)) {</span>
+<span class="pc bpc" id="L51" title="1 of 2 branches missed.">                if (offer == null) offer = AssessmentSourceSpans.offer(source);</span>
+<span class="pc bpc" id="L52" title="2 of 4 branches missed.">                if (offer == null || !row.keySet().equals(Set.of(&quot;sourceId&quot;, &quot;kind&quot;, &quot;quote&quot;, &quot;actor&quot;, &quot;object&quot;,</span>
+                        &quot;condition&quot;, &quot;requiredEvidence&quot;)))
+<span class="nc" id="L54">                    throw new IllegalArgumentException(&quot;Invalid duty selection for this source&quot;);</span>
+<span class="fc" id="L55">                claim = offer.claim(row, enumValue(row.get(&quot;kind&quot;), &quot;kind&quot;, RequirementDuty.Kind.class),</span>
+<span class="fc" id="L56">                        text(row.get(&quot;requiredEvidence&quot;), &quot;requiredEvidence&quot;));</span>
+<span class="fc" id="L57">            } else claim = duty(rawDuty, recorded);</span>
+<span class="fc" id="L58">            var assessment = new RequirementNodeAssessment(</span>
+<span class="fc" id="L59">                    text(quote, &quot;requirementQuote&quot;),</span>
+<span class="fc" id="L60">                    kinds(object, &quot;subjectKinds&quot;, SubjectKind.class),</span>
+<span class="fc" id="L61">                    kinds(object, &quot;requirementKinds&quot;, RequirementKind.class),</span>
+<span class="fc" id="L62">                    enumValue(object.get(&quot;contributionType&quot;), &quot;contributionType&quot;, ContributionType.class),</span>
+                    status,
+<span class="fc" id="L64">                    enumValue(object.get(&quot;evidenceBasis&quot;), &quot;evidenceBasis&quot;, EvidenceBasis.class),</span>
+<span class="fc" id="L65">                    enumValue(object.get(&quot;necessity&quot;), &quot;necessity&quot;, Necessity.class),</span>
+<span class="fc" id="L66">                    enumValue(object.get(&quot;scope&quot;), &quot;scope&quot;, Scope.class),</span>
+<span class="fc" id="L67">                    text(object.get(&quot;condition&quot;), &quot;condition&quot;),</span>
+<span class="fc" id="L68">                    text(object.get(&quot;rationale&quot;), &quot;rationale&quot;),</span>
+<span class="fc" id="L69">                    text(object.get(&quot;question&quot;), &quot;question&quot;), owner, claim);</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">            if (!assessments.add(assessment)) throw new IllegalArgumentException(&quot;Duplicate node assessment&quot;);</span>
+<span class="fc" id="L71">        }</span>
+<span class="fc" id="L72">        return List.copyOf(assessments);</span>
+    }
+
+    private static RequirementDuty.Claim duty(Object raw, boolean recorded) {
+<span class="fc bfc" id="L76" title="All 2 branches covered.">        if (raw == null) return null;</span>
+<span class="fc" id="L77">        var fields = new LinkedHashSet&lt;&gt;(List.of(&quot;quote&quot;, &quot;kind&quot;, &quot;actor&quot;, &quot;object&quot;, &quot;condition&quot;, &quot;requiredEvidence&quot;));</span>
+<span class="pc bpc" id="L78" title="2 of 6 branches missed.">        if (recorded &amp;&amp; raw instanceof Map&lt;?, ?&gt; map &amp;&amp; map.containsKey(&quot;selection&quot;)) fields.add(&quot;selection&quot;);</span>
+<span class="pc bpc" id="L79" title="1 of 4 branches missed.">        if (!(raw instanceof Map&lt;?, ?&gt; row) || !row.keySet().equals(fields))</span>
+<span class="fc" id="L80">            throw new IllegalArgumentException(&quot;Unexpected duty fields&quot;);</span>
+<span class="fc" id="L81">        return new RequirementDuty.Claim(text(row.get(&quot;quote&quot;), &quot;quote&quot;),</span>
+<span class="fc" id="L82">                enumValue(row.get(&quot;kind&quot;), &quot;kind&quot;, RequirementDuty.Kind.class),</span>
+<span class="fc" id="L83">                text(row.get(&quot;actor&quot;), &quot;actor&quot;), text(row.get(&quot;object&quot;), &quot;object&quot;),</span>
+<span class="fc" id="L84">                text(row.get(&quot;condition&quot;), &quot;condition&quot;), text(row.get(&quot;requiredEvidence&quot;), &quot;requiredEvidence&quot;),</span>
+<span class="fc" id="L85">                recordedSelection(row.get(&quot;selection&quot;)));</span>
+    }
+
+    private static RequirementDuty.Selection recordedSelection(Object raw) {
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (raw == null) return null;</span>
+<span class="pc bpc" id="L90" title="2 of 4 branches missed.">        if (!(raw instanceof Map&lt;?, ?&gt; row) || !row.keySet().containsAll(Set.of(&quot;sourceId&quot;, &quot;quoteStart&quot;))</span>
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">                || !Set.of(&quot;sourceId&quot;, &quot;quoteStart&quot;, &quot;actorStart&quot;, &quot;objectStart&quot;, &quot;conditionStart&quot;).containsAll(row.keySet())</span>
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">                || !(row.get(&quot;quoteStart&quot;) instanceof Integer quote))</span>
+<span class="nc" id="L93">            throw new IllegalArgumentException(&quot;Invalid recorded selection&quot;);</span>
+<span class="fc" id="L94">        return new RequirementDuty.Selection(text(row.get(&quot;sourceId&quot;), &quot;sourceId&quot;), quote,</span>
+<span class="fc" id="L95">                offset(row.get(&quot;actorStart&quot;)), offset(row.get(&quot;objectStart&quot;)), offset(row.get(&quot;conditionStart&quot;)));</span>
+    }
+
+    private static Integer offset(Object raw) {
+<span class="pc bpc" id="L99" title="2 of 4 branches missed.">        if (raw == null || raw instanceof Integer) return (Integer) raw;</span>
+<span class="nc" id="L100">        throw new IllegalArgumentException(&quot;Invalid recorded selection offset&quot;);</span>
+    }
+
+    /** Validate archived or observed evidence against the text and its recorded catalogue authority. */
+    public static void validateRecorded(Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; assessments,
+                                        String originalRequirement, Set&lt;String&gt; offeredCodes) {
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        if (!offeredCodes.containsAll(assessments.keySet()))</span>
+<span class="fc" id="L107">            throw new IllegalArgumentException(&quot;Requirement evidence contains a foreign catalogue identity&quot;);</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">        for (var claims : assessments.values()) {</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">            for (var claim : claims) claim.requireOriginalSource(originalRequirement);</span>
+<span class="fc" id="L110">        }</span>
+<span class="fc" id="L111">    }</span>
+
+    /** Copies may be absent in older records. Two recorded copies must agree exactly. */
+    public static void mergeRecorded(Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; retained,
+                                     Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; incoming) {
+<span class="fc" id="L116">        incoming.forEach((code, claims) -&gt; {</span>
+<span class="fc" id="L117">            var prior = retained.putIfAbsent(code, claims);</span>
+<span class="fc bfc" id="L118" title="All 4 branches covered.">            if (prior != null &amp;&amp; !prior.equals(claims))</span>
+<span class="fc" id="L119">                throw new IllegalArgumentException(&quot;Conflicting archived requirement evidence&quot;);</span>
+<span class="fc" id="L120">        });</span>
+<span class="fc" id="L121">    }</span>
+
+    private static &lt;E extends Enum&lt;E&gt;&gt; List&lt;E&gt; kinds(Map&lt;?, ?&gt; object, String field, Class&lt;E&gt; type) {
+<span class="pc bpc" id="L124" title="2 of 4 branches missed.">        if (!(object.get(field) instanceof List&lt;?&gt; values) || values.isEmpty()</span>
+<span class="pc bpc" id="L125" title="1 of 2 branches missed.">                || values.size() &gt; type.getEnumConstants().length) {</span>
+<span class="nc" id="L126">            throw new IllegalArgumentException(&quot;Node assessment requires a nonempty &quot; + field + &quot; array&quot;);</span>
+        }
+<span class="fc" id="L128">        var kinds = new LinkedHashSet&lt;E&gt;();</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">        for (var value : values) {</span>
+<span class="fc bfc" id="L130" title="All 2 branches covered.">            if (!kinds.add(enumValue(value, field, type)))</span>
+<span class="fc" id="L131">                throw new IllegalArgumentException(&quot;Duplicate &quot; + field + &quot; entry in node assessment&quot;);</span>
+<span class="fc" id="L132">        }</span>
+<span class="fc" id="L133">        return List.copyOf(kinds);</span>
+    }
+
+    private static &lt;E extends Enum&lt;E&gt;&gt; E enumValue(Object value, String field, Class&lt;E&gt; type) {
+<span class="fc" id="L137">        return Enum.valueOf(type, text(value, field));</span>
+    }
+
+    private static String text(Object value, String field) {
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        if (!(value instanceof String string))</span>
+<span class="fc" id="L142">            throw new IllegalArgumentException(&quot;Node assessment requires a string for &quot; + field);</span>
+<span class="fc" id="L143">        return string;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

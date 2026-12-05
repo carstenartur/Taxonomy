@@ -1,0 +1,448 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RelationProposalService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.relations.service</a> &gt; <span class="el_source">RelationProposalService.java</span></div><h1>RelationProposalService.java</h1><pre class="source lang-java linenums">package com.taxonomy.relations.service;
+
+import com.taxonomy.catalog.model.TaxonomyNode;
+import com.taxonomy.catalog.repository.TaxonomyNodeRepository;
+import com.taxonomy.dto.PreparedRelationGraph.Hypothesis;
+import com.taxonomy.dto.RelationProposalDto;
+import com.taxonomy.dto.TaxonomyNodeDto;
+import com.taxonomy.model.ProposalStatus;
+import com.taxonomy.model.RelationType;
+import com.taxonomy.relations.model.RelationProposal;
+import com.taxonomy.relations.repository.RelationProposalRepository;
+import com.taxonomy.relations.service.RelationProjectionReadService.IdentitySnapshot;
+import com.taxonomy.workspace.service.RepositoryContext;
+import com.taxonomy.workspace.service.RepositoryScope;
+import com.taxonomy.workspace.service.WorkspaceResolver;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Orchestrator for the Relation Proposal Pipeline.
+ *
+ * &lt;p&gt;Every persisted/read proposal is scoped by an explicit
+ * {@link RepositoryContext}; a null workspace means central state only inside
+ * that repository and never a global proposal set.&lt;/p&gt;
+ *
+ * &lt;p&gt;Pipeline stages:
+ * &lt;ol&gt;
+ *   &lt;li&gt;Resolve one complete active-relation identity snapshot&lt;/li&gt;
+ *   &lt;li&gt;Candidate Search (via {@link RelationCandidateService})&lt;/li&gt;
+ *   &lt;li&gt;RelationType Compatibility filtering&lt;/li&gt;
+ *   &lt;li&gt;Validation (via {@link RelationValidationService})&lt;/li&gt;
+ *   &lt;li&gt;Confidence scoring&lt;/li&gt;
+ *   &lt;li&gt;Proposal creation and tenant-scoped persistence&lt;/li&gt;
+ * &lt;/ol&gt;
+ */
+@Service
+public class RelationProposalService {
+
+<span class="fc" id="L46">    private static final Logger log = LoggerFactory.getLogger(</span>
+            RelationProposalService.class);
+
+<span class="fc" id="L49">    private static final JsonMapper JSON = JsonMapper.builder().build();</span>
+
+<span class="fc" id="L51">    @org.springframework.beans.factory.annotation.Autowired</span>
+    private RelationCompatibilityMatrix rules = new RelationCompatibilityMatrix();
+
+    private final TaxonomyNodeRepository nodeRepository;
+    private final RelationProposalRepository proposalRepository;
+    private final RelationCandidateService candidateService;
+    private final RelationProjectionReadService relationReadService;
+    private final RelationValidationService validationService;
+    private final WorkspaceResolver workspaceResolver;
+
+    public RelationProposalService(
+            TaxonomyNodeRepository nodeRepository,
+            RelationProposalRepository proposalRepository,
+            RelationCandidateService candidateService,
+            RelationProjectionReadService relationReadService,
+            RelationValidationService validationService,
+<span class="fc" id="L67">            WorkspaceResolver workspaceResolver) {</span>
+<span class="fc" id="L68">        this.nodeRepository = nodeRepository;</span>
+<span class="fc" id="L69">        this.proposalRepository = proposalRepository;</span>
+<span class="fc" id="L70">        this.candidateService = candidateService;</span>
+<span class="fc" id="L71">        this.relationReadService = relationReadService;</span>
+<span class="fc" id="L72">        this.validationService = validationService;</span>
+<span class="fc" id="L73">        this.workspaceResolver = workspaceResolver;</span>
+<span class="fc" id="L74">    }</span>
+
+    /**
+     * Resolve one request-stable context and run the proposal pipeline.
+     *
+     * &lt;p&gt;This compatibility boundary deliberately fails for a central read-only
+     * context. HTTP boundaries that authorize central mutation must convert it to
+     * {@link RepositoryScope#CENTRAL_WRITE} explicitly before calling the
+     * context-aware method.&lt;/p&gt;
+     */
+    @Transactional
+    public List&lt;RelationProposalDto&gt; proposeRelations(
+            String sourceNodeCode,
+            RelationType relationType,
+            int limit) {
+<span class="pc" id="L89">        return proposeRelationsInContext(</span>
+                sourceNodeCode,
+                relationType,
+                limit,
+<span class="fc" id="L93">                workspaceResolver.resolveCurrentRepositoryContext());</span>
+    }
+
+    /** Runs the full proposal pipeline in one explicit writable tenant. */
+    @Transactional
+    public List&lt;RelationProposalDto&gt; proposeRelationsInContext(
+            String sourceNodeCode,
+            RelationType relationType,
+            int limit,
+            RepositoryContext context) {
+<span class="fc" id="L103">        RepositoryContext tenant = requireWritableContext(context);</span>
+<span class="fc" id="L104">        TaxonomyNode source = nodeRepository.findByCode(sourceNodeCode)</span>
+<span class="fc" id="L105">                .orElseThrow(() -&gt; new IllegalArgumentException(</span>
+                        &quot;Source node not found: &quot; + sourceNodeCode));
+
+<span class="fc bfc" id="L108" title="All 4 branches covered.">        if (rules.targetDomain(source.getTaxonomyRoot(), relationType).state()</span>
+<span class="fc" id="L109">                == com.taxonomy.dsl.validation.RelationMetamodel.DomainState.FORBIDDEN || limit &lt;= 0) return List.of();</span>
+
+<span class="fc" id="L111">        log.info(&quot;Proposing {} relations for node '{}' &quot;</span>
+                        + &quot;(repository={}, workspace={}, branch={})&quot;,
+                relationType,
+                sourceNodeCode,
+<span class="fc" id="L115">                tenant.repositoryId(),</span>
+<span class="fc" id="L116">                tenant.workspaceId(),</span>
+<span class="fc" id="L117">                tenant.branch());</span>
+
+<span class="fc" id="L119">        IdentitySnapshot existingRelations =</span>
+<span class="fc" id="L120">                relationReadService.readIdentitySnapshot(tenant);</span>
+<span class="fc" id="L121">        List&lt;TaxonomyNodeDto&gt; candidates = candidateService.findCandidates(</span>
+                source, relationType, limit);
+<span class="fc" id="L123">        List&lt;RelationProposalDto&gt; proposals = new ArrayList&lt;&gt;();</span>
+
+<span class="fc bfc" id="L125" title="All 2 branches covered.">        for (int i = 0; i &lt; candidates.size(); i++) {</span>
+<span class="fc" id="L126">            TaxonomyNodeDto candidate = candidates.get(i);</span>
+
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">            if (proposalRepository.existsInRepositoryWorkspace(</span>
+<span class="fc" id="L129">                    tenant.repositoryId(),</span>
+                    sourceNodeCode,
+<span class="fc" id="L131">                    candidate.getCode(),</span>
+                    relationType,
+<span class="fc" id="L133">                    tenant.workspaceId())) {</span>
+<span class="nc" id="L134">                log.debug(&quot;Proposal already exists: {} → {} [{}] &quot;</span>
+                                + &quot;(repository={}, workspace={})&quot;,
+                        sourceNodeCode,
+<span class="nc" id="L137">                        candidate.getCode(),</span>
+                        relationType,
+<span class="nc" id="L139">                        tenant.repositoryId(),</span>
+<span class="nc" id="L140">                        tenant.workspaceId());</span>
+<span class="nc" id="L141">                continue;</span>
+            }
+
+<span class="fc bfc" id="L144" title="All 2 branches covered.">            if (existingRelations.contains(</span>
+                    sourceNodeCode,
+                    relationType,
+<span class="fc" id="L147">                    candidate.getCode())) {</span>
+<span class="fc" id="L148">                log.debug(&quot;Active relation already exists: {} → {} [{}] &quot;</span>
+                                + &quot;(repository={}, workspace={}, branch={})&quot;,
+                        sourceNodeCode,
+<span class="fc" id="L151">                        candidate.getCode(),</span>
+                        relationType,
+<span class="fc" id="L153">                        tenant.repositoryId(),</span>
+<span class="fc" id="L154">                        tenant.workspaceId(),</span>
+<span class="fc" id="L155">                        tenant.branch());</span>
+<span class="fc" id="L156">                continue;</span>
+            }
+
+<span class="fc" id="L159">            RelationValidationService.ValidationResult result =</span>
+<span class="fc" id="L160">                    validationService.validate(</span>
+                            source,
+                            candidate,
+                            relationType,
+                            i,
+<span class="fc" id="L165">                            candidates.size(),</span>
+                            tenant);
+
+<span class="fc bfc" id="L168" title="All 2 branches covered.">            if (!result.isValid()) {</span>
+<span class="fc" id="L169">                continue;</span>
+            }
+
+<span class="fc" id="L172">            TaxonomyNode target = nodeRepository.findByCode(candidate.getCode())</span>
+<span class="fc" id="L173">                    .orElse(null);</span>
+<span class="pc bpc" id="L174" title="1 of 2 branches missed.">            if (target == null) {</span>
+<span class="nc" id="L175">                continue;</span>
+            }
+
+<span class="fc" id="L178">            RelationProposal proposal = new RelationProposal();</span>
+<span class="fc" id="L179">            proposal.setRepositoryId(tenant.repositoryId());</span>
+<span class="fc" id="L180">            proposal.setSourceNode(source);</span>
+<span class="fc" id="L181">            proposal.setTargetNode(target);</span>
+<span class="fc" id="L182">            proposal.setRelationType(relationType);</span>
+<span class="fc" id="L183">            proposal.setConfidence(result.getConfidence());</span>
+<span class="fc" id="L184">            proposal.setRationale(result.getRationale());</span>
+<span class="fc" id="L185">            proposal.setProvenance(&quot;hybrid-search&quot;);</span>
+<span class="fc" id="L186">            proposal.setStatus(ProposalStatus.PENDING);</span>
+<span class="fc" id="L187">            proposal.setWorkspaceId(tenant.workspaceId());</span>
+<span class="fc" id="L188">            proposal.setOwnerUsername(tenant.username());</span>
+
+<span class="fc" id="L190">            RelationProposal saved = proposalRepository.save(proposal);</span>
+<span class="fc" id="L191">            proposals.add(toDto(saved));</span>
+<span class="fc" id="L192">            log.debug(&quot;Created proposal: {} → {} [{}] confidence={} &quot;</span>
+                            + &quot;(repository={}, workspace={})&quot;,
+                    sourceNodeCode,
+<span class="fc" id="L195">                    candidate.getCode(),</span>
+                    relationType,
+<span class="fc" id="L197">                    result.getConfidence(),</span>
+<span class="fc" id="L198">                    tenant.repositoryId(),</span>
+<span class="fc" id="L199">                    tenant.workspaceId());</span>
+        }
+
+<span class="fc" id="L202">        log.info(&quot;Proposed {} relations for node '{}' [{}] &quot;</span>
+                        + &quot;(repository={}, workspace={}, branch={}, relationCommit={})&quot;,
+<span class="fc" id="L204">                proposals.size(),</span>
+                sourceNodeCode,
+                relationType,
+<span class="fc" id="L207">                tenant.repositoryId(),</span>
+<span class="fc" id="L208">                tenant.workspaceId(),</span>
+<span class="fc" id="L209">                tenant.branch(),</span>
+<span class="fc" id="L210">                existingRelations.commitId());</span>
+<span class="fc" id="L211">        return proposals;</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;RelationProposalDto&gt; getPendingProposals() {
+<span class="fc" id="L216">        return getPendingProposalsInContext(</span>
+<span class="fc" id="L217">                workspaceResolver.resolveUnambiguousRepositoryForRead());</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;RelationProposalDto&gt; getPendingProposalsInContext(
+            RepositoryContext context) {
+<span class="fc" id="L223">        RepositoryContext tenant = requireContext(context);</span>
+<span class="fc bfc" id="L224" title="All 2 branches covered.">        List&lt;RelationProposal&gt; proposals = tenant.workspaceId() == null</span>
+<span class="fc" id="L225">                ? proposalRepository.findCentralByRepositoryAndStatus(</span>
+<span class="fc" id="L226">                        tenant.repositoryId(), ProposalStatus.PENDING)</span>
+<span class="fc" id="L227">                : proposalRepository.findVisibleByRepositoryAndWorkspaceAndStatus(</span>
+<span class="fc" id="L228">                        tenant.repositoryId(),</span>
+<span class="fc" id="L229">                        tenant.workspaceId(),</span>
+                        ProposalStatus.PENDING);
+<span class="fc" id="L231">        return proposals.stream().map(this::toDto).toList();</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;RelationProposalDto&gt; getAllProposals() {
+<span class="fc" id="L236">        return getAllProposalsInContext(</span>
+<span class="fc" id="L237">                workspaceResolver.resolveUnambiguousRepositoryForRead());</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;RelationProposalDto&gt; getAllProposalsInContext(
+            RepositoryContext context) {
+<span class="fc" id="L243">        RepositoryContext tenant = requireContext(context);</span>
+<span class="fc bfc" id="L244" title="All 2 branches covered.">        List&lt;RelationProposal&gt; proposals = tenant.workspaceId() == null</span>
+<span class="fc" id="L245">                ? proposalRepository.findCentralByRepository(tenant.repositoryId())</span>
+<span class="fc" id="L246">                : proposalRepository.findVisibleByRepositoryAndWorkspace(</span>
+<span class="fc" id="L247">                        tenant.repositoryId(), tenant.workspaceId());</span>
+<span class="fc" id="L248">        return proposals.stream().map(this::toDto).toList();</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;RelationProposalDto&gt; getProposalsForNode(String sourceCode) {
+<span class="nc" id="L253">        return getProposalsForNodeInContext(</span>
+                sourceCode,
+<span class="nc" id="L255">                workspaceResolver.resolveUnambiguousRepositoryForRead());</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;RelationProposalDto&gt; getProposalsForNodeInContext(
+            String sourceCode,
+            RepositoryContext context) {
+<span class="fc" id="L262">        RepositoryContext tenant = requireContext(context);</span>
+<span class="pc bpc" id="L263" title="1 of 2 branches missed.">        List&lt;RelationProposal&gt; proposals = tenant.workspaceId() == null</span>
+<span class="fc" id="L264">                ? proposalRepository.findCentralByRepositoryAndSourceNodeCode(</span>
+<span class="fc" id="L265">                        tenant.repositoryId(), sourceCode)</span>
+<span class="pc" id="L266">                : proposalRepository.findVisibleByRepositoryAndWorkspaceAndSourceNodeCode(</span>
+<span class="nc" id="L267">                        tenant.repositoryId(), tenant.workspaceId(), sourceCode);</span>
+<span class="fc" id="L268">        return proposals.stream().map(this::toDto).toList();</span>
+    }
+
+    /**
+     * Resolve one request-stable context and create a proposal from a hypothesis.
+     * Central read-only contexts fail closed for the same reason as
+     * {@link #proposeRelations(String, RelationType, int)}.
+     */
+    @Transactional
+    public RelationProposalDto createFromHypothesis(
+            String sourceCode,
+            String targetCode,
+            RelationType relationType,
+            double confidence,
+            String rationale) {
+<span class="nc" id="L283">        return createFromHypothesisInContext(</span>
+                sourceCode,
+                targetCode,
+                relationType,
+                confidence,
+                rationale,
+<span class="nc" id="L289">                workspaceResolver.resolveCurrentRepositoryContext());</span>
+    }
+
+    /** Creates a formal proposal from a provisional hypothesis in the exact writable tenant. */
+    @Transactional
+    public RelationProposalDto createFromHypothesisInContext(
+            String sourceCode,
+            String targetCode,
+            RelationType relationType,
+            double confidence,
+            String rationale,
+            RepositoryContext context) {
+<span class="fc" id="L301">        return createHypothesisProposal(sourceCode, targetCode, relationType, confidence, rationale, null, context);</span>
+    }
+
+    @Transactional
+    public RelationProposalDto createFromPreparedInContext(Hypothesis hypothesis, RepositoryContext context) {
+<span class="fc" id="L306">        return createHypothesisProposal(hypothesis.sourceCode(), hypothesis.targetCode(),</span>
+<span class="fc" id="L307">                RelationType.valueOf(hypothesis.relationType()), 0, hypothesis.rationale(), hypothesis, context);</span>
+    }
+
+    private RelationProposalDto createHypothesisProposal(String sourceCode, String targetCode, RelationType relationType,
+            double confidence, String rationale, Hypothesis prepared, RepositoryContext context) {
+<span class="fc" id="L312">        RepositoryContext tenant = requireWritableContext(context);</span>
+<span class="fc" id="L313">        TaxonomyNode source = nodeRepository.findByCode(sourceCode)</span>
+<span class="pc" id="L314">                .orElseThrow(() -&gt; new IllegalArgumentException(</span>
+                        &quot;Source node not found: &quot; + sourceCode));
+<span class="fc" id="L316">        TaxonomyNode target = nodeRepository.findByCode(targetCode)</span>
+<span class="pc" id="L317">                .orElseThrow(() -&gt; new IllegalArgumentException(</span>
+                        &quot;Target node not found: &quot; + targetCode));
+
+<span class="fc bfc" id="L320" title="All 4 branches covered.">        if (prepared != null &amp;&amp; (!Objects.equals(source.getUuid(), prepared.sourceUuid())</span>
+<span class="pc bpc" id="L321" title="1 of 2 branches missed.">                || !Objects.equals(target.getUuid(), prepared.targetUuid()))) {</span>
+<span class="fc" id="L322">            throw new PreparedCatalogueProposalImportService.SourceConflictException();</span>
+        }
+
+<span class="fc bfc" id="L325" title="All 2 branches covered.">        if (!rules.isCompatible(source.getTaxonomyRoot(), target.getTaxonomyRoot(), relationType)) {</span>
+<span class="fc" id="L326">            throw new IllegalArgumentException(&quot;Relation hypothesis has incompatible endpoint types&quot;);</span>
+        }
+
+<span class="pc bpc" id="L329" title="1 of 2 branches missed.">        if (proposalRepository.existsInRepositoryWorkspace(</span>
+<span class="fc" id="L330">                tenant.repositoryId(),</span>
+                sourceCode,
+                targetCode,
+                relationType,
+<span class="fc" id="L334">                tenant.workspaceId())) {</span>
+<span class="nc" id="L335">            log.debug(&quot;Proposal already exists: {} → {} [{}] &quot;</span>
+                            + &quot;(repository={}, workspace={})&quot;,
+                    sourceCode,
+                    targetCode,
+                    relationType,
+<span class="nc" id="L340">                    tenant.repositoryId(),</span>
+<span class="nc" id="L341">                    tenant.workspaceId());</span>
+<span class="nc" id="L342">            return null;</span>
+        }
+
+<span class="fc" id="L345">        IdentitySnapshot existingRelations =</span>
+<span class="fc" id="L346">                relationReadService.readIdentitySnapshot(tenant);</span>
+<span class="fc bfc" id="L347" title="All 2 branches covered.">        if (existingRelations.contains(sourceCode, relationType, targetCode)) {</span>
+<span class="fc" id="L348">            log.debug(&quot;Active relation already exists: {} → {} [{}] &quot;</span>
+                            + &quot;(repository={}, workspace={}, branch={})&quot;,
+                    sourceCode,
+                    targetCode,
+                    relationType,
+<span class="fc" id="L353">                    tenant.repositoryId(),</span>
+<span class="fc" id="L354">                    tenant.workspaceId(),</span>
+<span class="fc" id="L355">                    tenant.branch());</span>
+<span class="fc" id="L356">            return null;</span>
+        }
+
+<span class="fc" id="L359">        RelationProposal proposal = new RelationProposal();</span>
+<span class="fc" id="L360">        proposal.setRepositoryId(tenant.repositoryId());</span>
+<span class="fc" id="L361">        proposal.setSourceNode(source);</span>
+<span class="fc" id="L362">        proposal.setTargetNode(target);</span>
+<span class="fc" id="L363">        proposal.setRelationType(relationType);</span>
+<span class="fc" id="L364">        proposal.setConfidence(confidence);</span>
+        // The legacy rationale is a summary. Imported evidence preserves the entire retained rationale.
+<span class="pc bpc" id="L366" title="1 of 4 branches missed.">        proposal.setRationale(prepared == null || rationale.length() &lt;= 2000 ? rationale : rationale.substring(0, 1999) + &quot;…&quot;);</span>
+<span class="fc bfc" id="L367" title="All 2 branches covered.">        proposal.setProvenance(prepared == null ? &quot;analysis-hypothesis&quot; : &quot;prepared-catalogue&quot;);</span>
+<span class="fc bfc" id="L368" title="All 2 branches covered.">        if (prepared != null) proposal.setPreparedHypothesisJson(JSON.writeValueAsString(prepared));</span>
+<span class="fc" id="L369">        proposal.setStatus(ProposalStatus.PENDING);</span>
+<span class="fc" id="L370">        proposal.setWorkspaceId(tenant.workspaceId());</span>
+<span class="fc" id="L371">        proposal.setOwnerUsername(tenant.username());</span>
+
+<span class="fc bfc" id="L373" title="All 2 branches covered.">        RelationProposal saved = prepared == null ? proposalRepository.save(proposal) : proposalRepository.saveAndFlush(proposal);</span>
+<span class="fc" id="L374">        log.info(&quot;Created proposal from hypothesis: {} → {} [{}] confidence={} &quot;</span>
+                        + &quot;(repository={}, workspace={})&quot;,
+                sourceCode,
+                targetCode,
+                relationType,
+<span class="fc" id="L379">                confidence,</span>
+<span class="fc" id="L380">                tenant.repositoryId(),</span>
+<span class="fc" id="L381">                tenant.workspaceId());</span>
+<span class="fc" id="L382">        return toDto(saved);</span>
+    }
+
+    public RelationProposalDto toDto(RelationProposal proposal) {
+<span class="fc" id="L386">        RelationProposalDto dto = new RelationProposalDto();</span>
+<span class="fc" id="L387">        dto.setId(proposal.getId());</span>
+<span class="fc" id="L388">        dto.setSourceCode(proposal.getSourceNode().getCode());</span>
+<span class="fc" id="L389">        dto.setSourceName(proposal.getSourceNode().getNameEn());</span>
+<span class="fc" id="L390">        dto.setTargetCode(proposal.getTargetNode().getCode());</span>
+<span class="fc" id="L391">        dto.setTargetName(proposal.getTargetNode().getNameEn());</span>
+<span class="fc" id="L392">        dto.setRelationType(proposal.getRelationType().name());</span>
+<span class="fc" id="L393">        dto.setStatus(proposal.getStatus().name());</span>
+<span class="fc bfc" id="L394" title="All 2 branches covered.">        dto.setCentral(proposal.getWorkspaceId() == null);</span>
+<span class="fc" id="L395">        dto.setConfidence(proposal.getConfidence());</span>
+<span class="fc" id="L396">        dto.setRationale(proposal.getRationale());</span>
+<span class="fc" id="L397">        dto.setProvenance(proposal.getProvenance());</span>
+<span class="fc bfc" id="L398" title="All 2 branches covered.">        if (proposal.getPreparedHypothesisJson() != null) {</span>
+<span class="fc" id="L399">            dto.setPreparedHypothesis(JSON.readValue(proposal.getPreparedHypothesisJson(), Hypothesis.class));</span>
+        }
+<span class="fc" id="L401">        dto.setExplanationBasis(deriveExplanationBasis(proposal));</span>
+<span class="fc" id="L402">        dto.setCreatedAt(proposal.getCreatedAt());</span>
+<span class="fc" id="L403">        dto.setReviewedAt(proposal.getReviewedAt());</span>
+<span class="fc" id="L404">        return dto;</span>
+    }
+
+    private String deriveExplanationBasis(RelationProposal proposal) {
+<span class="fc" id="L408">        String provenance = proposal.getProvenance();</span>
+<span class="pc bpc" id="L409" title="1 of 2 branches missed.">        if (provenance == null) {</span>
+<span class="nc" id="L410">            return &quot;unknown source&quot;;</span>
+        }
+
+<span class="fc bfc" id="L413" title="All 4 branches covered.">        return switch (provenance) {</span>
+<span class="fc" id="L414">            case &quot;hybrid-search&quot; -&gt; &quot;Discovered via hybrid search (semantic + keyword) &quot;</span>
+                    + &quot;and validated against the relation compatibility matrix&quot;;
+<span class="fc" id="L416">            case &quot;analysis-hypothesis&quot; -&gt; &quot;Derived from LLM analysis of a business requirement&quot;;</span>
+<span class="fc" id="L417">            case &quot;prepared-catalogue&quot; -&gt; &quot;Prepared from retained catalogue excerpts for explicit project review&quot;;</span>
+<span class="fc" id="L418">            default -&gt; &quot;Source: &quot; + provenance;</span>
+        };
+    }
+
+    private static RepositoryContext requireContext(RepositoryContext context) {
+<span class="pc bpc" id="L423" title="1 of 2 branches missed.">        if (context == null) {</span>
+<span class="nc" id="L424">            throw new IllegalArgumentException(</span>
+                    &quot;RepositoryContext must not be null&quot;);
+        }
+<span class="fc" id="L427">        return context;</span>
+    }
+
+    private static RepositoryContext requireWritableContext(
+            RepositoryContext context) {
+<span class="fc" id="L432">        RepositoryContext tenant = requireContext(context);</span>
+<span class="fc bfc" id="L433" title="All 2 branches covered.">        if (tenant.workspaceId() == null) {</span>
+<span class="fc bfc" id="L434" title="All 2 branches covered.">            if (tenant.scope() != RepositoryScope.CENTRAL_WRITE) {</span>
+<span class="fc" id="L435">                throw new IllegalArgumentException(</span>
+                        &quot;Central proposal mutation requires CENTRAL_WRITE scope&quot;);
+            }
+<span class="fc" id="L438">            return tenant;</span>
+        }
+<span class="pc bpc" id="L440" title="1 of 2 branches missed.">        if (tenant.scope() != RepositoryScope.WORKSPACE</span>
+<span class="nc bnc" id="L441" title="All 2 branches missed.">                &amp;&amp; tenant.scope() != RepositoryScope.FORK) {</span>
+<span class="nc" id="L442">            throw new IllegalArgumentException(</span>
+                    &quot;Workspace proposal mutation requires WORKSPACE or FORK scope&quot;);
+        }
+<span class="fc" id="L445">        return tenant;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

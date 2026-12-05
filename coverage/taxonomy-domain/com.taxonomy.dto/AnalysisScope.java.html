@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AnalysisScope.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">AnalysisScope.java</span></div><h1>AnalysisScope.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import java.util.Collections;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.List;
+
+/** Immutable assessment scope. An empty selection means all available taxonomy roots. */
+public record AnalysisScope(Set&lt;String&gt; taxonomyRoots, AnalysisMode mode,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+        Boolean architectureFragments,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        String publicAdministrationRevision) {
+    public AnalysisScope(Set&lt;String&gt; taxonomyRoots, AnalysisMode mode, boolean architectureFragments) {
+<span class="fc" id="L15">        this(taxonomyRoots, mode, architectureFragments, null);</span>
+<span class="fc" id="L16">    }</span>
+    public AnalysisScope(Set&lt;String&gt; taxonomyRoots, AnalysisMode mode) {
+<span class="fc" id="L18">        this(taxonomyRoots, mode, false);</span>
+<span class="fc" id="L19">    }</span>
+
+    public AnalysisScope withSelection(Set&lt;String&gt; roots, AnalysisMode selectedMode) {
+<span class="fc" id="L22">        return new AnalysisScope(roots, selectedMode, architectureFragments, publicAdministrationRevision);</span>
+    }
+<span class="fc" id="L24">    public AnalysisScope {</span>
+<span class="fc" id="L25">        architectureFragments = Boolean.TRUE.equals(architectureFragments);</span>
+<span class="fc" id="L26">        AdministrativeSourceMatch.checkRevision(publicAdministrationRevision);</span>
+<span class="fc" id="L27">        var ordered = new TreeSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        if (taxonomyRoots != null) {</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">            for (String root : taxonomyRoots) {</span>
+<span class="fc bfc" id="L30" title="All 4 branches covered.">                if (root == null || root.isBlank()) {</span>
+<span class="fc" id="L31">                    throw new IllegalArgumentException(&quot;Taxonomy root must not be null or blank&quot;);</span>
+                }
+<span class="fc" id="L33">                ordered.add(root);</span>
+<span class="fc" id="L34">            }</span>
+        }
+<span class="fc" id="L36">        taxonomyRoots = Collections.unmodifiableSet(ordered);</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">        mode = mode == null ? AnalysisMode.FULL : mode;</span>
+<span class="fc" id="L38">    }</span>
+
+<span class="fc" id="L40">    public static AnalysisScope full() { return new AnalysisScope(Set.of(), AnalysisMode.FULL); }</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">    public static AnalysisScope orDefault(AnalysisScope scope) { return scope == null ? full() : scope; }</span>
+<span class="fc bfc" id="L42" title="All 4 branches covered.">    public boolean selects(String root) { return taxonomyRoots.isEmpty() || taxonomyRoots.contains(root); }</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">    public boolean includesRelations() { return mode == AnalysisMode.FULL; }</span>
+<span class="fc bfc" id="L44" title="All 4 branches covered.">    public boolean legacyFull() { return taxonomyRoots.isEmpty() &amp;&amp; includesRelations(); }</span>
+
+    /** Planning and coverage share the selection; display trees retain the full catalogue. */
+    public List&lt;TaxonomyNodeDto&gt; selectedTree(List&lt;TaxonomyNodeDto&gt; tree) {
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">        return tree == null ? List.of() : tree.stream().filter(root -&gt; selects(root.getCode())).toList();</span>
+    }
+
+    /** Validate against catalogue identities before any operation is admitted. */
+    public void validateRoots(Set&lt;String&gt; availableRoots) {
+<span class="fc" id="L53">        var unknown = new TreeSet&lt;&gt;(taxonomyRoots);</span>
+<span class="fc" id="L54">        unknown.removeAll(availableRoots);</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        if (!unknown.isEmpty()) throw new IllegalArgumentException(&quot;Unknown taxonomy roots: &quot; + String.join(&quot;, &quot;, unknown));</span>
+<span class="fc" id="L56">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

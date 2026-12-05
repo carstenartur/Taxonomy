@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RequirementOutcomeTrace.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">RequirementOutcomeTrace.java</span></div><h1>RequirementOutcomeTrace.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.taxonomy.identity.StableIdentityHash;
+
+import java.text.BreakIterator;
+import java.util.*;
+import java.util.regex.Pattern;
+
+/** Read-only summary of the model evidence admitted to one frozen register. All indices are zero-based. */
+<span class="fc" id="L10">public record RequirementOutcomeTrace(int version, String sourceSha256, List&lt;Outcome&gt; outcomes, List&lt;SourceDecision&gt; sourceDecisions) {</span>
+<span class="fc" id="L11">    public enum State { CONNECTED, BRANCH_CONSISTENT, COMPATIBILITY_OPEN, CONFLICT, PARTIAL }</span>
+<span class="fc" id="L12">    public record Outcome(String id, String goal, String actor, String object, State state, List&lt;Step&gt; selectedPath,</span>
+                          List&lt;Step&gt; additionalSteps) {}
+<span class="fc" id="L14">    public record Step(String id, int witnessIndex, Integer passageIndex, FunctionalFlowReview.Step transfer,</span>
+                       RelationSearchModel.Handoff.Branch guard) {}
+<span class="fc" id="L16">    public record SourceDecision(int start, int end, String quote) {}</span>
+<span class="fc" id="L17">    private record Scope(String goal, String actor, String object) {}</span>
+<span class="fc" id="L18">    private static final Pattern EXPLICITLY_OPEN = Pattern.compile(</span>
+            &quot;(?iu)\\b(?:ist (?:noch )?offen|bleibt (?:noch )?offen|steht (?:noch )?aus|remains? (?:open|undecided)|is (?:still )?undecided)[.!]?$&quot;);
+
+<span class="fc" id="L21">    private static final Pattern DECISION_SUBJECT = Pattern.compile(</span>
+            &quot;(?iu)\\b(?:zustellweg|übermittlungsweg|kommunikationsweg|[\\p{L}]*kanal|entscheidung|festlegung|priorisierung|auswahl|frage|zuständigkeit|versandart|delivery (?:method|channel)|decision|choice|question|responsibility|priority)\\b&quot;);
+
+    static RequirementOutcomeTrace from(RequirementEvidenceRegister register) {
+<span class="fc" id="L25">        var groups = new LinkedHashMap&lt;Scope, List&lt;Integer&gt;&gt;();</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">        for (int i = 0; i &lt; register.witnesses().size(); i++) {</span>
+<span class="fc" id="L27">            var h = register.witnesses().get(i).confirmedHandoff();</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">            if (h != null) groups.computeIfAbsent(new Scope(h.goalQuote(), h.actorQuote(), h.objectQuote()), key -&gt; new ArrayList&lt;&gt;()).add(i);</span>
+        }
+
+<span class="fc" id="L31">        var outcomes = new ArrayList&lt;Outcome&gt;();</span>
+<span class="fc" id="L32">        groups.forEach((scope, indices) -&gt; {</span>
+<span class="fc" id="L33">            var witnesses = indices.stream().map(register.witnesses()::get).toList();</span>
+<span class="fc" id="L34">            var review = FunctionalFlowReview.reviewWitnesses(witnesses);</span>
+<span class="fc bfc" id="L35" title="All 4 branches covered.">            var state = !review.connectedPath().isEmpty() ? State.CONNECTED : review.conditionReview() == null</span>
+<span class="fc" id="L36">                    ? State.PARTIAL : State.valueOf(review.conditionReview().state().name());</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">            var route = state == State.CONNECTED ? review.connectedPath()</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">                    : state == State.BRANCH_CONSISTENT ? review.conditionalPath() : List.&lt;Integer&gt;of();</span>
+<span class="fc" id="L39">            var included = Set.copyOf(route);</span>
+<span class="fc" id="L40">            var outcomeId = identity(&quot;outcome-v1&quot;, register.sourceSha256(), scope.goal(), scope.actor(), scope.object());</span>
+<span class="fc" id="L41">            var steps = new ArrayList&lt;Step&gt;();</span>
+<span class="fc" id="L42">            var additional = new ArrayList&lt;Step&gt;();</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">            for (int i = 0; i &lt; indices.size(); i++) {</span>
+<span class="fc" id="L44">                var w = witnesses.get(i);</span>
+<span class="fc" id="L45">                var h = w.confirmedHandoff();</span>
+<span class="fc" id="L46">                var guard = h.branch();</span>
+<span class="fc" id="L47">                var transfer = review.steps().get(i);</span>
+<span class="fc" id="L48">                var id = identity(&quot;outcome-step-v1&quot;, outcomeId, transfer.sourceId(), transfer.targetId(), w.nodeCode(),</span>
+<span class="fc" id="L49">                        w.direction().name(), w.relationType(), h.position().name(), h.inputState(), h.outputState(),</span>
+<span class="fc bfc" id="L50" title="All 4 branches covered.">                        w.condition(), guard == null ? &quot;&quot; : guard.propositionQuote(), guard == null ? &quot;&quot; : guard.holds().toString(),</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">                        guard == null ? &quot;&quot; : guard.conditionQuote(), w.quote());</span>
+<span class="fc" id="L52">                var step = new Step(id, indices.get(i), w.location().passage(), transfer, guard);</span>
+<span class="fc" id="L53">                steps.add(step);</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">                if (!included.contains(i)) additional.add(step);</span>
+            }
+<span class="fc" id="L56">            outcomes.add(new Outcome(outcomeId, scope.goal(), scope.actor(), scope.object(), state,</span>
+<span class="fc" id="L57">                    route.stream().map(steps::get).toList(), List.copyOf(additional)));</span>
+<span class="fc" id="L58">        });</span>
+<span class="fc" id="L59">        return new RequirementOutcomeTrace(1, register.sourceSha256(), List.copyOf(outcomes), sourceDecisions(register));</span>
+    }
+
+    private static String identity(String... fields) {
+<span class="fc" id="L63">        StringBuilder framed = new StringBuilder();</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        for (String field : fields) framed.append(field.length()).append(':').append(field);</span>
+<span class="fc" id="L65">        return StableIdentityHash.sha256(framed.toString());</span>
+    }
+
+    /** Explicit questions or open decisions in the original remain source-level, even when a workflow is complete. */
+    private static List&lt;SourceDecision&gt; sourceDecisions(RequirementEvidenceRegister register) {
+<span class="fc bfc" id="L70" title="All 2 branches covered.">        if (register.version() == 1) return List.of();</span>
+<span class="fc" id="L71">        StringBuilder original = new StringBuilder();</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        for (var passage : register.passages()) original.append(passage.span().exactText());</span>
+<span class="fc" id="L73">        String source = original.toString();</span>
+<span class="fc" id="L74">        var sentences = BreakIterator.getSentenceInstance(Locale.ROOT);</span>
+<span class="fc" id="L75">        sentences.setText(source);</span>
+<span class="fc" id="L76">        var decisions = new ArrayList&lt;SourceDecision&gt;();</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        for (int start = sentences.first(), end = sentences.next(); end != BreakIterator.DONE; start = end, end = sentences.next()) {</span>
+<span class="fc" id="L78">            String sentence = source.substring(start, end);</span>
+<span class="fc" id="L79">            String quote = sentence.strip();</span>
+<span class="pc bpc" id="L80" title="2 of 8 branches missed.">            if (!quote.isEmpty() &amp;&amp; (DutyInventory.isOpenQuestion(quote) || EXPLICITLY_OPEN.matcher(quote).find() &amp;&amp; DECISION_SUBJECT.matcher(quote).find())) {</span>
+<span class="fc" id="L81">                int at = start + sentence.indexOf(quote);</span>
+<span class="fc" id="L82">                decisions.add(new SourceDecision(at, at + quote.length(), quote));</span>
+            }
+        }
+<span class="fc" id="L85">        return List.copyOf(decisions);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

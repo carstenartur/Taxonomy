@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RelationSearchModel.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">RelationSearchModel.java</span></div><h1>RelationSearchModel.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.util.List;
+import java.util.Objects;
+
+/** Immutable, request-local contracts. Scores rank work; they never prove an edge. */
+public final class RelationSearchModel {
+    private RelationSearchModel() { }
+
+<span class="fc" id="L11">    public enum Direction { OUTGOING, INCOMING }</span>
+<span class="fc" id="L12">    public enum Phase { NAVIGATE, VERIFY }</span>
+<span class="fc" id="L13">    public enum Outcome { DESCEND, MATCH, REJECT, UNRESOLVED, VERIFIED }</span>
+<span class="fc" id="L14">    public enum Necessity { REQUIRED, OPTIONAL, ALTERNATIVE }</span>
+
+    /**
+     * Full context remains the evidence for an offered catalogue node. Once its
+     * contribution has been assessed, the optional second representation retains
+     * its complete own description and established ancestor identities without
+     * resending every ancestor's prose for each new counterpart. Both forms are
+     * captured together and survive durable source/plan JSON round trips.
+     */
+    public record Node(String id, String root, String name, String description, boolean container,
+                       String assessedSourceDescription) {
+        /** Legacy retained nodes keep their entire description; never parse or cut free text. */
+        public Node(String id, String root, String name, String description, boolean container) {
+<span class="fc" id="L27">            this(id, root, name, description, container, null);</span>
+<span class="fc" id="L28">        }</span>
+
+<span class="fc" id="L30">        public Node {</span>
+<span class="fc" id="L31">            required(id, &quot;node id&quot;); required(root, &quot;root&quot;); required(name, &quot;name&quot;);</span>
+<span class="pc bpc" id="L32" title="1 of 2 branches missed.">            description = description == null ? &quot;&quot; : description;</span>
+<span class="pc bpc" id="L33" title="1 of 4 branches missed.">            if (assessedSourceDescription != null &amp;&amp; assessedSourceDescription.isBlank())</span>
+<span class="nc" id="L34">                throw new IllegalArgumentException(&quot;Assessed source description must retain its catalogue context&quot;);</span>
+<span class="fc" id="L35">        }</span>
+    }
+
+    /** A proposed transfer in functional (runtime) order. Catalogue direction is independently checked. */
+    public record Handoff(String goalQuote, String actorQuote, String objectQuote, String inputState,
+                          String outputState, String peerId, String type, Direction direction,
+                          Direction transfer, Position position, @JsonInclude(JsonInclude.Include.NON_NULL) Branch branch) {
+        /** A fixed choice for this occurrence of the operation, expressed in the language of the source. */
+        public record Branch(String propositionQuote, Boolean holds, String conditionQuote) {
+<span class="fc" id="L44">            public Branch {</span>
+<span class="fc" id="L45">                required(propositionQuote, &quot;branch proposition&quot;); required(conditionQuote, &quot;branch condition&quot;);</span>
+<span class="fc" id="L46">                Objects.requireNonNull(holds, &quot;branch polarity&quot;);</span>
+<span class="fc" id="L47">            }</span>
+            boolean groundedIn(String original) {
+<span class="pc bpc" id="L49" title="1 of 4 branches missed.">                return uniqueIn(original, propositionQuote) &amp;&amp; uniqueIn(original, conditionQuote);</span>
+            }
+            public boolean opposes(Branch other) {
+<span class="pc bpc" id="L52" title="2 of 6 branches missed.">                return other != null &amp;&amp; propositionQuote.equals(other.propositionQuote) &amp;&amp; !holds.equals(other.holds);</span>
+            }
+        }
+        public Handoff(String goalQuote, String actorQuote, String objectQuote, String inputState,
+                       String outputState, String peerId, String type, Direction direction, Direction transfer, Position position) {
+<span class="fc" id="L57">            this(goalQuote, actorQuote, objectQuote, inputState, outputState, peerId, type, direction, transfer, position, null);</span>
+<span class="fc" id="L58">        }</span>
+        private static boolean uniqueIn(String source, String quote) {
+<span class="fc" id="L60">            int at = source.indexOf(quote);</span>
+<span class="fc bfc" id="L61" title="All 4 branches covered.">            return at &gt;= 0 &amp;&amp; source.indexOf(quote, at + 1) &lt; 0;</span>
+        }
+<span class="fc" id="L63">        public enum Position { START, INTERMEDIATE, END }</span>
+<span class="fc" id="L64">        public Handoff {</span>
+<span class="fc" id="L65">            required(goalQuote, &quot;flow goal&quot;); required(actorQuote, &quot;flow actor&quot;); required(objectQuote, &quot;flow object&quot;);</span>
+<span class="fc" id="L66">            required(inputState, &quot;input state&quot;); required(outputState, &quot;output state&quot;);</span>
+<span class="pc bpc" id="L67" title="1 of 2 branches missed.">            if (inputState.equals(outputState)) throw new IllegalArgumentException(&quot;A handoff must identify a state change&quot;);</span>
+<span class="fc" id="L68">            Objects.requireNonNull(peerId); Objects.requireNonNull(type); Objects.requireNonNull(position);</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">            if (peerId.isEmpty()) {</span>
+<span class="pc bpc" id="L70" title="3 of 6 branches missed.">                if (!type.isEmpty() || direction != null || transfer != null)</span>
+<span class="nc" id="L71">                    throw new IllegalArgumentException(&quot;An unmapped handoff cannot name a route&quot;);</span>
+            } else {
+<span class="fc" id="L73">                required(type, &quot;relation type&quot;);</span>
+<span class="pc bpc" id="L74" title="1 of 4 branches missed.">                if (direction == null || transfer == null) throw new IllegalArgumentException(&quot;Mapped handoff requires both directions&quot;);</span>
+            }
+<span class="fc" id="L76">        }</span>
+        public boolean groundedIn(String original) {
+<span class="fc bfc" id="L78" title="All 6 branches covered.">            return uniqueIn(original, goalQuote) &amp;&amp; (branch == null || branch.groundedIn(original))</span>
+<span class="pc bpc" id="L79" title="2 of 4 branches missed.">                    &amp;&amp; original.contains(actorQuote) &amp;&amp; original.contains(objectQuote);</span>
+        }
+        public boolean matches(String peer, String relation, Direction orientation) {
+<span class="pc bpc" id="L82" title="1 of 8 branches missed.">            return !peerId.isEmpty() &amp;&amp; peerId.equals(peer) &amp;&amp; type.equals(relation) &amp;&amp; direction == orientation;</span>
+        }
+    }
+
+    /** The exact original quote is distinct from the model's scoped interpretation. */
+    public record Contribution(Node source, String text, String quote, String condition,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) Handoff handoff,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) String gapPredecessorKey) {
+        public Contribution(Node source, String text, String quote, String condition, Handoff handoff) {
+<span class="fc" id="L91">            this(source, text, quote, condition, handoff, null);</span>
+<span class="fc" id="L92">        }</span>
+        public Contribution(Node source, String text, String quote, String condition) {
+<span class="fc" id="L94">            this(source, text, quote, condition, null);</span>
+<span class="fc" id="L95">        }</span>
+<span class="fc" id="L96">        public Contribution {</span>
+<span class="pc bpc" id="L97" title="2 of 6 branches missed.">            if (gapPredecessorKey != null &amp;&amp; (handoff == null || handoff.peerId().isEmpty()</span>
+<span class="pc bpc" id="L98" title="1 of 2 branches missed.">                    || !gapPredecessorKey.matches(&quot;[0-9a-f]{64}&quot;)))</span>
+<span class="nc" id="L99">                throw new IllegalArgumentException(&quot;A result-side proposal requires a mapped handoff and its predecessor identity&quot;);</span>
+<span class="fc" id="L100">            Objects.requireNonNull(source); required(text, &quot;contribution&quot;); required(quote, &quot;quote&quot;);</span>
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">            condition = condition == null ? &quot;&quot; : condition;</span>
+<span class="pc bpc" id="L102" title="1 of 6 branches missed.">            if (handoff != null &amp;&amp; handoff.branch() != null &amp;&amp; !condition.equals(handoff.branch().conditionQuote()))</span>
+<span class="nc" id="L103">                throw new IllegalArgumentException(&quot;A branch must identify the complete stated source condition&quot;);</span>
+<span class="pc bpc" id="L104" title="1 of 4 branches missed.">            if (handoff != null &amp;&amp; source.id().equals(handoff.peerId()))</span>
+<span class="nc" id="L105">                throw new IllegalArgumentException(&quot;Self handoff&quot;);</span>
+<span class="fc" id="L106">        }</span>
+    }
+
+    public record SourceAssessment(Node node, List&lt;Contribution&gt; contributions, String rationale, String question,
+                                   @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner,
+                                   @JsonInclude(JsonInclude.Include.NON_NULL) Boolean flowPeersOffered,
+                                   @JsonInclude(JsonInclude.Include.NON_EMPTY) List&lt;ExternalHandoffEvidence&gt; externalHandoffs) {
+        public SourceAssessment(Node node, List&lt;Contribution&gt; contributions, String rationale, String question,
+                                QuestionOwner questionOwner, Boolean flowPeersOffered) {
+<span class="fc" id="L115">            this(node, contributions, rationale, question, questionOwner, flowPeersOffered, List.of());</span>
+<span class="fc" id="L116">        }</span>
+        public SourceAssessment(Node node, List&lt;Contribution&gt; contributions, String rationale, String question,
+                                QuestionOwner questionOwner) {
+<span class="fc" id="L119">            this(node, contributions, rationale, question, questionOwner, null);</span>
+<span class="fc" id="L120">        }</span>
+        public SourceAssessment(Node node, List&lt;Contribution&gt; contributions, String rationale, String question) {
+<span class="fc" id="L122">            this(node, contributions, rationale, question, null);</span>
+<span class="fc" id="L123">        }</span>
+<span class="fc" id="L124">        public SourceAssessment {</span>
+<span class="fc" id="L125">            contributions = List.copyOf(contributions);</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">            externalHandoffs = externalHandoffs == null ? List.of() : List.copyOf(externalHandoffs);</span>
+<span class="pc bpc" id="L127" title="2 of 4 branches missed.">            if (externalHandoffs.stream().anyMatch(entry -&gt; !entry.proposal().source().equals(node)))</span>
+<span class="nc" id="L128">                throw new IllegalArgumentException(&quot;External handoff belongs to another source&quot;);</span>
+<span class="pc bpc" id="L129" title="3 of 8 branches missed.">            if (questionOwner != null &amp;&amp; (question == null || question.isBlank() || !contributions.isEmpty()))</span>
+<span class="nc" id="L130">                throw new IllegalArgumentException(&quot;Only an unresolved source contribution has a question owner&quot;);</span>
+<span class="fc" id="L131">        }</span>
+    }
+
+    public record Intent(Contribution contribution, String type, Direction direction, List&lt;Node&gt; roots) {
+<span class="fc" id="L135">        public Intent {</span>
+<span class="fc" id="L136">            Objects.requireNonNull(contribution); required(type, &quot;type&quot;); Objects.requireNonNull(direction);</span>
+<span class="fc" id="L137">            roots = List.copyOf(roots);</span>
+<span class="fc" id="L138">        }</span>
+    }
+
+    /** Zero calls is a supported dry budget; no remote request is made. */
+    public record Limits(int maxCalls, int maxDepth, int batchSize, int maxWorkItems) {
+<span class="fc" id="L143">        public Limits {</span>
+<span class="pc bpc" id="L144" title="7 of 16 branches missed.">            if (maxCalls &lt; 0 || maxCalls &gt; 10_000 || maxDepth &lt; 0 || maxDepth &gt; 100</span>
+                    || batchSize &lt; 1 || batchSize &gt; 100 || maxWorkItems &lt; 1 || maxWorkItems &gt; 100_000) {
+<span class="fc" id="L146">                throw new IllegalArgumentException(&quot;Invalid relation-search limits&quot;);</span>
+            }
+<span class="fc" id="L148">        }</span>
+    }
+
+    public record Query(String original, Contribution contribution, String type, Direction direction,
+                        Phase phase, List&lt;Node&gt; candidates, Decision proposal) {
+<span class="fc" id="L153">        public Query {</span>
+<span class="fc" id="L154">            required(original, &quot;original&quot;); Objects.requireNonNull(contribution); required(type, &quot;type&quot;);</span>
+<span class="fc" id="L155">            Objects.requireNonNull(direction); Objects.requireNonNull(phase);</span>
+<span class="fc" id="L156">            candidates = List.copyOf(candidates);</span>
+<span class="pc bpc" id="L157" title="1 of 2 branches missed.">            if (candidates.isEmpty()) throw new IllegalArgumentException(&quot;Empty candidate batch&quot;);</span>
+<span class="pc bpc" id="L158" title="2 of 6 branches missed.">            if (phase == Phase.VERIFY &amp;&amp; (candidates.size() != 1 || proposal == null)) {</span>
+<span class="nc" id="L159">                throw new IllegalArgumentException(&quot;Verification requires one concrete proposal&quot;);</span>
+            }
+<span class="fc" id="L161">        }</span>
+    }
+
+<span class="fc" id="L164">    public enum Applicability { SATISFIED, OPEN, CONTRADICTED }</span>
+
+    /** Index refers to the exact original catalogue condition in the frozen hypothesis. */
+    public record ConditionAssessment(int conditionIndex, Applicability disposition, String requirementQuote, String rationale) {
+<span class="fc" id="L168">        public ConditionAssessment {</span>
+<span class="pc bpc" id="L169" title="1 of 2 branches missed.">            if (conditionIndex &lt; 0) throw new IllegalArgumentException(&quot;Negative condition index&quot;);</span>
+<span class="fc" id="L170">            Objects.requireNonNull(disposition);</span>
+<span class="fc" id="L171">            Objects.requireNonNull(requirementQuote);</span>
+<span class="fc" id="L172">            required(rationale, &quot;applicability rationale&quot;);</span>
+<span class="fc bfc" id="L173" title="All 2 branches covered.">            if (disposition == Applicability.SATISFIED) required(requirementQuote, &quot;applicability requirement quote&quot;);</span>
+<span class="fc" id="L174">        }</span>
+
+        public boolean sameClaim(ConditionAssessment other) {
+<span class="pc bpc" id="L177" title="2 of 4 branches missed.">            return conditionIndex == other.conditionIndex &amp;&amp; disposition == other.disposition</span>
+<span class="fc bfc" id="L178" title="All 2 branches covered.">                    &amp;&amp; requirementQuote.equals(other.requirementQuote);</span>
+        }
+    }
+
+    /** Server-owned catalogue evidence and the requirement-specific assessment of each catalogue condition. */
+    public record PreparedEvidence(PreparedRelationGraph.Hypothesis hypothesis, List&lt;ConditionAssessment&gt; applicability) {
+<span class="fc" id="L184">        public PreparedEvidence {</span>
+<span class="fc" id="L185">            Objects.requireNonNull(hypothesis);</span>
+<span class="fc" id="L186">            applicability = List.copyOf(applicability);</span>
+<span class="pc bpc" id="L187" title="1 of 2 branches missed.">            if (applicability.size() != hypothesis.conditions().size())</span>
+<span class="nc" id="L188">                throw new IllegalArgumentException(&quot;Each catalogue condition requires an assessment&quot;);</span>
+<span class="fc bfc" id="L189" title="All 2 branches covered.">            for (int i = 0; i &lt; applicability.size(); i++) {</span>
+<span class="pc bpc" id="L190" title="1 of 2 branches missed.">                if (applicability.get(i).conditionIndex() != i) throw new IllegalArgumentException(&quot;Unordered condition evidence&quot;);</span>
+            }
+<span class="fc" id="L192">        }</span>
+
+        public boolean sameClaim(PreparedEvidence other) {
+<span class="pc bpc" id="L195" title="1 of 2 branches missed.">            if (!hypothesis.equals(other.hypothesis)) return false;</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">            for (int i = 0; i &lt; applicability.size(); i++)</span>
+<span class="fc bfc" id="L197" title="All 2 branches covered.">                if (!applicability.get(i).sameClaim(other.applicability.get(i))) return false;</span>
+<span class="fc" id="L198">            return true;</span>
+        }
+    }
+
+    /** Positive decisions retain required/optional/alternative semantics, never percentage shares. */
+    public record Decision(String targetId, Outcome outcome, String contribution, String quote,
+                           Necessity necessity, String condition, String alternativeGroup,
+                           String rationale, String question,
+                           @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+                           List&lt;PreparedEvidence&gt; preparedEvidence,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) Boolean handoffConfirmed) {
+        public Decision(String targetId, Outcome outcome, String contribution, String quote, Necessity necessity,
+                        String condition, String alternativeGroup, String rationale, String question, List&lt;PreparedEvidence&gt; evidence,
+                        QuestionOwner owner) {
+<span class="fc" id="L213">            this(targetId, outcome, contribution, quote, necessity, condition, alternativeGroup, rationale, question, evidence, owner, null);</span>
+<span class="fc" id="L214">        }</span>
+        public Decision withHandoffConfirmation(boolean confirmed) {
+<span class="fc" id="L216">            return new Decision(targetId, outcome, contribution, quote, necessity, condition, alternativeGroup, rationale,</span>
+<span class="fc" id="L217">                    question, preparedEvidence, questionOwner, confirmed);</span>
+        }
+<span class="fc" id="L219">        public Decision {</span>
+<span class="pc bpc" id="L220" title="1 of 4 branches missed.">            if (Boolean.TRUE.equals(handoffConfirmed) &amp;&amp; outcome != Outcome.VERIFIED)</span>
+<span class="nc" id="L221">                throw new IllegalArgumentException(&quot;Only independently verified transfers can be confirmed&quot;);</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">            preparedEvidence = preparedEvidence == null ? List.of() : List.copyOf(preparedEvidence);</span>
+<span class="pc bpc" id="L223" title="3 of 8 branches missed.">            if (questionOwner != null &amp;&amp; (outcome != Outcome.UNRESOLVED || question == null || question.isBlank()))</span>
+<span class="nc" id="L224">                throw new IllegalArgumentException(&quot;Only an unresolved relationship has a question owner&quot;);</span>
+<span class="fc" id="L225">        }</span>
+        public Decision(String targetId, Outcome outcome, String contribution, String quote, Necessity necessity,
+                        String condition, String alternativeGroup, String rationale, String question) {
+<span class="fc" id="L228">            this(targetId, outcome, contribution, quote, necessity, condition, alternativeGroup, rationale, question, List.of());</span>
+<span class="fc" id="L229">        }</span>
+        public Decision(String targetId, Outcome outcome, String contribution, String quote, Necessity necessity,
+                        String condition, String alternativeGroup, String rationale, String question, List&lt;PreparedEvidence&gt; evidence) {
+<span class="fc" id="L232">            this(targetId, outcome, contribution, quote, necessity, condition, alternativeGroup, rationale, question, evidence, null);</span>
+<span class="fc" id="L233">        }</span>
+        public boolean preparedConditionsSupportedBy(String original) {
+<span class="fc" id="L235">            return preparedEvidence.stream().flatMap(origin -&gt; origin.applicability().stream())</span>
+<span class="pc bpc" id="L236" title="2 of 4 branches missed.">                    .allMatch(condition -&gt; condition.disposition() == Applicability.SATISFIED</span>
+<span class="pc bpc" id="L237" title="1 of 2 branches missed.">                            &amp;&amp; original != null &amp;&amp; original.contains(condition.requirementQuote()));</span>
+        }
+        public Decision withPreparedEvidence(List&lt;PreparedEvidence&gt; values) {
+<span class="fc" id="L240">            return new Decision(targetId, outcome, contribution, quote, necessity, condition, alternativeGroup, rationale,</span>
+                    question, values, questionOwner, handoffConfirmed);
+        }
+    }
+
+    public record Edge(Contribution contribution, Node target, String type, Direction direction,
+                       Decision evidence) {
+<span class="fc" id="L247">        public Edge {</span>
+<span class="pc bpc" id="L248" title="1 of 6 branches missed.">            if (evidence != null &amp;&amp; Boolean.TRUE.equals(evidence.handoffConfirmed()) &amp;&amp; (contribution == null</span>
+<span class="pc bpc" id="L249" title="3 of 6 branches missed.">                    || contribution.handoff() == null || target == null || !target.id().equals(evidence.targetId())</span>
+<span class="pc bpc" id="L250" title="1 of 2 branches missed.">                    || !contribution.handoff().matches(target.id(), type, direction)))</span>
+<span class="nc" id="L251">                throw new IllegalArgumentException(&quot;Confirmation belongs to another handoff&quot;);</span>
+<span class="fc bfc" id="L252" title="All 4 branches covered.">            if (evidence != null &amp;&amp; !evidence.preparedEvidence().isEmpty()) {</span>
+<span class="pc bpc" id="L253" title="1 of 2 branches missed.">                String sourceCode = direction == Direction.OUTGOING ? contribution.source().id() : target.id();</span>
+<span class="pc bpc" id="L254" title="1 of 2 branches missed.">                String targetCode = direction == Direction.OUTGOING ? target.id() : contribution.source().id();</span>
+<span class="fc bfc" id="L255" title="All 2 branches covered.">                for (var origin : evidence.preparedEvidence()) {</span>
+<span class="fc" id="L256">                    var h = origin.hypothesis();</span>
+<span class="pc bpc" id="L257" title="3 of 6 branches missed.">                    if (!type.equals(h.relationType()) || !sourceCode.equals(h.sourceCode()) || !targetCode.equals(h.targetCode()))</span>
+<span class="nc" id="L258">                        throw new IllegalArgumentException(&quot;Catalogue evidence belongs to another directed relationship&quot;);</span>
+<span class="fc" id="L259">                }</span>
+            }
+<span class="fc" id="L261">        }</span>
+        public boolean confirmedHandoff() {
+<span class="pc bpc" id="L263" title="3 of 8 branches missed.">            return evidence != null &amp;&amp; Boolean.TRUE.equals(evidence.handoffConfirmed()) &amp;&amp; evidence.outcome() == Outcome.VERIFIED</span>
+<span class="pc bpc" id="L264" title="3 of 6 branches missed.">                    &amp;&amp; contribution != null &amp;&amp; contribution.handoff() != null &amp;&amp; !contribution.source().container()</span>
+<span class="pc bpc" id="L265" title="2 of 4 branches missed.">                    &amp;&amp; target != null &amp;&amp; !target.container() &amp;&amp; target.id().equals(evidence.targetId())</span>
+<span class="pc bpc" id="L266" title="1 of 2 branches missed.">                    &amp;&amp; contribution.handoff().matches(target.id(), type, direction)</span>
+<span class="pc bpc" id="L267" title="2 of 6 branches missed.">                    &amp;&amp; evidence.necessity() != null &amp;&amp; evidence.condition() != null &amp;&amp; evidence.alternativeGroup() != null</span>
+<span class="pc bpc" id="L268" title="3 of 6 branches missed.">                    &amp;&amp; evidence.question() != null &amp;&amp; evidence.question().isEmpty() &amp;&amp; evidence.questionOwner() == null</span>
+<span class="pc bpc" id="L269" title="2 of 4 branches missed.">                    &amp;&amp; evidence.contribution() != null &amp;&amp; !evidence.contribution().isBlank()</span>
+<span class="pc bpc" id="L270" title="4 of 8 branches missed.">                    &amp;&amp; evidence.quote() != null &amp;&amp; !evidence.quote().isBlank() &amp;&amp; evidence.rationale() != null &amp;&amp; !evidence.rationale().isBlank()</span>
+<span class="pc bpc" id="L271" title="2 of 6 branches missed.">                    &amp;&amp; (evidence.necessity() == Necessity.ALTERNATIVE ? !evidence.alternativeGroup().isBlank() : evidence.alternativeGroup().isEmpty())</span>
+<span class="pc bpc" id="L272" title="1 of 4 branches missed.">                    &amp;&amp; (evidence.necessity() != Necessity.OPTIONAL || !evidence.condition().isBlank())</span>
+<span class="fc" id="L273">                    &amp;&amp; evidence.preparedEvidence().stream().flatMap(h -&gt; h.applicability().stream())</span>
+<span class="pc bpc" id="L274" title="2 of 4 branches missed.">                        .allMatch(c -&gt; c.disposition() == Applicability.SATISFIED);</span>
+        }
+        /** A confirmed required step may be followed under the recorded explicit conditions. */
+        public boolean requiredConditionalHandoff() {
+<span class="fc bfc" id="L278" title="All 4 branches covered.">            return confirmedHandoff() &amp;&amp; evidence.necessity() == Necessity.REQUIRED</span>
+<span class="fc bfc" id="L279" title="All 4 branches covered.">                    &amp;&amp; (!contribution.condition().isBlank() || !evidence.condition().isBlank())</span>
+<span class="fc" id="L280">                    &amp;&amp; evidence.preparedEvidence().stream().flatMap(origin -&gt; origin.hypothesis().conditions().stream())</span>
+<span class="pc bpc" id="L281" title="1 of 4 branches missed.">                            .allMatch(guard -&gt; !guard.isBlank()</span>
+<span class="pc bpc" id="L282" title="1 of 4 branches missed.">                                    &amp;&amp; (guard.equals(contribution.condition()) || guard.equals(evidence.condition())));</span>
+        }
+        public boolean unconditionalHandoff() {
+<span class="fc bfc" id="L285" title="All 6 branches covered.">            return confirmedHandoff() &amp;&amp; evidence.necessity() == Necessity.REQUIRED &amp;&amp; contribution.condition().isBlank()</span>
+<span class="fc bfc" id="L286" title="All 2 branches covered.">                    &amp;&amp; evidence.condition().isEmpty()</span>
+<span class="pc bpc" id="L287" title="1 of 2 branches missed.">                    &amp;&amp; evidence.preparedEvidence().stream().allMatch(e -&gt; e.applicability().isEmpty());</span>
+        }
+<span class="fc bfc" id="L289" title="All 2 branches covered.">        public String sourceId() { return direction == Direction.OUTGOING ? contribution.source().id() : target.id(); }</span>
+<span class="fc bfc" id="L290" title="All 2 branches covered.">        public String targetId() { return direction == Direction.OUTGOING ? target.id() : contribution.source().id(); }</span>
+    }
+
+    /** Optional replay context is absent in legacy reports; never infer that missing context. */
+    public record Unfinished(String sourceId, String type, Direction direction, List&lt;String&gt; targets,
+                             String reason, String question, String contributionKey, String targetRoot,
+                             @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner) {
+        public Unfinished(String sourceId, String type, Direction direction, List&lt;String&gt; targets, String reason, String question) {
+<span class="fc" id="L298">            this(sourceId, type, direction, targets, reason, question, null, null);</span>
+<span class="fc" id="L299">        }</span>
+        public Unfinished(String sourceId, String type, Direction direction, List&lt;String&gt; targets, String reason,
+                          String question, String contributionKey, String targetRoot) {
+<span class="fc" id="L302">            this(sourceId, type, direction, targets, reason, question, contributionKey, targetRoot, null);</span>
+<span class="fc" id="L303">        }</span>
+<span class="fc" id="L304">        public Unfinished { targets = List.copyOf(targets); }</span>
+    }
+
+<span class="fc" id="L307">    public record Trace(String sourceId, String type, Direction direction, Phase phase,</span>
+                        String targetId, Outcome outcome, String rationale, String contributionKey) {
+        public Trace(String sourceId, String type, Direction direction, Phase phase, String targetId, Outcome outcome, String rationale) {
+<span class="fc" id="L310">            this(sourceId, type, direction, phase, targetId, outcome, rationale, null);</span>
+<span class="fc" id="L311">        }</span>
+    }
+
+    public record Result(List&lt;Edge&gt; edges, List&lt;Unfinished&gt; unfinished, List&lt;Trace&gt; trace,
+                         int calls, int visitedBatches, long durationMillis) {
+<span class="fc" id="L316">        public Result {</span>
+<span class="fc" id="L317">            edges = List.copyOf(edges); unfinished = List.copyOf(unfinished); trace = List.copyOf(trace);</span>
+<span class="fc" id="L318">        }</span>
+        /** Exhausted under this pruning policy; not a proof of semantic completeness. */
+<span class="fc" id="L320">        public boolean searchExhausted() { return unfinished.isEmpty(); }</span>
+    }
+
+    @FunctionalInterface
+    public interface Catalogue { List&lt;Node&gt; children(Node node); }
+
+    @FunctionalInterface
+    public interface Evaluator { List&lt;Decision&gt; evaluate(Query query); }
+
+    private static void required(String value, String field) {
+<span class="pc bpc" id="L330" title="2 of 4 branches missed.">        if (value == null || value.isBlank()) throw new IllegalArgumentException(&quot;Missing &quot; + field);</span>
+<span class="fc" id="L331">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

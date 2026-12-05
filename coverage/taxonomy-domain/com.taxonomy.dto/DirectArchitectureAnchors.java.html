@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>DirectArchitectureAnchors.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">DirectArchitectureAnchors.java</span></div><h1>DirectArchitectureAnchors.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Decides which scores may directly anchor an architecture using the retained passage evidence. */
+public final class DirectArchitectureAnchors {
+    private DirectArchitectureAnchors() { }
+
+    /** Retains the supplied score values and iteration order for every eligible node. */
+    public static Map&lt;String, Double&gt; filterScores(Map&lt;String, Double&gt; scores,
+            Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; assessments, List&lt;SiblingAssessmentReview&gt; activeReviews) {
+<span class="fc" id="L16">        var excluded = excludedCodes(assessments, activeReviews);</span>
+<span class="fc bfc" id="L17" title="All 2 branches covered.">        if (excluded.isEmpty()) return scores;</span>
+<span class="fc" id="L18">        var admitted = new LinkedHashMap&lt;&gt;(scores);</span>
+<span class="fc" id="L19">        admitted.keySet().removeAll(excluded);</span>
+<span class="fc" id="L20">        return admitted;</span>
+    }
+
+    /** A score alone remains eligible when a legacy result carries no passage assessments for its node. */
+    public static Set&lt;String&gt; excludedCodes(Map&lt;String, List&lt;RequirementNodeAssessment&gt;&gt; assessments,
+            List&lt;SiblingAssessmentReview&gt; activeReviews) {
+<span class="fc" id="L26">        var excluded = new HashSet&lt;String&gt;();</span>
+<span class="fc" id="L27">        assessments.forEach((code, claims) -&gt; {</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">            if (claims.stream().noneMatch(DirectArchitectureAnchors::supportsDirectAnchor)) excluded.add(code);</span>
+<span class="fc" id="L29">        });</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">        for (var review : activeReviews) excluded.addAll(review.nodeCodes());</span>
+<span class="fc" id="L31">        return excluded;</span>
+    }
+
+    private static boolean supportsDirectAnchor(RequirementNodeAssessment claim) {
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        return claim.evidenceStatus() == RequirementNodeAssessment.EvidenceStatus.SUPPORTED</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">                &amp;&amp; claim.scope() != RequirementNodeAssessment.Scope.EXCLUDED</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">                &amp;&amp; claim.necessity() == RequirementNodeAssessment.Necessity.REQUIRED</span>
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">                &amp;&amp; claim.condition().isBlank();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

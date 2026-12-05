@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AdministrativeCatalogueService.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-knowledge</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.catalog.administration</a> &gt; <span class="el_source">AdministrativeCatalogueService.java</span></div><h1>AdministrativeCatalogueService.java</h1><pre class="source lang-java linenums">package com.taxonomy.catalog.administration;
+
+import com.taxonomy.dto.AdministrativeSourceMatch;
+import com.taxonomy.dto.AdministrativeSourceMatch.Source;
+import com.taxonomy.dto.AdministrativeSourceLookup;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.ObjectMapper;
+import java.io.*;
+import java.text.Normalizer;
+import java.util.*;
+import java.util.regex.Pattern;
+
+import static com.taxonomy.dto.AdministrativeSourceMatch.BUNDLED_REVISION;
+
+@Service
+public class AdministrativeCatalogueService implements AdministrativeSourceLookup {
+<span class="fc" id="L19">    private static final Pattern WORDS = Pattern.compile(&quot;[\\p{L}\\p{N}]+&quot;);</span>
+<span class="fc" id="L20">    private static final Set&lt;String&gt; GENERIC = Set.of(&quot;einer&quot;,&quot;eines&quot;,&quot;einen&quot;,&quot;wegen&quot;,&quot;sowie&quot;,&quot;durch&quot;,&quot;leistungen&quot;,</span>
+            &quot;leistung&quot;,&quot;beantragen&quot;,&quot;antrag&quot;,&quot;ausstellung&quot;,&quot;bewilligung&quot;,&quot;anderung&quot;,&quot;erteilung&quot;,&quot;feststellung&quot;);
+    private static final String RESOURCE = &quot;/catalogue/administration/&quot;;
+    private final AdministrativeCatalogueStore store;
+<span class="fc" id="L24">    record Entry(Source source, List&lt;String&gt; terms, int minimumTerms) {}</span>
+<span class="fc" id="L25">    private record Token(String original,String padded) {}</span>
+<span class="fc" id="L26">    private record IndexedEntry(Entry entry,List&lt;Token&gt; terms,String key) {</span>
+        IndexedEntry(Entry entry) {
+<span class="fc" id="L28">            this(entry,entry.terms().stream().map(t -&gt; new Token(t,&quot; &quot; + normalize(t) + &quot; &quot;)).toList(),</span>
+<span class="fc" id="L29">                    &quot; &quot; + normalize(entry.source().externalId()) + &quot; &quot;);</span>
+<span class="fc" id="L30">        }</span>
+    }
+    private final List&lt;IndexedEntry&gt; bundled;
+<span class="fc" id="L33">    private final Map&lt;String,List&lt;IndexedEntry&gt;&gt; indexes = Collections.synchronizedMap(new LinkedHashMap&lt;&gt;(16,0.75f,true) {</span>
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">        @Override protected boolean removeEldestEntry(Map.Entry&lt;String,List&lt;IndexedEntry&gt;&gt; oldest) { return size() &gt; 8; }</span>
+    });
+
+<span class="fc" id="L37">    public AdministrativeCatalogueService(AdministrativeCatalogueStore store, ObjectMapper mapper) throws IOException {</span>
+<span class="fc" id="L38">        this.store = store;</span>
+<span class="fc" id="L39">        var entries = new ArrayList&lt;&gt;(List.of(mapper.readValue(resource(&quot;references-v1.json&quot;), Entry[].class)));</span>
+        // These are factual projections. The digest identifies the full official response before projection.
+<span class="fc" id="L41">        addFim(entries, mapper, &quot;99085001012012&quot;, &quot;f54743b1b6253fdd012eaf6f2d39cb3a82fb63677b1092aa8af42bd045d04117&quot;);</span>
+<span class="fc" id="L42">        addFim(entries, mapper, &quot;99107023037000&quot;, &quot;b4dde5bd8b4e5358bbe33878022e1c21272e80e4c862af9d22a6de4c2d067eba&quot;);</span>
+<span class="fc" id="L43">        addFim(entries, mapper, &quot;process&quot;, &quot;8a4be678bfc7da041ed96f724abfab95b078db6c55e60e0995a827c9c324c95f&quot;);</span>
+<span class="fc" id="L44">        addFim(entries, mapper, &quot;field&quot;, &quot;38cfe95c1cb3df5535d8b344d558e037b900b920756c1756d74692845656d238&quot;);</span>
+<span class="fc" id="L45">        this.bundled = entries.stream().map(IndexedEntry::new).toList();</span>
+<span class="fc" id="L46">    }</span>
+
+    private static byte[] resource(String name) throws IOException {
+<span class="fc" id="L49">        try (var stream = AdministrativeCatalogueService.class.getResourceAsStream(RESOURCE + name)) {</span>
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">            if (stream == null) throw new IOException(&quot;Missing administrative catalogue resource &quot; + name);</span>
+<span class="fc" id="L51">            return stream.readAllBytes();</span>
+        }
+    }
+
+    private static void addFim(List&lt;Entry&gt; entries, ObjectMapper mapper, String key, String sha) throws IOException {
+<span class="fc" id="L56">        entries.add(asEntry(FimServiceImporter.parse(mapper, resource(&quot;fim-&quot; + key + &quot;.json&quot;), sha).getFirst()));</span>
+<span class="fc" id="L57">    }</span>
+
+    private static Entry asEntry(Source source) {
+<span class="fc" id="L60">        var terms = WORDS.matcher(source.title()).results().map(result -&gt; result.group()).distinct()</span>
+<span class="fc bfc" id="L61" title="All 4 branches covered.">                .filter(term -&gt; term.length() &gt;= 4 &amp;&amp; !GENERIC.contains(normalize(term))).limit(32).toList();</span>
+<span class="fc" id="L62">        return new Entry(source, terms, Math.min(2, Math.max(1, terms.size())));</span>
+    }
+
+    private List&lt;IndexedEntry&gt; entries(String revision, Scope context) {
+<span class="fc" id="L66">        AdministrativeSourceMatch.checkRevision(revision);</span>
+<span class="pc bpc" id="L67" title="1 of 2 branches missed.">        if (revision == null) return List.of();</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        if (BUNDLED_REVISION.equals(revision)) return bundled;</span>
+        try {
+<span class="fc" id="L70">            var snapshot = store.read(revision, context);</span>
+<span class="fc" id="L71">            var cached = indexes.get(revision);</span>
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">            if (cached != null) return cached;</span>
+<span class="fc" id="L73">            var entries = new LinkedHashMap&lt;List&lt;String&gt;, IndexedEntry&gt;();</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            for (var e : bundled) entries.put(List.of(e.entry().source().scheme(),e.entry().source().externalId()),e);</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">            for (var s : snapshot.sources()) entries.put(List.of(s.scheme(),s.externalId()),new IndexedEntry(asEntry(s)));</span>
+<span class="fc" id="L76">            var indexed = List.copyOf(entries.values());</span>
+<span class="fc" id="L77">            indexes.put(revision,indexed);</span>
+<span class="fc" id="L78">            return indexed;</span>
+<span class="nc" id="L79">        } catch (IOException error) {</span>
+<span class="nc" id="L80">            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, &quot;Administrative catalogue unavailable&quot;, error);</span>
+        }
+    }
+
+    public List&lt;Source&gt; sources(String revision, Scope context) {
+<span class="fc" id="L85">        return entries(revision, context).stream().map(e -&gt; e.entry().source()).toList();</span>
+    }
+
+    public List&lt;AdministrativeSourceMatch&gt; search(String revision, String requirement, Scope context) {
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (revision == null) return List.of();</span>
+<span class="fc" id="L90">        String query = &quot; &quot; + normalize(requirement) + &quot; &quot;;</span>
+<span class="fc" id="L91">        var matches = new ArrayList&lt;AdministrativeSourceMatch&gt;();</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        for (var indexed : entries(revision, context)) {</span>
+<span class="fc" id="L93">            var e = indexed.entry();</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">            if (!e.source().availableForMatching()) continue;</span>
+<span class="fc" id="L95">            var terms = indexed.terms().stream().filter(t -&gt; query.contains(t.padded())).map(Token::original).toList();</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">            boolean exactKey = e.source().scheme().startsWith(&quot;FIM-&quot;)</span>
+<span class="pc bpc" id="L97" title="1 of 2 branches missed.">                    &amp;&amp; query.contains(indexed.key());</span>
+<span class="pc bpc" id="L98" title="1 of 4 branches missed.">            if (exactKey || terms.size() &gt;= e.minimumTerms())</span>
+<span class="pc bpc" id="L99" title="1 of 2 branches missed.">                matches.add(new AdministrativeSourceMatch(e.source(), exactKey ? List.of(e.source().externalId()) : terms));</span>
+<span class="fc" id="L100">        }</span>
+<span class="pc" id="L101">        return matches.stream().sorted(Comparator.&lt;AdministrativeSourceMatch&gt;comparingInt(m -&gt; m.matchedTerms().size())</span>
+<span class="pc" id="L102">                .reversed().thenComparing(m -&gt; m.source().scheme()).thenComparing(m -&gt; m.source().externalId())).limit(12).toList();</span>
+    }
+
+    private static String normalize(String text) {
+<span class="fc" id="L106">        return Normalizer.normalize(text.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)</span>
+<span class="fc" id="L107">                .replaceAll(&quot;\\p{M}+&quot;, &quot;&quot;).replace(&quot;ß&quot;,&quot;ss&quot;).replaceAll(&quot;[^\\p{L}\\p{N}]+&quot;,&quot; &quot;).strip();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

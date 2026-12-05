@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PortfolioDecisionBasis.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-portfolio</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.portfolio.service</a> &gt; <span class="el_source">PortfolioDecisionBasis.java</span></div><h1>PortfolioDecisionBasis.java</h1><pre class="source lang-java linenums">package com.taxonomy.portfolio.service;
+
+import com.taxonomy.analysis.service.LlmProviderConfig;
+import com.taxonomy.architecture.decision.DecisionReportBuildMetadataService;
+import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.portfolio.model.ProjectRequirementVersion;
+import com.taxonomy.portfolio.reformulation.ReformulationEvidenceCodec;
+import com.taxonomy.workspace.service.WorkspaceContext;
+import com.taxonomy.workspace.service.WorkspaceManager;
+import jakarta.persistence.EntityManager;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+/** Evidence supplementary to the private journal's frozen provider, model, catalogue and prompt authority. */
+@Service
+class PortfolioDecisionBasis {
+    private final ReformulationEvidenceCodec reformulations;
+    private final DecisionReportBuildMetadataService builds;
+    private final PortfolioApplicationArtifact artifact;
+    private final LlmProviderConfig providers;
+    private final WorkspaceManager workspaces;
+    private final PortfolioJsonCodec json;
+    private final EntityManager em;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.taxonomy.analysis.service.PromptTemplateOverrideStore prompts;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.taxonomy.analysis.service.AnalysisRuntimeSettings settings;
+
+    PortfolioDecisionBasis(ReformulationEvidenceCodec reformulations, DecisionReportBuildMetadataService builds,
+            LlmProviderConfig providers, WorkspaceManager workspaces, PortfolioJsonCodec json, EntityManager em,
+<span class="fc" id="L32">            java.util.Optional&lt;PortfolioApplicationArtifact&gt; artifact) {</span>
+<span class="fc" id="L33">        this.reformulations = reformulations;</span>
+<span class="fc" id="L34">        this.builds = builds;</span>
+<span class="pc" id="L35">        this.artifact = artifact.orElse(() -&gt; null);</span>
+<span class="fc" id="L36">        this.providers = providers;</span>
+<span class="fc" id="L37">        this.workspaces = workspaces;</span>
+<span class="fc" id="L38">        this.json = json;</span>
+<span class="fc" id="L39">        this.em = em;</span>
+<span class="fc" id="L40">    }</span>
+
+    @org.springframework.transaction.annotation.Transactional(readOnly = true,
+            propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    public String record(ProjectRequirementVersion version, String provider, WorkspaceContext context) {
+<span class="fc" id="L45">        return capture(version, provider, context);</span>
+    }
+
+    boolean hasStableModel(String provider) {
+<span class="pc bpc" id="L49" title="1 of 4 branches missed.">        return provider != null &amp;&amp; providers.verifiedInferenceIdentity(provider) != null;</span>
+    }
+
+    String capture(ProjectRequirementVersion version, String provider, WorkspaceContext context) {
+<span class="pc bpc" id="L53" title="3 of 6 branches missed.">        if (context == null || context.workspaceId() == null || provider == null</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">                || providers.verifiedInferenceIdentity(provider) == null) return null;</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">        String promptRevision = prompts == null ? null : prompts.historyRevision();</span>
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">        String settingsRevision = settings == null ? null : settings.historyRevision();</span>
+<span class="pc bpc" id="L57" title="2 of 4 branches missed.">        if (promptRevision == null || settingsRevision == null) return null;</span>
+<span class="fc" id="L58">        var build = builds.current();</span>
+<span class="fc" id="L59">        String application = artifact.identity();</span>
+<span class="pc bpc" id="L60" title="1 of 4 branches missed.">        if (application == null || !build.commit().matches(&quot;[0-9a-f]{40}|[0-9a-f]{64}&quot;)) return null;</span>
+<span class="fc" id="L61">        var workspace = workspaces.getWorkspaceById(context.workspaceId());</span>
+<span class="pc bpc" id="L62" title="2 of 6 branches missed.">        if (workspace == null || workspace.isArchived() || workspace.isShared()</span>
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">                || !java.util.Objects.equals(workspace.getCurrentBranch(), context.currentBranch())</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">                || workspace.getOwnerPrincipalId() == null) return null;</span>
+<span class="fc" id="L65">        var requirement = version.getRequirement();</span>
+<span class="fc" id="L66">        var ancestry = reformulations.freezeSource(version.getScopeKey(), requirement.getId(), version.getId(),</span>
+<span class="fc" id="L67">                requirement.getProject().getProjectKey(), requirement.getRequirementKey(), version.getVersionNumber(), version.getContentHash());</span>
+<span class="fc" id="L68">        var elements = em.createQuery(&quot;&quot;&quot;</span>
+                select m.id, m.rowVersion, m.reviewStatus, m.actionStatus, m.actionEvidence, m.decisionBy, m.decisionAt, m.decisionComment
+                from RequirementElementMapping m where m.scopeKey = :scope and m.snapshot.requirementId = :requirement
+                and m.decisionAt is not null order by m.id
+<span class="fc" id="L72">                &quot;&quot;&quot;, Object[].class).setParameter(&quot;scope&quot;, version.getScopeKey()).setParameter(&quot;requirement&quot;, requirement.getId()).getResultList();</span>
+<span class="fc" id="L73">        var relations = em.createQuery(&quot;&quot;&quot;</span>
+                select m.id, m.rowVersion, m.reviewStatus, m.decisionBy, m.decisionAt, m.decisionComment
+                from RequirementRelationMapping m where m.scopeKey = :scope and m.snapshot.requirementId = :requirement
+                and m.decisionAt is not null order by m.id
+<span class="fc" id="L77">                &quot;&quot;&quot;, Object[].class).setParameter(&quot;scope&quot;, version.getScopeKey()).setParameter(&quot;requirement&quot;, requirement.getId()).getResultList();</span>
+<span class="fc" id="L78">        return StableIdentityHash.sha256(json.write(List.of(&quot;portfolio-snapshot-reuse-v1&quot;, build, application, workspace.getOwnerPrincipalId(),</span>
+<span class="fc" id="L79">                version.getScopeKey(), requirement.getProject().getId(), requirement.getId(), version.getId(),</span>
+<span class="fc" id="L80">                promptRevision, settingsRevision, ancestry.roots(), elements, relations)));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

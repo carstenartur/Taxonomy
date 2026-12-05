@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>RelationWorkPlan.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">RelationWorkPlan.java</span></div><h1>RelationWorkPlan.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.analysis.service.AnalysisRunControl;
+import com.taxonomy.dto.RelationSearchProgress;
+import com.taxonomy.dto.RelationSearchProgress.*;
+import com.taxonomy.relations.service.RelationCompatibilityMatrix;
+import com.taxonomy.dsl.model.CatalogueDefinition;
+import java.util.*;
+import static com.taxonomy.dto.RelationSearchModel.*;
+
+/** One scalar plan for the entire run, including work outside the current execution budget. */
+final class RelationWorkPlan implements RelationSearchEngine.Observer {
+<span class="fc" id="L13">    private record Pair(String source, String root) { }</span>
+    private static final class Counts {
+        int total, completed, unresolved;
+    }
+    private static final class Work {
+        final Counts counts;
+        int expected, finished;
+        boolean partialCandidateSet, previouslyCompleted;
+<span class="fc" id="L21">        State state = State.PENDING;</span>
+<span class="fc" id="L22">        Work(Counts counts) { this.counts = counts; }</span>
+    }
+<span class="fc" id="L24">    private final Map&lt;Pair, Work&gt; work = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L25">    private final Map&lt;String, List&lt;Work&gt;&gt; workBySource = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L26">    private final Map&lt;String, Counts&gt; countsByRoot = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L27">    private final Set&lt;String&gt; assessedSources = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L28">    private final Set&lt;String&gt; unresolvedSources = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L29">    private final Map&lt;String, String&gt; sourceRoots = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L30">    private final Set&lt;Intent&gt; finished = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L31">    private final Set&lt;Contribution&gt; previousGaps = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L32">    private final Set&lt;Edge&gt; verified = new HashSet&lt;&gt;();</span>
+    private final int sources, maximum;
+    private final boolean publish;
+    private int calls, completed, unresolved;
+<span class="fc" id="L36">    private Step step = Step.SOURCES;</span>
+    private Current current;
+    private java.util.function.Supplier&lt;com.taxonomy.dto.RelationSearchBudget&gt; budget;
+
+    RelationWorkPlan(List&lt;Node&gt; sources, List&lt;Node&gt; roots, CatalogueDefinition rules, int maximum) {
+<span class="fc" id="L41">        this(sources, roots, rules, maximum, true);</span>
+<span class="fc" id="L42">    }</span>
+    RelationWorkPlan(List&lt;Node&gt; sources, List&lt;Node&gt; roots, CatalogueDefinition rules, int maximum, boolean publish) {
+<span class="fc" id="L44">        this(sources, roots, rules, maximum, publish, false);</span>
+<span class="fc" id="L45">    }</span>
+    RelationWorkPlan(List&lt;Node&gt; sources, List&lt;Node&gt; roots, CatalogueDefinition rules, int maximum,
+            boolean publish, boolean candidateReview) {
+<span class="fc" id="L48">        this(sources, new RelationTargetRoutes(sources, roots, new RelationCompatibilityMatrix(rules), candidateReview, null),</span>
+                maximum, publish);
+<span class="fc" id="L50">    }</span>
+
+<span class="fc" id="L52">    RelationWorkPlan(List&lt;Node&gt; sources, RelationTargetRoutes routes, int maximum, boolean publish) {</span>
+<span class="fc" id="L53">        this.sources = sources.size(); this.maximum = maximum; this.publish = publish;</span>
+<span class="fc" id="L54">        sources.forEach(source -&gt; sourceRoots.put(source.id(), source.root()));</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        for (Node source : sources) {</span>
+<span class="fc" id="L56">            Map&lt;String, Boolean&gt; partial = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">            for (var route : routes.from(source.id()))</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">                partial.merge(route.root(), !route.omitted().isEmpty(), Boolean::logicalOr);</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">            for (var root : routes.rootOrder()) {</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">                if (!partial.containsKey(root)) continue;</span>
+<span class="fc" id="L61">                Counts counts = countsByRoot.computeIfAbsent(root, unused -&gt; new Counts());</span>
+<span class="fc" id="L62">                Work value = new Work(counts);</span>
+<span class="fc" id="L63">                value.partialCandidateSet = partial.get(root);</span>
+<span class="fc" id="L64">                work.put(new Pair(source.id(), root), value);</span>
+<span class="fc" id="L65">                workBySource.computeIfAbsent(source.id(), unused -&gt; new ArrayList&lt;&gt;()).add(value);</span>
+<span class="fc" id="L66">                counts.total++;</span>
+<span class="fc" id="L67">            }</span>
+<span class="fc" id="L68">        }</span>
+<span class="fc" id="L69">        publish();</span>
+<span class="fc" id="L70">    }</span>
+    void restore(com.taxonomy.dto.RelationSearchReport previous) {
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        if (previous == null) return;</span>
+<span class="fc" id="L73">        previous.sources().forEach(source -&gt; {</span>
+<span class="fc" id="L74">            assessedSources.add(source.node().id());</span>
+<span class="fc bfc" id="L75" title="All 4 branches covered.">            for (var part : source.contributions()) if (part.gapPredecessorKey() != null) previousGaps.add(part);</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">            if (!source.question().isBlank()) unresolvedSources.add(source.node().id());</span>
+<span class="fc" id="L77">        });</span>
+<span class="fc" id="L78">        verified.addAll(previous.result().edges());</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        for (Task task : previous.tasks()) {</span>
+<span class="fc" id="L80">            Work value = work.get(new Pair(task.sourceId(), task.targetRoot()));</span>
+<span class="pc bpc" id="L81" title="1 of 6 branches missed.">            if (value != null &amp;&amp; (task.state() == State.COMPLETED || task.state() == State.UNRESOLVED)) {</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">                value.previouslyCompleted = task.state() == State.COMPLETED;</span>
+<span class="fc" id="L83">                state(value, task.state());</span>
+            }
+<span class="fc" id="L85">        }</span>
+<span class="fc" id="L86">        publish();</span>
+<span class="fc" id="L87">    }</span>
+    void retainUnresolved(List&lt;Task&gt; previous, Set&lt;String&gt; retainedLegacySources) {
+<span class="fc bfc" id="L89" title="All 6 branches covered.">        for (Task task : previous) if (task.state() == State.UNRESOLVED &amp;&amp; retainedLegacySources.contains(task.sourceId())) {</span>
+<span class="fc" id="L90">            Work value = work.get(new Pair(task.sourceId(), task.targetRoot()));</span>
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">            if (value != null) state(value, State.UNRESOLVED);</span>
+        }
+<span class="fc" id="L93">    }</span>
+    void replayUnresolved(List&lt;Task&gt; previous, List&lt;Unfinished&gt; previousFailures, List&lt;Intent&gt; replayed) {
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        for (Task task : previous) {</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">            if (task.state() != State.UNRESOLVED) continue;</span>
+<span class="fc" id="L97">            Work value = work.get(new Pair(task.sourceId(), task.targetRoot()));</span>
+<span class="pc bpc" id="L98" title="1 of 2 branches missed.">            if (value == null) continue;</span>
+<span class="fc" id="L99">            List&lt;Unfinished&gt; failures = previousFailures.stream()</span>
+<span class="pc bpc" id="L100" title="1 of 2 branches missed.">                    .filter(failure -&gt; failure.sourceId().equals(task.sourceId())</span>
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">                            &amp;&amp; task.targetRoot().equals(failure.targetRoot()))</span>
+<span class="fc" id="L102">                    .toList();</span>
+<span class="fc bfc" id="L103" title="All 4 branches covered.">            if (!failures.isEmpty() &amp;&amp; failures.stream().allMatch(failure -&gt; replayed.stream()</span>
+<span class="fc" id="L104">                    .anyMatch(intent -&gt; matches(failure, task, intent)))) state(value, State.PENDING);</span>
+<span class="fc" id="L105">        }</span>
+<span class="fc" id="L106">    }</span>
+    private static boolean matches(Unfinished failure, Task task, Intent intent) {
+<span class="pc bpc" id="L108" title="2 of 4 branches missed.">        return failure.contributionKey() != null &amp;&amp; failure.targetRoot().equals(task.targetRoot())</span>
+<span class="pc bpc" id="L109" title="1 of 2 branches missed.">                &amp;&amp; failure.sourceId().equals(intent.contribution().source().id())</span>
+<span class="pc bpc" id="L110" title="1 of 4 branches missed.">                &amp;&amp; failure.type().equals(intent.type()) &amp;&amp; failure.direction() == intent.direction()</span>
+<span class="pc bpc" id="L111" title="1 of 2 branches missed.">                &amp;&amp; failure.contributionKey().equals(RelationSearchEngine.contributionKey(</span>
+<span class="fc" id="L112">                        intent.contribution(), intent.type(), intent.direction()))</span>
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">                &amp;&amp; intent.roots().stream().anyMatch(root -&gt; root.root().equals(task.targetRoot()));</span>
+    }
+    void sourceBatch(List&lt;String&gt; ids) {
+<span class="fc" id="L116">        step = Step.SOURCES;</span>
+<span class="fc" id="L117">        current = new Current(String.join(&quot;, &quot;, ids), &quot;&quot;, &quot;&quot;, null, 0, ids);</span>
+<span class="fc" id="L118">        publish();</span>
+<span class="fc" id="L119">    }</span>
+    void assessed(SourceAssessment source) {
+<span class="fc" id="L121">        assessedSources.add(source.node().id());</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        if (source.question().isBlank()) unresolvedSources.remove(source.node().id());</span>
+<span class="fc" id="L123">        else unresolvedSources.add(source.node().id());</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        if (source.contributions().isEmpty()) {</span>
+<span class="fc bfc" id="L125" title="All 2 branches covered.">            for (Work value : workBySource.getOrDefault(source.node().id(), List.of())) {</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">                state(value, source.question().isBlank() ? State.COMPLETED : State.UNRESOLVED);</span>
+<span class="fc" id="L127">            }</span>
+        }
+<span class="fc" id="L129">        publish();</span>
+<span class="fc" id="L130">    }</span>
+    void expect(List&lt;Intent&gt; intents) {
+<span class="fc" id="L132">        boolean reopened = false;</span>
+<span class="fc bfc" id="L133" title="All 4 branches covered.">        for (Intent intent : new LinkedHashSet&lt;&gt;(intents)) for (String root : intentRoots(intent)) {</span>
+<span class="fc" id="L134">            var part = intent.contribution();</span>
+<span class="fc" id="L135">            Work value = work.get(new Pair(part.source().id(), root));</span>
+<span class="fc bfc" id="L136" title="All 2 branches covered.">            if (value == null) continue;</span>
+<span class="fc" id="L137">            value.expected++;</span>
+<span class="fc bfc" id="L138" title="All 4 branches covered.">            if (value.state == State.COMPLETED &amp;&amp; part.gapPredecessorKey() != null</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">                    &amp;&amp; !previouslyCompleted(value, part)) {</span>
+<span class="fc" id="L140">                state(value, State.PENDING);</span>
+<span class="fc" id="L141">                reopened = true;</span>
+            }
+<span class="fc" id="L143">        }</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">        if (reopened) publish();</span>
+<span class="fc" id="L145">    }</span>
+    boolean previouslyCompleted(Intent intent, String root) {
+<span class="fc" id="L147">        var part = intent.contribution();</span>
+<span class="fc" id="L148">        var value = work.get(new Pair(part.source().id(), root));</span>
+<span class="fc bfc" id="L149" title="All 4 branches covered.">        return value != null &amp;&amp; previouslyCompleted(value, part);</span>
+    }
+    private boolean previouslyCompleted(Work value, Contribution part) {
+<span class="fc bfc" id="L152" title="All 6 branches covered.">        return value.previouslyCompleted &amp;&amp; (part.gapPredecessorKey() == null || previousGaps.contains(part));</span>
+    }
+<span class="fc" id="L154">    void calls(int count) { calls = count; publish(); }</span>
+<span class="fc" id="L155">    void budget(java.util.function.Supplier&lt;com.taxonomy.dto.RelationSearchBudget&gt; value) { budget = value; publish(); }</span>
+    @Override public void started(Query query, int depth) {
+<span class="fc bfc" id="L157" title="All 2 branches covered.">        step = query.phase() == Phase.VERIFY ? Step.VERIFY : Step.NAVIGATE;</span>
+<span class="pc bpc" id="L158" title="1 of 2 branches missed.">        boolean handoff = !query.contribution().source().container()</span>
+<span class="fc bfc" id="L159" title="All 4 branches covered.">                &amp;&amp; query.candidates().size() == 1 &amp;&amp; !query.candidates().getFirst().container()</span>
+<span class="fc bfc" id="L160" title="All 2 branches covered.">                &amp;&amp; FunctionalHandoffProtocol.offered(query);</span>
+<span class="fc" id="L161">        current = new Current(query.contribution().source().id(), query.candidates().getFirst().root(),</span>
+<span class="fc" id="L162">                query.type(), query.direction(), depth, query.candidates().stream().map(Node::id).toList(),</span>
+<span class="fc bfc" id="L163" title="All 2 branches covered.">                handoff ? Boolean.TRUE : null);</span>
+<span class="fc" id="L164">        Work value = work.get(new Pair(current.sourceId(), current.targetRoot()));</span>
+<span class="pc bpc" id="L165" title="1 of 8 branches missed.">        if (value != null &amp;&amp; (value.state == State.PENDING || value.state == State.UNRESOLVED &amp;&amp; value.finished == 0))</span>
+<span class="fc" id="L166">            state(value, State.RUNNING);</span>
+<span class="fc" id="L167">        publish();</span>
+<span class="fc" id="L168">    }</span>
+    @Override public void finished(Intent intent, boolean complete) {
+<span class="fc bfc" id="L170" title="All 2 branches covered.">        if (!finished.add(intent)) return;</span>
+<span class="fc bfc" id="L171" title="All 2 branches covered.">        for (String root : intentRoots(intent)) {</span>
+<span class="fc" id="L172">            Work value = work.get(new Pair(intent.contribution().source().id(), root));</span>
+<span class="fc bfc" id="L173" title="All 2 branches covered.">            if (value == null) continue;</span>
+<span class="fc" id="L174">            value.finished++;</span>
+<span class="pc bpc" id="L175" title="1 of 4 branches missed.">            if (!complete &amp;&amp; value.state != State.COMPLETED) state(value, State.UNRESOLVED);</span>
+<span class="fc bfc" id="L176" title="All 4 branches covered.">            else if (value.state != State.UNRESOLVED &amp;&amp; value.finished == value.expected)</span>
+<span class="fc bfc" id="L177" title="All 2 branches covered.">                state(value, value.partialCandidateSet ? State.UNRESOLVED : State.COMPLETED);</span>
+<span class="fc" id="L178">        }</span>
+<span class="fc" id="L179">        publish();</span>
+<span class="fc" id="L180">    }</span>
+    private static List&lt;String&gt; intentRoots(Intent intent) {
+<span class="fc" id="L182">        return intent.roots().stream().map(Node::root).distinct().toList();</span>
+    }
+<span class="fc" id="L184">    @Override public void verified(Edge edge) { verified.add(edge); publish(); }</span>
+    void finish(boolean exhausted) {
+<span class="fc bfc" id="L186" title="All 2 branches covered.">        step = exhausted ? Step.FINISHED : Step.PAUSED; current = null;</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">        work.values().stream().filter(w -&gt; w.state == State.RUNNING).forEach(w -&gt; state(w, State.PENDING));</span>
+<span class="fc" id="L188">        publish();</span>
+<span class="fc" id="L189">    }</span>
+    List&lt;Task&gt; tasks() {
+<span class="fc" id="L191">        return work.entrySet().stream().map(e -&gt; new Task(e.getKey().source(), e.getKey().root(), e.getValue().state)).toList();</span>
+    }
+    RelationSearchProgress snapshot() {
+<span class="fc" id="L194">        List&lt;Taxonomy&gt; taxonomies = countsByRoot.entrySet().stream().map(e -&gt; {</span>
+<span class="fc" id="L195">            Counts counts = e.getValue();</span>
+<span class="fc" id="L196">            return new Taxonomy(e.getKey(), counts.total, counts.completed, counts.unresolved,</span>
+                    counts.total - counts.completed - counts.unresolved);
+<span class="fc" id="L198">        }).toList();</span>
+<span class="fc" id="L199">        Map&lt;String, int[]&gt; sourceCounts = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L200">        sourceRoots.forEach((id, root) -&gt; {</span>
+<span class="fc" id="L201">            int[] count = sourceCounts.computeIfAbsent(root, unused -&gt; new int[3]); count[0]++;</span>
+<span class="fc" id="L202">            List&lt;Work&gt; tasks = workBySource.getOrDefault(id, List.of());</span>
+<span class="fc bfc" id="L203" title="All 6 branches covered.">            if (unresolvedSources.contains(id) || tasks.stream().anyMatch(task -&gt; task.state == State.UNRESOLVED)) count[2]++;</span>
+<span class="fc bfc" id="L204" title="All 6 branches covered.">            else if (assessedSources.contains(id) &amp;&amp; tasks.stream().allMatch(task -&gt; task.state == State.COMPLETED)) count[1]++;</span>
+<span class="fc" id="L205">        });</span>
+<span class="fc" id="L206">        var sourceTaxonomies = sourceCounts.entrySet().stream().map(entry -&gt; new SourceTaxonomy(entry.getKey(),</span>
+<span class="fc" id="L207">                entry.getValue()[0], entry.getValue()[1], entry.getValue()[2])).toList();</span>
+<span class="fc" id="L208">        return new RelationSearchProgress(sources, assessedSources.size(), work.size(), completed, unresolved,</span>
+<span class="fc" id="L209">                work.size() - completed - unresolved, calls, maximum, verified.size(), step, current, taxonomies, sourceTaxonomies,</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">                budget == null ? null : budget.get());</span>
+    }
+    private void state(Work value, State next) {
+<span class="fc bfc" id="L213" title="All 2 branches covered.">        if (value.state == next) return;</span>
+<span class="fc bfc" id="L214" title="All 2 branches covered.">        if (value.state == State.COMPLETED) { completed--; value.counts.completed--; }</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">        if (value.state == State.UNRESOLVED) { unresolved--; value.counts.unresolved--; }</span>
+<span class="fc" id="L216">        value.state = next;</span>
+<span class="fc bfc" id="L217" title="All 2 branches covered.">        if (next == State.COMPLETED) { completed++; value.counts.completed++; }</span>
+<span class="fc bfc" id="L218" title="All 2 branches covered.">        if (next == State.UNRESOLVED) { unresolved++; value.counts.unresolved++; }</span>
+<span class="fc" id="L219">    }</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">    private void publish() { if (publish) AnalysisRunControl.relations(snapshot()); }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

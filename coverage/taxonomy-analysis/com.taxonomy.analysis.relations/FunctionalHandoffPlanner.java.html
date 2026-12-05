@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>FunctionalHandoffPlanner.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-analysis</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.analysis.relations</a> &gt; <span class="el_source">FunctionalHandoffPlanner.java</span></div><h1>FunctionalHandoffPlanner.java</h1><pre class="source lang-java linenums">package com.taxonomy.analysis.relations;
+
+import com.taxonomy.dto.RelationSearchModel.*;
+import com.taxonomy.dto.RelationSearchReport;
+import java.util.*;
+
+/** Gives an open operational transfer its own concrete, budgeted navigation and verification turn. */
+final class FunctionalHandoffPlanner {
+    private FunctionalHandoffPlanner() { }
+
+    static List&lt;Intent&gt; prioritize(String original, List&lt;Intent&gt; baseline, List&lt;Node&gt; offered, boolean concrete,
+                                    RelationSearchReport previous, boolean reviewBranches, boolean protectBranchReview) {
+<span class="fc" id="L13">        var peers = new HashMap&lt;String, Node&gt;();</span>
+<span class="pc bpc" id="L14" title="1 of 4 branches missed.">        for (Node node : offered) if (!node.container()) peers.put(node.id(), node);</span>
+<span class="fc" id="L15">        var direct = new LinkedHashSet&lt;Intent&gt;();</span>
+<span class="fc" id="L16">        var alreadyChecked = new HashSet&lt;Contribution&gt;();</span>
+<span class="fc bfc" id="L17" title="All 4 branches covered.">        if (previous != null) for (var edge : previous.result().edges())</span>
+<span class="fc bfc" id="L18" title="All 2 branches covered.">            if (fullyChecked(edge)) alreadyChecked.add(edge.contribution());</span>
+<span class="fc" id="L19">        var dependencies = new HashSet&lt;String&gt;();</span>
+<span class="fc bfc" id="L20" title="All 4 branches covered.">        for (Intent route : baseline) if (route.contribution().gapPredecessorKey() != null)</span>
+<span class="fc" id="L21">            dependencies.add(route.contribution().gapPredecessorKey());</span>
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        if (!dependencies.isEmpty()) alreadyChecked.removeIf(source -&gt; dependencies.contains(key(source)));</span>
+<span class="fc bfc" id="L23" title="All 2 branches covered.">        for (Intent route : baseline) {</span>
+<span class="fc" id="L24">            var source = route.contribution();</span>
+<span class="fc" id="L25">            var h = source.handoff();</span>
+<span class="pc bpc" id="L26" title="1 of 6 branches missed.">            if (h == null || alreadyChecked.contains(source) || !h.groundedIn(original)</span>
+<span class="fc bfc" id="L27" title="All 4 branches covered.">                    || route.direction() != h.direction() || !route.type().equals(h.type())) continue;</span>
+<span class="fc" id="L28">            var peer = peers.get(h.peerId());</span>
+<span class="pc bpc" id="L29" title="3 of 6 branches missed.">            if (peer == null || !route.roots().getFirst().root().equals(peer.root())</span>
+<span class="nc bnc" id="L30" title="All 2 branches missed.">                    || concrete &amp;&amp; !route.roots().contains(peer)) continue;</span>
+<span class="fc" id="L31">            direct.add(new Intent(source, route.type(), route.direction(), List.of(peer)));</span>
+<span class="fc" id="L32">        }</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        if (direct.isEmpty()) return baseline;</span>
+        // Prefer proposals whose start state is already reached by a separately checked transfer.
+<span class="fc" id="L35">        var frontier = new HashMap&lt;Boundary, List&lt;Edge&gt;&gt;();</span>
+<span class="fc bfc" id="L36" title="All 4 branches covered.">        if (previous != null) for (var edge : previous.result().edges())</span>
+<span class="pc bpc" id="L37" title="1 of 2 branches missed.">            if (eligiblePredecessor(edge, reviewBranches))</span>
+<span class="fc" id="L38">                frontier.computeIfAbsent(boundary(edge.contribution(), false), unused -&gt; new ArrayList&lt;&gt;()).add(edge);</span>
+        // Anchor one initial path. After that, an explicit branch gets a turn before an
+        // unrelated additional start. Verified compatible continuations still come first.
+<span class="pc bpc" id="L41" title="1 of 2 branches missed.">        var firstStart = direct.stream().filter(intent -&gt; intent.contribution().handoff().position() == Handoff.Position.START)</span>
+<span class="fc" id="L42">                .findFirst().orElse(null);</span>
+<span class="fc" id="L43">        var result = new LinkedHashSet&lt;Intent&gt;();</span>
+<span class="fc" id="L44">        direct.stream().sorted(Comparator.comparingInt(intent -&gt; {</span>
+<span class="fc" id="L45">            var contribution = intent.contribution();</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">            if (contribution.gapPredecessorKey() != null) return 5;</span>
+<span class="fc" id="L47">            var predecessors = frontier.get(boundary(contribution, true));</span>
+<span class="pc bpc" id="L48" title="3 of 4 branches missed.">            if (predecessors != null &amp;&amp; predecessors.stream().anyMatch(edge -&gt; compatible(edge, contribution))) return 0;</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">            boolean start = contribution.handoff().position() == Handoff.Position.START;</span>
+<span class="fc bfc" id="L50" title="All 6 branches covered.">            if (start &amp;&amp; (!protectBranchReview || intent.equals(firstStart))) return 1;</span>
+<span class="fc bfc" id="L51" title="All 4 branches covered.">            if (protectBranchReview &amp;&amp; contribution.handoff().branch() != null) return 2;</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">            return start ? 3 : 4;</span>
+<span class="fc" id="L53">        })).forEach(result::add);</span>
+<span class="fc" id="L54">        result.addAll(baseline);</span>
+<span class="fc" id="L55">        return List.copyOf(result);</span>
+    }
+
+    static String key(Contribution source) {
+<span class="fc" id="L59">        return RelationSearchEngine.contributionKey(source, source.handoff().type(), source.handoff().direction());</span>
+    }
+
+    static boolean eligiblePredecessor(Edge edge, boolean reviewBranches) {
+<span class="pc bpc" id="L63" title="1 of 8 branches missed.">        return edge != null &amp;&amp; (edge.unconditionalHandoff() || reviewBranches &amp;&amp; edge.requiredConditionalHandoff());</span>
+    }
+
+    static boolean compatible(Edge predecessor, Contribution next) {
+<span class="fc" id="L67">        String required = next.gapPredecessorKey();</span>
+<span class="fc bfc" id="L68" title="All 4 branches covered.">        if (required != null &amp;&amp; !required.equals(key(predecessor.contribution()))) return false;</span>
+<span class="fc" id="L69">        var earlier = predecessor.contribution().handoff().branch();</span>
+<span class="fc bfc" id="L70" title="All 4 branches covered.">        return earlier == null || !earlier.opposes(next.handoff().branch());</span>
+    }
+
+    static boolean fullyChecked(Edge edge) {
+<span class="pc bpc" id="L74" title="2 of 6 branches missed.">        return edge != null &amp;&amp; edge.confirmedHandoff() &amp;&amp; edge.unconditionalHandoff();</span>
+    }
+
+<span class="fc" id="L77">    record Boundary(String goal, String actor, String object, String endpoint, String state) { }</span>
+    static Boundary boundary(Contribution source, boolean start) {
+<span class="fc" id="L79">        var h = source.handoff();</span>
+<span class="fc bfc" id="L80" title="All 4 branches covered.">        boolean fromSource = start == (h.transfer() == Direction.OUTGOING);</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        return new Boundary(h.goalQuote(), h.actorQuote(), h.objectQuote(), fromSource ? source.source().id() : h.peerId(),</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">                start ? h.inputState() : h.outputState());</span>
+    }
+
+    static String directPeer(Intent intent) {
+<span class="fc" id="L86">        var h = intent.contribution().handoff();</span>
+<span class="pc bpc" id="L87" title="1 of 4 branches missed.">        if (h == null || intent.roots().size() != 1) return null;</span>
+<span class="fc" id="L88">        var peer = intent.roots().getFirst();</span>
+<span class="pc bpc" id="L89" title="1 of 4 branches missed.">        return !peer.container() &amp;&amp; h.matches(peer.id(), intent.type(), intent.direction()) ? peer.id() : null;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

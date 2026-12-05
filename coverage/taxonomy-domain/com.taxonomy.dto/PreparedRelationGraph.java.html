@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>PreparedRelationGraph.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">PreparedRelationGraph.java</span></div><h1>PreparedRelationGraph.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import java.util.List;
+import java.util.Objects;
+
+/** Shared catalogue hypotheses with literal retained evidence and their generation identity. */
+public record PreparedRelationGraph(String preparationId, String catalogueRevision, String definitionFingerprint,
+        String modelFingerprint, String policyFingerprint, boolean complete, List&lt;Hypothesis&gt; hypotheses) {
+<span class="fc" id="L9">    public PreparedRelationGraph { hypotheses = List.copyOf(hypotheses); }</span>
+
+    public record Evidence(String code, String field, String quote) {
+<span class="fc" id="L12">        public Evidence {</span>
+<span class="fc" id="L13">            Objects.requireNonNull(code);</span>
+<span class="fc" id="L14">            Objects.requireNonNull(field);</span>
+<span class="fc" id="L15">            Objects.requireNonNull(quote);</span>
+<span class="fc" id="L16">        }</span>
+    }
+
+    public record Hypothesis(String id, String sourceCode, String sourceUuid, String targetCode, String targetUuid,
+            String relationType, List&lt;Evidence&gt; evidence, List&lt;String&gt; conditions, String rationale, String preparationId,
+            String catalogueRevision, String modelFingerprint, String policyFingerprint) {
+<span class="fc" id="L22">        public Hypothesis {</span>
+<span class="fc" id="L23">            evidence = List.copyOf(evidence);</span>
+<span class="fc" id="L24">            conditions = List.copyOf(conditions);</span>
+<span class="fc" id="L25">        }</span>
+    }
+
+    /** The bounded payload selected during preview is sufficient for replay without the mutable preparation store. */
+    public record Focus(String preparationId, String catalogueRevision, boolean complete, List&lt;Hypothesis&gt; hypotheses) {
+<span class="fc" id="L30">        public Focus {</span>
+<span class="fc" id="L31">            hypotheses = List.copyOf(hypotheses);</span>
+<span class="pc bpc" id="L32" title="1 of 2 branches missed.">            if (hypotheses.size() &gt; 256) throw new IllegalArgumentException(&quot;Too many frozen catalogue hypotheses&quot;);</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">            var first = hypotheses.isEmpty() ? null : hypotheses.getFirst();</span>
+<span class="pc bpc" id="L34" title="2 of 4 branches missed.">            if (hypotheses.stream().anyMatch(h -&gt; !Objects.equals(catalogueRevision, h.catalogueRevision())</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">                    || !Objects.equals(h.modelFingerprint(), first.modelFingerprint())</span>
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">                    || !Objects.equals(h.policyFingerprint(), first.policyFingerprint())))</span>
+<span class="nc" id="L37">                throw new IllegalArgumentException(&quot;Frozen hypotheses have incompatible source, model or policy&quot;);</span>
+<span class="fc" id="L38">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

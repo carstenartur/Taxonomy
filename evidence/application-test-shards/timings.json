@@ -1,0 +1,278 @@
+{
+  "commit": "14c7ba8e774afb1c6ae6d5f4ddc7013c72cb6bec",
+  "sourceTree": "6f4fb91d951d69cf164d61d963992a5e652a47a3",
+  "tests": {
+    "classes": 674,
+    "suites": 674,
+    "reports": 675,
+    "cases": 6160,
+    "skipped": 62,
+    "excludedClasses": 16
+  },
+  "coverage": [
+    "core",
+    "recovery",
+    "browser",
+    "scenario",
+    "runtime",
+    "domain-integration",
+    "spring-context-a",
+    "spring-context-b"
+  ],
+  "durationSeconds": 11831.738,
+  "slowSuites": [
+    {
+      "className": "com.taxonomy.ScenarioArchitectureAcceptanceTest",
+      "group": "scenario",
+      "durationSeconds": 2342.436
+    },
+    {
+      "className": "com.taxonomy.PortfolioUiAcceptanceIT",
+      "group": "browser",
+      "durationSeconds": 330.422
+    },
+    {
+      "className": "com.taxonomy.interop.publication.IntegrationPublicationBoundaryRestartTest",
+      "group": "domain-integration",
+      "durationSeconds": 322.576
+    },
+    {
+      "className": "com.taxonomy.acceptance.ReformulationScenarioBrowserTest",
+      "group": "browser",
+      "durationSeconds": 208.141
+    },
+    {
+      "className": "com.taxonomy.portfolio.reformulation.ReformulationLocalRecoveryTest",
+      "group": "recovery",
+      "durationSeconds": 184.837
+    },
+    {
+      "className": "com.taxonomy.acceptance.ReformulationScenarioAcceptanceTest",
+      "group": "domain-integration",
+      "durationSeconds": 166.194
+    },
+    {
+      "className": "com.taxonomy.portfolio.reformulation.ReformulationBrowserTest",
+      "group": "browser",
+      "durationSeconds": 165.965
+    },
+    {
+      "className": "com.taxonomy.PortfolioClientRoutingIT",
+      "group": "browser",
+      "durationSeconds": 155.876
+    },
+    {
+      "className": "com.taxonomy.portfolio.reformulation.ReformulationProgressTest",
+      "group": "recovery",
+      "durationSeconds": 134.864
+    },
+    {
+      "className": "com.taxonomy.CompleteCopilotSessionIT",
+      "group": "browser",
+      "durationSeconds": 116.544
+    }
+  ],
+  "groupDurations": {
+    "core": 1402.508,
+    "recovery": 1631.777,
+    "browser": 1874.572,
+    "scenario": 2342.436,
+    "runtime": 918.831,
+    "domain-integration": 1408.936,
+    "spring-context-a": 1061.495,
+    "spring-context-b": 1191.183
+  },
+  "groupStatistics": {
+    "core": {
+      "reports": 452,
+      "cases": 3970,
+      "skipped": 62
+    },
+    "recovery": {
+      "reports": 21,
+      "cases": 108,
+      "skipped": 0
+    },
+    "browser": {
+      "reports": 22,
+      "cases": 322,
+      "skipped": 0
+    },
+    "scenario": {
+      "reports": 1,
+      "cases": 2,
+      "skipped": 0
+    },
+    "runtime": {
+      "reports": 26,
+      "cases": 347,
+      "skipped": 0
+    },
+    "domain-integration": {
+      "reports": 56,
+      "cases": 394,
+      "skipped": 0
+    },
+    "spring-context-a": {
+      "reports": 49,
+      "cases": 475,
+      "skipped": 0
+    },
+    "spring-context-b": {
+      "reports": 48,
+      "cases": 542,
+      "skipped": 0
+    }
+  },
+  "slowClasses": [
+    {
+      "className": "com.taxonomy.ScenarioArchitectureAcceptanceTest",
+      "group": "scenario",
+      "durationSeconds": 2342.436
+    },
+    {
+      "className": "com.taxonomy.PortfolioUiAcceptanceIT",
+      "group": "browser",
+      "durationSeconds": 330.422
+    },
+    {
+      "className": "com.taxonomy.interop.publication.IntegrationPublicationBoundaryRestartTest",
+      "group": "domain-integration",
+      "durationSeconds": 322.576
+    },
+    {
+      "className": "com.taxonomy.acceptance.ReformulationScenarioBrowserTest",
+      "group": "browser",
+      "durationSeconds": 208.141
+    },
+    {
+      "className": "com.taxonomy.portfolio.reformulation.ReformulationLocalRecoveryTest",
+      "group": "recovery",
+      "durationSeconds": 184.837
+    },
+    {
+      "className": "com.taxonomy.acceptance.ReformulationScenarioAcceptanceTest",
+      "group": "domain-integration",
+      "durationSeconds": 166.194
+    },
+    {
+      "className": "com.taxonomy.portfolio.reformulation.ReformulationBrowserTest",
+      "group": "browser",
+      "durationSeconds": 165.965
+    },
+    {
+      "className": "com.taxonomy.PortfolioClientRoutingIT",
+      "group": "browser",
+      "durationSeconds": 155.876
+    },
+    {
+      "className": "com.taxonomy.portfolio.reformulation.ReformulationProgressTest",
+      "group": "recovery",
+      "durationSeconds": 134.864
+    },
+    {
+      "className": "com.taxonomy.CompleteCopilotSessionIT",
+      "group": "browser",
+      "durationSeconds": 116.544
+    }
+  ],
+  "timingBaselineSourceCommit": "04d2a2d275c0b003fd86378ab29d4557fadcacd1",
+  "timingDrift": {
+    "runtime": {
+      "comparedClasses": 10,
+      "baselineSeconds": 914.327,
+      "durationSeconds": 532.869,
+      "changeSeconds": -381.458,
+      "changePercent": -41.72
+    },
+    "domain-integration": {
+      "comparedClasses": 45,
+      "baselineSeconds": 700.018,
+      "durationSeconds": 582.881,
+      "changeSeconds": -117.137,
+      "changePercent": -16.733
+    }
+  },
+  "classTimingChanges": [
+    {
+      "className": "com.taxonomy.OnnxSeleniumIT",
+      "group": "runtime",
+      "durationSeconds": 45.617,
+      "baselineSeconds": 111.267,
+      "changeSeconds": -65.65,
+      "changePercent": -59.002
+    },
+    {
+      "className": "com.taxonomy.LocalOnnxPipelineIT",
+      "group": "runtime",
+      "durationSeconds": 44.691,
+      "baselineSeconds": 107.501,
+      "changeSeconds": -62.81,
+      "changePercent": -58.427
+    },
+    {
+      "className": "com.taxonomy.KeycloakSecurityContainerIT",
+      "group": "runtime",
+      "durationSeconds": 74.892,
+      "baselineSeconds": 136.409,
+      "changeSeconds": -61.517,
+      "changePercent": -45.097
+    },
+    {
+      "className": "com.taxonomy.DiagnosticsContainerIT",
+      "group": "runtime",
+      "durationSeconds": 30.864,
+      "baselineSeconds": 85.673,
+      "changeSeconds": -54.809,
+      "changePercent": -63.975
+    },
+    {
+      "className": "com.taxonomy.ObservabilityContainerIT",
+      "group": "runtime",
+      "durationSeconds": 67.135,
+      "baselineSeconds": 115.408,
+      "changeSeconds": -48.273,
+      "changePercent": -41.828
+    },
+    {
+      "className": "com.taxonomy.portfolio.reformulation.AdoptedLineageRealReanalysisTest",
+      "group": "domain-integration",
+      "durationSeconds": 43.075,
+      "baselineSeconds": 90.273,
+      "changeSeconds": -47.198,
+      "changePercent": -52.284
+    },
+    {
+      "className": "com.taxonomy.backup.recovery.NativeInstallationPostgresRecoveryIT",
+      "group": "runtime",
+      "durationSeconds": 105.097,
+      "baselineSeconds": 139.924,
+      "changeSeconds": -34.827,
+      "changePercent": -24.89
+    },
+    {
+      "className": "com.taxonomy.interop.SparxIntegrationFlowTest",
+      "group": "domain-integration",
+      "durationSeconds": 43.516,
+      "baselineSeconds": 10.888,
+      "changeSeconds": 32.628,
+      "changePercent": 299.669
+    },
+    {
+      "className": "com.taxonomy.portfolio.reformulation.ReformulationEncodingTest",
+      "group": "domain-integration",
+      "durationSeconds": 34.534,
+      "baselineSeconds": 63.806,
+      "changeSeconds": -29.272,
+      "changePercent": -45.877
+    },
+    {
+      "className": "com.taxonomy.TaxonomyLargeResultBudgetIT",
+      "group": "runtime",
+      "durationSeconds": 33.578,
+      "baselineSeconds": 61.825,
+      "changeSeconds": -28.247,
+      "changePercent": -45.689
+    }
+  ]
+}

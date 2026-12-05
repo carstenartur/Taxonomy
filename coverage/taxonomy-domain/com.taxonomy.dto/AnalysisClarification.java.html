@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../../jacoco-resources/report.gif" type="image/gif"/><title>AnalysisClarification.java</title><link rel="stylesheet" href="../../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../../index.html" class="el_report">Taxonomy Aggregate Coverage</a> &gt; <a href="../index.html" class="el_bundle">taxonomy-domain</a> &gt; <a href="index.source.html" class="el_package">com.taxonomy.dto</a> &gt; <span class="el_source">AnalysisClarification.java</span></div><h1>AnalysisClarification.java</h1><pre class="source lang-java linenums">package com.taxonomy.dto;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
+
+/** A question for the requirement author, with the recorded claim or relationship that prompted it. */
+public record AnalysisClarification(String kind, List&lt;String&gt; nodes, String wording, String context,
+                                    String contribution, RequirementNodeAssessment assessment) {
+<span class="fc" id="L11">    public AnalysisClarification {</span>
+<span class="fc" id="L12">        nodes = List.copyOf(nodes);</span>
+<span class="fc" id="L13">        wording = wording.strip();</span>
+<span class="fc" id="L14">    }</span>
+
+    public static List&lt;AnalysisClarification&gt; from(AnalysisResult analysis) {
+<span class="pc bpc" id="L17" title="1 of 2 branches missed.">        if (analysis == null) return List.of();</span>
+<span class="fc" id="L18">        var found = new ArrayList&lt;AnalysisClarification&gt;();</span>
+<span class="fc" id="L19">        analysis.getNodeAssessments().forEach((code, assessments) -&gt; assessments.forEach(assessment -&gt; {</span>
+<span class="fc bfc" id="L20" title="All 2 branches covered.">            if (assessment.evidenceStatus() == RequirementNodeAssessment.EvidenceStatus.UNRESOLVED</span>
+<span class="pc bpc" id="L21" title="1 of 2 branches missed.">                    &amp;&amp; assessment.questionOwner() != QuestionOwner.ARCHITECTURE) {</span>
+<span class="fc" id="L22">                add(found, &quot;REQUIREMENT_CONTRIBUTION&quot;, List.of(code), assessment.question(),</span>
+<span class="fc" id="L23">                        &quot;&quot;, assessment.contributionType().name(), assessment);</span>
+            }
+<span class="fc" id="L25">        }));</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">        if (analysis.getAnalysisCoverage() != null) {</span>
+<span class="fc" id="L27">            analysis.getAnalysisCoverage().nodes().forEach((code, assessment) -&gt; {</span>
+<span class="fc" id="L28">                String reason = assessment.reason();</span>
+<span class="fc bfc" id="L29" title="All 4 branches covered.">                if (assessment.questionOwner() != QuestionOwner.ARCHITECTURE</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">                        &amp;&amp; reason != null &amp;&amp; reason.startsWith(AnalysisCoverage.CLARIFICATION)) {</span>
+                    // Historical results retain the reason and question together.
+<span class="fc" id="L32">                    add(found, &quot;ROOT&quot;, List.of(code), reason.substring(AnalysisCoverage.CLARIFICATION.length()), &quot;&quot;, &quot;&quot;, null);</span>
+                }
+<span class="fc" id="L34">            });</span>
+        }
+<span class="fc" id="L36">        var report = analysis.getRelationSearchReport();</span>
+<span class="fc bfc" id="L37" title="All 4 branches covered.">        if (report == null &amp;&amp; analysis.getArchitectureView() != null) report = analysis.getArchitectureView().getRelationSearchReport();</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">        if (report != null) {</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">            for (var source : report.sources()) {</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">                if (source.questionOwner() != QuestionOwner.ARCHITECTURE)</span>
+<span class="fc" id="L41">                    add(found, &quot;SOURCE&quot;, List.of(source.node().id()), source.question(), source.rationale(), &quot;&quot;, null);</span>
+<span class="fc" id="L42">            }</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">            for (var work : report.result().unfinished()) {</span>
+<span class="fc bfc" id="L44" title="All 4 branches covered.">                if (!&quot;UNRESOLVED&quot;.equals(work.reason()) || work.questionOwner() == QuestionOwner.ARCHITECTURE) continue;</span>
+<span class="fc" id="L45">                var nodes = Stream.concat(Stream.of(work.sourceId()), work.targets().stream())</span>
+<span class="fc" id="L46">                        .filter(Objects::nonNull).distinct().toList();</span>
+<span class="fc" id="L47">                add(found, work.reason(), nodes, work.question(),</span>
+<span class="fc" id="L48">                        String.join(&quot; · &quot;, Objects.toString(work.type(), &quot;&quot;), Objects.toString(work.direction(), &quot;&quot;)),</span>
+<span class="fc" id="L49">                        Objects.toString(work.contributionKey(), &quot;&quot;), null);</span>
+<span class="fc" id="L50">            }</span>
+        }
+<span class="fc" id="L52">        return List.copyOf(found);</span>
+    }
+
+    private static void add(List&lt;AnalysisClarification&gt; found, String kind, List&lt;String&gt; nodes, String wording,
+                            String context, String contribution, RequirementNodeAssessment assessment) {
+<span class="pc bpc" id="L57" title="2 of 6 branches missed.">        if (wording != null &amp;&amp; !wording.isBlank() &amp;&amp; !nodes.isEmpty())</span>
+<span class="fc" id="L58">            found.add(new AnalysisClarification(kind, nodes, wording, context, contribution, assessment));</span>
+<span class="fc" id="L59">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
