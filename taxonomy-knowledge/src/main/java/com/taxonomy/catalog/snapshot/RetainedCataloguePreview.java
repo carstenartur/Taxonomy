@@ -4,6 +4,7 @@ import com.taxonomy.catalog.provenance.CatalogueSourceJournal;
 import com.taxonomy.dsl.model.CatalogueDefinition;
 import com.taxonomy.dto.AnalysisModelBinding;
 import com.taxonomy.dto.ArchitectureFragmentMatch;
+import com.taxonomy.dto.DeferredDesignChoice;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Association;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Node;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Ranking;
@@ -137,7 +138,7 @@ public class RetainedCataloguePreview {
 
         /** Additional interactive preview lanes reuse postings without a separate model embedding for each duty. */
         public Ranking lexicalCandidates(String text, Set<String> roots, int limitPerRoot) {
-            return projection(index.query(text, roots, limitPerRoot, true), false);
+            return projection(index.query(DeferredDesignChoice.catalogueWording(text), roots, limitPerRoot, true), false);
         }
 
         /** Reuse only direct passage retrieval. The complete requirement and prepared relation work
@@ -160,9 +161,11 @@ public class RetainedCataloguePreview {
         }
 
         private Ranking rank(String businessText, Set<String> roots, int limitPerRoot, boolean substantiveOnly) {
-            var semanticScores = semantic.scores(index, snapshot, businessText);
-            var result = semanticScores.map(scores -> index.hybrid(businessText, roots, scores, limitPerRoot, substantiveOnly))
-                    .orElseGet(() -> index.query(businessText, roots, limitPerRoot, substantiveOnly));
+            String wording = DeferredDesignChoice.catalogueWording(businessText);
+            if (wording.isBlank()) return projection(index.query(wording, roots, limitPerRoot, substantiveOnly), false);
+            var semanticScores = semantic.scores(index, snapshot, wording);
+            var result = semanticScores.map(scores -> index.hybrid(wording, roots, scores, limitPerRoot, substantiveOnly))
+                    .orElseGet(() -> index.query(wording, roots, limitPerRoot, substantiveOnly));
             return projection(result, semanticScores.isPresent());
         }
 

@@ -38,6 +38,22 @@ final class CandidateDutyReview {
         return eligible.stream().sorted(Comparator.comparingInt(n -> ranks.getOrDefault(n.id(), Integer.MAX_VALUE))).toList();
     }
 
+    /** Only the exact source passage of this contribution can promote its admitted counterparts. */
+    static List<Node> targets(String original, String quote, List<Node> candidates, CandidateRetrievalPlan plan) {
+        int start = original.indexOf(quote);
+        if (candidates.size() < 2 || start < 0 || original.indexOf(quote, start + 1) >= 0) return candidates;
+        for (var query : plan.queries()) {
+            if (start >= query.span().start() && start + quote.length() <= query.span().end()) {
+                var ranks = new java.util.HashMap<String, Integer>();
+                var codes = query.codes();
+                for (int i = 0; i < codes.size(); i++) ranks.put(codes.get(i), i);
+                // A stable sort retains original cohort rank for ties, including candidates from other passages.
+                return candidates.stream().sorted(Comparator.comparingInt(n -> ranks.getOrDefault(n.id(), Integer.MAX_VALUE))).toList();
+            }
+        }
+        return candidates;
+    }
+
     static Map<String, Object> focus(String original, List<Node> nodes, CandidateRetrievalPlan plan) {
         if (plan == null) return Map.of();
         var focus = new LinkedHashMap<String, Object>();

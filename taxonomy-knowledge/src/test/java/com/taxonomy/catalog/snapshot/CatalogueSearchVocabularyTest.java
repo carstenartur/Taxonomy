@@ -95,6 +95,33 @@ class CatalogueSearchVocabularyTest {
         assertThat(index.query("invitation to a summer party", Set.of()).matches()).isEmpty();
     }
 
+    @Test
+    void civicUsageCuesAreRetrievalLeadsAndRequireTheirDiscriminatingTerms() {
+        record Example(String code, String uuid, String title, String english, String german, String negative) {}
+        var examples = List.of(
+                new Example("BP-1535", "2312aea1-475e-49fd-85d7-7b0b9d71873e", "Information Retrieval and Dissemination",
+                        "Release a report for publication.", "Der Artikel wird nach redaktioneller Freigabe veröffentlicht.",
+                        "Die interne Tabelle wurde korrigiert."),
+                new Example("UA-1505", "d5f74ee0-2ee2-4e01-9f93-647a6983774d",
+                        "Resource Request and Allocation Applications", "Reserve an item from the tool pool.",
+                        "Die Geräteausgabe bearbeitet die Verlängerung einer Ausleihe.", "Eine Verlängerung der Straßenbahnlinie ist vorgesehen."),
+                new Example("UA-1542", "18fe94a4-ea52-485e-b813-71c840b6a5a6", "Spreadsheet Applications",
+                        "For quality assurance, tabulate counts.", "Die Wartungsstelle erhält eine Tabelle mit Fallzahlen.",
+                        "Die Vitrine zeigt einen Hinweis für weniger als fünf Besucher."),
+                new Example("UA-1584", "0ca1d6cd-c11e-4f74-8a71-f2a3bc46c867", "Workflow Applications",
+                        "Submit the revised drawing for reapproval.", "Die Redaktion verlangt eine Freigabe zur Veröffentlichung.",
+                        "Die Veröffentlichung erscheint im Herbst."));
+        for (var example : examples) {
+            String taxonomy = example.code().substring(0, 2);
+            var source = root(taxonomy, WORKBOOK, example.code(), example.uuid(), example.title());
+            var index = new CataloguePreviewIndex(List.of(source));
+            for (String query : List.of(example.english(), example.german()))
+                assertThat(index.query(query, Set.of(taxonomy)).matches()).extracting(CataloguePreviewIndex.Match::code)
+                        .containsExactly(example.code());
+            assertThat(index.query(example.negative(), Set.of(taxonomy)).matches()).isEmpty();
+        }
+    }
+
     private static double score(CataloguePreviewIndex index, String text) {
         var matches = index.query(text, Set.of(), 1, true).matches();
         assertThat(matches).extracting(CataloguePreviewIndex.Match::code).containsExactly(ARCHIVE);

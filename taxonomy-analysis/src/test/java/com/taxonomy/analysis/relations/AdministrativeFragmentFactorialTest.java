@@ -215,4 +215,52 @@ class AdministrativeFragmentFactorialTest {
             }
         }
     }
+
+    @Test
+    void reviewedFunctionsReachTheFirstCivicCohortWhileDeferredChoicesRemainSourceOnly() throws Exception {
+        var archive = archive();
+        var access = mock(AnalysisAdmissionModelPort.class, CALLS_REAL_METHODS);
+        var semantic = mock(SemanticCataloguePreview.class);
+        var catalogue = new RetainedCataloguePreview(archive, semantic);
+        var admission = new CandidateAnalysisAdmission(catalogue, new CataloguePreviewRelationIndex(archive), Optional.of(access));
+        var roots = Set.of("BP", "IP", "UA");
+        var scope = new AnalysisScope(roots, AnalysisMode.FULL, false, null);
+        var model = new AnalysisModelBinding(AnalysisModelBinding.State.BRIEF_UNASSIGNED, "civic", "desk", "design", COMMIT,
+                null, "GIT_CHECKPOINT", "a".repeat(64), REVISION, "standard-v1", ROOTS, scope, null, Map.of(), List.of(), Set.of(), null);
+        when(access.capture(eq(CONTEXT), eq(COMMIT), isNull(), eq(scope))).thenReturn(model);
+        record Case(String file, List<String> leads, String deferred) {}
+        for (var example : List.of(
+                new Case("LEIHE-003", List.of("UA-1505"), "Der Benachrichtigungsweg ist noch offen."),
+                new Case("STAT-002", List.of("BP-1535", "UA-1542", "UA-1584"), "Das Dateiformat der Veröffentlichung wird später gewählt."))) {
+            String original = original(example.file());
+            var cohort = admission.capturePortfolio(original, model, CONTEXT, scope, "reader", 7, 3);
+            cohort.requireSource(original);
+            assertThat(cohort.codes()).hasSizeLessThanOrEqualTo(16 * roots.size());
+            assertThat(cohort.codes().subList(0, 12)).containsAll(example.leads());
+            var deferred = cohort.retrievalPlan().queries().getLast();
+            assertThat(deferred.span().exactText().strip()).isEqualTo(example.deferred());
+            assertThat(deferred.codes()).isEmpty();
+            verify(semantic, never()).scores(any(), any(), eq(deferred.span().exactText()));
+            var saved = JSON.readValue(JSON.writeValueAsString(cohort), CandidateCohort.class);
+            saved.requireSource(original);
+            assertThat(saved).isEqualTo(cohort);
+            var register = RequirementEvidenceRegister.freeze(original, Map.of(), null, "");
+            assertThat(register.getOutcomeTrace().sourceDecisions()).anySatisfy(choice -> {
+                assertThat(choice.quote()).isEqualTo(example.deferred());
+                assertThat(original.substring(choice.start(), choice.end())).isEqualTo(choice.quote());
+            });
+            if (example.file().equals("LEIHE-003")) {
+                assertThat(cohort.codes()).doesNotContain("UA-1449");
+            } else {
+                assertThat(cohort.retrievalPlan().scopeNotes().get("UA-1542")).contains("does not establish an application choice");
+                var processes = cohort.codes().stream().filter(code -> code.startsWith("BP-"))
+                        .map(code -> new Node(code, "BP", code, "", false)).toList();
+                for (String publication : List.of("darf die Quartalstabelle veröffentlicht werden",
+                        "vor ihrer Veröffentlichung erneut freigegeben werden")) {
+                    var targets = CandidateDutyReview.targets(original, publication, processes, cohort.retrievalPlan());
+                    assertThat(targets.getFirst().id()).isEqualTo("BP-1535");
+                }
+            }
+        }
+    }
 }

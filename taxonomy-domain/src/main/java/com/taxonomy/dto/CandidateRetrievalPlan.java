@@ -34,9 +34,14 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
     public static final String POLICY = "source-passage-candidates-v1";
     public static final String DUTY_POLICY = "source-duty-candidates-v2";
     public static final String SHARED_CONTEXT_POLICY = "source-duty-candidates-v3";
+    public static final String RANKED_TARGET_POLICY = "source-duty-candidates-v4";
+    public static final String COMPACT_TARGET_POLICY = "source-duty-candidates-v5";
+    public boolean compactsOversizeTargets() { return COMPACT_TARGET_POLICY.equals(policy); }
+    public boolean ranksTargets() { return RANKED_TARGET_POLICY.equals(policy) || compactsOversizeTargets(); }
+    public boolean usesSharedContext() { return ranksTargets() || SHARED_CONTEXT_POLICY.equals(policy); }
     public boolean reviewsDuties() { return reviewsDuties(policy); }
     private static boolean reviewsDuties(String policy) {
-        return DUTY_POLICY.equals(policy) || SHARED_CONTEXT_POLICY.equals(policy);
+        return DUTY_POLICY.equals(policy) || SHARED_CONTEXT_POLICY.equals(policy) || RANKED_TARGET_POLICY.equals(policy) || COMPACT_TARGET_POLICY.equals(policy);
     }
     public static final int MAX_QUERIES = 16;
 

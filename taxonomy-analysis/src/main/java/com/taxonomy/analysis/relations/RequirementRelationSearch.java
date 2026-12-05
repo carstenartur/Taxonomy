@@ -288,7 +288,7 @@ public final class RequirementRelationSearch {
                 }
                 return children;
             }, protocol::evaluateRecovering, checkpoint, plan, true, options.maxPromptCharacters(), protocol::decisionRequestCharacters,
-                    selected == null ? protocol.wrapperEvaluator(budget::canStartTarget) : null);
+                    selected == null ? protocol.wrapperEvaluator(budget::canStartTarget) : null, options.dutyReview());
             var workPlan = plan;
             result = engine.search(original, intents, l, options.hasOrderedBatches(), options.hasFairIntents(), options.reviewsBranches(), options.protectsBranchReview(), (edge, reserve) -> {
                 if (options.templates() == null || !options.templates().searchesGaps()) return List.of();
@@ -557,7 +557,7 @@ public final class RequirementRelationSearch {
             return children;
         }, protocol::evaluateRecovering, checkpoint, progress, true, plan.options().maxPromptCharacters(), protocol::decisionRequestCharacters,
                 reviewsCandidates(plan.options()) ? null : protocol.wrapperEvaluator(
-                        () -> calls[0] < work.maxCalls() && calls[0] < work.maxWorkItems()));
+                        () -> calls[0] < work.maxCalls() && calls[0] < work.maxWorkItems()), plan.options().dutyReview());
         Result result = new Result(List.of(), List.of(), List.of(), 0, 0, 0);
         String stop = "";
         try {

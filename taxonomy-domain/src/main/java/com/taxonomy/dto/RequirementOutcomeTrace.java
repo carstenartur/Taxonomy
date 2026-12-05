@@ -77,7 +77,8 @@ public record RequirementOutcomeTrace(int version, String sourceSha256, List<Out
         for (int start = sentences.first(), end = sentences.next(); end != BreakIterator.DONE; start = end, end = sentences.next()) {
             String sentence = source.substring(start, end);
             String quote = sentence.strip();
-            if (!quote.isEmpty() && (DutyInventory.isOpenQuestion(quote) || EXPLICITLY_OPEN.matcher(quote).find() && DECISION_SUBJECT.matcher(quote).find())) {
+            if (!quote.isEmpty() && (DutyInventory.isOpenQuestion(quote) || DeferredDesignChoice.matches(quote)
+                    || EXPLICITLY_OPEN.matcher(quote).find() && DECISION_SUBJECT.matcher(quote).find())) {
                 int at = start + sentence.indexOf(quote);
                 decisions.add(new SourceDecision(at, at + quote.length(), quote));
             }

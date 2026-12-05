@@ -6,6 +6,11 @@ import com.taxonomy.analysis.relations.RequirementRelationSearch;
 import com.taxonomy.analysis.relations.RequirementRelationSearchService;
 import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.dto.AnalysisLanguage;
+import com.taxonomy.dto.CandidateRetrievalPlan;
+import com.taxonomy.identity.StableIdentityHash;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import com.taxonomy.relations.service.RelationCompatibilityMatrix;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -270,6 +275,64 @@ class RelationSourceContextBudgetTest {
                 "SUPPORTS", Direction.OUTGOING, Phase.NAVIGATE, List.of(scalar("BP-1140")), null);
         assertThat(input(prompt(query)).get("contribution").get("source").get("description").asString())
                 .isEqualTo(source.description());
+    }
+
+    @Test void theWholeLibraryDecisionAndCatalogueFitOneTargetAssessment() throws Exception {
+        var path = Path.of("docs/testing/municipal-acceptance/inputs/LEIHE-003.txt");
+        if (!Files.isRegularFile(path)) path = Path.of("..").resolve(path);
+        String original = Files.readString(path).strip();
+        var source = scalar("UA-1505");
+        var target = scalar("BP-1212");
+        var contribution = new Contribution(source,
+                "Die Verlängerung ablehnen, wenn eine andere Person das ausgeliehene Exemplar bereits vorgemerkt hat.",
+                "Ist das Exemplar bereits für eine andere Person vorgemerkt, muss die Verlängerung abgelehnt werden.",
+                "Ist das Exemplar bereits für eine andere Person vorgemerkt");
+        var query = new Query(original, contribution, "SUPPORTS", Direction.OUTGOING, Phase.NAVIGATE, List.of(target), null);
+        var sent = new ArrayList<String>();
+        var protocol = new RelationSearchProtocol(prompt -> {
+            sent.add(prompt);
+            return """
+                    {"decisions":[{"targetId":"BP-1212","outcome":"REJECT","contribution":"","requirementQuote":"",
+                    "necessity":null,"condition":"","alternativeGroup":"","rationale":"No library renewal function.",
+                    "question":"","questionOwner":null}]}""";
+        });
+        ReflectionTestUtils.setField(protocol, "templates", RelationSearchProtocol.Templates.current(Map.of()));
+        String digest = StableIdentityHash.sha256(original);
+        var captured = new CandidateRetrievalPlan(CandidateRetrievalPlan.RANKED_TARGET_POLICY, digest, 0, List.of(), List.of());
+        var current = new CandidateRetrievalPlan(CandidateRetrievalPlan.COMPACT_TARGET_POLICY, digest, 0, List.of(), List.of());
+        try (var german = AnalysisLanguageContext.open(AnalysisLanguage.GERMAN)) {
+            ReflectionTestUtils.invokeMethod(protocol, "useDutyReview", captured);
+            String historical = ReflectionTestUtils.invokeMethod(protocol, "currentDecisionPrompt", query, Map.of());
+            var smaller = new Query(original, contribution, "SUPPORTS", Direction.OUTGOING, Phase.NAVIGATE,
+                    List.of(scalar("BP-1000")), null);
+            String previouslyWithinBudget = ReflectionTestUtils.invokeMethod(protocol, "currentDecisionPrompt", smaller, Map.of());
+            assertThat(RelationSearchProtocol.requestCharacters(previouslyWithinBudget)).isLessThan(16_000);
+            assertThat(RelationSearchProtocol.requestCharacters(historical)).isEqualTo(16_421);
+            List<Decision> previous = ReflectionTestUtils.invokeMethod(protocol, "evaluateRecovering", query);
+            assertThat(previous).singleElement().satisfies(answer -> assertThat(answer.question()).contains("PROMPT_BUDGET"));
+            assertThat(sent).isEmpty();
+
+            ReflectionTestUtils.invokeMethod(protocol, "useDutyReview", current);
+            String stillWithinBudget = ReflectionTestUtils.invokeMethod(protocol, "currentDecisionPrompt", smaller, Map.of());
+            assertThat(stillWithinBudget).isEqualTo(previouslyWithinBudget);
+            List<Decision> decisions = ReflectionTestUtils.invokeMethod(protocol, "evaluateRecovering", query);
+            assertThat(decisions).singleElement().satisfies(answer -> assertThat(answer.outcome()).isEqualTo(Outcome.REJECT));
+            assertThat(sent).hasSize(1);
+            String compact = sent.getFirst();
+            assertThat(compact).contains("Unconditional necessity must hold");
+            assertThat(historical).contains("Unconditional necessity must hold");
+            assertThat(RelationSearchProtocol.requestCharacters(compact)).isLessThanOrEqualTo(16_000);
+            assertThat(input(compact)).isEqualTo(input(historical));
+            assertThat(RelationSearchProtocol.completionOptions(compact, 1))
+                    .isEqualTo(RelationSearchProtocol.completionOptions(historical, 1));
+            assertPromptEvidence(query, compact);
+
+            var longTarget = new Node(target.id(), target.root(), target.name(), target.description() + "Ä".repeat(2_000), false);
+            var oversized = new Query(original, contribution, "SUPPORTS", Direction.OUTGOING, Phase.NAVIGATE, List.of(longTarget), null);
+            List<Decision> blocked = ReflectionTestUtils.invokeMethod(protocol, "evaluateRecovering", oversized);
+            assertThat(blocked).singleElement().satisfies(answer -> assertThat(answer.question()).contains("PROMPT_BUDGET"));
+            assertThat(sent).containsExactly(compact);
+        }
     }
 
     @Test void recoveryPolicyIdentifiesTheNewSourceContextContract() {
