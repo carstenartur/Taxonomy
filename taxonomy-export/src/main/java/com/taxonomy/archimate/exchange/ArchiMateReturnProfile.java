@@ -17,6 +17,9 @@ import java.util.regex.Pattern;
  */
 public final class ArchiMateReturnProfile {
     public static final String VERSION = "taxonomy-archi-5.10-return-v1";
+    public static final String ARCHI_5_12_VERSION = "taxonomy-archi-5.12-return-v1";
+    public record ReviewedReturn(ArchiMateModel model, String profileVersion) { }
+
     private static final String NS = "http://www.opengroup.org/xsd/archimate/3.0/";
     private static final String NODE_DEFAULTS = "<style xmlns=\"" + NS + "\"><lineColor r=\"92\" g=\"92\" b=\"92\" a=\"100\"/>"
             + "<font name=\"Sans\" size=\"9\"><color r=\"0\" g=\"0\" b=\"0\"/></font></style>";
@@ -24,7 +27,17 @@ public final class ArchiMateReturnProfile {
             + "<font name=\"Sans\" size=\"9\"><color r=\"0\" g=\"0\" b=\"0\"/></font></style>";
     private static final Pattern XML_WHITESPACE = Pattern.compile("[ \\t\\r\\n]+");
 
+    /** Reads the historical return profile used by existing callers. */
     public ArchiMateModel read(byte[] original, byte[] returned) {
+        var result = review(original, returned);
+        if (!VERSION.equals(result.profileVersion())) {
+            throw new IllegalArgumentException("Archi return requires " + result.profileVersion());
+        }
+        return result.model();
+    }
+
+    /** Reviews the pair and identifies the bounded profile used to accept it. */
+    public ReviewedReturn review(byte[] original, byte[] returned) {
         ArchiMateModel model = new ArchiMateExchangeReader().read(original);
         ArchiMateSchema.parse(returned);
         Document before = ExchangeXml.parse(original), after = ExchangeXml.parse(returned);
@@ -33,7 +46,7 @@ public final class ArchiMateReturnProfile {
         requireKnownLanguageLocations(after);
         comparePropertyRepresentations(before, after, losses);
         compareOrganizations(before, after, losses);
-        compareNames(before, after, losses);
+        boolean restoredTrailingSpaces = compareNames(before, after, losses);
         compareAssessmentDocumentation(before, after, losses);
         compareLabels(before, after, losses);
         compareStyles(before, after, losses);
@@ -50,8 +63,9 @@ public final class ArchiMateReturnProfile {
             }
         }
         requireEqual("complete content and attributes", canonical(before.getDocumentElement()), canonical(after.getDocumentElement()));
-        return new ArchiMateModel(model.id(), model.title(), model.elements(), model.relationships(),
+        var preserved = new ArchiMateModel(model.id(), model.title(), model.elements(), model.relationships(),
                 model.organizations(), model.views(), model.properties(), losses);
+        return new ReviewedReturn(preserved, restoredTrailingSpaces ? ARCHI_5_12_VERSION : VERSION);
     }
 
     private static void compareDefinitions(Document before, Document after, List<ArchiMateLoss> losses) {
@@ -208,20 +222,42 @@ public final class ArchiMateReturnProfile {
                 && ("model".equals(parent.getLocalName()) || "view".equals(parent.getLocalName()));
     }
 
-    private static void compareNames(org.w3c.dom.Document before, org.w3c.dom.Document after, List<ArchiMateLoss> losses) {
-        var original = scopedFields(before, "name"); var returned = scopedFields(after, "name");
+    private static boolean compareNames(Document before, Document after, List<ArchiMateLoss> losses) {
+        var original = scopedFields(before, "name");
+        var returned = scopedFields(after, "name");
         requireEqual("name membership", original.keySet(), returned.keySet());
-        original.forEach((key, name) -> {
+        boolean restoredTrailingSpaces = false;
+        for (var entry : original.entrySet()) {
+            String key = entry.getKey();
+            var name = entry.getValue();
             var actual = returned.get(key);
-            if ("en".equals(name.getAttributeNS(javax.xml.XMLConstants.XML_NS_URI, "lang"))
-                    && !actual.hasAttributeNS(javax.xml.XMLConstants.XML_NS_URI, "lang")) {
-                name.removeAttributeNS(javax.xml.XMLConstants.XML_NS_URI, "lang");
+            if ("en".equals(name.getAttributeNS(XMLConstants.XML_NS_URI, "lang"))
+                    && !actual.hasAttributeNS(XMLConstants.XML_NS_URI, "lang")) {
+                name.removeAttributeNS(XMLConstants.XML_NS_URI, "lang");
                 losses.add(new ArchiMateLoss("return", key, "name.xml:lang", "ARCHI_NAME_LANGUAGE_OMITTED",
-                        "Archi 5.10.0 omits the emitted en name language marker for " + name.getTextContent()
-                                + "; the name text and remaining attributes are compared exactly."));
+                        "Archi omitted the emitted en name language marker for " + name.getTextContent()));
+            }
+            if (omittedTrailingTitleSpaces(name, actual)) {
+                name.setTextContent(actual.getTextContent());
+                losses.add(new ArchiMateLoss("return", key, "name", "ARCHI_NAME_TRAILING_SPACES_OMITTED",
+                        "Archi omitted trailing spaces from the name. The original supplies its exact text."));
+                restoredTrailingSpaces = true;
             }
             requireEqual("name content " + key, field(name), field(actual));
-        });
+        }
+        return restoredTrailingSpaces;
+    }
+
+    private static boolean omittedTrailingTitleSpaces(Element name, Element actual) {
+        if (!(name.getParentNode() instanceof Element owner) || !Set.of("model", "view").contains(owner.getLocalName())) {
+            return false;
+        }
+        String text = name.getTextContent();
+        int end = text.length();
+        while (end > 0 && text.charAt(end - 1) == ' ') {
+            end--;
+        }
+        return end > 0 && end < text.length() && text.substring(0, end).equals(actual.getTextContent());
     }
 
     private static void compareLabels(org.w3c.dom.Document before, org.w3c.dom.Document after, List<ArchiMateLoss> losses) {
@@ -231,7 +267,7 @@ public final class ArchiMateReturnProfile {
             var label = original.get(key); var actual = returned.get(key);
             if (label != null && actual == null && key.startsWith("node/") && emittedEnglishLabel(label)) {
                 losses.add(new ArchiMateLoss("return", key, "label", "ARCHI_NODE_LABEL_OMITTED",
-                        "Archi 5.10.0 omits the complete emitted node label, including its en language marker: " + ExchangeXml.xml(label)));
+                        "The returned XML omits the complete emitted node label, including its en language marker: " + ExchangeXml.xml(label)));
                 label.getParentNode().removeChild(label);
             } else requireEqual("visual label " + key, field(label), field(actual));
         }
@@ -248,7 +284,7 @@ public final class ArchiMateReturnProfile {
             if (style == null && actual != null && key.startsWith("connection/")) {
                 requireEqual("observed connection style " + key, ExchangeXml.semantic(CONNECTION_STYLE), field(actual));
                 losses.add(new ArchiMateLoss("return", key, "style", "ARCHI_CONNECTION_STYLE_ADDED",
-                        "Archi 5.10.0 adds the observed black line and Sans 9 black font: " + ExchangeXml.xml(actual)));
+                        "The returned XML adds the observed black line and Sans 9 black font: " + ExchangeXml.xml(actual)));
             } else if (style != null && actual != null && key.startsWith("node/")) {
                 var children = ExchangeXml.children(style); var attributes = attributes(style);
                 if (!(attributes.isEmpty() || attributes.equals(Map.of("lineWidth", "3"))) || children.size() != 1
@@ -263,9 +299,9 @@ public final class ArchiMateReturnProfile {
                     expected.appendChild(expected.getOwnerDocument().importNode(addition, true));
                 requireEqual("observed node style " + key, field(expected), field(actual));
                 if (style.hasAttribute("lineWidth")) losses.add(new ArchiMateLoss("return", key, "style.lineWidth", "ARCHI_NODE_LINE_WIDTH_OMITTED",
-                        "Archi 5.10.0 omits the emitted lineWidth=3; arbitrary line-width replacements are rejected."));
+                        "The returned XML omits the emitted lineWidth=3; arbitrary line-width replacements are rejected."));
                 losses.add(new ArchiMateLoss("return", key, "style", "ARCHI_NODE_STYLE_DEFAULTS_ADDED",
-                        "Archi 5.10.0 adds fill alpha 100, line RGBA 92/92/92/100 and Sans 9 black font; original fill RGB remains exact: " + ExchangeXml.xml(actual)));
+                        "The returned XML adds fill alpha 100, line RGBA 92/92/92/100 and Sans 9 black font; original fill RGB remains exact: " + ExchangeXml.xml(actual)));
             } else throw new IllegalArgumentException("Unrecognized product style change for " + key);
             if (style != null) style.getParentNode().replaceChild(before.importNode(actual, true), style);
             else {
@@ -335,7 +371,7 @@ public final class ArchiMateReturnProfile {
                 if (labels.size() != 1 || !emittedEnglishLabel(labels.getFirst()) || ExchangeXml.children(group).size() != members.size() + 1)
                     throw new IllegalArgumentException("Only the observed en-labelled source type folders may be omitted");
                 losses.add(new ArchiMateLoss("return", before.getDocumentElement().getAttribute("identifier") + "/organizations/" + ExchangeXml.text(group, "label"), "organizations", "ARCHI_TYPE_FOLDERS_OMITTED",
-                        "Archi 5.10.0 omits the flat source type folder " + ExchangeXml.text(group, "label")
+                        "The returned XML omits the flat source type folder " + ExchangeXml.text(group, "label")
                                 + ", including its label's en language marker, with references " + members.stream().map(e -> e.getAttribute("identifierRef")).toList() + "; element identities and view membership are compared separately."));
             }
             before.getDocumentElement().removeChild(original.getFirst());

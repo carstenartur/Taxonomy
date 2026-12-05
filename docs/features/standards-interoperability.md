@@ -198,7 +198,9 @@ semantic editing in Archi. The strict reader accepts original Taxonomy v2 and v3
 workbench mapping profiles. Both HTTP import actions require
 an editable working copy; central read contexts allow preview only.
 
-In **Architecture → Export → Review an Archi 5.10 return**, choose both the
+When Archi removes trailing spaces from a model or view title, the preview reports the `taxonomy-archi-5.12-return-v1` profile. It lists each affected title and retains its exact text from the original file. The review fingerprint binds the applied profile to both files.
+
+In **Architecture → Export → Review an Archi return**, choose both the
 original `model.archimate.xml` extracted from the downloaded bundle and the XML
 exported by Archi. Preview validates both against the pinned schema, requires a
 strict original and compares the complete content. Exact model, element,

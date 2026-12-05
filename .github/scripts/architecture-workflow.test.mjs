@@ -673,11 +673,11 @@ async function returnUi(writableContext = true) {
             replaceChildren(...children) {this.children = children;}, appendChild(child) {this.children.push(child);}});
     }
     const calls = [];
-    const result = {writableContext, reviewFingerprint: 'review-sha', elementsMatched: 2, relationsParsed: 1, relationsSkipped: 0, relationsRejected: 0,
+    const result = {writableContext, mappingProfile: 'taxonomy-archi-5.12-return-v1', reviewFingerprint: 'review-sha', elementsMatched: 2, relationsParsed: 1, relationsSkipped: 0, relationsRejected: 0,
         losses: [{scope: 'return', id: 'CP', field: 'label', kind: 'OMITTED', rationale: '<img src=x onerror=alert(1)>'}], notes: ['Bounded return']};
     const context = vm.createContext({console, FormData: class {values = new Map(); append(k,v) {this.values.set(k,v);}},
         document: {readyState: 'complete', getElementById: id => nodes.get(id), createElement: () => ({textContent: ''})},
-        TaxonomyI18n: {t: key => key}, TaxonomyRoleSurface: {canMutateArchitecture: () => true},
+        TaxonomyI18n: {t: (key, ...values) => [key, ...values].join(' ')}, TaxonomyRoleSurface: {canMutateArchitecture: () => true},
         ImportApi: {previewArchiReturn: async form => {calls.push(['preview', form]); return result;},
             applyArchiReturn: async form => {calls.push(['apply', form]); return {...result, relationsImported: 1};}}});
     context.window = context;
@@ -694,6 +694,7 @@ test('Archi return requires both files, a completed preview and explicit loss ac
     await nodes.get('archiReturnPreview').click();
     assert.equal(calls.length, 1);
     assert.equal(nodes.get('archiReturnApply').disabled, true);
+    assert.match(nodes.get('archiReturnStatus').textContent, /taxonomy-archi-5\.12-return-v1/);
     assert.match(nodes.get('archiReturnLosses').children[0].textContent, /<img/);
     nodes.get('archiReturnAccept').checked = true; nodes.get('archiReturnAccept').change();
     assert.equal(nodes.get('archiReturnApply').disabled, false);

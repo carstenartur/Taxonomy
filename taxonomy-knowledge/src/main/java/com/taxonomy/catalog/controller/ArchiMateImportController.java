@@ -51,7 +51,7 @@ public class ArchiMateImportController {
         return process(file, false);
     }
 
-    @Operation(summary = "Preview bounded Archi 5.10 return", description = "Requires the strict original XML and the content-preserving returned XML; declares every accepted transformation and import loss")
+    @Operation(summary = "Preview bounded Archi return", description = "Requires the strict original XML and the content-preserving returned XML; declares every accepted transformation and import loss")
     @PostMapping(value = "/preview/archimate-return", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> previewReturn(@RequestParam("original") MultipartFile original,
                                            @RequestParam("file") MultipartFile returned) {

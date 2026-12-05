@@ -13,3 +13,17 @@ evidence, not a fresh execution of the changed return importer, live analysis or
 human acceptance. The original product comparator recorded 204 transformations.
 The new adapter additionally reports declaration-ID rewrites and explicit Diagram
 types and retains the original export losses.
+
+
+## Archi 5.12.0 Unicode reference
+
+An unmodified Archi 5.12.0 imported the existing `archimate-v4/model.archimate.xml`
+fixture and exported `archi-5.12-reference-returned.xml` using its command-line
+XML exchange application. Two names, belonging to the model and its layered view,
+lost their final ASCII space. The five omitted node labels each matched the name
+of the referenced element. The original and return digests match the published
+[consumer comparison](../../../../../../docs/testing/administrative-architecture/archi-5.12.0.json).
+
+- Official Archi Linux archive SHA-256: `3a5b55cff413b973ea3d065d8b4a5e19d1c460e2aec47dda9c4976613012d387`
+- Original XML SHA-256: `bb479bbec77b55f2afc70aa8639d479336b8ebeb69e17f6d02dbcb7f8b605851`
+- Returned XML SHA-256: `642bdcbac1bfd1851660889160bc2bc6cb6344072c0f798da33daa69d5dbff5c`
