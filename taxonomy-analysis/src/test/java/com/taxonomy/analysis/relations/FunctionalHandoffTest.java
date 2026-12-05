@@ -389,6 +389,122 @@ class FunctionalHandoffTest {
         assertThat(JSON.readValue(JSON.writeValueAsBytes(report), RelationSearchReport.class)).isEqualTo(report);
     }
 
+    private static String externalReply(String prompt, List<String> calls, String decision) {
+        var input = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+        if (input.has("externalHandoffReview")) {
+            calls.add("EXTERNAL");
+            assertThat(RelationSearchProtocol.completionOptions(prompt, 100).schemaName()).isEqualTo("external_handoff_review_v1");
+            assertThat(input.path("node").path("id").asString()).isEqualTo(SECOND.id());
+            assertThat(input.path("proposal").path("inputState")).isEqualTo(input.path("predecessor").path("outputState"));
+            if (decision.isEmpty()) return "{}";
+            return JSON.writeValueAsString(Map.of("decision", decision, "recipientQuote", "office", "rationale", "Reviewed transfer of the identified record to the office."));
+        }
+        if (!input.has("nodes")) return answer(prompt, true, calls);
+        boolean gap = input.has("reachedBoundary");
+        calls.add(gap ? "GAP" : "SOURCES");
+        var reply = JSON.readTree(answer(prompt, true, new ArrayList<>()));
+        for (var row : reply.path("selections")) {
+            if (row.path("nodeId").asString().equals(FIRST.id())) continue;
+            var item = (tools.jackson.databind.node.ObjectNode) row;
+            var parts = item.putArray("contributions");
+            item.put("outcome", gap ? "EXPLICIT" : "REJECT");
+            if (!gap) continue;
+            assertThat(item.path("nodeId").asString()).isEqualTo(SECOND.id());
+            var part = parts.addObject();
+            part.put("text", "Deliver the identified record to the office");
+            part.put("requirementQuote", GOAL);
+            part.put("condition", "");
+            part.set("handoff", JSON.valueToTree(new Handoff(GOAL, "office", "record", "identified", "delivered",
+                    "", "", null, null, Handoff.Position.END)));
+        }
+        return JSON.writeValueAsString(reply);
+    }
+
+    @Test void independentlyReviewsAnExternalRecipientWithoutMakingACatalogueEdge() {
+        for (String decision : List.of("VERIFIED_DESIGN", "REJECTED", "OPEN", "")) {
+            var calls = new ArrayList<String>();
+            var report = engine(prompt -> externalReply(prompt, calls, decision)).search(GOAL, SCORES, options(6));
+            assertThat(calls).containsSubsequence("NAVIGATE CR-2", "VERIFY CR-2", "GAP", "EXTERNAL");
+            assertThat(report.totalCalls()).isLessThanOrEqualTo(6);
+            assertThat(report.result().edges()).hasSize(1);
+            assertThat(report.getExternalHandoffs()).singleElement().satisfies(view -> {
+                assertThat(view.state().name()).isEqualTo(decision.isEmpty() ? "OPEN" : decision);
+                assertThat(view.sourceId()).isEqualTo(SECOND.id());
+            });
+            assertThat(report.getFunctionalFlows()).allSatisfy(flow -> assertThat(flow.connectedPath()).isEmpty());
+            var restored = JSON.readValue(JSON.writeValueAsBytes(report), RelationSearchReport.class);
+            assertThat(restored.getExternalHandoffs()).isEqualTo(report.getExternalHandoffs());
+            assertThat(restored.externalHandoffs(Set.of(SECOND.id()))).isEmpty();
+            assertThat(restored.externalHandoffs(Set.of(FIRST.id(), SECOND.id()))).isEqualTo(report.getExternalHandoffs());
+        }
+    }
+
+    @Test void aContinuedExternalReviewKeepsTheIndependentReceiptAndConfirmedPredecessor() {
+        var journal = new AutomaticRelationBudgetTest.Journal();
+        var calls = new ArrayList<String>();
+        var engine = engine(prompt -> externalReply(prompt, calls, "VERIFIED_DESIGN"));
+        try (var session = new AnalysisCheckpointSession(journal)) {
+            var first = engine.search(GOAL, SCORES, options(6));
+            journal.previous = JSON.readValue(JSON.writeValueAsBytes(first), RelationSearchReport.class);
+            calls.clear();
+            var continued = engine.search(GOAL, SCORES, options(6));
+            assertThat(calls).doesNotContain("EXTERNAL");
+            assertThat(continued.getExternalHandoffs()).isEqualTo(first.getExternalHandoffs());
+        }
+    }
+
+    @Test void externalEndCanBeProposedByTheReachedNodeWithNoAdmittedCataloguePeer() {
+        var calls = new ArrayList<String>();
+        var protocol = new RelationSearchProtocol((step, ids, prompt) -> {
+            var data = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+            assertThat(data.path("flowPeers").isEmpty()).isTrue();
+            return externalReply(prompt, calls, "VERIFIED_DESIGN");
+        }, "test", (step, ids) -> {}, 120_000, TEMPLATES);
+        protocol.offerFlowPeers(List.of(SECOND), new RelationTargetRoutes(List.of(SECOND), List.of(ROOT),
+                new RelationCompatibilityMatrix(), false, null), Set.of());
+        var lead = new FunctionalGapSearch.Lead(new FunctionalHandoffPlanner.Boundary(GOAL, "office", "record",
+                SECOND.id(), "identified"), null, null, "", SECOND);
+        var answer = protocol.searchGap(GOAL, lead, com.taxonomy.dto.RelationSearchProgress.Step.NAVIGATE);
+        assertThat(answer.contributions()).singleElement().satisfies(end -> {
+            assertThat(end.handoff().position()).isEqualTo(Handoff.Position.END);
+            assertThat(end.handoff().peerId()).isEmpty();
+        });
+        assertThat(calls).containsExactly("GAP");
+    }
+
+    @Test void distributedPreparationKeepsTheDesignOpenUntilTheMatchingWorkerReturns() {
+        var calls = new ArrayList<String>();
+        var engine = engine(prompt -> externalReply(prompt, calls, "VERIFIED_DESIGN"));
+        var plan = engine.prepare("external-end", GOAL, SCORES, List.of("scores"), options(12), true);
+        plan = JSON.readValue(JSON.writeValueAsBytes(plan), RelationSearchDistribution.Plan.class);
+        assertThat(calls).containsSubsequence("GAP", "EXTERNAL");
+        var initial = RelationSearchDistribution.combine(plan, List.of());
+        assertThat(initial.getExternalHandoffs()).singleElement().satisfies(e -> assertThat(e.state().name()).isEqualTo("OPEN"));
+        var completed = new ArrayList<RelationSearchDistribution.WorkResult>();
+        while (true) {
+            var wave = RelationSearchDistribution.ready(plan, completed);
+            if (wave.isEmpty()) break;
+            for (var work : wave) completed.add(engine.evaluate(GOAL, plan, work));
+        }
+        var report = RelationSearchDistribution.combine(plan, completed);
+        assertThat(report.getExternalHandoffs()).singleElement().satisfies(e -> assertThat(e.state().name()).isEqualTo("VERIFIED_DESIGN"));
+        assertThat(report.result().edges()).hasSize(1);
+        assertThat(report.totalCalls()).isLessThanOrEqualTo(12);
+    }
+
+    @Test void frozenExternalPolicyAndTightBudgetsDoNotTriggerAReview() {
+        var limited = options(4);
+        var old = new RequirementRelationSearch.Options(options(6).limits(), 8, 120_000, null,
+                limited.standaloneBatchSchedule(), TEMPLATES.withoutExternalHandoffReview());
+        for (var mode : List.of(limited, old)) {
+            var calls = new ArrayList<String>();
+            var report = engine(prompt -> externalReply(prompt, calls, "VERIFIED_DESIGN")).search(GOAL, SCORES, mode);
+            assertThat(calls).doesNotContain("EXTERNAL");
+            assertThat(report.getExternalHandoffs()).isEmpty();
+            assertThat(report.totalCalls()).isLessThanOrEqualTo(mode.limits().maxCalls());
+        }
+    }
+
     private static final String REJECTION = "Act on rejection after an approval decision.";
     private static final String NOTICE = "Notify the clerk.";
     private static final String GUARDED_GOAL = GOAL + " " + NOTICE + " " + REJECTION;

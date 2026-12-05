@@ -167,6 +167,46 @@ class DecisionRequirementEvidenceReportTest {
                 .noneMatch(line -> line.contains(positive));
     }
 
+    @Test
+    void externalRecipientDesignRoundTripsThroughScopedEvidenceAndBothDocumentFormats() throws Exception {
+        String source = "On withdrawal the first reader receives the <record>.";
+        var base = RequirementEvidenceRegister.freeze(source, Map.of(), null, null);
+        var branch = new Handoff.Branch("withdrawal", true, "On withdrawal");
+        var before = new Handoff(source, "reader", "<record>", "released", "available", "APP", "CONSUMES",
+                Direction.INCOMING, Direction.OUTGOING, Handoff.Position.START, branch);
+        var witness = new RequirementEvidenceRegister.Witness(RequirementEvidenceRegister.Kind.VERIFIED_RELATION,
+                "INFO", List.of("APP"), "CONSUMES", Direction.INCOMING, source,
+                new RequirementEvidenceRegister.Location(RequirementEvidenceRegister.Attribution.EXACT, 0, 0, source.length()),
+                RequirementEvidenceRegister.State.CONDITIONAL, "REQUIRED", null, "On withdrawal", "Prepares the record.",
+                "", null, List.of(), null, before);
+        var entry = new com.taxonomy.dto.ExternalHandoffEvidence.View(com.taxonomy.dto.ExternalHandoffEvidence.State.VERIFIED_DESIGN,
+                "APP", "APP", "INFO", source, "reader", "<record>", "available", "received", "On withdrawal",
+                source, "first reader", "The application passes on the released record.");
+        var register = new RequirementEvidenceRegister(6, base.sourceSha256(), base.passages(), List.of(witness), "", List.of(), List.of(entry));
+        var mapper = JsonMapper.builder().build();
+        register = mapper.readValue(mapper.writeValueAsString(register), RequirementEvidenceRegister.class);
+        register.requireSource(source);
+        assertThat(register.withStopReason("limit").externalHandoffs()).containsExactly(entry);
+        assertThat(register.select(java.util.Set.of("APP")).externalHandoffs()).isEmpty();
+        assertThat(register.select(java.util.Set.of("APP", "INFO")).externalHandoffs()).containsExactly(entry);
+        org.assertj.core.api.Assertions.assertThatIllegalArgumentException().isThrownBy(() ->
+                new RequirementEvidenceRegister(6, base.sourceSha256(), base.passages(), List.of(), "", List.of(), List.of(entry)));
+        org.assertj.core.api.Assertions.assertThatIllegalArgumentException().isThrownBy(() ->
+                new RequirementEvidenceRegister(5, base.sourceSha256(), base.passages(), List.of(witness), "", List.of(), List.of(entry)));
+        var fixture = baseReport();
+        var report = new DecisionRationaleReport(fixture.title(), fixture.languageTag(), source, fixture.status(),
+                fixture.metadata(), fixture.executiveSummary(), fixture.chapters(), fixture.leadingLeaves(),
+                fixture.warnings(), fixture.productCoverageGaps(), fixture.discrepancies(), fixture.viewContext())
+                .withRequirementEvidence(register);
+        var diagrams = new DecisionChapterDiagramRenderer();
+        assertThat(new DecisionRationaleHtmlRenderer(diagrams).render(report)).contains("Handoffs to external recipients",
+                "Verified in the design", "Recipient in the requirement · first reader", "&lt;record&gt;");
+        try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(report)));
+                var extractor = new XWPFWordExtractor(document)) {
+            assertThat(extractor.getText()).contains("Verified in the design", "Recipient in the requirement · first reader", source);
+        }
+    }
+
     private DecisionRationaleReport assessedReport() {
         var supported = new RequirementNodeAssessment(QUOTE, List.of(SubjectKind.INFORMATION),
                 List.of(RequirementKind.FUNCTIONAL), ContributionType.SUPPORTS, EvidenceStatus.SUPPORTED,

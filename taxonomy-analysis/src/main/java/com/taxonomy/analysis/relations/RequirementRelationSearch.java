@@ -269,7 +269,7 @@ public final class RequirementRelationSearch {
             var gaps = new FunctionalGapSearch(original, sources, protocol, budget::reserveGapSearch);
             if (options.templates() != null && options.templates().searchesGaps()
                     && previous != null && previous.policy().equals(reportPolicy(options)) && (selected == null || selected.searchTargets())) {
-                FunctionalGapSearch.retain(sources, previous, protocol);
+                FunctionalGapSearch.retain(original, sources, previous, protocol);
                 for (var edge : previous.result().edges()) {
                     if (!FunctionalHandoffPlanner.eligiblePredecessor(edge, true) || protocol.gapPeer(edge.contribution()) == null) continue;
                     int reserve = options.protectsBranchReview() ? gaps.initialReviewAllowance(edge.contribution(), previous) : 0;
@@ -449,7 +449,7 @@ public final class RequirementRelationSearch {
                 if (earlier != null && (!earlier.originalSha256().equals(sha256(original)) || !earlier.policy().equals(reportPolicy(options)))) earlier = null;
                 var leads = new LinkedHashSet<Contribution>();
                 if (earlier != null) {
-                    FunctionalGapSearch.retain(sources, earlier, protocol);
+                    FunctionalGapSearch.retain(original, sources, earlier, protocol);
                     for (var edge : earlier.result().edges()) if (FunctionalHandoffPlanner.eligiblePredecessor(edge, true))
                         leads.add(edge.contribution());
                 }

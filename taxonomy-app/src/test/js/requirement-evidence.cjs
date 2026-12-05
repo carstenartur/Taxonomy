@@ -369,3 +369,25 @@ test('German snapshot warnings keep the exact original diagnostic and leave quot
     assert.equal(render('Quelltext: ' + partial),'Quelltext: ' + partial);
     assert.equal(render('SOURCE_UNRESOLVED UA-1102: <Welche Stelle?>'),'SOURCE_UNRESOLVED UA-1102: &lt;Welche Stelle?>');
 });
+
+test('external delivery evidence is escaped, localized, revision-bound and scoped to the predecessor', () => {
+    const api = renderer();
+    const entry = {state:'VERIFIED_DESIGN', sourceId:'UA', predecessorSourceId:'UA', predecessorTargetId:'IP',
+        goalQuote:'Offer to <first>', recipientQuote:'<first>', condition:'after cancellation', inputState:'ready',
+        outputState:'offered', rationale:'A delivery design.'};
+    const data = {requirementEvidence:{sourceSha256:'rev', externalHandoffs:[entry]},
+        architectureView:{relationSearchReport:{originalSha256:'rev',
+            sources:[{node:{id:'UA',root:'UA'}}, {node:{id:'IP',root:'IP'}}]}},
+        analysisScope:{mode:'FULL',taxonomyRoots:['IP','UA']}};
+    const html = locale => api.html(data, {locale});
+    assert.match(html('de'), /Übergaben an externe Empfänger/);
+    assert.match(html('de'), /Im Entwurf bestätigt/);
+    assert.match(html('en'), /Verified in the design/);
+    assert.match(html('en'), /Recipient in the requirement · &lt;first&gt;/);
+    assert.doesNotMatch(html('en'), /<first>/);
+    data.analysisScope.taxonomyRoots = ['UA'];
+    assert.doesNotMatch(html('en'), /data-external-handoffs|A delivery design/);
+    data.analysisScope.taxonomyRoots = [];
+    data.architectureView.relationSearchReport.originalSha256 = 'other';
+    assert.doesNotMatch(html('en'), /data-external-handoffs/);
+});

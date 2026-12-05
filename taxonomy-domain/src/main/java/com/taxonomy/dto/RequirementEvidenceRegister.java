@@ -17,10 +17,15 @@ import java.util.TreeMap;
 /** Frozen navigation and model evidence. Passages are exact source occurrences, not functional duties. */
 public record RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages,
                                          List<Witness> witnesses, String stopReason,
-                                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<RequirementDuty> duties) {
-    /** Historical v1 constructor retained for portable clients. */
-    /** Version 4 preserves conditional source rules independently of a functional path. */
-    public static final int CURRENT_VERSION = 5;
+                                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<RequirementDuty> duties,
+                                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ExternalHandoffEvidence.View> externalHandoffs) {
+    /** Version 6 preserves independent design reviews of transfers to an external recipient. */
+    public static final int CURRENT_VERSION = 6;
+
+    public RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages,
+                                      List<Witness> witnesses, String stopReason, List<RequirementDuty> duties) {
+        this(version, sourceSha256, passages, witnesses, stopReason, duties, List.of());
+    }
 
     public RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages,
                                       List<Witness> witnesses, String stopReason) {
@@ -107,6 +112,22 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
     public RequirementEvidenceRegister {
         if (version < 1 || version > CURRENT_VERSION) throw new IllegalArgumentException("Unsupported passage inventory version");
         duties = duties == null ? List.of() : List.copyOf(duties);
+        externalHandoffs = externalHandoffs == null ? List.of() : List.copyOf(externalHandoffs);
+        if (version < 6 && !externalHandoffs.isEmpty())
+            throw new IllegalArgumentException("External delivery assessments require evidence version 6");
+        for (var entry : externalHandoffs) {
+            if (entry.state() == null || blank(entry.sourceId()) || blank(entry.predecessorSourceId())
+                    || blank(entry.predecessorTargetId()) || entry.predecessorSourceId().equals(entry.predecessorTargetId())
+                    || !(entry.sourceId().equals(entry.predecessorSourceId()) || entry.sourceId().equals(entry.predecessorTargetId()))
+                    || blank(entry.inputState()) || blank(entry.outputState()) || entry.inputState().equals(entry.outputState())
+                    || blank(entry.actorQuote()) || blank(entry.goalQuote()) || blank(entry.objectQuote())
+                    || blank(entry.requirementQuote()) || entry.condition() == null || entry.recipientQuote() == null
+                    || !entry.goalQuote().contains(entry.recipientQuote()) || entry.rationale() == null)
+                throw new IllegalArgumentException("Invalid external delivery assessment");
+            if (entry.state() == ExternalHandoffEvidence.State.VERIFIED_DESIGN
+                    && (blank(entry.recipientQuote()) || blank(entry.rationale()) || !hasPredecessor(witnesses, entry)))
+                throw new IllegalArgumentException("Verified external delivery requires its confirmed predecessor and recipient");
+        }
         if (version == 1 && (!duties.isEmpty() || witnesses.stream().anyMatch(w -> w.duty() != null || w.confirmedHandoff() != null)))
             throw new IllegalArgumentException("Historical source evidence cannot carry a duty assessment");
         if (duties.stream().map(RequirementDuty::id).distinct().count() != duties.size())
@@ -125,11 +146,36 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         stopReason = Objects.toString(stopReason, "");
     }
 
+    private static boolean hasPredecessor(List<Witness> witnesses, ExternalHandoffEvidence.View entry) {
+        for (var witness : witnesses) {
+            var handoff = witness.confirmedHandoff();
+            if (handoff == null || handoff.position() == RelationSearchModel.Handoff.Position.END
+                    || "ASSIGNED_TO".equals(witness.relationType())) continue;
+            String peer = witness.counterparts().getFirst();
+            boolean outgoing = witness.direction() == RelationSearchModel.Direction.OUTGOING;
+            String reached = handoff.transfer() == RelationSearchModel.Direction.OUTGOING ? peer : witness.nodeCode();
+            if (entry.sourceId().equals(reached)
+                    && entry.predecessorSourceId().equals(outgoing ? witness.nodeCode() : peer)
+                    && entry.predecessorTargetId().equals(outgoing ? peer : witness.nodeCode())
+                    && handoff.outputState().equals(entry.inputState()) && handoff.goalQuote().equals(entry.goalQuote())
+                    && handoff.actorQuote().equals(entry.actorQuote()) && handoff.objectQuote().equals(entry.objectQuote())
+                    && witness.condition().equals(entry.condition())
+                    && (entry.condition().isEmpty() || handoff.branch() != null)) return true;
+        }
+        return false;
+    }
+
     /** Also validate imported position-bearing evidence against the complete original on portable boundaries. */
     public void requireSource(String original) {
         if (original == null || !sourceSha256.equals(StableIdentityHash.sha256(original))
                 || !passages.equals(inventory(original, sourceSha256)))
             throw new IllegalArgumentException("Evidence belongs to a different source revision");
+        for (var entry : externalHandoffs) {
+            if (!original.contains(entry.goalQuote()) || !original.contains(entry.actorQuote())
+                    || !original.contains(entry.objectQuote()) || !original.contains(entry.requirementQuote())
+                    || !original.contains(entry.condition()))
+                throw new IllegalArgumentException("External delivery evidence belongs to a different requirement");
+        }
         if (!duties.isEmpty()) {
             var findings = DutyInventory.modelFindings(sourceSha256, witnesses, version >= 3);
             duties.forEach(duty -> duty.validate(original, sourceSha256, witnesses, findings.getOrDefault(duty.id(), List.of()), version));
@@ -167,7 +213,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
     }
 
     public RequirementEvidenceRegister withStopReason(String reason) {
-        return stopReason.equals(reason) ? this : new RequirementEvidenceRegister(version, sourceSha256, passages, witnesses, reason, duties);
+        return stopReason.equals(reason) ? this : new RequirementEvidenceRegister(version, sourceSha256, passages, witnesses, reason, duties, externalHandoffs);
     }
 
     /** Restrict every affected catalogue endpoint; passage positions and the source revision are immutable. */
@@ -189,7 +235,9 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
             }
         }
         return new RequirementEvidenceRegister(version, sourceSha256, passages, selected, stopReason,
-                DutyInventory.select(sourceSha256, duties, indices, selected, version));
+                DutyInventory.select(sourceSha256, duties, indices, selected, version),
+                externalHandoffs.stream().filter(e -> codes.contains(e.sourceId())
+                        && codes.contains(e.predecessorSourceId()) && codes.contains(e.predecessorTargetId())).toList());
     }
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
@@ -316,7 +364,9 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         }
         var duties = DutyInventory.extract(original, digest, witnesses, report != null && digest.equals(report.originalSha256())
                 ? report : null);
-        return new RequirementEvidenceRegister(CURRENT_VERSION, digest, passages, witnesses, stop, duties);
+        var external = report != null && digest.equals(report.originalSha256()) ? report.getExternalHandoffs()
+                : List.<ExternalHandoffEvidence.View>of();
+        return new RequirementEvidenceRegister(CURRENT_VERSION, digest, passages, witnesses, stop, duties, external);
     }
 
     private static final class Resolver {

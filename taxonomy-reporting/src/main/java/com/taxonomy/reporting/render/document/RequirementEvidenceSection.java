@@ -92,6 +92,22 @@ public final class RequirementEvidenceSection {
         var lines = new ArrayList<String>();
         dutySummary(lines, register, de);
         branchSummary(lines, register, de);
+        if (!register.externalHandoffs().isEmpty())
+            lines.add(de ? "Übergaben an externe Empfänger" : "Handoffs to external recipients");
+        for (var entry : register.externalHandoffs()) {
+            String status = switch (entry.state()) {
+                case VERIFIED_DESIGN -> de ? "Im Entwurf bestätigt" : "Verified in the design";
+                case OPEN -> de ? "Prüfung offen" : "Review open";
+                case REJECTED -> de ? "Im Entwurf verworfen" : "Rejected in design review";
+            };
+            lines.add(status + " · " + entry.sourceId() + " · " + entry.goalQuote());
+            if (!entry.recipientQuote().isBlank())
+                lines.add((de ? "Empfänger laut Anforderung · " : "Recipient in the requirement · ") + entry.recipientQuote());
+            if (!entry.condition().isBlank())
+                lines.add((de ? "Bedingung · " : "Condition · ") + entry.condition());
+            lines.add(entry.inputState() + " → " + entry.outputState());
+            if (!entry.rationale().isBlank()) lines.add(entry.rationale());
+        }
         lines.add((de ? "Quellstand " : "Source revision ") + register.sourceSha256().substring(0, 12));
         lines.add((de ? "%d von %d Passagen mit Belegen im betrachteten Umfang · %d ohne zugeordneten Beleg · %d nicht zuordenbare Belege"
                 : "%d of %d passages with evidence in scope · %d without attributed evidence · %d unattributable records")

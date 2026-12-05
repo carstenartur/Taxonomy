@@ -108,7 +108,12 @@ public final class RelationSearchModel {
 
     public record SourceAssessment(Node node, List<Contribution> contributions, String rationale, String question,
                                    @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner,
-                                   @JsonInclude(JsonInclude.Include.NON_NULL) Boolean flowPeersOffered) {
+                                   @JsonInclude(JsonInclude.Include.NON_NULL) Boolean flowPeersOffered,
+                                   @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ExternalHandoffEvidence> externalHandoffs) {
+        public SourceAssessment(Node node, List<Contribution> contributions, String rationale, String question,
+                                QuestionOwner questionOwner, Boolean flowPeersOffered) {
+            this(node, contributions, rationale, question, questionOwner, flowPeersOffered, List.of());
+        }
         public SourceAssessment(Node node, List<Contribution> contributions, String rationale, String question,
                                 QuestionOwner questionOwner) {
             this(node, contributions, rationale, question, questionOwner, null);
@@ -118,6 +123,9 @@ public final class RelationSearchModel {
         }
         public SourceAssessment {
             contributions = List.copyOf(contributions);
+            externalHandoffs = externalHandoffs == null ? List.of() : List.copyOf(externalHandoffs);
+            if (externalHandoffs.stream().anyMatch(entry -> !entry.proposal().source().equals(node)))
+                throw new IllegalArgumentException("External handoff belongs to another source");
             if (questionOwner != null && (question == null || question.isBlank() || !contributions.isEmpty()))
                 throw new IllegalArgumentException("Only an unresolved source contribution has a question owner");
         }
