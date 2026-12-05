@@ -106,7 +106,8 @@ public record RequirementDuty(String id, SourceSpan span, Kind kind, Origin orig
                 && object.equals(claim.object()) && condition.equals(claim.condition());
     }
 
-    void validate(String source, String digest, List<Witness> witnesses, List<Integer> extractionIndices, boolean bindFieldPositions) {
+    void validate(String source, String digest, List<Witness> witnesses, List<Integer> extractionIndices, int inventoryVersion) {
+        boolean bindFieldPositions = inventoryVersion >= 3;
         if (!span.matches(source) || !source.contains(actor) || !source.contains(object) || !source.contains(condition)
                 || origin == Origin.SOURCE_CANDIDATE && !id.equals(identity(digest, span, kind, origin, actor, object, condition)))
             throw new IllegalArgumentException("Duty does not belong to the selected source");
@@ -123,7 +124,7 @@ public record RequirementDuty(String id, SourceSpan span, Kind kind, Origin orig
             if (index < 0 || index >= witnesses.size()) throw new IllegalArgumentException("Duty witness is out of scope");
         if (state == State.DESIGN_SUPPORTED || state == State.CONDITIONAL) {
             if (bindFieldPositions && extractionIndices.stream().anyMatch(i -> ambiguousHandoffAnchor(witnesses.get(i).duty()))
-                    || !DutyInventory.provesPath(this, witnessIndices, witnesses))
+                    || !DutyInventory.provesPath(this, witnessIndices, witnesses, inventoryVersion >= 4))
                 throw new IllegalArgumentException("Duty path requires independently confirmed connected handoffs");
         } else {
             boolean conflict = false;

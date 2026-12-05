@@ -117,7 +117,7 @@ frontier evidence retain their original meaning.
 ## Grounded catalogue search and independent duty review
 
 The preview indexes reviewed English and German aliases, usage phrases and a small
-external reference branch from `/data/catalogue-search-vocabulary-v1.json`.
+external reference branch from `/data/catalogue-search-vocabulary-v2.json`.
 Each entry is bound to the workbook digest, catalogue definition, node UUID,
 title and root. An external reference matches its local host candidate once,
 irrespective of the number of matching child functions. The OAIS Ingest

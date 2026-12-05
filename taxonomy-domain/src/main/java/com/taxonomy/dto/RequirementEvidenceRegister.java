@@ -19,6 +19,9 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                                          List<Witness> witnesses, String stopReason,
                                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<RequirementDuty> duties) {
     /** Historical v1 constructor retained for portable clients. */
+    /** Version 4 preserves conditional source rules independently of a functional path. */
+    public static final int CURRENT_VERSION = 4;
+
     public RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages,
                                       List<Witness> witnesses, String stopReason) {
         this(version, sourceSha256, passages, witnesses, stopReason, List.of());
@@ -102,7 +105,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                            int modelVerifiedWitnesses, Map<State, Integer> passagesByState, List<Integer> priorities, int omittedIssues) {}
 
     public RequirementEvidenceRegister {
-        if (version < 1 || version > 3) throw new IllegalArgumentException("Unsupported passage inventory version");
+        if (version < 1 || version > CURRENT_VERSION) throw new IllegalArgumentException("Unsupported passage inventory version");
         duties = duties == null ? List.of() : List.copyOf(duties);
         if (version == 1 && (!duties.isEmpty() || witnesses.stream().anyMatch(w -> w.duty() != null || w.confirmedHandoff() != null)))
             throw new IllegalArgumentException("Historical source evidence cannot carry a duty assessment");
@@ -129,7 +132,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
             throw new IllegalArgumentException("Evidence belongs to a different source revision");
         if (!duties.isEmpty()) {
             var findings = DutyInventory.modelFindings(sourceSha256, witnesses, version >= 3);
-            duties.forEach(duty -> duty.validate(original, sourceSha256, witnesses, findings.getOrDefault(duty.id(), List.of()), version >= 3));
+            duties.forEach(duty -> duty.validate(original, sourceSha256, witnesses, findings.getOrDefault(duty.id(), List.of()), version));
         }
         var resolver = new Resolver(original, passages);
         for (var witness : witnesses) {
@@ -186,7 +189,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
             }
         }
         return new RequirementEvidenceRegister(version, sourceSha256, passages, selected, stopReason,
-                DutyInventory.select(sourceSha256, duties, indices, selected, version >= 3));
+                DutyInventory.select(sourceSha256, duties, indices, selected, version));
     }
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
@@ -313,9 +316,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         }
         var duties = DutyInventory.extract(original, digest, witnesses, report != null && digest.equals(report.originalSha256())
                 ? report : null);
-        // Older registers grouped model duties by their literal fields. Preserve that identity on historical reads.
-        boolean hasSelections = witnesses.stream().anyMatch(w -> w.duty() != null && w.duty().selection() != null);
-        return new RequirementEvidenceRegister(hasSelections ? 3 : 2, digest, passages, witnesses, stop, duties);
+        return new RequirementEvidenceRegister(CURRENT_VERSION, digest, passages, witnesses, stop, duties);
     }
 
     private static final class Resolver {

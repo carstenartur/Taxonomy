@@ -274,7 +274,7 @@ class RequirementAssessmentParserTest {
         var register = com.taxonomy.dto.RequirementEvidenceRegister.freeze(source, Map.of("BP", firstClaims, "AP", secondClaims), null, "");
         var restored = JSON.readValue(JSON.writeValueAsBytes(register), com.taxonomy.dto.RequirementEvidenceRegister.class);
         restored.requireSource(source);
-        assertEquals(3, restored.version());
+        assertEquals(com.taxonomy.dto.RequirementEvidenceRegister.CURRENT_VERSION, restored.version());
         assertEquals(2, restored.duties().size());
         assertNotEquals(restored.duties().getFirst().id(), restored.duties().getLast().id());
         for (var duty : restored.duties()) {
