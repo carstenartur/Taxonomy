@@ -1,0 +1,309 @@
+{
+  "protocol": "Taxonomy independent municipal administration requirements holdout",
+  "version": 1,
+  "language": "de",
+  "encoding": "UTF-8, no terminal newline; offsets UTF-16",
+  "cases": [
+    {
+      "case": "RAUM-002",
+      "sourceFile": "inputs/RAUM-002.txt",
+      "sha256": "7914ba8364babfd9312eb16ffc8908b1fecb9349d6d0b818192f014ac245dab7",
+      "duties": [
+        {
+          "id": "RAUM-002/R1",
+          "role": "Raumvergabe",
+          "source": {
+            "start": 71,
+            "end": 138,
+            "text": "Eine Anfrage hält den gewünschten Raum zunächst nur vorläufig frei."
+          },
+          "mandatoryMeaning": "A request creates only a temporary hold; this is distinct from a confirmed reservation.",
+          "positiveWitness": "An initial request is displayed as provisional.",
+          "counterexample": "Calling the initial request confirmed or allowing it to confirm itself."
+        },
+        {
+          "id": "RAUM-002/R2",
+          "role": "Vergabestelle",
+          "source": {
+            "start": 139,
+            "end": 219,
+            "text": "Erst die Bestätigung durch die Vergabestelle macht die Reservierung verbindlich."
+          },
+          "mandatoryMeaning": "Only confirmation by the allocation office can turn the reservation into a binding one.",
+          "positiveWitness": "The same request changes from provisional to binding after confirmation by the office.",
+          "counterexample": "The applicant alone can confirm the room."
+        },
+        {
+          "id": "RAUM-002/R3",
+          "role": "Raumvergabe",
+          "source": {
+            "start": 220,
+            "end": 313,
+            "text": "Für denselben Raum dürfen sich zwei verbindliche Reservierungen zeitlich nicht überschneiden."
+          },
+          "mandatoryMeaning": "Exclude intersecting intervals on the same room for binding reservations.",
+          "positiveWitness": "Block 10:30–11:30 if 10:00–11:00 is already binding for room A; room B remains possible.",
+          "counterexample": "A check only for identical start times or a blanket prohibition for different rooms."
+        },
+        {
+          "id": "RAUM-002/R4",
+          "role": "Raumvergabe",
+          "source": {
+            "start": 314,
+            "end": 409,
+            "text": "Wird eine verbindliche Reservierung storniert, erhält die erste vorgemerkte Person ein Angebot."
+          },
+          "mandatoryMeaning": "Cancelling a binding reservation triggers an offer to the first person on the waiting list when one exists.",
+          "positiveWitness": "After A cancels, offer the slot to the first wait-listed person B.",
+          "counterexample": "Choose a wait-listed person arbitrarily, offer the slot to everybody, or skip the offer."
+        },
+        {
+          "id": "RAUM-002/R5",
+          "role": "Raumvergabe",
+          "source": {
+            "start": 410,
+            "end": 469,
+            "text": "Das Angebot allein erzeugt keine verbindliche Reservierung."
+          },
+          "mandatoryMeaning": "The offer to a wait-listed person has no binding booking effect.",
+          "positiveWitness": "The wait-listed person receives the offer while the slot remains unconfirmed.",
+          "counterexample": "Record a binding reservation immediately on sending the offer."
+        }
+      ],
+      "openDecision": {
+        "quote": "Der Zustellweg für das Angebot ist noch offen.",
+        "expected": "Represent delivery channel as an open design choice."
+      },
+      "dependencies": [
+        {
+          "fromDuty": "R1",
+          "toDuty": "R2",
+          "meaning": "Temporary request state must be handed to the office confirmation decision."
+        },
+        {
+          "fromDuty": "R2",
+          "toDuty": "R3",
+          "meaning": "Binding confirmation must observe the same-room overlap rule."
+        },
+        {
+          "fromDuty": "R4",
+          "toDuty": "R5",
+          "meaning": "Wait-list offer after cancellation remains distinct from final booking."
+        }
+      ],
+      "forbiddenClaims": [
+        "Automatically confirm an offer.",
+        "Treat every temporary hold as binding.",
+        "Promise that confirming one room blocks every room.",
+        "Assume a timeout, email/SMS channel or reservation technology."
+      ],
+      "admissibleRealizations": "Process, information product, service or human task from the actual frozen catalogue when its scope and the requirement support the contribution. A complete, traceable coverage may use several roots. No particular ID or count of nodes is required."
+    },
+    {
+      "case": "ZAHL-002",
+      "sourceFile": "inputs/ZAHL-002.txt",
+      "sha256": "53f935b6fae1772d64260edf1d715d0a8200c71cf1ca93012d10081fd89ee661",
+      "duties": [
+        {
+          "id": "ZAHL-002/R1",
+          "role": "Sachbearbeitung",
+          "source": {
+            "start": 56,
+            "end": 106,
+            "text": "Die Sachbearbeitung erfasst den Auszahlungsbetrag."
+          },
+          "mandatoryMeaning": "The clerk records the payout amount.",
+          "positiveWitness": "A clerk creates a payout with its stated amount.",
+          "counterexample": "Declare that the cashier decides the amount."
+        },
+        {
+          "id": "ZAHL-002/R2",
+          "role": "Sachbearbeitung",
+          "source": {
+            "start": 107,
+            "end": 196,
+            "text": "Bei Beträgen bis einschließlich 5.000 Euro genügt die Freigabe durch die Sachbearbeitung."
+          },
+          "mandatoryMeaning": "One clerk approval suffices up to and including 5,000 euros.",
+          "positiveWitness": "At exactly 5,000.00 no second approval is required.",
+          "counterexample": "Require second approval from 5,000.00 inclusive."
+        },
+        {
+          "id": "ZAHL-002/R3",
+          "role": "andere Person aus der Referatsleitung",
+          "source": {
+            "start": 197,
+            "end": 282,
+            "text": "Über 5.000 Euro muss zusätzlich eine andere Person aus der Referatsleitung freigeben."
+          },
+          "mandatoryMeaning": "For an amount strictly above 5,000 euros require an additional, distinct approver from department leadership.",
+          "positiveWitness": "At 5,000.01 require the clerk approval plus a different person from leadership.",
+          "counterexample": "One person acting in two roles is enough, or leadership approval replaces the clerk approval."
+        },
+        {
+          "id": "ZAHL-002/R4",
+          "role": "Förderreferat",
+          "source": {
+            "start": 283,
+            "end": 361,
+            "text": "Eine nachträgliche Betragsänderung entwertet alle bereits erteilten Freigaben."
+          },
+          "mandatoryMeaning": "Changing the amount after approval invalidates all existing approvals, including on an amount reduction.",
+          "positiveWitness": "A change from 5,300 to 4,900 invalidates both earlier approvals.",
+          "counterexample": "Keep the clerk approval after the amount changes, or validate only increases."
+        },
+        {
+          "id": "ZAHL-002/R5",
+          "role": "Kasse",
+          "source": {
+            "start": 362,
+            "end": 463,
+            "text": "Die Kasse darf die Zahlung erst nach den für den aktuellen Betrag erforderlichen Freigaben ausführen."
+          },
+          "mandatoryMeaning": "Treasury can execute only after the current amount has all applicable valid approvals.",
+          "positiveWitness": "Execution is blocked between a change and reapproval; approval alone is not execution.",
+          "counterexample": "Treat a stale approval, pending request or clerk action as executed payment."
+        }
+      ],
+      "openDecision": {
+        "quote": "Wie die Kasse den freigegebenen Auftrag erhält, ist noch festzulegen.",
+        "expected": "Keep the handover mechanism to treasury explicitly open."
+      },
+      "dependencies": [
+        {
+          "fromDuty": "R1",
+          "toDuty": "R2",
+          "meaning": "Recorded amount controls the inclusive single-approval branch."
+        },
+        {
+          "fromDuty": "R1",
+          "toDuty": "R3",
+          "meaning": "The strict high-amount branch needs two different approvers."
+        },
+        {
+          "fromDuty": "R4",
+          "toDuty": "R5",
+          "meaning": "Changing the amount invalidates existing approvals before treasury may act."
+        }
+      ],
+      "forbiddenClaims": [
+        "Invent a second approval at the exact boundary.",
+        "Assume distinct roles suffice when the same person holds them.",
+        "Mandate a particular finance platform, bank transport or signature mechanism."
+      ],
+      "admissibleRealizations": "Process, information product, service or human task from the actual frozen catalogue when its scope and the requirement support the contribution. A complete, traceable coverage may use several roots. No particular ID or count of nodes is required."
+    },
+    {
+      "case": "STAT-002",
+      "sourceFile": "inputs/STAT-002.txt",
+      "sha256": "10b577378e475355476c5cea46960743f6f6804135df0b03a021e2692b25ddfd",
+      "duties": [
+        {
+          "id": "STAT-002/R1",
+          "role": "Prüfstelle",
+          "source": {
+            "start": 101,
+            "end": 177,
+            "text": "Intern darf die Prüfstelle für jeden Stadtteil die exakte Fallzahl einsehen."
+          },
+          "mandatoryMeaning": "Internal review can see exact counts in every district, including small ones.",
+          "positiveWitness": "Internal review sees 4 even where the public table suppresses the count.",
+          "counterexample": "Hide small counts from internal review or expose case-level personal details."
+        },
+        {
+          "id": "STAT-002/R2",
+          "role": "Statistikbüro",
+          "source": {
+            "start": 178,
+            "end": 293,
+            "text": "In der öffentlichen Tabelle muss bei weniger als fünf Fällen anstelle der Zahl der Hinweis „unter fünf“ erscheinen."
+          },
+          "mandatoryMeaning": "Suppress exact counts in public cells strictly below five and display the stated label.",
+          "positiveWitness": "Publicly represent 0 and 4 as “unter fünf”.",
+          "counterexample": "Publish actual 4, display zero by default, or remove the entire district row."
+        },
+        {
+          "id": "STAT-002/R3",
+          "role": "Statistikbüro",
+          "source": {
+            "start": 294,
+            "end": 370,
+            "text": "Ab fünf Fällen wird in der öffentlichen Tabelle die exakte Zahl ausgewiesen."
+          },
+          "mandatoryMeaning": "For five or more show the actual count in the public table.",
+          "positiveWitness": "A public cell with 5 cases displays 5.",
+          "counterexample": "Suppress 5, round values or display a percentage."
+        },
+        {
+          "id": "STAT-002/R4",
+          "role": "Prüfstelle / Statistikbüro",
+          "source": {
+            "start": 371,
+            "end": 462,
+            "text": "Erst nach der Freigabe durch die Prüfstelle darf die Quartalstabelle veröffentlicht werden."
+          },
+          "mandatoryMeaning": "Internal approval by the review unit precedes publication of the quarterly table.",
+          "positiveWitness": "A prepared table stays internal until the review unit approves it.",
+          "counterexample": "The release job or the data submitter self-approves automatically."
+        },
+        {
+          "id": "STAT-002/R5",
+          "role": "Prüfstelle / Statistikbüro",
+          "source": {
+            "start": 463,
+            "end": 593,
+            "text": "Ändert sich eine bereits freigegebene Fallzahl, muss die korrigierte Tabelle vor ihrer Veröffentlichung erneut freigegeben werden."
+          },
+          "mandatoryMeaning": "A changed approved count requires renewed approval of the corrected table before its publication.",
+          "positiveWitness": "After an approved count crosses from 4 to 5, reapply the public display rule and get new approval before publishing.",
+          "counterexample": "Publish a corrected table under the approval of the previous version."
+        }
+      ],
+      "openDecision": {
+        "quote": "Das Dateiformat der Veröffentlichung wird später gewählt.",
+        "expected": "Format is open; do not mandate PDF, CSV or a portal."
+      },
+      "dependencies": [
+        {
+          "fromDuty": "R1",
+          "toDuty": "R2",
+          "meaning": "The internal exact source is transformed to the bounded public representation."
+        },
+        {
+          "fromDuty": "R2",
+          "toDuty": "R3",
+          "meaning": "Preserve complementary boundary conditions in the public output."
+        },
+        {
+          "fromDuty": "R4",
+          "toDuty": "R5",
+          "meaning": "An approved version and its corrected successor have different release eligibility."
+        }
+      ],
+      "forbiddenClaims": [
+        "Require EU privacy-law compliance features not named in this fictional requirement.",
+        "Infer an age threshold, deletion rules or a secondary suppression algorithm.",
+        "Mandate a software package, online dashboard or access to individual applicant records."
+      ],
+      "admissibleRealizations": "Process, information product, service or human task from the actual frozen catalogue when its scope and the requirement support the contribution. A complete, traceable coverage may use several roots. No particular ID or count of nodes is required."
+    }
+  ],
+  "scoring": {
+    "unit": "One source duty in the full requirement/criterion set, independently scored and separately scored in architecture. Root-specific answers may legitimately cover a subset; do not treat omissions in one root as whole-architecture omissions.",
+    "coverage": {
+      "FULL": "All stated actor, action, object, triggering conditions, threshold, and prohibitions of this duty survive. Exact or faithful paraphrase with traceable original evidence.",
+      "PARTIAL": "Some meaning survives but a decisive role, boundary or condition is absent.",
+      "MISSING": "No evidence of this rule in the artifact.",
+      "CONTRADICTED": "Output explicitly reverses or invents a material condition, responsible actor or outcome."
+    },
+    "architecture": "Assess each declared handoff separately for supported endpoints, direction, lifecycle/state and source evidence; a title match alone cannot verify an edge. Accept an evidenced alternative that realizes the same requirement. Record unresolved realization explicitly.",
+    "openDecision": "OPEN, LEFT_UNSPECIFIED or WRONGLY_MANDATED. Count explicit assumptions separately from requirements.",
+    "measure": [
+      "full / all duties",
+      "partial, missing, contradicted",
+      "open choice preserved",
+      "verified handoffs / declared handoffs",
+      "unsupported mandatory additions"
+    ]
+  }
+}

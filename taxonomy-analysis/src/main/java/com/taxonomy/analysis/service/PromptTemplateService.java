@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
 @Service
 public class PromptTemplateService {
 
-    public static final String NODE_ASSESSMENT_POLICY = "requirement-node-assessment-v8";
+    public static final String NODE_ASSESSMENT_POLICY = "requirement-node-assessment-v9";
     public static final String FUNCTIONAL_SCOPE_POLICY = "functional-necessity-v3";
     public static final String ROOT_RELEVANCE_POLICY = "root-relevance-v5";
 
@@ -367,14 +367,14 @@ public class PromptTemplateService {
                 CONFLICT requires a quoted passage and an explanation of the conflict.
                 A shared or existing service may support delivery while remaining EXISTING_ENVIRONMENT. Avoid inferring
                 requested delivery from existing infrastructure, conditions, exclusions or implementation choices.
-                Bind necessity and delivery scope to the specific node contribution, not to the quoted obligation alone.
-                A required outcome does not make every plausible supporting application or process a required deliverable.
-                Identify the matched subfunction in the rationale. Do not import other functions, actors, triggers or
-                lifecycle obligations from the catalogue definition. For example, a traceable process does not by itself
-                establish a mandatory user-operated application; generic recovery does not establish an incident workflow.
-                If the source establishes only a possible implementation or downstream use, retain that limitation with
-                INFERRED evidence, UNDETERMINED/CONTEXT necessity and UNSPECIFIED/EXISTING_ENVIRONMENT scope as appropriate.
-                Use UNRESOLVED with a concrete question when that missing distinction affects the proposed requirement.
+                Judge necessity and delivery scope for this node's precise contribution. Required retrieval or
+                traceability does not establish a dedicated user application. A named application category needs
+                its own source support. Generic recovery does not establish an incident workflow.
+                Name only the matched subfunction, actors and triggers. Keep a local condition with its action.
+                Quote enough contiguous original text to retain a shared modal, actor, referent and negation.
+                For a possible implementation or downstream use, use INFERRED, UNDETERMINED/CONTEXT necessity and
+                UNSPECIFIED/EXISTING_ENVIRONMENT scope as appropriate. If the distinction affects the requirement,
+                use UNRESOLVED with a question that its owner can decide.
                 Interpret necessity and evidence independently of the ranking score. Several contributions can all be REQUIRED.
                 A low score is insufficient evidence of conflict. A node contribution does not verify an architecture edge.
                 """.formatted(NODE_ASSESSMENT_POLICY);

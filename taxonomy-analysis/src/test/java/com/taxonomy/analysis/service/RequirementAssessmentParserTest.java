@@ -274,7 +274,7 @@ class RequirementAssessmentParserTest {
         var register = com.taxonomy.dto.RequirementEvidenceRegister.freeze(source, Map.of("BP", firstClaims, "AP", secondClaims), null, "");
         var restored = JSON.readValue(JSON.writeValueAsBytes(register), com.taxonomy.dto.RequirementEvidenceRegister.class);
         restored.requireSource(source);
-        assertEquals(3, restored.version());
+        assertEquals(com.taxonomy.dto.RequirementEvidenceRegister.CURRENT_VERSION, restored.version());
         assertEquals(2, restored.duties().size());
         assertNotEquals(restored.duties().getFirst().id(), restored.duties().getLast().id());
         for (var duty : restored.duties()) {
@@ -303,14 +303,15 @@ class RequirementAssessmentParserTest {
         var old = new com.taxonomy.dto.RequirementEvidenceRegister(2, digest, restored.passages(), restored.witnesses(), "", List.of(oldDuty));
         var reopened = JSON.readValue(JSON.writeValueAsBytes(old), com.taxonomy.dto.RequirementEvidenceRegister.class);
         reopened.requireSource(source);
+        assertEquals(2, reopened.version());
         assertEquals(legacyId, reopened.select(java.util.Set.of("BP")).duties().getFirst().id());
         String literal = base.replace("\"question\":", """
                 "duty":{"kind":"FUNCTION","quote":"%s","actor":"Amt","object":"die Akte",
                         "condition":"","requiredEvidence":"Speichern prüfen."},"question":
                 """.formatted(source));
-        var unchanged = com.taxonomy.dto.RequirementEvidenceRegister.freeze(source, parse(response(literal), source).nodeAssessments(), null, "");
-        assertEquals(2, unchanged.version());
-        assertEquals(legacyId, unchanged.duties().getFirst().id());
+        var fresh = com.taxonomy.dto.RequirementEvidenceRegister.freeze(source, parse(response(literal), source).nodeAssessments(), null, "");
+        assertEquals(com.taxonomy.dto.RequirementEvidenceRegister.CURRENT_VERSION, fresh.version());
+        assertEquals(legacyId, fresh.duties().getFirst().id());
     }
 
     @Test

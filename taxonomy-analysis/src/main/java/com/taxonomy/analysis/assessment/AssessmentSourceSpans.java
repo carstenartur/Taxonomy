@@ -1,6 +1,8 @@
 package com.taxonomy.analysis.assessment;
 
 import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.dto.RequirementDutyHints;
+import com.taxonomy.reformulation.Statement.SourceSpan;
 import com.taxonomy.identity.StableIdentityHash;
 import java.text.BreakIterator;
 import java.util.ArrayList;
@@ -14,7 +16,29 @@ public final class AssessmentSourceSpans {
     private static final Pattern TOKEN = Pattern.compile("[\\p{L}\\p{M}\\p{N}]+|[^\\p{javaWhitespace}]");
     private static final int MAX_TOKENS = 320;
     private static final Pattern TOKEN_RANGE = Pattern.compile("\\[([1-9][0-9]{0,2}),([1-9][0-9]{0,2})\\]");
+    private static final ScopedValue<Input> CURRENT = ScopedValue.newInstance();
     private final String source;
+    private String prompt;
+
+    private static final class Input {
+        final String source;
+        boolean prepared;
+        AssessmentSourceSpans offer;
+        Input(String source) { this.source = source; }
+        synchronized AssessmentSourceSpans get() {
+            if (!prepared) {
+                offer = index(source);
+                prepared = true;
+            }
+            return offer;
+        }
+    }
+
+    /** Reuse both the wire selection table and its prompt guide for this traversal. */
+    public static ScopedValue.Carrier bind(String source, ScopedValue.Carrier carrier) {
+        return carrier.where(CURRENT, new Input(source));
+    }
+
     private final String selectionId;
     private final List<Span> sentences;
     private final List<Span> tokens;
@@ -33,6 +57,11 @@ public final class AssessmentSourceSpans {
     }
 
     public static AssessmentSourceSpans offer(String source) {
+        var current = CURRENT.isBound() ? CURRENT.get() : null;
+        return current != null && java.util.Objects.equals(source, current.source) ? current.get() : index(source);
+    }
+
+    private static AssessmentSourceSpans index(String source) {
         if (source == null || source.isBlank() || source.length() > 4096) return null;
         var sentences = new ArrayList<Span>();
         var tokens = new ArrayList<Span>();
@@ -56,18 +85,55 @@ public final class AssessmentSourceSpans {
 
     public static String prompt(String original) {
         var offer = offer(original);
-        if (offer == null) return "";
-        var table = new StringBuilder("\nSource selections for this requirement. sourceId=").append(offer.selectionId);
+        return offer == null ? "" : offer.prompt();
+    }
+
+    private synchronized String prompt() {
+        if (prompt != null) return prompt;
+        var table = new StringBuilder("\nSource selections for this requirement. sourceId=").append(selectionId);
         int token = 0;
-        for (int i = 0; i < offer.sentences.size(); i++) {
-            var sentence = offer.sentences.get(i);
-            table.append('\n').append(offer.labels.get(i)).append(":");
-            while (token < offer.tokens.size() && offer.tokens.get(token).start() < sentence.end()) {
-                var span = offer.tokens.get(token++);
-                table.append(' ').append(token).append('=').append(span.text(original));
+        for (int i = 0; i < sentences.size(); i++) {
+            var sentence = sentences.get(i);
+            table.append('\n').append(labels.get(i)).append(":");
+            while (token < tokens.size() && tokens.get(token).start() < sentence.end()) {
+                var span = tokens.get(token++);
+                table.append(' ').append(token).append('=').append(span.text(source));
             }
         }
-        return table.append('\n').toString();
+        var fragments = RequirementDutyHints.analyze(source).fragments();
+        var guide = new StringBuilder();
+        // Coordinated predicates take precedence over individual condition and polarity markers when space is tight.
+        for (var fragment : fragments) {
+            if (!fragment.span().equals(fragment.sentence())) appendCue(guide, fragment);
+        }
+        for (var fragment : fragments) {
+            if (fragment.span().equals(fragment.sentence()) && (fragment.previousContext() != null
+                    || !fragment.conditionCues().isEmpty() || !fragment.negationCues().isEmpty())) appendCue(guide, fragment);
+        }
+        if (!guide.isEmpty()) {
+            table.append("\nPossible actions (token ranges, partial). Read each in its full sentence. "
+                    + "Check condition, negation and references against the original. Use original quotes as evidence.").append(guide);
+        }
+        prompt = table.append('\n').toString();
+        return prompt;
+    }
+
+    private void appendCue(StringBuilder guide, RequirementDutyHints.Fragment fragment) {
+        var row = new StringBuilder("\n").append(tokenRange(fragment.span()));
+        if (fragment.action() != null) row.append(" action=").append(fragment.action().exactText());
+        for (var cue : fragment.conditionCues()) row.append(" condition cue=").append(tokenRange(cue));
+        for (var cue : fragment.negationCues()) row.append(" negation cue=").append(tokenRange(cue));
+        if (fragment.previousContext() != null) row.append(" read with ").append(tokenRange(fragment.previousContext()));
+        if (fragment.ambiguous()) row.append(" check scope");
+        if (guide.length() + row.length() <= 960) guide.append(row);
+    }
+
+    private String tokenRange(SourceSpan span) {
+        int first = 0;
+        while (tokens.get(first).end() <= span.start()) first++;
+        int last = first;
+        while (last + 1 < tokens.size() && tokens.get(last + 1).start() < span.end()) last++;
+        return "[" + (first + 1) + "," + (last + 1) + "]";
     }
 
     public RequirementDuty.Claim claim(Map<?, ?> fields, RequirementDuty.Kind kind, String requiredEvidence) {

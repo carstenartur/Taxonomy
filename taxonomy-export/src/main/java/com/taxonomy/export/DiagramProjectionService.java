@@ -106,6 +106,17 @@ public class DiagramProjectionService {
         return curated;
     }
 
+    /** Suffix generated from the frozen catalogue coverage. User-authored title text stays separate. */
+    public static String coverageTitleSuffix(AnalysisCoverage coverage, boolean german) {
+        String counts = german
+                ? "Teilergebnis (PARTIAL) · " + coverage.unknownNodes() + " ohne Bewertung, davon "
+                        + coverage.failedOrBlockedNodes() + " offen oder blockiert"
+                : "PARTIAL · " + coverage.unknownNodes() + " unassessed, including "
+                        + coverage.failedOrBlockedNodes() + " open or blocked";
+        String open = openNodeCodes(coverage);
+        return " — " + counts + (open.isEmpty() ? "" : " (" + open + ")");
+    }
+
     static String openNodeCodes(AnalysisCoverage coverage) {
         return coverage.nodes().entrySet().stream()
                 .filter(e -> e.getValue().reason() != null && (e.getValue().reason().startsWith("FAILED:")
@@ -151,16 +162,7 @@ public class DiagramProjectionService {
         }
 
         if (view.getAnalysisCoverage() != null && view.getAnalysisCoverage().hasOpenEvaluations()) {
-            var coverage = view.getAnalysisCoverage();
-            // Titles are carried by every supported diagram format. Do not create an invented
-            // architecture node to represent analysis metadata. Full coverage travels in JSON.
-            String counts = german
-                    ? "Teilergebnis (PARTIAL) · " + coverage.unknownNodes() + " ohne Bewertung, davon "
-                            + coverage.failedOrBlockedNodes() + " offen oder blockiert"
-                    : "PARTIAL · " + coverage.unknownNodes() + " unassessed, including "
-                            + coverage.failedOrBlockedNodes() + " open or blocked";
-            String open = openNodeCodes(coverage);
-            title = title + " — " + counts + (open.isEmpty() ? "" : " (" + open + ")");
+            title += coverageTitleSuffix(view.getAnalysisCoverage(), german);
         } else if ("PARTIAL".equals(view.getAnalysisStatus())) {
             // Legacy partial outcomes do not supply an honest count of missing assessments.
             title = title + " — PARTIAL / TEILERGEBNIS";

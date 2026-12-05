@@ -4,6 +4,23 @@
 
 Nur `cases[i].requirement.text` wird als ursprüngliche Anforderung in die Anwendung eingegeben. `oracle`, Quellen, Erwartungsfunktionen und Prüfkriterien bleiben vom antwortenden Modell getrennt. Der Prüfer erhält sie erst zur Auswertung. Ein identischer Graph oder bestimmte Katalog-IDs sind nicht vorgeschrieben.
 
+### Zusätzliche kommunale Abnahmefälle
+
+Die [vier Originaltexte](municipal-acceptance/inputs/) werden einzeln als neue Anforderungen eingegeben. Vor der Ausführung den SHA-256 des UTF-8-Originals prüfen. Im ersten Modellaufruf erhält der Anbieter nur die von der Anwendung erzeugte Anfrage. [Fachkriterien für Auszahlung, Statistik und Raumvergabe](municipal-acceptance/oracle.json) und [Kriterien für die Buchausleihe](municipal-acceptance/leihe-oracle.json) sind ausschließlich zur anschließenden Auswertung bestimmt.
+
+Der [Laufnachweis für die Raumvergabe](municipal-acceptance/raum-002-angebotsnachweis.md) dokumentiert die Stornierung und das Angebot an die erste vorgemerkte Person mit Vergleichslauf, Originalzitaten und Exportprüfung.
+
+| Fall | Entscheidend für die Abnahme | Gegenprobe |
+| --- | --- | --- |
+| Auszahlung | Die Grenze von 5.000 Euro bestimmt die Zuständigkeit. Eine Änderung entwertet sämtliche Freigaben. Die Kasse führt nur einen gültigen Auftrag aus. | Genau 5.000 und 5.000,01 Euro prüfen. Einen bereits freigegebenen Auftrag ändern und anschließend die Auszahlung versuchen. |
+| Statistik | Die Prüfstelle sieht exakte Zahlen. Die öffentliche Darstellung unterscheidet vier und fünf Fälle. Eine Korrektur braucht eine neue Freigabe. | Intern und öffentlich dieselbe Zeile vergleichen und anschließend eine freigegebene Fallzahl ändern. |
+| Raumvergabe | Vormerkung, verbindliche Bestätigung und Angebot sind unterschiedliche Zustände. Eine Stornierung berücksichtigt die Reihenfolge der Warteliste. | Zwei überlappende Buchungen für denselben Raum prüfen. Nach der Stornierung ein Angebot unbeantwortet lassen. |
+| Buchausleihe | Eine fremde Vormerkung sperrt die Verlängerung. Ohne Vormerkung ist sie einmal möglich. Die Rückgabe ermöglicht die Abholung. | Erneut verlängern und eine Rückgabe ohne nachfolgende Ausleihe prüfen. |
+
+Für jede Pflicht die genaue Quellstelle, ihren Zustand in der gespeicherten Ableitung und die tatsächlich belegten Architekturschritte erfassen. Eine passende Anwendung im Suchergebnis ist ein Kandidat. Für einen fachlichen Pfad die beteiligten Rollen, übergebenen Zustände, Bedingungen und einen Gegenfall einzeln prüfen. Offene Entscheidungen zum Kanal oder Dateiformat müssen offen bleiben. Pro Stand Eingabe, Ausführungsart, Suchumfang, Budget, Laufzeit, Modellaufrufe und Snapshot festhalten. Gleich budgetierte Erstläufe, Fortsetzungen und der reguläre Knotenbewertungspfad werden jeweils gesondert ausgewertet.
+
+Bei der Sichtprüfung dieselbe gespeicherte Version im Anforderungseditor, in Ergebnis, Architektur, Klärung, Übernahme und Export öffnen. Die erreichbaren Ansichten und Dateien bei Desktop- und schmaler mobiler Breite prüfen. Für leere Architekturen die Meldung, den Zugriff auf den Analysebericht und die Antwort der Diagrammexporte erfassen. Für vorhandene Graphen zusätzlich Kantenbeschriftung, Richtung und Übereinstimmung mit dem exportierten Modell prüfen. Pro Fläche das konkrete Ergebnis, einen Bildnachweis und den Grund für jeden ausgelassenen Schritt erfassen.
+
 ## 1. Vorbereitung und Nachvollziehbarkeit
 
 1. Git-Commit, Tree-ID und Änderungen des tatsächlich gestarteten Builds festhalten; Baseline und spätere Korrektur getrennt kennzeichnen. Dieses Drehbuch setzt keinen erfolgreichen Build voraus.

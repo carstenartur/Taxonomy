@@ -1,5 +1,6 @@
 package com.taxonomy.analysis.relations;
 
+import com.taxonomy.dto.CandidateRetrievalPlan;
 import com.taxonomy.analysis.service.*;
 import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
 import com.taxonomy.catalog.model.TaxonomyNode;
@@ -132,22 +133,22 @@ public class RequirementRelationSearchService {
 
     public RelationSearchReport searchCandidates(String original, List<String> codes, Set<String> selectedRoots,
             boolean searchTargets, Set<String> retainedSourceCodes) {
-        return searchCandidates(original, codes, selectedRoots, searchTargets, retainedSourceCodes, null, Set.of(), false);
+        return searchCandidates(original, codes, selectedRoots, searchTargets, retainedSourceCodes, null, Set.of(), null);
     }
 
     public RelationSearchReport searchCandidates(String original, CandidateCohort cohort, Set<String> roots, boolean searchTargets) {
         cohort.requireSource(original);
         return searchCandidates(original, cohort.codes(), roots, searchTargets, cohort.retainedSourceCodes(),
-                cohort.preparedFocus(), cohort.rejectedRelations(), cohort.retrievalPlan() != null);
+                cohort.preparedFocus(), cohort.rejectedRelations(), cohort.retrievalPlan());
     }
 
     private RelationSearchReport searchCandidates(String original, List<String> codes, Set<String> selectedRoots,
             boolean searchTargets, Set<String> retainedSourceCodes, Focus focus, Set<CandidateCohort.RejectedRelation> rejected,
-            boolean sourcePassages) {
+            CandidateRetrievalPlan retrieval) {
         var templates = AnalysisCheckpointSession.relationTemplates();
         var options = executionOptions(executionBudget(), templates == null ? captureRelationTemplates() : templates);
         var candidates = candidateOptions(options).withCandidateRelations(focus, rejected);
-        if (sourcePassages) candidates = candidates.withSourcePassages();
+        candidates = candidates.withSourceRetrieval(retrieval);
         return engine(catalogueAdapter()).searchCandidates(original, codes, selectedRoots, candidates, searchTargets, retainedSourceCodes);
     }
 
@@ -155,7 +156,7 @@ public class RequirementRelationSearchService {
             Set<String> selectedRoots, List<String> sourceResultIds, RequirementRelationSearch.InputCatalogue frozenCatalogue,
             boolean searchTargets, Set<String> retainedSourceCodes, RelationSearchProtocol.Templates templates) {
         return prepareCandidates(preparationId, original, codes, selectedRoots, sourceResultIds, frozenCatalogue,
-                searchTargets, retainedSourceCodes, templates, null, Set.of(), false);
+                searchTargets, retainedSourceCodes, templates, null, Set.of(), null);
     }
 
     public RelationSearchDistribution.Plan prepareCandidates(String preparationId, String original, CandidateCohort cohort,
@@ -163,16 +164,16 @@ public class RequirementRelationSearchService {
             boolean searchTargets, RelationSearchProtocol.Templates templates) {
         cohort.requireSource(original);
         return prepareCandidates(preparationId, original, cohort.codes(), roots, sourceResultIds, catalogue, searchTargets,
-                cohort.retainedSourceCodes(), templates, cohort.preparedFocus(), cohort.rejectedRelations(), cohort.retrievalPlan() != null);
+                cohort.retainedSourceCodes(), templates, cohort.preparedFocus(), cohort.rejectedRelations(), cohort.retrievalPlan());
     }
 
     private RelationSearchDistribution.Plan prepareCandidates(String preparationId, String original, List<String> codes,
             Set<String> selectedRoots, List<String> sourceResultIds, RequirementRelationSearch.InputCatalogue frozenCatalogue,
             boolean searchTargets, Set<String> retainedSourceCodes, RelationSearchProtocol.Templates templates,
-            Focus focus, Set<CandidateCohort.RejectedRelation> rejected, boolean sourcePassages) {
+            Focus focus, Set<CandidateCohort.RejectedRelation> rejected, CandidateRetrievalPlan retrieval) {
         var options = executionOptions(executionBudget(), templates);
         var candidates = candidateOptions(options).withCandidateRelations(focus, rejected);
-        if (sourcePassages) candidates = candidates.withSourcePassages();
+        candidates = candidates.withSourceRetrieval(retrieval);
         return engine(frozenCatalogue).prepareCandidates(preparationId, original, codes, selectedRoots,
                 sourceResultIds, candidates, searchTargets, retainedSourceCodes);
     }
@@ -262,7 +263,8 @@ public class RequirementRelationSearchService {
         var current = captureRelationTemplates();
         if (savedHash == null || current == null) return current;
         var previous = current.withFunctionalHandoffs(false);
-        var candidates = new LinkedHashSet<>(List.of(current, current.withoutResultSideSearch(), current.withoutBranchReview(), previous, previous.withoutCompactNavigationDefault()));
+        var candidates = new LinkedHashSet<>(List.of(current, current.withoutExternalHandoffReview(), current.withoutGroundedBranchBudget(),
+                current.withoutResultSideSearch(), current.withoutBranchReview(), previous, previous.withoutCompactNavigationDefault()));
         // Keep both bodies: a historical authored override may equal the new
         // default while still belonging to a full-instruction protocol variant.
         for (var navigation : List.copyOf(candidates)) {

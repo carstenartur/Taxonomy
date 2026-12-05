@@ -3,6 +3,8 @@ package com.taxonomy.analysis.relations;
 import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
 import com.taxonomy.dto.RelationSearchReport;
 import com.taxonomy.dto.PreparedRelationGraph;
+import com.taxonomy.dto.CandidateRetrievalPlan;
+import com.taxonomy.dto.CandidateCohort;
 import com.taxonomy.relations.service.RelationCompatibilityMatrix;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -23,6 +25,135 @@ class CandidateRelationReviewTest {
     private static final Node PEER = new Node("second-process", "BP", "Inspect evidence", "A second process", false);
     private static final Node OTHER = new Node("other-record", "IP", "Another record", "Independent record", false);
     private static final Node FOREIGN = new Node("unselected", "CR", "Unselected target", "Out of scope", false);
+
+    @Test
+    void frozenDutyReviewNarrowsOnlyOfferedNodesAndKeepsTheExistingWireBudget() {
+        String original = "If a seal fails, the clerk must block release. The office can search the register.";
+        var spans = com.taxonomy.dto.CandidateRetrievalPlan.sourceSpans(original, com.taxonomy.dto.CandidateRetrievalPlan.DUTY_POLICY);
+        var plan = new com.taxonomy.dto.CandidateRetrievalPlan(com.taxonomy.dto.CandidateRetrievalPlan.DUTY_POLICY,
+                com.taxonomy.identity.StableIdentityHash.sha256(original), 2, List.of(SOURCE.id(), TARGET.id()), List.of(
+                new com.taxonomy.dto.CandidateRetrievalPlan.Query(spans.getFirst(), "CATALOGUE_LEXICAL", List.of(SOURCE.id())),
+                new com.taxonomy.dto.CandidateRetrievalPlan.Query(spans.getLast(), "CATALOGUE_LEXICAL", List.of(TARGET.id()))),
+                Map.of(SOURCE.id(), "Catalogue scope for the clerk."));
+        var batch = List.of(SOURCE);
+        String base = RelationSearchProtocol.sourcePrompt(original, batch, Map.of());
+        String guided = CandidateDutyReview.prompt(base, CandidateDutyReview.focus(original, batch, plan), 120_000);
+        var payload = JSON.readTree(guided.substring(guided.lastIndexOf("INPUT\n") + 6));
+        assertThat(payload.path("original").asString()).isEqualTo(original);
+        var focus = payload.path("reviewFocus");
+        assertThat(focus.has(TARGET.id())).isFalse();
+        assertThat(focus.path(SOURCE.id()).path("inspectWording").get(0).asString()).isEqualTo(spans.getFirst().exactText());
+        assertThat(focus.path(SOURCE.id()).path("catalogueScope").asString()).contains("clerk");
+        assertThat(CandidateDutyReview.prompt(base, CandidateDutyReview.focus(original, batch, plan), RelationSearchProtocol.requestCharacters(base))).isEqualTo(base);
+        assertThat(CandidateDutyReview.prompt(base, CandidateDutyReview.focus(original, batch, null), 120_000)).isEqualTo(base);
+        var options = OPTIONS.withSourceRetrieval(plan);
+        var restored = JSON.readValue(JSON.writeValueAsString(options), RequirementRelationSearch.Options.class);
+        assertThat(restored.dutyReview()).isEqualTo(plan);
+        assertThat(RequirementRelationSearch.reportPolicy(restored)).isEqualTo(com.taxonomy.dto.CandidateCohort.DUTY_REVIEW_POLICY);
+    }
+
+    @Test
+    void sharedCatalogueProseLeavesRoomForAnIndependentlyReviewableGuardedTransfer() {
+        String original = "A clerk records the dispatch. If a package is recalled, the receiver must obtain a notice.";
+        String common = "Source hierarchy context (ancestors, not additional candidates):\n"
+                + "  BP: Dispatch catalogue — complete shared text\n".repeat(66);
+        // Even delimiter-like words inside the node's own description must survive unchanged.
+        String firstOwn = "A dispatch record.\nSource hierarchy context (ancestors, not additional candidates):\nOwn prose.\n";
+        String assessed = "Assessed source hierarchy (relation-source-context-v1; ancestor IDs and names are context):\n";
+        var first = new Node("BP-1", "BP", "Recall dispatch", firstOwn + common + "  BP-A: Returns\n", false, firstOwn + assessed);
+        var second = new Node("BP-2", "BP", "Record dispatch", "Custody record.\n" + common + "  BP-B: Dispatch\n", false, "Custody record.\n" + assessed);
+        var batch = List.of(first, second);
+        var nodes = new ArrayList<>(batch);
+        for (int i = 0; i < 40; i++) nodes.add(new Node("IP-" + i, "IP", "An admitted product " + i, "", false));
+        var routes = new RelationTargetRoutes(nodes, List.of(PROCESS_ROOT, ROOT), new RelationCompatibilityMatrix(), true, null);
+        var spans = CandidateRetrievalPlan.sourceSpans(original, CandidateRetrievalPlan.DUTY_POLICY);
+        var queries = List.of(new CandidateRetrievalPlan.Query(spans.getFirst(), "CATALOGUE_LEXICAL", List.of(second.id())),
+                new CandidateRetrievalPlan.Query(spans.getLast(), "CATALOGUE_LEXICAL", List.of("IP-39", first.id(), "not-admitted")));
+        int budget = 14500;
+        for (String policy : List.of(CandidateRetrievalPlan.DUTY_POLICY, CandidateRetrievalPlan.SHARED_CONTEXT_POLICY)) {
+            var observed = new ArrayList<String>();
+            var protocol = new RelationSearchProtocol((step, ids, prompt) -> {
+                observed.add(prompt);
+                return JSON.writeValueAsString(Map.of("selections", ids.stream().map(id -> Map.of("nodeId", id,
+                        "outcome", "REJECT", "contributions", List.of(), "rationale", "No relationship established.", "question", "")).toList()));
+            }, "test", (step, ids) -> {}, budget, RelationSearchProtocol.Templates.current(Map.of()));
+            var plan = new CandidateRetrievalPlan(policy, com.taxonomy.identity.StableIdentityHash.sha256(original), 2,
+                    List.of(first.id()), queries, Map.of(first.id(), "Dispatch role only."));
+            protocol.offerFlowPeers(nodes, routes, Set.of());
+            protocol.useDutyReview(plan);
+            var assessedNodes = protocol.contributions(original, batch);
+            assertThat(assessedNodes).allMatch(assessment -> assessment.contributions().isEmpty());
+            assertThat(observed).hasSize(1);
+            String sent = observed.getFirst();
+            assertThat(RelationSearchProtocol.requestCharacters(sent)).isLessThanOrEqualTo(budget);
+            var input = JSON.readTree(sent.substring(sent.lastIndexOf("INPUT\n") + 6));
+            assertThat(input.path("original").asString()).isEqualTo(original);
+            var saved = JSON.readValue(JSON.writeValueAsString(OPTIONS.withSourceRetrieval(plan)), RequirementRelationSearch.Options.class);
+            assertThat(saved.dutyReview()).isEqualTo(plan);
+            assertThat(RequirementRelationSearch.reportPolicy(saved)).isEqualTo(CandidateCohort.reviewPolicy(plan));
+            if (CandidateRetrievalPlan.DUTY_POLICY.equals(policy)) {
+                assertThat(input.has("sharedAncestorContext")).isFalse();
+                assertThat(input.has("flowPeers")).isFalse();
+                assertThat(input.path("nodes").get(0).path("description").asString()).isEqualTo(first.description());
+            } else {
+                assertThat(input.path("flowPeers").get(0).path("id").asString()).isEqualTo("IP-39");
+                assertThat(input.path("flowPeers").toString()).doesNotContain("not-admitted");
+                assertThat(input.path("reviewFocus").path(first.id()).path("inspectWording").toString()).contains("package is recalled");
+                for (int i = 0; i < batch.size(); i++) {
+                    var node = input.path("nodes").get(i);
+                    assertThat(node.path("description").asString() + input.path("sharedAncestorContext").asString()
+                            + node.path("remainingAncestorContext").asString()).isEqualTo(batch.get(i).description());
+                }
+            }
+        }
+    }
+
+    @Test
+    void targetPacketsKeepAllEvidenceAtTheWireBoundaryForBothPhases() {
+        String original = "The clerk reads the verified record.";
+        var contribution = new Contribution(SOURCE, "Read the record", original, "");
+        var target = new Node("IP-8", "IP", "Signed record", "Vollständige Beschreibung. ".repeat(200), false);
+        var proposal = new Decision(target.id(), Outcome.MATCH, contribution.text(), original, Necessity.REQUIRED,
+                "", "", "The record serves as input.", "");
+        var templates = RelationSearchProtocol.Templates.current(Map.of());
+        var plan = new CandidateRetrievalPlan(CandidateRetrievalPlan.SHARED_CONTEXT_POLICY,
+                com.taxonomy.identity.StableIdentityHash.sha256(original), 1, List.of(), List.of(
+                new CandidateRetrievalPlan.Query(CandidateRetrievalPlan.sourceSpans(original, CandidateRetrievalPlan.SHARED_CONTEXT_POLICY)
+                        .getFirst(), "CATALOGUE_LEXICAL", List.of(target.id()))));
+        for (Phase phase : List.of(Phase.NAVIGATE, Phase.VERIFY)) {
+            var query = new Query(original, contribution, "CONSUMES", Direction.OUTGOING, phase, List.of(target),
+                    phase == Phase.VERIFY ? proposal : null);
+            var legacy = new RelationSearchProtocol((step, ids, prompt) -> "{}", "test", (step, ids) -> {}, 16_000, templates);
+            int budget = legacy.decisionRequestCharacters(query) - 1;
+            var prompts = new ArrayList<String>();
+            var packet = new RelationSearchProtocol((step, ids, prompt) -> {
+                prompts.add(prompt);
+                return """
+                        {"decisions":[{"targetId":"IP-8","outcome":"REJECT","contribution":"","requirementQuote":"",
+                        "necessity":null,"condition":"","alternativeGroup":"","rationale":"No matching use","question":""}]}
+                        """;
+            }, "test", (step, ids) -> {}, budget, templates);
+            packet.useDutyReview(plan);
+            assertThat(packet.evaluateRecovering(query)).extracting(Decision::outcome).containsExactly(Outcome.REJECT);
+            assertThat(prompts).hasSize(1);
+            String sent = prompts.getFirst();
+            assertThat(RelationSearchProtocol.requestCharacters(sent)).isEqualTo(packet.decisionRequestCharacters(query))
+                    .isLessThanOrEqualTo(budget);
+            var input = JSON.readTree(sent.substring(sent.lastIndexOf("INPUT\n") + 6));
+            assertThat(input.path("original").asString()).isEqualTo(original);
+            assertThat(input.path("candidates").get(0).path("description").asString()).isEqualTo(target.description());
+            assertThat(input.path("proposal").isNull()).isEqualTo(phase == Phase.NAVIGATE);
+        }
+        var tooSmall = new RelationSearchProtocol((step, ids, prompt) -> {
+            throw new AssertionError("An oversized singleton must never reach the provider");
+        }, "test", (step, ids) -> {}, 1000, templates);
+        tooSmall.useDutyReview(plan);
+        var engine = new RelationSearchEngine(node -> List.of(), tooSmall::evaluateRecovering, () -> {});
+        var result = engine.search(original, List.of(new Intent(contribution, "CONSUMES", Direction.OUTGOING, List.of(target))),
+                new Limits(8, 4, 2, 16));
+        assertThat(result.edges()).isEmpty();
+        assertThat(result.unfinished()).extracting(Unfinished::reason).containsExactly("PROMPT_BUDGET");
+    }
 
     @Test
     void passageSchedulingSurvivesDistributionAndCannotReplaceAnOlderAdmittedPolicy() {

@@ -221,7 +221,7 @@ public class ArchitectureWorkbenchService {
     String renderSvg(Projection projection, Locale override) {
         var locale = diagramLocale(projection, override);
         var context = com.taxonomy.export.DiagramExportContext.snapshot(ArchitecturePdfRenderer.metadata(projection), locale);
-        return svgRenderer.render(projection.scene(), context, projection.nodeReasons(), projection.relationReasons(), locale);
+        return svgRenderer.render(projection.displayScene(locale), context, projection.nodeReasons(), projection.relationReasons(), locale);
     }
 
     @Transactional(readOnly = true)

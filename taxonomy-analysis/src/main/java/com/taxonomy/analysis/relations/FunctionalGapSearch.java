@@ -1,8 +1,9 @@
 package com.taxonomy.analysis.relations;
 
 import com.taxonomy.dto.RelationSearchModel.*;
+import com.taxonomy.dto.ExternalHandoffEvidence;
 import java.util.*;
-import java.util.function.BooleanSupplier;
+import java.util.function.IntPredicate;
 
 /** One targeted search for the missing transfer. Its result is a proposal for normal navigation and verification. */
 final class FunctionalGapSearch {
@@ -15,11 +16,11 @@ final class FunctionalGapSearch {
     private final String original;
     private final List<SourceAssessment> sources;
     private final RelationSearchProtocol protocol;
-    private final BooleanSupplier funded;
+    private final IntPredicate funded;
     private boolean attempted;
 
     FunctionalGapSearch(String original, List<SourceAssessment> sources, RelationSearchProtocol protocol,
-                        BooleanSupplier funded) {
+                        IntPredicate funded) {
         this.original = original;
         this.sources = sources;
         this.protocol = protocol;
@@ -61,7 +62,7 @@ final class FunctionalGapSearch {
     }
 
     /** Only separately obtained, already admitted gap proposals are absent from a normal replay of source extraction. */
-    static void retain(List<SourceAssessment> sources, com.taxonomy.dto.RelationSearchReport previous, RelationSearchProtocol protocol) {
+    static void retain(String original, List<SourceAssessment> sources, com.taxonomy.dto.RelationSearchReport previous, RelationSearchProtocol protocol) {
         if (previous == null) return;
         var historical = new HashMap<Node, SourceAssessment>();
         previous.sources().forEach(value -> historical.put(value.node(), value));
@@ -72,16 +73,44 @@ final class FunctionalGapSearch {
             var combined = new LinkedHashSet<>(source.contributions());
             for (var proposal : prior.contributions())
                 if (proposal.gapPredecessorKey() != null && protocol.gapPeer(proposal) != null) combined.add(proposal);
-            if (combined.size() > source.contributions().size())
+            var external = new LinkedHashSet<>(source.externalHandoffs());
+            if (protocol.reviewsExternalHandoffs()) for (var entry : prior.externalHandoffs())
+                if (entry.groundedIn(original) && protocol.gapPeer(entry.predecessor()) != null) external.add(entry);
+            if (combined.size() > source.contributions().size() || external.size() > source.externalHandoffs().size())
                 sources.set(i, new SourceAssessment(source.node(), List.copyOf(combined), prior.rationale(),
-                        source.question(), source.questionOwner(), true));
+                        source.question(), source.questionOwner(), true, List.copyOf(external)));
         }
     }
 
-    List<Intent> discover(Contribution predecessor, com.taxonomy.dto.RelationSearchProgress.Step budgetPhase) {
+    /** Preparation has no target queue yet. Leave one independent, admitted branch room to match and verify. */
+    int initialReviewAllowance(Contribution predecessor, com.taxonomy.dto.RelationSearchReport previous) {
+        var checked = new HashSet<Contribution>();
+        if (previous != null) for (Edge edge : previous.result().edges())
+            if (edge.confirmedHandoff()) checked.add(edge.contribution());
+        for (var source : sources) for (var part : source.contributions()) {
+            var handoff = part.handoff();
+            if (!part.equals(predecessor) && !checked.contains(part) && part.gapPredecessorKey() == null
+                    && handoff != null && handoff.branch() != null && handoff.groundedIn(original)
+                    && !handoff.peerId().isEmpty() && protocol.gapPeer(part) != null) return 2;
+        }
+        return 0;
+    }
+
+    List<Intent> discover(Contribution predecessor, com.taxonomy.dto.RelationSearchProgress.Step budgetPhase,
+                          int reviewAllowance) {
         if (attempted) return List.of();
+        if (protocol.reviewsExternalHandoffs()) {
+            for (var source : sources) for (var entry : source.externalHandoffs()) {
+                if (!entry.predecessor().equals(predecessor) || !entry.groundedIn(original)) continue;
+                if (entry.review() == null && funded.test(reviewAllowance)) {
+                    attempted = true;
+                    review(entry, budgetPhase);
+                }
+                return List.of();
+            }
+        }
         var lead = lead(predecessor, sources);
-        if (lead == null || !funded.getAsBoolean()) return List.of();
+        if (lead == null || !funded.test(reviewAllowance)) return List.of();
         attempted = true;
         var answer = protocol.searchGap(original, lead, budgetPhase);
         if (answer == null) return List.of();
@@ -89,6 +118,15 @@ final class FunctionalGapSearch {
         var intents = new ArrayList<Intent>();
         for (var proposal : answer.contributions()) {
             var h = proposal.handoff();
+            if (protocol.reviewsExternalHandoffs() && lead.needed() == null
+                    && ExternalHandoffEvidence.continues(predecessor, proposal)) {
+                var entry = new ExternalHandoffEvidence(predecessor, proposal, null);
+                if (entry.groundedIn(original)) {
+                    store(entry);
+                    review(entry, budgetPhase);
+                    break;
+                }
+            }
             if (h == null || h.peerId().isEmpty() || h.position() == Handoff.Position.START
                     || !lead.reached().equals(FunctionalHandoffPlanner.boundary(proposal, true))
                     || lead.branch() != null && lead.branch().opposes(h.branch())
@@ -110,10 +148,30 @@ final class FunctionalGapSearch {
                 combined.addAll(accepted);
                 if (combined.size() == prior.contributions().size()) break;
                 sources.set(i, new SourceAssessment(prior.node(), List.copyOf(combined), prior.rationale() + "\n" + answer.rationale(),
-                        prior.question(), prior.questionOwner(), true));
+                        prior.question(), prior.questionOwner(), true, prior.externalHandoffs()));
                 break;
             }
         }
         return List.copyOf(intents);
+    }
+
+    private void review(ExternalHandoffEvidence entry, com.taxonomy.dto.RelationSearchProgress.Step phase) {
+        var reviewPhase = phase == com.taxonomy.dto.RelationSearchProgress.Step.SOURCES ? phase
+                : com.taxonomy.dto.RelationSearchProgress.Step.VERIFY;
+        var independent = protocol.reviewExternal(original, entry, reviewPhase);
+        if (independent != null) store(new ExternalHandoffEvidence(entry.predecessor(), entry.proposal(), independent));
+    }
+
+    private void store(ExternalHandoffEvidence entry) {
+        for (int i = 0; i < sources.size(); i++) {
+            var source = sources.get(i);
+            if (!source.node().equals(entry.proposal().source())) continue;
+            var entries = new ArrayList<>(source.externalHandoffs());
+            entries.removeIf(old -> old.predecessor().equals(entry.predecessor()) && old.proposal().equals(entry.proposal()));
+            entries.add(entry);
+            sources.set(i, new SourceAssessment(source.node(), source.contributions(), source.rationale(), source.question(),
+                    source.questionOwner(), source.flowPeersOffered(), entries));
+            return;
+        }
     }
 }

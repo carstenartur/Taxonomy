@@ -91,15 +91,20 @@ public final class RelationSearchEngine {
 
     Result search(String original, List<Intent> intents, Limits limits, boolean orderedDescendants,
                   boolean fairIntents, boolean reviewBranches) {
-        return search(original, intents, limits, orderedDescendants, fairIntents, reviewBranches, ignored -> List.of());
+        return search(original, intents, limits, orderedDescendants, fairIntents, reviewBranches, false, (edge, review) -> List.of());
     }
 
     Result search(String original, List<Intent> intents, Limits limits, boolean orderedDescendants,
-                  boolean fairIntents, boolean reviewBranches, java.util.function.Function<Edge, List<Intent>> searchGap) {
+                  boolean fairIntents, boolean reviewBranches, boolean protectBranchReview, GapSearch searchGap) {
         Objects.requireNonNull(intents); Objects.requireNonNull(limits);
         if (original == null || original.isBlank()) throw new IllegalArgumentException("Missing original requirement");
         if (fairIntents && !orderedDescendants) throw new IllegalArgumentException("Fair intents require ordered descendants");
-        return new Run(original, limits, orderedDescendants, fairIntents, reviewBranches, searchGap).execute(List.copyOf(intents));
+        return new Run(original, limits, orderedDescendants, fairIntents, reviewBranches, protectBranchReview, searchGap).execute(List.copyOf(intents));
+    }
+
+    @FunctionalInterface
+    interface GapSearch {
+        List<Intent> discover(Edge predecessor, int reservedReviewCalls);
     }
 
     private record Work(Query query, int depth, Set<String> path) { }
@@ -110,7 +115,9 @@ public final class RelationSearchEngine {
         private final boolean orderedDescendants;
         private final boolean fairIntents;
         private final boolean reviewBranches;
-        private final java.util.function.Function<Edge, List<Intent>> searchGap;
+        private final GapSearch searchGap;
+        private final boolean protectBranchReview;
+        private final BitSet unstartedBranches = new BitSet();
         private final long started = System.nanoTime();
         private final Deque<Seed> active = new ArrayDeque<>();
         private final List<Work> followups = new ArrayList<>();
@@ -140,7 +147,8 @@ public final class RelationSearchEngine {
         }
 
         Run(String original, Limits limits, boolean orderedDescendants, boolean fairIntents, boolean reviewBranches,
-            java.util.function.Function<Edge, List<Intent>> searchGap) {
+            boolean protectBranchReview, GapSearch searchGap) {
+            this.protectBranchReview = protectBranchReview;
             this.searchGap = searchGap;
             this.original = original;
             this.limits = limits;
@@ -163,7 +171,10 @@ public final class RelationSearchEngine {
             seeds = new ArrayList<>(intents);
             for (int i = 0; i < intents.size(); i++) {
                 var intent = intents.get(i);
-                if (FunctionalHandoffPlanner.directPeer(intent) != null && intent.contribution().handoff().position() != Handoff.Position.START)
+                if (FunctionalHandoffPlanner.directPeer(intent) == null) continue;
+                if (protectBranchReview && intent.contribution().gapPredecessorKey() == null
+                        && intent.contribution().handoff().branch() != null) unstartedBranches.set(i);
+                if (intent.contribution().handoff().position() != Handoff.Position.START)
                     flowContinuations.computeIfAbsent(FunctionalHandoffPlanner.boundary(intent.contribution(), true),
                             unused -> new ArrayList<>()).add(i);
             }
@@ -251,7 +262,7 @@ public final class RelationSearchEngine {
             if (found || edge.contribution().handoff().position() == Handoff.Position.END) return;
             List<Intent> proposals;
             try {
-                proposals = searchGap.apply(edge);
+                proposals = searchGap.discover(edge, reservedReviewCalls());
             } catch (RuntimeException stopped) {
                 // This edge is settled. A target provider/cancellation failure while seeking its successor
                 // must retain the verified predecessor and the still-open ordinary queues.
@@ -268,6 +279,16 @@ public final class RelationSearchEngine {
                 preferred.add(index);
                 promoted.set(index);
             }
+        }
+
+        private int reservedReviewCalls() {
+            if (!protectBranchReview) return 0;
+            // Each concrete MATCH already consumed navigation. Preserve every outstanding verification,
+            // and one navigation/verification pair for an as-yet unexamined source-grounded branch.
+            int calls = unstartedBranches.isEmpty() ? 0 : 2;
+            for (var seed : active) for (var work : seed.queue)
+                if (work.query().phase() == Phase.VERIFY) calls++;
+            return calls;
         }
 
         private Work withoutCheckedHandoff(Work work) {
@@ -295,6 +316,7 @@ public final class RelationSearchEngine {
                 }
                 if (nextSeed < seeds.size() && (!preferred.isEmpty() || active.isEmpty() || fairIntents && admitNext)) {
                     int index = preferred.isEmpty() ? nextSeed : preferred.removeFirst();
+                    unstartedBranches.clear(index);
                     admitted.set(index);
                     nextSeed = admitted.nextClearBit(nextSeed);
                     Intent intent = seeds.get(index);
@@ -580,7 +602,7 @@ public final class RelationSearchEngine {
     private static String unfinishedReason(String question) {
         if ("RELATION_LEFT_OPEN".equals(question)) return "LEFT_OPEN";
         if (!question.startsWith("TECHNICAL_ASSESSMENT_FAILURE:")) return "UNRESOLVED";
-        for (String reason : List.of("CALL_BUDGET", "TOTAL_CALL_BUDGET", "WORK_LIMIT", "SOURCE_LIMIT"))
+        for (String reason : List.of("CALL_BUDGET", "TOTAL_CALL_BUDGET", "WORK_LIMIT", "SOURCE_LIMIT", "PROMPT_BUDGET"))
             if (question.startsWith("TECHNICAL_ASSESSMENT_FAILURE: " + reason + ":")) return reason;
         return "INVALID_RESPONSE";
     }

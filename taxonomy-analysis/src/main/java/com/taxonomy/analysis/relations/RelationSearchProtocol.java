@@ -1,6 +1,8 @@
 package com.taxonomy.analysis.relations;
 
+import com.taxonomy.dto.CandidateRetrievalPlan;
 import com.taxonomy.dto.QuestionOwner;
+import com.taxonomy.dto.ExternalHandoffEvidence;
 
 import com.taxonomy.analysis.assessment.ChildAssessmentContract;
 import com.taxonomy.analysis.service.PromptTemplateService;
@@ -37,6 +39,28 @@ public final class RelationSearchProtocol {
         Scores and node contributions alone prove no edge. Verify direction, function and conditions.
         Context and hypotheses add no requirements.
         """;
+    // New candidate reviews share one scope and ownership instruction for both target phases.
+    private static final String BOUNDED_DECISION_SCOPE = """
+            Ground edges in requested functions and exact source evidence. Unconditional necessity must hold for
+            every allowed implementation. Names, scores, availability, context and catalogue hypotheses prove no edge.
+            Keep exclusions, conditions and alternatives. Check direction and the specific function independently.
+            Preserve obligations assigned to architecture even when design details vary. Products, mechanisms,
+            component splits and catalogue mappings remain design choices unless required by the original.
+            Only binding facts, external constraints, authority or intent needing the author are REQUIREMENT_AUTHOR.
+            Design, technical responsibility, verification and mappings are ARCHITECTURE. For mixed uncertainty
+            ask the author only for the binding fact. Set questionOwner on unresolved decisions, null otherwise.
+            """;
+    private static final String EXTERNAL_REVIEW_TASK = """
+            EXTERNAL_HANDOFF_REVIEW_V1. Independently review the proposed final transfer as a design.
+            Read the original and the catalogue function. The predecessor and proposed end are hypotheses.
+            Check the exact recipient role, the same business object, the predecessor's output as the input,
+            the operation and all guards. Does the function actually provide delivery of that object to the
+            quoted recipient under those conditions? A permission, availability, routing label or intention
+            alone cannot deliver it. Distinguish a plausible design from actual receipt in production.
+            Return decision VERIFIED_DESIGN only if the catalogue function, passage and state change support
+            the complete proposed delivery. Use REJECTED for a contradiction or OPEN for missing evidence.
+            Give recipientQuote verbatim from the goal (empty if unknown), and explain your decision in rationale.
+            """;
     private static final String SOURCES_TASK = PromptTemplateService.shippedTemplate("relation-sources");
     private static final String NAVIGATE_TASK = PromptTemplateService.shippedTemplate("relation-navigate");
     private static final String VERIFY_TASK = PromptTemplateService.shippedTemplate("relation-verify");
@@ -65,6 +89,9 @@ public final class RelationSearchProtocol {
                     FunctionalHandoffProtocol.BRANCH_EXTRACT, FunctionalHandoffProtocol.BRANCH_CHECK);
         if (templates != null && templates.searchesGaps())
             fingerprint += "/result-side-search-v1=" + AnalysisCheckpointSession.digest(FunctionalHandoffProtocol.GAP_SEARCH);
+        if (templates != null && templates.reviewsExternalHandoffs())
+            fingerprint += "/external-end-design-v1=" + AnalysisCheckpointSession.digest(EXTERNAL_REVIEW_TASK);
+        if (templates != null && templates.protectsBranchReview()) fingerprint += "/grounded-branch-budget-v1";
         return templates != null && templates.usesCompactInstructions()
                 ? fingerprint + "/" + CompactRelationInstructions.fingerprint() : fingerprint;
     }
@@ -73,7 +100,30 @@ public final class RelationSearchProtocol {
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record Templates(String sources, String navigate, String verify, Boolean questionOwnership,
                             Boolean conditionalRootNavigation, Boolean compactInstructions,
-                            Boolean functionalHandoffs, Boolean branchReview, Boolean resultSideSearch) {
+                            Boolean functionalHandoffs, Boolean branchReview, Boolean resultSideSearch,
+                            Boolean groundedBranchBudget, Boolean externalHandoffReview) {
+        public Templates(String sources, String navigate, String verify, Boolean questionOwnership,
+                         Boolean conditionalRootNavigation, Boolean compactInstructions, Boolean functionalHandoffs,
+                         Boolean branchReview, Boolean resultSideSearch, Boolean groundedBranchBudget) {
+            this(sources, navigate, verify, questionOwnership, conditionalRootNavigation, compactInstructions,
+                    functionalHandoffs, branchReview, resultSideSearch, groundedBranchBudget, null);
+        }
+        boolean reviewsExternalHandoffs() { return Boolean.TRUE.equals(externalHandoffReview); }
+        Templates withoutExternalHandoffReview() {
+            return new Templates(sources, navigate, verify, questionOwnership, conditionalRootNavigation,
+                    compactInstructions, functionalHandoffs, branchReview, resultSideSearch, groundedBranchBudget);
+        }
+        public Templates(String sources, String navigate, String verify, Boolean questionOwnership,
+                         Boolean conditionalRootNavigation, Boolean compactInstructions, Boolean functionalHandoffs,
+                         Boolean branchReview, Boolean resultSideSearch) {
+            this(sources, navigate, verify, questionOwnership, conditionalRootNavigation, compactInstructions,
+                    functionalHandoffs, branchReview, resultSideSearch, null);
+        }
+        boolean protectsBranchReview() { return Boolean.TRUE.equals(groundedBranchBudget); }
+        Templates withoutGroundedBranchBudget() {
+            return new Templates(sources, navigate, verify, questionOwnership, conditionalRootNavigation,
+                    compactInstructions, functionalHandoffs, branchReview, resultSideSearch);
+        }
         public Templates(String sources, String navigate, String verify, Boolean questionOwnership,
                          Boolean conditionalRootNavigation, Boolean compactInstructions, Boolean functionalHandoffs, Boolean branchReview) {
             this(sources, navigate, verify, questionOwnership, conditionalRootNavigation, compactInstructions, functionalHandoffs, branchReview, null);
@@ -84,6 +134,10 @@ public final class RelationSearchProtocol {
                     compactInstructions, functionalHandoffs, branchReview);
         }
         public Templates {
+            if (Boolean.TRUE.equals(externalHandoffReview) && !Boolean.TRUE.equals(resultSideSearch))
+                throw new IllegalArgumentException("External handoff review requires result-side search");
+            if (Boolean.TRUE.equals(groundedBranchBudget) && !Boolean.TRUE.equals(resultSideSearch))
+                throw new IllegalArgumentException("Grounded branch budgeting requires result-side search");
             if (Boolean.TRUE.equals(resultSideSearch) && !Boolean.TRUE.equals(branchReview))
                 throw new IllegalArgumentException("Result-side search requires branch-aware handoff discovery");
             if (Boolean.TRUE.equals(branchReview) && !Boolean.TRUE.equals(functionalHandoffs))
@@ -106,7 +160,7 @@ public final class RelationSearchProtocol {
 
         Templates withFunctionalHandoffs(boolean enabled) {
             return new Templates(sources, navigate, verify, questionOwnership, conditionalRootNavigation,
-                    compactInstructions, enabled ? true : null, enabled ? true : null, enabled ? true : null);
+                    compactInstructions, enabled ? true : null, enabled ? true : null, enabled ? true : null, enabled ? true : null, enabled ? true : null);
         }
 
         static final Templates DEFAULT = new Templates(null, null, null);
@@ -198,6 +252,9 @@ public final class RelationSearchProtocol {
     private final int maxPromptCharacters;
     private final Templates templates;
     private final PreparedRelationGraph.Focus preparedFocus;
+    private CandidateRetrievalPlan dutyReview;
+
+    void useDutyReview(CandidateRetrievalPlan plan) { dutyReview = plan; }
     private List<Node> flowCandidates = List.of();
 
     private RelationTargetRoutes flowRoutes;
@@ -238,11 +295,7 @@ public final class RelationSearchProtocol {
         }
     }
 
-    private List<FunctionalHandoffProtocol.Peer> peersFor(List<Node> sources) {
-        return peersFor(sources, null);
-    }
-
-    private List<FunctionalHandoffProtocol.Peer> peersFor(List<Node> sources, String requiredPeer) {
+    private List<FunctionalHandoffProtocol.Peer> peersFor(List<Node> sources, String requiredPeer, String reviewOriginal) {
         var roots = new HashSet<String>();
         var ids = new HashSet<String>();
         for (Node source : sources) for (var route : flowRoutes.from(source.id())) {
@@ -252,9 +305,11 @@ public final class RelationSearchProtocol {
             }
         }
         String self = sources.size() == 1 ? sources.getFirst().id() : null;
-        return FunctionalHandoffProtocol.peers(flowCandidates.stream()
+        var eligible = flowCandidates.stream()
                 .filter(n -> requiredPeer == null || requiredPeer.equals(n.id()))
-                .filter(n -> !n.id().equals(self) && (roots.contains(n.root()) || ids.contains(n.id()))).toList());
+                .filter(n -> !n.id().equals(self) && (roots.contains(n.root()) || ids.contains(n.id()))).toList();
+        if (reviewOriginal != null) eligible = CandidateDutyReview.peers(reviewOriginal, sources, eligible, dutyReview);
+        return FunctionalHandoffProtocol.peers(eligible);
     }
 
     public RelationSearchProtocol(Function<String, String> complete) {
@@ -292,8 +347,9 @@ public final class RelationSearchProtocol {
     SourceAssessment searchGap(String original, FunctionalGapSearch.Lead lead, Step budgetPhase) {
         var node = lead.reviewer();
         var batch = List.of(node);
-        var peers = peersFor(batch, lead.reached().endpoint().equals(node.id()) ? null : lead.reached().endpoint());
-        if (peers.isEmpty()) return null;
+        var peers = peersFor(batch, lead.reached().endpoint().equals(node.id()) ? null : lead.reached().endpoint(), null);
+        boolean externalEnd = templates.reviewsExternalHandoffs() && lead.needed() == null && lead.reached().endpoint().equals(node.id());
+        if (peers.isEmpty() && !externalEnd) return null;
         var values = input(original, batch, Map.of());
         values.put("branchReview", true);
         values.put("reachedBoundary", lead.reached());
@@ -304,7 +360,7 @@ public final class RelationSearchProtocol {
                 + ownershipInstructions(templates) + instruction(templates.sources(), SOURCES_TASK)
                 + FunctionalHandoffProtocol.EXTRACT + FunctionalHandoffProtocol.BRANCH_EXTRACT
                 + FunctionalHandoffProtocol.GAP_SEARCH + "INPUT\n";
-        for (int count = peers.size(); count > 0; count /= 2) {
+        for (int count = peers.size(); count > 0 || count == 0 && externalEnd; count = count == 0 ? -1 : count / 2) {
             var offered = peers.subList(0, count);
             var roots = offered.stream().map(FunctionalHandoffProtocol.Peer::root).collect(java.util.stream.Collectors.toSet());
             var directions = new TreeSet<String>();
@@ -316,9 +372,41 @@ public final class RelationSearchProtocol {
             if (requestCharacters(prompt) > maxPromptCharacters) continue;
             var ids = List.of(node.id());
             return exchange(budgetPhase, ids, prompt,
-                    raw -> parseContributions(original, batch, ids, raw, offered).getFirst(), SourceAssessment::question);
+                    raw -> parseContributions(original, batch, ids, raw, offered, externalEnd).getFirst(), SourceAssessment::question);
         }
         return null;
+    }
+
+    boolean reviewsExternalHandoffs() { return templates.reviewsExternalHandoffs(); }
+
+    ExternalHandoffEvidence.Review reviewExternal(String original, ExternalHandoffEvidence entry, Step phase) {
+        var proposal = entry.proposal();
+        var before = entry.predecessor();
+        var data = new LinkedHashMap<String, Object>();
+        data.put("original", original);
+        data.put("externalHandoffReview", true);
+        data.put("node", promptNode(proposal.source(), true));
+        data.put("predecessorSourceId", before.source().id());
+        data.put("predecessor", before.handoff());
+        data.put("predecessorCondition", before.condition());
+        data.put("predecessorQuote", before.quote());
+        data.put("proposal", proposal.handoff());
+        data.put("contribution", proposal.text());
+        data.put("condition", proposal.condition());
+        data.put("requirementQuote", proposal.quote());
+        String prompt = preamble(templates) + languageInstructions(templates) + EXTERNAL_REVIEW_TASK + "INPUT\n" + JSON.writeValueAsString(data);
+        if (requestCharacters(prompt) > maxPromptCharacters) return null;
+        return exchange(phase, List.of(proposal.source().id()), prompt, raw -> {
+            var parsed = read(raw);
+            if (!parsed.propertyNames().equals(Set.of("decision", "recipientQuote", "rationale")))
+                invalid("Incomplete external delivery review");
+            try {
+                return entry.reviewed(ExternalHandoffEvidence.State.valueOf(text(parsed, "decision", false)),
+                        text(parsed, "recipientQuote", true), text(parsed, "rationale", false)).review();
+            } catch (IllegalArgumentException malformed) {
+                throw new RelationSearchEngine.InvalidResponseException("Invalid external delivery review");
+            }
+        }, review -> "");
     }
 
     Node gapPeer(Contribution proposal) {
@@ -358,16 +446,35 @@ public final class RelationSearchProtocol {
         return List.copyOf(offered);
     }
 
+    private boolean usesSharedContext() {
+        return dutyReview != null && CandidateRetrievalPlan.SHARED_CONTEXT_POLICY.equals(dutyReview.policy());
+    }
+
     private String currentSourcePrompt(String original, List<Node> nodes, Map<String, String> errors) {
+        var focus = CandidateDutyReview.focus(original, nodes, dutyReview);
+        boolean sharedContext = usesSharedContext();
+        String base = sourcePromptWithPeers(original, nodes, errors, sharedContext,
+                sharedContext ? CandidateDutyReview.focusBytes(focus) : 0);
+        return CandidateDutyReview.prompt(base, focus, maxPromptCharacters);
+    }
+
+    private String sourcePromptWithPeers(String original, List<Node> nodes, Map<String, String> errors,
+                                         boolean sharedContext, int focusBytes) {
         if (flowCandidates.isEmpty()) return sourcePrompt(original, nodes, errors, templates);
-        var flowPeers = peersFor(nodes);
+        var flowPeers = peersFor(nodes, null, sharedContext ? original : null);
         if (flowPeers.isEmpty()) return sourcePrompt(original, nodes, errors, templates);
         var values = input(original, nodes, errors);
+        if (sharedContext) {
+            SourceHierarchyPrompt.share(values, "nodes", nodes, node -> promptNode(node, false));
+        }
         if (templates.usesBranchReview()) values.put("branchReview", true);
         var prefix = preamble(templates) + languageInstructions(templates) + FUNCTIONAL_SCOPE
                 + ownershipInstructions(templates) + instruction(templates.sources(), SOURCES_TASK)
-                + FunctionalHandoffProtocol.EXTRACT + (templates.usesBranchReview() ? FunctionalHandoffProtocol.BRANCH_EXTRACT : "") + "INPUT\n";
+                + (sharedContext && templates.usesBranchReview() ? FunctionalHandoffProtocol.BOUNDED_BRANCH_EXTRACT
+                    : FunctionalHandoffProtocol.EXTRACT + (templates.usesBranchReview() ? FunctionalHandoffProtocol.BRANCH_EXTRACT : ""))
+                + "INPUT\n";
         String directoryOnly = null;
+        String withoutFocus = null;
         for (int count = flowPeers.size(); count >= 1; count /= 2) {
             var peers = flowPeers.subList(0, count);
             var roots = peers.stream().map(FunctionalHandoffProtocol.Peer::root).collect(java.util.stream.Collectors.toSet());
@@ -385,16 +492,21 @@ public final class RelationSearchProtocol {
             for (int n = boundaries.size(); n > 0; n /= 2) {
                 values.put("priorBoundaryProposals", boundaries.subList(0, n));
                 String withBoundaries = prefix + JSON.writeValueAsString(values);
-                if (requestCharacters(withBoundaries) <= maxPromptCharacters) return withBoundaries;
+                int size = requestCharacters(withBoundaries);
+                if (size <= maxPromptCharacters - focusBytes) return withBoundaries;
+                if (withoutFocus == null && size <= maxPromptCharacters) withoutFocus = withBoundaries;
             }
             values.remove("priorBoundaryProposals");
             if (directoryOnly == null) {
                 String prompt = prefix + JSON.writeValueAsString(values);
-                if (requestCharacters(prompt) <= maxPromptCharacters) directoryOnly = prompt;
+                int size = requestCharacters(prompt);
+                if (size <= maxPromptCharacters - focusBytes) directoryOnly = prompt;
+                if (withoutFocus == null && size <= maxPromptCharacters) withoutFocus = prompt;
             }
             if (directoryOnly != null && boundaries.isEmpty()) break;
         }
-        return directoryOnly == null ? sourcePrompt(original, nodes, errors, templates) : directoryOnly;
+        if (directoryOnly != null) return directoryOnly;
+        return withoutFocus == null ? sourcePrompt(original, nodes, errors, templates) : withoutFocus;
     }
 
     /** Packing only asks whether these sources fit. Functional context is added at dispatch if there is room. */
@@ -443,6 +555,13 @@ public final class RelationSearchProtocol {
         int marker = prompt.lastIndexOf("INPUT\n");
         if (marker < 0) throw new IllegalArgumentException("Missing relation input");
         JsonNode input = JSON.readTree(prompt.substring(marker + 6));
+        if (input.path("externalHandoffReview").asBoolean(false)) {
+            var fields = new LinkedHashMap<String, Object>();
+            fields.put("decision", Map.of("type", "string", "enum", List.of("VERIFIED_DESIGN", "OPEN", "REJECTED")));
+            fields.put("recipientQuote", stringSchema(600));
+            fields.put("rationale", stringSchema(800));
+            return new com.taxonomy.analysis.service.LlmCompletionOptions("external_handoff_review_v1", objectSchema(fields), maxOutputTokens);
+        }
         boolean source = input.has("nodes");
         boolean verify = !source && "VERIFY".equals(input.path("phase").asString());
         boolean ownership = ownsQuestions(prompt, marker);
@@ -628,6 +747,11 @@ public final class RelationSearchProtocol {
 
     private List<SourceAssessment> parseContributions(String original, List<Node> nodes,
                                                       List<String> candidateIds, String raw, List<FunctionalHandoffProtocol.Peer> suppliedPeers) {
+        return parseContributions(original, nodes, candidateIds, raw, suppliedPeers, false);
+    }
+
+    private List<SourceAssessment> parseContributions(String original, List<Node> nodes, List<String> candidateIds,
+            String raw, List<FunctionalHandoffProtocol.Peer> suppliedPeers, boolean externalEnd) {
         JsonNode response = read(raw);
         fields(response, "selections");
         JsonNode selections = array(response, "selections");
@@ -651,7 +775,7 @@ public final class RelationSearchProtocol {
             List<Contribution> contributions = new ArrayList<>();
             for (JsonNode part : parts) {
                 String evidenceField = part.has("requirementQuote") ? "requirementQuote" : "quote";
-                if (part.has("handoff") && !suppliedPeers.isEmpty()) fields(part, "text", evidenceField, "condition", "handoff");
+                if (part.has("handoff") && (externalEnd || !suppliedPeers.isEmpty())) fields(part, "text", evidenceField, "condition", "handoff");
                 else fields(part, "text", evidenceField, "condition");
                 String quote = text(part, evidenceField, false);
                 if (!original.contains(quote)) invalid("Contribution quote is not present in the original");
@@ -673,7 +797,7 @@ public final class RelationSearchProtocol {
     public List<Decision> evaluate(Query query) {
         List<String> candidateIds = ChildAssessmentContract.validateCandidates(
                 query.candidates().stream().map(Node::id).toList());
-        String prompt = decisionPrompt(query, Map.of(), templates, preparedFocus);
+        String prompt = currentDecisionPrompt(query, Map.of());
         return exchange(query.phase() == Phase.VERIFY ? Step.VERIFY : Step.NAVIGATE,
                 candidateIds, prompt, raw -> parseDecisions(query, candidateIds, raw),
                 answers -> answers.stream().filter(d -> d.outcome() == Outcome.UNRESOLVED)
@@ -681,7 +805,7 @@ public final class RelationSearchProtocol {
     }
 
     static String decisionPrompt(Query query, Map<String, String> errors) {
-        return decisionPrompt(query, errors, Templates.DEFAULT, null);
+        return decisionPrompt(query, errors, Templates.DEFAULT, null, false);
     }
 
     private record CatalogueHint(String hypothesisId, String sourceCode, String targetCode, String type,
@@ -699,14 +823,19 @@ public final class RelationSearchProtocol {
 
     private record ProposedCondition(String hypothesisId, ConditionAssessment assessment) { }
 
+    private String currentDecisionPrompt(Query query, Map<String, String> errors) {
+        return decisionPrompt(query, errors, templates, preparedFocus, usesSharedContext());
+    }
+
     private static String decisionPrompt(Query query, Map<String, String> errors, Templates templates,
-                                         PreparedRelationGraph.Focus focus) {
+                                         PreparedRelationGraph.Focus focus, boolean boundedContext) {
         String task = query.phase() == Phase.VERIFY ? instruction(templates.verify(), VERIFY_TASK)
                 : instruction(templates.navigate(), NAVIGATE_TASK);
         Map<String, Object> input = new TreeMap<>();
         input.put("original", query.original()); input.put("contribution", promptContribution(query.contribution()));
         input.put("type", query.type()); input.put("direction", query.direction()); input.put("phase", query.phase());
         input.put("candidates", query.candidates().stream().map(node -> promptNode(node, false)).toList());
+        if (boundedContext) SourceHierarchyPrompt.share(input, "candidates", query.candidates(), node -> promptNode(node, false));
         if (FunctionalHandoffProtocol.offered(query)) {
             input.put("functionalHandoff", query.contribution().handoff());
             task += FunctionalHandoffProtocol.CHECK;
@@ -741,7 +870,9 @@ public final class RelationSearchProtocol {
         }
         if (!errors.isEmpty()) input.put("validationErrors", errors);
         return preamble(templates) + languageInstructions(templates)
-                + FUNCTIONAL_SCOPE + ownershipInstructions(templates) + relationMeaning(query.type()) + "\n"
+                + (boundedContext && templates.usesCompactInstructions() && templates.ownsQuestions()
+                    ? BOUNDED_DECISION_SCOPE : FUNCTIONAL_SCOPE + ownershipInstructions(templates))
+                + relationMeaning(query.type()) + "\n"
                 + "Source context policy: relation-source-context-v1. Ancestors do not broaden the assessed contribution. Candidates keep full context.\n"
                 + "OUTGOING = source contribution -> candidate. "
                 + "INCOMING = candidate -> source contribution. Apply this also during VERIFY.\n"
@@ -751,7 +882,7 @@ public final class RelationSearchProtocol {
     }
 
     int decisionRequestCharacters(Query query) {
-        return requestCharacters(decisionPrompt(query, Map.of(), templates, preparedFocus));
+        return requestCharacters(currentDecisionPrompt(query, Map.of()));
     }
 
     /** Domain conventions are explicit: similarly named UML verbs are not an authoritative substitute. */
@@ -938,8 +1069,8 @@ public final class RelationSearchProtocol {
     List<Decision> evaluateRecovering(Query query) {
         Step step = query.phase() == Phase.VERIFY ? Step.VERIFY : Step.NAVIGATE;
         var result = recover(step, query.candidates(), "decisions", "targetId",
-                offered -> decisionPrompt(withCandidates(query, offered), Map.of(), templates, preparedFocus),
-                (node, error) -> decisionPrompt(withCandidates(query, List.of(node)), Map.of(node.id(), error), templates, preparedFocus),
+                offered -> currentDecisionPrompt(withCandidates(query, offered), Map.of()),
+                (node, error) -> currentDecisionPrompt(withCandidates(query, List.of(node)), Map.of(node.id(), error)),
                 (offered, raw, sent) -> parseDecisions(withCandidates(query, offered), offered.stream().map(Node::id).toList(), raw),
                 decision -> decision.outcome() == Outcome.UNRESOLVED ? decision.question() : "", decision -> { });
         List<Decision> decisions = new ArrayList<>();
@@ -960,7 +1091,7 @@ public final class RelationSearchProtocol {
         Node rootNode = root.candidates().getFirst();
         Node wrapperNode = wrapper.candidates().getFirst();
         List<String> rootId = List.of(rootNode.id());
-        var plainRoot = decisionPrompt(root, Map.of(), templates, null);
+        var plainRoot = decisionPrompt(root, Map.of(), templates, null, false);
         String paired = ConditionalRootNavigation.prompt(plainRoot, promptNode(wrapperNode, false));
         if (requestCharacters(paired) > maxPromptCharacters) return null;
         var parent = AnalysisCheckpointSession.evidenceQuestion(Step.NAVIGATE.name(), provider, rootId, paired);
@@ -1008,7 +1139,7 @@ public final class RelationSearchProtocol {
         if (reply.root().outcome() != Outcome.DESCEND && reply.root().outcome() != Outcome.MATCH) {
             return new RelationSearchEngine.WrapperEvaluation(reply.root(), null);
         }
-        var plainWrapper = decisionPrompt(wrapper, Map.of(), templates, null);
+        var plainWrapper = decisionPrompt(wrapper, Map.of(), templates, null, false);
         var child = AnalysisCheckpointSession.evidenceQuestion(Step.NAVIGATE.name(), provider, List.of(wrapperNode.id()), plainWrapper);
         if (reply.wrapper() == null) {
             return new RelationSearchEngine.WrapperEvaluation(reply.root(), () -> AnalysisCheckpointSession.hasRelationEvidence(child)
@@ -1055,7 +1186,7 @@ public final class RelationSearchProtocol {
 
     private Decision correctSingleton(Query query, String error) {
         Node node = query.candidates().getFirst();
-        String prompt = decisionPrompt(query, Map.of(node.id(), error), templates, preparedFocus);
+        String prompt = currentDecisionPrompt(query, Map.of(node.id(), error));
         var result = exchangeBatch(Step.NAVIGATE, query.candidates(), prompt, "decisions", "targetId",
                 (offered, raw, sent) -> parseDecisions(query, List.of(node.id()), raw),
                 decision -> decision.outcome() == Outcome.UNRESOLVED ? decision.question() : "", false);

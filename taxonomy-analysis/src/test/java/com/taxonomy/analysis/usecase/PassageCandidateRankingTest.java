@@ -89,6 +89,26 @@ class PassageCandidateRankingTest {
         assertThat(result.queries()).hasSize(16);
     }
 
+    @Test void firstReviewIncludesAFirstChoiceSharedByDistinctClauses() {
+        String source = "Requests enter a queue. A cancellation releases capacity. The next allocation uses that capacity.";
+        Ranking whole = ranking("BP", "first", "second", "third", "fourth");
+        var result = PassageCandidateRanking.capture(source, Set.of("BP"), 16, query -> {
+            if (query.equals(source) || query.startsWith("Requests")) return whole;
+            return ranking("BP", "capacity", "second");
+        });
+
+        assertThat(candidates(result.ranking())).containsExactly("first", "capacity", "second", "third", "fourth");
+        assertThat(result.queries()).hasSize(3);
+    }
+
+    @Test void repeatedTextDoesNotCastIndependentVotes() {
+        String source = "Same duty. Same duty. Same duty.";
+        Ranking whole = ranking("BP", "first", "second", "third", "fourth");
+        var result = PassageCandidateRanking.capture(source, Set.of("BP"), 16,
+                query -> query.equals(source) ? whole : ranking("BP", "repeated"));
+        assertThat(candidates(result.ranking())).containsExactly("first", "second", "third", "fourth", "repeated");
+    }
+
     @Test void rootsShareAnEarlySourceCohortWithoutExceedingTheirOwnBudgets() {
         var nodes = new ArrayList<Node>();
         for (String root : List.of("UA", "IP")) {
