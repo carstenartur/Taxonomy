@@ -10,7 +10,7 @@ import java.util.function.Function;
 final class SourceHierarchyPrompt {
     private SourceHierarchyPrompt() {}
 
-    static void share(Map<String, Object> input, List<Node> nodes, Function<Node, Map<String, Object>> describe) {
+    static void share(Map<String, Object> input, String field, List<Node> nodes, Function<Node, Map<String, Object>> describe) {
         if (nodes.size() < 2) return;
         var ownLengths = new int[nodes.size()];
         String common = null;
@@ -38,7 +38,7 @@ final class SourceHierarchyPrompt {
             descriptions.add(description);
         }
         input.put("sharedAncestorContext", common.substring(0, sharedLength));
-        input.put("nodes", descriptions);
+        input.put(field, descriptions);
     }
 
     private static int commonLength(String left, String right) {

@@ -109,6 +109,53 @@ class CandidateRelationReviewTest {
     }
 
     @Test
+    void targetPacketsKeepAllEvidenceAtTheWireBoundaryForBothPhases() {
+        String original = "The clerk reads the verified record.";
+        var contribution = new Contribution(SOURCE, "Read the record", original, "");
+        var target = new Node("IP-8", "IP", "Signed record", "Vollständige Beschreibung. ".repeat(200), false);
+        var proposal = new Decision(target.id(), Outcome.MATCH, contribution.text(), original, Necessity.REQUIRED,
+                "", "", "The record serves as input.", "");
+        var templates = RelationSearchProtocol.Templates.current(Map.of());
+        var plan = new CandidateRetrievalPlan(CandidateRetrievalPlan.SHARED_CONTEXT_POLICY,
+                com.taxonomy.identity.StableIdentityHash.sha256(original), 1, List.of(), List.of(
+                new CandidateRetrievalPlan.Query(CandidateRetrievalPlan.sourceSpans(original, CandidateRetrievalPlan.SHARED_CONTEXT_POLICY)
+                        .getFirst(), "CATALOGUE_LEXICAL", List.of(target.id()))));
+        for (Phase phase : List.of(Phase.NAVIGATE, Phase.VERIFY)) {
+            var query = new Query(original, contribution, "CONSUMES", Direction.OUTGOING, phase, List.of(target),
+                    phase == Phase.VERIFY ? proposal : null);
+            var legacy = new RelationSearchProtocol((step, ids, prompt) -> "{}", "test", (step, ids) -> {}, 16_000, templates);
+            int budget = legacy.decisionRequestCharacters(query) - 1;
+            var prompts = new ArrayList<String>();
+            var packet = new RelationSearchProtocol((step, ids, prompt) -> {
+                prompts.add(prompt);
+                return """
+                        {"decisions":[{"targetId":"IP-8","outcome":"REJECT","contribution":"","requirementQuote":"",
+                        "necessity":null,"condition":"","alternativeGroup":"","rationale":"No matching use","question":""}]}
+                        """;
+            }, "test", (step, ids) -> {}, budget, templates);
+            packet.useDutyReview(plan);
+            assertThat(packet.evaluateRecovering(query)).extracting(Decision::outcome).containsExactly(Outcome.REJECT);
+            assertThat(prompts).hasSize(1);
+            String sent = prompts.getFirst();
+            assertThat(RelationSearchProtocol.requestCharacters(sent)).isEqualTo(packet.decisionRequestCharacters(query))
+                    .isLessThanOrEqualTo(budget);
+            var input = JSON.readTree(sent.substring(sent.lastIndexOf("INPUT\n") + 6));
+            assertThat(input.path("original").asString()).isEqualTo(original);
+            assertThat(input.path("candidates").get(0).path("description").asString()).isEqualTo(target.description());
+            assertThat(input.path("proposal").isNull()).isEqualTo(phase == Phase.NAVIGATE);
+        }
+        var tooSmall = new RelationSearchProtocol((step, ids, prompt) -> {
+            throw new AssertionError("An oversized singleton must never reach the provider");
+        }, "test", (step, ids) -> {}, 1000, templates);
+        tooSmall.useDutyReview(plan);
+        var engine = new RelationSearchEngine(node -> List.of(), tooSmall::evaluateRecovering, () -> {});
+        var result = engine.search(original, List.of(new Intent(contribution, "CONSUMES", Direction.OUTGOING, List.of(target))),
+                new Limits(8, 4, 2, 16));
+        assertThat(result.edges()).isEmpty();
+        assertThat(result.unfinished()).extracting(Unfinished::reason).containsExactly("PROMPT_BUDGET");
+    }
+
+    @Test
     void passageSchedulingSurvivesDistributionAndCannotReplaceAnOlderAdmittedPolicy() {
         var prompts = new ArrayList<String>();
         var engine = engine(prompts);

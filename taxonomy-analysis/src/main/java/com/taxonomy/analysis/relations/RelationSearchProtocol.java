@@ -38,6 +38,17 @@ public final class RelationSearchProtocol {
         Scores and node contributions alone prove no edge. Verify direction, function and conditions.
         Context and hypotheses add no requirements.
         """;
+    // New candidate reviews share one scope and ownership instruction for both target phases.
+    private static final String BOUNDED_DECISION_SCOPE = """
+            Ground edges in requested functions and exact source evidence. Unconditional necessity must hold for
+            every allowed implementation. Names, scores, availability, context and catalogue hypotheses prove no edge.
+            Keep exclusions, conditions and alternatives. Check direction and the specific function independently.
+            Preserve obligations assigned to architecture even when design details vary. Products, mechanisms,
+            component splits and catalogue mappings remain design choices unless required by the original.
+            Only binding facts, external constraints, authority or intent needing the author are REQUIREMENT_AUTHOR.
+            Design, technical responsibility, verification and mappings are ARCHITECTURE. For mixed uncertainty
+            ask the author only for the binding fact. Set questionOwner on unresolved decisions, null otherwise.
+            """;
     private static final String SOURCES_TASK = PromptTemplateService.shippedTemplate("relation-sources");
     private static final String NAVIGATE_TASK = PromptTemplateService.shippedTemplate("relation-navigate");
     private static final String VERIFY_TASK = PromptTemplateService.shippedTemplate("relation-verify");
@@ -375,9 +386,13 @@ public final class RelationSearchProtocol {
         return List.copyOf(offered);
     }
 
+    private boolean usesSharedContext() {
+        return dutyReview != null && CandidateRetrievalPlan.SHARED_CONTEXT_POLICY.equals(dutyReview.policy());
+    }
+
     private String currentSourcePrompt(String original, List<Node> nodes, Map<String, String> errors) {
         var focus = CandidateDutyReview.focus(original, nodes, dutyReview);
-        boolean sharedContext = dutyReview != null && CandidateRetrievalPlan.SHARED_CONTEXT_POLICY.equals(dutyReview.policy());
+        boolean sharedContext = usesSharedContext();
         String base = sourcePromptWithPeers(original, nodes, errors, sharedContext,
                 sharedContext ? CandidateDutyReview.focusBytes(focus) : 0);
         return CandidateDutyReview.prompt(base, focus, maxPromptCharacters);
@@ -390,7 +405,7 @@ public final class RelationSearchProtocol {
         if (flowPeers.isEmpty()) return sourcePrompt(original, nodes, errors, templates);
         var values = input(original, nodes, errors);
         if (sharedContext) {
-            SourceHierarchyPrompt.share(values, nodes, node -> promptNode(node, false));
+            SourceHierarchyPrompt.share(values, "nodes", nodes, node -> promptNode(node, false));
         }
         if (templates.usesBranchReview()) values.put("branchReview", true);
         var prefix = preamble(templates) + languageInstructions(templates) + FUNCTIONAL_SCOPE
@@ -710,7 +725,7 @@ public final class RelationSearchProtocol {
     public List<Decision> evaluate(Query query) {
         List<String> candidateIds = ChildAssessmentContract.validateCandidates(
                 query.candidates().stream().map(Node::id).toList());
-        String prompt = decisionPrompt(query, Map.of(), templates, preparedFocus);
+        String prompt = currentDecisionPrompt(query, Map.of());
         return exchange(query.phase() == Phase.VERIFY ? Step.VERIFY : Step.NAVIGATE,
                 candidateIds, prompt, raw -> parseDecisions(query, candidateIds, raw),
                 answers -> answers.stream().filter(d -> d.outcome() == Outcome.UNRESOLVED)
@@ -718,7 +733,7 @@ public final class RelationSearchProtocol {
     }
 
     static String decisionPrompt(Query query, Map<String, String> errors) {
-        return decisionPrompt(query, errors, Templates.DEFAULT, null);
+        return decisionPrompt(query, errors, Templates.DEFAULT, null, false);
     }
 
     private record CatalogueHint(String hypothesisId, String sourceCode, String targetCode, String type,
@@ -736,14 +751,19 @@ public final class RelationSearchProtocol {
 
     private record ProposedCondition(String hypothesisId, ConditionAssessment assessment) { }
 
+    private String currentDecisionPrompt(Query query, Map<String, String> errors) {
+        return decisionPrompt(query, errors, templates, preparedFocus, usesSharedContext());
+    }
+
     private static String decisionPrompt(Query query, Map<String, String> errors, Templates templates,
-                                         PreparedRelationGraph.Focus focus) {
+                                         PreparedRelationGraph.Focus focus, boolean boundedContext) {
         String task = query.phase() == Phase.VERIFY ? instruction(templates.verify(), VERIFY_TASK)
                 : instruction(templates.navigate(), NAVIGATE_TASK);
         Map<String, Object> input = new TreeMap<>();
         input.put("original", query.original()); input.put("contribution", promptContribution(query.contribution()));
         input.put("type", query.type()); input.put("direction", query.direction()); input.put("phase", query.phase());
         input.put("candidates", query.candidates().stream().map(node -> promptNode(node, false)).toList());
+        if (boundedContext) SourceHierarchyPrompt.share(input, "candidates", query.candidates(), node -> promptNode(node, false));
         if (FunctionalHandoffProtocol.offered(query)) {
             input.put("functionalHandoff", query.contribution().handoff());
             task += FunctionalHandoffProtocol.CHECK;
@@ -778,7 +798,9 @@ public final class RelationSearchProtocol {
         }
         if (!errors.isEmpty()) input.put("validationErrors", errors);
         return preamble(templates) + languageInstructions(templates)
-                + FUNCTIONAL_SCOPE + ownershipInstructions(templates) + relationMeaning(query.type()) + "\n"
+                + (boundedContext && templates.usesCompactInstructions() && templates.ownsQuestions()
+                    ? BOUNDED_DECISION_SCOPE : FUNCTIONAL_SCOPE + ownershipInstructions(templates))
+                + relationMeaning(query.type()) + "\n"
                 + "Source context policy: relation-source-context-v1. Ancestors do not broaden the assessed contribution. Candidates keep full context.\n"
                 + "OUTGOING = source contribution -> candidate. "
                 + "INCOMING = candidate -> source contribution. Apply this also during VERIFY.\n"
@@ -788,7 +810,7 @@ public final class RelationSearchProtocol {
     }
 
     int decisionRequestCharacters(Query query) {
-        return requestCharacters(decisionPrompt(query, Map.of(), templates, preparedFocus));
+        return requestCharacters(currentDecisionPrompt(query, Map.of()));
     }
 
     /** Domain conventions are explicit: similarly named UML verbs are not an authoritative substitute. */
@@ -975,8 +997,8 @@ public final class RelationSearchProtocol {
     List<Decision> evaluateRecovering(Query query) {
         Step step = query.phase() == Phase.VERIFY ? Step.VERIFY : Step.NAVIGATE;
         var result = recover(step, query.candidates(), "decisions", "targetId",
-                offered -> decisionPrompt(withCandidates(query, offered), Map.of(), templates, preparedFocus),
-                (node, error) -> decisionPrompt(withCandidates(query, List.of(node)), Map.of(node.id(), error), templates, preparedFocus),
+                offered -> currentDecisionPrompt(withCandidates(query, offered), Map.of()),
+                (node, error) -> currentDecisionPrompt(withCandidates(query, List.of(node)), Map.of(node.id(), error)),
                 (offered, raw, sent) -> parseDecisions(withCandidates(query, offered), offered.stream().map(Node::id).toList(), raw),
                 decision -> decision.outcome() == Outcome.UNRESOLVED ? decision.question() : "", decision -> { });
         List<Decision> decisions = new ArrayList<>();
@@ -997,7 +1019,7 @@ public final class RelationSearchProtocol {
         Node rootNode = root.candidates().getFirst();
         Node wrapperNode = wrapper.candidates().getFirst();
         List<String> rootId = List.of(rootNode.id());
-        var plainRoot = decisionPrompt(root, Map.of(), templates, null);
+        var plainRoot = decisionPrompt(root, Map.of(), templates, null, false);
         String paired = ConditionalRootNavigation.prompt(plainRoot, promptNode(wrapperNode, false));
         if (requestCharacters(paired) > maxPromptCharacters) return null;
         var parent = AnalysisCheckpointSession.evidenceQuestion(Step.NAVIGATE.name(), provider, rootId, paired);
@@ -1045,7 +1067,7 @@ public final class RelationSearchProtocol {
         if (reply.root().outcome() != Outcome.DESCEND && reply.root().outcome() != Outcome.MATCH) {
             return new RelationSearchEngine.WrapperEvaluation(reply.root(), null);
         }
-        var plainWrapper = decisionPrompt(wrapper, Map.of(), templates, null);
+        var plainWrapper = decisionPrompt(wrapper, Map.of(), templates, null, false);
         var child = AnalysisCheckpointSession.evidenceQuestion(Step.NAVIGATE.name(), provider, List.of(wrapperNode.id()), plainWrapper);
         if (reply.wrapper() == null) {
             return new RelationSearchEngine.WrapperEvaluation(reply.root(), () -> AnalysisCheckpointSession.hasRelationEvidence(child)
@@ -1092,7 +1114,7 @@ public final class RelationSearchProtocol {
 
     private Decision correctSingleton(Query query, String error) {
         Node node = query.candidates().getFirst();
-        String prompt = decisionPrompt(query, Map.of(node.id(), error), templates, preparedFocus);
+        String prompt = currentDecisionPrompt(query, Map.of(node.id(), error));
         var result = exchangeBatch(Step.NAVIGATE, query.candidates(), prompt, "decisions", "targetId",
                 (offered, raw, sent) -> parseDecisions(query, List.of(node.id()), raw),
                 decision -> decision.outcome() == Outcome.UNRESOLVED ? decision.question() : "", false);

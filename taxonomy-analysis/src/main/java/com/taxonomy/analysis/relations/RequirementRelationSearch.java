@@ -547,6 +547,7 @@ public final class RequirementRelationSearch {
             if (calls[0] >= work.maxWorkItems()) throw new AnalysisCheckpointSession.DeferredException("WORK_LIMIT");
             calls[0]++; progress.calls(calls[0]);
         }, plan.options().maxPromptCharacters(), plan.options().templates(), plan.options().preparedFocus());
+        protocol.useDutyReview(plan.options().dutyReview());
         Limits limits = plan.options().limits();
         var engine = new RelationSearchEngine(node -> {
             if (!node.root().equals(work.targetRoot().code())) throw new IllegalArgumentException("Foreign target node");
