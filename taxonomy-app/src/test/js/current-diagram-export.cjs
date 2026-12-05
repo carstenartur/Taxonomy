@@ -903,6 +903,8 @@ test('live architecture relationship table and impact map use the saved candidat
         ['candidate-review-v2/source-passages-v1', 0, 'graph.evidence.notRecorded'],
         ['candidate-review-v3/source-duties-v2', 0, 'graph.evidence.notRecorded'],
         ['candidate-review-v4/source-duties-v3', 0, 'graph.evidence.notRecorded'],
+        ['candidate-review-v5/source-ranked-targets-v1', 0, 'graph.evidence.notRecorded'],
+        ['candidate-review-v6/bounded-single-target-v1', 0, 'graph.evidence.notRecorded'],
         ['hierarchical', 0, '0%'], ['hierarchical', 0.48, '48%']]) {
         const view = {includedElements: [{nodeCode:'A', title:'Saved A', taxonomySheet:'CP',relevance:value},
                 {nodeCode:'B', title:'Saved B', taxonomySheet:'CR'}], relationSearchReport:{policy},

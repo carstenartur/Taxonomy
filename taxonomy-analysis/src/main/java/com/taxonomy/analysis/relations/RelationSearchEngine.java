@@ -4,6 +4,7 @@ import com.taxonomy.analysis.assessment.ChildAssessmentContract;
 import java.util.*;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
+import com.taxonomy.dto.CandidateRetrievalPlan;
 import static com.taxonomy.dto.RelationSearchModel.*;
 
 /** Bounded, request-local hierarchy search. Navigation never implies an architectural edge. */
@@ -16,6 +17,7 @@ public final class RelationSearchEngine {
     private final int maxPromptCharacters;
     private final ToIntFunction<Query> requestCharacters;
     private final WrapperEvaluator wrapperEvaluator;
+    private final CandidateRetrievalPlan retrievalPlan;
 
     @FunctionalInterface
     interface WrapperEvaluator {
@@ -51,6 +53,13 @@ public final class RelationSearchEngine {
     RelationSearchEngine(Catalogue catalogue, Evaluator evaluator, Runnable checkpoint, Observer observer,
                          boolean externalBudget, int maxPromptCharacters, ToIntFunction<Query> requestCharacters,
                          WrapperEvaluator wrapperEvaluator) {
+        this(catalogue, evaluator, checkpoint, observer, externalBudget, maxPromptCharacters, requestCharacters,
+                wrapperEvaluator, null);
+    }
+    RelationSearchEngine(Catalogue catalogue, Evaluator evaluator, Runnable checkpoint, Observer observer,
+                         boolean externalBudget, int maxPromptCharacters, ToIntFunction<Query> requestCharacters,
+                         WrapperEvaluator wrapperEvaluator, CandidateRetrievalPlan retrievalPlan) {
+        this.retrievalPlan = retrievalPlan;
         this.catalogue = Objects.requireNonNull(catalogue);
         this.evaluator = Objects.requireNonNull(evaluator);
         this.checkpoint = Objects.requireNonNull(checkpoint);
@@ -425,9 +434,9 @@ public final class RelationSearchEngine {
         private List<Query> queries(Contribution contribution, String type, Direction direction, Phase phase,
                                     List<Node> candidates, Decision proposal) {
             validateCandidates(candidates);
-            Map<String, Node> unique = new TreeMap<>();
-            for (Node node : candidates) unique.put(node.id(), node);
-            List<Node> ordered = List.copyOf(unique.values());
+            List<Node> ordered = retrievalPlan != null && retrievalPlan.ranksTargets()
+                    ? CandidateDutyReview.targets(original, contribution.quote(), candidates, retrievalPlan)
+                    : candidates.stream().sorted(Comparator.comparing(Node::id)).toList();
             List<Query> batches = new ArrayList<>();
             for (List<Node> batch : RelationCandidateBatches.split(ordered, limits.batchSize(), maxPromptCharacters,
                     offered -> requestCharacters.applyAsInt(new Query(original, contribution, type, direction, phase, offered, proposal)))) {

@@ -27,6 +27,35 @@ class CandidateRelationReviewTest {
     private static final Node FOREIGN = new Node("unselected", "CR", "Unselected target", "Out of scope", false);
 
     @Test
+    void aSmallRelationBudgetHonoursTheExactPassageRankingOnlyOnNewAdmissions() {
+        String original = "The clerk releases the bulletin. A separate team inspects the park.";
+        var spans = CandidateRetrievalPlan.sourceSpans(original, CandidateRetrievalPlan.RANKED_TARGET_POLICY);
+        var rare = new Node("z-feed", "IP", "Published bulletin", "Released publication", false);
+        var first = new Node("a-record", "IP", "Inspection record", "Previous inspection", false);
+        var alternatives = List.of(first, rare);
+        var queries = List.of(new CandidateRetrievalPlan.Query(spans.getFirst(), "CATALOGUE_LEXICAL", List.of(rare.id())),
+                new CandidateRetrievalPlan.Query(spans.getLast(), "CATALOGUE_LEXICAL", List.of(first.id())));
+        var contribution = new Contribution(SOURCE, "Release the bulletin", "releases the bulletin", "");
+        for (String policy : List.of(CandidateRetrievalPlan.SHARED_CONTEXT_POLICY, CandidateRetrievalPlan.RANKED_TARGET_POLICY, CandidateRetrievalPlan.COMPACT_TARGET_POLICY)) {
+            var plan = new CandidateRetrievalPlan(policy, com.taxonomy.identity.StableIdentityHash.sha256(original),
+                    spans.size(), List.of(), queries);
+            var engine = new RelationSearchEngine(node -> List.of(), q -> RelationSearchContract.decisions(q, Outcome.REJECT),
+                    () -> {}, new RelationSearchEngine.Observer() {}, false, 16_000, q -> 1, null, plan);
+            var result = engine.search(original, List.of(new Intent(contribution, "PRODUCES", Direction.OUTGOING,
+                    alternatives)), new Limits(1, 1, 1, 8));
+            assertThat(result.calls()).isOne();
+            assertThat(result.trace()).extracting(Trace::targetId)
+                    .containsExactly(plan.ranksTargets() ? rare.id() : first.id());
+            assertThat(result.edges()).isEmpty();
+            assertThat(CandidateCohort.isReviewPolicy(CandidateCohort.reviewPolicy(plan))).isTrue();
+        }
+        var newPlan = new CandidateRetrievalPlan(CandidateRetrievalPlan.RANKED_TARGET_POLICY,
+                com.taxonomy.identity.StableIdentityHash.sha256(original), spans.size(), List.of(), queries);
+        assertThat(CandidateDutyReview.targets(original, "the", alternatives, newPlan)).containsExactly(first, rare);
+        assertThat(CandidateDutyReview.targets(original, "absent wording", alternatives, newPlan)).containsExactly(first, rare);
+    }
+
+    @Test
     void frozenDutyReviewNarrowsOnlyOfferedNodesAndKeepsTheExistingWireBudget() {
         String original = "If a seal fails, the clerk must block release. The office can search the register.";
         var spans = com.taxonomy.dto.CandidateRetrievalPlan.sourceSpans(original, com.taxonomy.dto.CandidateRetrievalPlan.DUTY_POLICY);
@@ -70,7 +99,8 @@ class CandidateRelationReviewTest {
         var queries = List.of(new CandidateRetrievalPlan.Query(spans.getFirst(), "CATALOGUE_LEXICAL", List.of(second.id())),
                 new CandidateRetrievalPlan.Query(spans.getLast(), "CATALOGUE_LEXICAL", List.of("IP-39", first.id(), "not-admitted")));
         int budget = 14500;
-        for (String policy : List.of(CandidateRetrievalPlan.DUTY_POLICY, CandidateRetrievalPlan.SHARED_CONTEXT_POLICY)) {
+        for (String policy : List.of(CandidateRetrievalPlan.DUTY_POLICY, CandidateRetrievalPlan.SHARED_CONTEXT_POLICY,
+                CandidateRetrievalPlan.RANKED_TARGET_POLICY, CandidateRetrievalPlan.COMPACT_TARGET_POLICY)) {
             var observed = new ArrayList<String>();
             var protocol = new RelationSearchProtocol((step, ids, prompt) -> {
                 observed.add(prompt);

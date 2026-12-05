@@ -316,6 +316,40 @@
       }
     },
     {
+      "code": "BP-1535",
+      "uuid": "2312aea1-475e-49fd-85d7-7b0b9d71873e",
+      "title": "Information Retrieval and Dissemination",
+      "english": {
+        "aliases": [
+          "information dissemination",
+          "information publication"
+        ],
+        "usage": [
+          "disseminate verified information",
+          "publish information",
+          "publish a table",
+          "release a report for publication"
+        ],
+        "distinction": "Business process for retrieving and disseminating relevant, accurate information to the intended audience under access and sensitivity rules. Its publication channel and approval implementation need separate evidence."
+      },
+      "german": {
+        "aliases": [
+          "Informationsverbreitung",
+          "Informationsbereitstellung und Veröffentlichung"
+        ],
+        "usage": [
+          "geprüfte Informationen verbreiten",
+          "nach Freigabe veröffentlichen",
+          "nach Freigabe veröffentlicht",
+          "Informationen veröffentlichen",
+          "eine Tabelle veröffentlichen",
+          "Veröffentlichung einer Tabelle",
+          "einen Bericht zur Veröffentlichung bereitstellen"
+        ],
+        "distinction": "Geschäftsprozess für die Bereitstellung und Weitergabe relevanter, zutreffender Informationen an die vorgesehenen Empfänger unter Berücksichtigung von Zugriffsrechten und Schutzbedarf. Veröffentlichungsweg und Umsetzung der Freigabe brauchen eigene Belege."
+      }
+    },
+    {
       "code": "UA-1542",
       "uuid": "18fe94a4-ea52-485e-b813-71c840b6a5a6",
       "title": "Spreadsheet Applications",
@@ -326,7 +360,9 @@
         ],
         "usage": [
           "analyse a table",
-          "organize a table of counts"
+          "organize a table of counts",
+          "tabulate counts",
+          "display counts in a table"
         ],
         "distinction": "Application to maintain or analyse tabular data. A published table alone does not establish an application choice."
       },
@@ -337,7 +373,9 @@
         ],
         "usage": [
           "Tabelle auswerten",
-          "Fallzahlen tabellarisch auswerten"
+          "Fallzahlen tabellarisch auswerten",
+          "Anzahlen tabellarisch darstellen",
+          "Tabelle mit Fallzahlen"
         ],
         "distinction": "Anwendung zur Arbeit mit tabellarischen Daten. Eine fertige Tabelle lässt die Wahl des Werkzeugs offen."
       }
@@ -353,7 +391,9 @@
         ],
         "usage": [
           "manage approval workflows",
-          "monitor a workflow instance"
+          "monitor a workflow instance",
+          "approve for publication",
+          "submit for reapproval"
         ],
         "distinction": "Manages linked activities and their information flow. Role separation requires independent evidence."
       },
@@ -365,7 +405,9 @@
         ],
         "usage": [
           "Freigabeprozess steuern",
-          "mehrstufige Freigabe verwalten"
+          "mehrstufige Freigabe verwalten",
+          "Freigabe zur Veröffentlichung",
+          "erneute Freigabe einholen"
         ],
         "distinction": "Werkzeug zur Steuerung von Arbeitsabläufen. Die Zuständigkeit für einen konkreten Einzelschritt braucht einen eigenen Beleg."
       }
@@ -382,7 +424,10 @@
         ],
         "usage": [
           "register equipment requests",
-          "distribute approved allocations"
+          "distribute approved allocations",
+          "reserve an item",
+          "renew an item loan",
+          "return borrowed equipment"
         ],
         "distinction": "Manages and communicates requests for resources and their allocation. The ordering of requests and any notification channel need separate evidence."
       },
@@ -394,7 +439,10 @@
         ],
         "usage": [
           "Geräteanfragen verwalten",
-          "Zuteilungen bekanntgeben"
+          "Zuteilungen bekanntgeben",
+          "Exemplar vormerken",
+          "Verlängerung einer Ausleihe",
+          "ausgeliehene Geräte zurückgeben"
         ],
         "distinction": "Unterstützt Anfragen nach Ressourcen sowie die Verwaltung und Bekanntgabe ihrer Zuweisung. Reihenfolge und Zustellweg sind gesondert zu prüfen."
       }

@@ -69,7 +69,7 @@ public class CandidateAnalysisAdmission {
         var admittedCodes = java.util.Set.copyOf(codes);
         var fragments = usesFragments(scope, model) ? selection.architectureFragments(text, model,
                 admittedCodes, ranking.relationships()) : java.util.List.<com.taxonomy.dto.ArchitectureFragmentMatch>of();
-        var plan = new CandidateRetrievalPlan(CandidateRetrievalPlan.SHARED_CONTEXT_POLICY, StableIdentityHash.sha256(text),
+        var plan = new CandidateRetrievalPlan(CandidateRetrievalPlan.COMPACT_TARGET_POLICY, StableIdentityHash.sha256(text),
                 balanced.totalPassages(), survivingCodes(balanced.whole(), admittedCodes), balanced.queries().stream()
                 .map(query -> new CandidateRetrievalPlan.Query(query.span(), query.ranking().method(),
                         survivingCodes(query.ranking(), admittedCodes))).toList(), selection.scopeNotes(admittedCodes), fragments);

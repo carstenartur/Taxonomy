@@ -100,6 +100,13 @@ cohort. The recorded query references contain only candidates that survived
 that final admission. Ancestors are display context, never scored candidates.
 No generative model request is added by this retrieval phase.
 
+A standalone statement that explicitly defers a delivery method or file format remains
+an open decision in the report. The retained catalogue omits such wording from lexical
+and vector retrieval. An isolated deferred choice records its original source span and
+an empty candidate list. The complete requirement still reaches the review model.
+For example, a published table can lead the reviewer to tabular analysis while the
+publication format remains open.
+
 The full original source hash and exact passage boundaries are rechecked before
 execution. Recovery and relations extensions preserve the recorded query plan;
 a changed source cannot reuse it. Older cohorts omit the field and keep their
@@ -127,7 +134,18 @@ continues to identify the admitted C3 node. See the offline
 [workbook comparison procedure](INFORMATION_PRODUCT_OVERLAY.md) for inspecting
 a more detailed C3 workbook on its own terms.
 
-New reviews record `source-duty-candidates-v3`. A source batch can transmit its
+New reviews record `source-duty-candidates-v5`. If a single target exceeds its wire budget, its navigation or verification
+request uses shorter built-in instructions. The requirement, catalogue descriptions including ancestors, proposed claims,
+phase instructions and response schema stay intact. A genuinely oversized input remains an explicit budget gap.
+Earlier profiles keep their original envelopes on replay.
+
+The v4 and v5 profiles use the
+admitted ranking for the unique source passage containing the contribution's exact
+quote. The remaining eligible candidates keep their cohort order. Repeated wording
+and cross-passage quotes use the cohort order directly. Earlier policies retain
+identifier-ordered target batches, so resuming a stored run reuses its original questions.
+
+The `source-duty-candidates-v3` and v4 profiles share source context. A source batch can transmit its
 identical ancestor text once, retaining each candidate's complete description
 and remaining ancestor text. Admitted counterparts that rank highly for the
 same source passages receive priority in the handoff directory. The request
