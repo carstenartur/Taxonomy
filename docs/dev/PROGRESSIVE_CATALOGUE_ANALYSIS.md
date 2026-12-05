@@ -127,7 +127,15 @@ continues to identify the admitted C3 node. See the offline
 [workbook comparison procedure](INFORMATION_PRODUCT_OVERLAY.md) for inspecting
 a more detailed C3 workbook on its own terms.
 
-New reviews freeze the `source-duty-candidates-v2` retrieval policy. It keeps
+New reviews record `source-duty-candidates-v3`. A source batch can transmit its
+identical ancestor text once, retaining each candidate's complete description
+and remaining ancestor text. Admitted counterparts that rank highly for the
+same source passages receive priority in the handoff directory. The request
+reserves room for the source wording within the configured prompt and schema
+limit. Every relationship still requires independent navigation and verification.
+Older reviews retain the source prompts and evidence keys of their recorded policy.
+
+The `source-duty-candidates-v2` retrieval policy keeps
 conditional clauses with their consequences and can split coordinated actions
 when there are distinct predicate cues. If a bounded duty index cannot cover
 the input, the passage strategy covers the full text. The complete requirement

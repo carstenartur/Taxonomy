@@ -91,7 +91,7 @@ public final class RequirementRelationSearch {
             if (plan == null) return this;
             return new Options(limits, maxSources, maxPromptCharacters, budget, standaloneBatchSchedule, templates,
                     true, preparedFocus, rejectedRelations, admittedDirections, PASSAGE_SCHEDULE,
-                    CandidateRetrievalPlan.DUTY_POLICY.equals(plan.policy()) ? plan : null);
+                    plan.reviewsDuties() ? plan : null);
         }
         boolean reviewsBranches() { return templates != null && templates.usesBranchReview(); }
         boolean protectsBranchReview() { return templates != null && templates.protectsBranchReview(); }
@@ -119,7 +119,7 @@ public final class RequirementRelationSearch {
             if ((preparedFocus != null || !rejectedRelations.isEmpty() || admittedDirections != null) && !Boolean.TRUE.equals(candidateReview)) throw new IllegalArgumentException("Prepared hints require candidate review");
             if (passageSchedule != null && (!PASSAGE_SCHEDULE.equals(passageSchedule) || !Boolean.TRUE.equals(candidateReview)))
                 throw new IllegalArgumentException("Invalid frozen source passage schedule");
-            if (dutyReview != null && (passageSchedule == null || !CandidateRetrievalPlan.DUTY_POLICY.equals(dutyReview.policy())))
+            if (dutyReview != null && (passageSchedule == null || !dutyReview.reviewsDuties()))
                 throw new IllegalArgumentException("Invalid frozen duty review");
             if (budget != null && standaloneBatchSchedule != null) throw new IllegalArgumentException("Duplicate frozen batch schedule");
             if (maxSources < 1 || maxSources > 256) throw new IllegalArgumentException("maxSources must be 1..256");
@@ -753,7 +753,7 @@ public final class RequirementRelationSearch {
     }
 
     static String reportPolicy(Options options) {
-        if (options.dutyReview() != null) return com.taxonomy.dto.CandidateCohort.DUTY_REVIEW_POLICY;
+        if (options.dutyReview() != null) return com.taxonomy.dto.CandidateCohort.reviewPolicy(options.dutyReview());
         if (reviewsCandidates(options)) return options.passageSchedule() == null ? CANDIDATE_REVIEW_POLICY
                 : com.taxonomy.dto.CandidateCohort.PASSAGE_REVIEW_POLICY;
         return options.hasFairIntents() ? "relation-downwalk-v3/fair-intents-v1/complete-plan/resumable-exchanges"

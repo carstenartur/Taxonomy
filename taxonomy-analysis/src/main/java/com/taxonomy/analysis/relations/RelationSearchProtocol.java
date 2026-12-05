@@ -257,11 +257,7 @@ public final class RelationSearchProtocol {
         }
     }
 
-    private List<FunctionalHandoffProtocol.Peer> peersFor(List<Node> sources) {
-        return peersFor(sources, null);
-    }
-
-    private List<FunctionalHandoffProtocol.Peer> peersFor(List<Node> sources, String requiredPeer) {
+    private List<FunctionalHandoffProtocol.Peer> peersFor(List<Node> sources, String requiredPeer, String reviewOriginal) {
         var roots = new HashSet<String>();
         var ids = new HashSet<String>();
         for (Node source : sources) for (var route : flowRoutes.from(source.id())) {
@@ -271,9 +267,11 @@ public final class RelationSearchProtocol {
             }
         }
         String self = sources.size() == 1 ? sources.getFirst().id() : null;
-        return FunctionalHandoffProtocol.peers(flowCandidates.stream()
+        var eligible = flowCandidates.stream()
                 .filter(n -> requiredPeer == null || requiredPeer.equals(n.id()))
-                .filter(n -> !n.id().equals(self) && (roots.contains(n.root()) || ids.contains(n.id()))).toList());
+                .filter(n -> !n.id().equals(self) && (roots.contains(n.root()) || ids.contains(n.id()))).toList();
+        if (reviewOriginal != null) eligible = CandidateDutyReview.peers(reviewOriginal, sources, eligible, dutyReview);
+        return FunctionalHandoffProtocol.peers(eligible);
     }
 
     public RelationSearchProtocol(Function<String, String> complete) {
@@ -311,7 +309,7 @@ public final class RelationSearchProtocol {
     SourceAssessment searchGap(String original, FunctionalGapSearch.Lead lead, Step budgetPhase) {
         var node = lead.reviewer();
         var batch = List.of(node);
-        var peers = peersFor(batch, lead.reached().endpoint().equals(node.id()) ? null : lead.reached().endpoint());
+        var peers = peersFor(batch, lead.reached().endpoint().equals(node.id()) ? null : lead.reached().endpoint(), null);
         if (peers.isEmpty()) return null;
         var values = input(original, batch, Map.of());
         values.put("branchReview", true);
@@ -378,20 +376,30 @@ public final class RelationSearchProtocol {
     }
 
     private String currentSourcePrompt(String original, List<Node> nodes, Map<String, String> errors) {
-        String base = sourcePromptWithPeers(original, nodes, errors);
-        return CandidateDutyReview.prompt(base, original, nodes, dutyReview, maxPromptCharacters);
+        var focus = CandidateDutyReview.focus(original, nodes, dutyReview);
+        boolean sharedContext = dutyReview != null && CandidateRetrievalPlan.SHARED_CONTEXT_POLICY.equals(dutyReview.policy());
+        String base = sourcePromptWithPeers(original, nodes, errors, sharedContext,
+                sharedContext ? CandidateDutyReview.focusBytes(focus) : 0);
+        return CandidateDutyReview.prompt(base, focus, maxPromptCharacters);
     }
 
-    private String sourcePromptWithPeers(String original, List<Node> nodes, Map<String, String> errors) {
+    private String sourcePromptWithPeers(String original, List<Node> nodes, Map<String, String> errors,
+                                         boolean sharedContext, int focusBytes) {
         if (flowCandidates.isEmpty()) return sourcePrompt(original, nodes, errors, templates);
-        var flowPeers = peersFor(nodes);
+        var flowPeers = peersFor(nodes, null, sharedContext ? original : null);
         if (flowPeers.isEmpty()) return sourcePrompt(original, nodes, errors, templates);
         var values = input(original, nodes, errors);
+        if (sharedContext) {
+            SourceHierarchyPrompt.share(values, nodes, node -> promptNode(node, false));
+        }
         if (templates.usesBranchReview()) values.put("branchReview", true);
         var prefix = preamble(templates) + languageInstructions(templates) + FUNCTIONAL_SCOPE
                 + ownershipInstructions(templates) + instruction(templates.sources(), SOURCES_TASK)
-                + FunctionalHandoffProtocol.EXTRACT + (templates.usesBranchReview() ? FunctionalHandoffProtocol.BRANCH_EXTRACT : "") + "INPUT\n";
+                + (sharedContext && templates.usesBranchReview() ? FunctionalHandoffProtocol.BOUNDED_BRANCH_EXTRACT
+                    : FunctionalHandoffProtocol.EXTRACT + (templates.usesBranchReview() ? FunctionalHandoffProtocol.BRANCH_EXTRACT : ""))
+                + "INPUT\n";
         String directoryOnly = null;
+        String withoutFocus = null;
         for (int count = flowPeers.size(); count >= 1; count /= 2) {
             var peers = flowPeers.subList(0, count);
             var roots = peers.stream().map(FunctionalHandoffProtocol.Peer::root).collect(java.util.stream.Collectors.toSet());
@@ -409,16 +417,21 @@ public final class RelationSearchProtocol {
             for (int n = boundaries.size(); n > 0; n /= 2) {
                 values.put("priorBoundaryProposals", boundaries.subList(0, n));
                 String withBoundaries = prefix + JSON.writeValueAsString(values);
-                if (requestCharacters(withBoundaries) <= maxPromptCharacters) return withBoundaries;
+                int size = requestCharacters(withBoundaries);
+                if (size <= maxPromptCharacters - focusBytes) return withBoundaries;
+                if (withoutFocus == null && size <= maxPromptCharacters) withoutFocus = withBoundaries;
             }
             values.remove("priorBoundaryProposals");
             if (directoryOnly == null) {
                 String prompt = prefix + JSON.writeValueAsString(values);
-                if (requestCharacters(prompt) <= maxPromptCharacters) directoryOnly = prompt;
+                int size = requestCharacters(prompt);
+                if (size <= maxPromptCharacters - focusBytes) directoryOnly = prompt;
+                if (withoutFocus == null && size <= maxPromptCharacters) withoutFocus = prompt;
             }
             if (directoryOnly != null && boundaries.isEmpty()) break;
         }
-        return directoryOnly == null ? sourcePrompt(original, nodes, errors, templates) : directoryOnly;
+        if (directoryOnly != null) return directoryOnly;
+        return withoutFocus == null ? sourcePrompt(original, nodes, errors, templates) : withoutFocus;
     }
 
     /** Packing only asks whether these sources fit. Functional context is added at dispatch if there is room. */

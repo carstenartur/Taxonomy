@@ -274,7 +274,7 @@ public final class RelationSearchDistribution {
         if (!plan.options().rejectedRelations().equals(cohort.rejectedRelations())
                 || !RequirementRelationSearch.reportPolicy(plan.options()).equals(cohort.reviewPolicy())
                 || !Objects.equals(plan.options().dutyReview(),
-                        com.taxonomy.dto.CandidateCohort.DUTY_REVIEW_POLICY.equals(cohort.reviewPolicy()) ? cohort.retrievalPlan() : null)
+                        cohort.retrievalPlan() != null && cohort.retrievalPlan().reviewsDuties() ? cohort.retrievalPlan() : null)
                 || !Objects.equals(plan.options().preparedFocus(), cohort.preparedFocus())
                 || (!codes.equals(cohort.codes()) && !(codes.isEmpty() && !plan.stopReason().isEmpty()))
                 || plan.sourceNodes().stream().anyMatch(node -> node.container() || !scope.selects(node.root()))
