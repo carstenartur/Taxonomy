@@ -169,7 +169,14 @@ public final class VisioConnectionPoints {
 
     public static Endpoints between(VisioShape source, VisioShape target) {
         double dx = target.getX() - source.getX(), dy = target.getY() - source.getY();
-        Side start = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? Side.RIGHT : Side.LEFT) : (dy >= 0 ? Side.TOP : Side.BOTTOM);
+        // Glue on the separated axis when the two bodies overlap on the other.
+        // Otherwise the final segment can enter the opaque target before its native arrowhead.
+        double gapX = Math.abs(dx) - (source.getWidth() + target.getWidth()) / 2;
+        double gapY = Math.abs(dy) - (source.getHeight() + target.getHeight()) / 2;
+        boolean horizontal = Math.abs(dx) >= Math.abs(dy);
+        if (gapX < 0 && gapY > 0) horizontal = false;
+        if (gapY < 0 && gapX > 0) horizontal = true;
+        Side start = horizontal ? (dx >= 0 ? Side.RIGHT : Side.LEFT) : (dy >= 0 ? Side.TOP : Side.BOTTOM);
         Endpoints endpoints = new Endpoints(point(source, start), point(target, start.opposite()));
         if (endpoints.length() == 0 && (dx != 0 || dy != 0)) {
             // Touching shapes still need a visible, editable connector. Use the

@@ -31,6 +31,7 @@
     let previewModel, graphOwner, graphSource, graphModel, graphActive = false, architectureMode = 'graph';
     const question = byId('analysisPreviewQuestion'), questionStatus = byId('analysisPreviewQuestionStatus');
     const impactNode = byId('analysisPreviewImpactNode'), impactAction = byId('analysisPreviewImpact');
+    let chosenQuestion = false, chosenPresentation = false;
     let displayedModel, displayedBasis, displayedQuestion, activeRoots = [];
     const previewHome = panel.parentElement, previewNext = panel.nextSibling, workspaceHost = byId('analysisPreviewHost');
     const advanced = byId('analysisAdvancedControls');
@@ -176,7 +177,7 @@
                     group.cards.set(node.code,card);
                 }
                 card.local.textContent = node.retrievalProvenance === 'PREPARED_RELATION'
-                    ? t('preparedOrigin') : node.score == null ? '' : localScore(node.score);
+                    ? t('preparedOrigin') : node.retrievalProvenance === 'ARCHITECTURE_FRAGMENT' ? t('fragments.origin') : node.score == null ? '' : localScore(node.score);
                 assessmentLabel(node, card.assessed);
                 position(group.list, card.row, index);
             });
@@ -192,9 +193,10 @@
 
     function presentArchitecture() {
         const available = Boolean(graph && window.d3 && window.TaxonomyImpactMap?.render);
-        const showGraph = available && architectureMode === 'graph';
+        const mode = !chosenPresentation && question?.value === 'fragments' ? 'layers' : architectureMode;
+        const showGraph = available && mode === 'graph';
         const visible = showGraph && !results.hidden;
-        const showTree = architectureMode === 'tree';
+        const showTree = mode === 'tree';
         if (graph) graph.hidden = !visible;
         if (components) components.hidden = showGraph || showTree;
         tree.hidden = Boolean(treeButton) && !showTree;
@@ -522,6 +524,8 @@
                 item.append(element('span', label(node)));
                 if (node.score != null) {
                     item.append(element('span', ' ' + localScore(node.score), 'analysis-preview-score'));
+                } else if (node.retrievalProvenance === 'ARCHITECTURE_FRAGMENT') {
+                    item.append(element('small', ' ' + t('fragments.origin'), 'text-body-secondary'));
                 } else if (node.retrievalProvenance === 'PREPARED_RELATION') {
                     item.append(element('small', ' ' + t('preparedOrigin'), 'text-body-secondary'));
                 }
@@ -535,10 +539,48 @@
         return byCode;
     }
 
+    function renderFragments(matches) {
+        const region = byId('analysisPreviewFragments');
+        if (!region) return;
+        region.replaceChildren();
+        region.hidden = !byId('analysisArchitectureFragments')?.checked;
+        if (region.hidden) return;
+        region.append(element('h2', t('fragments.heading'), 'h6'));
+        if (!matches?.length) {
+            region.append(element('p', t('fragments.empty'), 'small'));
+            return;
+        }
+        for (const match of matches) {
+            const details = element('details', null, 'mb-2');
+            details.append(element('summary', t('fragments.' + match.id) + ' · ' + t('fragments.' + match.status)));
+            const list = element('ul', null, 'small mt-1');
+            for (const role of match.roles || []) {
+                if (!role.required && !role.evidence) continue;
+                const item = element('li', t('fragments.role.' + role.id) + ' · ' + t('fragments.' + role.finding));
+                if (role.evidence) item.append(element('q', role.evidence.exactText.trim(), 'd-block'));
+                list.append(item);
+            }
+            if (list.childElementCount) details.append(list);
+            if (match.candidates?.length) details.append(element('p', t('fragments.catalogue') + ' ' +
+                match.candidates.map(c => c.code + ' (' + t('fragments.role.' + c.role) + ')').join(', '), 'small'));
+            for (const edge of match.recordedRelationships || []) {
+                details.append(element('p', edge.sourceCode + ' ' + edge.relationType + ' → ' + edge.targetCode, 'small'));
+            }
+            region.append(details);
+        }
+    }
+
     function render(data, roots) {
         const methods = {CATALOGUE_LEXICAL:'lexical',CATALOGUE_ONNX:'semantic',CATALOGUE_HYBRID:'hybrid'};
         if (!Object.hasOwn(methods, data.method) || !Array.isArray(data.nodes) || !Array.isArray(data.associations)) {
             throw new Error('Unsupported catalogue preview');
+        }
+        const fragmentQuestion = byId('analysisPreviewFragmentQuestion');
+        if (fragmentQuestion && question) {
+            const hasFragment = data.architectureFragments?.some(f => f.status === 'SUGGESTED' && f.candidates?.length);
+            fragmentQuestion.hidden = fragmentQuestion.disabled = !hasFragment;
+            if (!hasFragment && question.value === 'fragments') question.value = 'overview';
+            if (hasFragment && !chosenQuestion && question.value === 'overview') question.value = 'fragments';
         }
         previewModel = window.TaxonomyPreviewModel.create(data, {roots, textVersion:generation,
             sourceKey:JSON.stringify([currentContext(),data.catalogueRevision,data.commit,data.semanticRevision]),
@@ -553,6 +595,8 @@
         results.setAttribute('aria-busy', 'false');
         confirmed = count ? previewModel : null;
         assessedLabels.clear();
+        window.TaxonomyAdministrativeCatalogue?.render(data.publicAdministrationRevision, data.administrativeSources);
+        renderFragments(data.architectureFragments);
         if (!count) {
             clearResultRegions();
             presentArchitecture();
@@ -709,6 +753,9 @@
     }
 
     function clearDisplay() {
+        window.TaxonomyAdministrativeCatalogue?.render(null, []);
+        const fragments = byId('analysisPreviewFragments');
+        if (fragments) { fragments.hidden = true; fragments.replaceChildren(); }
         destroyGraph();
         preparedImportStates.clear();
         previewModel = displayedModel = displayedBasis = displayedQuestion = admittedContext = null;
@@ -740,7 +787,8 @@
         const text = input.value.trim();
         let nextBasis, context;
         try { context = currentContext(); nextBasis = JSON.stringify([text, context]); } catch (_) { nextBasis = null; }
-        if (nextBasis !== basis) { clearDetail(); basis = nextBasis; }
+        const sourceChanged = nextBasis !== basis;
+        if (sourceChanged) { clearDetail(); basis = nextBasis; }
         if (!panel.open || page !== 'analyze') {
             cancel();
             return;
@@ -758,7 +806,7 @@
             status.textContent = failure.message;
             return;
         }
-        const retain = Boolean(text && context && context === admittedContext);
+        const retain = Boolean(text && context && context === admittedContext && !(scope.architectureFragments && sourceChanged));
         const updating = retain && !results.hidden;
         if (composing) {
             cancel(retain);
@@ -828,6 +876,8 @@
                     }
                 }
                 const payload = Object.assign({taxonomyRoots:scope.taxonomyRoots}, model);
+                if (scope.architectureFragments) payload.architectureFragments = true;
+                if (scope.publicAdministrationRevision) payload.publicAdministrationRevision = scope.publicAdministrationRevision;
                 if (!text) {
                     // An empty, open preview can prepare catalogue vectors while the user writes.
                     await window.AnalysisApi.preparePreview(payload, lifetime.signal);
@@ -881,11 +931,12 @@
     }
 
     graphButton?.addEventListener('click', () => {
-        if (!graphButton.disabled) { architectureMode = 'graph'; presentArchitecture(); }
+        if (!graphButton.disabled) { chosenPresentation = true; architectureMode = 'graph'; presentArchitecture(); }
     });
-    treeButton?.addEventListener('click', () => { architectureMode = 'tree'; presentArchitecture(); });
-    layersButton?.addEventListener('click', () => { architectureMode = 'layers'; presentArchitecture(); });
-    question?.addEventListener('change', renderProjection);
+    treeButton?.addEventListener('click', () => { chosenPresentation = true; architectureMode = 'tree'; presentArchitecture(); });
+    layersButton?.addEventListener('click', () => { chosenPresentation = true; architectureMode = 'layers'; presentArchitecture(); });
+    question?.addEventListener('change', () => { chosenQuestion = true; renderProjection(); });
+    byId('analysisArchitectureFragments')?.addEventListener('change', () => { chosenQuestion = false; });
     impactNode?.addEventListener('change', updateImpactAction);
     impactAction?.addEventListener('click', async () => {
         updateImpactAction();

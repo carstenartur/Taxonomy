@@ -25,7 +25,7 @@ final class TaxonomyExtensionEvidence {
         var roots = new TreeSet<String>();
         tree.forEach(root -> { if (source.selects(root.getCode()) || requested.selects(root.getCode())) roots.add(root.getCode()); });
         requested.validateRoots(tree.stream().map(TaxonomyNodeDto::getCode).collect(java.util.stream.Collectors.toSet()));
-        return new AnalysisScope(roots, requested.mode());
+        return requested.withSelection(roots, requested.mode());
     }
 
     static Map<String, String> membership(List<TaxonomyNodeDto> tree) {

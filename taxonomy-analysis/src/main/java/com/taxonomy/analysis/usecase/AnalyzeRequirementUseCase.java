@@ -42,6 +42,9 @@ import java.util.function.Supplier;
 
 @Service
 public class AnalyzeRequirementUseCase {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.taxonomy.catalog.administration.AdministrativeCatalogueService administrativeCatalogue;
+
 
     @Autowired(required = false)
     private ClusterAnalysisExecution clusterExecution;
@@ -189,6 +192,7 @@ public class AnalyzeRequirementUseCase {
             // Reports from an earlier retained result do not describe this new execution.
             result.setCopilot(null);
             result.setAnalysisScope(command.analysisScope());
+            result.setAdministrativeSources(command.administrativeSources());
             result.setCandidateCohortSize(command.candidateCohort() == null ? null : command.candidateCohort().codes().size());
             result.setModelBinding(command.modelBinding());
             result.setAnalysisReasonLength(command.analysisReasonLength());
@@ -261,6 +265,13 @@ public class AnalyzeRequirementUseCase {
     }
 
     private AnalyzeRequirementCommand freezeGenerationContract(AnalyzeRequirementCommand command) {
+        var revision = command.analysisScope().publicAdministrationRevision();
+        if (revision != null && command.administrativeSources() == null) {
+            var plan = command.candidateCohort() == null ? null : command.candidateCohort().retrievalPlan();
+            var sources = plan != null && revision.equals(plan.publicAdministrationRevision()) ? plan.administrativeSources()
+                    : administrativeCatalogue.search(revision, command.businessText(), command.workspaceContext());
+            command = command.withAdministrativeSources(sources);
+        }
         if (command.analysisReasonLength() == null) command = command.withAnalysisReasonLength(
                 com.taxonomy.analysis.service.AnalysisReasonContext.effective(llmService.resolveAnalysisReasonLength(null)));
         if (command.analysisLanguage() == null && command.continuationBinding() == null && command.provenance() == null

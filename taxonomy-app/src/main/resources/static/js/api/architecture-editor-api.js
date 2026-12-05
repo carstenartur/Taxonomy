@@ -21,11 +21,12 @@ window.ArchitectureEditorApi = (function () {
         if (layoutRevision !== null && layoutRevision !== undefined) params.set('layoutRevision', layoutRevision);
         return params.toString();
     }
-    function admbwPath(context, projectCode, viewId, rootPackageGuid, preflight) {
+    function admbwPath(context, projectCode, viewId, rootPackageGuid, preflight, requireCompleteCoverage) {
         var params = new URLSearchParams(query(context, context.commit, null, null, viewId));
         params.set('projectCode', projectCode);
         if (rootPackageGuid != null) {
             params.set('rootPackageGuid', rootPackageGuid);
+            if (requireCompleteCoverage) params.set('requireCompleteCoverage', 'true');
             return base + (preflight ? '.admbw.qea/preflight?' : '.admbw.qea?') + params;
         }
         return base + '.admbw.json?' + params;
@@ -132,17 +133,17 @@ window.ArchitectureEditorApi = (function () {
             return window.TaxonomyApiClient.request(url, {method:resume ? 'POST' : 'GET'},
                 Object.assign({retries:0}, exactPolicy(context))).then(response => response.json());
         },
-        preflightAdmbw: function (context, projectCode, viewId, rootPackageGuid, basis, signal) {
-            return window.TaxonomyApiClient.request(admbwPath(context, projectCode, viewId, rootPackageGuid, true), {
+        preflightAdmbw: function (context, projectCode, viewId, rootPackageGuid, basis, signal, requireCompleteCoverage) {
+            return window.TaxonomyApiClient.request(admbwPath(context, projectCode, viewId, rootPackageGuid, true, requireCompleteCoverage), {
                 method:'POST', headers:{'Content-Type':'application/vnd.sparx.qea'}, body:basis
             }, Object.assign({retries:0, timeoutMillis:120000, signal}, exactPolicy(context))).then(response => response.json()).then(result => {
                 if (result.commit !== context.commit || !result.coverage) throw new Error(window.TaxonomyI18n.t('editor.admbw.qeaUnexpected'));
                 return result;
             });
         },
-        admbwQea: function (context, projectCode, viewId, rootPackageGuid, basis, signal) {
+        admbwQea: function (context, projectCode, viewId, rootPackageGuid, basis, signal, requireCompleteCoverage) {
             var mediaType = 'application/vnd.sparx.qea';
-            return window.TaxonomyApiClient.requestBlob(admbwPath(context, projectCode, viewId, rootPackageGuid), {
+            return window.TaxonomyApiClient.requestBlob(admbwPath(context, projectCode, viewId, rootPackageGuid, false, requireCompleteCoverage), {
                 method: 'POST', headers: { 'Content-Type': mediaType }, body: basis
             }, Object.assign({ retries: 0, timeoutMillis: 120000, signal: signal }, exactPolicy(context))).then(function (result) {
                 var headers = result.response.headers;

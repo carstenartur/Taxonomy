@@ -81,6 +81,10 @@ public class RetainedCataloguePreview {
             this.snapshot = List.copyOf(snapshot);
         }
 
+        public boolean architectureCandidate(String code) {
+            return index.architectureCandidate(code);
+        }
+
         public List<RootCatalogueSnapshot> snapshots() {
             return snapshot;
         }

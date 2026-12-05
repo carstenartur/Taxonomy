@@ -56,6 +56,13 @@ public class AnalysisResult {
         return matched;
     }
 
+    private List<AdministrativeSourceMatch> administrativeSources = List.of();
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    public List<AdministrativeSourceMatch> getAdministrativeSources() { return administrativeSources; }
+    public void setAdministrativeSources(List<AdministrativeSourceMatch> value) {
+        administrativeSources = value == null ? List.of() : List.copyOf(value);
+    }
+
     private AnalysisScope analysisScope = AnalysisScope.full();
     public AnalysisScope getAnalysisScope() { return analysisScope; }
     public void setAnalysisScope(AnalysisScope value) { analysisScope = AnalysisScope.orDefault(value); }

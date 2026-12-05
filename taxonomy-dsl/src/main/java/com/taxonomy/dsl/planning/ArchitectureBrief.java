@@ -22,6 +22,7 @@ public final class ArchitectureBrief {
     public static final String ID = "architecture-brief";
     private static final String ALTERNATE_ID = PlanningBlocks.identity("architecture-brief-", "canonical-architecture-brief");
     public static final String VERSION = "1";
+    public static final String ADMBW_WHOLE_CHECKPOINT = AdmbwFffmlvProfile.ID + "-whole-checkpoint";
     public static final String RULE = "exclude-relation-v1";
     private static final String PREFIX = "x-brief.";
     private static final String FIELD = PREFIX + "field.";
@@ -56,6 +57,12 @@ public final class ArchitectureBrief {
         public boolean requiresAdmbwRelationDirections() {
             if (problem != null) throw new IllegalArgumentException(problem);
             return references.stream().anyMatch(ref -> ArchitectureBrief.requiresAdmbwRelationDirections(ref.values()));
+        }
+
+        public boolean requiresWholeAdmbwDelivery() {
+            if (problem != null) throw new IllegalArgumentException(problem);
+            return references.stream().map(Reference::values).anyMatch(values ->
+                    ADMBW_WHOLE_CHECKPOINT.equals(values.get("rule")) && ArchitectureBrief.requiresAdmbwRelationDirections(values));
         }
 
         /** Only explicit rules with a binding source and whole-architecture scope affect generation. */
@@ -247,7 +254,8 @@ public final class ArchitectureBrief {
 
     /** Only an expressly binding, versioned source may constrain generation to the supported ADMBw profile. */
     public static boolean requiresAdmbwRelationDirections(Map<String, String> values) {
-        return AdmbwFffmlvProfile.ID.equals(values.get("rule")) && bindingArchitectureRule(values)
+        return (AdmbwFffmlvProfile.ID.equals(values.get("rule")) || ADMBW_WHOLE_CHECKPOINT.equals(values.get("rule")))
+                && bindingArchitectureRule(values)
                 && !values.containsKey("relation");
     }
 

@@ -99,7 +99,7 @@
     function evidenceScope(context) {
         var request = context.request, scope = requestedScope(request);
         return evidenceChecksum(JSON.stringify([context.id, context.workspaceId, request.businessText,
-            scope?.mode || null, (scope?.taxonomyRoots || []).slice().sort()]));
+            scope?.mode || null, (scope?.taxonomyRoots || []).slice().sort(), ...(scope?.architectureFragments ? [true] : []), ...(scope?.publicAdministrationRevision ? [scope.publicAdministrationRevision] : [])]));
     }
     function acceptedNodeEvidence(context) {
         var baseline = context?.nodeEvidenceBaseline;
@@ -980,6 +980,8 @@
     }
     function sameScope(left, right) {
         return (left?.mode || 'FULL') === (right?.mode || 'FULL')
+            && (left?.publicAdministrationRevision || null) === (right?.publicAdministrationRevision || null)
+            && Boolean(left?.architectureFragments) === Boolean(right?.architectureFragments)
             && JSON.stringify(scopeRoots(left)) === JSON.stringify(scopeRoots(right));
     }
     function coversRoots(accepted, desired) {
@@ -992,7 +994,7 @@
         return { businessText: input(), analysisLanguage: window.TaxonomyContentLanguage?.analysis(),
             includeArchitectureView: scope.mode !== 'TAXONOMIES_ONLY'
                 && (!manual || Boolean(document.getElementById('includeArchitectureView')?.checked)),
-            analysisScope: { taxonomyRoots: (scope.taxonomyRoots || []).slice(), mode: scope.mode || 'FULL' },
+            analysisScope: { ...scope, taxonomyRoots: (scope.taxonomyRoots || []).slice(), mode: scope.mode || 'FULL' },
             provider: document.getElementById('providerSelect')?.value || null,
             ...(candidateReview ? {candidateReview:true} : {}),
             ...window.TaxonomyArchitectureLifecycle?.selectedAnalysisModel?.() };
@@ -1006,7 +1008,9 @@
         var acceptedProvider = providerId(source.acceptedProviderId || S.analysisProviderId || saved.provider);
         // A blank picker still means Server Default after GET freezes a concrete
         // provider. New admission checks its current identity on the server.
-        if (Boolean(saved.candidateReview) !== Boolean(desired.candidateReview)
+        if (Boolean(saved.analysisScope?.architectureFragments) !== Boolean(desired.analysisScope?.architectureFragments)
+                || (saved.analysisScope?.publicAdministrationRevision || null) !== (desired.analysisScope?.publicAdministrationRevision || null)
+                || Boolean(saved.candidateReview) !== Boolean(desired.candidateReview)
                 || saved.businessText !== desired.businessText || (selectedProvider && selectedProvider !== acceptedProvider)
                 || (saved.analysisLanguage || S.lastAnalysisLanguage || null) !== (desired.analysisLanguage || null)) return false;
         return ['expectedCommit', 'expectedSemanticRevision'].every(function (key) {
@@ -1020,7 +1024,8 @@
         return JSON.stringify([source.id, recovery.version, request.businessText, providerId(request.provider),
             request.analysisLanguage || null, request.analysisScope?.mode || 'FULL', scopeRoots(request.analysisScope),
             Boolean(request.includeArchitectureView), Boolean(request.candidateReview), request.maxArchitectureNodes ?? null,
-            request.expectedCommit ?? null, request.expectedSemanticRevision ?? null]);
+            request.expectedCommit ?? null, request.expectedSemanticRevision ?? null, ...(request.analysisScope?.architectureFragments ? [true] : []),
+            ...(request.analysisScope?.publicAdministrationRevision ? [request.analysisScope.publicAdministrationRevision] : [])]);
     }
     function startPlan(manual, forceNew, candidateReview) {
         var source = current(), recovery = S.analysisRecovery;
@@ -1148,7 +1153,7 @@
         generation = C.runtime.analysisGeneration || 0;
         if (plan.kind === 'EXTEND' || plan.kind === 'RELATIONS') {
             var prefix = plan.kind === 'RELATIONS' ? 'relationSource' : 'taxonomySource';
-            if (plan.kind === 'RELATIONS') plan.request.analysisScope = {mode:'FULL',
+            if (plan.kind === 'RELATIONS') plan.request.analysisScope = {...plan.request.analysisScope, mode:'FULL',
                 taxonomyRoots:(S.lastAnalysisScope || current().acceptedAnalysisScope || current().request.analysisScope).taxonomyRoots.slice()};
             plan.request[prefix + 'ContinuationId'] = current().id;
             plan.request[prefix + 'Version'] = S.analysisRecovery.version;
@@ -1173,7 +1178,7 @@
                 || !Number.isSafeInteger(recovery.version) || !nodeEvidenceMatches(source)) return;
         var accepted = S.lastAnalysisScope || source.acceptedAnalysisScope || source.request.analysisScope;
         var request = Object.assign({}, source.request, {
-            analysisScope: { taxonomyRoots: (accepted.taxonomyRoots || []).slice(), mode: 'FULL' },
+            analysisScope: { ...accepted, taxonomyRoots: (accepted.taxonomyRoots || []).slice(), mode: 'FULL' },
             includeArchitectureView: true, relationSourceContinuationId: source.id, relationSourceVersion: recovery.version
         });
         delete request.taxonomySourceContinuationId; delete request.taxonomySourceVersion; delete request.taxonomyRequestedScope;

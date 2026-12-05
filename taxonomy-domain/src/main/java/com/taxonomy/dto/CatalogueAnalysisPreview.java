@@ -6,7 +6,29 @@ import java.util.Set;
 /** Read-only interactive catalogue suggestions with their admitted architecture revision. */
 public record CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
                                       List<Node> nodes, List<Association> associations, List<Relationship> relationships, PreparedRelationGraph.Focus preparedFocus,
-                                      boolean publishedCheckpoint) {
+                                      boolean publishedCheckpoint,
+                                      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+                                      List<ArchitectureFragmentMatch> architectureFragments,
+                                      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                                      String publicAdministrationRevision,
+                                      @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+                                      List<AdministrativeSourceMatch> administrativeSources) {
+    public CatalogueAnalysisPreview withAdministrativeSources(String revision, List<AdministrativeSourceMatch> matches) {
+        return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, nodes, associations,
+                relationships, preparedFocus, publishedCheckpoint, architectureFragments, revision, matches);
+    }
+    public CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
+                                    List<Node> nodes, List<Association> associations, List<Relationship> relationships,
+                                    PreparedRelationGraph.Focus preparedFocus, boolean publishedCheckpoint) {
+        this(method, catalogueRevision, commit, semanticRevision, nodes, associations, relationships,
+                preparedFocus, publishedCheckpoint, List.of(), null, List.of());
+    }
+
+    public CatalogueAnalysisPreview withArchitectureFragments(List<ArchitectureFragmentMatch> matches) {
+        return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, nodes, associations,
+                relationships, preparedFocus, publishedCheckpoint, matches, publicAdministrationRevision, administrativeSources);
+    }
+
     public CatalogueAnalysisPreview(String method, String catalogueRevision, String commit, Long semanticRevision,
                                     List<Node> nodes, List<Association> associations, List<Relationship> relationships,
                                     PreparedRelationGraph.Focus preparedFocus) {
@@ -24,11 +46,30 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
     }
 
     public CatalogueAnalysisPreview {
+        AdministrativeSourceMatch.checkRevision(publicAdministrationRevision);
+        administrativeSources = administrativeSources == null ? List.of() : List.copyOf(administrativeSources);
+        architectureFragments = architectureFragments == null ? List.of() : List.copyOf(architectureFragments);
         relationships = relationships == null ? List.of() : List.copyOf(relationships);
     }
 
     public record Request(String businessText, Set<String> taxonomyRoots, String expectedCommit,
-                          Long expectedSemanticRevision) { }
+                          Long expectedSemanticRevision,
+                          @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+                          Boolean architectureFragments,
+                          @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                          String publicAdministrationRevision) {
+        public Request {
+            architectureFragments = Boolean.TRUE.equals(architectureFragments);
+            AdministrativeSourceMatch.checkRevision(publicAdministrationRevision);
+        }
+        public Request(String businessText, Set<String> taxonomyRoots, String expectedCommit, Long expectedSemanticRevision,
+                       boolean architectureFragments) {
+            this(businessText, taxonomyRoots, expectedCommit, expectedSemanticRevision, architectureFragments, null);
+        }
+        public Request(String businessText, Set<String> taxonomyRoots, String expectedCommit, Long expectedSemanticRevision) {
+            this(businessText, taxonomyRoots, expectedCommit, expectedSemanticRevision, false);
+        }
+    }
 
     /** Only direct retrieval has a local score. Prepared neighbors can be substantive candidates. */
     public record Node(String code, String parentCode, String taxonomyRoot, String nameEn, String nameDe,

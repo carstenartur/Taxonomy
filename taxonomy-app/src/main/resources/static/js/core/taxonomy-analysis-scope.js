@@ -70,23 +70,31 @@
         controls.open = true;
         (inputs()[0] || document.getElementById('analysisSelectAll'))?.focus();
     }
+    function referenceOptions() {
+        const revision = document.getElementById('analysisAdministrativeCatalogue')?.value;
+        return {...(document.getElementById('analysisArchitectureFragments')?.checked ? {architectureFragments:true} : {}),
+            ...(revision ? {publicAdministrationRevision:revision} : {})};
+    }
     function read() {
         syncMode();
-        if (!document.getElementById('analysisTaxonomyRoots')) return {taxonomyRoots: [], mode: mode};
+        if (!document.getElementById('analysisTaxonomyRoots')) return {taxonomyRoots: [], mode: mode, ...referenceOptions()};
         // Preserve restored codes that the current catalogue cannot represent until the user edits the scope.
         var missing = missingRoots();
         if (!missing.length) captureSelection();
         var warning = problem(missing);
         if (warning) throw new Error(warning);
-        return {taxonomyRoots: selection === null ? [] : selection.slice(), mode: mode};
+        return {taxonomyRoots: selection === null ? [] : selection.slice(), mode: mode, ...referenceOptions()};
     }
     function options() {
         syncMode();
         // Preserve an explicit empty selection through draft saves, independently of API defaults.
-        return {taxonomySelection: selection === null ? null : selection.slice(), analysisMode: mode};
+        return {taxonomySelection: selection === null ? null : selection.slice(), analysisMode: mode, ...referenceOptions()};
     }
     function restoreOptions(saved) {
         saved = saved || {};
+        window.TaxonomyAdministrativeCatalogue?.restore(saved.publicAdministrationRevision);
+        var fragments = document.getElementById('analysisArchitectureFragments');
+        if (fragments) fragments.checked = saved.architectureFragments === true;
         selection = Array.isArray(saved.taxonomySelection) ? saved.taxonomySelection.slice() : null;
         mode = saved.analysisMode === 'TAXONOMIES_ONLY' ? 'TAXONOMIES_ONLY' : 'FULL';
         var control = document.getElementById('analysisMode');
@@ -128,7 +136,7 @@
         renderStartHint();
     }
     function acceptResult(scope) {
-        S.lastAnalysisScope = scope ? {taxonomyRoots: (scope.taxonomyRoots || []).slice(), mode: scope.mode || 'FULL'} : null;
+        S.lastAnalysisScope = scope ? {...scope, taxonomyRoots: (scope.taxonomyRoots || []).slice(), mode: scope.mode || 'FULL'} : null;
         renderEvidence();
     }
     document.addEventListener('change', function (event) {

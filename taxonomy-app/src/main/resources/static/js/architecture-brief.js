@@ -6,12 +6,14 @@
         const t = key => options.t('editor.brief.' + key);
         const fields = ['objective', 'decision', 'stakeholders', 'boundary', 'stage', 'context', 'referenceArchitecture', 'views', 'deliverables'];
         const referenceFields = ['identifier', 'edition', 'section', 'purpose', 'role', 'scope', 'appliesTo', 'derivation', 'rule', 'relation'];
+        const admbwRule = 'admbw-2026.05-fffmlv-2.0-c1-s1-r7';
+        const wholeAdmbwRule = admbwRule + '-whole-checkpoint';
         const choices = {
             stage: ['', 'current', 'transition', 'target'],
             context: ['', 'public-services', 'federal', 'european', 'admbw', 'custom'],
             role: ['', 'binding', 'guidance', 'open'],
             scope: ['', 'architecture', 'deliverable', 'background'],
-            rule: ['', 'exclude-relation-v1', 'admbw-2026.05-fffmlv-2.0-c1-s1-r7']
+            rule: ['', 'exclude-relation-v1', admbwRule, wholeAdmbwRule]
         };
         let snapshot, source, workspace, writable = false, selectedId = '', draftId, briefDirty = false, refDirty = false;
         let relationTypes = [], context, pinReview, pinDirty = false, pinEpoch = 0, pinBusy = false;
@@ -148,6 +150,7 @@
             el('PinChoices').disabled = el('PinReason').disabled = el('PinAccept').disabled = !mayEdit || pinBusy;
             el('Fields').disabled = el('Save').disabled = !mayEdit;
             el('ReferenceFields').disabled = el('ReferenceSave').disabled = !mayEdit || !snapshot?.present;
+            el('WholeAdmbwPreset').disabled = el('AdmbwPreset').disabled = el('ReferenceSave').disabled;
             el('ReferenceRemove').disabled = !mayEdit || !selectedId;
         }
         function referenceRuleControls() {
@@ -179,7 +182,33 @@
             const cited = (view.model?.sources || []).map(s => s.canonicalIdentifier).filter(Boolean);
             for (const name of new Set([...(examples[snapshot?.fields?.context] || []), ...cited])) option(list, name, name);
         }
+        function savedAdmbwReference(rule) {
+            return snapshot?.references?.find(({values}) => values.rule === rule
+                && values.role === 'binding' && values.scope === 'architecture' && values.edition && values.section);
+        }
+        function prepareAdmbwRule(rule) {
+            if (el('ReferenceSave').disabled || refDirty && !window.confirm(t('discard'))) return;
+            const existing = savedAdmbwReference(rule);
+            selectedId = existing?.id || '';
+            draftId = existing?.id || null;
+            el('Reference').value = selectedId;
+            reference();
+            if (!existing) {
+                renderFields('ReferenceFields', referenceFields, {
+                    identifier: 'ADMBw / FFFmLV', edition: 'ADMBw 2026.05 / FFFmLV 2.0',
+                    section: rule === wholeAdmbwRule ? '3.2.6.1 (C1–S1), 3.2.8.3 (R7)' : '3.2.6.1 (C1–S1)',
+                    role: 'binding', scope: 'architecture', rule
+                });
+                referenceRuleControls();
+            }
+            refDirty = !existing;
+            el('ReferenceReason').focus();
+        }
+        el('AdmbwPreset').addEventListener('click', () => prepareAdmbwRule(admbwRule));
+        el('WholeAdmbwPreset').addEventListener('click', () => prepareAdmbwRule(wholeAdmbwRule));
         function updateReferences() {
+            el('AdmbwStatus').textContent = savedAdmbwReference(wholeAdmbwRule) ? t('wholeAdmbwActive')
+                : savedAdmbwReference(admbwRule) ? t('admbwActive') : '';
             const select = el('Reference');
             select.replaceChildren();
             option(select, '', t('newReference'));

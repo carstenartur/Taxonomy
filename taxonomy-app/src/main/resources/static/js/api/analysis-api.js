@@ -80,6 +80,16 @@ window.AnalysisApi = (function () {
                 timeoutMillis: options?.timeoutMillis === undefined ? 0 : options.timeoutMillis
             }));
         },
+        administrativeRevisions: function () {
+            return client.getJson('/api/analysis/administrative-catalogues',{selectedRepository:true,retries:0});
+        },
+        administrativeSources: function (revision) {
+            return client.getJson('/api/analysis/administrative-catalogues/' + encodeURIComponent(revision),{selectedRepository:true,retries:0});
+        },
+        importAdministrativeFim: function (expected, file) {
+            return client.requestJson('/api/integrations/fim/administrative-catalogues?expectedHead=' + encodeURIComponent(expected),
+                {method:'POST',headers:{'Content-Type':'application/json'},body:file},{selectedRepository:true,retries:0});
+        },
         preparePreview: function (model, signal) {
             return client.sendJson('/api/analysis/preview/prepare', model, 'POST', {signal:signal, selectedRepository:true, retries:0});
         },

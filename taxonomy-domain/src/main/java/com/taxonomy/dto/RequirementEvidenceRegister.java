@@ -241,6 +241,9 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
     }
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public RequirementOutcomeTrace getOutcomeTrace() { return RequirementOutcomeTrace.from(this); }
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     public Overview getOverview() {
         var seen = new java.util.BitSet();
         var counts = new EnumMap<State, java.util.BitSet>(State.class);

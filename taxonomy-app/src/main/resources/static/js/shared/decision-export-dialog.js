@@ -6,7 +6,7 @@
         STANDARD: ['SUMMARY', 'TREE', 'CHAPTERS', 'ARCHITECTURE'],
         FULL: ['TITLE_PAGE', 'SUMMARY', 'TREE', 'CHAPTERS', 'ARCHITECTURE', 'EVIDENCE']
     };
-    const types = {docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', html: 'text/html', json: 'application/json', visio: 'application/vnd.ms-visio.drawing', 'visio-pdf': 'application/pdf'};
+    const types = {csv:'text/csv', xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', html: 'text/html', json: 'application/json', visio: 'application/vnd.ms-visio.drawing', 'visio-pdf': 'application/pdf'};
     let active = null;
     function reportText(en, de) {return String(document.documentElement.lang).startsWith('de') ? de : en;}
     function selection(input) {
@@ -181,12 +181,16 @@
             // Content depth selects sections. The reader's layout and navigation
             // choices remain independent, including for a complete report.
         }
+        function dataFormat() { return ['json', 'xlsx', 'csv'].includes(format.value); }
         function drawingFormat() { return format.value === 'visio' || format.value === 'visio-pdf'; }
         function updateFormat() {
             const isDrawing = drawingFormat();
-            presentation.hidden = format.value === 'json' || isDrawing;
+            presentation.hidden = dataFormat() || isDrawing;
             advanced.hidden = presentation.hidden;
-            jsonNote.hidden = format.value !== 'json';
+            jsonNote.hidden = !dataFormat();
+            jsonNote.textContent = format.value === 'json'
+                ? t('JSON includes the complete evidence for your selection.', 'JSON enthält die vollständigen Nachweise Ihrer Auswahl.')
+                : t('The table lists duties, selected paths, additional handoffs and open decisions for the selected roots.', 'Die Tabelle enthält Einzelpflichten, ausgewählte Pfade, weitere Übergaben und offene Entscheidungen für die gewählten Wurzeln.');
             drawing.hidden = !isDrawing;
             wallOptions.hidden = !wall.checked;
             previewArea.hidden = !wall.checked;
@@ -299,9 +303,9 @@
             const included = sections.filter(section => !section.disabled && (drawingFormat()
                 ? section.value === 'TREE' || section.value === 'ARCHITECTURE'
                 : section.checked)).map(section => section.value);
-            if (format.value !== 'json' && !included.length) throw new Error(t('Select at least one section.', 'Wählen Sie mindestens einen Abschnitt.'));
+            if (!dataFormat() && !included.length) throw new Error(t('Select at least one section.', 'Wählen Sie mindestens einen Abschnitt.'));
             const options = selection({roots,selectedRoots:selected,profile:profile.value,contents:contents.value,treeLayout:layout.value,sections:included,showResponsibilities:responsibility.checked});
-            if (format.value === 'json') {options.profile='FULL';delete options.sections;delete options.contents;delete options.treeLayout;}
+            if (dataFormat()) {options.profile='FULL';delete options.sections;delete options.contents;delete options.treeLayout;}
             if (drawingFormat()) {
                 delete options.contents;
                 delete options.treeLayout;

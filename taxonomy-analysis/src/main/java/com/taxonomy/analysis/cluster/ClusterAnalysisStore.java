@@ -976,6 +976,7 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
         result.setAnalysisOperationId(run.id);
         result.setAnalysisProviderId(command.provider());
         result.setAnalysisScope(command.analysisScope());
+        result.setAdministrativeSources(command.administrativeSources());
         result.setCandidateCohortSize(command.candidateCohort() == null ? null : command.candidateCohort().codes().size());
         result.setModelBinding(command.modelBinding());
         result.setAnalysisReasonLength(command.analysisReasonLength());

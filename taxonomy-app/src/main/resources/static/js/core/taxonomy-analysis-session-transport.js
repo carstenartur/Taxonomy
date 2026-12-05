@@ -570,7 +570,7 @@
         restoreOptions(runtime.restoredPayload, 0);
     });
     document.addEventListener('change', function (event) {
-        if (!event.target || (['providerSelect', 'interactiveMode', 'includeArchitectureView', 'analysisMode']
+        if (!event.target || (['providerSelect', 'interactiveMode', 'includeArchitectureView', 'analysisMode', 'analysisArchitectureFragments']
                 .indexOf(event.target.id) < 0 && !event.target.dataset?.taxonomyRoot)) return;
         if (typeof C.queueSave === 'function') C.queueSave();
     });

@@ -202,7 +202,8 @@ public class AnalysisApiController {
         AnalysisModelBinding admittedModel = request.isResumable() ? null : AnalysisRequestModelAdmission.capture(
                 admissionModels, context, request.getExpectedCommit(), request.getExpectedSemanticRevision(), analysisScope);
         if (!request.isResumable()) AnalysisRequestModelAdmission.requireCatalogue(admittedModel, request.getExpectedCatalogueRevision());
-        var cohort = !request.isResumable() && request.isCandidateReview()
+        var cohort = !request.isResumable() && (request.isCandidateReview()
+                || com.taxonomy.analysis.usecase.CandidateAnalysisAdmission.usesFragments(analysisScope, admittedModel))
                 ? captureCandidates(request, admittedModel, context, analysisScope) : null;
         String operationId = newOperationId();
         try {
@@ -280,7 +281,7 @@ public class AnalysisApiController {
 
     private com.taxonomy.dto.CandidateCohort captureCandidates(AnalysisRequest request,
             com.taxonomy.dto.AnalysisModelBinding model, WorkspaceContext context, AnalysisScope scope) {
-        if (request.getExpectedCatalogueRevision() == null)
+        if (request.isCandidateReview() && request.getExpectedCatalogueRevision() == null)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Candidate review requires the preview catalogue revision");
         if (candidateAdmission == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                 "Catalogue candidate review is unavailable");

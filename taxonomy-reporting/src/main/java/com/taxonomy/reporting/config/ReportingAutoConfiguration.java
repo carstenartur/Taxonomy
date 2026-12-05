@@ -32,4 +32,13 @@ import com.taxonomy.templates.api.DocumentTemplates;
         com.taxonomy.reporting.templates.DecisionTemplateConfiguration.class
 })
 public class ReportingAutoConfiguration {
+    @org.springframework.context.annotation.Bean
+    com.taxonomy.reporting.render.decision.DecisionEvidenceTable decisionEvidenceCsv() {
+        return new com.taxonomy.reporting.render.decision.DecisionEvidenceTable(false);
+    }
+
+    @org.springframework.context.annotation.Bean
+    com.taxonomy.reporting.render.decision.DecisionEvidenceTable decisionEvidenceExcel() {
+        return new com.taxonomy.reporting.render.decision.DecisionEvidenceTable(true);
+    }
 }

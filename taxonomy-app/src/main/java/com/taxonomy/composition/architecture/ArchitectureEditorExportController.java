@@ -114,9 +114,10 @@ public final class ArchitectureEditorExportController {
             @RequestParam String projectCode,
             @RequestParam(required = false) String viewId,
             @RequestParam String rootPackageGuid,
+            @RequestParam(defaultValue = "false") boolean requireCompleteCoverage,
             HttpServletRequest request) throws IOException {
         return withNativeDelivery(repositoryId, workspaceScopeKey, branch, commit, projectCode, viewId,
-                rootPackageGuid, request, (writer, delivery, basis, checked) -> {
+                rootPackageGuid, requireCompleteCoverage, request, (writer, delivery, basis, checked) -> {
                     var file = writer.exportAdmbw(delivery, rootPackageGuid, basis);
                     return nativeResponse(checked)
                             .contentType(MediaType.parseMediaType(file.mediaType()))
@@ -141,9 +142,10 @@ public final class ArchitectureEditorExportController {
             @RequestParam String projectCode,
             @RequestParam(required = false) String viewId,
             @RequestParam String rootPackageGuid,
+            @RequestParam(defaultValue = "false") boolean requireCompleteCoverage,
             HttpServletRequest request) throws IOException {
         return withNativeDelivery(repositoryId, workspaceScopeKey, branch, commit, projectCode, viewId,
-                rootPackageGuid, request, (writer, delivery, basis, checked) -> {
+                rootPackageGuid, requireCompleteCoverage, request, (writer, delivery, basis, checked) -> {
                     if (!writer.supportsDeliveryPreflight()) throw admbwExporterUnavailable();
                     writer.preflightAdmbw(delivery, rootPackageGuid, basis);
                     return nativeResponse(checked).contentType(MediaType.APPLICATION_JSON)
@@ -158,7 +160,8 @@ public final class ArchitectureEditorExportController {
     }
 
     private <T> ResponseEntity<T> withNativeDelivery(String repositoryId, String workspaceScopeKey, String branch,
-            String commit, String projectCode, String viewId, String rootPackageGuid, HttpServletRequest request,
+            String commit, String projectCode, String viewId, String rootPackageGuid, boolean requireCompleteCoverage,
+            HttpServletRequest request,
             NativeDeliveryAction<T> action) throws IOException {
         var checked = assessAdmbw(repositoryId, workspaceScopeKey, branch, commit, projectCode, viewId);
         var report = checked.assessment();
@@ -167,6 +170,15 @@ public final class ArchitectureEditorExportController {
                 .map(AdmbwFffmlvProfile.Issue::code).distinct().toList();
         if (!issues.isEmpty()) throw new CommandProblem("ADMBW_CHANGES_REQUIRED", "commit",
                 "Resolve the structural findings from the ADMBw assessment before creating a QEA copy", issues);
+
+        if (report.architectureBriefProblem() != null)
+            throw new CommandProblem("ADMBW_QEA_BRIEF_UNREADABLE", "commit", "Resolve the architecture brief before native delivery",
+                    List.of(report.architectureBriefProblem()));
+
+        if ((requireCompleteCoverage || report.requireCompleteCoverage()) && !report.coverage().allSourceObjectsRepresented())
+            throw new CommandProblem("ADMBW_QEA_INCOMPLETE_COVERAGE", "requireCompleteCoverage",
+                    "Whole-checkpoint delivery requires every source object to be represented in C1-S1 or R7",
+                    report.coverage().omissions().stream().map(omission -> omission.ref() + " · " + omission.reason()).toList());
 
         if (!checked.qeaIssues().isEmpty()) throw new CommandProblem("ADMBW_QEA_PART_OWNER", "commit",
                 "Bind each R7 ResourceRole to an existing owned EA Part before native delivery",

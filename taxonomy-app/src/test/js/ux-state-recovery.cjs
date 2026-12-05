@@ -54,6 +54,45 @@ test('prepared relation neighbors remain visible without invented scores and ret
     assert.match(f.document.getElementById('analysisPreviewStatus').textContent,/matched 2/);
 });
 
+test('fragment opt-in sends the selection and renders verbatim duty evidence alongside separately marked C3 candidates', async () => {
+    const f = dom(), timers = new Map(), sent = [];
+    let sequence = 0, now = 0;
+    const input = f.element('textarea','businessText');
+    input.value = 'Prüfung und <Entscheidung>';
+    const panel = f.element('details','analysisPreview'); panel.open = true;
+    const checkbox = f.element('input','analysisArchitectureFragments'); checkbox.checked = true;
+    for (const id of ['Status','Results','Tree','Associations','Relationships','Fragments','Source','Retry','Components'])
+        f.element('div','analysisPreview' + id);
+    const data = {method:'CATALOGUE_LEXICAL',catalogueRevision:'catalogue',semanticRevision:4,associations:[],nodes:[
+        {code:'CR-1065',taxonomyRoot:'CR',nameEn:'Workflow',architectureCandidate:true,retrievalProvenance:'ARCHITECTURE_FRAGMENT'}
+    ], architectureFragments:[{id:'APPLICATION_DECISION',status:'SUGGESTED',roles:[{id:'review',required:true,finding:'PRESENT',
+        evidence:{start:0,end:input.value.length,exactText:input.value}}],candidates:[{code:'CR-1065',role:'review'}]}]};
+    const window = {location:{hash:'#analyze'}, TaxonomyI18n:{t:key=>key},
+        TaxonomyRoleSurface:{ready:Promise.resolve(),getContext:()=>({analysisExecutionAllowed:true})},
+        TaxonomyAnalysisScope:{read:()=>({taxonomyRoots:['CR'],architectureFragments:checkbox.checked})},
+        TaxonomyArchitectureWorkflow:{getScope:()=>({repositoryId:'repo',workspaceId:'desk',branch:'draft'})},
+        TaxonomyArchitectureWorkspace:{ready:async()=>true},
+        TaxonomyArchitectureLifecycle:{ready:async()=>({}),selectedAnalysisModel:()=>({expectedSemanticRevision:4})},
+        AnalysisApi:{preview:async payload=>{sent.push(payload);return data;}}};
+    vm.runInNewContext(source('core/taxonomy-analysis-preview.js'), {window,document:f.document,AbortController,URLSearchParams, Date:{now:()=>now+=500},
+        setTimeout:fn=>(timers.set(++sequence,fn),sequence),clearTimeout:key=>timers.delete(key)});
+    await panel.fire('toggle');
+    for (const fn of timers.values()) fn();
+    timers.clear(); await tick(); await tick();
+    assert.equal(sent[0].architectureFragments,true);
+    const region = f.document.getElementById('analysisPreviewFragments');
+    assert.equal(region.hidden,false);
+    assert.ok(f.all.some(n=>n.tagName==='q' && n.textContent===input.value && n.innerHTML===''));
+    const card = f.all.find(n=>n.tagName==='li' && n.dataset.code==='CR-1065');
+    assert.match(card.children[1].textContent,/fragments.origin/);
+    checkbox.checked=false;
+    await f.document.fire('taxonomy:analysis-selection-changed');
+    for (const fn of timers.values()) fn();
+    timers.clear(); await tick(); await tick();
+    assert.equal(sent.at(-1).architectureFragments,undefined);
+    assert.equal(region.hidden,true);
+});
+
 test('prepared hypothesis import cannot follow a project switch while workspace readiness is pending', async()=>{
     const f=dom(), timers=new Map(), posted=[], ready=deferred();let timerId=0, waitForReady=false;
     let scope={repositoryId:'original-project',workspaceId:'original-workspace',branch:'draft'};

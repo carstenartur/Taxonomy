@@ -191,8 +191,11 @@ class VisioDenseEvidenceTest {
         var prepared = new PreparedEvidence(hypothesis, List.of(new ConditionAssessment(0, Applicability.OPEN, "", "verify")));
         entries.set(0, new Edge(original.contribution(), original.target(), original.type(), original.direction(),
                 owned.withPreparedEvidence(List.of(prepared))));
-        var error = assertThrows(IllegalArgumentException.class, () -> drawing(entries, AUTHORITY, VisioDrawingOptions.screen(false)));
-        assertTrue(error.getMessage().contains("applicability conditions"));
+        var retained = drawing(entries, AUTHORITY, VisioDrawingOptions.screen(false)).getPages().getFirst()
+                .getConnects().getFirst().getProperties().get("taxonomy.evidence1Record");
+        var applicability = JSON.readTree(JSON.readTree(retained.value()).path("preparedEvidence").textValue()).get(0);
+        assertEquals("OPEN", applicability.path("applicability").get(0).path("disposition").textValue());
+        assertEquals("h", applicability.path("hypothesis").path("id").textValue());
     }
 
     private static JsonNode expected(int i) {
