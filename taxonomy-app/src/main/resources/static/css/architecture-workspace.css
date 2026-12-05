@@ -99,6 +99,17 @@
     #architectureSnapshotSource .workbench-grid { grid-row: 4; }
     #architectureSnapshotSource .architecture-controls { padding-block: .35rem; }
 }
+@media screen and (max-width: 24rem) {
+    #architectureWorkspace:has(> #architectureSnapshotSource:not([hidden])) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    #architectureSnapshotSource > .architecture-source-actions {
+        grid-column: 1;
+        grid-row: 4;
+    }
+    #architectureSnapshotSource[data-empty-snapshot="true"] #snapshotEmptyState,
+    #architectureSnapshotSource .workbench-grid { grid-row: 5; }
+}
 @media print {
     body:has(#architectureSnapshotSource:not([hidden])) #leftPanel,
     body:has(#architectureSnapshotSource:not([hidden])) #systemStatusBar,

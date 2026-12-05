@@ -1,0 +1,19 @@
+{
+  "caseId": "DR-001",
+  "benchmarkPaths": {
+    "main": "DR-RESTORE",
+    "exception": "DR-CORRUPT"
+  },
+  "criteria": [
+    {
+      "id": "DR-RESTORE",
+      "kind": "PATH",
+      "description": "Nach Regionsausfall werden gesicherte Daten und kompatible Anwendungsstände in der unabhängigen Region zusammengeführt. Die fachliche Prüfung geht der kontrollierten Benutzerfreigabe voraus."
+    },
+    {
+      "id": "DR-CORRUPT",
+      "kind": "PATH",
+      "description": "Wenn die laufenden Daten eine fehlerhafte Änderung oder Löschung enthalten, wird ein geeigneter früherer Stand ausgewählt und mit der passenden Anwendung wiederhergestellt und geprüft."
+    }
+  ]
+}

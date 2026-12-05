@@ -43,6 +43,16 @@ public record RelationSearchReport(int schemaVersion, String originalSha256, Str
         return count == 0 ? null : count;
     }
 
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    public List<ExternalHandoffEvidence.View> getExternalHandoffs() {
+        return ExternalHandoffEvidence.project(sources, result.edges(), null);
+    }
+
+    public List<ExternalHandoffEvidence.View> externalHandoffs(java.util.Set<String> includedNodeIds) {
+        return ExternalHandoffEvidence.project(sources, result.edges(), Objects.requireNonNull(includedNodeIds));
+    }
+
     public RelationSearchReport withBudget(RelationSearchBudget usage) {
         return new RelationSearchReport(schemaVersion, originalSha256, policy, sources, result, totalCalls,
                 maxCalls, durationMillis, warnings, stopReason, progress == null ? null : progress.withBudget(usage), tasks, usage);

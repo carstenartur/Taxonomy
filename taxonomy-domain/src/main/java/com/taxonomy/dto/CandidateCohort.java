@@ -31,9 +31,20 @@ public record CandidateCohort(String catalogueRevision, String method, List<Stri
     public static final String REVIEW_POLICY = "candidate-review-v1";
     public static final String PASSAGE_REVIEW_POLICY = "candidate-review-v2/source-passages-v1";
 
-    public String reviewPolicy() { return retrievalPlan == null ? REVIEW_POLICY : PASSAGE_REVIEW_POLICY; }
+    public static final String DUTY_REVIEW_POLICY = "candidate-review-v3/source-duties-v2";
+
+    public static final String SHARED_CONTEXT_REVIEW_POLICY = "candidate-review-v4/source-duties-v3";
+    public String reviewPolicy() {
+        if (retrievalPlan == null) return REVIEW_POLICY;
+        return reviewPolicy(retrievalPlan);
+    }
+    public static String reviewPolicy(CandidateRetrievalPlan plan) {
+        if (CandidateRetrievalPlan.SHARED_CONTEXT_POLICY.equals(plan.policy())) return SHARED_CONTEXT_REVIEW_POLICY;
+        return plan.reviewsDuties() ? DUTY_REVIEW_POLICY : PASSAGE_REVIEW_POLICY;
+    }
     public static boolean isReviewPolicy(String policy) {
-        return REVIEW_POLICY.equals(policy) || PASSAGE_REVIEW_POLICY.equals(policy);
+        return REVIEW_POLICY.equals(policy) || PASSAGE_REVIEW_POLICY.equals(policy)
+                || DUTY_REVIEW_POLICY.equals(policy) || SHARED_CONTEXT_REVIEW_POLICY.equals(policy);
     }
 
     public CandidateCohort(String catalogueRevision, String method, List<String> codes) {

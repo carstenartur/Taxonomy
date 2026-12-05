@@ -57,10 +57,10 @@ public class CandidateAnalysisAdmission {
         var codes = PassageCandidateRanking.fairCandidates(ranking.nodes()).stream()
                 .map(CatalogueAnalysisPreview.Node::code).toList();
         var admittedCodes = java.util.Set.copyOf(codes);
-        var plan = new CandidateRetrievalPlan(CandidateRetrievalPlan.POLICY, StableIdentityHash.sha256(text),
+        var plan = new CandidateRetrievalPlan(CandidateRetrievalPlan.SHARED_CONTEXT_POLICY, StableIdentityHash.sha256(text),
                 balanced.totalPassages(), survivingCodes(balanced.whole(), admittedCodes), balanced.queries().stream()
                 .map(query -> new CandidateRetrievalPlan.Query(query.span(), query.ranking().method(),
-                        survivingCodes(query.ranking(), admittedCodes))).toList());
+                        survivingCodes(query.ranking(), admittedCodes))).toList(), selection.scopeNotes(admittedCodes));
         return new CandidateCohort(revision, ranking.method(), codes, java.util.Set.of(), ranking.preparedFocus(),
                 relationIndex.rejectedWithin(admittedCodes), plan);
     }

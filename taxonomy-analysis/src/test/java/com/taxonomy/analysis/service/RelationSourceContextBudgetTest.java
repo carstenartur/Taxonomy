@@ -192,9 +192,9 @@ class RelationSourceContextBudgetTest {
         String prompt, historical;
         try (var language = AnalysisLanguageContext.open(requestedLanguage)) {
             prompt = ReflectionTestUtils.invokeMethod(RelationSearchProtocol.class,
-                    "decisionPrompt", query, Map.of(), current, null);
+                    "decisionPrompt", query, Map.of(), current, null, false);
             historical = ReflectionTestUtils.invokeMethod(RelationSearchProtocol.class,
-                    "decisionPrompt", query, Map.of(), new RelationSearchProtocol.Templates(null, null, null, true, true), null);
+                    "decisionPrompt", query, Map.of(), new RelationSearchProtocol.Templates(null, null, null, true, true), null, false);
         }
         if (requestedLanguage == AnalysisLanguage.ENGLISH)
             assertThat(RelationSearchProtocol.requestCharacters(historical)).as("Captured full-instruction request").isEqualTo(16_517);

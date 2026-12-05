@@ -10,7 +10,9 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /** Reopens the retained archive for every caller. Passage search results are private to the admitted requirement and immutable index. */
 @Service
@@ -83,6 +85,20 @@ public class RetainedCataloguePreview {
             return snapshot;
         }
 
+        /** English review notes for admitted candidates of this exact frozen publication. */
+        public Map<String, String> scopeNotes(Set<String> admittedCodes) {
+            var notes = new TreeMap<String, String>();
+            for (var root : snapshot) {
+                for (var node : root.nodes()) {
+                    if (admittedCodes.contains(node.code())) {
+                        CatalogueSearchVocabulary.lookup(root, node).ifPresent(entry ->
+                                notes.put(node.code(), entry.english().distinction()));
+                    }
+                }
+            }
+            return Map.copyOf(notes);
+        }
+
         public void prepare() {
             semantic.prepare(index, snapshot);
         }
@@ -94,6 +110,11 @@ public class RetainedCataloguePreview {
         /** Direct, all-depth review candidates. Wrappers cannot consume the per-root review budget. */
         public Ranking candidates(String businessText, Set<String> roots, int limitPerRoot) {
             return rank(businessText, roots, limitPerRoot, true);
+        }
+
+        /** Additional interactive preview lanes reuse postings without a separate model embedding for each duty. */
+        public Ranking lexicalCandidates(String text, Set<String> roots, int limitPerRoot) {
+            return projection(index.query(text, roots, limitPerRoot, true), false);
         }
 
         /** Reuse only direct passage retrieval. The complete requirement and prepared relation work
@@ -119,12 +140,16 @@ public class RetainedCataloguePreview {
             var semanticScores = semantic.scores(index, snapshot, businessText);
             var result = semanticScores.map(scores -> index.hybrid(businessText, roots, scores, limitPerRoot, substantiveOnly))
                     .orElseGet(() -> index.query(businessText, roots, limitPerRoot, substantiveOnly));
+            return projection(result, semanticScores.isPresent());
+        }
+
+        private static Ranking projection(CataloguePreviewIndex.Result result, boolean hybrid) {
             var nodes = new ArrayList<Node>();
             result.ancestors().forEach(match -> nodes.add(node(match, null)));
             result.matches().forEach(match -> nodes.add(node(match, match.score())));
             var associations = result.associations().stream()
                     .map(pair -> new Association(pair.sourceCode(), pair.targetCode(), pair.sharedTerms())).toList();
-            return new Ranking(semanticScores.isPresent() ? "CATALOGUE_HYBRID" : "CATALOGUE_LEXICAL",
+            return new Ranking(hybrid ? "CATALOGUE_HYBRID" : "CATALOGUE_LEXICAL",
                     List.copyOf(nodes), associations);
         }
 

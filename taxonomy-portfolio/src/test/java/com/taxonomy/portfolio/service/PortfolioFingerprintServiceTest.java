@@ -63,6 +63,13 @@ class PortfolioFingerprintServiceTest {
         assertNotEquals(beforeHandoffsFingerprint(templates, fingerprints), fingerprints.promptFingerprint(),
                 "SnapshotDiff must identify changed prompts for fresh handoff-enabled analyses");
 
+        var beforeResultSideSearch = new RelationSearchProtocol.Templates(current.sources(), current.navigate(), current.verify(),
+                current.questionOwnership(), current.conditionalRootNavigation(), current.compactInstructions(), true, true);
+        assertTrue(currentPolicy.contains("/result-side-search-v1="));
+        assertFalse(RelationSearchProtocol.promptPolicyFingerprint(beforeResultSideSearch).contains("/result-side-search-v1="));
+        assertEquals(beforeResultSideSearch, relations.captureRelationTemplates(
+                AnalysisCheckpointSession.digest(relations.recoveryPolicyFingerprint(beforeResultSideSearch))));
+
         var priorHandoffs = new RelationSearchProtocol.Templates(current.sources(), current.navigate(), current.verify(),
                 current.questionOwnership(), current.conditionalRootNavigation(), current.compactInstructions(), true);
         assertTrue(currentPolicy.contains("/handoff-branches-v1="));

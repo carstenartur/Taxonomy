@@ -273,6 +273,8 @@ public final class RelationSearchDistribution {
         var nodes = Set.copyOf(plan.sourceNodes());
         if (!plan.options().rejectedRelations().equals(cohort.rejectedRelations())
                 || !RequirementRelationSearch.reportPolicy(plan.options()).equals(cohort.reviewPolicy())
+                || !Objects.equals(plan.options().dutyReview(),
+                        cohort.retrievalPlan() != null && cohort.retrievalPlan().reviewsDuties() ? cohort.retrievalPlan() : null)
                 || !Objects.equals(plan.options().preparedFocus(), cohort.preparedFocus())
                 || (!codes.equals(cohort.codes()) && !(codes.isEmpty() && !plan.stopReason().isEmpty()))
                 || plan.sourceNodes().stream().anyMatch(node -> node.container() || !scope.selects(node.root()))
@@ -328,10 +330,6 @@ public final class RelationSearchDistribution {
         if (previous != null) progress.replayUnresolved(previous.tasks(), previous.result().unfinished(),
                 schedule.results().values().stream()
                         .map(result -> intent(plan, plan.items().get(result.work().ordinal()))).toList());
-        Set<List<String>> previouslyCompleted = new HashSet<>();
-        if (previous != null) previous.tasks().stream()
-                .filter(task -> task.state() == com.taxonomy.dto.RelationSearchProgress.State.COMPLETED)
-                .forEach(task -> previouslyCompleted.add(List.of(task.sourceId(), task.targetRoot())));
         Set<Edge> edges = new LinkedHashSet<>();
         List<Trace> trace = new ArrayList<>();
         List<Unfinished> unfinished = new ArrayList<>();
@@ -342,7 +340,7 @@ public final class RelationSearchDistribution {
             WorkResult completed = schedule.results().get(item.ordinal());
             Intent intent = intent(plan, item);
             if (completed == null) {
-                if (previouslyCompleted.contains(List.of(intent.contribution().source().id(), item.targetRoot().code()))) continue;
+                if (progress.previouslyCompleted(intent, item.targetRoot().code())) continue;
                 unfinished.add(new Unfinished(intent.contribution().source().id(), item.type(), item.direction(),
                         intent.roots().stream().map(Node::id).toList(), schedule.pendingReason(), "",
                         RelationSearchEngine.contributionKey(intent.contribution(), item.type(), item.direction()), item.targetRoot().code()));
@@ -466,6 +464,7 @@ public final class RelationSearchDistribution {
             if (previous != null && !previous.equals(result)) throw new IllegalArgumentException("Conflicting relation result");
         }
         Map<Integer, WorkResult> checked = new TreeMap<>();
+        Set<String> reached = new HashSet<>();
         int calls = plan.options().limits().maxCalls() - plan.sourceCalls();
         int totalCalls = plan.sourceCalls();
         int workItems = plan.options().limits().maxWorkItems();
@@ -487,6 +486,14 @@ public final class RelationSearchDistribution {
                 if (!wave.isEmpty() && next <= focused && plan.items().get(wave.getFirst().ordinal()).directPeer() != null
                         && (next == focused || wave.size() >= 2)) break;
                 Item item = plan.items().get(order[next]);
+                String prerequisite = plan.sources().get(item.sourceIndex()).contributions().get(item.contributionIndex()).gapPredecessorKey();
+                if (prerequisite != null && !reached.contains(prerequisite)) {
+                    // A result-side hypothesis can use only the verified boundary that triggered its preparation.
+                    // Wait for ordinary work already in this wave before deciding an orphan lead remains open.
+                    if (!wave.isEmpty()) break;
+                    next++;
+                    continue;
+                }
                 int callQuota = Math.min(item.maxQueries(), calls - reserved);
                 int workQuota = Math.min(item.maxQueries(), workItems - reserved);
                 int quota = Math.min(callQuota, workQuota);
@@ -510,20 +517,24 @@ public final class RelationSearchDistribution {
             }
             if (stopped) { reason = "INTERRUPTED"; break; }
             if (!missing.isEmpty()) { ready = List.copyOf(missing); break; }
-            var frontier = new LinkedHashSet<FunctionalHandoffPlanner.Boundary>();
+            var frontier = new LinkedHashMap<FunctionalHandoffPlanner.Boundary, List<Edge>>();
             for (Work grant : wave) {
                 var delivered = byOrdinal.get(grant.ordinal());
                 int spent = delivered.calls(); calls -= spent; workItems -= spent;
-                if (next < focused) for (var edge : delivered.result().edges())
-                    if (edge.unconditionalHandoff())
-                        frontier.add(FunctionalHandoffPlanner.boundary(edge.contribution(), false));
+                for (var edge : delivered.result().edges())
+                    if (FunctionalHandoffPlanner.eligiblePredecessor(edge, plan.options().templates() != null
+                            && plan.options().templates().searchesGaps())) {
+                        if (next < focused) frontier.computeIfAbsent(FunctionalHandoffPlanner.boundary(edge.contribution(), false),
+                                ignored -> new ArrayList<>()).add(edge);
+                        if (plan.options().templates() != null && plan.options().templates().searchesGaps()) reached.add(FunctionalHandoffPlanner.key(edge.contribution()));
+                    }
             }
             if (!frontier.isEmpty()) {
                 // Stable partition of unissued concrete work. Frozen ordinal and grant ownership never change.
                 var pending = Arrays.copyOfRange(order, next, focused);
                 int first = next;
-                for (int id : pending) if (frontier.contains(inputBoundary(plan, id))) order[first++] = id;
-                for (int id : pending) if (!frontier.contains(inputBoundary(plan, id))) order[first++] = id;
+                for (int id : pending) if (continuesFrontier(plan, id, frontier)) order[first++] = id;
+                for (int id : pending) if (!continuesFrontier(plan, id, frontier)) order[first++] = id;
             }
         }
         if (ready.isEmpty() && next == taskLimit && taskLimit < plan.items().size() && reason.equals("PENDING"))
@@ -532,9 +543,11 @@ public final class RelationSearchDistribution {
         return new Schedule(ready, Map.copyOf(checked), reason, totalCalls);
     }
 
-    private static FunctionalHandoffPlanner.Boundary inputBoundary(Plan plan, int ordinal) {
+    private static boolean continuesFrontier(Plan plan, int ordinal, Map<FunctionalHandoffPlanner.Boundary, List<Edge>> frontier) {
         Item item = plan.items().get(ordinal);
-        return FunctionalHandoffPlanner.boundary(plan.sources().get(item.sourceIndex()).contributions().get(item.contributionIndex()), true);
+        var source = plan.sources().get(item.sourceIndex()).contributions().get(item.contributionIndex());
+        var predecessors = frontier.get(FunctionalHandoffPlanner.boundary(source, true));
+        return predecessors != null && predecessors.stream().anyMatch(edge -> FunctionalHandoffPlanner.compatible(edge, source));
     }
 
     private static boolean matchesPreparedEvidence(Plan plan, Edge edge) {

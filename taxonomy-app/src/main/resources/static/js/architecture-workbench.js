@@ -136,6 +136,7 @@
                 ariaLabel: t('workbench.ui.nodeLabel', node.id, node.label, node.type, relevance)
                     + (unit ? ' · ' + responsibilityLabel : ''),
                 score: (node.anchor ? '★ ' : '') + relevance,
+                scoreWidth: node.missingMeasurements?.relevance ? node.width / 2 : undefined,
                 scoreFill: common.rgba(textColor, textColor === '#ffffff' ? 0.18 : 0.12),
                 titleFontSize: 13,
                 titleLines: common.wrapLabel(node.label, 32, unit ? 1 : 2),

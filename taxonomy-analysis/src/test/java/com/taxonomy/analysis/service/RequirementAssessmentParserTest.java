@@ -1,5 +1,6 @@
 package com.taxonomy.analysis.service;
 
+import com.taxonomy.analysis.assessment.AssessmentSourceSpans;
 import com.taxonomy.catalog.model.TaxonomyNode;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
@@ -207,6 +208,157 @@ class RequirementAssessmentParserTest {
         assertTrue(prompt.contains("SUPPORTS:") && prompt.contains("downstream"));
         assertTrue(prompt.contains("REQUIRES:") && prompt.contains("depends"));
         assertTrue(prompt.contains("original passage") && prompt.contains("REQUIRED can be conditional"));
+    }
+
+    @Test
+    void selectedDuplicateKeepsItsExactOccurrenceAndConditionThroughReceiptAndEvidenceFreeze() throws Exception {
+        String sentence = "Die Werkstatt darf das Gerät nicht freigeben.";
+        String source = sentence + "\r\n" + sentence;
+        String id = AssessmentSourceSpans.offer(source).selectionId();
+        var templates = new PromptTemplateService();
+        templates.loadDefaults();
+        String prompt = templates.renderRootPrompt("BP", source, "BP");
+        assertTrue(prompt.contains("S2: 9=Die 10=Werkstatt"));
+        assertTrue(prompt.contains(id));
+        String archiveDigest = com.taxonomy.identity.StableIdentityHash.sha256(source);
+        assertFalse(prompt.contains(archiveDigest));
+        String schema = JSON.writeValueAsString(AssessmentCompletion.forRoot("BP", source, 1000).schema());
+        assertTrue(schema.contains(id));
+        assertFalse(schema.contains(archiveDigest));
+        String selected = CLAIM.replace("Use the existing archive.", sentence)
+                .replace("\"question\":", """
+                        "duty":{"sourceId":"%s","kind":"PROHIBITION","quote":2,"actor":[9,10],"object":[12,13],
+                                "condition":[14,15],"requiredEvidence":"Gerät bleibt gesperrt."},"question":
+                        """.formatted(id));
+        var assessments = parse(response(selected), source).nodeAssessments();
+        var claim = assessments.get("BP").getFirst();
+        assertEquals(sentence, claim.requirementQuote());
+        assertEquals(archiveDigest, claim.duty().selection().sourceId());
+        assertThrows(IllegalArgumentException.class, () -> parse(response(selected.replace(id, archiveDigest)), source));
+        assertEquals("Die Werkstatt", claim.duty().actor());
+        assertEquals("das Gerät", claim.duty().object());
+        assertEquals("nicht freigeben", claim.duty().condition());
+        var recorded = JSON.treeToValue(JSON.valueToTree(assessments.get("BP")), Object.class);
+        assertEquals(assessments.get("BP"), com.taxonomy.analysis.assessment.RequirementAssessmentContract.decodeRecorded(recorded));
+        var register = com.taxonomy.dto.RequirementEvidenceRegister.freeze(source, assessments, null, "");
+        register.requireSource(source);
+        var modeled = register.duties().stream().filter(duty -> duty.origin() == com.taxonomy.dto.RequirementDuty.Origin.MODEL)
+                .findFirst().orElseThrow();
+        assertEquals(source.lastIndexOf(sentence), modeled.span().start());
+        assertEquals(com.taxonomy.dto.RequirementDuty.State.OPEN, modeled.state());
+        for (String invalid : List.of(selected.replace(id, "0".repeat(64)), selected.replace("[9,10]", "[1,2]"),
+                selected.replace("[9,10]", "[10,9]"), selected.replace("[12,13]", "[13,999]"),
+                selected.replace("[12,13]", "[12.0,13]"), selected.replace(sentence, "Eine andere Quelle.")))
+            assertThrows(IllegalArgumentException.class, () -> parse(response(invalid), source));
+        assertThrows(IllegalArgumentException.class, () -> parse(response(selected), source + "!"));
+        assertThrows(IllegalArgumentException.class, () -> parse(response(CLAIM.replace("\"Use the existing archive.\"", "2")), source));
+        assertEquals("string", JSON.valueToTree(AssessmentCompletion.forRoot("BP", source, 1000).schema())
+                .at("/$defs/quotedEvidence/type").asString());
+        assertThrows(IllegalArgumentException.class, () -> parse(response(JSON.writeValueAsString(claim)), source));
+        assertEquals("", parse(response(selected.replace("[9,10]", "null")), source)
+                .nodeAssessments().get("BP").getFirst().duty().actor());
+    }
+
+    @Test
+    void twoSelectedObjectOccurrencesInOneSentenceKeepTheirOwnDutiesCriteriaAndArchivedWitnesses() throws Exception {
+        String source = "Das Amt muss die Akte speichern und die Akte freigeben.";
+        String digest = com.taxonomy.identity.StableIdentityHash.sha256(source);
+        String base = CLAIM.replace("Use the existing archive.", source);
+        String first = base.replace("\"question\":", """
+                "duty":{"sourceId":"%s","kind":"FUNCTION","quote":"S1","actor":"[2,2]","object":"[4,5]",
+                        "condition":null,"requiredEvidence":"Speichern prüfen."},"question":
+                """.formatted(AssessmentSourceSpans.offer(source).selectionId()));
+        String second = first.replace("[4,5]", "[8,9]").replace("Speichern prüfen.", "Freigabe prüfen.");
+        var firstClaims = parse(response(first), source).nodeAssessments().get("BP");
+        var secondClaims = parse(response(second), source).nodeAssessments().get("BP");
+        var register = com.taxonomy.dto.RequirementEvidenceRegister.freeze(source, Map.of("BP", firstClaims, "AP", secondClaims), null, "");
+        var restored = JSON.readValue(JSON.writeValueAsBytes(register), com.taxonomy.dto.RequirementEvidenceRegister.class);
+        restored.requireSource(source);
+        assertEquals(com.taxonomy.dto.RequirementEvidenceRegister.CURRENT_VERSION, restored.version());
+        assertEquals(2, restored.duties().size());
+        assertNotEquals(restored.duties().getFirst().id(), restored.duties().getLast().id());
+        for (var duty : restored.duties()) {
+            assertEquals(1, duty.witnessIndices().size());
+            var witness = restored.witnesses().get(duty.witnessIndices().getFirst());
+            boolean store = duty.requiredEvidence().equals("Speichern prüfen.");
+            assertEquals(store ? "BP" : "AP", witness.nodeCode());
+            assertEquals(store ? source.indexOf("die Akte") : source.lastIndexOf("die Akte"), witness.duty().selection().objectStart());
+        }
+        var swapped = (tools.jackson.databind.node.ObjectNode) JSON.valueToTree(restored);
+        var swappedDuty = (tools.jackson.databind.node.ObjectNode) swapped.path("duties").get(0);
+        swappedDuty.putArray("witnessIndices").add(restored.duties().getLast().witnessIndices().getFirst());
+        var forged = JSON.treeToValue(swapped, com.taxonomy.dto.RequirementEvidenceRegister.class);
+        assertThrows(IllegalArgumentException.class, () -> forged.requireSource(source));
+        var limited = restored.select(java.util.Set.of("AP"));
+        limited.requireSource(source);
+        assertEquals(List.of("Freigabe prüfen."), limited.duties().stream()
+                .filter(duty -> duty.origin() == com.taxonomy.dto.RequirementDuty.Origin.MODEL)
+                .map(com.taxonomy.dto.RequirementDuty::requiredEvidence).toList());
+
+        // Version 2 archives used one literal identity even when their source witnesses retained positions.
+        String legacyId = "d3c8d3dc99fb1163b6767b1f93906bc1d4f748c1c29209e7c3ee772f953ebc5c";
+        var oldDuty = new com.taxonomy.dto.RequirementDuty(legacyId, restored.duties().getFirst().span(),
+                com.taxonomy.dto.RequirementDuty.Kind.FUNCTION, com.taxonomy.dto.RequirementDuty.Origin.MODEL,
+                "Amt", "die Akte", "", "Speichern prüfen.", com.taxonomy.dto.RequirementDuty.State.OPEN, List.of(0, 1));
+        var old = new com.taxonomy.dto.RequirementEvidenceRegister(2, digest, restored.passages(), restored.witnesses(), "", List.of(oldDuty));
+        var reopened = JSON.readValue(JSON.writeValueAsBytes(old), com.taxonomy.dto.RequirementEvidenceRegister.class);
+        reopened.requireSource(source);
+        assertEquals(2, reopened.version());
+        assertEquals(legacyId, reopened.select(java.util.Set.of("BP")).duties().getFirst().id());
+        String literal = base.replace("\"question\":", """
+                "duty":{"kind":"FUNCTION","quote":"%s","actor":"Amt","object":"die Akte",
+                        "condition":"","requiredEvidence":"Speichern prüfen."},"question":
+                """.formatted(source));
+        var fresh = com.taxonomy.dto.RequirementEvidenceRegister.freeze(source, parse(response(literal), source).nodeAssessments(), null, "");
+        assertEquals(com.taxonomy.dto.RequirementEvidenceRegister.CURRENT_VERSION, fresh.version());
+        assertEquals(legacyId, fresh.duties().getFirst().id());
+    }
+
+    @Test
+    void printedSentenceLabelsQuotedTokenRangesAndUniqueVerbatimPhrasesResolveAgainstTheSameSentence() throws Exception {
+        String sentence = "Das Amt darf bei Bedarf den Aktenstand lesen.";
+        String source = "Start. Weiter. " + sentence;
+        String id = AssessmentSourceSpans.offer(source).selectionId();
+        String wire = CLAIM.replace("Use the existing archive.", sentence).replace("\"question\":", """
+                "duty":{"sourceId":"%s","kind":"FUNCTION","quote":"S3","actor":"[5,6]","object":"[10,11]",
+                        "condition":"bei Bedarf","requiredEvidence":"Zugriff nachvollziehen."},"question":
+                """.formatted(id));
+        var claim = parse(response(wire), source).nodeAssessments().get("BP").getFirst().duty();
+        assertEquals("Das Amt", claim.actor());
+        assertEquals("den Aktenstand", claim.object());
+        assertEquals("bei Bedarf", claim.condition());
+        assertEquals(source.indexOf("bei Bedarf"), claim.selection().conditionStart());
+        var numeric = wire.replace("\"S3\"", "3").replace("\"[5,6]\"", "[5,6]")
+                .replace("\"[10,11]\"", "[10,11]").replace("\"bei Bedarf\"", "[8,9]");
+        assertEquals(claim, parse(response(numeric), source).nodeAssessments().get("BP").getFirst().duty());
+        for (String bad : List.of("[-1,6]", "[5,321]", "[6,5]", "[4,5]", "[5,06]", "Start", "Akten", "das Amt"))
+            assertThrows(IllegalArgumentException.class, () -> parse(response(wire.replace("[5,6]", bad)), source));
+        for (String bad : List.of("S0", "S03", "S4", "-1", "s3"))
+            assertThrows(IllegalArgumentException.class, () -> parse(response(wire.replace("\"S3\"", "\"" + bad + "\"")), source));
+        String repeated = source.replace("lesen.", "und bei Bedarf lesen.");
+        String ambiguous = wire.replace(id, AssessmentSourceSpans.offer(repeated).selectionId())
+                .replace("lesen.", "und bei Bedarf lesen.");
+        assertThrows(IllegalArgumentException.class, () -> parse(response(ambiguous), repeated));
+        String longer = "Warten. ".repeat(8) + source;
+        String extended = wire.replace(id, AssessmentSourceSpans.offer(longer).selectionId())
+                .replace("\"S3\"", "\"S11\"").replace("[5,6]", "[21,22]").replace("[10,11]", "[26,27]");
+        assertEquals(sentence, parse(response(extended), longer).nodeAssessments().get("BP").getFirst().duty().quote());
+        var schema = JSON.valueToTree(AssessmentCompletion.forRoot("BP", longer, 1000).schema());
+        assertEquals("S11", schema.at("/$defs/duty/anyOf/1/properties/quote/enum/10").asString());
+        assertTrue(schema.at("/$defs/sourceRange/anyOf").valueStream().anyMatch(x -> x.path("type").asString().equals("string")));
+    }
+
+    @Test
+    void oversizedOfferPreservesTheCompleteSourceAndVerbatimEvidence() throws Exception {
+        String source = SOURCE + " x".repeat(400);
+        var templates = new PromptTemplateService();
+        templates.loadDefaults();
+        String prompt = templates.renderRootPrompt("BP", source, "BP");
+        assertTrue(prompt.contains(source));
+        assertFalse(prompt.contains("Source selections for this requirement. sourceId="));
+        assertEquals(1, parse(response(CLAIM), source).nodeAssessments().get("BP").size());
+        assertEquals(2, JSON.valueToTree(AssessmentCompletion.forRoot("BP", source, 1000).schema())
+                .at("/$defs/duty/anyOf").size());
     }
 
     private static String response(String claims) {

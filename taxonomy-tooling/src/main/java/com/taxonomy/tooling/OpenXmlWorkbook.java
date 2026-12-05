@@ -33,6 +33,14 @@ final class OpenXmlWorkbook {
     private OpenXmlWorkbook() {
     }
 
+    static List<String> sheetNames(Path workbookPath) throws IOException {
+        try (ZipFile archive = new ZipFile(workbookPath.toFile(), StandardCharsets.UTF_8)) {
+            var workbook = readXml(archive, "xl/workbook.xml");
+            return XmlSupport.descendants(workbook.getDocumentElement(), "sheet").stream()
+                    .map(sheet -> sheet.getAttribute("name")).toList();
+        }
+    }
+
     static SheetData readSheet(Path workbookPath, String requestedSheet) throws IOException {
         Objects.requireNonNull(workbookPath, "workbookPath");
         Objects.requireNonNull(requestedSheet, "requestedSheet");

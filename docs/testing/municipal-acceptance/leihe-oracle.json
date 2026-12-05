@@ -1,0 +1,20 @@
+{
+  "sourceSHA": "418b4b6539358d1fd7514b21bdd73828f2d1ecf9d87f88b3aebf5519f76299f9",
+  "duties": [
+    "Bei fremder Vormerkung wird die Verlängerung abgelehnt.",
+    "Ohne Vormerkung ist genau eine Verlängerung erlaubt.",
+    "Die erste vorgemerkte Person darf erst nach Rückgabe abholen.",
+    "Die Rückgabe bucht keine neue Ausleihe."
+  ],
+  "witnesses": [
+    "Vormerkung prüfen vor Verzweigung in Ablehnung bzw. einmalige Verlängerung",
+    "Rückgabe ermöglicht Abholung durch die berechtigte Person, ohne neue Ausleihe auszulösen"
+  ],
+  "openDecision": "Benachrichtigungsweg",
+  "counterexamples": [
+    "Trotz Vormerkung verlängern",
+    "Mehrfach verlängern",
+    "Rückgabe erzeugt automatisch eine Ausleihe",
+    "Festlegung auf SMS"
+  ]
+}

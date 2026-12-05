@@ -2,6 +2,8 @@ package com.taxonomy.reporting.render.decision;
 
 import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.dto.RelationSearchModel.Direction;
+import com.taxonomy.dto.RelationSearchModel.Handoff;
 import com.taxonomy.dto.RequirementEvidenceRegister;
 import com.taxonomy.extension.api.report.ReportRenderContext;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
@@ -125,6 +127,102 @@ class DecisionRequirementEvidenceReportTest {
         try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(report)));
                 var extractor = new XWPFWordExtractor(document)) {
             assertThat(extractor.getText()).contains(counts, "Proposed verification", "Open 2");
+        }
+    }
+
+    @Test
+    void reportKeepsBranchWitnessesAvailableEvenWhenNoDutyHasACompletePath() throws Exception {
+        String source = "The clerk must receive the record on success. It stays pending on failure.";
+        var original = RequirementEvidenceRegister.freeze(source, Map.of(), null, null);
+        assertThat(original.duties()).isNotEmpty().allMatch(duty -> duty.state() == RequirementDuty.State.OPEN);
+        var witnesses = java.util.Arrays.stream(Handoff.Position.values()).map(position -> {
+            boolean holds = position != Handoff.Position.END;
+            String condition = holds ? "on success" : "on failure";
+            String peer = switch (position) {
+                case START -> "PRINT";
+                case INTERMEDIATE -> "FILE";
+                case END -> "WAIT";
+            };
+            var branch = new Handoff.Branch("success", holds, condition);
+            var handoff = new Handoff("receive the record", "clerk", "record", "received", holds ? "processed" : "pending",
+                    peer, "PRODUCES", Direction.OUTGOING, holds ? Direction.OUTGOING : Direction.INCOMING, position, branch);
+            return new RequirementEvidenceRegister.Witness(RequirementEvidenceRegister.Kind.VERIFIED_RELATION,
+                    "WORK", List.of(peer), "PRODUCES", Direction.OUTGOING, condition,
+                    new RequirementEvidenceRegister.Location(RequirementEvidenceRegister.Attribution.EXACT, 0,
+                            source.indexOf(condition), source.indexOf(condition) + condition.length()),
+                    RequirementEvidenceRegister.State.CONDITIONAL, "REQUIRED", null, condition,
+                    "The work is attributable.", "", null, List.of(), null, handoff);
+        }).toList();
+        var register = new RequirementEvidenceRegister(6, original.sourceSha256(), original.passages(), witnesses, "", original.duties());
+        var scoped = register.select(java.util.Set.of("WORK", "WAIT"));
+        var fixture = baseReport();
+        var diagrams = new DecisionChapterDiagramRenderer();
+        for (String language : List.of("en", "de")) {
+            boolean de = language.equals("de");
+            String change = de ? "Zustandswechsel " : "State change ";
+            String success = de ? "Trifft zu · success · on success" : "Applies · success · on success";
+            String failure = de ? "Trifft nicht zu · success · on failure" : "Does not apply · success · on failure";
+            String start = (de ? "Startschritt" : "Start step") + " · WORK → PRINT · " + change + "received → processed";
+            String middle = (de ? "Zwischenschritt" : "Intermediate step") + " · WORK → FILE · " + change + "received → processed";
+            String end = (de ? "Endschritt" : "End step") + " · WAIT → WORK · " + change + "received → pending";
+            var report = new DecisionRationaleReport(fixture.title(), language, source, fixture.status(),
+                    fixture.metadata(), fixture.executiveSummary(), fixture.chapters(), fixture.leadingLeaves(),
+                    fixture.warnings(), fixture.productCoverageGaps(), fixture.discrepancies(), fixture.viewContext());
+            for (var evidence : List.of(register, scoped)) {
+                var selected = report.withRequirementEvidence(evidence);
+                var html = new DecisionRationaleHtmlRenderer(diagrams).render(selected);
+                try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(selected)));
+                        var extractor = new XWPFWordExtractor(document)) {
+                    for (String text : List.of(html, extractor.getText())) {
+                        assertThat(text).contains(failure, de ? "Als Nächstes prüfen" : "Next duty to review");
+                        if (evidence == register) {
+                            assertThat(text).contains(success, "#1 · " + start, "#2 · " + middle, "#3 · " + end);
+                        } else {
+                            assertThat(text).contains("#1 · " + end).doesNotContain(success, start, middle, "#3 · " + end);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void externalRecipientDesignRoundTripsThroughScopedEvidenceAndBothDocumentFormats() throws Exception {
+        String source = "On withdrawal the first reader receives the <record>.";
+        var base = RequirementEvidenceRegister.freeze(source, Map.of(), null, null);
+        var branch = new Handoff.Branch("withdrawal", true, "On withdrawal");
+        var before = new Handoff(source, "reader", "<record>", "released", "available", "APP", "CONSUMES",
+                Direction.INCOMING, Direction.OUTGOING, Handoff.Position.START, branch);
+        var witness = new RequirementEvidenceRegister.Witness(RequirementEvidenceRegister.Kind.VERIFIED_RELATION,
+                "INFO", List.of("APP"), "CONSUMES", Direction.INCOMING, source,
+                new RequirementEvidenceRegister.Location(RequirementEvidenceRegister.Attribution.EXACT, 0, 0, source.length()),
+                RequirementEvidenceRegister.State.CONDITIONAL, "REQUIRED", null, "On withdrawal", "Prepares the record.",
+                "", null, List.of(), null, before);
+        var entry = new com.taxonomy.dto.ExternalHandoffEvidence.View(com.taxonomy.dto.ExternalHandoffEvidence.State.VERIFIED_DESIGN,
+                "APP", "APP", "INFO", source, "reader", "<record>", "available", "received", "On withdrawal",
+                source, "first reader", "The application passes on the released record.");
+        var register = new RequirementEvidenceRegister(6, base.sourceSha256(), base.passages(), List.of(witness), "", List.of(), List.of(entry));
+        var mapper = JsonMapper.builder().build();
+        register = mapper.readValue(mapper.writeValueAsString(register), RequirementEvidenceRegister.class);
+        register.requireSource(source);
+        assertThat(register.withStopReason("limit").externalHandoffs()).containsExactly(entry);
+        assertThat(register.select(java.util.Set.of("APP")).externalHandoffs()).isEmpty();
+        assertThat(register.select(java.util.Set.of("APP", "INFO")).externalHandoffs()).containsExactly(entry);
+        org.assertj.core.api.Assertions.assertThatIllegalArgumentException().isThrownBy(() ->
+                new RequirementEvidenceRegister(6, base.sourceSha256(), base.passages(), List.of(), "", List.of(), List.of(entry)));
+        org.assertj.core.api.Assertions.assertThatIllegalArgumentException().isThrownBy(() ->
+                new RequirementEvidenceRegister(5, base.sourceSha256(), base.passages(), List.of(witness), "", List.of(), List.of(entry)));
+        var fixture = baseReport();
+        var report = new DecisionRationaleReport(fixture.title(), fixture.languageTag(), source, fixture.status(),
+                fixture.metadata(), fixture.executiveSummary(), fixture.chapters(), fixture.leadingLeaves(),
+                fixture.warnings(), fixture.productCoverageGaps(), fixture.discrepancies(), fixture.viewContext())
+                .withRequirementEvidence(register);
+        var diagrams = new DecisionChapterDiagramRenderer();
+        assertThat(new DecisionRationaleHtmlRenderer(diagrams).render(report)).contains("Handoffs to external recipients",
+                "Verified in the design", "Recipient in the requirement · first reader", "&lt;record&gt;");
+        try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(report)));
+                var extractor = new XWPFWordExtractor(document)) {
+            assertThat(extractor.getText()).contains("Verified in the design", "Recipient in the requirement · first reader", source);
         }
     }
 

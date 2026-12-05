@@ -31,6 +31,33 @@ final class FunctionalHandoffProtocol {
             describes the operational transfer relative to that node. If unmapped use empty peerId/type and null directions.
             Explanations and implementation choices are design proposals. Keep uncertainty, alternatives and constraints.
             """;
+    /** Same proposal fields and independent checks, with room for the concrete counterparts on smaller requests. */
+    static final String BOUNDED_BRANCH_EXTRACT = """
+            An optional handoff proposes one step toward a required operation; use null if unsupported.
+            Choose unique verbatim original goalQuote, actorQuote and objectQuote. Keep the same actor and business
+            object across steps. Give separate requested effects distinct goals. Trace failure, permission, restart
+            and repetition with their actual effects. Permission alone is not delivery.
+            Describe precise inputState/outputState with identity and failure conditions. For a true continuation
+            at the same node reuse its predecessor's exact anchors and outputState as inputState. Prior proposals
+            supply vocabulary only. Mark START, INTERMEDIATE or END within the operation.
+            Choose a plausible peerId only from flowPeers. flowRoutes lists type:direction:peer taxonomy per source
+            taxonomy. type/direction describe the catalogue edge, transfer the operational direction relative to
+            the assessed node. If unmapped use empty peerId/type and null directions.
+            For one fixed Boolean decision, branch.propositionQuote uniquely quotes the SAME source decision on
+            both branches; holds gives its polarity. conditionQuote uniquely quotes the complete original guard
+            and equals the contribution condition. A later state change is a different decision. For unconditional,
+            ambiguous, multiple or unquoted guards use branch=null and retain all conditions in text.
+            """;
+    static final String GAP_SEARCH = """
+            Search backwards from the result actually required by the original text. The reachedBoundary and any
+            neededBoundary are search leads only. Which concrete catalogue function takes the SAME object in the
+            reached state, and transfers it to the result side? If one step is supported, identify its exact
+            goalQuote, actorQuote and objectQuote and reuse the precise boundary state. Describe an END only if this
+            step delivers the requested outcome. An INTERMEDIATE step must identify the actual next state and node.
+            Do not equate a role, access permission or similar name with delivery or assume that a retry succeeded.
+            If no offered node can make this transfer, return REJECT or UNRESOLVED. Preserve all conditions.
+            """;
+
     static final String CHECK = """
             For the named peer, independently examine the proposed functional handoff against the original and both
             catalogue descriptions. Check the same actor, object identity, state change, operational direction and

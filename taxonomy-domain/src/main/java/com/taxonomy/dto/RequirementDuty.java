@@ -1,5 +1,6 @@
 package com.taxonomy.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.taxonomy.dto.RequirementEvidenceRegister.Witness;
 import com.taxonomy.identity.StableIdentityHash;
 import com.taxonomy.reformulation.Statement.SourceSpan;
@@ -14,8 +15,34 @@ public record RequirementDuty(String id, SourceSpan span, Kind kind, Origin orig
     public enum Origin { MODEL, SOURCE_CANDIDATE }
     public enum State { OPEN, CONDITIONAL, CONFLICT, DESIGN_SUPPORTED }
 
+    /** Exact UTF-16 occurrences selected from one issued source revision. Empty fields have no position. */
+    public record Selection(String sourceId, int quoteStart, Integer actorStart, Integer objectStart, Integer conditionStart) {
+        public Selection {
+            if (sourceId == null || !sourceId.matches("[0-9a-f]{64}") || quoteStart < 0
+                    || actorStart != null && actorStart < 0 || objectStart != null && objectStart < 0
+                    || conditionStart != null && conditionStart < 0)
+                throw new IllegalArgumentException("Invalid selected source positions");
+        }
+        private boolean matchesField(String source, String text, Integer start, int quoteEnd) {
+            return text.isEmpty() ? start == null : start != null && start >= quoteStart
+                    && start <= quoteEnd - text.length() && source.startsWith(text, start);
+        }
+        private void requireSource(String source, Claim claim) {
+            int quoteEnd = quoteStart + claim.quote().length();
+            if (!source.startsWith(claim.quote(), quoteStart) || !sourceId.equals(StableIdentityHash.sha256(source))
+                    || !matchesField(source, claim.actor(), actorStart, quoteEnd)
+                    || !matchesField(source, claim.object(), objectStart, quoteEnd)
+                    || !matchesField(source, claim.condition(), conditionStart, quoteEnd))
+                throw new IllegalArgumentException("Selected duty occurrence belongs to another source");
+        }
+    }
+
     /** Atomic, verbatim scope supplied separately from the model's assessment of a catalogue node. */
-    public record Claim(String quote, Kind kind, String actor, String object, String condition, String requiredEvidence) {
+    public record Claim(String quote, Kind kind, String actor, String object, String condition, String requiredEvidence,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) Selection selection) {
+        public Claim(String quote, Kind kind, String actor, String object, String condition, String requiredEvidence) {
+            this(quote, kind, actor, object, condition, requiredEvidence, null);
+        }
         public Claim {
             Objects.requireNonNull(kind);
             if (quote == null || quote.isBlank() || quote.length() > RequirementNodeAssessment.MAX_QUOTE_LENGTH)
@@ -30,6 +57,7 @@ public record RequirementDuty(String id, SourceSpan span, Kind kind, Origin orig
             if (original == null || !original.contains(quote) || !original.contains(actor)
                     || !original.contains(object) || !original.contains(condition))
                 throw new IllegalArgumentException("Duty fields must identify the original requirement");
+            if (selection != null) selection.requireSource(original, this);
         }
     }
 
@@ -57,18 +85,36 @@ public record RequirementDuty(String id, SourceSpan span, Kind kind, Origin orig
                 + condition.length() + ":" + condition);
     }
 
+    static String modelIdentity(String digest, SourceSpan span, Claim claim, boolean bindFieldPositions) {
+        String base = identity(digest, span, claim.kind(), Origin.MODEL, claim.actor(), claim.object(), claim.condition());
+        var selected = claim.selection();
+        if (!bindFieldPositions || selected == null || selected.actorStart() == null
+                && selected.objectStart() == null && selected.conditionStart() == null) return base;
+        return StableIdentityHash.sha256("source-duty-fields-v1/" + base + "/" + selected.actorStart() + "/"
+                + selected.objectStart() + "/" + selected.conditionStart());
+    }
+
+    /** Handoff records carry text anchors. They cannot distinguish two occurrences of that text within one duty. */
+    static boolean ambiguousHandoffAnchor(Claim claim) {
+        if (claim.selection() == null) return false;
+        return List.of(claim.actor(), claim.object(), claim.condition()).stream()
+                .anyMatch(field -> !field.isEmpty() && claim.quote().indexOf(field) != claim.quote().lastIndexOf(field));
+    }
+
     boolean matches(Claim claim) {
         return claim != null && claim.kind() == kind && span.exactText().equals(claim.quote()) && actor.equals(claim.actor())
                 && object.equals(claim.object()) && condition.equals(claim.condition());
     }
 
-    void validate(String source, String digest, List<Witness> witnesses, List<Integer> extractionIndices) {
+    void validate(String source, String digest, List<Witness> witnesses, List<Integer> extractionIndices, int inventoryVersion) {
+        boolean bindFieldPositions = inventoryVersion >= 3;
         if (!span.matches(source) || !source.contains(actor) || !source.contains(object) || !source.contains(condition)
-                || !id.equals(identity(digest, span, kind, origin, actor, object, condition)))
+                || origin == Origin.SOURCE_CANDIDATE && !id.equals(identity(digest, span, kind, origin, actor, object, condition)))
             throw new IllegalArgumentException("Duty does not belong to the selected source");
         if (origin == Origin.SOURCE_CANDIDATE) return;
         if (extractionIndices.stream().map(witnesses::get).map(Witness::duty)
-                .noneMatch(claim -> requiredEvidence.equals(claim.requiredEvidence())))
+                .noneMatch(claim -> matches(claim) && id.equals(modelIdentity(digest, span, claim, bindFieldPositions))
+                        && requiredEvidence.equals(claim.requiredEvidence())))
             throw new IllegalArgumentException("Duty criterion requires an in-scope source assessment");
         boolean conflicting = extractionIndices.stream().anyMatch(i -> witnesses.get(i).state() == RequirementEvidenceRegister.State.CONFLICT);
         if (conflicting != (state == State.CONFLICT)) throw new IllegalArgumentException("Duty conflict differs from its source assessments");
@@ -77,13 +123,15 @@ public record RequirementDuty(String id, SourceSpan span, Kind kind, Origin orig
         for (int index : witnessIndices)
             if (index < 0 || index >= witnesses.size()) throw new IllegalArgumentException("Duty witness is out of scope");
         if (state == State.DESIGN_SUPPORTED || state == State.CONDITIONAL) {
-            if (!DutyInventory.provesPath(this, witnessIndices, witnesses))
+            if (bindFieldPositions && extractionIndices.stream().anyMatch(i -> ambiguousHandoffAnchor(witnesses.get(i).duty()))
+                    || !DutyInventory.provesPath(this, witnessIndices, witnesses, inventoryVersion))
                 throw new IllegalArgumentException("Duty path requires independently confirmed connected handoffs");
         } else {
             boolean conflict = false;
+            var assigned = new java.util.HashSet<>(extractionIndices);
             for (int index : witnessIndices) {
                 Witness item = witnesses.get(index);
-                if (!matches(item.duty())) throw new IllegalArgumentException("Duty witness references a different obligation");
+                if (!assigned.contains(index) || !matches(item.duty())) throw new IllegalArgumentException("Duty witness references a different obligation");
                 if (source.indexOf(span.exactText()) != source.lastIndexOf(span.exactText())) {
                     Integer anchor = item.location().start();
                     int within = item.quote().indexOf(span.exactText());

@@ -1,0 +1,123 @@
+package com.taxonomy.catalog.snapshot;
+
+import com.taxonomy.catalog.model.TaxonomyNode;
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal.InputReference;
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal.Snapshot;
+import com.taxonomy.catalog.provenance.CatalogueSourceJournal.Use;
+import com.taxonomy.catalog.service.CatalogueOverlayService.NodeMetadata;
+import com.taxonomy.catalog.service.CatalogueOverlayService.OverlayMetadata;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+class CatalogueSearchVocabularyTest {
+    private static final String WORKBOOK = "000b695bcd09a2ec7aff889cf62b2f83929861a3f147eaa3c2b60e2bf77b7f9d";
+    private static final String ARCHIVE = "CR-1004";
+    private static final String ARCHIVE_UUID = "0bb2601d-2c89-4079-9819-88db2a4bfeb7";
+    private static final CatalogueSourceIdentity SOURCE = new CatalogueSourceIdentity("repo", "desk", "main", "v1");
+
+    @Test
+    void weightsCompleteCuesAndCollapsesReferenceSiblingsBeforeSelection() {
+        var snapshot = root("CR", WORKBOOK, ARCHIVE, ARCHIVE_UUID, "Archiving Services");
+        var index = new CataloguePreviewIndex(List.of(snapshot));
+        assertThat(score(index, "Langzeitarchivierung")).isCloseTo(90.0, within(0.00001));
+        assertThat(score(index, "digitale Archivbestände verwalten")).isCloseTo(78.0, within(0.00001));
+        assertThat(score(index, "Generate AIP")).isCloseTo(74.0, within(0.00001));
+        // Three matching lookup cues in two figure boxes still resolve to one official candidate and one weight per term.
+        assertThat(score(index, "validate submission information package")).isCloseTo(74.0, within(0.00001));
+        var multi = index.hybrid("validate archival submission and generate AIP", Set.of("CR"), Map.of(), 1, true);
+        assertThat(multi.matches()).extracting(CataloguePreviewIndex.Match::code).containsExactly(ARCHIVE);
+        assertThat(multi.ancestors()).extracting(CataloguePreviewIndex.Match::code).containsExactly("CR");
+        assertThat(multi.associations()).isEmpty();
+        var raw = new CataloguePreviewIndex(List.of(snapshot), false);
+        assertThat(raw.query("Archivinformationspaket", Set.of()).matches()).isEmpty();
+        for (String generic : List.of("quality assurance", "generate", "submit", "application", "package"))
+            assertThat(index.query(generic, Set.of()).matches()).as(generic).isEmpty();
+    }
+
+    @Test
+    void bindsMappingsToPublicationAndCanonicalIdentityAndRetainsTheExternalPath() {
+        var source = root("CR", WORKBOOK, ARCHIVE, ARCHIVE_UUID, "Archiving Services");
+        var entry = CatalogueSearchVocabulary.lookup(source, source.nodes().getLast()).orElseThrow();
+        assertThat(entry.source()).contains("editorial", "25AUG2025");
+        assertThat(entry.german().distinction()).contains("elektronischer Unterlagen");
+        assertThat(entry.references()).hasSize(5).allSatisfy(ref -> {
+            assertThat(ref.kind()).isEqualTo("EXTERNAL_REFERENCE");
+            assertThat(ref.edition()).contains("CCSDS 650.0-M-3");
+            assertThat(ref.parentLabel()).isEqualTo("Ingest");
+            assertThat(ref.id()).contains(ref.parentId(), ref.label());
+            assertThat(ref.targetCode()).isEqualTo(ARCHIVE);
+            assertThat(ref.sourceUrl()).startsWith("https://ccsds.org/");
+        });
+        assertThat(entry.references()).extracting(CatalogueSearchVocabulary.Reference::label)
+                .contains("Receive Submission", "Quality Assurance", "Generate AIP");
+        for (var mismatch : List.of(
+                root("CR", "b".repeat(64), ARCHIVE, ARCHIVE_UUID, "Archiving Services"),
+                root("CR", WORKBOOK, ARCHIVE, "foreign", "Archiving Services"),
+                root("CR", WORKBOOK, ARCHIVE, ARCHIVE_UUID, "Other service"))) {
+            assertThat(CatalogueSearchVocabulary.lookup(mismatch, mismatch.nodes().getLast())).isEmpty();
+            assertThat(new CataloguePreviewIndex(List.of(mismatch)).query("Archivinformationspaket", Set.of()).matches())
+                    .isEmpty();
+        }
+    }
+
+    @Test
+    void separatesUserInterfaceFromAutomatedLocationFeedWithoutIndexingDistinctions() {
+        var service = root("CI", WORKBOOK, "CI-1013", "a11dd7a1-2d57-4c9e-8c20-44618879b9ff", "Asset Tracking Services");
+        var app = root("UA", WORKBOOK, "UA-1066", "c19a60d7-599e-4c67-a41a-4b5a898ad97d", "Asset Tracking Applications");
+        var index = new CataloguePreviewIndex(List.of(service, app));
+        assertThat(index.query("Ortungsoberfläche", Set.of()).matches()).extracting(CataloguePreviewIndex.Match::code)
+                .containsExactly("UA-1066");
+        assertThat(index.query("Gerätestandorte automatisch übermitteln", Set.of()).matches()).extracting(CataloguePreviewIndex.Match::code)
+                .containsExactly("CI-1013");
+        assertThat(index.query("Gerätestandorte automatisch übermitteln", Set.of("UA")).matches()).isEmpty();
+        assertThat(index.query("Gerätezustand", Set.of()).matches()).isEmpty();
+    }
+
+    @Test
+    void retrievesAllocationAndCommitmentWithoutClaimingADeliveryOrQueueRule() {
+        var allocation = root("UA", WORKBOOK, "UA-1505", "d5f74ee0-2ee2-4e01-9f93-647a6983774d",
+                "Resource Request and Allocation Applications");
+        var commitment = root("BP", WORKBOOK, "BP-1160", "54e9e305-296f-46b9-8dff-ad0690ec369b",
+                "Commit Resources");
+        var index = new CataloguePreviewIndex(List.of(allocation, commitment));
+        assertThat(index.query("Gerätevergabe", Set.of()).matches()).extracting(CataloguePreviewIndex.Match::code)
+                .containsExactly("UA-1505");
+        assertThat(index.query("Kapazität verbindlich zusagen", Set.of()).matches()).extracting(CataloguePreviewIndex.Match::code)
+                .containsExactly("BP-1160");
+        assertThat(index.query("Warteliste per SMS benachrichtigen", Set.of()).matches()).isEmpty();
+        assertThat(index.query("invitation to a summer party", Set.of()).matches()).isEmpty();
+    }
+
+    private static double score(CataloguePreviewIndex index, String text) {
+        var matches = index.query(text, Set.of(), 1, true).matches();
+        assertThat(matches).extracting(CataloguePreviewIndex.Match::code).containsExactly(ARCHIVE);
+        return matches.getFirst().score();
+    }
+
+    private static RootCatalogueSnapshot root(String root, String digest, String code, String uuid, String title) {
+        var unused = new InputReference(Use.NOT_USED, null, 0);
+        var provenance = new Snapshot("00000000-0000-0000-0000-000000000001", Instant.EPOCH,
+                new InputReference(Use.APPLIED, digest, 1), unused, unused);
+        return new RootCatalogueSnapshot(2, SOURCE, root,
+                List.of(node(root, null, "Navigation", null), node(code, root, title, uuid)),
+                new OverlayMetadata(false, "test", "fixture", "v1", null, 0), provenance);
+    }
+
+    private static RootCatalogueSnapshot.Node node(String code, String parent, String title, String uuid) {
+        var node = new TaxonomyNode();
+        node.setCode(code);
+        node.setUuid(uuid);
+        node.setNameEn(title);
+        node.setTaxonomyRoot(parent == null ? code : parent);
+        node.setLevel(parent == null ? 0 : 1);
+        node.setParentCode(parent);
+        return RootCatalogueSnapshot.Node.capture(node, new NodeMetadata("PRODUCT", List.of(), 1, false, null), false);
+    }
+}

@@ -64,6 +64,23 @@ class CandidateRetrievalPlanTest {
         assertThatThrownBy(() -> changed.requireSource(original)).isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test void dutyRetrievalKeepsExceptionAndConsequenceInOneQueryAndCanReopenBothPolicies() {
+        String original = "If a seal fails, the clerk must block release. The office can search the register.";
+        var old = plan(original, List.of("entry"));
+        var spans = CandidateRetrievalPlan.sourceSpans(original, CandidateRetrievalPlan.DUTY_POLICY);
+        assertThat(spans).hasSize(2);
+        assertThat(spans.getFirst().exactText()).isEqualTo("If a seal fails, the clerk must block release.");
+        var queries = spans.stream().map(span -> new CandidateRetrievalPlan.Query(span, "CATALOGUE_LEXICAL", List.of("entry"))).toList();
+        var current = new CandidateRetrievalPlan(CandidateRetrievalPlan.DUTY_POLICY, StableIdentityHash.sha256(original),
+                spans.size(), List.of("entry"), queries, java.util.Map.of("entry", "Scope of the catalogue entry."));
+        var restored = JSON.readValue(JSON.writeValueAsString(current), CandidateRetrievalPlan.class);
+        restored.requireSource(original);
+        restored.requireCohort(List.of("entry"));
+        old.requireSource(original);
+        assertThat(old.queries()).hasSize(3);
+        assertThatThrownBy(() -> restored.requireCohort(List.of("foreign"))).isInstanceOf(IllegalArgumentException.class);
+    }
+
     private static CandidateRetrievalPlan plan(String original, List<String> codes) {
         var spans = SourceSpan.passages(original).stream().filter(span -> !span.exactText().isBlank()).toList();
         return new CandidateRetrievalPlan(CandidateRetrievalPlan.POLICY, StableIdentityHash.sha256(original), spans.size(), codes,

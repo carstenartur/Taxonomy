@@ -141,10 +141,13 @@ public final class InteractiveCompletionRelay implements AutoCloseable {
                 if (!(response.get("content") instanceof String content) || content.isBlank()) {
                     throw new IllegalArgumentException("Response requires a nonblank content string");
                 }
-                if (!Set.of("content", "responder").containsAll(response.keySet())
+                if (!Set.of("content", "responder", "freshForRequestId").containsAll(response.keySet())
                         || (response.containsKey("responder") && (!(response.get("responder") instanceof String responder)
                         || responder.isBlank() || responder.length() > 200))) {
-                    throw new IllegalArgumentException("Response supports content and an optional responder string only");
+                    throw new IllegalArgumentException("Unsupported response field or responder identifier");
+                }
+                if (response.containsKey("freshForRequestId") && !requestId.equals(response.get("freshForRequestId"))) {
+                    throw new IllegalArgumentException("Fresh response attestation belongs to another request");
                 }
             } catch (IllegalArgumentException | IOException invalid) {
                 outcome = "invalid_response";
@@ -152,6 +155,7 @@ public final class InteractiveCompletionRelay implements AutoCloseable {
                 return;
             }
             if (response.containsKey("responder")) receipt.put("responder", response.get("responder"));
+            if (response.containsKey("freshForRequestId")) receipt.put("freshForRequestId", requestId);
             byte[] delivered = json(Map.of("id", completionId, "object", "chat.completion",
                     "created", Instant.now().getEpochSecond(), "model", model,
                     "choices", List.of(Map.of("index", 0, "message", Map.of("role", "assistant", "content", response.get("content")),

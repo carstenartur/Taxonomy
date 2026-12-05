@@ -208,7 +208,7 @@ class RelationNavigationCaptureTest {
     }
 
     private static String prompt(Query query, RelationSearchProtocol.Templates templates) {
-        return ReflectionTestUtils.invokeMethod(RelationSearchProtocol.class, "decisionPrompt", query, Map.of(), templates, null);
+        return ReflectionTestUtils.invokeMethod(RelationSearchProtocol.class, "decisionPrompt", query, Map.of(), templates, null, false);
     }
 
     private static String sourcePrompt(Query query, RelationSearchProtocol.Templates templates) {

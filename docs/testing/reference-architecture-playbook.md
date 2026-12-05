@@ -4,6 +4,23 @@
 
 Nur `cases[i].requirement.text` wird als ursprüngliche Anforderung in die Anwendung eingegeben. `oracle`, Quellen, Erwartungsfunktionen und Prüfkriterien bleiben vom antwortenden Modell getrennt. Der Prüfer erhält sie erst zur Auswertung. Ein identischer Graph oder bestimmte Katalog-IDs sind nicht vorgeschrieben.
 
+### Zusätzliche kommunale Abnahmefälle
+
+Die [vier Originaltexte](municipal-acceptance/inputs/) werden einzeln als neue Anforderungen eingegeben. Vor der Ausführung den SHA-256 des UTF-8-Originals prüfen. Im ersten Modellaufruf erhält der Anbieter nur die von der Anwendung erzeugte Anfrage. [Fachkriterien für Auszahlung, Statistik und Raumvergabe](municipal-acceptance/oracle.json) und [Kriterien für die Buchausleihe](municipal-acceptance/leihe-oracle.json) sind ausschließlich zur anschließenden Auswertung bestimmt.
+
+Der [Laufnachweis für die Raumvergabe](municipal-acceptance/raum-002-angebotsnachweis.md) dokumentiert die Stornierung und das Angebot an die erste vorgemerkte Person mit Vergleichslauf, Originalzitaten und Exportprüfung.
+
+| Fall | Entscheidend für die Abnahme | Gegenprobe |
+| --- | --- | --- |
+| Auszahlung | Die Grenze von 5.000 Euro bestimmt die Zuständigkeit. Eine Änderung entwertet sämtliche Freigaben. Die Kasse führt nur einen gültigen Auftrag aus. | Genau 5.000 und 5.000,01 Euro prüfen. Einen bereits freigegebenen Auftrag ändern und anschließend die Auszahlung versuchen. |
+| Statistik | Die Prüfstelle sieht exakte Zahlen. Die öffentliche Darstellung unterscheidet vier und fünf Fälle. Eine Korrektur braucht eine neue Freigabe. | Intern und öffentlich dieselbe Zeile vergleichen und anschließend eine freigegebene Fallzahl ändern. |
+| Raumvergabe | Vormerkung, verbindliche Bestätigung und Angebot sind unterschiedliche Zustände. Eine Stornierung berücksichtigt die Reihenfolge der Warteliste. | Zwei überlappende Buchungen für denselben Raum prüfen. Nach der Stornierung ein Angebot unbeantwortet lassen. |
+| Buchausleihe | Eine fremde Vormerkung sperrt die Verlängerung. Ohne Vormerkung ist sie einmal möglich. Die Rückgabe ermöglicht die Abholung. | Erneut verlängern und eine Rückgabe ohne nachfolgende Ausleihe prüfen. |
+
+Für jede Pflicht die genaue Quellstelle, ihren Zustand in der gespeicherten Ableitung und die tatsächlich belegten Architekturschritte erfassen. Eine passende Anwendung im Suchergebnis ist ein Kandidat. Für einen fachlichen Pfad die beteiligten Rollen, übergebenen Zustände, Bedingungen und einen Gegenfall einzeln prüfen. Offene Entscheidungen zum Kanal oder Dateiformat müssen offen bleiben. Pro Stand Eingabe, Ausführungsart, Suchumfang, Budget, Laufzeit, Modellaufrufe und Snapshot festhalten. Gleich budgetierte Erstläufe, Fortsetzungen und der reguläre Knotenbewertungspfad werden jeweils gesondert ausgewertet.
+
+Bei der Sichtprüfung dieselbe gespeicherte Version im Anforderungseditor, in Ergebnis, Architektur, Klärung, Übernahme und Export öffnen. Die erreichbaren Ansichten und Dateien bei Desktop- und schmaler mobiler Breite prüfen. Für leere Architekturen die Meldung, den Zugriff auf den Analysebericht und die Antwort der Diagrammexporte erfassen. Für vorhandene Graphen zusätzlich Kantenbeschriftung, Richtung und Übereinstimmung mit dem exportierten Modell prüfen. Pro Fläche das konkrete Ergebnis, einen Bildnachweis und den Grund für jeden ausgelassenen Schritt erfassen.
+
 ## 1. Vorbereitung und Nachvollziehbarkeit
 
 1. Git-Commit, Tree-ID und Änderungen des tatsächlich gestarteten Builds festhalten; Baseline und spätere Korrektur getrennt kennzeichnen. Dieses Drehbuch setzt keinen erfolgreichen Build voraus.
@@ -142,6 +159,18 @@ Für die unabhängige Auswertung vor der Generierung eine Oracle-Datei mit `crit
 ```
 
 Die Auswertung prüft Snapshot, Wortlaut, Version, Job, Modell, Prompt und Katalog innerhalb der Messreihe. Sie weist erreichte Budgets, offene Pflichtkriterien, den ersten beobachteten fachlich belegten Pflichtpfad und den ersten als brauchbar bewerteten Entwurf aus. Diese Zeitpunkte gelten für die Prüfstände. Für eine feinere Aussage zum ersten wirksamen Aufruf müssen zusätzlich die zugehörigen Übertragungsbelege und Zwischenstände vorliegen. Ein fehlendes Urteil bleibt `null`. Die Journalzähler stehen zusammen mit der tatsächlich verbrauchten Relationsquote im Ergebnis. Für den Abgleich mit den tatsächlichen HTTP-Anfragen optional `-Dtaxonomy.reference.spool=/absoluter/pfad/spool -Dtaxonomy.reference.source=/absoluter/pfad/anforderung.txt` setzen. SHA-256 der unveränderten Anfragen und ausgelieferten Antworten, Modell und exakte im Prompt enthaltene Quelle binden die Belege. Pro Messfenster werden abgeschlossene und ausgelieferte Anfragen sowie die Vereinigung der zeitlich beschnittenen Warteintervalle ausgewiesen. Andere überlappende Belege zählen getrennt. Gleichzeitig ausgeführte Aufträge mit identischem Wortlaut und Modell benötigen getrennte Relay-Verzeichnisse. Für einen noch laufenden Relay erst nach Abschluss aller offenen Anfragen auswerten.
+
+#### Zeit und Modellaufwand bis zum fachlichen Hauptablauf
+
+Die ausführbaren Pfad-Oracles für [Webauftrag](reference-path-oracles/WQW-001.json), [E-Akte](reference-path-oracles/EA-001.json) und [Wiederherstellung](reference-path-oracles/DR-001.json) können direkt als `taxonomy.reference.oracle` übergeben werden. Ihr enger Umfang erlaubt zusätzlich eine getrennte Bewertung des vollständigen fachlichen Kriterienblatts.
+
+Vor der ersten Generierung einen Hauptablauf und einen Fehler- oder Wiederholungsablauf je Fall als eigenständige `PATH`-Kriterien im privaten Oracle beschreiben. Das optionale Feld `benchmarkPaths` verweist auf beide IDs, zum Beispiel `{"main":"WQW-RESULT","exception":"WQW-RESTART"}`. Für den Webauftrag verfolgt der Hauptablauf dieselbe Auftragskennung von der dauerhaften Annahme über den Worker bis zur autorisierten Ergebnisausgabe. Für die Gegenprobe wird der Worker nach der Annahme unterbrochen und die bereits angenommene Arbeit wieder zugestellt. Die Prüfung verfolgt Ergebniswirkung und Eigentümerzugriff. Für die E-Akte sind bestätigte Übernahme desselben Pakets und ausbleibende Quittung zwei getrennte Prüfpfade. Für einen Reparaturfall können Freigabe und sichtbarer Sperrstatus am selben Gerät die beiden Prüfpfade bilden. IDs und Belege gehören ausschließlich zum Prüfer.
+
+Der Prüfer bewertet jeden vollständigen Ablauf am selben gespeicherten Stand einschließlich Objektidentität, Bedingungen und gerichteter Zwischenübergaben. Je Stand führt `functionalReview.benchmarkPathVerdicts` beide Urteile. `firstObservedBenchmarkPaths.main` und `.exception` enthalten beim ersten unabhängigen Urteil `SUPPORTED` die Snapshot-ID, die kumulierte Zeit seit Zulassung und den kumulierten Relationsverbrauch. Ein unerreichter Ablauf bleibt `null`. Bei einem alten Oracle ohne ausgewählte Pfade ist das Ergebnisobjekt leer. Urteile aus getrennten Snapshots dürfen keine einzelne Kette bilden. Die Zeit gilt bis zur Beobachtung des gespeicherten Stands.
+
+Für den Vergleich frischer Modellaufrufe ein eigenes Relay-Verzeichnis je Fall, Modell und Lauf verwenden, alle Anfragen bis zum Abschluss beobachten und nach Möglichkeit ausschließlich frisch beantworten. Der Antwortgeber setzt `freshForRequestId` für die tatsächlich zu dieser Anfrage erzeugte Antwort. Bei `-Dtaxonomy.reference.spool` und `-Dtaxonomy.reference.source` prüft die Auswertung Antwortdatei, Quittung, Hash und Anfrage-ID. Sie weist die Zahl belegter frischer Lieferungen separat aus. `freshModelCalls` am fachlichen Meilenstein bleibt bei fehlender Herkunft, nicht zugestellter Antwort, uneindeutigen fremden oder über die Beobachtungsgrenze laufenden Anfragen sowie ohne verwertbare Quittungen unbekannt. Ältere Quittungen zählen weiterhin zum Transportaufwand. Ein schneller Lauf mit leerem Graphen hat keinen erreichten Hauptablauf.
+
+Bei einer Variantenprüfung dieselben Originale und denselben Katalog, Antwortgeber, Suchrahmen und dieselbe Parallelität verwenden. Je Fall und Variante mehrere unabhängige Aufträge in wechselnder Reihenfolge starten. Auch Teil- und Leerstände mit ihrem Stoppgrund ausweisen. Die Entscheidung berücksichtigt Zeit, frische Aufrufe, belegte Haupt- und Fehlerpfade, unbelegte Ergänzungen und Korrekturaufwand je Fall. Wiederholte Messungen desselben gespeicherten Stands und Transportzeiten des interaktiven Relay gesondert kennzeichnen.
 
 ## 3. Fachliche Bewertung und Gleichwertigkeit
 

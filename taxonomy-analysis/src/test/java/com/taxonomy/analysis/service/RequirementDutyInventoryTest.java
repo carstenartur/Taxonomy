@@ -52,6 +52,19 @@ class RequirementDutyInventoryTest {
         assertThat(assessed.select(Set.of()).duties()).extracting(d -> d.span().exactText()).containsExactly(DUTY);
     }
 
+    @Test void selectingAnArchivedRegisterKeepsItsOriginalThresholdInterpretation() {
+        String source = "For shipments of more than 100 items the office must check the record.";
+        var current = run(source, source, List.of());
+        var archived = new RequirementEvidenceRegister(3, current.sourceSha256(), current.passages(),
+                current.witnesses(), current.stopReason(), current.duties());
+        var prior = JSON.readValue(JSON.writeValueAsBytes(archived), RequirementEvidenceRegister.class);
+        prior.requireSource(source);
+        assertThat(prior.select(Set.of()).duties()).extracting(RequirementDuty::kind)
+                .containsExactly(RequirementDuty.Kind.QUALITY);
+        assertThat(current.select(Set.of()).duties()).extracting(RequirementDuty::kind)
+                .containsExactly(RequirementDuty.Kind.CONSTRAINT);
+    }
+
     @Test void parsesSemanticDutyAndRejectsForeignQualifiersOrUnknownFields() {
         var claim = new HashMap<String, Object>();
         claim.put("kind", "FUNCTION");
@@ -129,6 +142,7 @@ class RequirementDutyInventoryTest {
 
     @Test void aConnectedPositiveDeliveryCannotProveAnAbsentEffectOrAnOperatingLimitMisclassifiedAsAFunction() {
         for (String clause : List.of("A duplicate must not increase stock.", "Repeated release must leave stock unchanged.",
+                "The office is permitted to deliver the record.",
                 "Nach einer fehlgeschlagenen Prüfung bleibt das Gerät gesperrt.", "Delivery must finish within 200 ms.",
                 "The office must deliver the record in 200 ms.", "The office must deliver the record in less than 200 ms.",
                 "The office must deliver the record in under 200 ms.", "The office must deliver the record in < 200 ms.",
@@ -171,6 +185,34 @@ class RequirementDutyInventoryTest {
         }
         assertThatThrownBy(() -> JSON.treeToValue(wire, RequirementEvidenceRegister.class).requireSource(ORIGINAL))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test void aTextBoundPathCannotClaimBothOfTwoDistinctSelectedRecordOccurrences() {
+        String sentence = "The office must store the record and release the record.";
+        String hash = StableIdentityHash.sha256(sentence);
+        var edges = List.of(edge(sentence, "s", "m", Handoff.Position.START, "new", "stored", ""),
+                edge(sentence, "m", "t", Handoff.Position.END, "stored", "delivered", ""));
+        var sources = edges.stream().map(e -> new SourceAssessment(e.contribution().source(), List.of(e.contribution()),
+                "Catalogue transfer assessed", "")).toList();
+        var report = new RelationSearchReport(1, hash, "test", sources,
+                new Result(edges, List.of(), List.of(), 2, 2, 0), 2, 3, 1, List.of(), "");
+        assertThat(report.getFunctionalFlows().getFirst().connectedPath()).hasSize(2);
+        var claims = new java.util.ArrayList<RequirementNodeAssessment>();
+        for (var offset : List.of(sentence.indexOf("record"), sentence.lastIndexOf("record"))) {
+            var selected = new RequirementDuty.Selection(hash, 0, sentence.indexOf("office"), offset, null);
+            claims.add(new RequirementNodeAssessment(sentence, List.of(RequirementNodeAssessment.SubjectKind.PROCESS),
+                    List.of(RequirementNodeAssessment.RequirementKind.FUNCTIONAL), RequirementNodeAssessment.ContributionType.PROVIDES,
+                    RequirementNodeAssessment.EvidenceStatus.SUPPORTED, RequirementNodeAssessment.EvidenceBasis.EXPLICIT,
+                    RequirementNodeAssessment.Necessity.REQUIRED, RequirementNodeAssessment.Scope.DELIVERY, "", "Proposed", "", null,
+                    new RequirementDuty.Claim(sentence, RequirementDuty.Kind.FUNCTION, "office", "record", "",
+                            claims.isEmpty() ? "Show storage" : "Show release", selected)));
+        }
+        var register = RequirementEvidenceRegister.freeze(sentence, Map.of("s", claims), report, "");
+        register.requireSource(sentence);
+        assertThat(register.duties()).hasSize(2).allSatisfy(duty -> {
+            assertThat(duty.state()).isEqualTo(RequirementDuty.State.OPEN);
+            assertThat(duty.witnessIndices()).hasSize(1);
+        });
     }
 
     private static RequirementEvidenceRegister run(List<Edge> edges) {

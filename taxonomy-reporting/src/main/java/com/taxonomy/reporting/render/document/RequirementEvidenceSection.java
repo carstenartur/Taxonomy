@@ -1,6 +1,8 @@
 package com.taxonomy.reporting.render.document;
 
 import com.taxonomy.dto.RequirementEvidenceRegister;
+import com.taxonomy.dto.RelationSearchModel.Direction;
+import com.taxonomy.dto.RelationSearchModel.Handoff;
 import com.taxonomy.dto.RequirementDuty;
 import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.dto.RequirementNodeAssessment.EvidenceStatus;
@@ -12,6 +14,7 @@ import org.springframework.web.util.HtmlUtils;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -89,6 +92,23 @@ public final class RequirementEvidenceSection {
         var summary = register.getOverview();
         var lines = new ArrayList<String>();
         dutySummary(lines, register, de);
+        branchSummary(lines, register, de);
+        if (!register.externalHandoffs().isEmpty())
+            lines.add(de ? "Übergaben an externe Empfänger" : "Handoffs to external recipients");
+        for (var entry : register.externalHandoffs()) {
+            String status = switch (entry.state()) {
+                case VERIFIED_DESIGN -> de ? "Im Entwurf bestätigt" : "Verified in the design";
+                case OPEN -> de ? "Prüfung offen" : "Review open";
+                case REJECTED -> de ? "Im Entwurf verworfen" : "Rejected in design review";
+            };
+            lines.add(status + " · " + entry.sourceId() + " · " + entry.goalQuote());
+            if (!entry.recipientQuote().isBlank())
+                lines.add((de ? "Empfänger laut Anforderung · " : "Recipient in the requirement · ") + entry.recipientQuote());
+            if (!entry.condition().isBlank())
+                lines.add((de ? "Bedingung · " : "Condition · ") + entry.condition());
+            lines.add(entry.inputState() + " → " + entry.outputState());
+            if (!entry.rationale().isBlank()) lines.add(entry.rationale());
+        }
         lines.add((de ? "Quellstand " : "Source revision ") + register.sourceSha256().substring(0, 12));
         lines.add((de ? "%d von %d Passagen mit Belegen im betrachteten Umfang · %d ohne zugeordneten Beleg · %d nicht zuordenbare Belege"
                 : "%d of %d passages with evidence in scope · %d without attributed evidence · %d unattributable records")
@@ -122,6 +142,39 @@ public final class RequirementEvidenceSection {
         lines.add((de ? "Weitere offene Punkte: %d. Alle Passagen und Belege stehen im JSON-Bericht."
                 : "Additional open issues: %d. The JSON report lists every passage and evidence record.").formatted(summary.omittedIssues()));
         return List.copyOf(lines);
+    }
+
+    private record DecisionScope(String goal, String actor, String object, Handoff.Branch guard) {}
+
+    /** Witness ordinals come from the already scoped register in this report. */
+    private static void branchSummary(List<String> lines, RequirementEvidenceRegister register, boolean de) {
+        var groups = new LinkedHashMap<DecisionScope, List<String>>();
+        for (int i = 0; i < register.witnesses().size(); i++) {
+            var witness = register.witnesses().get(i);
+            var handoff = witness.confirmedHandoff();
+            if (handoff == null || handoff.branch() == null) continue;
+            var scope = new DecisionScope(handoff.goalQuote(), handoff.actorQuote(), handoff.objectQuote(), handoff.branch());
+            String position = switch (handoff.position()) {
+                case START -> de ? "Startschritt" : "Start step";
+                case INTERMEDIATE -> de ? "Zwischenschritt" : "Intermediate step";
+                case END -> de ? "Endschritt" : "End step";
+            };
+            boolean outgoing = handoff.transfer() == Direction.OUTGOING;
+            String from = outgoing ? witness.nodeCode() : handoff.peerId();
+            String to = outgoing ? handoff.peerId() : witness.nodeCode();
+            groups.computeIfAbsent(scope, unused -> new ArrayList<>()).add(String.join(" · ", "#" + (i + 1),
+                    position, from + " → " + to, (de ? "Zustandswechsel " : "State change ")
+                            + handoff.inputState() + " → " + handoff.outputState()));
+        }
+        if (!groups.isEmpty()) lines.add(de ? "Geprüfte Einzelübergaben je Entscheidungsausgang. Die Nummern verweisen auf Belege im Umfang dieses Berichts."
+                : "Verified individual handoffs by decision outcome. Numbers identify evidence records in this report’s scope.");
+        groups.forEach((scope, records) -> {
+            var guard = scope.guard();
+            String polarity = guard.holds() ? (de ? "Trifft zu" : "Applies") : (de ? "Trifft nicht zu" : "Does not apply");
+            lines.add(String.join(" · ", scope.goal(), scope.actor(), scope.object(), polarity, guard.propositionQuote(),
+                    guard.conditionQuote()));
+            lines.addAll(records);
+        });
     }
 
     private static String dutyState(RequirementDuty.State state, boolean de) {

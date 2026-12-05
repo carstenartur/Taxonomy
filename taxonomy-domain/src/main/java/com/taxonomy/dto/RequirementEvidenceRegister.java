@@ -17,8 +17,16 @@ import java.util.TreeMap;
 /** Frozen navigation and model evidence. Passages are exact source occurrences, not functional duties. */
 public record RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages,
                                          List<Witness> witnesses, String stopReason,
-                                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<RequirementDuty> duties) {
-    /** Historical v1 constructor retained for portable clients. */
+                                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<RequirementDuty> duties,
+                                         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ExternalHandoffEvidence.View> externalHandoffs) {
+    /** Version 6 preserves independent design reviews of transfers to an external recipient. */
+    public static final int CURRENT_VERSION = 6;
+
+    public RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages,
+                                      List<Witness> witnesses, String stopReason, List<RequirementDuty> duties) {
+        this(version, sourceSha256, passages, witnesses, stopReason, duties, List.of());
+    }
+
     public RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages,
                                       List<Witness> witnesses, String stopReason) {
         this(version, sourceSha256, passages, witnesses, stopReason, List.of());
@@ -75,7 +83,8 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                         || !RelationSearchModel.Necessity.REQUIRED.name().equals(necessity) || condition != null && !condition.isBlank()))
                     throw new IllegalArgumentException("Invalid verified relationship state");
             } else if (!catalogueConditions.isEmpty()) throw new IllegalArgumentException("Catalogue conditions require a verified relationship");
-            if (duty != null && (kind != Kind.NODE_ASSESSMENT || quote == null || !quote.contains(duty.quote())))
+            if (duty != null && (kind != Kind.NODE_ASSESSMENT || quote == null || !quote.contains(duty.quote())
+                    || duty.selection() != null && !quote.equals(duty.quote())))
                 throw new IllegalArgumentException("Duty extraction requires a source assessment quotation");
             if (confirmedHandoff != null && (kind != Kind.VERIFIED_RELATION || !"REQUIRED".equals(necessity) || !confirmedHandoff.matches(
                     counterparts.getFirst(), relationType, direction) || location.attribution() == Attribution.OTHER_SOURCE))
@@ -101,8 +110,24 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                            int modelVerifiedWitnesses, Map<State, Integer> passagesByState, List<Integer> priorities, int omittedIssues) {}
 
     public RequirementEvidenceRegister {
-        if (version != 1 && version != 2) throw new IllegalArgumentException("Unsupported passage inventory version");
+        if (version < 1 || version > CURRENT_VERSION) throw new IllegalArgumentException("Unsupported passage inventory version");
         duties = duties == null ? List.of() : List.copyOf(duties);
+        externalHandoffs = externalHandoffs == null ? List.of() : List.copyOf(externalHandoffs);
+        if (version < 6 && !externalHandoffs.isEmpty())
+            throw new IllegalArgumentException("External delivery assessments require evidence version 6");
+        for (var entry : externalHandoffs) {
+            if (entry.state() == null || blank(entry.sourceId()) || blank(entry.predecessorSourceId())
+                    || blank(entry.predecessorTargetId()) || entry.predecessorSourceId().equals(entry.predecessorTargetId())
+                    || !(entry.sourceId().equals(entry.predecessorSourceId()) || entry.sourceId().equals(entry.predecessorTargetId()))
+                    || blank(entry.inputState()) || blank(entry.outputState()) || entry.inputState().equals(entry.outputState())
+                    || blank(entry.actorQuote()) || blank(entry.goalQuote()) || blank(entry.objectQuote())
+                    || blank(entry.requirementQuote()) || entry.condition() == null || entry.recipientQuote() == null
+                    || !entry.goalQuote().contains(entry.recipientQuote()) || entry.rationale() == null)
+                throw new IllegalArgumentException("Invalid external delivery assessment");
+            if (entry.state() == ExternalHandoffEvidence.State.VERIFIED_DESIGN
+                    && (blank(entry.recipientQuote()) || blank(entry.rationale()) || !hasPredecessor(witnesses, entry)))
+                throw new IllegalArgumentException("Verified external delivery requires its confirmed predecessor and recipient");
+        }
         if (version == 1 && (!duties.isEmpty() || witnesses.stream().anyMatch(w -> w.duty() != null || w.confirmedHandoff() != null)))
             throw new IllegalArgumentException("Historical source evidence cannot carry a duty assessment");
         if (duties.stream().map(RequirementDuty::id).distinct().count() != duties.size())
@@ -121,14 +146,39 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         stopReason = Objects.toString(stopReason, "");
     }
 
+    private static boolean hasPredecessor(List<Witness> witnesses, ExternalHandoffEvidence.View entry) {
+        for (var witness : witnesses) {
+            var handoff = witness.confirmedHandoff();
+            if (handoff == null || handoff.position() == RelationSearchModel.Handoff.Position.END
+                    || "ASSIGNED_TO".equals(witness.relationType())) continue;
+            String peer = witness.counterparts().getFirst();
+            boolean outgoing = witness.direction() == RelationSearchModel.Direction.OUTGOING;
+            String reached = handoff.transfer() == RelationSearchModel.Direction.OUTGOING ? peer : witness.nodeCode();
+            if (entry.sourceId().equals(reached)
+                    && entry.predecessorSourceId().equals(outgoing ? witness.nodeCode() : peer)
+                    && entry.predecessorTargetId().equals(outgoing ? peer : witness.nodeCode())
+                    && handoff.outputState().equals(entry.inputState()) && handoff.goalQuote().equals(entry.goalQuote())
+                    && handoff.actorQuote().equals(entry.actorQuote()) && handoff.objectQuote().equals(entry.objectQuote())
+                    && witness.condition().equals(entry.condition())
+                    && (entry.condition().isEmpty() || handoff.branch() != null)) return true;
+        }
+        return false;
+    }
+
     /** Also validate imported position-bearing evidence against the complete original on portable boundaries. */
     public void requireSource(String original) {
         if (original == null || !sourceSha256.equals(StableIdentityHash.sha256(original))
                 || !passages.equals(inventory(original, sourceSha256)))
             throw new IllegalArgumentException("Evidence belongs to a different source revision");
+        for (var entry : externalHandoffs) {
+            if (!original.contains(entry.goalQuote()) || !original.contains(entry.actorQuote())
+                    || !original.contains(entry.objectQuote()) || !original.contains(entry.requirementQuote())
+                    || !original.contains(entry.condition()))
+                throw new IllegalArgumentException("External delivery evidence belongs to a different requirement");
+        }
         if (!duties.isEmpty()) {
-            var findings = DutyInventory.modelFindings(sourceSha256, witnesses);
-            duties.forEach(duty -> duty.validate(original, sourceSha256, witnesses, findings.getOrDefault(duty.id(), List.of())));
+            var findings = DutyInventory.modelFindings(sourceSha256, witnesses, version >= 3);
+            duties.forEach(duty -> duty.validate(original, sourceSha256, witnesses, findings.getOrDefault(duty.id(), List.of()), version));
         }
         var resolver = new Resolver(original, passages);
         for (var witness : witnesses) {
@@ -144,7 +194,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                 }
                 continue;
             }
-            if (!location.equals(resolver.locate(witness.quote())))
+            if (!location.equals(resolver.locate(witness.quote(), witness.duty())))
                 throw new IllegalArgumentException("Evidence does not match the recorded source occurrence");
             for (var condition : witness.catalogueConditions()) {
                 var expected = resolver.locate(condition.requirementQuote());
@@ -163,7 +213,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
     }
 
     public RequirementEvidenceRegister withStopReason(String reason) {
-        return stopReason.equals(reason) ? this : new RequirementEvidenceRegister(version, sourceSha256, passages, witnesses, reason, duties);
+        return stopReason.equals(reason) ? this : new RequirementEvidenceRegister(version, sourceSha256, passages, witnesses, reason, duties, externalHandoffs);
     }
 
     /** Restrict every affected catalogue endpoint; passage positions and the source revision are immutable. */
@@ -185,7 +235,9 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
             }
         }
         return new RequirementEvidenceRegister(version, sourceSha256, passages, selected, stopReason,
-                DutyInventory.select(sourceSha256, duties, indices, selected));
+                DutyInventory.select(sourceSha256, duties, indices, selected, version),
+                externalHandoffs.stream().filter(e -> codes.contains(e.sourceId())
+                        && codes.contains(e.predecessorSourceId()) && codes.contains(e.predecessorTargetId())).toList());
     }
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
@@ -253,7 +305,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                 State state = State.valueOf(a.evidenceStatus().name());
                 if (state == State.SUPPORTED && !a.condition().isBlank()) state = State.CONDITIONAL;
                 witnesses.add(new Witness(Kind.NODE_ASSESSMENT, code, List.of(), null, null, a.requirementQuote(),
-                        resolver.locate(a.requirementQuote()), state, a.necessity().name(), a.scope().name(),
+                        resolver.locate(a.requirementQuote(), a.duty()), state, a.necessity().name(), a.scope().name(),
                         a.condition(), a.rationale(), a.question(), a.questionOwner(), List.of(), a.duty(), null));
             }
         });
@@ -312,7 +364,9 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         }
         var duties = DutyInventory.extract(original, digest, witnesses, report != null && digest.equals(report.originalSha256())
                 ? report : null);
-        return new RequirementEvidenceRegister(2, digest, passages, witnesses, stop, duties);
+        var external = report != null && digest.equals(report.originalSha256()) ? report.getExternalHandoffs()
+                : List.<ExternalHandoffEvidence.View>of();
+        return new RequirementEvidenceRegister(CURRENT_VERSION, digest, passages, witnesses, stop, duties, external);
     }
 
     private static final class Resolver {
@@ -329,6 +383,12 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
         Resolver(String original, List<Passage> passages) { this.original = original; this.passages = passages; }
         Location locate(String quote, boolean bound) { return bound ? locate(quote) : missing(Attribution.OTHER_SOURCE); }
         Location locate(String quote) { return cache.computeIfAbsent(Objects.toString(quote, ""), this::find); }
+        Location locate(String quote, RequirementDuty.Claim duty) {
+            if (duty == null || duty.selection() == null) return locate(quote);
+            duty.requireSource(original);
+            if (!quote.equals(duty.quote())) throw new IllegalArgumentException("Quote and selected duty differ");
+            return at(duty.selection().quoteStart(), quote.length());
+        }
         private static Location missing(Attribution reason) { return new Location(reason, null, null, null); }
         private Location find(String quote) {
             if (quote.isEmpty()) return missing(Attribution.NO_QUOTE);
@@ -345,7 +405,10 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
             if (start == SourceQuoteIndex.REPEATED) return missing(Attribution.REPEATED);
             if (start < 0) return missing(Attribution.UNMATCHED);
             if (quoteIndex == null && original.indexOf(quote, start + 1) >= 0) return missing(Attribution.REPEATED);
-            int end = start + quote.length();
+            return at(start, quote.length());
+        }
+        private Location at(int start, int length) {
+            int end = start + length;
             int low = 0, high = passages.size();
             if (passageAtOffset != null) low = passageAtOffset[start];
             else while (low < high) {

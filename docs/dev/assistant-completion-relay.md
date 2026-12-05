@@ -62,6 +62,8 @@ Requests and response-wrapper files are limited to 1 MiB, JSON nesting to 64 lev
 
 Successful evidence requires both a `delivered` receipt and the application's normal parser/validation results. A timeout, invalid answer or disconnected client is retained as such. A file may have been prepared for delivery before a client disconnects; the receipt then says `delivery_failed`. Do not report those records as successful model calls.
 
+For a fresh-only measurement, the responder can add `"freshForRequestId":"<current request UUID>"` to its response file after independently answering that request. The relay checks the ID and binds the field to the delivered receipt and the hash of the response file. Reusing the file for another request fails. This is the responder's statement of origin, not provider-side timing or token telemetry. Omit the field for an archive or an unknown origin. Older response files and receipts remain readable.
+
 ## Focused verification
 
 ```bash

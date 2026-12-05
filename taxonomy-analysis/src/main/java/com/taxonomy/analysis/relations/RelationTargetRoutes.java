@@ -14,6 +14,7 @@ final class RelationTargetRoutes {
     record Route(String type, Direction direction, String root, List<Node> targets, boolean focused, List<String> omitted) { }
 
     private final List<String> rootOrder;
+    private final boolean concrete;
     private final Map<String, List<Route>> routes = new LinkedHashMap<>();
 
     RelationTargetRoutes(List<Node> sources, List<Node> roots, RelationCompatibilityMatrix rules,
@@ -23,6 +24,7 @@ final class RelationTargetRoutes {
 
     RelationTargetRoutes(List<Node> sources, List<Node> roots, RelationCompatibilityMatrix rules,
                          boolean concrete, Focus focus, Set<RejectedRelation> rejected, Set<CatalogueDefinition.Direction> admittedDirections) {
+        this.concrete = concrete;
         rootOrder = roots.stream().map(Node::root).distinct().toList();
         var byRoot = new HashMap<String, List<Node>>();
         for (var source : sources) byRoot.computeIfAbsent(source.root(), unused -> new ArrayList<>()).add(source);
@@ -88,5 +90,9 @@ final class RelationTargetRoutes {
                 .anyMatch(route -> route.targets().stream().anyMatch(node -> node.id().equals(target)));
     }
 
+    boolean permitsPeer(String source, String type, Direction direction, Node peer) {
+        return from(source).stream().filter(route -> route.type().equals(type) && route.direction() == direction)
+                .anyMatch(route -> concrete ? route.targets().contains(peer) : route.root().equals(peer.root()));
+    }
     boolean available() { return routes.values().stream().anyMatch(values -> !values.isEmpty()); }
 }

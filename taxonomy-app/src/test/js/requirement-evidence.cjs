@@ -331,3 +331,63 @@ test('guard compatibility is scoped to the candidate route and keeps opposed cho
     assert.match(opposite,/Trifft nicht zu · Inspection &lt;passed&gt;/);
     assert.doesNotMatch(opposite,/Unter Bedingungen verknüpfte Übergaben ·/);
 });
+
+test('incomplete branches show their checked steps and exact neighbouring states without claiming a workflow', () => {
+    const api = renderer(), data = workflowResult(), flow = data.relationSearchReport.functionalFlows[0];
+    flow.connectedPath = [];
+    Object.assign(flow.steps[0], {catalogueRelation:'PRODUCES'});
+    Object.assign(flow.steps[1], {position:'INTERMEDIATE',state:'CONDITIONAL',condition:'on <failure>',catalogueRelation:'CONSUMES'});
+    const guard = {propositionQuote:'check <passed>',holds:false,conditionQuote:'on <failure>'};
+    flow.branchEvidence = [{guard,stepIndices:[1],joins:[{before:0,after:1},{before:1,after:0}]}];
+    const english = api.html(data,{locale:'en'});
+    assert.match(english,/data-branch-evidence/);
+    assert.match(english,/Does not apply · check &lt;passed&gt;/);
+    assert.match(english,/Verified handoffs for this decision outcome: 2/);
+    assert.match(english,/Examples with matching endpoint and state: 1 → 2/);
+    assert.doesNotMatch(english,/2 → 1|Handoffs linked under conditions|Connected, model-checked path/);
+    assert.match(api.html(data,{locale:'de'}),/Geprüfte Übergaben für diesen Entscheidungsausgang/);
+    flow.steps[1].inputState = 'a different record';
+    assert.doesNotMatch(api.html(data),/Examples with matching endpoint/);
+    flow.branchEvidence[0].stepIndices.push(7);
+    assert.doesNotMatch(api.html(data),/data-branch-evidence/);
+});
+
+test('German snapshot warnings keep the exact original diagnostic and leave quoted or unknown wording intact', () => {
+    const window = {};
+    const source = require('node:fs').readFileSync(require('node:path').join(__dirname,
+        '../../main/resources/static/js/portfolio/candidate-review-evidence.js'), 'utf8');
+    require('node:vm').runInNewContext(source, {window});
+    const render = (value, locale = 'de') => window.TaxonomyCandidateEvidence.warningHtml(value, locale,
+        text => text.replace(/</g, '&lt;'));
+    const partial = 'RELATION_SEARCH_PARTIAL: 6/12 evaluation attempts; 0 unfinished search batches. 36 unassessed sources; 72 pending and 2 unresolved source/target searches.';
+    const output = render(partial);
+    assert.match(output, /Unbewertete Quellen: 36.*Quell-\/Zielpaaren: 72.*Ungeklärte Suchen: 2/);
+    assert.ok(output.includes('<summary>Technische Originalmeldung</summary>' + partial));
+    assert.match(render('SOURCE_LIMIT: 36 sources remain unassessed.'), /Noch unbewertete Quellen: 36/);
+    assert.match(render('Candidate review produces provisional source and relationship evidence without numeric scores. Score-dependent Copilot reports were skipped.'), /vorläufige Belege/);
+    assert.equal(render(partial,'en'),partial);
+    assert.equal(render('Quelltext: ' + partial),'Quelltext: ' + partial);
+    assert.equal(render('SOURCE_UNRESOLVED UA-1102: <Welche Stelle?>'),'SOURCE_UNRESOLVED UA-1102: &lt;Welche Stelle?>');
+});
+
+test('external delivery evidence is escaped, localized, revision-bound and scoped to the predecessor', () => {
+    const api = renderer();
+    const entry = {state:'VERIFIED_DESIGN', sourceId:'UA', predecessorSourceId:'UA', predecessorTargetId:'IP',
+        goalQuote:'Offer to <first>', recipientQuote:'<first>', condition:'after cancellation', inputState:'ready',
+        outputState:'offered', rationale:'A delivery design.'};
+    const data = {requirementEvidence:{sourceSha256:'rev', externalHandoffs:[entry]},
+        architectureView:{relationSearchReport:{originalSha256:'rev',
+            sources:[{node:{id:'UA',root:'UA'}}, {node:{id:'IP',root:'IP'}}]}},
+        analysisScope:{mode:'FULL',taxonomyRoots:['IP','UA']}};
+    const html = locale => api.html(data, {locale});
+    assert.match(html('de'), /Übergaben an externe Empfänger/);
+    assert.match(html('de'), /Im Entwurf bestätigt/);
+    assert.match(html('en'), /Verified in the design/);
+    assert.match(html('en'), /Recipient in the requirement · &lt;first&gt;/);
+    assert.doesNotMatch(html('en'), /<first>/);
+    data.analysisScope.taxonomyRoots = ['UA'];
+    assert.doesNotMatch(html('en'), /data-external-handoffs|A delivery design/);
+    data.analysisScope.taxonomyRoots = [];
+    data.architectureView.relationSearchReport.originalSha256 = 'other';
+    assert.doesNotMatch(html('en'), /data-external-handoffs/);
+});

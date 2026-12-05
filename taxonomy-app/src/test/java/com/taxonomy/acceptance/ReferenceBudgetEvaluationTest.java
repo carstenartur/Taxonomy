@@ -92,16 +92,91 @@ class ReferenceBudgetEvaluationTest {
     void relayWaitClipsOverlapOnceAndCountsOnlyCompletedSourceBoundRequests() {
         var start = java.time.Instant.EPOCH;
         var receipts = List.of(
-                new ReferenceRelayEvidence.Receipt("A", start.minusSeconds(1), start.plusSeconds(3), true, true),
-                new ReferenceRelayEvidence.Receipt("A", start.plusSeconds(1), start.plusSeconds(4), true, false),
-                new ReferenceRelayEvidence.Receipt("A", start.plusSeconds(2), start.plusSeconds(3), false, true),
-                new ReferenceRelayEvidence.Receipt("B", start.plusSeconds(3), start.plusSeconds(5), true, true),
-                new ReferenceRelayEvidence.Receipt("A", start.plusSeconds(5), start.plusSeconds(11), true, true));
+                new ReferenceRelayEvidence.Receipt("A", start.minusSeconds(1), start.plusSeconds(3), true, true, true),
+                new ReferenceRelayEvidence.Receipt("A", start.plusSeconds(1), start.plusSeconds(4), true, false, false),
+                new ReferenceRelayEvidence.Receipt("A", start.plusSeconds(2), start.plusSeconds(3), false, true, false),
+                new ReferenceRelayEvidence.Receipt("B", start.plusSeconds(3), start.plusSeconds(5), true, true, true),
+                new ReferenceRelayEvidence.Receipt("A", start.plusSeconds(5), start.plusSeconds(11), true, true, true));
         var measured = ReferenceRelayEvidence.measure(receipts, "A", start, start.plusSeconds(10));
         assertThat(measured.path("sourceBoundRelayWaitMs").asLong()).isEqualTo(9000);
         assertThat(measured.path("completedRequestsContainingExactSource").asInt()).isEqualTo(1);
         assertThat(measured.path("deliveredRequestsContainingExactSource").asInt()).isZero();
         assertThat(measured.path("otherReceiptsOverlappingWindow").asInt()).isOne();
+    }
+
+    @Test
+    void measureTheTwoDeclaredPathsSeparatelyIncludingAnUnattainedOutcome() throws Exception {
+        Path file = oracle();
+        var oracle = (ObjectNode) JSON.readTree(file.toFile());
+        oracle.withArray("criteria").addObject().put("id", "E1").put("kind", "PATH");
+        oracle.putObject("benchmarkPaths").put("main", "P1").put("exception", "E1");
+        JSON.writeValue(file.toFile(), oracle);
+        slice(1, 16, "one");
+        byte[] second = slice(2, 32, "two");
+        var judgments = review(second, file);
+        judgments.withArray("criteria").addObject().put("id", "E1").put("verdict", "PARTIAL")
+                .put("rationale", "Missing the final handoff").putArray("pointers").add("/analysis");
+        JSON.writeValue(temp.resolve("2/independent-review.json").toFile(), judgments);
+        var result = ReferenceBudgetEvaluation.evaluate(temp, file);
+        assertThat(result.at("/firstObservedBenchmarkPaths/main/elapsedMs").asLong()).isEqualTo(40_000);
+        assertThat(result.at("/firstObservedBenchmarkPaths/main/relationCalls").asLong()).isEqualTo(32);
+        assertThat(result.at("/firstObservedBenchmarkPaths/main/freshModelCalls").isNull()).isTrue();
+        assertThat(result.at("/firstObservedBenchmarkPaths/exception").isNull()).isTrue();
+        assertThat(result.at("/observations/1/functionalReview/benchmarkPathVerdicts/exception").asString()).isEqualTo("PARTIAL");
+        oracle.withObject("benchmarkPaths").put("exception", "P1");
+        JSON.writeValue(file.toFile(), oracle);
+        assertThatThrownBy(() -> ReferenceBudgetEvaluation.evaluate(temp, file)).hasMessageContaining("distinct PATH");
+    }
+
+    @Test
+    void onlyAnEntirelyAttestedWindowHasAnExactFreshCallCount() {
+        var start = java.time.Instant.EPOCH;
+        var end = start.plusSeconds(5);
+        var confirmed = new ReferenceRelayEvidence.Receipt("A",start,end,true,true,true);
+        var unknown = new ReferenceRelayEvidence.Receipt("A",start,end,true,true,false);
+        assertThat(ReferenceRelayEvidence.measure(List.of(confirmed), "A",start,end).path("freshModelCalls").asInt()).isOne();
+        var mixed = ReferenceRelayEvidence.measure(List.of(confirmed, unknown), "A",start,end);
+        assertThat(mixed.path("freshModelCalls").isNull()).isTrue();
+        assertThat(mixed.path("attestedFreshDeliveries").asInt()).isOne();
+        assertThat(mixed.path("unclassifiedDeliveries").asInt()).isOne();
+    }
+
+    @Test
+    void joinTheBoundDeliveryCountToTheFirstNamedSnapshotAndKeepIncompleteSpoolsUnknown() throws Exception {
+        Path spool = Files.createDirectory(temp.resolve("spool"));
+        for (String folder : List.of("requests", "receipts", "responses", "delivered")) Files.createDirectory(spool.resolve(folder));
+        Path source = temp.resolve("source.txt");
+        Files.writeString(source, "Return the recorded state.");
+        String id = java.util.UUID.randomUUID().toString();
+        var request = JSON.createObjectNode().put("model","test");
+        request.putArray("messages").addObject().put("content", Files.readString(source));
+        byte[] input = JSON.writeValueAsBytes(request);
+        byte[] reply = JSON.writeValueAsBytes(Map.of("content","answer","freshForRequestId",id));
+        byte[] delivery = JSON.writeValueAsBytes(Map.of("id","chatcmpl-" + id));
+        Files.write(spool.resolve("requests/" + id + ".json"), input);
+        Files.write(spool.resolve("responses/" + id + ".json"), reply);
+        Files.write(spool.resolve("delivered/" + id + ".json"), delivery);
+        var receipt = JSON.createObjectNode().put("requestId",id).put("freshForRequestId",id)
+                .put("model","test").put("provenance","assistant-relay").put("outcome","delivered")
+                .put("startedAt","2026-11-30T10:00:01Z").put("finishedAt","2026-11-30T10:00:02Z")
+                .put("requestSha256",ReferenceBudgetEvaluation.digest(input))
+                .put("responseSha256",ReferenceBudgetEvaluation.digest(reply))
+                .put("deliveredSha256",ReferenceBudgetEvaluation.digest(delivery));
+        JSON.writeValue(spool.resolve("receipts/" + id + ".json").toFile(),receipt);
+        slice(1,16,"one");
+        var evaluation = JSON.createObjectNode();
+        evaluation.putArray("observations").addObject().put("attempt","1").put("snapshotId","one")
+                .put("model","test").put("sourceSha256",ReferenceBudgetEvaluation.digest(Files.readAllBytes(source)));
+        var paths = evaluation.putObject("firstObservedBenchmarkPaths");
+        paths.putObject("main").put("snapshotId","one");
+        paths.putNull("exception");
+        ReferenceRelayEvidence.attach(evaluation,temp,spool,source);
+        assertThat(evaluation.at("/firstObservedBenchmarkPaths/main/freshModelCalls").asInt()).isOne();
+        Files.write(spool.resolve("requests/" + java.util.UUID.randomUUID() + ".json"), input);
+        ReferenceRelayEvidence.attach(evaluation,temp,spool,source);
+        assertThat(evaluation.at("/firstObservedBenchmarkPaths/main/freshModelCalls").isNull()).isTrue();
+        assertThat(evaluation.at("/observations/0/relay/attestedFreshDeliveries").asInt()).isOne();
+        assertThat(evaluation.at("/observations/0/relay/requestsWithoutTerminalReceiptForModel").asInt()).isOne();
     }
 
     private Path oracle() throws Exception {

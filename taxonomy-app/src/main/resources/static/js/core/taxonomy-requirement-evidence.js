@@ -40,8 +40,10 @@
         UNMATCHED:'No exact match', OTHER_SOURCE:'Different source revision',
         SATISFIED:'Satisfied', catalogueCondition:'Catalogue condition', VERIFIED_RELATION:'Model-verified relationship', OPEN_RELATION:'Pending catalogue relationship review',
         SOURCE_CONTRIBUTION:'Source contribution', NODE_ASSESSMENT:'Node assessment', INCOMING:'Incoming', OUTGOING:'Outgoing',
+        externalTitle:'Handoffs to external recipients', recipient:'Recipient in the requirement', VERIFIED_DESIGN:'Verified in the design', REJECTED:'Rejected in design review',
         flows:'Required workflows', actor:'Actor', object:'Business object', transitions:'Inspect handoffs', openTransition:'Open handoff',
         connected:'Connected, model-checked path', disconnected:'No end-to-end path has been confirmed without conditions.',
+        branchSteps:'Verified handoffs for this decision outcome', matchedSteps:'Examples with matching endpoint and state',
         conditionalSequence:'Handoffs linked under conditions', conditionalReview:'Whether all conditions can hold together remains open.',
         catalogueRelation:'Catalogue relationship', offeredCount:'Catalogue elements queried for handoffs', noWorkflow:'No workflow proposal has been recorded yet.',
         dutyTitle:'Requirement duties', dutyPartial:'The inventory may be incomplete. Review the original requirement.',
@@ -64,8 +66,10 @@
         MULTIPLE_PASSAGES:'Passagenübergreifendes Zitat', UNMATCHED:'Keine exakte Fundstelle', OTHER_SOURCE:'Anderer Quellstand',
         SATISFIED:'Erfüllt', catalogueCondition:'Katalogbedingung', VERIFIED_RELATION:'Modellgeprüfte Beziehung', OPEN_RELATION:'Offene Beziehungsprüfung im Katalog',
         SOURCE_CONTRIBUTION:'Quellbeitrag', NODE_ASSESSMENT:'Knotenbeurteilung', INCOMING:'Eingehend', OUTGOING:'Ausgehend',
+        externalTitle:'Übergaben an externe Empfänger', recipient:'Empfänger laut Anforderung', VERIFIED_DESIGN:'Im Entwurf bestätigt', REJECTED:'Im Entwurf verworfen',
         flows:'Geforderte Abläufe', actor:'Akteur', object:'Fachliches Objekt', transitions:'Übergaben prüfen', openTransition:'Offene Übergabe',
         connected:'Zusammenhängender, modellgeprüfter Pfad', disconnected:'Für diesen Ablauf ist noch kein durchgehend und ohne Vorbehalt bestätigter Pfad dokumentiert.',
+        branchSteps:'Geprüfte Übergaben für diesen Entscheidungsausgang', matchedSteps:'Beispiele mit übereinstimmendem Katalogelement und Zustand',
         conditionalSequence:'Unter Bedingungen verknüpfte Übergaben', conditionalReview:'Die gemeinsame Erfüllung der Bedingungen ist offen.',
         catalogueRelation:'Katalogbeziehung', offeredCount:'Katalogelemente mit angefragten Übergaben', noWorkflow:'Bisher ist kein Ablaufvorschlag gespeichert.',
         dutyTitle:'Einzelne Pflichten der Anforderung', dutyPartial:'Die Liste kann unvollständig sein. Zur Prüfung den Originaltext heranziehen.',
@@ -285,6 +289,31 @@
             return '<br>' + escape(t.catalogueRelation) + ' · ' + escape(from) + ' '
                 + escape(step.catalogueRelation) + ' → ' + escape(to);
         }
+        function branchEvidence(flow, steps) {
+            const groups = [];
+            for (const branch of array(flow.branchEvidence)) {
+                const guard = branch?.guard;
+                const indices = array(branch?.stepIndices);
+                if (!textPresent(guard?.propositionQuote) || !textPresent(guard.conditionQuote)
+                        || typeof guard.holds !== 'boolean' || !indices.length
+                        || !indices.every(i => Number.isSafeInteger(i) && steps[i]?.state === 'CONDITIONAL'
+                            && textPresent(steps[i].condition))) continue;
+                const included = new Set(indices);
+                const links = array(branch.joins).filter(join => {
+                    const a = steps[join?.before], b = steps[join?.after];
+                    return Number.isSafeInteger(join?.before) && Number.isSafeInteger(join.after) && join.before !== join.after
+                        && (included.has(join.before) || included.has(join.after)) && a && b
+                        && (included.has(join.before) || a.state === 'CHECKED') && (included.has(join.after) || b.state === 'CHECKED')
+                        && a.position !== 'END' && b.position !== 'START' && a.targetId === b.sourceId && a.outputState === b.inputState
+                        && [a,b].every(step => textPresent(step.catalogueRelation) && step.catalogueRelation !== 'ASSIGNED_TO');
+                });
+                groups.push('<li>' + escape(guard.holds ? t.holds : t.doesNotHold) + ' · ' + escape(guard.propositionQuote)
+                    + ' · ' + escape(t.condition) + ': ' + escape(guard.conditionQuote) + '<br>' + escape(t.branchSteps)
+                    + ': ' + indices.map(i => i + 1).join(', ') + (links.length ? '<br>' + escape(t.matchedSteps) + ': '
+                        + links.map(join => (join.before + 1) + ' → ' + (join.after + 1)).join(', ') : '') + '</li>');
+            }
+            return groups.length ? '<ul class="small" data-branch-evidence>' + groups.join('') + '</ul>' : '';
+        }
         function goalLink(quote) {
             if (!register?.overview || !report.originalSha256 || report.originalSha256 !== register.sourceSha256) return '';
             let index = -1;
@@ -327,6 +356,7 @@
                 + (review?.state === 'CONFLICT' ? '<p class="mb-1">' + escape(t.branchConflict) + '</p>' : '')
                 + ((guarded || review?.state === 'CONFLICT') && guardLabels.length
                     ? '<ul class="small">' + guardLabels.map(line => '<li>' + escape(line) + '</li>').join('') + '</ul>' : '')
+                + branchEvidence(flow, steps)
                 + (gap ? '<p class="small mb-1">' + escape(t.openTransition) + ': ' + escape(label(gap)) + '</p>' : '')
                 + '<details><summary>' + escape(t.transitions) + '</summary><ol>'
                 + steps.map(step => '<li class="mb-1 text-break"><strong>' + escape(label(step)) + '</strong> · '
@@ -335,6 +365,32 @@
                 + '</ol></details></article>');
         }
         return content.length ? '<section data-functional-flows>' + heading + content.join('') + '</section>' : '';
+    }
+    function externalHandoffs(analysis, t) {
+        const register = analysis?.requirementEvidence;
+        const entries = array(register?.externalHandoffs);
+        if (!entries.length) return '';
+        const report = Object.hasOwn(analysis || {}, 'relationSearchReport')
+            ? analysis.relationSearchReport : analysis?.architectureView?.relationSearchReport;
+        if (analysis?.analysisScope?.mode === 'TAXONOMIES_ONLY'
+            || (report && register.sourceSha256 !== report.originalSha256)) return '';
+        const roots = new Set(array(analysis?.analysisScope?.taxonomyRoots));
+        const visible = new Set();
+        const admit = node => { if (node && roots.has(node.root)) visible.add(node.id); };
+        if (roots.size) {
+            array(report?.sources).forEach(source => admit(source?.node));
+            array(report?.result?.edges).forEach(edge => { admit(edge?.contribution?.source); admit(edge?.target); });
+        }
+        const rows = entries.filter(e => e && ['OPEN', 'REJECTED', 'VERIFIED_DESIGN'].includes(e.state)
+            && (!roots.size || [e.sourceId, e.predecessorSourceId, e.predecessorTargetId].every(id => visible.has(id))));
+        if (!rows.length) return '';
+        return '<section data-external-handoffs class="text-break"><h3 class="h6">' + escape(t.externalTitle) + '</h3>'
+            + rows.map(e => '<article class="mb-3"><strong>' + escape(t[e.state]) + '</strong> · ' + escape(e.sourceId)
+                + '<blockquote class="my-1">' + escape(e.goalQuote) + '</blockquote>'
+                + (e.recipientQuote ? '<p class="mb-1">' + escape(t.recipient) + ' · ' + escape(e.recipientQuote) + '</p>' : '')
+                + (e.condition ? '<p class="mb-1">' + escape(t.condition) + ' · ' + escape(e.condition) + '</p>' : '')
+                + '<p class="mb-1">' + escape(e.inputState) + ' → ' + escape(e.outputState) + '</p>'
+                + (e.rationale ? '<p class="small mb-1">' + escape(e.rationale) + '</p>' : '') + '</article>').join('') + '</section>';
     }
     function html(analysis, options) {
         options = options || {};
@@ -352,7 +408,7 @@
         }));
         const missing = Object.keys(analysis?.scores || {}).filter(code => !array(map[code]).length && (!options.nodeCode || code === options.nodeCode)).length;
         let result = '<section class="requirement-evidence border rounded p-3 my-3" data-requirement-evidence>'
-            + (options.nodeCode ? '' : dutyOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live') + workflowEvidence(analysis, t)
+            + (options.nodeCode ? '' : dutyOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live') + workflowEvidence(analysis, t) + externalHandoffs(analysis, t)
                 + sourceOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live', analysis?.analysisScope))
             + '<h3 class="h6 mt-3">' + escape(t.title) + '</h3><p class="small text-body-secondary">' + escape(t.explanation) + '</p>';
         if (!entries.length) return result + '<p class="mb-0">' + badge('NOT_ASSESSED', t.NOT_ASSESSED) + '</p></section>';
