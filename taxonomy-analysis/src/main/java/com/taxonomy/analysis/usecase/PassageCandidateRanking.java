@@ -81,7 +81,7 @@ final class PassageCandidateRanking {
             addInReviewOrder(direct, rootSelection, clauseLeaders);
         }
         var selected = new LinkedHashMap<String, Node>();
-        for (Node node : fairCandidates(direct)) selected.put(node.code(), node);
+        for (Node node : Ranking.fairCandidates(direct)) selected.put(node.code(), node);
 
         var ancestors = new LinkedHashMap<String, Node>();
         for (Node node : selected.values()) {
@@ -124,23 +124,6 @@ final class PassageCandidateRanking {
 
     private static List<Node> candidates(Ranking ranking, String root) {
         return ranking.nodes().stream().filter(Node::architectureCandidate).filter(node -> root.equals(node.taxonomyRoot())).toList();
-    }
-
-    /** Keep each root's priority order while sharing early source batches and the global cap. */
-    static List<Node> fairCandidates(List<Node> nodes) {
-        var roots = new TreeMap<String, List<Node>>();
-        for (Node node : nodes) if (node.architectureCandidate())
-            roots.computeIfAbsent(node.taxonomyRoot(), unused -> new ArrayList<>()).add(node);
-        var ordered = new LinkedHashMap<String, Node>();
-        int rounds = roots.values().stream().mapToInt(List::size).max().orElse(0);
-        for (int round = 0; round < rounds; round++) for (var candidates : roots.values()) {
-            if (round < candidates.size()) {
-                Node node = candidates.get(round);
-                ordered.putIfAbsent(node.code(), node);
-                if (ordered.size() == CandidateCohort.MAX_CANDIDATES) return List.copyOf(ordered.values());
-            }
-        }
-        return List.copyOf(ordered.values());
     }
 
     private static ArrayList<ArrayDeque<Node>> spread(List<ArrayDeque<Node>> queues, int slots) {

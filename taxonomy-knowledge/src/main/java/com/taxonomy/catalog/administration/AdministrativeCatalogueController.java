@@ -1,7 +1,7 @@
 package com.taxonomy.catalog.administration;
 
 import com.taxonomy.dto.AdministrativeSourceMatch;
-import com.taxonomy.workspace.service.*;
+import com.taxonomy.dto.AdministrativeEditionArchive;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.http.*;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,24 +14,20 @@ import java.util.List;
 public class AdministrativeCatalogueController {
     private final AdministrativeCatalogueStore store;
     private final AdministrativeCatalogueService catalogue;
-    private final WorkspaceResolver workspaces;
-    private final WorkspaceAccessService access;
-    private final RepositoryStateGuard guard;
+    private final AdministrativeEditionArchive.Access workspaces;
 
     public AdministrativeCatalogueController(AdministrativeCatalogueStore store, AdministrativeCatalogueService catalogue,
-            WorkspaceResolver workspaces, WorkspaceAccessService access, RepositoryStateGuard guard) {
+            AdministrativeEditionArchive.Access workspaces) {
         this.store = store;
         this.catalogue = catalogue;
         this.workspaces = workspaces;
-        this.access = access;
-        this.guard = guard;
     }
 
     public record Selection(String bundledRevision, String importedHead,List<String> recentImports) {}
     @GetMapping("/api/analysis/administrative-catalogues")
     @Operation(summary = "Read the available administrative source revisions in the selected workspace")
     public ResponseEntity<Selection> revisions() throws IOException {
-        var context = workspaces.resolveUnambiguousContextForRead();
+        var context = workspaces.currentReadScope();
         var history = context.workspaceId() == null ? List.<String>of() : store.recent(context);
         String head = history.isEmpty() ? org.eclipse.jgit.lib.ObjectId.zeroId().name() : history.getFirst();
         return response(new Selection(AdministrativeSourceMatch.BUNDLED_REVISION, head,history));
@@ -40,7 +36,7 @@ public class AdministrativeCatalogueController {
     @GetMapping("/api/analysis/administrative-catalogues/{revision}")
     @Operation(summary = "Inspect the external source IDs, versions, authorities and responsibilities at one revision")
     public ResponseEntity<List<AdministrativeSourceMatch.Source>> sources(@PathVariable String revision) {
-        return response(catalogue.sources(revision, workspaces.resolveUnambiguousContextForRead()));
+        return response(catalogue.sources(revision, workspaces.currentReadScope()));
     }
 
     @PostMapping(value = "/api/integrations/fim/administrative-catalogues", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -60,13 +56,7 @@ public class AdministrativeCatalogueController {
     @Transactional
     public ResponseEntity<Selection> upload(@io.swagger.v3.oas.annotations.Parameter(description =
             "Exact previous import commit. Use 40 zeroes for the first import.",required = true) @RequestParam String expectedHead, InputStream input) throws IOException {
-        var selected = workspaces.resolveUnambiguousRepositoryForRead();
-        var context = WorkspaceResolver.workspaceContext(selected);
-        if (!access.canUsePrivateWorkspace(selected) || !access.lockSelectedBranch(context)
-                || !access.canUsePrivateWorkspace(selected)) throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                "A writable private workspace is required for FIM import");
-        if (!guard.checkWriteOperation(context, "FIM import").allowed())
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This workspace branch is not currently writable");
+        var context = workspaces.acquireImportScope();
         var bytes = input.readNBytes(FimServiceImporter.MAX_BYTES + 1);
         if (bytes.length > FimServiceImporter.MAX_BYTES) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
         return response(new Selection(AdministrativeSourceMatch.BUNDLED_REVISION,store.importFim(expectedHead, bytes, context),List.of()));

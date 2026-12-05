@@ -19,6 +19,8 @@ import com.taxonomy.extension.api.report.ReportRendererExtension;
 import com.taxonomy.portfolio.service.PortfolioFingerprintService;
 import com.taxonomy.reporting.templates.DecisionRationaleTemplateContract;
 import com.taxonomy.workspace.service.WorkspaceContext;
+import org.apache.commons.csv.CSVFormat;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.ByteArrayInputStream;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -46,6 +49,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -211,7 +215,7 @@ class DecisionRationaleReportTests {
         assertThat(reportRendererRegistry.listDescriptors(
                 DecisionRationaleReportPlugin.REPORT_TYPE_ID))
                 .extracting(descriptor -> descriptor.id())
-                .containsExactly("docx", "html", "json", "visio");
+                .containsExactly("csv", "docx", "html", "json", "visio", "xlsx");
 
         ReportRendererExtension htmlExtension = reportRendererRegistry.getRequired(
                 DecisionRationaleReportPlugin.REPORT_TYPE_ID, "html");
@@ -303,7 +307,7 @@ class DecisionRationaleReportTests {
     }
 
     @Test
-    void endpointsDeriveAccountAndReturnDocxHtmlAndJson() throws Exception {
+    void endpointsDeriveAccountAndReturnDocumentsAndEvidenceTables() throws Exception {
         Fixture fixture = completeFixture();
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("scores", fixture.scores());
@@ -316,9 +320,11 @@ class DecisionRationaleReportTests {
 
         mockMvc.perform(get("/api/decision-report/formats"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == 'csv')]").exists())
                 .andExpect(jsonPath("$[?(@.id == 'docx')]").exists())
                 .andExpect(jsonPath("$[?(@.id == 'html')]").exists())
-                .andExpect(jsonPath("$[?(@.id == 'json')]").exists());
+                .andExpect(jsonPath("$[?(@.id == 'json')]").exists())
+                .andExpect(jsonPath("$[?(@.id == 'xlsx')]").exists());
 
         mockMvc.perform(post("/api/decision-report/docx")
                         .contentType(MediaType.APPLICATION_JSON).content(json))
@@ -354,6 +360,43 @@ class DecisionRationaleReportTests {
                         .value(fixture.leafCode()))
                 .andExpect(jsonPath("$.chapters").isArray())
                 .andExpect(jsonPath("$.metadata.analysisSnapshotFingerprintSha256").isString());
+
+        String csv = mockMvc.perform(post("/api/decision-report/csv")
+                        .contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/csv"))
+                .andExpect(header().string("Content-Disposition",
+                        "attachment; filename=\"taxonomy-decision-rationale-report.csv\""))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        byte[] xlsx = mockMvc.perform(post("/api/decision-report/xlsx")
+                        .contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .andExpect(header().string("Content-Disposition",
+                        "attachment; filename=\"taxonomy-decision-rationale-report.xlsx\""))
+                .andReturn().getResponse().getContentAsByteArray();
+
+        // A score-only request has no frozen duty register. Both tables must say so explicitly.
+        try (var table = CSVFormat.RFC4180.builder().setHeader().setSkipHeaderRecord(true)
+                     .get().parse(new StringReader(csv));
+             var workbook = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {
+            assertThat(table.getRecords()).singleElement().satisfies(row -> {
+                assertThat(row.get("row_kind")).isEqualTo("register");
+                assertThat(row.get("status")).isEqualTo("NOT_RECORDED");
+            });
+            var sheet = workbook.getSheet("Requirement trace");
+            assertThat(sheet).isNotNull();
+            assertThat(sheet.getLastRowNum()).isEqualTo(1);
+            for (String column : List.of("row_kind", "status")) {
+                int index = table.getHeaderMap().get(column);
+                assertThat(sheet.getRow(0).getCell(index).getStringCellValue()).isEqualTo(column);
+            }
+            assertThat(sheet.getRow(1).getCell(table.getHeaderMap().get("row_kind")).getStringCellValue())
+                    .isEqualTo("register");
+            assertThat(sheet.getRow(1).getCell(table.getHeaderMap().get("status")).getStringCellValue())
+                    .isEqualTo("NOT_RECORDED");
+        }
 
         mockMvc.perform(post("/api/decision-report/docx")
                         .contentType(MediaType.APPLICATION_JSON)

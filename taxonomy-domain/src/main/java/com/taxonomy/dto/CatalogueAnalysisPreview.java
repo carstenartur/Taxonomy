@@ -1,6 +1,9 @@
 package com.taxonomy.dto;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.TreeMap;
 import java.util.Set;
 
 /** Read-only interactive catalogue suggestions with their admitted architecture revision. */
@@ -99,6 +102,23 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
 
         public Ranking(String method, List<Node> nodes, List<Association> associations, List<Relationship> relationships) {
             this(method, nodes, associations, relationships, null);
+        }
+
+        /** Keep each root's priority order while sharing early source batches and the global cap. */
+        public static List<Node> fairCandidates(List<Node> nodes) {
+            var roots = new TreeMap<String, List<Node>>();
+            for (Node node : nodes) if (node.architectureCandidate())
+                roots.computeIfAbsent(node.taxonomyRoot(), unused -> new ArrayList<>()).add(node);
+            var ordered = new LinkedHashMap<String, Node>();
+            int rounds = roots.values().stream().mapToInt(List::size).max().orElse(0);
+            for (int round = 0; round < rounds; round++) for (var candidates : roots.values()) {
+                if (round < candidates.size()) {
+                    Node node = candidates.get(round);
+                    ordered.putIfAbsent(node.code(), node);
+                    if (ordered.size() == CandidateCohort.MAX_CANDIDATES) return List.copyOf(ordered.values());
+                }
+            }
+            return List.copyOf(ordered.values());
         }
 
         public Ranking withRelationships(List<Relationship> value) {

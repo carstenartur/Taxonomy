@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class CandidateAnalysisAdmission {
     @org.springframework.beans.factory.annotation.Autowired
-    private com.taxonomy.catalog.administration.AdministrativeCatalogueService administrativeCatalogue;
+    private com.taxonomy.dto.AdministrativeSourceLookup administrativeCatalogue;
 
     private static final int CANDIDATES_PER_ROOT = 16;
     private final RetainedCataloguePreview previews;
@@ -32,7 +32,7 @@ public class CandidateAnalysisAdmission {
 
     public static boolean usesFragments(AnalysisScope scope, AnalysisModelBinding binding) {
         return scope.architectureFragments()
-                && !com.taxonomy.relations.service.AdmittedRelationRules.requiresAdmbwRelationDirections(binding);
+                && RetainedCataloguePreview.permitsArchitectureFragments(binding);
     }
 
     public CandidateCohort capture(String text, AnalysisModelBinding model, WorkspaceContext workspace, AnalysisScope scope) {
@@ -61,13 +61,13 @@ public class CandidateAnalysisAdmission {
                         : selection.passageCandidates(query, roots, CANDIDATES_PER_ROOT, requirement.actor(),
                                 requirement.projectId(), requirement.requirementId(), model.semanticRevision()));
         var relationIndex = relationships.open(model, selection.snapshots(), admitted.projectRelations());
-        var seeds = usesFragments(scope, model) ? ArchitectureFragmentLibrary.augment(text, model, selection, balanced.ranking(),
+        var seeds = usesFragments(scope, model) ? selection.augmentForFragments(text, model, balanced.ranking(),
                 roots, CANDIDATES_PER_ROOT) : balanced.ranking();
         var ranking = relationIndex.expand(seeds, roots, CANDIDATES_PER_ROOT);
-        var codes = PassageCandidateRanking.fairCandidates(ranking.nodes()).stream()
+        var codes = CatalogueAnalysisPreview.Ranking.fairCandidates(ranking.nodes()).stream()
                 .map(CatalogueAnalysisPreview.Node::code).toList();
         var admittedCodes = java.util.Set.copyOf(codes);
-        var fragments = usesFragments(scope, model) ? ArchitectureFragmentLibrary.match(text, model, selection.snapshots(),
+        var fragments = usesFragments(scope, model) ? selection.architectureFragments(text, model,
                 admittedCodes, ranking.relationships()) : java.util.List.<com.taxonomy.dto.ArchitectureFragmentMatch>of();
         var plan = new CandidateRetrievalPlan(CandidateRetrievalPlan.SHARED_CONTEXT_POLICY, StableIdentityHash.sha256(text),
                 balanced.totalPassages(), survivingCodes(balanced.whole(), admittedCodes), balanced.queries().stream()

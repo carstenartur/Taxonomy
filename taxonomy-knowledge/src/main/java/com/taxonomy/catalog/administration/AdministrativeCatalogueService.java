@@ -2,7 +2,7 @@ package com.taxonomy.catalog.administration;
 
 import com.taxonomy.dto.AdministrativeSourceMatch;
 import com.taxonomy.dto.AdministrativeSourceMatch.Source;
-import com.taxonomy.workspace.service.WorkspaceContext;
+import com.taxonomy.dto.AdministrativeSourceLookup;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 import static com.taxonomy.dto.AdministrativeSourceMatch.BUNDLED_REVISION;
 
 @Service
-public class AdministrativeCatalogueService {
+public class AdministrativeCatalogueService implements AdministrativeSourceLookup {
     private static final Pattern WORDS = Pattern.compile("[\\p{L}\\p{N}]+");
     private static final Set<String> GENERIC = Set.of("einer","eines","einen","wegen","sowie","durch","leistungen",
             "leistung","beantragen","antrag","ausstellung","bewilligung","anderung","erteilung","feststellung");
@@ -62,7 +62,7 @@ public class AdministrativeCatalogueService {
         return new Entry(source, terms, Math.min(2, Math.max(1, terms.size())));
     }
 
-    private List<IndexedEntry> entries(String revision, WorkspaceContext context) {
+    private List<IndexedEntry> entries(String revision, Scope context) {
         AdministrativeSourceMatch.checkRevision(revision);
         if (revision == null) return List.of();
         if (BUNDLED_REVISION.equals(revision)) return bundled;
@@ -81,11 +81,11 @@ public class AdministrativeCatalogueService {
         }
     }
 
-    public List<Source> sources(String revision, WorkspaceContext context) {
+    public List<Source> sources(String revision, Scope context) {
         return entries(revision, context).stream().map(e -> e.entry().source()).toList();
     }
 
-    public List<AdministrativeSourceMatch> search(String revision, String requirement, WorkspaceContext context) {
+    public List<AdministrativeSourceMatch> search(String revision, String requirement, Scope context) {
         if (revision == null) return List.of();
         String query = " " + normalize(requirement) + " ";
         var matches = new ArrayList<AdministrativeSourceMatch>();

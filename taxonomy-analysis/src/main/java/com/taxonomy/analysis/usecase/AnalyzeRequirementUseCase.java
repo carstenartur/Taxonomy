@@ -43,7 +43,7 @@ import java.util.function.Supplier;
 @Service
 public class AnalyzeRequirementUseCase {
     @org.springframework.beans.factory.annotation.Autowired
-    private com.taxonomy.catalog.administration.AdministrativeCatalogueService administrativeCatalogue;
+    private com.taxonomy.dto.AdministrativeSourceLookup administrativeCatalogue;
 
 
     @Autowired(required = false)

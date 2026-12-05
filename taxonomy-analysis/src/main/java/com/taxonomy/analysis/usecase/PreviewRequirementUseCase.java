@@ -22,7 +22,7 @@ import java.util.Set;
 @Lazy
 public class PreviewRequirementUseCase {
     @org.springframework.beans.factory.annotation.Autowired
-    private com.taxonomy.catalog.administration.AdministrativeCatalogueService administrativeCatalogue;
+    private com.taxonomy.dto.AdministrativeSourceLookup administrativeCatalogue;
 
     private final AnalysisAdmissionModelPort models;
     private final WorkspaceResolver workspaces;
@@ -56,7 +56,7 @@ public class PreviewRequirementUseCase {
                             RetainedCataloguePreview.PREVIEW_PER_ROOT)).ranking();
         });
         var binding = selection.binding();
-        var seeds = request.architectureFragments() ? ArchitectureFragmentLibrary.augment(text, binding, selection.catalogue(),
+        var seeds = request.architectureFragments() ? selection.catalogue().augmentForFragments(text, binding,
                 ranking, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT) : ranking;
         var preview = selection.relationships().expand(seeds, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT)
                 .at(binding.analysisCatalogueRevision(), binding.commit(), binding.semanticRevision(), selection.publishedCheckpoint());
@@ -66,7 +66,7 @@ public class PreviewRequirementUseCase {
         if (!request.architectureFragments()) return preview;
         var codes = preview.nodes().stream().filter(CatalogueAnalysisPreview.Node::architectureCandidate)
                 .map(CatalogueAnalysisPreview.Node::code).collect(java.util.stream.Collectors.toSet());
-        return preview.withArchitectureFragments(ArchitectureFragmentLibrary.match(text, binding, selection.catalogue().snapshots(),
+        return preview.withArchitectureFragments(selection.catalogue().architectureFragments(text, binding,
                 codes, preview.relationships()));
     }
 
@@ -76,7 +76,7 @@ public class PreviewRequirementUseCase {
 
     private record Selection(AnalysisModelBinding binding, Set<String> roots, RetainedCataloguePreview.Selection catalogue,
                              CataloguePreviewRelationIndex.Selection relationships, boolean publishedCheckpoint,
-                             com.taxonomy.workspace.service.WorkspaceContext workspace) { }
+                             com.taxonomy.dto.AdministrativeSourceLookup.Scope workspace) { }
 
     private Selection admit(Request request) {
         if (request == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A preview selection is required");

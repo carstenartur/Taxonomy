@@ -1,17 +1,14 @@
-package com.taxonomy.analysis.usecase;
+package com.taxonomy.catalog.snapshot;
 
-import com.taxonomy.catalog.snapshot.RootCatalogueSnapshot;
 import com.taxonomy.catalog.provenance.CatalogueSourceJournal;
 import com.taxonomy.dsl.model.CatalogueDefinition;
 import com.taxonomy.dto.AnalysisModelBinding;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Node;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Ranking;
-import com.taxonomy.catalog.snapshot.RetainedCataloguePreview;
 import com.taxonomy.dto.ArchitectureFragmentMatch;
 import com.taxonomy.dto.ArchitectureFragmentMatch.*;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Relationship;
 import com.taxonomy.reformulation.Statement.SourceSpan;
-import com.taxonomy.relations.service.AdmittedRelationRules;
 import java.util.*;
 import java.util.regex.Pattern;
 
@@ -68,7 +65,7 @@ final class ArchitectureFragmentLibrary {
     /** Reserve bounded candidate slots for evidenced roles that local search missed, before expanding recorded relations. */
     static Ranking augment(String original, AnalysisModelBinding model, RetainedCataloguePreview.Selection selection,
             Ranking ranking, Set<String> roots, int perRoot) {
-        if (AdmittedRelationRules.requiresAdmbwRelationDirections(model)) return ranking;
+        if (!RetainedCataloguePreview.permitsArchitectureFragments(model)) return ranking;
         var retained = new LinkedHashMap<String, RootCatalogueSnapshot.Node>();
         var eligible = new HashSet<String>();
         for (var root : selection.snapshots()) {
@@ -95,7 +92,7 @@ final class ArchitectureFragmentLibrary {
         ranking.nodes().stream().filter(Node::architectureCandidate).forEach(ordered::add);
         var counts = new HashMap<String, Integer>();
         var selected = new LinkedHashMap<String, Node>();
-        for (var node : PassageCandidateRanking.fairCandidates(ordered)) {
+        for (var node : Ranking.fairCandidates(ordered)) {
             if (counts.getOrDefault(node.taxonomyRoot(), 0) >= perRoot) continue;
             counts.merge(node.taxonomyRoot(), 1, Integer::sum);
             selected.put(node.code(), node);
@@ -156,7 +153,7 @@ final class ArchitectureFragmentLibrary {
         for (var definition : DEFINITIONS) {
             List<Role> roles = roles(definition, sentences);
             if (roles.isEmpty()) continue;
-            if (AdmittedRelationRules.requiresAdmbwRelationDirections(model)) {
+            if (!RetainedCataloguePreview.permitsArchitectureFragments(model)) {
                 result.add(new ArchitectureFragmentMatch(definition.id(), ArchitectureFragmentMatch.VERSION,
                         Status.PROFILE_SUPPRESSED, List.of(), List.of(), List.of()));
                 continue;

@@ -2,9 +2,13 @@ package com.taxonomy.catalog.snapshot;
 
 import com.taxonomy.catalog.provenance.CatalogueSourceJournal;
 import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dto.AnalysisModelBinding;
+import com.taxonomy.dto.ArchitectureFragmentMatch;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Association;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Node;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Ranking;
+import com.taxonomy.dto.CatalogueAnalysisPreview.Relationship;
+import com.taxonomy.relations.service.AdmittedRelationRules;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -69,6 +73,11 @@ public class RetainedCataloguePreview {
         return result;
     }
 
+    /** Strict commissions admit only the catalogue's ordinary native candidate and relation paths. */
+    public static boolean permitsArchitectureFragments(AnalysisModelBinding model) {
+        return !AdmittedRelationRules.requiresAdmbwRelationDirections(model);
+    }
+
     public final class Selection {
         private final CataloguePreviewIndex index;
         private final List<RootCatalogueSnapshot> snapshot;
@@ -81,7 +90,17 @@ public class RetainedCataloguePreview {
             this.snapshot = List.copyOf(snapshot);
         }
 
-        public boolean architectureCandidate(String code) {
+        public Ranking augmentForFragments(String original, AnalysisModelBinding model, Ranking ranking,
+                Set<String> roots, int limitPerRoot) {
+            return ArchitectureFragmentLibrary.augment(original, model, this, ranking, roots, limitPerRoot);
+        }
+
+        public List<ArchitectureFragmentMatch> architectureFragments(String original, AnalysisModelBinding model,
+                Set<String> admittedCodes, List<Relationship> recorded) {
+            return ArchitectureFragmentLibrary.match(original, model, snapshot, admittedCodes, recorded);
+        }
+
+        boolean architectureCandidate(String code) {
             return index.architectureCandidate(code);
         }
 

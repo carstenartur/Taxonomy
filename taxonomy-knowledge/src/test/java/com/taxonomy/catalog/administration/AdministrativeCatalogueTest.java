@@ -83,7 +83,7 @@ class AdministrativeCatalogueTest {
 
     @Test void concurrentImportsAtOneExpectedHeadHaveOneWinnerAndTheOtherCanRetry() throws Exception {
         try (var repositories = new DslGitRepositoryFactory(null); var workers = java.util.concurrent.Executors.newFixedThreadPool(2)) {
-            var store = new AdministrativeCatalogueStore(repositories,mapper);
+            var store = new AdministrativeCatalogueStore(new com.taxonomy.workspace.storage.GitAdministrativeEditionArchive(repositories, mapper), mapper);
             var initial = store.importFim(ZERO,fixture("99107023037000"),context);
             var gate = new java.util.concurrent.CyclicBarrier(2);
             var files = List.of(fixture("field"),fixture("process"));
@@ -106,7 +106,7 @@ class AdministrativeCatalogueTest {
 
     @Test void importIsAtomicScopedPinnedAndReplayableAcrossUpdates() throws Exception {
         try (var repositories = new DslGitRepositoryFactory(null)) {
-            var store = new AdministrativeCatalogueStore(repositories,mapper);
+            var store = new AdministrativeCatalogueStore(new com.taxonomy.workspace.storage.GitAdministrativeEditionArchive(repositories, mapper), mapper);
             var service = new AdministrativeCatalogueService(store,mapper);
             byte[] original = fixture("99107023037000");
             String first = store.importFim(ZERO,original,context);

@@ -142,7 +142,8 @@ class ArchitectureFragmentLibraryTest {
 
     @Test void aCodeMovedIntoAForeignRootCannotSupplyAPinnedRole() {
         var foreign = root("IP","UA-1505","d5f74ee0-2ee2-4e01-9f93-647a6983774d");
-        var matches = ArchitectureFragmentLibrary.match(RAUM, null, List.of(foreign), Set.of("UA-1505"), List.of());
+        when(archives.captureRevision(SOURCE,REVISION,Set.of())).thenReturn(List.of(foreign));
+        var matches = catalogue.open(SOURCE,REVISION).architectureFragments(RAUM, null, Set.of("UA-1505"), List.of());
         assertThat(matches).filteredOn(f -> f.id().equals("WAITLIST_OFFER")).singleElement()
                 .satisfies(f -> { assertThat(f.status()).isEqualTo(Status.INCOMPLETE); assertThat(f.candidates()).isEmpty(); });
     }
