@@ -21,6 +21,15 @@ final class DutyInventory {
             "\\b(?:muss|müssen|verpflichtend|erforderlich|shall|must|required|mandatory|"
                     + "may\\s+not|prohibited|forbidden)\\b", FLAGS);
     private static final Pattern RESTRICTED_PERMISSION = Pattern.compile("\\b(?:darf|dürfen)\\b", FLAGS);
+    // German "darf" is deontic in a stated scope. English "may" alone can also signal a prediction.
+    private static final Pattern PERMISSION_SCOPE = Pattern.compile(
+            "^(?:ohne|mit|bei|für|intern|extern|innerhalb|außerhalb)\\b", FLAGS);
+    private static final Pattern EXPLICIT_PERMISSION = Pattern.compile(
+            "\\b(?:is|are) (?:permitted|allowed|authori[sz]ed) to\\b", FLAGS);
+    private static boolean scopedPermission(String quote) {
+        return EXPLICIT_PERMISSION.matcher(quote).find()
+                || RESTRICTED_PERMISSION.matcher(quote).find() && PERMISSION_SCOPE.matcher(quote).find();
+    }
     private static final Pattern ONLY = Pattern.compile("\\b(?:nur|ausschließlich|erst)\\b", FLAGS);
     private static final Pattern PROHIBITION = Pattern.compile(
             "\\b(?:nicht|kein(?:e|er|en|em|es)?|niemals|nie|not|never|prohibited|forbidden|unzulässig)\\b", FLAGS);
@@ -120,7 +129,7 @@ final class DutyInventory {
                     var state = flow.connectedPath().isEmpty() || !duty.condition().isEmpty()
                             ? State.CONDITIONAL : State.DESIGN_SUPPORTED;
                     var candidate = duty.with(state, indices);
-                    if (indices.size() == path.size() && provesPath(candidate, indices, witnesses, true)) return candidate;
+                    if (indices.size() == path.size() && provesPath(candidate, indices, witnesses, RequirementEvidenceRegister.CURRENT_VERSION)) return candidate;
                 }
             }
             return duty.with(State.OPEN, references);
@@ -156,10 +165,10 @@ final class DutyInventory {
         boolean limited = LIMIT.matcher(quote).find();
         boolean restrictedPermission = RESTRICTED_PERMISSION.matcher(quote).find() && (prohibited || ONLY.matcher(quote).find());
         if (!MANDATORY.matcher(quote).find() && !limited && !restrictedPermission && !PRESERVED_EFFECT.matcher(quote).find()
-                && !businessRule(quote)) return;
+                && !businessRule(quote) && !scopedPermission(quote)) return;
         var span = new SourceSpan(start, end, quote);
         if (extracted.contains(span)) return;
-        Kind kind = sourceKind(quote, true);
+        Kind kind = sourceKind(quote, RequirementEvidenceRegister.CURRENT_VERSION);
         String id = RequirementDuty.identity(digest, span, kind, Origin.SOURCE_CANDIDATE, "", "", "");
         duties.put(id, new RequirementDuty(id, span, kind, Origin.SOURCE_CANDIDATE, "", "", "", "", State.OPEN, List.of()));
     }
@@ -202,12 +211,13 @@ final class DutyInventory {
                 transfer ? peer : node, handoff.inputState(), handoff.outputState(), handoff.position());
     }
 
-    static boolean provesPath(RequirementDuty duty, List<Integer> indices, List<Witness> witnesses, boolean checkBusinessRules) {
+    static boolean provesPath(RequirementDuty duty, List<Integer> indices, List<Witness> witnesses, int version) {
         // A positive workflow alone cannot discharge a prohibition or establish a numeric operating bound,
         // even when an extracting model called it a FUNCTION.
         String goal = duty.span().exactText();
         if (PROHIBITION.matcher(goal).find() || PRESERVED_EFFECT.matcher(goal).find() || LIMIT.matcher(goal).find()
-                || checkBusinessRules && (decisionThreshold(goal) || LOSS_OF_VALIDITY.matcher(goal).find())) return false;
+                || version >= 4 && (decisionThreshold(goal) || LOSS_OF_VALIDITY.matcher(goal).find())
+                || version >= 5 && scopedPermission(goal)) return false;
         if (indices.size() < 2 || duty.kind() != Kind.FUNCTION || duty.actor().isBlank() || duty.object().isBlank()
                 || new HashSet<>(indices).size() != indices.size()) return false;
         var scope = new Key(duty.span().exactText(), duty.actor(), duty.object());
@@ -248,7 +258,7 @@ final class DutyInventory {
                 // The user may see the original text, but the criterion proposed by a removed node belongs to that node.
                 var span = duty.span();
                 if (version >= 4 ? isOpenQuestion(span.exactText()) : span.exactText().startsWith("[OPEN]") && span.exactText().endsWith("?")) continue;
-                var kind = sourceKind(span.exactText(), version >= 4);
+                var kind = sourceKind(span.exactText(), version);
                 String id = RequirementDuty.identity(digest, span, kind, Origin.SOURCE_CANDIDATE, "", "", "");
                 result.putIfAbsent(id, new RequirementDuty(id, span, kind, Origin.SOURCE_CANDIDATE, "", "", "", "",
                         State.OPEN, List.of()));
@@ -266,8 +276,8 @@ final class DutyInventory {
         return List.copyOf(result.values());
     }
 
-    private static Kind sourceKind(String quote, boolean checkBusinessRules) {
-        if (checkBusinessRules && businessRule(quote)) {
+    private static Kind sourceKind(String quote, int version) {
+        if (version >= 4 && businessRule(quote) || version >= 5 && scopedPermission(quote)) {
             if (PROHIBITION.matcher(quote).find() && RESTRICTED_PERMISSION.matcher(quote).find()) return Kind.PROHIBITION;
             return Kind.CONSTRAINT;
         }

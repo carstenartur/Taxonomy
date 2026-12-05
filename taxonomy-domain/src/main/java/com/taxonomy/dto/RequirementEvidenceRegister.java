@@ -20,7 +20,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<RequirementDuty> duties) {
     /** Historical v1 constructor retained for portable clients. */
     /** Version 4 preserves conditional source rules independently of a functional path. */
-    public static final int CURRENT_VERSION = 4;
+    public static final int CURRENT_VERSION = 5;
 
     public RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages,
                                       List<Witness> witnesses, String stopReason) {

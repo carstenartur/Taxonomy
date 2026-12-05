@@ -1456,7 +1456,7 @@
                     + escapeHtml(t('action.reject')) + '</button></div></td></tr>';
             }).join('') + '</tbody></table></div>' + (warnings.length
                 ? '<div class="alert alert-warning mt-3"><strong>' + escapeHtml(t('label.warnings')) + ':</strong><ul>'
-                    + warnings.map(function (warning) { return '<li>' + escapeHtml(warning) + '</li>'; }).join('')
+                    + warnings.map(function (warning) { return '<li>' + (window.TaxonomyCandidateEvidence?.warningHtml?.(warning, locale, escapeHtml) ?? escapeHtml(warning)) + '</li>'; }).join('')
                     + '</ul></div>' : '') + '<div class="mt-3"><button class="btn btn-sm btn-outline-secondary snapshot-compare" '
             + 'type="button">' + escapeHtml(t('action.compare.previous')) + '</button></div><div id="snapshotDiff" class="mt-3"></div>';
         if (window.TaxonomyInventoryComparison) {

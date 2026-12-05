@@ -978,7 +978,7 @@
             + `</div>` + renderImpactEvidence(detail) + `</section>`;
 
         const warningHtml = warnings.length
-            ? `<div class="alert alert-warning mt-3"><ul class="mb-0">${warnings.map(warning => `<li>${escapeHtml(warning)}</li>`).join('')}</ul></div>`
+            ? `<div class="alert alert-warning mt-3"><ul class="mb-0">${warnings.map(warning => `<li>${window.TaxonomyCandidateEvidence?.warningHtml?.(warning, locale, escapeHtml) ?? escapeHtml(warning)}</li>`).join('')}</ul></div>`
             : '';
         const technical = {
             summary: detail.summary || {},

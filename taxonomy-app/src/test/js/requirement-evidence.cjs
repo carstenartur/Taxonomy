@@ -351,3 +351,21 @@ test('incomplete branches show their checked steps and exact neighbouring states
     flow.branchEvidence[0].stepIndices.push(7);
     assert.doesNotMatch(api.html(data),/data-branch-evidence/);
 });
+
+test('German snapshot warnings keep the exact original diagnostic and leave quoted or unknown wording intact', () => {
+    const window = {};
+    const source = require('node:fs').readFileSync(require('node:path').join(__dirname,
+        '../../main/resources/static/js/portfolio/candidate-review-evidence.js'), 'utf8');
+    require('node:vm').runInNewContext(source, {window});
+    const render = (value, locale = 'de') => window.TaxonomyCandidateEvidence.warningHtml(value, locale,
+        text => text.replace(/</g, '&lt;'));
+    const partial = 'RELATION_SEARCH_PARTIAL: 6/12 evaluation attempts; 0 unfinished search batches. 36 unassessed sources; 72 pending and 2 unresolved source/target searches.';
+    const output = render(partial);
+    assert.match(output, /Unbewertete Quellen: 36.*Quell-\/Zielpaaren: 72.*Ungeklärte Suchen: 2/);
+    assert.ok(output.includes('<summary>Technische Originalmeldung</summary>' + partial));
+    assert.match(render('SOURCE_LIMIT: 36 sources remain unassessed.'), /Noch unbewertete Quellen: 36/);
+    assert.match(render('Candidate review produces provisional source and relationship evidence without numeric scores. Score-dependent Copilot reports were skipped.'), /vorläufige Belege/);
+    assert.equal(render(partial,'en'),partial);
+    assert.equal(render('Quelltext: ' + partial),'Quelltext: ' + partial);
+    assert.equal(render('SOURCE_UNRESOLVED UA-1102: <Welche Stelle?>'),'SOURCE_UNRESOLVED UA-1102: &lt;Welche Stelle?>');
+});

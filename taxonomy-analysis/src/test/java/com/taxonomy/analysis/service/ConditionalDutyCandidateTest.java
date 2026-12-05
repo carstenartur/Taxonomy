@@ -39,6 +39,18 @@ class ConditionalDutyCandidateTest {
         assertEquals(RequirementDuty.Kind.QUALITY, duties.getFirst().kind());
     }
 
+    @Test void keepsExplicitPermissionsAndDoesNotInferThemFromPredictions() {
+        var permissions = List.of("Mit Genehmigung darf der Hausdienst eine Kopie anfordern.",
+                "Extern dürfen Beschäftigte die Zusammenfassung abrufen.",
+                "The clerk is permitted to request a copy.");
+        String text = String.join(" ", permissions) + " Without cooling the motor may stop. "
+                + "Vermutlich dürfte sich der Vorgang verzögern.";
+        var duties = candidates(text);
+        assertEquals(permissions, duties.stream().map(duty -> duty.span().exactText()).toList());
+        assertTrue(duties.stream().allMatch(duty -> duty.kind() == RequirementDuty.Kind.CONSTRAINT
+                && duty.origin() == RequirementDuty.Origin.SOURCE_CANDIDATE && duty.state() == RequirementDuty.State.OPEN));
+    }
+
     @Test void retainsTheWholeConditionalAndDoesNotTurnAnOfferIntoAuthorization() {
         String original = "Wird ein Platz frei, erhält die nächste Person eine Einladung. "
                 + "Die Einladung allein erzeugt keine Mitgliedschaft.";

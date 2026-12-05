@@ -124,7 +124,7 @@ public record RequirementDuty(String id, SourceSpan span, Kind kind, Origin orig
             if (index < 0 || index >= witnesses.size()) throw new IllegalArgumentException("Duty witness is out of scope");
         if (state == State.DESIGN_SUPPORTED || state == State.CONDITIONAL) {
             if (bindFieldPositions && extractionIndices.stream().anyMatch(i -> ambiguousHandoffAnchor(witnesses.get(i).duty()))
-                    || !DutyInventory.provesPath(this, witnessIndices, witnesses, inventoryVersion >= 4))
+                    || !DutyInventory.provesPath(this, witnessIndices, witnesses, inventoryVersion))
                 throw new IllegalArgumentException("Duty path requires independently confirmed connected handoffs");
         } else {
             boolean conflict = false;
