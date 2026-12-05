@@ -80,6 +80,21 @@ class CatalogueSearchVocabularyTest {
         assertThat(index.query("Gerätezustand", Set.of()).matches()).isEmpty();
     }
 
+    @Test
+    void retrievesAllocationAndCommitmentWithoutClaimingADeliveryOrQueueRule() {
+        var allocation = root("UA", WORKBOOK, "UA-1505", "d5f74ee0-2ee2-4e01-9f93-647a6983774d",
+                "Resource Request and Allocation Applications");
+        var commitment = root("BP", WORKBOOK, "BP-1160", "54e9e305-296f-46b9-8dff-ad0690ec369b",
+                "Commit Resources");
+        var index = new CataloguePreviewIndex(List.of(allocation, commitment));
+        assertThat(index.query("Gerätevergabe", Set.of()).matches()).extracting(CataloguePreviewIndex.Match::code)
+                .containsExactly("UA-1505");
+        assertThat(index.query("Kapazität verbindlich zusagen", Set.of()).matches()).extracting(CataloguePreviewIndex.Match::code)
+                .containsExactly("BP-1160");
+        assertThat(index.query("Warteliste per SMS benachrichtigen", Set.of()).matches()).isEmpty();
+        assertThat(index.query("invitation to a summer party", Set.of()).matches()).isEmpty();
+    }
+
     private static double score(CataloguePreviewIndex index, String text) {
         var matches = index.query(text, Set.of(), 1, true).matches();
         assertThat(matches).extracting(CataloguePreviewIndex.Match::code).containsExactly(ARCHIVE);

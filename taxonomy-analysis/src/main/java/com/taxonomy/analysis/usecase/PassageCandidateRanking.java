@@ -48,8 +48,16 @@ final class PassageCandidateRanking {
             // Repeated identical query strings keep all their source positions, but get one retrieval turn.
             var queues = new ArrayList<ArrayDeque<Node>>();
             var seenQueries = new HashSet<String>();
-            for (Query query : queries) if (seenQueries.add(query.span().exactText()))
-                queues.add(new ArrayDeque<>(candidates(query.ranking(), root)));
+            var distinctClauses = new HashSet<String>();
+            var clauseLeaders = new LinkedHashMap<String, Integer>();
+            for (Query query : queries) {
+                if (!seenQueries.add(query.span().exactText())) continue;
+                var ranked = candidates(query.ranking(), root);
+                if (ranked.isEmpty()) continue;
+                if (distinctClauses.add(query.span().exactText().strip()))
+                    clauseLeaders.merge(ranked.getFirst().code(), 1, Integer::sum);
+                queues.add(new ArrayDeque<>(ranked));
+            }
             for (var pending : queues)
                 while (!pending.isEmpty() && rootSelection.containsKey(pending.peek().code())) pending.remove();
             queues.removeIf(ArrayDeque::isEmpty);
@@ -70,7 +78,7 @@ final class PassageCandidateRanking {
                 if (rootSelection.size() == limitPerRoot) break;
                 rootSelection.putIfAbsent(node.code(), node);
             }
-            direct.addAll(rootSelection.values());
+            addInReviewOrder(direct, rootSelection, clauseLeaders);
         }
         var selected = new LinkedHashMap<String, Node>();
         for (Node node : fairCandidates(direct)) selected.put(node.code(), node);
@@ -94,6 +102,24 @@ final class PassageCandidateRanking {
                 .filter(association -> selected.containsKey(association.sourceCode()) && selected.containsKey(association.targetCode()))
                 .distinct().toList();
         return new Selection(new Ranking(whole.method(), List.copyOf(nodes), associations), whole, List.copyOf(queries), passages.size());
+    }
+
+    /** Keep the full-text leader, then give a first choice shared by distinct clauses an early turn. */
+    private static void addInReviewOrder(List<Node> direct, LinkedHashMap<String, Node> selected,
+                                         Map<String, Integer> clauseLeaders) {
+        if (selected.isEmpty()) return;
+        var first = selected.pollFirstEntry();
+        direct.add(first.getValue());
+        String shared = null;
+        int votes = 1;
+        for (var leader : clauseLeaders.entrySet()) {
+            if (selected.containsKey(leader.getKey()) && leader.getValue() > votes) {
+                shared = leader.getKey();
+                votes = leader.getValue();
+            }
+        }
+        if (shared != null) direct.add(selected.remove(shared));
+        direct.addAll(selected.values());
     }
 
     private static List<Node> candidates(Ranking ranking, String root) {

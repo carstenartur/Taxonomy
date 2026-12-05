@@ -306,6 +306,30 @@ class ArchitectureWorkbenchServiceTest {
     }
 
     @Test
+    void frozenPartialCoverageIsLocalizedForSvgAndPdfWithoutChangingTheCanonicalGraph() throws Exception {
+        var snapshot = snapshotWithArchitecture();
+        snapshot.analysis().setStatus("PARTIAL");
+        var assessment = new com.taxonomy.dto.AnalysisCoverage.NodeAssessment(
+                com.taxonomy.dto.AnalysisCoverage.State.UNKNOWN, (Double) null, null,
+                com.taxonomy.dto.AnalysisCoverage.Descendants.UNASSESSED, "LEFT_OPEN: waiting");
+        snapshot.analysis().setAnalysisCoverage(new com.taxonomy.dto.AnalysisCoverage(Map.of("CP-1", assessment), 0, 1, 1));
+        prepareSnapshot(snapshot);
+        var projection = service.load(PROJECT_ID, SNAPSHOT_ID, "alice", CONTEXT);
+        var english = projection.scene().title();
+        assertThat(english).contains("1 unassessed, including 1 open or blocked");
+        assertThat(projection.displayScene(java.util.Locale.ENGLISH)).isSameAs(projection.scene());
+        var german = projection.displayScene(java.util.Locale.GERMAN);
+        assertThat(german.title()).contains("1 ohne Bewertung, davon 1 offen oder blockiert (CP-1)");
+        assertThat(german.nodes()).isEqualTo(projection.scene().nodes());
+        assertThat(german.edges()).isEqualTo(projection.scene().edges());
+        assertThat(service.renderSvg(projection, java.util.Locale.GERMAN)).contains("1 ohne Bewertung");
+        try (var document = Loader.loadPDF(service.renderPdf(projection, java.util.Locale.GERMAN))) {
+            assertThat(document.getDocumentInformation().getTitle()).isEqualTo(german.title());
+        }
+        assertThat(projection.diagram().title()).isEqualTo(english);
+    }
+
+    @Test
     void failsClearlyWhenSnapshotContainsNoArchitecture() {
         AnalysisResult analysis = new AnalysisResult(Map.of("CP-1", 90), List.of());
         analysis.setStatus("SUCCESS");

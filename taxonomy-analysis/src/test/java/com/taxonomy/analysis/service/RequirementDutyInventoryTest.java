@@ -52,6 +52,19 @@ class RequirementDutyInventoryTest {
         assertThat(assessed.select(Set.of()).duties()).extracting(d -> d.span().exactText()).containsExactly(DUTY);
     }
 
+    @Test void selectingAnArchivedRegisterKeepsItsOriginalThresholdInterpretation() {
+        String source = "For shipments of more than 100 items the office must check the record.";
+        var current = run(source, source, List.of());
+        var archived = new RequirementEvidenceRegister(3, current.sourceSha256(), current.passages(),
+                current.witnesses(), current.stopReason(), current.duties());
+        var prior = JSON.readValue(JSON.writeValueAsBytes(archived), RequirementEvidenceRegister.class);
+        prior.requireSource(source);
+        assertThat(prior.select(Set.of()).duties()).extracting(RequirementDuty::kind)
+                .containsExactly(RequirementDuty.Kind.QUALITY);
+        assertThat(current.select(Set.of()).duties()).extracting(RequirementDuty::kind)
+                .containsExactly(RequirementDuty.Kind.CONSTRAINT);
+    }
+
     @Test void parsesSemanticDutyAndRejectsForeignQualifiersOrUnknownFields() {
         var claim = new HashMap<String, Object>();
         claim.put("kind", "FUNCTION");
@@ -129,6 +142,7 @@ class RequirementDutyInventoryTest {
 
     @Test void aConnectedPositiveDeliveryCannotProveAnAbsentEffectOrAnOperatingLimitMisclassifiedAsAFunction() {
         for (String clause : List.of("A duplicate must not increase stock.", "Repeated release must leave stock unchanged.",
+                "The office is permitted to deliver the record.",
                 "Nach einer fehlgeschlagenen Prüfung bleibt das Gerät gesperrt.", "Delivery must finish within 200 ms.",
                 "The office must deliver the record in 200 ms.", "The office must deliver the record in less than 200 ms.",
                 "The office must deliver the record in under 200 ms.", "The office must deliver the record in < 200 ms.",

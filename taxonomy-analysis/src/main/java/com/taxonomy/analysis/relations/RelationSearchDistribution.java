@@ -274,7 +274,7 @@ public final class RelationSearchDistribution {
         if (!plan.options().rejectedRelations().equals(cohort.rejectedRelations())
                 || !RequirementRelationSearch.reportPolicy(plan.options()).equals(cohort.reviewPolicy())
                 || !Objects.equals(plan.options().dutyReview(),
-                        com.taxonomy.dto.CandidateCohort.DUTY_REVIEW_POLICY.equals(cohort.reviewPolicy()) ? cohort.retrievalPlan() : null)
+                        cohort.retrievalPlan() != null && cohort.retrievalPlan().reviewsDuties() ? cohort.retrievalPlan() : null)
                 || !Objects.equals(plan.options().preparedFocus(), cohort.preparedFocus())
                 || (!codes.equals(cohort.codes()) && !(codes.isEmpty() && !plan.stopReason().isEmpty()))
                 || plan.sourceNodes().stream().anyMatch(node -> node.container() || !scope.selects(node.root()))
@@ -330,10 +330,6 @@ public final class RelationSearchDistribution {
         if (previous != null) progress.replayUnresolved(previous.tasks(), previous.result().unfinished(),
                 schedule.results().values().stream()
                         .map(result -> intent(plan, plan.items().get(result.work().ordinal()))).toList());
-        Set<List<String>> previouslyCompleted = new HashSet<>();
-        if (previous != null) previous.tasks().stream()
-                .filter(task -> task.state() == com.taxonomy.dto.RelationSearchProgress.State.COMPLETED)
-                .forEach(task -> previouslyCompleted.add(List.of(task.sourceId(), task.targetRoot())));
         Set<Edge> edges = new LinkedHashSet<>();
         List<Trace> trace = new ArrayList<>();
         List<Unfinished> unfinished = new ArrayList<>();
@@ -344,7 +340,7 @@ public final class RelationSearchDistribution {
             WorkResult completed = schedule.results().get(item.ordinal());
             Intent intent = intent(plan, item);
             if (completed == null) {
-                if (previouslyCompleted.contains(List.of(intent.contribution().source().id(), item.targetRoot().code()))) continue;
+                if (progress.previouslyCompleted(intent, item.targetRoot().code())) continue;
                 unfinished.add(new Unfinished(intent.contribution().source().id(), item.type(), item.direction(),
                         intent.roots().stream().map(Node::id).toList(), schedule.pendingReason(), "",
                         RelationSearchEngine.contributionKey(intent.contribution(), item.type(), item.direction()), item.targetRoot().code()));

@@ -143,6 +143,10 @@ class DecisionReportReviewRegressionTest {
         assertThat(html).contains("SAVED-GAP-TERMINAL", "Saved recommendation", "saved-graph-snapshot",
                 "saved-graph-branch", "saved-graph-commit", "Source graph SHA-256: " + sourceDigest,
                 "<dt>Architecture graph SHA-256</dt><dd>" + digest + "</dd>");
+        var mobile = java.util.regex.Pattern.compile("@media screen and \\(max-width:760px\\)\\{([^@]*)")
+                .matcher(html);
+        assertThat(mobile.results().map(match -> match.group(1)))
+                .anyMatch(rule -> rule.contains("#architecture_figures p{overflow-wrap:anywhere}"));
     }
 
     @Test void htmlPrintsRepeatedRelationshipProvenanceOnlyOnceAndPreservesItsLabels() {

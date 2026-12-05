@@ -670,6 +670,22 @@ class ArchitectureWorkspaceBrowserIT {
         }
     }
 
+    @Test
+    void unboundGermanSnapshotControlsFitANarrowScreen() {
+        open("de", 320);
+        page.driver().executeScript("location.hash='architecture'");
+        var sourceSelector = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("architectureSource")));
+        new Select(sourceSelector).selectByValue("snapshot");
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("printArchitectureView")));
+        assertThat(page.driver().executeScript("""
+                const controls = ['architectureSource', 'printArchitectureView', 'architectureExportOptions'];
+                return document.documentElement.scrollWidth <= innerWidth && controls.every(id => {
+                    const box = document.getElementById(id).getBoundingClientRect();
+                    return box.left >= 0 && box.right <= innerWidth;
+                });
+                """)).as("Source and snapshot actions fit at 320 CSS pixels").isEqualTo(true);
+    }
+
     @ParameterizedTest @CsvSource({"en,1440", "de,390"})
     void legendsFollowTheRenderedViewAndCurrentAnalysisLensStaysWithItsDiagram(String locale, int width) throws IOException {
         open(locale, width);

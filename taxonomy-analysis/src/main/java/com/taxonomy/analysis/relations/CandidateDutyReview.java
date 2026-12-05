@@ -5,6 +5,8 @@ import com.taxonomy.dto.RelationSearchModel.Node;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.nio.charset.StandardCharsets;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Bounded, source-local questions within the existing independent candidate review exchange. */
@@ -18,21 +20,44 @@ final class CandidateDutyReview {
 
     private CandidateDutyReview() {}
 
-    static String prompt(String base, String original, List<Node> nodes, CandidateRetrievalPlan plan, int budget) {
-        if (plan == null) return base;
+    static List<CandidateRetrievalPlan.Query> leads(String original, Node node, CandidateRetrievalPlan plan) {
+        return plan.queries().stream()
+                .filter(q -> q.codes().contains(node.id()) && q.span().exactText().length() <= 256
+                        && !q.span().exactText().equals(original))
+                .sorted(Comparator.comparingInt(q -> q.codes().indexOf(node.id())))
+                .limit(2).toList();
+    }
+
+    /** Rank admitted possible counterparts by their best place in the same passage's search results. */
+    static List<Node> peers(String original, List<Node> sources, List<Node> eligible, CandidateRetrievalPlan plan) {
+        var ranks = new java.util.HashMap<String, Integer>();
+        for (var node : sources) for (var query : leads(original, node, plan)) {
+            var codes = query.codes();
+            for (int i = 0; i < codes.size(); i++) ranks.merge(codes.get(i), i, Math::min);
+        }
+        return eligible.stream().sorted(Comparator.comparingInt(n -> ranks.getOrDefault(n.id(), Integer.MAX_VALUE))).toList();
+    }
+
+    static Map<String, Object> focus(String original, List<Node> nodes, CandidateRetrievalPlan plan) {
+        if (plan == null) return Map.of();
         var focus = new LinkedHashMap<String, Object>();
         for (Node node : nodes) {
-            var leads = plan.queries().stream()
-                    .filter(q -> q.codes().contains(node.id()) && q.span().exactText().length() <= 256
-                            && !q.span().exactText().equals(original))
-                    .sorted(Comparator.comparingInt(q -> q.codes().indexOf(node.id())))
-                    .limit(2).map(q -> q.span().exactText()).distinct().toList();
+            var wording = leads(original, node, plan).stream().map(q -> q.span().exactText()).distinct().toList();
             var detail = new LinkedHashMap<String, Object>();
-            if (!leads.isEmpty()) detail.put("inspectWording", leads);
+            if (!wording.isEmpty()) detail.put("inspectWording", wording);
             var note = plan.scopeNotes().get(node.id());
             if (note != null) detail.put("catalogueScope", note);
             if (!detail.isEmpty()) focus.put(node.id(), detail);
         }
+        return focus;
+    }
+
+    static int focusBytes(Map<String, Object> focus) {
+        return focus.isEmpty() ? 0 : (GUIDANCE + ",\"reviewFocus\":" + JSON.writeValueAsString(focus))
+                .getBytes(StandardCharsets.UTF_8).length;
+    }
+
+    static String prompt(String base, Map<String, Object> focus, int budget) {
         if (focus.isEmpty()) return base;
         int marker = base.lastIndexOf("INPUT\n");
         var input = (tools.jackson.databind.node.ObjectNode) JSON.readTree(base.substring(marker + 6));

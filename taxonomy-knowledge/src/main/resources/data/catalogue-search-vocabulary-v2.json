@@ -1,5 +1,5 @@
 {
-  "source": "Project editorial search vocabulary v1, grounded in C3 Taxonomy Catalogue 25AUG2025",
+  "source": "Project editorial search vocabulary v2, grounded in C3 Taxonomy Catalogue 25AUG2025",
   "workbookSha256": [
     "6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130",
     "000b695bcd09a2ec7aff889cf62b2f83929861a3f147eaa3c2b60e2bf77b7f9d"
@@ -196,6 +196,234 @@
           "Löhne und Leistungen abrechnen"
         ],
         "distinction": "Anwendung für die Abrechnung von Gehältern, Abzügen und Leistungen."
+      }
+    },
+    {
+      "code": "BP-1016",
+      "uuid": "4ec1702a-929e-42a8-807b-cb7c82e1ab47",
+      "title": "Accounting",
+      "english": {
+        "aliases": [
+          "general ledger",
+          "government accounting"
+        ],
+        "usage": [
+          "record a disbursement",
+          "account for a payment"
+        ],
+        "distinction": "Accounting process for the applicable public framework."
+      },
+      "german": {
+        "aliases": [
+          "Finanzbuchhaltung",
+          "Haushaltsrechnung"
+        ],
+        "usage": [
+          "Auszahlungen verbuchen",
+          "Zahlung buchen"
+        ],
+        "distinction": "Rechnungswesen nach dem anwendbaren öffentlichen Rechnungslegungsrahmen."
+      }
+    },
+    {
+      "code": "BP-1669",
+      "uuid": "4d668504-d236-4a8f-91c7-5b35e6a607be",
+      "title": "Manage Internal Financial Controls",
+      "english": {
+        "aliases": [
+          "financial control",
+          "payment control"
+        ],
+        "usage": [
+          "control disbursements",
+          "check payment approvals"
+        ],
+        "distinction": "Organizational control of financial operations. The applicable approval rule comes from the requirement."
+      },
+      "german": {
+        "aliases": [
+          "Zahlungskontrolle",
+          "Auszahlungskontrolle",
+          "Finanzkontrolle"
+        ],
+        "usage": [
+          "Freigabe von Auszahlungen",
+          "Freigaben für Zahlungen"
+        ],
+        "distinction": "Fachliche Kontrolle von Finanzvorgängen. Die konkrete Freigaberegel ergibt sich aus der Anforderung."
+      }
+    },
+    {
+      "code": "UA-1232",
+      "uuid": "b8ff406d-14d8-4c58-b9de-5e5e9e8ddcc5",
+      "title": "Financial Management Applications",
+      "english": {
+        "aliases": [
+          "financial accounting software",
+          "accounting application"
+        ],
+        "usage": [
+          "record payments",
+          "process disbursements",
+          "enter a payment amount"
+        ],
+        "distinction": "Tools for financial controllers and accounting staff. An individual control still needs evidence."
+      },
+      "german": {
+        "aliases": [
+          "Buchhaltungssoftware",
+          "Kassenanwendung",
+          "Finanzverfahren"
+        ],
+        "usage": [
+          "Auszahlungen erfassen",
+          "Zahlung ausführen",
+          "Auszahlungsbetrag erfassen"
+        ],
+        "distinction": "Anwendung für das Rechnungswesen. Einzelne Freigaberegeln sind gesondert zu belegen."
+      }
+    },
+    {
+      "code": "UA-1168",
+      "uuid": "ebc1ded6-872d-4ac1-ab75-4dd231f1f5cd",
+      "title": "Calendaring and Scheduling Applications",
+      "english": {
+        "aliases": [
+          "resource calendar",
+          "room calendar",
+          "scheduling application"
+        ],
+        "usage": [
+          "reserve a room",
+          "allocate a meeting space",
+          "manage reservations"
+        ],
+        "distinction": "Calendar-based scheduling of resources, locations and people. Queue and confirmation rules depend on the case."
+      },
+      "german": {
+        "aliases": [
+          "Raumkalender",
+          "Raumvergabe",
+          "Raumbuchung",
+          "Belegungsplanung"
+        ],
+        "usage": [
+          "Raum reservieren",
+          "Reservierungen verwalten",
+          "Veranstaltungsräume belegen"
+        ],
+        "distinction": "Kalendergestützte Planung von Orten und Ressourcen. Die Bearbeitung einer Warteliste braucht einen eigenen Beleg."
+      }
+    },
+    {
+      "code": "UA-1542",
+      "uuid": "18fe94a4-ea52-485e-b813-71c840b6a5a6",
+      "title": "Spreadsheet Applications",
+      "english": {
+        "aliases": [
+          "spreadsheet",
+          "tabular analysis"
+        ],
+        "usage": [
+          "analyse a table",
+          "organize a table of counts"
+        ],
+        "distinction": "Application to maintain or analyse tabular data. A published table alone does not establish an application choice."
+      },
+      "german": {
+        "aliases": [
+          "Tabellenkalkulation",
+          "Tabellenauswertung"
+        ],
+        "usage": [
+          "Tabelle auswerten",
+          "Fallzahlen tabellarisch auswerten"
+        ],
+        "distinction": "Anwendung zur Arbeit mit tabellarischen Daten. Eine fertige Tabelle lässt die Wahl des Werkzeugs offen."
+      }
+    },
+    {
+      "code": "UA-1584",
+      "uuid": "0ca1d6cd-c11e-4f74-8a71-f2a3bc46c867",
+      "title": "Workflow Applications",
+      "english": {
+        "aliases": [
+          "workflow software",
+          "workflow management application"
+        ],
+        "usage": [
+          "manage approval workflows",
+          "monitor a workflow instance"
+        ],
+        "distinction": "Manages linked activities and their information flow. Role separation requires independent evidence."
+      },
+      "german": {
+        "aliases": [
+          "Vorgangssteuerung",
+          "Workflowanwendung",
+          "Freigabeworkflow"
+        ],
+        "usage": [
+          "Freigabeprozess steuern",
+          "mehrstufige Freigabe verwalten"
+        ],
+        "distinction": "Werkzeug zur Steuerung von Arbeitsabläufen. Die Zuständigkeit für einen konkreten Einzelschritt braucht einen eigenen Beleg."
+      }
+    },
+    {
+      "code": "UA-1505",
+      "uuid": "d5f74ee0-2ee2-4e01-9f93-647a6983774d",
+      "title": "Resource Request and Allocation Applications",
+      "english": {
+        "aliases": [
+          "resource allocation system",
+          "equipment allocation",
+          "room allocation"
+        ],
+        "usage": [
+          "register equipment requests",
+          "distribute approved allocations"
+        ],
+        "distinction": "Manages and communicates requests for resources and their allocation. The ordering of requests and any notification channel need separate evidence."
+      },
+      "german": {
+        "aliases": [
+          "Ressourcenvergabe",
+          "Gerätevergabe",
+          "Raumvergabe"
+        ],
+        "usage": [
+          "Geräteanfragen verwalten",
+          "Zuteilungen bekanntgeben"
+        ],
+        "distinction": "Unterstützt Anfragen nach Ressourcen sowie die Verwaltung und Bekanntgabe ihrer Zuweisung. Reihenfolge und Zustellweg sind gesondert zu prüfen."
+      }
+    },
+    {
+      "code": "BP-1160",
+      "uuid": "54e9e305-296f-46b9-8dff-ad0690ec369b",
+      "title": "Commit Resources",
+      "english": {
+        "aliases": [
+          "resource commitment",
+          "firm reservation"
+        ],
+        "usage": [
+          "commit capacity to a project",
+          "firm commitment of resources"
+        ],
+        "distinction": "Commits a resource required for a plan. A request or offer alone does not establish a commitment."
+      },
+      "german": {
+        "aliases": [
+          "Ressourcenzusage",
+          "verbindliche Reservierung"
+        ],
+        "usage": [
+          "Kapazität verbindlich zusagen",
+          "Ressourcen für ein Vorhaben binden"
+        ],
+        "distinction": "Bindet die zur Durchführung eines Plans benötigte Ressource. Ob eine Anfrage oder ein Angebot bereits eine Zusage ist, hängt vom jeweiligen Verfahren ab."
       }
     }
   ],
