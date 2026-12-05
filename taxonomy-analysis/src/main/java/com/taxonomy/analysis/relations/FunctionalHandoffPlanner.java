@@ -57,6 +57,8 @@ final class FunctionalHandoffPlanner {
     }
 
     static boolean compatible(Edge predecessor, Contribution next) {
+        String required = next.gapPredecessorKey();
+        if (required != null && !required.equals(key(predecessor.contribution()))) return false;
         var earlier = predecessor.contribution().handoff().branch();
         return earlier == null || !earlier.opposes(next.handoff().branch());
     }
