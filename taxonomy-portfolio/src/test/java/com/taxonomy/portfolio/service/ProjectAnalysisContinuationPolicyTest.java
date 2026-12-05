@@ -116,6 +116,21 @@ class ProjectAnalysisContinuationPolicyTest {
     }
 
     @Test
+    void zeroStartBudgetExplainsTheRequiredSettingInGermanAndEnglish() {
+        var previous = LocaleContextHolder.getLocaleContext();
+        try {
+            LocaleContextHolder.setLocale(java.util.Locale.GERMAN);
+            assertThat(com.taxonomy.analysis.recovery.AnalysisContinuationService.relationFundingProblem(0, 0, 48))
+                    .startsWith("CALL_BUDGET:").contains("Startbudget", "Servereinstellungen");
+            LocaleContextHolder.setLocale(java.util.Locale.ENGLISH);
+            assertThat(com.taxonomy.analysis.recovery.AnalysisContinuationService.relationFundingProblem(0, 0, 48))
+                    .startsWith("CALL_BUDGET:").contains("initial budget", "Server settings");
+        } finally {
+            LocaleContextHolder.setLocaleContext(previous);
+        }
+    }
+
+    @Test
     void projectionFailureAlongsideABudgetStopRemainsASeparatePartialCause() {
         var analysis = partial("CALL_BUDGET");
         analysis.setWarnings(List.of("ARCHITECTURE_VIEW_INCOMPLETE: retained evidence"));

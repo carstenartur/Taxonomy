@@ -171,8 +171,8 @@ public class ProjectAnalysisContinuationService {
             if (!canResumeVersion(saved, work.requirementVersionId(), item.getRequirement().getCurrentVersionId())) {
                 throw PortfolioException.conflict("The requirement version or continuation snapshot changed");
             }
-            String problem = currentBudgetProblem(saved);
-            if (problem == null) problem = questionProblem(saved.recovery().id(), username, context, owner);
+            String problem = evidenceProblem(saved);
+            if (problem == null) problem = journalProblem(saved, username, context, owner);
             if (problem != null) throw PortfolioException.conflict(problem);
             requireProviderBinding(item, username, context);
             rejectCancelledOperation(item);
@@ -201,15 +201,15 @@ public class ProjectAnalysisContinuationService {
         } else {
             var saved = requireContinuationInputs(item);
             recovery = saved == null ? null : saved.recovery();
-            if (problem == null) problem = currentBudgetProblem(saved);
+            if (problem == null) problem = evidenceProblem(saved);
             if (problem == null && !canResumeVersion(saved, item.requirementVersionId(), item.currentRequirementVersionId()))
                 problem = "The requirement version changed; start a new analysis for the current version";
             if (problem == null) {
                 var durable = continuations.read(recovery.id(), username, context);
                 if (durable.recovery().version() != recovery.version())
                     problem = "A newer continuation revision exists; this snapshot cannot authorize another cycle";
-                else problem = currentBudgetProblem(ContinuationPolicyInputs.from(durable.result()));
-                if (problem == null) problem = questionProblem(recovery.id(), username, context, workspaceActors::owns);
+                else problem = evidenceProblem(ContinuationPolicyInputs.from(durable.result()));
+                if (problem == null) problem = journalProblem(saved, username, context, workspaceActors::owns);
             }
         }
         if (problem == null && (item.itemStatus() != AnalysisStatus.PARTIAL
@@ -242,15 +242,15 @@ public class ProjectAnalysisContinuationService {
             var snapshot = requireSnapshot(item, item.getSnapshotId());
             var saved = requireContinuationInputs(item, snapshot.getId());
             recovery = saved == null ? null : saved.recovery();
-            if (problem == null) problem = currentBudgetProblem(saved);
+            if (problem == null) problem = evidenceProblem(saved);
             if (problem == null && !canResumeVersion(saved, item.getRequirementVersionId(), item.getRequirement().getCurrentVersionId()))
                 problem = "The requirement version changed; start a new analysis for the current version";
             if (problem == null) {
                 var durable = continuations.read(recovery.id(), username, context);
                 if (durable.recovery().version() != recovery.version())
                     problem = "A newer continuation revision exists; this snapshot cannot authorize another cycle";
-                else problem = currentBudgetProblem(ContinuationPolicyInputs.from(durable.result()));
-                if (problem == null) problem = questionProblem(recovery.id(), username, context, workspaceActors::owns);
+                else problem = evidenceProblem(ContinuationPolicyInputs.from(durable.result()));
+                if (problem == null) problem = journalProblem(saved, username, context, workspaceActors::owns);
             }
         }
         if (problem == null && (item.getStatus() != AnalysisStatus.PARTIAL
@@ -286,8 +286,11 @@ public class ProjectAnalysisContinuationService {
         return java.util.List.of(new ProjectProviderBinding.Target(item.getRequirementId(), item.getRequirementVersionId()));
     }
 
-    private String questionProblem(String recoveryId, String username, WorkspaceContext context, AnalysisOwner owner) {
-        return continuations.hasBlockingBudgetQuestions(recoveryId, username, context, owner)
+    private String journalProblem(ContinuationPolicyInputs analysis, String username, WorkspaceContext context, AnalysisOwner owner) {
+        String id = analysis.recovery().id();
+        String funding = continuations.portfolioRelationFundingProblem(id, username, context, owner, analysis.relation().budget());
+        if (funding != null) return funding;
+        return continuations.hasBlockingBudgetQuestions(id, username, context, owner)
                 ? "Failed, unassessed or uncertain provider questions require their own decision" : null;
     }
 
@@ -311,16 +314,15 @@ public class ProjectAnalysisContinuationService {
         return budgetProblemForInputs(ContinuationPolicyInputs.from(analysis));
     }
 
-    private String currentBudgetProblem(ContinuationPolicyInputs analysis) {
-        return budgetProblemForInputs(analysis, continuations::currentRelationCallLimit);
-    }
-
     static String budgetProblemForInputs(ContinuationPolicyInputs analysis) {
-        return budgetProblemForInputs(analysis, java.util.OptionalInt::empty);
+        String problem = evidenceProblem(analysis);
+        if (problem != null) return problem;
+        var budget = analysis.relation().budget();
+        return budget == null ? null : AnalysisContinuationService.relationFundingProblem(
+                budget.spentCalls(), budget.callsPerSlice(), budget.maxTotalCalls());
     }
 
-    private static String budgetProblemForInputs(ContinuationPolicyInputs analysis,
-            java.util.function.Supplier<java.util.OptionalInt> currentLimit) {
+    private static String evidenceProblem(ContinuationPolicyInputs analysis) {
         if (analysis == null || !"PARTIAL".equals(analysis.status()) || analysis.recovery() == null)
             return "This snapshot has no resumable partial analysis";
         var recovery = analysis.recovery();
@@ -351,18 +353,7 @@ public class ProjectAnalysisContinuationService {
         boolean stopped = budgetReason(report.stopReason())
                 || report.unfinished().stream().anyMatch(work -> budgetReason(work.reason()))
                 || report.warnings().stream().anyMatch(ProjectAnalysisContinuationService::budgetWarning);
-        if (!stopped) return "No resumable execution budget stop is recorded";
-        var budget = report.budget();
-        if (budget != null) {
-            int limit = currentLimit.get().orElse(budget.maxTotalCalls());
-            if (budget.spentCalls() >= limit) {
-                String usage = budget.spentCalls() + "/" + limit;
-                return "de".equals(LocaleContextHolder.getLocale().getLanguage())
-                        ? "TOTAL_CALL_BUDGET: " + usage + " Relationsprüfungen verbraucht. Für die Fortsetzung muss das Gesamtbudget in den Servereinstellungen erhöht werden."
-                        : "TOTAL_CALL_BUDGET: " + usage + " relation evaluations spent. Increase the total budget in Server settings to continue.";
-            }
-        }
-        return null;
+        return stopped ? null : "No resumable execution budget stop is recorded";
     }
 
     private static boolean recordedClarification(ContinuationPolicyInputs.OpenQuestion question) {

@@ -74,7 +74,7 @@ async function uiFixture(options = {}) {
             getAccount: async () => options.account || {architectureMutationAllowed: true, analysisExecutionAllowed: true},
             getAnalysisContinuation: async (project, job, item) => {
                 requests.push({method: 'GET', project, job, item});
-                return {available: !options.totalBudgetReason && !options.memoryPressure && options.unavailable !== job, reason: options.totalBudgetReason || (options.memoryPressure
+                return {available: !options.fundingReason && !options.memoryPressure && options.unavailable !== job, reason: options.fundingReason || (options.memoryPressure
                     ? 'MEMORY_PRESSURE: start a new project analysis when sufficient memory is available'
                     : 'A failed provider attempt needs its own recovery decision'),
                     snapshotId: 'snapshot-old-' + (item - 10), continuationVersion: 100 + item, continuationId: job, state: 'STOPPED'};
@@ -135,10 +135,12 @@ test('memory-stopped passes show the server decision without budget continuation
 
 for (const [language, reason] of [
     ['de', 'TOTAL_CALL_BUDGET: 48/48 Relationsprüfungen verbraucht. Für die Fortsetzung muss das Gesamtbudget in den Servereinstellungen erhöht werden.'],
-    ['en', 'TOTAL_CALL_BUDGET: 48/48 relation evaluations spent. Increase the total budget in Server settings to continue.']
+    ['en', 'TOTAL_CALL_BUDGET: 48/48 relation evaluations spent. Increase the total budget in Server settings to continue.'],
+    ['de', 'CALL_BUDGET: Das Startbudget erlaubt 0 Relationsprüfungen. Erhöhen Sie das Startbudget in den Servereinstellungen, um fortzusetzen.'],
+    ['en', 'CALL_BUDGET: The initial budget allows 0 relation evaluations. Increase the initial budget in Server settings to continue.']
 ]) {
-    test(`${language} exhausted project budget displays the server decision without offering a new cycle`, async () => {
-        const f = await uiFixture({language, totalBudgetReason: reason});
+    test(`${language} ${reason.split(':')[0]} project budget displays the server decision without offering a new cycle`, async () => {
+        const f = await uiFixture({language, fundingReason: reason});
         assert.equal(f.buttons().length, 2);
         assert.ok(f.buttons().every(button => button.disabled));
         const explanations = f.nodes.get('copilotContinuationActions').querySelectorAll('span');

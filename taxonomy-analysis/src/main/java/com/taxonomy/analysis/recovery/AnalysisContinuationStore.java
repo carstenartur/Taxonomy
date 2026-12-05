@@ -1054,17 +1054,31 @@ public class AnalysisContinuationStore {
         }
     }
 
-    private int initializeRelationCalls(Claim claim, CheckpointOwner owner) {
-        Integer spent = owner.relationCallsSpent();
+    /** Inspect the same counter as admission without initializing a historical ledger or advancing its revision. */
+    @Transactional
+    public int observedRelationCallsSpent(String id, WorkspaceContext scope) {
+        String runId = scopedId(id, scope);
+        Integer spent = em.createQuery("select r.relationCallsSpent from AnalysisContinuationRun r where r.id=:id", Integer.class)
+                .setParameter("id", runId).getSingleResult();
+        return recordedRelationCalls(runId, spent);
+    }
+
+    private int recordedRelationCalls(String id, Integer spent) {
         if (spent != null) {
             if (spent < 0) throw new IllegalStateException("Invalid saved relation call ledger");
             return spent;
         }
         String saved = em.createQuery("select r.resultJson from AnalysisContinuationRun r where r.id=:id", String.class)
-                .setParameter("id", claim.id()).getSingleResult();
+                .setParameter("id", id).getSingleResult();
         var report = saved == null ? null : resultPayload(saved).getRelationSearchReport();
-        int baseline = report == null ? 0 : report.budget() == null
-                ? Math.max(0, report.totalCalls()) : report.budget().spentCalls();
+        if (report == null) return 0;
+        var budget = report.budget() != null || report.progress() == null ? report.budget() : report.progress().budget();
+        return budget == null ? Math.max(0, report.totalCalls()) : budget.spentCalls();
+    }
+
+    private int initializeRelationCalls(Claim claim, CheckpointOwner owner) {
+        int baseline = recordedRelationCalls(claim.id(), owner.relationCallsSpent());
+        if (owner.relationCallsSpent() != null) return baseline;
         em.flush();
         long now = checkpointTime(owner);
         int updated = em.createQuery("update AnalysisContinuationRun r set r.relationCallsSpent=:spent, "
