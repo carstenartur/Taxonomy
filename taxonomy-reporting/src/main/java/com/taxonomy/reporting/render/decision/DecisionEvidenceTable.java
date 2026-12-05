@@ -30,6 +30,15 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
             "condition", "proposition", "holds", "operational_from", "operational_to", "catalogue_from", "relation", "catalogue_to",
             "input_state", "output_state", "required_evidence", "witness_indices_zero_based", "passage_index_zero_based",
             "start_utf16", "end_utf16_exclusive", "responsible", "reason");
+    private static List<String> columns(DecisionRationaleReport report) {
+        if (report.administrativeReferences() == null) return HEADER;
+        var columns = new ArrayList<>(HEADER);
+        columns.addAll(List.of("evidence_scope","administrative_catalogue_revision","source_scheme","external_id",
+                "source_title","source_version","source_uri","source_publisher","jurisdiction","source_release_status",
+                "matched_terms","external_source_sha256"));
+        return columns;
+    }
+
     @Override public ReportRenderResult render(ReportRenderContext context) {
         var report = context.payloadAs(DecisionRationaleReport.class);
         try { return new ReportRenderResult(excel ? workbook(report) : csv(report)); }
@@ -47,9 +56,32 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
         }
         if (report.scope() != null) base.put("report_roots", String.join(" ", new TreeSet<>(report.scope().reportRoots())));
         if (r != null) base.put("source_sha256", r.sourceSha256());
-        Consumer<Map<String,String>> row = values -> write.accept(HEADER.stream()
+        var columns = columns(report);
+        Consumer<Map<String,String>> row = values -> write.accept(columns.stream()
                 .map(key -> Objects.toString(values.getOrDefault(key, base.get(key)), "")).toList());
         row.accept(Map.of("row_kind", "register", "status", r == null ? "NOT_RECORDED" : r.getExtractionStatus()));
+        var references = report.administrativeReferences();
+        if (references != null) {
+            var context = Map.of("row_kind", "administrative_context",
+                    "evidence_scope", references.getEvidenceScope(),
+                    "administrative_catalogue_revision", references.catalogueRevision());
+            row.accept(context);
+            for (var source : references.sources()) {
+                var values = new LinkedHashMap<>(context);
+                values.put("row_kind", "administrative_source");
+                values.put("source_scheme", source.scheme());
+                values.put("external_id", source.externalId());
+                values.put("source_title", source.title());
+                values.put("source_version", source.version());
+                values.put("source_uri", source.sourceUri());
+                values.put("source_publisher", source.publisher());
+                values.put("jurisdiction", source.jurisdiction());
+                values.put("source_release_status", source.releaseStatus());
+                values.put("matched_terms", String.join(" · ", source.matchedTerms()));
+                values.put("external_source_sha256", source.sourceSha256());
+                row.accept(values);
+            }
+        }
         if (r == null) return;
         for (var duty : r.duties()) {
             var v = new LinkedHashMap<String,String>();
@@ -100,8 +132,9 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
     }
 
     private static byte[] csv(DecisionRationaleReport report) {
+        var columns = columns(report);
         var contents = new StringBuilder();
-        contents.append(String.join(",", HEADER)).append(",csv_escaped_columns\r\n");
+        contents.append(String.join(",", columns)).append(",csv_escaped_columns\r\n");
         rows(report, cells -> {
             var escaped = new ArrayList<String>();
             for (int i = 0; i < cells.size(); i++) {
@@ -110,7 +143,7 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
                 if (!value.isEmpty() && ("=+-@\t\r\n".indexOf(value.charAt(0)) >= 0
                         || !value.isBlank() && "=+-@".indexOf(value.stripLeading().charAt(0)) >= 0)) {
                     value = "'" + value;
-                    escaped.add(HEADER.get(i));
+                    escaped.add(columns.get(i));
                 }
                 contents.append('"').append(value.replace("\"", "\"\"")).append("\",");
             }
@@ -120,14 +153,15 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
     }
 
     private static byte[] workbook(DecisionRationaleReport report) throws IOException {
+        var columns = columns(report);
         try (var wb = new SXSSFWorkbook(100); var out = new ByteArrayOutputStream()) {
             Sheet sheet = wb.createSheet("Requirement trace");
             var header = sheet.createRow(0);
             var style = wb.createCellStyle(); style.setFillForegroundColor(IndexedColors.DARK_TEAL.getIndex());
             style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
             var font = wb.createFont(); font.setBold(true); font.setColor(IndexedColors.WHITE.getIndex()); style.setFont(font);
-            for (int i = 0; i < HEADER.size() + 2; i++) {
-                String name = i < HEADER.size() ? HEADER.get(i) : i == HEADER.size() ? "logical_row" : "part";
+            for (int i = 0; i < columns.size() + 2; i++) {
+                String name = i < columns.size() ? columns.get(i) : i == columns.size() ? "logical_row" : "part";
                 var cell = header.createCell(i); cell.setCellValue(name); cell.setCellStyle(style);
                 sheet.setColumnWidth(i, 256 * (List.of("reason", "source_quote", "required_evidence", "condition", "input_state", "output_state").contains(name) ? 54 : 22));
             }
@@ -157,7 +191,7 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
                     row.createCell(cells.size()).setCellValue(logical[0]); row.createCell(cells.size() + 1).setCellValue(++part);
                 } while (more);
             });
-            sheet.setAutoFilter(new CellRangeAddress(0, physical[0], 0, HEADER.size() + 1));
+            sheet.setAutoFilter(new CellRangeAddress(0, physical[0], 0, columns.size() + 1));
             wb.write(out); return out.toByteArray();
         }
     }

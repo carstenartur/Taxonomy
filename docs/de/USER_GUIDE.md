@@ -802,6 +802,8 @@ Entwürfe bleiben beim Wechsel der Ansicht erhalten. Bestehende Editor- und
 Workbench-Links öffnen diesen gemeinsamen Bereich mit ihren exakten Quellenangaben.
 Siehe [Architektureditor und Lupe](ARCHITECTURE_EDITOR.md).
 
+Für Verwaltungsanforderungen lassen sich **Verwaltungsquellen** und **C3-Teilarchitekturen** einzeln zuschalten. Im Quellenbaum sind Ebene, Herausgeber, Art und Fassung eines Eintrags sichtbar. In der Live-Vorschau öffnet **Vorgeschlagene C3-Teilarchitektur** die zum Anforderungstext passenden C3-Teilnehmer. Die Detailprüfung verfolgt die Belege weiter. Eine verbindliche ADMBw-Lieferung für C1–S1 und R7 lässt sich im Architekturauftrag festlegen. [Bedienung, Fallvergleich und Beispieldateien](../testing/administrative-architecture/README.md)
+
 Arbeitskopien sind zunächst privat. Ihre Eigentümerin oder ihr Eigentümer kann
 [gemeinsames Bearbeiten freigeben](ARCHITECTURE_EDITOR.md#shared-editing) und den
 genauen Link mit berechtigten Mitwirkenden teilen.

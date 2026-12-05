@@ -1,0 +1,130 @@
+{
+  "fixture": "docs/testing/municipal-acceptance/inputs/ADMBW-BIB-001.dsl",
+  "sourceSha256": "894d0fb4e1c5ea2c255e4548823bd6125aef3b3b201fced0ae0b7860070fa157",
+  "commit": "4dd5f1d7e6dcafc6492b0569361c733770bbf017",
+  "coverage": {
+    "status": "ALL_SOURCE_OBJECTS_REPRESENTED",
+    "sourceViewId": null,
+    "elements": {
+      "total": 5,
+      "represented": 5,
+      "omitted": 0
+    },
+    "relations": {
+      "total": 1,
+      "represented": 1,
+      "omitted": 0
+    },
+    "requirements": {
+      "total": 1,
+      "represented": 1,
+      "omitted": 0
+    },
+    "mappings": {
+      "total": 0,
+      "represented": 0,
+      "omitted": 0
+    },
+    "omissions": [],
+    "sourceAnalyses": []
+  },
+  "preflight": {
+    "commit": "4dd5f1d7e6dcafc6492b0569361c733770bbf017",
+    "coverage": "ALL_SOURCE_OBJECTS_REPRESENTED"
+  },
+  "basisSha256": "cb83def741f1f63c07072d7592bd4cafb465aacb26edabc1e55e735fda995280",
+  "qeaSha256": "ed939e291d520ab4efd69536a3ddb4ffd0ec5750a0b3b307d6fdd78da3aff960",
+  "qeaBytes": 45056,
+  "source": "GIT_CHECKPOINT",
+  "diagrams": [
+    {
+      "name": "C1-S1 : BIB : Capability to Service Mapping",
+      "uml": "Custom",
+      "mdg": "MDGDgm=NAFv4-ADMBw Service Specification Viewpoints::C1-S1 - Capability to Service Mapping;"
+    },
+    {
+      "name": "R7 : BIB : Requirements Derivation",
+      "uml": "Custom",
+      "mdg": "MDGDgm=NAFv4-ADMBw Requirement Viewpoints::R7 - Requirement Derivation;"
+    }
+  ],
+  "objects": [
+    {
+      "diagram": "C1-S1 : BIB : Capability to Service Mapping",
+      "uml": "Class",
+      "stereotype": "Capability",
+      "guid": "{30000000-0000-0000-0000-000000000001}"
+    },
+    {
+      "diagram": "C1-S1 : BIB : Capability to Service Mapping",
+      "uml": "Class",
+      "stereotype": "ServiceSpecification",
+      "guid": "{FDD92C49-538C-3703-8E86-69C3768D0A8A}"
+    },
+    {
+      "diagram": "R7 : BIB : Requirements Derivation",
+      "uml": "Class",
+      "stereotype": "CapabilityConfiguration",
+      "guid": "{3B652CD6-65D8-3296-9F8F-D141EA2FEC4F}"
+    },
+    {
+      "diagram": "R7 : BIB : Requirements Derivation",
+      "uml": "Requirement",
+      "stereotype": "FunctionalRequirement",
+      "guid": "{D0A61670-0597-35C3-B2A3-6F45D909274E}"
+    },
+    {
+      "diagram": "R7 : BIB : Requirements Derivation",
+      "uml": "Class",
+      "stereotype": "OperationalConstraint",
+      "guid": "{9DD66F30-3A68-316C-B8E9-1982F45582F7}"
+    },
+    {
+      "diagram": "R7 : BIB : Requirements Derivation",
+      "uml": "Part",
+      "stereotype": "OperationalRole",
+      "guid": "{30000000-0000-0000-0000-000000000002}"
+    }
+  ],
+  "links": [
+    {
+      "diagram": "R7 : BIB : Requirements Derivation",
+      "connector": "DerivedFrom",
+      "uml": "Dependency",
+      "client": "FunctionalRequirement",
+      "supplier": "OperationalConstraint",
+      "direction": "Source -> Destination"
+    },
+    {
+      "diagram": "C1-S1 : BIB : Capability to Service Mapping",
+      "connector": "Exhibits",
+      "uml": "Abstraction",
+      "client": "ServiceSpecification",
+      "supplier": "Capability",
+      "direction": "Source -> Destination"
+    },
+    {
+      "diagram": "R7 : BIB : Requirements Derivation",
+      "connector": "Satisfy",
+      "uml": "Dependency",
+      "client": "OperationalRole",
+      "supplier": "OperationalConstraint",
+      "direction": "Source -> Destination"
+    },
+    {
+      "diagram": "R7 : BIB : Requirements Derivation",
+      "connector": "ToBeRealizedBy",
+      "uml": "Dependency",
+      "client": "FunctionalRequirement",
+      "supplier": "CapabilityConfiguration",
+      "direction": "Source -> Destination"
+    }
+  ],
+  "qualifiedStereotypes": 10,
+  "requirementTags": {
+    "Text": "Der Auskunftsdienst muss die freigegebenen Öffnungszeiten der Stadtbibliothek anzeigen.",
+    "Taxonomy.SourceRef": "requirement:BIB-1",
+    "Taxonomy.RequirementVersion": "1",
+    "Taxonomy.RequirementContentSha256": "38674cb56fb519fd4771d531fa2e2d964a08d3353013ebeb1f0913e68143ff7c"
+  }
+}

@@ -13,6 +13,11 @@ import com.taxonomy.architecture.decision.DecisionRationaleReportService;
 import com.taxonomy.architecture.decision.DecisionRationaleReportService.DecisionAnalysisInput;
 import com.taxonomy.reporting.render.document.ReportRendererRegistry;
 import com.taxonomy.dto.AnalysisLanguage;
+import com.taxonomy.dto.AnalysisModelBinding;
+import com.taxonomy.dto.AnalysisScope;
+import com.taxonomy.dto.AdministrativeSourceMatch;
+import com.taxonomy.dsl.planning.ArchitectureBrief;
+import com.taxonomy.relations.service.AdmittedRelationRules;
 import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.exchange.backup.PortableJsonPayloads;
 import com.taxonomy.dto.ProductCoverageGap;
@@ -49,6 +54,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static com.taxonomy.dto.RequirementNodeAssessment.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -328,14 +334,37 @@ class DecisionRationaleSnapshotReportTest {
         var service = new DecisionRationaleSnapshotReportService(repository, codec, reports);
         var snapshot = snapshot("MOCK", "model-a", "taxonomy-sha", "prompt-sha", "main", "commit-a", AnalysisStatus.SUCCESS);
         when(repository.findByIdAndProjectIdAndScopeKey(eq("snapshot-1"), eq(41L), anyString())).thenReturn(Optional.of(snapshot));
-        when(codec.read("analysis-json", AnalysisResult.class)).thenReturn(reportableAnalysis());
+        var analysis = reportableAnalysis();
+        var scope = new AnalysisScope(Set.of("CP"), null, false, AdministrativeSourceMatch.BUNDLED_REVISION);
+        analysis.setAnalysisScope(scope);
+        var reference = new AnalysisModelBinding.Reference("verified-profile", "profile-source", "edition", "section",
+                Map.of("rule", ArchitectureBrief.ADMBW_WHOLE_CHECKPOINT, "role", "binding", "scope", "architecture",
+                        "edition", "test edition", "section", "test section"));
+        var binding = new AnalysisModelBinding(AnalysisModelBinding.State.RESOLVED, "repository-a", "workspace-a",
+                "main", "a".repeat(40), 1L, "saved model", "b".repeat(64), "pinned-c3", "1", Set.of("CP"),
+                scope, "brief-1", Map.of(), List.of(reference), Set.of(), null);
+        analysis.setModelBinding(binding);
+        var source = new AdministrativeSourceMatch.Source("FIM-LEIKA", "99107023037000", "Wohngeld Feststellung",
+                AdministrativeSourceMatch.Kind.SERVICE, "FIM Portal / B100019", "DE", List.of(),
+                "https://fimportal.de/api/v1/leistung-steckbriefe/99107023037000", "2025-09-08T20:31:25.653000Z",
+                "6", true, List.of(), "e".repeat(64), Map.of(), List.of());
+        analysis.setAdministrativeSources(List.of(new AdministrativeSourceMatch(source, List.of("Wohngeld"))));
+        when(codec.read("analysis-json", AnalysisResult.class)).thenReturn(analysis);
+        when(codec.readField("analysis-json", "analysisScope", AnalysisScope.class)).thenReturn(scope);
         var options = new com.taxonomy.reporting.api.decision.DecisionReportOptions(
                 com.taxonomy.reporting.api.decision.DecisionReportOptions.Profile.COMPACT, java.util.Set.of("CP"), null, null, null);
         when(reports.generate(any(), eq(CONTEXT), any(), eq(Locale.ENGLISH), eq(options))).thenReturn(report(7));
         var actual = service.generate(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH, options);
         assertThat(actual.metadata().analysisSnapshotId()).isEqualTo("snapshot-1");
+        assertThat(actual.administrativeReferences().getEvidenceScope()).isEqualTo("REQUIREMENT_CONTEXT");
+        assertThat(actual.administrativeReferences().sources()).singleElement()
+                .satisfies(entry -> assertThat(entry.externalId()).isEqualTo(source.externalId()));
+        assertThat(actual.chapters()).isEqualTo(report(7).chapters());
         var input = ArgumentCaptor.forClass(DecisionAnalysisInput.class);
         verify(reports).generate(input.capture(), eq(CONTEXT), any(), eq(Locale.ENGLISH), eq(options));
+        assertThat(input.getValue().snapshotProvenance().modelBinding()).isSameAs(binding);
+        assertThat(AdmittedRelationRules.requiresAdmbwRelationDirections(binding)).isTrue();
+        assertThat(input.getValue().scores()).containsOnlyKeys("CP");
         assertThat(input.getValue().taxonomyTree()).extracting(TaxonomyNodeDto::getCode).containsExactly("CP");
     }
 

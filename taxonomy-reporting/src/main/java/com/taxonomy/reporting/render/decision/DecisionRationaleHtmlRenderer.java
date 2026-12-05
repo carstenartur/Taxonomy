@@ -205,6 +205,7 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
         renderRecordedReasons(html, nodeEvidence, labels);
         if (options.includes(DecisionReportOptions.Section.EVIDENCE)) { html.append("<div id=\"decision_evidence\">"); renderAppendix(html, report, labels);
             RequirementEvidenceSection.inventoryHtml(html, report.requirementEvidence(), labels.german()); html.append("</div>"); }
+        AdministrativeReferenceSection.html(html, report.administrativeReferences(), labels.german());
         html.append("</body></html>");
         return html.toString();
     }
