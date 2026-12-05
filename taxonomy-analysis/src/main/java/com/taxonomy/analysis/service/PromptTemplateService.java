@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
 @Service
 public class PromptTemplateService {
 
-    public static final String NODE_ASSESSMENT_POLICY = "requirement-node-assessment-v7";
+    public static final String NODE_ASSESSMENT_POLICY = "requirement-node-assessment-v8";
     public static final String FUNCTIONAL_SCOPE_POLICY = "functional-necessity-v3";
     public static final String ROOT_RELEVANCE_POLICY = "root-relevance-v5";
 

@@ -15,7 +15,7 @@ public final class AssessmentSourceSpans {
     private static final int MAX_TOKENS = 320;
     private static final Pattern TOKEN_RANGE = Pattern.compile("\\[([1-9][0-9]{0,2}),([1-9][0-9]{0,2})\\]");
     private final String source;
-    private final String revision;
+    private final String selectionId;
     private final List<Span> sentences;
     private final List<Span> tokens;
     private final List<String> labels;
@@ -26,7 +26,7 @@ public final class AssessmentSourceSpans {
 
     private AssessmentSourceSpans(String source, List<Span> sentences, List<Span> tokens) {
         this.source = source;
-        this.revision = StableIdentityHash.sha256(source);
+        this.selectionId = StableIdentityHash.sha256("assessment-source-selection-v1\0" + source);
         this.sentences = List.copyOf(sentences);
         this.tokens = List.copyOf(tokens);
         this.labels = java.util.stream.IntStream.rangeClosed(1, sentences.size()).mapToObj(i -> "S" + i).toList();
@@ -51,13 +51,13 @@ public final class AssessmentSourceSpans {
         return sentences.isEmpty() ? null : new AssessmentSourceSpans(source, sentences, tokens);
     }
 
-    public String revision() { return revision; }
+    public String selectionId() { return selectionId; }
     public List<String> sentenceLabels() { return labels; }
 
     public static String prompt(String original) {
         var offer = offer(original);
         if (offer == null) return "";
-        var table = new StringBuilder("\nSource selections for this requirement. sourceId=").append(offer.revision);
+        var table = new StringBuilder("\nSource selections for this requirement. sourceId=").append(offer.selectionId);
         int token = 0;
         for (int i = 0; i < offer.sentences.size(); i++) {
             var sentence = offer.sentences.get(i);
@@ -71,7 +71,7 @@ public final class AssessmentSourceSpans {
     }
 
     public RequirementDuty.Claim claim(Map<?, ?> fields, RequirementDuty.Kind kind, String requiredEvidence) {
-        if (!revision.equals(fields.get("sourceId"))) throw new IllegalArgumentException("Wrong duty source revision");
+        if (!selectionId.equals(fields.get("sourceId"))) throw new IllegalArgumentException("Wrong duty source revision");
         Object label = fields.get("quote");
         int sentence = label instanceof String text ? labels.indexOf(text) : index(label, sentences.size());
         if (sentence < 0) throw new IllegalArgumentException("Unoffered sentence label");
@@ -79,7 +79,8 @@ public final class AssessmentSourceSpans {
         var actor = range(fields.get("actor"), quote);
         var object = range(fields.get("object"), quote);
         var condition = range(fields.get("condition"), quote);
-        var selection = new RequirementDuty.Selection(revision, quote.start(), offset(actor), offset(object), offset(condition));
+        var selection = new RequirementDuty.Selection(StableIdentityHash.sha256(source), quote.start(),
+                offset(actor), offset(object), offset(condition));
         return new RequirementDuty.Claim(quote.text(source), kind, text(actor), text(object), text(condition),
                 requiredEvidence, selection);
     }

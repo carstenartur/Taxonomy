@@ -1,5 +1,6 @@
 package com.taxonomy.analysis.service;
 
+import com.taxonomy.analysis.assessment.AssessmentSourceSpans;
 import com.taxonomy.catalog.model.TaxonomyNode;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
@@ -213,12 +214,17 @@ class RequirementAssessmentParserTest {
     void selectedDuplicateKeepsItsExactOccurrenceAndConditionThroughReceiptAndEvidenceFreeze() throws Exception {
         String sentence = "Die Werkstatt darf das Gerät nicht freigeben.";
         String source = sentence + "\r\n" + sentence;
-        String id = com.taxonomy.identity.StableIdentityHash.sha256(source);
+        String id = AssessmentSourceSpans.offer(source).selectionId();
         var templates = new PromptTemplateService();
         templates.loadDefaults();
         String prompt = templates.renderRootPrompt("BP", source, "BP");
         assertTrue(prompt.contains("S2: 9=Die 10=Werkstatt"));
         assertTrue(prompt.contains(id));
+        String archiveDigest = com.taxonomy.identity.StableIdentityHash.sha256(source);
+        assertFalse(prompt.contains(archiveDigest));
+        String schema = JSON.writeValueAsString(AssessmentCompletion.forRoot("BP", source, 1000).schema());
+        assertTrue(schema.contains(id));
+        assertFalse(schema.contains(archiveDigest));
         String selected = CLAIM.replace("Use the existing archive.", sentence)
                 .replace("\"question\":", """
                         "duty":{"sourceId":"%s","kind":"PROHIBITION","quote":2,"actor":[9,10],"object":[12,13],
@@ -227,6 +233,8 @@ class RequirementAssessmentParserTest {
         var assessments = parse(response(selected), source).nodeAssessments();
         var claim = assessments.get("BP").getFirst();
         assertEquals(sentence, claim.requirementQuote());
+        assertEquals(archiveDigest, claim.duty().selection().sourceId());
+        assertThrows(IllegalArgumentException.class, () -> parse(response(selected.replace(id, archiveDigest)), source));
         assertEquals("Die Werkstatt", claim.duty().actor());
         assertEquals("das Gerät", claim.duty().object());
         assertEquals("nicht freigeben", claim.duty().condition());
@@ -259,7 +267,7 @@ class RequirementAssessmentParserTest {
         String first = base.replace("\"question\":", """
                 "duty":{"sourceId":"%s","kind":"FUNCTION","quote":"S1","actor":"[2,2]","object":"[4,5]",
                         "condition":null,"requiredEvidence":"Speichern prüfen."},"question":
-                """.formatted(digest));
+                """.formatted(AssessmentSourceSpans.offer(source).selectionId()));
         String second = first.replace("[4,5]", "[8,9]").replace("Speichern prüfen.", "Freigabe prüfen.");
         var firstClaims = parse(response(first), source).nodeAssessments().get("BP");
         var secondClaims = parse(response(second), source).nodeAssessments().get("BP");
@@ -309,7 +317,7 @@ class RequirementAssessmentParserTest {
     void printedSentenceLabelsQuotedTokenRangesAndUniqueVerbatimPhrasesResolveAgainstTheSameSentence() throws Exception {
         String sentence = "Das Amt darf bei Bedarf den Aktenstand lesen.";
         String source = "Start. Weiter. " + sentence;
-        String id = com.taxonomy.identity.StableIdentityHash.sha256(source);
+        String id = AssessmentSourceSpans.offer(source).selectionId();
         String wire = CLAIM.replace("Use the existing archive.", sentence).replace("\"question\":", """
                 "duty":{"sourceId":"%s","kind":"FUNCTION","quote":"S3","actor":"[5,6]","object":"[10,11]",
                         "condition":"bei Bedarf","requiredEvidence":"Zugriff nachvollziehen."},"question":
@@ -327,11 +335,11 @@ class RequirementAssessmentParserTest {
         for (String bad : List.of("S0", "S03", "S4", "-1", "s3"))
             assertThrows(IllegalArgumentException.class, () -> parse(response(wire.replace("\"S3\"", "\"" + bad + "\"")), source));
         String repeated = source.replace("lesen.", "und bei Bedarf lesen.");
-        String ambiguous = wire.replace(id, com.taxonomy.identity.StableIdentityHash.sha256(repeated))
+        String ambiguous = wire.replace(id, AssessmentSourceSpans.offer(repeated).selectionId())
                 .replace("lesen.", "und bei Bedarf lesen.");
         assertThrows(IllegalArgumentException.class, () -> parse(response(ambiguous), repeated));
         String longer = "Warten. ".repeat(8) + source;
-        String extended = wire.replace(id, com.taxonomy.identity.StableIdentityHash.sha256(longer))
+        String extended = wire.replace(id, AssessmentSourceSpans.offer(longer).selectionId())
                 .replace("\"S3\"", "\"S11\"").replace("[5,6]", "[21,22]").replace("[10,11]", "[26,27]");
         assertEquals(sentence, parse(response(extended), longer).nodeAssessments().get("BP").getFirst().duty().quote());
         var schema = JSON.valueToTree(AssessmentCompletion.forRoot("BP", longer, 1000).schema());
