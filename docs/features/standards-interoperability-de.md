@@ -140,7 +140,9 @@ in Archi wird nicht unterstützt. Der Reader prüft ursprüngliche Workbench-Exp
 jeweils anhand ihres Profilvertrags. Beide HTTP-Importaktionen erfordern
 eine bearbeitbare Arbeitskopie; zentrale Lesekontexte erlauben nur die Vorschau.
 
-Unter **Architektur → Export → Archi-5.10-Rückgabe prüfen** wählen Sie die ursprüngliche
+Hat Archi die abschließenden Leerzeichen eines Modell- oder Sichtnamens entfernt, zeigt die Vorschau das Profil `taxonomy-archi-5.12-return-v1` an. Sie weist den Verlust für jeden betroffenen Namen aus und übernimmt die genaue Schreibweise aus der Originaldatei. Der Prüffingerabdruck bindet das angewandte Profil an beide Dateien.
+
+Unter **Architektur → Export → Archi-Rückgabe prüfen** wählen Sie die ursprüngliche
 `model.archimate.xml` aus dem heruntergeladenen ZIP und die von Archi exportierte XML.
 Die Vorschau validiert beide Dateien und vergleicht den gesamten Inhalt. Identitäten,
 Beziehungsendpunkte, Eigenschaftswerte, Herkunftsmetadaten, Geometrie und Reihenfolge

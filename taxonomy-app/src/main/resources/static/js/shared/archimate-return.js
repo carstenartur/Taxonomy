@@ -41,8 +41,10 @@
                 if (current !== generation) return;
                 fingerprint = result.reviewFingerprint;
                 writableContext = result.writableContext === true;
-                status.textContent = t('archi.return.previewSummary', result.elementsMatched, result.relationsParsed,
-                    result.relationsSkipped, result.relationsRejected) + '\n' + (result.notes || []).join('\n');
+                var summary = t('archi.return.previewSummary', result.elementsMatched, result.relationsParsed,
+                    result.relationsSkipped, result.relationsRejected);
+                var profile = result.mappingProfile && t('archi.return.profile', result.mappingProfile);
+                status.textContent = [summary, profile].concat(result.notes || []).filter(Boolean).join('\n');
                 if (!writableContext) status.textContent += '\n' + t('archi.return.workspaceRequired');
                 (result.losses || []).forEach(function (loss) {
                     var row = document.createElement('li');

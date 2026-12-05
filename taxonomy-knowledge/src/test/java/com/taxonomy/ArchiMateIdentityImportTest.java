@@ -85,6 +85,24 @@ class ArchiMateIdentityImportTest {
         assertEquals("Reviewed Archi return " + preview.getReviewFingerprint(), relations.lastDescription);
     }
 
+    @Test
+    void reviewedTitleWhitespaceUsesTheExtendedProfileThroughPreviewAndApply() {
+        var importer = new ArchiMateXmlImporter(catalogue("CP", "CR"), new InMemoryRelations());
+        var context = new WorkspaceContext("alice", "workspace", "branch");
+        byte[] returned = export("CP", "CR");
+        byte[] original = new String(returned, java.nio.charset.StandardCharsets.UTF_8)
+                .replace(">Identity fixture</name>", ">Identity fixture </name>")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var preview = importer.previewReturn(original, returned, context);
+        assertEquals("taxonomy-archi-5.12-return-v1", preview.getMappingProfile());
+        assertTrue(preview.getLosses().stream().anyMatch(loss -> loss.kind().equals("ARCHI_NAME_TRAILING_SPACES_OMITTED")));
+        var historical = importer.previewReturn(returned, returned, context);
+        assertEquals("taxonomy-archi-5.10-return-v1", historical.getMappingProfile());
+        assertThrows(ArchiMateImportException.class, () -> importer.importReturn(original, returned,
+                historical.getReviewFingerprint(), context));
+        assertEquals(1, importer.importReturn(original, returned, preview.getReviewFingerprint(), context).getRelationsImported());
+    }
+
     private static byte[] export(String first, String second) {
         var graph = new DiagramModel("Identity fixture", List.of(
                 new DiagramNode(first, "Identical external display label", "Capabilities", .9, true, 1),

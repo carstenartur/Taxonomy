@@ -53,6 +53,20 @@ Das [Formatbeispiel als ZIP](formatbeispiel.zip) enthält einen eigens konstruie
 
 Alle vier gespeicherten Archi-5.12.0-Rückexporte ergeben mit `--require-lossless` den Exitstatus 1. Der Vergleich zählt Namen, Dokumentation und explizite Beschriftungen an Modell, Elementen, Beziehungen, Sichten, Knoten und Verbindern. Jeder Eintrag ist durch Objekttyp, Objekt-ID, effektive XML-Sprache und exakten Text einschließlich Leerraum bestimmt. Mehrfache Einträge zählen einzeln. Die zusätzlichen Gruppen mit `IgnoringLanguage` zeigen, welcher Text am selben Objekt erhalten blieb. Die Eigenschaftsprüfung berücksichtigt Objekt-ID, Eigenschaftsnamen und Wert. Der JSON-Prüfbericht enthält die Zählungen und die SHA-256-Prüfsummen der Dateien. [Archi-Vergleich](archi-5.12.0.json) · [FITKO-Referenzarchitektur](https://docs.fitko.de/fit/fit-referenz/dokumentation_refarc/inanspruchnahme/archimate_inanspruchnahme/) · [MDG-Abgleich](mdg-comparison.json)
 
+### Sichtprüfung in Archi 5.12.0
+
+Archi importierte den fiktiven Verwaltungsvorgang und die Taxonomy-Referenz jeweils aus zwei Dateien: dem ursprünglichen Taxonomy-Export und dem XML-Rückexport aus Archi. Für jede Datei erzeugte Archi anschließend mit `--xmlexchange.import <datei> --html.createReport <ordner>` einen eigenen HTML-Bericht. Verglichen wurden Breite, Höhe und sämtliche dekodierten RGBA-Pixel der Diagramme aus beiden Berichten.
+
+| Diagramm | Pixelmaße | Ergebnis |
+|---|---|---|
+| [Verwaltungsvorgang im Archi-Bericht](archi-5.12-verwaltung.png) | 604 × 272 | Alle vier Knotenbeschriftungen sichtbar, pixelgleich. |
+| Taxonomy-Referenz, geschichtete Sicht | 968 × 72 | Alle drei Knotenbeschriftungen sichtbar, pixelgleich. |
+| Taxonomy-Referenz, Auswirkungssicht | 604 × 72 | Beide Knotenbeschriftungen sichtbar, pixelgleich. |
+
+In diesen drei Sichten entspricht jede explizite Knotenbeschriftung dem Namen ihres referenzierten Elements. Archi zeigt die Elementnamen weiterhin an. Im Rückexport fehlen die expliziten XML-Beschriftungen und die Sprachangaben. Eine Gegenprobe ersetzte in der geschichteten Referenzsicht ausschließlich die XML-Knotenbeschriftung `Other` durch `View-specific heading`. Der Name des referenzierten Elements blieb `Other`. Archi zeigte bereits nach dem ersten Import weiterhin `Other`. Die Diagramme blieben pixelgleich, und der XML-Rückexport hatte sogar dieselbe SHA-256-Prüfsumme wie ohne die geänderte Beschriftung. Wer eine sichtenspezifische Beschriftung aus einer solchen Rückgabe wiederherstellen möchte, benötigt die Originaldatei.
+
+Die Taxonomy-Rückgabeprüfung kann die beiden im Referenzfall gekürzten Modell- und Sichtnamen jetzt mit der Originaldatei abgleichen. Der Prüfer erhält für jeden betroffenen Namen einen Eintrag `ARCHI_NAME_TRAILING_SPACES_OMITTED`. Das geprüfte Austauschmodell übernimmt die exakten Originalnamen. [Original und Archi-Rückexport](../../../taxonomy-export/src/test/resources/interoperability/archi-return/README.md)
+
 Die Beispiele lassen sich mit Java 25 über `./mvnw -pl taxonomy-reporting -am -Dtest=RequirementOutcomeTraceTest -Dsurefire.failIfNoSpecifiedTests=false -Dtaxonomy.qa.outcome.directory=/tmp/taxonomy-outcome-example test` erzeugen. Die Bildschirmfotos und die PNG-Diagrammrasterung wurden separat in Chromium geprüft. Für die vertiefte Matrix `-pl taxonomy-analysis -am -Dtest=AdministrativeFragmentFactorialTest` verwenden. Für den MDG-Abgleich dient `bash .github/scripts/taxonomy-tooling.sh check-admbw-source <offizielle-MDG.zip>`, für einen eigenen Archi-Rundlauf `bash .github/scripts/taxonomy-tooling.sh compare-archimate-consumer <lieferung.xml> <rueckgabe.xml>`.
 
 

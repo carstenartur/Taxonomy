@@ -4,6 +4,7 @@ import com.taxonomy.archimate.ArchiMateExportMetadata;
 import com.taxonomy.archimate.ArchiMateProperty;
 import com.taxonomy.archimate.exchange.*;
 import com.taxonomy.diagram.*;
+import com.taxonomy.exchange.ExchangeXml;
 import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -57,6 +58,38 @@ class ArchiMateReturnProfileTest {
         assertTrue(kinds.containsAll(List.of("ARCHI_PROPERTY_TYPE_TO_STRING", "ARCHI_PROPERTY_LANGUAGE_OMITTED",
                 "ARCHI_NAME_LANGUAGE_OMITTED", "ARCHI_NODE_LABEL_OMITTED", "ARCHI_TYPE_FOLDERS_OMITTED",
                 "ARCHI_NODE_LINE_WIDTH_OMITTED", "ARCHI_NODE_STYLE_DEFAULTS_ADDED", "ARCHI_CONNECTION_STYLE_ADDED")));
+    }
+
+    @Test void reviewsTheInstalledArchi512ReferenceAndRetainsOriginalTitles() throws Exception {
+        byte[] source;
+        try (var stream = getClass().getResourceAsStream("/archimate-v4/model.archimate.xml")) {
+            source = java.util.Objects.requireNonNull(stream).readAllBytes();
+        }
+        byte[] returned = fixture("archi-5.12-reference-returned.xml");
+        var profile = new ArchiMateReturnProfile();
+        var original = new ArchiMateExchangeReader().read(source);
+        var review = profile.review(source, returned);
+        assertEquals(ArchiMateReturnProfile.ARCHI_5_12_VERSION, review.profileVersion());
+        assertTrue(review.model().losses().stream().noneMatch(loss -> loss.rationale().contains("5.10")),
+                "The loss report must describe the returned XML without assigning the historical tool version");
+        assertEquals(original.title(), review.model().title());
+        assertEquals(original.views(), review.model().views());
+        assertEquals(original.relationships(), review.model().relationships());
+        var trimmed = review.model().losses().stream()
+                .filter(loss -> loss.kind().equals("ARCHI_NAME_TRAILING_SPACES_OMITTED")).toList();
+        assertEquals(2, trimmed.size());
+        assertTrue(trimmed.stream().anyMatch(loss -> loss.id().startsWith("model/")));
+        assertTrue(trimmed.stream().anyMatch(loss -> loss.id().startsWith("view/")));
+        assertThrows(IllegalArgumentException.class, () -> profile.read(source, returned));
+        assertThrows(IllegalArgumentException.class, () -> new ArchiMateExchangeReader().read(returned));
+
+        var document = ArchiMateSchema.parse(returned);
+        var title = ExchangeXml.child(document.getDocumentElement(), "name");
+        String productTitle = title.getTextContent();
+        for (String changed : List.of(productTitle.replace("Grüße", "Grüsse"), productTitle + "\t", " " + productTitle)) {
+            title.setTextContent(changed);
+            assertThrows(IllegalArgumentException.class, () -> profile.review(source, ExchangeXml.write(document)));
+        }
     }
 
     @Test void rejectsSemanticEditsMissingProvenanceAndUnknownPresentationChanges() throws Exception {

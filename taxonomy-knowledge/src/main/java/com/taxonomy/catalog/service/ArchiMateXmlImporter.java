@@ -84,13 +84,13 @@ public class ArchiMateXmlImporter {
     private ArchiMateImportResult executeReturn(byte[] original, byte[] returned, WorkspaceContext context,
                                                 String reviewedFingerprint, boolean materialize) {
         try {
-            var exchange = new ArchiMateReturnProfile().read(original, returned);
-            String fingerprint = returnFingerprint(original, returned, context);
+            var review = new ArchiMateReturnProfile().review(original, returned);
+            String fingerprint = returnFingerprint(original, returned, context, review.profileVersion());
             if (materialize && !fingerprint.equals(reviewedFingerprint))
                 throw new ArchiMateImportException("Review the exact original and returned files in the current workspace before applying");
-            var result = execute(parsedExchange(exchange), context, materialize,
+            var result = execute(parsedExchange(review.model()), context, materialize,
                     "Reviewed Archi return " + fingerprint, "ARCHIMATE_RETURN");
-            result.setMappingProfile(ArchiMateReturnProfile.VERSION);
+            result.setMappingProfile(review.profileVersion());
             result.setReviewFingerprint(fingerprint);
             result.getNotes().add("Content-preservation return only: semantic edits are rejected. Erased representation is interpreted from the supplied original; this is not a lossless return or proof of source authenticity.");
             return result;
@@ -99,11 +99,11 @@ public class ArchiMateXmlImporter {
         }
     }
 
-    private static String returnFingerprint(byte[] original, byte[] returned, WorkspaceContext context) {
+    private static String returnFingerprint(byte[] original, byte[] returned, WorkspaceContext context, String profileVersion) {
         try {
             var digest = java.security.MessageDigest.getInstance("SHA-256");
             List<byte[]> fields = new ArrayList<>(List.of(original, returned,
-                    ArchiMateReturnProfile.VERSION.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                    profileVersion.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
             for (String field : new String[] {context.username(), context.workspaceId(), context.currentBranch(), context.repositoryId()})
                 fields.add(field == null ? new byte[] {0} : ("1" + field).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             for (byte[] value : fields) {
