@@ -51,6 +51,28 @@ class RequirementDutyHintsTest {
         assertTrue(prohibition.ambiguous());
     }
 
+    @Test void germanParticiplesAndInfinitivesKeepTheirExactOffsetsBeforeAuxiliaries() {
+        for (String verb : List.of("gespeichert", "weitergeleitet", "gegengeprüft", "abrufen", "sammeln", "speichern")) {
+            String source = "📁 Die Akten müssen " + verb + " werden können!";
+            var action = RequirementDutyHints.analyze(source).fragments().getFirst().action();
+            assertNotNull(action, source);
+            assertEquals(verb, action.exactText());
+            assertEquals(source.indexOf(verb), action.start());
+            assertEquals(action.start() + verb.length(), action.end());
+        }
+    }
+
+    @Test void germanSuffixRequiresAnActionAndContiguousAuxiliaries() {
+        for (String source : List.of("Die Akten müssen bereit sein.", "Die offenen.",
+                "Die Akten bleiben ungeprüft, können.", "Die Akten müssen gespeichert verfügbar sein.",
+                "Die Behörde muss die speichern.", "Die Akten müssen Gespeichert werden.",
+                "Die Akten müssen gespeichert: werden.", "Die Codes heißen geat.")) {
+            assertNull(RequirementDutyHints.analyze(source).fragments().getFirst().action(), source);
+        }
+        assertEquals("gespeichert", RequirementDutyHints.analyze("Die Akten müssen gespeichert   werden!?")
+                .fragments().getFirst().action().exactText());
+    }
+
     @Test void boundsAreAllOrNothingIncludingManyShortClauses() {
         for (String source : new String[]{"  ", "X".repeat(8193), "N;".repeat(49)}) {
             var hints = RequirementDutyHints.analyze(source);

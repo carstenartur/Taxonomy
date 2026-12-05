@@ -330,10 +330,6 @@ public final class RelationSearchDistribution {
         if (previous != null) progress.replayUnresolved(previous.tasks(), previous.result().unfinished(),
                 schedule.results().values().stream()
                         .map(result -> intent(plan, plan.items().get(result.work().ordinal()))).toList());
-        Set<List<String>> previouslyCompleted = new HashSet<>();
-        if (previous != null) previous.tasks().stream()
-                .filter(task -> task.state() == com.taxonomy.dto.RelationSearchProgress.State.COMPLETED)
-                .forEach(task -> previouslyCompleted.add(List.of(task.sourceId(), task.targetRoot())));
         Set<Edge> edges = new LinkedHashSet<>();
         List<Trace> trace = new ArrayList<>();
         List<Unfinished> unfinished = new ArrayList<>();
@@ -344,7 +340,7 @@ public final class RelationSearchDistribution {
             WorkResult completed = schedule.results().get(item.ordinal());
             Intent intent = intent(plan, item);
             if (completed == null) {
-                if (previouslyCompleted.contains(List.of(intent.contribution().source().id(), item.targetRoot().code()))) continue;
+                if (progress.previouslyCompleted(intent, item.targetRoot().code())) continue;
                 unfinished.add(new Unfinished(intent.contribution().source().id(), item.type(), item.direction(),
                         intent.roots().stream().map(Node::id).toList(), schedule.pendingReason(), "",
                         RelationSearchEngine.contributionKey(intent.contribution(), item.type(), item.direction()), item.targetRoot().code()));

@@ -17,7 +17,7 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
     private static final class Work {
         final Counts counts;
         int expected, finished;
-        boolean partialCandidateSet;
+        boolean partialCandidateSet, previouslyCompleted;
         State state = State.PENDING;
         Work(Counts counts) { this.counts = counts; }
     }
@@ -28,6 +28,7 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
     private final Set<String> unresolvedSources = new HashSet<>();
     private final Map<String, String> sourceRoots = new LinkedHashMap<>();
     private final Set<Intent> finished = new HashSet<>();
+    private final Set<Contribution> previousGaps = new HashSet<>();
     private final Set<Edge> verified = new HashSet<>();
     private final int sources, maximum;
     private final boolean publish;
@@ -71,12 +72,16 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
         if (previous == null) return;
         previous.sources().forEach(source -> {
             assessedSources.add(source.node().id());
+            for (var part : source.contributions()) if (part.gapPredecessorKey() != null) previousGaps.add(part);
             if (!source.question().isBlank()) unresolvedSources.add(source.node().id());
         });
         verified.addAll(previous.result().edges());
         for (Task task : previous.tasks()) {
             Work value = work.get(new Pair(task.sourceId(), task.targetRoot()));
-            if (value != null && (task.state() == State.COMPLETED || task.state() == State.UNRESOLVED)) state(value, task.state());
+            if (value != null && (task.state() == State.COMPLETED || task.state() == State.UNRESOLVED)) {
+                value.previouslyCompleted = task.state() == State.COMPLETED;
+                state(value, task.state());
+            }
         }
         publish();
     }
@@ -124,10 +129,27 @@ final class RelationWorkPlan implements RelationSearchEngine.Observer {
         publish();
     }
     void expect(List<Intent> intents) {
+        boolean reopened = false;
         for (Intent intent : new LinkedHashSet<>(intents)) for (String root : intentRoots(intent)) {
-            Work value = work.get(new Pair(intent.contribution().source().id(), root));
-            if (value != null) value.expected++;
+            var part = intent.contribution();
+            Work value = work.get(new Pair(part.source().id(), root));
+            if (value == null) continue;
+            value.expected++;
+            if (value.state == State.COMPLETED && part.gapPredecessorKey() != null
+                    && !previouslyCompleted(value, part)) {
+                state(value, State.PENDING);
+                reopened = true;
+            }
         }
+        if (reopened) publish();
+    }
+    boolean previouslyCompleted(Intent intent, String root) {
+        var part = intent.contribution();
+        var value = work.get(new Pair(part.source().id(), root));
+        return value != null && previouslyCompleted(value, part);
+    }
+    private boolean previouslyCompleted(Work value, Contribution part) {
+        return value.previouslyCompleted && (part.gapPredecessorKey() == null || previousGaps.contains(part));
     }
     void calls(int count) { calls = count; publish(); }
     void budget(java.util.function.Supplier<com.taxonomy.dto.RelationSearchBudget> value) { budget = value; publish(); }

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /** Bounded navigation hints for retrieval and assessment. None of the cues asserts a duty or resolves a reference. */
@@ -27,14 +28,13 @@ public final class RequirementDutyHints {
             "\\b(?:der|die|das|dem|den|des|ein(?:e|en|em|es|er)?|seine[nmr]?|ihre[nmr]?|alle[nmr]?)\\s+$", FLAGS);
     private static final Pattern GERMAN = words("der|die|das|des|dem|ein|eine|einer|eines|muss|soll|müssen|können|"
             + "kann|sollen|darf|dürfen|werden|und");
-    // A lowercase infinitive / participle at a predicate boundary. Exclude common determiners,
-    // adjective endings and verbal auxiliaries, which by themselves do not identify an operation.
-    private static final Pattern FINAL_GERMAN = Pattern.compile(
-            "(?<![\\p{L}\\p{M}])(?<verb>(?!(?:deren|dessen|denen|ihren|ihnen|einen|einem|eines|"
-            + "allen|jedem|jeden|diesen|welchen|werden|wurden|können|müssen|sollen|dürfen|"
-            + "[a-zäöüß]+(?:lichen|ischen|enden|ierten|igten|enen|erten))\\b)"
-            + "(?:[a-zäöüß]{3,}(?:en|eln|ern)|[a-zäöüß]*ge[a-zäöüß]{2,}t))"
-            + "(?:\\s+(?:können|müssen|sollen|dürfen|werden|sein))*[.,!?\\s]*$");
+    private static final Pattern GERMAN_WORD = Pattern.compile("(?<![\\p{L}\\p{M}])[a-zäöüß]++");
+    private static final Set<String> GERMAN_AUXILIARIES = Set.of("können", "müssen", "sollen", "dürfen", "werden", "sein");
+    private static final Pattern GERMAN_NON_ACTION = Pattern.compile(
+            "deren|dessen|denen|ihren|ihnen|einen|einem|eines|allen|jedem|jeden|diesen|welchen|wurden|"
+            + "[a-zäöüß]+(?:lichen|ischen|enden|ierten|igten|enen|erten)");
+    private static final Pattern AUXILIARY_SEPARATOR = Pattern.compile("\\s++");
+    private static final Pattern SENTENCE_END = Pattern.compile("[.,!?\\s]*+$");
     // Require an English predicate cue, rather than splitting noun lists after 'and'.
     private static final Pattern ENGLISH_MODAL = Pattern.compile(
             "\\b(?:must|shall|should|can|may|will)\\s+(?:(?:not|never)\\s+)?(?:be\\s+)?(?<verb>(?!(?:be|have|not)\\b)[a-z]+)\\b", FLAGS);
@@ -157,18 +157,44 @@ public final class RequirementDutyHints {
     }
 
     private static SourceSpan predicate(String source, SourceSpan span, boolean german) {
-        var expression = german ? FINAL_GERMAN : ENGLISH_MODAL;
-        var verb = expression.matcher(source).region(span.start(), span.end());
-        if (verb.find()) {
-            int start = verb.start("verb");
-            if (german && DETERMINER_BEFORE.matcher(source).region(span.start(), start).find()) return null;
-            return exact(source, start, verb.end("verb"));
-        }
-        if (!german) {
+        if (german) return germanPredicate(source, span);
+        var verb = ENGLISH_MODAL.matcher(source).region(span.start(), span.end());
+        if (!verb.find()) {
             verb = ENGLISH_COORDINATE.matcher(source).region(span.start(), span.end());
-            if (verb.find()) return exact(source, verb.start("verb"), verb.end("verb"));
+            if (!verb.find()) return null;
         }
-        return null;
+        return exact(source, verb.start("verb"), verb.end("verb"));
+    }
+
+    private static SourceSpan germanPredicate(String source, SourceSpan span) {
+        // Read each word once. A predicate may be followed only by space-separated auxiliaries.
+        var words = GERMAN_WORD.matcher(source).region(span.start(), span.end());
+        var spaces = AUXILIARY_SEPARATOR.matcher(source);
+        int previousEnd = span.start();
+        int actionStart = -1;
+        int actionEnd = -1;
+        while (words.find()) {
+            String word = words.group();
+            if (GERMAN_AUXILIARIES.contains(word)) {
+                if (!spaces.region(previousEnd, words.start()).matches()) actionStart = -1;
+            } else {
+                actionStart = germanActionWord(word) ? words.start() : -1;
+                actionEnd = words.end();
+            }
+            previousEnd = words.end();
+        }
+        if (actionStart < 0 || !SENTENCE_END.matcher(source).region(previousEnd, span.end()).lookingAt()
+                || DETERMINER_BEFORE.matcher(source).region(span.start(), actionStart).find()) return null;
+        return exact(source, actionStart, actionEnd);
+    }
+
+    private static boolean germanActionWord(String word) {
+        int length = word.length();
+        boolean infinitive = length >= 5 && word.endsWith("en")
+                || length >= 6 && (word.endsWith("eln") || word.endsWith("ern"));
+        int participlePrefix = word.indexOf("ge");
+        boolean participle = word.endsWith("t") && participlePrefix >= 0 && participlePrefix <= length - 5;
+        return (infinitive || participle) && !GERMAN_NON_ACTION.matcher(word).matches();
     }
 
     private static List<SourceSpan> cues(String source, SourceSpan span, Pattern expression) {
