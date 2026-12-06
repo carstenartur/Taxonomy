@@ -11,7 +11,9 @@ import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlin
 
 import java.awt.Color;
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Flowing A4 text with measured glyphs, grouped headings and deferred physical page numbers. */
 final class PdfReportLayout implements AutoCloseable {
@@ -27,6 +29,9 @@ final class PdfReportLayout implements AutoCloseable {
     private PDPage page;
     private PDPageContentStream stream;
     private float y;
+    private record Measure(String value, PDFont font, float size, float width) {}
+    // Measured groups usually print immediately. Consume their line plans instead of wrapping twice.
+    private final Map<Measure, List<String>> pendingLines = new HashMap<>();
     private String runningSection;
     private String continued;
 
@@ -81,6 +86,20 @@ final class PdfReportLayout implements AutoCloseable {
         if (stream == null || remaining() < amount) newPage();
     }
 
+    private List<String> measure(String value, PDFont font, float size, float width) throws IOException {
+        var key = new Measure(value, font, size, width);
+        var lines = pendingLines.get(key);
+        if (lines == null) {
+            lines = PdfDiagramText.wrapParagraphs(value, font, size, width);
+            pendingLines.put(key, lines);
+        }
+        return lines;
+    }
+    private List<String> takeLines(String value, PDFont font, float size, float width) throws IOException {
+        var planned = pendingLines.remove(new Measure(value, font, size, width));
+        return planned == null ? PdfDiagramText.wrapParagraphs(value, font, size, width) : planned;
+    }
+
     void primary(String value) throws IOException { wrapped(value, bold, 26, 33, ink, LEFT, WIDTH); space(5); }
 
     void eyebrow(String value) throws IOException { wrapped(value, bold, 10, 15, accent, LEFT, WIDTH); space(3); }
@@ -102,22 +121,35 @@ final class PdfReportLayout implements AutoCloseable {
         section(title, false);
     }
 
-    void entry(String title, String identifier) throws IOException {
+    record PrintedLine(PDPage page, int pageNumber, float x, float top, float size, PDFont font, String text) {
+        float width(String value) throws IOException { return PdfDiagramText.width(font, size, value); }
+    }
+    @FunctionalInterface
+    interface LineAction { void accept(PrintedLine line) throws IOException; }
+
+    void entry(String title, String identifier, LineAction action) throws IOException {
         continued = null;
-        int titleLines = PdfDiagramText.wrap(title, bold, 13.2f, WIDTH, Integer.MAX_VALUE).size();
+        int titleLines = measure(title, bold, 13.2f, WIDTH).size();
         ensure(Math.min(165, 57 + titleLines * 18));
         line(LEFT, y - 2, RIGHT, y - 2, RULE, .55f);
         space(11);
-        wrapped(title, bold, 13.2f, 18, ink, LEFT, WIDTH);
+        wrapped(title, bold, 13.2f, 18, ink, LEFT, WIDTH, action);
         continued = identifier;
     }
 
     void finishEntry() { continued = null; space(9); }
 
     void body(String value) throws IOException { paragraph(value, false); }
-    void caption(String value) throws IOException {
+    void body(String value, LineAction action) throws IOException {
+        wrapped(value, regular, 10.5f, 15.5f, ink, LEFT, WIDTH, action);
+        space(6);
+    }
+
+    void caption(String value) throws IOException { caption(value, null); }
+
+    void caption(String value, LineAction action) throws IOException {
         if (value == null || value.isBlank()) return;
-        wrapped(value, regular, 9.4f, 14, muted, LEFT, WIDTH);
+        wrapped(value, regular, 9.4f, 14, muted, LEFT, WIDTH, action);
         space(3);
     }
     void field(String name, String value) throws IOException {
@@ -128,27 +160,32 @@ final class PdfReportLayout implements AutoCloseable {
     }
     float itemHeight(PdfSnapshotEvidence.Item item) throws IOException {
         float label = item.label() == null || item.label().isBlank() ? 0
-                : 13.8f * PdfDiagramText.wrapParagraphs(item.label(), bold, 9.4f, WIDTH).size();
-        return label + 15.5f * PdfDiagramText.wrapParagraphs(item.text(), regular, 10.5f,
+                : 13.8f * measure(item.label(), bold, 9.4f, WIDTH).size();
+        return label + 15.5f * measure(item.text(), regular, 10.5f,
                 WIDTH - (item.quotation() ? 13 : 0)).size() + 6;
     }
     float captionHeight(String value) throws IOException {
-        return 14 * PdfDiagramText.wrapParagraphs(value, regular, 9.4f, WIDTH).size() + 3;
+        return 14 * measure(value, regular, 9.4f, WIDTH).size() + 3;
     }
     void item(PdfSnapshotEvidence.Item item) throws IOException {
         if (item.text() == null || item.text().isBlank()) return;
         if (item.label() != null && !item.label().isBlank()) {
-            int bodyLines = PdfDiagramText.wrapParagraphs(item.text(), regular, 10.5f, WIDTH - (item.quotation() ? 13 : 0)).size();
+            int bodyLines = measure(item.text(), regular, 10.5f, WIDTH - (item.quotation() ? 13 : 0)).size();
             ensure(17 + Math.min(bodyLines, 6) * 15.5f);
             wrapped(item.label(), bold, 9.4f, 13.8f, accent, LEFT, WIDTH);
         }
         paragraph(item.text(), item.quotation());
     }
+    float pairHeight(String name, String value) throws IOException {
+        if (value == null || value.isBlank()) return 0;
+        return 4 + 15 * Math.max(measure(name, bold, 9.5f, 134).size(),
+                measure(value, regular, 10, WIDTH - 146).size());
+    }
     void paired(String name, String value) throws IOException {
         if (value == null || value.isBlank()) return;
         float column = 146;
-        var key = PdfDiagramText.wrap(name, bold, 9.5f, column - 12, Integer.MAX_VALUE);
-        var vals = PdfDiagramText.wrapParagraphs(value, regular, 10, WIDTH - column);
+        var key = takeLines(name, bold, 9.5f, column - 12);
+        var vals = takeLines(value, regular, 10, WIDTH - column);
         int count = Math.max(key.size(), vals.size());
         ensure(Math.min(count, 2) * 15 + 4);
         for (int i = 0; i < count; i++) {
@@ -169,7 +206,12 @@ final class PdfReportLayout implements AutoCloseable {
 
     private void wrapped(String value, PDFont font, float size, float leading, Color color,
                          float x, float width) throws IOException {
-        List<String> lines = PdfDiagramText.wrapParagraphs(value, font, size, width);
+        wrapped(value, font, size, leading, color, x, width, null);
+    }
+
+    private void wrapped(String value, PDFont font, float size, float leading, Color color,
+                         float x, float width, LineAction action) throws IOException {
+        List<String> lines = takeLines(value, font, size, width);
         int i = 0;
         while (i < lines.size()) {
             int left = lines.size() - i;
@@ -178,11 +220,22 @@ final class PdfReportLayout implements AutoCloseable {
             if (left - count == 1 && count >= 3) count--;
             if (x > LEFT) line(LEFT + 2, y - 1, LEFT + 2, y - count * leading + 2, RULE, 1.8f);
             for (int last = i + count; i < last; i++) {
-                if (!lines.get(i).isBlank()) label(x, y - size, lines.get(i), font, size, color);
+                String text = lines.get(i);
+                if (!text.isBlank()) {
+                    label(x, y - size, text, font, size, color);
+                    if (action != null) action.accept(new PrintedLine(page, document.getNumberOfPages(), x, y, size, font, text));
+                }
                 space(leading);
             }
         }
     }
+    void underline(float start, float end, PrintedLine text) throws IOException {
+        float baseline = text.top() - text.size() - 1.8f;
+        line(start, baseline, end, baseline, accent, .55f);
+    }
+
+    PDFont regularFont() { return regular; }
+
     private void bookmark(String name) {
         var dest = new PDPageFitDestination();
         dest.setPage(page);

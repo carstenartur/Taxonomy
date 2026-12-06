@@ -87,7 +87,8 @@ final class FrozenReformulationArchitectureAssembler {
                     candidate || unscoredElements.contains(element.nodeCode()) ? new DiagramNode.MissingMeasurements(true, false) : null,
                     sourceUuids.get(element.nodeCode()),
                     retainedRows.origin(element.nodeCode(), element.taxonomyRoot(), declaredUuids.get(element.nodeCode()),
-                            com.taxonomy.dto.CatalogueElementOrigin.revision(payload.getModelBinding()))));
+                            com.taxonomy.dto.CatalogueElementOrigin.revision(payload.getModelBinding())),
+                    CatalogueTerm.from(retainedRows.row(element.nodeCode(), element.taxonomyRoot(), declaredUuids.get(element.nodeCode())))));
             elementDetails.add(element.nodeCode() + " — " + label + " · " + Objects.toString(element.presenceReason(), "")
                     + " · " + Objects.toString(baseline.language().equals("de") ? node.getDescriptionDe() : node.getDescriptionEn(), "")
                     + " · " + element.reviewStatus());

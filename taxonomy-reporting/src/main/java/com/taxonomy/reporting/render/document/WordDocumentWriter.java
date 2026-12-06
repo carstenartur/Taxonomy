@@ -418,7 +418,17 @@ public final class WordDocumentWriter {
 
     /** Allocate all requested anchors in one scan, including all template stories. */
     void bookmarks(Map<String, XWPFParagraph> anchors) {
-        if (anchors.isEmpty()) return;
+        allocateBookmarks(anchors, false);
+    }
+
+    Map<String, String> glossaryBookmarks(Map<String, XWPFParagraph> anchors) {
+        return allocateBookmarks(anchors, true);
+    }
+
+    private Map<String, String> allocateBookmarks(Map<String, XWPFParagraph> anchors, boolean allowRename) {
+        if (anchors.isEmpty()) return Map.of();
+        var usedNames = new HashSet<String>();
+        var allocated = new HashMap<String, String>();
         BigInteger id = BigInteger.ZERO;
         var stories = new ArrayList<org.apache.xmlbeans.XmlObject>();
         stories.add(document.getDocument());
@@ -455,17 +465,36 @@ public final class WordDocumentWriter {
                         attributes.getNamedItemNS(
                                 "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
                                 "name");
-                if (existingName != null && anchors.containsKey(existingName.getNodeValue()))
-                    throw new IllegalArgumentException("Duplicate Word bookmark: " + existingName.getNodeValue());
+                if (existingName != null) {
+                    usedNames.add(existingName.getNodeValue().toLowerCase(Locale.ROOT));
+                    if (!allowRename && anchors.containsKey(existingName.getNodeValue()))
+                        throw new IllegalArgumentException("Duplicate Word bookmark: " + existingName.getNodeValue());
+                }
             }
         for (var entry : anchors.entrySet()) {
             var paragraph = entry.getValue().getCTP();
             var start = paragraph.addNewBookmarkStart();
             start.setId(id);
-            start.setName(entry.getKey());
+            String name = entry.getKey();
+            if (allowRename) {
+                int suffix = 1;
+                while (!usedNames.add(name.toLowerCase(Locale.ROOT))) name = entry.getKey() + "_" + suffix++;
+            }
+            allocated.put(entry.getKey(), name);
+            start.setName(name);
+            if (allowRename) {
+                // Enclose the displayed text. Writer discards backwards jumps to a collapsed
+                // bookmark appended after a hyperlink when exporting the document as PDF.
+                try (var beforeText = paragraph.newCursor(); var marker = start.newCursor()) {
+                    beforeText.toFirstChild();
+                    if ("pPr".equals(beforeText.getName().getLocalPart())) beforeText.toNextSibling();
+                    if (!marker.isAtSamePositionAs(beforeText)) marker.moveXml(beforeText);
+                }
+            }
             paragraph.addNewBookmarkEnd().setId(id);
             id = id.add(BigInteger.ONE);
         }
+        return allocated;
     }
 
     public void link(XWPFParagraph paragraph, String anchor, String text) {

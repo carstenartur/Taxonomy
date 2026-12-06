@@ -28,8 +28,6 @@ final class PdfSnapshotEvidence {
             "RELATION_SEARCH_PARTIAL: (\\d+)/(\\d+) evaluation attempts; (\\d+) unfinished search batches\\. "
                     + "(\\d+) unassessed sources; (\\d+) pending and (\\d+) unresolved source/target searches\\.");
     private static final Pattern SOURCE_LIMIT = Pattern.compile("SOURCE_LIMIT: (\\d+) sources remain unassessed\\.");
-    private static final MermaidLabels DE = MermaidLabels.german();
-    private static final MermaidLabels EN = MermaidLabels.english();
 
     private PdfSnapshotEvidence() { }
 
@@ -48,17 +46,11 @@ final class PdfSnapshotEvidence {
             case "Components", "CM", "Component" -> lang.text("Components", "Komponenten");
             default -> type;
         };
-        return (lang.german() ? DE : EN).layerLabel(name);
+        return DiagramPresentation.labels(lang.german()).layerLabel(name);
     }
 
     static String relation(String type, DiagramLanguage lang) {
-        if (type == null || type.isBlank()) return lang.text("Relationship", "Beziehung");
-        return switch (type) {
-            case "CONSUMES" -> lang.text("uses as input", "nutzt als Eingabe");
-            case "CONTAINS" -> lang.text("contains", "enthält");
-            case "REQUIRES" -> lang.text("requires", "benötigt");
-            default -> (lang.german() ? DE : EN).relationLabels().getOrDefault(type, type);
-        };
+        return DiagramPresentation.relationshipLabel(type, lang.german());
     }
 
     static List<Item> node(String raw, DiagramLanguage lang) {

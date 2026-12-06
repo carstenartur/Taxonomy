@@ -202,6 +202,7 @@ public class AnalysisSnapshotAdoptionService {
                     node == null ? null : node.nameEn(), node == null ? null : node.nameDe(),
                     origin == null ? null : origin.source(), origin == null ? null : origin.reference(),
                     origin == null ? null : origin.edition());
+            reference = CatalogueReference.withTerm(reference, com.taxonomy.export.CatalogueTermJson.write(element.getCatalogueTerm()));
             return new SnapshotElement(element.getNodeCode(), type,
                     element.getTitle(),Objects.toString(element.getPresenceReason(), Objects.toString(element.getIncludedBecause(),"")),
                     responsibility, reference);

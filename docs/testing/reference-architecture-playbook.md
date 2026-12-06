@@ -538,3 +538,12 @@ Wiederholung: Build, neue Operation, Ergebnis, verbleibende Grenze:
 ```
 
 Abschluss erst nach expliziter Abdeckung aller ausgeführten Schritte. Nicht gestartete Fälle, Quellenmodi, Ansichten, Zielprogramme und Standardprüfungen einzeln benennen. Ergebnisse automatisierter Protokollprüfungen und tatsächlich abgeschlossene Referenzfälle mit eigenen Zählern ausweisen. Für Aussagen zur Architekturqualität ist die unabhängige Bewertung der gespeicherten Funktion, der gerichteten Pfade und der Bedingungen erforderlich. Leistungs- und Zertifizierungsaussagen brauchen ihre jeweils eigene Prüfbasis.
+
+
+### Verlinkte Glossare fachlich und visuell prüfen
+
+Beim kleinen Beschaffungsfall und einem größeren Modell dieselbe gespeicherte Architektur mit und ohne Katalogtexte exportieren. Anforderung, Umfang, Sprache und Modellrevision dokumentieren. Nur zum ausgewählten Katalogstand gehörende Beschreibungen, Aliasse und Quellen am Element erwarten. Eine mehrdeutige Abkürzung, zwei gleichlautende Textstellen, ein unverbundenes Element und eine fehlende Beschreibung in der Berichtssprache als Gegenproben verwenden.
+
+Word, PDF und HTML vollständig öffnen. Jeweils von einer Textstelle zur Begriffserläuterung und von dort genau zum zugehörigen Absatz zurückspringen. Auch eine Diagrammkarte und zwei Beziehungen mit gemeinsamem Element kontrollieren. In einer langen Datei die Navigation nach einem Seitenumbruch wiederholen. Bei Word den gedruckten PDF-Export gesondert öffnen. In CSV und JSON die dokumentierten Kennungen auflösen. In Excel auch nach überlangen mehrzeiligen Einträgen das tatsächliche Ziel der Zellverknüpfung prüfen. In Visio, ArchiMate und den Modellübergaben die Originaltexte beim Lesen und erneuten Speichern vergleichen. Ein PNG in Druckgröße auf Lesbarkeit prüfen.
+
+Für die Zeitmessung die reine Dokumenterzeugung einschließlich Satz, Verweisen und Schreiben der Dateien messen. Beide Varianten im selben Prozess vorwärmen, die Reihenfolge abwechseln und Messwerte einschließlich der paarweisen Unterschiede dokumentieren. Die Zahl der Elemente, Beziehungen, Glossareinträge und zusätzlichen Seiten festhalten. [Referenzpaket und Prüfprogramme](fragment-reuse/source-pilots/export-formats/README.md)

@@ -17,7 +17,8 @@
     "visioConnectionsGluedAtBothEnds": 2,
     "directWorkbookSheets": [
       "Elemente",
-      "Beziehungen"
+      "Beziehungen",
+      "Glossar"
     ],
     "htmlOverviewIdenticalToWordMedia": true
   },
@@ -34,38 +35,46 @@
   },
   "pdfEvidence": {
     "modell.pdf": {
-      "pages": 6,
+      "pages": 8,
       "literalFundstelle_BP1101_pages": [
-        2
-      ],
-      "literalFundstelle_BP1964_pages": [
-        3
-      ]
-    },
-    "opened/modell.pdf": {
-      "pages": 6,
-      "literalFundstelle_BP1101_pages": [
-        3
-      ],
-      "literalFundstelle_BP1964_pages": [
-        3
-      ]
-    },
-    "opened/architektur.pdf": {
-      "pages": 10,
-      "literalFundstelle_BP1101_pages": [
-        5
-      ],
-      "literalFundstelle_BP1964_pages": [
-        5
-      ]
-    },
-    "opened/entscheidung.pdf": {
-      "pages": 13,
-      "literalFundstelle_BP1101_pages": [
+        2,
         7
       ],
       "literalFundstelle_BP1964_pages": [
+        3,
+        8
+      ]
+    },
+    "opened/architektur.pdf": {
+      "pages": 11,
+      "literalFundstelle_BP1101_pages": [
+        5,
+        11
+      ],
+      "literalFundstelle_BP1964_pages": [
+        5,
+        11
+      ]
+    },
+    "opened/entscheidung.pdf": {
+      "pages": 14,
+      "literalFundstelle_BP1101_pages": [
+        7,
+        14
+      ],
+      "literalFundstelle_BP1964_pages": [
+        7,
+        14
+      ]
+    },
+    "opened/modell.pdf": {
+      "pages": 7,
+      "literalFundstelle_BP1101_pages": [
+        3,
+        7
+      ],
+      "literalFundstelle_BP1964_pages": [
+        3,
         7
       ]
     }
@@ -83,43 +92,31 @@
     ],
     "rendererSha256": "07e37dfa97b337ccc85365d57eddf99b9706f09db3b59b260d0333b23b343c4b"
   },
-  "pixelCountsForProcessAndInformationProductFill": {
-    "svg": [
-      34374,
-      34113
-    ],
-    "mermaid": [
-      39809,
-      30097
-    ],
-    "id-view-000000076c617965726564": [
-      20588,
-      26380
-    ]
-  },
   "files": {
-    "archi/returned.xml": "140c21e820541a38d2b9beaf8ce55553dc28165d7dc3491533009ea33c60f5ab",
-    "architektur.docx": "890c99b31ad65c5ad0bc39d46180bb9cac33b427be88394ee756703e86aa64db",
-    "entscheidung.csv": "693668b8dec68c9b04c25d01683d96c43c6e6410cf0412a7c0c5039747ee96e5",
-    "entscheidung.docx": "38b5dfb7e60574e8a3c8600eaceb5e6acd235fea2d12448ee1d63e4e4f7eab67",
-    "entscheidung.html": "1eb15b6c80c7dc7502b10728ac236e445b3471bf79923f9cde057288a63ba2a4",
-    "entscheidung.json": "4e26eb653faf5dc97f57bc72471c2d827a4ce229ef40287753e141e239b1ab41",
-    "entscheidung.xlsx": "c437af4b1a36c76aa73a758cdafdf743a56075f3c492a1361a9d64285948a600",
-    "modell.archimate.xml": "5da0fb1754554ab40c82ab0339a65b1a5036ae16ccdcea12301136d7152eaf43",
-    "modell.csv": "bec55b3d22cb1ba454049b99d4275ec9135c64d9b7c25e0e09c37514f32dc331",
-    "modell.dsl": "0c6685417b78584f8dd1ebef3b6b915f68d42cda4e07d5a12ec8b1182b7eb396",
-    "modell.mmd": "882c6dd37b09b00c66d7eafd521bee4f059bc5efd259e9fb96a3bbbe6bbbd3a3",
-    "modell.pdf": "7001bfde6559bd83a60da635f7176f211976414fae2f449d39eb3ba8e451da1f",
-    "modell.sparx.zip": "04fdcd49d07fa43227d953ce8bf00d22ebf72046306e20d999b9f75e0406aca1",
-    "modell.svg": "b3674a9261b0d5f8c9721037a253814f236de91ecbd9bdad8ff3d266eb3d2643",
-    "modell.vsdx": "45a7df0534573a61a0ab0198d5c207937a63332a72e105c99eb1f276530bd047",
-    "modell.xlsx": "2fb77d700731a7117cb370dfa6b0ab1fcd13bf8d05572d552e92529c0e7f3575"
+    "archi/returned.xml": "e434f418996e887a69521291f977e4eff5a0e90aacf6f5e2f3acc72b7f3dd6c8",
+    "architektur.docx": "434e8bc539dd5d7194ede8bade3bc13b9ecc8cf3c7c768e14f3c8b3b70c8979f",
+    "architektur.html": "137168f3c6fdfae126766bdc8f6a9131989d2124c3b25d9706486fb0ff51692d",
+    "architektur.md": "8f713b5a32b5759356c653f00cb7a943df01361278318bf76659ddf7d37a17f4",
+    "entscheidung.csv": "99e1dca25c39960bb1a257a3e001d478ec6ce360d16e63e9fc0e16c46ea6db10",
+    "entscheidung.docx": "262b11bde1c0ccadb3c59bfed576208f55882cea8e01f797b28f85e1a73ca6e0",
+    "entscheidung.html": "b865b0f0a282cba23f89bb5e358efcc6206a15060d48da966cafec73e80a1667",
+    "entscheidung.json": "a54cf52a36706323689ce610941c562fcbdf2af6a6abf1d06eb143de921ee668",
+    "entscheidung.xlsx": "0acfb94e791c6b95e234b0d53abbedbe3e996e82623809a0cc841311bee2a12b",
+    "modell.archimate.xml": "6cdeca257cb68456941793d85cf361f084a605aa06fe082ccf3aa5e39b263a41",
+    "modell.csv": "204ad2794254e7b56652871cea368a90e8c7bd2de0db3f9d7ee5e19319564233",
+    "modell.dsl": "a4de9264bb27fc6401dcec44d8d0f8298577a755a87bb5a7fc1e32a7873b03a5",
+    "modell.mmd": "2cbfba240baf80fd84428ac4d9014cb4f50bde15b26468851f1cc222ed57389c",
+    "modell.pdf": "ee4cd43afe0e27e4a29a3ddb9b038ab3928f916efc77516792a6523c808c7b7e",
+    "modell.sparx.zip": "40f9c041f94c2975ceda5197e5f8344bd800a1a7bff7d95f716319cd2ed078d7",
+    "modell.svg": "225880c266d2690b6727c82cf777894dfa7749010894aa5a9bcb9ac238f1b2b7",
+    "modell.vsdx": "69c56eb307a6db8625a7fd633f27873a0d3d992f462668b2b20472ad3fc34bb2",
+    "modell.xlsx": "4191b3befb519c0124ecb712aa851ec8685d7d869ec1983a402a0912c79527fc"
   },
   "pdfReview": {
     "sourceCapture": "PROC-001, V1, native snapshot afa1a0a3-a290-490c-97a4-f72901f70c88",
     "exportAccount": "qa-export",
     "generator": "Taxonomy Architecture Analyzer 1.5.4-SNAPSHOT",
-    "pdfCreationDate": "D:20261206164055+00'00'",
+    "pdfCreationDate": "D:20261206173400+00'00'",
     "originalPdfSha256": "9168099d0dfb2be934426fbcfb4cec89daf1d5478a2479d00f80447dce68a73d",
     "pagesReviewed": [
       1,
@@ -127,10 +124,20 @@
       3,
       4,
       5,
-      6
+      6,
+      7,
+      8
     ],
     "fullPagePreview": "architektur-seiten.png",
     "printSizesPoints": [
+      [
+        595.28,
+        841.89
+      ],
+      [
+        595.28,
+        841.89
+      ],
       [
         595.28,
         841.89
@@ -184,6 +191,10 @@
       [
         "Dokumentherkunft",
         6
+      ],
+      [
+        "Glossar",
+        7
       ]
     ],
     "requirements": "verified complete wording on the first page, with return on rejection, approval condition and unresolved local thresholds",
@@ -191,7 +202,7 @@
     "coverage": "all four stored elements, two directed proposals, isolated object, and two correctly attributed catalogue citations",
     "sourceLanguage": "German document and captured German node labels; quoted catalogue references in the original language",
     "userAndTime": "retained analysis account and instant separated from application version, export account and actual file creation time",
-    "fullPagePreviewSha256": "2ea7d4204db0c8b1ff9174c3a7cd8b21e836bd062889614465c1e6495f46f9cc",
+    "fullPagePreviewSha256": "ec523b9731d2c335a6a7e8199ea0c5bbd253cdc1d4d40c5ab040a42d2a0ea567",
     "historicalAccount": "admin",
     "snapshotSavedAt": "2026-12-06T15:24:42.538795Z",
     "recordedClauseCoverage": {
@@ -205,10 +216,542 @@
       "directedRelationshipsChecked": 28,
       "distinctCatalogueCitationsChecked": 28,
       "isolatedElement": "IP-1107",
-      "pages": 18,
-      "A4PortraitPages": 16,
-      "A3LandscapePages": 2
+      "pages": 34,
+      "A4PortraitPages": 32,
+      "A3LandscapePages": 2,
+      "glossaryEntries": 28,
+      "internalLinksIncludingAtlas": 233
     },
-    "otherArchiveMembersByteIdenticalToPriorExample": 15
+    "forwardGlossaryLinks": 16,
+    "reverseGlossaryLinks": 17
+  },
+  "glossary": {
+    "frozenCatalogueTerms": 4,
+    "termsWithBibliographicOrigin": 2,
+    "htmlChromium": "All 13 forward and 13 return jumps per document followed, including source disclosure. Markdown parsed in Flexmark.",
+    "word": {
+      "architektur": {
+        "terms": 4,
+        "wordForward": 13,
+        "wordReverse": 13,
+        "pages": 11,
+        "glossaryPage": 11,
+        "printedReturnRectangles": 14
+      },
+      "entscheidung": {
+        "terms": 4,
+        "wordForward": 13,
+        "wordReverse": 13,
+        "pages": 14,
+        "glossaryPage": 14,
+        "printedReturnRectangles": 13
+      }
+    },
+    "nativeModels": {
+      "svgResolvedLinks": 18,
+      "visioOverviewAndImpactLinksToGlossary": 7,
+      "visioGlossaryEntriesWithReturn": 4,
+      "archi": "Validated, imported and exported with Archi 5.12; exact bilingual catalogue text including paragraphs verified",
+      "mermaid": "Four terms in the strict-mode accessible description; structured term comments bound to each element",
+      "pngPixels": [
+        5760,
+        4228
+      ],
+      "pngBytes": 4375429,
+      "qea": "SQLite integration fixture (new-object tagged values); no Sparx desktop reader"
+    },
+    "workbookInternalLinks": {
+      "modell.xlsx": 30,
+      "entscheidung.xlsx": 30
+    },
+    "renderTimings": {
+      "pdf": {
+        "scope": "Native vector PDF from the retained PROC-001 scene and corresponding 28-element fixture. Both arms preserve the same requirement, source/relationship evidence, localized scene and provenance. Off removes only the document catalogue terms. Encompasses in-memory layout, glossary assembly, page generation and final complete PDFBox byte serialization. Excludes input I/O, scene projection, inference and HTTP transport.",
+        "method": "Each fixture runs in a separate Java 25 JVM pinned to logical CPUs 7–8, 2 active CPUs, fixed 350 MiB heap. Alternating render order for both arms in each of 10 warm-up pairs then 21 timed pairs. Shared host; empirical elapsed wall time. No network calls. Statistical values below are medians of single exports; p95 is nearest rank. Process CPU times include GC/JIT and have coarser resolution.",
+        "cases": [
+          {
+            "elements": 4,
+            "relationships": 2,
+            "glossaryEntries": 4,
+            "pagesOffOn": [
+              6,
+              8
+            ],
+            "medianMsOffOn": [
+              24.167,
+              30.917
+            ],
+            "p95MsOffOn": [
+              36.162,
+              57.733
+            ],
+            "pairedDeltaMedianMs": 5.272,
+            "rawWallTimeMsOffOn": [
+              [
+                23.136,
+                84.417
+              ],
+              [
+                36.849,
+                38.388
+              ],
+              [
+                26.846,
+                31.593
+              ],
+              [
+                24.167,
+                29.439
+              ],
+              [
+                24.241,
+                29.106
+              ],
+              [
+                25.8,
+                57.733
+              ],
+              [
+                23.79,
+                30.381
+              ],
+              [
+                18.678,
+                35.154
+              ],
+              [
+                30.579,
+                35.603
+              ],
+              [
+                27.521,
+                35.577
+              ],
+              [
+                23.712,
+                46.838
+              ],
+              [
+                22.564,
+                39.599
+              ],
+              [
+                16.283,
+                29.556
+              ],
+              [
+                25.762,
+                24.134
+              ],
+              [
+                22.448,
+                24.413
+              ],
+              [
+                35.032,
+                33.768
+              ],
+              [
+                36.162,
+                24.289
+              ],
+              [
+                26.76,
+                28.195
+              ],
+              [
+                19.588,
+                24.952
+              ],
+              [
+                22.422,
+                30.917
+              ],
+              [
+                20.708,
+                22.392
+              ]
+            ],
+            "rawProcessCpuMsOffOn": [
+              [
+                50.0,
+                160.0
+              ],
+              [
+                70.0,
+                80.0
+              ],
+              [
+                50.0,
+                60.0
+              ],
+              [
+                40.0,
+                60.0
+              ],
+              [
+                50.0,
+                50.0
+              ],
+              [
+                50.0,
+                120.0
+              ],
+              [
+                50.0,
+                60.0
+              ],
+              [
+                40.0,
+                60.0
+              ],
+              [
+                50.0,
+                70.0
+              ],
+              [
+                70.0,
+                50.0
+              ],
+              [
+                40.0,
+                100.0
+              ],
+              [
+                40.0,
+                80.0
+              ],
+              [
+                30.0,
+                60.0
+              ],
+              [
+                40.0,
+                50.0
+              ],
+              [
+                40.0,
+                50.0
+              ],
+              [
+                70.0,
+                70.0
+              ],
+              [
+                60.0,
+                50.0
+              ],
+              [
+                50.0,
+                60.0
+              ],
+              [
+                40.0,
+                50.0
+              ],
+              [
+                50.0,
+                60.0
+              ],
+              [
+                30.0,
+                40.0
+              ]
+            ]
+          },
+          {
+            "elements": 28,
+            "relationships": 28,
+            "glossaryEntries": 28,
+            "pagesOffOn": [
+              18,
+              34
+            ],
+            "medianMsOffOn": [
+              31.319,
+              52.925
+            ],
+            "p95MsOffOn": [
+              45.868,
+              67.838
+            ],
+            "pairedDeltaMedianMs": 17.852,
+            "rawWallTimeMsOffOn": [
+              [
+                45.868,
+                55.813
+              ],
+              [
+                31.646,
+                67.838
+              ],
+              [
+                33.783,
+                70.375
+              ],
+              [
+                46.731,
+                59.673
+              ],
+              [
+                44.992,
+                58.677
+              ],
+              [
+                35.723,
+                52.925
+              ],
+              [
+                31.319,
+                55.95
+              ],
+              [
+                37.864,
+                56.303
+              ],
+              [
+                36.331,
+                52.766
+              ],
+              [
+                44.841,
+                49.911
+              ],
+              [
+                26.239,
+                63.257
+              ],
+              [
+                29.091,
+                58.035
+              ],
+              [
+                23.813,
+                41.665
+              ],
+              [
+                25.419,
+                39.178
+              ],
+              [
+                22.402,
+                51.862
+              ],
+              [
+                35.258,
+                65.876
+              ],
+              [
+                24.26,
+                39.468
+              ],
+              [
+                21.401,
+                44.579
+              ],
+              [
+                20.976,
+                37.655
+              ],
+              [
+                30.941,
+                38.876
+              ],
+              [
+                19.372,
+                38.024
+              ]
+            ],
+            "rawProcessCpuMsOffOn": [
+              [
+                90.0,
+                110.0
+              ],
+              [
+                70.0,
+                130.0
+              ],
+              [
+                60.0,
+                140.0
+              ],
+              [
+                100.0,
+                120.0
+              ],
+              [
+                90.0,
+                120.0
+              ],
+              [
+                60.0,
+                100.0
+              ],
+              [
+                70.0,
+                110.0
+              ],
+              [
+                80.0,
+                110.0
+              ],
+              [
+                70.0,
+                110.0
+              ],
+              [
+                90.0,
+                90.0
+              ],
+              [
+                50.0,
+                110.0
+              ],
+              [
+                60.0,
+                120.0
+              ],
+              [
+                40.0,
+                80.0
+              ],
+              [
+                40.0,
+                80.0
+              ],
+              [
+                40.0,
+                100.0
+              ],
+              [
+                50.0,
+                130.0
+              ],
+              [
+                30.0,
+                70.0
+              ],
+              [
+                30.0,
+                100.0
+              ],
+              [
+                40.0,
+                70.0
+              ],
+              [
+                60.0,
+                60.0
+              ],
+              [
+                40.0,
+                80.0
+              ]
+            ]
+          }
+        ]
+      },
+      "docx": {
+        "method": "Full architecture DOCX renderer, one warmed JVM; five warm-up pairs, eighteen measured pairs, alternating render order. Off retains the same graph without glossary terms. Times include document layout/serialization, exclude analysis and HTTP.",
+        "cases": [
+          {
+            "elements": 4,
+            "offMs": [
+              136.956,
+              117.513,
+              108.768,
+              123.7,
+              99.383,
+              133.45,
+              94.459,
+              119.456,
+              109.135,
+              144.687,
+              76.881,
+              108.464,
+              86.388,
+              114.964,
+              82.206,
+              153.275,
+              86.775,
+              102.92
+            ],
+            "onMs": [
+              149.67,
+              93.354,
+              93.621,
+              126.257,
+              105.885,
+              118.1,
+              93.285,
+              120.176,
+              106.354,
+              133.82,
+              102.878,
+              129.632,
+              101.738,
+              114.193,
+              103.712,
+              145.474,
+              89.803,
+              119.825
+            ],
+            "medianMsOffOn": [
+              108.951,
+              110.273
+            ],
+            "pairedDeltaMedianMs": 1.639
+          },
+          {
+            "elements": 28,
+            "offMs": [
+              588.191,
+              567.594,
+              737.925,
+              576.279,
+              763.046,
+              539.508,
+              371.38,
+              591.144,
+              539.107,
+              371.522,
+              441.287,
+              369.275,
+              458.637,
+              544.634,
+              490.156,
+              405.03,
+              499.053,
+              466.527
+            ],
+            "onMs": [
+              742.053,
+              667.279,
+              501.762,
+              571.745,
+              694.611,
+              413.141,
+              404.107,
+              465.212,
+              530.529,
+              463.967,
+              501.632,
+              375.786,
+              378.25,
+              408.057,
+              486.179,
+              638.638,
+              511.861,
+              585.626
+            ],
+            "medianMsOffOn": [
+              519.08,
+              501.697
+            ],
+            "pairedDeltaMedianMs": 1.267
+          }
+        ]
+      }
+    }
   }
 }

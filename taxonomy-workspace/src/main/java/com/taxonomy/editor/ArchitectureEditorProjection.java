@@ -177,7 +177,8 @@ public class ArchitectureEditorProjection {
                 element.getExtensions().get(CatalogueReference.UUID_PROPERTY),
                 CatalogueElementOrigin.of(element.getExtensions().get(CatalogueReference.SOURCE),
                         element.getExtensions().get(CatalogueReference.REFERENCE),
-                        element.getExtensions().get(CatalogueReference.EDITION)))).toList();
+                        element.getExtensions().get(CatalogueReference.EDITION)),
+                com.taxonomy.export.CatalogueTermJson.read(element.getExtensions().get(CatalogueReference.TERM)))).toList();
         List<DiagramEdge> edges = model.getRelations().stream().map(relation -> new DiagramEdge(
                 relation.getSourceId() + " " + relation.getRelationType() + " " + relation.getTargetId(),
                 relation.getSourceId(), relation.getTargetId(), relation.getRelationType(), 0)).toList();

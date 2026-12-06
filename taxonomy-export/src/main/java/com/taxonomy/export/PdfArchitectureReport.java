@@ -38,6 +38,8 @@ final class PdfArchitectureReport {
     private final Instant exported;
     private final String version;
     private final Map<String, DiagramSceneNode> nodes;
+    private final PdfGlossary glossary;
+    private int firstDiagramPage;
     private final boolean hasDepth, hasRelevance;
     private final Set<String> connected = new HashSet<>();
     private final Set<String> editions = new LinkedHashSet<>();
@@ -49,7 +51,7 @@ final class PdfArchitectureReport {
                           ArchitecturePdfRenderer.Fonts fonts, ExportTheme theme, DiagramLanguage language,
                           Instant exported, String version, Map<String,String> reasons, Map<String,Map<String,String>> edgeReasons) {
         this.paper = paper; this.source = source; this.scene = scene; this.plan = plan; this.fonts = fonts;
-        this.language = language; this.theme = theme; this.exported = exported; this.version = version;
+        this.language = language; this.glossary = new PdfGlossary(scene, language); this.theme = theme; this.exported = exported; this.version = version;
         this.reasons = reasons == null ? Map.of() : reasons;
         this.edgeReasons = edgeReasons == null ? Map.of() : edgeReasons;
         hasDepth = scene.nodes().stream().anyMatch(DiagramSceneNode::depthRecorded);
@@ -101,7 +103,7 @@ final class PdfArchitectureReport {
             if (!ids.isEmpty()) paper.caption(String.join(" · ", ids));
         }
         paper.section(tr("Source requirement", "Ausgangsanforderung"), false);
-        if (present(source.requirement())) paper.body(source.requirement());
+        if (present(source.requirement())) glossary.requirement(paper, source.requirement(), d.requirementEvidence());
         else paper.body(tr("This source contains no requirement text.", "Für diese Ansicht ist kein Anforderungstext hinterlegt."));
         var panels = diagram();
         var duties = PdfSnapshotEvidence.duties(d.requirementEvidence(), source.requirement(), language);
@@ -127,10 +129,11 @@ final class PdfArchitectureReport {
         }
         paper.section(tr("Document provenance", "Dokumentherkunft"), 320);
         provenance();
-        paper.close();
         for (int i = 0; i < panels.size(); i++) {
-            ArchitecturePdfRenderer.drawReportPanel(panels, i, paper.document, plan, nodes, relationshipIndex, theme, fonts, language);
+            ArchitecturePdfRenderer.drawReportPanel(panels, i, paper.document, plan, nodes, relationshipIndex, theme, fonts, language,
+                    glossary, firstDiagramPage + i);
         }
+        glossary.appendix(paper);
         paper.numberPages();
     }
 
@@ -159,6 +162,7 @@ final class PdfArchitectureReport {
             float top = paper.y() - inset + (float)y * scale;
             float start = PdfReportLayout.LEFT + (PdfReportLayout.WIDTH - (float)width * scale) / 2 - (float)x * scale;
             ArchitecturePdfRenderer.drawReportFigure(paper.stream(), scene, start, top, scale, theme, language, fonts);
+            glossary.diagram(paper.page(), paper.document.getNumberOfPages(), scene, start, top, scale);
             paper.space(h + 4);
             if (!scene.edges().isEmpty() && scene.edges().size() <= 6) {
                 for (var edge : scene.edges())
@@ -176,6 +180,7 @@ final class PdfArchitectureReport {
                 "Die folgenden Diagrammblätter zeigen die Architektur in lesbarer Größe. Über Blattgrenzen hinweg führen Verweise zum jeweils anderen Ende einer Beziehung."));
         paper.close();
         var panels = new ArrayList<PDPage>();
+        firstDiagramPage = paper.document.getNumberOfPages() + 1;
         for (int i = 0; i < plan.panels().size(); i++) {
             var page = new PDPage(new PDRectangle(PdfDiagramPages.PAGE_WIDTH, PdfDiagramPages.PAGE_HEIGHT));
             paper.document.addPage(page); panels.add(page);
@@ -186,7 +191,7 @@ final class PdfArchitectureReport {
     private void node(DiagramSceneNode n) throws IOException {
         var items = PdfSnapshotEvidence.node(reasons.get(n.id()), source.document().contributions().getOrDefault(n.id(), List.of()), language);
         if (!items.isEmpty()) paper.ensure(Math.min(245, 90 + groupHeight(items, 0, groupEnd(items, 0))));
-        paper.entry(n.label(), n.id());
+        paper.entry(n.label(), n.id(), glossary.element(paper, n.id()));
         paper.caption(n.id() + "   ·   " + PdfSnapshotEvidence.type(n.type(), language)
                 + (plan.panels().size() > 1 ? "   ·   D" + plan.nodePages().get(n.id()) : "")
                 + (n.container() ? tr("   ·   Container", "   ·   Gruppierung") : ""));
@@ -220,8 +225,9 @@ final class PdfArchitectureReport {
         String relation = PdfSnapshotEvidence.relation(e.relationType(), language);
         var items = PdfSnapshotEvidence.edge(e, edgeReasons.getOrDefault(e.id(), Map.of()), language);
         paper.ensure(Math.min(215, 83 + groupHeight(items, 0, Math.min(3, items.size()))));
-        paper.entry(nodes.get(e.sourceId()).label() + " → " + nodes.get(e.targetId()).label(), e.id());
-        paper.caption(e.id() + "   ·   " + e.sourceId() + " → " + e.targetId() + "   ·   " + relation);
+        paper.entry(nodes.get(e.sourceId()).label() + " → " + nodes.get(e.targetId()).label(), e.id(), null);
+        paper.caption(e.id() + "   ·   " + e.sourceId() + " → " + e.targetId() + "   ·   " + relation,
+                glossary.relationship(paper, e, relation));
         var details = new ArrayList<String>();
         if (e.relevanceRecorded()) details.add(tr("Relevance ", "Relevanz ") + language.score(e));
         if (plan.panels().size() > 1) details.add("D" + plan.nodePages().get(e.sourceId()) + " → D" + plan.nodePages().get(e.targetId()));

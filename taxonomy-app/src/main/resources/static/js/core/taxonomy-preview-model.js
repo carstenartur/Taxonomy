@@ -25,6 +25,7 @@
                 ? node.nameDe || node.nameEn : node.nameEn || node.nameDe) || node.code,
             localMatchScore: numeric(node.score, 100), assessedRelevance: null, assessmentLabel: null,
             assessmentState: 'UNREVIEWED', ...(node.catalogueOrigin ? {catalogueOrigin: node.catalogueOrigin} : {}),
+            ...(node.catalogueTerm ? {catalogueTerm: node.catalogueTerm} : {}),
             retrievalProvenance: node.retrievalProvenance || 'DIRECT', sourceOrder: node.sourceOrder
         }));
         const candidates = new Set(includedElements.map(node => node.nodeCode));

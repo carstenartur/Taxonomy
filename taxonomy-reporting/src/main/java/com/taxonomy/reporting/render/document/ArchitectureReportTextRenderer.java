@@ -50,7 +50,10 @@ public final class ArchitectureReportTextRenderer {
         var labels = new DecisionReportLabels(language);
         StringBuilder markdown = reportOpening(report, labels);
         fragmentMarkdown(markdown, report, labels);
-        reportBody(markdown, report, nodeReasons, labels);
+        var glossary = ReportGlossary.from(report, labels);
+        glossary.selectPassages(report.getRequirementEvidence(), report.getBusinessText());
+        reportBody(markdown, report, nodeReasons, labels, glossary, null);
+        glossary.writeMarkdown(markdown, report.getRequirementEvidence());
         if (!reviewNotes.isEmpty())
             table(markdown, reviewNotes.stream().map(List::of).toList(), labels.german() ? "Prüfhinweis" : "Review note");
         return finishMarkdown(markdown, report, labels);
@@ -129,7 +132,8 @@ public final class ArchitectureReportTextRenderer {
         }
     }
 
-    private void reportBody(StringBuilder md, ArchitectureReport report, Map<String, String> nodeReasons, DecisionReportLabels labels) {
+    private void reportBody(StringBuilder md, ArchitectureReport report, Map<String, String> nodeReasons, DecisionReportLabels labels,
+                            ReportGlossary glossary, Map<Integer, Map<Integer, String>> htmlCells) {
         var duties = RequirementEvidenceSection.dutyInventory(report.getRequirementEvidence(), labels.german());
         if (!duties.isEmpty())
             table(md, duties.stream().map(line -> List.of(tableCode(line))).toList(),
@@ -180,7 +184,10 @@ public final class ArchitectureReportTextRenderer {
             tableHeader(md, labels.node(), labels.titleLabel(), labels.score(), labels.rationale());
             for (var element : view.getIncludedElements()) {
                 Double relevance = element.recordedRelevance();
-                md.append("| ").append(tableCode(element.getNodeCode())).append(" | ")
+                String code = element.getNodeCode();
+                String linkedCode = glossaryCell(glossary, htmlCells, md.length(), 0, code,
+                        glossary.elementCaption(), tableCode(code));
+                md.append("| ").append(linkedCode).append(" | ")
                         .append(tableText(element.displayTitle(labels.german()))).append(" | ")
                         .append(relevance == null ? labels.notEvaluated() : com.taxonomy.export.DiagramPresentation.percent(relevance)).append(" | ")
                         .append(tableText(element.getIncludedBecause())).append(" |\n");
@@ -213,9 +220,12 @@ public final class ArchitectureReportTextRenderer {
             md.append("### ").append(labels.includedRelationships()).append("\n\n");
             tableHeader(md, labels.identifier(), labels.source(), labels.target(), labels.type(), labels.category(), labels.rationale());
             for (RequirementRelationshipView relation : view.getIncludedRelationships()) {
+                String caption = glossary.relationCaption(relation.getSourceCode(), relation.getTargetCode(), relation.getRelationType());
+                String source = glossaryCell(glossary, htmlCells, md.length(), 1, relation.getSourceCode(), caption, tableText(relation.getSourceCode()));
+                String target = glossaryCell(glossary, htmlCells, md.length(), 2, relation.getTargetCode(), caption, tableText(relation.getTargetCode()));
                 md.append("| ").append(relation.getRelationId() == null ? "—" : relation.getRelationId())
-                        .append(" | ").append(tableText(relation.getSourceCode()))
-                        .append(" | ").append(tableText(relation.getTargetCode()))
+                        .append(" | ").append(source)
+                        .append(" | ").append(target)
                         .append(" | ").append(tableText(relation.getRelationType()))
                         .append(" | ").append(tableText(relation.getRelationCategory()))
                         .append(" | ").append(tableText(relationshipReasons(relation, labels))).append(" |\n");
@@ -401,12 +411,15 @@ public final class ArchitectureReportTextRenderer {
             FragmentEvidenceSection.html(html, register, labels.german());
             body.setLength(0);
         }
-        reportBody(body, report, nodeReasons, labels);
+        var glossary = ReportGlossary.from(report, labels);
+        glossary.selectPassages(register, report.getBusinessText());
+        var htmlCells = new HashMap<Integer, Map<Integer, String>>();
+        reportBody(body, report, nodeReasons, labels, glossary, htmlCells);
         var view = report.getArchitectureView();
         if (view == null || view.getIncludedElements().isEmpty()) {
-            html.append(markdownToHtml(finishMarkdown(body, report, labels)));
+            html.append(markdownToHtml(finishMarkdown(body, report, labels), htmlCells));
         } else {
-            html.append(markdownToHtml(body.append(diagramHeading(report, labels)).toString()));
+            html.append(markdownToHtml(body.append(diagramHeading(report, labels)).toString(), htmlCells));
             var graph = PersistedDiagramProjection.project(new DiagramProjectionService(), view, labels.architectureTitle(), labels.german(), report.isCandidateReview());
             var scene = new LayeredDiagramLayoutService().layout(graph);
             // The projected scene already carries the relationship evidence recorded in the view.
@@ -417,7 +430,8 @@ public final class ArchitectureReportTextRenderer {
 
         RequirementEvidenceSection.appendHtml(html, report.getNodeAssessments(),
                 report.getScores() == null ? java.util.Set.of() : report.getScores().keySet(), report.getSiblingAssessmentReviews(), labels);
-        RequirementEvidenceSection.inventoryHtml(html, report.getRequirementEvidence(), labels.german());
+        RequirementEvidenceSection.inventoryHtml(html, report.getRequirementEvidence(), labels.german(), glossary);
+        glossary.writeHtml(html);
         html.append("\n</body>\n</html>\n");
 
         return html.toString();
@@ -498,11 +512,27 @@ public final class ArchitectureReportTextRenderer {
      * Handles headings, tables, bold text, code, and lists.
      */
     String markdownToHtml(String markdown) {
+        return markdownToHtml(markdown, Map.of());
+    }
+
+    // Typed table cells supply links independently of user-authored Markdown and HTML.
+    private static String glossaryCell(ReportGlossary glossary, Map<Integer, Map<Integer, String>> htmlCells,
+                                       int offset, int column, String code, String caption, String formattedCode) {
+        if (!glossary.contains(code)) return formattedCode;
+        if (htmlCells == null) return glossary.markdownUse(code, caption, formattedCode);
+        htmlCells.computeIfAbsent(offset, key -> new HashMap<>()).put(column, glossary.htmlUse(code, caption));
+        return formattedCode;
+    }
+
+    private String markdownToHtml(String markdown, Map<Integer, Map<Integer, String>> htmlCells) {
         StringBuilder html = new StringBuilder();
         boolean inTable = false;
         boolean inCodeBlock = false;
 
+        int offset = 0;
         for (String line : markdown.split("\n")) {
+            var links = htmlCells.get(offset);
+            offset += line.length() + 1;
             if (line.startsWith("```")) {
                 if (inCodeBlock) {
                     html.append("</pre>\n");
@@ -546,8 +576,9 @@ public final class ArchitectureReportTextRenderer {
                     inTable = true;
                 } else {
                     html.append("<tr>");
-                    for (String cell : cells) {
-                        html.append("<td>").append(inlineFormat(cell.trim())).append("</td>");
+                    for (int column = 0; column < cells.size(); column++) {
+                        String link = links == null ? null : links.get(column);
+                        html.append("<td>").append(link != null ? link : inlineFormat(cells.get(column).trim())).append("</td>");
                     }
                     html.append("</tr>\n");
                 }

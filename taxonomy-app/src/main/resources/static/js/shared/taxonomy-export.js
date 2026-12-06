@@ -373,7 +373,7 @@
             if (Array.isArray(node.children)) node.children.forEach(function (child) { pending.push(child); });
             if (!(node.level > 0) || typeof node.code !== 'string' || !node.code.trim()) continue;
             if (rows.has(node.code)) repeated.add(node.code);
-            else rows.set(node.code, {sheet:node.taxonomyRoot, source:node.source, reference:node.reference});
+            else rows.set(node.code, node);
             var uuid = normalizedCatalogueUuid(node.uuid);
             if (!uuid) continue;
             if (byCode.has(node.code) && byCode.get(node.code) !== uuid) ambiguous.add(node.code);
@@ -394,16 +394,20 @@
         var claim = normalizedCatalogueUuid(element.unresolvedCatalogueUuid) || normalizedCatalogueUuid(element.catalogueUuid);
         var conflict = claim && claim !== recorded;
         var row = catalogue.rows.get(element.nodeCode);
-        var origin;
-        if (row && !conflict && (element.taxonomySheet == null || element.taxonomySheet === row.sheet)) {
+        var origin, term;
+        if (row && !conflict && (element.taxonomySheet == null || element.taxonomySheet === row.taxonomyRoot)) {
             var source = typeof row.source === 'string' && row.source.trim() ? row.source : undefined;
             var reference = typeof row.reference === 'string' && row.reference.trim() ? row.reference : undefined;
+            if (row.descriptionEn || row.descriptionDe || row.catalogueAliasesEn?.length || row.catalogueAliasesDe?.length) {
+                term = {nameEn:row.nameEn, nameDe:row.nameDe, descriptionEn:row.descriptionEn,
+                    descriptionDe:row.descriptionDe, aliasesEn:row.catalogueAliasesEn, aliasesDe:row.catalogueAliasesDe};
+            }
             if (source || reference) origin = {source:source, reference:reference, edition:catalogue.edition};
         }
         return Object.assign({}, element, {
             catalogueUuid: conflict ? undefined : recorded,
             unresolvedCatalogueUuid: conflict ? claim : undefined,
-            catalogueOrigin: origin
+            catalogueOrigin: origin, catalogueTerm: term
         });
     }
 

@@ -70,6 +70,7 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
             if (result.getTree() == null || result.getTree().isEmpty()) {
                 result.setTree(snapshotProjectionTree(roots, result));
             }
+            captureAliases(result.getTree(), roots);
             view = result.getRelationSearchReport() != null
                     ? PartialArchitectureProjection.completeEvidence(result,
                             navigationContext -> architecture.buildFromEvidence(result.getScores(),
@@ -166,6 +167,21 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
             result.getWarnings().add("FROZEN_CATALOGUE_PROJECTION_LIMIT: retained snapshot ancestry exceeded the bounded projection limit.");
         }
         return tree;
+    }
+
+    private static void captureAliases(List<TaxonomyNodeDto> tree, List<RootCatalogueSnapshot> roots) {
+        var byRoot = new java.util.HashMap<String, RootCatalogueSnapshot>();
+        roots.forEach(root -> byRoot.put(root.rootCode(), root));
+        var pending = new java.util.ArrayDeque<>(tree);
+        while (!pending.isEmpty()) {
+            var row = pending.removeFirst();
+            com.taxonomy.catalog.snapshot.CatalogueSearchVocabulary.lookup(byRoot.get(row.getTaxonomyRoot()), row)
+                    .ifPresent(vocabulary -> {
+                        row.setCatalogueAliasesEn(vocabulary.english().aliases());
+                        row.setCatalogueAliasesDe(vocabulary.german().aliases());
+                    });
+            if (row.getChildren() != null) pending.addAll(row.getChildren());
+        }
     }
 
     private static TaxonomyNodeDto toDto(RootCatalogueSnapshot.Node node) {

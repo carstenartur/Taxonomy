@@ -38,7 +38,8 @@ class AdmbwQeaExportTest {
         var origin = new com.taxonomy.extension.api.integration.AdmbwQeaExport.CatalogueOrigin("ITIL 4", "ITILv4, 5.2.15.1", "revision:42");
         var elements = sourceView.elements().stream().map(element -> new Element(element.ref(), element.stereotype(),
                 element.name(), element.notes(), element.catalogueGuid(), element.requirementVersion(),
-                element.requirementContentHash(), element.assessedTags(), "Reviewed EA basis", origin)).toList();
+                element.requirementContentHash(), element.assessedTags(), "Reviewed EA basis", origin,
+                java.util.Map.of("taxonomy.catalogueDescriptionDe", "Gespeicherte Katalogbeschreibung."))).toList();
         var cited = new View(sourceView.viewpoint(), sourceView.name(), sourceView.packagePath(), elements, sourceView.connectors());
         try (var basis = basis()) {
             var file = new SparxQeaWriterConnector().exportAdmbw(new Delivery("WARN", COMMIT, List.of(cited, delivery.views().get(1))),
@@ -47,6 +48,9 @@ class AdmbwQeaExportTest {
             try (var read = DriverManager.getConnection("jdbc:sqlite:" + target)) {
                 var notes = column(read, "select Notes from t_diagram where Diagram_ID > 30 and Name like 'C1-S1%'").getFirst();
                 assertTrue(notes.contains(QeaFixture.A) && notes.contains("ITILv4, 5.2.15.1") && notes.contains("revision:42"), notes);
+                assertTrue(notes.contains("Gespeicherte Katalogbeschreibung."), notes);
+                assertEquals(List.of("Warndienst"), column(read, "select o.Name from t_object o join t_objectproperties p "
+                        + "on o.Object_ID=p.Object_ID where p.Property='taxonomy.catalogueDescriptionDe' and p.Value='Gespeicherte Katalogbeschreibung.'"));
                 assertEquals(List.of("Warndienst"), column(read, "select o.Name from t_object o join t_objectproperties p "
                         + "on o.Object_ID=p.Object_ID where p.Property='taxonomy.catalogueReference' and p.Value='ITILv4, 5.2.15.1'"));
             }

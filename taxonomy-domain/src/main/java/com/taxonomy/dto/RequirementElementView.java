@@ -48,6 +48,11 @@ public class RequirementElementView {
     }
 
     private CatalogueElementOrigin catalogueOrigin;
+    private CatalogueTerm catalogueTerm;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public CatalogueTerm getCatalogueTerm() { return catalogueTerm; }
+    public void setCatalogueTerm(CatalogueTerm term) { catalogueTerm = term; }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public CatalogueElementOrigin getCatalogueOrigin() { return catalogueOrigin; }

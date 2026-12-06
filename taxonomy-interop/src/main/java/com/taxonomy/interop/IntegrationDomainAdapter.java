@@ -156,6 +156,7 @@ public class IntegrationDomainAdapter {
                 if ((SparxSnapshots.isSparx(connection.connectorId()) || basedExport) && baseline.kind() == ArtifactKind.ELEMENT
                         && !Objects.equals(extensions.get("canonicalType"), baseline.extensions().get("canonicalType")))
                     attributes.put("tag:taxonomy.elementType", block.getHeaderTokens().get(2));
+                if (baseline.kind() == ArtifactKind.ELEMENT) glossaryForFile(connection, block, attributes, extensions);
                 current = new Artifact(baseline.id(), baseline.kind(), type, value(block.property("title")), value(block.property("description")), attributes, extensions);
             } else if (baseline.kind() == ArtifactKind.RELATION && supportsArchitecture(connection)) {
                 if ("PRESERVE_ONLY".equals(baseline.extensions().get("nativeProjection"))) { items.put(mapping.externalId(), current); continue; }
@@ -304,6 +305,7 @@ public class IntegrationDomainAdapter {
                 Map<String, String> attributes = new TreeMap<>(evidence == null ? Map.of() : evidence.attributes());
                 if (sparxV3(connection) || fileProfile != null) reconcileEditableElementTags(attributes, extensions);
                 if (SparxSnapshots.isSparx(connection.connectorId())) attributes.put("tag:taxonomy.elementType", canonical);
+                glossaryForFile(connection, block, attributes, extensions);
                 Artifact artifact = new Artifact(external, ArtifactKind.ELEMENT, elementType(connection, canonical, fileProfile), value(block.property("title")), value(block.property("description")), attributes, extensions);
                 items.put(ExchangeItems.key(artifact), artifact);
             }
@@ -487,6 +489,22 @@ public class IntegrationDomainAdapter {
             if (name != null) values.put(name, ExchangeXml.text(property, "value"));
         }
         return values;
+    }
+
+    /** These two offline file connectors own extensible element properties; service connectors have separate contracts. */
+    private static void glossaryForFile(Connection connection, BlockAst block, Map<String, String> attributes,
+                                        Map<String, String> extensions) {
+        boolean archimate = ArchiMateExchangeCodec.PROFILE.equals(connection.connectorId());
+        if (!archimate && !SparxMappingProfile.PROFILE.equals(connection.connectorId())) return;
+        var term = com.taxonomy.export.CatalogueTermJson.read(block.property(com.taxonomy.dsl.model.CatalogueReference.TERM));
+        if (term == null) return;
+        if (archimate) {
+            com.taxonomy.export.CatalogueGlossaryProperties.forArchiMate(term).forEach((key, value) ->
+                    extensions.put("taxonomy:" + key.substring("taxonomy.".length()), value));
+        } else {
+            com.taxonomy.export.CatalogueGlossaryProperties.from(term).forEach((key, value) ->
+                    attributes.put("tag:" + key, value));
+        }
     }
 
     private static boolean editableElementScalar(String property) {

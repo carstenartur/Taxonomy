@@ -205,9 +205,11 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             if (options.includes(DecisionReportOptions.Section.TITLE_PAGE)) renderTitleEvidence(document, report, labels);
         }
         var evidenceTexts = new WordEvidenceTexts();
+        var glossary = ReportGlossary.from(architecture ? report.architecture() : null, labels);
         if (architecture) {
+            glossary.selectPassages(report.requirementEvidence(), report.requirement());
             boolean shareTexts = options.includes(DecisionReportOptions.Section.EVIDENCE) && report.requirementEvidence() != null;
-            new ArchitectureWordSectionRenderer(shareTexts ? evidenceTexts : null, options.showResponsibilities()).write(document, report.architecture());
+            new ArchitectureWordSectionRenderer(shareTexts ? evidenceTexts : null, options.showResponsibilities()).write(document, report.architecture(), glossary);
         } else if (options.includes(DecisionReportOptions.Section.ARCHITECTURE)
                 && report.metadata().hierarchyFromImmutableSnapshot()
                 && report.metadata().analysisSnapshotId() != null && !report.metadata().analysisSnapshotId().isBlank()) {
@@ -222,8 +224,9 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         AdministrativeReferenceSection.word(writer, report.administrativeReferences(), labels.german());
         if (options.includes(DecisionReportOptions.Section.EVIDENCE)) {
             renderAppendix(document, report, labels);
-            com.taxonomy.reporting.render.document.RequirementEvidenceSection.inventoryWord(writer, report.requirementEvidence(), labels.german(), evidenceTexts);
+            com.taxonomy.reporting.render.document.RequirementEvidenceSection.inventoryWord(writer, report.requirementEvidence(), labels.german(), evidenceTexts, glossary);
         }
+        glossary.writeWord(writer);
         writer.completeContents();
     }
 

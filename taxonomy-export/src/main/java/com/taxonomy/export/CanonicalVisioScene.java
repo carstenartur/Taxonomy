@@ -59,6 +59,8 @@ public final class CanonicalVisioScene {
             putText(properties, "catalogueUuid", node.catalogueUuid());
             CatalogueExportProperties.from(node.catalogueOrigin()).forEach((key, value) ->
                     properties.put(key, VisioProperty.text(value)));
+            CatalogueGlossaryProperties.from(node.catalogueTerm()).forEach((key, value) ->
+                    properties.put(key, VisioProperty.text(value)));
             putText(properties, "parentId", node.parentId());
             properties.put("taxonomy.container", VisioProperty.bool(node.container()));
             if (node.responsibility() != null) VisioDiagramService.putResponsibility(properties, node.responsibility());
@@ -86,6 +88,7 @@ public final class CanonicalVisioScene {
             page.getConnects().add(connector);
         }
         VisioEvidencePages.appendCatalogue(document, page);
+        VisioGlossaryPages.append(document, page);
         return writer.build(document);
     }
 

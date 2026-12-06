@@ -305,7 +305,7 @@ public final class ArchitecturePdfRenderer {
 
     static void drawReportPanel(List<PDPage> pages, int index, PDDocument document, PdfDiagramPages.Plan plan,
                                 Map<String, DiagramSceneNode> nodes, PDPage inventory, ExportTheme theme,
-                                Fonts fonts, DiagramLanguage lang) throws IOException {
+                                Fonts fonts, DiagramLanguage lang, PdfGlossary glossary, int pageNumber) throws IOException {
         var panel = plan.panels().get(index);
         var part = panel.scene();
         var page = pages.get(index);
@@ -323,6 +323,7 @@ public final class ArchitecturePdfRenderer {
             text(stream, theme, fonts.regular(), 10, PAGE_MARGIN, height - PAGE_MARGIN - 43,
                     lang.text("Cross-page relationships: ", "Blattübergreifende Beziehungen: ") + refs);
             drawReportFigure(stream, part, PAGE_MARGIN, top, scale, theme, lang, fonts);
+            glossary.diagram(page, pageNumber, part, PAGE_MARGIN, top, scale);
             drawPageReferences(stream, page, panel, plan.nodePages(), pages, inventory, nodes, top - (float)part.height() * scale,
                     width, theme, fonts, lang, null);
         }
@@ -384,8 +385,9 @@ public final class ArchitecturePdfRenderer {
             float height = PdfDiagramPages.PAGE_HEIGHT;
             var diagramPages = plan.panels().stream().map(panel -> new PDPage(new PDRectangle(width, height))).toList();
             diagramPages.forEach(document::addPage);
+            var glossary = new PdfGlossary(scene, language);
             PDPage relationInventory = drawInventory(document, scene, plan.nodePages(), nodeReasons == null ? Map.of() : nodeReasons,
-                    relationReasons == null ? Map.of() : relationReasons, theme, language, fonts, decoration);
+                    relationReasons == null ? Map.of() : relationReasons, theme, language, fonts, decoration, glossary);
             var nodes = scene.nodes().stream().collect(Collectors.toMap(DiagramSceneNode::id, Function.identity()));
             for (int index = 0; index < plan.panels().size(); index++) {
                 var panel = plan.panels().get(index);
@@ -404,6 +406,7 @@ public final class ArchitecturePdfRenderer {
                     drawHeader(stream, decoration, width, height, theme, fonts);
                     drawEdges(stream, part, PAGE_MARGIN, diagramTop, scale, theme, language, fonts, decoration.canonical());
                     drawNodes(stream, part, PAGE_MARGIN, diagramTop, scale, theme, language, fonts, decoration.canonical() != null);
+                    glossary.diagram(page, index + 1, part, PAGE_MARGIN, diagramTop, scale);
                     drawPageReferences(stream, page, panel, plan.nodePages(), diagramPages, relationInventory,
                             nodes, diagramTop - (float) part.height() * scale, width, theme, fonts, language, decoration.canonical());
                     drawFooter(stream, decoration, width, theme, language, fonts.regular());
@@ -413,6 +416,11 @@ public final class ArchitecturePdfRenderer {
                                         + language.text(" | Cross-page relationships: ", " | Seitenübergreifende Beziehungen: ") + panel.crossPageRelationships().size()
                                         + language.text(" | Complete endpoints and diagram references: see export inventory.", " | Endpunkte und Diagrammverweise siehe Exportinventar."));
                     }
+                }
+            }
+            if (!glossary.isEmpty()) {
+                try (var appendix = new PdfReportLayout(document, fonts.regular(), fonts.bold(), language, null, theme)) {
+                    glossary.appendix(appendix);
                 }
             }
             document.save(output);
@@ -728,12 +736,16 @@ public final class ArchitecturePdfRenderer {
         stream.endText();
     }
 
-    private record Entry(String identity, List<String> lines) { }
+    private record Entry(String identity, List<String> lines, List<String> terms) {
+        Entry(String identity, List<String> lines) { this(identity, lines, List.of()); }
+    }
+    private record InventoryRow(int page, int row) {}
 
     /** The vector pages are followed by a complete, paginated inventory of the exported evidence. */
     private static PDPage drawInventory(PDDocument document, DiagramScene scene, Map<String, Integer> nodePages,
                                       Map<String, String> nodeReasons, Map<String, Map<String, String>> relationReasons,
-                                      ExportTheme theme, DiagramLanguage language, Fonts fonts, Decoration decoration) throws IOException {
+                                      ExportTheme theme, DiagramLanguage language, Fonts fonts, Decoration decoration,
+                                      PdfGlossary glossary) throws IOException {
         var canonical = decoration.canonical();
         var entries = new ArrayList<Entry>();
         entries.add(new Entry(language.text("Export summary", "Exportübersicht"),
@@ -757,7 +769,7 @@ public final class ArchitecturePdfRenderer {
             lines.addAll(CatalogueExportProperties.lines(node.catalogueOrigin(), language));
             String reason = nodeReasons.get(node.id());
             if (reason != null && !reason.isBlank()) lines.add(language.text("Explanation: ", "Begründung: ") + reason);
-            entries.add(new Entry(node.id(), lines));
+            entries.add(new Entry(node.id(), lines, List.of(node.id())));
         }
         var seenEdges = new HashSet<String>();
         for (var edge : scene.edges()) if (seenEdges.add(edge.id())) {
@@ -773,13 +785,14 @@ public final class ArchitecturePdfRenderer {
             } else {
                 lines.addAll(DiagramPresentation.canonicalRelationshipDetails(canonical, edge.id(), language));
             }
-            entries.add(new Entry(edge.id(), lines));
+            entries.add(new Entry(edge.id(), lines, List.of(edge.sourceId(), edge.targetId())));
         }
         if (scene.edges().isEmpty()) entries.add(new Entry(language.text("Relationship inventory", "Beziehungsinventar"),
                 List.of(language.text("Relationship inventory | No relationships in this export.", "Beziehungsinventar | Keine Beziehungen in diesem Export."))));
         float width = PDRectangle.A4.getWidth() - 2 * PAGE_MARGIN;
         int capacity = (int) ((PDRectangle.A4.getHeight() - 2 * PAGE_MARGIN - 36) / 13);
-        var pages = inventoryPages(entries, fonts.regular(), width, capacity, language);
+        var starts = new java.util.HashMap<InventoryRow, Entry>();
+        var pages = inventoryPages(entries, fonts.regular(), width, capacity, language, starts);
         PDPage relationshipInventory = null;
         for (int index = 0; index < pages.size(); index++) {
             var page = new PDPage(PDRectangle.A4);
@@ -792,8 +805,14 @@ public final class ArchitecturePdfRenderer {
                 var lines = pages.get(index);
                 if (lines.contains(language.text("Relationship inventory", "Beziehungsinventar")))
                     relationshipInventory = page;
-                for (int row = 0; row < lines.size(); row++)
-                    text(stream, theme, fonts.regular(), 9, PAGE_MARGIN, top - 36 - row * 13, lines.get(row));
+                for (int row = 0; row < lines.size(); row++) {
+                    String line = lines.get(row);
+                    float baseline = top - 36 - row * 13;
+                    text(stream, theme, fonts.regular(), 9, PAGE_MARGIN, baseline, line);
+                    var entry = starts.get(new InventoryRow(index, row));
+                    if (entry != null) glossary.inventory(page, document.getNumberOfPages(), PAGE_MARGIN, baseline,
+                            fonts.regular(), line, entry.identity(), entry.terms());
+                }
             }
         }
         return relationshipInventory;
@@ -801,7 +820,7 @@ public final class ArchitecturePdfRenderer {
 
     /** A short entry moves with its complete evidence. A very long entry repeats its ID on later pages. */
     private static List<List<String>> inventoryPages(List<Entry> entries, PDFont font, float width,
-                                                     int capacity, DiagramLanguage language) throws IOException {
+                                                     int capacity, DiagramLanguage language, Map<InventoryRow, Entry> starts) throws IOException {
         var pages = new ArrayList<List<String>>();
         List<String> page = new ArrayList<>();
         pages.add(page);
@@ -813,12 +832,17 @@ public final class ArchitecturePdfRenderer {
                 page = new ArrayList<>();
                 pages.add(page);
             }
+            boolean identified = false;
             for (String line : lines) {
                 if (page.size() == capacity) {
                     page = new ArrayList<>();
                     pages.add(page);
                     page.add(PdfDiagramText.wrap(entry.identity() + language.text(" (continued)", " (Fortsetzung)"),
                             font, 9, width, 1).getFirst());
+                }
+                if (!identified && !entry.terms().isEmpty() && line.startsWith(entry.identity() + " | ")) {
+                    starts.put(new InventoryRow(pages.size() - 1, page.size()), entry);
+                    identified = true;
                 }
                 page.add(line);
             }

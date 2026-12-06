@@ -182,6 +182,7 @@
                 hotspotReason: String(reasons[id] || ''),
                 includedBecause: String(node.includedBecause || node.presenceReason || ''),
                 catalogueOrigin: node.catalogueOrigin,
+                catalogueTerm: node.catalogueTerm,
                 responsibleUnit: node.responsibility && window.TaxonomyResponsibilityDisplay?.unit(node.responsibility)
             };
             if (explorer) {

@@ -403,7 +403,9 @@ public class VisioPageContentsConverter implements Converter {
         writer.endNode();
         var evidencePage = properties.get("taxonomy.evidencePage");
         var requirementUrl = properties.get("taxonomy.requirementUrl");
-        if (evidencePage != null || requirementUrl != null) {
+        var glossary = properties.get("taxonomy.glossaryTarget");
+        var back = properties.get("taxonomy.glossaryReturn");
+        if (evidencePage != null || requirementUrl != null || glossary != null || back != null) {
             writer.startNode("Section"); writer.addAttribute("N", "Hyperlink");
             if (evidencePage != null) {
                 writer.startNode("Row"); writer.addAttribute("N", "FullEvidence");
@@ -411,6 +413,15 @@ public class VisioPageContentsConverter implements Converter {
                 writeStringCell(writer, "Address", "");
                 writeStringCell(writer, "SubAddress", evidencePage.value());
                 writeCell(writer, "Default", "1");
+                writer.endNode();
+            }
+            if (glossary != null || back != null) {
+                writer.startNode("Row"); writer.addAttribute("N", glossary != null ? "GlossaryTerm" : "GlossaryReturn");
+                writeStringCell(writer, "Description", glossary != null ? translated("Glossary entry", "Glossareintrag")
+                        : translated("Element in diagram", "Element im Diagramm"));
+                writeStringCell(writer, "Address", "");
+                writeStringCell(writer, "SubAddress", (glossary != null ? glossary : back).value());
+                writeCell(writer, "Default", evidencePage == null && requirementUrl == null ? "1" : "0");
                 writer.endNode();
             }
             if (requirementUrl != null) {

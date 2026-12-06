@@ -75,12 +75,14 @@ final class AnalysisSnapshotAdoption {
                     throw problem("SNAPSHOT_IDENTITY_CONFLICT", "Existing element has a different source catalogue UUID: " + element.id());
                 if (existing.getProperties().stream().map(PropertyAst::key).distinct().count() != existing.getProperties().size())
                     throw problem("DUPLICATE_PROPERTY", "Existing element has ambiguous properties");
-                if (existingUuid != null && reference != null && existingUuid.equalsIgnoreCase(reference.uuid())
-                        && existing.property(CatalogueReference.SOURCE) == null
-                        && existing.property(CatalogueReference.REFERENCE) == null
-                        && existing.property(CatalogueReference.EDITION) == null) {
+                if (existingUuid != null && reference != null && existingUuid.equalsIgnoreCase(reference.uuid())) {
                     var captured = new LinkedHashMap<String, String>();
-                    reference.writeOriginTo(captured);
+                    if (existing.property(CatalogueReference.SOURCE) == null && existing.property(CatalogueReference.REFERENCE) == null
+                            && existing.property(CatalogueReference.EDITION) == null) reference.writeOriginTo(captured);
+                    if (reference.termJson() != null && existing.property(CatalogueReference.TERM) == null
+                            && (existing.property(CatalogueReference.EDITION) == null
+                                || existing.property(CatalogueReference.EDITION).equals(reference.edition())))
+                        captured.put(CatalogueReference.TERM, reference.termJson());
                     if (!captured.isEmpty()) {
                         var current = ArchitectureSemanticPatch.index(next).get("element:" + element.id());
                         next = ArchitectureSemanticPatch.replace(next, current,

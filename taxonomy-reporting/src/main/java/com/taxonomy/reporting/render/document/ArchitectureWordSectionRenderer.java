@@ -29,8 +29,15 @@ public final class ArchitectureWordSectionRenderer {
     }
 
     public void write(XWPFDocument document, ArchitectureReportDocument report) throws Exception {
+        var labels = new DecisionReportLabels(report.languageTag());
+        var glossary = ReportGlossary.from(report, labels);
+        write(document, report, glossary);
+        glossary.writeWord(new WordDocumentWriter(document, labels));
+    }
+
+    public void write(XWPFDocument document, ArchitectureReportDocument report, ReportGlossary glossary) throws Exception {
         writeIntroduction(document, report);
-        writeDetails(document, report);
+        writeDetails(document, report, glossary);
     }
 
     /** State the captured purpose, provisional conclusion and limitations before navigation. */
@@ -56,6 +63,13 @@ public final class ArchitectureWordSectionRenderer {
     }
 
     public void writeDetails(XWPFDocument document, ArchitectureReportDocument report) throws Exception {
+        var labels = new DecisionReportLabels(report.languageTag());
+        var glossary = ReportGlossary.from(report, labels);
+        writeDetails(document, report, glossary);
+        glossary.writeWord(new WordDocumentWriter(document, labels));
+    }
+
+    void writeDetails(XWPFDocument document, ArchitectureReportDocument report, ReportGlossary glossary) throws Exception {
         var labels = new DecisionReportLabels(report.languageTag());
         var writer = new WordDocumentWriter(document, labels);
         writer.heading(labels.architectureOverview(), 1, "architecture_figures");
@@ -126,6 +140,8 @@ public final class ArchitectureWordSectionRenderer {
                                                 value(e.parentId(), labels)))
                         .toList());
         writer.columnWidths(elements, 14, 26, 21, 13, 9, 17);
+        for (int row = 0; row < report.elements().size(); row++)
+            glossary.wordCell(writer, elements, row + 1, 0, report.elements().get(row).id(), glossary.elementCaption());
         var sources = report.elements().stream().filter(element -> element.catalogueOrigin() != null)
                 .map(element -> ElementCatalogueSources.row(element.id(), element.catalogueOrigin())).toList();
         ElementCatalogueSources.writeWord(writer, labels, sources);
@@ -162,6 +178,12 @@ public final class ArchitectureWordSectionRenderer {
                                                 e.relevanceRecorded() ? percentage(e.relevance()) : labels.notEvaluated()))
                         .toList());
         writer.columnWidths(relations, 13, 15, 15, 14, 31, 12);
+        for (int row = 0; row < report.relations().size(); row++) {
+            var relation = report.relations().get(row);
+            String caption = glossary.relationCaption(relation.sourceId(), relation.targetId(), relation.type());
+            glossary.wordCell(writer, relations, row + 1, 1, relation.sourceId(), caption);
+            glossary.wordCell(writer, relations, row + 1, 2, relation.targetId(), caption);
+        }
         if (report.diagram().edges().stream().anyMatch(edge -> edge.metadata() != null
                 || report.relationReasons().containsKey(edge.id()))) {
             writer.heading(labels.relationshipProvenance(), 2, null);

@@ -203,10 +203,14 @@ public class DiagramProjectionService {
                 sourceUuid = claimed == null || claimed.equals(recorded) ? recorded : null;
             }
             var origin = el.getCatalogueOrigin();
+            var term = el.getCatalogueTerm();
             if (retained != null) {
-                origin = retained.origin(el.getNodeCode(), el.getTaxonomySheet(), el.claimedCatalogueUuid(), revision);
+                var row = retained.row(el.getNodeCode(), el.getTaxonomySheet(), el.claimedCatalogueUuid());
+                origin = row == null ? null : com.taxonomy.dto.CatalogueElementOrigin.of(row.getSource(), row.getReference(), revision);
+                term = com.taxonomy.dto.CatalogueTerm.from(row);
             } else if (el.claimedCatalogueUuid() != null && sourceUuid == null) {
                 origin = null;
+                term = null;
             }
             nodes.add(new DiagramNode(
                     el.getNodeCode(),
@@ -221,7 +225,7 @@ public class DiagramProjectionService {
                     false,
                     el.getResponsibility(), relevanceMissing || depthMissing
                             ? new DiagramNode.MissingMeasurements(relevanceMissing, depthMissing) : null, sourceUuid,
-                    origin));
+                    origin, term));
         }
 
         List<DiagramEdge> edges = new ArrayList<>();

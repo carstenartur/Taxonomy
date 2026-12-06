@@ -136,6 +136,8 @@ public class ArchiMateDiagramService {
             if (node.catalogueUuid() != null) properties.put("taxonomy.catalogueUuid", ArchiMateProperty.text(node.catalogueUuid()));
             CatalogueExportProperties.from(node.catalogueOrigin()).forEach((key, value) ->
                     properties.put(key, ArchiMateProperty.text(value)));
+            CatalogueGlossaryProperties.forArchiMate(node.catalogueTerm()).forEach((key, value) ->
+                    properties.put(key, ArchiMateProperty.text(value)));
             if (node.responsibility() != null) {
                 var owner = node.responsibility();
                 properties.put("taxonomy.responsibilityUnitId", ArchiMateProperty.text(owner.unitId()));
@@ -151,10 +153,11 @@ public class ArchiMateDiagramService {
             properties.put("taxonomy.depth", ArchiMateProperty.number(node.depth()));
             if (node.parentId() != null) properties.put("taxonomy.parentId", ArchiMateProperty.text(node.parentId()));
             losses.add(new ArchiMateLoss("element", node.id(), "type", mapping.kind(), mapping.rationale()));
+            var documentation = new ArrayList<String>();
+            documentation.addAll(CatalogueGlossaryProperties.lines(node.catalogueTerm(), DiagramLanguage.ENGLISH));
+            documentation.addAll(CatalogueExportProperties.lines(node.catalogueOrigin(), DiagramLanguage.ENGLISH));
             elements.add(new ArchiMateElement(node.id(), node.label(), mapping.targetType(),
-                    node.catalogueOrigin() == null ? null
-                            : node.id() + "\n" + String.join("\n", CatalogueExportProperties.lines(node.catalogueOrigin(), DiagramLanguage.ENGLISH)),
-                    properties));
+                    documentation.isEmpty() ? null : node.id() + "\n" + String.join("\n", documentation), properties));
         }
         return elements;
     }

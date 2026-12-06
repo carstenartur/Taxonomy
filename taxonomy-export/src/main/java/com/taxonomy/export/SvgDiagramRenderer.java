@@ -206,7 +206,8 @@ public class SvgDiagramRenderer {
             double nodeTextWidth = node.width() - 28;
             var assignment = node.responsibility();
             String ownerDetails = assignment == null ? "" : "\n" + String.join("\n", DiagramPresentation.responsibilityDetails(assignment, language));
-            svg.append("<a xlink:href=\"#").append(nodeReferences.get(node.id())).append("\"><g class=\"architecture-node\" data-node-id=\"").append(xml(node.id()))
+            svg.append("<a xlink:href=\"#").append(nodeReferences.get(node.id())).append("\"><g class=\"architecture-node\" id=\"shape-")
+                .append(nodeReferences.get(node.id())).append("\" data-node-id=\"").append(xml(node.id()))
                 .append("\" transform=\"translate(").append(number(node.x())).append(',').append(number(node.y())).append(")\">")
                 .append("<title>").append(xml(node.id() + " | " + node.label() + " | " + node.type()
                         + (canonical == null ? " | " + language.depth(node) : "")
@@ -259,8 +260,10 @@ public class SvgDiagramRenderer {
                 svg.append(">\n");
                 do {
                     var line = evidence.get(index);
+                    if (line.target() != null) svg.append("<a xlink:href=\"#").append(line.target()).append("\" text-decoration=\"underline\">");
                     if (!line.value().isEmpty()) text(svg, x, evidenceTop + (index % linesPerColumn) * EVIDENCE_LINE_HEIGHT,
-                            "start", EVIDENCE_FONT_SIZE, line.bold(), theme.canvasText("#0f172a"), line.value());
+                            "start", EVIDENCE_FONT_SIZE, line.bold(), theme.canvasText(line.target() == null ? "#0f172a" : "#175b91"), line.value());
+                    if (line.target() != null) svg.append("</a>");
                     index++;
                 } while (index < end && evidence.get(index).reference().equals(first.reference()));
                 svg.append("</g>\n");
@@ -274,13 +277,21 @@ public class SvgDiagramRenderer {
                 : DiagramPresentation.canonicalRelationshipProposed(canonical, edge.id());
     }
 
-    private record EvidenceLine(String kind, String id, String reference, String value, boolean bold, boolean first) { }
+    private record EvidenceLine(String kind, String id, String reference, String value, boolean bold, boolean first, String target) { }
 
     private static List<EvidenceLine> evidence(DiagramScene scene, Map<String, String> nodeReasons,
                                                Map<String, Map<String, String>> relationReasons,
                                                Map<String, String> nodeReferences, Map<String, String> edgeReferences,
                                                DiagramLanguage language, DiagramCanonicalEvidence canonical) {
         var lines = new ArrayList<EvidenceLine>();
+        var termIds = scene.nodes().stream().filter(node -> node.catalogueTerm() != null)
+                .map(node -> node.id()).collect(Collectors.toSet());
+        Map<String, List<DiagramSceneEdge>> uses = new LinkedHashMap<>();
+        for (var edge : scene.edges()) {
+            if (termIds.contains(edge.sourceId())) uses.computeIfAbsent(edge.sourceId(), id -> new ArrayList<>()).add(edge);
+            if (!edge.sourceId().equals(edge.targetId()) && termIds.contains(edge.targetId()))
+                uses.computeIfAbsent(edge.targetId(), id -> new ArrayList<>()).add(edge);
+        }
         var seenNodes = new HashSet<String>();
         for (var node : scene.nodes()) if (seenNodes.add(node.id())) {
             var parts = new ArrayList<String>();
@@ -290,10 +301,22 @@ public class SvgDiagramRenderer {
             parts.add((node.type() == null ? language.text("Unclassified", "Nicht klassifiziert") : node.type()) + language.text(" | Parent: ", " | Übergeordnet: ")
                     + (node.parentId() == null ? language.text("not included", "nicht enthalten") : node.parentId()));
             parts.addAll(DiagramPresentation.responsibilityDetails(node.responsibility(), language));
+            parts.addAll(CatalogueGlossaryProperties.lines(node.catalogueTerm(), language));
             parts.addAll(CatalogueExportProperties.lines(node.catalogueOrigin(), language));
             String reason = nodeReasons.get(node.id());
             if (reason != null && !reason.isBlank()) parts.add(language.text("Explanation: ", "Begründung: ") + reason);
-            appendEvidence(lines, "node", node.id(), nodeReferences.get(node.id()), parts);
+            String reference = nodeReferences.get(node.id());
+            appendEvidence(lines, "node", node.id(), reference, parts);
+            if (node.catalogueTerm() != null) {
+                appendNavigation(lines, "node", node.id(), reference, "shape-" + reference,
+                        language.text("Element in diagram: ", "Element im Diagramm: ") + node.id());
+                for (var edge : uses.getOrDefault(node.id(), List.of())) {
+                    appendNavigation(lines, "node", node.id(), reference, edgeReferences.get(edge.id()),
+                            language.text("Relationship ", "Beziehung ") + edge.id() + " · "
+                                    + edge.sourceId() + " → " + edge.targetId());
+                }
+            }
+            lines.add(new EvidenceLine("node", node.id(), reference, "", false, false, null));
         }
         var seenEdges = new HashSet<String>();
         for (var edge : scene.edges()) if (seenEdges.add(edge.id())) {
@@ -307,7 +330,13 @@ public class SvgDiagramRenderer {
                 parts.add(edge.relationType());
                 parts.addAll(DiagramPresentation.canonicalRelationshipDetails(canonical, edge.id(), language));
             }
-            appendEvidence(lines, "relationship", edge.id(), edgeReferences.get(edge.id()), parts);
+            String reference = edgeReferences.get(edge.id());
+            appendEvidence(lines, "relationship", edge.id(), reference, parts);
+            for (String end : java.util.stream.Stream.of(edge.sourceId(), edge.targetId()).distinct().toList()) {
+                if (termIds.contains(end)) appendNavigation(lines, "relationship", edge.id(), reference,
+                        nodeReferences.get(end), language.text("Glossary: ", "Glossar: ") + end);
+            }
+            lines.add(new EvidenceLine("relationship", edge.id(), reference, "", false, false, null));
         }
         return lines;
     }
@@ -318,11 +347,18 @@ public class SvgDiagramRenderer {
             boolean bold = part == 0;
             for (String line : DiagramTextWrapper.wrapMeasured(parts.get(part), font(EVIDENCE_FONT_SIZE, bold),
                     EVIDENCE_TEXT_WIDTH, Integer.MAX_VALUE, "Unrecorded")) {
-                lines.add(new EvidenceLine(kind, id, reference, line, bold, first));
+                lines.add(new EvidenceLine(kind, id, reference, line, bold, first, null));
                 first = false;
             }
         }
-        lines.add(new EvidenceLine(kind, id, reference, "", false, false));
+    }
+
+    private static void appendNavigation(List<EvidenceLine> lines, String kind, String id, String reference,
+                                         String target, String label) {
+        for (String line : DiagramTextWrapper.wrapMeasured(label, font(EVIDENCE_FONT_SIZE, false),
+                EVIDENCE_TEXT_WIDTH, Integer.MAX_VALUE, "")) {
+            lines.add(new EvidenceLine(kind, id, reference, line, false, false, target));
+        }
     }
 
     private static Font font(int size, boolean bold) { return new Font("Arial", bold ? Font.BOLD : Font.PLAIN, size); }

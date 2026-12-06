@@ -24,6 +24,23 @@ import java.util.stream.Collectors;
 public final class DiagramPresentation {
     private DiagramPresentation() { }
 
+    private static final MermaidLabels EN = MermaidLabels.english();
+    private static final MermaidLabels DE = MermaidLabels.german();
+
+    static MermaidLabels labels(boolean german) { return german ? DE : EN; }
+
+    /** The document label for the directed relationship; the original model retains its exact type. */
+    public static String relationshipLabel(String type, boolean german) {
+        var lang = german ? DiagramLanguage.GERMAN : DiagramLanguage.ENGLISH;
+        if (type == null || type.isBlank()) return lang.text("Relationship", "Beziehung");
+        return switch (type) {
+            case "CONSUMES" -> lang.text("uses as input", "nutzt als Eingabe");
+            case "CONTAINS" -> lang.text("contains", "enthält");
+            case "REQUIRES" -> lang.text("requires", "benötigt");
+            default -> labels(german).relationLabels().getOrDefault(type, type);
+        };
+    }
+
     static List<String> responsibilityDetails(Assignment assignment, DiagramLanguage language) {
         if (assignment == null) return List.of();
         return List.of(

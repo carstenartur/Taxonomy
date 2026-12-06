@@ -5,7 +5,17 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /** Read-only reference to a source catalogue entry; native tool GUIDs have their own namespace. */
-public record CatalogueReference(String uuid, String titleEn, String titleDe, String source, String reference, String edition) {
+public record CatalogueReference(String uuid, String titleEn, String titleDe, String source, String reference, String edition, String termJson) {
+    public static final String TERM = "x-catalogue-term";
+    public CatalogueReference(String uuid, String titleEn, String titleDe, String source, String reference, String edition) {
+        this(uuid, titleEn, titleDe, source, reference, edition, null);
+    }
+    public static CatalogueReference withTerm(CatalogueReference reference, String json) {
+        if (json == null) return reference;
+        return reference == null ? new CatalogueReference(null, null, null, null, null, null, json)
+                : new CatalogueReference(reference.uuid, reference.titleEn, reference.titleDe,
+                        reference.source, reference.reference, reference.edition, json);
+    }
     public CatalogueReference(String uuid, String titleEn, String titleDe) {
         this(uuid, titleEn, titleDe, null, null, null);
     }
@@ -46,6 +56,7 @@ public record CatalogueReference(String uuid, String titleEn, String titleDe, St
     public void writeTo(Map<String, String> properties) {
         if (uuid != null) properties.put(UUID_PROPERTY, uuid);
         writeOriginTo(properties);
+        if (termJson != null) properties.put(TERM, termJson);
         if (titleDe != null && !titleDe.isBlank() && titleEn != null && !titleEn.isBlank()) {
             properties.put(TITLE_EN, titleEn);
             properties.put(TITLE_DE, titleDe);

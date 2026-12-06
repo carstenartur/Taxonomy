@@ -6,6 +6,7 @@ If DIRECTORY/archi/returned.xml exists, also verify an independent Archi round t
 """
 import base64
 import csv
+import hashlib
 import json
 import re
 import sys
@@ -95,24 +96,93 @@ def visio():
     check_edges(edges, "Visio")
 
 
+def check_term(code, description_en, description_de, context):
+    for lang, value in (("En", description_en), ("De", description_de)):
+        equal(hashlib.sha256(value.encode()).hexdigest(), ELEMENTS[code]["description" + lang + "Sha256"],
+              f"{context}: original {lang} description of {code}")
+
+
+def glossary():
+    report = json.loads((OUT / "entscheidung.json").read_text())["architecture"]
+    entries = report["catalogueGlossary"]
+    equal(set(entries), set(ELEMENTS), "JSON glossary codes")
+    edges = {edge["id"]: edge for edge in report["diagram"]["edges"]}
+    spans = {p["id"]: p["span"] for p in report["requirementEvidence"]["passages"]}
+    for node in report["diagram"]["nodes"]:
+        term, code = node["catalogueTerm"], node["id"]
+        check_term(code, term["descriptionEn"], term["descriptionDe"], "JSON")
+        equal(set(entries[code]["relationshipIds"]),
+              {k for k, e in edges.items() if code in (e["sourceId"], e["targetId"])}, "JSON incident edges")
+        for passage_id in entries[code]["passageIds"]:
+            span = spans[passage_id]
+            equal(report["requirement"][span["start"]:span["end"]], span["exactText"], "PROC-001 original passage")
+    if not any("Bewertungsbericht" in spans[p]["exactText"] for p in entries["IP-1158"]["passageIds"]):
+        raise ValueError("Missing witnessed wording for IP-1158")
+    for filename in ("architektur.docx", "entscheidung.docx"):
+        xml = xml_in_zip(filename, "word/document.xml")
+        ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+        links = xml.xpath("//w:hyperlink/@w:anchor", namespaces=ns)
+        names = xml.xpath("//w:bookmarkStart/@w:name", namespaces=ns)
+        glossary_links = [link for link in links if link.startswith("gl_")]
+        if not any(link.startswith("gl_term_") for link in glossary_links) or not any(link.startswith("gl_use_") for link in glossary_links):
+            raise ValueError(filename + ": missing bidirectional glossary links")
+        for link in glossary_links:
+            equal(names.count(link), 1, filename + " target " + link)
+    for filename in ("entscheidung.html", "architektur.html"):
+        page = html.parse(OUT / filename)
+        targets = page.xpath("//*[@id]/@id")
+        for prefix in ("#gl_term_", "#gl_use_"):
+            refs = [u for u in page.xpath("//a/@href") if u.startswith(prefix)]
+            if not refs:
+                raise ValueError(filename + " missing " + prefix)
+            for ref in refs:
+                equal(targets.count(ref[1:]), 1, filename + " jump " + ref)
+    markdown = (OUT / "architektur.md").read_text()
+    links = re.findall(r"\]\(#(gl_(?:term|use)_\d+)\)", markdown)
+    for prefix in ("gl_term_", "gl_use_"):
+        equal(sum(link.startswith(prefix) for link in links), 13, "Markdown links to " + prefix)
+    for link in links:
+        equal(markdown.count(f'<a id="{link}"></a>'), 1, "Markdown target " + link)
+    terms = [json.loads(line.split("%% glossary ", 1)[1]) for line in (OUT / "modell.mmd").read_text().splitlines()
+             if "%% glossary " in line]
+    equal({row["element"] for row in terms}, set(ELEMENTS), "Mermaid glossary")
+    for row in terms:
+        check_term(row["element"], row["term"]["descriptionEn"], row["term"]["descriptionDe"], "Mermaid")
+
+
 def reports():
-    for prefix, expected_sheets in (("entscheidung", ["Requirement trace"]), ("modell", ["Elemente", "Beziehungen"])):
+    for prefix, expected_sheets in (("entscheidung", ["Requirement trace", "Glossar"]), ("modell", ["Elemente", "Beziehungen", "Glossar"])):
         with (OUT / (prefix + ".csv")).open(encoding="utf-8-sig", newline="") as source:
             csv_rows = list(csv.DictReader(source))
         book = openpyxl.load_workbook(OUT / (prefix + ".xlsx"), read_only=False, data_only=False)
         equal(book.sheetnames, expected_sheets, prefix + " sheet names")
         xlsx_rows = []
+        hyperlink_count = 0
         for sheet in book:
+            for row in sheet:
+                for cell in row:
+                    if cell.hyperlink:
+                        hyperlink_count += 1
+                        name, address = cell.hyperlink.location.rsplit("!", 1)
+                        dest = book[name.strip("'")][address.replace("$", "")]
+                        if not dest.value:
+                            raise ValueError(f"{sheet.title}!{cell.coordinate} points to an empty destination")
             rows = list(sheet.values)
             xlsx_rows.extend(dict(zip(rows[0], r)) for r in rows[1:])
             if prefix == "modell" and (not sheet.auto_filter.ref or not sheet.freeze_panes):
                 raise ValueError(f"{sheet.title}: filter or frozen header missing")
+        equal(hyperlink_count, 30, prefix + " internal workbook links")
         book.close()
         for fmt, records in (("CSV", csv_rows), ("XLSX", xlsx_rows)):
             name = prefix + "." + fmt
             node_rows = [r for r in records if r["row_kind"] == "architecture_element"]
             equal(len(node_rows), len(ELEMENTS), name + " element rows")
             check_elements({r["id"]: [r.get("catalogue_" + f) or None for f in FIELDS] for r in node_rows}, name)
+            for row in node_rows:
+                check_term(row["id"], row["catalogue_description_en"], row["catalogue_description_de"], name)
+            uses = [r for r in records if r["row_kind"] == "glossary_use"]
+            if not any(r["id"] == "IP-1158" and r["related_kind"] == "glossary_passage" for r in uses):
+                raise ValueError(name + ": missing original passage link")
             check_edges([(r["catalogue_from"], r["relation"], r["catalogue_to"])
                          for r in records if r["row_kind"] == "architecture_relation"], name)
             for row in node_rows:
@@ -194,6 +264,7 @@ archimate(OUT / "modell.archimate.xml")
 if (OUT / "archi/returned.xml").is_file():
     archimate(OUT / "archi/returned.xml")
 visio()
+glossary()
 reports()
 figures()
 sparx()

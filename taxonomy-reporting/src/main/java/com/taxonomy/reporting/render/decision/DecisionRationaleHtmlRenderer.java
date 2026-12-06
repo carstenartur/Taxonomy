@@ -98,6 +98,9 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
                 .append("</span></footer>");
 
         var options = report.scope().options();
+        var glossary = com.taxonomy.reporting.render.document.ReportGlossary.from(
+                options.includes(DecisionReportOptions.Section.ARCHITECTURE) ? report.architecture() : null, labels);
+        glossary.selectPassages(report.requirementEvidence(), report.requirement());
         var visibleTree = visibleTree(report);
         var nodeEvidence = new DecisionNodeEvidence(report);
         var reasonCodes = nodeEvidence.linkedReasonCodes();
@@ -118,6 +121,7 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
         if (options.includes(DecisionReportOptions.Section.CHAPTERS)) navigation.put("decision_chapters", labels.decisionChapters());
         if (options.includes(DecisionReportOptions.Section.EVIDENCE)) navigation.put("decision_evidence", labels.appendix());
         if (!reasonCodes.isEmpty()) navigation.put("decision_node_reasons", labels.recordedNodeReasons());
+        if (glossary.hasEntries()) navigation.put("report_architecture_glossary", glossary.title());
         if (options.contents() != DecisionReportOptions.Contents.NONE) {
             html.append("<nav aria-label=\"").append(attr(labels.contents())).append("\"><h2>").append(text(labels.contents())).append("</h2><ul>");
             navigation.forEach((id, title) -> html.append("<li><a href=\"#").append(id).append("\">").append(text(title)).append("</a></li>"));
@@ -162,7 +166,7 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
                     .append("\"><figcaption>").append(text(figure.caption())).append("</figcaption></figure>");
             html.append("<table><thead><tr><th>").append(text(labels.node())).append("</th><th>")
                     .append(text(labels.titleLabel())).append("</th><th>").append(text(labels.score())).append("</th></tr></thead><tbody>");
-            architecture.elements().forEach(e -> html.append("<tr><td>").append(text(e.id())).append("</td><td>")
+            architecture.elements().forEach(e -> html.append("<tr><td>").append(glossary.htmlUse(e.id(), glossary.elementCaption())).append("</td><td>")
                     .append(text(e.title())).append("</td><td>")
                     .append(e.relevance() == null ? text(labels.notEvaluated()) : percent(e.relevance() * 100))
                     .append("</td></tr>"));
@@ -180,7 +184,11 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
                 html.append("</tbody></table>");
             }
             html.append("<ul>");
-            architecture.relations().forEach(e -> html.append("<li>").append(text(e.sourceId())).append(" → ").append(text(e.targetId())).append(" · ").append(text(e.type())).append("</li>"));
+            architecture.relations().forEach(e -> {
+                String caption = glossary.relationCaption(e.sourceId(), e.targetId(), e.type());
+                html.append("<li>").append(glossary.htmlUse(e.sourceId(), caption)).append(" → ")
+                        .append(glossary.htmlUse(e.targetId(), caption)).append(" · ").append(text(e.type())).append("</li>");
+            });
             html.append("</ul>");
             if (!architecture.nodeReasons().isEmpty()) {
                 html.append("<div class=\"recorded-reasons\"><h3>").append(text(labels.recordedNodeReasons())).append("</h3>");
@@ -227,7 +235,8 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
         if (options.includes(DecisionReportOptions.Section.CHAPTERS)) { html.append("<div id=\"decision_chapters\">"); renderChapters(html, report, labels, visibleTree); html.append("</div>"); }
         renderRecordedReasons(html, nodeEvidence, labels);
         if (options.includes(DecisionReportOptions.Section.EVIDENCE)) { html.append("<div id=\"decision_evidence\">"); renderAppendix(html, report, labels);
-            RequirementEvidenceSection.inventoryHtml(html, report.requirementEvidence(), labels.german()); html.append("</div>"); }
+            RequirementEvidenceSection.inventoryHtml(html, report.requirementEvidence(), labels.german(), glossary); html.append("</div>"); }
+        glossary.writeHtml(html);
         AdministrativeReferenceSection.html(html, report.administrativeReferences(), labels.german());
         html.append("<section id=\"decision_source\" class=\"report-section source-notice\"><h2>")
                 .append(text(labels.reportProvenance())).append("</h2>");

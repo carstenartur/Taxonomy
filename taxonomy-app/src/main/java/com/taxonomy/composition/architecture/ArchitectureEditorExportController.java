@@ -193,6 +193,9 @@ public final class ArchitectureEditorExportController {
                 // Older writers can still preserve citations in their existing delivery Notes.
                 for (var nativeView : nativeViews) coverageNotes += nativeView.catalogueNotes();
             }
+            if (!writer.supportsGlossary()) {
+                for (var nativeView : nativeViews) coverageNotes += nativeView.glossaryNotes();
+            }
             var delivery = new AdmbwQeaExport.Delivery(report.projectCode(), checked.commit(), nativeViews, coverageNotes);
             if (!writer.supportsAssessedRequirementTags() && report.requirementDerivation().elements().stream()
                     .anyMatch(element -> !element.assessedTags().isEmpty())) throw admbwExporterUnavailable();
@@ -242,7 +245,8 @@ public final class ArchitectureEditorExportController {
                 view.elements().stream().map(e -> new AdmbwQeaExport.Element(e.ref(), e.stereotype(), e.name(), e.notes(),
                         e.catalogueGuid(), e.requirementVersion(), e.requirementContentHash(), e.assessedTags(),
                         e.catalogueReference(), e.catalogueOrigin() == null ? null : new AdmbwQeaExport.CatalogueOrigin(
-                                e.catalogueOrigin().source(), e.catalogueOrigin().reference(), e.catalogueOrigin().edition()))).toList(),
+                                e.catalogueOrigin().source(), e.catalogueOrigin().reference(), e.catalogueOrigin().edition()),
+                        com.taxonomy.export.CatalogueGlossaryProperties.from(com.taxonomy.export.CatalogueTermJson.read(e.catalogueTermJson())))).toList(),
                 view.connectors().stream().map(c -> new AdmbwQeaExport.Connector(c.stereotype(), c.client(), c.supplier())).toList());
     }
 

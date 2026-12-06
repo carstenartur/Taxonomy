@@ -62,6 +62,7 @@ public class StructurizrExportService {
             sb.append("                \"taxonomy.id\" \"").append(escapeQuotes(node.id())).append("\"\n");
             sb.append("                \"taxonomy.label\" \"").append(escapeQuotes(node.label())).append("\"\n");
             CatalogueExportProperties.from(node.catalogueOrigin()).forEach((key, value) -> appendCatalogueProperty(sb, key, value));
+            CatalogueGlossaryProperties.from(node.catalogueTerm()).forEach((key, value) -> appendCatalogueProperty(sb, key, value));
             if (node.catalogueUuid() != null) {
                 sb.append("                \"taxonomy.catalogueUuid\" \"").append(escapeQuotes(node.catalogueUuid())).append("\"\n");
             }

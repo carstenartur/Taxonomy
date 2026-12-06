@@ -26,6 +26,8 @@ class CatalogueSearchVocabularyTest {
     void weightsCompleteCuesAndCollapsesReferenceSiblingsBeforeSelection() {
         var snapshot = root("CR", WORKBOOK, ARCHIVE, ARCHIVE_UUID, "Archiving Services");
         var index = new CataloguePreviewIndex(List.of(snapshot));
+        assertThat(index.term(ARCHIVE).aliases(true)).contains("Langzeitarchivierung");
+        assertThat(index.term("CR")).isNull();
         assertThat(score(index, "Langzeitarchivierung")).isCloseTo(90.0, within(0.00001));
         assertThat(score(index, "digitale Archivbestände verwalten")).isCloseTo(78.0, within(0.00001));
         assertThat(score(index, "Generate AIP")).isCloseTo(74.0, within(0.00001));

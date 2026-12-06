@@ -136,6 +136,11 @@ public class RetainedCataloguePreview {
                     com.taxonomy.dto.CatalogueElementOrigin.of(row.source(), row.reference(), edition);
         }
 
+        public com.taxonomy.dto.CatalogueTerm catalogueTerm(String code, String root) {
+            var row = index.node(code);
+            return row == null || !row.taxonomyRoot().equals(root) ? null : index.term(code);
+        }
+
         RootCatalogueSnapshot.Node node(String code) {
             return index.node(code);
         }

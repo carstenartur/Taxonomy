@@ -146,6 +146,8 @@ public class VisioDiagramService {
                 if (node.catalogueUuid() != null) values.put("taxonomy.catalogueUuid", VisioProperty.text(node.catalogueUuid()));
                 CatalogueExportProperties.from(node.catalogueOrigin()).forEach((key, value) ->
                         values.put(key, VisioProperty.text(value)));
+                CatalogueGlossaryProperties.from(node.catalogueTerm()).forEach((key, value) ->
+                        values.put(key, VisioProperty.text(value)));
                 if (node.parentId() != null) values.put("taxonomy.parentId", VisioProperty.text(node.parentId()));
                 if (assignment != null) {
                     putResponsibility(values, assignment);
@@ -216,6 +218,7 @@ public class VisioDiagramService {
             VisioContextPages.addRequirementShape(doc, options.german());
         }
         VisioScopedEvidence.compactOverflow(doc, model.edges());
+        if (options == null || options.appendix()) VisioGlossaryPages.append(doc, page);
         return doc;
     }
 

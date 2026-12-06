@@ -229,7 +229,7 @@ public class ConfigurableDiagramSelectionPolicy implements DiagramSelectionPolic
                 // Multiple children: mark as container
                 result.add(new DiagramNode(n.id(), n.label(), n.type(),
                         n.relevance(), n.anchor(), n.layer(),
-                        n.depth(), n.selectedForImpact(), n.parentId(), true, n.responsibility(), n.missingMeasurements(), n.catalogueUuid(), n.catalogueOrigin()));
+                        n.depth(), n.selectedForImpact(), n.parentId(), true, n.responsibility(), n.missingMeasurements(), n.catalogueUuid(), n.catalogueOrigin(), n.catalogueTerm()));
             } else {
                 // Single child but collapse disabled — keep as normal node
                 result.add(n);

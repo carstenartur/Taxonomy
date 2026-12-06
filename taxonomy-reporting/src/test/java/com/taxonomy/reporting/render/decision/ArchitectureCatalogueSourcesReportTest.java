@@ -55,6 +55,27 @@ class ArchitectureCatalogueSourcesReportTest {
         }
     }
 
+    @Test void retainedDefinitionsSurviveStructuredRoundtripWithoutChangingOlderGraphFingerprints() throws Exception {
+        var node = new DiagramNode("IP-1158", "Report", "Information Products", .5, false, 1, 2, false, null, false);
+        var historical = new DiagramModel("snapshot", List.of(node), List.of(), new DiagramLayout("LR", false));
+        assertThat(ArchitectureReportDocument.graphSha256(historical))
+                .isEqualTo("6847c7362edeaa30fc80af98db594c2cee829f680334408879472243d4ebdff3");
+        var term = new com.taxonomy.dto.CatalogueTerm("Report", "Bericht", "Description", "Beschreibung", List.of(), List.of("Nachweis"));
+        var described = new DiagramNode(node.id(), node.label(), node.type(), node.relevance(), node.anchor(), node.layer(),
+                node.depth(), node.selectedForImpact(), node.parentId(), node.container(), node.responsibility(),
+                node.missingMeasurements(), node.catalogueUuid(), node.catalogueOrigin(), term);
+        var graph = new DiagramModel(historical.title(), List.of(described), List.of(), historical.layout());
+        var mapper = JsonMapper.builder().build();
+        var restored = mapper.readValue(mapper.writeValueAsBytes(graph), DiagramModel.class);
+        assertThat(restored.nodes().getFirst().catalogueTerm()).isEqualTo(term);
+        assertThat(ArchitectureReportDocument.graphSha256(restored))
+                .isEqualTo(ArchitectureReportDocument.graphSha256(graph))
+                .isNotEqualTo(ArchitectureReportDocument.graphSha256(historical));
+        var oldScene = new LayeredDiagramLayoutService().layout(historical);
+        assertThatThrownBy(() -> com.taxonomy.reporting.api.document.ArchitectureEvidence.validateEvidence(restored, oldScene))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     @Test void scopedSnapshotFilesContainTheSameElementReferenceAndDirectedRelation() throws Exception {
         var graph = graph(SOURCE, REFERENCE, EDITION);
         var evidence = new ArchitectureReportDocument.SnapshotEvidence(1L, 2L, 3L, 4, "snapshot",

@@ -8,7 +8,9 @@
       "source": "NFR, FRP XXXII, 2)",
       "reference": "NATO International Staff Procurement Manual",
       "edition": "revision:eaef3709-369e-41a4-b123-b56c4c7afc18",
-      "titleDe": "Auftrag vergeben"
+      "titleDe": "Auftrag vergeben",
+      "descriptionEnSha256": "5b5a615124852c0d70c448b2d31bf95c38e50ae35e925246833587aef13bfd15",
+      "descriptionDeSha256": "ceedba075ea19bbfdda331f1a9434ee3eacec884c2a8c7a63759450c0a409e53"
     },
     "BP-1964": {
       "title": "Select Supplier",
@@ -16,7 +18,9 @@
       "source": "NATO Financial Regulations (NFR) and Financial Rules and Procedures (FRP), 12.3(f)",
       "reference": "NATO International Staff Procurement Manual",
       "edition": "revision:eaef3709-369e-41a4-b123-b56c4c7afc18",
-      "titleDe": "Lieferanten auswählen"
+      "titleDe": "Lieferanten auswählen",
+      "descriptionEnSha256": "f56b3579a615f5dc5c6ab4bf84406b45e4758be2419ead228d34c6c5101e1102",
+      "descriptionDeSha256": "5d9cdbc3529c8aa8342e011db0329ce05c6a4bff5bf498a7abe614a2707bc0cf"
     },
     "IP-1158": {
       "title": "Evaluation Reports",
@@ -24,7 +28,9 @@
       "source": null,
       "reference": null,
       "edition": null,
-      "titleDe": "Evaluierungsberichte"
+      "titleDe": "Evaluierungsberichte",
+      "descriptionEnSha256": "f8d5e9c6ebff4d760bc5133853e097d4ca4af0879448c83f61e52932ac368b4e",
+      "descriptionDeSha256": "668af1094c53d3ed6d6beb83f15bf98c51ea31e818563e1a0c67cb3e738bb309"
     },
     "IP-2070": {
       "title": "Financial Support Reports",
@@ -32,7 +38,9 @@
       "source": null,
       "reference": null,
       "edition": null,
-      "titleDe": "Berichte zur finanziellen Unterstützung"
+      "titleDe": "Berichte zur finanziellen Unterstützung",
+      "descriptionEnSha256": "c78dc5aa43b695614fa215857934cc1676e8509ed9bad118ab2b573b6216d945",
+      "descriptionDeSha256": "97aafc10763f252cefe51ed0e9e8c8b23a2fbf9853ad8a6d33ff7f55905335fd"
     }
   },
   "edges": [

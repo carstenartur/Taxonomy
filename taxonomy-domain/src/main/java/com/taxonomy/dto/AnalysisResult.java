@@ -436,8 +436,10 @@ public class AnalysisResult {
         var retained = CatalogueSourceUuids.retainedRows(tree);
         String edition = CatalogueElementOrigin.revision(modelBinding);
         for (var element : architectureView.getIncludedElements()) {
-            if (element != null) element.setCatalogueOrigin(retained.origin(element.getNodeCode(), element.getTaxonomySheet(),
-                    element.claimedCatalogueUuid(), edition));
+            if (element == null) continue;
+            var row = retained.row(element.getNodeCode(), element.getTaxonomySheet(), element.claimedCatalogueUuid());
+            element.setCatalogueTerm(CatalogueTerm.from(row));
+            element.setCatalogueOrigin(row == null ? null : CatalogueElementOrigin.of(row.getSource(), row.getReference(), edition));
         }
     }
 

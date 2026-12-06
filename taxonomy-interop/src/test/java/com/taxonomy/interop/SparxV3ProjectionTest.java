@@ -476,6 +476,34 @@ class SparxV3ProjectionTest {
         return new Imported(dsl, source, selected, incoming);
     }
 
+    @Test
+    void newlyAdoptedGlossaryTravelsThroughGenericFileExportsAndBoundSparxUpdates() throws Exception {
+        var term = new com.taxonomy.dto.CatalogueTerm("Report", "Bericht", null,
+                "Festgehaltener Katalogtext.", List.of(), List.of("Prüfbericht"));
+        String dsl = """
+                element IP-1 type InformationProduct {
+                  title: "Bericht";
+                  x-catalogue-term: %s;
+                }
+                """.formatted(new com.fasterxml.jackson.databind.ObjectMapper()
+                .writeValueAsString(com.taxonomy.export.CatalogueTermJson.write(term)));
+        var archi = connection(ArchiMateExchangeCodec.PROFILE, ArchiMateExchangeCodec.VERSION);
+        var archiCodec = new ArchiMateExchangeCodec();
+        var archiResult = archiCodec.read(archiCodec.write(export(archi, dsl)), "checked", true);
+        assertEquals(term.descriptionDe(), archiResult.artifacts().getFirst().extensions().get("taxonomy:catalogueDescriptionDe"));
+
+        var sparx = connection(SparxMappingProfile.PROFILE, "3");
+        var xmi = new SparxXmiCodec("3");
+        var generic = export(sparx, dsl);
+        var restored = xmi.read(xmi.write(generic), "checked", true);
+        assertEquals(term.descriptionDe(), restored.artifacts().getFirst().attributes().get("tag:taxonomy.catalogueDescriptionDe"));
+        var bound = deliverAndBind(sparx, dsl, generic);
+        var updated = new IntegrationDomainAdapter(null, json).snapshot(context, sparx, bound.identities(),
+                new WorkspaceDocument(new State("scope", "head", 2), dsl.replace("Festgehaltener", "Überarbeiteter")));
+        assertTrue(updated.items().values().stream().anyMatch(a ->
+                "Überarbeiteter Katalogtext.".equals(a.attributes().get("tag:taxonomy.catalogueDescriptionDe"))));
+    }
+
     private ExchangeDocument export(Connection connection, String persistedDsl) {
         return export(connection, persistedDsl, null);
     }

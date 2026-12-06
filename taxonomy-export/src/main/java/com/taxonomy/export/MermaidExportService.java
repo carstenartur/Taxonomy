@@ -99,6 +99,7 @@ public class MermaidExportService {
             sb.append("---\ntitle: ").append(json(model.title().replace('\n', ' ').replace('\r', ' '))).append("\n---\n");
         }
         sb.append("flowchart ").append(direction).append('\n');
+        appendAccessibleGlossary(sb, model.nodes(), labels);
         boolean titleGroup = titled && !documentTitle;
         if (titleGroup) {
             sb.append("    subgraph ").append(TITLE_GROUP).append("[\"").append(escapeTitle(model.title())).append("\"]\n");
@@ -163,6 +164,7 @@ public class MermaidExportService {
         // ── Render ──────────────────────────────────────────────────────────
         StringBuilder sb = new StringBuilder();
         sb.append("flowchart TD\n");
+        appendAccessibleGlossary(sb, showcaseNodes, labels);
 
         Map<String, List<DiagramNode>> grouped = showcaseNodes.stream()
                 .collect(Collectors.groupingBy(
@@ -307,9 +309,27 @@ public class MermaidExportService {
         return citation == null ? "" : "<br/>" + escapeTitle(truncateLabel(citation, 52));
     }
 
+    /** A single native accDescr survives strict-mode rendering as the SVG's accessible description. */
+    private static void appendAccessibleGlossary(StringBuilder sb, List<DiagramNode> nodes, MermaidLabels labels) {
+        var entries = new java.util.StringJoiner(" | ");
+        boolean german = labels.germanLabels();
+        for (var node : nodes) {
+            var term = node.catalogueTerm();
+            if (term == null || !term.hasExplanation(german)) continue;
+            var fields = CatalogueGlossaryProperties.lines(term, german ? DiagramLanguage.GERMAN : DiagramLanguage.ENGLISH);
+            entries.add(node.id() + " · " + (term.name(german) == null ? node.label() : term.name(german))
+                    + " · " + String.join(" · ", fields));
+        }
+        if (entries.length() != 0) sb.append("    accDescr: ").append(german ? "Glossar: " : "Glossary: ")
+                .append(escapeTitle(entries.toString())).append('\n');
+    }
+
+    private record GlossaryComment(String element, com.taxonomy.dto.CatalogueTerm term) { }
+
     private record CatalogueComment(String element, CatalogueElementOrigin origin) { }
 
     private static void appendCatalogueComment(StringBuilder sb, DiagramNode node) {
+        if (node.catalogueTerm() != null) appendComment(sb, "glossary", new GlossaryComment(node.id(), node.catalogueTerm()));
         if (node.catalogueOrigin() != null) {
             appendComment(sb, "catalogue", new CatalogueComment(node.id(), node.catalogueOrigin()));
         }

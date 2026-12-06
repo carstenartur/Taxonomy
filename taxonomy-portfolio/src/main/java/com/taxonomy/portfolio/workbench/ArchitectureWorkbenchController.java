@@ -218,7 +218,8 @@ public class ArchitectureWorkbenchController {
         metadata.put("branch", projection.branchName());
         metadata.put("commit", projection.commitSha());
         var bytes = renderer.render(projection.diagram(), projection.nodeReasons(), projection.relationReasons(),
-                metadata, "de".equals(locale.getLanguage()));
+                metadata, "de".equals(locale.getLanguage()), projection.assessmentSource() == null ? null :
+                        projection.assessmentSource().requirementEvidence(), projection.requirementText());
         var format = renderer.descriptor();
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(format.contentType())).contentLength(bytes.length)
                 .header(HttpHeaders.CONTENT_DISPOSITION,

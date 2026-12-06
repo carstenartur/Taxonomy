@@ -338,11 +338,15 @@ public final class RequirementEvidenceSection {
     }
 
     public static void inventoryHtml(StringBuilder html, RequirementEvidenceRegister register, boolean de) {
+        inventoryHtml(html, register, de, null);
+    }
+
+    public static void inventoryHtml(StringBuilder html, RequirementEvidenceRegister register, boolean de, ReportGlossary glossary) {
         if (register == null) return;
         html.append("<details><summary>").append(de ? "Alle Passagen und Belege" : "All passages and evidence").append("</summary>");
         dutyInventory(register, de).forEach(line -> html.append("<p>").append(escape(line)).append("</p>"));
         inventory(register, de, (i, line) -> html.append(i == null ? "<p" : "<p id=\"source_passage_" + i + "\"").append(" style=\"white-space:pre-wrap;overflow-wrap:anywhere\">")
-                .append(escape(line)).append("</p>"));
+                .append(escape(line)).append(i == null || glossary == null ? "" : glossary.htmlPassage(i)).append("</p>"));
         html.append("</details>");
     }
 
@@ -352,6 +356,11 @@ public final class RequirementEvidenceSection {
 
     public static void inventoryWord(WordDocumentWriter writer, RequirementEvidenceRegister register, boolean de,
             WordEvidenceTexts texts) {
+        inventoryWord(writer, register, de, texts, null);
+    }
+
+    public static void inventoryWord(WordDocumentWriter writer, RequirementEvidenceRegister register, boolean de,
+                                     WordEvidenceTexts texts, ReportGlossary glossary) {
         if (register == null) return;
         writer.heading(de ? "Alle Passagen und Belege" : "All passages and evidence", 2, null);
         dutyInventory(register, de).forEach(writer::paragraph);
@@ -361,6 +370,7 @@ public final class RequirementEvidenceSection {
             var span = register.passages().get(i).span();
             var paragraph = writer.paragraph("Passage " + (i + 1) + " [" + span.start() + ", " + span.end() + ") · " + span.exactText());
             paragraph.setSpacingAfter(20);
+            if (glossary != null) glossary.wordPassage(writer, paragraph, i);
             if (priorities.contains(i)) writer.bookmark(paragraph, "source_passage_" + i);
         }
         new WordWitnessInventory(writer, texts, de).write(register.witnesses());

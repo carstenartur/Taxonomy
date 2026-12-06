@@ -47,12 +47,17 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
 
     @Override public ReportRenderResult render(ReportRenderContext context) {
         var report = context.payloadAs(DecisionRationaleReport.class);
-        var table = new TabularReportWriter.Table("Requirement trace", columns(report), write -> rows(report, write));
-        try { return new ReportRenderResult(excel ? TabularReportWriter.workbook(List.of(table)) : TabularReportWriter.csv(table)); }
+        var table = new TabularReportWriter.Table("Requirement trace", columns(report), write -> rows(report, write, !excel));
+        try {
+            if (excel && includesArchitecture(report)) return new ReportRenderResult(ArchitectureInventoryTable.workbookWithGlossary(
+                    List.of(table), report.architecture().diagram(), DecisionReportLabels.forReport(report).german(),
+                    glossaryEvidence(report), report.requirement(), Map.of()));
+            return new ReportRenderResult(excel ? TabularReportWriter.workbook(List.of(table)) : TabularReportWriter.csv(table));
+        }
         catch (IOException ex) { throw new UncheckedIOException("Cannot export the requirement evidence table", ex); }
     }
 
-    private static void rows(DecisionRationaleReport report, Consumer<List<String>> write) {
+    private static void rows(DecisionRationaleReport report, Consumer<List<String>> write, boolean includeGlossaryUses) {
         var r = report.requirementEvidence();
         var base = new LinkedHashMap<String,String>();
         var m = report.metadata();
@@ -90,6 +95,9 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
             }
         }
         writeArchitecture(report, row);
+        if (includeGlossaryUses && includesArchitecture(report))
+            ArchitectureInventoryTable.writeUses(report.architecture().diagram(), glossaryEvidence(report), report.requirement(),
+                    DecisionReportLabels.forReport(report).german(), row);
         if (r == null) return;
         boolean german = DecisionReportLabels.forReport(report).german();
         for (var match : r.architectureFragments()) {
@@ -138,6 +146,11 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
             v.put("source_quote", w.quote()); v.put("reason", w.question()); v.put("responsible", Objects.toString(w.questionOwner(), ""));
             v.put("witness_indices_zero_based", Integer.toString(i)); row.accept(v);
         }
+    }
+
+    private static com.taxonomy.dto.RequirementEvidenceRegister glossaryEvidence(DecisionRationaleReport report) {
+        return report.scope().options().includes(com.taxonomy.reporting.api.decision.DecisionReportOptions.Section.EVIDENCE)
+                ? report.requirementEvidence() : null;
     }
 
     private static boolean includesArchitecture(DecisionRationaleReport report) {

@@ -40,6 +40,31 @@ public record ArchitectureReportDocument(
         List<SiblingAssessmentReview> siblingAssessmentReviews,
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
         com.taxonomy.dto.RequirementEvidenceRegister requirementEvidence) {
+    /** Joinable IDs for clients that navigate the archived diagram and the original text passages. */
+    public record GlossaryReferences(List<String> relationshipIds, List<String> passageIds) {}
+
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public Map<String,GlossaryReferences> getCatalogueGlossary() {
+        if (diagram == null) return Map.of();
+        var usage = new LinkedHashMap<String,List<String>>();
+        for (var node : diagram.nodes()) {
+            if (!node.container() && node.catalogueTerm() != null) usage.put(node.id(), new ArrayList<>());
+        }
+        if (usage.isEmpty()) return Map.of();
+        for (var edge : diagram.edges()) {
+            var source = usage.get(edge.sourceId());
+            var target = usage.get(edge.targetId());
+            if (source != null) source.add(edge.id());
+            if (target != null && target != source) target.add(edge.id());
+        }
+        var mapped = com.taxonomy.dto.GlossaryPassages.forText(requirementEvidence, requirement);
+        var refs = new LinkedHashMap<String,GlossaryReferences>();
+        usage.forEach((code, edges) -> refs.put(code, new GlossaryReferences(List.copyOf(edges),
+                mapped.getOrDefault(code, List.of()).stream().map(i -> requirementEvidence.passages().get(i).id()).toList())));
+        return Collections.unmodifiableMap(refs);
+    }
+
     public ArchitectureReportDocument(
             String title,
             String languageTag,
@@ -264,6 +289,16 @@ public record ArchitectureReportDocument(
                     field(out, n.catalogueOrigin().source());
                     field(out, n.catalogueOrigin().reference());
                     field(out, n.catalogueOrigin().edition());
+                }
+                if (n.catalogueTerm() != null) {
+                    field(out, "catalogue-term-v1");
+                    var term = n.catalogueTerm();
+                    for (boolean german : List.of(false, true)) {
+                        field(out, term.name(german));
+                        field(out, term.description(german));
+                        out.writeInt(term.aliases(german).size());
+                        for (String alias : term.aliases(german)) field(out, alias);
+                    }
                 }
                 var assignment = n.responsibility();
                 if (assignment != null) {

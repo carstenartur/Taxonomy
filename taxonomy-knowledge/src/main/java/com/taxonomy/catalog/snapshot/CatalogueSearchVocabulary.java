@@ -49,9 +49,18 @@ public final class CatalogueSearchVocabulary {
     private CatalogueSearchVocabulary() {}
 
     public static Optional<Entry> lookup(RootCatalogueSnapshot snapshot, RootCatalogueSnapshot.Node node) {
-        var target = PACK.targets().get(node.code());
-        if (target == null || !target.uuid().equals(node.uuid()) || !target.title().equals(node.nameEn())
-                || !snapshot.rootCode().equals(node.taxonomyRoot()) || !node.code().startsWith(snapshot.rootCode() + "-"))
+        return lookup(snapshot, node.code(), node.uuid(), node.nameEn(), node.taxonomyRoot());
+    }
+
+    public static Optional<Entry> lookup(RootCatalogueSnapshot snapshot, com.taxonomy.dto.TaxonomyNodeDto row) {
+        return lookup(snapshot, row.getCode(), row.getUuid(), row.getNameEn(), row.getTaxonomyRoot());
+    }
+
+    private static Optional<Entry> lookup(RootCatalogueSnapshot snapshot, String code, String uuid, String title, String root) {
+        if (snapshot == null || code == null) return Optional.empty();
+        var target = PACK.targets().get(code);
+        if (target == null || !target.uuid().equals(uuid) || !target.title().equals(title)
+                || !snapshot.rootCode().equals(root) || !code.startsWith(snapshot.rootCode() + "-"))
             return Optional.empty();
         var publication = snapshot.catalogueProvenance().workbook();
         if (publication.use() != Use.APPLIED || !PACK.digests().contains(publication.sha256())

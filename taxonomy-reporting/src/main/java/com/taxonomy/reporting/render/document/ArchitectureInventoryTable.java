@@ -23,12 +23,20 @@ import java.util.function.Consumer;
 
 /** Structured exports of the selected graph, including the original per-element catalogue evidence. */
 public final class ArchitectureInventoryTable implements ReportRendererExtension {
-    private static final List<String> ELEMENTS = List.of("row_kind", "id", "element_title", "kind", "parent_id", "anchor",
+    private static final List<String> TERM = List.of("catalogue_term_id", "catalogue_name_en", "catalogue_name_de",
+            "catalogue_description_en", "catalogue_description_de", "catalogue_aliases_en", "catalogue_aliases_de");
+    private static List<String> glossaryColumns(boolean german) {
+        String suffix = german ? "_de" : "_en";
+        return joined(List.of("id", "catalogue_name" + suffix, "catalogue_description" + suffix, "related_label",
+                "source_quote", "catalogue_aliases" + suffix, "catalogue_source", "catalogue_reference", "row_kind",
+                "related_kind", "related_id", "catalogue_edition"), TERM);
+    }
+    private static final List<String> ELEMENTS = joined(List.of("row_kind", "id", "element_title", "kind", "parent_id", "anchor",
             "depth", "relevance", "catalogue_uuid", "catalogue_source", "catalogue_reference", "catalogue_edition",
-            "responsible", "responsible_id", "responsibility_source", "reason");
+            "responsible", "responsible_id", "responsibility_source", "reason"), TERM);
     private static final List<String> RELATIONS = List.of("row_kind", "id", "catalogue_from", "relation", "catalogue_to",
             "relation_category", "relation_origin", "status", "relevance", "reason");
-    public static final List<String> COLUMNS = joined(ELEMENTS, RELATIONS);
+    public static final List<String> COLUMNS = joined(joined(ELEMENTS, RELATIONS), List.of("related_kind", "related_id", "related_label", "source_quote"));
     private final boolean excel;
 
     public ArchitectureInventoryTable(boolean excel) {
@@ -49,26 +57,103 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
                 ? new DiagramModel(labels.architectureTitle(), List.of(), List.of(), null)
                 : PersistedDiagramProjection.project(new DiagramProjectionService(), view, labels.architectureTitle(), labels.german());
         return new ReportRenderResult(render(graph, DecisionReportLanguage.rendererReasons(context), Map.of(),
-                Map.of(), labels.german()));
+                Map.of(), labels.german(), report.getRequirementEvidence(), report.getBusinessText()));
     }
 
     /** Snapshot metadata is repeated on every logical row so filtered or detached rows remain traceable. */
     public byte[] render(DiagramModel graph, Map<String,String> nodeReasons, Map<String,Map<String,String>> relationReasons,
                          Map<String,String> metadata, boolean german) {
+        return render(graph, nodeReasons, relationReasons, metadata, german, null, null);
+    }
+
+    public byte[] render(DiagramModel graph, Map<String,String> nodeReasons, Map<String,Map<String,String>> relationReasons,
+                         Map<String,String> metadata, boolean german, com.taxonomy.dto.RequirementEvidenceRegister register,
+                         String original) {
         Consumer<Consumer<Map<String,String>>> elements = write -> writeElements(graph, nodeReasons, true, write);
         Consumer<Consumer<Map<String,String>>> relations = write -> writeRelations(graph, relationReasons, german, write);
         try {
             if (excel) {
-                return TabularReportWriter.workbook(List.of(table(german ? "Elemente" : "Elements", ELEMENTS, metadata, elements),
-                        table(german ? "Beziehungen" : "Relationships", RELATIONS, metadata, relations)));
+                return workbookWithGlossary(List.of(table(german ? "Elemente" : "Elements", ELEMENTS, metadata, elements),
+                        table(german ? "Beziehungen" : "Relationships", RELATIONS, metadata, relations)), graph, german, register, original, metadata);
             }
             return TabularReportWriter.csv(table("Architecture", COLUMNS, metadata, row -> {
                 elements.accept(row);
                 relations.accept(row);
+                writeUses(graph, register, original, german, row);
             }));
         } catch (IOException ex) {
             throw new UncheckedIOException("Cannot export architecture inventory", ex);
         }
+    }
+
+    public static byte[] workbookWithGlossary(List<TabularReportWriter.Table> tables, DiagramModel graph, boolean german,
+            com.taxonomy.dto.RequirementEvidenceRegister register, String original, Map<String,String> metadata) throws IOException {
+        var collation = java.text.Collator.getInstance(german ? java.util.Locale.GERMAN : java.util.Locale.ENGLISH);
+        var terms = graph.nodes().stream().filter(n -> !n.container() && n.catalogueTerm() != null)
+                .sorted(java.util.Comparator.comparing((com.taxonomy.diagram.DiagramNode n) ->
+                        Objects.toString(n.catalogueTerm().name(german), Objects.toString(n.label(), n.id())), collation)
+                        .thenComparing(com.taxonomy.diagram.DiagramNode::id)).toList();
+        if (terms.isEmpty()) return TabularReportWriter.workbook(tables);
+        var sheets = new ArrayList<>(tables);
+        sheets.add(table(german ? "Glossar" : "Glossary", glossaryColumns(german), metadata, write -> {
+            for (var node : terms) {
+                var row = new LinkedHashMap<String,String>();
+                row.put("row_kind", "glossary_term");
+                row.put("id", node.id());
+                termFields(node, row);
+                if (node.catalogueOrigin() != null) {
+                    row.put("catalogue_source", node.catalogueOrigin().source());
+                    row.put("catalogue_reference", node.catalogueOrigin().reference());
+                    row.put("catalogue_edition", node.catalogueOrigin().edition());
+                }
+                write.accept(row);
+            }
+            writeUses(graph, register, original, german, write);
+        }));
+        return TabularReportWriter.workbook(sheets, graph.nodes().stream().map(com.taxonomy.diagram.DiagramNode::id)
+                .collect(java.util.stream.Collectors.toSet()));
+    }
+
+    private static void termFields(com.taxonomy.diagram.DiagramNode node, Map<String,String> row) {
+        var term = node.catalogueTerm();
+        if (term == null || node.container()) return;
+        row.put("catalogue_term_id", node.id());
+        row.put("catalogue_name_en", term.nameEn());
+        row.put("catalogue_name_de", term.nameDe());
+        row.put("catalogue_description_en", term.descriptionEn());
+        row.put("catalogue_description_de", term.descriptionDe());
+        if (!term.aliasesEn().isEmpty()) row.put("catalogue_aliases_en", com.taxonomy.export.CatalogueTermJson.aliases(term.aliasesEn()));
+        if (!term.aliasesDe().isEmpty()) row.put("catalogue_aliases_de", com.taxonomy.export.CatalogueTermJson.aliases(term.aliasesDe()));
+    }
+
+    public static void writeUses(DiagramModel graph, com.taxonomy.dto.RequirementEvidenceRegister register, String original, boolean german,
+                                 Consumer<Map<String,String>> write) {
+        var ids = graph.nodes().stream().filter(n -> !n.container() && n.catalogueTerm() != null)
+                .map(com.taxonomy.diagram.DiagramNode::id).collect(java.util.stream.Collectors.toSet());
+        if (ids.isEmpty()) return;
+        for (var edge : graph.edges()) {
+            String label = edge.sourceId() + " → " + edge.targetId() + " · " + edge.relationType();
+            if (ids.contains(edge.sourceId())) usage(write, edge.sourceId(), "architecture_relation", edge.id(), label);
+            if (!edge.targetId().equals(edge.sourceId()) && ids.contains(edge.targetId()))
+                usage(write, edge.targetId(), "architecture_relation", edge.id(), label);
+        }
+        var mapped = com.taxonomy.dto.GlossaryPassages.forText(register, original);
+        var used = new java.util.TreeSet<Integer>();
+        for (var node : graph.nodes()) {
+            if (!ids.contains(node.id())) continue;
+            for (int index : mapped.getOrDefault(node.id(), List.of())) {
+                usage(write, node.id(), "glossary_passage", register.passages().get(index).id(), (german ? "Textstelle " : "Passage ") + (index + 1));
+                used.add(index);
+            }
+        }
+        for (int index : used) {
+            var passage = register.passages().get(index);
+            write.accept(Map.of("row_kind", "glossary_passage", "id", passage.id(), "source_quote", passage.span().exactText()));
+        }
+    }
+
+    private static void usage(Consumer<Map<String,String>> write, String id, String kind, String target, String label) {
+        write.accept(Map.of("row_kind", "glossary_use", "id", id, "related_kind", kind, "related_id", target, "related_label", label));
     }
 
     private static TabularReportWriter.Table table(String name, List<String> fields, Map<String,String> metadata,
@@ -97,6 +182,7 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
             if (node.depthRecorded()) row.put("depth", Integer.toString(node.depth()));
             if (node.relevanceRecorded()) row.put("relevance", Double.toString(node.relevance()));
             row.put("catalogue_uuid", node.catalogueUuid());
+            termFields(node, row);
             var origin = node.catalogueOrigin();
             if (origin != null) {
                 row.put("catalogue_source", origin.source());

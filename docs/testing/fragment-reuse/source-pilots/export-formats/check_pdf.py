@@ -23,6 +23,67 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def check_glossary_links(pdf, expected):
+    """Verify the clickable area and the words painted at each physical destination."""
+    glossary = next((entry[2] - 1 for entry in pdf.get_toc() if entry[1] == "Glossar"), None)
+    require(glossary is not None, "Glossary chapter is missing")
+    titles = {n["titleDe"]: code for code, n in expected["elements"].items()}
+    headings = []
+    for title, code in titles.items():
+        hits = [(page, rect.y0) for page in range(glossary, len(pdf))
+                for rect in pdf[page].search_for(f"{title} · {code}")]
+        require(len(hits) == 1, f"Expected a single glossary entry for {code}")
+        headings.append((*hits[0], code))
+    headings.sort()
+    references = {code: set() for code in titles.values()}
+    forwards = {code: set() for code in titles.values()}
+    source_starts = {1: "Die Beschaffungsstelle", 3: "Es begründet", 4: "Erst die"}
+    for number, page in enumerate(pdf):
+        for link in page.get_links():
+            require(link["kind"] == fitz.LINK_GOTO and 0 <= link["page"] < len(pdf), "Broken internal glossary link")
+            dest, point = link["page"], link["to"]
+            target = pdf[dest]
+            require(page.rect.contains(link["from"]) and target.rect.contains(point), "Off-page glossary link")
+            words = target.get_text("words")
+            # XYZ coordinates include a small lead-in above and to the left of the text.
+            nearby = " ".join(w[4] for w in sorted(words, key=lambda word: word[0])
+                              if point.x <= w[0] and point.y + 5 <= w[1] <= point.y + 22)
+            title = pdf.xref_get_key(link["xref"], "Contents")[1]
+            if number < glossary:
+                require(title in titles and f"{title} · {titles[title]}" in nearby,
+                        f"Wrong glossary definition for {title} on page {number + 1}")
+                forwards[titles[title]].add(number)
+                continue
+            earlier = [code for sheet, top, code in headings if (sheet, top) < (number, link["from"].y0)]
+            require(earlier, f"Backlink outside a glossary entry: {title}")
+            code = earlier[-1]
+            require(title.endswith(f" · S. {dest + 1}"), f"Wrong printed target page for {title}")
+            require(title == normalized(page.get_textbox(link["from"])), f"Incorrect clickable text for {title}")
+            label = title.rsplit(" · S.", 1)[0]
+            if label == "Architekturübersicht":
+                wanted = code
+            elif label == "Elementbeschreibung":
+                wanted = expected["elements"][code]["titleDe"]
+            elif label.startswith("Anforderung, Textstelle "):
+                wanted = source_starts[int(label.rsplit(" ", 1)[1])]
+            else:
+                relation = re.fullmatch(r"(e\d+) · (\S+) → (\S+) · (.+)", label)
+                require(relation and code in relation.groups()[1:3], f"Unrelated edge for {code}: {label}")
+                wanted = f"{relation[1]} · {relation[2]} → {relation[3]} · {relation[4]}"
+            require(nearby.startswith(wanted), f"Incorrect physical target of {code}: {title}: {nearby!r}")
+            references[code].add(label)
+    passages = {"BP-1101": {3}, "BP-1964": {1, 4}, "IP-1158": {3}, "IP-2070": {3}}
+    for code, links in references.items():
+        required = {"Architekturübersicht", "Elementbeschreibung"}
+        required.update(f"Anforderung, Textstelle {i}" for i in passages[code])
+        for i, (a, kind, b) in enumerate(expected["edges"], 1):
+            if code in (a, b):
+                label = {"CONSUMES": "nutzt als Eingabe", "PRODUCES": "erzeugt"}[kind]
+                required.add(f"e{i} · {a} → {b} · {label}")
+        require(links == required, f"Missing or unrelated references for {code}: {links}")
+        require(len(forwards[code]) >= 2, f"Missing forward link outside diagram for {code}")
+
+
 def check_pdf(path, render_to=None):
     expected = json.loads((HERE / "expected.json").read_text())
     requirement = normalized((HERE / expected["requirementFile"]).read_text())
@@ -99,6 +160,7 @@ def check_pdf(path, render_to=None):
                       "Bedingung: | Alternativgruppe:", "Exportinventar -", "\ufffd"):
             require(token not in all_text, f"Internal label, empty field or invalid character in reader text: {token}")
         require("…" not in pages[0] and "..." not in pages[0], "The overview truncates content")
+        check_glossary_links(pdf, expected)
         return pages
 
 

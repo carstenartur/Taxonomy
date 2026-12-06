@@ -3,6 +3,7 @@ package com.taxonomy.diagram;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.taxonomy.dto.TaxonomyResponsibilityLookup.Assignment;
 import com.taxonomy.dto.CatalogueElementOrigin;
+import com.taxonomy.dto.CatalogueTerm;
 
 /**
  * Represents a single node in a neutral diagram model.
@@ -39,13 +40,21 @@ public record DiagramNode(
     @JsonInclude(JsonInclude.Include.NON_NULL) Assignment responsibility,
     @JsonInclude(JsonInclude.Include.NON_NULL) MissingMeasurements missingMeasurements,
     @JsonInclude(JsonInclude.Include.NON_NULL) String catalogueUuid,
-    @JsonInclude(JsonInclude.Include.NON_NULL) CatalogueElementOrigin catalogueOrigin
+    @JsonInclude(JsonInclude.Include.NON_NULL) CatalogueElementOrigin catalogueOrigin,
+        @JsonInclude(JsonInclude.Include.NON_NULL) CatalogueTerm catalogueTerm
 ) {
     /** Distinguishes unavailable retained measurements from a recorded score or depth of zero. */
     public record MissingMeasurements(boolean relevance, boolean depth) { }
 
     public DiagramNode {
         catalogueUuid = com.taxonomy.dto.CatalogueSourceUuids.normalize(catalogueUuid);
+    }
+
+    public DiagramNode(String id, String label, String type, double relevance, boolean anchor, int layer,
+                       int depth, boolean selectedForImpact, String parentId, boolean container,
+                       Assignment responsibility, MissingMeasurements missingMeasurements, String catalogueUuid, CatalogueElementOrigin catalogueOrigin) {
+        this(id, label, type, relevance, anchor, layer, depth, selectedForImpact, parentId, container,
+                responsibility, missingMeasurements, catalogueUuid, catalogueOrigin, null);
     }
 
     public DiagramNode(String id, String label, String type, double relevance, boolean anchor, int layer,

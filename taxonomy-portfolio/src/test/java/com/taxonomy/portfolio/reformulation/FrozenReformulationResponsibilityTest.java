@@ -30,6 +30,8 @@ class FrozenReformulationResponsibilityTest {
         var node = new TaxonomyNodeDto();
         node.setCode("CP-1023");
         node.setNameEn("Capability A");
+        node.setDescriptionEn("A capability from the frozen catalogue.");
+        node.setTaxonomyRoot("CP");
         node.setLevel(1);
         node.setUuid("76ac92c2-fe90-4bc2-9f7c-4ec1ca901f34");
         var element = new RequirementElementView();
@@ -87,5 +89,6 @@ class FrozenReformulationResponsibilityTest {
         assertEquals(responsibility, assigned.responsibility());
         assertEquals("Capability A", assigned.label());
         assertEquals(conflictingUuid ? null : node.getUuid(), assigned.catalogueUuid());
+        assertEquals(conflictingUuid ? null : com.taxonomy.dto.CatalogueTerm.from(node), assigned.catalogueTerm());
     }
 }

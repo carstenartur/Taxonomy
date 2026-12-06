@@ -65,7 +65,13 @@ public final class AdmbwFffmlvProfile {
     public record Element(String ref, String stereotype, String name, String notes,
                           String catalogueGuid, String catalogueReference,
                           Integer requirementVersion, String requirementContentHash, Map<String, String> assessedTags,
-                          CatalogueReference catalogueOrigin) {
+                          CatalogueReference catalogueOrigin, String catalogueTermJson) {
+        public Element(String ref, String stereotype, String name, String notes, String catalogueGuid,
+                       String catalogueReference, Integer requirementVersion, String requirementContentHash,
+                       Map<String, String> assessedTags, CatalogueReference catalogueOrigin) {
+            this(ref, stereotype, name, notes, catalogueGuid, catalogueReference, requirementVersion, requirementContentHash,
+                    assessedTags, catalogueOrigin, null);
+        }
         public Element(String ref, String stereotype, String name, String notes, String catalogueGuid,
                        String catalogueReference, Integer requirementVersion, String requirementContentHash, Map<String, String> assessedTags) {
             this(ref, stereotype, name, notes, catalogueGuid, catalogueReference, requirementVersion, requirementContentHash, assessedTags, null);
@@ -442,7 +448,7 @@ public final class AdmbwFffmlvProfile {
             var origin = CatalogueReference.from(null, null, null, props.get(CatalogueReference.SOURCE),
                     props.get(CatalogueReference.REFERENCE), props.get(CatalogueReference.EDITION));
             add(new Element(ref(element.getId()), kind, element.getTitle(), element.getDescription(), guid,
-                    reference, null, null, Map.of(), origin));
+                    reference, null, null, Map.of(), origin, props.get(CatalogueReference.TERM)));
         }
 
         void add(Element element) {

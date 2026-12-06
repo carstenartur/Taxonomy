@@ -62,7 +62,8 @@ public class PreviewRequirementUseCase {
         var preview = selection.relationships().expand(seeds, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT)
                 .at(binding.analysisCatalogueRevision(), binding.commit(), binding.semanticRevision(), selection.publishedCheckpoint());
         String edition = com.taxonomy.dto.CatalogueElementOrigin.revision(binding);
-        preview = preview.withCatalogueOrigins(node -> selection.catalogue().catalogueOrigin(node.code(), node.taxonomyRoot(), edition));
+        preview = preview.withCatalogueTerms(node -> selection.catalogue().catalogueOrigin(node.code(), node.taxonomyRoot(), edition),
+                node -> node.architectureCandidate() ? selection.catalogue().catalogueTerm(node.code(), node.taxonomyRoot()) : null);
         if (request.publicAdministrationRevision() != null)
             preview = preview.withAdministrativeSources(request.publicAdministrationRevision(),
                     administrativeCatalogue.search(request.publicAdministrationRevision(), text, selection.workspace()));
