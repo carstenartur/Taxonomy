@@ -110,8 +110,8 @@ public final class CataloguePreviewIndex {
 
     private Map<String, Double> lexicalScores(QueryTerms terms) {
         var scores = new HashMap<String, Double>();
-        english.score(terms.english(), scores);
-        german.score(terms.german(), scores);
+        english.score(terms.english(), scores, false);
+        german.score(terms.german(), scores, true);
         return scores;
     }
 
@@ -284,16 +284,42 @@ public final class CataloguePreviewIndex {
             titleForms.clear();
         }
 
-        void score(Set<String> terms, Map<String, Double> scores) {
+        /** A previously unseen German compound is a weak hit only when both stems occur on one catalogue node. */
+        private Set<String> compoundDocuments(String term) {
+            if (term.length() < 8 || term.length() > 48 || !term.chars().allMatch(Character::isLetter))
+                return Set.of();
+            var matches = new HashSet<String>();
+            for (int cut = 4; cut <= term.length() - 4; cut++) {
+                var left = postings.get(term.substring(0, cut));
+                if (left == null) continue;
+                intersectDocuments(left, postings.get(term.substring(cut)), matches);
+                if (term.charAt(cut) == 's' && term.length() - cut > 4)
+                    intersectDocuments(left, postings.get(term.substring(cut + 1)), matches);
+            }
+            return matches;
+        }
+
+        private static void intersectDocuments(Map<String, Boolean> left, Map<String, Boolean> right, Set<String> matches) {
+            if (right == null) return;
+            var smaller = left.size() <= right.size() ? left : right;
+            var other = smaller == left ? right : left;
+            for (var code : smaller.keySet()) if (other.containsKey(code)) matches.add(code);
+        }
+
+        void score(Set<String> terms, Map<String, Double> scores, boolean germanCompounds) {
             if (documents == 0) return;
             Map<String, Double> numerator = new HashMap<>();
             double denominator = 0;
             for (String term : terms) {
                 var entries = postings.getOrDefault(term, Map.of());
-                int frequency = entries.size() + additionalDocuments.getOrDefault(term, Set.of()).size();
+                var compounds = germanCompounds && entries.isEmpty() && !cuesByTerm.containsKey(term)
+                        ? compoundDocuments(term) : Set.<String>of();
+                int frequency = entries.size() + additionalDocuments.getOrDefault(term, Set.of()).size() + compounds.size();
                 double weight = 1 + Math.log((documents + 1.0) / (frequency + 1.0));
                 denominator += weight;
                 entries.forEach((code, title) -> numerator.merge(code, title ? weight : 0.65 * weight, Double::sum));
+                // Both component terms together weigh less than a literal description hit (0.65).
+                for (String code : compounds) numerator.merge(code, 0.55 * weight, Double::sum);
                 var cues = cuesByTerm.get(term);
                 if (cues == null) continue;
                 var strongest = new HashMap<String, Double>();

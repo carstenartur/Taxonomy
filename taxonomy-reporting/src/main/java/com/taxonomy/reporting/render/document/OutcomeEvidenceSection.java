@@ -2,6 +2,7 @@ package com.taxonomy.reporting.render.document;
 
 import com.taxonomy.dto.RequirementEvidenceRegister;
 import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.dto.SourceProcessReview;
 import com.taxonomy.dto.RequirementOutcomeTrace;
 import com.taxonomy.dto.RequirementOutcomeTrace.Outcome;
 import com.taxonomy.dto.RequirementOutcomeTrace.Step;
@@ -15,6 +16,7 @@ final class OutcomeEvidenceSection {
 
     static void html(StringBuilder html, RequirementEvidenceRegister register, boolean de, boolean appendix) {
         if (register == null) return;
+        sourceProcessHtml(html, register, de);
         var trace = register.getOutcomeTrace();
         for (var outcome : trace.outcomes()) {
             html.append("<article class=\"outcome-trace\" id=\"outcome-").append(outcome.id()).append("\"><h3>")
@@ -57,6 +59,11 @@ final class OutcomeEvidenceSection {
 
     static void word(WordDocumentWriter writer, RequirementEvidenceRegister register, boolean de, boolean appendix) {
         if (register == null) return;
+        var process = processLines(register, de);
+        if (!process.isEmpty()) {
+            writer.heading(processHeading(de), 2, null);
+            process.forEach(writer::paragraph);
+        }
         var trace = register.getOutcomeTrace();
         for (var outcome : trace.outcomes()) {
             writer.heading(outcome.goal(), 2, null);
@@ -84,6 +91,11 @@ final class OutcomeEvidenceSection {
         if (register == null) return Stream.empty();
         var trace = register.getOutcomeTrace();
         var lines = Stream.<String>builder();
+        var process = processLines(register, de);
+        if (!process.isEmpty()) {
+            lines.add(processHeading(de));
+            process.forEach(lines::add);
+        }
         for (var outcome : trace.outcomes()) {
             lines.add(outcome.goal()).add(identity(outcome, de)).add(status(outcome, de));
             for (int i = 0; i < outcome.selectedPath().size(); i++) lines.add((i + 1) + ". " + detail(outcome.selectedPath().get(i), de));
@@ -102,6 +114,94 @@ final class OutcomeEvidenceSection {
             trace.sourceDecisions().forEach(d -> lines.add(d.quote()));
         }
         return lines.build();
+    }
+
+    private static String processHeading(boolean de) {
+        return de ? "Fachablauf aus dem Originaltext" : "Business process in the original requirement";
+    }
+
+    private static void sourceProcessHtml(StringBuilder html, RequirementEvidenceRegister register, boolean de) {
+        var review = register.getSourceProcessReview();
+        if (review == null) return;
+        var original = register.sourceText();
+        var numbers = new java.util.HashMap<Integer, Integer>();
+        html.append("<section class=\"source-process\" style=\"padding:1rem clamp(.75rem,3vw,2rem);overflow-wrap:anywhere\"><h3>")
+                .append(processHeading(de)).append("</h3><p>").append(processScope(de)).append("</p>");
+        if (review.unexaminedSentences() > 0)
+            html.append("<p>").append(remaining(de, review.unexaminedSentences())).append("</p>");
+        html.append("<ol style=\"padding-inline-start:1.5rem\">");
+        for (var clause : review.clauses()) {
+            numbers.put(clause.span().start(), numbers.size() + 1);
+            String label = processLabel(clause, de, numbers);
+            html.append("<li id=\"process-step-").append(clause.span().start())
+                    .append("\" style=\"padding:.75rem 0;border-top:1px solid #b8c7d0;break-inside:avoid\"><strong>");
+            if (clause.alternativeTo() == null) html.append(esc(label));
+            else html.append("<a href=\"#process-step-").append(clause.alternativeTo()).append("\">")
+                    .append(esc(label)).append("</a>");
+            html.append("</strong><p style=\"margin:.4rem 0\">");
+            var span = clause.span();
+            var guard = clause.condition();
+            if (guard == null) html.append(esc(span.text(original)));
+            else html.append(esc(original.substring(span.start(), guard.start()))).append("<strong>")
+                    .append(esc(guard.text(original))).append("</strong>").append(esc(original.substring(guard.end(), span.end())));
+            html.append("</p>");
+            var transfer = clause.transfer();
+            if (transfer != null) {
+                html.append("<dl style=\"display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10em),1fr));gap:.4rem 1rem;margin:.6rem 0 0\">");
+                processField(html, de ? "Von" : "From", transfer.sender().text(original));
+                processField(html, de ? "An" : "To", transfer.recipient().text(original));
+                processField(html, de ? "Gegenstand" : "Object", transfer.object().text(original));
+                html.append("</dl>");
+            }
+            html.append("</li>");
+        }
+        html.append("</ol></section>");
+    }
+
+    private static void processField(StringBuilder html, String label, String value) {
+        html.append("<div><dt style=\"font-size:.85em;font-weight:600\">").append(label)
+                .append("</dt><dd style=\"margin:0\">").append(esc(value)).append("</dd></div>");
+    }
+
+    private static String processScope(boolean de) {
+        return de ? "Die Schritte folgen dem Originaltext. Die Umsetzung im Katalogmodell benötigt eigene Nachweise."
+                : "Steps follow the original requirement. Implementation in the catalogue model requires separate evidence.";
+    }
+
+    private static String remaining(boolean de, int count) {
+        return (de ? "Weitere Sätze im Original zu prüfen · " : "Additional sentences to review in the original · ") + count;
+    }
+
+    private static String processLabel(SourceProcessReview.Clause clause, boolean de, java.util.Map<Integer, Integer> numbers) {
+        return switch (clause.kind()) {
+            case TRANSFER -> de ? "Übergabe" : "Handoff";
+            case CONDITION -> de ? "Bedingter Schritt" : "Conditional step";
+            case OTHERWISE -> clause.alternativeTo() == null ? (de ? "Alternative · Bezug prüfen" : "Alternative · check reference")
+                    : (de ? "Andernfalls zu Schritt " : "Otherwise for step ") + numbers.get(clause.alternativeTo());
+        };
+    }
+
+    private static java.util.List<String> processLines(RequirementEvidenceRegister register, boolean de) {
+        var review = register.getSourceProcessReview();
+        if (review == null) return java.util.List.of();
+        var original = register.sourceText();
+        var lines = new java.util.ArrayList<String>();
+        lines.add(processScope(de));
+        if (review.unexaminedSentences() > 0) lines.add(remaining(de, review.unexaminedSentences()));
+        var numbers = new java.util.HashMap<Integer, Integer>();
+        for (var clause : review.clauses()) {
+            int number = numbers.size() + 1;
+            numbers.put(clause.span().start(), number);
+            String label = processLabel(clause, de, numbers);
+            lines.add(number + ". " + label + " · " + clause.span().text(original));
+            if (clause.condition() != null) lines.add((de ? "Bedingung · " : "Condition · ") + clause.condition().text(original)
+                    + " | " + (de ? "Folge · " : "Action · ") + clause.action().text(original));
+            var transfer = clause.transfer();
+            if (transfer != null) lines.add((de ? "Von · " : "From · ") + transfer.sender().text(original)
+                    + (de ? " | An · " : " | To · ") + transfer.recipient().text(original)
+                    + (de ? " | Gegenstand · " : " | Object · ") + transfer.object().text(original));
+        }
+        return lines;
     }
 
     static Stream<Integer> referencedPassages(RequirementEvidenceRegister register) {

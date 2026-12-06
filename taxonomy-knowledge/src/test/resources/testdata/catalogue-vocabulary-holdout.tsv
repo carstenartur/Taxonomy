@@ -8,3 +8,7 @@ IP	IP-2119	Die Werkstatt bekommt eine schriftliche Bitte um Instandsetzung.
 IP	IP-2119	A depot receives a written request to have a broken unit repaired.
 CR	!CR-1004	Die Prüfstelle bewertet die Qualität einer neu lackierten Tür.
 CR	!CR-1004	The factory checks the quality of finished furniture.
+UA	UA-1577	Das Stadtarchiv benötigt eine Textübersetzung.
+UA	UA-1168	Veranstaltungskalender
+UA	UA-1433	Videografik
+UA	!UA-1577	Bergwerksübersetzung

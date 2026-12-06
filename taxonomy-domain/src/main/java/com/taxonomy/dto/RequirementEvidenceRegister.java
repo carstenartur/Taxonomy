@@ -19,8 +19,8 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                                          List<Witness> witnesses, String stopReason,
                                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<RequirementDuty> duties,
                                          @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ExternalHandoffEvidence.View> externalHandoffs) {
-    /** Version 6 preserves independent design reviews of transfers to an external recipient. */
-    public static final int CURRENT_VERSION = 6;
+    /** Version 7 adds the independent reading of explicitly worded source-process clauses. */
+    public static final int CURRENT_VERSION = 7;
 
     public RequirementEvidenceRegister(int version, String sourceSha256, List<Passage> passages,
                                       List<Witness> witnesses, String stopReason, List<RequirementDuty> duties) {
@@ -239,6 +239,16 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                 externalHandoffs.stream().filter(e -> codes.contains(e.sourceId())
                         && codes.contains(e.predecessorSourceId()) && codes.contains(e.predecessorTargetId())).toList());
     }
+
+    public String sourceText() {
+        var text = new StringBuilder();
+        for (var passage : passages) text.append(passage.span().exactText());
+        return text.toString();
+    }
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public SourceProcessReview getSourceProcessReview() { return SourceProcessReview.from(this); }
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     public RequirementOutcomeTrace getOutcomeTrace() { return RequirementOutcomeTrace.from(this); }

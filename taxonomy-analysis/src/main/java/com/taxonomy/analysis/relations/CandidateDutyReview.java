@@ -38,20 +38,40 @@ final class CandidateDutyReview {
         return eligible.stream().sorted(Comparator.comparingInt(n -> ranks.getOrDefault(n.id(), Integer.MAX_VALUE))).toList();
     }
 
-    /** Only the exact source passage of this contribution can promote its admitted counterparts. */
+    /** Rank offered targets using the source wording quoted by this contribution. */
     static List<Node> targets(String original, String quote, List<Node> candidates, CandidateRetrievalPlan plan) {
         int start = original.indexOf(quote);
         if (candidates.size() < 2 || start < 0 || original.indexOf(quote, start + 1) >= 0) return candidates;
-        for (var query : plan.queries()) {
-            if (start >= query.span().start() && start + quote.length() <= query.span().end()) {
-                var ranks = new java.util.HashMap<String, Integer>();
-                var codes = query.codes();
-                for (int i = 0; i < codes.size(); i++) ranks.put(codes.get(i), i);
-                // A stable sort retains original cohort rank for ties, including candidates from other passages.
-                return candidates.stream().sorted(Comparator.comparingInt(n -> ranks.getOrDefault(n.id(), Integer.MAX_VALUE))).toList();
+        int end = start + quote.length();
+        var queries = plan.queries();
+        for (int index = 0; index < queries.size(); index++) {
+            var query = queries.get(index);
+            var span = query.span();
+            if (start < span.start() || start >= span.end()) continue;
+            var matched = List.of(query);
+            if (end > span.end()) {
+                // A sampled plan may omit the intervening duty. Require two actual, adjacent passages.
+                if (!plan.ranksAdjacentPassages() || plan.totalPassages() != queries.size() || index + 1 >= queries.size())
+                    return candidates;
+                var next = queries.get(index + 1);
+                if (end <= next.span().start() || end > next.span().end()
+                        || !hasWording(original, start, span.end()) || !hasWording(original, next.span().start(), end))
+                    return candidates;
+                matched = List.of(query, next);
             }
+            var ranks = new java.util.HashMap<String, Integer>();
+            for (var passage : matched) {
+                var codes = passage.codes();
+                for (int i = 0; i < codes.size(); i++) ranks.merge(codes.get(i), i, Math::min);
+            }
+            // The stable sort preserves cohort order at equal ranks and retains every unranked candidate.
+            return candidates.stream().sorted(Comparator.comparingInt(n -> ranks.getOrDefault(n.id(), Integer.MAX_VALUE))).toList();
         }
         return candidates;
+    }
+
+    private static boolean hasWording(String original, int start, int end) {
+        return original.substring(start, end).codePoints().anyMatch(Character::isLetterOrDigit);
     }
 
     static Map<String, Object> focus(String original, List<Node> nodes, CandidateRetrievalPlan plan) {
