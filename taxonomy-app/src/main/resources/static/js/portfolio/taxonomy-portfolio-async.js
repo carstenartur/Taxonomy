@@ -23,6 +23,8 @@
     const capabilityDisabledControls = new WeakSet();
     let pageActive = true;
     let mutationAccess = 'pending';
+    let analysisExecutionAllowed = false;
+    let jobRecovery = null;
     let locale = 'en';
     let dialogResolve = null;
     let mappingReviewPending = false;
@@ -41,7 +43,7 @@
             resultCountUnavailable: 'Item result status unavailable',
             jobResponseInvalid: 'The response belongs to a different job or project.',
             retryFailed: 'Retry failed items',
-            continueAnalysis: 'Continue analysis',
+            continueAnalysis: 'Continue analysis', reviewJournal: 'Review saved model questions', closeJournal: 'Close review',
             continueHint: 'Continue with saved answers and the remaining total relationship budget. Automatic continuation can extend the initial budget in the same operation. Open domain questions remain open.',
             continuationUnavailable: 'Continuation is currently unavailable.',
             continuationResponseInvalid: 'The continuation response did not contain a valid update for this analysis job.',
@@ -95,7 +97,7 @@
             resultCountUnavailable: 'Ergebnisstand der Einträge nicht verfügbar',
             jobResponseInvalid: 'Die Antwort gehört zu einem anderen Auftrag oder Projekt.',
             retryFailed: 'Fehlgeschlagene Einträge wiederholen',
-            continueAnalysis: 'Analyse fortsetzen',
+            continueAnalysis: 'Analyse fortsetzen', reviewJournal: 'Gespeicherte Modellfragen prüfen', closeJournal: 'Prüfung schließen',
             continueHint: 'Mit gespeicherten Antworten und dem verbleibenden Gesamtbudget der Relationssuche fortsetzen. Automatisches Fortsetzen kann das Startbudget im selben Vorgang erweitern. Offene fachliche Fragen bleiben offen.',
             continuationUnavailable: 'Eine Fortsetzung ist momentan nicht verfügbar.',
             continuationResponseInvalid: 'Die Antwort auf die Fortsetzung enthält keinen gültigen Stand dieses Analysejobs.',
@@ -144,6 +146,8 @@
     exposeJobRegistration();
     document.addEventListener('DOMContentLoaded', initializeEnhancements);
     window.addEventListener('pagehide', stopJobPolling);
+    document.addEventListener('taxonomy:repository-context-changed', () => closeJobRecovery(false));
+    document.addEventListener('taxonomy-api-auth-failure', () => closeJobRecovery(false));
     window.addEventListener('pageshow', function (event) {
         if (!event.persisted) return;
         pageActive = true;
@@ -152,6 +156,7 @@
 
     function stopJobPolling() {
         pageActive = false;
+        closeJobRecovery(false);
         jobPolls.forEach(function (poll) {
             if (poll.timer !== null) window.clearTimeout(poll.timer);
             if (poll.controller) poll.controller.abort();
@@ -367,11 +372,13 @@
     async function loadAccountCapabilities() {
         try {
             const account = await window.TaxonomyPortfolioApi.getAccount();
+            analysisExecutionAllowed = account?.analysisExecutionAllowed === true;
             if (account?.architectureMutationAllowed === true) mutationAccess = 'allowed';
             else if (account?.architectureMutationAllowed === false) mutationAccess = 'denied';
             else mutationAccess = 'unavailable';
         } catch (error) {
             mutationAccess = 'unavailable';
+            analysisExecutionAllowed = false;
         }
         applyCapabilities();
     }
@@ -441,7 +448,8 @@
             + '<p id="portfolioJobCenterHelp" class="small text-body-secondary mt-1 mb-0"></p></div>'
             + '<select id="portfolioJobFilter" class="form-select form-select-sm w-auto"></select></div>'
             + '<div id="portfolioJobSummary" class="card-body border-bottom"></div>'
-            + '<div id="portfolioJobList" class="list-group list-group-flush"></div>';
+            + '<div id="portfolioJobList" class="list-group list-group-flush"></div>'
+            + '<section id="portfolioJobRecovery" class="p-3 border-top" aria-labelledby="portfolioRecoveryHeading" hidden></section>';
         metrics.insertAdjacentElement('afterend', section);
         document.getElementById('portfolioJobCenterTitle').textContent = m('jobsTitle');
         document.getElementById('portfolioJobCenterHelp').textContent = m('jobsHelp');
@@ -650,6 +658,18 @@
                 table.scrollTop = saved.top;
             }
         });
+        // Polls can replace job cards. Keep the decision outside them, bound to its exact item and revision.
+        if (jobRecovery) {
+            const session = jobRecovery;
+            const entry = jobs.get(session.url);
+            const item = entry?.job.items?.find(candidate => candidate.id === session.itemId);
+            if (!rendered.has(session.url) || !entry.expanded || !item || entry.job.status === 'CANCELLED'
+                    || item.status !== 'PARTIAL' || session.identity !== recoveryIdentity(entry.job, item)) {
+                const restoreFocus = session.surface.contains(document.activeElement);
+                closeJobRecovery(false);
+                if (restoreFocus) (rendered.get(session.url)?.querySelector('.job-toggle') || filter)?.focus();
+            }
+        }
         if (!focusedUrl) return;
         const focusedCard = rendered.get(focusedUrl);
         if (!focusedCard) {
@@ -778,9 +798,14 @@
         if (continuation) {
             if (continuation.disabled) return;
             const decision = continuationDecisions.get(continuation.dataset.decisionKey)?.decision;
+            const itemId = Number(continuation.dataset.itemId);
+            if (decision?.reason?.startsWith('MEMORY_PRESSURE:')) {
+                const item = entry.job.items.find(candidate => candidate.id === itemId && candidate.snapshotId === decision.snapshotId);
+                if (item) await reviewSavedQuestions(continuation, entry, item);
+                return;
+            }
             if (!decision?.available) return;
             continuation.disabled = true;
-            const itemId = Number(continuation.dataset.itemId);
             function registerContinuationUpdate(updated) {
                 if (updated?.id !== entry.job.id || updated?.projectId !== entry.job.projectId
                         || (!terminalStatuses.has(updated.status) && !['PENDING', 'RUNNING'].includes(updated.status))
@@ -822,6 +847,68 @@
         }
     }
 
+    function recoveryIdentity(job, item) {
+        return JSON.stringify([job.projectId, job.id, job.workspaceId, job.repositoryId, job.branch, item.id,
+            item.requirementId, item.requirementVersionId, item.attempt, item.snapshotId]);
+    }
+
+    function closeJobRecovery(restoreFocus) {
+        const session = jobRecovery;
+        if (!session) return;
+        jobRecovery = null;
+        session.view.dispose();
+        session.surface.hidden = true;
+        session.surface.replaceChildren();
+        const trigger = Array.from(document.querySelectorAll('.job-continue'))
+            .find(button => button.dataset.decisionKey === session.decisionKey);
+        trigger?.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) trigger?.focus();
+    }
+
+    async function reviewSavedQuestions(button, entry, item) {
+        const identity = recoveryIdentity(entry.job, item);
+        if (jobRecovery?.identity === identity) {
+            closeJobRecovery(true);
+            return;
+        }
+        closeJobRecovery(false);
+        const surface = document.getElementById('portfolioJobRecovery');
+        const heading = document.createElement('h3');
+        heading.id = 'portfolioRecoveryHeading';
+        heading.className = 'h6';
+        heading.tabIndex = -1;
+        heading.textContent = m('reviewJournal') + ' · ' + (item.requirementKey || m('requirement'))
+            + (item.requirementVersionNumber ? ' · ' + m('version') + ' ' + item.requirementVersionNumber : '');
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'btn btn-sm btn-outline-secondary';
+        close.textContent = m('closeJournal');
+        close.addEventListener('click', () => closeJobRecovery(true));
+        surface.append(heading, close);
+        surface.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
+        heading.focus();
+        const job = entry.job;
+        const options = durableJobOptions(job);
+        const session = {url: entry.url, itemId: item.id, identity, decisionKey: button.dataset.decisionKey, surface};
+        async function observe() {
+            const updated = await window.TaxonomyPortfolioApi.getAnalysisJob(job.projectId, job.id, options);
+            if (jobRecovery === session && updated.id === job.id && updated.projectId === job.projectId) registerJob(entry.url, updated);
+        }
+        session.view = window.TaxonomyPortfolioRecovery.attach({
+            element: surface, api: window.TaxonomyPortfolioApi, projectId: job.projectId, requirementId: item.requirementId,
+            locale, itemLabel: item.requirementKey, requestOptions: options, allowed: () => jobRecovery === session && pageActive
+                    && mutationAccess === 'allowed' && analysisExecutionAllowed,
+            onRecovered: observe, onObserved: observe
+        });
+        jobRecovery = session;
+        session.view.update({operationId: job.id, status: job.status, jobs: [{...job, items: [item]}]});
+        await session.view.refresh();
+        if (jobRecovery === session && document.activeElement === heading) {
+            (surface.querySelector('input[type="checkbox"], [data-recovery-action]:enabled') || heading).focus();
+        }
+    }
+
     function renderItemContinuation(target, job, item) {
         const key = job.id + '/' + item.id + '/' + item.snapshotId + '/' + item.attempt;
         const button = document.createElement('button');
@@ -851,7 +938,13 @@
             continuationDecisions.set(key, saved);
         }
         function show(decision) {
-            button.disabled = decision?.available !== true;
+            const memory = decision?.reason?.startsWith('MEMORY_PRESSURE:');
+            button.disabled = decision?.available !== true && !memory;
+            button.textContent = memory ? m('reviewJournal') : m('continueAnalysis');
+            if (memory) {
+                button.setAttribute('aria-controls', 'portfolioJobRecovery');
+                button.setAttribute('aria-expanded', String(jobRecovery?.identity === recoveryIdentity(job, item)));
+            }
             button.title = decision?.available ? m('continueHint') : decision?.reason || m('continuationUnavailable');
             reason.textContent = decision?.available ? '' : button.title;
         }

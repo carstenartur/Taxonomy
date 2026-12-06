@@ -162,7 +162,7 @@ public class ProjectAnalysisController {
     }
 
     @GetMapping("/analysis-jobs/{jobId}/items/{itemId}/recovery")
-    @Operation(summary = "Check recovery of an interrupted initial analysis",
+    @Operation(summary = "Check journal recovery after an interrupted worker or a memory-stopped snapshot",
             description = "Checks the exact item and its original question journal. A live journal claim is never taken over. Returns the current revision and explicit question decisions without making provider calls; elapsed claims receive the normal uncertain-outcome bookkeeping.")
     public AnalysisJournalRecoveryView getRecovery(@PathVariable Long projectId,
             @PathVariable String jobId, @PathVariable Long itemId) {

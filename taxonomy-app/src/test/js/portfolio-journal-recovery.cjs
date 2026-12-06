@@ -56,6 +56,29 @@ test('uncertain questions require explicit selection and exactly one version-pin
     assert.equal(f.calls.filter(c=>c.kind==='POST').length,1);assert.equal(f.calls.filter(c=>c.kind==='accepted').length,1);
 });
 
+test('a saved partial snapshot permits a read and pins an explicit decision to its current identity', async () => {
+    const f=fixture();
+    const item=f.operation.jobs[0].items[0];
+    Object.assign(item, {status:'PARTIAL', snapshotId:'saved-memory-snapshot'});
+    f.view.update(f.operation);
+    assert.deepEqual(f.calls, []);
+    await f.buttons()[0].click();
+    const choose=f.root.querySelectorAll('input')[0];
+    choose.checked=true; choose.change();
+    const old=f.buttons().find(b=>b.dataset.recoveryAction==='RETRY');
+    item.snapshotId='superseding-snapshot';
+    f.view.update(f.operation);
+    await old.click();
+    assert.equal(f.calls.filter(c=>c.kind==='POST').length, 0);
+    await f.buttons()[0].click();
+    const current=f.root.querySelectorAll('input')[0]; current.checked=true; current.change();
+    await f.buttons().find(b=>b.dataset.recoveryAction==='SKIP').click();
+    const posts=f.calls.filter(c=>c.kind==='POST');
+    assert.equal(posts.length, 1);
+    assert.equal(posts[0].args[3].snapshotId, 'superseding-snapshot');
+    assert.deepEqual(Array.from(posts[0].args[3].questions), ['question-1']);
+});
+
 test('an active server claim is shown without a recovery mutation or client-side age override',async()=>{
     const f=fixture({decision:{available:false,state:'RUNNING',actions:[],reason:'The execution claim is still active'}});
     await f.buttons()[0].click();
@@ -70,6 +93,15 @@ test('a lost recovery response observes the saved decision and never retries the
     assert.equal(f.calls.filter(c=>c.kind==='POST').length,1);
     assert.equal(f.calls.filter(c=>c.kind==='GET').length,2);
     assert.equal(f.calls.some(c=>c.kind==='accepted'),false);
+});
+
+test('German stale-revision feedback preserves the decision boundary after a conflict', async () => {
+    const f = fixture({locale: 'de', decision: {state: 'STOPPED', actions: ['CONTINUE'], questions: []},
+        post: async () => {throw Object.assign(Error('A newer journal revision exists; refresh before deciding'), {status: 409});}});
+    await f.buttons()[0].click();
+    await f.buttons().find(button => button.dataset.recoveryAction === 'CONTINUE').click();
+    assert.equal(f.calls.filter(call => call.kind === 'POST').length, 1);
+    assert.ok(f.all.some(node => node.textContent.includes('Prüfen Sie die aktuelle Revision')));
 });
 
 test('changing the selected operation fences an outstanding read and old buttons',async()=>{

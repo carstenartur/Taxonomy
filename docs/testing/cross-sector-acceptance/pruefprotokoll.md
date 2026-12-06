@@ -45,6 +45,24 @@ Die ersten vier Abschnitte desselben Prüfungsamt-Auftrags wurden als zusammenh�
 
 Die Anwendung lief in den beiden vollständigen Fortsetzungsversuchen mit einem Java-Heap von höchstens 780 MiB. Sie behielt bei Speicherdruck den erreichten Stand. Der letzte Snapshot meldete jeweils `MEMORY_PRESSURE`, und das Journal enthielt einen Anbieteraufruf mit ungewissem Ausgang (`OUTCOME_UNCERTAIN`). Der native Fortsetzungsendpunkt meldete `PAUSED` und `available=false`. Eine reine Budgeterhöhung löst diesen technischen Zustand nicht. Unabhängig davon fehlen die genannten fachlichen Übergaben. Weder mehr Modellbudget allein noch ein technisch ausführbarer Export belegt ihre Realisierung.
 
+## Wiederaufnahme der beiden gespeicherten Stände
+
+Die reguläre Projektseite bot für beide früheren Speicherstopps eine Prüfung des Fragenjournals an. Der Wiederanlauf verwendete eine separate Kopie derselben HSQL-Dateidatenbank, die zuvor eingesetzte Distribution mit dem aktualisierten Portfolio-Modul und die Projektoberfläche aus dem geänderten Quellstand. Für die erneute Ausführung standen höchstens 1.100 MiB Java-Heap zur Verfügung. Die ursprünglichen Stopps traten mit 780 MiB auf.
+
+| Beobachtung im Chromium-Jobcenter | RET-001 | PRUEF-001 |
+|---|---|---|
+| Fachlich bereits gespeicherte Ausgangs-ID | `2cb6a52e-927b-4509-aff4-1e565964c0eb` | `72405302-2676-4d99-b272-27cc82e7ce29` |
+| Auswahl im Journal | Eine ungewisse Modellfrage ausdrücklich wiederholen | Eine ungewisse Modellfrage ausdrücklich überspringen |
+| Auftragsversuch · Journalrevision vorher → nachher | 5 → 6 · 169 → 182 | 6 → 7 · 124 → 127 |
+| Neue Relationsaufrufe · Gesamtverbrauch | 2 · 48/48 | 0 · 32/48 |
+| Neuer Snapshot | `aeb55f8d-bf25-4fdd-afc5-0b11b254b247` | `088501d5-6676-4571-bc77-e9c2a4aac526` |
+| Auftrag · Journal | `PARTIAL` · `STOPPED` | `PARTIAL` · `COMPLETED_WITH_GAPS` |
+| Architekturelemente / gerichtete Beziehungen | 1 / 0 | 0 / 0 |
+
+Beide Prüfungen begannen ohne vorausgewählte Frage. Der Browser zeigte beim Prüfungsamt auch zwei offene Fachfragen an. Erst die Auswahl schaltete die Entscheidung frei. Jeder Klick erzeugte genau einen Wiederaufnahmebefehl mit HTTP 202. Die Anwendung verwendete jeweils dasselbe Journal. Der erneute Abruf des ursprünglichen Snapshots lieferte in beiden Fällen bytegleiche HTTP-Antworten. Chromium meldete keine JavaScript-Fehler.
+
+Für die Retoure beantwortete ein Assistent die zwei neu eingegangenen Anfragen über den OpenAI-kompatiblen Endpunkt. Eine betraf die Aufnahme des Katalogelements *Architecture Description*, die andere die Suche nach einer Anwendung für die Mengenmeldung. Beide Antworten verwarfen fachfremde Kandidaten. Der Suchbericht führt verbleibende Budgetgrenzen und unterbrochene Suchaufgaben. Beim Prüfungsamt blieb die übersprungene Frage im Journal offen und als übersprungen erkennbar. Die Wiederaufnahme belegt die Behandlung einer technischen Unterbrechung. Die Gesamtentwürfe haben weiterhin die oben ausgewiesenen fachlichen Lücken. Eine End-to-End-Lastmessung unter 780 MiB steht aus.
+
 ## Entscheidung für den Einsatz
 
 Für einen begleiteten Pilotversuch kann der Fachbereich Originalstellen, offene Fragen und gespeicherte Ergebnisse nachvollziehen. Für einen produktiven Ablauf zur Gutschrift oder Prüfungsentscheidung bleiben die fachlichen Muss-Kriterien offen. Vor einem neuen Versuch Fachrollen, benötigte Informationsobjekte und gerichtete Übergaben im vorgesehenen Katalog prüfen. Anschließend einen weiteren, bisher unbenutzten Fall aus demselben Fachbereich mit vorab festgelegten Kriterien ausführen.
