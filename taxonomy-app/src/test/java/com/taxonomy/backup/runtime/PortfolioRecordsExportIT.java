@@ -106,8 +106,13 @@ class PortfolioRecordsExportIT {
             Long projectId = reopened.jdbc.queryForObject("select project_id from req_analysis_snapshot", Long.class);
             try (var em = reopened.factory.createEntityManager()) {
                 var repository = new JpaRepositoryFactory(em).getRepository(RequirementAnalysisSnapshotRepository.class);
-                assertThat(repository.findReadRowByIdAndProjectIdAndScopeKey(id, projectId, tenant("private-a", "draft"))
-                        .orElseThrow().analysisPayload()).isEqualTo(original);
+                String scope = tenant("private-a", "draft");
+                String creator = reopened.jdbc.queryForObject("select created_by from req_analysis_snapshot", String.class);
+                var row = repository.findReadRowByIdAndProjectIdAndScopeKey(id, projectId, scope).orElseThrow();
+                assertThat(row.analysisPayload()).isEqualTo(original);
+                assertThat(row.summary().createdBy()).isEqualTo(creator);
+                assertThat(repository.findSummaryByIdAndProjectIdAndScopeKey(id, projectId, scope).orElseThrow().createdBy())
+                        .isEqualTo(creator);
             }
         } finally {
             try (var connection = DriverManager.getConnection(url, "sa", ""); var statement = connection.createStatement()) {

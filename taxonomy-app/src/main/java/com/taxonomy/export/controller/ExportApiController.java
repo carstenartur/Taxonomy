@@ -246,7 +246,10 @@ public class ExportApiController {
             var language = com.taxonomy.dto.DocumentLanguage.resolve(com.taxonomy.dto.DocumentLanguage.optionalOverride(locale),
                     null, org.springframework.context.i18n.LocaleContextHolder.getLocale());
             byte[] bytes = currentDiagramPdf.renderWorkingView(currentDiagramLayout.layout(diagram), ExportFacade.elementReasons(view),
-                    Map.of(), language, view.getOriginalRequirementText(), view.getAnalysisStatus());
+                    Map.of(), language, view.getOriginalRequirementText(), view.getAnalysisStatus(),
+                    ArchitecturePdfRenderer.DocumentSource.analysis(com.taxonomy.export.service.ExportAccount.current(),
+                            view.getRelationSearchReport(), null, view.getOriginalRequirementText(),
+                            diagram.nodes().stream().map(com.taxonomy.diagram.DiagramNode::id).collect(java.util.stream.Collectors.toSet())));
             if (bytes == null || bytes.length == 0) throw new IllegalStateException("Empty architecture PDF");
             return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).cacheControl(CacheControl.noStore())
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"requirement-architecture.pdf\"")

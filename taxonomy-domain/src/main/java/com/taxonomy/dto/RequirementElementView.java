@@ -7,6 +7,22 @@ import com.fasterxml.jackson.annotation.JsonSetter;
 
 public class RequirementElementView {
 
+    /** The bounded legacy display value that accompanies the retained contributions. */
+    public static String projectedContributionSummary(java.util.List<RelationSearchModel.Contribution> contributions,
+                                                       boolean sourceOnly) {
+        String heading = sourceOnly ? "SOURCE_ONLY: quoted requirement contribution proposal; no verified required relationship is implied. "
+                : "Requirement-scoped contribution proposals: ";
+        return boundedReason(heading + contributions.stream().map(c -> (c.condition().isBlank() ? "" : "Condition: " + c.condition() + " | ")
+                + c.text() + " | Original: " + c.quote()).collect(java.util.stream.Collectors.joining(" | ")));
+    }
+
+    public static String boundedReason(String text) {
+        if (text.length() <= 1800) return text;
+        int end = 1760;
+        if (Character.isHighSurrogate(text.charAt(end - 1)) && Character.isLowSurrogate(text.charAt(end))) end--;
+        return text.substring(0, end) + " [full evidence in analysis report]";
+    }
+
     private String nodeCode;
     private String catalogueUuid;
 

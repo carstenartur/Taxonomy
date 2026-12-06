@@ -2,19 +2,38 @@ package com.taxonomy.export;
 
 import com.taxonomy.dto.AnalysisCoverage;
 import com.taxonomy.dto.AnalysisResult;
+import com.taxonomy.dto.CatalogueSourceUuids;
+import com.taxonomy.dto.RelationSearchReport;
+import com.taxonomy.dto.RequirementEvidenceRegister;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /** Source information for diagrams projected directly from a server-side assessment. */
-public record AnalysisDiagramSource(String provider, String status, String branch, String commit, AnalysisCoverage coverage) {
+public record AnalysisDiagramSource(String provider, String status, String branch, String commit, AnalysisCoverage coverage,
+                                    Map<String, String> germanTitles, RelationSearchReport relationSearch,
+                                    RequirementEvidenceRegister requirementEvidence) {
+    public AnalysisDiagramSource {
+        germanTitles = germanTitles == null ? Map.of() : Map.copyOf(germanTitles);
+    }
+
+    public AnalysisDiagramSource(String provider, String status, String branch, String commit, AnalysisCoverage coverage) {
+        this(provider, status, branch, commit, coverage, Map.of(), null, null);
+    }
     public AnalysisDiagramSource(String provider, String status, String branch, String commit) {
         this(provider, status, branch, commit, null);
     }
 
     public static AnalysisDiagramSource from(AnalysisResult result) {
+        var tree = result.getTree();
+        return from(result, tree == null || tree.isEmpty() ? null : CatalogueSourceUuids.retainedRows(tree));
+    }
+
+    public static AnalysisDiagramSource from(AnalysisResult result, CatalogueSourceUuids.RetainedRows retained) {
         var model = result.getModelBinding();
         var view = result.getViewContext();
         String branch = model != null ? model.branch() : view != null ? view.basedOnBranch() : null;
@@ -25,7 +44,21 @@ public record AnalysisDiagramSource(String provider, String status, String branc
         String status = result.getStatus();
         if (status == null && architecture != null) status = architecture.getAnalysisStatus();
         if (coverage != null && coverage.hasOpenEvaluations() && (status == null || "SUCCESS".equals(status))) status = "PARTIAL";
-        return new AnalysisDiagramSource(result.getProvider(), status, branch, commit, coverage);
+        var titles = new LinkedHashMap<String, String>();
+        if (architecture != null && architecture.getIncludedElements() != null) {
+            for (var element : architecture.getIncludedElements()) {
+                if (element == null || element.getNodeCode() == null || element.getTitle() == null) continue;
+                var row = retained == null ? null : retained.row(element.getNodeCode(), element.getTaxonomySheet(), element.claimedCatalogueUuid());
+                if (retained != null && row == null) continue;
+                String translated = element.displayTitle(true);
+                if (translated.equals(element.getTitle()) && row != null && element.getTitle().equals(row.getNameEn())
+                        && row.getNameDe() != null && !row.getNameDe().isBlank()) translated = row.getNameDe();
+                if (!element.getTitle().equals(translated)) titles.put(element.getNodeCode(), translated);
+            }
+        }
+        var search = result.getRelationSearchReport();
+        if (search == null && architecture != null) search = architecture.getRelationSearchReport();
+        return new AnalysisDiagramSource(result.getProvider(), status, branch, commit, coverage, titles, search, result.getRequirementEvidence());
     }
 
     /** Human-readable extent of the actual drawing and its source assessment. */

@@ -33,7 +33,8 @@ class CurrentDiagramPdfControllerTest {
         try (var pdf = Loader.loadPDF(bytes)) {
             var text = new PDFTextStripper().getText(pdf);
             assertThat(text).contains("Client-provided working view", "Elements: 500",
-                    "Relation ID: 9223372036854775807", "LLM_SUPPORTED", "Confidence: 0.125", "FRAMEWORK_SEED",
+                    "Relation ID\n9223372036854775807", "Checked against the requirement by the model",
+                    "Recorded confidence\n0.125", "Architecture framework",
                     "HTTP-INCLUSION-END", "HTTP-DERIVATION-END", "HTTP-PRESENCE-END", "HTTP-CONTRIBUTION-END",
                     "HTTP-ORIGINAL-QUOTE-END", "HTTP-CONTRIBUTION-CONDITION-END", "HTTP-DECISION-CONTRIBUTION-END",
                     "HTTP-DECISION-QUOTE-END", "HTTP-DECISION-CONDITION-END", "HTTP-ALTERNATIVE-GROUP-END",
@@ -41,10 +42,11 @@ class CurrentDiagramPdfControllerTest {
             int sourcePage = inventoryDiagram(text, "NODE-0");
             int targetPage = inventoryDiagram(text, "NODE-499");
             assertThat(sourcePage).isNotEqualTo(targetPage);
-            assertThat(text).contains("e1 | NODE-0 -> NODE-499 | SUPPORTS | impact | 80% | D"
-                    + sourcePage + " -> D" + targetPage);
-            assertThat(diagramText(pdf, sourcePage)).contains("NODE-0 80%", "Cross-page relationships: 1");
-            assertThat(diagramText(pdf, targetPage)).contains("NODE-499 80%", "Cross-page relationships: 1");
+            var readable = text.replaceAll("\\s+", " ");
+            assertThat(readable).contains("e1 · NODE-0 → NODE-499 · supports",
+                    "D" + sourcePage + " → D" + targetPage);
+            assertDiagramSheet(pdf, sourcePage, "NODE-0");
+            assertDiagramSheet(pdf, targetPage, "NODE-499");
             for (int index = 0; index < 500; index++) assertThat(text).contains(String.format("HTTP-LABEL-%04d-END", index));
             pdf.getPages().forEach(page -> {
                 assertThat(page.getMediaBox().getWidth()).isLessThanOrEqualTo(14_400);
@@ -56,10 +58,22 @@ class CurrentDiagramPdfControllerTest {
     }
 
     private static int inventoryDiagram(String inventory, String nodeId) {
-        var pages = Pattern.compile("(?m)^" + Pattern.quote(nodeId) + " \\| D([1-9][0-9]*) \\|")
+        var pages = Pattern.compile("(?m)^" + Pattern.quote(nodeId) + " +· +Capabilities +· +D([1-9][0-9]*) *$")
                 .matcher(inventory).results().map(match -> Integer.parseInt(match.group(1))).toList();
         assertThat(pages).as("One diagram reference for endpoint %s", nodeId).hasSize(1);
         return pages.getFirst();
+    }
+
+    private static void assertDiagramSheet(PDDocument pdf, int number, String nodeId) throws IOException {
+        for (int page = 1; page <= pdf.getNumberOfPages(); page++) {
+            String text = diagramText(pdf, page);
+            if (text.lines().anyMatch(("Architecture overview · D" + number)::equals)) {
+                assertThat(text).contains(nodeId, "Cross-page relationships: 1");
+                assertThat(pdf.getPage(page - 1).getAnnotations()).as("Navigable cross-sheet reference").isNotEmpty();
+                return;
+            }
+        }
+        throw new AssertionError("Missing diagram sheet D" + number);
     }
 
     private static String diagramText(PDDocument pdf, int page) throws IOException {
@@ -78,9 +92,11 @@ class CurrentDiagramPdfControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsBytes(view)))
                 .andExpect(status().isOk()).andReturn().getResponse();
         try (var pdf = Loader.loadPDF(response.getContentAsByteArray())) {
-            assertThat(new PDFTextStripper().getText(pdf)).contains("Anforderungsarchitektur - Arbeitsansicht",
-                    "Architektur-Wirkungsansicht", "Exportinventar", "HTTP-ORIGINAL-QUOTE-END",
-                    "Ausgangsanforderung: Hochwasserwarnungen für die sächsische Elbe bereitstellen.", "PARTIAL");
+            String text = new PDFTextStripper().getText(pdf);
+            assertThat(text).contains("Übermittelte Arbeitsansicht", "Teilergebnis", "Architektur-Wirkungsansicht",
+                    "Architekturübersicht", "HTTP-ORIGINAL-QUOTE-END", "Ausgangsanforderung",
+                    "Hochwasserwarnungen für die sächsische Elbe bereitstellen.", "Dokumentherkunft")
+                    .doesNotContain("PARTIAL / TEILERGEBNIS");
         }
     }
 
@@ -99,7 +115,7 @@ class CurrentDiagramPdfControllerTest {
         org.mockito.Mockito.doThrow(new IllegalStateException("PRIVATE_RENDERER_DETAIL"))
                 .when(renderer).renderWorkingView(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyMap(),
                         org.mockito.ArgumentMatchers.anyMap(), org.mockito.ArgumentMatchers.any(),
-                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         mvc(renderer).perform(post("/api/diagram/current/pdf").contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsBytes(view(2))))
                 .andExpect(status().isInternalServerError()).andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.error").value("The architecture PDF could not be created. The working state was not changed."));

@@ -5,6 +5,7 @@ import com.taxonomy.diagram.DiagramLayout;
 import com.taxonomy.diagram.DiagramModel;
 import com.taxonomy.diagram.DiagramNode;
 import com.taxonomy.diagram.DiagramScene;
+import com.taxonomy.export.ArchitecturePdfRenderer.DocumentSource;
 import com.taxonomy.export.ArchitecturePdfRenderer.SnapshotMetadata;
 import com.taxonomy.export.LayeredDiagramLayoutService;
 import com.taxonomy.portfolio.workbench.ArchitectureWorkbenchDtos.Projection;
@@ -102,37 +103,29 @@ class ArchitecturePdfRendererTest {
         byte[] pdf = realRenderer.render(projection(scene()));
 
         try (var document = Loader.loadPDF(pdf)) {
-            // This small scene occupies one diagram page and one complete inventory page.
-            assertThat(document.getNumberOfPages()).isEqualTo(2);
+            for (var page : document.getPages()) assertThat(page.getMediaBox().getWidth())
+                    .isCloseTo(org.apache.pdfbox.pdmodel.common.PDRectangle.A4.getWidth(), org.assertj.core.data.Offset.offset(.1f));
             var information = document.getDocumentInformation();
-            assertThat(information.getTitle()).isEqualTo("Payment architecture");
-            assertThat(information.getSubject())
-                    .isEqualTo("Requirement-derived architecture snapshot snapshot-17");
+            assertThat(information.getTitle()).isEqualTo("Secure payments");
+            assertThat(information.getSubject()).isEqualTo("Requirement-derived architecture snapshot snapshot-17");
             assertThat(information.getAuthor()).isEqualTo("Taxonomy Architecture Analyzer");
-            assertThat(information.getCreator()).isEqualTo("Taxonomy server-side vector renderer");
-            var diagramReader = new PDFTextStripper();
-            diagramReader.setStartPage(1);
-            diagramReader.setEndPage(1);
-            assertThat(diagramReader.getText(document)).contains(
-                    "Project P-001", "Requirement REQ-001", "Snapshot snapshot-17", "Source requirement: Keep payments secure.",
-                    "Provider GEMINI", "Model test-model", "Branch feature-pdf", "Commit abcdef123456",
-                    "Warnings: Review relation | Verify dependency",
-                    "APP-1", "Payment application", "SVC-1", "Payment service", "USES");
-            var inventoryReader = new PDFTextStripper();
-            inventoryReader.setStartPage(2);
-            inventoryReader.setEndPage(2);
-            assertThat(inventoryReader.getText(document)).contains(
-                    "Export inventory - 1", "Elements: 2", "Containers: 0", "Relationships: 1",
-                    "Applications: 1", "Services: 1", "Element inventory", "Relationship inventory",
-                    "APP-1", "Payment application", "SVC-1", "Payment service",
-                    "edge-1 | APP-1 -> SVC-1 | USES | manual",
-                    "Human confirmation is not recorded");
+            assertThat(information.getCreationDate()).isNotNull();
+            var first = new PDFTextStripper();
+            first.setEndPage(1);
+            assertThat(first.getText(document)).contains("Secure payments", "P-001", "REQ-001", "Source requirement",
+                    "Keep payments secure.", "APP-1", "Payment application", "SVC-1", "Payment service");
+            assertThat(new PDFTextStripper().getText(document)).contains("Elements: 2", "Relationships: 1",
+                    "Architecture elements", "Relationships and evidence", "APP-1", "SVC-1",
+                    "Review relation", "Verify dependency", "Document provenance", "snapshot-17",
+                    "GEMINI", "test-model", "feature-pdf", COMMIT);
         }
     }
 
     private static SnapshotMetadata metadata() {
         return new SnapshotMetadata("P-001", "REQ-001", "snapshot-17", "GEMINI",
-                "feature-pdf", COMMIT, WARNINGS, null, "Keep payments secure.", "test-model");
+                "feature-pdf", COMMIT, WARNINGS, null, "Keep payments secure.", "test-model",
+                new DocumentSource("Payments", "Secure payments", null, null, null,
+                        Instant.parse("2026-09-11T12:00:00Z"), null, null, false, null, Map.of(), null));
     }
 
     private static Projection projection(DiagramScene scene) {

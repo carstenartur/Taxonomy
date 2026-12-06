@@ -27,14 +27,14 @@
     "docx": "LibreOfficeDev Writer 26.8.0.0.alpha0 (2c87e51), headless PDF export",
     "mmd": "Mermaid 11.12.0 and Chromium 158; native DOM figure count and visible labels",
     "svg": "Chromium 158 standalone SVG screenshot",
-    "pdf": "PyMuPDF 1.26.6 (text, vector geometry and page rasterization)",
+    "pdf": "PDFBox / MockMvc through the saved architecture HTTP mapping. Final file opened with Poppler and PyMuPDF. All pages rasterized and inspected; editorial and provenance checks use the actual PDF.",
     "xlsx": "openpyxl with OOXML sheet, cell, filter and pane inspection",
     "csv": "Python CSV UTF-8 parser",
     "sparx": "manifest and XML tags; no EA desktop application"
   },
   "pdfEvidence": {
     "modell.pdf": {
-      "pages": 5,
+      "pages": 6,
       "literalFundstelle_BP1101_pages": [
         2
       ],
@@ -109,10 +109,106 @@
     "modell.csv": "bec55b3d22cb1ba454049b99d4275ec9135c64d9b7c25e0e09c37514f32dc331",
     "modell.dsl": "0c6685417b78584f8dd1ebef3b6b915f68d42cda4e07d5a12ec8b1182b7eb396",
     "modell.mmd": "882c6dd37b09b00c66d7eafd521bee4f059bc5efd259e9fb96a3bbbe6bbbd3a3",
-    "modell.pdf": "9168099d0dfb2be934426fbcfb4cec89daf1d5478a2479d00f80447dce68a73d",
+    "modell.pdf": "7001bfde6559bd83a60da635f7176f211976414fae2f449d39eb3ba8e451da1f",
     "modell.sparx.zip": "04fdcd49d07fa43227d953ce8bf00d22ebf72046306e20d999b9f75e0406aca1",
     "modell.svg": "b3674a9261b0d5f8c9721037a253814f236de91ecbd9bdad8ff3d266eb3d2643",
     "modell.vsdx": "45a7df0534573a61a0ab0198d5c207937a63332a72e105c99eb1f276530bd047",
     "modell.xlsx": "2fb77d700731a7117cb370dfa6b0ab1fcd13bf8d05572d552e92529c0e7f3575"
+  },
+  "pdfReview": {
+    "sourceCapture": "PROC-001, V1, native snapshot afa1a0a3-a290-490c-97a4-f72901f70c88",
+    "exportAccount": "qa-export",
+    "generator": "Taxonomy Architecture Analyzer 1.5.4-SNAPSHOT",
+    "pdfCreationDate": "D:20261206164055+00'00'",
+    "originalPdfSha256": "9168099d0dfb2be934426fbcfb4cec89daf1d5478a2479d00f80447dce68a73d",
+    "pagesReviewed": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "fullPagePreview": "architektur-seiten.png",
+    "printSizesPoints": [
+      [
+        595.28,
+        841.89
+      ],
+      [
+        595.28,
+        841.89
+      ],
+      [
+        595.28,
+        841.89
+      ],
+      [
+        595.28,
+        841.89
+      ],
+      [
+        595.28,
+        841.89
+      ],
+      [
+        595.28,
+        841.89
+      ]
+    ],
+    "outlines": [
+      [
+        "Ausgangsanforderung",
+        1
+      ],
+      [
+        "Architekturübersicht",
+        1
+      ],
+      [
+        "Abdeckung der Anforderung",
+        2
+      ],
+      [
+        "Architekturelemente",
+        2
+      ],
+      [
+        "Beziehungen und Nachweise",
+        4
+      ],
+      [
+        "Prüfhinweise",
+        5
+      ],
+      [
+        "Dokumentherkunft",
+        6
+      ]
+    ],
+    "requirements": "verified complete wording on the first page, with return on rejection, approval condition and unresolved local thresholds",
+    "geometry": "every text span inside physical page. Page numbers, continuation headings, orphan pages, diagrams and all body pages inspected",
+    "coverage": "all four stored elements, two directed proposals, isolated object, and two correctly attributed catalogue citations",
+    "sourceLanguage": "German document and captured German node labels; quoted catalogue references in the original language",
+    "userAndTime": "retained analysis account and instant separated from application version, export account and actual file creation time",
+    "fullPagePreviewSha256": "2ea7d4204db0c8b1ff9174c3a7cd8b21e836bd062889614465c1e6495f46f9cc",
+    "historicalAccount": "admin",
+    "snapshotSavedAt": "2026-12-06T15:24:42.538795Z",
+    "recordedClauseCoverage": {
+      "capturedTextSpans": 8,
+      "nonemptyTextSpans": 7,
+      "assessedTextSpans": 3,
+      "explicitlyOpenDuties": 1
+    },
+    "scaleReplay": {
+      "syntheticElements": 28,
+      "directedRelationshipsChecked": 28,
+      "distinctCatalogueCitationsChecked": 28,
+      "isolatedElement": "IP-1107",
+      "pages": 18,
+      "A4PortraitPages": 16,
+      "A3LandscapePages": 2
+    },
+    "otherArchiveMembersByteIdenticalToPriorExample": 15
   }
 }

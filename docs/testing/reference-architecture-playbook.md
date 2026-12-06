@@ -444,6 +444,14 @@ und visuellen Befund. Für eine Behauptung über „alle“ die angebotenen Komp
 inventarisieren und mit diesen Zeilen abgleichen. Automatischer Strukturtest, Aufruf im Zielprogramm und
 menschliche Sichtprüfung erhalten getrennte Angaben. Bei einer Stichprobe die gesehenen Seiten nennen.
 
+**Abnahme des Architektur-PDF als eigenständiger Bericht**
+
+1. Das PDF über den regulären Download für den gewählten Modellstand erzeugen. Den vollständigen Wortlaut der Ausgangsanforderung mit der gespeicherten Version vergleichen. Auf Seite 1 müssen Leser den Zweck, den Analysezustand und die Quelle erkennen können.
+2. Analysezeitpunkt, Exportzeitpunkt einschließlich Zeitzone, ausführendes Konto, Softwareversion und gegebenenfalls Modellkennung mit dem Laufprotokoll vergleichen. Bei historischen Daten beobachtete technische Konten und belegte fachliche Urheberschaft unterscheiden. Die ausgegebene PDF-Datei zusätzlich auf ihre Dokumenteigenschaften prüfen.
+3. Jede Seite vollständig rendern. Seitenübersicht und Einzelseiten lesen, einschließlich Nachweisen, Fortsetzungen und letzter Seite. Auf Schriftgröße im vorgesehenen Papierformat, Zeilenlänge, Zwischenüberschriften, Abstände, Seitenwechsel, überdeckte Pfeile und verwaiste Einzelzeilen achten. Die Sichtprüfung gilt für die protokollierte Datei mit ihrer SHA-256-Prüfsumme.
+4. Die gewählte Berichtssprache an Überschriften, Ebenen, Beziehungstypen, Status und Feldbezeichnungen prüfen. Originalquellen, wörtliche Zitate und benutzerverfasste Namen müssen erkennbar sein. Eine Begründung mit identischem Wortlaut unter mehreren Feldnamen, leere Datenfelder und abgeschnittene Pflichtangaben als Mangel protokollieren.
+5. Eine fachlich entscheidende Pflicht aus der Anforderung bis zum gespeicherten Nachweis verfolgen. Festhalten, ob sie im Architekturentwurf belegt, nur vorgeschlagen oder offen ist. Der [Beschaffungsfall mit Beispiel-PDF und Prüfskript](fragment-reuse/source-pilots/export-formats/README.md) verwendet die dokumentierte Zuschlagsentscheidung als solche Pflicht.
+
 - Beim gespeicherten FLOOD-Snapshot gehören Word-Architekturbericht und Entscheidungsberichte zum gespeicherten Graphen.
   Die aus Scores erzeugten Berichte in HTML, Markdown und JSON stammen im Szenario aus `POST /api/report/{format}`
   mit `minScore=50`. Für beide Quellen die tatsächlichen Element- und Beziehungszahlen festhalten. Im Szenariopaket

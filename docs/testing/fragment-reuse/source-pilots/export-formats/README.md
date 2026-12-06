@@ -4,6 +4,18 @@ Der [visuelle Vergleich](architekturvergleich.png), das [Architektur-PDF](archit
 
 ![Sechs Ansichten der Beschaffungsarchitektur mit Geschäftsprozessen und Informationsprodukten](architekturvergleich.png)
 
+## Das Architektur-PDF lesen und prüfen
+
+Die erste Seite enthält den vollständigen Wortlaut der [Ausgangsanforderung](../PROC-001.txt), den vorgesehenen Verwendungszweck und die Architekturübersicht. Der Beschaffungsfall unterscheidet die Beurteilung der Angebote durch ein Gremium und die gesonderte, dokumentierte Entscheidung der Leitung. Eine Ablehnung führt zur Überarbeitung des Berichts. Die örtlichen Wertgrenzen sind offen. Die zwei Beziehungen im Diagramm sind Vorschläge für die fachliche Prüfung. Architekturelemente und Nachweise ordnen die Beiträge den Sätzen der Anforderung zu. Die englischen Publikationstitel und Fundstellen im Katalog stehen im Original.
+
+[Alle unbeschnittenen Berichtsseiten als Übersicht](architektur-seiten.png) · [PDF zur Prüfung in Druckgröße](architektur.pdf)
+
+Der native Referenzlauf verwendete Taxonomy 1.5.4-SNAPSHOT, die OpenAI-kompatible Testschnittstelle und die Modellkennung `assistant-source-fragments`. Über diese Schnittstelle wurden für das Testdrehbuch erstellte Antworten eingespeist. Das technische Konto `admin` speicherte die Analyse am 6. Dezember 2026 um 16:24:42 Uhr MEZ. Das Testprojekt und die Anforderung tragen beide den gespeicherten Titel `PROC-001`. Ein persönlicher fachlicher Verfasser oder eine Freigabe ist im vorliegenden Nachweis nicht dokumentiert.
+
+Für den vorliegenden PDF-Neuexport wurde derselbe gespeicherte Datensatz im Download-Endpunkt wiedergegeben. Die MVC-Prüfung verwendete das technische Testkonto `qa-export`. In der Datei sind der Zeitpunkt dieses Exports, das Exportkonto, die Softwareversion sowie der getrennte Zeitpunkt und das Konto der Analyse angegeben. Die PDF-Zeiten sind als UTC bezeichnet. Die gespeicherte Modellrevision bezeichnet die Projektarchitektur. Für die Wiedergabe stammen die Projektkennung aus dem archivierten Download, der Titel aus dem Referenzszenario und der Anforderungstext sowie das damalige Analysekonto aus dem strukturierten Bericht desselben Snapshots. Der ursprüngliche Datensatz blieb erhalten.
+
+Der ursprüngliche Formatvergleich prüfte die Diagrammausschnitte, die vier Kennungen und beide Fundstellen. Die damalige Datei enthielt fünf Seiten. Auf der ersten Seite brachen Überschrift und Anforderung mit Auslassungszeichen ab, auf vier weiteren Seiten wiederholten sich teils englisch beschriftete Begründungen und leere Felder. Die heutige PDF-Prüfung umfasst jede vollständige Seite, lesbare Hierarchien, Umbrüche, deutsche Oberflächentexte, Quellenzuordnung, Dokumentherkunft und die fachliche Kennzeichnung des Teilergebnisses. Die [Prüfergebnisse](pruefung.json) dokumentieren den Endstand. Die übrigen 15 Dateien im Archiv stammen aus dem ursprünglichen Formatvergleich.
+
 ## Was sich am Original überprüfen lässt
 
 | Element | Gespeicherter Titel | Originalquelle aus der Katalogzeile | Originalreferenz aus der Katalogzeile |
@@ -39,7 +51,7 @@ Der PNG-Download im Exportmenü der Analyse verwendet die vollständige Architek
 
 Ein eigener Prüffall verwendete 28 Katalogelemente, 28 gerichtete Beziehungen und je Element eine unterscheidbare synthetische Quelle und Fundstelle. Das Informationsprodukt `IP-1107` blieb unverbunden. Die vier Tabellenexporte (Architektur und Entscheidung, jeweils CSV und XLSX), beide Word-Dokumente, das direkte Architektur-PDF und die Visio-Datei enthielten jeweils alle 28 Elemente, alle 28 Beziehungen mit den erwarteten Endpunkten und alle 28 Quellenpaare. Umlaute, Paragraphenzeichen und Kommas blieben erhalten. Im Visio-Paket waren alle 56 Konnektorenden mit ihren Shapes verbunden.
 
-Das direkte Architektur-PDF umfasste 11 Seiten. Beim Öffnen und Drucken als PDF ergaben sich in LibreOffice Draw 15 Seiten für Visio und in LibreOffice Writer 20 Seiten für das Architektur-Word-Dokument. In allen drei PDF-Dateien waren die 28 vollständigen Quellenpaare und das unverbundene Element lesbar. Weitere automatisierte Fälle prüfen die [Aufteilung dichter und unverbundener Graphen in Word](../../../../../taxonomy-reporting/src/test/java/com/taxonomy/reporting/render/document/ArchitectureFigurePlannerTest.java), die [PDF-Paginierung](../../../../../taxonomy-export/src/test/java/com/taxonomy/export/PdfDiagramPaginationTest.java) und die [Kapazität der Visio-Nachweisseiten](../../../../../taxonomy-export/src/test/java/com/taxonomy/export/VisioEvidenceCapacityTest.java).
+Das erneut erzeugte Architektur-PDF umfasst 18 Seiten, darunter zwei A3-Querformatseiten für den Graphen. Die übrigen 16 Seiten verwenden A4 im Hochformat. Beim Öffnen und Drucken als PDF ergaben sich in LibreOffice Draw 15 Seiten für Visio und in LibreOffice Writer 20 Seiten für das Architektur-Word-Dokument. In allen drei PDF-Dateien waren die 28 vollständigen Quellenpaare und das unverbundene Element lesbar. Weitere automatisierte Fälle prüfen die [Aufteilung dichter und unverbundener Graphen in Word](../../../../../taxonomy-reporting/src/test/java/com/taxonomy/reporting/render/document/ArchitectureFigurePlannerTest.java), die [PDF-Paginierung](../../../../../taxonomy-export/src/test/java/com/taxonomy/export/PdfDiagramPaginationTest.java) und die [Kapazität der Visio-Nachweisseiten](../../../../../taxonomy-export/src/test/java/com/taxonomy/export/VisioEvidenceCapacityTest.java).
 
 ## Prüfung wiederholen
 
@@ -49,6 +61,21 @@ Die [Sollwerte](expected.json) stammen unmittelbar aus den vier Architekturzeile
 unzip exportbeispiele.zip -d beispiele
 python -m pip install lxml openpyxl pymupdf
 python check_examples.py beispiele
+```
+
+Die Druckansicht lässt sich aus dem heruntergeladenen Beispiel unabhängig vom Exporter erneut erzeugen und prüfen.
+
+```sh
+python check_pdf.py architektur.pdf --render-to seiten
+```
+
+Bei einem neuen nativen Referenzlauf speichert das Testdrehbuch zusätzlich die ursprünglichen Projekt- und Anforderungsdatensätze. Mit diesen Daten, dem gespeicherten Analyseausschnitt und dem zugehörigen Entscheidungsbericht lässt sich die Ausgabe über den regulären MVC-Download reproduzieren. Der angegebene Ausgabepfad muss neu sein. Die Nummer bezeichnet den Analyseschritt, zu dem der aufgezeichnete Entscheidungsbericht gehört.
+
+```sh
+./mvnw -pl taxonomy-app -am test -Dtest=SavedArchitecturePdfReplayTest \
+  -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dtaxonomy.pdf.captureVersion=/pfad/zum/prueflauf/V1 \
+  -Dtaxonomy.pdf.captureSlice=1 -Dtaxonomy.pdf.output=/pfad/zum/neuexport.pdf
 ```
 
 Das Prüfprogramm liest die Elementeigenschaften und gliedert die Beziehungstypen, Endpunkte und Tabellenzeilen nach ihren stabilen Kennungen. Es öffnet auch die von Archi erneut geschriebene Austauschdatei. Für neue Projektläufe speichert der bestehende HTTP-Test [NativeReferencePortfolioSessionTest](../../../../../taxonomy-app/src/test/java/com/taxonomy/NativeReferencePortfolioSessionTest.java) die Entscheidungsberichte als JSON, HTML, Word, CSV und Excel. Mit `-Dtaxonomy.reference.exchangeBundles=true` erfasst er für eine vorhandene Architektur zusätzlich SVG, das CSV-/Excel-Inventar sowie die ArchiMate- und Visio-Übergaben.

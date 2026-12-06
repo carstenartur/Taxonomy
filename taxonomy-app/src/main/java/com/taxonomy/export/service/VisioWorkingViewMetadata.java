@@ -6,8 +6,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.info.BuildProperties;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
@@ -47,12 +45,8 @@ public final class VisioWorkingViewMetadata {
             properties.put("taxonomy.generatorVersion", VisioProperty.text(context.buildProperties == null
                     ? context.fallbackVersion : normalized(context.buildProperties.getVersion(), context.fallbackVersion)));
             properties.put("taxonomy.exportedAt", VisioProperty.text(context.clock.instant()));
-            var authentication = SecurityContextHolder.getContext().getAuthentication();
-            if (authentication != null && authentication.isAuthenticated()
-                    && !(authentication instanceof AnonymousAuthenticationToken)
-                    && authentication.getName() != null && !authentication.getName().isBlank()) {
-                properties.put("taxonomy.exportedBy", VisioProperty.text(authentication.getName().strip()));
-            }
+            var actor = ExportAccount.current();
+            if (actor != null) properties.put("taxonomy.exportedBy", VisioProperty.text(actor));
         }
         // An operator public base cannot establish an editing target for unsaved client data.
         properties.put("taxonomy.requirementUrlStatus", VisioProperty.text(

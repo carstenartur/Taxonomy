@@ -165,7 +165,7 @@ class ArchitectureWorkbenchControllerTest {
         when(service.renderSvg(projection, java.util.Locale.GERMAN))
                 .thenReturn(
                         "<svg><title>Architecture</title></svg>");
-        when(service.renderPdf(projection, java.util.Locale.GERMAN))
+        when(service.renderPdf(projection, java.util.Locale.GERMAN, "alice"))
                 .thenReturn(
                         "%PDF-test".getBytes(
                                 StandardCharsets.ISO_8859_1));
@@ -186,7 +186,7 @@ class ArchitectureWorkbenchControllerTest {
                 "Content-Disposition"))
                 .contains("architecture.pdf");
         verify(service).renderSvg(projection, java.util.Locale.GERMAN);
-        verify(service).renderPdf(projection, java.util.Locale.GERMAN);
+        verify(service).renderPdf(projection, java.util.Locale.GERMAN, "alice");
     }
 
     @Test

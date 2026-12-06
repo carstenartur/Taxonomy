@@ -950,7 +950,7 @@ public class PortfolioAnalysisPersistenceService {
                 snapshot.getCreatedAt(),
                 snapshot.getDurationMs(),
                 snapshot.getWarningCount(),
-                snapshot.getErrorMessage());
+                snapshot.getErrorMessage(), snapshot.getCreatedBy());
     }
 
     private ElementMappingView toElementView(RequirementElementMapping mapping) {

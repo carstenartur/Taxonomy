@@ -45,8 +45,12 @@ public class ExportConfig {
     }
 
     @Bean
-    public ArchitecturePdfRenderer neutralArchitecturePdfRenderer(ObjectProvider<ExportThemeProvider> themes) {
-        return new ArchitecturePdfRenderer(themes.getIfAvailable(ExportThemeProvider::defaults));
+    public ArchitecturePdfRenderer neutralArchitecturePdfRenderer(ObjectProvider<ExportThemeProvider> themes,
+            ObjectProvider<org.springframework.boot.info.BuildProperties> builds,
+            @org.springframework.beans.factory.annotation.Value("${app.display-version:${info.app.version:}}") String fallback) {
+        var build = builds.getIfAvailable();
+        return new ArchitecturePdfRenderer(themes.getIfAvailable(ExportThemeProvider::defaults), java.time.Clock.systemUTC(),
+                build == null || build.getVersion() == null ? fallback : build.getVersion());
     }
 
     @Bean

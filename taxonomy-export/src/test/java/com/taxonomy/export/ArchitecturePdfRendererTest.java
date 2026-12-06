@@ -82,7 +82,7 @@ class ArchitecturePdfRendererTest {
 
         try (var pdf = org.apache.pdfbox.Loader.loadPDF(bytes)) {
             String text = new org.apache.pdfbox.text.PDFTextStripper().getText(pdf);
-            assertThat(text).contains("Begründung: Erste Begründung: Einsatzkräfte → Führungsstelle.",
+            assertThat(text).contains("Gespeicherte Begründung", "Erste Begründung: Einsatzkräfte → Führungsstelle.",
                     "Zweite Begründung: Größe ≤ 10. verification offline.")
                     .doesNotContain("??", "Einsatzkraefte ? Fuehrungsstelle");
             assertThat(text.lines().filter(line -> line.contains("Zweite Begründung")))
@@ -112,12 +112,12 @@ class ArchitecturePdfRendererTest {
 
         try (var pdf = org.apache.pdfbox.Loader.loadPDF(renderer.render(retainedScene, metadata))) {
             String text = new org.apache.pdfbox.text.PDFTextStripper().getText(pdf);
-            assertThat(text)
-                    .containsPattern("source-evidence \\| D\\d+ \\| Depth unknown \\| Score unrecorded")
-                    .containsPattern("accepted-endpoint \\| D\\d+ \\| Depth unknown \\| Score unrecorded")
-                    .containsPattern("scored-root \\| D\\d+ \\| Depth 0 \\| 0%")
-                    .containsPattern("typed-child \\| D\\d+ \\| Depth 1 \\| 60%")
-                    .containsPattern("legacy-scored \\| D\\d+ \\| Depth 2 \\| 35%");
+            String elements = text.substring(text.indexOf("Architecture elements"));
+            assertThat(elements).containsPattern("(?s)source-evidence.{0,90}Catalogue level unknown.{0,10}Relevance unrecorded")
+                    .containsPattern("(?s)accepted-endpoint.{0,90}Catalogue level unknown.{0,10}Relevance unrecorded")
+                    .containsPattern("(?s)scored-root.{0,90}Catalogue level 0.{0,10}Relevance 0%")
+                    .containsPattern("(?s)typed-child.{0,90}Catalogue level 1.{0,10}Relevance 60%")
+                    .containsPattern("(?s)legacy-scored.{0,90}Catalogue level 2.{0,10}Relevance 35%");
         }
         assertThat(new SvgDiagramRenderer().render(retainedScene))
                 .contains("source-evidence | Score unrecorded | Depth unknown", "scored-root | 0% | Depth 0");
@@ -194,6 +194,34 @@ class ArchitecturePdfRendererTest {
             assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(pdf))
                     .contains("CP-1", "91%", "Original analysis justification.", "SNAPSHOT-NODE-REASON-END")
                     .doesNotContain("EXCLUDED-REASON-MUST-NOT-LEAK");
+        }
+    }
+
+    @Test
+    void readerCanIdentifyWhatWasExportedAndWhenWithoutOpeningTheFileProperties() throws Exception {
+        var saved = java.time.Instant.parse("2026-04-02T15:51:47Z");
+        var export = java.time.Instant.parse("2026-12-06T16:28:37Z");
+        var stamped = new ArchitecturePdfRenderer(ExportThemeProvider.defaults(),
+                java.time.Clock.fixed(export, java.time.ZoneOffset.UTC), "1.5.4");
+        var origin = new ArchitecturePdfRenderer.DocumentSource("Beschaffung", "Vergabe dokumentieren", 2,
+                "fachstelle", saved.minusSeconds(60), saved, "archivkonto", "exportkonto", false, "de", Map.of(), null);
+        var metadata = new ArchitecturePdfRenderer.SnapshotMetadata("VERG", "A-17", "saved-uuid", "CUSTOM_OPENAI",
+                "projekt", "revision-42", List.of(), "PARTIAL", "Die Vergabestelle dokumentiert ihre Entscheidung.",
+                "testmodell", origin);
+        try (var pdf = org.apache.pdfbox.Loader.loadPDF(stamped.render(scene(), metadata, Map.of(), Map.of(),
+                java.util.Locale.GERMAN))) {
+            var info = pdf.getDocumentInformation();
+            assertThat(info.getTitle()).isEqualTo("Vergabe dokumentieren");
+            assertThat(info.getCreationDate().toInstant()).isEqualTo(export);
+            assertThat(info.getAuthor()).isEqualTo("exportkonto");
+            var reader = new org.apache.pdfbox.text.PDFTextStripper();
+            reader.setEndPage(1);
+            assertThat(reader.getText(pdf)).contains("Vergabe dokumentieren", "Teilergebnis", "06.12.2026, 16:28 UTC",
+                    "Exportkonto exportkonto", "Taxonomy 1.5.4", "A-17", "Die Vergabestelle dokumentiert ihre Entscheidung.");
+            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(pdf)).contains("Dokumentherkunft", "archivkonto",
+                    "fachstelle", "02.04.2026, 15:51 UTC", "saved-uuid", "testmodell").doesNotContain("PARTIAL", "CUSTOM_OPENAI");
+            for (var page : pdf.getPages()) assertThat(page.getMediaBox().getWidth())
+                    .isCloseTo(org.apache.pdfbox.pdmodel.common.PDRectangle.A4.getWidth(), org.assertj.core.data.Offset.offset(.1f));
         }
     }
 

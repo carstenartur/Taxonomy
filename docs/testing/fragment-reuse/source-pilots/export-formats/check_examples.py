@@ -12,7 +12,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-import fitz
+from check_pdf import check_pdf
 import openpyxl
 from lxml import etree, html
 
@@ -158,16 +158,7 @@ def figures():
     check_elements({k: [by_code.get(k, {}).get(f) for f in FIELDS] for k in ELEMENTS}, "Mermaid embedded origin")
     rel = [json.loads(s.split("%% relationship ", 1)[1]) for s in lines if "%% relationship " in s]
     check_edges([(e["sourceId"], e["relationType"], e["targetId"]) for e in rel], "Mermaid")
-    with fitz.open(OUT / "modell.pdf") as pdf:
-        texts = [p.get_text() for p in pdf]
-    for code in ELEMENTS:
-        if code not in texts[0]:
-            raise ValueError(f"PDF overview: missing {code}")
-    appendix = re.sub(r"\s+", "", "".join(texts[1:]))
-    for code, element in ELEMENTS.items():
-        for f in FIELDS:
-            if element[f] and re.sub(r"\s+", "", element[f]) not in appendix:
-                raise ValueError(f"PDF inventory: missing {f} for {code}")
+    check_pdf(OUT / "modell.pdf")
 
 
 def sparx():

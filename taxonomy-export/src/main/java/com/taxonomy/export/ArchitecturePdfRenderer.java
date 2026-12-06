@@ -15,6 +15,13 @@ import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageFitDestination;
 
+import com.taxonomy.dto.RelationSearchModel;
+import com.taxonomy.dto.RequirementEvidenceRegister;
+import com.taxonomy.identity.StableIdentityHash;
+import java.util.Set;
+import com.taxonomy.dto.RelationSearchReport;
+import java.time.Clock;
+import java.time.Instant;
 import java.awt.Color;
 import java.awt.geom.Rectangle2D;
 import java.io.ByteArrayOutputStream;
@@ -33,11 +40,19 @@ import java.util.stream.Collectors;
 public final class ArchitecturePdfRenderer {
 
     private final ExportThemeProvider themes;
+    private final Clock clock;
+    private final String generatorVersion;
 
     public ArchitecturePdfRenderer() { this(ExportThemeProvider.defaults()); }
 
     public ArchitecturePdfRenderer(ExportThemeProvider themes) {
-        this.themes = java.util.Objects.requireNonNull(themes, "themes");
+        this(themes, Clock.systemUTC(), ArchitecturePdfRenderer.class.getPackage().getImplementationVersion());
+    }
+
+    public ArchitecturePdfRenderer(ExportThemeProvider themes, Clock clock, String generatorVersion) {
+        this.themes = Objects.requireNonNull(themes, "themes");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.generatorVersion = generatorVersion == null || generatorVersion.isBlank() ? null : generatorVersion;
     }
 
     private static final float PAGE_MARGIN = PdfDiagramPages.PAGE_MARGIN;
@@ -45,10 +60,53 @@ public final class ArchitecturePdfRenderer {
     private static final int MAX_PAGE_REFERENCES = 3;
     private static final float REFERENCE_ROW_HEIGHT = 32;
 
-    private record Fonts(PDFont regular, PDFont bold) { }
+    record Fonts(PDFont regular, PDFont bold) { }
 
     private record Decoration(String title, List<String> header, List<String> footer,
                               List<String> warnings, DiagramCanonicalEvidence canonical) { }
+
+    /** Distinguishes version creation, snapshot recording and the authenticated download. */
+    public record DocumentSource(String projectTitle, String requirementTitle, Integer requirementVersion,
+            String requirementVersionCreatedBy, Instant requirementVersionCreatedAt, Instant snapshotCreatedAt,
+            String snapshotCreatedBy, String exportedBy, boolean recordedReplay, String analysisLanguage,
+            Map<String, List<RelationSearchModel.Contribution>> contributions, RequirementEvidenceRegister requirementEvidence) {
+        public DocumentSource {
+            contributions = contributions == null ? Map.of() : Map.copyOf(contributions);
+        }
+
+        public static DocumentSource empty() { return working(null); }
+
+        public static DocumentSource working(String exportedBy) {
+            return new DocumentSource(null, null, null, null, null, null, null, exportedBy, false, null, Map.of(), null);
+        }
+
+        public static DocumentSource analysis(String exportedBy, RelationSearchReport report, RequirementEvidenceRegister register,
+                String requirement, Set<String> nodes) {
+            return new DocumentSource(null, null, null, null, null, null, null, exportedBy, false, null,
+                    index(report, requirement, nodes), select(register, requirement, nodes));
+        }
+
+        public static RequirementEvidenceRegister select(RequirementEvidenceRegister register, String original, Set<String> nodes) {
+            return original == null || register == null || !register.sourceSha256().equals(StableIdentityHash.sha256(original))
+                    ? null : register.select(nodes);
+        }
+
+        public static Map<String, List<RelationSearchModel.Contribution>> index(RelationSearchReport report, String original, Set<String> nodes) {
+            if (report == null || original == null || !StableIdentityHash.sha256(original).equals(report.originalSha256())) return Map.of();
+            var byNode = new java.util.LinkedHashMap<String, List<RelationSearchModel.Contribution>>();
+            for (var assessment : report.sources()) {
+                String id = assessment.node().id();
+                if (!nodes.contains(id)) continue;
+                for (var contribution : assessment.contributions()) {
+                    if (!id.equals(contribution.source().id()) || contribution.handoff() != null
+                            && !nodes.contains(contribution.handoff().peerId())) continue;
+                    byNode.computeIfAbsent(id, key -> new ArrayList<>()).add(contribution);
+                }
+            }
+            byNode.replaceAll((id, items) -> List.copyOf(items));
+            return Map.copyOf(byNode);
+        }
+    }
 
     /** Neutral metadata required to decorate a persisted architecture snapshot export. */
     public record SnapshotMetadata(
@@ -61,7 +119,15 @@ public final class ArchitecturePdfRenderer {
             List<String> warnings,
             String analysisStatus,
             String requirementText,
-            String modelName) {
+            String modelName,
+            DocumentSource document) {
+
+        public SnapshotMetadata(String projectKey, String requirementKey, String snapshotId, String provider,
+                                String branchName, String commitSha, List<String> warnings, String analysisStatus,
+                                String requirementText, String modelName) {
+            this(projectKey, requirementKey, snapshotId, provider, branchName, commitSha, warnings, analysisStatus,
+                    requirementText, modelName, DocumentSource.empty());
+        }
 
         public SnapshotMetadata(String projectKey, String requirementKey, String snapshotId, String provider,
                                 String branchName, String commitSha, List<String> warnings, String analysisStatus,
@@ -81,6 +147,7 @@ public final class ArchitecturePdfRenderer {
 
         public SnapshotMetadata {
             warnings = warnings == null ? List.of() : List.copyOf(warnings);
+            document = document == null ? DocumentSource.empty() : document;
         }
     }
 
@@ -102,13 +169,12 @@ public final class ArchitecturePdfRenderer {
         requireScene(scene);
         var language = DiagramLanguage.from(locale);
         if (metadata == null) throw new IllegalArgumentException("Architecture snapshot metadata is required");
-        var context = DiagramExportContext.snapshot(metadata, locale);
-        var decoration = new Decoration(DiagramExportContext.title(scene.title(), locale), context.header(), List.of(language.text(
-                "Generated from persisted architecture snapshot; no page screenshot and no LLM re-analysis.",
-                "Aus dem gespeicherten Architektursnapshot erzeugt. Keine Bildschirmaufnahme und keine erneute KI-Analyse.")),
-                context.warnings(), null);
-        return renderScene(scene, document -> configureMetadata(document, scene, metadata, language),
-                decoration, nodeReasons, relationReasons, language);
+        var source = new PdfArchitectureReport.Source(metadata,
+                language.text("Saved requirement analysis", "Gespeicherte Anforderungsanalyse"),
+                metadata.requirementText(), metadata.analysisStatus(), metadata.provider(), metadata.modelName(),
+                metadata.branchName(), metadata.commitSha(), metadata.warnings(), metadata.document());
+        return renderReport(scene, source, nodeReasons, relationReasons, language,
+                document -> configureMetadata(document, scene, metadata, language));
     }
 
     /** Renders a supplied scene with external source identification. */
@@ -126,13 +192,26 @@ public final class ArchitecturePdfRenderer {
     }
 
     public byte[] renderCanonical(DiagramScene scene, String provenance, DiagramCanonicalEvidence evidence, Locale locale) {
+        return renderCanonical(scene, provenance, evidence, locale, DocumentSource.empty());
+    }
+
+    public byte[] renderCanonical(DiagramScene scene, String provenance, DiagramCanonicalEvidence evidence,
+                                  Locale locale, DocumentSource documentSource) {
         var language = DiagramLanguage.from(locale);
         requireScene(scene);
         Objects.requireNonNull(evidence, "canonical evidence");
         var context = DiagramExportContext.canonical(provenance, evidence, locale);
         String title = DiagramExportContext.title(scene.title(), locale);
-        return renderScene(scene, document -> configureSource(document, title, provenance),
-                new Decoration(title, context.header(), List.of(language.text("Derived server layout · Canonical architecture", "Serverlayout · Kanonische Architektur")),
+        var exported = clock.instant();
+        var origins = new ArrayList<>(context.header());
+        origins.add(language.text("Export ", "Export vom ") + exported + " · Taxonomy" + (generatorVersion == null ? "" : " " + generatorVersion)
+                + (documentSource.exportedBy() == null ? "" : " · " + documentSource.exportedBy()));
+        return renderScene(scene, document -> {
+            configureSource(document, title, provenance);
+            var info = document.getDocumentInformation();
+            info.setCreationDate(java.util.GregorianCalendar.from(exported.atZone(java.time.ZoneOffset.UTC)));
+            info.setAuthor(documentSource.exportedBy());
+        }, new Decoration(title, origins, List.of(language.text("Derived server layout · Canonical architecture", "Serverlayout · Kanonische Architektur")),
                         context.warnings(), evidence), Map.of(), Map.of(), language);
     }
 
@@ -158,16 +237,18 @@ public final class ArchitecturePdfRenderer {
     public byte[] renderWorkingView(DiagramScene scene, Map<String, String> nodeReasons,
                                    Map<String, Map<String, String>> relationReasons, Locale locale,
                                    String requirement, String status) {
-        requireScene(scene);
+        return renderWorkingView(scene, nodeReasons, relationReasons, locale, requirement, status, DocumentSource.empty());
+    }
+
+    public byte[] renderWorkingView(DiagramScene scene, Map<String, String> nodeReasons,
+                                    Map<String, Map<String, String>> relationReasons, Locale locale,
+                                    String requirement, String status, DocumentSource documentSource) {
         var language = DiagramLanguage.from(locale);
-        var context = DiagramExportContext.working(scene.title(), requirement, status, locale);
-        String source = language.text("Client-provided working view", "Vom Client übermittelte Arbeitsansicht");
-        return renderScene(scene, document -> configureSource(document, scene, source),
-                new Decoration(language.text("Requirement architecture - working view", "Anforderungsarchitektur - Arbeitsansicht"),
-                        context.header(),
-                        List.of(language.text("Generated server layout | Client-provided working view | No re-analysis or persistence",
-                                "Serverlayout | Vom Client übermittelte Arbeitsansicht | Keine erneute Analyse oder Speicherung")),
-                        List.of(), null), nodeReasons, relationReasons, language);
+        String origin = language.text("Client-provided working view", "Übermittelte Arbeitsansicht");
+        var source = new PdfArchitectureReport.Source(null, origin, requirement, status, null, null, null, null,
+                List.of(), documentSource);
+        return renderReport(scene, source, nodeReasons, relationReasons, language,
+                document -> configureSource(document, scene, origin));
     }
 
     /** A server-run assessment may be exported before it has been adopted as a project snapshot. */
@@ -180,20 +261,97 @@ public final class ArchitecturePdfRenderer {
         requireScene(scene);
         var language = DiagramLanguage.from(locale);
         String origin = language.text("Server-side requirement analysis", "Serverseitige Anforderungsanalyse");
-        var header = DiagramExportContext.analysis(source, requirement, locale).header();
-        String title = scene.title();
-        var notices = new ArrayList<String>();
-        if (source.coverage() != null && source.coverage().hasOpenEvaluations()) {
-            notices.addAll(source.summary(locale, scene.nodes().size(), scene.edges().size()));
-            String examples = DiagramProjectionService.openNodeCodes(source.coverage());
-            String suffix = " (" + examples + ")";
-            if (!examples.isEmpty() && title != null && title.endsWith(suffix)) {
-                title = title.substring(0, title.length() - suffix.length());
-                notices.add(language.text("Examples of open assessments: ", "Beispiele für offene Bewertungen: ") + examples);
+        var notices = source.coverage() != null && source.coverage().hasOpenEvaluations()
+                ? source.summary(locale, scene.nodes().size(), scene.edges().size()) : List.<String>of();
+        var input = new PdfArchitectureReport.Source(null, origin, requirement, source.status(), source.provider(),
+                null, source.branch(), source.commit(), notices, DocumentSource.analysis(null, source.relationSearch(),
+                        source.requirementEvidence(), requirement, scene.nodes().stream().map(DiagramSceneNode::id).collect(Collectors.toSet())));
+        var displayed = language.german() && !source.germanTitles().isEmpty()
+                ? new DiagramScene(scene.title(), scene.width(), scene.height(), scene.direction(), scene.nodes().stream()
+                .map(n -> source.germanTitles().containsKey(n.id()) ? n.withLabel(source.germanTitles().get(n.id())) : n).toList(), scene.edges())
+                : scene;
+        return renderReport(displayed, input, reasons, Map.of(), language, document -> configureSource(document, scene, origin));
+    }
+
+    private byte[] renderReport(DiagramScene scene, PdfArchitectureReport.Source source,
+                                Map<String, String> reasons, Map<String, Map<String, String>> relationReasons,
+                                DiagramLanguage language, Consumer<PDDocument> metadata) {
+        requireScene(scene);
+        var plan = PdfDiagramPages.plan(scene);
+        var exported = clock.instant();
+        try (var document = new PDDocument(); var output = new ByteArrayOutputStream()) {
+            var fonts = new Fonts(PdfDiagramText.loadFont(document, false), PdfDiagramText.loadFont(document, true));
+            String reference = source.snapshot() == null ? source.scope() : source.snapshot().requirementKey();
+            var theme = Objects.requireNonNull(themes.current(), "export theme");
+            try (var paper = new PdfReportLayout(document, fonts.regular(), fonts.bold(), language, reference, theme)) {
+                var report = new PdfArchitectureReport(paper, source, scene, plan, fonts, theme,
+                        language, exported, generatorVersion, reasons, relationReasons);
+                metadata.accept(document);
+                var info = document.getDocumentInformation();
+                info.setCreationDate(java.util.GregorianCalendar.from(exported.atZone(java.time.ZoneOffset.UTC)));
+                if (source.document().exportedBy() != null && !source.document().exportedBy().isBlank())
+                    info.setAuthor(source.document().exportedBy());
+                info.setTitle(report.title());
+                info.setProducer("Taxonomy Architecture Analyzer" + (generatorVersion == null ? "" : " " + generatorVersion));
+                document.getDocumentCatalog().setLanguage(language.tag());
+                report.draw();
             }
+            document.save(output);
+            return output.toByteArray();
+        } catch (IOException error) {
+            throw new IllegalStateException("Unable to render architecture report", error);
         }
-        return renderScene(scene, document -> configureSource(document, scene, origin),
-                new Decoration(title, header, List.of(origin), notices, null), reasons, Map.of(), language);
+    }
+
+    static void drawReportPanel(List<PDPage> pages, int index, PDDocument document, PdfDiagramPages.Plan plan,
+                                Map<String, DiagramSceneNode> nodes, PDPage inventory, ExportTheme theme,
+                                Fonts fonts, DiagramLanguage lang) throws IOException {
+        var panel = plan.panels().get(index);
+        var part = panel.scene();
+        var page = pages.get(index);
+        float width = page.getMediaBox().getWidth(), height = page.getMediaBox().getHeight();
+        int refs = panel.crossPageRelationships().size();
+        float refHeight = refs == 0 ? 0 : 42 + REFERENCE_ROW_HEIGHT * Math.min(refs, MAX_PAGE_REFERENCES);
+        float top = height - PAGE_MARGIN - HEADER_HEIGHT;
+        float scale = (float)Math.min(1, Math.min((width - 2 * PAGE_MARGIN) / part.width(),
+                (height - 2 * PAGE_MARGIN - HEADER_HEIGHT - refHeight) / part.height()));
+        if (scale < .8f) throw new IllegalArgumentException("PDF panel is not readable");
+        try (var stream = new PDPageContentStream(document, page)) {
+            background(stream, theme, width, height);
+            text(stream, theme, fonts.bold(), 20, PAGE_MARGIN, height - PAGE_MARGIN - 20,
+                    lang.text("Architecture overview", "Architekturübersicht") + " · D" + (index + 1));
+            text(stream, theme, fonts.regular(), 10, PAGE_MARGIN, height - PAGE_MARGIN - 43,
+                    lang.text("Cross-page relationships: ", "Blattübergreifende Beziehungen: ") + refs);
+            drawReportFigure(stream, part, PAGE_MARGIN, top, scale, theme, lang, fonts);
+            drawPageReferences(stream, page, panel, plan.nodePages(), pages, inventory, nodes, top - (float)part.height() * scale,
+                    width, theme, fonts, lang, null);
+        }
+    }
+
+    static void drawReportFigure(PDPageContentStream stream, DiagramScene scene, float x, float top, float scale,
+                                 ExportTheme theme, DiagramLanguage lang, Fonts fonts) throws IOException {
+        drawEdges(stream, scene, x, top, scale, theme, lang, fonts, null);
+        for (var node : scene.nodes()) {
+            float nx = x + (float)node.x() * scale, ny = top - (float)node.y() * scale;
+            float w = (float)node.width() * scale, h = (float)node.height() * scale;
+            stream.setNonStrokingColor(Color.decode(theme.nodeFill(node.type())));
+            stream.setStrokingColor(Color.decode(theme.nodeBorder(node.type(), node.anchor())));
+            stream.setLineWidth(node.anchor() ? 1.45f : .8f);
+            stream.addRect(nx, ny - h, w, h);
+            stream.fillAndStroke();
+            float pad = Math.min(10, w / 12);
+            String ink = theme.nodeText(node.type(), "#122e35");
+            text(stream, ink, fonts.regular(), 8.6f, nx + pad, ny - 13,
+                    PdfDiagramText.wrap(node.id(), fonts.regular(), 8.6f, w - 2 * pad, 1).getFirst());
+            var lines = PdfDiagramText.wrap(node.label(), fonts.bold(), 10.5f, w - 2 * pad,
+                    h >= 57 ? 2 : 1);
+            for (int i = 0; i < lines.size(); i++)
+                text(stream, ink, fonts.bold(), 10.5f, nx + pad, ny - 27 - i * 13, lines.get(i));
+            if (h >= 60 || lines.size() == 1 && h >= 47)
+                text(stream, ink, fonts.regular(), 8.3f, nx + pad, ny - h + 7,
+                        PdfDiagramText.wrap(PdfSnapshotEvidence.type(node.type(), lang), fonts.regular(),
+                                8.3f, w - 2 * pad, 1).getFirst());
+        }
     }
 
     private static void requireScene(DiagramScene scene) {
@@ -292,7 +450,7 @@ public final class ArchitecturePdfRenderer {
                     fonts, center + arrowHalfWidth + 14, y, endpointWidth);
             String status = canonical == null ? DiagramPresentation.relationshipStatus(edge.metadata(), language.german())
                     : DiagramPresentation.canonicalRelationshipStatus(canonical, edge.id(), language);
-            String type = PdfDiagramText.wrap(edge.relationType() + " · " + status,
+            String type = PdfDiagramText.wrap((canonical == null ? PdfSnapshotEvidence.relation(edge.relationType(), language) : edge.relationType()) + " · " + status,
                     fonts.bold(), 10, 2 * arrowHalfWidth, 1).getFirst();
             float typeWidth = PdfDiagramText.width(fonts.bold(), 10, type);
             text(stream, theme, fonts.bold(), 10, center - typeWidth / 2, y + 4, type);
@@ -422,10 +580,13 @@ public final class ArchitecturePdfRenderer {
                     : DiagramPresentation.canonicalRelationshipStatus(canonical, edge.id(), language);
             var anchors = DiagramEdgeRouting.captionAnchors(edge, detour).stream().map(anchor ->
                     new DiagramEdgeRouting.Point(diagramX + anchor.x() * scale, diagramTop - anchor.y() * scale)).toList();
-            var caption = placeCaption(edge.relationType() + " · " + state, anchors,
+            String verb = canonical == null ? PdfSnapshotEvidence.relation(edge.relationType(), language) : edge.relationType();
+            var caption = placeCaption(verb + " · " + state, anchors,
                     diagramTop, nodeBounds, captions, fonts.regular(), labelSize);
-            if (caption == null) caption = placeCaption(edge.relationType(), anchors,
+            if (caption == null) caption = placeCaption(verb, anchors,
                     diagramTop, nodeBounds, captions, fonts.regular(), labelSize);
+            if (caption == null && canonical == null && edge.id() != null)
+                caption = placeCaption(edge.id(), anchors, diagramTop, nodeBounds, captions, fonts.regular(), labelSize);
             if (caption != null) captions.add(caption);
         }
         stream.setLineDashPattern(new float[]{}, 0);

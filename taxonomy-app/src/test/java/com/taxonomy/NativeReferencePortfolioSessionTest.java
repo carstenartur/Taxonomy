@@ -76,7 +76,10 @@ class NativeReferencePortfolioSessionTest {
 
     private String analyze(Path dir,String project,String requirement,String caseId,String model,String source) throws Exception {
         Files.createDirectory(dir);
-        var current = get(requirement).required("currentVersion");
+        var savedRequirement = get(requirement);
+        save(dir.resolve("project.json"), get(project));
+        save(dir.resolve("requirement.json"), savedRequirement);
+        var current = savedRequirement.required("currentVersion");
         assertThat(current.required("text").asString()).isEqualTo(source);
         long version = current.required("id").asLong(), started = System.nanoTime();
         Instant start = Instant.now();
@@ -141,7 +144,7 @@ class NativeReferencePortfolioSessionTest {
                 Files.write(exports.resolve("report."+format),response.body(),StandardOpenOption.CREATE_NEW);
             });
         }
-        checks.add(() -> captureArchitectureReports(exports, project, snapshot));
+        checks.add(() -> captureArchitectureReports(exports, project, snapshot, source));
         assertAll("Recipient exports for snapshot " + snapshotId, checks);
         return previous;
     }
@@ -182,7 +185,7 @@ class NativeReferencePortfolioSessionTest {
         return request;
     }
 
-    private void captureArchitectureReports(Path exports, String project, JsonNode snapshot) throws Exception {
+    private void captureArchitectureReports(Path exports, String project, JsonNode snapshot, String originalRequirement) throws Exception {
         JsonNode summary = snapshot.required("summary");
         String id = summary.required("id").asString();
         JsonNode view = snapshot.required("analysis").path("architectureView");
@@ -206,7 +209,19 @@ class NativeReferencePortfolioSessionTest {
             } else {
                 if (format.equals("pdf")) {
                     assertThat(response.headers().firstValue("Content-Type")).contains("application/pdf");
-                    assertThat(new String(response.body(), 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
+                    try (var pdf = org.apache.pdfbox.Loader.loadPDF(response.body())) {
+                        var properties = pdf.getDocumentInformation();
+                        assertThat(properties.getCreationDate()).as("PDF export time").isNotNull();
+                        assertThat(properties.getCreator()).as("PDF generator").isNotBlank();
+                        assertThat(pdf.getDocumentCatalog().getLanguage()).startsWith("de");
+                        var readerText = new org.apache.pdfbox.text.PDFTextStripper().getText(pdf)
+                                .replaceAll("\\s+", " ").strip();
+                        assertThat(readerText).contains("Ausgangsanforderung", id);
+                        String original = originalRequirement.replaceAll("\\s+", " ").strip();
+                        int length = Math.min(50, original.length());
+                        assertThat(readerText).as("Start and end of the original requirement")
+                                .contains(original.substring(0, length), original.substring(original.length() - length));
+                    }
                 } else {
                     assertThat(response.headers().firstValue("X-Taxonomy-Snapshot-Id")).contains(id);
                 }

@@ -300,7 +300,8 @@ public final class ArchitectureEditorExportController {
         return documentResponse(document)
                 .header("X-Taxonomy-Layout-Source", document.layoutMode())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=architecture.pdf")
-                .body(pdf.renderCanonical(document.scene(), provenance(document), document.evidence(), LocaleContextHolder.getLocale()));
+                .body(pdf.renderCanonical(document.scene(), provenance(document), document.evidence(), LocaleContextHolder.getLocale(),
+                        ArchitecturePdfRenderer.DocumentSource.working(com.taxonomy.export.service.ExportAccount.current())));
     }
 
     @GetMapping(value = "/api/architecture/editor.vsdx", produces = "application/vnd.ms-visio.drawing")

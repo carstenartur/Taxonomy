@@ -41,6 +41,12 @@ public record DiagramSceneNode(
                 x, y, width, height, responsibility, missingMeasurements, null);
     }
 
+    public DiagramSceneNode withLabel(String translated) {
+        if (java.util.Objects.equals(label, translated)) return this;
+        return new DiagramSceneNode(id, translated, type, relevance, anchor, layer, depth, selectedForImpact,
+                parentId, container, x, y, width, height, responsibility, missingMeasurements, catalogueUuid, catalogueOrigin);
+    }
+
     public boolean relevanceRecorded() { return missingMeasurements == null || !missingMeasurements.relevance(); }
 
     public boolean depthRecorded() { return missingMeasurements == null || !missingMeasurements.depth(); }

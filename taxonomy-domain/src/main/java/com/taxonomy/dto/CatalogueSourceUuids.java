@@ -38,10 +38,15 @@ public final class CatalogueSourceUuids {
     public record RetainedRows(Map<String, String> uuids, Map<String, TaxonomyNodeDto> rows) {
         /** A code-only historical identity is usable when exactly one retained row matches. */
         public CatalogueElementOrigin origin(String code, String sheet, String explicitUuid, String edition) {
+            var row = row(code, sheet, explicitUuid);
+            return row == null ? null : CatalogueElementOrigin.of(row.getSource(), row.getReference(), edition);
+        }
+
+        public TaxonomyNodeDto row(String code, String sheet, String explicitUuid) {
             var row = code == null ? null : rows.get(code);
             if (row == null || sheet != null && !sheet.equals(row.getTaxonomyRoot())
                     || explicitUuid != null && !explicitUuid.equals(uuids.get(code))) return null;
-            return CatalogueElementOrigin.of(row.getSource(), row.getReference(), edition);
+            return row;
         }
     }
 

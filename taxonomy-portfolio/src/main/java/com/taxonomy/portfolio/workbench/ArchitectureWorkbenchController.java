@@ -173,7 +173,7 @@ public class ArchitectureWorkbenchController {
             @RequestParam(required = false) String language) {
         RequestScope scope = scope();
         var projection = service.load(projectId, snapshotId, scope.username(), scope.context());
-        byte[] content = service.renderPdf(projection, DocumentLanguage.optionalOverride(language));
+        byte[] content = service.renderPdf(projection, DocumentLanguage.optionalOverride(language), scope.username());
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
                 .contentLength(content.length)

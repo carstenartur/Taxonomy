@@ -12,7 +12,7 @@ public record AnalysisSnapshotReadRow(
         Long requirementVersionId, int requirementVersionNumber, String jobId,
         AnalysisStatus status, String provider, String modelName, String taxonomyFingerprint,
         String promptFingerprint, String workspaceId, String branchName, String commitSha,
-        Instant createdAt, long durationMs, int warningCount, String errorMessage,
+        Instant createdAt, long durationMs, int warningCount, String errorMessage, String createdBy,
         String analysisPayload, String gapAnalysisPayload, String patternDetectionPayload,
         String recommendationPayload) {
 
@@ -24,6 +24,6 @@ public record AnalysisSnapshotReadRow(
         return new SnapshotSummary(id, projectId, requirementId, requirementKey,
                 requirementVersionId, requirementVersionNumber, jobId, status, provider,
                 modelName, taxonomyFingerprint, promptFingerprint, workspaceId, branchName,
-                commitSha, createdAt, durationMs, warningCount, errorMessage);
+                commitSha, createdAt, durationMs, warningCount, errorMessage, createdBy);
     }
 }

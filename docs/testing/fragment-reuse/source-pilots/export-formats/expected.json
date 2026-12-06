@@ -7,28 +7,32 @@
       "uuid": "a5ba6750-97bc-46d5-a810-98ae0a3fa222",
       "source": "NFR, FRP XXXII, 2)",
       "reference": "NATO International Staff Procurement Manual",
-      "edition": "revision:eaef3709-369e-41a4-b123-b56c4c7afc18"
+      "edition": "revision:eaef3709-369e-41a4-b123-b56c4c7afc18",
+      "titleDe": "Auftrag vergeben"
     },
     "BP-1964": {
       "title": "Select Supplier",
       "uuid": "474bce51-4f05-4506-86f3-b1f597dca228",
       "source": "NATO Financial Regulations (NFR) and Financial Rules and Procedures (FRP), 12.3(f)",
       "reference": "NATO International Staff Procurement Manual",
-      "edition": "revision:eaef3709-369e-41a4-b123-b56c4c7afc18"
+      "edition": "revision:eaef3709-369e-41a4-b123-b56c4c7afc18",
+      "titleDe": "Lieferanten auswählen"
     },
     "IP-1158": {
       "title": "Evaluation Reports",
       "uuid": "0a32df88-d25a-4513-a0f0-f8ca6fda534a",
       "source": null,
       "reference": null,
-      "edition": null
+      "edition": null,
+      "titleDe": "Evaluierungsberichte"
     },
     "IP-2070": {
       "title": "Financial Support Reports",
       "uuid": "10e622bd-9521-44bc-b62f-080cabf2f1c0",
       "source": null,
       "reference": null,
-      "edition": null
+      "edition": null,
+      "titleDe": "Berichte zur finanziellen Unterstützung"
     }
   },
   "edges": [
@@ -42,5 +46,17 @@
       "PRODUCES",
       "IP-1158"
     ]
-  ]
+  ],
+  "requirementFile": "../PROC-001.txt",
+  "analysisStoredAt": "2026-12-06T15:24:42.538795Z",
+  "storedBy": "admin",
+  "exportAccount": "qa-export",
+  "requirementKey": "PROC-001",
+  "projectKey": "REF-6E6048E3",
+  "requirementEvidence": {
+    "capturedPassages": 8,
+    "nonblankPassages": 7,
+    "withEvidence": 3,
+    "openClause": "Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag."
+  }
 }

@@ -208,8 +208,9 @@ public class ArchitectureWorkbenchService {
                 new ArrayList<>(warnings), new ArchitectureWorkbenchDtos.SnapshotProvenance(
                         snapshot.summary().requirementVersionId(), snapshot.summary().taxonomyFingerprint(),
                         context.repositoryId(), version.createdBy(), version.createdAt(), recordedReplay,
-                        analysis.getAnalysisLanguage()), policyTitleKey, persistedTitle, nodeReasons,
-                com.taxonomy.export.AnalysisDiagramSource.from(analysis));
+                        analysis.getAnalysisLanguage(), snapshot.summary().requirementVersionNumber(), snapshot.summary().createdBy()),
+                policyTitleKey, persistedTitle, nodeReasons,
+                com.taxonomy.export.AnalysisDiagramSource.from(analysis, retained));
     }
 
     @Transactional(readOnly = true)
@@ -231,11 +232,15 @@ public class ArchitectureWorkbenchService {
                             String snapshotId,
                             String username,
                             WorkspaceContext context) {
-        return renderPdf(load(projectId, snapshotId, username, context), null);
+        return renderPdf(load(projectId, snapshotId, username, context), null, username);
     }
 
     byte[] renderPdf(Projection projection, Locale override) {
-        return pdfRenderer.render(projection, diagramLocale(projection, override));
+        return renderPdf(projection, override, null);
+    }
+
+    byte[] renderPdf(Projection projection, Locale override, String exportedBy) {
+        return pdfRenderer.render(projection, diagramLocale(projection, override), exportedBy);
     }
 
     static Locale diagramLocale(Projection projection, Locale override) {
