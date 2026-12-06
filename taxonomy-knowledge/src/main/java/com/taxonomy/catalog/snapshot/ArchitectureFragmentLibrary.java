@@ -35,19 +35,25 @@ final class ArchitectureFragmentLibrary {
         var existing = new LinkedHashMap<String,Node>();
         ranking.nodes().forEach(n -> existing.put(n.code(), n));
         var additions = new LinkedHashMap<String,Node>();
+        var explicit = new LinkedHashMap<String,Node>();
         for (var match : matches) {
             if (match.status() != Status.SUGGESTED) continue;
+            var workflowRoles = match.roles().stream().filter(r -> r.reviewRole() != null)
+                    .flatMap(r -> java.util.stream.Stream.of(r.id(), r.reviewRole())).collect(java.util.stream.Collectors.toSet());
             for (var binding : match.candidates()) {
                 String code = binding.code();
                 var target = selection.node(code);
                 if (!roots.contains(target.taxonomyRoot()) || !selection.architectureCandidate(code)) continue;
                 Node found = existing.get(code);
-                if (found == null || !found.architectureCandidate())
+                if (workflowRoles.contains(binding.role()))
+                    explicit.putIfAbsent(code, found != null && found.architectureCandidate() ? found : project(target, true));
+                else if (found == null || !found.architectureCandidate())
                     additions.putIfAbsent(code, project(target, true));
             }
         }
-        if (additions.isEmpty()) return ranking;
-        var ordered = new ArrayList<>(additions.values());
+        if (additions.isEmpty() && explicit.isEmpty()) return ranking;
+        var ordered = new ArrayList<>(explicit.values());
+        ordered.addAll(additions.values());
         ranking.nodes().stream().filter(Node::architectureCandidate).forEach(ordered::add);
         var counts = new HashMap<String, Integer>();
         var selected = new LinkedHashMap<String, Node>();
@@ -175,6 +181,7 @@ final class ArchitectureFragmentLibrary {
         int window = definition.sentenceWindow();
         List<Role> best = List.of();
         int bestScore = 1;
+        int bestSteps = 0;
         for (int start = 0; start < sentences.size(); start++) {
             var roles = new ArrayList<Role>();
             int score = 0;
@@ -193,10 +200,14 @@ final class ArchitectureFragmentLibrary {
                 roles.add(role);
             }
             if (roles.stream().noneMatch(r -> r.id().equals(definition.anchor().id()) && r.finding() != Finding.MISSING)) continue;
+            int steps = (int) roles.stream().filter(r -> r.reviewRole() != null).count();
+            boolean negated = roles.stream().anyMatch(r -> r.required() && r.finding() == Finding.NEGATED);
+            boolean previouslyNegated = best.stream().anyMatch(r -> r.required() && r.finding() == Finding.NEGATED);
             if (score > bestScore || score == bestScore && !best.isEmpty()
-                    && roles.stream().anyMatch(r -> r.required() && r.finding() == Finding.NEGATED)) {
+                    && (negated || !previouslyNegated && steps > bestSteps)) {
                 best = roles;
                 bestScore = score;
+                bestSteps = steps;
             }
         }
         return List.copyOf(best);
@@ -207,6 +218,18 @@ final class ArchitectureFragmentLibrary {
         for (int i = 0; i < sentences.size(); i++) {
             var sentence = sentences.get(i);
             String text = sentence.exactText();
+            // Workflow steps use complete declarative clauses. A quoted option, negation, question
+            // or reversal must not become an asserted step merely because it names a familiar role.
+            if (slot.reviewRole() != null) {
+                int left = text.length() - text.stripLeading().length();
+                int right = text.stripTrailing().length();
+                int contentEnd = right > left && ".!;".indexOf(text.charAt(right - 1)) >= 0 ? right - 1 : right;
+                if (slot.expression().matcher(text).region(left, contentEnd).matches()) {
+                    var span = new SourceSpan(sentence.start() + left, sentence.start() + right, text.substring(left, right));
+                    found[i] = new Role(slot.id(), slot.required(), Finding.PRESENT, span, slot.reviewRole());
+                }
+                continue;
+            }
             var matcher = slot.expression().matcher(text);
             while (matcher.find()) {
                 // Check repeated mentions too: "an offer, but the offer is withdrawn".

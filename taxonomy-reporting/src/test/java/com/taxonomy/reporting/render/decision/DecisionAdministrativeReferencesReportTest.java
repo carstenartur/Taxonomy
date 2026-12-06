@@ -73,6 +73,43 @@ class DecisionAdministrativeReferencesReportTest {
     }
 
     @Test
+    void directedExternalModelStaysInItsOwnTraceAcrossSnapshotRoundTripAndReaderFormats() throws Exception {
+        var model = new AdministrativeSourceMatch.ModelExcerpt(
+                List.of(new AdministrativeSourceMatch.ModelNode("sender-id", "BusinessRole", "Case worker"),
+                        new AdministrativeSourceMatch.ModelNode("file-id", "BusinessObject", "Case file")),
+                List.of(new AdministrativeSourceMatch.ModelEdge("edge-id", "Access", "sender-id", "file-id",
+                        Map.of("accessType", "Write"))), List.of("case file"));
+        var source = new AdministrativeSourceMatch.Source("EXAMPLE", "view-1", "Case handling",
+                AdministrativeSourceMatch.Kind.REFERENCE_ARCHITECTURE, "Publisher", "EU", List.of(), URI,
+                VERSION, "PUBLISHED", true, List.of(), "b".repeat(64), Map.of(), List.of(), model);
+        var analysis = saved(true, null);
+        analysis.setAdministrativeSources(List.of(new AdministrativeSourceMatch(source, List.of("case file"))));
+        var mapper = JsonMapper.builder().build();
+        var frozen = mapper.readValue(mapper.writeValueAsBytes(analysis), AnalysisResult.class);
+        var report = report(frozen);
+        var context = ReportRenderContext.ofPayload(report);
+        var diagrams = new DecisionChapterDiagramRenderer();
+        assertThat(report.administrativeReferences().sources().getFirst().model()).isEqualTo(model);
+        assertThat(org.springframework.web.util.HtmlUtils.htmlUnescape(new DecisionRationaleHtmlRenderer(diagrams).render(report)))
+                .contains("Case worker · Access · Case file", "accessType=Write", "edge-id");
+        try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(report)));
+                var extractor = new XWPFWordExtractor(document)) {
+            assertThat(extractor.getText()).contains("Case worker · Access · Case file", "edge-id");
+        }
+        assertThat(new String(new DecisionEvidenceTable(false).render(context).bytes(), StandardCharsets.UTF_8))
+                .contains("external_model_relationship", "external_model_element", "edge-id", "accessType=Write");
+        try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(new DecisionEvidenceTable(true).render(context).bytes()))) {
+            var sheet = workbook.getSheetAt(0);
+            var columns = new HashMap<String, Integer>();
+            sheet.getRow(0).forEach(cell -> columns.put(cell.getStringCellValue(), cell.getColumnIndex()));
+            var edge = sheet.getRow(6);
+            assertThat(edge.getCell(columns.get("external_model_source")).getStringCellValue()).isEqualTo("sender-id");
+            assertThat(edge.getCell(columns.get("external_model_target")).getStringCellValue()).isEqualTo("file-id");
+            assertThat(edge.getCell(columns.get("catalogue_from")).getStringCellValue()).isEmpty();
+        }
+    }
+
+    @Test
     void allFiveFormatsIdentifyTheFrozenRequirementContextApartFromModelEvidence() throws Exception {
         String title = "=Service <label>";
         var report = report(saved(true, title)).withTitle("Replayed view");

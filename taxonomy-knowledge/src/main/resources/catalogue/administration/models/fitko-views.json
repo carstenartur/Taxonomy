@@ -1,0 +1,167 @@
+[
+  {
+    "scheme": "FITKO",
+    "externalId": "id-59281",
+    "title": "2.2. Prozessbeteiligten Informationsflussansicht",
+    "version": "2025-09-25",
+    "publisher": "FITKO / Föderales IT-Architekturboard",
+    "jurisdiction": "DE",
+    "sourceUri": "https://docs.fitko.de/fit/fit-referenz/dokumentation_refarc/inanspruchnahme/archimate_inanspruchnahme/",
+    "sourceSha256": "a3ff8c451dfd1e1f930f1cd533778cfa39a1135283780c57dd93195ef78b947b",
+    "terms": [
+      "Onlineantrag übermitteln",
+      "Antrag an die zuständige Stelle",
+      "Fachverfahren der zuständigen Stelle",
+      "submit an online application",
+      "submit an application to the competent authority"
+    ],
+    "nodes": [
+      {
+        "id": "id-66562",
+        "type": "BusinessInterface",
+        "name": "Post (Bevollmächtigter)"
+      },
+      {
+        "id": "id-66564",
+        "type": "BusinessInterface",
+        "name": "Post (Zuständige Stelle)"
+      },
+      {
+        "id": "id-66566",
+        "type": "BusinessInterface",
+        "name": "Onlinedienst (Antragsteller)"
+      },
+      {
+        "id": "id-66576",
+        "type": "BusinessInterface",
+        "name": "Fachverfahren (Zuständige Stelle)"
+      },
+      {
+        "id": "id-66586",
+        "type": "BusinessInterface",
+        "name": "Post (Antragsteller)"
+      }
+    ],
+    "edges": [
+      {
+        "id": "id-66577",
+        "type": "Flow",
+        "source": "id-66566",
+        "target": "id-66576",
+        "qualifiers": {}
+      },
+      {
+        "id": "id-66581",
+        "type": "Flow",
+        "source": "id-66586",
+        "target": "id-66564",
+        "qualifiers": {}
+      },
+      {
+        "id": "id-66589",
+        "type": "Flow",
+        "source": "id-66562",
+        "target": "id-66564",
+        "qualifiers": {}
+      }
+    ]
+  },
+  {
+    "scheme": "FITKO",
+    "externalId": "id-59390",
+    "title": "3.5.1. Prozessbeteiligten Informationsflussansicht",
+    "version": "2025-09-25",
+    "publisher": "FITKO / Föderales IT-Architekturboard",
+    "jurisdiction": "DE",
+    "sourceUri": "https://docs.fitko.de/fit/fit-referenz/dokumentation_refarc/inanspruchnahme/archimate_inanspruchnahme/",
+    "sourceSha256": "a3ff8c451dfd1e1f930f1cd533778cfa39a1135283780c57dd93195ef78b947b",
+    "terms": [
+      "Bescheid zustellen",
+      "Zustellung des Bescheids",
+      "Bescheid im Postfach",
+      "Bescheid im OZG-Postfach",
+      "notify the applicant",
+      "serve the decision",
+      "deliver the decision"
+    ],
+    "nodes": [
+      {
+        "id": "id-66564",
+        "type": "BusinessInterface",
+        "name": "Post (Zuständige Stelle)"
+      },
+      {
+        "id": "id-66566",
+        "type": "BusinessInterface",
+        "name": "Onlinedienst (Antragsteller)"
+      },
+      {
+        "id": "id-66576",
+        "type": "BusinessInterface",
+        "name": "Fachverfahren (Zuständige Stelle)"
+      },
+      {
+        "id": "id-66636",
+        "type": "BusinessInterface",
+        "name": "OZG-Postfach (Antragsteller)"
+      },
+      {
+        "id": "id-66639",
+        "type": "BusinessInterface",
+        "name": "E-Mail (Zuständige Stelle)"
+      },
+      {
+        "id": "id-66640",
+        "type": "BusinessInterface",
+        "name": "Post (Verfahrensbeteiligter)"
+      },
+      {
+        "id": "id-66641",
+        "type": "BusinessInterface",
+        "name": "E-Mail (Verfahrensbeteiligter)"
+      },
+      {
+        "id": "id-66642",
+        "type": "BusinessInterface",
+        "name": "OZG-Postfach (Zuständige Stelle)"
+      }
+    ],
+    "edges": [
+      {
+        "id": "id-66643",
+        "type": "Flow",
+        "source": "id-66576",
+        "target": "id-66636",
+        "qualifiers": {}
+      },
+      {
+        "id": "id-66644",
+        "type": "Flow",
+        "source": "id-66642",
+        "target": "id-66636",
+        "qualifiers": {}
+      },
+      {
+        "id": "id-66645",
+        "type": "Flow",
+        "source": "id-66564",
+        "target": "id-66640",
+        "qualifiers": {}
+      },
+      {
+        "id": "id-66646",
+        "type": "Flow",
+        "source": "id-66639",
+        "target": "id-66641",
+        "qualifiers": {}
+      },
+      {
+        "id": "id-67533",
+        "type": "Flow",
+        "source": "id-66576",
+        "target": "id-66566",
+        "qualifiers": {}
+      }
+    ]
+  }
+]

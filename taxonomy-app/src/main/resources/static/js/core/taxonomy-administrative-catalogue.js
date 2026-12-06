@@ -30,7 +30,7 @@
     function restore(revision) {
         if (revision && !Array.from(selector.options).some(option => option.value === revision)
                 && /^[0-9a-f]{40}$/.test(revision))
-            selector.add(new Option('FIM · ' + revision,revision));
+            selector.add(new Option(t('importRevision') + ' · ' + revision,revision));
         selector.value = revision || '';
     }
     function card(s, terms = []) {
@@ -46,6 +46,26 @@
         if (s.replacements?.length) node.append(element('p',t('successors') + ' · ' + s.replacements.join(', ')));
         if (s.attributes) for (const [key,value] of Object.entries(s.attributes))
             node.append(element('div',key + ' · ' + value));
+        if (s.model) {
+            const nodes = new Map(s.model.nodes.map(n => [n.id, n]));
+            const model = details(t('modelExcerpt'));
+            const elements = details(t('modelNodes') + ' (' + nodes.size + ')');
+            for (const n of nodes.values()) {
+                elements.append(element('div', [n.name, n.type, n.id].join(' · ')));
+            }
+            const relations = details(t('modelEdges') + ' (' + s.model.edges.length + ')');
+            for (const edge of s.model.edges) {
+                const from = nodes.get(edge.source), to = nodes.get(edge.target);
+                const relation = details([from.name, edge.type, to.name].join(' · '));
+                relation.append(element('div', edge.id), element('div', t('modelFrom') + ' · ' + from.id),
+                    element('div', t('modelTo') + ' · ' + to.id));
+                for (const [key, value] of Object.entries(edge.qualifiers || {}))
+                    relation.append(element('div', key + ' · ' + value));
+                relations.append(relation);
+            }
+            model.append(elements, relations);
+            node.append(model);
+        }
         if (s.sourceSha256) node.append(element('code','SHA-256 · ' + s.sourceSha256));
         for (const x of s.crosswalks || []) {
             const mapping = details(t('mapping') + ' · ' + x.code + ' ' + x.targetTitle);
@@ -100,9 +120,9 @@
             const revisions = available.recentImports || [available.importedHead];
             for (const pin of revisions) {
                 if (pin && !/^0+$/.test(pin) && !Array.from(selector.options).some(o => o.value === pin))
-                    selector.add(new Option('FIM · ' + pin,pin));
+                    selector.add(new Option(t('importRevision') + ' · ' + pin,pin));
             }
-            const revision = selector.value || 'bundled-1';
+            const revision = selector.value || available.bundledRevision || 'bundled-1';
             const rows = await window.AnalysisApi.administrativeSources(revision, pin, request.signal);
             if (!request.signal.aborted && pin.isCurrent()) showTree(rows);
         } catch (error) {
@@ -141,7 +161,9 @@
             message.textContent = t('chooseFile');
             return;
         }
-        if (selected.input.size > 2097152) { message.textContent = t('tooLarge'); return; }
+        const eira = /\.xml$/i.test(selected.input.name || '') || ['application/xml','text/xml'].includes(selected.input.type);
+        if (eira && selected.input.size !== 4983651) { message.textContent = t('eiraEdition'); return; }
+        if (!eira && selected.input.size > 2097152) { message.textContent = t('tooLarge'); return; }
         if (importing) return;
         const request = new AbortController();
         importing = request;
@@ -149,7 +171,8 @@
         try {
             const current = await window.AnalysisApi.administrativeRevisions(selected.pin, request.signal);
             if (request.signal.aborted || !selected.pin.isCurrent()) return;
-            const result = await window.AnalysisApi.importAdministrativeFim(current.importedHead, selected.input,
+            const send = eira ? window.AnalysisApi.importAdministrativeEira : window.AnalysisApi.importAdministrativeFim;
+            const result = await send(current.importedHead, selected.input,
                 selected.pin, request.signal);
             if (request.signal.aborted || !selected.pin.isCurrent()) return;
             selectedFile = null;
@@ -179,7 +202,7 @@
         reading?.abort();
         reading = null;
         message.textContent = '';
-        for (const option of Array.from(selector.options).slice(2)) option.remove();
+        for (const option of Array.from(selector.options)) if (/^[0-9a-f]{40}$/.test(option.value)) option.remove();
         render(null,[]);
         tree.replaceChildren();
         if (browser.open) load();

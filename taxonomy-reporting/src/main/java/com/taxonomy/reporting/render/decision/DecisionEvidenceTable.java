@@ -34,6 +34,10 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
             columns.addAll(List.of("evidence_scope","administrative_catalogue_revision","source_scheme","external_id",
                     "source_title","source_version","source_uri","source_publisher","jurisdiction","source_release_status",
                     "matched_terms","external_source_sha256"));
+            if (report.administrativeReferences().sources().stream().anyMatch(source -> source.model() != null)) {
+                columns.addAll(List.of("external_model_id", "external_model_type", "external_model_name",
+                        "external_model_source", "external_model_target", "external_model_qualifiers"));
+            }
         }
         if (includesArchitecture(report)) {
             ArchitectureInventoryTable.COLUMNS.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
@@ -92,6 +96,28 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
                 values.put("matched_terms", String.join(" · ", source.matchedTerms()));
                 values.put("external_source_sha256", source.sourceSha256());
                 row.accept(values);
+                if (source.model() != null) {
+                    for (var node : source.model().nodes()) {
+                        var modelRow = new LinkedHashMap<>(values);
+                        modelRow.put("row_kind", "external_model_element");
+                        modelRow.put("external_model_id", node.id());
+                        modelRow.put("external_model_type", node.type());
+                        modelRow.put("external_model_name", node.name());
+                        row.accept(modelRow);
+                    }
+                    for (var edge : source.model().edges()) {
+                        var modelRow = new LinkedHashMap<>(values);
+                        modelRow.put("row_kind", "external_model_relationship");
+                        modelRow.put("external_model_id", edge.id());
+                        modelRow.put("external_model_type", edge.type());
+                        modelRow.put("external_model_source", edge.source());
+                        modelRow.put("external_model_target", edge.target());
+                        modelRow.put("external_model_qualifiers", edge.qualifiers().entrySet().stream()
+                                .sorted(Map.Entry.comparingByKey()).map(e -> e.getKey() + "=" + e.getValue())
+                                .collect(Collectors.joining(" · ")));
+                        row.accept(modelRow);
+                    }
+                }
             }
         }
         writeArchitecture(report, row);
@@ -115,6 +141,12 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
                 values.put("publication_statement", german ? reference.statementDe() : reference.statementEn());
                 row.accept(values);
             }
+        }
+        for (var step : r.getWorkflowSteps()) {
+            row.accept(Map.of("row_kind", "source_workflow_step", "fragment_id", step.fragment(),
+                    "fragment_edition", step.edition(), "fragment_role", step.role(), "status", step.modelState().name(),
+                    "source_quote", step.source().exactText(), "start_utf16", String.valueOf(step.source().start()),
+                    "end_utf16_exclusive", String.valueOf(step.source().end()), "witness_indices_zero_based", step.witnesses().toString()));
         }
         for (var duty : r.duties()) {
             var v = new LinkedHashMap<String,String>();

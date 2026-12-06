@@ -1,0 +1,134 @@
+[
+  {
+    "scheme": "GEMMA",
+    "externalId": "id-a984c5aa-1ffd-4a3d-8d2e-3f04ff90bd4d",
+    "title": "Zaakregistratiecomponent standaard en interface",
+    "version": "2026-11-18",
+    "publisher": "VNG Realisatie",
+    "jurisdiction": "NL",
+    "sourceUri": "https://www.gemmaonline.nl/wiki/DisplayArchiMateExports",
+    "sourceSha256": "b1faff6b5601682ecc493dcb46d3bd279d19e651d5b40af326df27d04e0f68db",
+    "terms": [
+      "Vorgangsregistrierung",
+      "Vorgangsregister",
+      "Zaken API",
+      "case registration",
+      "zaakregistratie"
+    ],
+    "nodes": [
+      {
+        "id": "id-1e437d94-acfc-47dd-9326-2bc5914dc204",
+        "type": "ApplicationComponent",
+        "name": "Zaakafhandelcomponent"
+      },
+      {
+        "id": "id-3a597286-4edc-47ed-b19a-14d7497db340",
+        "type": "Constraint",
+        "name": "Zaken API-standaard"
+      },
+      {
+        "id": "id-a97b6545-d5a7-485d-9b13-3ce22db5b9cf",
+        "type": "ApplicationComponent",
+        "name": "Zaakregistratiecomponent"
+      },
+      {
+        "id": "id-cfb9872c-1a5d-468d-ab97-a90bbbaf4d0e",
+        "type": "ApplicationInterface",
+        "name": "Zaken API"
+      }
+    ],
+    "edges": [
+      {
+        "id": "id-042575d9-c28a-447a-8421-f0085e4884d0",
+        "type": "Composition",
+        "source": "id-a97b6545-d5a7-485d-9b13-3ce22db5b9cf",
+        "target": "id-cfb9872c-1a5d-468d-ab97-a90bbbaf4d0e",
+        "qualifiers": {
+          "name": "Verplicht"
+        }
+      },
+      {
+        "id": "id-32f429c0-6960-4620-9cb8-dc924456ccd2",
+        "type": "Realization",
+        "source": "id-cfb9872c-1a5d-468d-ab97-a90bbbaf4d0e",
+        "target": "id-3a597286-4edc-47ed-b19a-14d7497db340",
+        "qualifiers": {}
+      },
+      {
+        "id": "id-9af78d01-e5fc-4f23-b8f0-fd64b439f659",
+        "type": "Serving",
+        "source": "id-cfb9872c-1a5d-468d-ab97-a90bbbaf4d0e",
+        "target": "id-1e437d94-acfc-47dd-9326-2bc5914dc204",
+        "qualifiers": {
+          "name": "Verplicht"
+        }
+      }
+    ]
+  },
+  {
+    "scheme": "GEMMA",
+    "externalId": "id-92c6ec08-5616-49a8-9bc9-cbd2147fee28",
+    "title": "Besluiten API",
+    "version": "2026-11-18",
+    "publisher": "VNG Realisatie",
+    "jurisdiction": "NL",
+    "sourceUri": "https://www.gemmaonline.nl/wiki/DisplayArchiMateExports",
+    "sourceSha256": "b1faff6b5601682ecc493dcb46d3bd279d19e651d5b40af326df27d04e0f68db",
+    "terms": [
+      "Entscheidungsregister",
+      "Besluiten API",
+      "decision register",
+      "Entscheidungen zum Vorgang",
+      "register a case decision"
+    ],
+    "nodes": [
+      {
+        "id": "id-1e437d94-acfc-47dd-9326-2bc5914dc204",
+        "type": "ApplicationComponent",
+        "name": "Zaakafhandelcomponent"
+      },
+      {
+        "id": "id-a97b6545-d5a7-485d-9b13-3ce22db5b9cf",
+        "type": "ApplicationComponent",
+        "name": "Zaakregistratiecomponent"
+      },
+      {
+        "id": "id-da7824d9-7f39-4024-a825-d3962be261e9",
+        "type": "Constraint",
+        "name": "Besluiten API-standaard"
+      },
+      {
+        "id": "id-fb16b56d-b46d-464e-973e-906e1a12ebf9",
+        "type": "ApplicationInterface",
+        "name": "Besluiten API"
+      }
+    ],
+    "edges": [
+      {
+        "id": "id-81c2d0ce-7432-4aa4-a903-85265708eaf5",
+        "type": "Composition",
+        "source": "id-a97b6545-d5a7-485d-9b13-3ce22db5b9cf",
+        "target": "id-fb16b56d-b46d-464e-973e-906e1a12ebf9",
+        "qualifiers": {
+          "name": "Verplicht"
+        }
+      },
+      {
+        "id": "id-1b819053-8d9e-4967-bdf7-2672e89c26ac",
+        "type": "Realization",
+        "source": "id-fb16b56d-b46d-464e-973e-906e1a12ebf9",
+        "target": "id-da7824d9-7f39-4024-a825-d3962be261e9",
+        "qualifiers": {}
+      },
+      {
+        "id": "id-e862f293-d2c3-4b41-969b-cf55a5e68611",
+        "type": "Serving",
+        "source": "id-fb16b56d-b46d-464e-973e-906e1a12ebf9",
+        "target": "id-1e437d94-acfc-47dd-9326-2bc5914dc204",
+        "qualifiers": {
+          "name": "Verplicht"
+        }
+      }
+    ]
+  }
+]

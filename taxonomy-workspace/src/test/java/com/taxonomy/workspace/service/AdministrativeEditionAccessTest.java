@@ -59,7 +59,7 @@ class AdministrativeEditionAccessTest {
     @Test
     void blocksImportsWhenTheLockedBranchIsReadOnly() {
         writablePrivateWorkspace();
-        when(guard.checkWriteOperation(scope, "FIM import")).thenReturn(
+        when(guard.checkWriteOperation(scope, "administrative catalogue import")).thenReturn(
                 new RepositoryStateGuard.OperationCheck(false, List.of(), List.of("read-only")));
         assertDenied(HttpStatus.CONFLICT);
     }
@@ -67,14 +67,14 @@ class AdministrativeEditionAccessTest {
     @Test
     void admitsOnlyTheExactSelectedRepositoryWorkspaceAndBranch() {
         writablePrivateWorkspace();
-        when(guard.checkWriteOperation(scope, "FIM import")).thenReturn(
+        when(guard.checkWriteOperation(scope, "administrative catalogue import")).thenReturn(
                 new RepositoryStateGuard.OperationCheck(true, List.of(), List.of()));
         assertThat(admission.acquireImportScope()).isEqualTo(scope);
         var order = inOrder(access, guard);
         order.verify(access).canUsePrivateWorkspace(selected);
         order.verify(access).lockSelectedBranch(scope);
         order.verify(access).canUsePrivateWorkspace(selected);
-        order.verify(guard).checkWriteOperation(scope, "FIM import");
+        order.verify(guard).checkWriteOperation(scope, "administrative catalogue import");
     }
 
     private void writablePrivateWorkspace() {

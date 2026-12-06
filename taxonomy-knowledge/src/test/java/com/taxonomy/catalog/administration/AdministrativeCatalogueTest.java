@@ -41,6 +41,47 @@ class AdministrativeCatalogueTest {
         assertThat(catalogue.sources("bundled-1",null)).hasSize(15);
     }
 
+    @Test void newEditionOffersOriginalRelationsAndOldRevisionsKeepTheirOriginalInventory() throws Exception {
+        var catalogue = new AdministrativeCatalogueService(null, mapper);
+        var prior = mapper.readValue("{\"uploadSha256\":\"old\",\"sources\":[]}",
+                com.taxonomy.dto.AdministrativeEditionArchive.Snapshot.class);
+        assertThat(prior.bundledRevision()).isEqualTo("bundled-1");
+        assertThat(catalogue.sources(prior.bundledRevision(), null)).noneMatch(s -> s.model() != null);
+        var models = catalogue.sources("bundled-2", null).stream().filter(s -> s.model() != null).toList();
+        assertThat(models).extracting(Source::scheme).contains("FITKO", "GEMMA").doesNotContain("EIRA");
+        for (var model : models) {
+            assertThat(model.model().edges()).isNotEmpty();
+            assertThat(model.sourceSha256()).matches("[0-9a-f]{64}");
+            assertThat(catalogue.search("bundled-2", model.model().searchTerms().getFirst(), null))
+                    .anyMatch(match -> match.source().equals(model));
+        }
+        var store = new AdministrativeCatalogueStore(null, mapper);
+        assertThatIllegalArgumentException().isThrownBy(() -> store.importEira(ZERO, new byte[0], context));
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named = "taxonomy.reference.originals", matches = ".+")
+    void privateEiraEditionSurvivesAFimImportAndStaysInItsWorkspace() throws Exception {
+        var bytes = java.nio.file.Files.readAllBytes(java.nio.file.Path.of(System.getProperty("taxonomy.reference.originals"), "eira.xml"));
+        try (var repositories = new DslGitRepositoryFactory(null)) {
+            var git = new com.taxonomy.workspace.storage.GitAdministrativeEditionArchive(repositories, mapper);
+            var store = new AdministrativeCatalogueStore(git, mapper);
+            var catalogue = new AdministrativeCatalogueService(store, mapper);
+            String head = store.importEira(ZERO, bytes, context);
+            assertThat(store.importEira(ZERO, bytes, context)).isEqualTo(head);
+            var source = catalogue.search(head, "digital public service", context).stream()
+                    .map(AdministrativeSourceMatch::source).filter(s -> s.scheme().equals("EIRA")).findFirst().orElseThrow();
+            assertThat(source.model().edges()).hasSize(5);
+            String fimHead = store.importFim(head, fixture("field"), context);
+            assertThat(catalogue.sources(fimHead, context)).contains(source);
+            assertThat(catalogue.sources(head, context)).contains(source);
+            assertThat(catalogue.sources("bundled-2", null)).doesNotContain(source);
+            var other = new WorkspaceContext("reader", "two", "draft");
+            assertThatThrownBy(() -> catalogue.sources(head, other)).isInstanceOf(ResponseStatusException.class)
+                    .hasMessageContaining("404");
+        }
+    }
+
     @Test void editorialCrossReferenceResolvesInTheExactPublishedWorkbook() throws Exception {
         var catalogue = new AdministrativeCatalogueService(null,mapper);
         var source = catalogue.search("bundled-1","Authentifizierung via eID",null).getFirst().source();

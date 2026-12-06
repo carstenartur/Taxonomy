@@ -1337,6 +1337,27 @@ test('an unchanged administrative selection retains its file and submits the exa
   assert.deepEqual(form.file.files,[]);
 });
 
+test('EIRA XML uses its private workspace import transport and rejects mismatched sizes locally', async () => {
+  const form = fimForm();
+  const chooseXml = size => {
+    const xml = new Blob([new Uint8Array(size)], {type:'application/xml'});
+    form.file.files = [xml];
+    form.file.dispatchEvent({type:'change'});
+    return xml;
+  };
+  chooseXml(16);
+  await form.submit();
+  assert.equal(form.calls.length, 0);
+  const xml = chooseXml(4983651);
+  await form.submit();
+  const request = form.calls.at(-1);
+  assert.ok(request.url.pathname.endsWith('/eira/administrative-catalogues'));
+  assert.equal(request.init.headers.get('Content-Type'), 'application/xml');
+  assert.equal(request.init.body, xml);
+  assert.equal(request.url.searchParams.get('expectedHead'), emptyFimHead);
+  assert.equal(request.init.headers.get('X-Taxonomy-Workspace-Id'), fimScope.workspaceId);
+});
+
 for (const [dimension,newValue] of Object.entries({repositoryId:'other-registry',workspaceId:'workspace-b',branch:'other-draft'}))
   test('FIM file must be reselected after changing '+dimension+' even when both heads are empty',async()=>{
     const form=fimForm();

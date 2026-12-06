@@ -18,10 +18,12 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
             List<Binding> candidates, List<CatalogueAnalysisPreview.Relationship> recordedRelationships) {
         this(id, version, status, roles, candidates, recordedRelationships, List.of(), List.of(), List.of());
     }
-    public static final String VERSION = "c3-fragments-v3";
+    public static final String VERSION = "c3-fragments-v4";
     private static final Set<String> V1_IDS = Set.of("APPLICATION_DECISION", "EVIDENCE_ASSIGNMENT", "WAITLIST_OFFER");
     private static final Set<String> V2_IDS = Set.of("APPLICATION_DECISION", "EVIDENCE_ASSIGNMENT", "WAITLIST_OFFER", "RESOURCE_BOOKING");
-    public static final Set<String> SOURCE_IDS = Set.of("ARCHIVE_TRANSFER", "PROCUREMENT_AWARD", "DATA_CATALOGUE", "ATTRIBUTE_ACCESS_DECISION");
+    private static final Set<String> V3_SOURCE_IDS = Set.of("ARCHIVE_TRANSFER", "PROCUREMENT_AWARD", "DATA_CATALOGUE", "ATTRIBUTE_ACCESS_DECISION");
+    public static final Set<String> SOURCE_IDS = Set.of("ARCHIVE_TRANSFER", "PROCUREMENT_AWARD", "DATA_CATALOGUE",
+            "ATTRIBUTE_ACCESS_DECISION", "BACKGROUND_JOB");
     public static final Set<String> CURRENT_IDS = java.util.stream.Stream.concat(V2_IDS.stream(), SOURCE_IDS.stream())
             .collect(java.util.stream.Collectors.toUnmodifiableSet());
 
@@ -46,10 +48,16 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
     }
     public enum Status { SUGGESTED, INCOMPLETE, EXCLUDED, PROFILE_SUPPRESSED }
     public enum Finding { PRESENT, MISSING, NEGATED, UNRESOLVED }
-    public record Role(String id, boolean required, Finding finding, SourceSpan evidence) {
+    public record Role(String id, boolean required, Finding finding, SourceSpan evidence,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) String reviewRole) {
+        public Role(String id, boolean required, Finding finding, SourceSpan evidence) {
+            this(id, required, finding, evidence, null);
+        }
         public Role {
             Objects.requireNonNull(id);
             Objects.requireNonNull(finding);
+            if (reviewRole != null && (reviewRole.isBlank() || evidence == null || finding != Finding.PRESENT))
+                throw new IllegalArgumentException("A workflow step requires explicit source wording");
             if ((finding == Finding.MISSING) != (evidence == null))
                 throw new IllegalArgumentException("A fragment role needs its original wording");
         }
@@ -65,6 +73,17 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
             UUID.fromString(uuid);
         }
     }
+    /** Keep source workflow clauses in a partial export without leaking excluded catalogue endpoints. */
+    ArchitectureFragmentMatch selectWorkflow(Set<String> selectedCodes) {
+        var kept = candidates.stream().filter(b -> selectedCodes.contains(b.code())).toList();
+        var edges = recordedRelationships.stream().filter(e -> selectedCodes.contains(e.sourceCode())
+                && selectedCodes.contains(e.targetCode())).toList();
+        boolean hasBinding = !kept.isEmpty();
+        return new ArchitectureFragmentMatch(id, version, !hasBinding && status == Status.SUGGESTED ? Status.INCOMPLETE : status,
+                roles, kept, edges, hasBinding ? references : List.of(), hasBinding ? checks : List.of(),
+                hasBinding ? questions : List.of());
+    }
+
     public void requireSource(String original) {
         if (roles.stream().anyMatch(r -> r.evidence() != null && !r.evidence().matches(original)))
             throw new IllegalArgumentException("Fragment wording differs from the original requirement");
@@ -73,6 +92,7 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
     public ArchitectureFragmentMatch {
         Objects.requireNonNull(status);
         boolean known = VERSION.equals(version) && CURRENT_IDS.contains(id)
+                || "c3-fragments-v3".equals(version) && (V2_IDS.contains(id) || V3_SOURCE_IDS.contains(id))
                 || "c3-fragments-v2".equals(version) && V2_IDS.contains(id)
                 || "c3-administrative-fragments-v1".equals(version) && V1_IDS.contains(id);
         if (!known)
@@ -83,16 +103,22 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
         references = references == null ? List.of() : List.copyOf(references);
         checks = checks == null ? List.of() : List.copyOf(checks);
         questions = questions == null ? List.of() : List.copyOf(questions);
-        if (!VERSION.equals(version) && candidates.stream().anyMatch(b -> b.catalogueState() != null))
+        boolean sourceEdition = VERSION.equals(version) || "c3-fragments-v3".equals(version);
+        if (!VERSION.equals(version) && roles.stream().anyMatch(r -> r.reviewRole() != null))
+            throw new IllegalArgumentException("Historical roles do not carry source workflow steps");
+        if (!sourceEdition && candidates.stream().anyMatch(b -> b.catalogueState() != null))
             throw new IllegalArgumentException("Historical fragment bindings do not carry a catalogue state");
         if (!references.isEmpty() || !checks.isEmpty() || !questions.isEmpty()) {
-            if (!VERSION.equals(version) || !SOURCE_IDS.contains(id) || (status != Status.SUGGESTED && status != Status.INCOMPLETE)
+            if (!sourceEdition || !SOURCE_IDS.contains(id) || (status != Status.SUGGESTED && status != Status.INCOMPLETE)
                     || references.isEmpty() || checks.isEmpty() || questions.isEmpty() || candidates.isEmpty())
                 throw new IllegalArgumentException("Reference guidance requires a source-scoped fragment");
             var roleIds = roles.stream().map(Role::id).toList();
             if (references.stream().anyMatch(reference -> !roleIds.contains(reference.role())))
                 throw new IllegalArgumentException("Reference assigned to an unknown fragment role");
         }
+        var roleIds = roles.stream().map(Role::id).toList();
+        if (roles.stream().anyMatch(r -> r.reviewRole() != null && !roleIds.contains(r.reviewRole())))
+            throw new IllegalArgumentException("Workflow step without a catalogue review role");
         var supported = roles.stream().filter(r -> r.finding() == Finding.PRESENT).map(Role::id).toList();
         if (candidates.stream().anyMatch(c -> !supported.contains(c.role())))
             throw new IllegalArgumentException("Unsubstantiated fragment candidate role");

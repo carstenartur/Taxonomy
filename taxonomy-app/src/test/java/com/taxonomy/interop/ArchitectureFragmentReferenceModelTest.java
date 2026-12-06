@@ -27,11 +27,14 @@ class ArchitectureFragmentReferenceModelTest {
         Map<String, List<Integer>> inventory = Map.of(
                 "APPLICATION_DECISION", List.of(4, 3), "EVIDENCE_ASSIGNMENT", List.of(4, 4),
                 "WAITLIST_OFFER", List.of(4, 3), "RESOURCE_BOOKING", List.of(4, 3),
-                "ARCHIVE_TRANSFER", List.of(10, 10), "PROCUREMENT_AWARD", List.of(9, 8),
-                "DATA_CATALOGUE", List.of(6, 5), "ATTRIBUTE_ACCESS_DECISION", List.of(7, 6));
+                "ARCHIVE_TRANSFER", List.of(10, 10), "PROCUREMENT_AWARD", List.of(9, 10),
+                "DATA_CATALOGUE", List.of(6, 5), "ATTRIBUTE_ACCESS_DECISION", List.of(7, 6),
+                "BACKGROUND_JOB", List.of(5, 5));
         assertThat(inventory.keySet()).isEqualTo(ArchitectureFragmentMatch.CURRENT_IDS);
         for (var fragment : ArchitectureFragmentMatch.CURRENT_IDS) {
-            var path = "/static/architecture-fragments/" + ArchitectureFragmentMatch.VERSION + "/" + fragment + ".xml";
+            var edition = List.of("PROCUREMENT_AWARD", "BACKGROUND_JOB").contains(fragment)
+                    ? ArchitectureFragmentMatch.VERSION : "c3-fragments-v3";
+            var path = "/static/architecture-fragments/" + edition + "/" + fragment + ".xml";
             try (var input = getClass().getResourceAsStream(path)) {
                 assertThat(input).as(path).isNotNull();
                 var model = codec.read(input.readAllBytes(), null, true);

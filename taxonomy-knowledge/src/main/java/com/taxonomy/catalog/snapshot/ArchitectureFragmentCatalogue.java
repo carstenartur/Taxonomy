@@ -16,14 +16,14 @@ import tools.jackson.databind.ObjectMapper;
 record ArchitectureFragmentCatalogue(Set<String> workbooks, List<Definition> definitions, Set<String> bindingCodes) {
     record Definition(String id, Slot anchor, int sentenceWindow, List<Slot> slots, List<Binding> bindings,
                       List<Reference> references, List<LocalizedText> checks, List<LocalizedText> questions) {}
-    record Slot(String id, boolean required, boolean polarity, Pattern expression, boolean hasNegativeReferences) {}
-    private record RawSlot(String id, boolean required, boolean polarity, String expression, String negativeReference) {
+    record Slot(String id, boolean required, boolean polarity, Pattern expression, boolean hasNegativeReferences, String reviewRole) {}
+    private record RawSlot(String id, boolean required, boolean polarity, String expression, String negativeReference, String reviewRole) {
         Slot compile() {
             if (id == null || id.isBlank() || expression == null || expression.isBlank() || (required && !polarity))
                 throw new IllegalArgumentException("Invalid fragment slot " + id);
             boolean withReference = negativeReference != null && !negativeReference.isBlank();
             String wording = withReference ? expression + "|(?<negativeReference>" + negativeReference + ")" : expression;
-            return new Slot(id, required, polarity, Pattern.compile("(?iuU)\\b(?:" + wording + ")\\b"), withReference);
+            return new Slot(id, required, polarity, Pattern.compile("(?iuU)\\b(?:" + wording + ")\\b"), withReference, reviewRole);
         }
     }
     private record RawDefinition(String id, String anchor, int sentenceWindow, List<RawSlot> slots, List<Binding> bindings,
@@ -33,7 +33,8 @@ record ArchitectureFragmentCatalogue(Set<String> workbooks, List<Definition> def
             var anchorSlot = compiled.stream().filter(slot -> slot.required() && slot.id().equals(anchor)).findFirst()
                     .orElseThrow(() -> new IllegalArgumentException("Unknown required anchor of " + id));
             var names = compiled.stream().map(Slot::id).toList();
-            if (sentenceWindow < 1 || sentenceWindow > 8 || new HashSet<>(names).size() != names.size()
+            if (compiled.stream().anyMatch(s -> s.reviewRole() != null && !names.contains(s.reviewRole()))
+                    || sentenceWindow < 1 || sentenceWindow > 8 || new HashSet<>(names).size() != names.size()
                     || bindings.isEmpty() || bindings.stream().anyMatch(binding -> !names.contains(binding.role())))
                 throw new IllegalArgumentException("Invalid roles, bindings or sentence window for " + id);
             var citations = references == null ? List.<Reference>of() : List.copyOf(references);
@@ -52,7 +53,20 @@ record ArchitectureFragmentCatalogue(Set<String> workbooks, List<Definition> def
         String path = "/catalogue/fragments/" + ArchitectureFragmentMatch.VERSION + ".json";
         try (var input = Objects.requireNonNull(ArchitectureFragmentCatalogue.class.getResourceAsStream(path), path)) {
             var edition = new ObjectMapper().readValue(input, Edition.class);
-            var definitions = edition.definitions().stream().map(RawDefinition::compile).toList();
+            var all = new java.util.LinkedHashMap<String, RawDefinition>();
+            // This edition adds and replaces patterns while preserving the published v3 resource.
+            try (var previous = ArchitectureFragmentCatalogue.class.getResourceAsStream("/catalogue/fragments/c3-fragments-v3.json")) {
+                var base = new ObjectMapper().readValue(Objects.requireNonNull(previous), Edition.class);
+                if (!base.workbookSha256().equals(edition.workbookSha256()))
+                    throw new IllegalArgumentException("Inherited patterns require matching workbook editions");
+                base.definitions().forEach(def -> all.put(def.id(), def));
+            }
+            var updated = new HashSet<String>();
+            for (var def : edition.definitions()) {
+                if (!updated.add(def.id())) throw new IllegalArgumentException("Repeated fragment " + def.id());
+                all.put(def.id(), def);
+            }
+            var definitions = all.values().stream().map(RawDefinition::compile).toList();
             var ids = definitions.stream().map(Definition::id).toList();
             if (!ArchitectureFragmentMatch.VERSION.equals(edition.version()) || edition.workbookSha256().isEmpty()
                     || edition.workbookSha256().stream().anyMatch(hash -> !hash.matches("[0-9a-f]{64}"))

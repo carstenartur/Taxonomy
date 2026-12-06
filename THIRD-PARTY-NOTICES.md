@@ -193,6 +193,10 @@ its licence and attribution and include it in container-level inventory.
 
 ---
 
+## Public administration reference models
+
+The bundled FITKO and GEMMA excerpts retain their source-specific licences. The [model notices](taxonomy-knowledge/src/main/resources/catalogue/administration/models/NOTICE.md) identify the original models, publishers, licences and modifications. The [model integration guide](docs/features/PUBLIC_REFERENCE_MODELS.md) describes the separately supplied EIRA model.
+
 ## Build and audit commands
 
 Generate and verify the runtime licence report together with the complete

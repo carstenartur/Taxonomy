@@ -28,9 +28,9 @@ public class AdministrativeEditionAccess implements AdministrativeEditionArchive
         var context = WorkspaceResolver.workspaceContext(selected);
         if (!access.canUsePrivateWorkspace(selected) || !access.lockSelectedBranch(context)
                 || !access.canUsePrivateWorkspace(selected)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "A writable private workspace is required for FIM import");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "A writable private workspace is required for administrative catalogue import");
         }
-        if (!guard.checkWriteOperation(context, "FIM import").allowed()) {
+        if (!guard.checkWriteOperation(context, "administrative catalogue import").allowed()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This workspace branch is not currently writable");
         }
         return context;
