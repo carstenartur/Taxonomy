@@ -21,10 +21,13 @@ class DeferredDesignChoiceTest {
     @Test
     void distinguishAnOpenPhysicalChannelFromAnOpenChoiceOfCommunicationChannelInTheReport() {
         String first = "Der Kanal zum Hafen ist noch offen. Die Rechnung ist noch offen. ";
-        String decision = "Der Kommunikationskanal bleibt offen.";
-        var trace = RequirementEvidenceRegister.freeze(first + decision, Map.of(), null, "").getOutcomeTrace();
-        assertEquals(List.of(new RequirementOutcomeTrace.SourceDecision(first.length(), first.length() + decision.length(), decision)),
-                trace.sourceDecisions());
+        for (String decision : List.of("Der Kommunikationskanal bleibt offen.",
+                "Der Übertragungskanal zur Buchhaltung ist noch offen.",
+                "Der Datenkanal ist noch offen.", "Der Informationskanal ist noch offen.")) {
+            var trace = RequirementEvidenceRegister.freeze(first + decision, Map.of(), null, "").getOutcomeTrace();
+            assertEquals(List.of(new RequirementOutcomeTrace.SourceDecision(first.length(), first.length() + decision.length(), decision)),
+                    trace.sourceDecisions(), decision);
+        }
     }
 
     @Test

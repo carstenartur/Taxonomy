@@ -19,8 +19,9 @@ public record RequirementOutcomeTrace(int version, String sourceSha256, List<Out
             "(?iu)\\b(?:ist (?:noch )?offen|bleibt (?:noch )?offen|steht (?:noch )?aus|remains? (?:open|undecided)|is (?:still )?undecided)[.!]?$");
 
     private static final Pattern DECISION_SUBJECT = Pattern.compile(
-            "(?iu)\\b(?:zustellweg|übermittlungsweg|kommunikationsweg|(?:kommunikations|übermittlungs|"
-            + "benachrichtigungs|zustell|versand|melde|veröffentlichungs)kanal|entscheidung|festlegung|"
+            "(?iU)\\b(?:zustellweg|übermittlungsweg|kommunikationsweg|(?:kommunikations|übermittlungs|"
+            + "übertragungs|informations|daten|benachrichtigungs|zustell|versand|melde|veröffentlichungs)kanal|"
+            + "entscheidung|festlegung|"
             + "priorisierung|auswahl|frage|zuständigkeit|versandart|delivery (?:method|channel)|"
             + "decision|choice|question|responsibility|priority)\\b");
 

@@ -14,8 +14,9 @@ class NativeReferenceCaptureOptionsTest {
         assertThat(NativeReferencePortfolioSessionTest.sliceLimit(null, true)).isOne();
         assertThat(NativeReferencePortfolioSessionTest.sliceLimit(null, false)).isEqualTo(4);
         assertThat(NativeReferencePortfolioSessionTest.sliceLimit("4", true)).isEqualTo(4);
+        assertThat(NativeReferencePortfolioSessionTest.sliceLimit("8", true)).isEqualTo(8);
         assertThat(NativeReferencePortfolioSessionTest.sliceLimit("1", false)).isOne();
-        for (String invalid : List.of("", "0", "5", "unlimited")) {
+        for (String invalid : List.of("", "0", "-1", "100000", "unlimited")) {
             assertThatIllegalArgumentException()
                     .isThrownBy(() -> NativeReferencePortfolioSessionTest.sliceLimit(invalid, true));
         }

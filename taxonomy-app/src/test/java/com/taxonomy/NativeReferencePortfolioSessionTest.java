@@ -137,8 +137,8 @@ class NativeReferencePortfolioSessionTest {
 
     static int sliceLimit(String configured, boolean singleVersion) {
         if (configured == null) return singleVersion ? 1 : 4;
-        if (!configured.matches("[1-4]")) {
-            throw new IllegalArgumentException("taxonomy.reference.maxSlices must be an integer from 1 to 4");
+        if (!configured.matches("[1-9][0-9]{0,4}")) {
+            throw new IllegalArgumentException("taxonomy.reference.maxSlices must identify a positive, at most five-digit capture index");
         }
         return Integer.parseInt(configured);
     }
