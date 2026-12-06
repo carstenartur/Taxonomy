@@ -46,6 +46,7 @@ final class ArchitectureFragmentLibrary {
         ranking.nodes().forEach(n -> existing.put(n.code(), n));
         var additions = new LinkedHashMap<String,Node>();
         var explicit = new LinkedHashMap<String,Node>();
+        var preferred = new LinkedHashMap<String,Node>();
         for (var match : matches) {
             if (match.status() != Status.SUGGESTED) continue;
             var workflowRoles = match.roles().stream().filter(r -> r.reviewRole() != null)
@@ -55,14 +56,16 @@ final class ArchitectureFragmentLibrary {
                 var target = selection.node(code);
                 if (!roots.contains(target.taxonomyRoot()) || !selection.architectureCandidate(code)) continue;
                 Node found = existing.get(code);
-                if (workflowRoles.contains(binding.role()))
-                    explicit.putIfAbsent(code, found != null && found.architectureCandidate() ? found : project(target, true));
-                else if (found == null || !found.architectureCandidate())
+                if (workflowRoles.contains(binding.role()) || match.localImplementation() != null) {
+                    var destination = workflowRoles.contains(binding.role()) ? explicit : preferred;
+                    destination.putIfAbsent(code, found != null && found.architectureCandidate() ? found : project(target, true));
+                } else if (found == null || !found.architectureCandidate())
                     additions.putIfAbsent(code, project(target, true));
             }
         }
-        if (additions.isEmpty() && explicit.isEmpty()) return ranking;
+        if (additions.isEmpty() && explicit.isEmpty() && preferred.isEmpty()) return ranking;
         var ordered = new ArrayList<>(explicit.values());
+        ordered.addAll(preferred.values());
         ordered.addAll(additions.values());
         ranking.nodes().stream().filter(Node::architectureCandidate).forEach(ordered::add);
         var counts = new HashMap<String, Integer>();
@@ -152,8 +155,12 @@ final class ArchitectureFragmentLibrary {
             boolean includeGuidance = !bindings.isEmpty() && status != Status.EXCLUDED;
             result.add(new ArchitectureFragmentMatch(definition.id(), ArchitectureFragmentMatch.VERSION, status, roles, bindings, edges,
                     includeGuidance ? definition.references() : List.of(), includeGuidance ? definition.checks() : List.of(),
-                    includeGuidance ? definition.questions() : List.of()));
+                    includeGuidance ? definition.questions() : List.of(),
+                    model != null && status == Status.SUGGESTED ? model.fragmentPreferences().get(definition.id()) : null));
         }
+        // Stable within each group. This ordering also feeds the bounded candidate-review pass.
+        if (model != null && !model.fragmentPreferences().isEmpty())
+            result.sort(Comparator.comparing(match -> match.localImplementation() == null));
         return List.copyOf(result);
     }
 

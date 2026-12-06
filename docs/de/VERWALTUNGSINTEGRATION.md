@@ -37,3 +37,5 @@ Ein Konnektor zur Abfrage oder Synchronisation der 115-Wissensbasis ist als Erwe
 ## XÖV-Schema-Mapping
 
 Die automatische Abbildung von XÖV-Nachrichtenschemata auf Architekturelemente ist als Erweiterung vorgesehen. Der verfügbare FIM-JSON-Import erschließt Metadaten zu Verwaltungsquellen. [Importprofile für Frameworks](FRAMEWORK_IMPORT.md)
+
+Im eigenen Entwurf können fachlich passende Bausteine auf bevorzugte Anwendungen oder Dienste der Zielorganisation verweisen. [Organisationsbezogene Bausteinauswahl im Architekturauftrag](ORGANISATIONSBEZOGENE_BAUSTEINE.md)

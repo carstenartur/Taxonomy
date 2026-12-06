@@ -504,6 +504,67 @@ class SparxV3ProjectionTest {
                 "Überarbeiteter Katalogtext.".equals(a.attributes().get("tag:taxonomy.catalogueDescriptionDe"))));
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void freshNativeProvenanceSurvivesFileDeliveryWithoutAGlossary(boolean archimate) {
+        var connection = archimate ? connection(ArchiMateExchangeCodec.PROFILE, ArchiMateExchangeCodec.VERSION)
+                : connection(SparxMappingProfile.PROFILE, "3");
+        String dsl = """
+                element IP-1 type InformationProduct {
+                  title: "Bericht";
+                  x-catalogue-source: "Bureau · Fachstelle";
+                  x-catalogue-reference: "  § 2 & 3  ";
+                  x-catalogue-edition: "2026-03";
+                }
+                """;
+        var received = roundTrip(connection, export(connection, dsl));
+        var owner = received.artifacts().stream().filter(a -> a.kind() == ArtifactKind.ELEMENT).findFirst().orElseThrow();
+        var values = archimate ? owner.extensions() : owner.attributes();
+        String prefix = archimate ? "taxonomy:" : "tag:taxonomy.";
+        assertEquals("Bureau · Fachstelle", values.get(prefix + "catalogueSource"));
+        assertEquals("  § 2 & 3  ", values.get(prefix + "catalogueReference"));
+        assertEquals("2026-03", values.get(prefix + "catalogueEdition"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void boundNativeGlossaryReplacementClearsRemovedValuesAndWhitespaceCompanions(boolean archimate) throws Exception {
+        var connection = archimate ? connection(ArchiMateExchangeCodec.PROFILE, ArchiMateExchangeCodec.VERSION)
+                : connection(SparxMappingProfile.PROFILE, "3");
+        var before = new com.taxonomy.dto.CatalogueTerm("Report", "Bericht", "Old definition", "Erste\nZweite",
+                List.of("Old alias"), List.of("Alter Alias"));
+        var after = new com.taxonomy.dto.CatalogueTerm("Report", "Bericht", null, "Aktualisiert", List.of(), List.of());
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        String template = """
+                element IP-1 type InformationProduct {
+                  title: "Bericht";
+                  x-catalogue-term: %s;
+                }
+                """;
+        String original = template.formatted(mapper.writeValueAsString(com.taxonomy.export.CatalogueTermJson.write(before)));
+        String changed = template.formatted(mapper.writeValueAsString(com.taxonomy.export.CatalogueTermJson.write(after)));
+        var bound = deliverAndBind(connection, original, export(connection, original));
+        assertTrue(bound.identities().stream().anyMatch(identity -> identity.internal().kind() == ArtifactKind.ELEMENT));
+        var workspace = new WorkspaceDocument(new State("scope", "head", 2), changed);
+        var snapshot = domain.snapshot(context, connection, bound.identities(), workspace);
+        var delivered = roundTrip(connection, domain.exportDocument(connection, snapshot, workspace, bound.identities(), bound.document()));
+        var owner = delivered.artifacts().stream().filter(a -> a.kind() == ArtifactKind.ELEMENT).findFirst().orElseThrow();
+        var values = archimate ? owner.extensions() : owner.attributes();
+        String prefix = archimate ? "taxonomy:" : "tag:taxonomy.";
+        assertEquals("Aktualisiert", values.get(prefix + "catalogueDescriptionDe"));
+        for (String removed : List.of("catalogueDescriptionEn", "catalogueAliasesEn", "catalogueAliasesDe",
+                "catalogueDescriptionDe.utf8Base64")) assertFalse(values.containsKey(prefix + removed), removed);
+    }
+
+    private ExchangeDocument roundTrip(Connection connection, ExchangeDocument document) {
+        if (ArchiMateExchangeCodec.PROFILE.equals(connection.connectorId())) {
+            var codec = new ArchiMateExchangeCodec();
+            return codec.read(codec.write(document), "file-delivery", true);
+        }
+        var codec = new SparxXmiCodec("3");
+        return codec.read(codec.write(document), "file-delivery", true);
+    }
+
     private ExchangeDocument export(Connection connection, String persistedDsl) {
         return export(connection, persistedDsl, null);
     }
@@ -518,8 +579,7 @@ class SparxV3ProjectionTest {
 
     /** The real codec and exportBindings supply the same identities that prepareFile persists. */
     private BoundDelivery deliverAndBind(Connection connection, String dsl, ExchangeDocument document) {
-        var codec = new SparxXmiCodec("3");
-        ExchangeDocument delivered = codec.read(codec.write(document), "prior-delivery", true);
+        ExchangeDocument delivered = roundTrip(connection, document);
         Map<String, Artifact> selected = ExchangeItems.flatten(delivered);
         var workspace = new WorkspaceDocument(new State("scope", "head", 1), dsl);
         var current = domain.snapshot(context, connection, List.of(), workspace);
@@ -532,8 +592,9 @@ class SparxV3ProjectionTest {
                     json.fingerprint(null), null, selected.get(entry.getKey()), operation, false);
             identities.add(json.read(json.write(identity), Identity.class));
         }
-        assertTrue(identities.stream().anyMatch(identity -> identity.externalId().equals("METADATA:package")),
-                "A completed file delivery retains its metadata identity before any external acknowledgement");
+        if (SparxMappingProfile.PROFILE.equals(connection.connectorId()))
+            assertTrue(identities.stream().anyMatch(identity -> identity.externalId().equals("METADATA:package")),
+                    "A completed Sparx file delivery retains its package metadata identity");
         return new BoundDelivery(delivered, List.copyOf(identities));
     }
 

@@ -27,8 +27,10 @@ public final class ArchitectureBrief {
     private static final String PREFIX = "x-brief.";
     private static final String FIELD = PREFIX + "field.";
     private static final String REF = PREFIX + "ref.";
+    public static final String TARGET_ORGANIZATION = "targetOrganizationId";
+    public static final String TARGET_ORGANIZATION_PROPERTY = FIELD + TARGET_ORGANIZATION;
     public static final List<String> FIELDS = List.of("objective", "decision", "stakeholders", "boundary", "stage",
-            "referenceArchitecture", "views", "deliverables", "context");
+            "referenceArchitecture", "views", "deliverables", "context", TARGET_ORGANIZATION);
     private static final Set<String> LOCATOR = Set.of("identifier", "edition", "section");
     private static final Set<String> APPLICATION = Set.of("role", "scope", "appliesTo", "purpose", "derivation", "rule", "relation");
     private ArchitectureBrief() {}
@@ -105,6 +107,7 @@ public final class ArchitectureBrief {
             }
         }
         validateFields(fields);
+        validateTargetOrganization(model, fields);
         if (groups.size() > PlanningInformation.MAX_ENTRIES) throw new IllegalArgumentException("Too many architecture references");
         List<Reference> references = new ArrayList<>();
         for (var group : groups.entrySet()) {
@@ -137,7 +140,9 @@ public final class ArchitectureBrief {
 
     public static String store(String dsl, Map<String, String> fields) {
         validateFields(fields);
-        var previous = read(new ArchitectureDslCommands().model(dsl));
+        var model = new ArchitectureDslCommands().model(dsl);
+        validateTargetOrganization(model, fields);
+        var previous = read(model);
         if (previous.problem() != null) throw new IllegalArgumentException(previous.problem());
         Map<String, String> updated = new LinkedHashMap<>();
         fields.forEach((key, value) -> updated.put(FIELD + key, value));
@@ -240,6 +245,18 @@ public final class ArchitectureBrief {
         var old = ArchitectureSemanticPatch.index(before).get(blockId);
         var updated = ArchitectureSemanticPatch.index(after).get(blockId);
         return (old == null || isBrief(old)) && (updated == null || isBrief(updated));
+    }
+
+    private static void validateTargetOrganization(CanonicalArchitectureModel model, Map<String, String> fields) {
+        String target = fields.get(TARGET_ORGANIZATION);
+        if (target != null && model.getOrganizations().stream().filter(unit -> target.equals(unit.id())).count() != 1)
+            throw new IllegalArgumentException("Target organization must identify one organization in this architecture");
+    }
+
+    public static boolean isTargetOrganizationReference(BlockAst source, String organizationId) {
+        return "source".equals(source.getKind()) && source.getHeaderTokens().size() == 1
+                && reservedId(source.getHeaderTokens().getFirst()) && ID.equals(source.property("type"))
+                && source.propertyValues(TARGET_ORGANIZATION_PROPERTY).contains(organizationId);
     }
 
     private static void validateFields(Map<String, String> fields) {

@@ -43,6 +43,10 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
             ArchitectureInventoryTable.COLUMNS.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
         }
         if (report.requirementEvidence() != null && !report.requirementEvidence().architectureFragments().isEmpty()) {
+            if (report.requirementEvidence().architectureFragments().stream().anyMatch(f -> f.localImplementation() != null)) {
+                columns.addAll(List.of("target_org_id", "target_org_title", "rule_org_id", "rule_org_title",
+                        "local_element_id", "local_element_title", "local_element_type", "local_repository", "local_model_sha256"));
+            }
             columns.addAll(List.of("fragment_id", "fragment_edition", "fragment_role", "publication_title",
                     "publication_edition", "publication_locator", "publication_url", "publication_statement"));
         }
@@ -127,6 +131,23 @@ public final class DecisionEvidenceTable implements ReportRendererExtension {
         if (r == null) return;
         boolean german = DecisionReportLabels.forReport(report).german();
         for (var match : r.architectureFragments()) {
+            var use = match.localImplementation();
+            if (use != null) {
+                var values = new LinkedHashMap<String, String>();
+                values.put("row_kind", "preferred_local_implementation");
+                values.put("fragment_id", match.id());
+                values.put("fragment_edition", match.version());
+                values.put("target_org_id", use.targetOrgId());
+                values.put("target_org_title", use.targetOrgTitle());
+                values.put("rule_org_id", use.ruleOrgId());
+                values.put("rule_org_title", use.ruleOrgTitle());
+                values.put("local_element_id", use.elementId());
+                values.put("local_element_title", use.elementTitle());
+                values.put("local_element_type", use.elementType());
+                values.put("local_repository", use.repositoryId());
+                values.put("local_model_sha256", use.modelSha256());
+                row.accept(values);
+            }
             for (var reference : match.references()) {
                 var values = new LinkedHashMap<String, String>();
                 values.put("row_kind", "fragment_reference");

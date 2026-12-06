@@ -10,6 +10,10 @@ import java.util.*;
  */
 public class CanonicalArchitectureModel {
 
+    private boolean ambiguousFragmentPreferences;
+    public boolean hasAmbiguousFragmentPreferences() { return ambiguousFragmentPreferences; }
+    public void markAmbiguousFragmentPreferences() { ambiguousFragmentPreferences = true; }
+
     private String catalogueRevision;
     private String comparisonCatalogueRevision;
     public String getCatalogueRevision() { return catalogueRevision; }

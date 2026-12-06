@@ -883,7 +883,7 @@ class SharedApplicationChromeBrowserIT {
             var controls = disclosure.findElements(By.cssSelector(":is(select, input, button):enabled"));
             assertThat(controls).extracting(control -> control.getDomAttribute("id")).containsExactly(
                     "workbenchDocumentLanguage", "downloadArchitectureSvg", "downloadArchitecturePdf",
-                    "downloadArchitectureWord", "downloadDecisionWord", "sourceCoverageCheckpoint", "downloadSourceCoverage",
+                    "downloadArchitectureExcel", "downloadArchitectureCsv", "downloadArchitectureWord", "downloadDecisionWord", "sourceCoverageCheckpoint", "downloadSourceCoverage",
                     "downloadArchitectureArchiMate", "downloadArchitectureVisio");
             for (var control : controls) {
                 new Actions(page.driver()).sendKeys(Keys.TAB).perform();

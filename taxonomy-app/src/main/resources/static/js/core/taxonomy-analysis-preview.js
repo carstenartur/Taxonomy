@@ -616,6 +616,11 @@
         for (const match of ordered) {
             const details = element('details', null, 'mb-2');
             details.append(element('summary', t('fragments.' + match.id) + ' · ' + t('fragments.' + match.status)));
+            if (match.localImplementation) {
+                const use = match.localImplementation;
+                details.append(element('p', t('fragments.localUse', use.elementTitle, use.elementId,
+                    use.targetOrgTitle, use.ruleOrgTitle), 'small'));
+            }
             const list = element('ul', null, 'small mt-1');
             for (const role of match.roles || []) {
                 if (!role.required && !role.evidence) continue;

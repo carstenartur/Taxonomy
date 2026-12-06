@@ -1,0 +1,48 @@
+# Architekturbausteine für eine Zielorganisation
+
+## Auswahl im Architekturauftrag
+
+Für eine Anforderung kann dieselbe fachliche Aufgabe in zwei Organisationen bereits unterschiedlich umgesetzt sein. Ein Kreis kann einen zentralen Vergabedienst betreiben, während ein Unternehmen seine Vergaben in einer Einkaufsanwendung bearbeitet. Die Auswahl beginnt bei der im Architekturauftrag genannten Zielorganisation. Anmeldekonto, Mandant, Herausgeber eines Referenzmodells und Zuständigkeit für einen C3-Knoten beantworten jeweils andere Fragen.
+
+1. Die für den Entwurf relevanten Einheiten im Organisationsverzeichnis der Architektur anlegen. Die bevorzugten Anwendungen oder Dienste müssen als Elemente in derselben Architektur existieren.
+2. Im Architektureditor im **Architekturauftrag** die **Zielorganisation** wählen. Die Änderung in der Vorschau prüfen und übernehmen.
+3. Unter **Bevorzugte lokale Bausteine** die regelgebende Einheit, den fachlichen Baustein und das vorhandene Modellelement auswählen. Einen Grund angeben und die Änderung über die reguläre Änderungsvorschau übernehmen. Pro Einheit und Baustein gibt es einen direkten Verweis. Die Auswahl **Geerbte oder allgemeine Umsetzung verwenden** entfernt ihn.
+4. Bei der Anforderungsanalyse die Architekturbausteine aktivieren. Die Vorschau zeigt die anhand der Anforderung erkannten Bausteine. Für einen passenden bevorzugten Baustein nennt sie die vorgesehene lokale Umsetzung, die Zielorganisation und die Einheit, von der die Regel stammt.
+
+Eine Organisation kann ihre Regel zusammen mit ihren Diensten in einer gemeinsamen Ausgangsarchitektur pflegen. Mehrere Analysen, die von diesem Stand ausgehen, verwenden dieselben Festlegungen. Wird ein neuer Architekturzweig aus diesem Stand erstellt, enthält er die dokumentierten Regeln und Elemente bereits. Spätere Änderungen am Ausgangsstand werden über die übliche Versionsübernahme wirksam. Wer mit einer leeren, unabhängigen Architektur beginnt, startet mit der allgemeinen Auswahl.
+
+## Entscheidung für einen Baustein
+
+| Frage | Entscheidung |
+| --- | --- |
+| Ist das konkrete Muster für die Anforderung fachlich belegt? | Das bestehende Verfahren prüft die Textstellen, die erforderlichen Rollen und die zugelassenen C3-Kandidaten. Eine Präferenz erhält erst bei einem vorgeschlagenen Muster Wirkung. |
+| Darf das aktive Modellierungsprofil diesen Vorschlag verwenden? | Das Profil wird vor der Zuordnung angewandt. Im strikten ADMBw-Modus bleiben die allgemeinen Bausteinvorschläge einschließlich ihrer lokalen Umsetzung unterdrückt. |
+| Hat die Zielorganisation für dieses Muster eine eigene Umsetzung? | Ihr direkter Verweis gewinnt. Andernfalls wird die Organisationshierarchie von der unmittelbaren übergeordneten Einheit aus bis zur Wurzel durchsucht. Für jedes Muster gewinnt der erste zutreffende Verweis. |
+| Welche Alternativen bleiben sichtbar? | Fehlt entlang dieser Linie ein Verweis, bleibt der allgemeine, für die Anforderung zulässige Baustein verfügbar. Eine Regel aus einem Geschwisterzweig kommt für diese Auswahl nicht in Betracht. Unter geeigneten Vorschlägen werden solche mit lokaler Präferenz zuerst angeboten. |
+| Was wird wiederverwendet? | Der Vorschlag verweist auf die Identität des vorhandenen Modellelements. Es entsteht weder eine zweite Kopie des Dienstes noch automatisch eine neue Modellbeziehung. Ob das Element eine geforderte Übergabe tatsächlich leistet, braucht weiterhin einen Projektnachweis. |
+
+**Beispiel.** Für das Muster `PROCUREMENT_AWARD` hinterlegt der Kreis `kreis-vergabeportal`. Das Bauamt ist dem Kreis untergeordnet und hat keine eigene Regel. Bei einer passenden Vergabeanforderung erhält es deshalb den Vorschlag `kreis-vergabeportal`. Hinterlegt das Schulamt für dasselbe Muster `schulbeschaffung`, gilt dieser Verweis für das Schulamt und seine Untereinheiten. Er ändert den Vorschlag für das Bauamt nicht. Ohne Zielorganisation bleibt die Auswahl allgemein. Beide lokalen Namen sind fiktiv.
+
+## Herkunft und Änderungen
+
+Der Editor speichert die Zielorganisation im versionierten Architekturauftrag und die Präferenz bei der regelgebenden Einheit. Beide verwenden stabile Kennungen. Einheiten mit gleicher Bezeichnung in unterschiedlichen Arbeitsbereichen haben dadurch keinen gemeinsamen Geltungsbereich. Die Analyse liest Regeln und Modellelemente zusammen aus dem berechtigten Stand der ausgewählten Architektur. Es gibt keine arbeitsbereichsübergreifende Suche nach gleichnamigen Diensten.
+
+Im Analysestand werden Familie und Ausgabe des Musters, Zielorganisation, Regelherkunft, Elementkennung, Typ, Bezeichnung, Repository und SHA-256 des gelesenen Architekturdokuments gespeichert. Der berechtigte Ausgangsstand mit Commit oder semantischer Revision ist über die Modellbindung nachvollziehbar. Bericht und Evidenztabelle können die damalige Auswahl wiedergeben, auch wenn eine Einheit umbenannt oder ihr bevorzugter Dienst später ausgetauscht wird. Für die Mustererkennung gilt weiterhin das konfigurierte Kandidatenbudget.
+
+In der Architekturwerkbank zeigt die Knotendetailansicht die für den zugehörigen Baustein ausgewählte Umsetzung. In der ArchiMate-Austauschdatei und der Visio-Formdatentabelle steht dafür die Eigenschaft `taxonomy.preferredFragmentImplementations`. Sie identifiziert den Baustein und die Ausgabe, das lokale Element, beide Organisationseinheiten und den Modellstand. Diese Eigenschaft gehört zu den sichtbaren, an den Baustein gebundenen C3-Elementen. Dadurch kann ein anderes Werkzeug dieselbe Auswahl nachvollziehen. Eine zusätzliche fachliche Verbindung ist dafür nicht erforderlich.
+
+FITKO, GEMMA und EIRA lassen sich als externe Referenzen zu derselben Anforderung heranziehen. Eine passende Beziehung der FITKO belegt beispielsweise einen Informationsfluss im veröffentlichten Referenzmodell. Ob der lokale Vergabedienst diese Übergabe tatsächlich übernimmt, entscheidet sich an der eigenen Architektur. [Öffentliche Referenzmodelle](VERWALTUNGSINTEGRATION.md)
+
+## Grenze der ersten Umsetzung
+
+Die Funktion deckt bevorzugte **vorhandene Elemente** der ausgewählten Architektur für die vorhandenen Musterfamilien ab. Ein eigenständig versionierter Bausteinkatalog für mehrere Repositories bräuchte zusätzlich einen Veröffentlichungsvorgang, Leserechte für die konsumierende Organisation, eine konkrete freigegebene Version und ein Verfahren zur Übernahme von Aktualisierungen. Eine künftige Instanziierung ganzer Teilgraphen müsste die enthaltenen Elemente, zu bindenden Schnittstellen und vorgeschlagenen Beziehungen gemeinsam zur Prüfung vorlegen. Verbindliche Vorgaben und Ausschlüsse hätten eine andere Wirkung als die hier gespeicherte Präferenz und müssten ausdrücklich als solche beschlossen werden.
+
+## Prüfung im Projekt
+
+Mit Java 25 lässt sich die Auswahllogik mitsamt Autorisierung, Snapshot und Export über Maven prüfen. Der folgende Aufruf umfasst die Regressionen für Zielorganisation, Vererbung, Vorschau, Freigabe des Analyseauftrags, Empfängerdokumente und die beiden Austauschformate.
+
+```sh
+./mvnw -pl taxonomy-app -am package -DskipITs \
+  -Dtest=OrganizationFragmentPreferencesTest,ArchitectureEditorControllerTest,SelectedArchitectureAdmissionModelTest,ReferenceWorkflowPathTest,DecisionRequirementEvidenceReportTest,SnapshotFragmentImplementationsTest \
+  -Dsurefire.failIfNoSpecifiedTests=false
+```

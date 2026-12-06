@@ -458,7 +458,7 @@ public final class ArchitecturePdfRenderer {
                     fonts, center + arrowHalfWidth + 14, y, endpointWidth);
             String status = canonical == null ? DiagramPresentation.relationshipStatus(edge.metadata(), language.german())
                     : DiagramPresentation.canonicalRelationshipStatus(canonical, edge.id(), language);
-            String type = PdfDiagramText.wrap((canonical == null ? PdfSnapshotEvidence.relation(edge.relationType(), language) : edge.relationType()) + " · " + status,
+            String type = PdfDiagramText.wrap((canonical == null || language.german() ? PdfSnapshotEvidence.relation(edge.relationType(), language) : edge.relationType()) + " · " + status,
                     fonts.bold(), 10, 2 * arrowHalfWidth, 1).getFirst();
             float typeWidth = PdfDiagramText.width(fonts.bold(), 10, type);
             text(stream, theme, fonts.bold(), 10, center - typeWidth / 2, y + 4, type);
@@ -588,7 +588,7 @@ public final class ArchitecturePdfRenderer {
                     : DiagramPresentation.canonicalRelationshipStatus(canonical, edge.id(), language);
             var anchors = DiagramEdgeRouting.captionAnchors(edge, detour).stream().map(anchor ->
                     new DiagramEdgeRouting.Point(diagramX + anchor.x() * scale, diagramTop - anchor.y() * scale)).toList();
-            String verb = canonical == null ? PdfSnapshotEvidence.relation(edge.relationType(), language) : edge.relationType();
+            String verb = canonical == null || language.german() ? PdfSnapshotEvidence.relation(edge.relationType(), language) : edge.relationType();
             var caption = placeCaption(verb + " · " + state, anchors,
                     diagramTop, nodeBounds, captions, fonts.regular(), labelSize);
             if (caption == null) caption = placeCaption(verb, anchors,

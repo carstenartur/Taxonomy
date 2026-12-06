@@ -18,7 +18,9 @@ public record AnalysisModelBinding(
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
         String executionCatalogueRevision,
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
-        Map<String, TaxonomyResponsibilityLookup.Assignment> responsibilities) {
+        Map<String, TaxonomyResponsibilityLookup.Assignment> responsibilities,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        Map<String, OrganizationFragmentUse> fragmentPreferences) {
 
     public enum State {
         RESOLVED, MODEL_UNCOMMITTED, CATALOGUE_UNRESOLVED, BRIEF_UNASSIGNED, PROFILE_UNRESOLVED
@@ -54,6 +56,16 @@ public record AnalysisModelBinding(
                 references, excludedRelationTypes, profileProblem, executionCatalogueRevision, Map.of());
     }
 
+    public AnalysisModelBinding(State state, String repositoryId, String workspaceScopeKey, String branch, String commit,
+            Long semanticRevision, String modelSource, String modelSha256, String catalogueRevision,
+            String catalogueDefinitionVersion, Set<String> rootCodes, AnalysisScope scope, String briefVersion,
+            Map<String,String> briefFields, List<Reference> references, Set<String> excludedRelationTypes,
+            String profileProblem, String executionCatalogueRevision, Map<String, TaxonomyResponsibilityLookup.Assignment> responsibilities) {
+        this(state, repositoryId, workspaceScopeKey, branch, commit, semanticRevision, modelSource, modelSha256,
+                catalogueRevision, catalogueDefinitionVersion, rootCodes, scope, briefVersion, briefFields,
+                references, excludedRelationTypes, profileProblem, executionCatalogueRevision, responsibilities, Map.of());
+    }
+
     public String analysisCatalogueRevision() {
         return executionCatalogueRevision == null ? catalogueRevision : executionCatalogueRevision;
     }
@@ -63,7 +75,7 @@ public record AnalysisModelBinding(
         return new AnalysisModelBinding(state, repositoryId, workspaceScopeKey, branch, commit, semanticRevision,
                 modelSource, modelSha256, catalogueRevision, catalogueDefinitionVersion, rootCodes, value,
                 briefVersion, briefFields, references, excludedRelationTypes, profileProblem,
-                executionCatalogueRevision, responsibilities);
+                executionCatalogueRevision, responsibilities, fragmentPreferences);
     }
 
     public AnalysisModelBinding {
@@ -88,6 +100,14 @@ public record AnalysisModelBinding(
         references = List.copyOf(references);
         excludedRelationTypes = orderedSet(excludedRelationTypes);
         responsibilities = responsibilities == null ? Map.of() : Collections.unmodifiableMap(new TreeMap<>(Map.copyOf(responsibilities)));
+        fragmentPreferences = fragmentPreferences == null ? Map.of()
+                : Collections.unmodifiableMap(new TreeMap<>(Map.copyOf(fragmentPreferences)));
+        for (var entry : fragmentPreferences.entrySet()) {
+            var use = entry.getValue();
+            if (!ArchitectureFragmentMatch.CURRENT_IDS.contains(entry.getKey()) || !repositoryId.equals(use.repositoryId())
+                    || !modelSha256.equals(use.modelSha256()) || !use.targetOrgId().equals(briefFields.get("targetOrganizationId")))
+                throw new IllegalArgumentException("Fragment preference outside the bound architecture or target organization");
+        }
         if (state == State.RESOLVED && (commit == null || catalogueRevision == null || catalogueDefinitionVersion == null
                 || rootCodes.isEmpty() || briefVersion == null || profileProblem != null))
             throw new IllegalArgumentException("A resolved binding requires its exact model, catalogue, scope and brief");

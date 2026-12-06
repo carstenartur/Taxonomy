@@ -7,6 +7,9 @@ import com.taxonomy.export.LayeredDiagramLayoutService;
 import com.taxonomy.reporting.render.document.ArchitectureReportDocuments;
 import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.dto.RequirementDuty;
+import com.taxonomy.dto.ArchitectureFragmentMatch;
+import com.taxonomy.dto.OrganizationFragmentUse;
+import com.taxonomy.reformulation.Statement.SourceSpan;
 import com.taxonomy.dto.RelationSearchModel.Direction;
 import com.taxonomy.dto.RelationSearchModel.Handoff;
 import com.taxonomy.dto.RequirementEvidenceRegister;
@@ -389,6 +392,34 @@ class DecisionRequirementEvidenceReportTest {
         analysis.setNodeAssessments(Map.of("BP", List.of(supported, unresolved)));
         analysis.freezeRequirementEvidence(SOURCE);
         return baseReport().withNodeAssessments(analysis.getNodeAssessments()).withRequirementEvidence(analysis.getRequirementEvidence());
+    }
+
+    @Test void organizationPreferenceHasItsOwnEvidenceRowAndAppearsInRecipientDocuments() throws Exception {
+        var baseline = assessedReport().requirementEvidence();
+        var use = new OrganizationFragmentUse("unit-a", "Office A", "district", "District",
+                "review-portal", "Review portal", "UserApplication", "repo-a", "9".repeat(64));
+        var role = new ArchitectureFragmentMatch.Role("report", true, ArchitectureFragmentMatch.Finding.PRESENT,
+                new SourceSpan(0, QUOTE.length(), QUOTE));
+        var binding = new ArchitectureFragmentMatch.Binding("IP-1158", "62e3f5d6-0d57-4aa8-87fb-148b5b906b01", "report");
+        var fragment = new ArchitectureFragmentMatch("PROCUREMENT_AWARD", ArchitectureFragmentMatch.VERSION,
+                ArchitectureFragmentMatch.Status.SUGGESTED, List.of(role), List.of(binding), List.of(),
+                List.of(), List.of(), List.of(), use);
+        var evidence = new RequirementEvidenceRegister(8, baseline.sourceSha256(), baseline.passages(), baseline.witnesses(),
+                baseline.stopReason(), baseline.duties(), baseline.externalHandoffs(), List.of(fragment));
+        var report = baseReport().withRequirementEvidence(evidence);
+        var diagrams = new DecisionChapterDiagramRenderer();
+        assertThat(new DecisionRationaleHtmlRenderer(diagrams).render(report)).contains("Review portal", "review-portal", use.modelSha256());
+        try (var doc = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(report)));
+             var reader = new XWPFWordExtractor(doc)) {
+            assertThat(reader.getText()).contains("Office A", "District", "review-portal", use.modelSha256());
+        }
+        var context = ReportRenderContext.ofPayload(report);
+        assertThat(new String(new DecisionEvidenceTable(false).render(context).bytes(), java.nio.charset.StandardCharsets.UTF_8))
+                .contains("preferred_local_implementation", "review-portal", "rule_org_id", "unit-a", "district", use.modelSha256());
+        try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(
+                new ByteArrayInputStream(new DecisionEvidenceTable(true).render(context).bytes()))) {
+            assertThat(workbook.getSheetAt(0)).anyMatch(row -> "preferred_local_implementation".equals(row.getCell(0).getStringCellValue()));
+        }
     }
 
     private DecisionRationaleReport baseReport() {

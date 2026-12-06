@@ -76,9 +76,11 @@ final class VisioSnapshotMetadata {
                             : "Outside the authorized model exchange subset; use the canonical evidence report when separately authorized."));
         }
         Map<String, Map<String, VisioProperty>> elements = new LinkedHashMap<>();
+        var implementations = projection.localImplementations(graph);
         for (var node : graph.nodes()) {
             if (node.container()) continue;
             Map<String, VisioProperty> values = new LinkedHashMap<>();
+            put(values, "preferredFragmentImplementations", SnapshotFragmentImplementations.property(implementations.get(node.id())));
             var metadata = projection.elements().get(node.id());
             if (metadata != null) {
                 if (node.relevanceRecorded()) {

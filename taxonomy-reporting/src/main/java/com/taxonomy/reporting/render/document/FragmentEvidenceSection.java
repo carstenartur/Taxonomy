@@ -43,6 +43,14 @@ final class FragmentEvidenceSection {
     private static Fragment fragment(ArchitectureFragmentMatch match, ResourceBundle labels, boolean german,
                                      List<RequirementEvidenceRegister.WorkflowStep> steps) {
         var groups = new ArrayList<Group>();
+        var use = match.localImplementation();
+        if (use != null) {
+            add(groups, labels, "localHeading", List.of(
+                    new Entry(java.text.MessageFormat.format(label(labels, "localUse"),
+                            use.elementTitle(), use.elementId(), use.targetOrgTitle(), use.ruleOrgTitle())),
+                    new Entry(use.targetOrgId() + " · " + use.ruleOrgId() + " · " + use.elementType()
+                            + " · " + use.repositoryId() + " · SHA-256 " + use.modelSha256())));
+        }
         // One occurrence can support several roles. Retain its exact position and every role once.
         var occurrences = new LinkedHashMap<Occurrence, List<String>>();
         for (var role : match.roles()) {

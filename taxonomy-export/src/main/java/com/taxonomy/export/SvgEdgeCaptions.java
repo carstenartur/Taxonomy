@@ -10,6 +10,7 @@ import java.awt.font.FontRenderContext;
 import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -116,10 +117,7 @@ final class SvgEdgeCaptions {
                         double baseline = anchor.y() + offset;
                         var box = new Rectangle2D.Double(x - glyphs.getWidth() / 2, baseline + glyphs.getY(),
                                 glyphs.getWidth(), glyphs.getHeight());
-                        if (box.getMinX() < 0 || box.getMaxX() > scene.width() || box.getMinY() < 0
-                                || box.getMaxY() > scene.height() || occupied.stream().anyMatch(box::intersects)
-                                || scene.nodes().stream().anyMatch(n -> box.intersects(n.x(), n.y(), n.width(), n.height())))
-                            continue;
+                        if (!fits(box)) continue;
                         if (strokes.stream().noneMatch(stroke -> stroke.intersects(box))) {
                             labels.add(new Label(x, baseline, text));
                             reserve(box);
@@ -134,10 +132,87 @@ final class SvgEdgeCaptions {
             }
         }
         // When every local position has foreign ink, retain the visible label beside its route.
+        if (keepVisible && text.contains(" ") && (placeWrapped(labels, anchors, text)
+                || placeAlongRoute(labels, anchors, text, offsets))) return true;
         if (fallback == null) return false;
         reserve(fallbackBox);
         labels.add(fallback);
         return true;
+    }
+
+    private boolean fits(Rectangle2D box) {
+        return box.getMinX() >= 0 && box.getMaxX() <= scene.width() && box.getMinY() >= 0 && box.getMaxY() <= scene.height()
+                && occupied.stream().noneMatch(box::intersects)
+                && scene.nodes().stream().noneMatch(n -> box.intersects(n.x(), n.y(), n.width(), n.height()));
+    }
+
+    /** A long localized caption can fit in the corridor between cards at its natural word breaks. */
+    private boolean placeWrapped(List<Label> labels, List<Point> anchors, String text) {
+        String[] words = text.split(" ");
+        double fullWidth = font.getStringBounds(text, context).getWidth();
+        for (double fraction : new double[]{.72, .55, .42}) {
+            double width = fullWidth * fraction;
+            for (String word : words) width = Math.max(width, font.getStringBounds(word, context).getWidth());
+            var lines = DiagramTextWrapper.wrapMeasured(text, font, width + .01, 3, "");
+            if (lines.size() < 2 || !String.join(" ", lines).equals(text)) continue;
+            var bounds = lines.stream().map(line -> font.getStringBounds(line, context)).toList();
+            double lineHeight = bounds.getFirst().getHeight() + 1;
+            double halfWidth = bounds.stream().mapToDouble(Rectangle2D::getWidth).max().orElseThrow() / 2;
+            for (var anchor : anchors) {
+                for (double side : new double[]{0, 1, -1, .5, -.5}) {
+                    double x = anchor.x() + side * (halfWidth + 4);
+                    // Center the stack around, just above, or just below the track.
+                    for (double offset : new double[]{0, -lineHeight, lineHeight, -lineHeight / 2, lineHeight / 2}) {
+                        double top = anchor.y() + offset - lineHeight * lines.size() / 2;
+                        var boxes = new ArrayList<Rectangle2D>();
+                        for (int i = 0; i < lines.size(); i++) {
+                            var glyphs = bounds.get(i);
+                            var box = new Rectangle2D.Double(x - glyphs.getWidth() / 2, top + i * lineHeight,
+                                    glyphs.getWidth(), glyphs.getHeight());
+                            if (!fits(box) || strokes.stream().anyMatch(stroke -> stroke.intersects(box))) break;
+                            boxes.add(box);
+                        }
+                        if (boxes.size() != lines.size()) continue;
+                        for (int i = 0; i < lines.size(); i++) {
+                            labels.add(new Label(x, boxes.get(i).getY() - bounds.get(i).getY(), lines.get(i)));
+                            reserve(boxes.get(i));
+                        }
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** On thin parallel tracks keep complete words in nearby free intervals when a stack cannot clear the strokes. */
+    private boolean placeAlongRoute(List<Label> labels, List<Point> anchors, String text, double[] offsets) {
+        String[] words = text.split(" ");
+        var splits = new ArrayList<List<String>>();
+        for (int split = 1; split < words.length; split++) {
+            splits.add(List.of(String.join(" ", java.util.Arrays.copyOfRange(words, 0, split)),
+                    String.join(" ", java.util.Arrays.copyOfRange(words, split, words.length))));
+        }
+        if (words.length > 2) splits.add(List.of(words));
+        for (var pieces : splits) {
+            var placed = new ArrayList<Label>();
+            int reserved = occupied.size();
+            List<Point> nearby = anchors;
+            for (String piece : pieces) {
+                if (!placeLabel(placed, nearby, piece, offsets, false)) break;
+                var previous = placed.getLast();
+                // Keep successive words on this part of the edge, within one normal caption width.
+                nearby = anchors.stream().filter(a -> Math.hypot(a.x() - previous.x(), a.y() - previous.baseline()) <= 210)
+                        .sorted(Comparator.comparingDouble(a -> Math.hypot(a.x() - previous.x(), a.y() - previous.baseline())))
+                        .toList();
+            }
+            if (placed.size() == pieces.size()) {
+                labels.addAll(placed);
+                return true;
+            }
+            occupied.subList(reserved, occupied.size()).clear();
+        }
+        return false;
     }
 
     /** Reserve horizontal whitespace so adjacent labels in the same text band remain distinct. */

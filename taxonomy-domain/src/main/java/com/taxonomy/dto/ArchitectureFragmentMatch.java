@@ -13,7 +13,14 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
         List<Binding> candidates, List<CatalogueAnalysisPreview.Relationship> recordedRelationships,
         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Reference> references,
         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<LocalizedText> checks,
-        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<LocalizedText> questions) {
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<LocalizedText> questions,
+        @JsonInclude(JsonInclude.Include.NON_NULL) OrganizationFragmentUse localImplementation) {
+    public ArchitectureFragmentMatch(String id, String version, Status status, List<Role> roles,
+            List<Binding> candidates, List<CatalogueAnalysisPreview.Relationship> recordedRelationships,
+            List<Reference> references, List<LocalizedText> checks, List<LocalizedText> questions) {
+        this(id, version, status, roles, candidates, recordedRelationships, references, checks, questions, null);
+    }
+
     public ArchitectureFragmentMatch(String id, String version, Status status, List<Role> roles,
             List<Binding> candidates, List<CatalogueAnalysisPreview.Relationship> recordedRelationships) {
         this(id, version, status, roles, candidates, recordedRelationships, List.of(), List.of(), List.of());
@@ -81,7 +88,7 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
         boolean hasBinding = !kept.isEmpty();
         return new ArchitectureFragmentMatch(id, version, !hasBinding && status == Status.SUGGESTED ? Status.INCOMPLETE : status,
                 roles, kept, edges, hasBinding ? references : List.of(), hasBinding ? checks : List.of(),
-                hasBinding ? questions : List.of());
+                hasBinding ? questions : List.of(), hasBinding ? localImplementation : null);
     }
 
     public void requireSource(String original) {
@@ -103,6 +110,8 @@ public record ArchitectureFragmentMatch(String id, String version, Status status
         references = references == null ? List.of() : List.copyOf(references);
         checks = checks == null ? List.of() : List.copyOf(checks);
         questions = questions == null ? List.of() : List.copyOf(questions);
+        if (localImplementation != null && (!VERSION.equals(version) || status != Status.SUGGESTED || candidates.isEmpty()))
+            throw new IllegalArgumentException("A local implementation requires a supported fragment with admitted candidates");
         boolean sourceEdition = VERSION.equals(version) || "c3-fragments-v3".equals(version);
         if (!VERSION.equals(version) && roles.stream().anyMatch(r -> r.reviewRole() != null))
             throw new IllegalArgumentException("Historical roles do not carry source workflow steps");

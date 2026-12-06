@@ -17,13 +17,19 @@ class DiagramSelectionContainmentTest {
 
     @Test
     void collapsedChainLiftsLeafToTopLevelAndExports() throws Exception {
-        var original = model(List.of(node("CP-1001", null, .8),
-                node("CP-1002", "CP-1001", .8), node("CP-1003", "CP-1002", .8)));
+        var term = new com.taxonomy.dto.CatalogueTerm("Report", "Bericht", null,
+                "Definition", List.of(), List.of("Prüfbericht"));
+        var origin = new com.taxonomy.dto.CatalogueElementOrigin("Catalogue", "Section 2", "2026");
+        var leaf = new DiagramNode("CP-1003", "Bericht", "Capabilities", .8, false, 1, 2, false,
+                "CP-1002", false, null, null, null, origin, term);
+        var original = model(List.of(node("CP-1001", null, .8), node("CP-1002", "CP-1001", .8), leaf));
 
         var selected = new ClusteringDiagramSelectionPolicy().apply(original);
 
         assertThat(selected.nodes()).extracting(DiagramNode::id).containsExactly("CP-1003");
         assertThat(selected.nodes().getFirst().parentId()).isNull();
+        assertThat(selected.nodes().getFirst().catalogueTerm()).isEqualTo(term);
+        assertThat(selected.nodes().getFirst().catalogueOrigin()).isEqualTo(origin);
         assertExports(selected);
         assertThat(original.nodes().getLast().parentId()).isEqualTo("CP-1002");
     }

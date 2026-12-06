@@ -1249,6 +1249,9 @@ public class ArchitectureEditorService implements ArchitectureCommandPort, Works
                 case DeleteArchitecturePackage p -> parts.add(p.id());
                 case UpsertOrganization organization -> { parts.add(organization.id()); properties(parts, organization.properties()); }
                 case DeleteOrganization organization -> parts.add(organization.id());
+                case SetFragmentPreference preference -> {
+                    parts.add(preference.organizationId()); parts.add(preference.fragmentId()); parts.add(preference.elementId());
+                }
                 case SetCatalogueResponsibility assignment -> {
                     parts.add(assignment.code());
                     parts.add(Objects.toString(assignment.organizationId(), ""));

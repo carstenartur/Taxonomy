@@ -257,7 +257,7 @@ public class ConfigurableDiagramSelectionPolicy implements DiagramSelectionPolic
             if (Objects.equals(parent, node.parentId())) return node;
             return new DiagramNode(node.id(), node.label(), node.type(), node.relevance(),
                     node.anchor(), node.layer(), node.depth(), node.selectedForImpact(), parent, node.container(),
-                    node.responsibility(), node.missingMeasurements(), node.catalogueUuid(), node.catalogueOrigin());
+                    node.responsibility(), node.missingMeasurements(), node.catalogueUuid(), node.catalogueOrigin(), node.catalogueTerm());
         }).toList();
     }
 

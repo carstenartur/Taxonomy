@@ -110,6 +110,7 @@ public sealed interface ArchitectureCommand {
         public UpsertOrganization { properties = copyProperties(properties); }
     }
     record DeleteOrganization(String id) implements ArchitectureCommand {}
+    record SetFragmentPreference(String organizationId, String fragmentId, String elementId) implements ArchitectureCommand {}
     record SetCatalogueResponsibility(String code, String organizationId) implements ArchitectureCommand {}
     /** One reviewed import. Existing directory entries are never overwritten by unit creation. */
     record ImportCatalogueResponsibilities(List<ArchitectureOrganization> newOrganizations,

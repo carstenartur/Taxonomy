@@ -48,6 +48,7 @@ class DiagramEdgeRoutingTest {
                 e.relationType(), e.relevance(), e.relationCategory(), e.sourceX(), e.sourceY(), e.targetX(),
                 e.targetY(), proposed)).toList();
         assertThat(edges).hasSize(29);
+        var localizedTypes = Map.of("REALIZES", "wird realisiert durch", "CONSUMES", "nutzt als Eingabe", "SUPPORTS", "unterstützt");
         for (var order : List.of(edges, edges.reversed())) {
             var scene = new DiagramScene(layout.title(), layout.width(), layout.height(), layout.direction(), layout.nodes(), order);
             String svg = new SvgDiagramRenderer().render(scene, Map.of(), Map.of(), Locale.GERMAN);
@@ -94,10 +95,11 @@ class DiagramEdgeRoutingTest {
                         var clear = new Rectangle2D.Double(box.x - ink, box.y - ink, box.width + 2 * ink, box.height + 2 * ink);
                         for (int i = 1; i < path.size(); i++)
                             assertThat(clear.intersectsLine(path.get(i-1).x, path.get(i-1).y, path.get(i).x, path.get(i).y))
-                                    .as("%s crosses %s label %s", order.get(other).id(), edge.id(), label.getTextContent()).isFalse();
+                                    .as("%s crosses %s label %s at %s, segment %s %s", order.get(other).id(), edge.id(), label.getTextContent(), box, path.get(i - 1), path.get(i)).isFalse();
                     }
                 }
-                assertThat(caption.toString()).contains(edge.relationType(), "KI-Vorschlag");
+                assertThat(group.getElementsByTagName("title").item(0).getTextContent()).contains(edge.relationType());
+                assertThat(caption.toString()).contains(localizedTypes.get(edge.relationType()), "KI-Vorschlag");
                 owner++;
             }
             assertThat(owner).isEqualTo(29);
@@ -174,12 +176,12 @@ class DiagramEdgeRoutingTest {
                     Double.parseDouble(label.getAttribute("y")) + glyphs.getY(), width, glyphs.getHeight());
             assertCaptionClearsCards(scene, box);
         }
-        assertThat(values).containsExactly("FULFILLS", "accepted");
+        assertThat(values).containsExactly("erfüllt", "akzeptiert");
 
         try (var pdf = Loader.loadPDF(new ArchitecturePdfRenderer().renderCanonical(scene, "", evidence, Locale.GERMAN))) {
             var stripper = new PDFTextStripper() {
                 @Override protected void writeString(String value, List<TextPosition> positions) throws java.io.IOException {
-                    if (value.contains("FULFILLS")) {
+                    if (value.contains("erfüllt")) {
                         for (var glyph : positions) {
                             double x = glyph.getXDirAdj() - PdfDiagramPages.PAGE_MARGIN;
                             double baseline = glyph.getYDirAdj() - PdfDiagramPages.PAGE_MARGIN - PdfDiagramPages.HEADER_HEIGHT;
@@ -191,7 +193,7 @@ class DiagramEdgeRoutingTest {
                 }
             };
             stripper.setEndPage(1);
-            assertThat(stripper.getText(pdf)).contains("FULFILLS · accepted");
+            assertThat(stripper.getText(pdf)).contains("erfüllt · akzeptiert");
         }
     }
 
@@ -273,7 +275,7 @@ class DiagramEdgeRoutingTest {
                 stripper.setStartPage(panel + 1);
                 stripper.setEndPage(panel + 1);
                 assertThat(stripper.getText(pdf)).contains("Named source service", "Named target capability", "D1 · SOURCE", "D2 · TARGET",
-                        "FULFILLS", "Beziehungsinventar öffnen");
+                        "erfüllt · akzeptiert", "Beziehungsinventar öffnen");
                 var links = pdf.getPage(panel).getAnnotations();
                 assertThat(links).hasSize(2);
                 var destinations = new ArrayList<Integer>();

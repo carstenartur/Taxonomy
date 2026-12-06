@@ -118,6 +118,16 @@ final class PdfSnapshotEvidence {
                     ? "Für " + assessed.cardinality() + " von " + nonblank.cardinality() + " erfassten Textabschnitten ist in dieser Sicht eine Auswertung zugeordnet."
                     : "In this view, " + assessed.cardinality() + " of " + nonblank.cardinality() + " recorded text passages have an assessment.");
         }
+        for (var match : register.architectureFragments()) {
+            var use = match.localImplementation();
+            if (use != null) {
+                add(result, lang.text("Preferred local implementation", "Bevorzugte lokale Umsetzung"),
+                        use.elementTitle() + " (" + use.elementId() + ") · " + match.id()
+                                + lang.text(" · target organization ", " · Zielorganisation ") + use.targetOrgTitle()
+                                + lang.text(" · rule from ", " · Regel von ") + use.ruleOrgTitle()
+                                + " · " + use.repositoryId() + " · SHA-256 " + use.modelSha256());
+            }
+        }
         var steps = register.getWorkflowSteps();
         if (!steps.isEmpty()) {
             for (var decision : register.getOutcomeTrace().sourceDecisions())

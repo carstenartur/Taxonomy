@@ -33,12 +33,18 @@ class ReferenceWorkflowPathTest {
     }
 
     private Result analyze(String original, boolean strict) {
+        return analyze(original, strict, null);
+    }
+
+    private Result analyze(String original, boolean strict, OrganizationFragmentUse preferred) {
         var scope = new AnalysisScope(ROOTS, AnalysisMode.FULL, true);
         var refs = strict ? List.of(new AnalysisModelBinding.Reference("rule", "profile", null, null,
                 Map.of("rule", AdmbwFffmlvProfile.ID, "role", "binding", "scope", "architecture",
                         "edition", "1", "section", "C1-S1"))) : List.<AnalysisModelBinding.Reference>of();
         var model = new AnalysisModelBinding(AnalysisModelBinding.State.RESOLVED, "civic", "desk", "design", COMMIT,
-                null, "GIT_CHECKPOINT", "a".repeat(64), REVISION, "standard-v1", ROOTS, scope, "1", Map.of(), refs, Set.of(), null);
+                null, "GIT_CHECKPOINT", "a".repeat(64), REVISION, "standard-v1", ROOTS, scope, "1",
+                preferred == null ? Map.of() : Map.of("targetOrganizationId", preferred.targetOrgId()), refs, Set.of(), null,
+                null, Map.of(), preferred == null ? Map.of() : Map.of("PROCUREMENT_AWARD", preferred));
         AnalysisAdmissionModelPort access = (workspace, commit, semanticRevision, selected) -> model;
         var resolver = mock(WorkspaceResolver.class);
         when(resolver.resolveUnambiguousContextForRead()).thenReturn(DESK);
@@ -50,6 +56,23 @@ class ReferenceWorkflowPathTest {
         var result = new AnalysisResult();
         result.freezeRequirementEvidence(original, cohort);
         return new Result(preview, result.getRequirementEvidence());
+    }
+
+    @Test void aLocalImplementationIsSelectedOnlyForAnAdmittedFamilyAndSurvivesTheSnapshot() throws Exception {
+        String source = "Die Vergabestelle bewertet die Angebote. Das Gremium sendet den Bewertungsbericht an die Direktion. "
+                + "Die Direktion unterzeichnet die Zuschlagsentscheidung.";
+        var use = new OrganizationFragmentUse("buy", "Vergabe", "city", "Stadt", "award-service", "Vergabedienst",
+                "UserApplication", "civic", "a".repeat(64));
+        var scoped = analyze(source, false, use);
+        assertThat(scoped.preview.architectureFragments().getFirst().localImplementation()).isEqualTo(use);
+        var mapper = JsonMapper.builder().build();
+        var loaded = mapper.readValue(mapper.writeValueAsBytes(scoped.register), RequirementEvidenceRegister.class);
+        assertThat(loaded.architectureFragments()).extracting(ArchitectureFragmentMatch::localImplementation).contains(use);
+        assertThat(loaded.select(Set.of()).architectureFragments()).noneMatch(m -> m.localImplementation() != null);
+        assertThat(analyze(source, false).register.architectureFragments()).allMatch(m -> m.localImplementation() == null);
+        assertThat(analyze(source, true, use).preview.architectureFragments()).allMatch(m -> m.localImplementation() == null);
+        assertThat(analyze("Die Öffnungszeiten sind zu veröffentlichen.", false, use).preview.architectureFragments())
+                .noneMatch(m -> m.localImplementation() != null);
     }
 
     @Test void identifiedDecisionAndReturnAreSpecifiedEvenWhenTheModelStillLacksVerifiedHandoffs() {

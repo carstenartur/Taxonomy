@@ -20,6 +20,8 @@ public final class ArchitectureWorkbenchDtos {
     private ArchitectureWorkbenchDtos() {
     }
 
+    public record PreferredFragment(String fragmentId, String fragmentVersion, com.taxonomy.dto.OrganizationFragmentUse implementation) {}
+
     public record ElementMetadata(
             String nodeCode,
             String nodeTitle,
@@ -96,6 +98,16 @@ public final class ArchitectureWorkbenchDtos {
             this(projectId, projectKey, projectTitle, requirementId, requirementKey, requirementTitle, requirementText,
                     snapshotId, snapshotStatus, snapshotCreatedAt, provider, modelName, workspaceId, branchName, commitSha,
                     diagram, scene, elements, relations, warnings, exportProvenance, policyTitleKey, persistedViewTitle, nodeReasons, null);
+        }
+
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        public Map<String, List<PreferredFragment>> getLocalImplementations() {
+            return localImplementations(diagram);
+        }
+
+        Map<String, List<PreferredFragment>> localImplementations(DiagramModel selected) {
+            return SnapshotFragmentImplementations.select(selected, assessmentSource, requirementText,
+                    exportProvenance == null ? null : exportProvenance.repositoryId());
         }
 
         DiagramScene displayScene(java.util.Locale locale) {

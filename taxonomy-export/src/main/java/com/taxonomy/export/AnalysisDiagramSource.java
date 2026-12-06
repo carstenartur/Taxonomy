@@ -4,6 +4,7 @@ import com.taxonomy.dto.AnalysisCoverage;
 import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.dto.CatalogueSourceUuids;
 import com.taxonomy.dto.RelationSearchReport;
+import com.taxonomy.dto.OrganizationFragmentUse;
 import com.taxonomy.dto.RequirementEvidenceRegister;
 
 import java.text.NumberFormat;
@@ -16,8 +17,16 @@ import java.util.Map;
 /** Source information for diagrams projected directly from a server-side assessment. */
 public record AnalysisDiagramSource(String provider, String status, String branch, String commit, AnalysisCoverage coverage,
                                     Map<String, String> germanTitles, RelationSearchReport relationSearch,
-                                    RequirementEvidenceRegister requirementEvidence) {
+                                    RequirementEvidenceRegister requirementEvidence,
+                                    @com.fasterxml.jackson.annotation.JsonIgnore Map<String, OrganizationFragmentUse> fragmentPreferences) {
+    public AnalysisDiagramSource(String provider, String status, String branch, String commit, AnalysisCoverage coverage,
+                                 Map<String, String> germanTitles, RelationSearchReport relationSearch,
+                                 RequirementEvidenceRegister requirementEvidence) {
+        this(provider, status, branch, commit, coverage, germanTitles, relationSearch, requirementEvidence, Map.of());
+    }
+
     public AnalysisDiagramSource {
+        fragmentPreferences = fragmentPreferences == null ? Map.of() : Map.copyOf(fragmentPreferences);
         germanTitles = germanTitles == null ? Map.of() : Map.copyOf(germanTitles);
     }
 
@@ -58,7 +67,8 @@ public record AnalysisDiagramSource(String provider, String status, String branc
         }
         var search = result.getRelationSearchReport();
         if (search == null && architecture != null) search = architecture.getRelationSearchReport();
-        return new AnalysisDiagramSource(result.getProvider(), status, branch, commit, coverage, titles, search, result.getRequirementEvidence());
+        return new AnalysisDiagramSource(result.getProvider(), status, branch, commit, coverage, titles, search, result.getRequirementEvidence(),
+                model == null ? Map.of() : model.fragmentPreferences());
     }
 
     /** Human-readable extent of the actual drawing and its source assessment. */

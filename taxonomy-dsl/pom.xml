@@ -14,6 +14,11 @@
     <dependencies>
         <dependency>
             <groupId>com.taxonomy</groupId>
+            <artifactId>taxonomy-domain</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.taxonomy</groupId>
             <artifactId>taxonomy-sparx-mapping</artifactId>
             <version>${project.version}</version>
         </dependency>
