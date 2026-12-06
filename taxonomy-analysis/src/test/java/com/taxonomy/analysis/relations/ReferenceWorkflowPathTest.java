@@ -45,7 +45,10 @@ class ReferenceWorkflowPathTest {
                 null, "GIT_CHECKPOINT", "a".repeat(64), REVISION, "standard-v1", ROOTS, scope, "1",
                 preferred == null ? Map.of() : Map.of("targetOrganizationId", preferred.targetOrgId()), refs, Set.of(), null,
                 null, Map.of(), preferred == null ? Map.of() : Map.of("PROCUREMENT_AWARD", preferred));
-        AnalysisAdmissionModelPort access = (workspace, commit, semanticRevision, selected) -> model;
+        AnalysisAdmissionModelPort access = (workspace, commit, semanticRevision, selected) -> {
+            assertThat(selected.architectureFragments()).as("requested at authorized model capture").isTrue();
+            return model;
+        };
         var resolver = mock(WorkspaceResolver.class);
         when(resolver.resolveUnambiguousContextForRead()).thenReturn(DESK);
         var previews = new RetainedCataloguePreview(archives, mock(SemanticCataloguePreview.class));

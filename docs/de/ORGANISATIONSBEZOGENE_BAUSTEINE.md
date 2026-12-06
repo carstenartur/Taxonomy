@@ -5,7 +5,7 @@
 Für eine Anforderung kann dieselbe fachliche Aufgabe in zwei Organisationen bereits unterschiedlich umgesetzt sein. Ein Kreis kann einen zentralen Vergabedienst betreiben, während ein Unternehmen seine Vergaben in einer Einkaufsanwendung bearbeitet. Die Auswahl beginnt bei der im Architekturauftrag genannten Zielorganisation. Anmeldekonto, Mandant, Herausgeber eines Referenzmodells und Zuständigkeit für einen C3-Knoten beantworten jeweils andere Fragen.
 
 1. Die für den Entwurf relevanten Einheiten im Organisationsverzeichnis der Architektur anlegen. Die bevorzugten Anwendungen oder Dienste müssen als Elemente in derselben Architektur existieren.
-2. Im Architektureditor im **Architekturauftrag** die **Zielorganisation** wählen. Die Änderung in der Vorschau prüfen und übernehmen.
+2. Im Architektureditor im **Architekturauftrag** die **Zielorganisation** wählen. Bei einem neuen Auftrag auch das Pflichtfeld **Ziel** ausfüllen. Die Änderung in der Vorschau prüfen und übernehmen.
 3. Unter **Bevorzugte lokale Bausteine** die regelgebende Einheit, den fachlichen Baustein und das vorhandene Modellelement auswählen. Einen Grund angeben und die Änderung über die reguläre Änderungsvorschau übernehmen. Pro Einheit und Baustein gibt es einen direkten Verweis. Die Auswahl **Geerbte oder allgemeine Umsetzung verwenden** entfernt ihn.
 4. Bei der Anforderungsanalyse die Architekturbausteine aktivieren. Die Vorschau zeigt die anhand der Anforderung erkannten Bausteine. Für einen passenden bevorzugten Baustein nennt sie die vorgesehene lokale Umsetzung, die Zielorganisation und die Einheit, von der die Regel stammt.
 
@@ -32,6 +32,8 @@ Im Analysestand werden Familie und Ausgabe des Musters, Zielorganisation, Regelh
 In der Architekturwerkbank zeigt die Knotendetailansicht die für den zugehörigen Baustein ausgewählte Umsetzung. In der ArchiMate-Austauschdatei und der Visio-Formdatentabelle steht dafür die Eigenschaft `taxonomy.preferredFragmentImplementations`. Sie identifiziert den Baustein und die Ausgabe, das lokale Element, beide Organisationseinheiten und den Modellstand. Diese Eigenschaft gehört zu den sichtbaren, an den Baustein gebundenen C3-Elementen. Dadurch kann ein anderes Werkzeug dieselbe Auswahl nachvollziehen. Eine zusätzliche fachliche Verbindung ist dafür nicht erforderlich.
 
 FITKO, GEMMA und EIRA lassen sich als externe Referenzen zu derselben Anforderung heranziehen. Eine passende Beziehung der FITKO belegt beispielsweise einen Informationsfluss im veröffentlichten Referenzmodell. Ob der lokale Vergabedienst diese Übergabe tatsächlich übernimmt, entscheidet sich an der eigenen Architektur. [Öffentliche Referenzmodelle](VERWALTUNGSINTEGRATION.md)
+
+Auch für Unternehmen gibt es öffentliche Referenzarchitekturen. IT4IT von The Open Group beschreibt das Management digitaler Produkte und Dienste über deren Lebenszyklus. BIAN gliedert Bankfunktionen in standardisierte Service Domains. Für die Entwurfsarbeit dienen beide hier als ergänzende Quellen. Die mitgelieferten Modellausschnitte stammen von FITKO und GEMMA. [IT4IT](https://help.opengroup.org/hc/en-us/articles/32119769776402-The-IT4IT-Certification-Program) · [BIAN Service Landscape](https://bian.org/deliverables/service-landscape/)
 
 ## Grenze der ersten Umsetzung
 
