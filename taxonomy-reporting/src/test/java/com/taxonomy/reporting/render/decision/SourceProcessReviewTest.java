@@ -99,6 +99,36 @@ class SourceProcessReviewTest {
     }
 
     @Test
+    void aConditionWithinTheActionLeavesTheNextOtherwiseUnbound() {
+        for (String original : List.of(
+                "If the form is complete, the clerk publishes it when the review ends. Otherwise the clerk waits.",
+                "If the form is complete, the clerk publishes it once the review ends. Otherwise the clerk waits.",
+                "Wenn der Antrag vorliegt, veröffentlicht die Stelle ihn, sobald die Prüfung endet. Andernfalls wartet die Stelle.",
+                "Wenn der Antrag vorliegt, veröffentlicht die Stelle ihn sobald die Prüfung endet. Andernfalls wartet die Stelle.")) {
+            var clauses = RequirementEvidenceRegister.freeze(original, Map.of(), null, "").getSourceProcessReview().clauses();
+            assertThat(clauses).as(original).extracting(SourceProcessReview.Clause::kind)
+                    .containsExactly(SourceProcessReview.Kind.CONDITION, SourceProcessReview.Kind.OTHERWISE);
+            assertThat(clauses.getFirst().condition()).as(original).isNull();
+            assertThat(clauses.getFirst().action()).as(original).isNull();
+            assertThat(clauses.getLast().alternativeTo()).as(original).isNull();
+        }
+    }
+
+    @Test
+    void anUnambiguousLeadingTimeConditionStillAnchorsTheNextOtherwise() {
+        for (String original : List.of(
+                "When the form arrives, the clerk records it. Otherwise the clerk waits.",
+                "Once the form arrives, the clerk records it. Otherwise the clerk waits.",
+                "Sobald der Antrag eintrifft, erfasst ihn die Stelle. Andernfalls wartet die Stelle.")) {
+            var clauses = RequirementEvidenceRegister.freeze(original, Map.of(), null, "").getSourceProcessReview().clauses();
+            assertThat(clauses).as(original).extracting(SourceProcessReview.Clause::kind)
+                    .containsExactly(SourceProcessReview.Kind.CONDITION, SourceProcessReview.Kind.OTHERWISE);
+            assertThat(clauses.getFirst().condition().text(original)).isEqualTo(original.substring(0, original.indexOf(',')));
+            assertThat(clauses.getLast().alternativeTo()).as(original).isEqualTo(clauses.getFirst().span().start());
+        }
+    }
+
+    @Test
     void longRequirementsRetainLateFindingsAndDiscloseAnyUnexaminedSentences() {
         String source = "This is contextual information. ".repeat(550)
                 + "A".repeat(4500) + ". The clerk sends the notice to the tenant.";
