@@ -230,8 +230,10 @@ public final class ArchitectureFigureRenderer {
         if (text == null || text.isBlank()) return false;
         int width = g.getFontMetrics().stringWidth(text);
         if (width > 160) return false;
-        for (var anchor : captionAnchors(edge)) {
-            for (int offset : new int[]{-8, 20, 0}) {
+        int lineHeight = g.getFontMetrics().getHeight();
+        int[] offsets = {-8, 20, 0, -lineHeight, lineHeight, -lineHeight * 2, lineHeight * 2};
+        for (var anchor : captionAnchors(edge, width)) {
+            for (int offset : offsets) {
                 double x = anchor.x, y = anchor.y + offset;
                 var label = new Rectangle2D.Double(x - width / 2.0 - 3, y - g.getFontMetrics().getAscent(),
                         width + 6, g.getFontMetrics().getHeight());
@@ -254,7 +256,7 @@ public final class ArchitectureFigureRenderer {
         return false;
     }
 
-    private static List<Point2D.Double> captionAnchors(FigureEdge edge) {
+    private static List<Point2D.Double> captionAnchors(FigureEdge edge, int labelWidth) {
         var points = new ArrayList<Point2D.Double>();
         var coordinates = new double[6];
         for (var iterator = edge.path().getPathIterator(null, .5); !iterator.isDone(); iterator.next()) {
@@ -282,6 +284,15 @@ public final class ArchitectureFigureRenderer {
                 }
                 remaining -= segment;
             }
+        }
+        // Keep centred keys where they fit. At crossings, either end of the key
+        // can instead sit beside its connector without covering the neighbouring stroke.
+        double sideOffset = labelWidth / 2.0 + 4;
+        int centreCount = anchors.size();
+        for (int i = 0; i < centreCount; i++) {
+            var anchor = anchors.get(i);
+            anchors.add(new Point2D.Double(anchor.x - sideOffset, anchor.y));
+            anchors.add(new Point2D.Double(anchor.x + sideOffset, anchor.y));
         }
         return anchors;
     }
