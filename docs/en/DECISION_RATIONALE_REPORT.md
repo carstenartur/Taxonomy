@@ -26,6 +26,13 @@ Individual decisions and reasons precede extensive architecture and provenance m
 
 **Compact** includes the overview and trees together with their complete original reasons. Short card excerpts link to these texts even when decision chapters and detailed evidence are not selected. Brief source and status details remain before the trees.
 
+<a id="source-process-review"></a>
+## Check a handoff in the original text and in the model
+
+When a saved evidence register from version 7 contains supported wording, **Business process in the original requirement** in the Word or HTML report shows who hands which object to whom. The sender, verb, object and recipient each refer to a passage in the saved text version. An immediately following “Otherwise” can point back to its condition. The JSON field `requirementEvidence.sourceProcessReview` records source references and UTF-16 offsets. Earlier frozen register versions retain their original contents.
+
+First check the wording, condition and recipient. Then inspect the model elements and directed relationships that support the same duty in the architecture result. In the [sealed-sample case](../testing/cross-sector-acceptance/source-process/README.md), the text supported all three handoffs. Its partial snapshot contained zero C3 elements and zero verified model relationships. Ambiguous conditions and missing implementation evidence remain open for review.
+
 ## Document language
 
 **Document language** offers **Follow analysis**, **Follow interface**, **German** and **English**. Without an explicit override, reports use the recorded analysis language; older results without that metadata use the request/interface locale. An explicit `language=de` or `language=en` takes precedence.
@@ -39,7 +46,7 @@ The values are **relevance and allocation scores**, not statistical probabilitie
 - Taxonomy root areas are scored independently on a 0–100 scale. Their values do not need to sum to 100.
 - Below a parent node, the absolute child score is the relevance value carried to that child.
 - The local share is calculated as `child score / parent score × 100` and explains the decision within the sibling group.
-- A present score of `0` means that the node was evaluated and rejected for this requirement.
+- A recorded `0` belongs to the assessment result. For products it can reflect the suitability threshold. Check the score kind, recorded reason and any warnings about the parent assessment.
 - A missing score means that the node was not evaluated. Missing is never rendered as 0%.
 
 ## Completeness and status
@@ -183,7 +190,7 @@ The architecture workbench offers **Architecture Word** and **Decision Word** fo
 - `GET /api/projects/{projectId}/snapshots/{snapshotId}/architecture-report/docx?language=en`
 - `GET /api/projects/{projectId}/snapshots/{snapshotId}/decision-report/docx?language=en`
 
-Both use the saved requirement version, decision evidence and persisted architecture graph. They do not recalculate the graph using current catalogue selections, preferences or proposals. Both contain the architecture overview, bounded detail figures, complete element/relation inventories, recommendation, recorded gaps and provenance. Decision Word also includes every parent/alternative in a linked tree overview and the complete decision chapters; missing scores remain “Not evaluated”, while zero means evaluated and rejected.
+Both use the saved requirement version, decision evidence and persisted architecture graph. They do not recalculate the graph using current catalogue selections, preferences or proposals. Both contain the architecture overview, bounded detail figures, complete element/relation inventories, recommendation, recorded gaps and provenance. Decision Word also includes every parent/alternative in a linked tree overview and the complete decision chapters; the report distinguishes a missing assessment from a stored zero.
 
 `X-Taxonomy-Snapshot-Id` and `X-Taxonomy-Graph-SHA256` identify the common source. The same values are embedded as `taxonomy.snapshot.id` and `taxonomy.graph.sha256` custom properties. The graph digest includes all frozen node/relation semantics and container metadata; it excludes mutable display titles and is distinct from the exchange formats’ semantic-only digest.
 

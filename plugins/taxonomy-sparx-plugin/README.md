@@ -43,9 +43,7 @@ snapshot: an uncheckpointed WAL file is not included by uploading only a `.qea`.
 ## ADMBw delivery from the architecture editor
 
 The editor can add C1–S1 and R7 to a private copy of a closed QEA project
-with the required ADMBw catalogues. It uses the same optional plugin and a
-separate checkpoint-based delivery action. See the
-[ADMBw profile and review steps](../../docs/features/admbw-conformance-de.md).
+with the required ADMBw catalogues. This separate delivery action takes a Git checkpoint, project code, root package GUID and a closed basis up to 32 MiB. Generic integration uploads are limited to 16 MiB by the host. A saved strict delivery brief requires coverage of the entire checkpoint during both preflight and download. Review the resulting native diagrams, catalogue identities and required fields in the designated EA/MDG environment. [English editor workflow](../../docs/en/ARCHITECTURE_EDITOR.md#prepare-an-admbw-delivery) · [German profile and review steps](../../docs/features/admbw-conformance-de.md) · [Example delivery and SQLite findings](../../docs/testing/administrative-architecture/bibliotheksauskunft-admbw.md)
 
 ## Supported projection
 

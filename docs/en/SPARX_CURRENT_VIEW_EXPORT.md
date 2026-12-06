@@ -1,27 +1,13 @@
 # Export the displayed architecture to Sparx EA
 
-Under **Export**, choose **Sparx EA / XMI (copy, experimental)** next to Visio.
-This uses the existing architecture without starting another analysis.
-After confirmation, the downloaded ZIP contains three files:
+Under **Architecture → Export**, choose **Sparx EA / XMI (copy, experimental)** to download the displayed working view as a ZIP. The export needs no further AI call. Use a separate EA test model for the import.
 
-- `architecture.xmi`: XMI 2.1 for a new copy in an EA test model.
-- `manifest.json`: original IDs, mappings, losses and the XMI checksum.
-- `README.txt`: safe import instructions and the distinction from synchronization.
+| File | What you can check |
+|---|---|
+| `architecture.xmi` | Elements and directed relationships in profile `sparx-xmi-2.1@3`. Stereotypes and tags identify the original Taxonomy type, including relationships carried as UML Associations. Recorded relationship evidence appears in tags and connector notes. |
+| `manifest.json` | Source IDs, new delivery GUIDs, source and target endpoints, mappings, losses and the XMI SHA-256. |
+| `README.txt` | Import instructions for the test copy. |
 
-Back up the EA model and inspect the loss report before importing. Keep diagram
-import disabled. Layout, positions and colors are not transferred as an EA diagram.
-Some relationship types are projected as labelled Associations; the original type
-is retained in the report and tags. This is not complete semantic equivalence.
-Unknown types are not silently omitted.
+Read the manifest and check the types, directions and losses before import. Keep diagram import disabled in EA. The XMI carries the model objects and connectors. Native diagram placement is available through QEA file exchange. Each direct export has its own GUID namespace and leaves the working view and synchronization checkpoint intact.
 
-**This does not update an existing EA model.** Every direct export receives a new
-copy namespace. Use the existing reviewed **Tool Integrations** connection for
-repeated bidirectional exchange. Downloading changes neither the active architecture
-nor a synchronization checkpoint. It does not pretend to identify a stored version.
-
-Compatibility with a specific Enterprise Architect version has not been certified.
-Microsoft Visio desktop acceptance also remains outstanding. When reporting a Visio
-error, include the build commit, exact message and downloaded file, when available.
-HTML login pages, incomplete ZIP responses, missing local entries and empty required
-members are rejected before download. The transport checks do not replace server-side
-schema validation or prove that a desktop product can open the file.
+For repeat deliveries with stable mappings, open **Tool integrations** in the architecture editor. You can review XMI changes there before applying them. With the optional Sparx plugin you can also deliver a `.qea` copy based on the exact file previously imported. The editor has a separate checkpoint assessment for ADMBw C1–S1/R7 delivery. Product acceptance of these copies in a licensed EA installation is outstanding. [Tool integrations](../features/sparx-integration.md) · [ADMBw delivery](ARCHITECTURE_EDITOR.md#prepare-an-admbw-delivery)

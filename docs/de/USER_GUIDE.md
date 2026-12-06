@@ -185,6 +185,8 @@ Antwort bei einer späteren Modellabfrage. Die gespeicherten Arbeitsabläufe erl
 
 Das Öffnen einer Anforderung, Aktualisieren des Status und Wiederherstellen der Seite liest nur den gespeicherten Vorgang. Für unterbrochene Verarbeitung wählen Sie im Projekt-Copilot **Verarbeitung fortsetzen**. Dabei gelten die gespeicherten Einstellungen dieses Vorgangs auch nach einer Änderung der Vorgaben; ausstehende Ergebnisverarbeitung kann abgeschlossen werden. Erforderlich sind sowohl die Berechtigung zum Bearbeiten von Fachdaten als auch zur Analyseausführung. Abgebrochene Vorgänge lassen sich nicht fortsetzen. Bei ungewisser Antwort aktualisieren Sie vor einer erneuten Entscheidung den gespeicherten Status; der Browser wiederholt den POST nicht automatisch.
 
+Bei einem Speicherstopp mit ungewissem Anbieteraufruf öffnen Sie **Gespeicherten Analysestand prüfen**. Im [Leitfaden zum Job-Center](PROJECT_REQUIREMENT_PORTFOLIO.md#portfolio-journal-recovery) stehen die Schritte zum Wiederholen oder Überspringen einzelner Fragen.
+
 <a id="analysis-scope-and-progress"></a>
 ## Umfang auswählen und Fortschritt verstehen
 
@@ -331,6 +333,8 @@ Der **Taxonomy Architecture Analyzer** unterstützt Architektur- und Anforderung
 | Benutzerkonten oder Servereinstellungen verwalten | **Werkzeuge → Administration / Servereinstellungen** öffnen; Admin-Einträge richten sich nach den Serverfunktionen |
 
 > Für die REST-API-Referenz, die von Entwicklern und Integratoren verwendet wird, siehe [API-Referenz](API_REFERENCE.md).
+
+Im [Entscheidungsbericht](DECISION_RATIONALE_REPORT.md#source-process-review) können Sie Übergaben anhand der Originalstellen lesen und mit den Modellbelegen für dieselbe Pflicht vergleichen.
 
 ---
 
@@ -1015,11 +1019,13 @@ Der Export-Tab bietet ein dediziertes Panel mit allen verfügbaren Exportformate
 
 ![Export-Tab — Gesamtansicht](../images/33-export-tab.png)
 
-Die Übersicht enthält Importoptionen und Exportgruppen. Der gemeinsame Berichtsdialog ist unten unter [Entscheidungsbericht konfigurieren](#configurable-decision-report) beschrieben.
+Der Export aus **Aktuelle Analyse** verwendet die geladene Arbeitsansicht. Für eine neue Analyse aktivieren Sie **Architekturansicht**. Für einen gespeicherten Stand wählen Sie in der Projekt-Workbench den gewünschten Snapshot. Der gemeinsame Berichtsdialog ist unten unter [Entscheidungsbericht konfigurieren](#configurable-decision-report) beschrieben.
 
 Der [Referenzablauf](https://github.com/carstenartur/Taxonomy/blob/main/docs/testing/scenario-acceptance.md) erklärt die Copilot- und Workbench-Bedienelemente an einer nachvollziehbaren Hochwasseranforderung und beschreibt die zugehörige Export-QA.
 
 > **Unterstützungsgrenze:** Browser-/SVG-/Vektor-PDF-Ansichten sind menschenlesbare Ansichten des ausgewählten Ergebnisses. Mermaid und JSON sind zweckgebundene Projektionen. ArchiMate-3.1- und Visio-2012-Downloads sind experimentelle begrenzte Teilmengen; Interoperabilität mit benannten Drittwerkzeugen sowie Öffnen/Bearbeiten/Speichern/erneutes Öffnen in Microsoft Visio Desktop sind nicht zertifiziert. Diese Bedienelemente belegen allein keine Gleichheit mit einem persistierten Snapshot; dafür ist ein ausdrücklich Snapshot-gebundener Architektur-Workbench-Endpunkt zu verwenden. Siehe die [Unterstützungsgrenze der Architekturexporte](FEATURE_MATRIX.md#unterstützungsgrenze-der-architekturexporte) sowie [#965](https://github.com/carstenartur/Taxonomy/issues/965), [#966](https://github.com/carstenartur/Taxonomy/issues/966) und [#967](https://github.com/carstenartur/Taxonomy/issues/967).
+
+Für eine Übergabe an Sparx EA erzeugt der XMI-Direktexport eine neue Kopie. Wenn ein vorhandenes Modell seine GUID-Zuordnungen behalten soll, verwenden Sie eine geprüfte Verbindung im Architektureditor. Mit installiertem Sparx-Plugin ist dort auch eine native QEA-Aktualisierungskopie verfügbar. [Sparx-Export der Arbeitsansicht](SPARX_CURRENT_VIEW_EXPORT.md) · [Sparx-Werkzeugintegrationen](../features/sparx-integration-de.md)
 
 ### SVG-Export
 
@@ -1041,7 +1047,7 @@ Die Spalten `AnalysisTaxonomies` und `AnalysisMode` nennen den aufgezeichneten A
 
 ### Experimentelle Visio-2012-VSDX-Teilmenge
 
-Klicken Sie auf **📥 Visio 2012 subset**, um die experimentelle begrenzte Visio-2012-VSDX-Teilmenge der Architekturansicht herunterzuladen. Das Paket enthält Ankerknoten, verwandte Elemente und beschriftete Beziehungen. Paketprüfungen zertifizieren nicht das Öffnen, Bearbeiten, Speichern und erneute Öffnen in Microsoft Visio Desktop; die Microsoft-Visio-Desktop-Abnahme bleibt in [#965](https://github.com/carstenartur/Taxonomy/issues/965) offen.
+Klicken Sie auf **📥 Visio 2012 subset**, um die experimentelle begrenzte Visio-2012-VSDX-Teilmenge der Architekturansicht herunterzuladen. Das Paket enthält Ankerknoten, verwandte Elemente und beschriftete Beziehungen. Die technische Paketprüfung ist dokumentiert. Für Öffnen, Bearbeiten, Speichern und erneutes Öffnen in Microsoft Visio Desktop steht die Produktabnahme aus. [Externe Abnahme EXT-04](../internal/TODO-EXTERNAL-INPUT.md#ext-04)
 
 Für ein exakt gespeichertes Ergebnis öffnen Sie die **Architecture Workbench**, wählen den Snapshot und prüfen die angezeigte Snapshot-/Commit-Identität sowie das Profil `visio-2012-opc-supported-subset-v3`. **Download Visio + manifest** liefert ein ZIP mit `diagram.vsdx`, `mapping-profile.json` und `manifest.json`. Die VSDX-Datei enthält dieselben Übergabe- und Profildaten zusätzlich eingebettet. Stabile Taxonomy-Identitäten, Originaltypen, Bewertungen, Auswahlmerkmale und freigegebene menschliche Review-Daten bleiben als typisierte Shape-Daten erhalten. Das Manifest beschreibt Abbildungen und Auslassungen und bindet VSDX und Profil mit SHA-256.
 
@@ -1055,15 +1061,13 @@ Dichte Diagramme erhalten native Beziehungsdetailseiten mit höchstens sechs End
 
 Vollständige gespeicherte Knoten- und Beziehungsbegründungen stehen zusätzlich auf sichtbaren Nachweisseiten. Die `N…`-/`R…`-Schlüssel verbinden die kompakten Diagramme mit diesen umgebrochenen Originaltexten. Erforderliche Begründungen werden bei einem überschrittenen Exportlimit nicht stillschweigend weggelassen.
 
-VSDX ist eine experimentelle visuelle Übergabe. ArchiMate Exchange zusammen mit kanonischen JSON-Nachweisen dient dem gesonderten semantischen Austausch; dessen unabhängige Werkzeugabnahme bleibt in #967 offen. Änderungen an der VSDX-Datei aktualisieren Taxonomy nicht. Siehe [VSDX-Profil und Abnahmeverfahren](../dev/VISIO_HANDOFF_PROFILE.md) sowie [Versionshinweise 1.4.1](https://github.com/carstenartur/Taxonomy/blob/v1.4.1/docs/de/RELEASE_NOTES_1_4_1.md).
+Die VSDX-Datei dient der visuellen Weiterbearbeitung. Änderungen verbleiben in dieser Datei. Für die Modellübergabe mit Typzuordnungen und Verlustbericht steht ArchiMate Exchange zur Verfügung. [VSDX-Profil und Abnahmeverfahren](../dev/VISIO_HANDOFF_PROFILE.md)
 
-> **Voraussetzung:** Die Checkbox „Architecture View" muss vor der Durchführung der Analyse aktiviert worden sein.
+Wenn der Visio-Download fehlschlägt, halten Sie Build-Commit, genaue Fehlermeldung und gegebenenfalls die heruntergeladene Datei fest. Die Anwendung erkennt unter anderem Anmeldeseiten und unvollständige ZIP-Antworten vor dem Download.
 
 ### Experimentelle ArchiMate-3.1-Teilmenge
 
-Klicken Sie auf **📥 ArchiMate 3.1 subset**, um die experimentelle begrenzte ArchiMate-3.1-Teilmenge herunterzuladen. Jede Datei wird gegen den festgeschriebenen 3.1-XSD-Satz validiert. Im Snapshot-Workbench enthält **Download ArchiMate + manifest** die XML-Datei, das versionierte Mapping-Profil und den maschinenlesbaren Verlustbericht. Stabile IDs, typisierte Eigenschaften und Ansichten bleiben im unterstützten Taxonomy-Roundtrip erhalten. Interoperabilität mit unabhängigen Werkzeugen bleibt unzertifiziert in [#967](https://github.com/carstenartur/Taxonomy/issues/967); siehe [Profil und Grenzen](../dev/ARCHIMATE_EXCHANGE_PROFILE.md).
-
-> **Voraussetzung:** Die Checkbox „Architecture View" muss vor der Durchführung der Analyse aktiviert worden sein.
+Klicken Sie auf **📥 ArchiMate 3.1 subset**, um die experimentelle begrenzte ArchiMate-3.1-Teilmenge herunterzuladen. Jede Datei wird gegen den festgeschriebenen 3.1-XSD-Satz validiert. Im Snapshot-Workbench enthält **Download ArchiMate + manifest** die XML-Datei, das versionierte Mapping-Profil und den maschinenlesbaren Verlustbericht. Stabile IDs, typisierte Eigenschaften und Ansichten bleiben im unterstützten Taxonomy-Roundtrip erhalten. Neue Workbench-Exporte verwenden Profil v4. Interoperabilität mit unabhängigen Werkzeugen ist für die getesteten Beispieldateien dokumentiert. Bei Rückgaben aus Archi meldet die Vorschau beobachtete Darstellungsänderungen anhand von Original und Rückexport. Eine allgemeine Produktzertifizierung steht aus. [Profil und Grenzen](../dev/ARCHIMATE_EXCHANGE_PROFILE.md) · [Archi-Rückgabe](../features/standards-interoperability-de.md#begrenzte-archi-rückgabe-als-katalogbeziehungen)
 
 ### Mermaid-Flowchart-Export
 
@@ -1075,8 +1079,6 @@ Klicken Sie auf **📥 Mermaid**, um die Architekturansicht als Mermaid-Flowchar
 - **Anker-Markierungen** (★) und Relevanz-Prozentsätze
 
 Die Mermaid-Datei kann direkt in GitHub-READMEs, Confluence-Seiten und jedem Markdown-Renderer eingebettet werden, der die Mermaid-Syntax unterstützt. Fügen Sie den Inhalt einfach in einen ` ```mermaid `-Codeblock ein.
-
-> **Voraussetzung:** Die Checkbox „Architecture View" muss vor der Durchführung der Analyse aktiviert worden sein.
 
 ### JSON-Bewertungsexport
 
@@ -2245,7 +2247,7 @@ Für vollständige Details siehe den [Dokumentenimport-Leitfaden](DOCUMENT_IMPOR
 - Verwenden Sie **CSV**, um Bewertungen mit Kollegen zu teilen, die keinen Zugang zur Anwendung haben.
 - Verwenden Sie **JSON**, um einen vollständigen Snapshot des Analyseergebnisses (Bewertungen + Begründungen + Anforderungstext) zu speichern, der später mit **📤 Load Scores** wieder geladen werden kann.
 - Verwenden Sie **Visio**- oder **ArchiMate**-Export, um Ergebnisse in Ihre Enterprise-Architecture-Werkzeuge zu integrieren.
-- Aktivieren Sie immer das Kontrollkästchen **Architecture View** vor der Analyse, wenn Sie Visio- oder ArchiMate-Dateien exportieren möchten.
+- Für eine neue Arbeitsansicht wählen Sie vor der Analyse **Architekturansicht**. Gespeicherte Snapshots können Sie direkt aus der Projekt-Workbench exportieren.
 
 ---
 

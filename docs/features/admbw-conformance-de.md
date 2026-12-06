@@ -100,8 +100,7 @@ Vorprüfung und Download zusätzlich, ob sämtliche Elemente, Beziehungen,
 Anforderungen und Zuordnungen des Checkpoints in den zwei Liefersichten
 vertreten sind. Die Bewertung zeigt ausgelassene Objekte und Gründe auch dann,
 wenn die vollständige Lieferung gesperrt ist. Diese Wahl gilt für den jeweiligen
-Export. Die fachlichen Prüfpunkte im Bericht gelten auch bei vollständiger
-Objektabdeckung.
+Export. Verlangt der gespeicherte Architekturauftrag bereits eine vollständige Lieferung, gilt die Prüfung automatisch. Der [Beispielfall Bibliotheksauskunft](../testing/administrative-architecture/bibliotheksauskunft-admbw.md) enthält die erzeugte QEA und das unabhängige SQLite-Prüfprotokoll für beide Sichten. Die fachlichen Prüfpunkte im Bericht gelten auch bei vollständiger Objektabdeckung.
 
 Der Export erstellt die Paketpfade unter der ausgewählten Modellwurzel.
 Eindeutige vorhandene Pakete werden wiederverwendet. Ein bereits vorhandenes
@@ -181,6 +180,8 @@ wiederholt die Strukturprüfung für den angegebenen Commit. Die Antwort enthäl
 die QEA-Kopie als Download und den Quellcommit im Header `X-Taxonomy-Commit`.
 Die Berechtigung `integration:export` und der Zugriff auf den Git-Kontext
 gelten auch für diesen Download.
+
+Für eine Vorprüfung vor dem Download steht `POST /api/architecture/editor.admbw.qea/preflight` bereit. Sie verwendet dieselbe QEA-Basis, Modellwurzel und Checkpoint-Auswahl und liefert das Prüfergebnis als JSON. Mit `requireCompleteCoverage=true` lässt sich die vollständige Objektabdeckung auch für eine einzelne Lieferung verlangen. Eine bereits im Auftrag verbindlich gesetzte Vorgabe gilt bei beiden Aufrufen.
 
 Die genaue Quellrevision, SHA-256-Fingerprints und die unterstützten QEA-Operationen
 sind im [Austauschvertrag](qea-exchange-operation-evidence.md) dokumentiert.

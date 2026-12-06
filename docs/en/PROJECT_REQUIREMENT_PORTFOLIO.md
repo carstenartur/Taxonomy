@@ -300,6 +300,13 @@ The request is accepted as a persisted background job. The page remains usable w
 
 Active and completed jobs are restored after a browser reload. A successful or partial item creates one immutable snapshot for exactly one requirement version.
 
+<a id="portfolio-journal-recovery"></a>
+### Review saved model questions after a memory stop
+
+Open the affected item in the job centre or the saved project Copilot operation for the requirement. **Check saved analysis state** loads the current question journal. If a model request has an uncertain outcome, select its question and choose **Retry selected questions** or **Skip selected questions**. Retrying may incur a second provider charge. A skipped question remains open in the result.
+
+The decision applies to the displayed requirement version and journal revision. Refresh if the state has changed. Continuation reuses saved answers and retains the earlier snapshot for comparison. The server checks whether the selected state is eligible. [Two recorded recoveries](../testing/cross-sector-acceptance/pruefprotokoll.md)
+
 ## 5. Review mappings and architecture impact
 
 Open a requirement detail workspace and select an analysis snapshot.

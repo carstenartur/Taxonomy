@@ -77,7 +77,8 @@ docker compose -f docker-compose.observability.yml down --volumes
 Diese Aufrufe hängen den Agent nicht an:
 
 ```bash
-./mvnw -pl taxonomy-app -am spring-boot:run
+./mvnw -pl taxonomy-app -am package -DskipTests
+java -Dloader.path=taxonomy-app/target/features -jar taxonomy-app/target/taxonomy-app-*.jar --taxonomy.plugins.directory=taxonomy-app/target/plugins
 docker build -t taxonomy .
 docker run --rm taxonomy
 ```

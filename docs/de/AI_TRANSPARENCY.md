@@ -1,6 +1,6 @@
 # KI-Transparenz
 
-Dieses Dokument stellt Transparenz über die im Taxonomy Architecture Analyzer verwendeten KI-/LLM-Komponenten her, in Übereinstimmung mit der KI-Verordnung (KI-VO, Verordnung (EU) 2024/1689) und den geltenden Transparenzanforderungen für KI-Systeme im behördlichen und unternehmerischen Einsatz.
+Dieses Dokument beschreibt die KI-Funktionen, ihre Datenflüsse und die verfügbaren Nachweise für Architekturarbeit in Behörden und Unternehmen.
 
 ---
 
@@ -16,27 +16,27 @@ Dieses Dokument stellt Transparenz über die im Taxonomy Architecture Analyzer v
 8. [Einschränkungen und Risiken](#einschränkungen-und-risiken)
 9. [Diagnose und Überwachung](#diagnose-und-überwachung)
 10. [Konfiguration für den behördlichen Einsatz](#konfiguration-für-den-behördlichen-einsatz)
-11. [Zeitplan zur Einhaltung der KI-Verordnung](#zeitplan-zur-einhaltung-der-ki-verordnung)
-12. [BSI-Konformität](#bsi-konformität)
+11. [Unterlagen zur Bewertung des KI-Einsatzes](#zeitplan-zur-einhaltung-der-ki-verordnung)
+12. [Unterlagen für eine BSI-orientierte Prüfung](#bsi-konformität)
 
 ---
 
 ## Klassifizierung des KI-Systems
 
-Gemäß der KI-Verordnung (Verordnung (EU) 2024/1689) wird der Taxonomy Architecture Analyzer wie folgt klassifiziert:
+Der vorgesehene Produktzweck und die Datenflüsse bilden einen Ausgangspunkt für die Bewertung des konkreten Einsatzes.
 
 | Aspekt | Bewertung |
 |---|---|
-| **Risikokategorie** | **Minimales Risiko** — Das System unterstützt bei der Architekturanalyse, einer technischen Beratungsaufgabe. Es trifft keine autonomen Entscheidungen, die Einzelpersonen betreffen. |
+| **Einsatzkontext** | Fachliche Entscheidungshilfe für Architektur und Anforderungsanalyse. Zweck, Daten, Modellbetrieb und Auswirkungen des konkreten Vorhabens sind bei der Einführung zu bewerten. |
 | **Zweck** | Entscheidungsunterstützungswerkzeug für IT-Architekten. Alle KI-Ausgaben sind beratend und erfordern eine menschliche Überprüfung. |
-| **Autonomiegrad** | **Keiner** — Das System präsentiert bewertete Vorschläge. Menschliche Architekten akzeptieren, lehnen ab oder modifizieren alle Ausgaben. |
-| **Verarbeitung personenbezogener Daten** | Minimal — nur Benutzerkontodaten. Texte zu Geschäftsanforderungen sollten keine personenbezogenen Daten enthalten. |
+| **Automatisierung** | Nach dem Start kann Taxonomy Fragen stellen, gültige Antworten speichern und Vorschläge ableiten. Die Übernahme in die Anforderung oder die Arbeitsarchitektur erfolgt durch die jeweils vorgesehene Prüfentscheidung. |
+| **Datenumfang** | Anforderungstexte, Dokumentauszüge, gespeicherte Modellbelege und Benutzerdaten können je nach Inhalt personenbezogene Angaben enthalten. Der gewählte Anbieter bestimmt, wo die ihm übermittelten Texte verarbeitet werden. |
 
 ---
 
 ## Übersicht der KI-Komponenten
 
-Die Anwendung nutzt KI in zwei unterschiedlichen Bereichen:
+Taxonomy verwendet generative Modelle und lokale Embeddings für unterschiedliche Arbeitsschritte.
 
 ### 1. LLM-basierte Analyse (Cloud oder lokal)
 
@@ -82,24 +82,12 @@ KI-gestützte Modi:
 <a id="supported-llm-providers"></a>
 ## Unterstützte LLM-Anbieter
 
-| Anbieter | Modell | API-Endpunkt | Datenspeicherort | Kostenloses Kontingent |
-|---|---|---|---|---|
-| **Google Gemini** | gemini-2.0-flash | `generativelanguage.googleapis.com` | Google Cloud (US/EU) | 15 RPM, 1500 RPD |
-| **OpenAI** | gpt-4o-mini | `api.openai.com` | OpenAI Cloud (US) | Nur kostenpflichtig |
-| **DeepSeek** | deepseek-chat | `api.deepseek.com` | DeepSeek Cloud (China) | Begrenzt kostenlos |
-| **Qwen** (Alibaba) | qwen-turbo | `dashscope.aliyuncs.com` | Alibaba Cloud (China) | Begrenzt kostenlos |
-| **Llama** (Meta via API) | llama-3.3-70b | `api.llama-api.com` | Llama API Cloud | Begrenzt kostenlos |
-| **Mistral** | mistral-small-latest | `api.mistral.ai` | Mistral Cloud (EU) | Begrenzt kostenlos |
-| **LOCAL_ONNX** | Integriertes Bewertungsmodell | Keiner (lokal) | **Nur On-Premises** | Unbegrenzt |
+Zur Grundausstattung gehören Gemini, OpenAI, DeepSeek, Qwen, Llama und Mistral sowie zwei weitere Ausführungsarten. Mit `CUSTOM_OPENAI` sendet Taxonomy generative Anfragen an einen konfigurierten OpenAI-kompatiblen Chat-Completions-Endpunkt, etwa einen selbst betriebenen vLLM-Server. `LOCAL_ONNX` berechnet Embeddings im Anwendungsprozess für Suche und Ähnlichkeitsbewertung. Generative Beziehungsprüfung und Neuformulierung brauchen einen sprachgenerierenden Anbieter. Installierte Erweiterungen können zusätzliche Anbieter registrieren.
 
 ### Anbieterauswahl
 
-Der Anbieter wird in folgender Priorität ausgewählt:
+Eine zulässige Auswahl für den einzelnen Lauf hat Vorrang vor `LLM_PROVIDER`. Ohne Vorgabe prüft Taxonomy die konfigurierten Cloud-Schlüssel in der Reihenfolge Gemini, OpenAI, DeepSeek, Qwen, Llama und Mistral und anschließend URL und Modell für `CUSTOM_OPENAI`. Fehlt jede Konfiguration, ist Gemini vorausgewählt. Für eine Anfrage muss der Anbieter betriebsbereit sein. Eingebaute Modellvorgaben, eigene Endpunkte und Betriebsprüfung beschreibt die [Anbieterreferenz](AI_PROVIDERS.md).
 
-1. **Anfragespezifische Überschreibung** — API-Clients können einen Anbieter im Anfragekörper angeben
-2. **Explizite Konfiguration** — Umgebungsvariable `LLM_PROVIDER`
-3. **Automatische Erkennung** — Erster verfügbarer Anbieter durch Schlüsselerkennung (Gemini → OpenAI → DeepSeek → Qwen → Llama → Mistral)
-4. **Fallback** — Wenn kein Anbieter verfügbar ist, gibt die Analyse einen Fehler zurück; Navigation und Suche bleiben funktionsfähig
 
 ---
 
@@ -167,25 +155,18 @@ Der Anbieter wird in folgender Priorität ausgewählt:
 
 ### Wie Bewertungen generiert werden
 
-1. Der Text der Geschäftsanforderung wird zusammen mit den Beschreibungen der Taxonomie-Knoten an den konfigurierten LLM-Anbieter gesendet
-2. Der LLM gibt für jeden Knoten einen Relevanzwert (0–100) zurück
-3. Bewertungen werden durch den Taxonomiebaum propagiert (Eltern-/Kind-Beziehungen)
-4. Knoten mit Bewertungen ≥ 70 (konfigurierbar über `TAXONOMY_ANALYSIS_MIN_SCORE`) werden in Architekturansichten aufgenommen
+Die hierarchische Analyse bewertet jede ausgewählte Wurzel unabhängig. Ein positiver Wert eröffnet ein Budget für ihre Unterkategorien. Ein begründeter Ausschluss schließt den Zweig. Fehlt eine entscheidende Angabe, kann die Wurzel mit einer Rückfrage offen bleiben. Konkrete Katalogprodukte erhalten eine eigene Eignungsbewertung. Die lokale Vorschau und die begrenzte Kandidatenprüfung haben eigene Ergebnisse. [Berechnung und Grenzen](TAXONOMY_SCORING.md)
 
 ### Erklärungsnachweise
 
-Jedes Analyseergebnis enthält:
-
-- **Bewertung** (0–100) — numerische Relevanzbewertung
-- **Begründung** — Texterklärung des LLM, warum ein Knoten seine Bewertung erhalten hat
-- **Konfidenzindikatoren** — basierend auf der selbstberichteten Sicherheit des Modells
+Gespeicherte Bewertungen können Begründungen und Belegstellen zur Anforderung enthalten. Die vollständige Analyse prüft gesondert mögliche gerichtete Beziehungen. Der resultierende Graph kann leer sein, auch wenn alle vorgesehenen Suchaufgaben erledigt sind. Die Quellen, den Suchumfang und die offenen Fragen zeigt der [Entscheidungsbericht](DECISION_RATIONALE_REPORT.md).
 
 ### Einschränkungen der Erklärbarkeit
 
 - LLM-Begründungen werden vom Modell generiert und spiegeln möglicherweise nicht exakt die interne Bewertungslogik wider
 - Verschiedene Anbieter können dieselbe Anforderung unterschiedlich bewerten
 - Bewertungen sollten als **beratende Vorschläge** interpretiert werden, nicht als definitive Einschätzungen
-- Der `LOCAL_ONNX`-Anbieter verwendet einen einfacheren Bewertungsalgorithmus mit weniger differenzierten Erklärungen
+- Bei `LOCAL_ONNX` stammt der Wert aus der Ähnlichkeit der Embeddings. Das Modell erzeugt keine sprachliche Begründung.
 
 ---
 
@@ -236,7 +217,7 @@ Die Anwendung ist als **Human-in-the-Loop**-System konzipiert:
 | **Export** | Der Architekt löst den Export aus — überprüft die Ausgabe vor der Weitergabe |
 | **Versionskontrolle** | Der Architekt committet DSL-Änderungen — vollständige Versionshistorie mit Zuordnung |
 
-**Keine autonomen Aktionen:** Die KI modifiziert niemals Daten, committet keine Änderungen und erzeugt keine Ausgaben ohne explizite Benutzeraktion.
+Ein gestarteter Auftrag kann ohne geöffneten Browser weiterlaufen und Ergebnisse speichern. Neuformulierung, Übernahme und Veröffentlichung haben eigene Prüfschritte.
 
 ---
 
@@ -259,34 +240,16 @@ Die Anwendung ist als **Human-in-the-Loop**-System konzipiert:
 
 ### KI-Statusanzeige
 
-Die Anwendung zeigt ein KI-Status-Badge in der Navigationsleiste an:
-
-| Status | Bedeutung |
-|---|---|
-| 🟢 **Verbunden** | LLM-Anbieter ist erreichbar und antwortet |
-| 🟡 **Eingeschränkt** | Anbieter ist langsam oder ratenbegrenzt |
-| 🔴 **Nicht verfügbar** | Kein LLM-Anbieter konfiguriert oder erreichbar |
+**Systemstatus** zeigt die gemeldeten Fähigkeiten des gewählten Anbieters. Lokale Embeddings können Analyse und Suche ermöglichen. Bei `CUSTOM_OPENAI` prüft Taxonomy zusätzlich den optionalen Modelllisten-Endpunkt des Servers. Eine erreichbare Modellliste belegt die Verbindung. Die Eignung des ausgewählten Modells lässt sich erst an einer tatsächlichen Anfrage prüfen. [Bedeutung der Statusanzeigen](AI_PROVIDERS.md)
 
 ### Admin-Diagnose-Endpunkt
 
-`GET /api/ai-diagnostics` (Rolle ADMIN erforderlich) gibt zurück:
-
-- Name und Modell des aktiven LLM-Anbieters
-- Anfrage-/Antwortstatistiken
-- Durchschnittliche Antwortzeit
-- Fehlerrate und letzter Fehler
-- Status der Ratenbegrenzung
+`GET /api/diagnostics` setzt die Berechtigung `admin:diagnostics` voraus. Die Antwort enthält den ausgewählten Anbieter, Konfigurationsstatus und Aufrufstatistiken. [Anbieterdiagnose](AI_PROVIDERS.md)
 
 ### LLM-Kommunikationsprotokoll
 
-Das Admin-Panel enthält ein Kommunikationsprotokoll, das Folgendes anzeigt:
+Die Analyseoberfläche kann die für den jeweiligen Lauf verfügbaren Aufrufdetails anzeigen, darunter Prompt, aufgezeichnete Antwort, Anbieter, Dauer und Fehler. Darin können Text oder Auszüge der Anforderung stehen. Prüfen Sie vor einer Weitergabe den tatsächlichen Inhalt des ausgewählten Nachweises.
 
-- Vollständiger an den LLM gesendeter Prompt-Text
-- Vollständiger empfangener Antworttext
-- Zeitstempel, Dauer und Token-Anzahl
-- Verwendeter Anbieter und Modell
-
-Dieses Protokoll ist nur für Administratoren zugänglich und wird im Arbeitsspeicher gehalten (nicht persistiert).
 
 ---
 
@@ -316,61 +279,24 @@ TAXONOMY_AUDIT_LOGGING=true
 SPRING_PROFILES_ACTIVE=production,postgres
 ```
 
-### EU-basierte Anbieteralternative
+### Verarbeitung außerhalb des Anwendungsservers
 
-Wenn Cloud-basierte LLM-Analyse akzeptabel ist, die Daten aber innerhalb der EU bleiben müssen:
+Für generative Analysen im eigenen Netz lässt sich ein eigener [OpenAI-kompatibler Endpunkt](AI_PROVIDERS.md) konfigurieren. Bei einem gehosteten Dienst richten sich Verarbeitungsort, Aufbewahrung und zulässige Daten nach dem tatsächlich vereinbarten Endpunkt und den Vertragsbedingungen. Der Name des Anbieters allein bestätigt keinen Verarbeitungsort.
 
-```bash
-# Mistral is hosted in the EU (France)
-LLM_PROVIDER=MISTRAL
-MISTRAL_API_KEY=your-key
-
-# Or Google Gemini with EU data residency (check current terms)
-LLM_PROVIDER=GEMINI
-GEMINI_API_KEY=your-key
-```
 
 ---
 
-## Zeitplan zur Einhaltung der KI-Verordnung
+<a id="zeitplan-zur-einhaltung-der-ki-verordnung"></a>
+## Unterlagen zur Bewertung des KI-Einsatzes
 
-Die folgende Tabelle ordnet die Pflichten aus der KI-Verordnung (Verordnung (EU) 2024/1689) dem Taxonomy Architecture Analyzer zu und nennt die jeweiligen Geltungstermine:
+Für die Einsatzprüfung kann das Projekt die dokumentierte Modellanbindung, die Datenflüsse, die Rollen und die menschlichen Übernahmeschritte heranziehen. Zum Betriebsnachweis gehören der tatsächlich konfigurierte Endpunkt, die betroffenen Daten und die Vereinbarungen mit dem Modellbetreiber. Die rechtliche Einordnung erfolgt für den konkreten Einsatzzweck. [KI-Verordnung](https://eur-lex.europa.eu/eli/reg/2024/1689/oj/deu)
 
-| Pflicht | Geltungsdatum | Status | Bewertung |
-|---|---|---|---|
-| **Verbotene KI-Praktiken** (Art. 5) | 02.02.2025 ✅ | ✅ Nicht betroffen | Kein Social Scoring, keine Emotionserkennung oder manipulative Techniken |
-| **KI-Kompetenz** (Art. 4) | 02.02.2025 ✅ | ✅ Dokumentiert | Betreiber müssen KI-kompetentes Personal sicherstellen — siehe [KI-Kompetenzkonzept](AI_LITERACY_CONCEPT.md) |
-| **GPAI-Modellpflichten** (Art. 51–56) | 02.08.2025 ✅ | ✅ Nicht betroffen | Taxonomy *nutzt* GPAI, *stellt aber keine* GPAI-Modelle *bereit* — Anbieterpflicht gilt |
-| **Vollständige Anwendbarkeit** (Art. 6–49) | 02.08.2026 | ✅ Konform | Klassifizierung als minimales Risiko — keine Registrierung erforderlich; Transparenzpflichten erfüllt |
+Das [KI-Kompetenzkonzept](AI_LITERACY_CONCEPT.md) enthält Übungen für Architektur, Projektleitung und Administration. Teilnahme und Verständniskontrollen dokumentiert die einsetzende Organisation.
 
-### Zuordnung der GPAI-Anbieterpflichten
+<a id="bsi-konformität"></a>
+## Unterlagen für eine BSI-orientierte Prüfung
 
-Da der Taxonomy Architecture Analyzer GPAI-Modelle (General Purpose AI) nutzt, diese aber weder entwickelt noch vertreibt, gelten die GPAI-spezifischen Pflichten nach Art. 51–56 für die Modellanbieter, nicht für die Taxonomy-Anwendung:
-
-| GPAI-Pflicht | Verantwortliche Partei | Rolle der Taxonomy-Anwendung |
-|---|---|---|
-| Technische Dokumentation (Art. 53) | LLM-Anbieter (Google, OpenAI, Mistral usw.) | Nutzer — keine Pflicht |
-| Urheberrechtskonformität (Art. 53) | LLM-Anbieter | Nutzer — keine Pflicht |
-| Nachgelagerte Information (Art. 53) | LLM-Anbieter | Empfänger — Anbieterinformationen in [KI-Anbieter](AI_PROVIDERS.md) dokumentieren |
-| Bewertung systemischer Risiken (Art. 55) | LLM-Anbieter (falls zutreffend) | Nutzer — keine Pflicht |
-
-### Pflichten zur KI-Kompetenz
-
-Seit dem 02.02.2025 verlangt Art. 4, dass Betreiber sicherstellen, dass Personal, das mit KI-Systemen interagiert, über ausreichende KI-Kompetenz verfügt. Der Taxonomy Architecture Analyzer adressiert dies durch:
-
-- **[KI-Kompetenzkonzept](AI_LITERACY_CONCEPT.md)** — Schulungskonzept mit rollenspezifischen Lehrplänen
-- **Erklärungsnachweise** — jede KI-Ausgabe enthält einen Begründungstext
-- **Human-in-the-Loop-Design** — keine autonomen Aktionen; alle Ausgaben erfordern eine menschliche Überprüfung
-
----
-
-## BSI-Konformität
-
-Für Bereitstellungen in der deutschen Bundesverwaltung hat das BSI (Bundesamt für Sicherheit in der Informationstechnik) Kriterien für KI-Systeme im behördlichen Einsatz veröffentlicht. Die Konformität des Taxonomy Architecture Analyzer ist dokumentiert in:
-
-- **[BSI-KI-Checkliste](BSI_KI_CHECKLIST.md)** — detaillierte Zuordnung der BSI-Kriterien zur Taxonomy-Implementierung
-
----
+Die [KI-Checkliste](BSI_KI_CHECKLIST.md) ordnet Produktfunktionen und vorgeschlagene Betriebsprüfungen ein. Für eine Einstufung des konkreten Systems werden die installierte Version und die örtlichen Nachweise benötigt.
 
 ## Verwandte Dokumentation
 

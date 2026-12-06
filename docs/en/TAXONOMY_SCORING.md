@@ -43,12 +43,11 @@ Source hierarchy, added classification, navigation and architecture relationship
 
 ## Current category arithmetic: a weight budget
 
-The prompt requires integer scores and reasons summing to parent budget `P`. For positive returned total `S`, the parser proportionally normalizes differences:
+The prompt requests percentage values for the offered categories. For a positive returned sum `S`, the parser allocates the parent budget `P` proportionally. Two equally weighted children under a 1% parent receive 0.5% each. Further subdivisions can retain smaller positive values. JSON represents fractions with a decimal point.
 
 ```text
 w_i = P * r_i / S
-Floor values, then assign remaining units to the largest fractional remainders.
-P = 60; returned child values 80, 40 -> 40, 20.
+P = 60, weights 80 and 40 → 40 and 20
 ```
 
 Values remain unchanged when `S = P`; an all-zero response stays zero. A returned sum above `P` creates a `TaxonomyDiscrepancy`. That sum finding is not the still-missing semantic child/parent consistency check.
@@ -72,8 +71,8 @@ answers remain readable without inventing retrospective evidence.
 `analysisRole=PRODUCT` enables independent suitability against the original requirement. Candidates are code-sorted, assessed in configurable batches of at most ten, then filtered by the default threshold 50: `49, 80, 90` becomes structured `0, 80, 90`. This is not an allocation totalling 100.
 
 ```text
-Version 1: effective relevance = round(direct parent relevance * suitability / 100)
-Parent 40 and suitability 80 -> effective value 32.
+Version 2: effective relevance = direct parent relevance * suitability / 100
+Parent 1.5 and suitability 60 -> effective value 0.9.
 ```
 
 An unevaluated direct parent yields effective fallback `0` with a warning, not evidence of unsuitability. Multiplication is an existing weighting heuristic, not validated conditional probability. A wrong parent can distort search or the derived value. Mixed sibling sets allocate the parent budget to categories and independently score products; adding these values as a fulfilment total is invalid.
@@ -86,7 +85,7 @@ Equal high scores can describe jointly needed contributions, alternatives or mer
 
 ## Errors, stored values and limitations
 
-This baseline still inserts zeros for missing category replies and failure placeholders. Interpret zero together with errors, warnings, status and the original reply. #1113 addresses this separately; integration is not assumed here. A below-threshold reply is not an original model zero either.
+The hierarchical parser validates replies for all offered nodes before normalization. Missing, foreign or invalid responses leave the question open. An explicit zero, a product suitability below the threshold and an unassessed node have different meanings. For older records containing only a number, consult their original status and available evidence.
 
 `LlmCallDetail` and incremental events already contain normalized/filtered values. `AnalysisResult.rawScores` precedes additional product-parent weighting, not every transformation of the provider reply. The original reply, `scoreDetails`, `scoreSemanticsVersion`, warnings and frozen catalogue belong to the evidence. Future migration must preserve original values separately from transformations.
 

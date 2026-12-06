@@ -10,7 +10,7 @@ Der UA-Prompt betrachtet benutzerseitige Werkzeuge, operative Anwendungen und Be
 
 ## Bewertung heute
 
-UA-Kategorien verwenden die gemeinsame Elternbudgetverteilung. Kommunikations- und Auswertungsfunktionen können zum Beispiel Anteile 40 und 20 eines Elternwerts 60 erzeugen. Diese Zahlen sind Gewichte, keine Anzahl erforderlicher Programme und kein Beleg für zwei getrennte Anwendungen. Eigene und anwendbare Quell-Vorfahrenbeschreibungen bleiben erhalten. Gemeinsame Rundungs-, Wurzel- und Fehlergrenzen gelten.
+UA-Kategorien verwenden die gemeinsame Elternbudgetverteilung. Kommunikations- und Auswertungsfunktionen können zum Beispiel Anteile 40 und 20 eines Elternwerts 60 erzeugen. Diese Zahlen sind Gewichte, keine Anzahl erforderlicher Programme und kein Beleg für zwei getrennte Anwendungen. Eigene und anwendbare Quell-Vorfahrenbeschreibungen bleiben erhalten. Auch kleine positive Anteile bleiben als Dezimalwerte erhalten.
 
 ## Klassifikation und konkreter Beitrag
 

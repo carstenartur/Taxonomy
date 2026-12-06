@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
 final class DocumentationLinkPolicy {
 
     static final List<String> DEFAULT_INPUTS = List.of(
-            "README.md", "CITATION.md", "RESEARCH.md", "docs", ".github");
+            "README.md", "README.de.md", "CITATION.md", "RESEARCH.md", "docs", ".github");
 
     static final Set<String> IGNORED_DIRECTORY_NAMES = Set.of(
             ".git",

@@ -186,7 +186,7 @@ Jedes Framework wird durch ein **Zuordnungsprofil** unterstützt, das Folgendes 
 - `supportedElementTypes()` — Listet alle externen Elementtypen auf, die das Profil verarbeiten kann
 - `supportedRelationTypes()` — Listet alle externen Beziehungstypen auf, die das Profil verarbeiten kann
 
-Ein **ArchiMate-Zuordnungsprofil** ist ebenfalls in der Codebasis für den zukünftigen ArchiMate-Modellimport verfügbar und ordnet 10 ArchiMate-Elementtypen und 11 Beziehungstypen zu.
+Für ArchiMate-3.x-XML stehen eigene Routen bereit. `POST /api/import/preview/archimate` prüft die Datei und gleicht ihre Elemente mit dem Katalog ab. `POST /api/import/archimate` legt die passenden Beziehungen in der aktiven Arbeitskopie an. Für die geprüfte Rückgabe eines Workbench-Exports aus Archi laden Sie zusätzlich das Original hoch. [Standardaustausch und Archi-Rückgabe](../features/standards-interoperability-de.md)
 
 ---
 

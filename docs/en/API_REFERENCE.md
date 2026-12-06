@@ -299,12 +299,14 @@ curl -u "admin:${TAXONOMY_ADMIN_PASSWORD}" -X POST http://localhost:8080/api/pro
 
 ## Export
 
+The following three text-based endpoints require `businessText` and may run an analysis. For a working architecture already on screen, send the full `RequirementArchitectureView` object to `POST /api/diagram/current/{formatId}`. For a saved analysis snapshot, `GET /api/projects/{projectId}/architecture-workbench/{snapshotId}.archimate.zip` returns the ArchiMate file, mapping profile and loss report. [Architecture exports](FEATURE_MATRIX.md#architecture-export-support-boundary)
+
 ### ArchiMate XML
 
 ```bash
 curl -u "admin:${TAXONOMY_ADMIN_PASSWORD}" -X POST http://localhost:8080/api/diagram/archimate \
   -H "Content-Type: application/json" \
-  -d '{"scores": {"CP-1023": 92, "CO-1011": 88}}' \
+  -d '{"businessText": "The portal displays the water level for the selected location."}' \
   -o architecture.xml
 ```
 
@@ -313,7 +315,7 @@ curl -u "admin:${TAXONOMY_ADMIN_PASSWORD}" -X POST http://localhost:8080/api/dia
 ```bash
 curl -u "admin:${TAXONOMY_ADMIN_PASSWORD}" -X POST http://localhost:8080/api/diagram/visio \
   -H "Content-Type: application/json" \
-  -d '{"scores": {"CP-1023": 92, "CO-1011": 88}}' \
+  -d '{"businessText": "The portal displays the water level for the selected location."}' \
   -o architecture.vsdx
 ```
 
@@ -322,7 +324,7 @@ curl -u "admin:${TAXONOMY_ADMIN_PASSWORD}" -X POST http://localhost:8080/api/dia
 ```bash
 curl -u "admin:${TAXONOMY_ADMIN_PASSWORD}" -X POST http://localhost:8080/api/diagram/mermaid \
   -H "Content-Type: application/json" \
-  -d '{"scores": {"CP-1023": 92, "CO-1011": 88}}'
+  -d '{"businessText": "The portal displays the water level for the selected location."}'
 ```
 
 ### JSON (save/load analysis)

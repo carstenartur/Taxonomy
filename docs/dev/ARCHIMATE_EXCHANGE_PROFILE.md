@@ -6,8 +6,7 @@ Exchange 3.1**, using the unchanged namespace
 [`taxonomy-archimate-3.1-v4`](../../taxonomy-export/src/main/resources/archimate/profile-v4.tsv).
 This is an experimental model projection. It is not standards-certified, a
 lossless replacement for canonical persistence, or a certified handoff to a named
-architecture product. [Issue #967](https://github.com/carstenartur/Taxonomy/issues/967)
-remains open for independent consumer acceptance.
+architecture product. The original implementation is documented in [#967](https://github.com/carstenartur/Taxonomy/issues/967). Current product evidence is scoped to the exact exchange profile and input files.
 
 ## Download and authority
 
@@ -309,11 +308,7 @@ XML alongside the separate input/returned XML files. The pinned Archi release SH
 `a13f4f058c16d8653c1307a145b9dd6bddd4226abc952f58c586c46d61db219e`, from the
 [official 5.11.0 release](https://github.com/archimatetool/archi.io/releases/tag/5_11).
 
-Before closing #967, complete the acceptance in an independent consumer alongside
-the bounded installed-Archi record, including exact tool versions, Taxonomy source commit,
-schema/profile versions, fixture checksums, inspected model/view content and
-observed losses. Keep the UI experimental until those records exist. No claim of
-universal or named-tool compatibility is made by this implementation.
+The retained Archi 5.11.0 runs used v3 workbench examples. Separate comparisons with Archi 5.12.0 report changes to names, language tags and node labels for specific files. Record the exact consumer version, source commit, mapping profile, file hashes and observed losses for each new v4 acceptance run. The workbench download remains experimental. [Archi 5.11.0 results](../qa/standards-interoperability.md) · [Archi 5.12.0 comparison](../testing/administrative-architecture/README.md)
 
 For comparison: VSDX is the experimental editable visual handoff; SVG/PDF are
 human-readable views; Mermaid/Structurizr are special-purpose textual projections;

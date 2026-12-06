@@ -49,8 +49,7 @@ ReqIF package extensions and attribute definitions are retained as reviewed
 metadata. Specification children, ArchiMate view nodes/connections and organization
 groups have separate occurrence identities; rejected children cannot survive in
 hidden container XML. Multiple organization groups remain separate on export.
-Optional XMI, UAF, SysML and vendor-specific connectors can implement the same SPI;
-they are not advertised as capabilities of these three built-in profiles.
+The separate Sparx XMI 2.1 connector offers reviewed, GUID-based exchange. The operator-installed QEA plugin adds native file exchange. For selected UAF/DoDAF constructs use the separate [framework import](../en/FRAMEWORK_IMPORT.md). [Sparx exchange profiles](sparx-integration.md)
 
 ArchiMate mappings include Capability, BusinessProcess, BusinessRole,
 ApplicationService, BusinessService, CommunicationNetwork, ApplicationComponent,
@@ -86,7 +85,7 @@ mapping overrides and rationale. Operation resources expose events, `/retry`,
 
 The canonical request transport supplies CSRF, repository/workspace selection and
 authentication. Missing and foreign integration identities both return 404.
-Write routes additionally require ARCHITECT or ADMIN. No browser-side canonical
+Connection creation and inbound apply require the `ARCHITECT` role. File export and publication have separate permissions. A bearer token must include the scope for the action (`integration:import`, `integration:export` or `architecture:publish`). A retry checks the direction recorded for the original operation. No browser-side canonical
 graph is accepted. Retrying the same operation with different input or decisions
 is rejected. Repeating an accepted request does not reapply the model.
 
@@ -194,8 +193,7 @@ and durable mapping/checkpoint reload. Complete CI validation remains a release 
 
 The explicit `taxonomy-archi-5.10-return-v1` profile supports a **content-preserving
 return** of a Taxonomy workbench export through Archi 5.10. It does not support
-semantic editing in Archi. The strict reader accepts original Taxonomy v2 and v3 exports under their respective
-workbench mapping profiles. Both HTTP import actions require
+semantic editing in Archi. The strict reader supports original Taxonomy workbench profiles v2, v3 and v4. New exports use v4. A product result applies to the exact profile, files and Archi version used in that run. [Workbench mapping profiles](../dev/ARCHIMATE_EXCHANGE_PROFILE.md) Both HTTP import actions require
 an editable working copy; central read contexts allow preview only.
 
 When Archi removes trailing spaces from a model or view title, the preview reports the `taxonomy-archi-5.12-return-v1` profile. It lists each affected title and retains its exact text from the original file. The review fingerprint binds the applied profile to both files.
@@ -233,8 +231,7 @@ omissions remain visible in the preview.
 
 The corresponding multipart endpoints are `POST /api/import/preview/archimate-return`
 (`original`, `file`) and `POST /api/import/archimate-return` (the same files plus
-`reviewedFingerprint`). Each file is limited to 16 MiB. Preview follows the existing
-read authorization; applying requires the existing architect/admin permission.
+`reviewedFingerprint`). Each file is limited to 16 MiB. Preview requires the `USER` or `ARCHITECT` role and the `analysis:run` capability. Application requires `ARCHITECT` and the import capability. A bearer token must carry `analysis:run` for preview and `integration:import` for apply.
 The existing installed-product gate invokes this adapter on its exact fresh
 workbench/Archi file pair and retains both hashes and the separate return losses.
 That product comparison does not certify authenticated application. The existing

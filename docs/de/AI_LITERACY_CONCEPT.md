@@ -25,7 +25,7 @@ Dieses Dokument beschreibt das Schulungskonzept für Anwender des Taxonomy Archi
 | **Rechtsgrundlage** | EU AI Act (Verordnung (EU) 2024/1689), Artikel 4 — AI Literacy |
 | **In Kraft seit** | 02. Februar 2025 |
 | **Verpflichtung** | Anbieter und Betreiber müssen sicherstellen, dass ihr Personal über ein ausreichendes Maß an KI-Kompetenz verfügt |
-| **Anwendung auf Taxonomy** | Als Betreiber des Taxonomy Architecture Analyzer (Risikoklasse: Minimal Risk) muss die einsetzende Behörde AI-Literacy-Maßnahmen umsetzen |
+| **Anwendung auf Taxonomy** | Als Betreiber des Taxonomy Architecture Analyzer muss die einsetzende Behörde AI-Literacy-Maßnahmen umsetzen |
 
 > **Art. 4 EU AI Act:** „Anbieter und Betreiber von KI-Systemen ergreifen Maßnahmen, um nach besten Kräften sicherzustellen, dass ihr Personal und andere Personen, die in ihrem Auftrag mit dem Betrieb und der Nutzung von KI-Systemen befasst sind, über ein ausreichendes Maß an KI-Kompetenz verfügen, wobei ihre technischen Kenntnisse, ihre Erfahrung, ihre Ausbildung und ihr Schulungsstand sowie der Kontext, in dem die KI-Systeme eingesetzt werden sollen, und die Personen oder Personengruppen, bei denen die KI-Systeme eingesetzt werden sollen, zu berücksichtigen sind."
 
@@ -72,64 +72,26 @@ Dieses Dokument beschreibt das Schulungskonzept für Anwender des Taxonomy Archi
 | 11 | **Prompt-Template-Management** | Verantwortung für Prompt-Templates; Risiken von Prompt-Injection verstehen |
 | 12 | **LLM Communication Log** | Überwachung der KI-Kommunikation; Erkennen von anomalem Verhalten |
 | 13 | **Rate-Limiting und Kosten** | Konfiguration von Rate-Limits; Kostencontrolling bei Cloud-Providern |
-| 14 | **AI-Diagnostics-Endpunkt** | Nutzung von `GET /api/ai-diagnostics` zur Systemüberwachung |
+| 14 | **AI-Diagnostics-Endpunkt** | Nutzung von `GET /api/diagnostics` zur Systemüberwachung |
 
 ---
 
 ## Was die KI im Taxonomy Analyzer macht
 
-| Funktion | Beschreibung | Eingriff in Entscheidungen? |
-|---|---|---|
-| **Taxonomie-Scoring** | Bewertet die Relevanz von ~2.500 Taxonomie-Knoten für eine Business-Anforderung | ❌ Nein — nur Vorschlag |
-| **Justification-Generierung** | Erstellt textuelle Begründungen für die Score-Vergabe | ❌ Nein — nur Erklärung |
-| **Architektur-Vorschläge** | Schlägt Relationen zwischen Architektur-Elementen vor | ❌ Nein — erfordert Accept/Reject |
-| **Semantische Suche** | Findet Taxonomie-Knoten basierend auf Bedeutungsähnlichkeit (lokales Embedding-Modell) | ❌ Nein — nur Suchergebnisse |
-
-**Kernaussage:** Die KI im Taxonomy Analyzer ist ein **Empfehlungssystem** (Minimal Risk gemäß EU AI Act). Sie trifft keine Entscheidungen und ändert keine Daten eigenständig.
-
----
+| Arbeitsschritt | Was Teilnehmende prüfen können |
+|---|---|
+| Katalog bewerten | Die Auswahl der Taxonomien, die Art der Bewertung und offene Bereiche. Positive Wurzeln führen zu weiteren Fragen. |
+| Architektur ableiten | Welche Originalstelle einen Beitrag oder eine gerichtete Beziehung stützt. Eine technische Suche kann auch bei vollständiger Bearbeitung einen leeren Graphen liefern. |
+| Lokal suchen | Wörter und, bei geladenem Modell, Embedding-Ähnlichkeiten dienen zum Auffinden von Kandidaten. |
+| Formulierung klären | Fragen beantworten, Varianten prüfen, eine neue Textversion ausdrücklich übernehmen und diese gesondert analysieren. |
 
 ## Was die KI nicht macht
 
-| Aktion | Status |
-|---|---|
-| Eigenständige Architekturentscheidungen treffen | ❌ Nicht implementiert |
-| Daten ohne Benutzerinteraktion ändern | ❌ Nicht implementiert |
-| Personenbezogene Daten verarbeiten | ❌ Nicht vorgesehen |
-| Eigenes Modelltraining durchführen | ❌ Nicht implementiert |
-| Auf externe Systeme zugreifen (außer konfiguriertem LLM-Provider) | ❌ Nicht implementiert |
-| Soziales Scoring oder Emotionserkennung | ❌ Nicht implementiert (Art. 5 EU AI Act — verbotene Praktiken) |
-
----
+Die Analyse liefert keine fachliche Abnahme. Nach dem Start kann ein Auftrag selbstständig Antworten speichern und Vorschläge ableiten. Übernahme, Freigabe und Veröffentlichung erfolgen in den jeweils vorgesehenen Arbeitsschritten. Bei externem Modellbetrieb können Anforderungstexte oder Dokumentauszüge die Betriebsgrenze verlassen. [KI-Transparenz](AI_TRANSPARENCY.md)
 
 ## Erklärbarkeit der KI-Ergebnisse
 
-Der Taxonomy Analyzer bietet mehrere Mechanismen zur Nachvollziehbarkeit:
-
-### 1. Score und Justification
-
-Jeder bewertete Taxonomie-Knoten zeigt:
-- **Score** (0–100): Numerische Relevanzeinschätzung
-- **Justification**: Textuelle Begründung des LLM, warum dieser Score vergeben wurde
-
-### 2. LLM Communication Log (Admin)
-
-Administratoren können im Admin-Panel einsehen:
-- Vollständiger Prompt-Text, der an das LLM gesendet wurde
-- Vollständige Antwort des LLM
-- Zeitstempel, Dauer, Token-Counts
-- Verwendeter Provider und Modell
-
-### 3. Versionskontrolle
-
-Alle Architekturentscheidungen werden versioniert:
-- JGit-basiertes Repository mit Commit-Historie
-- Autor-Attribution für jeden Commit
-- Diff-Ansicht zwischen Versionen
-
-**Referenz:** Siehe [AI Transparency — Scoring and Explainability](AI_TRANSPARENCY.md#scoring-and-explainability)
-
----
+Prüfen Sie bei einer Bewertung die Originalanforderung, den untersuchten Katalogbereich, den gespeicherten Wert und die verfügbaren Begründungen. Im Entscheidungsbericht lässt sich eine sprachlich belegte Übergabe von ihrer Realisierung im Modell unterscheiden. Ein übersprungener Prüfschritt bleibt offen. Bei Bedarf ergänzen die verfügbaren Aufrufdetails und die Git-Historie des gewählten Modellstands die Nachweise. [Bewertungsregeln](TAXONOMY_SCORING.md) · [Entscheidungsbericht](DECISION_RATIONALE_REPORT.md#source-process-review)
 
 ## Empfehlungen für Einführungsworkshops
 

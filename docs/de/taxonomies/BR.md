@@ -8,7 +8,7 @@ BR bezeichnet Business Roles, nicht Business Rules. Der Prompt betrachtet Akteur
 
 ## Bewertung heute
 
-BR verwendet den Kategorie-/Elternbudgetweg, keinen unabhängigen Produktweg. Mehrere relevante Rollen teilen das rechnerische Budget, zum Beispiel 30 und 30 bei Elternwert 60. Das misst weder Personalbedarf noch Befugnisumfang. Der gemeinsame Vertrag beschreibt Normalisierung, Nullfälle, Wurzelproblem und Abbruch. Originale Vorfahrenbeschreibungen bleiben im LLM-Kontext erhalten.
+BR verwendet den Kategorie-/Elternbudgetweg, keinen unabhängigen Produktweg. Mehrere relevante Rollen teilen das rechnerische Budget, zum Beispiel 30 und 30 bei Elternwert 60. Das misst weder Personalbedarf noch Befugnisumfang. Die Wurzel wird unabhängig bewertet. Kindwerte können Nachkommastellen enthalten. Originale Vorfahrenbeschreibungen bleiben im LLM-Kontext erhalten.
 
 ## Mehrere Treffer und Konsequenzen
 

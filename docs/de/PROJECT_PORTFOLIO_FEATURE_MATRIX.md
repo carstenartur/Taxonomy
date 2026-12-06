@@ -25,6 +25,8 @@ realer Modelle.
 | Unveränderliche Anforderungsversionen | Anforderungsdetail + Import | Versions-API | Service- und Detailbrowsertests | §3 | Vollständig |
 | Getrennte asynchrone Analyse | Projekt und Anforderungsdetail | persistierte `202`-Analysejobs | Browserworkflow mit drei Anforderungen | §3–4 | Vollständig |
 | Dauerhaftes Job-Center und Retry | `/projects` | Jobstatus und `retry-failed` | Reload-/Recovery-Browserworkflow | §4 | Vollständig |
+| Gespeicherte Modellfragen nach Speicherstopp | Job-Center und Anforderungsdetail | Prüfung und Entscheidung zur Journalrevision | [Zwei beobachtete Wiederanläufe](../testing/cross-sector-acceptance/pruefprotokoll.md) | [Einzelne Fragen wiederholen oder überspringen](PROJECT_REQUIREMENT_PORTFOLIO.md#portfolio-journal-recovery) | Für passende Teilstände |
+| Fachablauf aus Originalstellen | Entscheidungsbericht zu einer Anforderung | Nachweisregister ab v7 | [Versiegelte Probe](../testing/cross-sector-acceptance/source-process/README.md) | [Fachablauf prüfen](DECISION_RATIONALE_REPORT.md#source-process-review) | Fundstellen im Text, Modellbelege gesondert prüfen |
 | Anforderungsdetail und Deep Link | `/projects/{projectId}/requirements/{requirementId}` | Anforderungs-, Versions- und Snapshot-APIs | Routen- und Browserabnahme | §3–5 | Vollständig |
 | Snapshot-Historie und Baseline | Anforderungsdetail | Snapshot-/Detail-/Diff-APIs | Browser- und Servicetests | §5 | Vollständig |
 | Evidenzgestützte Mappingprüfung | Projekt und Anforderungsdetail | Mapping-Review-APIs | Browser-Entscheidungsworkflow | §5 | Vollständig |

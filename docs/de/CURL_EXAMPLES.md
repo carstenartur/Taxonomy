@@ -9,7 +9,7 @@
 End-to-End-cURL-Workflows für häufige Aufgaben. Die vollständige Endpunkt-Referenz finden Sie in der [API-Referenz](API_REFERENCE.md)
 oder der [Swagger UI](http://localhost:8080/swagger-ui.html).
 
-**Authentifizierung:** Alle API-Endpunkte erfordern HTTP-Basic-Authentifizierung (`-u admin:admin`).
+Die Beispiele verwenden die lokale HTTP-Basic-Anmeldung mit dem Passwort des lokalen Bootstrap-Administrators in `TAXONOMY_ADMIN_PASSWORD`. Für eine OIDC-Installation verwenden Sie ein für die jeweilige Aktion berechtigtes Bearer-Token. [Authentifizierung der API](SECURITY.md)
 
 ---
 
@@ -17,31 +17,24 @@ oder der [Swagger UI](http://localhost:8080/swagger-ui.html).
 
 ## Workflow 1: Anforderung analysieren und ArchiMate exportieren
 
-Analysieren Sie eine Geschäftsanforderung und exportieren Sie anschließend die resultierende Architektur als ArchiMate-XML.
+Fordern Sie bei der Analyse die Architekturansicht an und speichern Sie das zurückgegebene Objekt mit `jq`. Alle drei Formate verwenden anschließend genau diese Ansicht. Voraussetzung ist ein Ergebnis mit exportierbaren Architekturelementen. Bei Bearer-Anmeldung benötigt der Ablauf die Rolle `USER` oder `ARCHITECT` sowie die Scopes `analysis:run` und `integration:export`.
 
 ```bash
-# Schritt 1 — Anforderung analysieren
-curl -u "admin:${TAXONOMY_ADMIN_PASSWORD}" -X POST http://localhost:8080/api/analyze \
+curl --fail-with-body -u "admin:${TAXONOMY_ADMIN_PASSWORD}" http://localhost:8080/api/analyze \
   -H "Content-Type: application/json" \
-  -d '{"businessText":"Provide integrated communication services for hospital staff","includeArchitectureView":true}'
+  -d '{"businessText":"Das Portal zeigt den Wasserstand für den gewählten Ort.","includeArchitectureView":true}' \
+  --output analysis.json
 
-# Schritt 2 — Architektur als ArchiMate-XML exportieren
-curl -u "admin:${TAXONOMY_ADMIN_PASSWORD}" -X POST http://localhost:8080/api/diagram/archimate \
-  -H "Content-Type: application/json" \
-  -d '{"businessText":"Provide integrated communication services for hospital staff"}' \
-  --output architecture.xml
+jq -e '.architectureView // error("analysis.json: architectureView missing")' analysis.json > view.json
 
-# Alternative Exportformate:
-# Visio
-curl -u "admin:${TAXONOMY_ADMIN_PASSWORD}" -X POST http://localhost:8080/api/diagram/visio \
-  -H "Content-Type: application/json" \
-  -d '{"businessText":"Provide integrated communication services for hospital staff"}' \
-  --output architecture.vsdx
+curl --fail-with-body -u "admin:${TAXONOMY_ADMIN_PASSWORD}" http://localhost:8080/api/diagram/current/archimate \
+  -H "Content-Type: application/json" --data-binary @view.json --output architecture.xml
 
-# Mermaid
-curl -u "admin:${TAXONOMY_ADMIN_PASSWORD}" -X POST http://localhost:8080/api/diagram/mermaid \
-  -H "Content-Type: application/json" \
-  -d '{"businessText":"Provide integrated communication services for hospital staff"}'
+curl --fail-with-body -u "admin:${TAXONOMY_ADMIN_PASSWORD}" http://localhost:8080/api/diagram/current/visio \
+  -H "Content-Type: application/json" --data-binary @view.json --output architecture.vsdx
+
+curl --fail-with-body -u "admin:${TAXONOMY_ADMIN_PASSWORD}" http://localhost:8080/api/diagram/current/mermaid \
+  -H "Content-Type: application/json" --data-binary @view.json --output architecture.mmd
 ```
 
 ---

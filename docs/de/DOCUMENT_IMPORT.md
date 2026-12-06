@@ -7,15 +7,11 @@ und DOCX-Dokumenten.  Dies ist besonders nützlich bei der Arbeit mit
 Verwaltungsvorschriften, technischen Spezifikationen oder anderen Dokumenten, die
 anforderungsähnliche Aussagen enthalten.
 
-Jede Anforderung im System ist **bis zu ihrer Quelle rückverfolgbar**.  Ob eine
-Anforderung manuell eingegeben, aus einem Regulierungsdokument importiert oder
-aus einer Besprechungsnotiz abgeleitet wurde — die Herkunftsinformationen werden
-erfasst und in der Benutzeroberfläche angezeigt.
+Beim geprüften Projektimport lassen sich die angenommenen Anforderungen mit der Dokumentversion und den ausgewählten Fragmenten verknüpfen. Bei einer manuellen Anforderung kann der Quellenverweis fehlen. Die Anforderungsversion bewahrt ihren eigenen Wortlaut. [Projektimport](PROJECT_REQUIREMENT_PORTFOLIO.md#portfolio-import)
 
 ## Quellenherkunftsmodell
 
-Jede Anforderung ist mit einem **Quellartefakt** verknüpft — einer logischen
-Identität des Materials, aus dem sie stammt.  Quellentypen umfassen:
+Ein **Quellartefakt** bezeichnet das Ausgangsmaterial. Die Herkunft kann beispielsweise wie folgt erfasst werden.
 
 | Quellentyp              | Beschreibung                                     |
 |--------------------------|--------------------------------------------------|
@@ -88,8 +84,8 @@ Nach dem Import und der Analyse eines Dokuments zeigt das Panel
 
 | Format | Erweiterung | Unterstützungsgrad |
 |--------|-------------|---------------------|
-| PDF    | `.pdf`      | Volltextextraktion, Überschriftenerkennung |
-| DOCX   | `.docx`     | Volltextextraktion, Überschriftenerkennung |
+| PDF    | `.pdf`      | Vorhandener Dokumenttext und erkennbare Überschriften |
+| DOCX   | `.docx`     | Vorhandener Dokumenttext und erkennbare Überschriften |
 
 ## DSL-Darstellung
 
@@ -119,9 +115,7 @@ Details zur DSL-Syntax.
 - Die KI-Extraktionsqualität hängt von Dokumentstruktur und Sprache ab.  Deutsche
   Verwaltungsvorschriften werden am besten durch den spezialisierten
   `extract-regulation`-Prompt unterstützt.
-- Dies ist die erste Stufe der Verwaltungsintegration.  Zukünftige Versionen
-  werden FIM-Katalogimport, XÖV-Schema-Mapping und 115-Wissensbasis-
-  Verbindungen unterstützen.
+- FIM-Portal-JSON lässt sich als versionierte Verwaltungsquelle importieren. [Verwaltungsintegration](VERWALTUNGSINTEGRATION.md)
 
 ## Import-Modi
 

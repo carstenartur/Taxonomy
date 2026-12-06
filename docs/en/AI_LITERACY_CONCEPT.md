@@ -25,7 +25,7 @@ This document describes the training concept for users of the Taxonomy Architect
 | **Legal Basis** | EU AI Act (Regulation (EU) 2024/1689), Article 4 — AI Literacy |
 | **In Effect Since** | 02 February 2025 |
 | **Obligation** | Providers and deployers must ensure that their personnel have a sufficient level of AI competence |
-| **Application to Taxonomy** | As the deployer of the Taxonomy Architecture Analyzer (risk class: Minimal Risk), the deploying authority must implement AI literacy measures |
+| **Application to Taxonomy** | As the deployer of the Taxonomy Architecture Analyzer, the deploying authority must implement AI literacy measures |
 
 > **Art. 4 EU AI Act:** "Providers and deployers of AI systems shall take measures to ensure, to their best extent, a sufficient level of AI literacy of their staff and other persons dealing with the operation and use of AI systems on their behalf, taking into account their technical knowledge, experience, education and training and the context the AI systems are to be used in, and considering the persons or groups of persons on whom the AI systems are to be used."
 
@@ -72,64 +72,26 @@ This document describes the training concept for users of the Taxonomy Architect
 | 11 | **Prompt Template Management** | Responsibility for prompt templates; understanding prompt injection risks |
 | 12 | **LLM Communication Log** | Monitoring AI communication; detecting anomalous behavior |
 | 13 | **Rate Limiting and Costs** | Configuration of rate limits; cost control for cloud providers |
-| 14 | **AI Diagnostics Endpoint** | Using `GET /api/ai-diagnostics` for system monitoring |
+| 14 | **AI Diagnostics Endpoint** | Using `GET /api/diagnostics` for system monitoring |
 
 ---
 
 ## What the AI Does in the Taxonomy Analyzer
 
-| Function | Description | Intervenes in Decisions? |
-|---|---|---|
-| **Taxonomy Scoring** | Evaluates the relevance of ~2,500 taxonomy nodes for a business requirement | ❌ No — suggestion only |
-| **Justification Generation** | Creates textual justifications for the score assignment | ❌ No — explanation only |
-| **Architecture Suggestions** | Suggests relations between architecture elements | ❌ No — requires Accept/Reject |
-| **Semantic Search** | Finds taxonomy nodes based on semantic similarity (local embedding model) | ❌ No — search results only |
-
-**Key Statement:** The AI in the Taxonomy Analyzer is a **recommendation system** (Minimal Risk according to EU AI Act). It does not make decisions and does not modify data autonomously.
-
----
+| Workflow | What participants can check |
+|---|---|
+| Assess the catalogue | Selected taxonomies, assessment type and open areas. Positive roots lead to further questions. |
+| Derive an architecture | Which original passage supports a contribution or directed relationship. A completed search can produce an empty graph. |
+| Search locally | Terms and, if the model is loaded, embedding similarity help find candidates. |
+| Clarify wording | Answer questions, review variants, explicitly adopt a new text version and analyse it separately. |
 
 ## What the AI Does Not Do
 
-| Action | Status |
-|---|---|
-| Make autonomous architecture decisions | ❌ Not implemented |
-| Modify data without user interaction | ❌ Not implemented |
-| Process personal data | ❌ Not intended |
-| Perform its own model training | ❌ Not implemented |
-| Access external systems (other than the configured LLM provider) | ❌ Not implemented |
-| Social scoring or emotion recognition | ❌ Not implemented (Art. 5 EU AI Act — prohibited practices) |
-
----
+An analysis cannot grant project acceptance. Once started, a job can save replies and derive proposals automatically. Adoption, approval and publication have their own workflow steps. With an external model, requirement text and document excerpts can leave the deployment. [AI transparency](AI_TRANSPARENCY.md)
 
 ## Explainability of AI Results
 
-The Taxonomy Analyzer provides several mechanisms for traceability:
-
-### 1. Score and Justification
-
-Each evaluated taxonomy node displays:
-- **Score** (0–100): Numerical relevance estimate
-- **Justification**: Textual explanation from the LLM for why this score was assigned
-
-### 2. LLM Communication Log (Admin)
-
-Administrators can view in the Admin Panel:
-- Complete prompt text sent to the LLM
-- Complete response from the LLM
-- Timestamp, duration, token counts
-- Provider and model used
-
-### 3. Version Control
-
-All architecture decisions are versioned:
-- JGit-based repository with commit history
-- Author attribution for each commit
-- Diff view between versions
-
-**Reference:** See [AI Transparency — Scoring and Explainability](AI_TRANSPARENCY.md#scoring-and-explainability)
-
----
+Inspect the original requirement, the catalogue scope, the saved value and available reasons for an assessment. The decision report distinguishes a handoff supported by the text from its implementation in the model. A skipped question remains open. Where available, recorded call details and the Git history of the selected model provide additional evidence. [Scoring rules](TAXONOMY_SCORING.md) · [Decision report](DECISION_RATIONALE_REPORT.md#source-process-review)
 
 ## Recommendations for Introductory Workshops
 

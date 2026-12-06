@@ -25,23 +25,16 @@ This document provides operational procedures for running the Taxonomy Architect
 
 ## System Requirements
 
-### Minimum (Development / Small Teams)
+Taxonomy runs on Java 25. Size the application for the selected features, model,
+catalogue, number of concurrent analyses and retained data. The standard container
+sets a 220 MiB maximum Java heap for a constrained demo. The bundled ONNX image
+sets 768 MiB and its example starts with a 2 GiB container limit. Native inference,
+Lucene and the rest of the process use memory outside the heap. Verify headroom
+with a representative search, portfolio analysis and export. Allow durable storage
+for the database, indexes, backups and any local model files.
 
-| Resource | Requirement |
-|---|---|
-| **CPU** | 2 cores |
-| **RAM** | 512 MB (without embedding), 1 GB (with embedding) |
-| **Disk** | 500 MB (application + data) |
-| **Java** | 25+ (JRE) |
-
-### Recommended (Production / 10+ Users)
-
-| Resource | Requirement |
-|---|---|
-| **CPU** | 4 cores |
-| **RAM** | 2–4 GB |
-| **Disk** | 5 GB (SSD recommended for Lucene index) |
-| **Database** | PostgreSQL 16+ (external) |
+See the [image variants and measured ONNX example](CONTAINER_IMAGE.md) and
+[database deployment options](DATABASE_SETUP.md).
 
 ---
 
@@ -51,18 +44,18 @@ This document provides operational procedures for running the Taxonomy Architect
 
 | Endpoint | Auth Required | Purpose |
 |---|---|---|
-| `GET /api/status/startup` | No | Returns 200 once the application is accepting connections. Use as Docker/Kubernetes health check. |
-| `GET /actuator/health` | No (summary), Yes (details) | Spring Boot health indicator — aggregates database, disk, Lucene status |
+| `GET /api/status/startup` | Yes | Catalogue initialization progress for signed-in users. |
+| `GET /actuator/health` | No (summary), Yes (details) | Aggregate Spring Boot health, including the Taxonomy catalogue indicator |
 | `GET /actuator/health/liveness` | No | Kubernetes liveness probe |
 | `GET /actuator/health/readiness` | No | Kubernetes readiness probe |
-| `GET /api/ai-status` | Yes | LLM provider availability (connected / degraded / unavailable) |
-| `GET /api/embedding/status` | Yes | Local embedding model status |
+| `GET /api/ai-status` | Yes | Provider availability (`FULL`, `LIMITED`, `UNAVAILABLE`, `UNKNOWN`) |
+| `GET /api/embedding/status` | Yes | Local model status and semantic readiness (`semanticReady`) |
 
 ### Docker Health Check
 
 ```dockerfile
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD wget -q --spider http://localhost:8080/api/status/startup || exit 1
+HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=5 \
+  CMD curl --fail --silent --show-error http://127.0.0.1:8080/actuator/health/readiness >/dev/null || exit 1
 ```
 
 ### Kubernetes Probes
@@ -192,6 +185,8 @@ LOGGING_LEVEL_ORG_ECLIPSE_JGIT=INFO    # JGit operations
 
 ## Backup and Recovery
 
+For a stopped installation, follow the version-matched native recovery procedure for [file-backed HSQLDB](../testing/native-installation-recovery.md) or [PostgreSQL 16](../testing/native-postgresql-recovery.md). Restore into a separate target and verify the application there. The portable export UI has a separate scope. [Portable restore coverage](../testing/portable-restore-owner-gaps.md)
+
 ### What to Back Up
 
 | Component | Location | Method |
@@ -316,13 +311,13 @@ If `TAXONOMY_DSL_REMOTE_URL` is configured, DSL commits are pushed to a remote G
 
 ### Single Instance
 
-The application is designed for single-instance deployment. Multi-user support is handled via workspace isolation within the same JVM.
+The default `local` transport runs the web application and analysis in one instance. Workspaces isolate users in that instance. With an external Artemis broker, a coordinator dispatches analysis tasks to independently scaled workers. Additional web replicas require separate session, job and storage planning. See [external Artemis analysis operations](#external-artemis-analysis-operations).
 
 ### Performance Tuning
 
 | Parameter | Environment Variable | Default | Recommendation |
 |---|---|---|---|
-| JVM Heap | `JAVA_OPTS` | 220 MB | 1–2 GB for production |
+| JVM Heap | `JAVA_OPTS` | 220 MiB (standard image), 768 MiB (ONNX image) | Set the heap together with the process memory limit using a representative workload |
 | LLM Rate Limit | `TAXONOMY_LLM_RPM` | 5 | Match provider quota |
 | Incoming LLM quota | `TAXONOMY_RATE_LIMIT_PER_MINUTE` | 10 | Size per authenticated identity and per application instance |
 | JDBC Batch Size | `spring.jpa.properties.hibernate.jdbc.batch_size` | 50 | Suitable for most workloads |

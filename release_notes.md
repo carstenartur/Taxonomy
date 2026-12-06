@@ -3,7 +3,10 @@
 Graph exploration, gap assessments and reports now use the repository, working
 copy, branch and commit selected by the user. Relation discovery, the DSL
 validator and the architecture editor share the rules for permitted relations.
-The application also verifies ADMBw and Sparx QEA exchange and uses
+The application checks selected ADMBw C1–S1 and R7 rules and tests the
+optional Sparx plugin against documented native QEA file operations. Acceptance
+in the recipient’s licensed Enterprise Architect and MDG remains a separate step.
+The build uses
 jgit-storage-hibernate 0.12.2 from Maven Central.
 
 Incoming requirements can be checked for reuse against existing requirements and
@@ -20,6 +23,21 @@ already prepared distributed tasks keep their captured templates. Existing
 analyses using the shipped defaults retain their continuation compatibility.
 See the [intake guide](docs/en/PROJECT_REQUIREMENT_PORTFOLIO.md#requirement-intake)
 and the [prompt editor guide](docs/en/AI_PROVIDERS.md#prompt-template-editor).
+
+The project job centre can resume a memory-paused relation analysis after an
+authorized reviewer resolves uncertain calls against the current journal revision.
+Both requirement matrices expose requirements without mappings, including when
+the other axis is empty. New version 7 source registers identify supported
+handoffs and conditions with exact text spans for the decision report. A
+completed search can still yield an empty architecture. The [cross-sector
+results](docs/testing/cross-sector-acceptance/kalibrierung.md) and [source-process
+example](docs/testing/cross-sector-acceptance/source-process/README.md) show how to
+read the technical outcome and the independent review.
+
+The analysis also accepts an optional edition of public-administration
+references. Supported FIM Portal JSON files can be imported into a private
+workspace and selected by revision for analysis and reporting.
+See the [administration guide](docs/en/VERWALTUNGSINTEGRATION.md).
 
 ## Earlier changes in the 1.5.3 source
 

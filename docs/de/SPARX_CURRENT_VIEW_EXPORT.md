@@ -1,31 +1,13 @@
 # Die angezeigte Architektur für Sparx EA exportieren
 
-Unter **Exportieren** steht neben Visio **Sparx EA / XMI (Kopie, experimentell)**.
-Die Funktion verwendet die vorhandene Architektur und startet keine neue Analyse.
-Nach dem Bestätigen wird ein ZIP mit drei Dateien bereitgestellt:
+Unter **Architektur → Export** erstellt **Sparx EA / XMI (Kopie, experimentell)** aus der angezeigten Arbeitsansicht ein ZIP. Der Export benötigt keinen weiteren KI-Aufruf. Die Datei ist für den Import in eine separate EA-Testkopie vorgesehen.
 
-- `architecture.xmi`: XMI 2.1 für eine neue Kopie in einem EA-Testmodell.
-- `manifest.json`: ursprüngliche IDs, Abbildungen, Verluste und Prüfsumme der XMI-Datei.
-- `README.txt`: Hinweise zur sicheren Einfuhr und zur Abgrenzung vom Synchronisieren.
+| Datei | Was Sie prüfen können |
+|---|---|
+| `architecture.xmi` | Elemente und gerichtete Beziehungen im Profil `sparx-xmi-2.1@3`. Stereotyp und Tags kennzeichnen den ursprünglichen Taxonomy-Typ, auch bei Abbildung als UML-Assoziation. Gespeicherte Beziehungsbelege erscheinen in Tags und Verbindernotizen. |
+| `manifest.json` | Quell-IDs, neue GUIDs dieser Lieferung, Quell- und Zielendpunkte, Zuordnungen, Verluste und SHA-256 der XMI-Datei. |
+| `README.txt` | Importanleitung für die Testkopie. |
 
-Vor dem Import das EA-Modell sichern und den Verlustbericht prüfen. Diagrammimport
-deaktiviert lassen. Layout, Positionen und Farben werden nicht als EA-Diagramm übertragen.
-Einige Beziehungsarten werden als beschriftete Assoziationen abgebildet; das Original
-steht im Bericht und in den Tags. Diese Projektion ist keine vollständige semantische
-Gleichwertigkeit. Unbekannte Arten werden nicht stillschweigend weggelassen.
+Öffnen Sie vor dem Import das Manifest und prüfen Sie Typen, Richtungen und Verluste. Lassen Sie den Diagrammimport in EA deaktiviert. Das XMI enthält die Modellobjekte und Verbindungen. Für native Diagrammplatzierungen steht der QEA-Dateiaustausch zur Verfügung. Jeder Direktexport erhält eigene GUIDs. Die Arbeitsansicht und der Synchronisationsstand bleiben erhalten.
 
-**Dies ist keine Aktualisierung eines vorhandenen EA-Modells.** Jeder direkte Export
-bekommt einen eigenen Namensraum für die Kopie. Für wiederholten, bidirektionalen
-Austausch die vorhandenen **Werkzeugintegrationen** mit geprüfter Verbindung verwenden.
-Ein Download ändert weder die aktive Architektur noch einen Synchronisationsstand.
-Die Kennung einer vorhandenen gespeicherten Version wird nicht vorgetäuscht.
-
-Die Kompatibilität mit einer konkreten Enterprise-Architect-Version ist noch nicht
-produktseitig abgenommen. Dasselbe gilt für die Microsoft-Visio-Desktop-Abnahme.
-Bei einem Visio-Fehler sind Build-Commit, genaue Meldung und gegebenenfalls die
-heruntergeladene Datei für die Diagnose entscheidend. Eine HTML-Anmeldeseite oder
-unvollständige ZIP-Antwort wird jetzt bereits vor dem Download zurückgewiesen.
-
-Auch fehlende lokale ZIP-Einträge und leere erforderliche Dateien werden vor dem
-Download zurückgewiesen. Diese Transportprüfungen ersetzen weder die serverseitige
-Schemaprüfung noch den Öffnungstest im jeweiligen Desktopprodukt.
+Für die wiederholte Übergabe mit stabilen Zuordnungen wählen Sie im Architektureditor **Werkzeugintegrationen**. Dort können Sie XMI-Änderungen vor der Übernahme prüfen. Mit installiertem Sparx-Plugin lässt sich auch eine `.qea`-Kopie auf Basis der zuvor importierten Datei erzeugen. Eine ADMBw-Lieferung für C1–S1/R7 hat im Editor eine eigene Checkpoint-Prüfung. Die Produktabnahme der Kopien in einer lizenzierten EA-Installation steht aus. [Werkzeugintegrationen](../features/sparx-integration-de.md) · [ADMBw-Lieferung](../features/admbw-conformance-de.md)

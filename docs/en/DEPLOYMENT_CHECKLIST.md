@@ -21,7 +21,7 @@ The supplied `docker-compose.prod.yml` configures:
 
 ```text
 SPRING_PROFILES_ACTIVE=production,hsqldb
-TAXONOMY_DATASOURCE_URL=jdbc:hsqldb:file:/app/data/taxonomydb;hsqldb.default_table_type=cached;shutdown=true
+TAXONOMY_DATASOURCE_URL=jdbc:hsqldb:file:/app/data/taxonomydb;hsqldb.default_table_type=cached;hsqldb.write_delay_millis=0;shutdown=true
 TAXONOMY_DDL_AUTO=update
 TAXONOMY_SEARCH_DIRECTORY_TYPE=local-filesystem
 TAXONOMY_SEARCH_DIRECTORY_ROOT=/app/data/lucene-index

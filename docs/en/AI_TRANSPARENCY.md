@@ -1,6 +1,6 @@
 # AI Transparency
 
-This document provides transparency about the AI/LLM components used in the Taxonomy Architecture Analyzer, in accordance with the EU AI Act (KI-Verordnung / KI-VO) and applicable transparency requirements for AI systems used in government and enterprise contexts.
+This document describes the AI components, data flows and available evidence for architecture work in government and enterprise settings.
 
 ---
 
@@ -16,27 +16,27 @@ This document provides transparency about the AI/LLM components used in the Taxo
 8. [Limitations and Risks](#limitations-and-risks)
 9. [Diagnostics and Monitoring](#diagnostics-and-monitoring)
 10. [Configuration for Government Use](#configuration-for-government-use)
-11. [EU AI Act Compliance Timeline](#eu-ai-act-compliance-timeline)
-12. [BSI Compliance](#bsi-compliance)
+11. [Evidence for assessing AI use](#eu-ai-act-compliance-timeline)
+12. [Evidence for a BSI-oriented review](#bsi-compliance)
 
 ---
 
 ## AI System Classification
 
-Under the EU AI Act (Regulation (EU) 2024/1689), the Taxonomy Architecture Analyzer is classified as:
+The intended product purpose and data flows provide a starting point for assessing an actual deployment.
 
 | Aspect | Assessment |
 |---|---|
-| **Risk category** | **Minimal risk** — The system assists with architecture analysis, a technical advisory task. It does not make autonomous decisions affecting individuals. |
+| **Deployment context** | Decision support for architecture and requirement analysis. Assess the purpose, data, model operation and effects of the proposed deployment. |
 | **Purpose** | Decision-support tool for IT architects. All AI outputs are advisory and require human review. |
-| **Autonomy level** | **None** — The system presents scored suggestions. Human architects accept, reject, or modify all outputs. |
-| **Personal data processing** | Minimal — only user account data. Business requirement texts should not contain personal data. |
+| **Automation** | Once started, Taxonomy can issue model requests, save valid answers and derive proposals. Adopting a proposal into a requirement or working architecture requires the corresponding review decision. |
+| **Data in scope** | Requirement text, document excerpts, saved model evidence and account records can contain personal data. Processing of submitted text depends on the selected provider. |
 
 ---
 
 ## AI Components Overview
 
-The application uses AI in two distinct areas:
+Taxonomy uses generative models and local embeddings for different parts of the workflow.
 
 ### 1. LLM-Based Analysis (Cloud or Local)
 
@@ -81,24 +81,12 @@ rule-based extraction:
 
 ## Supported LLM Providers
 
-| Provider | Model | API Endpoint | Data Location | Free Tier |
-|---|---|---|---|---|
-| **Google Gemini** | gemini-2.0-flash | `generativelanguage.googleapis.com` | Google Cloud (US/EU) | 15 RPM, 1500 RPD |
-| **OpenAI** | gpt-4o-mini | `api.openai.com` | OpenAI Cloud (US) | Paid only |
-| **DeepSeek** | deepseek-chat | `api.deepseek.com` | DeepSeek Cloud (China) | Limited free |
-| **Qwen** (Alibaba) | qwen-turbo | `dashscope.aliyuncs.com` | Alibaba Cloud (China) | Limited free |
-| **Llama** (Meta via API) | llama-3.3-70b | `api.llama-api.com` | Llama API Cloud | Limited free |
-| **Mistral** | mistral-small-latest | `api.mistral.ai` | Mistral Cloud (EU) | Limited free |
-| **LOCAL_ONNX** | Built-in scoring model | None (local) | **On-premises only** | Unlimited |
+The built-in integrations cover Gemini, OpenAI, DeepSeek, Qwen, Llama and Mistral, plus two further execution modes. With `CUSTOM_OPENAI`, Taxonomy sends generative requests to a configured OpenAI-compatible Chat Completions endpoint such as a self-hosted vLLM server. `LOCAL_ONNX` computes embeddings in the application process for search and similarity scoring. Generative relationship assessment and reformulation require a generative provider. Installed extensions can register additional providers.
 
 ### Provider Selection
 
-The provider is selected in the following priority:
+An allowed per-run selection takes precedence over `LLM_PROVIDER`. Without an explicit selection, Taxonomy checks configured cloud keys in the order Gemini, OpenAI, DeepSeek, Qwen, Llama and Mistral, followed by the URL and model for `CUSTOM_OPENAI`. With no configuration, Gemini is selected by default. Running a request requires a usable provider. The [provider reference](AI_PROVIDERS.md) describes bundled model defaults, custom endpoints and readiness checks.
 
-1. **Per-request override** — API clients can specify a provider in the request body
-2. **Explicit configuration** — `LLM_PROVIDER` environment variable
-3. **Auto-detection** — First available provider by key detection (Gemini → OpenAI → DeepSeek → Qwen → Llama → Mistral)
-4. **Fallback** — If no provider is available, analysis returns an error; browsing and search remain functional
 
 ---
 
@@ -165,25 +153,18 @@ The provider is selected in the following priority:
 
 ### How Scores Are Generated
 
-1. The business requirement text is sent to the configured LLM provider along with taxonomy node descriptions
-2. The LLM returns a relevance score (0–100) for each node
-3. Scores are propagated through the taxonomy tree (parent/child relationships)
-4. Nodes with scores ≥ 70 (configurable via `TAXONOMY_ANALYSIS_MIN_SCORE`) are included in architecture views
+Hierarchical analysis assesses each selected root independently. A positive root score provides a budget for child categories. A supported exclusion closes the branch. A root can remain open with a clarification question if an essential fact is missing. Concrete catalogue products receive independent suitability scores. The local preview and bounded candidate review have separate result types. [Scoring rules and limitations](TAXONOMY_SCORING.md)
 
 ### Explanation Traces
 
-Each analysis result includes:
-
-- **Score** (0–100) — numeric relevance rating
-- **Justification** — text explanation from the LLM for why a node received its score
-- **Confidence indicators** — based on the model's self-reported certainty
+Saved assessments can include reasons and evidence from the requirement. Full analysis assesses potential directed relationships separately. The resulting graph can be empty even when all planned search tasks finish. The [decision report](DECISION_RATIONALE_REPORT.md) records the evidence, scope and open questions.
 
 ### Limitations of Explainability
 
 - LLM justifications are generated by the model and may not perfectly reflect the internal scoring logic
 - Different providers may score the same requirement differently
 - Scores should be interpreted as **advisory suggestions**, not definitive assessments
-- The `LOCAL_ONNX` provider uses a simpler scoring algorithm with less nuanced explanations
+- A `LOCAL_ONNX` score reflects embedding similarity. The encoder does not generate explanatory text.
 
 ---
 
@@ -233,7 +214,7 @@ The application is designed as a **human-in-the-loop** system:
 | **Export** | Architect triggers export — reviews output before distribution |
 | **Version control** | Architect commits DSL changes — full version history with attribution |
 
-**No autonomous actions:** The AI never modifies data, commits changes, or produces outputs without explicit user action.
+A started job can keep running and save results after the browser closes. Reformulation, adoption and publication have separate review steps.
 
 ---
 
@@ -254,34 +235,16 @@ The application is designed as a **human-in-the-loop** system:
 
 ### AI Status Indicator
 
-The application displays an AI status badge in the navigation bar:
-
-| Status | Meaning |
-|---|---|
-| 🟢 **Connected** | LLM provider is reachable and responding |
-| 🟡 **Degraded** | Provider is slow or rate-limited |
-| 🔴 **Unavailable** | No LLM provider configured or reachable |
+**System status** shows the capabilities reported for the selected provider. Local embeddings can enable similarity scoring and search. For `CUSTOM_OPENAI`, Taxonomy also probes the server's optional model-list endpoint. A reachable model list establishes connectivity. A real request is needed to check the selected model's behavior. [Status indicators](AI_PROVIDERS.md)
 
 ### Admin Diagnostics Endpoint
 
-`GET /api/ai-diagnostics` (ADMIN role required) returns:
-
-- Active LLM provider name and model
-- Request/response statistics
-- Average response time
-- Error rate and last error
-- Rate limit status
+`GET /api/diagnostics` requires the `admin:diagnostics` permission. Its response includes the selected provider, configuration state and call statistics. [Provider diagnostics](AI_PROVIDERS.md)
 
 ### LLM Communication Log
 
-The admin panel includes a communication log showing:
+The analysis interface can display available call details for the run, including prompt, recorded response, provider, duration and errors. These can contain requirement text or excerpts. Inspect the contents of the selected evidence before sharing it.
 
-- Full prompt text sent to the LLM
-- Full response text received
-- Timestamps, duration, and token counts
-- Provider and model used
-
-This log is available only to administrators and is stored in-memory (not persisted).
 
 ---
 
@@ -310,61 +273,24 @@ TAXONOMY_AUDIT_LOGGING=true
 SPRING_PROFILES_ACTIVE=production,postgres
 ```
 
-### EU-Based Provider Alternative
+### Processing outside the application server
 
-If cloud LLM analysis is acceptable but data must stay within the EU:
+For generative analysis on your own network, configure a self-hosted [OpenAI-compatible endpoint](AI_PROVIDERS.md). For a hosted service, processing location, retention and permitted data depend on the contracted endpoint and terms. The provider name alone does not establish residency.
 
-```bash
-# Mistral is hosted in the EU (France)
-LLM_PROVIDER=MISTRAL
-MISTRAL_API_KEY=your-key
-
-# Or Google Gemini with EU data residency (check current terms)
-LLM_PROVIDER=GEMINI
-GEMINI_API_KEY=your-key
-```
 
 ---
 
-## EU AI Act Compliance Timeline
+<a id="eu-ai-act-compliance-timeline"></a>
+## Evidence for assessing AI use
 
-The following table maps the EU AI Act (Regulation (EU) 2024/1689) obligations to the Taxonomy Architecture Analyzer and their respective effective dates:
+The project can use the documented model integration, data flows, roles and human adoption steps when reviewing its deployment. Record the endpoint in use, the data in scope and the agreement with the model operator. Legal classification depends on the particular purpose of use. [EU AI Act](https://eur-lex.europa.eu/eli/reg/2024/1689/oj/eng)
 
-| Obligation | Effective Date | Status | Assessment |
-|---|---|---|---|
-| **Prohibited AI practices** (Art. 5) | 02.02.2025 ✅ | ✅ Not affected | No social scoring, emotion recognition, or manipulative techniques |
-| **AI Literacy** (Art. 4) | 02.02.2025 ✅ | ✅ Documented | Operators must ensure AI-competent personnel — see [AI Literacy Concept](AI_LITERACY_CONCEPT.md) |
-| **GPAI model obligations** (Art. 51–56) | 02.08.2025 ✅ | ✅ Not affected | Taxonomy *uses* GPAI but does not *provide* GPAI models — provider responsibility applies |
-| **Full applicability** (Art. 6–49) | 02.08.2026 | ✅ Compliant | Minimal Risk classification — no registration required; transparency obligations met |
+The [AI literacy concept](AI_LITERACY_CONCEPT.md) provides training material for architects, project managers and administrators. Each organization records its own participation and competence checks.
 
-### GPAI Provider Responsibility Mapping
+<a id="bsi-compliance"></a>
+## Evidence for a BSI-oriented review
 
-Since the Taxonomy Architecture Analyzer consumes General Purpose AI (GPAI) models but does not develop or distribute them, the GPAI-specific obligations under Art. 51–56 apply to the model providers, not to the Taxonomy application:
-
-| GPAI Obligation | Responsible Party | Taxonomy Role |
-|---|---|---|
-| Technical documentation (Art. 53) | LLM Provider (Google, OpenAI, Mistral, etc.) | Consumer — no obligation |
-| Copyright compliance (Art. 53) | LLM Provider | Consumer — no obligation |
-| Downstream information (Art. 53) | LLM Provider | Recipient — document provider info in [AI Providers](AI_PROVIDERS.md) |
-| Systemic risk assessment (Art. 55) | LLM Provider (if applicable) | Consumer — no obligation |
-
-### AI Literacy Obligations
-
-Since 02.02.2025, Art. 4 requires operators to ensure that personnel interacting with AI systems have sufficient AI literacy. The Taxonomy Architecture Analyzer addresses this through:
-
-- **[AI Literacy Concept](AI_LITERACY_CONCEPT.md)** — training concept with role-specific curricula
-- **Explanation Traces** — every AI output includes justification text
-- **Human-in-the-Loop design** — no autonomous actions; all outputs require human review
-
----
-
-## BSI Compliance
-
-For German federal administration deployments, the BSI (Bundesamt für Sicherheit in der Informationstechnik) has published criteria for AI systems in government use. The Taxonomy Architecture Analyzer's compliance is documented in:
-
-- **[BSI KI Checklist](BSI_KI_CHECKLIST.md)** — detailed mapping of BSI criteria to Taxonomy implementation
-
----
+The [AI checklist](BSI_KI_CHECKLIST.md) identifies product capabilities and proposed operational checks. Assess the installed version together with deployment-specific evidence.
 
 ## Related Documentation
 

@@ -8,6 +8,8 @@
 [![DOI](https://zenodo.org/badge/1172765819.svg)](https://zenodo.org/badge/latestdoi/1172765819)
 [![GitHub release](https://img.shields.io/github/v/release/carstenartur/Taxonomy?style=flat-square)](https://github.com/carstenartur/Taxonomy/releases/latest)
 
+[Deutsche Übersicht](README.de.md) · [English user guide](docs/en/USER_GUIDE.md)
+
 **Turn requirements and source documents into reviewable architecture proposals for planning and procurement, with AI assistance and human control.**
 
 Taxonomy Architecture Analyzer uses hierarchical AI-assisted analysis to turn
@@ -22,7 +24,7 @@ public administration and in larger enterprises worldwide. It helps make needs,
 components, relationships and responsibilities explicit so that participants can
 review a shared model and retain the reasons for changes.
 
-This README describes the current `main` branch. For a released installation,
+This README describes the development version on `main` (currently `1.5.4-SNAPSHOT`). For a released installation,
 use the [published assets](https://github.com/carstenartur/Taxonomy/releases/latest)
 and the documentation for its tag.
 
@@ -30,6 +32,7 @@ and the documentation for its tag.
 
 | What would you like to see? | Where to start |
 | --- | --- |
+| Read a requirement alongside the result | In the [sealed-sample case](docs/testing/cross-sector-acceptance/source-process/README.md), the report identifies all three handoffs in the original text, including the alternative return to the supplier. The saved architecture contains zero C3 elements and zero verified relationships. |
 | Inspect a model | [Flood information and subscriptions](#requirement-based-architecture-example) traces a published warning through subscriptions, delivery channels, routing and audit. The saved partial result contains 50 nodes and 36 directed relationships. |
 | Try the workflow | [Working-time recording](docs/en/EXAMPLES.md#working-time-demo) starts from one sentence. Enter `produktdemo` in the analysis field to see how five decisions change the architecture with replayed model replies. |
 | Compare administrative requirements | Inspect the Hannover and waiting-list controls, the four catalogue and fragment settings, and the editable download in the [acceptance report](docs/testing/administrative-architecture/README.md). |
@@ -98,19 +101,21 @@ relationship between requirements, projects and enduring architecture models.
 
 | Capability | Description |
 |---|---|
-| Rapid architecture prototyping | Derives candidate cross-layer architecture elements, relations, and views from requirements and source documents |
+| Rapid architecture prototyping | Proposes C3 elements and directed relations where the analysis finds supporting evidence. Review the saved architecture together with open obligations and alternatives. A completed search can produce an empty model. |
 | Hierarchical analysis trace | Preserves assessed roots, intermediate nodes, leaves, paths and rationales; unvisited or unselected nodes are not negative findings |
 | Selectable analysis and recovery | Select roots and FULL/TAXONOMIES_ONLY mode; retain scope, completed work and validated answers during compatible continuation |
 | Architecture workbench | Adopt a saved analysis into a working copy with its source provenance, or preview a new element, its directed relation and its requirement allocation together and save them in one Git checkpoint. [Change-set guide](docs/en/ARCHITECTURE_EDITOR.md#architecture-change-set) |
 | Traceable source import | Extracts bounded candidates from PDF and DOCX sources and links accepted requirements to source versions and fragments |
+| Administrative references | Select a bundled edition or import supported FIM Portal JSON into a writable private workspace. Inspect the source, identifier and version alongside preview, analysis and decision report. [Administrative sources](docs/en/VERWALTUNGSINTEGRATION.md) |
+| Project coverage | The requirement–taxonomy and requirement–solution matrices also list requirements with no mapping. Open a requirement in context to inspect the evidence behind a recorded value or follow up a gap. [Portfolio guide](docs/en/PROJECT_REQUIREMENT_PORTFOLIO.md) |
 | Requirement reuse review | Compare incoming text with existing requirements and, when no project is selected, with architecture elements and directed relations. Inspect the quoted evidence before choosing how to save the requirement. [Intake guide](docs/en/PROJECT_REQUIREMENT_PORTFOLIO.md#requirement-intake) |
 | Requirement reformulation | Produces a saved wording proposal with traceable decision questions, explicit draft adoption and historical JSON/Markdown/HTML/DOCX exports; see the [workflow](docs/features/requirement-reformulation.md) and [verification boundaries](docs/testing/requirement-reformulation.md) |
 | Versioned architecture DSL | Keeps explicit JGit checkpoints and a separate durable journal for editor operations, with branches, diffs, merges, reverts and selective transfer |
 | Shared editing | Owners can share a working copy with authorized repository contributors. Participants work on the same revisions and can undo their own operations |
 | Search and navigation | Full-text and optional local ONNX semantic search link result selection to Graph Explorer. Work areas share navigation and link to their in-app help |
 | Architecture diagrams | Explore the model with reversible focus and export SVG, vector PDF or the experimental bounded Visio 2012 subset. Microsoft Visio desktop certification is pending. Decision trees support A0 and A1 browser printing and one sheet per subtaxonomy. See the [diagram and print guide](docs/en/USER_GUIDE.md#taxonomy-view-decision) and [Visio export details](docs/en/USER_GUIDE.md#experimental-visio-2012-vsdx-subset) |
-| Decision reports | Produce Word, HTML and JSON reports with selected taxonomies, compact profiles and readable landscape trees. See the illustrated guide ([English](docs/en/USER_GUIDE.md#configurable-decision-report), [Deutsch](docs/de/USER_GUIDE.md#configurable-decision-report)) and [scope and format contracts](docs/testing/contextual-exports.md) |
-| Reviewed tool exchange | Supports scoped ArchiMate and Sparx XMI exchange. The optional Sparx plugin imports QEA snapshots and delivers reviewed native QEA copies within its [documented profile](docs/features/sparx-integration.md) |
+| Decision reports | Produce Word, HTML and JSON decision reports and CSV/XLSX evidence tables. The version 7 source register records supported handoffs and conditions with positions in the original requirement. See the illustrated guide ([English](docs/en/USER_GUIDE.md#configurable-decision-report), [Deutsch](docs/de/USER_GUIDE.md#configurable-decision-report)) and [scope and format contracts](docs/testing/contextual-exports.md) |
+| Reviewed tool exchange | Exchange selected content through ArchiMate or Sparx XMI. The optional Sparx plugin reads QEA snapshots and writes reviewed copies of a supplied empty template or previously imported project. Licensed EA/MDG acceptance remains outstanding for the [documented profile](docs/features/sparx-integration.md) |
 | Inventory and variants | Compares saved analyses with scoped product and inventory evidence. Reviewers can compare existing project solutions and retain their selection reasons |
 | ADMBw delivery preparation | Assesses selected C1–S1 and R7 rules for an exact Git checkpoint under FFFmLV 2.0. The JSON assessment includes modeling data, findings and outstanding reviews. Native EA/MDG acceptance has its own evidence requirements in the [delivery guide](docs/features/admbw-conformance-de.md) |
 | Pluggable AI | Use a configured generative provider for relation assessment and reformulation. Local ONNX embeddings support search and scoring. Administrators can customise shared instructions in the [prompt editor](docs/en/AI_PROVIDERS.md#prompt-template-editor). |
@@ -133,10 +138,15 @@ flowchart LR
 
 AI-generated scores, relations, and architecture prototypes are proposals, not authoritative decisions. Users remain responsible for reviewing rationales, source mappings, and model content before accepting them.
 
-Adoption does not automatically run another analysis or modify the architecture.
-Completing the planned work does not prove semantic completeness. Technical tests
-and retained evidence do not establish superior results against another product.
-Local ONNX cannot complete generative relationship assessment or wording synthesis.
+A reviewer chooses when to adopt a draft and when to run another analysis. To
+judge the architecture, compare each required path with the saved elements,
+directed relations and quoted evidence. In the [calibration case](docs/testing/cross-sector-acceptance/kalibrierung.md),
+the job returned `SUCCESS` after all 96 search tasks. It produced zero elements
+and zero relationships. Independent review confirmed one of six individual obligations. The
+requirement explicitly left the transmission method open. The main and exception
+paths still needed design work. The [job-centre case](docs/testing/cross-sector-acceptance/pruefprotokoll.md)
+shows how to decide whether to retry or skip a provider call with uncertain outcome
+after a memory pause.
 
 ## Requirement-based architecture example
 
@@ -647,7 +657,8 @@ See [Accessibility](docs/en/ACCESSIBILITY.md) for the evidence matrix, manual ch
 
 | Document | Purpose |
 |---|---|
-| [User guide](docs/en/USER_GUIDE.md) | Main workflows and UI concepts |
+| [User guide](docs/en/USER_GUIDE.md) / [Deutsch](docs/de/USER_GUIDE.md) | Main workflows and UI concepts |
+| [Feature matrix](docs/en/FEATURE_MATRIX.md) / [Deutsch](docs/de/FEATURE_MATRIX.md) | Implemented capabilities, verification evidence and export limits |
 | [Project and requirement portfolio](docs/en/PROJECT_REQUIREMENT_PORTFOLIO.md) / [Deutsch](docs/de/PROJECT_REQUIREMENT_PORTFOLIO.md) | Versioned requirements, saved analyses and architecture realization reviews |
 | [Architecture editor](docs/en/ARCHITECTURE_EDITOR.md) / [Deutsch](docs/de/ARCHITECTURE_EDITOR.md) | Snapshot adoption, shared working copies and Git checkpoints |
 | [Concepts and planning scope](docs/en/CONCEPTS.md) / [Deutsch](docs/de/CONCEPTS.md) | Requirements, responsibilities, projects and architecture models |

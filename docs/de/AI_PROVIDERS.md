@@ -24,7 +24,7 @@ Der Taxonomy Architecture Analyzer unterstützt mehrere LLM-Anbieter (Large Lang
 
 ## Überblick
 
-Der `LlmService` ist die zentrale Komponente für KI-Analysen. Er unterstützt acht Laufzeitprovider sowie budgetbeschränkte Bewertung, Streaming-Analyse, Ratenbegrenzung, Diagnose und die Providerauswahl pro Anfrage.
+Der `LlmService` ist die zentrale Komponente für KI-Analysen. Er unterstützt acht eingebaute Anbieter und zusätzliche registrierte Erweiterungen sowie budgetbeschränkte Bewertung, Streaming-Analyse, Ratenbegrenzung, Diagnose und die Providerauswahl pro Anfrage.
 
 ---
 

@@ -1,7 +1,9 @@
 # Taxonomy Architecture
 
 An ordinary Maven library owning architecture derivation, scoring, gap and pattern analysis,
-recommendations, diagram preparation, report renderers and architecture persistence.
+recommendations, diagram preparation, report content and architecture persistence.
+The reporting module renders the assembled content into documents.
+[Module inventory](../docs/en/MODULE_BOUNDARIES.md)
 `taxonomy-app` remains the only deployable application and supplies report preferences via
 `ArchitectureReportMetadataPort`. Metadata is resolved for each report, not cached at startup.
 
