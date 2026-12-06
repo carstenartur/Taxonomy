@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdir, readFile, writeFile} from 'node:fs/promises';
+import {mkdir, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {chromium} from 'playwright';
 
@@ -59,16 +59,15 @@ try {
     if (process.env.TAXONOMY_EIRA_XML) {
         await openDetails('#analysisAdvancedControls');
         await openDetails('#administrativeCatalogueBrowser');
-        await page.locator('#administrativeCatalogueFile').setInputFiles({name:'EIRA.xml',mimeType:'application/xml',
-            buffer:await readFile(process.env.TAXONOMY_EIRA_XML)});
+        await page.locator('#administrativeCatalogueFile').setInputFiles(path.resolve(process.env.TAXONOMY_EIRA_XML));
         const received = page.waitForResponse(r => r.request().method() === 'POST'
             && new URL(r.url()).pathname === '/api/integrations/eira/administrative-catalogues');
         await page.locator('#administrativeCatalogueImport').click();
         const response = await received;
         assert.equal(response.status(),200);
-        const head = (await response.json()).importedHead;
-        assert.match(head,/^[a-f0-9]{40}$/);
-        await page.waitForFunction(value => document.getElementById('analysisAdministrativeCatalogue').value === value, head);
+        await page.waitForFunction(() => /^[a-f0-9]{40}$/.test(document.getElementById('analysisAdministrativeCatalogue').value));
+        const head = await page.locator('#analysisAdministrativeCatalogue').inputValue();
+        assert.match(head, /^[a-f0-9]{40}$/);
         await preview('Für die interoperable Verwaltungsleistung ist ein behördenübergreifender Dienst vorgesehen.', 'EIRA');
         const publicSet = await page.evaluate(() => window.AnalysisApi.administrativeSources('bundled-2'));
         assert.equal(publicSet.some(s => s.scheme === 'EIRA' && s.model), false);

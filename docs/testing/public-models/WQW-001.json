@@ -1,0 +1,1057 @@
+{
+  "case": "WQW-001",
+  "baselineCommit": "70b08573f90022b448b6350fad3793e706873b7f",
+  "candidateSourceTree": "b7e1f104efd06e749237d1c70628613068f5b7d7",
+  "comparison": {
+    "baseline": {
+      "oracleSha256": "88f093dcbdc97db16d3aab18bc4ae46aeef8a3a70e1eecd1dc94aea87869183f",
+      "submittedAnalysisSettings": {
+        "provider": "CUSTOM_OPENAI",
+        "analysisLanguage": "de",
+        "maxArchitectureNodes": 48,
+        "candidateReview": true,
+        "model": {
+          "scope": {
+            "taxonomyRoots": [
+              "BP",
+              "BR",
+              "CP",
+              "CI",
+              "CO",
+              "CR",
+              "IP",
+              "UA"
+            ],
+            "architectureFragments": true,
+            "mode": "FULL"
+          }
+        }
+      },
+      "benchmarkPaths": {
+        "main": "WQW-RESULT",
+        "exception": "WQW-RESTART"
+      },
+      "firstObservedBenchmarkPaths": {
+        "main": null,
+        "exception": null
+      },
+      "observations": [
+        {
+          "attempt": "1",
+          "snapshotId": "7e50261e-5320-4b79-8310-d5409d0b9319",
+          "snapshotSha256": "1edb3fe7720701d1177eaf3d6afded78527d9161a1614a1df29892cb1222e39e",
+          "elapsedToObservedSnapshotMs": 39297,
+          "technicalStatus": "PARTIAL",
+          "model": "assistant-source-fragments",
+          "provider": "CUSTOM_OPENAI",
+          "taxonomyFingerprint": "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "analysisScope": {
+            "taxonomyRoots": [
+              "BP",
+              "BR",
+              "CI",
+              "CO",
+              "CP",
+              "CR",
+              "IP",
+              "UA"
+            ],
+            "mode": "FULL",
+            "architectureFragments": true
+          },
+          "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+          "jobSha256": "93140be7311cbc3d982cc79e6e5a4ef41c7846fc427f94f851f8068d8b2e4a39",
+          "relationStopReason": "",
+          "maxTotalCalls": 8,
+          "callsPerSlice": 8,
+          "relationCalls": 8,
+          "relationCallsThisCycle": 8,
+          "journalAttemptedCalls": 10,
+          "journalCompletedCalls": 8,
+          "functionalReview": {
+            "reviewer": "Independent model review; the saved design was assessed separately from the operator answering provider prompts.",
+            "DUTY": {
+              "CONTRADICTED": 0,
+              "MISSING": 0,
+              "PARTIAL": 0,
+              "SUPPORTED": 0,
+              "UNASSESSED": 0
+            },
+            "PATH": {
+              "CONTRADICTED": 0,
+              "MISSING": 2,
+              "PARTIAL": 0,
+              "SUPPORTED": 0,
+              "UNASSESSED": 0
+            },
+            "openCriteria": [
+              "WQW-RESULT",
+              "WQW-RESTART"
+            ],
+            "humanCorrectionSeconds": null,
+            "assistantCorrectionSeconds": null,
+            "unsupportedAdditions": 0,
+            "benchmarkPathVerdicts": {
+              "main": "MISSING",
+              "exception": "MISSING"
+            },
+            "requiredPathCoverage": {
+              "supported": 0,
+              "required": 2,
+              "recall": 0.0
+            }
+          },
+          "relay": {
+            "completedRequestsContainingExactSource": 8,
+            "deliveredRequestsContainingExactSource": 8,
+            "otherReceiptsOverlappingWindow": 0,
+            "sourceBoundRelayWaitMs": 35302,
+            "attestedFreshDeliveries": 3,
+            "unclassifiedDeliveries": 5,
+            "sourceBoundRequestsAcrossWindowBoundary": 0,
+            "freshModelCalls": null,
+            "requestsWithoutTerminalReceiptForModel": 0
+          }
+        }
+      ],
+      "caseId": "WQW-001",
+      "firstObservedSupportedPath": null,
+      "firstObservedUsableDraft": null,
+      "unobservedRelationBudgets": [
+        16,
+        32,
+        64
+      ]
+    },
+    "candidate": {
+      "oracleSha256": "88f093dcbdc97db16d3aab18bc4ae46aeef8a3a70e1eecd1dc94aea87869183f",
+      "submittedAnalysisSettings": {
+        "provider": "CUSTOM_OPENAI",
+        "analysisLanguage": "de",
+        "maxArchitectureNodes": 48,
+        "candidateReview": true,
+        "model": {
+          "scope": {
+            "taxonomyRoots": [
+              "BP",
+              "BR",
+              "CP",
+              "CI",
+              "CO",
+              "CR",
+              "IP",
+              "UA"
+            ],
+            "architectureFragments": true,
+            "mode": "FULL"
+          }
+        }
+      },
+      "benchmarkPaths": {
+        "main": "WQW-RESULT",
+        "exception": "WQW-RESTART"
+      },
+      "firstObservedBenchmarkPaths": {
+        "main": null,
+        "exception": null
+      },
+      "observations": [
+        {
+          "attempt": "1",
+          "snapshotId": "bc988e09-0d75-410f-8ec0-0e93a21f6e61",
+          "snapshotSha256": "3548b5077421e9ddfcc1cbecabf17bdb4974f29d45f8d62814d4b982b2a38405",
+          "elapsedToObservedSnapshotMs": 56019,
+          "technicalStatus": "PARTIAL",
+          "model": "assistant-source-fragments",
+          "provider": "CUSTOM_OPENAI",
+          "taxonomyFingerprint": "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "analysisScope": {
+            "taxonomyRoots": [
+              "BP",
+              "BR",
+              "CI",
+              "CO",
+              "CP",
+              "CR",
+              "IP",
+              "UA"
+            ],
+            "mode": "FULL",
+            "architectureFragments": true
+          },
+          "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+          "jobSha256": "609958cf2a67f92cfe57d8b5cda0ba6febe9f599cdcbe4cd3bd89b8b03b51617",
+          "relationStopReason": "",
+          "maxTotalCalls": 8,
+          "callsPerSlice": 8,
+          "relationCalls": 8,
+          "relationCallsThisCycle": 8,
+          "journalAttemptedCalls": 10,
+          "journalCompletedCalls": 8,
+          "functionalReview": {
+            "reviewer": "Independent model review; the saved design was assessed separately from the operator answering provider prompts.",
+            "DUTY": {
+              "CONTRADICTED": 0,
+              "MISSING": 0,
+              "PARTIAL": 0,
+              "SUPPORTED": 0,
+              "UNASSESSED": 0
+            },
+            "PATH": {
+              "CONTRADICTED": 0,
+              "MISSING": 1,
+              "PARTIAL": 1,
+              "SUPPORTED": 0,
+              "UNASSESSED": 0
+            },
+            "openCriteria": [
+              "WQW-RESULT",
+              "WQW-RESTART"
+            ],
+            "humanCorrectionSeconds": null,
+            "assistantCorrectionSeconds": null,
+            "unsupportedAdditions": 0,
+            "benchmarkPathVerdicts": {
+              "main": "PARTIAL",
+              "exception": "MISSING"
+            },
+            "requiredPathCoverage": {
+              "supported": 0,
+              "required": 2,
+              "recall": 0.0
+            }
+          },
+          "relay": {
+            "completedRequestsContainingExactSource": 8,
+            "deliveredRequestsContainingExactSource": 8,
+            "otherReceiptsOverlappingWindow": 0,
+            "sourceBoundRelayWaitMs": 48694,
+            "attestedFreshDeliveries": 5,
+            "unclassifiedDeliveries": 3,
+            "sourceBoundRequestsAcrossWindowBoundary": 0,
+            "freshModelCalls": null,
+            "requestsWithoutTerminalReceiptForModel": 0
+          }
+        }
+      ],
+      "caseId": "WQW-001",
+      "firstObservedSupportedPath": null,
+      "firstObservedUsableDraft": null,
+      "unobservedRelationBudgets": [
+        16,
+        32,
+        64
+      ]
+    }
+  },
+  "artifacts": {
+    "baseline": {
+      "relayReceiptExcerpts": [
+        {
+          "receiptSha256": "0b9b50f6304c1839b14cd024033057dbd75b118ec9b2248c50ab3556a7229c42",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:15:52.031631145Z",
+          "finishedAt": "2026-12-06T20:15:52.134706796Z",
+          "requestSha256": "cc1e1710ccaf8d6e2ea57d2b1254867f91957c583caf0c810be3d0b7ac0201d0",
+          "deliveredSha256": "c6bd7f5c77b6cbc94561e2764679dc5e4460a4732c66138e9734e8af43b8c74f",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "22ab264691bb6f0e4f187973339f7664ac461a59c622bca6b6452c5feaa516e0",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:15:52.160734029Z",
+          "finishedAt": "2026-12-06T20:15:52.314649908Z",
+          "requestSha256": "3b11bf359b9c39363956d48ae7037e29527dd7d779cd6af273621ba8a306ed44",
+          "deliveredSha256": "fbd890917e0ab2849b5615a68adb97385f7fdf920f754bcf152f9443b0e8a042",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "ce783bb77a674db5c0cba2c3c40bbb517c97019ce75f164943945a1e6527bc14",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:15:52.344131390Z",
+          "finishedAt": "2026-12-06T20:15:52.523291275Z",
+          "requestSha256": "65be5e4b54d790640cf299dae92394b9666d499ed1f479f846ad524bb5818142",
+          "deliveredSha256": "847f26c270daf9383f2e4db0ce2679777c4dfd705ee54fb3479ec5d5331543ef",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "b415b4723a7d1deacceb54607c454e6679c38c6c42b448cb7cce798ad9a92dba",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:15:52.554279123Z",
+          "finishedAt": "2026-12-06T20:15:52.735564562Z",
+          "requestSha256": "256d8e424e8b3a8500171b60debf01222f27daf9559752316feaf93975510c7c",
+          "deliveredSha256": "a3a78fdcb80d9da1c18c2b50ba651d9b162cbb03266f66241565f210083974aa",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "83644af6b49e77815d035c9d0f04a93c5a9e0d431b91ec97bd04ce175d341501",
+          "answerMode": "FRESH",
+          "startedAt": "2026-12-06T20:15:52.778882854Z",
+          "finishedAt": "2026-12-06T20:16:17.695962125Z",
+          "requestSha256": "a1d2675c01eb12b5216a232e424b60ced562823be0006dfc95a41e77237b9020",
+          "deliveredSha256": "28933a57e71548c477a7c9f22fbfa66dded2c9a99bb260d7a337776f5f0dfbf2",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "8d3a57311750abe03124e099aab42da2a9440e38b76f9e92a6958e7770a9ee75",
+          "answerMode": "FRESH",
+          "startedAt": "2026-12-06T20:16:17.736868107Z",
+          "finishedAt": "2026-12-06T20:16:22.770317390Z",
+          "requestSha256": "ca6196bc13e7ff49282c8ee2b8a1586c193f53158e239b3ac14278dc18a2df58",
+          "deliveredSha256": "b0c6b61b18b2bc5015235179849fbfad8d15a122d00a39b58399c0aab2759527",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "664fdb324a5b45c36febaffe419771fe9f65f447135866b6e772497a710104e1",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:16:22.807690709Z",
+          "finishedAt": "2026-12-06T20:16:22.885226712Z",
+          "requestSha256": "208dbdc5e0a0ba43d050827af5aa2f6dc7d8d067e569f972fba0200f28b98142",
+          "deliveredSha256": "2b1d764847c7c00c287b431d10f28c7402381f1cffb27308acc0d0bea438674b",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "a3a4c51fdedf2284063cf337a7fcac1fbbfb6f682ba6bc1794c2c129b622b1f0",
+          "answerMode": "FRESH",
+          "startedAt": "2026-12-06T20:16:22.910746283Z",
+          "finishedAt": "2026-12-06T20:16:27.567936919Z",
+          "requestSha256": "76dfd6159ee6dae2e68bdaa16d6d27294725c56443e5f2bfa20ffdc5b4c866f6",
+          "deliveredSha256": "d60838dc53bb197543b83e50e4cfcdfae69a1b7f922ca58d63e8e67bb30313a8",
+          "outcome": "delivered"
+        }
+      ],
+      "nativeSnapshotSha256": "1edb3fe7720701d1177eaf3d6afded78527d9161a1614a1df29892cb1222e39e",
+      "jobSha256": "93140be7311cbc3d982cc79e6e5a4ef41c7846fc427f94f851f8068d8b2e4a39",
+      "observation": {
+        "at": "2026-12-06T20:16:29.885812Z",
+        "start": "2026-12-06T20:15:50.396511Z",
+        "seconds": 39.297,
+        "caseId": "WQW-001",
+        "versionId": 3,
+        "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+        "snapshotId": "7e50261e-5320-4b79-8310-d5409d0b9319",
+        "relationCalls": 8,
+        "relationCallsThisCycle": 8
+      },
+      "analysisRequest": {
+        "analysisLanguage": "de",
+        "maxArchitectureNodes": 48,
+        "candidateReview": true,
+        "model": {
+          "scope": {
+            "taxonomyRoots": [
+              "BP",
+              "BR",
+              "CP",
+              "CI",
+              "CO",
+              "CR",
+              "IP",
+              "UA"
+            ],
+            "architectureFragments": true,
+            "mode": "FULL"
+          }
+        },
+        "provider": "CUSTOM_OPENAI"
+      },
+      "exportSha256": {
+        "report.html": "fb90dbc753c63165f334fb272f8d16be36753c6167ac2348e6217ee3c1038d38",
+        "report.json": "36d216cde14688338defb4504ba3b875237bdce48a5ab229385517eff4760c63"
+      },
+      "reportStatus": "DRAFT_INCOMPLETE",
+      "independentReview": {
+        "snapshotId": "7e50261e-5320-4b79-8310-d5409d0b9319",
+        "snapshotSha256": "1edb3fe7720701d1177eaf3d6afded78527d9161a1614a1df29892cb1222e39e",
+        "oracleSha256": "88f093dcbdc97db16d3aab18bc4ae46aeef8a3a70e1eecd1dc94aea87869183f",
+        "reviewer": "Independent model review; the saved design was assessed separately from the operator answering provider prompts.",
+        "criteria": [
+          {
+            "id": "WQW-RESULT",
+            "verdict": "MISSING",
+            "rationale": "Die Quelle verlangt die Übergabe bis zum eigenen Ergebnis. Das Modell enthält keine Elemente oder Kanten, die sie abbilden.",
+            "pointers": [
+              "/analysis/architectureView/includedElements",
+              "/analysis/architectureView/includedRelationships"
+            ]
+          },
+          {
+            "id": "WQW-RESTART",
+            "verdict": "MISSING",
+            "rationale": "Neustart und Schutz gegen doppelte Ergebnisse werden als offene Pflichten geführt. Eine gerichtete Umsetzung fehlt.",
+            "pointers": [
+              "/analysis/architectureView/includedRelationships",
+              "/analysis/requirementEvidence/duties"
+            ]
+          }
+        ],
+        "usableDraft": false,
+        "usabilityRationale": "Die Architektur enthält keine Elemente oder Beziehungen.",
+        "unsupportedAdditions": 0
+      },
+      "snapshotExcerpt": {
+        "analysis": {
+          "architectureView": {
+            "originalRequirementText": "Eine Organisation benötigt eine Webanwendung, mit der angemeldete Benutzer umfangreiche Datenverarbeitungsaufträge einreichen und deren Bearbeitungsstand abrufen können. Die Annahme eines Auftrags muss von seiner länger dauernden Ausführung getrennt sein. Nach erfolgreicher Annahme erhält der Benutzer eine eindeutige Auftragskennung; die Bearbeitung erfolgt im Hintergrund. Webzugriff und Hintergrundverarbeitung müssen unabhängig voneinander skalierbar sein. Ergebnisse und Bearbeitungszustände müssen dauerhaft verfügbar bleiben.\n\nEin angenommener Auftrag darf bei einem Neustart der Verarbeitungskomponente nicht verloren gehen. Eine wiederholte Zustellung desselben Auftrags darf keine doppelten fachlichen Ergebnisse erzeugen. Ein Fehler zwischen dem Speichern eines Auftrags und dessen Übergabe zur Verarbeitung muss erkannt oder durch eine nachvollziehbare Konsistenzmaßnahme beherrscht werden. Fehlgeschlagene Aufträge müssen einen unterscheidbaren Zustand erhalten und kontrolliert erneut bearbeitet werden können.\n\nBenutzer dürfen ausschließlich ihre eigenen Aufträge und Ergebnisse sehen. Betriebsverantwortliche benötigen nachvollziehbare Informationen über Bearbeitungsfehler und Rückstände. Für jede dieser Anforderungen soll die Architektur eine verantwortliche Funktion, deren Abhängigkeiten und einen geeigneten Nachweis benennen. Konkrete Cloudprodukte sind frei wählbar. Eine Aufteilung in mehrere Dienste ist zulässig, sofern die gesamte Auftragsbearbeitung nachvollziehbar bleibt.",
+            "totalElements": 0,
+            "totalRelationships": 0,
+            "includedElements": [],
+            "includedRelationships": []
+          },
+          "requirementEvidence": {
+            "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+            "duties": [
+              {
+                "id": "5faa9163a030a6d7520ff762d97461a3b5768d28a5d040bd8a1bd126d61e8a09",
+                "span": {
+                  "start": 170,
+                  "end": 255,
+                  "exactText": "Die Annahme eines Auftrags muss von seiner länger dauernden Ausführung getrennt sein."
+                },
+                "kind": "FUNCTION",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              },
+              {
+                "id": "3ea9fc476bab2cab7d843f55fd8c7d7093f129769892ffc68896e739ab1c487e",
+                "span": {
+                  "start": 376,
+                  "end": 461,
+                  "exactText": "Webzugriff und Hintergrundverarbeitung müssen unabhängig voneinander skalierbar sein."
+                },
+                "kind": "FUNCTION",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              },
+              {
+                "id": "23458591b324611dc3fa1c9182d9f8ad6cdf8c0451017d8e4a9521ec6962a177",
+                "span": {
+                  "start": 462,
+                  "end": 533,
+                  "exactText": "Ergebnisse und Bearbeitungszustände müssen dauerhaft verfügbar bleiben."
+                },
+                "kind": "FUNCTION",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              },
+              {
+                "id": "d54b13cc8a00ffbabd7c23d21b9009ecb60d849ada88ab5f157cbedb3a27fa41",
+                "span": {
+                  "start": 535,
+                  "end": 633,
+                  "exactText": "Ein angenommener Auftrag darf bei einem Neustart der Verarbeitungskomponente nicht verloren gehen."
+                },
+                "kind": "PROHIBITION",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              },
+              {
+                "id": "f362448e0adc2ec07994f81785e0626d17c7521485c3ec1662a28640f5c09faa",
+                "span": {
+                  "start": 634,
+                  "end": 733,
+                  "exactText": "Eine wiederholte Zustellung desselben Auftrags darf keine doppelten fachlichen Ergebnisse erzeugen."
+                },
+                "kind": "PROHIBITION",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              },
+              {
+                "id": "47115b434e3fae80a6416b036f18e87b60f2724d989f73bcb0a79894eb5651ba",
+                "span": {
+                  "start": 734,
+                  "end": 903,
+                  "exactText": "Ein Fehler zwischen dem Speichern eines Auftrags und dessen Übergabe zur Verarbeitung muss erkannt oder durch eine nachvollziehbare Konsistenzmaßnahme beherrscht werden."
+                },
+                "kind": "FUNCTION",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              },
+              {
+                "id": "6302c4dff907e04d1ef896906621d8ef44de9aab325dcd8d8b62255f7701ba5d",
+                "span": {
+                  "start": 904,
+                  "end": 1025,
+                  "exactText": "Fehlgeschlagene Aufträge müssen einen unterscheidbaren Zustand erhalten und kontrolliert erneut bearbeitet werden können."
+                },
+                "kind": "FUNCTION",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              },
+              {
+                "id": "2af61f044b00290ca6bc0b9e0fd7788cb253fba2808281bd2f71bcca2dcb429e",
+                "span": {
+                  "start": 1027,
+                  "end": 1101,
+                  "exactText": "Benutzer dürfen ausschließlich ihre eigenen Aufträge und Ergebnisse sehen."
+                },
+                "kind": "CONSTRAINT",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              }
+            ],
+            "outcomeTrace": {
+              "sourceDecisions": []
+            }
+          },
+          "relationSearchReport": {
+            "totalCalls": 8,
+            "maxCalls": 8,
+            "stopReason": "",
+            "budget": {
+              "callsPerSlice": 8,
+              "maxTotalCalls": 8,
+              "newCalls": 8,
+              "spentCalls": 8,
+              "automatic": false,
+              "slices": 1,
+              "sourcesPerSlice": 128,
+              "workItemsPerSlice": 4096,
+              "sourceCohortSize": 128
+            }
+          }
+        }
+      }
+    },
+    "candidate": {
+      "relayReceiptExcerpts": [
+        {
+          "receiptSha256": "c53b72d937841ec8073ca18740a8265165f22eab9c31fe4bda134c5a4bd25bad",
+          "answerMode": "FRESH",
+          "startedAt": "2026-12-06T20:25:24.696322273Z",
+          "finishedAt": "2026-12-06T20:25:47.859367998Z",
+          "requestSha256": "b891c17094c9a979e65285fbbf369dae0813275cd3040cff278a62ca74036cf0",
+          "deliveredSha256": "b9c9c47507b8b77f5ba1ca35cfb4e5a9534e9b119e296dc695f02e005c23aed5",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "fd4795ff80135e10f905151707072dd112380b3057513d262730c7f0754d8514",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:25:47.951508494Z",
+          "finishedAt": "2026-12-06T20:25:48.155426364Z",
+          "requestSha256": "855b46f3485fd35c416699bd4e5729a5a2860f7988c7baca627ad66ca811542b",
+          "deliveredSha256": "16497f60a8d8cc9775264c4204c770c96b552829d2d91e282b45042e74a422f5",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "4cce768cc2408c4f9ba2370c61fe4cac35fe31f199590a885cb9130b04931341",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:25:48.192820669Z",
+          "finishedAt": "2026-12-06T20:25:48.371293636Z",
+          "requestSha256": "89a262c0bf139e8c852a879408bdbfa279075f273389eca5500ddcd084fc7122",
+          "deliveredSha256": "6d794f2124fe29dc33c4f763cad684bd8cb7980680d8e040c4503efa4966200d",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "a1b676e91a0b7adb0f8ef9c39d084cedf6071a5496bada6a2ceb76491cd54be9",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:25:48.406819061Z",
+          "finishedAt": "2026-12-06T20:25:48.559806109Z",
+          "requestSha256": "e6e4588266d117d1a03e55b7a93c1ef34704e201c54c779e62f4525af51d9169",
+          "deliveredSha256": "11daf8a1228a6203de713ee3ecb2d4ed2a6493fe8c11c701b74284786302cb93",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "c8a00dfb194f2259d96910993c4582b783a8efb8fa90c1359d32fad98f597cde",
+          "answerMode": "FRESH",
+          "startedAt": "2026-12-06T20:25:48.655340231Z",
+          "finishedAt": "2026-12-06T20:25:59.329908027Z",
+          "requestSha256": "b9d5b163f998552c6362d716bde55e83b215b6c0a22ae179d73046181f1f2b85",
+          "deliveredSha256": "2c3c4dd46bfdba24b19faf0ef6aaa996529bf7b34da384b094e43c08a46f45f4",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "f11169b353b96d037f6a14371bde27cdd33338b0a7ad70c198be3552be38eefe",
+          "answerMode": "FRESH",
+          "startedAt": "2026-12-06T20:25:59.372146363Z",
+          "finishedAt": "2026-12-06T20:26:04.277732910Z",
+          "requestSha256": "abc9468657b0346cdbb3244b254fa178a921b9ea08b02054407a43b94ee4c420",
+          "deliveredSha256": "34d142620677fc9126e2c83efacc3a5c35382d4584dfcd63cb52aeb00202cbd1",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "7f92d4c40e64edca1c19315a371643524706f9ba4ceac033096f874e3908cb3f",
+          "answerMode": "FRESH",
+          "startedAt": "2026-12-06T20:26:04.317765250Z",
+          "finishedAt": "2026-12-06T20:26:08.171245209Z",
+          "requestSha256": "05163719cb905f010df6fdf535c0cb4d05ea0109f96b22e9b258f33da70bd66f",
+          "deliveredSha256": "75650ed5abc9c7a9a9efe4e1fc77bc2126452494cf7a5c9d69ea55a170b40487",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "74425f4e0c4d8fd1a230acdcb0ab1bd79589ab4f7b9688b452e651c66c3b9743",
+          "answerMode": "FRESH",
+          "startedAt": "2026-12-06T20:26:08.200754482Z",
+          "finishedAt": "2026-12-06T20:26:13.763443685Z",
+          "requestSha256": "0990967af115409a765d2ee7da342f85988d186d1ad9ab9ae6697ffa4a6d0664",
+          "deliveredSha256": "6cf65e8659114b21510e802f256bc9f79e999c4c8d8757df1a4240f6963bb2f7",
+          "outcome": "delivered"
+        }
+      ],
+      "nativeSnapshotSha256": "3548b5077421e9ddfcc1cbecabf17bdb4974f29d45f8d62814d4b982b2a38405",
+      "jobSha256": "609958cf2a67f92cfe57d8b5cda0ba6febe9f599cdcbe4cd3bd89b8b03b51617",
+      "observation": {
+        "at": "2026-12-06T20:26:16.492362Z",
+        "start": "2026-12-06T20:25:20.177341Z",
+        "seconds": 56.019,
+        "caseId": "WQW-001",
+        "versionId": 1,
+        "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+        "snapshotId": "bc988e09-0d75-410f-8ec0-0e93a21f6e61",
+        "relationCalls": 8,
+        "relationCallsThisCycle": 8
+      },
+      "analysisRequest": {
+        "analysisLanguage": "de",
+        "maxArchitectureNodes": 48,
+        "candidateReview": true,
+        "model": {
+          "scope": {
+            "taxonomyRoots": [
+              "BP",
+              "BR",
+              "CP",
+              "CI",
+              "CO",
+              "CR",
+              "IP",
+              "UA"
+            ],
+            "architectureFragments": true,
+            "mode": "FULL"
+          }
+        },
+        "provider": "CUSTOM_OPENAI"
+      },
+      "exportSha256": {
+        "architecture.pdf": "b9ce399ef39cf4f4291f748345bb81a9a3b18fa3966c7ffae4f8c4e920a299e9",
+        "report.html": "d9e530978b0bb3ddaead0397ea44e452cb7e7704ef6b0a4f0ea72542a9e62256",
+        "report.json": "b0834bc4c2bace86e56238fc060402560489c9903425c05e051af8101eca93fe"
+      },
+      "reportStatus": "DRAFT_INCOMPLETE",
+      "independentReview": {
+        "snapshotId": "bc988e09-0d75-410f-8ec0-0e93a21f6e61",
+        "snapshotSha256": "3548b5077421e9ddfcc1cbecabf17bdb4974f29d45f8d62814d4b982b2a38405",
+        "oracleSha256": "88f093dcbdc97db16d3aab18bc4ae46aeef8a3a70e1eecd1dc94aea87869183f",
+        "reviewer": "Independent model review; the saved design was assessed separately from the operator answering provider prompts.",
+        "criteria": [
+          {
+            "id": "WQW-RESULT",
+            "verdict": "PARTIAL",
+            "rationale": "Der Entwurf ordnet Auftragsbereitstellung und Statusabfrage zwei konkreten Funktionen zu. Beide Schritte bleiben OPEN und haben keine Zielkennung. Die durchgehende Auftragskennung, ein dauerhaftes Ergebnis und dessen Abruf durch den Eigentümer fehlen als verbundener Pfad.",
+            "pointers": [
+              "/analysis/architectureView/includedElements",
+              "/analysis/architectureView/includedRelationships",
+              "/analysis/relationSearchReport/functionalFlows/0",
+              "/analysis/relationSearchReport/functionalFlows/1",
+              "/analysis/requirementEvidence/architectureFragments/0/recordedRelationships"
+            ]
+          },
+          {
+            "id": "WQW-RESTART",
+            "verdict": "MISSING",
+            "rationale": "Das Fragment findet die Quellenrollen restartRetention und singleResult. Von den beiden offenen Funktionsschritten beschreibt keiner den Neustart oder die Unterdrückung doppelter Ergebnisse. Es gibt keine Modellbeziehung.",
+            "pointers": [
+              "/analysis/architectureView/includedRelationships",
+              "/analysis/relationSearchReport/functionalFlows",
+              "/analysis/requirementEvidence/duties/3",
+              "/analysis/requirementEvidence/duties/4",
+              "/analysis/requirementEvidence/architectureFragments/0/roles/7",
+              "/analysis/requirementEvidence/architectureFragments/0/roles/8"
+            ]
+          }
+        ],
+        "usableDraft": false,
+        "usabilityRationale": "Die Architektur benennt Funktionen. Die Modellübergänge für Ergebniszugang und Wiederanlauf fehlen.",
+        "unsupportedAdditions": 0
+      },
+      "snapshotExcerpt": {
+        "analysis": {
+          "architectureView": {
+            "originalRequirementText": "Eine Organisation benötigt eine Webanwendung, mit der angemeldete Benutzer umfangreiche Datenverarbeitungsaufträge einreichen und deren Bearbeitungsstand abrufen können. Die Annahme eines Auftrags muss von seiner länger dauernden Ausführung getrennt sein. Nach erfolgreicher Annahme erhält der Benutzer eine eindeutige Auftragskennung; die Bearbeitung erfolgt im Hintergrund. Webzugriff und Hintergrundverarbeitung müssen unabhängig voneinander skalierbar sein. Ergebnisse und Bearbeitungszustände müssen dauerhaft verfügbar bleiben.\n\nEin angenommener Auftrag darf bei einem Neustart der Verarbeitungskomponente nicht verloren gehen. Eine wiederholte Zustellung desselben Auftrags darf keine doppelten fachlichen Ergebnisse erzeugen. Ein Fehler zwischen dem Speichern eines Auftrags und dessen Übergabe zur Verarbeitung muss erkannt oder durch eine nachvollziehbare Konsistenzmaßnahme beherrscht werden. Fehlgeschlagene Aufträge müssen einen unterscheidbaren Zustand erhalten und kontrolliert erneut bearbeitet werden können.\n\nBenutzer dürfen ausschließlich ihre eigenen Aufträge und Ergebnisse sehen. Betriebsverantwortliche benötigen nachvollziehbare Informationen über Bearbeitungsfehler und Rückstände. Für jede dieser Anforderungen soll die Architektur eine verantwortliche Funktion, deren Abhängigkeiten und einen geeigneten Nachweis benennen. Konkrete Cloudprodukte sind frei wählbar. Eine Aufteilung in mehrere Dienste ist zulässig, sofern die gesamte Auftragsbearbeitung nachvollziehbar bleibt.",
+            "totalElements": 2,
+            "totalRelationships": 0,
+            "includedElements": [
+              {
+                "nodeCode": "CR-1142",
+                "origin": "REQUIREMENT_EVIDENCE",
+                "title": "Data Access Services"
+              },
+              {
+                "nodeCode": "CR-1097",
+                "origin": "REQUIREMENT_EVIDENCE",
+                "title": "Message Queueing Services"
+              }
+            ],
+            "includedRelationships": []
+          },
+          "requirementEvidence": {
+            "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+            "duties": [
+              {
+                "id": "5faa9163a030a6d7520ff762d97461a3b5768d28a5d040bd8a1bd126d61e8a09",
+                "span": {
+                  "start": 170,
+                  "end": 255,
+                  "exactText": "Die Annahme eines Auftrags muss von seiner länger dauernden Ausführung getrennt sein."
+                },
+                "kind": "FUNCTION",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              },
+              {
+                "id": "3ea9fc476bab2cab7d843f55fd8c7d7093f129769892ffc68896e739ab1c487e",
+                "span": {
+                  "start": 376,
+                  "end": 461,
+                  "exactText": "Webzugriff und Hintergrundverarbeitung müssen unabhängig voneinander skalierbar sein."
+                },
+                "kind": "FUNCTION",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              },
+              {
+                "id": "23458591b324611dc3fa1c9182d9f8ad6cdf8c0451017d8e4a9521ec6962a177",
+                "span": {
+                  "start": 462,
+                  "end": 533,
+                  "exactText": "Ergebnisse und Bearbeitungszustände müssen dauerhaft verfügbar bleiben."
+                },
+                "kind": "FUNCTION",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              },
+              {
+                "id": "d54b13cc8a00ffbabd7c23d21b9009ecb60d849ada88ab5f157cbedb3a27fa41",
+                "span": {
+                  "start": 535,
+                  "end": 633,
+                  "exactText": "Ein angenommener Auftrag darf bei einem Neustart der Verarbeitungskomponente nicht verloren gehen."
+                },
+                "kind": "PROHIBITION",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              },
+              {
+                "id": "f362448e0adc2ec07994f81785e0626d17c7521485c3ec1662a28640f5c09faa",
+                "span": {
+                  "start": 634,
+                  "end": 733,
+                  "exactText": "Eine wiederholte Zustellung desselben Auftrags darf keine doppelten fachlichen Ergebnisse erzeugen."
+                },
+                "kind": "PROHIBITION",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              },
+              {
+                "id": "47115b434e3fae80a6416b036f18e87b60f2724d989f73bcb0a79894eb5651ba",
+                "span": {
+                  "start": 734,
+                  "end": 903,
+                  "exactText": "Ein Fehler zwischen dem Speichern eines Auftrags und dessen Übergabe zur Verarbeitung muss erkannt oder durch eine nachvollziehbare Konsistenzmaßnahme beherrscht werden."
+                },
+                "kind": "FUNCTION",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              },
+              {
+                "id": "6302c4dff907e04d1ef896906621d8ef44de9aab325dcd8d8b62255f7701ba5d",
+                "span": {
+                  "start": 904,
+                  "end": 1025,
+                  "exactText": "Fehlgeschlagene Aufträge müssen einen unterscheidbaren Zustand erhalten und kontrolliert erneut bearbeitet werden können."
+                },
+                "kind": "FUNCTION",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              },
+              {
+                "id": "2af61f044b00290ca6bc0b9e0fd7788cb253fba2808281bd2f71bcca2dcb429e",
+                "span": {
+                  "start": 1027,
+                  "end": 1101,
+                  "exactText": "Benutzer dürfen ausschließlich ihre eigenen Aufträge und Ergebnisse sehen."
+                },
+                "kind": "CONSTRAINT",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              }
+            ],
+            "architectureFragments": [
+              {
+                "id": "BACKGROUND_JOB",
+                "version": "c3-fragments-v4",
+                "status": "SUGGESTED",
+                "roles": [
+                  {
+                    "id": "worker",
+                    "required": true,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 375,
+                      "end": 461,
+                      "exactText": " Webzugriff und Hintergrundverarbeitung müssen unabhängig voneinander skalierbar sein."
+                    }
+                  },
+                  {
+                    "id": "job",
+                    "required": true,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 733,
+                      "end": 854,
+                      "exactText": " Ein Fehler zwischen dem Speichern eines Auftrags und dessen Übergabe zur Verarbeitung muss erkannt oder durch eine nachv"
+                    }
+                  },
+                  {
+                    "id": "result",
+                    "required": false,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 1027,
+                      "end": 1101,
+                      "exactText": "Benutzer dürfen ausschließlich ihre eigenen Aufträge und Ergebnisse sehen."
+                    }
+                  },
+                  {
+                    "id": "redelivery",
+                    "required": false,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 633,
+                      "end": 733,
+                      "exactText": " Eine wiederholte Zustellung desselben Auftrags darf keine doppelten fachlichen Ergebnisse erzeugen."
+                    }
+                  },
+                  {
+                    "id": "jobReceipt",
+                    "required": false,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 256,
+                      "end": 335,
+                      "exactText": "Nach erfolgreicher Annahme erhält der Benutzer eine eindeutige Auftragskennung;"
+                    },
+                    "reviewRole": "worker"
+                  },
+                  {
+                    "id": "resultAvailability",
+                    "required": false,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 462,
+                      "end": 533,
+                      "exactText": "Ergebnisse und Bearbeitungszustände müssen dauerhaft verfügbar bleiben."
+                    },
+                    "reviewRole": "result"
+                  },
+                  {
+                    "id": "ownerResultAccess",
+                    "required": false,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 1027,
+                      "end": 1101,
+                      "exactText": "Benutzer dürfen ausschließlich ihre eigenen Aufträge und Ergebnisse sehen."
+                    },
+                    "reviewRole": "result"
+                  },
+                  {
+                    "id": "restartRetention",
+                    "required": false,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 535,
+                      "end": 633,
+                      "exactText": "Ein angenommener Auftrag darf bei einem Neustart der Verarbeitungskomponente nicht verloren gehen."
+                    },
+                    "reviewRole": "worker"
+                  },
+                  {
+                    "id": "singleResult",
+                    "required": false,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 634,
+                      "end": 733,
+                      "exactText": "Eine wiederholte Zustellung desselben Auftrags darf keine doppelten fachlichen Ergebnisse erzeugen."
+                    },
+                    "reviewRole": "redelivery"
+                  }
+                ],
+                "candidates": [
+                  {
+                    "code": "CP-1122",
+                    "uuid": "943df9e8-eaa8-4fb7-9c9f-076a412f3a99",
+                    "role": "worker",
+                    "catalogueState": "approved"
+                  },
+                  {
+                    "code": "CR-1142",
+                    "uuid": "61163dbd-4293-4d07-89ab-e91b38473077",
+                    "role": "result",
+                    "catalogueState": "approved"
+                  },
+                  {
+                    "code": "CR-1097",
+                    "uuid": "d1ad974a-d916-4779-b640-668012377024",
+                    "role": "redelivery",
+                    "catalogueState": "approved"
+                  }
+                ],
+                "recordedRelationships": [],
+                "checks": [
+                  {
+                    "de": "Kann der berechtigte Auftraggeber sein Ergebnis über dieselbe Kennung finden?",
+                    "en": "Can the authorized requester find the result using the same identifier?"
+                  },
+                  {
+                    "de": "Bleibt ein angenommener Auftrag nach Neustart auffindbar und geschäftlich einmalig wirksam?",
+                    "en": "Does an accepted job survive restart and produce a single business effect?"
+                  }
+                ]
+              }
+            ],
+            "outcomeTrace": {
+              "sourceDecisions": []
+            }
+          },
+          "relationSearchReport": {
+            "totalCalls": 8,
+            "maxCalls": 8,
+            "stopReason": "",
+            "functionalFlows": [
+              {
+                "goalQuote": "deren Bearbeitungsstand abrufen",
+                "actorQuote": "angemeldete Benutzer",
+                "objectQuote": "Bearbeitungsstand",
+                "steps": [
+                  {
+                    "sourceId": "CR-1142",
+                    "targetId": "",
+                    "inputState": "Ein angemeldeter Benutzer fragt den Stand eines eigenen Auftrags ab.",
+                    "outputState": "Der Bearbeitungsstand dieses eigenen Auftrags wird dem Benutzer angezeigt.",
+                    "position": "END",
+                    "state": "OPEN",
+                    "condition": ""
+                  }
+                ],
+                "connectedPath": []
+              },
+              {
+                "goalQuote": "die Bearbeitung erfolgt im Hintergrund",
+                "actorQuote": "der Verarbeitungskomponente",
+                "objectQuote": "Ein angenommener Auftrag",
+                "steps": [
+                  {
+                    "sourceId": "CR-1097",
+                    "targetId": "",
+                    "inputState": "Ein bestimmter Auftrag ist angenommen und wartet auf seine länger dauernde Ausführung.",
+                    "outputState": "Der identische Auftrag steht der Hintergrundverarbeitung unabhängig vom Webzugriff zur Bearbeitung zur Verfügung.",
+                    "position": "INTERMEDIATE",
+                    "state": "OPEN",
+                    "condition": ""
+                  }
+                ],
+                "connectedPath": []
+              }
+            ],
+            "budget": {
+              "callsPerSlice": 8,
+              "maxTotalCalls": 8,
+              "newCalls": 8,
+              "spentCalls": 8,
+              "automatic": false,
+              "slices": 1,
+              "sourcesPerSlice": 128,
+              "workItemsPerSlice": 4096,
+              "sourceCohortSize": 128
+            }
+          }
+        }
+      }
+    }
+  }
+}

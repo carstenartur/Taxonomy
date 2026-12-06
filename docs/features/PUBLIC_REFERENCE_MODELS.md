@@ -23,3 +23,7 @@ python3 tools/catalogue-overlay/project_public_models.py /path/to/originals
 ./mvnw -pl taxonomy-knowledge -am test -Dtest=PublicReferenceModelCatalogueTest \
   -Dsurefire.failIfNoSpecifiedTests=false -Dtaxonomy.reference.originals=/path/to/originals
 ```
+
+## Inspecting a relationship in the application
+
+In **Analyze**, enable live preview, select administrative edition `bundled-2`, and enter `Die Behörde muss den Bescheid zustellen.` Expand the FITKO source, its published model and a relationship. The source and target identifiers refer to elements in the original model. For GEMMA, try `Vorgangsregistrierung über die Zaken API.` The two screenshots show the source cards as rendered by Chromium. [FITKO delivery view](../testing/public-models/screenshots/FITKO.png) · [GEMMA interface view](../testing/public-models/screenshots/GEMMA.png)

@@ -19,6 +19,32 @@ class ReferenceBudgetEvaluationTest {
     @TempDir Path temp;
 
     @Test
+    void compareOnlyIndependentExecutionsOfTheSameInputScopeAndBudget() {
+        var baseline = JSON.createObjectNode().put("oracleSha256", "oracle").put("caseId", "FIBF-001");
+        var baselineRow = baseline.putArray("observations").addObject()
+                .put("snapshotId", "before").put("sourceSha256", SOURCE).put("provider", "CUSTOM_OPENAI")
+                .put("model", "same").put("taxonomyFingerprint", "C3").put("callsPerSlice", 8).put("maxTotalCalls", 8);
+        baselineRow.putObject("analysisScope").putArray("taxonomyRoots").add("IP");
+        baseline.putObject("submittedAnalysisSettings").put("maxArchitectureNodes", 48);
+        var candidate = baseline.deepCopy();
+        var candidateRow = (ObjectNode) candidate.at("/observations/0");
+        assertThatThrownBy(() -> ReferenceBudgetCampaignTest.compare(baseline, candidate))
+                .hasMessageContaining("independently executed");
+        candidateRow.put("snapshotId", "after");
+        assertThat(ReferenceBudgetCampaignTest.compare(baseline, candidate).required("candidate")).isEqualTo(candidate);
+        ((ObjectNode) candidate.required("submittedAnalysisSettings")).put("maxArchitectureNodes", 12);
+        assertThatThrownBy(() -> ReferenceBudgetCampaignTest.compare(baseline, candidate))
+                .hasMessageContaining("Submitted native analysis settings");
+        ((ObjectNode) candidate.required("submittedAnalysisSettings")).put("maxArchitectureNodes", 48);
+        candidateRow.put("maxTotalCalls", 16);
+        assertThatThrownBy(() -> ReferenceBudgetCampaignTest.compare(baseline, candidate))
+                .hasMessageContaining("maxTotalCalls");
+        candidateRow.put("maxTotalCalls", 8).put("sourceSha256", "b".repeat(64));
+        assertThatThrownBy(() -> ReferenceBudgetCampaignTest.compare(baseline, candidate))
+                .hasMessageContaining("sourceSha256");
+    }
+
+    @Test
     void preserveUnavailableCheckpointsAndOnlyCountIndependentBoundFindings() throws Exception {
         Path oracle = oracle();
         slice(1,16,"one");
@@ -174,6 +200,7 @@ class ReferenceBudgetEvaluationTest {
         assertThat(result.at("/firstObservedBenchmarkPaths/main/freshModelCalls").isNull()).isTrue();
         assertThat(result.at("/firstObservedBenchmarkPaths/exception").isNull()).isTrue();
         assertThat(result.at("/observations/1/functionalReview/benchmarkPathVerdicts/exception").asString()).isEqualTo("PARTIAL");
+        assertThat(result.at("/observations/1/functionalReview/requiredPathCoverage/recall").asDouble()).isEqualTo(0.5);
         oracle.withObject("benchmarkPaths").put("exception", "P1");
         JSON.writeValue(file.toFile(), oracle);
         assertThatThrownBy(() -> ReferenceBudgetEvaluation.evaluate(temp, file)).hasMessageContaining("distinct PATH");

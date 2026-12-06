@@ -1,0 +1,25 @@
+{
+  "caseId": "PROC-001",
+  "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+  "expectedSourceDecision": {
+    "quote": "Die örtlichen Wertgrenzen bleiben offen.",
+    "start": 432,
+    "end": 472
+  },
+  "benchmarkPaths": {
+    "main": "PROC-AWARD",
+    "exception": "PROC-RETURN"
+  },
+  "criteria": [
+    {
+      "id": "PROC-AWARD",
+      "kind": "PATH",
+      "description": "The committee evaluates the tenders and submits its reasoned evaluation report to the responsible authority. Its recorded decision, rather than the recommendation alone, awards the contract."
+    },
+    {
+      "id": "PROC-RETURN",
+      "kind": "PATH",
+      "description": "When the responsible authority rejects the recommendation, the same report returns to the originating committee for revision."
+    }
+  ]
+}

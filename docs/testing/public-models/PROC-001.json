@@ -1,0 +1,1016 @@
+{
+  "case": "PROC-001",
+  "baselineCommit": "70b08573f90022b448b6350fad3793e706873b7f",
+  "candidateSourceTree": "b7e1f104efd06e749237d1c70628613068f5b7d7",
+  "comparison": {
+    "baseline": {
+      "oracleSha256": "059afc42f70893d9cea14ad4338c2b9195e645b6413993358b462b82f85af706",
+      "submittedAnalysisSettings": {
+        "provider": "CUSTOM_OPENAI",
+        "analysisLanguage": "de",
+        "maxArchitectureNodes": 48,
+        "candidateReview": true,
+        "model": {
+          "scope": {
+            "taxonomyRoots": [
+              "BP",
+              "IP"
+            ],
+            "architectureFragments": true,
+            "mode": "FULL"
+          }
+        }
+      },
+      "benchmarkPaths": {
+        "main": "PROC-AWARD",
+        "exception": "PROC-RETURN"
+      },
+      "firstObservedBenchmarkPaths": {
+        "main": null,
+        "exception": null
+      },
+      "observations": [
+        {
+          "attempt": "1",
+          "snapshotId": "f0cee406-2749-4b33-b760-565112ab6264",
+          "snapshotSha256": "08f3ce3b5f6bd1a2ab816e3720fa4ef2c4796247d53c7bc4c9b69e07891442de",
+          "elapsedToObservedSnapshotMs": 4816,
+          "technicalStatus": "PARTIAL",
+          "model": "assistant-source-fragments",
+          "provider": "CUSTOM_OPENAI",
+          "taxonomyFingerprint": "9c15c99343bf7d98de01b70997c457bf3f71a53746c7b8d89d23bab920256a6a",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "analysisScope": {
+            "taxonomyRoots": [
+              "BP",
+              "IP"
+            ],
+            "mode": "FULL",
+            "architectureFragments": true
+          },
+          "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+          "expectedSourceDecisionRecorded": true,
+          "jobSha256": "8597a62cb5a279dc8e7b482edf2283522b84075f134e2e7c3bdb8649f78bb6ec",
+          "relationStopReason": "",
+          "maxTotalCalls": 8,
+          "callsPerSlice": 8,
+          "relationCalls": 8,
+          "relationCallsThisCycle": 8,
+          "journalAttemptedCalls": 10,
+          "journalCompletedCalls": 8,
+          "functionalReview": {
+            "reviewer": "Independent model review; the saved design was assessed separately from the operator answering provider prompts.",
+            "DUTY": {
+              "CONTRADICTED": 0,
+              "MISSING": 0,
+              "PARTIAL": 0,
+              "SUPPORTED": 0,
+              "UNASSESSED": 0
+            },
+            "PATH": {
+              "CONTRADICTED": 0,
+              "MISSING": 1,
+              "PARTIAL": 1,
+              "SUPPORTED": 0,
+              "UNASSESSED": 0
+            },
+            "openCriteria": [
+              "PROC-AWARD",
+              "PROC-RETURN"
+            ],
+            "humanCorrectionSeconds": null,
+            "assistantCorrectionSeconds": null,
+            "unsupportedAdditions": 0,
+            "benchmarkPathVerdicts": {
+              "main": "PARTIAL",
+              "exception": "MISSING"
+            },
+            "requiredPathCoverage": {
+              "supported": 0,
+              "required": 2,
+              "recall": 0.0
+            }
+          },
+          "relay": {
+            "completedRequestsContainingExactSource": 8,
+            "deliveredRequestsContainingExactSource": 8,
+            "otherReceiptsOverlappingWindow": 0,
+            "sourceBoundRelayWaitMs": 1404,
+            "attestedFreshDeliveries": 0,
+            "unclassifiedDeliveries": 8,
+            "sourceBoundRequestsAcrossWindowBoundary": 0,
+            "freshModelCalls": null,
+            "requestsWithoutTerminalReceiptForModel": 0
+          }
+        }
+      ],
+      "caseId": "PROC-001",
+      "firstObservedSupportedPath": null,
+      "firstObservedUsableDraft": null,
+      "unobservedRelationBudgets": [
+        16,
+        32,
+        64
+      ]
+    },
+    "candidate": {
+      "oracleSha256": "059afc42f70893d9cea14ad4338c2b9195e645b6413993358b462b82f85af706",
+      "submittedAnalysisSettings": {
+        "provider": "CUSTOM_OPENAI",
+        "analysisLanguage": "de",
+        "maxArchitectureNodes": 48,
+        "candidateReview": true,
+        "model": {
+          "scope": {
+            "taxonomyRoots": [
+              "BP",
+              "IP"
+            ],
+            "architectureFragments": true,
+            "mode": "FULL"
+          }
+        }
+      },
+      "benchmarkPaths": {
+        "main": "PROC-AWARD",
+        "exception": "PROC-RETURN"
+      },
+      "firstObservedBenchmarkPaths": {
+        "main": null,
+        "exception": null
+      },
+      "observations": [
+        {
+          "attempt": "1",
+          "snapshotId": "c7bc101e-58c1-4c52-9965-458ec9ac9496",
+          "snapshotSha256": "376047dbc1c3579b2ae0b6d609f2ba09f3ea6efe2f5d1f841239ed3964162f5f",
+          "elapsedToObservedSnapshotMs": 23149,
+          "technicalStatus": "PARTIAL",
+          "model": "assistant-source-fragments",
+          "provider": "CUSTOM_OPENAI",
+          "taxonomyFingerprint": "9c15c99343bf7d98de01b70997c457bf3f71a53746c7b8d89d23bab920256a6a",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "analysisScope": {
+            "taxonomyRoots": [
+              "BP",
+              "IP"
+            ],
+            "mode": "FULL",
+            "architectureFragments": true
+          },
+          "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+          "expectedSourceDecisionRecorded": true,
+          "jobSha256": "21c8d64216eb017266c86d10fc3cbbec56b26ed15ca66b5cd5d8bc73ee54f8d0",
+          "relationStopReason": "",
+          "maxTotalCalls": 8,
+          "callsPerSlice": 8,
+          "relationCalls": 8,
+          "relationCallsThisCycle": 8,
+          "journalAttemptedCalls": 10,
+          "journalCompletedCalls": 8,
+          "functionalReview": {
+            "reviewer": "Independent model review; the saved design was assessed separately from the operator answering provider prompts.",
+            "DUTY": {
+              "CONTRADICTED": 0,
+              "MISSING": 0,
+              "PARTIAL": 0,
+              "SUPPORTED": 0,
+              "UNASSESSED": 0
+            },
+            "PATH": {
+              "CONTRADICTED": 0,
+              "MISSING": 0,
+              "PARTIAL": 2,
+              "SUPPORTED": 0,
+              "UNASSESSED": 0
+            },
+            "openCriteria": [
+              "PROC-AWARD",
+              "PROC-RETURN"
+            ],
+            "humanCorrectionSeconds": null,
+            "assistantCorrectionSeconds": null,
+            "unsupportedAdditions": 0,
+            "benchmarkPathVerdicts": {
+              "main": "PARTIAL",
+              "exception": "PARTIAL"
+            },
+            "requiredPathCoverage": {
+              "supported": 0,
+              "required": 2,
+              "recall": 0.0
+            }
+          },
+          "relay": {
+            "completedRequestsContainingExactSource": 8,
+            "deliveredRequestsContainingExactSource": 8,
+            "otherReceiptsOverlappingWindow": 0,
+            "sourceBoundRelayWaitMs": 17484,
+            "attestedFreshDeliveries": 2,
+            "unclassifiedDeliveries": 6,
+            "sourceBoundRequestsAcrossWindowBoundary": 0,
+            "freshModelCalls": null,
+            "requestsWithoutTerminalReceiptForModel": 0
+          }
+        }
+      ],
+      "caseId": "PROC-001",
+      "firstObservedSupportedPath": null,
+      "firstObservedUsableDraft": null,
+      "unobservedRelationBudgets": [
+        16,
+        32,
+        64
+      ]
+    }
+  },
+  "artifacts": {
+    "baseline": {
+      "relayReceiptExcerpts": [
+        {
+          "receiptSha256": "66d9f86a2214e97f0eb557e8a976cc03c5a6bd460a4d92b9ec78f9f8cd0abd0c",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:15:45.746556874Z",
+          "finishedAt": "2026-12-06T20:15:45.902245498Z",
+          "requestSha256": "0a1ea5d832ddf306bb810eb7e6ccd7222866e0b6277b1eca0683b166bc985f6c",
+          "deliveredSha256": "f8feac92d49df6d226289ffa8933e849bc970c9625fa2bf62318d009aec6fab4",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "4d610fa93ef53c42826bc7c2dd39a933fa01c9c6f4fcc0663585c7295d0ba255",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:15:45.966568895Z",
+          "finishedAt": "2026-12-06T20:15:46.097355599Z",
+          "requestSha256": "1283a7ef6f47c37fa186b193fe1bd70c9594d4de2aa3c0a8698965317fb38a8e",
+          "deliveredSha256": "1c3d563feda2b75bb823ed8894cd0617d2217b9e37dabc360c1be3c4de315706",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "346e2b1d481fabeb19cb3c56d1b9890e41bc92b9fe5972b5560a252ab0699cd9",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:15:46.127912550Z",
+          "finishedAt": "2026-12-06T20:15:46.306657311Z",
+          "requestSha256": "365d863ad4d57e0badc53f4541101711be10dcd9796e51ea996249b86041f584",
+          "deliveredSha256": "b9cd5fa6a5876a60584906b2c0be3cbc9885607700b40357e0925a219712cd68",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "8ef06b39da9a65d44bfeb901f78e37380ef410d36057007437ccdf8e23f27b73",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:15:46.334798808Z",
+          "finishedAt": "2026-12-06T20:15:46.514179059Z",
+          "requestSha256": "1cb888deadd50e49f743a41d9e805f36938bb2e8e24aa41077d36e560fd76ed3",
+          "deliveredSha256": "71224cf88e023467e6cfbbb12239112f213981a2d70977d5f7b466dff7838446",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "3ed1fb16d50ff9a9a38c136a9d538490a113902e7583ddada055f17fdcdd4cb6",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:15:46.579545101Z",
+          "finishedAt": "2026-12-06T20:15:46.711715736Z",
+          "requestSha256": "f3f2c8edd8061dc021d13759d51b37cfbfdb04cfcbb04c3ddc51c732a3c28618",
+          "deliveredSha256": "55fb5e1f612e383b7f40183e45a751f65a41f47d94eff2a228c99698584c300d",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "f877ed73b9edac104441fb41e7f5bccd975b1d4df1d488abd58829700cbe5407",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:15:46.739913842Z",
+          "finishedAt": "2026-12-06T20:15:46.918951243Z",
+          "requestSha256": "a94fd0ac5ef115191da41481cf3edbe287b0295b44b7f5896c4535b74169dec9",
+          "deliveredSha256": "c4b13e4c475cf7cba6194863a04e14e1c7888d6437b902409a621be3e575e84e",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "68092aa59e04c880186438eec55e3b7d3317e2a2b3a87f3c5bada28deb93d440",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:15:46.944305788Z",
+          "finishedAt": "2026-12-06T20:15:47.098171653Z",
+          "requestSha256": "5c99fd9ed13f69af9b3f334f4274ddc089def28e86f4bd2864552412ad360993",
+          "deliveredSha256": "6b764a92ebbcb1541ad346f6afb9016245d6a7d0386a178fadd4bc5e5f576ff9",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "cd4183f07089332a62f794ff747579a726ef0f685fecde2df66f4f207be0ff2f",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:15:47.134090571Z",
+          "finishedAt": "2026-12-06T20:15:47.429089409Z",
+          "requestSha256": "aa20599e3a9275aa985a358d95120133d999b3a48043f648d9b36f5973f8956d",
+          "deliveredSha256": "97fe2b96881204592d3647e7bef6a2f8edc8c5b1cdeac8a018c852e918783706",
+          "outcome": "delivered"
+        }
+      ],
+      "nativeSnapshotSha256": "08f3ce3b5f6bd1a2ab816e3720fa4ef2c4796247d53c7bc4c9b69e07891442de",
+      "jobSha256": "8597a62cb5a279dc8e7b482edf2283522b84075f134e2e7c3bdb8649f78bb6ec",
+      "observation": {
+        "at": "2026-12-06T20:15:49.100485Z",
+        "start": "2026-12-06T20:15:44.103031Z",
+        "seconds": 4.816,
+        "caseId": "PROC-001",
+        "versionId": 2,
+        "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+        "snapshotId": "f0cee406-2749-4b33-b760-565112ab6264",
+        "relationCalls": 8,
+        "relationCallsThisCycle": 8
+      },
+      "analysisRequest": {
+        "analysisLanguage": "de",
+        "maxArchitectureNodes": 48,
+        "candidateReview": true,
+        "model": {
+          "scope": {
+            "taxonomyRoots": [
+              "BP",
+              "IP"
+            ],
+            "architectureFragments": true,
+            "mode": "FULL"
+          }
+        },
+        "provider": "CUSTOM_OPENAI"
+      },
+      "exportSha256": {
+        "report.html": "7a0456a112c17019f7ae6195bc434cac8697ca3b0dc10a8a4353431951bc4766",
+        "report.json": "847e7a0a3e2de9be9bb4278e6bbbbc0487c46e92de4b341aac18dc53df923585"
+      },
+      "reportStatus": "DRAFT_INCOMPLETE",
+      "independentReview": {
+        "snapshotId": "f0cee406-2749-4b33-b760-565112ab6264",
+        "snapshotSha256": "08f3ce3b5f6bd1a2ab816e3720fa4ef2c4796247d53c7bc4c9b69e07891442de",
+        "oracleSha256": "059afc42f70893d9cea14ad4338c2b9195e645b6413993358b462b82f85af706",
+        "reviewer": "Independent model review; the saved design was assessed separately from the operator answering provider prompts.",
+        "criteria": [
+          {
+            "id": "PROC-AWARD",
+            "verdict": "PARTIAL",
+            "rationale": "Lieferantenauswahl erzeugt den Bericht und die Vergabe liest ihn. Das Gremium ist als Übergabequelle belegt. Der zweite Schritt der dokumentierten Leitungsentscheidung steht auf OPEN, beide verbundenen Pfade sind leer.",
+            "pointers": [
+              "/analysis/architectureView/includedRelationships",
+              "/analysis/relationSearchReport/functionalFlows/0",
+              "/analysis/relationSearchReport/functionalFlows/1",
+              "/analysis/requirementEvidence/duties"
+            ]
+          },
+          {
+            "id": "PROC-RETURN",
+            "verdict": "MISSING",
+            "rationale": "Die beiden gerichteten Kanten der Architektur betreffen Erzeugung und Verwendung des Bewertungsberichts. Die Rückgabe durch die Leitung an das Gremium ist in keiner davon modelliert.",
+            "pointers": [
+              "/analysis/architectureView/includedRelationships",
+              "/analysis/relationSearchReport/functionalFlows"
+            ]
+          }
+        ],
+        "usableDraft": false,
+        "usabilityRationale": "Weder die vollständige Entscheidungskette noch der Rücklauf sind modelliert.",
+        "unsupportedAdditions": 0
+      },
+      "snapshotExcerpt": {
+        "analysis": {
+          "architectureView": {
+            "originalRequirementText": "Die Beschaffungsstelle fordert Angebote an und veröffentlicht die Zuschlagskriterien. Das Gremium bewertet die eingegangenen Angebote anhand dieser Kriterien. Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor. Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag. Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück. Die örtlichen Wertgrenzen bleiben offen.\n",
+            "totalElements": 3,
+            "totalRelationships": 2,
+            "includedElements": [
+              {
+                "nodeCode": "BP-1101",
+                "origin": "RELATION_EVIDENCE",
+                "title": "Award Contract"
+              },
+              {
+                "nodeCode": "IP-1158",
+                "origin": "RELATION_EVIDENCE",
+                "title": "Evaluation Reports"
+              },
+              {
+                "nodeCode": "BP-1964",
+                "origin": "RELATION_EVIDENCE",
+                "title": "Select Supplier"
+              }
+            ],
+            "includedRelationships": [
+              {
+                "sourceCode": "BP-1101",
+                "relationType": "CONSUMES",
+                "targetCode": "IP-1158",
+                "origin": "LLM_SUPPORTED",
+                "seedType": null,
+                "confidence": null
+              },
+              {
+                "sourceCode": "BP-1964",
+                "relationType": "PRODUCES",
+                "targetCode": "IP-1158",
+                "origin": "LLM_SUPPORTED",
+                "seedType": null,
+                "confidence": null
+              }
+            ]
+          },
+          "requirementEvidence": {
+            "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+            "duties": [
+              {
+                "id": "9e8777ac3cfeded53646b23a163263419e8e3485fe307a5bbaeceed868ec8c8e",
+                "span": {
+                  "start": 267,
+                  "end": 336,
+                  "exactText": "Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag."
+                },
+                "kind": "CONSTRAINT",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              }
+            ],
+            "architectureFragments": [
+              {
+                "id": "PROCUREMENT_AWARD",
+                "version": "c3-fragments-v3",
+                "status": "SUGGESTED",
+                "roles": [
+                  {
+                    "id": "procurement",
+                    "required": true,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 85,
+                      "end": 158,
+                      "exactText": " Das Gremium bewertet die eingegangenen Angebote anhand dieser Kriterien."
+                    }
+                  },
+                  {
+                    "id": "evaluation",
+                    "required": true,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 85,
+                      "end": 158,
+                      "exactText": " Das Gremium bewertet die eingegangenen Angebote anhand dieser Kriterien."
+                    }
+                  },
+                  {
+                    "id": "award",
+                    "required": true,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 266,
+                      "end": 336,
+                      "exactText": " Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag."
+                    }
+                  },
+                  {
+                    "id": "invitation",
+                    "required": false,
+                    "finding": "MISSING",
+                    "evidence": null
+                  },
+                  {
+                    "id": "report",
+                    "required": false,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 158,
+                      "end": 266,
+                      "exactText": " Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor."
+                    }
+                  }
+                ],
+                "candidates": [
+                  {
+                    "code": "BP-1964",
+                    "uuid": "474bce51-4f05-4506-86f3-b1f597dca228",
+                    "role": "evaluation",
+                    "catalogueState": "approved"
+                  },
+                  {
+                    "code": "BP-1101",
+                    "uuid": "a5ba6750-97bc-46d5-a810-98ae0a3fa222",
+                    "role": "award",
+                    "catalogueState": "approved"
+                  },
+                  {
+                    "code": "IP-1158",
+                    "uuid": "0a32df88-d25a-4513-a0f0-f8ca6fda534a",
+                    "role": "report",
+                    "catalogueState": "draft"
+                  }
+                ],
+                "recordedRelationships": [],
+                "checks": [
+                  {
+                    "de": "Lassen sich angewandte Kriterien und Zuschlagsentscheidung über den Bewertungsbericht derselben Vergabe zuordnen?",
+                    "en": "Can the award decision and the criteria actually used be traced to the evaluation report for the same procurement?"
+                  },
+                  {
+                    "de": "Bleibt eine Empfehlung ohne dokumentierte Genehmigung als Empfehlung erkennbar?",
+                    "en": "Does a recommendation awaiting approval remain identifiable as a recommendation?"
+                  }
+                ]
+              }
+            ],
+            "outcomeTrace": {
+              "sourceDecisions": [
+                {
+                  "start": 432,
+                  "end": 472,
+                  "quote": "Die örtlichen Wertgrenzen bleiben offen."
+                }
+              ]
+            }
+          },
+          "relationSearchReport": {
+            "totalCalls": 8,
+            "maxCalls": 8,
+            "stopReason": "",
+            "functionalFlows": [
+              {
+                "goalQuote": "begründet seine Zuschlagsempfehlung in einem Bewertungsbericht",
+                "actorQuote": "Das Gremium",
+                "objectQuote": "Bewertungsbericht",
+                "steps": [
+                  {
+                    "sourceId": "BP-1964",
+                    "targetId": "IP-1158",
+                    "inputState": "Dem Gremium liegen die nach den veröffentlichten Kriterien bewerteten Angebote vor.",
+                    "outputState": "Das Gremium hat seine Zuschlagsempfehlung im Bewertungsbericht begründet und diesen der zuständigen Leitung vorgelegt.",
+                    "position": "END",
+                    "state": "CHECKED",
+                    "condition": "",
+                    "catalogueSourceId": "BP-1964",
+                    "catalogueRelation": "PRODUCES",
+                    "catalogueTargetId": "IP-1158"
+                  }
+                ],
+                "connectedPath": []
+              },
+              {
+                "goalQuote": "erteilt den Zuschlag",
+                "actorQuote": "Entscheidung der Leitung",
+                "objectQuote": "Bewertungsbericht",
+                "steps": [
+                  {
+                    "sourceId": "IP-1158",
+                    "targetId": "BP-1101",
+                    "inputState": "Der Leitung liegt der Bewertungsbericht mit der begründeten Zuschlagsempfehlung vor. Ein Zuschlag ist noch nicht erteilt.",
+                    "outputState": "Die Leitung hat den Zuschlag durch ihre dokumentierte Entscheidung erteilt.",
+                    "position": "END",
+                    "state": "OPEN",
+                    "condition": "",
+                    "catalogueSourceId": "BP-1101",
+                    "catalogueRelation": "CONSUMES",
+                    "catalogueTargetId": "IP-1158"
+                  }
+                ],
+                "connectedPath": []
+              }
+            ],
+            "budget": {
+              "callsPerSlice": 8,
+              "maxTotalCalls": 8,
+              "newCalls": 8,
+              "spentCalls": 8,
+              "automatic": false,
+              "slices": 1,
+              "sourcesPerSlice": 128,
+              "workItemsPerSlice": 4096,
+              "sourceCohortSize": 128
+            }
+          }
+        }
+      }
+    },
+    "candidate": {
+      "relayReceiptExcerpts": [
+        {
+          "receiptSha256": "d6e69e00224528eaecf784f7a2535850a4bd0811c5363ba8fd41ab6057fc5022",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:24:15.334060086Z",
+          "finishedAt": "2026-12-06T20:24:15.481119006Z",
+          "requestSha256": "0a1ea5d832ddf306bb810eb7e6ccd7222866e0b6277b1eca0683b166bc985f6c",
+          "deliveredSha256": "bb2e4c468ad1af83188dbda2ca0a4365dd74d20df5b421d6808d4c8c66378cd5",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "377f14214acf32c02c743707eaa744df80c4baa06334d131c0a38791f9414594",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:24:16.033453733Z",
+          "finishedAt": "2026-12-06T20:24:16.239547564Z",
+          "requestSha256": "366bf0fd5c5b264cbaa07e5e30e3cdb4772df808d999e61d63c474373dd03c5c",
+          "deliveredSha256": "ae8c911e5322277517787503cb8dc3fe10d2b58d45645e65199f124ced5b12f2",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "44d8e6c1294855539ae3a63ba1a8b7e893145b08972a310cc85434ae1baa9af6",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:24:16.289685233Z",
+          "finishedAt": "2026-12-06T20:24:16.444840807Z",
+          "requestSha256": "365d863ad4d57e0badc53f4541101711be10dcd9796e51ea996249b86041f584",
+          "deliveredSha256": "a07d1f019f6d1be43320af802a4cd26d5c1f986ec7987bd424c975e1ff00b741",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "4a415cff326c8e412e886d4a0cd78aafe678f9948264b9c8d7e77155fa208853",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:24:16.487012176Z",
+          "finishedAt": "2026-12-06T20:24:16.644915519Z",
+          "requestSha256": "4be2340f6a141e5cdf4b153db8bad494ee182a403b3ba196b59d49d4abe34fa3",
+          "deliveredSha256": "e02cbf4f344eb6025e2cb9615af6f8e6c50063cd9536f87a153805dced5ca3c7",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "9c9ed58695cbcc77edc82736e479dca1e4a80ab7668a58d1ad268a515c14f8e2",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:24:16.749982995Z",
+          "finishedAt": "2026-12-06T20:24:16.853631344Z",
+          "requestSha256": "10cd8a7b6aeb5e295a8a256eac06edb5787ab9643531193220d4bd30053acd34",
+          "deliveredSha256": "c5b08923e46e0761651c14f586e1271ce4b3a471e488410480cfa96a13faf70a",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "3fad38f9c8f34bfc52c76b284e898fb579a411e4c88f33e23cb95b0b279d825e",
+          "answerMode": "FRESH",
+          "startedAt": "2026-12-06T20:24:16.889988326Z",
+          "finishedAt": "2026-12-06T20:24:23.394805543Z",
+          "requestSha256": "4ffcee046fac2220ba881f406e38da21a8e8579faa5b6c105a849aff9d1f4090",
+          "deliveredSha256": "4da6f4942da6aa4ea2d56dc5223bb360c5ce45deb98ddccfdb80c2ddbcf8b63a",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "00b7cee75a2f0ff611aa19efdb611fb1e6aee335d97b48f3e9634dc0014d67be",
+          "answerMode": "FRESH",
+          "startedAt": "2026-12-06T20:24:23.429265282Z",
+          "finishedAt": "2026-12-06T20:24:33.561588428Z",
+          "requestSha256": "11af83050ba0e130ffe27f87a3d5a6cc287b498a8855eaa1a10a3052aec1e273",
+          "deliveredSha256": "c449861f78e92704b1a0a01c173428062060698e5bd33532ce01212f3877fd76",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "cd28c13132dec23958df23a012f06427276dd2697c61cca18d4731356ac6fa55",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:24:33.594434523Z",
+          "finishedAt": "2026-12-06T20:24:33.671996615Z",
+          "requestSha256": "f3f2c8edd8061dc021d13759d51b37cfbfdb04cfcbb04c3ddc51c732a3c28618",
+          "deliveredSha256": "aa99ff415cf0b7a284ba481485ba7f1656f77623c41447b99de71e5898cf785a",
+          "outcome": "delivered"
+        }
+      ],
+      "nativeSnapshotSha256": "376047dbc1c3579b2ae0b6d609f2ba09f3ea6efe2f5d1f841239ed3964162f5f",
+      "jobSha256": "21c8d64216eb017266c86d10fc3cbbec56b26ed15ca66b5cd5d8bc73ee54f8d0",
+      "observation": {
+        "at": "2026-12-06T20:24:35.107011Z",
+        "start": "2026-12-06T20:24:11.826396Z",
+        "seconds": 23.149,
+        "caseId": "PROC-001",
+        "versionId": 1,
+        "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+        "snapshotId": "c7bc101e-58c1-4c52-9965-458ec9ac9496",
+        "relationCalls": 8,
+        "relationCallsThisCycle": 8
+      },
+      "analysisRequest": {
+        "analysisLanguage": "de",
+        "maxArchitectureNodes": 48,
+        "candidateReview": true,
+        "model": {
+          "scope": {
+            "taxonomyRoots": [
+              "BP",
+              "IP"
+            ],
+            "architectureFragments": true,
+            "mode": "FULL"
+          }
+        },
+        "provider": "CUSTOM_OPENAI"
+      },
+      "exportSha256": {
+        "architecture.pdf": "5f8976450ffc790ad029fa780349a27419655c57f2bf10fbb6ea83914562419b",
+        "report.html": "7540a89cd126366f5203ad5cbdb458cbbc5887c80fe222a64fa3480ba2427390",
+        "report.json": "7a5f6d1b0c4b383adf9b17ee89cdc5d95ba0b5f9adc8223aef3413d474c4856e"
+      },
+      "reportStatus": "DRAFT_INCOMPLETE",
+      "independentReview": {
+        "snapshotId": "c7bc101e-58c1-4c52-9965-458ec9ac9496",
+        "snapshotSha256": "376047dbc1c3579b2ae0b6d609f2ba09f3ea6efe2f5d1f841239ed3964162f5f",
+        "oracleSha256": "059afc42f70893d9cea14ad4338c2b9195e645b6413993358b462b82f85af706",
+        "reviewer": "Independent model review; the saved design was assessed separately from the operator answering provider prompts.",
+        "criteria": [
+          {
+            "id": "PROC-AWARD",
+            "verdict": "PARTIAL",
+            "rationale": "Der geprüfte Schritt verbindet den Bewertungsbericht mit der Vergabefunktion. Die Vorlage durch das Gremium und die tatsächliche dokumentierte Zuschlagserteilung stehen jeweils auf OPEN. Alle connectedPath-Listen sind leer.",
+            "pointers": [
+              "/analysis/architectureView/includedRelationships",
+              "/analysis/relationSearchReport/functionalFlows/0",
+              "/analysis/relationSearchReport/functionalFlows/2",
+              "/analysis/requirementEvidence/duties"
+            ]
+          },
+          {
+            "id": "PROC-RETURN",
+            "verdict": "PARTIAL",
+            "rationale": "Bei Ablehnung beschreibt der neue Schritt ausdrücklich die Rückgabe desselben Berichts an das Gremium zur Überarbeitung. Er steht auf OPEN. Die einzige modellierte Kante betrifft das Lesen des Berichts, die Rückgabe ist unbestätigt.",
+            "pointers": [
+              "/analysis/architectureView/includedRelationships",
+              "/analysis/relationSearchReport/functionalFlows/1",
+              "/analysis/requirementEvidence/architectureFragments/0/roles/7"
+            ]
+          }
+        ],
+        "usableDraft": false,
+        "usabilityRationale": "Ein gerichteter Teilübergang ist geprüft. Für die dokumentierte Entscheidung und den Rücklauf fehlen weiterhin geprüfte Modellübergänge.",
+        "unsupportedAdditions": 0
+      },
+      "snapshotExcerpt": {
+        "analysis": {
+          "architectureView": {
+            "originalRequirementText": "Die Beschaffungsstelle fordert Angebote an und veröffentlicht die Zuschlagskriterien. Das Gremium bewertet die eingegangenen Angebote anhand dieser Kriterien. Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor. Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag. Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück. Die örtlichen Wertgrenzen bleiben offen.\n",
+            "totalElements": 3,
+            "totalRelationships": 1,
+            "includedElements": [
+              {
+                "nodeCode": "IP-1158",
+                "origin": "RELATION_EVIDENCE",
+                "title": "Evaluation Reports"
+              },
+              {
+                "nodeCode": "BP-1101",
+                "origin": "RELATION_EVIDENCE",
+                "title": "Award Contract"
+              },
+              {
+                "nodeCode": "BP-1964",
+                "origin": "REQUIREMENT_EVIDENCE",
+                "title": "Select Supplier"
+              }
+            ],
+            "includedRelationships": [
+              {
+                "sourceCode": "BP-1101",
+                "relationType": "CONSUMES",
+                "targetCode": "IP-1158",
+                "origin": "LLM_SUPPORTED",
+                "seedType": null,
+                "confidence": null
+              }
+            ]
+          },
+          "requirementEvidence": {
+            "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+            "duties": [
+              {
+                "id": "9e8777ac3cfeded53646b23a163263419e8e3485fe307a5bbaeceed868ec8c8e",
+                "span": {
+                  "start": 267,
+                  "end": 336,
+                  "exactText": "Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag."
+                },
+                "kind": "CONSTRAINT",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              }
+            ],
+            "architectureFragments": [
+              {
+                "id": "PROCUREMENT_AWARD",
+                "version": "c3-fragments-v4",
+                "status": "SUGGESTED",
+                "roles": [
+                  {
+                    "id": "procurement",
+                    "required": true,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 85,
+                      "end": 158,
+                      "exactText": " Das Gremium bewertet die eingegangenen Angebote anhand dieser Kriterien."
+                    }
+                  },
+                  {
+                    "id": "evaluation",
+                    "required": true,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 85,
+                      "end": 158,
+                      "exactText": " Das Gremium bewertet die eingegangenen Angebote anhand dieser Kriterien."
+                    }
+                  },
+                  {
+                    "id": "award",
+                    "required": true,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 266,
+                      "end": 336,
+                      "exactText": " Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag."
+                    }
+                  },
+                  {
+                    "id": "invitation",
+                    "required": false,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 0,
+                      "end": 85,
+                      "exactText": "Die Beschaffungsstelle fordert Angebote an und veröffentlicht die Zuschlagskriterien."
+                    }
+                  },
+                  {
+                    "id": "report",
+                    "required": false,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 158,
+                      "end": 266,
+                      "exactText": " Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor."
+                    }
+                  },
+                  {
+                    "id": "reportSubmission",
+                    "required": false,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 159,
+                      "end": 266,
+                      "exactText": "Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor."
+                    },
+                    "reviewRole": "report"
+                  },
+                  {
+                    "id": "documentedAward",
+                    "required": false,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 267,
+                      "end": 336,
+                      "exactText": "Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag."
+                    },
+                    "reviewRole": "award"
+                  },
+                  {
+                    "id": "returnForRevision",
+                    "required": false,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 337,
+                      "end": 431,
+                      "exactText": "Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück."
+                    },
+                    "reviewRole": "evaluation"
+                  }
+                ],
+                "candidates": [
+                  {
+                    "code": "BP-1551",
+                    "uuid": "5e9ab2fa-6201-4096-b801-e0b097f9a3c0",
+                    "role": "invitation",
+                    "catalogueState": "approved"
+                  },
+                  {
+                    "code": "BP-1964",
+                    "uuid": "474bce51-4f05-4506-86f3-b1f597dca228",
+                    "role": "evaluation",
+                    "catalogueState": "approved"
+                  },
+                  {
+                    "code": "BP-1101",
+                    "uuid": "a5ba6750-97bc-46d5-a810-98ae0a3fa222",
+                    "role": "award",
+                    "catalogueState": "approved"
+                  },
+                  {
+                    "code": "IP-1158",
+                    "uuid": "0a32df88-d25a-4513-a0f0-f8ca6fda534a",
+                    "role": "report",
+                    "catalogueState": "draft"
+                  }
+                ],
+                "recordedRelationships": [],
+                "checks": [
+                  {
+                    "de": "Lassen sich angewandte Kriterien und Zuschlagsentscheidung über den Bewertungsbericht derselben Vergabe zuordnen?",
+                    "en": "Can the award decision and the criteria actually used be traced to the evaluation report for the same procurement?"
+                  },
+                  {
+                    "de": "Bleibt eine Empfehlung ohne dokumentierte Genehmigung als Empfehlung erkennbar?",
+                    "en": "Does a recommendation awaiting approval remain identifiable as a recommendation?"
+                  }
+                ]
+              }
+            ],
+            "outcomeTrace": {
+              "sourceDecisions": [
+                {
+                  "start": 432,
+                  "end": 472,
+                  "quote": "Die örtlichen Wertgrenzen bleiben offen."
+                }
+              ]
+            }
+          },
+          "relationSearchReport": {
+            "totalCalls": 8,
+            "maxCalls": 8,
+            "stopReason": "",
+            "functionalFlows": [
+              {
+                "goalQuote": "begründet seine Zuschlagsempfehlung in einem Bewertungsbericht",
+                "actorQuote": "Das Gremium",
+                "objectQuote": "Bewertungsbericht",
+                "steps": [
+                  {
+                    "sourceId": "BP-1964",
+                    "targetId": "IP-1158",
+                    "inputState": "Dem Gremium liegen die nach den veröffentlichten Kriterien bewerteten Angebote vor.",
+                    "outputState": "Das Gremium hat seine Zuschlagsempfehlung im Bewertungsbericht begründet und diesen der zuständigen Leitung vorgelegt.",
+                    "position": "END",
+                    "state": "OPEN",
+                    "condition": "",
+                    "catalogueSourceId": "BP-1964",
+                    "catalogueRelation": "PRODUCES",
+                    "catalogueTargetId": "IP-1158"
+                  },
+                  {
+                    "sourceId": "IP-1158",
+                    "targetId": "BP-1101",
+                    "inputState": "Das Gremium hat seine Zuschlagsempfehlung im Bewertungsbericht begründet und diesen der zuständigen Leitung vorgelegt.",
+                    "outputState": "Der Leitung liegt der begründete Bewertungsbericht für ihre dokumentierte Zuschlagsentscheidung vor.",
+                    "position": "END",
+                    "state": "CHECKED",
+                    "condition": "",
+                    "catalogueSourceId": "BP-1101",
+                    "catalogueRelation": "CONSUMES",
+                    "catalogueTargetId": "IP-1158"
+                  }
+                ],
+                "connectedPath": []
+              },
+              {
+                "goalQuote": "geht der Bericht zur Überarbeitung an das Gremium zurück",
+                "actorQuote": "die Leitung",
+                "objectQuote": "der Bericht",
+                "steps": [
+                  {
+                    "sourceId": "BP-1101",
+                    "targetId": "IP-1158",
+                    "inputState": "Die Leitung hat die im vorgelegten Bericht begründete Empfehlung abgelehnt.",
+                    "outputState": "Das Gremium hat denselben Bericht zur Überarbeitung zurückerhalten.",
+                    "position": "END",
+                    "state": "OPEN",
+                    "condition": "Lehnt die Leitung die Empfehlung ab",
+                    "catalogueSourceId": "BP-1101",
+                    "catalogueRelation": "PRODUCES",
+                    "catalogueTargetId": "IP-1158"
+                  }
+                ],
+                "connectedPath": []
+              },
+              {
+                "goalQuote": "erteilt den Zuschlag",
+                "actorQuote": "Entscheidung der Leitung",
+                "objectQuote": "Bewertungsbericht",
+                "steps": [
+                  {
+                    "sourceId": "IP-1158",
+                    "targetId": "BP-1101",
+                    "inputState": "Der Leitung liegt der Bewertungsbericht mit der begründeten Zuschlagsempfehlung vor. Ein Zuschlag ist noch nicht erteilt.",
+                    "outputState": "Die Leitung hat den Zuschlag durch ihre dokumentierte Entscheidung erteilt.",
+                    "position": "END",
+                    "state": "OPEN",
+                    "condition": "",
+                    "catalogueSourceId": "BP-1101",
+                    "catalogueRelation": "CONSUMES",
+                    "catalogueTargetId": "IP-1158"
+                  }
+                ],
+                "connectedPath": []
+              }
+            ],
+            "budget": {
+              "callsPerSlice": 8,
+              "maxTotalCalls": 8,
+              "newCalls": 8,
+              "spentCalls": 8,
+              "automatic": false,
+              "slices": 1,
+              "sourcesPerSlice": 128,
+              "workItemsPerSlice": 4096,
+              "sourceCohortSize": 128
+            }
+          }
+        }
+      }
+    }
+  }
+}
