@@ -73,14 +73,18 @@ final class PdfArchitectureReport {
         if (present(human) && !human.equals(source.snapshot() == null ? null : source.snapshot().requirementKey())) return human;
         if (source.snapshot() != null && present(source.snapshot().requirementKey()))
             return tr("Architecture report for ", "Architekturbericht zur Anforderung ") + source.snapshot().requirementKey();
+        String view = viewTitle();
+        return present(view) ? view : tr("Requirement architecture", "Anforderungsarchitektur");
+    }
+
+    private String viewTitle() {
         String stored = scene.title();
         if (stored != null && "PARTIAL".equals(source.status())) {
             for (String suffix : List.of(" — PARTIAL / TEILERGEBNIS", " — PARTIAL")) {
                 if (stored.endsWith(suffix)) { stored = stored.substring(0, stored.length() - suffix.length()); break; }
             }
         }
-        String view = DiagramExportContext.title(stored, Locale.forLanguageTag(language.tag()));
-        return present(view) ? view : tr("Requirement architecture", "Anforderungsarchitektur");
+        return DiagramExportContext.title(stored, Locale.forLanguageTag(language.tag()));
     }
 
     void draw() throws IOException {
@@ -150,7 +154,7 @@ final class PdfArchitectureReport {
         boolean inline = plan.panels().size() == 1 && scale >= .66f && h < 380
                 && full.nodes().stream().allMatch(n -> n.width() * scale >= 100 && n.height() * scale >= 43);
         paper.section(tr("Architecture overview", "Architekturübersicht"), false);
-        String viewTitle = DiagramExportContext.title(scene.title(), Locale.forLanguageTag(language.tag()));
+        String viewTitle = viewTitle();
         if (present(viewTitle) && !viewTitle.equals(title())) paper.caption(viewTitle);
         long proposals = scene.edges().stream().filter(e -> e.metadata() != null && e.metadata().proposed()).count();
         int isolated = nodes.size() - connected.size();
