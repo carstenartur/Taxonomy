@@ -1,0 +1,51 @@
+{
+  "checkedOn": "2026-12-06",
+  "caseId": "RET-001",
+  "language": "de",
+  "requirementVersion": 1,
+  "slice": 5,
+  "snapshotId": "2cb6a52e-927b-4509-aff4-1e565964c0eb",
+  "snapshotSha256": "2328c8e095750f5db097075652575c14a54fe2b690ffc67520ee740bc8676bf4",
+  "sourceSha256": "0e3327874dce4812b4d1179103692bae776555e6145caad5df9d442dd2654abe",
+  "architectureGraphSha256": "c2ed81c08c73e54f737dea099a47bad9e18302c3fb858c7b5e30f1762eac9772",
+  "reference": {
+    "status": "PARTIAL",
+    "stopReason": "MEMORY_PRESSURE",
+    "includedNodeCodes": ["BP-1017"],
+    "includedRelationCount": 0,
+    "sourceQuote": "Der Wareneingang ordnet jede eingegangene Retourenposition der ursprünglichen Auftragsposition zu.",
+    "openDecision": "Der Übertragungsweg zur Buchhaltung ist noch offen."
+  },
+  "files": [
+    {
+      "file": "architecture.pdf",
+      "bytes": 26282,
+      "sha256": "f2dad6337ee85d33147c3a39caa7aa90139d65a2cbc0051aabe011ad3e0ca1f5",
+      "renderer": "Poppler pdftoppm 26.05.0",
+      "pages": 2,
+      "inspectedPages": [
+        {"page": 1, "finding": "A3 quer. Das Diagramm zeigt genau ein Kästchen BP-1017 (Acquire Data), ohne Pfeil und mit dem Vermerk „Bewertung nicht aufgezeichnet“. Im Kopf stehen RET-001, der Teilstatus und die vollständige Snapshot-UUID."},
+        {"page": 2, "finding": "A4 hoch. Das Inventar nennt ein Element und null Beziehungen. Es enthält den Ausgangstext samt offener Entscheidung, die vollständige Snapshot-UUID, MEMORY_PRESSURE, die Begründung SOURCE_ONLY mit Originalzitat und den ausdrücklichen Hinweis auf das leere Beziehungsinventar."}
+      ],
+      "taggedPdf": false
+    },
+    {
+      "file": "architecture.docx",
+      "bytes": 17330,
+      "sha256": "8d2c5cb9a671bb4855e4168414b846555a49e50d70c7d2962686d2d8a47820f0",
+      "renderer": "LibreOfficeDev Writer 26.8.0.0.alpha0 (2c87e51eeaa2b413ff4ae097b2705eea1995d8e5), anschließend Poppler pdftoppm 26.05.0",
+      "renderedPdfSha256": "35ce99a23b6b54d5f6c97d83a3c829da235a32f40162206db8194bafc9c290cc",
+      "pages": 6,
+      "pageFormat": "A4 hoch",
+      "inspectedPages": [
+        {"page": 1, "finding": "Der Bericht nennt PARTIAL, ein Element, null Beziehungen und den aufgezeichneten Stoppgrund."},
+        {"page": 2, "finding": "Die offene Entscheidung zur Buchhaltung, zwei von neun Passagen mit zugeordneten Belegen und null zugeordnete modellgeprüfte Beziehungsbelege sind lesbar. Das Diagramm zeigt BP-1017 ohne Pfeil."},
+        {"page": 3, "finding": "BP-1017 (Acquire Data) ist als nicht bewertet aufgeführt. SOURCE_ONLY und Originalzitat erklären die Aufnahme. Die Beziehungstabelle enthält nur den Kopf. Der Versionsnachweis enthält die vollständige Snapshot-UUID, 5 / v1 und den Architekturgraph-SHA-256 aus report.json."},
+        {"page": 4, "finding": "Die zugehörige Wareneingangspassage und die Interpretation zu BP-1017 stehen unter den Anforderungsbeiträgen."},
+        {"pages": [5, 6], "finding": "Die Liste offener Beziehungsprüfungen setzt sich bis auf die letzte Seite fort."}
+      ]
+    }
+  ],
+  "conclusion": "Beide exportierten Architekturdateien geben den gespeicherten Teilstand wieder. Der Quellenbeitrag stützt einen Schritt der Zuordnung zur Auftragsposition. Eine gerichtete Übergabe an die Buchhaltung und die Ausführung der Gutschriftsregeln bleiben fachlich offen.",
+  "scope": "Visuelle Empfängerprüfung mit Text- und Identitätsabgleich am gespeicherten Snapshot. Microsoft Word, ein Screenreader und die fallführende Organisation waren an dieser Prüfung nicht beteiligt."
+}
