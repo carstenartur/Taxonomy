@@ -32,7 +32,7 @@ class AdministrativeFragmentFactorialTest {
     private static final CatalogueSourceIdentity SOURCE = new CatalogueSourceIdentity("civic","desk","design",COMMIT,"a".repeat(64));
     private static final Pattern WORD = Pattern.compile("(?U)\\b[\\p{L}]{6,}\\b");
 
-    private static CatalogueSnapshotService archive() throws Exception {
+    static CatalogueSnapshotService archive() throws Exception {
         var workbook = CatalogueSourceBytes.capture(new ClassPathResource(BundledCatalogue.BILINGUAL_PATH)::getInputStream);
         var journal = mock(CatalogueSourceJournal.class);
         var hierarchy = CatalogueSourceBytes.capture(new ClassPathResource("data/nato-taxonomy.json")::getInputStream);

@@ -121,10 +121,25 @@ establishes functional completeness. Existing checkpoints prevent accepted
 concrete questions from being billed twice. Budget, cancellation and remaining
 frontier evidence retain their original meaning.
 
+## Reproduce the source inventory and curate another fragment
+
+From the repository root, run the inventory against the English publication. Supply the digest of the workbook you intend to review.
+
+```sh
+./mvnw -q -pl taxonomy-tooling compile
+java -Xmx128m -cp taxonomy-tooling/target/classes com.taxonomy.tooling.TaxonomyTooling \
+  inventory-catalogue-sources taxonomy-knowledge/src/main/resources/data/C3_Taxonomy_Catalogue_25AUG2025.xlsx \
+  6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130 > catalogue-sources.json
+```
+
+Each entry includes its worksheet, original row, catalogue code, UUID, title, state, source and reference. The two frequency maps count trimmed labels. The entries retain the cell wording. The August 2025 English edition has 2,564 catalogue rows. Both fields are present on 226 rows, only Source on 304 and only Reference on 271. The remaining 1,763 rows record neither. Use the [pilot crosswalk](../testing/fragment-reuse/source-pilots/workbook-crosswalk.json) to trace a pattern back to a physical row and distinguish its named publication, a later edition and supplementary guidance.
+
+For a new publication, verify its edition and section, paraphrase the relevant design statement in both languages and bind it to a locally observable role. Record a project-specific question for decisions the publication leaves to the implementing organization. Add the pattern in a new fragment edition, then exercise a complete requirement, a missing prerequisite and a similar but unrelated text. The [source-pilot dossier](../testing/fragment-reuse/source-pilots/README.md) records the controls for v3.
+
 ## Grounded catalogue search and independent duty review
 
 The preview indexes reviewed English and German aliases, usage phrases and a small
-external reference branch from `/data/catalogue-search-vocabulary-v2.json`.
+external reference branch from `/data/catalogue-search-vocabulary-v3.json`.
 Each entry is bound to the workbook digest, catalogue definition, node UUID,
 title and root. An external reference matches its local host candidate once,
 irrespective of the number of matching child functions. The OAIS Ingest

@@ -562,6 +562,41 @@
         return button;
     }
 
+    const v2ReferenceModels = ['APPLICATION_DECISION', 'EVIDENCE_ASSIGNMENT', 'WAITLIST_OFFER', 'RESOURCE_BOOKING'];
+    const referenceModels = new Map([
+        ['c3-fragments-v2', v2ReferenceModels],
+        ['c3-fragments-v3', [...v2ReferenceModels, 'ARCHIVE_TRANSFER', 'PROCUREMENT_AWARD', 'DATA_CATALOGUE', 'ATTRIBUTE_ACCESS_DECISION']]
+    ]);
+
+    function catalogueStateLabel(state) {
+        return state === 'draft' || state === 'approved' ? t('fragments.catalogueState.' + state) : state;
+    }
+
+    function renderReferenceKnowledge(details, match) {
+        const german = (window.TaxonomyI18n.getLocale?.() || document.documentElement.lang).toLowerCase().startsWith('de');
+        const sections = [
+            ['referenceKnowledge', match.references, reference => {
+                const item = element('li', t('fragments.role.' + reference.role) + ' · '
+                    + (german ? reference.statementDe : reference.statementEn));
+                const citation = [reference.title, reference.edition, reference.locator].filter(Boolean).join(' · ');
+                const linked = /^https:\/\/[a-z0-9]/i.test(reference.url);
+                const source = element(linked ? 'a' : 'span', citation);
+                if (linked) source.href = reference.url;
+                item.append(element('br'), source);
+                return item;
+            }],
+            ['checks', match.checks, text => element('li', german ? text.de : text.en)],
+            ['questions', match.questions, text => element('li', german ? text.de : text.en)]
+        ];
+        for (const [key, records, renderItem] of sections) {
+            if (!records?.length) continue;
+            details.append(element('h3', t('fragments.' + key), 'h6 mt-2'));
+            const list = element('ul', null, 'small');
+            records.forEach(record => list.append(renderItem(record)));
+            details.append(list);
+        }
+    }
+
     function renderFragments(matches, nodes, submittedText) {
         const region = byId('analysisPreviewFragments');
         if (!region) return;
@@ -574,7 +609,8 @@
             return;
         }
         const catalogue = new Map(nodes.map(node => [node.code, node]));
-        for (const match of matches) {
+        const ordered = [...matches].sort((left, right) => Number(right.status === 'SUGGESTED') - Number(left.status === 'SUGGESTED'));
+        for (const match of ordered) {
             const details = element('details', null, 'mb-2');
             details.append(element('summary', t('fragments.' + match.id) + ' · ' + t('fragments.' + match.status)));
             const list = element('ul', null, 'small mt-1');
@@ -589,23 +625,25 @@
                 }
                 list.append(item);
             }
-            if (list.childElementCount) details.append(list);
+            if (list.childElementCount) details.append(element('h3', t('fragments.projectEvidence'), 'h6 mt-2'), list);
+            if (match.status === 'SUGGESTED' || match.status === 'INCOMPLETE') renderReferenceKnowledge(details, match);
             if (match.candidates?.length) {
                 details.append(element('p', t('fragments.catalogue'), 'small mb-0'));
                 const bindings = element('ul', null, 'small');
                 for (const candidate of match.candidates) {
                     const node = catalogue.get(candidate.code);
                     bindings.append(element('li', t('fragments.role.' + candidate.role) + ' · '
-                        + (node ? label(node) : candidate.code)));
+                        + (node ? label(node) : candidate.code)
+                        + (candidate.catalogueState ? ' · ' + catalogueStateLabel(candidate.catalogueState) : '')));
                 }
                 details.append(bindings);
             }
             for (const edge of match.recordedRelationships || []) {
-                details.append(element('p', edge.sourceCode + ' ' + edge.relationType + ' → ' + edge.targetCode, 'small'));
+                details.append(element('p', edge.sourceCode + ' ' + edge.relationType
+                    + (edge.bidirectional ? ' ↔ ' : ' → ') + edge.targetCode, 'small'));
             }
-            if (match.status === 'SUGGESTED' && match.version === 'c3-fragments-v2'
-                    && ['APPLICATION_DECISION', 'EVIDENCE_ASSIGNMENT', 'WAITLIST_OFFER', 'RESOURCE_BOOKING'].includes(match.id)) {
-                const path = '/architecture-fragments/c3-fragments-v2/' + match.id + '.xml';
+            if (match.status === 'SUGGESTED' && referenceModels.get(match.version)?.includes(match.id)) {
+                const path = '/architecture-fragments/' + match.version + '/' + match.id + '.xml';
                 const link = element('a', t('fragments.downloadReference'), 'small');
                 link.href = window.TaxonomyI18n.resolveUrl?.(path) || path;
                 link.download = match.id + '.xml';

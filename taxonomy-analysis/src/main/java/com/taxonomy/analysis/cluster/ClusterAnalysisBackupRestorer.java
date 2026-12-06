@@ -510,6 +510,9 @@ public final class ClusterAnalysisBackupRestorer {
             result.getArchitectureView().setRelationSearchReport(result.getRelationSearchReport());
             result.getArchitectureView().setAnalysisStatus(result.getStatus());
         }
+        if (command.candidateCohort() != null && command.candidateCohort().retrievalPlan() != null
+                && !command.candidateCohort().retrievalPlan().architectureFragments().isEmpty())
+            result.freezeRequirementEvidence(command.businessText(), command.candidateCohort());
         return result;
     }
 

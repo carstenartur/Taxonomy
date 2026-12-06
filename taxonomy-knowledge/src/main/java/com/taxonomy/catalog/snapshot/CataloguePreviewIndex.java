@@ -44,11 +44,21 @@ public final class CataloguePreviewIndex {
     private final Set<String> roots;
     private final Map<String, RootCatalogueSnapshot.Node> nodes = new HashMap<>();
     private final Set<String> navigationOnly;
+    private final Map<String, String> scopeNotes = new HashMap<>();
     private final LanguageIndex english = new LanguageIndex();
     private final LanguageIndex german = new LanguageIndex();
 
     RootCatalogueSnapshot.Node node(String code) {
         return nodes.get(code);
+    }
+
+    Map<String, String> scopeNotes(Set<String> admittedCodes) {
+        var selected = new TreeMap<String, String>();
+        for (String code : admittedCodes) {
+            String note = scopeNotes.get(code);
+            if (note != null) selected.put(code, note);
+        }
+        return Map.copyOf(selected);
     }
 
     boolean architectureCandidate(String code) {
@@ -71,6 +81,7 @@ public final class CataloguePreviewIndex {
                     boolean hasEnglish = english.add(node.code(), node.nameEn(), node.descriptionEn(), en);
                     boolean hasGerman = german.add(node.code(), node.nameDe(), node.descriptionDe(), de);
                     if (useSearchVocabulary) CatalogueSearchVocabulary.lookup(snapshot, node).ifPresent(entry -> {
+                        scopeNotes.put(node.code(), entry.english().distinction());
                         english.addHints(node.code(), entry.english(), entry.references(), true, hasEnglish, en);
                         german.addHints(node.code(), entry.german(), entry.references(), false, hasGerman, de);
                     });

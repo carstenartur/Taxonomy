@@ -195,7 +195,7 @@ class ArchitectureFragmentLibraryTest {
         for (String source : List.of("A room calendar records the confirmed booking for the room.",
                 "Der Belegungskalender zeigt die verbindliche Reservierung für das Laborgerät.")) {
             var match = fragment(preview(source, true, roots), "RESOURCE_BOOKING");
-            assertThat(match.version()).isEqualTo("c3-fragments-v2");
+            assertThat(match.version()).isEqualTo(ArchitectureFragmentMatch.VERSION);
             assertThat(match.status()).isEqualTo(Status.SUGGESTED);
             assertThat(match.candidates()).extracting(ArchitectureFragmentMatch.Binding::code)
                     .containsExactly("UA-1168", "UA-1505", "BP-1160");
@@ -234,6 +234,16 @@ class ArchitectureFragmentLibraryTest {
                 + "\"status\":\"INCOMPLETE\",\"roles\":[],\"candidates\":[],\"recordedRelationships\":[]}";
         assertThat(mapper.writeValueAsString(mapper.readValue(old, ArchitectureFragmentMatch.class))).isEqualTo(old);
         assertThatThrownBy(() -> mapper.readValue(old.replace("EVIDENCE_ASSIGNMENT", "RESOURCE_BOOKING"), ArchitectureFragmentMatch.class))
+                .hasRootCauseInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test void persistedV2KeepsItsShapeAndCannotClaimAV3SourceDefinition() {
+        var mapper = JsonMapper.builder().build();
+        String v2 = "{\"id\":\"RESOURCE_BOOKING\",\"version\":\"c3-fragments-v2\","
+                + "\"status\":\"INCOMPLETE\",\"roles\":[],\"candidates\":[],\"recordedRelationships\":[]}";
+        var historical = mapper.readValue(v2, ArchitectureFragmentMatch.class);
+        assertThat(mapper.writeValueAsString(historical)).isEqualTo(v2);
+        assertThatThrownBy(() -> mapper.readValue(v2.replace("RESOURCE_BOOKING", "DATA_CATALOGUE"), ArchitectureFragmentMatch.class))
                 .hasRootCauseInstanceOf(IllegalArgumentException.class);
     }
 

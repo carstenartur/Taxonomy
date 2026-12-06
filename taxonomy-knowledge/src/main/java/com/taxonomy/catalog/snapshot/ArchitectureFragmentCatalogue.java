@@ -2,6 +2,8 @@ package com.taxonomy.catalog.snapshot;
 
 import com.taxonomy.dto.ArchitectureFragmentMatch;
 import com.taxonomy.dto.ArchitectureFragmentMatch.Binding;
+import com.taxonomy.dto.ArchitectureFragmentMatch.LocalizedText;
+import com.taxonomy.dto.ArchitectureFragmentMatch.Reference;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
@@ -12,16 +14,18 @@ import tools.jackson.databind.ObjectMapper;
 
 /** Reviewed, packaged C3 candidate patterns. A published edition is part of the saved evidence contract. */
 record ArchitectureFragmentCatalogue(Set<String> workbooks, List<Definition> definitions, Set<String> bindingCodes) {
-    record Definition(String id, Slot anchor, int sentenceWindow, List<Slot> slots, List<Binding> bindings) {}
+    record Definition(String id, Slot anchor, int sentenceWindow, List<Slot> slots, List<Binding> bindings,
+                      List<Reference> references, List<LocalizedText> checks, List<LocalizedText> questions) {}
     record Slot(String id, boolean required, boolean polarity, Pattern expression) {}
     private record RawSlot(String id, boolean required, boolean polarity, String expression) {
         Slot compile() {
             if (id == null || id.isBlank() || expression == null || expression.isBlank() || (required && !polarity))
                 throw new IllegalArgumentException("Invalid fragment slot " + id);
-            return new Slot(id, required, polarity, Pattern.compile("(?iu)\\b(?:" + expression + ")\\b"));
+            return new Slot(id, required, polarity, Pattern.compile("(?iuU)\\b(?:" + expression + ")\\b"));
         }
     }
-    private record RawDefinition(String id, String anchor, int sentenceWindow, List<RawSlot> slots, List<Binding> bindings) {
+    private record RawDefinition(String id, String anchor, int sentenceWindow, List<RawSlot> slots, List<Binding> bindings,
+                                 List<Reference> references, List<LocalizedText> checks, List<LocalizedText> questions) {
         Definition compile() {
             var compiled = slots.stream().map(RawSlot::compile).toList();
             var anchorSlot = compiled.stream().filter(slot -> slot.required() && slot.id().equals(anchor)).findFirst()
@@ -30,7 +34,14 @@ record ArchitectureFragmentCatalogue(Set<String> workbooks, List<Definition> def
             if (sentenceWindow < 1 || sentenceWindow > 8 || new HashSet<>(names).size() != names.size()
                     || bindings.isEmpty() || bindings.stream().anyMatch(binding -> !names.contains(binding.role())))
                 throw new IllegalArgumentException("Invalid roles, bindings or sentence window for " + id);
-            return new Definition(id, anchorSlot, sentenceWindow, compiled, List.copyOf(bindings));
+            var citations = references == null ? List.<Reference>of() : List.copyOf(references);
+            var tests = checks == null ? List.<LocalizedText>of() : List.copyOf(checks);
+            var decisions = questions == null ? List.<LocalizedText>of() : List.copyOf(questions);
+            if (ArchitectureFragmentMatch.SOURCE_IDS.contains(id) == citations.isEmpty()
+                    || citations.stream().anyMatch(ref -> !names.contains(ref.role())) || citations.isEmpty() != tests.isEmpty()
+                    || citations.isEmpty() != decisions.isEmpty())
+                throw new IllegalArgumentException("Invalid source guidance for " + id);
+            return new Definition(id, anchorSlot, sentenceWindow, compiled, List.copyOf(bindings), citations, tests, decisions);
         }
     }
     private record Edition(String version, Set<String> workbookSha256, List<RawDefinition> definitions) {}

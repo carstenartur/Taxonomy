@@ -14,19 +14,19 @@ import com.taxonomy.reformulation.Statement.SourceSpan;
 import java.util.*;
 import java.util.regex.Pattern;
 
-/** Optional C3 review patterns for public administration workflows. All state is request-local. */
+/** Optional source-bound C3 architecture review patterns. All state is request-local. */
 final class ArchitectureFragmentLibrary {
     private ArchitectureFragmentLibrary() {}
     private static final ArchitectureFragmentCatalogue CATALOGUE = ArchitectureFragmentCatalogue.load();
     record Lead(ArchitectureFragmentCatalogue.Definition definition, List<Role> roles) {}
 
     private static final Pattern BEFORE_NEGATION = Pattern.compile(
-            "(?iu)\\b(?:kein(?:e[nmrs]?)?|nicht|ohne|no|not|without|never)\\s+(?:[\\p{L}-]+\\s+){0,3}$");
+            "(?iuU)\\b(?:kein(?:e[nmrs]?)?|nicht|ohne|no|not|without|never)\\s+(?:[\\p{L}-]+\\s+){0,3}$");
     private static final Pattern AFTER_NEGATION = Pattern.compile(
-            "(?iu)^\\s+(?:(?:ist|sind|wird|werden|darf|soll|erfolgt|findet|erfolgen|is|are|must|does|shall)\\s+)?(?:entfällt|widerrufen|zurückgezogen|gestrichen|ausgeschlossen|untersagt|nicht|not|withdrawn|revoked|forbidden|prohibited)\\b");
+            "(?iuU)^\\s+(?:(?:ist|sind|wird|werden|darf|soll|erfolgt|findet|erfolgen|is|are|must|does|shall)\\s+)?(?:entfällt|widerrufen|zurückgezogen|gestrichen|ausgeschlossen|untersagt|nicht|not|withdrawn|revoked|forbidden|prohibited)\\b");
 
     private static final Pattern UNRESOLVED = Pattern.compile(
-            "(?iu)\\b(?:noch offen|offen(?: ist)?,? ob|ungeklärt|zu klären|undecided|unclear whether|to be determined)\\b");
+            "(?iuU)\\b(?:noch offen|offen(?: ist)?,? ob|ungeklärt|zu klären|undecided|unclear whether|to be determined)\\b");
 
     /** Reserve bounded candidate slots for evidenced roles that local search missed, before expanding recorded relations. */
     static Ranking augment(List<ArchitectureFragmentMatch> matches, RetainedCataloguePreview.Selection selection,
@@ -122,7 +122,8 @@ final class ArchitectureFragmentLibrary {
             }
             var present = roles.stream().filter(r -> r.finding() == Finding.PRESENT).map(Role::id).toList();
             var bindings = definition.bindings().stream().filter(b -> present.contains(b.role()) && admitted.contains(b.code()))
-                    .filter(b -> nodes.containsKey(b.code()) && b.uuid().equalsIgnoreCase(nodes.get(b.code()).uuid())).toList();
+                    .filter(b -> nodes.containsKey(b.code()) && b.uuid().equalsIgnoreCase(nodes.get(b.code()).uuid()))
+                    .map(b -> new Binding(b.code(), b.uuid(), b.role(), nodes.get(b.code()).state())).toList();
             boolean excluded = roles.stream().anyMatch(r -> r.required() && r.finding() == Finding.NEGATED);
             boolean complete = roles.stream().allMatch(r -> !r.required() || r.finding() == Finding.PRESENT);
             Status status = excluded ? Status.EXCLUDED : complete && !bindings.isEmpty() ? Status.SUGGESTED : Status.INCOMPLETE;
@@ -132,7 +133,10 @@ final class ArchitectureFragmentLibrary {
                     .filter(e -> model == null || !model.excludedRelationTypes().contains(e.relationType()))
                     .filter(e -> catalogue.allows(nodes.get(e.sourceCode()).taxonomyRoot(), e.relationType(), nodes.get(e.targetCode()).taxonomyRoot()))
                     .distinct().toList();
-            result.add(new ArchitectureFragmentMatch(definition.id(), ArchitectureFragmentMatch.VERSION, status, roles, bindings, edges));
+            boolean includeGuidance = !bindings.isEmpty() && status != Status.EXCLUDED;
+            result.add(new ArchitectureFragmentMatch(definition.id(), ArchitectureFragmentMatch.VERSION, status, roles, bindings, edges,
+                    includeGuidance ? definition.references() : List.of(), includeGuidance ? definition.checks() : List.of(),
+                    includeGuidance ? definition.questions() : List.of()));
         }
         return List.copyOf(result);
     }

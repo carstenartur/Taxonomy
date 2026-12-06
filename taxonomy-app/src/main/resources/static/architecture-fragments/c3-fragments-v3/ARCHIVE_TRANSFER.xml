@@ -1,0 +1,293 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" identifier="id-taxonomy-ref-archive-transfer-model" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd">
+  <name xml:lang="de">Unterlagen an das Archiv übergeben</name>
+  <name xml:lang="en">Transfer records to the archive</name>
+  <documentation xml:lang="de">Die Übernahme trennt die Verantwortung für die Ablieferung und die Annahme. Der Einsatz eines eigenen technischen Archivdienstes ist eine lokale Entscheidung.
+
+Übertragbarer Entwurf. Kanten sind Modellierungsvorschläge. C3-Zuordnungen sind fachliche Kandidaten.
+
+[1] Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008, Appendix 1 to Annex 1, Part II, §§ 5–7 — Die im Katalog genannte Richtlinie ordnet dem Übergabepaket den ausgewählten Inhalt und seine Metadaten zu. https://www.nato.int/nato_static_fl2014/assets/pdf/pdf_archives/20180913_AC324-D-2014-0008_E.pdf#page=10
+
+[2] Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008-REV1 (2021), Annex 1, § 11(b–c), § 15, figure 1 — Die abgebende Stelle stellt das Übergabepaket bereit. Im Archiv wird es geprüft und zu einem Archivpaket verarbeitet. https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=5
+
+[3] Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008-REV1 (2021), Annex 1, §§ 11(b)(3–5), 15, figure 1 — Die Archivstelle prüft die Einhaltung der Übernahmekriterien und verantwortet die Bildung des Archivpakets. https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=4
+
+[4] Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008-REV1 (2021), Appendix 1 to Annex 1, Part II, §§ 13–15 — Das Archiv weist Einreichungen mit unvollständigen Pflichtmetadaten zurück. Bis zur ausdrücklichen Bestätigung und Annahme bleiben die Kopien der übermittelten Unterlagen erhalten. Erst die Annahme erlaubt die Verarbeitung zum Archivpaket. https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=11
+
+Abnahmeprüfung — Lässt sich für ein angenommenes Übergabepaket das daraus gebildete Archivpaket mit Inhalt und zugehörigen Metadaten nachweisen?
+
+Abnahmeprüfung — Führt ein fehlendes Pflichtfeld zur Zurückweisung ohne Archivpaket, während die Kopien der übermittelten Unterlagen erhalten bleiben?
+
+Abnahmeprüfung — Bleibt ein übertragenes, noch unbestätigtes Paket im Zustand „übermittelt“, ohne Archivpaketbildung oder Vernichtung von Kopien der Unterlagen?
+
+Projektentscheidung — Wer entscheidet vor Ort über die Übernahme, welche Formate und Metadaten sind dafür verbindlich?</documentation>
+  <documentation xml:lang="en">Transfer separates responsibility for submission and acceptance. Providing a distinct archiving service is a local decision.
+
+Reusable design. Edges are proposed modelling choices. C3 mappings are candidates for review.
+
+[1] Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008, Appendix 1 to Annex 1, Part II, §§ 5–7 — The directive cited by the catalogue places the selected content and its metadata in the submission package. https://www.nato.int/nato_static_fl2014/assets/pdf/pdf_archives/20180913_AC324-D-2014-0008_E.pdf#page=10
+
+[2] Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008-REV1 (2021), Annex 1, § 11(b–c), § 15, figure 1 — The custodian supplies the submission package. The archivist checks the submission and prepares an archival package. https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=5
+
+[3] Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008-REV1 (2021), Annex 1, §§ 11(b)(3–5), 15, figure 1 — The archive checks the submission against the acceptance criteria and takes responsibility for producing the archival package. https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=4
+
+[4] Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008-REV1 (2021), Appendix 1 to Annex 1, Part II, §§ 13–15 — The archive rejects submissions lacking mandatory metadata. Copies of the submitted records must be retained until the archive explicitly acknowledges and accepts the submission. Acceptance precedes preparation of an archival package. https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=11
+
+Acceptance check — For an accepted submission, can the resulting archival package be traced to its content and metadata?
+
+Acceptance check — Does a missing mandatory field cause rejection without creating an archival package, while copies of the submitted records are retained?
+
+Acceptance check — Does a transferred package awaiting explicit acceptance remain submitted, with neither archival package creation nor destruction of copies of the records?
+
+Project decision — Who authorizes acceptance locally, and which formats and metadata are required?</documentation>
+  <elements>
+    <element identifier="id-taxonomy-ref-archive-transfer-custodian" xsi:type="BusinessRole">
+      <name xml:lang="de">Abgebende Stelle</name>
+      <name xml:lang="en">Submitting custodian</name>
+    </element>
+    <element identifier="id-taxonomy-ref-archive-transfer-archivist" xsi:type="BusinessRole">
+      <name xml:lang="de">Archivpersonal</name>
+      <name xml:lang="en">Archivist</name>
+      <documentation xml:lang="de">Option bei bestätigtem Projektbedarf. Mögliche fachliche Zuordnung zu BR-1292 (Archive Management Roles), C3 25AUG2025, Business Roles!A10.</documentation>
+      <documentation xml:lang="en">Optional when the project requires it. Candidate mapping to BR-1292 (Archive Management Roles), C3 25AUG2025, Business Roles!A10.</documentation>
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-candidate-code">
+          <value>BR-1292</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-candidate-uuid">
+          <value>c247ba6a-875e-43a4-a6a9-39c457e4f394</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-catalogue-state">
+          <value>approved</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-taxonomy-ref-archive-transfer-submit" xsi:type="BusinessProcess">
+      <name xml:lang="de">Paket bilden und abliefern</name>
+      <name xml:lang="en">Prepare and submit package</name>
+    </element>
+    <element identifier="id-taxonomy-ref-archive-transfer-sip" xsi:type="BusinessObject">
+      <name xml:lang="de">Übermitteltes Paket (SIP)</name>
+      <name xml:lang="en">Submitted package (SIP)</name>
+    </element>
+    <element identifier="id-taxonomy-ref-archive-transfer-check" xsi:type="BusinessProcess">
+      <name xml:lang="de">Pflichtmetadaten prüfen</name>
+      <name xml:lang="en">Check submission metadata</name>
+    </element>
+    <element identifier="id-taxonomy-ref-archive-transfer-rejected" xsi:type="BusinessObject">
+      <name xml:lang="de">Zurückgewiesenes Paket</name>
+      <name xml:lang="en">Rejected submission</name>
+    </element>
+    <element identifier="id-taxonomy-ref-archive-transfer-accepted" xsi:type="BusinessObject">
+      <name xml:lang="de">Ausdrückliche Annahmebestätigung</name>
+      <name xml:lang="en">Explicit acceptance record</name>
+    </element>
+    <element identifier="id-taxonomy-ref-archive-transfer-ingest" xsi:type="BusinessProcess">
+      <name xml:lang="de">Angenommenes Paket übernehmen</name>
+      <name xml:lang="en">Ingest accepted package</name>
+    </element>
+    <element identifier="id-taxonomy-ref-archive-transfer-aip" xsi:type="BusinessObject">
+      <name xml:lang="de">Archivpaket (AIP)</name>
+      <name xml:lang="en">Archival information package</name>
+    </element>
+    <element identifier="id-taxonomy-ref-archive-transfer-service" xsi:type="ApplicationService">
+      <name xml:lang="de">Archivierungsdienst</name>
+      <name xml:lang="en">Archiving service</name>
+      <documentation xml:lang="de">Mögliche fachliche Zuordnung zu CR-1004 (Archiving Services), C3 25AUG2025, Core Services!A8.</documentation>
+      <documentation xml:lang="en">Candidate mapping to CR-1004 (Archiving Services), C3 25AUG2025, Core Services!A8.</documentation>
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-candidate-code">
+          <value>CR-1004</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-candidate-uuid">
+          <value>0bb2601d-2c89-4079-9819-88db2a4bfeb7</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-catalogue-state">
+          <value>approved</value>
+        </property>
+      </properties>
+    </element>
+  </elements>
+  <relationships>
+    <relationship identifier="id-taxonomy-ref-archive-transfer-r-custodian-submit" source="id-taxonomy-ref-archive-transfer-custodian" target="id-taxonomy-ref-archive-transfer-submit" xsi:type="Assignment">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-source">
+          <value>Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008-REV1 (2021), Annex 1, § 11(b–c), § 15, figure 1</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-archive-transfer-r-submit-sip" source="id-taxonomy-ref-archive-transfer-submit" target="id-taxonomy-ref-archive-transfer-sip" xsi:type="Access" accessType="Write">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-source">
+          <value>Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008, Appendix 1 to Annex 1, Part II, §§ 5–7</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-archive-transfer-r-check-sip" source="id-taxonomy-ref-archive-transfer-check" target="id-taxonomy-ref-archive-transfer-sip" xsi:type="Access" accessType="Read">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-source">
+          <value>Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008-REV1 (2021), Appendix 1 to Annex 1, Part II, §§ 13–15</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-archive-transfer-r-archivist-check" source="id-taxonomy-ref-archive-transfer-archivist" target="id-taxonomy-ref-archive-transfer-check" xsi:type="Assignment">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-source">
+          <value>Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008-REV1 (2021), Annex 1, §§ 11(b)(3–5), 15, figure 1</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-archive-transfer-r-check-rejected" source="id-taxonomy-ref-archive-transfer-check" target="id-taxonomy-ref-archive-transfer-rejected" xsi:type="Access" accessType="Write">
+      <name xml:lang="de">Fehlende Pflichtfelder</name>
+      <name xml:lang="en">Missing fields</name>
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-source">
+          <value>Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008-REV1 (2021), Appendix 1 to Annex 1, Part II, §§ 13–15</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-archive-transfer-r-check-accepted" source="id-taxonomy-ref-archive-transfer-check" target="id-taxonomy-ref-archive-transfer-accepted" xsi:type="Access" accessType="Write">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-source">
+          <value>Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008-REV1 (2021), Appendix 1 to Annex 1, Part II, §§ 13–15</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-archive-transfer-r-ingest-accepted" source="id-taxonomy-ref-archive-transfer-ingest" target="id-taxonomy-ref-archive-transfer-accepted" xsi:type="Access" accessType="Read">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-source">
+          <value>Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008-REV1 (2021), Appendix 1 to Annex 1, Part II, §§ 13–15</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-archive-transfer-r-ingest-sip" source="id-taxonomy-ref-archive-transfer-ingest" target="id-taxonomy-ref-archive-transfer-sip" xsi:type="Access" accessType="Read">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-source">
+          <value>Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008-REV1 (2021), Appendix 1 to Annex 1, Part II, §§ 13–15</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-archive-transfer-r-ingest-aip" source="id-taxonomy-ref-archive-transfer-ingest" target="id-taxonomy-ref-archive-transfer-aip" xsi:type="Access" accessType="Write">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-source">
+          <value>Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008-REV1 (2021), Appendix 1 to Annex 1, Part II, §§ 13–15</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-archive-transfer-r-service-ingest" source="id-taxonomy-ref-archive-transfer-service" target="id-taxonomy-ref-archive-transfer-ingest" xsi:type="Serving">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-basis">
+          <value>DESIGN_OPTION</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-archive-transfer-p-source">
+          <value>Directive on the Preservation of NATO Digital Information of Permanent Value, AC/324-D(2014)0008-REV1 (2021), Annex 1, § 11(b–c), § 15, figure 1</value>
+        </property>
+      </properties>
+    </relationship>
+  </relationships>
+  <propertyDefinitions>
+    <propertyDefinition identifier="id-taxonomy-ref-archive-transfer-p-catalogue-state" type="string">
+      <name>Reference.C3CatalogueState</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="id-taxonomy-ref-archive-transfer-p-candidate-code" type="string">
+      <name>Reference.C3CandidateCode</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="id-taxonomy-ref-archive-transfer-p-candidate-uuid" type="string">
+      <name>Reference.C3CandidateUUID</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="id-taxonomy-ref-archive-transfer-p-status" type="string">
+      <name>taxonomy.reviewStatus</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="id-taxonomy-ref-archive-transfer-p-basis" type="string">
+      <name>Reference.RelationshipBasis</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="id-taxonomy-ref-archive-transfer-p-source" type="string">
+      <name>Reference.SourceLocator</name>
+    </propertyDefinition>
+  </propertyDefinitions>
+  <views>
+    <diagrams>
+      <view identifier="id-taxonomy-ref-archive-transfer-view" xsi:type="Diagram">
+        <name xml:lang="de">Unterlagen an das Archiv übergeben</name>
+        <name xml:lang="en">Transfer records to the archive</name>
+        <node identifier="id-taxonomy-ref-archive-transfer-n-custodian" elementRef="id-taxonomy-ref-archive-transfer-custodian" x="40" y="40" w="256" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-archive-transfer-n-archivist" elementRef="id-taxonomy-ref-archive-transfer-archivist" x="720" y="40" w="256" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-archive-transfer-n-submit" elementRef="id-taxonomy-ref-archive-transfer-submit" x="40" y="205" w="256" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-archive-transfer-n-sip" elementRef="id-taxonomy-ref-archive-transfer-sip" x="380" y="205" w="256" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-archive-transfer-n-check" elementRef="id-taxonomy-ref-archive-transfer-check" x="720" y="205" w="256" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-archive-transfer-n-rejected" elementRef="id-taxonomy-ref-archive-transfer-rejected" x="1175" y="205" w="256" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-archive-transfer-n-accepted" elementRef="id-taxonomy-ref-archive-transfer-accepted" x="720" y="370" w="256" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-archive-transfer-n-ingest" elementRef="id-taxonomy-ref-archive-transfer-ingest" x="720" y="535" w="256" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-archive-transfer-n-aip" elementRef="id-taxonomy-ref-archive-transfer-aip" x="1175" y="535" w="256" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-archive-transfer-n-service" elementRef="id-taxonomy-ref-archive-transfer-service" x="380" y="535" w="256" h="68" xsi:type="Element"/>
+        <connection identifier="id-taxonomy-ref-archive-transfer-c-custodian-submit" relationshipRef="id-taxonomy-ref-archive-transfer-r-custodian-submit" source="id-taxonomy-ref-archive-transfer-n-custodian" target="id-taxonomy-ref-archive-transfer-n-submit" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-archive-transfer-c-submit-sip" relationshipRef="id-taxonomy-ref-archive-transfer-r-submit-sip" source="id-taxonomy-ref-archive-transfer-n-submit" target="id-taxonomy-ref-archive-transfer-n-sip" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-archive-transfer-c-check-sip" relationshipRef="id-taxonomy-ref-archive-transfer-r-check-sip" source="id-taxonomy-ref-archive-transfer-n-check" target="id-taxonomy-ref-archive-transfer-n-sip" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-archive-transfer-c-archivist-check" relationshipRef="id-taxonomy-ref-archive-transfer-r-archivist-check" source="id-taxonomy-ref-archive-transfer-n-archivist" target="id-taxonomy-ref-archive-transfer-n-check" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-archive-transfer-c-check-rejected" relationshipRef="id-taxonomy-ref-archive-transfer-r-check-rejected" source="id-taxonomy-ref-archive-transfer-n-check" target="id-taxonomy-ref-archive-transfer-n-rejected" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-archive-transfer-c-check-accepted" relationshipRef="id-taxonomy-ref-archive-transfer-r-check-accepted" source="id-taxonomy-ref-archive-transfer-n-check" target="id-taxonomy-ref-archive-transfer-n-accepted" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-archive-transfer-c-ingest-accepted" relationshipRef="id-taxonomy-ref-archive-transfer-r-ingest-accepted" source="id-taxonomy-ref-archive-transfer-n-ingest" target="id-taxonomy-ref-archive-transfer-n-accepted" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-archive-transfer-c-ingest-sip" relationshipRef="id-taxonomy-ref-archive-transfer-r-ingest-sip" source="id-taxonomy-ref-archive-transfer-n-ingest" target="id-taxonomy-ref-archive-transfer-n-sip" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-archive-transfer-c-ingest-aip" relationshipRef="id-taxonomy-ref-archive-transfer-r-ingest-aip" source="id-taxonomy-ref-archive-transfer-n-ingest" target="id-taxonomy-ref-archive-transfer-n-aip" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-archive-transfer-c-service-ingest" relationshipRef="id-taxonomy-ref-archive-transfer-r-service-ingest" source="id-taxonomy-ref-archive-transfer-n-service" target="id-taxonomy-ref-archive-transfer-n-ingest" xsi:type="Relationship"/>
+      </view>
+    </diagrams>
+  </views>
+</model>

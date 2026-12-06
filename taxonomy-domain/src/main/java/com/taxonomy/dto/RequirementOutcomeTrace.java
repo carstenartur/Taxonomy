@@ -18,6 +18,12 @@ public record RequirementOutcomeTrace(int version, String sourceSha256, List<Out
     private static final Pattern EXPLICITLY_OPEN = Pattern.compile(
             "(?iu)\\b(?:ist (?:noch )?offen|bleibt (?:noch )?offen|steht (?:noch )?aus|remains? (?:open|undecided)|is (?:still )?undecided)[.!]?$");
 
+    private static final Pattern OPEN_PROCUREMENT_LIMIT = Pattern.compile(
+            "(?iU)(?:(?:die |eine? )?(?:(?:örtlich|lokal|geltend)(?:e|en) )?(?:wertgrenzen?|vergabeschwellen?) "
+            + "(?:ist|sind|bleibt|bleiben) (?:noch )?(?:offen|ungeklärt|nicht festgelegt)"
+            + "|(?:the )?(?:local |applicable )?(?:procurement thresholds?|approval limits?) "
+            + "(?:is|are|remain|remains) (?:still )?(?:open|undecided|unspecified|undetermined))[.!]?");
+
     private static final Pattern DECISION_SUBJECT = Pattern.compile(
             "(?iU)\\b(?:zustellweg|übermittlungsweg|kommunikationsweg|(?:kommunikations|übermittlungs|"
             + "übertragungs|informations|daten|benachrichtigungs|zustell|versand|melde|veröffentlichungs)kanal|"
@@ -102,7 +108,7 @@ public record RequirementOutcomeTrace(int version, String sourceSha256, List<Out
         for (int start = sentences.first(), end = sentences.next(); end != BreakIterator.DONE; start = end, end = sentences.next()) {
             String sentence = source.substring(start, end);
             String quote = sentence.strip();
-            if (explicitSourceDecision(quote)) {
+            if (explicitSourceDecision(quote) || register.version() >= 8 && OPEN_PROCUREMENT_LIMIT.matcher(quote).matches()) {
                 int at = start + sentence.indexOf(quote);
                 decisions.add(new SourceDecision(at, at + quote.length(), quote));
             }

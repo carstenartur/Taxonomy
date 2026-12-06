@@ -282,6 +282,7 @@ public final class RequirementEvidenceSection {
         if (hasInventory) priorityPassages(register).forEach(i -> html.append("<a href=\"#source_passage_").append(i)
                 .append("\">").append(de ? "Passage öffnen " : "Open passage ").append(i + 1).append("</a> "));
         html.append("</section>");
+        FragmentEvidenceSection.html(html, register, de);
     }
 
     private static List<Integer> priorityPassages(RequirementEvidenceRegister register) {
@@ -295,6 +296,7 @@ public final class RequirementEvidenceSection {
         overview(register, de).forEach(writer::paragraph);
         if (hasInventory) priorityPassages(register).forEach(i -> writer.link(writer.paragraph(""), "source_passage_" + i,
                 (de ? "Passage öffnen " : "Open passage ") + (i + 1)));
+        FragmentEvidenceSection.word(writer, register, de);
     }
 
     /** The optional evidence appendix contains every occurrence and witness in report scope. */

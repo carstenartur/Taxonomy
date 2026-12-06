@@ -1,0 +1,1039 @@
+{
+  "provider": "CUSTOM_OPENAI",
+  "responder": "Fresh per-request responses through the interactive assistant relay. No token usage was supplied by this endpoint. Elapsed time includes waiting for these responses.",
+  "configuration": {
+    "candidateReview": true,
+    "maxArchitectureNodes": 48,
+    "callsPerSlice": 8,
+    "maxTotalCalls": 8,
+    "maxSlicesObserved": 1,
+    "autoContinue": false
+  },
+  "runs": [
+    {
+      "case": "ARCH-001",
+      "maximumHeapMiB": 640,
+      "peakServerRssKiBForBothRuns": 1119840,
+      "order": 1,
+      "withFragments": true,
+      "scope": {
+        "taxonomyRoots": [
+          "CR",
+          "BR"
+        ],
+        "architectureFragments": true,
+        "mode": "FULL"
+      },
+      "sourceSha256": "f2f2d32b613b152e7825e34102fdc690e33eeda59a6a1382619f42acf2fb5065",
+      "jobStatus": "PARTIAL",
+      "explanation": "RELATION_SEARCH_PARTIAL: 8/8 evaluation attempts; 36 unfinished search batches. 23 unassessed sources; 36 pending and 2 unresolved source/target searches.",
+      "observedSeconds": 69.54,
+      "cohortSize": 32,
+      "assessedSources": 9,
+      "verifiedRelations": 0,
+      "calls": [
+        {
+          "requestId": "cb78c853-fe03-4e8e-a8a1-2d76aae65ec3",
+          "inputBytes": 15763,
+          "replyBytes": 1703,
+          "requestSha256": "7d70434aba5d8376dae41990f340b442b2bba5519a8052a63906f9d4e0fb76cb",
+          "replySha256": "959e19dcd702b38889fc80a72f941eb0e264b863ee6e20ae8302bae47d538cb8",
+          "relayMs": 13505,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "a79e0e1b-9541-4fce-839b-07cf9065f686",
+          "inputBytes": 15992,
+          "replyBytes": 953,
+          "requestSha256": "04ce7125502df6918c9ad5a6383fac84f16d4bf393cf06aeb86b1734cc4ca9b2",
+          "replySha256": "a3c710fc162c25a9c8bd1a7376da7610914aa363b9f178c6513034a55bc766f0",
+          "relayMs": 14459,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "ead2c340-b754-466d-8d9a-42b181466eef",
+          "inputBytes": 16041,
+          "replyBytes": 880,
+          "requestSha256": "32dff23a2afb718264fc856772fb200a420888afeeb4949de1d510269e2a25c2",
+          "replySha256": "9900af8cc47d95183819fb329e4a73cf88026548c6c465b0925311d14a4333d3",
+          "relayMs": 7131,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "cdc5ae5d-a5d5-4834-a448-6c5ada6860d5",
+          "inputBytes": 16161,
+          "replyBytes": 627,
+          "requestSha256": "c7312469b55b10c3068aa76434419e2278d3ec11f322b6be0beeac6b2d0d63d6",
+          "replySha256": "b6e70ef54f4f6b13aab50c41024c46138c2313ea3781f87c67261963769b6e7a",
+          "relayMs": 4604,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "2ee98c10-ddc2-47fb-8515-6ab9f653ba61",
+          "inputBytes": 15063,
+          "replyBytes": 1081,
+          "requestSha256": "711eb324cb87771be4ac7ababc78fb212cf875e9cb1c5b6823ad413f535f9df6",
+          "replySha256": "068dd2064c0844ff0c42c25f7b51f94bcd216d43c1fd915a60eeb9ea06c95cce",
+          "relayMs": 9028,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "0eb063f7-9811-4646-b93c-f66e875aae96",
+          "inputBytes": 12628,
+          "replyBytes": 1173,
+          "requestSha256": "5d3a7a11d5f6bf72f4d2f07a3b81b8050b28e64ee5210618e28641528166e567",
+          "replySha256": "72577a6892a4185d0c059d90dcc98c1eeb9ef01d23ce807ed1494f4252cd55c4",
+          "relayMs": 5372,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "3711fa6a-4ded-459a-b6bd-c8cf9cc0badb",
+          "inputBytes": 15119,
+          "replyBytes": 1226,
+          "requestSha256": "75c587325df556acf2034d0becefae917c6efdada4443820e8a2c0f457e49d32",
+          "replySha256": "e46ae2bde349e6c1249ae830c97340ebb41d6047620f71e799cce0cf11e7b76e",
+          "relayMs": 5405,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "9018dc1b-343c-4389-b627-ec3784361e32",
+          "inputBytes": 13674,
+          "replyBytes": 809,
+          "requestSha256": "63b9a34b49d2cbc5c9ccdc96ab974b251acdb3dce68651aeeb54b103854a24f6",
+          "replySha256": "73a5c90b479179713fccd604d99e6e4f4aa5fa6e83c04d1ab680f4c760438ace",
+          "relayMs": 4446,
+          "publicationLocators": []
+        }
+      ],
+      "effectiveElementMappings": [
+        {
+          "code": "BR-1292",
+          "name": "Archive Management Roles",
+          "reason": "SOURCE_ONLY: quoted requirement contribution proposal; no verified required relationship is implied. Das Stadtarchiv nimmt das Übergabepaket mit abgeschlossenen Bauakten und zugehörigen Metadaten von der abgebenden Registratur entgegen. | Original: Das Stadtarchiv erhält von der abgebenden Registratur ein Übergabepaket mit den abgeschlossenen Bauakten und den zugehörigen Metadaten. | Die Archivarin prüft die Pflichtfelder der übergebenen Metadaten. | Original: Die Archivarin prüft die Pflichtfelder.",
+          "review": "PROPOSED"
+        }
+      ],
+      "relationMappings": [],
+      "relationMappingCount": 0,
+      "evidenceRegisterVersion": 8,
+      "fragments": [
+        {
+          "id": "ARCHIVE_TRANSFER",
+          "version": "c3-fragments-v3",
+          "status": "SUGGESTED",
+          "candidates": [
+            {
+              "code": "CR-1004",
+              "uuid": "0bb2601d-2c89-4079-9819-88db2a4bfeb7",
+              "role": "archive",
+              "catalogueState": "approved"
+            },
+            {
+              "code": "BR-1292",
+              "uuid": "c247ba6a-875e-43a4-a6a9-39c457e4f394",
+              "role": "archivist",
+              "catalogueState": "approved"
+            }
+          ],
+          "references": [
+            {
+              "role": "metadata",
+              "title": "Directive on the Preservation of NATO Digital Information of Permanent Value",
+              "edition": "AC/324-D(2014)0008",
+              "locator": "Appendix 1 to Annex 1, Part II, §§ 5–7",
+              "url": "https://www.nato.int/nato_static_fl2014/assets/pdf/pdf_archives/20180913_AC324-D-2014-0008_E.pdf#page=10",
+              "statementDe": "Die im Katalog genannte Richtlinie ordnet dem Übergabepaket den ausgewählten Inhalt und seine Metadaten zu.",
+              "statementEn": "The directive cited by the catalogue places the selected content and its metadata in the submission package."
+            },
+            {
+              "role": "transfer",
+              "title": "Directive on the Preservation of NATO Digital Information of Permanent Value",
+              "edition": "AC/324-D(2014)0008-REV1 (2021)",
+              "locator": "Annex 1, § 11(b–c), § 15, figure 1",
+              "url": "https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=5",
+              "statementDe": "Die abgebende Stelle stellt das Übergabepaket bereit. Im Archiv wird es geprüft und zu einem Archivpaket verarbeitet.",
+              "statementEn": "The custodian supplies the submission package. The archivist checks the submission and prepares an archival package."
+            },
+            {
+              "role": "archive",
+              "title": "Directive on the Preservation of NATO Digital Information of Permanent Value",
+              "edition": "AC/324-D(2014)0008-REV1 (2021)",
+              "locator": "Annex 1, §§ 11(b)(3–5), 15, figure 1",
+              "url": "https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=4",
+              "statementDe": "Die Archivstelle prüft die Einhaltung der Übernahmekriterien und verantwortet die Bildung des Archivpakets.",
+              "statementEn": "The archive checks the submission against the acceptance criteria and takes responsibility for producing the archival package."
+            },
+            {
+              "role": "archive",
+              "title": "Directive on the Preservation of NATO Digital Information of Permanent Value",
+              "edition": "AC/324-D(2014)0008-REV1 (2021)",
+              "locator": "Appendix 1 to Annex 1, Part II, §§ 13–15",
+              "url": "https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=11",
+              "statementDe": "Das Archiv weist Einreichungen mit unvollständigen Pflichtmetadaten zurück. Bis zur ausdrücklichen Bestätigung und Annahme bleiben die eingereichten Kopien erhalten. Erst die Annahme erlaubt die Verarbeitung zum Archivpaket.",
+              "statementEn": "The archive rejects submissions lacking mandatory metadata. Submitted copies must be retained until explicitly acknowledged and accepted. Acceptance precedes preparation of an archival package."
+            }
+          ],
+          "checks": [
+            {
+              "de": "Lässt sich für ein angenommenes Übergabepaket das daraus gebildete Archivpaket mit Inhalt und zugehörigen Metadaten nachweisen?",
+              "en": "For an accepted submission, can the resulting archival package be traced to its content and metadata?"
+            },
+            {
+              "de": "Führt ein fehlendes Pflichtfeld zur Zurückweisung ohne Archivpaket, während die eingereichten Kopien erhalten bleiben?",
+              "en": "Does a missing mandatory field cause rejection without creating an archival package, while submitted copies are retained?"
+            },
+            {
+              "de": "Bleibt ein übertragenes, noch unbestätigtes Paket im Zustand „übermittelt“, ohne Archivpaketbildung oder Vernichtung eingereichter Kopien?",
+              "en": "Does a transferred package awaiting explicit acceptance remain submitted, with neither archival package creation nor destruction of submitted copies?"
+            }
+          ],
+          "questions": [
+            {
+              "de": "Wer entscheidet vor Ort über die Übernahme, welche Formate und Metadaten sind dafür verbindlich?",
+              "en": "Who authorizes acceptance locally, and which formats and metadata are required?"
+            }
+          ]
+        }
+      ],
+      "deferredSourceDecisions": [
+        {
+          "start": 361,
+          "end": 403,
+          "quote": "Das Speicherformat wird später festgelegt."
+        }
+      ],
+      "exportChecks": {
+        "architecture.docx": {
+          "externalLinks": [
+            "https://www.nato.int/nato_static_fl2014/assets/pdf/pdf_archives/20180913_AC324-D-2014-0008_E.pdf#page=10",
+            "https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=5",
+            "https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=4",
+            "https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=11"
+          ],
+          "sha256": "7893ae3613eae05906519a7ed21a28c84dd95a020ee49f8f6b2d90f024c99f75"
+        },
+        "report.docx": {
+          "externalLinks": [
+            "https://www.nato.int/nato_static_fl2014/assets/pdf/pdf_archives/20180913_AC324-D-2014-0008_E.pdf#page=10",
+            "https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=5",
+            "https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=4",
+            "https://www.nato.int/content/dam/nato/webready/documents/Archives/policies/Directive-Preservation-Digital-Information-Permanent-Value-2021-en.pdf#page=11"
+          ],
+          "sha256": "41164b1a58714dde2cd82216c39224c600946e9a03c48670f39407201b86c68f"
+        }
+      },
+      "snapshotSha256": "1dd5203471803a23eff37a01601c78f588e5c553e6f08ecf0ccf7840b751d0fc"
+    },
+    {
+      "case": "ARCH-001",
+      "maximumHeapMiB": 640,
+      "peakServerRssKiBForBothRuns": 1119840,
+      "order": 2,
+      "withFragments": false,
+      "scope": {
+        "mode": "FULL",
+        "taxonomyRoots": [
+          "CR",
+          "BR"
+        ],
+        "architectureFragments": false
+      },
+      "sourceSha256": "f2f2d32b613b152e7825e34102fdc690e33eeda59a6a1382619f42acf2fb5065",
+      "jobStatus": "PARTIAL",
+      "explanation": "RELATION_SEARCH_PARTIAL: 4/8 evaluation attempts; 0 unfinished search batches. 23 unassessed sources; 35 pending and 0 unresolved source/target searches.",
+      "observedSeconds": 22.859,
+      "cohortSize": 32,
+      "assessedSources": 9,
+      "verifiedRelations": 0,
+      "calls": [
+        {
+          "requestId": "530b93b2-7c44-4f93-b2cd-a647e4afd4a1",
+          "inputBytes": 16353,
+          "replyBytes": 679,
+          "requestSha256": "56cf508f4a95dc5b28fa9903ab834c684c98b014a268d90b43407c31c87eea77",
+          "replySha256": "f8f25ff4439494a9b7a88a68cc12736cd562bc55ce890dfe390d0c438b810e0e",
+          "relayMs": 4735,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "7681dc94-9421-4046-93d5-5083d1412a47",
+          "inputBytes": 16338,
+          "replyBytes": 704,
+          "requestSha256": "3e3989fd068bcf1f26e33da7f253552d29783978dc604ef60715f994f478be0e",
+          "replySha256": "cfd83e2ff0a950703a25ca54a0defbfcad0fed34a73639f5c87a98800c1aefde",
+          "relayMs": 5022,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "f51d7501-06fd-4f4d-ab14-17536ccfd1c6",
+          "inputBytes": 16405,
+          "replyBytes": 915,
+          "requestSha256": "5e058176f2edca83c19a590f03da89c3cd2d7db15fded648b1700c828609eb0d",
+          "replySha256": "77ac9d23f29a285ec9b405718688c8703702d718059bc2de419ca27bccf2fe91",
+          "relayMs": 5468,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "78c710d8-8b5c-4beb-a814-c38a689a71be",
+          "inputBytes": 15724,
+          "replyBytes": 678,
+          "requestSha256": "035ed4d76777ebcd8f92b27fcfe4a2cda2ba6880fce9d927543b07995a9b14de",
+          "replySha256": "56a7cda301e0a520eafdc8102bed7aec50b291eb0b9a2d41a6d2043e952ddf68",
+          "relayMs": 4773,
+          "publicationLocators": []
+        }
+      ],
+      "effectiveElementMappings": [],
+      "relationMappings": [],
+      "relationMappingCount": 0,
+      "evidenceRegisterVersion": 8,
+      "fragments": [],
+      "deferredSourceDecisions": [
+        {
+          "start": 361,
+          "end": 403,
+          "quote": "Das Speicherformat wird später festgelegt."
+        }
+      ],
+      "exportChecks": {
+        "architecture-docx-unavailable.json": "SNAPSHOT_ARCHITECTURE_EMPTY",
+        "architecture-pdf-unavailable.json": "SNAPSHOT_ARCHITECTURE_EMPTY",
+        "report.docx": {
+          "externalLinks": [],
+          "sha256": "9b7cbe82dff2585f2741da32c46ee5cb4929aa8588d07facbab4d697c81d4028"
+        }
+      },
+      "snapshotSha256": "18fb29b2e11e89a7f1a2d6226511c7d2f7557189ab2ea046f5b157817bf6094d"
+    },
+    {
+      "case": "PROC-001",
+      "maximumHeapMiB": 640,
+      "peakServerRssKiBForBothRuns": 1129736,
+      "order": 1,
+      "withFragments": false,
+      "scope": {
+        "taxonomyRoots": [
+          "BP",
+          "IP"
+        ],
+        "mode": "FULL",
+        "architectureFragments": false
+      },
+      "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "jobStatus": "PARTIAL",
+      "explanation": "RELATION_SEARCH_PARTIAL: 8/8 evaluation attempts; 26 unfinished search batches. 24 unassessed sources; 24 pending and 1 unresolved source/target searches.",
+      "observedSeconds": 51.066,
+      "cohortSize": 32,
+      "assessedSources": 8,
+      "verifiedRelations": 0,
+      "calls": [
+        {
+          "requestId": "e954211e-ddc4-44e2-8274-e9dadae2c120",
+          "inputBytes": 14879,
+          "replyBytes": 470,
+          "requestSha256": "542b2c0530a30c455f10d02ff8f1d58437e1d2b926b099a76bc6b2d78e123f72",
+          "replySha256": "7e46234b19182c93604635218b8260e34de4fad6cd17021e23e9cc55a3e30a1a",
+          "relayMs": 8369,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "80afac6c-6339-4f24-bc6a-edceddaf8fda",
+          "inputBytes": 14942,
+          "replyBytes": 1289,
+          "requestSha256": "a9fd7c0405ce9547f091586adea46189b6bbb9818dfad8db27553981f813ba3f",
+          "replySha256": "da468e5740ad6bb3eca5d629365e6e9da3f2b0838407fab33f10cd1047f297f3",
+          "relayMs": 9896,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "100da7a5-41c6-44fc-8882-c9f4a5bc208c",
+          "inputBytes": 14014,
+          "replyBytes": 387,
+          "requestSha256": "319e67210d2aebc48e79912b589580ea2259b60366a103d94b45b44a6f3689dd",
+          "replySha256": "e2147939c81cb3bc25e53766c855ca5c52016389aa54921e497dd215f10460b1",
+          "relayMs": 3996,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "56f2d089-96b5-411a-bd5b-e0d6776cc2c4",
+          "inputBytes": 11938,
+          "replyBytes": 935,
+          "requestSha256": "76530fb597cb60753b614e81066ebc32c9fac88a9d30373889a2a5374cb57f94",
+          "replySha256": "ef8d68d78eb37542cdc01400c05033f21445da09c2392d44a8bf76e5c496e517",
+          "relayMs": 5972,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "1060acbf-d235-454e-a478-7b291da6bd55",
+          "inputBytes": 15090,
+          "replyBytes": 528,
+          "requestSha256": "3b6fa9521bdf1425e10725cd14a5086f3ae5f83c54f35f344fcb0169f76f3143",
+          "replySha256": "616f1c4415b512f58f1afee9d8303dc05ac0b621d6a5a80fb8b63772dc7f6923",
+          "relayMs": 4067,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "eaa8137f-8a74-4910-bf8e-500ecdb926a2",
+          "inputBytes": 14890,
+          "replyBytes": 939,
+          "requestSha256": "a25d5ecb0e3628fc2f05b4ff23d12f40c5879ab5503089fe422f1db36d8879ad",
+          "replySha256": "0c14970d7e80b7d515a4fe1eed0f0b3335259541a520d820f4353d2a2e4fad60",
+          "relayMs": 5071,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "9b17425a-d24c-4e42-85c7-4f4d0caf2fe1",
+          "inputBytes": 15093,
+          "replyBytes": 501,
+          "requestSha256": "f75d26dd3b7c8b5928a7a77729cf7ad43770a0e9516c4db96444aa9eb35442d4",
+          "replySha256": "a433797acda8c91601bd9d25be88bb439f72d475f36b0688e94b9712be35f941",
+          "relayMs": 3975,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "f9f672de-02a1-41ae-ab67-90e2d6f69068",
+          "inputBytes": 15256,
+          "replyBytes": 515,
+          "requestSha256": "ee5d97524720920c9097b65b87f3d9649070874990caea6122b417c42f694b71",
+          "replySha256": "1118844ba515cebe4d2b53754365db369654fb6360ca2d82c1283920493a2b64",
+          "relayMs": 3961,
+          "publicationLocators": []
+        }
+      ],
+      "effectiveElementMappings": [
+        {
+          "code": "IP-2070",
+          "name": "Financial Support Reports",
+          "reason": "SOURCE_ONLY: quoted requirement contribution proposal; no verified required relationship is implied. Der Bewertungsbericht hält die Begründung der Zuschlagsempfehlung des Gremiums fest und dient der zuständigen Leitung als Entscheidungsgrundlage. | Original: Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor.",
+          "review": "PROPOSED"
+        }
+      ],
+      "relationMappings": [],
+      "relationMappingCount": 0,
+      "evidenceRegisterVersion": 8,
+      "fragments": [],
+      "deferredSourceDecisions": [],
+      "exportChecks": {
+        "architecture.docx": {
+          "externalLinks": [],
+          "sha256": "afd9d8271a95b15fd512e2f75c25154bd4048e08703fce7e5da9b8bd70a4e884"
+        },
+        "report.docx": {
+          "externalLinks": [],
+          "sha256": "a5fd8fb73dbe7e6358421db224664f8281439ba7552515705557a461337edd2d"
+        }
+      },
+      "snapshotSha256": "21dd83f2f93d9d66d33d7bc5172bb8c1121d475cfe388f60e00b69adabcdab86"
+    },
+    {
+      "case": "PROC-001",
+      "maximumHeapMiB": 640,
+      "peakServerRssKiBForBothRuns": 1129736,
+      "order": 2,
+      "withFragments": true,
+      "scope": {
+        "mode": "FULL",
+        "architectureFragments": true,
+        "taxonomyRoots": [
+          "BP",
+          "IP"
+        ]
+      },
+      "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "jobStatus": "PARTIAL",
+      "explanation": "MEMORY_PRESSURE: completed evidence retained; no further model evaluations.",
+      "observedSeconds": 14.904,
+      "cohortSize": 32,
+      "assessedSources": 0,
+      "verifiedRelations": 0,
+      "calls": [
+        {
+          "requestId": "db47f097-27cb-4f19-a4ff-2bb031023a52",
+          "inputBytes": 15968,
+          "replyBytes": 2152,
+          "requestSha256": "c6eafa014069b6d57abce4e13e05b09f5141a71e4a3ba19b71649b29fbb4f5ef",
+          "replySha256": "b952ad24d033d6942124f15fe0843f4b71bc922b856ff1b840f2ee71aedde8e3",
+          "relayMs": 11719,
+          "publicationLocators": []
+        }
+      ],
+      "effectiveElementMappings": [],
+      "relationMappings": [],
+      "relationMappingCount": 0,
+      "evidenceRegisterVersion": 8,
+      "fragments": [
+        {
+          "id": "PROCUREMENT_AWARD",
+          "version": "c3-fragments-v3",
+          "status": "SUGGESTED",
+          "candidates": [
+            {
+              "code": "BP-1964",
+              "uuid": "474bce51-4f05-4506-86f3-b1f597dca228",
+              "role": "evaluation",
+              "catalogueState": "approved"
+            },
+            {
+              "code": "BP-1101",
+              "uuid": "a5ba6750-97bc-46d5-a810-98ae0a3fa222",
+              "role": "award",
+              "catalogueState": "approved"
+            },
+            {
+              "code": "IP-1158",
+              "uuid": "0a32df88-d25a-4513-a0f0-f8ca6fda534a",
+              "role": "report",
+              "catalogueState": "draft"
+            }
+          ],
+          "references": [
+            {
+              "role": "evaluation",
+              "title": "NATO International Staff Procurement Manual",
+              "edition": "FC(2017)103-REV1 (2020-03-11)",
+              "locator": "§§ 12.2, 12.8",
+              "url": "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf",
+              "statementDe": "Das Bewertungsgremium wendet die vorab festgelegten Kriterien an. Der Bewertungsbericht dokumentiert die Auswahl und begründet die Vergabeempfehlung.",
+              "statementEn": "The evaluation panel assesses bids using previously specified criteria. Its report records the selection rationale and supports the award recommendation."
+            },
+            {
+              "role": "award",
+              "title": "NATO International Staff Procurement Manual",
+              "edition": "FC(2017)103-REV1 (2020-03-11)",
+              "locator": "§ 14.1",
+              "url": "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf",
+              "statementDe": "Die Vergabeempfehlung und die Entscheidung der zuständigen Vergabestelle sind getrennte Schritte. Die Genehmigung richtet sich nach der jeweiligen Befugnis.",
+              "statementEn": "The award recommendation and the award authority’s decision are distinct steps. Approval depends on delegated authority."
+            }
+          ],
+          "checks": [
+            {
+              "de": "Lassen sich angewandte Kriterien und Zuschlagsentscheidung über den Bewertungsbericht derselben Vergabe zuordnen?",
+              "en": "Can the award decision and the criteria actually used be traced to the evaluation report for the same procurement?"
+            },
+            {
+              "de": "Bleibt eine Empfehlung ohne dokumentierte Genehmigung als Empfehlung erkennbar?",
+              "en": "Does a recommendation awaiting approval remain identifiable as a recommendation?"
+            }
+          ],
+          "questions": [
+            {
+              "de": "Welche Vergabeordnung, Zuständigkeitsgrenzen und Freigaberollen gelten für diese Organisation?",
+              "en": "Which procurement rules, authority limits and approval roles apply to this organization?"
+            }
+          ]
+        }
+      ],
+      "deferredSourceDecisions": [],
+      "exportChecks": {
+        "architecture-docx-unavailable.json": "SNAPSHOT_ARCHITECTURE_EMPTY",
+        "architecture-pdf-unavailable.json": "SNAPSHOT_ARCHITECTURE_EMPTY",
+        "report.docx": {
+          "externalLinks": [
+            "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf",
+            "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf"
+          ],
+          "sha256": "36d61a4fe84793e51cbf7a49da2aa46ab2206fecbc3114ec627518f1ddc07147"
+        }
+      },
+      "snapshotSha256": "2da6f0f8ac2d7d225d54bbb5c581e350e21d95bcb292a333ecbeece8879a9260"
+    },
+    {
+      "case": "PROC-001",
+      "maximumHeapMiB": 960,
+      "peakServerRssKiBForBothRuns": 859548,
+      "order": 1,
+      "withFragments": true,
+      "scope": {
+        "architectureFragments": true,
+        "mode": "FULL",
+        "taxonomyRoots": [
+          "BP",
+          "IP"
+        ]
+      },
+      "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "jobStatus": "PARTIAL",
+      "explanation": "RELATION_SEARCH_PARTIAL: 8/8 evaluation attempts; 162 unfinished search batches. 24 unassessed sources; 27 pending and 1 unresolved source/target searches.",
+      "observedSeconds": 71.333,
+      "cohortSize": 32,
+      "assessedSources": 8,
+      "verifiedRelations": 2,
+      "calls": [
+        {
+          "requestId": "dcb5327a-f7d6-4393-9450-01c85d6ec2a9",
+          "inputBytes": 15968,
+          "replyBytes": 2109,
+          "requestSha256": "57f38cafeee4b98fe59efb3878c62114ccdc1e02339e6ff7b1407a91e30818d5",
+          "replySha256": "1a819ee5f0d498ef6ba8eac8f972ee671e8b5b1c8ecdc08acc2a1c05d055f5a2",
+          "relayMs": 10706,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "8bfbd3ce-0968-4031-a4b1-a580d1040ed6",
+          "inputBytes": 15807,
+          "replyBytes": 1593,
+          "requestSha256": "e10edb22d84930a3b14ac448d52b76217b6400ffbf57f3aa915e0c87c6848990",
+          "replySha256": "b65d3f990ee5dca98bd121adc4ab276e442ab8ff4721f4e7222df05c58909109",
+          "relayMs": 9021,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "bae8589d-ece8-48a9-a87e-59fd8c6ac6b8",
+          "inputBytes": 16232,
+          "replyBytes": 1950,
+          "requestSha256": "9b40773f709c7ca197f0289a03516584fb20c2c22374ba151f2aec362ce0829d",
+          "replySha256": "cb0c6a2661471346fd9d1ce9b4b1804c5d0160418c3c170eb4b2041004724c86",
+          "relayMs": 9715,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "9b327739-485a-48c6-a415-2825ae3e6c42",
+          "inputBytes": 16081,
+          "replyBytes": 1280,
+          "requestSha256": "b2d81b86565f26ef92dc8e8cbc729d7262d9595f395a74a54b3e5bf5488a0f14",
+          "replySha256": "c56197fcbd76e211495a94cb0eaac74ff4d206838ae746f80a9bbb2a8d9bf66b",
+          "relayMs": 12621,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "1cfc2530-922b-4229-a978-57d6e5ce763c",
+          "inputBytes": 8699,
+          "replyBytes": 896,
+          "requestSha256": "45fc35500960e633077ed15528b392fe517f503e7809e2de65d54cc870e636c8",
+          "replySha256": "1b808436db7f0319fa41c18c138c9669d9851ec51b1340253a286c2b7e38e0c9",
+          "relayMs": 8052,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "5f57477c-4310-477a-b4fb-ecfdc1d9a249",
+          "inputBytes": 8281,
+          "replyBytes": 577,
+          "requestSha256": "63b4e0013631f8148cb09aae092caa286cf9e596647dc9c0b4b1b582ebcca995",
+          "replySha256": "cad53950fc1e6cd4330137d46295c6dc52630183ac9bceb187f0257ecbb087ea",
+          "relayMs": 4640,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "376e191b-7eec-4293-a7b9-2248bee5f1d4",
+          "inputBytes": 8502,
+          "replyBytes": 913,
+          "requestSha256": "c9506222909186748276c1c8344a89a362dac604bb53cbd430fa86f0331bd6c9",
+          "replySha256": "b39d6f88871c39f5f30e1be678991c48f21ee0e5f28f9c1bbf27efd546c02440",
+          "relayMs": 5862,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "cc2a016e-a9fd-42e2-a020-bb67a332dbd8",
+          "inputBytes": 8101,
+          "replyBytes": 570,
+          "requestSha256": "7e6224c01237b4bf62eb13fd77e85138d4dcae13b72aaa273f9e74f5e6cfa805",
+          "replySha256": "096cf30d45371df7823f7fdc1ede5db37d96d5dff590e92fed98379236b4ac77",
+          "relayMs": 4863,
+          "publicationLocators": []
+        }
+      ],
+      "effectiveElementMappings": [
+        {
+          "code": "BP-1101",
+          "name": "Award Contract",
+          "reason": "Requirement-scoped contribution proposals: Condition: Lehnt die Leitung die Empfehlung ab | Bei Ablehnung geht der Bewertungsbericht zur Überarbeitung an das Gremium zurück. | Original: Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück. | Das Gremium legt der zuständigen Leitung den Bewertungsbericht mit seiner begründeten Zuschlagsempfehlung als Entscheidungsgrundlage vor. | Original: Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor. | Die Leitung entscheidet auf Grundlage der vorgelegten Empfehlung. Erst durch ihre dokumentierte Entscheidung erteilt sie den Zuschlag. | Original: Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor. Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag.",
+          "review": "PROPOSED"
+        },
+        {
+          "code": "BP-1964",
+          "name": "Select Supplier",
+          "reason": "Requirement-scoped contribution proposals: Das Gremium bewertet die Angebote nach den veröffentlichten Kriterien und legt der Leitung seine im Bewertungsbericht begründete Zuschlagsempfehlung vor. | Original: Das Gremium bewertet die eingegangenen Angebote anhand dieser Kriterien. Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor. | Condition: Lehnt die Leitung die Empfehlung ab | Der Bericht geht bei Ablehnung der Empfehlung zur Überarbeitung an das Gremium zurück. | Original: Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück. | Der Zuschlag setzt die dokumentierte Entscheidung der zuständigen Leitung voraus. | Original: Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag. | Die Beschaffungsstelle holt Angebote ein und veröffentlicht die Kriterien für ihre Auswahl. | Original: Die Beschaffungsstelle fordert Angebote an und veröffentlicht die Zuschlagskriterien.",
+          "review": "PROPOSED"
+        },
+        {
+          "code": "IP-1158",
+          "name": "Evaluation Reports",
+          "reason": "Requirement-scoped contribution proposals: Der Bericht hält die aus der Angebotsbewertung abgeleitete Zuschlagsempfehlung mit ihrer Begründung fest. Das Gremium legt ihn der zuständigen Leitung vor. | Original: Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor. | Condition: Lehnt die Leitung die Empfehlung ab | Derselbe Bericht wird nach Ablehnung der Empfehlung an das Gremium zur Überarbeitung zurückgegeben. | Original: Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück.",
+          "review": "PROPOSED"
+        },
+        {
+          "code": "IP-2070",
+          "name": "Financial Support Reports",
+          "reason": "SOURCE_ONLY: quoted requirement contribution proposal; no verified required relationship is implied. Der Bericht dokumentiert die Begründung der Zuschlagsempfehlung und wird der zuständigen Leitung zur Entscheidung vorgelegt. | Original: Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor.",
+          "review": "PROPOSED"
+        }
+      ],
+      "relationMappings": [
+        {
+          "sourceCode": "BP-1101",
+          "targetCode": "IP-1158",
+          "relationType": "CONSUMES",
+          "relationOrigin": "LLM_SUPPORTED",
+          "presenceReason": "Proposed, separately checked against requirement: Die Leitung muss den Bewertungsbericht als Eingang für die Entscheidung über die Zuschlagsempfehlung nutzen. Die reine Nutzung des Berichts bewirkt aber noch keinen erteilten Zuschlag. Dafür ist zusätzlich die dokumentierte positive Entscheidung der Leitung erforderlich. Bei Ablehnung geht der Bericht zurück. | Source contribution: Die Leitung entscheidet auf Grundlage der vorgelegten Empfehlung. Erst durch ihre dokumentierte Entscheidung erteilt sie den Zuschlag. | Target contribution: Die zuständige Leitung nutzt den Bewertungsbericht mit der begründeten Empfehlung als Grundlage für ihre zu dokumentierende Zuschlagsentscheidung. | Evidence: Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor. Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag. / Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor. Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag. | Conditions:  / ",
+          "reviewStatus": "PROPOSED"
+        },
+        {
+          "sourceCode": "BP-1964",
+          "targetCode": "IP-1158",
+          "relationType": "PRODUCES",
+          "relationOrigin": "LLM_SUPPORTED",
+          "presenceReason": "Proposed, separately checked against requirement: Das Gremium nimmt die Angebotswertung als Grundlage, schreibt seine Begründung in den Bewertungsbericht und legt diesen der Leitung vor. Damit ist es der Ersteller des angeforderten Berichts im Auswahlprozess. Der Übergang endet mit der Vorlage desselben Berichts, vor der gesonderten Zuschlagsentscheidung. | Source contribution: Das Gremium bewertet die Angebote nach den veröffentlichten Kriterien und legt der Leitung seine im Bewertungsbericht begründete Zuschlagsempfehlung vor. | Target contribution: Im Zuge der Lieferantenauswahl verfasst das Gremium den Bewertungsbericht, der die aus der Angebotswertung abgeleitete Zuschlagsempfehlung begründet, und legt ihn der Leitung vor. | Evidence: Das Gremium bewertet die eingegangenen Angebote anhand dieser Kriterien. Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor. / Das Gremium bewertet die eingegangenen Angebote anhand dieser Kriterien. Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor. | Conditions:  / ",
+          "reviewStatus": "PROPOSED"
+        }
+      ],
+      "relationMappingCount": 2,
+      "evidenceRegisterVersion": 8,
+      "fragments": [
+        {
+          "id": "PROCUREMENT_AWARD",
+          "version": "c3-fragments-v3",
+          "status": "SUGGESTED",
+          "candidates": [
+            {
+              "code": "BP-1964",
+              "uuid": "474bce51-4f05-4506-86f3-b1f597dca228",
+              "role": "evaluation",
+              "catalogueState": "approved"
+            },
+            {
+              "code": "BP-1101",
+              "uuid": "a5ba6750-97bc-46d5-a810-98ae0a3fa222",
+              "role": "award",
+              "catalogueState": "approved"
+            },
+            {
+              "code": "IP-1158",
+              "uuid": "0a32df88-d25a-4513-a0f0-f8ca6fda534a",
+              "role": "report",
+              "catalogueState": "draft"
+            }
+          ],
+          "references": [
+            {
+              "role": "evaluation",
+              "title": "NATO International Staff Procurement Manual",
+              "edition": "FC(2017)103-REV1 (2020-03-11)",
+              "locator": "§§ 12.2, 12.8",
+              "url": "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf",
+              "statementDe": "Das Bewertungsgremium wendet die vorab festgelegten Kriterien an. Der Bewertungsbericht dokumentiert die Auswahl und begründet die Vergabeempfehlung.",
+              "statementEn": "The evaluation panel assesses bids using previously specified criteria. Its report records the selection rationale and supports the award recommendation."
+            },
+            {
+              "role": "award",
+              "title": "NATO International Staff Procurement Manual",
+              "edition": "FC(2017)103-REV1 (2020-03-11)",
+              "locator": "§ 14.1",
+              "url": "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf",
+              "statementDe": "Die Vergabeempfehlung und die Entscheidung der zuständigen Vergabestelle sind getrennte Schritte. Die Genehmigung richtet sich nach der jeweiligen Befugnis.",
+              "statementEn": "The award recommendation and the award authority’s decision are distinct steps. Approval depends on delegated authority."
+            }
+          ],
+          "checks": [
+            {
+              "de": "Lassen sich angewandte Kriterien und Zuschlagsentscheidung über den Bewertungsbericht derselben Vergabe zuordnen?",
+              "en": "Can the award decision and the criteria actually used be traced to the evaluation report for the same procurement?"
+            },
+            {
+              "de": "Bleibt eine Empfehlung ohne dokumentierte Genehmigung als Empfehlung erkennbar?",
+              "en": "Does a recommendation awaiting approval remain identifiable as a recommendation?"
+            }
+          ],
+          "questions": [
+            {
+              "de": "Welche Vergabeordnung, Zuständigkeitsgrenzen und Freigaberollen gelten für diese Organisation?",
+              "en": "Which procurement rules, authority limits and approval roles apply to this organization?"
+            }
+          ]
+        }
+      ],
+      "deferredSourceDecisions": [],
+      "exportChecks": {
+        "architecture.docx": {
+          "externalLinks": [
+            "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf",
+            "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf"
+          ],
+          "sha256": "5264ae91026392633cf3f12d434a3ab17c8fdaf9fc64ba8a13018a9563d44cc1"
+        },
+        "report.docx": {
+          "externalLinks": [
+            "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf",
+            "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf"
+          ],
+          "sha256": "9713bedc469bdc7b1081662b0dbb3dbea7e6c51e5e94935cf1379998c88653ed"
+        }
+      },
+      "snapshotSha256": "22fe2b8f6f575370dc680d830c8120c6739bef16643763c2aae087057113b117"
+    },
+    {
+      "case": "PROC-001",
+      "maximumHeapMiB": 960,
+      "peakServerRssKiBForBothRuns": 859548,
+      "order": 2,
+      "withFragments": false,
+      "scope": {
+        "taxonomyRoots": [
+          "BP",
+          "IP"
+        ],
+        "mode": "FULL",
+        "architectureFragments": false
+      },
+      "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "jobStatus": "PARTIAL",
+      "explanation": "RELATION_SEARCH_PARTIAL: 8/8 evaluation attempts; 26 unfinished search batches. 24 unassessed sources; 24 pending and 1 unresolved source/target searches.",
+      "observedSeconds": 39.223,
+      "cohortSize": 32,
+      "assessedSources": 8,
+      "verifiedRelations": 0,
+      "calls": [
+        {
+          "requestId": "b57f42da-217f-4cff-ba52-cf08f0e07690",
+          "inputBytes": 14879,
+          "replyBytes": 442,
+          "requestSha256": "0725bc8416d0f2e741febba4e699e6873db67b4a71b574614d8a7ad50d52c63f",
+          "replySha256": "bb64ffb39fcaf442d301d2aeee4563d9f3d66af427498e48d29e1d417d5f1239",
+          "relayMs": 3985,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "c8c3f5ea-7228-4199-83aa-597aecb2d763",
+          "inputBytes": 14942,
+          "replyBytes": 1318,
+          "requestSha256": "114c1f2d272123d5bcf1cd7e6680f911cac8621801358a864a565805990ec0ef",
+          "replySha256": "909eec256149c003c46bf958a1954d3d844f1da179ea1ec573ddd52d609b6422",
+          "relayMs": 7017,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "f73f5335-ecfd-402d-9ae5-60d8973fa01c",
+          "inputBytes": 14014,
+          "replyBytes": 431,
+          "requestSha256": "6e9333a21260bd4a7c68f365baedc50dade244bc3d34dd5717f005a6384032c8",
+          "replySha256": "1274eb998d73d99fb2f81ff3f6ba18e7e7282e0f73234a958d0afc9457762fd7",
+          "relayMs": 4193,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "86619fb1-7ccf-44c1-92a3-6f90f8a91aea",
+          "inputBytes": 11938,
+          "replyBytes": 933,
+          "requestSha256": "eb71168b4e4750e3fe33d71664342d0c9b513294adcafb22a363ace8d95d1bff",
+          "replySha256": "cb70a8d9d1aa0974b356241f50eaeba6015ea1af4cd785c6bfe863a39640a012",
+          "relayMs": 5545,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "7a8cfba0-82c6-410e-ac29-e5d1f6eb5755",
+          "inputBytes": 15060,
+          "replyBytes": 528,
+          "requestSha256": "54039383ef9694517e049c38ed9b5b26389305b89fc3d0b969c4d482afdff25e",
+          "replySha256": "0223789db17d8ff14b8ea537b4f8b602cbcad13d683a974079717729c4262930",
+          "relayMs": 3708,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "6abd370f-7da9-4336-9e63-af850f4bb435",
+          "inputBytes": 14860,
+          "replyBytes": 944,
+          "requestSha256": "c59508d71eba6bdc193fff1d2008d80763ab36aa2c709a079d0af967adae8cb6",
+          "replySha256": "c7275d723560ab83320a9b0f344362e27039d34552cf257541b0db1a1d8c89d4",
+          "relayMs": 4698,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "b1470b6d-c543-4372-b952-b12b421dc7cd",
+          "inputBytes": 15063,
+          "replyBytes": 507,
+          "requestSha256": "021c26d91f434d22dc8c62e4033e0e00e0962e19f954ad82d732c5c10575bfe0",
+          "replySha256": "f1d72218a62bdf2d695ea6fde6c261c9efb04af743a3dbb64a33cb544d80efbb",
+          "relayMs": 3962,
+          "publicationLocators": []
+        },
+        {
+          "requestId": "881db519-13b6-4263-948a-d4aad8d6c0b9",
+          "inputBytes": 15226,
+          "replyBytes": 525,
+          "requestSha256": "713928b7382a58be83affc745e6dd999e11293c7bfdec998f5ce0cb889ed1722",
+          "replySha256": "c3978ab1820af82935e8acf13e36487f2c07650c733b7728b4e95216569a7faf",
+          "relayMs": 3637,
+          "publicationLocators": []
+        }
+      ],
+      "effectiveElementMappings": [
+        {
+          "code": "IP-2070",
+          "name": "Financial Support Reports",
+          "reason": "SOURCE_ONLY: quoted requirement contribution proposal; no verified required relationship is implied. Der Bewertungsbericht stellt der zuständigen Leitung die begründete Zuschlagsempfehlung des Gremiums zur Verfügung. | Original: Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor.",
+          "review": "PROPOSED"
+        }
+      ],
+      "relationMappings": [],
+      "relationMappingCount": 0,
+      "evidenceRegisterVersion": 8,
+      "fragments": [],
+      "deferredSourceDecisions": [],
+      "exportChecks": {
+        "architecture.docx": {
+          "externalLinks": [],
+          "sha256": "7dca99bd4c90e600e28be965fd3ca181ef75e98e03f488b2356ce647ce8296ba"
+        },
+        "report.docx": {
+          "externalLinks": [],
+          "sha256": "279d0603d5db5596e7b6af67f0d365d34afefffdd0c6e09dd851b4f7571fe68e"
+        }
+      },
+      "snapshotSha256": "6b5f219b23bec30a2f0b62951742d8068c871d71e63c50976beafab2bbb22428"
+    }
+  ],
+  "capacityProbe": {
+    "configuredMaxPromptCharacters": 65536,
+    "callsPerSlice": 2,
+    "maxTotalCalls": 2,
+    "run": {
+      "case": "PROC-001",
+      "maximumHeapMiB": 960,
+      "peakServerRssKiBForBothRuns": 820816,
+      "order": 1,
+      "withFragments": true,
+      "scope": {
+        "taxonomyRoots": [
+          "BP",
+          "IP"
+        ],
+        "mode": "FULL",
+        "architectureFragments": true
+      },
+      "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "jobStatus": "RUNNING",
+      "explanation": "RELATION_SEARCH_PARTIAL: 2/2 evaluation attempts; 61 unfinished search batches. 29 unassessed sources; 30 pending and 1 unresolved source/target searches.",
+      "observedSeconds": 26.327,
+      "cohortSize": 32,
+      "assessedSources": 3,
+      "verifiedRelations": 0,
+      "calls": [
+        {
+          "requestId": "30c7f4a9-549e-4266-8ea7-0948a63c1560",
+          "inputBytes": 32098,
+          "replyBytes": 3056,
+          "requestSha256": "425b8124d80bc7997063c4839332dcd4136b3b647a60ac3b065b72f2645608e3",
+          "replySha256": "a26cbb868276429dbb756718d6c21c85c7d488b4fccc8ccb8c3c91fc38512662",
+          "relayMs": 15222,
+          "publicationLocators": [
+            "§§ 12.2, 12.8",
+            "§ 14.1"
+          ]
+        },
+        {
+          "requestId": "91d8bc6b-49e3-49f7-ae87-68067daea00c",
+          "inputBytes": 8359,
+          "replyBytes": 768,
+          "requestSha256": "6dab0597625a3be87a2ff6ef73491eb26aa31405d27615414d66b13d23d5bd67",
+          "replySha256": "a32c89782dbf5b0c51c7368f1c94f8f50cd66bdb07bb89b438fe471a77d7dc8a",
+          "relayMs": 6894,
+          "publicationLocators": []
+        }
+      ],
+      "effectiveElementMappings": [
+        {
+          "code": "BP-1101",
+          "name": "Award Contract",
+          "reason": "SOURCE_ONLY: quoted requirement contribution proposal; no verified required relationship is implied. Die zuständige Leitung nutzt den Bewertungsbericht des Gremiums als Entscheidungsgrundlage. Erst ihre dokumentierte Zuschlagsentscheidung erteilt den Zuschlag. | Original: Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor. Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag.",
+          "review": "PROPOSED"
+        },
+        {
+          "code": "BP-1964",
+          "name": "Select Supplier",
+          "reason": "SOURCE_ONLY: quoted requirement contribution proposal; no verified required relationship is implied. Das Gremium bewertet die eingegangenen Angebote nach den veröffentlichten Kriterien. | Original: Das Gremium bewertet die eingegangenen Angebote anhand dieser Kriterien. | Das Gremium verfasst den Bewertungsbericht mit der Begründung seiner Zuschlagsempfehlung und legt ihn der Leitung vor. | Original: Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor. | Die Beschaffungsstelle fordert Angebote an und macht die Kriterien für den Zuschlag bekannt. | Original: Die Beschaffungsstelle fordert Angebote an und veröffentlicht die Zuschlagskriterien.",
+          "review": "PROPOSED"
+        }
+      ],
+      "relationMappings": [],
+      "relationMappingCount": 0,
+      "evidenceRegisterVersion": 8,
+      "fragments": [
+        {
+          "id": "PROCUREMENT_AWARD",
+          "version": "c3-fragments-v3",
+          "status": "SUGGESTED",
+          "candidates": [
+            {
+              "code": "BP-1964",
+              "uuid": "474bce51-4f05-4506-86f3-b1f597dca228",
+              "role": "evaluation",
+              "catalogueState": "approved"
+            },
+            {
+              "code": "BP-1101",
+              "uuid": "a5ba6750-97bc-46d5-a810-98ae0a3fa222",
+              "role": "award",
+              "catalogueState": "approved"
+            },
+            {
+              "code": "IP-1158",
+              "uuid": "0a32df88-d25a-4513-a0f0-f8ca6fda534a",
+              "role": "report",
+              "catalogueState": "draft"
+            }
+          ],
+          "references": [
+            {
+              "role": "evaluation",
+              "title": "NATO International Staff Procurement Manual",
+              "edition": "FC(2017)103-REV1 (2020-03-11)",
+              "locator": "§§ 12.2, 12.8",
+              "url": "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf",
+              "statementDe": "Das Bewertungsgremium wendet die vorab festgelegten Kriterien an. Der Bewertungsbericht dokumentiert die Auswahl und begründet die Vergabeempfehlung.",
+              "statementEn": "The evaluation panel assesses bids using previously specified criteria. Its report records the selection rationale and supports the award recommendation."
+            },
+            {
+              "role": "award",
+              "title": "NATO International Staff Procurement Manual",
+              "edition": "FC(2017)103-REV1 (2020-03-11)",
+              "locator": "§ 14.1",
+              "url": "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf",
+              "statementDe": "Die Vergabeempfehlung und die Entscheidung der zuständigen Vergabestelle sind getrennte Schritte. Die Genehmigung richtet sich nach der jeweiligen Befugnis.",
+              "statementEn": "The award recommendation and the award authority’s decision are distinct steps. Approval depends on delegated authority."
+            }
+          ],
+          "checks": [
+            {
+              "de": "Lassen sich angewandte Kriterien und Zuschlagsentscheidung über den Bewertungsbericht derselben Vergabe zuordnen?",
+              "en": "Can the award decision and the criteria actually used be traced to the evaluation report for the same procurement?"
+            },
+            {
+              "de": "Bleibt eine Empfehlung ohne dokumentierte Genehmigung als Empfehlung erkennbar?",
+              "en": "Does a recommendation awaiting approval remain identifiable as a recommendation?"
+            }
+          ],
+          "questions": [
+            {
+              "de": "Welche Vergabeordnung, Zuständigkeitsgrenzen und Freigaberollen gelten für diese Organisation?",
+              "en": "Which procurement rules, authority limits and approval roles apply to this organization?"
+            }
+          ]
+        }
+      ],
+      "deferredSourceDecisions": [
+        {
+          "start": 432,
+          "end": 472,
+          "quote": "Die örtlichen Wertgrenzen bleiben offen."
+        }
+      ],
+      "exportChecks": {
+        "architecture.docx": {
+          "externalLinks": [
+            "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf",
+            "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf"
+          ],
+          "sha256": "3fd5c60563d9c0c1bc938143379c624ff5137b2d2240fe227f35748c3880642f"
+        },
+        "report.docx": {
+          "externalLinks": [
+            "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf",
+            "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf"
+          ],
+          "sha256": "a9be958763f40bb6f08f93dc93af46c2f44e59a38d77f269c49948174704e223"
+        }
+      },
+      "snapshotSha256": "f19de020b4a7a51f1f1f5b38aeec6e19d279387610f1f7916c6292ce6bffb84d"
+    }
+  }
+}

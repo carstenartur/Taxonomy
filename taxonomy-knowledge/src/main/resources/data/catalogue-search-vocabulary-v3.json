@@ -1,0 +1,780 @@
+{
+  "source": "Project editorial search vocabulary v3, grounded in C3 Taxonomy Catalogue 25AUG2025",
+  "workbookSha256": [
+    "6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130",
+    "000b695bcd09a2ec7aff889cf62b2f83929861a3f147eaa3c2b60e2bf77b7f9d"
+  ],
+  "entries": [
+    {
+      "code": "CR-1004",
+      "uuid": "0bb2601d-2c89-4079-9819-88db2a4bfeb7",
+      "title": "Archiving Services",
+      "english": {
+        "aliases": [
+          "digital archiving",
+          "long-term preservation",
+          "records preservation"
+        ],
+        "usage": [
+          "preserve electronic records",
+          "manage digital archives"
+        ],
+        "distinction": "Service for preserving selected electronic records over the long term."
+      },
+      "german": {
+        "aliases": [
+          "Langzeitarchivierung",
+          "digitale Langzeitbewahrung",
+          "elektronisches Archiv"
+        ],
+        "usage": [
+          "elektronische Unterlagen dauerhaft aufbewahren",
+          "digitale Archivbestände verwalten"
+        ],
+        "distinction": "Dienst zur dauerhaften Aufbewahrung ausgewählter elektronischer Unterlagen."
+      }
+    },
+    {
+      "code": "CI-1013",
+      "uuid": "a11dd7a1-2d57-4c9e-8c20-44618879b9ff",
+      "title": "Asset Tracking Services",
+      "english": {
+        "aliases": [
+          "asset telemetry service",
+          "asset location feed"
+        ],
+        "usage": [
+          "automatically distribute asset positions",
+          "publish equipment status updates"
+        ],
+        "distinction": "Service that automatically collects or distributes equipment location, status and condition."
+      },
+      "german": {
+        "aliases": [
+          "Standortdatendienst",
+          "Ortungsdienst für Betriebsmittel"
+        ],
+        "usage": [
+          "Gerätestandorte automatisch übermitteln",
+          "Zustandsdaten von Betriebsmitteln verteilen"
+        ],
+        "distinction": "Dienst für den automatischen Abruf oder die Weitergabe von Geräteposition und Gerätezustand."
+      }
+    },
+    {
+      "code": "UA-1066",
+      "uuid": "c19a60d7-599e-4c67-a41a-4b5a898ad97d",
+      "title": "Asset Tracking Applications",
+      "english": {
+        "aliases": [
+          "asset locator dashboard",
+          "equipment tracking screen"
+        ],
+        "usage": [
+          "users view equipment movements",
+          "view shipment positions on screen"
+        ],
+        "distinction": "Application through which a person views or tracks equipment and its movements."
+      },
+      "german": {
+        "aliases": [
+          "Ortungsoberfläche",
+          "Geräteortungsanwendung"
+        ],
+        "usage": [
+          "Gerätestandorte am Bildschirm anzeigen",
+          "Nutzer verfolgen Betriebsmittel"
+        ],
+        "distinction": "Anwendung, in der Personen Standorte und Bewegungen ihrer Betriebsmittel einsehen."
+      }
+    },
+    {
+      "code": "IP-2015",
+      "uuid": "fc2004a9-02b9-4e06-882d-e9939d3c7e18",
+      "title": "Inventories",
+      "english": {
+        "aliases": [
+          "stock ledger",
+          "property register",
+          "warehouse stock list"
+        ],
+        "usage": [
+          "record items held in a warehouse",
+          "list of property on hand"
+        ],
+        "distinction": "Information product listing individual items held in stock or assigned to a custodian."
+      },
+      "german": {
+        "aliases": [
+          "Lagerbestandsliste",
+          "Inventarliste",
+          "Bestandsbuch"
+        ],
+        "usage": [
+          "Verzeichnis eingelagerter Gegenstände",
+          "vorhandene Sachmittel auflisten"
+        ],
+        "distinction": "Informationsprodukt mit Einzelpositionen des gelagerten oder zugewiesenen Bestands."
+      }
+    },
+    {
+      "code": "IP-2119",
+      "uuid": "75776e78-cd4b-4a08-8966-7daa4b781b34",
+      "title": "Logistics Support Requests",
+      "english": {
+        "aliases": [
+          "logistical assistance request",
+          "request for logistics support"
+        ],
+        "usage": [
+          "submit a request for supply assistance",
+          "request logistical resources"
+        ],
+        "distinction": "Information product conveying a request for logistical resources or assistance."
+      },
+      "german": {
+        "aliases": [
+          "logistisches Hilfeersuchen",
+          "logistische Unterstützungsanforderung"
+        ],
+        "usage": [
+          "logistische Unterstützung anfordern",
+          "Bedarf an Versorgungshilfe melden"
+        ],
+        "distinction": "Informationsprodukt, mit dem Personal logistische Unterstützung oder Ressourcen anfordert."
+      }
+    },
+    {
+      "code": "BP-2078",
+      "uuid": "5846266e-adcc-4f81-be30-762e3ec94962",
+      "title": "Task Management",
+      "english": {
+        "aliases": [
+          "task delegation",
+          "work assignment"
+        ],
+        "usage": [
+          "delegate and monitor tasks",
+          "assign tasks and report progress"
+        ],
+        "distinction": "Process for assigning, delegating and reporting the status of formal tasks."
+      },
+      "german": {
+        "aliases": [
+          "Aufgabendelegation",
+          "Auftragssteuerung"
+        ],
+        "usage": [
+          "Aufgaben delegieren und nachverfolgen",
+          "Arbeitsaufträge zuweisen und Fortschritt melden"
+        ],
+        "distinction": "Geschäftsprozess für das Zuweisen, Delegieren und Nachverfolgen formeller Aufgaben."
+      }
+    },
+    {
+      "code": "UA-1604",
+      "uuid": "3d89931f-fca2-4bca-bd95-dfb1ffa138fd",
+      "title": "Payroll Applications",
+      "english": {
+        "aliases": [
+          "salary processing application",
+          "employee payslip software"
+        ],
+        "usage": [
+          "calculate salary deductions",
+          "process employee pay and benefits"
+        ],
+        "distinction": "Application used to calculate salary payments, deductions and benefits."
+      },
+      "german": {
+        "aliases": [
+          "Entgeltabrechnungsprogramm",
+          "Lohnsoftware"
+        ],
+        "usage": [
+          "Gehaltsabzüge berechnen",
+          "Löhne und Leistungen abrechnen"
+        ],
+        "distinction": "Anwendung für die Abrechnung von Gehältern, Abzügen und Leistungen."
+      }
+    },
+    {
+      "code": "BP-1016",
+      "uuid": "4ec1702a-929e-42a8-807b-cb7c82e1ab47",
+      "title": "Accounting",
+      "english": {
+        "aliases": [
+          "general ledger",
+          "government accounting"
+        ],
+        "usage": [
+          "record a disbursement",
+          "account for a payment"
+        ],
+        "distinction": "Accounting process for the applicable public framework."
+      },
+      "german": {
+        "aliases": [
+          "Finanzbuchhaltung",
+          "Haushaltsrechnung"
+        ],
+        "usage": [
+          "Auszahlungen verbuchen",
+          "Zahlung buchen"
+        ],
+        "distinction": "Rechnungswesen nach dem anwendbaren öffentlichen Rechnungslegungsrahmen."
+      }
+    },
+    {
+      "code": "BP-1669",
+      "uuid": "4d668504-d236-4a8f-91c7-5b35e6a607be",
+      "title": "Manage Internal Financial Controls",
+      "english": {
+        "aliases": [
+          "financial control",
+          "payment control"
+        ],
+        "usage": [
+          "control disbursements",
+          "check payment approvals"
+        ],
+        "distinction": "Organizational control of financial operations. The applicable approval rule comes from the requirement."
+      },
+      "german": {
+        "aliases": [
+          "Zahlungskontrolle",
+          "Auszahlungskontrolle",
+          "Finanzkontrolle"
+        ],
+        "usage": [
+          "Freigabe von Auszahlungen",
+          "Freigaben für Zahlungen"
+        ],
+        "distinction": "Fachliche Kontrolle von Finanzvorgängen. Die konkrete Freigaberegel ergibt sich aus der Anforderung."
+      }
+    },
+    {
+      "code": "UA-1232",
+      "uuid": "b8ff406d-14d8-4c58-b9de-5e5e9e8ddcc5",
+      "title": "Financial Management Applications",
+      "english": {
+        "aliases": [
+          "financial accounting software",
+          "accounting application"
+        ],
+        "usage": [
+          "record payments",
+          "process disbursements",
+          "enter a payment amount"
+        ],
+        "distinction": "Tools for financial controllers and accounting staff. An individual control still needs evidence."
+      },
+      "german": {
+        "aliases": [
+          "Buchhaltungssoftware",
+          "Kassenanwendung",
+          "Finanzverfahren"
+        ],
+        "usage": [
+          "Auszahlungen erfassen",
+          "Zahlung ausführen",
+          "Auszahlungsbetrag erfassen"
+        ],
+        "distinction": "Anwendung für das Rechnungswesen. Einzelne Freigaberegeln sind gesondert zu belegen."
+      }
+    },
+    {
+      "code": "UA-1168",
+      "uuid": "ebc1ded6-872d-4ac1-ab75-4dd231f1f5cd",
+      "title": "Calendaring and Scheduling Applications",
+      "english": {
+        "aliases": [
+          "resource calendar",
+          "room calendar",
+          "scheduling application"
+        ],
+        "usage": [
+          "reserve a room",
+          "allocate a meeting space",
+          "manage reservations"
+        ],
+        "distinction": "Calendar-based scheduling of resources, locations and people. Queue and confirmation rules depend on the case."
+      },
+      "german": {
+        "aliases": [
+          "Raumkalender",
+          "Raumvergabe",
+          "Raumbuchung",
+          "Belegungsplanung"
+        ],
+        "usage": [
+          "Raum reservieren",
+          "Reservierungen verwalten",
+          "Veranstaltungsräume belegen"
+        ],
+        "distinction": "Kalendergestützte Planung von Orten und Ressourcen. Die Bearbeitung einer Warteliste braucht einen eigenen Beleg."
+      }
+    },
+    {
+      "code": "BP-1535",
+      "uuid": "2312aea1-475e-49fd-85d7-7b0b9d71873e",
+      "title": "Information Retrieval and Dissemination",
+      "english": {
+        "aliases": [
+          "information dissemination",
+          "information publication"
+        ],
+        "usage": [
+          "disseminate verified information",
+          "publish information",
+          "publish a table",
+          "release a report for publication"
+        ],
+        "distinction": "Business process for retrieving and disseminating relevant, accurate information to the intended audience under access and sensitivity rules. Its publication channel and approval implementation need separate evidence."
+      },
+      "german": {
+        "aliases": [
+          "Informationsverbreitung",
+          "Informationsbereitstellung und Veröffentlichung"
+        ],
+        "usage": [
+          "geprüfte Informationen verbreiten",
+          "nach Freigabe veröffentlichen",
+          "nach Freigabe veröffentlicht",
+          "Informationen veröffentlichen",
+          "eine Tabelle veröffentlichen",
+          "Veröffentlichung einer Tabelle",
+          "einen Bericht zur Veröffentlichung bereitstellen"
+        ],
+        "distinction": "Geschäftsprozess für die Bereitstellung und Weitergabe relevanter, zutreffender Informationen an die vorgesehenen Empfänger unter Berücksichtigung von Zugriffsrechten und Schutzbedarf. Veröffentlichungsweg und Umsetzung der Freigabe brauchen eigene Belege."
+      }
+    },
+    {
+      "code": "UA-1542",
+      "uuid": "18fe94a4-ea52-485e-b813-71c840b6a5a6",
+      "title": "Spreadsheet Applications",
+      "english": {
+        "aliases": [
+          "spreadsheet",
+          "tabular analysis"
+        ],
+        "usage": [
+          "analyse a table",
+          "organize a table of counts",
+          "tabulate counts",
+          "display counts in a table"
+        ],
+        "distinction": "Application to maintain or analyse tabular data. A published table alone does not establish an application choice."
+      },
+      "german": {
+        "aliases": [
+          "Tabellenkalkulation",
+          "Tabellenauswertung"
+        ],
+        "usage": [
+          "Tabelle auswerten",
+          "Fallzahlen tabellarisch auswerten",
+          "Anzahlen tabellarisch darstellen",
+          "Tabelle mit Fallzahlen"
+        ],
+        "distinction": "Anwendung zur Arbeit mit tabellarischen Daten. Eine fertige Tabelle lässt die Wahl des Werkzeugs offen."
+      }
+    },
+    {
+      "code": "UA-1584",
+      "uuid": "0ca1d6cd-c11e-4f74-8a71-f2a3bc46c867",
+      "title": "Workflow Applications",
+      "english": {
+        "aliases": [
+          "workflow software",
+          "workflow management application"
+        ],
+        "usage": [
+          "manage approval workflows",
+          "monitor a workflow instance",
+          "approve for publication",
+          "submit for reapproval"
+        ],
+        "distinction": "Manages linked activities and their information flow. Role separation requires independent evidence."
+      },
+      "german": {
+        "aliases": [
+          "Vorgangssteuerung",
+          "Workflowanwendung",
+          "Freigabeworkflow"
+        ],
+        "usage": [
+          "Freigabeprozess steuern",
+          "mehrstufige Freigabe verwalten",
+          "Freigabe zur Veröffentlichung",
+          "erneute Freigabe einholen"
+        ],
+        "distinction": "Werkzeug zur Steuerung von Arbeitsabläufen. Die Zuständigkeit für einen konkreten Einzelschritt braucht einen eigenen Beleg."
+      }
+    },
+    {
+      "code": "UA-1505",
+      "uuid": "d5f74ee0-2ee2-4e01-9f93-647a6983774d",
+      "title": "Resource Request and Allocation Applications",
+      "english": {
+        "aliases": [
+          "resource allocation system",
+          "equipment allocation",
+          "room allocation"
+        ],
+        "usage": [
+          "register equipment requests",
+          "distribute approved allocations",
+          "reserve an item",
+          "renew an item loan",
+          "return borrowed equipment"
+        ],
+        "distinction": "Manages and communicates requests for resources and their allocation. The ordering of requests and any notification channel need separate evidence."
+      },
+      "german": {
+        "aliases": [
+          "Ressourcenvergabe",
+          "Gerätevergabe",
+          "Raumvergabe"
+        ],
+        "usage": [
+          "Geräteanfragen verwalten",
+          "Zuteilungen bekanntgeben",
+          "Exemplar vormerken",
+          "Verlängerung einer Ausleihe",
+          "ausgeliehene Geräte zurückgeben"
+        ],
+        "distinction": "Unterstützt Anfragen nach Ressourcen sowie die Verwaltung und Bekanntgabe ihrer Zuweisung. Reihenfolge und Zustellweg sind gesondert zu prüfen."
+      }
+    },
+    {
+      "code": "BP-1160",
+      "uuid": "54e9e305-296f-46b9-8dff-ad0690ec369b",
+      "title": "Commit Resources",
+      "english": {
+        "aliases": [
+          "resource commitment",
+          "firm reservation"
+        ],
+        "usage": [
+          "commit capacity to a project",
+          "firm commitment of resources"
+        ],
+        "distinction": "Commits a resource required for a plan. A request or offer alone does not establish a commitment."
+      },
+      "german": {
+        "aliases": [
+          "Ressourcenzusage",
+          "verbindliche Reservierung"
+        ],
+        "usage": [
+          "Kapazität verbindlich zusagen",
+          "Ressourcen für ein Vorhaben binden"
+        ],
+        "distinction": "Bindet die zur Durchführung eines Plans benötigte Ressource. Ob eine Anfrage oder ein Angebot bereits eine Zusage ist, hängt vom jeweiligen Verfahren ab."
+      }
+    },
+    {
+      "code": "BP-1551",
+      "uuid": "5e9ab2fa-6201-4096-b801-e0b097f9a3c0",
+      "title": "Initiate the Bidding Process",
+      "english": {
+        "aliases": [
+          "invitation to tender"
+        ],
+        "usage": [
+          "invite suppliers to submit bids"
+        ],
+        "distinction": "Starts a tender. An award recommendation belongs to a later activity."
+      },
+      "german": {
+        "aliases": [
+          "Aufforderung zur Angebotsabgabe"
+        ],
+        "usage": [
+          "Bieter zur Angebotsabgabe auffordern"
+        ],
+        "distinction": "Beginn einer Ausschreibung. Die Zuschlagsempfehlung gehört zu einem späteren Schritt."
+      }
+    },
+    {
+      "code": "BP-1964",
+      "uuid": "474bce51-4f05-4506-86f3-b1f597dca228",
+      "title": "Select Supplier",
+      "english": {
+        "aliases": [
+          "supplier selection"
+        ],
+        "usage": [
+          "evaluate bids against published criteria"
+        ],
+        "distinction": "Evaluates offers for supplier selection. The award decision is a separate activity."
+      },
+      "german": {
+        "aliases": [
+          "Angebotswertung"
+        ],
+        "usage": [
+          "Angebote anhand der Zuschlagskriterien werten"
+        ],
+        "distinction": "Bewertung von Angeboten für die Lieferantenauswahl. Der Zuschlag ist eine eigene Entscheidung."
+      }
+    },
+    {
+      "code": "BP-1101",
+      "uuid": "a5ba6750-97bc-46d5-a810-98ae0a3fa222",
+      "title": "Award Contract",
+      "english": {
+        "aliases": [
+          "contract award decision"
+        ],
+        "usage": [
+          "approve the contract award"
+        ],
+        "distinction": "Formal award in the applicable procurement procedure. A recommendation still needs a decision."
+      },
+      "german": {
+        "aliases": [
+          "Zuschlagsentscheidung"
+        ],
+        "usage": [
+          "Zuschlag für das Angebot erteilen"
+        ],
+        "distinction": "Formale Entscheidung im geltenden Beschaffungsverfahren. Eine Empfehlung lässt die Entscheidung offen."
+      }
+    },
+    {
+      "code": "IP-1158",
+      "uuid": "0a32df88-d25a-4513-a0f0-f8ca6fda534a",
+      "title": "Evaluation Reports",
+      "english": {
+        "aliases": [
+          "evaluation report for award"
+        ],
+        "usage": [
+          "document the bid evaluation in a report"
+        ],
+        "distinction": "Generic draft report candidate. Check the report purpose against the project before use."
+      },
+      "german": {
+        "aliases": [
+          "Vergabebewertungsbericht"
+        ],
+        "usage": [
+          "Wertung der Angebote im Bewertungsbericht dokumentieren"
+        ],
+        "distinction": "Allgemeiner Berichtskandidat im Entwurfsstatus. Sein Zweck muss zum konkreten Verfahren passen."
+      }
+    },
+    {
+      "code": "CR-1100",
+      "uuid": "b4217d76-3d0e-4f21-9243-cc2a404ce745",
+      "title": "Metadata Repository Services",
+      "english": {
+        "aliases": [
+          "metadata registry"
+        ],
+        "usage": [
+          "register authoritative dataset metadata"
+        ],
+        "distinction": "Provides storage and access for metadata. The project decides the topology of its repositories."
+      },
+      "german": {
+        "aliases": [
+          "Metadatenregister"
+        ],
+        "usage": [
+          "verbindliche Metadaten zu Datenbeständen registrieren"
+        ],
+        "distinction": "Speichert Metadaten und macht sie zugänglich. Das Projekt entscheidet über die Verteilung der Register."
+      }
+    },
+    {
+      "code": "CR-1141",
+      "uuid": "a3bb9c22-2b1b-4c4b-9a84-0d352ef61ba9",
+      "title": "Data Discovery Services",
+      "english": {
+        "aliases": [
+          "dataset discovery"
+        ],
+        "usage": [
+          "discover registered datasets"
+        ],
+        "distinction": "Enables discovery of data assets. Seeing a catalogue entry does not grant read access to the data."
+      },
+      "german": {
+        "aliases": [
+          "Datensatzrecherche"
+        ],
+        "usage": [
+          "registrierte Datensätze anhand ihrer Metadaten finden"
+        ],
+        "distinction": "Unterstützt das Auffinden von Datenbeständen. Der Zugriff auf den Inhalt erfordert eine eigene Berechtigung."
+      }
+    },
+    {
+      "code": "CR-1113",
+      "uuid": "f9b492da-a24a-4eaa-b797-0fc1c37068ec",
+      "title": "Policy Decision Point Services",
+      "english": {
+        "aliases": [
+          "authorization decision service"
+        ],
+        "usage": [
+          "evaluate an access request against policy"
+        ],
+        "distinction": "Evaluates applicable access policies. Deployment is determined by the project."
+      },
+      "german": {
+        "aliases": [
+          "Autorisierungsentscheidung"
+        ],
+        "usage": [
+          "Zugriff anhand von Attributen entscheiden"
+        ],
+        "distinction": "Bewertet anwendbare Zugriffsregeln. Die Bereitstellungsform legt das Projekt fest."
+      }
+    },
+    {
+      "code": "CR-1114",
+      "uuid": "eb8eccda-967e-4b05-a202-e5083105703d",
+      "title": "Policy Enforcement Point Services",
+      "english": {
+        "aliases": [
+          "policy enforcement point"
+        ],
+        "usage": [
+          "enforce an authorization decision"
+        ],
+        "distinction": "Enforces the decision at the resource boundary."
+      },
+      "german": {
+        "aliases": [
+          "Regeldurchsetzungspunkt"
+        ],
+        "usage": [
+          "Zugriffsentscheidung am Dienst durchsetzen"
+        ],
+        "distinction": "Setzt die Entscheidung beim Zugriff auf die Ressource durch."
+      }
+    },
+    {
+      "code": "CR-1112",
+      "uuid": "c99a9dcf-fce5-4f9a-9e94-83f0cb567374",
+      "title": "Policy Administration Point Services",
+      "english": {
+        "aliases": [
+          "policy administration point"
+        ],
+        "usage": [
+          "publish attribute based policies"
+        ],
+        "distinction": "Authors and maintains policies."
+      },
+      "german": {
+        "aliases": [
+          "Verwaltung von Zugriffsrichtlinien"
+        ],
+        "usage": [
+          "Zugriffsrichtlinien zur Auswertung bereitstellen"
+        ],
+        "distinction": "Erstellt und pflegt Zugriffsregeln."
+      }
+    },
+    {
+      "code": "CR-1176",
+      "uuid": "2b14a36f-2d57-4910-92ac-ba34adc39d98",
+      "title": "Policy Information Point Services",
+      "english": {
+        "aliases": [
+          "access attribute provider"
+        ],
+        "usage": [
+          "provide attributes for authorization"
+        ],
+        "distinction": "Supplies attribute values for an access decision."
+      },
+      "german": {
+        "aliases": [
+          "Attributquelle für Berechtigungen"
+        ],
+        "usage": [
+          "Attributwerte für eine Berechtigungsentscheidung liefern"
+        ],
+        "distinction": "Liefert Attributwerte für eine Zugriffsentscheidung."
+      }
+    }
+  ],
+  "branches": [
+    {
+      "kind": "EXTERNAL_REFERENCE",
+      "edition": "CCSDS 650.0-M-3 (December 2024)",
+      "sourceUrl": "https://ccsds.org/Pubs/650x0m3.pdf#page=55",
+      "parentId": "§4.1.1.2, Figure 4-2",
+      "parentLabel": "Ingest",
+      "targetCode": "CR-1004",
+      "children": [
+        {
+          "label": "Receive Submission",
+          "english": [
+            "submission information package",
+            "OAIS submission",
+            "receive archival submission"
+          ],
+          "german": [
+            "Übergabeinformationspaket",
+            "Archivübernahme eines SIP",
+            "Übernahme eines archivischen Übergabepakets"
+          ]
+        },
+        {
+          "label": "Quality Assurance",
+          "english": [
+            "validate archival submission",
+            "archive ingest quality assurance",
+            "validate submission information package"
+          ],
+          "german": [
+            "archivisches Übergabepaket prüfen",
+            "Qualitätssicherung bei der Archivübernahme"
+          ]
+        },
+        {
+          "label": "Generate AIP",
+          "english": [
+            "archival information package",
+            "generate AIP",
+            "build preservation package"
+          ],
+          "german": [
+            "Archivinformationspaket",
+            "AIP erzeugen",
+            "Archivierungspaket zusammenstellen"
+          ]
+        },
+        {
+          "label": "Generate Descriptive Info",
+          "english": [
+            "create archival descriptive information",
+            "generate archive finding metadata"
+          ],
+          "german": [
+            "Erschließungsinformationen für Archivpakete erzeugen",
+            "archivische Erschließungsmetadaten"
+          ]
+        },
+        {
+          "label": "Co-ordinate Updates",
+          "english": [
+            "coordinate archival storage and data management updates",
+            "synchronise archival ingest updates"
+          ],
+          "german": [
+            "Archivspeicher und Datenverwaltung beim Ingest synchronisieren",
+            "Aktualisierungen der Archivübernahme koordinieren"
+          ]
+        }
+      ]
+    }
+  ]
+}

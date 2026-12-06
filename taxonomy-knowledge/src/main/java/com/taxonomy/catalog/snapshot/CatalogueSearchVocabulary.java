@@ -63,7 +63,7 @@ public final class CatalogueSearchVocabulary {
 
     private static Pack load() {
         try (InputStream stream = Objects.requireNonNull(CatalogueSearchVocabulary.class
-                .getResourceAsStream("/data/catalogue-search-vocabulary-v2.json"))) {
+                .getResourceAsStream("/data/catalogue-search-vocabulary-v3.json"))) {
             var file = new ObjectMapper().readValue(stream, File.class);
             var references = new HashMap<String, List<Reference>>();
             for (var branch : file.branches()) {

@@ -80,7 +80,7 @@ class NativeReferencePortfolioSessionTest {
         assertThat(current.required("text").asString()).isEqualTo(source);
         long version = current.required("id").asLong(), started = System.nanoTime();
         Instant start = Instant.now();
-        var request = analysisRequest(version, candidateReview, architectureFragments);
+        var request = analysisRequest(version, candidateReview, architectureFragments, System.getProperty("taxonomy.reference.roots"));
         save(dir.resolve("analysis-request.json"), request);
         var job = post(requirement + "/analyses", request, null, 202);
         save(dir.resolve("admission.json"),job);
@@ -155,6 +155,17 @@ class NativeReferencePortfolioSessionTest {
     }
 
     static Map<String,Object> analysisRequest(long version, boolean candidateReview, boolean architectureFragments) {
+        return analysisRequest(version, candidateReview, architectureFragments, null);
+    }
+
+    static Map<String,Object> analysisRequest(long version, boolean candidateReview, boolean architectureFragments,
+            String configuredRoots) {
+        List<String> roots = candidateReview ? List.of("BP", "IP", "UA") : List.of();
+        if (configuredRoots != null) {
+            roots = java.util.Arrays.stream(configuredRoots.split(",", -1)).map(String::strip).toList();
+            if (Set.copyOf(roots).size() != roots.size() || !com.taxonomy.dsl.model.CatalogueDefinition.standard().rootCodes().containsAll(roots))
+                throw new IllegalArgumentException("Select distinct C3 roots in taxonomy.reference.roots");
+        }
         var request = new LinkedHashMap<String,Object>();
         request.put("provider","CUSTOM_OPENAI");
         request.put("analysisLanguage","de");
@@ -164,8 +175,7 @@ class NativeReferencePortfolioSessionTest {
         if (candidateReview) {
             request.put("candidateReview",true);
         }
-        if (candidateReview || architectureFragments) {
-            List<String> roots = candidateReview ? List.of("BP", "IP", "UA") : List.of();
+        if (candidateReview || architectureFragments || configuredRoots != null) {
             request.put("model", Map.of("scope", Map.of("taxonomyRoots", roots,
                     "mode", "FULL", "architectureFragments", architectureFragments)));
         }

@@ -42,6 +42,10 @@ final class OpenXmlWorkbook {
     }
 
     static SheetData readSheet(Path workbookPath, String requestedSheet) throws IOException {
+        return readSheet(workbookPath, requestedSheet, false);
+    }
+
+    static SheetData readSheet(Path workbookPath, String requestedSheet, boolean preserveCellText) throws IOException {
         Objects.requireNonNull(workbookPath, "workbookPath");
         Objects.requireNonNull(requestedSheet, "requestedSheet");
 
@@ -78,7 +82,7 @@ final class OpenXmlWorkbook {
             String worksheetPath = resolveTarget("xl/workbook.xml", target);
             Document worksheet = readXml(archive, worksheetPath);
             List<String> sharedStrings = readSharedStrings(archive);
-            return parseSheet(worksheet, sharedStrings, requestedSheet);
+            return parseSheet(worksheet, sharedStrings, requestedSheet, preserveCellText);
         }
     }
 
@@ -120,12 +124,16 @@ final class OpenXmlWorkbook {
     private static SheetData parseSheet(
             Document worksheet,
             List<String> sharedStrings,
-            String sheetName) {
+            String sheetName, boolean preserveCellText) {
+        List<Integer> rowNumbers = new ArrayList<>();
+        int sheetRow = 0;
         List<String> headers = null;
         List<Map<String, String>> rows = new ArrayList<>();
 
         for (Element row : XmlSupport.descendants(
                 worksheet.getDocumentElement(), "row")) {
+            String ordinal = row.getAttribute("r");
+            sheetRow = ordinal.isBlank() ? sheetRow + 1 : Integer.parseInt(ordinal);
             Map<Integer, String> values = new LinkedHashMap<>();
             int implicitColumn = 0;
             for (Element cell : XmlSupport.children(row, "c")) {
@@ -159,16 +167,17 @@ final class OpenXmlWorkbook {
             LinkedHashMap<String, String> mapped = new LinkedHashMap<>();
             for (int column = 0; column < headers.size(); column++) {
                 String value = column < ordered.size() ? ordered.get(column) : null;
-                mapped.put(headers.get(column), trimToNull(value));
+                mapped.put(headers.get(column), preserveCellText ? value : trimToNull(value));
             }
             rows.add(mapped);
+            rowNumbers.add(sheetRow);
         }
 
         if (headers == null) {
             throw new IllegalArgumentException(
                     "Worksheet '" + sheetName + "' contains no header row");
         }
-        return new SheetData(List.copyOf(headers), List.copyOf(rows));
+        return new SheetData(List.copyOf(headers), List.copyOf(rows), List.copyOf(rowNumbers));
     }
 
     private static String cellValue(Element cell, List<String> sharedStrings) {
@@ -310,6 +319,6 @@ final class OpenXmlWorkbook {
         return value.strip();
     }
 
-    record SheetData(List<String> headers, List<Map<String, String>> rows) {
+    record SheetData(List<String> headers, List<Map<String, String>> rows, List<Integer> rowNumbers) {
     }
 }

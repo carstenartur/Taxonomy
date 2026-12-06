@@ -48,9 +48,15 @@ public final class ArchitectureReportTextRenderer {
     String renderMarkdown(ArchitectureReport report, String language, Map<String, String> nodeReasons,
             List<String> reviewNotes) {
         var labels = new DecisionReportLabels(language);
-        StringBuilder markdown = reportMarkdown(report, nodeReasons, labels);
+        StringBuilder markdown = reportOpening(report, labels);
+        fragmentMarkdown(markdown, report, labels);
+        reportBody(markdown, report, nodeReasons, labels);
         if (!reviewNotes.isEmpty())
             table(markdown, reviewNotes.stream().map(List::of).toList(), labels.german() ? "Prüfhinweis" : "Review note");
+        return finishMarkdown(markdown, report, labels);
+    }
+
+    private static String finishMarkdown(StringBuilder markdown, ArchitectureReport report, DecisionReportLabels labels) {
         if (report.getMermaidDiagram() != null && !report.getMermaidDiagram().isBlank()) {
             markdown.append(diagramHeading(report, labels)).append("```mermaid\n").append(report.getMermaidDiagram());
             if (!report.getMermaidDiagram().endsWith("\n")) markdown.append('\n');
@@ -93,8 +99,7 @@ public final class ArchitectureReportTextRenderer {
         return notes.stream().map(note -> com.taxonomy.export.GeneratedDiagnosticText.display(note, labels.german())).toList();
     }
 
-    private StringBuilder reportMarkdown(ArchitectureReport report, Map<String, String> nodeReasons,
-            DecisionReportLabels labels) {
+    private StringBuilder reportOpening(ArchitectureReport report, DecisionReportLabels labels) {
         StringBuilder md = new StringBuilder();
 
         md.append("# ").append(labels.architectureAnalysisTitle()).append("\n\n");
@@ -107,6 +112,24 @@ public final class ArchitectureReportTextRenderer {
                         RequirementEvidenceSection.overview(report.getRequirementEvidence(), labels.german()).stream())
                         .map(line -> List.of(tableCode(line))).toList(),
                 labels.german() ? "Belege nach Quellpassage" : "Evidence by source passage");
+        return md;
+    }
+
+    private static void fragmentMarkdown(StringBuilder md, ArchitectureReport report, DecisionReportLabels labels) {
+        var fragments = FragmentEvidenceSection.project(report.getRequirementEvidence(), labels.german());
+        if (!fragments.isEmpty())
+            md.append("## ").append(FragmentEvidenceSection.title(labels.german())).append("\n\n");
+        for (var fragment : fragments) {
+            md.append("### ").append(fragment.heading()).append("\n\n");
+            for (var group : fragment.groups()) {
+                table(md, group.entries().stream().map(entry -> List.of(tableCode(entry.text())
+                        + (entry.citation().isEmpty() ? "" : " · [" + tableCode(entry.citation()) + "](" + entry.url() + ")")))
+                        .toList(), group.label());
+            }
+        }
+    }
+
+    private void reportBody(StringBuilder md, ArchitectureReport report, Map<String, String> nodeReasons, DecisionReportLabels labels) {
         var duties = RequirementEvidenceSection.dutyInventory(report.getRequirementEvidence(), labels.german());
         if (!duties.isEmpty())
             table(md, duties.stream().map(line -> List.of(tableCode(line))).toList(),
@@ -320,7 +343,6 @@ public final class ArchitectureReportTextRenderer {
             md.append("\n");
         }
 
-        return md;
     }
 
     /**
@@ -359,17 +381,26 @@ public final class ArchitectureReportTextRenderer {
         html.append("    @media print { .architecture-figure { overflow: visible; } .architecture-figure svg { max-width: 100%; height: auto; } }\n");
         html.append("    hr { border: none; border-top: 1px solid #eee; margin: 2rem 0; }\n");
         html.append("    strong { color: #2c3e50; }\n");
+        html.append("    .fragment-evidence {overflow-wrap:anywhere}.fragment-evidence li {margin:.4rem 0}.fragment-evidence ul {padding-inline-start:1.5rem}\n");
         html.append("    p,td,th { overflow-wrap: anywhere; } h2,h3,h4 { break-after: avoid; }\n");
         html.append("  </style>\n");
         html.append(RequirementEvidenceSection.sourceProcessStyles(report.getRequirementEvidence()));
         html.append(themes.current().htmlReportStyles());
         html.append("</head>\n<body>\n");
 
+        var body = reportOpening(report, labels);
+        var register = report.getRequirementEvidence();
+        if (register != null && !register.architectureFragments().isEmpty()) {
+            html.append(markdownToHtml(body.toString()));
+            FragmentEvidenceSection.html(html, register, labels.german());
+            body.setLength(0);
+        }
+        reportBody(body, report, nodeReasons, labels);
         var view = report.getArchitectureView();
         if (view == null || view.getIncludedElements().isEmpty()) {
-            html.append(markdownToHtml(renderMarkdown(report, language, nodeReasons)));
+            html.append(markdownToHtml(finishMarkdown(body, report, labels)));
         } else {
-            html.append(markdownToHtml(reportMarkdown(report, nodeReasons, labels).append(diagramHeading(report, labels)).toString()));
+            html.append(markdownToHtml(body.append(diagramHeading(report, labels)).toString()));
             var graph = PersistedDiagramProjection.project(new DiagramProjectionService(), view, labels.architectureTitle(), labels.german(), report.isCandidateReview());
             var scene = new LayeredDiagramLayoutService().layout(graph);
             // The projected scene already carries the relationship evidence recorded in the view.

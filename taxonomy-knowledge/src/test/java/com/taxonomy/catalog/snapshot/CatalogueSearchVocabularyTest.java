@@ -35,7 +35,9 @@ class CatalogueSearchVocabularyTest {
         assertThat(multi.matches()).extracting(CataloguePreviewIndex.Match::code).containsExactly(ARCHIVE);
         assertThat(multi.ancestors()).extracting(CataloguePreviewIndex.Match::code).containsExactly("CR");
         assertThat(multi.associations()).isEmpty();
+        assertThat(index.scopeNotes(Set.of(ARCHIVE, "CR-missing"))).containsOnlyKeys(ARCHIVE);
         var raw = new CataloguePreviewIndex(List.of(snapshot), false);
+        assertThat(raw.scopeNotes(Set.of(ARCHIVE))).isEmpty();
         assertThat(raw.query("Archivinformationspaket", Set.of()).matches()).isEmpty();
         for (String generic : List.of("quality assurance", "generate", "submit", "application", "package"))
             assertThat(index.query(generic, Set.of()).matches()).as(generic).isEmpty();

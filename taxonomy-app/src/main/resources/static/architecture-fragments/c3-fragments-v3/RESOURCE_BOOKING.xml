@@ -1,0 +1,45 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" identifier="id-taxonomy-ref-resource-booking-model" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd">
+  <name xml:lang="de">Verbindliche Ressourcenbuchung</name>
+  <name xml:lang="en">Confirmed resource booking</name>
+  <documentation xml:lang="de">Redaktionelles Referenzmodell. Zuständigkeiten, Ausnahmen und Beziehungen bei der Übernahme am Originaltext prüfen.</documentation>
+  <documentation xml:lang="en">Authored reference model. Check responsibilities, exceptions and relationships against the original requirement before adoption.</documentation>
+  <elements>
+    <element identifier="id-taxonomy-ref-resource-booking-resource" xsi:type="BusinessObject">
+      <name xml:lang="de">Ressourcenbeschreibung</name>
+      <name xml:lang="en">Resource description</name>
+    </element>
+    <element identifier="id-taxonomy-ref-resource-booking-book" xsi:type="BusinessProcess">
+      <name xml:lang="de">Reservierung festhalten</name>
+      <name xml:lang="en">Record the confirmed booking</name>
+    </element>
+    <element identifier="id-taxonomy-ref-resource-booking-calendar" xsi:type="BusinessObject">
+      <name xml:lang="de">Belegungskalender</name>
+      <name xml:lang="en">Booking calendar</name>
+    </element>
+    <element identifier="id-taxonomy-ref-resource-booking-reservation" xsi:type="BusinessObject">
+      <name xml:lang="de">Verbindliche Reservierung</name>
+      <name xml:lang="en">Confirmed reservation</name>
+    </element>
+  </elements>
+  <relationships>
+    <relationship identifier="id-taxonomy-ref-resource-booking-r-book-resource" source="id-taxonomy-ref-resource-booking-book" target="id-taxonomy-ref-resource-booking-resource" xsi:type="Access" accessType="Read"/>
+    <relationship identifier="id-taxonomy-ref-resource-booking-r-book-calendar" source="id-taxonomy-ref-resource-booking-book" target="id-taxonomy-ref-resource-booking-calendar" xsi:type="Access" accessType="Read"/>
+    <relationship identifier="id-taxonomy-ref-resource-booking-r-book-reservation" source="id-taxonomy-ref-resource-booking-book" target="id-taxonomy-ref-resource-booking-reservation" xsi:type="Access" accessType="Write"/>
+  </relationships>
+  <views>
+    <diagrams>
+      <view identifier="id-taxonomy-ref-resource-booking-view" xsi:type="Diagram">
+        <name xml:lang="de">Verbindliche Ressourcenbuchung</name>
+        <name xml:lang="en">Confirmed resource booking</name>
+        <node identifier="id-taxonomy-ref-resource-booking-n-resource" elementRef="id-taxonomy-ref-resource-booking-resource" x="40" y="70" w="242" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-resource-booking-n-book" elementRef="id-taxonomy-ref-resource-booking-book" x="350" y="70" w="242" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-resource-booking-n-calendar" elementRef="id-taxonomy-ref-resource-booking-calendar" x="350" y="245" w="242" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-resource-booking-n-reservation" elementRef="id-taxonomy-ref-resource-booking-reservation" x="660" y="70" w="242" h="68" xsi:type="Element"/>
+        <connection identifier="id-taxonomy-ref-resource-booking-c-book-resource" relationshipRef="id-taxonomy-ref-resource-booking-r-book-resource" source="id-taxonomy-ref-resource-booking-n-book" target="id-taxonomy-ref-resource-booking-n-resource" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-resource-booking-c-book-calendar" relationshipRef="id-taxonomy-ref-resource-booking-r-book-calendar" source="id-taxonomy-ref-resource-booking-n-book" target="id-taxonomy-ref-resource-booking-n-calendar" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-resource-booking-c-book-reservation" relationshipRef="id-taxonomy-ref-resource-booking-r-book-reservation" source="id-taxonomy-ref-resource-booking-n-book" target="id-taxonomy-ref-resource-booking-n-reservation" xsi:type="Relationship"/>
+      </view>
+    </diagrams>
+  </views>
+</model>

@@ -33,6 +33,10 @@ public class AnalysisResult {
         requirementEvidence = RequirementEvidenceRegister.freeze(original, this);
     }
 
+    public void freezeRequirementEvidence(String original, CandidateCohort admitted) {
+        requirementEvidence = RequirementEvidenceRegister.freeze(original, this, admitted);
+    }
+
     private AnalysisModelBinding modelBinding;
     public AnalysisModelBinding getModelBinding() { return modelBinding; }
     public void setModelBinding(AnalysisModelBinding value) {

@@ -48,4 +48,16 @@ class NativeReferenceCaptureOptionsTest {
                 Map.of("scope", Map.of("taxonomyRoots", List.of(),
                         "mode", "FULL", "architectureFragments", true)));
     }
+
+    @Test
+    void explicitSourcePilotRootsReachTheJobWithOrWithoutFragmentReview() {
+        for (boolean fragments : List.of(true, false)) {
+            var requested = NativeReferencePortfolioSessionTest.analysisRequest(21, true, fragments, "CR, BR");
+            assertThat(requested).containsEntry("model", Map.of("scope", Map.of(
+                    "taxonomyRoots", List.of("CR", "BR"), "mode", "FULL", "architectureFragments", fragments)));
+        }
+        for (String invalid : List.of("CR,CR", "CR,", " ", "UNKNOWN"))
+            assertThatIllegalArgumentException().isThrownBy(() ->
+                    NativeReferencePortfolioSessionTest.analysisRequest(21, true, true, invalid));
+    }
 }

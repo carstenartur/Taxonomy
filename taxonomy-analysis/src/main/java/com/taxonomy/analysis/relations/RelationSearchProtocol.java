@@ -464,7 +464,8 @@ public final class RelationSearchProtocol {
         boolean sharedContext = usesSharedContext();
         String base = sourcePromptWithPeers(original, nodes, errors, sharedContext,
                 sharedContext ? CandidateDutyReview.focusBytes(focus) : 0);
-        return CandidateDutyReview.prompt(base, focus, maxPromptCharacters);
+        String guided = CandidateDutyReview.prompt(base, focus, maxPromptCharacters);
+        return CandidateDutyReview.withReferences(guided, original, nodes, dutyReview, maxPromptCharacters);
     }
 
     private String sourcePromptWithPeers(String original, List<Node> nodes, Map<String, String> errors,
