@@ -60,11 +60,9 @@ public class AdministrativeCatalogueStore {
         if (expectedHead == null || !ObjectId.isId(expectedHead)) throw new IllegalArgumentException("Exact expected catalogue head required");
         var head = archive.head(context);
         var entries = new TreeMap<String, Source>();
-        String baseRevision = AdministrativeSourceMatch.BUNDLED_REVISION;
         if (!head.equals(ObjectId.zeroId().name())) {
             var prior = archive.read(head, context);
             var previous = prior.snapshot();
-            baseRevision = previous.bundledRevision();
             if (previous.uploadSha256().equals(digest)) {
                 if (head.equals(expectedHead) || prior.previousRevision().equals(expectedHead)) return head;
                 throw conflict();
@@ -79,7 +77,8 @@ public class AdministrativeCatalogueStore {
                 throw new IllegalArgumentException("The import contains an older FIM record for " + source.externalId());
         }
         if (entries.values().stream().filter(source -> source.model() == null).count() > 1000) throw new IllegalArgumentException("The FIM catalogue is limited to 1000 services");
-        return archive.append(head, raw, new Snapshot(digest, List.copyOf(entries.values()), baseRevision, format), context);
+        return archive.append(head, raw, new Snapshot(digest, List.copyOf(entries.values()),
+                AdministrativeSourceMatch.BUNDLED_REVISION, format), context);
     }
 
     private static boolean older(Source source,Source previous) {

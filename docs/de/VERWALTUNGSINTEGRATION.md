@@ -6,7 +6,16 @@ Taxonomy kann Verwaltungsquellen zu einer Anforderung heranziehen. Ein Treffer z
 
 Wählen Sie in der Analyse unter **Verwaltungsquellen** die Ausgabe **Referenzmodelle mit Beziehungen · bundled-2**. Geben Sie etwa „Die Behörde muss den Bescheid zustellen“ ein. Öffnen Sie in der Vorschau die FITKO-Fundstelle und darin **Veröffentlichtes Referenzmodell**. Zu jeder Beziehung sehen Sie Typ, Ausgangs- und Zielelement sowie die ursprünglichen Kennungen. Ein weiterer Einstieg ist „Vorgangsregistrierung“ für das niederländische Kommunalmodell GEMMA. Die Quellen gelten in ihrem jeweiligen Verwaltungsraum.
 
-Mit einer privat bezogenen Originaldatei von EIRA 7.0.0 können berechtigte Nutzer im selben Dialog eine EU-Modellsicht für ihren Arbeitsbereich importieren. Die Ausgabe verwendet die am Modell ausgewiesene Fassung. Die Modellbeziehungen bleiben beim späteren Öffnen oder Exportieren des Entscheidungsberichts an den gespeicherten Analysestand gebunden. Im Modellierungsprofil ADMBw entscheidet weiterhin dessen Beziehungskatalog über jede konkrete Projektkante. [Umfang, Originalquellen und Reproduktion](../features/PUBLIC_REFERENCE_MODELS.md)
+Mit einer privat bezogenen Originaldatei von EIRA 7.0.0 können berechtigte Nutzer im selben Dialog eine EU-Modellsicht für ihren Arbeitsbereich importieren. Ein neuer Importstand verbindet die bisherigen privaten Einträge mit den Referenzmodellen aus `bundled-2`. Ältere Importstände behalten ihre damalige Katalogausgabe. Die Modellbeziehungen bleiben beim späteren Öffnen oder Exportieren des Entscheidungsberichts an den gespeicherten Analysestand gebunden. Im Modellierungsprofil ADMBw entscheidet weiterhin dessen Beziehungskatalog über jede konkrete Projektkante. [Umfang, Originalquellen und Reproduktion](../features/PUBLIC_REFERENCE_MODELS.md)
+
+## Verwendung in einer Unternehmensarchitektur
+
+| Veröffentlichte Beziehung | Übertragbare Architekturfrage | Beispiel in einem Unternehmen |
+| --- | --- | --- |
+| FITKO modelliert einen Informationsfluss vom Onlinedienst des Antragstellers zum Fachverfahren der zuständigen Stelle. | Welche Anwendung übergibt den Eingang an das bearbeitende System? | Ein Kundenportal übergibt eine Reklamation an die Fallbearbeitung. |
+| GEMMA modelliert, dass eine Komponente zur Vorgangsregistrierung die Zaken API umfasst und dass diese Schnittstelle den zugehörigen API-Standard realisiert. | Welche Komponente stellt die Schnittstelle bereit und welche Spezifikation erfüllt sie? | Eine Fallmanagement-Anwendung übernimmt die Verantwortung für ihre Vorgangsschnittstelle. |
+
+Die Unternehmensbeispiele sind mögliche Übertragungen. Für den eigenen Entwurf sind die tatsächlich beteiligten Systeme, ihre Verantwortlichen und die verlangten Übergaben zu ermitteln. Für die vorgelagerte Frage, **welche Geschäftsprozesse** in mehreren Branchen wiederkehren, veröffentlicht APQC das *Cross-Industry Process Classification Framework*. Es dient hier als ergänzende Lesequelle. [FITKO-Originalmodell](https://docs.fitko.de/fit/fit-referenz/dokumentation_refarc/inanspruchnahme/archimate_inanspruchnahme/) · [GEMMA-Modellexporte](https://www.gemmaonline.nl/wiki/DisplayArchiMateExports) · [APQC PCF 8.0](https://www.apqc.org/resource-library/resource-listing/apqc-process-classification-framework-pcf-cross-industry-pdf-13)
 
 ## FIM-Leistungskatalog-Import
 

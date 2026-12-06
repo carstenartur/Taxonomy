@@ -1,10 +1,13 @@
 package com.taxonomy.catalog.administration;
 
 import com.taxonomy.catalog.provenance.CatalogueSourceBytes;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.taxonomy.dto.AdministrativeEditionArchive.Snapshot;
 import com.taxonomy.dto.AdministrativeSourceMatch;
 import com.taxonomy.dto.AdministrativeSourceMatch.*;
 import com.taxonomy.workspace.service.WorkspaceContext;
 import com.taxonomy.workspace.storage.DslGitRepositoryFactory;
+import com.taxonomy.workspace.storage.GitAdministrativeEditionArchive;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.eclipse.jgit.lib.ObjectId;
 import org.junit.jupiter.api.Test;
@@ -57,6 +60,35 @@ class AdministrativeCatalogueTest {
         }
         var store = new AdministrativeCatalogueStore(null, mapper);
         assertThatIllegalArgumentException().isThrownBy(() -> store.importEira(ZERO, new byte[0], context));
+    }
+
+    @JsonIgnoreProperties({"bundledRevision", "uploadFormat"})
+    private interface LegacySnapshotFormat {}
+
+    @Test void newImportOnLegacyBranchAddsCurrentPublicViewsAndPreservesPrivateRecordsAndOlderPin() throws Exception {
+        try (var repositories = new DslGitRepositoryFactory(null)) {
+            var legacyMapper = JsonMapper.builder().addMixIn(Snapshot.class, LegacySnapshotFormat.class).build();
+            var legacyStore = new AdministrativeCatalogueStore(new GitAdministrativeEditionArchive(repositories, legacyMapper), legacyMapper);
+            var field = mapper.readTree(fixture("field")).asObject();
+            field.put("fim_id", "F00000009999");
+            byte[] privateField = mapper.writeValueAsBytes(field);
+            String oldPin = legacyStore.importFim(ZERO, privateField, context);
+
+            var store = new AdministrativeCatalogueStore(new GitAdministrativeEditionArchive(repositories, mapper), mapper);
+            var catalogue = new AdministrativeCatalogueService(store, mapper);
+            String newPin = store.importFim(oldPin, fixture("process"), context);
+            assertThat(store.recent(context)).containsExactly(newPin, oldPin);
+
+            var original = catalogue.sources(oldPin, context);
+            assertThat(original).hasSize(16).noneMatch(source -> source.model() != null);
+            var savedField = original.stream().filter(source -> source.externalId().equals("F00000009999")).findFirst().orElseThrow();
+            var current = catalogue.sources(newPin, context);
+            assertThat(current).contains(savedField);
+            assertThat(current.stream().filter(source -> source.model() != null).map(Source::scheme))
+                    .containsExactlyInAnyOrder("FITKO", "FITKO", "GEMMA", "GEMMA");
+            assertThat(store.read(newPin, context).sources()).extracting(Source::kind)
+                    .containsExactlyInAnyOrder(Kind.DATA_FIELD, Kind.PROCESS);
+        }
     }
 
     @Test

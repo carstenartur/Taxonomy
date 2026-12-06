@@ -7,16 +7,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WorkflowPathEvidenceTest {
     @Test void sameOccurrenceAndConnectedPathStillRequireTheRightActionObjectAndParticipant() {
         String source = "The panel submits the report to the director.";
         var covered = register(source, "reportSubmission", "panel", "report", "report submitted to the director");
-        assertThat(covered.getWorkflowSteps()).singleElement().satisfies(step -> {
-            assertThat(step.modelState()).isEqualTo(RequirementDuty.State.DESIGN_SUPPORTED);
-            assertThat(step.witnesses()).hasSize(2);
-        });
+        assertEquals(1, covered.getWorkflowSteps().size());
+        var step = covered.getWorkflowSteps().getFirst();
+        assertEquals(RequirementDuty.State.DESIGN_SUPPORTED, step.modelState());
+        assertEquals(2, step.witnesses().size());
         assertOpen(covered.select(Set.of("start", "middle")));
         assertOpen(register(source, "reportSubmission", "director", "report", "report submitted to the director"));
         assertOpen(register(source, "reportSubmission", "panel", "director", "report submitted to the director"));
@@ -24,12 +25,13 @@ class WorkflowPathEvidenceTest {
         assertOpen(register(source, "reportSubmission", "panel", "report", "report submitted to the manager"));
         String award = "The director signs the award decision.";
         assertOpen(register(award, "documentedAward", "director", "award decision", "award decision recorded"));
-        assertThat(register(award, "documentedAward", "director", "award decision", "award decision signed")
-                .getWorkflowSteps().getFirst().modelState()).isEqualTo(RequirementDuty.State.DESIGN_SUPPORTED);
+        assertEquals(RequirementDuty.State.DESIGN_SUPPORTED,
+                register(award, "documentedAward", "director", "award decision", "award decision signed")
+                        .getWorkflowSteps().getFirst().modelState());
         String compound = "Das Gremium begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der Leitung vor.";
         assertOpen(register(compound, "reportSubmission", "Gremium", "Bewertungsbericht", "Bericht begründet"));
         var submitted = register(compound, "reportSubmission", "Gremium", "Bewertungsbericht", "Bewertungsbericht der Leitung vorgelegt");
-        assertThat(submitted.getWorkflowSteps().getFirst().modelState()).isEqualTo(RequirementDuty.State.DESIGN_SUPPORTED);
+        assertEquals(RequirementDuty.State.DESIGN_SUPPORTED, submitted.getWorkflowSteps().getFirst().modelState());
     }
 
     @Test void transferOfAJobCannotProveRestartRetentionOrAUniqueBusinessEffect() {
@@ -39,10 +41,10 @@ class WorkflowPathEvidenceTest {
     }
 
     private static void assertOpen(RequirementEvidenceRegister inventory) {
-        assertThat(inventory.getWorkflowSteps()).singleElement().satisfies(step -> {
-            assertThat(step.modelState()).isEqualTo(RequirementDuty.State.OPEN);
-            assertThat(step.witnesses()).isEmpty();
-        });
+        assertEquals(1, inventory.getWorkflowSteps().size());
+        var step = inventory.getWorkflowSteps().getFirst();
+        assertEquals(RequirementDuty.State.OPEN, step.modelState());
+        assertTrue(step.witnesses().isEmpty());
     }
 
     private RequirementEvidenceRegister register(String source, String role, String actor, String object, String output) {
@@ -62,7 +64,7 @@ class WorkflowPathEvidenceTest {
         var report = new RelationSearchReport(1, StableIdentityHash.sha256(source), "test", sources,
                 new Result(edges, List.of(), List.of(), 0, 0, 0), 3, 3, 1, List.of(), "");
         var inventory = RequirementEvidenceRegister.freeze(source, Map.of("start", List.of(claim)), report, "");
-        assertThat(inventory.duties()).anyMatch(d -> d.state() == RequirementDuty.State.DESIGN_SUPPORTED);
+        assertTrue(inventory.duties().stream().anyMatch(d -> d.state() == RequirementDuty.State.DESIGN_SUPPORTED));
         var span = new SourceSpan(0, source.length(), source);
         var fragment = new ArchitectureFragmentMatch(Set.of("reportSubmission", "documentedAward").contains(role) ? "PROCUREMENT_AWARD" : "BACKGROUND_JOB",
                 ArchitectureFragmentMatch.VERSION, ArchitectureFragmentMatch.Status.SUGGESTED,
