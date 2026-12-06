@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ROLE_ACCOUNTS, openRoleSession } from './ui-role-fixtures.mjs';
 import { createEvidence } from './ui-primary-evidence.mjs';
+import { verifyOrganizationFragmentReuse } from './organization-fragment-reuse-pilot.mjs';
 import { captureFailureEvidence } from './ui-evidence-policy.mjs';
 import { runBasicWorkflows } from './ui-primary-basic-workflows.mjs';
 import { runAnalysisSessionWorkflow } from './ui-primary-session-workflow.mjs';
@@ -148,6 +149,17 @@ try {
     await runLocalePrintWorkflow({ ...workflow, outputDir });
   }
   if (role === 'USER') await runPasswordWorkflows(workflow);
+  if (role === 'ARCHITECT') {
+    const organizationPage = await context.newPage();
+    try {
+      await verifyOrganizationFragmentReuse({
+        page: organizationPage, baseUrl, output: path.join(outputDir, 'organization-fragment-reuse')
+      });
+      evidence.passed('Inherited and department-specific building blocks, generic fallback and historical preview');
+    } finally {
+      await organizationPage.close();
+    }
+  }
 } catch (error) {
   auditError = error?.stack || String(error);
   navigationDiagnostics.failureUrl = diagnosticNavigationUrl(page?.url());

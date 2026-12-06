@@ -50,3 +50,10 @@ Mit Java 25 lässt sich die Auswahllogik mitsamt Autorisierung, Snapshot und Exp
   -Dtest=OrganizationFragmentPreferencesTest,ArchitectureEditorControllerTest,CatalogueAnalysisPreviewControllerTest,SelectedArchitectureAdmissionModelTest,ReferenceWorkflowPathTest,RetainedCatalogueHybridTest,DecisionRequirementEvidenceReportTest,SnapshotFragmentImplementationsTest \
   -Dsurefire.failIfNoSpecifiedTests=false
 ```
+
+Der vorhandene UI-Abnahmelauf prüft außerdem den vollständigen Weg im Chromium-Profil `primary-architect-chromium` einschließlich des früheren Entwurfsstands. Bei einem erfolgreichen Durchlauf enthält das Prüfartefakt `organization-fragment-reuse` die Antworten sowie Aufnahmen von Editor und Vorschau. Nach dem regulären Paketbau lässt sich dieses Profil gezielt starten.
+
+```sh
+TAXONOMY_UI_SUITE=primary TAXONOMY_UI_PROFILE_FILTER=primary-architect-chromium \
+  ./mvnw -B -f .github/ui-verification-pom.xml verify -Pshard
+```
