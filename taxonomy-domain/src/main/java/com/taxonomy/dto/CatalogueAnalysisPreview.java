@@ -16,6 +16,12 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
                                       String publicAdministrationRevision,
                                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
                                       List<AdministrativeSourceMatch> administrativeSources) {
+    public CatalogueAnalysisPreview withCatalogueOrigins(java.util.function.Function<Node, CatalogueElementOrigin> lookup) {
+        var enriched = nodes.stream().map(node -> node.withCatalogueOrigin(lookup.apply(node))).toList();
+        return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, enriched, associations,
+                relationships, preparedFocus, publishedCheckpoint, architectureFragments, publicAdministrationRevision, administrativeSources);
+    }
+
     public CatalogueAnalysisPreview withAdministrativeSources(String revision, List<AdministrativeSourceMatch> matches) {
         return new CatalogueAnalysisPreview(method, catalogueRevision, commit, semanticRevision, nodes, associations,
                 relationships, preparedFocus, publishedCheckpoint, architectureFragments, revision, matches);
@@ -77,7 +83,18 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
     /** Only direct retrieval has a local score. Prepared neighbors can be substantive candidates. */
     public record Node(String code, String parentCode, String taxonomyRoot, String nameEn, String nameDe,
                        Double score, String analysisRole, boolean architectureCandidate, Integer sourceOrder,
-                       String retrievalProvenance) {
+                       String retrievalProvenance,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       CatalogueElementOrigin catalogueOrigin) {
+        public Node(String code, String parentCode, String taxonomyRoot, String nameEn, String nameDe, Double score,
+                    String analysisRole, boolean architectureCandidate, Integer sourceOrder, String retrievalProvenance) {
+            this(code, parentCode, taxonomyRoot, nameEn, nameDe, score, analysisRole, architectureCandidate,
+                    sourceOrder, retrievalProvenance, null);
+        }
+        Node withCatalogueOrigin(CatalogueElementOrigin origin) {
+            return origin == null ? this : new Node(code, parentCode, taxonomyRoot, nameEn, nameDe, score, analysisRole,
+                    architectureCandidate, sourceOrder, retrievalProvenance, origin);
+        }
         public Node {
             if (retrievalProvenance == null) retrievalProvenance = score == null ? "ANCESTOR" : "DIRECT";
         }

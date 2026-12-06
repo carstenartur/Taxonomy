@@ -290,6 +290,7 @@ public class SvgDiagramRenderer {
             parts.add((node.type() == null ? language.text("Unclassified", "Nicht klassifiziert") : node.type()) + language.text(" | Parent: ", " | Übergeordnet: ")
                     + (node.parentId() == null ? language.text("not included", "nicht enthalten") : node.parentId()));
             parts.addAll(DiagramPresentation.responsibilityDetails(node.responsibility(), language));
+            parts.addAll(CatalogueExportProperties.lines(node.catalogueOrigin(), language));
             String reason = nodeReasons.get(node.id());
             if (reason != null && !reason.isBlank()) parts.add(language.text("Explanation: ", "Begründung: ") + reason);
             appendEvidence(lines, "node", node.id(), nodeReferences.get(node.id()), parts);

@@ -4,6 +4,8 @@ import com.taxonomy.diagram.*;
 import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.dto.SiblingAssessmentReview;
 import com.taxonomy.dto.AnalysisCoverage;
+import com.taxonomy.dto.CatalogueElementOrigin;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -153,7 +155,13 @@ public record ArchitectureReportDocument(
             boolean anchor,
             String parentId,
             boolean container,
-            Integer depth) {
+            Integer depth,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String catalogueUuid,
+            @JsonInclude(JsonInclude.Include.NON_NULL) CatalogueElementOrigin catalogueOrigin) {
+        public ElementRow(String id, String title, String type, Double relevance, boolean anchor,
+                          String parentId, boolean container, Integer depth) {
+            this(id, title, type, relevance, anchor, parentId, container, depth, null, null);
+        }
         public ElementRow(String id, String title, String type, double relevance, boolean anchor,
                           String parentId, boolean container) {
             this(id, title, type, relevance, anchor, parentId, container, null);
@@ -250,6 +258,12 @@ public record ArchitectureReportDocument(
                 if (n.catalogueUuid() != null) {
                     field(out, "catalogue-uuid-v1");
                     field(out, n.catalogueUuid());
+                }
+                if (n.catalogueOrigin() != null) {
+                    field(out, "catalogue-origin-v1");
+                    field(out, n.catalogueOrigin().source());
+                    field(out, n.catalogueOrigin().reference());
+                    field(out, n.catalogueOrigin().edition());
                 }
                 var assignment = n.responsibility();
                 if (assignment != null) {

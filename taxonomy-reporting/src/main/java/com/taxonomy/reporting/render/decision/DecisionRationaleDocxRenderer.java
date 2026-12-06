@@ -207,7 +207,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         var evidenceTexts = new WordEvidenceTexts();
         if (architecture) {
             boolean shareTexts = options.includes(DecisionReportOptions.Section.EVIDENCE) && report.requirementEvidence() != null;
-            new ArchitectureWordSectionRenderer(shareTexts ? evidenceTexts : null).write(document, report.architecture());
+            new ArchitectureWordSectionRenderer(shareTexts ? evidenceTexts : null, options.showResponsibilities()).write(document, report.architecture());
         } else if (options.includes(DecisionReportOptions.Section.ARCHITECTURE)
                 && report.metadata().hierarchyFromImmutableSnapshot()
                 && report.metadata().analysisSnapshotId() != null && !report.metadata().analysisSnapshotId().isBlank()) {

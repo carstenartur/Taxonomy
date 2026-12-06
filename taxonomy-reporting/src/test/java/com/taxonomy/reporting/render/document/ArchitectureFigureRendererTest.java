@@ -26,8 +26,10 @@ class ArchitectureFigureRendererTest {
         var figure = new ArchitectureFigureRenderer().render(fixture, "de");
         var image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(figure.png()));
         int x = (int) Math.round((1030 - 28) * figure.rasterScale());
+        int connectorColor = java.awt.Color.decode(com.taxonomy.export.ExportTheme.defaults()
+                .relationshipStroke(modelEdge.relationType(), false)).getRGB() & 0xffffff;
         long connectorPixels = java.util.stream.IntStream.range(0, image.getHeight())
-                .filter(y -> (image.getRGB(x, y) & 0xffffff) == 0x64748b).count();
+                .filter(y -> (image.getRGB(x, y) & 0xffffff) == connectorColor).count();
         assertThat(connectorPixels).as("connector remains visible across the center of CI-1047's column").isPositive();
         int cardTopY = (int) Math.round((416 - 28) * figure.rasterScale());
         assertThat(image.getRGB(x, cardTopY) & 0xffffff).isEqualTo(0xFEF3C7);

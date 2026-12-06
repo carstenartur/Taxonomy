@@ -187,8 +187,13 @@ public final class ArchitectureEditorExportController {
         try (var lease = catalog.acquire(AdmbwQeaExport.KEY, IntegrationConnectorExtension.class)) {
             if (!(lease.extension() instanceof AdmbwQeaExport writer) || !writer.supportsCoverageNotes())
                 throw admbwExporterUnavailable();
-            var delivery = new AdmbwQeaExport.Delivery(report.projectCode(), checked.commit(),
-                    views.stream().map(ArchitectureEditorExportController::nativeView).toList(), report.coverage().notes());
+            var nativeViews = views.stream().map(ArchitectureEditorExportController::nativeView).toList();
+            String coverageNotes = report.coverage().notes();
+            if (!writer.supportsCatalogueOrigins()) {
+                // Older writers can still preserve citations in their existing delivery Notes.
+                for (var nativeView : nativeViews) coverageNotes += nativeView.catalogueNotes();
+            }
+            var delivery = new AdmbwQeaExport.Delivery(report.projectCode(), checked.commit(), nativeViews, coverageNotes);
             if (!writer.supportsAssessedRequirementTags() && report.requirementDerivation().elements().stream()
                     .anyMatch(element -> !element.assessedTags().isEmpty())) throw admbwExporterUnavailable();
             byte[] bytes = readQeaBasis(request);
@@ -235,7 +240,9 @@ public final class ArchitectureEditorExportController {
     private static AdmbwQeaExport.View nativeView(AdmbwFffmlvProfile.View view) {
         return new AdmbwQeaExport.View(view.viewpoint(), view.name(), view.packagePath(),
                 view.elements().stream().map(e -> new AdmbwQeaExport.Element(e.ref(), e.stereotype(), e.name(), e.notes(),
-                        e.catalogueGuid(), e.requirementVersion(), e.requirementContentHash(), e.assessedTags())).toList(),
+                        e.catalogueGuid(), e.requirementVersion(), e.requirementContentHash(), e.assessedTags(),
+                        e.catalogueReference(), e.catalogueOrigin() == null ? null : new AdmbwQeaExport.CatalogueOrigin(
+                                e.catalogueOrigin().source(), e.catalogueOrigin().reference(), e.catalogueOrigin().edition()))).toList(),
                 view.connectors().stream().map(c -> new AdmbwQeaExport.Connector(c.stereotype(), c.client(), c.supplier())).toList());
     }
 

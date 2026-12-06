@@ -134,6 +134,8 @@ public class ArchiMateDiagramService {
             Map<String, ArchiMateProperty> properties = new LinkedHashMap<>();
             properties.put("taxonomy.type", ArchiMateProperty.text(node.type()));
             if (node.catalogueUuid() != null) properties.put("taxonomy.catalogueUuid", ArchiMateProperty.text(node.catalogueUuid()));
+            CatalogueExportProperties.from(node.catalogueOrigin()).forEach((key, value) ->
+                    properties.put(key, ArchiMateProperty.text(value)));
             if (node.responsibility() != null) {
                 var owner = node.responsibility();
                 properties.put("taxonomy.responsibilityUnitId", ArchiMateProperty.text(owner.unitId()));
@@ -150,7 +152,9 @@ public class ArchiMateDiagramService {
             if (node.parentId() != null) properties.put("taxonomy.parentId", ArchiMateProperty.text(node.parentId()));
             losses.add(new ArchiMateLoss("element", node.id(), "type", mapping.kind(), mapping.rationale()));
             elements.add(new ArchiMateElement(node.id(), node.label(), mapping.targetType(),
-                    null, properties));
+                    node.catalogueOrigin() == null ? null
+                            : node.id() + "\n" + String.join("\n", CatalogueExportProperties.lines(node.catalogueOrigin(), DiagramLanguage.ENGLISH)),
+                    properties));
         }
         return elements;
     }
@@ -368,18 +372,13 @@ public class ArchiMateDiagramService {
     }
 
     public static int[] toColor(String taxonomyType) {
+        String family = DiagramPresentation.layer(taxonomyType);
+        if (!family.equals("default") && !family.equals("system") && !family.equals("component")) {
+            java.awt.Color color = java.awt.Color.decode(DiagramPresentation.fill(taxonomyType));
+            return new int[]{color.getRed(), color.getGreen(), color.getBlue()};
+        }
         if (taxonomyType == null) return new int[]{224, 224, 224};
         return switch (taxonomyType) {
-            case "Capabilities"           -> new int[]{255, 255, 181};
-            case "Business Processes"     -> new int[]{255, 255, 181};
-            case "Business Roles"         -> new int[]{255, 224, 181};
-            case "Services"               -> new int[]{181, 255, 255};
-            case "COI Services"           -> new int[]{181, 255, 255};
-            case "Core Services"          -> new int[]{181, 255, 255};
-            case "Communications Services"-> new int[]{204, 224, 255};
-            case "Applications"           -> new int[]{181, 255, 255};
-            case "User Applications"      -> new int[]{181, 255, 255};
-            case "Information Products"   -> new int[]{204, 255, 204};
             case "Systems"                -> new int[]{181, 204, 255};
             case "Components"             -> new int[]{204, 181, 255};
             case "System"                 -> new int[]{204, 204, 255};

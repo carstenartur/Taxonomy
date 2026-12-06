@@ -56,7 +56,7 @@ async function boot(prefix, withI18n = true, documentLanguage = null) {
             assign(url) { downloads.push(url); }
         },
         async fetch(url, options) {
-            if (/\.(zip|svg|pdf)(\?|$)|\/docx(\?|$)/.test(url)) {
+            if (/\.(zip|svg|pdf|csv|xlsx)(\?|$)|\/docx(\?|$)/.test(url)) {
                 byteRequests.push({url, options});
                 return { ok:true, headers:new Headers({'Content-Disposition':disposition}),
                     blob:received };
@@ -84,7 +84,7 @@ for (const prefix of ['', '/taxonomy', '/teams/blue/taxonomy']) {
         const app = await boot(prefix);
         const path = `${prefix}/api/projects/42/architecture-workbench/snapshot_7-v1`;
         const formats = {
-            svgUrl: '.svg', pdfUrl: '.pdf', archiMateUrl: '.archimate.xml', visioUrl: '.vsdx',
+            svgUrl: '.svg', pdfUrl: '.pdf', csvUrl: '.csv', excelUrl: '.xlsx', archiMateUrl: '.archimate.xml', visioUrl: '.vsdx',
             archiMateBundleUrl: '.archimate.zip'
         };
         if (app.api.visioBundleUrl) formats.visioBundleUrl = '.visio.zip';
@@ -117,7 +117,7 @@ for (const workspace of ['private-A','__shared__']) test(`workbench exact snapsh
     assert.equal(url.searchParams.get('workspaceId'),workspace==='__shared__'?'':workspace);
     assert.equal(url.searchParams.get('branch'),'review/A');
     assert.equal(new Headers(app.requestOptions.at(-1).headers).get('X-Taxonomy-Workspace-Id'),workspace==='__shared__'?'':workspace);
-    for(const method of ['svgUrl','pdfUrl','architectureWordUrl','decisionWordUrl','archiMateBundleUrl','visioBundleUrl']){
+    for(const method of ['svgUrl','pdfUrl','csvUrl','excelUrl','architectureWordUrl','decisionWordUrl','archiMateBundleUrl','visioBundleUrl']){
         const download=new URL(app.api[method]('42','snapshot-A',scope),'https://example.test');
         assert.equal(download.searchParams.get('workspaceScopeKey'),workspace);
         assert.equal(download.searchParams.get('repositoryId'),'repository-A');
@@ -129,7 +129,7 @@ test('localized diagram and Word downloads carry the document language and exact
     const app = await boot('/teams/blue/taxonomy', true, 'de-CH');
     const scope = {repositoryId: 'repo / A', workspaceScopeKey: 'workspace-1', branch: 'analysis/a'};
     for (const [method, expected] of [
-        ['svgUrl', 'de-CH'], ['pdfUrl', 'de-CH'], ['architectureWordUrl', 'de-CH'],
+        ['svgUrl', 'de-CH'], ['pdfUrl', 'de-CH'], ['csvUrl', 'de-CH'], ['excelUrl', 'de-CH'], ['architectureWordUrl', 'de-CH'],
         ['decisionWordUrl', 'de-CH'], ['archiMateBundleUrl', null], ['visioBundleUrl', 'de-CH']
     ]) {
         const url = new URL(app.api[method](5, 'frozen-A0', scope), 'https://example.test');
@@ -141,7 +141,7 @@ test('localized diagram and Word downloads carry the document language and exact
 });
 
 
-for (const button of ['downloadArchitectureWord', 'downloadArchitectureSvg', 'downloadArchitecturePdf',
+for (const button of ['downloadArchitectureWord', 'downloadArchitectureSvg', 'downloadArchitecturePdf', 'downloadArchitectureCsv', 'downloadArchitectureExcel',
     'downloadArchitectureArchiMate', 'downloadArchitectureVisio']) {
     test(button + ' discards an unfinished attachment when its source is suspended', async () => {
         const app = await boot('', false);

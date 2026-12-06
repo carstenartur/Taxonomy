@@ -89,7 +89,7 @@ public class LayeredDiagramLayoutService {
                         firstRowY + row * (NODE_HEIGHT + ROW_GAP),
                         NODE_WIDTH,
                         NODE_HEIGHT,
-                        node.responsibility(), node.missingMeasurements(), node.catalogueUuid());
+                        node.responsibility(), node.missingMeasurements(), node.catalogueUuid(), node.catalogueOrigin());
                 sceneNodes.add(sceneNode);
                 byId.put(sceneNode.id(), sceneNode);
             }

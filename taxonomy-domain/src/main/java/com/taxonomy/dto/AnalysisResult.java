@@ -42,6 +42,15 @@ public class AnalysisResult {
     public void setModelBinding(AnalysisModelBinding value) {
         modelBinding = value;
         attachResponsibilities();
+        // Tree and view setters already matched the retained rows. A binding only changes their revision.
+        if (tree != null && !tree.isEmpty() && architectureView != null && architectureView.getIncludedElements() != null) {
+            String revision = CatalogueElementOrigin.revision(value);
+            for (var element : architectureView.getIncludedElements()) {
+                var origin = element == null ? null : element.getCatalogueOrigin();
+                if (origin != null && !java.util.Objects.equals(revision, origin.edition()))
+                    element.setCatalogueOrigin(new CatalogueElementOrigin(origin.source(), origin.reference(), revision));
+            }
+        }
     }
 
     /** Affected units are derived only from comparable positive assessments in the admitted scope. */
@@ -396,6 +405,7 @@ public class AnalysisResult {
     public List<TaxonomyNodeDto> getTree() { return tree; }
     public void setTree(List<TaxonomyNodeDto> tree) {
         this.tree = tree;
+        attachCatalogueOrigins();
         this.scoreSemanticsTree = null;
         this.scoreSemanticsVersion = 0;
         this.scoreSemanticsFingerprintSha256 = null;
@@ -416,6 +426,19 @@ public class AnalysisResult {
     public void setArchitectureView(RequirementArchitectureView architectureView) {
         this.architectureView = architectureView;
         attachResponsibilities();
+        attachCatalogueOrigins();
+    }
+
+    /** Reopen historical results from their own rows, including when JSON properties arrive in another order. */
+    private void attachCatalogueOrigins() {
+        if (tree == null || tree.isEmpty() || architectureView == null || architectureView.getIncludedElements() == null
+                || architectureView.getIncludedElements().isEmpty()) return;
+        var retained = CatalogueSourceUuids.retainedRows(tree);
+        String edition = CatalogueElementOrigin.revision(modelBinding);
+        for (var element : architectureView.getIncludedElements()) {
+            if (element != null) element.setCatalogueOrigin(retained.origin(element.getNodeCode(), element.getTaxonomySheet(),
+                    element.claimedCatalogueUuid(), edition));
+        }
     }
 
     private void attachResponsibilities() {

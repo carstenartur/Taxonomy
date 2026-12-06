@@ -131,6 +131,8 @@ public class ProvisionalRelationStep implements ArchitecturePipelineStep {
             }
             element.retainCatalogueTitles(node.getNameEn(), node.getNameDe());
             element.setCatalogueUuid(node.getLevel() > 0 ? node.getUuid() : null);
+            element.setCatalogueOrigin(node.getLevel() > 0
+                    ? com.taxonomy.dto.CatalogueElementOrigin.of(node.getSource(), node.getReference(), null) : null);
             element.setTaxonomySheet(node.getTaxonomyRoot());
         }
 

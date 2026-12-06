@@ -186,6 +186,12 @@ public final class ArchitectureReportTextRenderer {
                         .append(tableText(element.getIncludedBecause())).append(" |\n");
             }
             md.append("\n");
+            var sources = view.getIncludedElements().stream().filter(element -> element.getCatalogueOrigin() != null)
+                    .map(element -> ElementCatalogueSources.row(element.getNodeCode(), element.getCatalogueOrigin())).toList();
+            if (!sources.isEmpty()) {
+                md.append("### ").append(labels.catalogueAttribution()).append("\n\n");
+                table(md, sources, ElementCatalogueSources.headings(labels).toArray(String[]::new));
+            }
             var responsibilities = view.getIncludedElements().stream().filter(element -> element.getResponsibility() != null)
                     .map(element -> {
                         var owner = element.getResponsibility();

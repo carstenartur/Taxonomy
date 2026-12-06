@@ -12,6 +12,7 @@ import com.taxonomy.dsl.model.ArchitectureRequirement;
 import com.taxonomy.dsl.model.ArchitectureView;
 import com.taxonomy.dsl.model.CanonicalArchitectureModel;
 import com.taxonomy.dsl.model.CatalogueDefinition;
+import com.taxonomy.dsl.model.CatalogueReference;
 import com.taxonomy.dsl.parser.TaxDslParser;
 import com.taxonomy.dsl.planning.PlanningEntry;
 import com.taxonomy.dsl.planning.PlanningInformation;
@@ -63,7 +64,12 @@ public final class AdmbwFffmlvProfile {
 
     public record Element(String ref, String stereotype, String name, String notes,
                           String catalogueGuid, String catalogueReference,
-                          Integer requirementVersion, String requirementContentHash, Map<String, String> assessedTags) {
+                          Integer requirementVersion, String requirementContentHash, Map<String, String> assessedTags,
+                          CatalogueReference catalogueOrigin) {
+        public Element(String ref, String stereotype, String name, String notes, String catalogueGuid,
+                       String catalogueReference, Integer requirementVersion, String requirementContentHash, Map<String, String> assessedTags) {
+            this(ref, stereotype, name, notes, catalogueGuid, catalogueReference, requirementVersion, requirementContentHash, assessedTags, null);
+        }
         public Element { assessedTags = assessedTags == null ? Map.of() : Map.copyOf(assessedTags); }
         public Element(String ref, String stereotype, String name, String notes, String catalogueGuid,
                        String catalogueReference, Integer requirementVersion, String requirementContentHash) {
@@ -432,7 +438,11 @@ public final class AdmbwFffmlvProfile {
         private final List<Issue> issues = new ArrayList<>();
 
         void add(ArchitectureElement element, String kind, String guid, String reference) {
-            add(new Element(ref(element.getId()), kind, element.getTitle(), element.getDescription(), guid, reference, null, null));
+            var props = element.getExtensions();
+            var origin = CatalogueReference.from(null, null, null, props.get(CatalogueReference.SOURCE),
+                    props.get(CatalogueReference.REFERENCE), props.get(CatalogueReference.EDITION));
+            add(new Element(ref(element.getId()), kind, element.getTitle(), element.getDescription(), guid,
+                    reference, null, null, Map.of(), origin));
         }
 
         void add(Element element) {

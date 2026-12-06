@@ -14,6 +14,29 @@ public class RequirementElementView {
     public String getCatalogueUuid() { return catalogueUuid; }
     public void setCatalogueUuid(String value) { catalogueUuid = CatalogueSourceUuids.normalize(value); }
 
+    private String unresolvedCatalogueUuid;
+
+    /** Keep a conflicting original claim so reopening cannot turn it into a code-only historical row. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String getUnresolvedCatalogueUuid() { return unresolvedCatalogueUuid; }
+    public void setUnresolvedCatalogueUuid(String value) { unresolvedCatalogueUuid = CatalogueSourceUuids.normalize(value); }
+
+    public String claimedCatalogueUuid() {
+        return unresolvedCatalogueUuid != null ? unresolvedCatalogueUuid : catalogueUuid;
+    }
+
+    public void reconcileCatalogueUuid(String recorded) {
+        String claimed = claimedCatalogueUuid();
+        unresolvedCatalogueUuid = claimed != null && !claimed.equals(recorded) ? claimed : null;
+        catalogueUuid = unresolvedCatalogueUuid == null ? recorded : null;
+    }
+
+    private CatalogueElementOrigin catalogueOrigin;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public CatalogueElementOrigin getCatalogueOrigin() { return catalogueOrigin; }
+    public void setCatalogueOrigin(CatalogueElementOrigin origin) { catalogueOrigin = origin; }
+
     private String title;
     private CatalogueTitles catalogueTitles;
 

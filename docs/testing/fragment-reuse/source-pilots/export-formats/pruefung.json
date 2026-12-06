@@ -1,0 +1,118 @@
+{
+  "snapshotId": "afa1a0a3-a290-490c-97a4-f72901f70c88",
+  "fixture": "Native PROC-001, archived architecture and analysis.tree, precedence of recorded element source fields; de output",
+  "semanticChecks": {
+    "result": "passed",
+    "command": "python check_examples.py extracted-exportbeispiele",
+    "architectureNodes": 4,
+    "directedRelationships": 2,
+    "nodesWithOriginalReference": 2,
+    "isolatedNodes": [
+      "IP-2070"
+    ],
+    "archimateAccessTypes": [
+      "Read",
+      "Write"
+    ],
+    "visioConnectionsGluedAtBothEnds": 2,
+    "directWorkbookSheets": [
+      "Elemente",
+      "Beziehungen"
+    ],
+    "htmlOverviewIdenticalToWordMedia": true
+  },
+  "openedWith": {
+    "archimate": "Archi 5.12.0 ACLI, XML schema validation and native import, rendering and re-export",
+    "vsdx": "LibreOfficeDev Draw 26.8.0.0.alpha0 (2c87e51), headless PDF export",
+    "docx": "LibreOfficeDev Writer 26.8.0.0.alpha0 (2c87e51), headless PDF export",
+    "mmd": "Mermaid 11.12.0 and Chromium 158; native DOM figure count and visible labels",
+    "svg": "Chromium 158 standalone SVG screenshot",
+    "pdf": "PyMuPDF 1.26.6 (text, vector geometry and page rasterization)",
+    "xlsx": "openpyxl with OOXML sheet, cell, filter and pane inspection",
+    "csv": "Python CSV UTF-8 parser",
+    "sparx": "manifest and XML tags; no EA desktop application"
+  },
+  "pdfEvidence": {
+    "modell.pdf": {
+      "pages": 5,
+      "literalFundstelle_BP1101_pages": [
+        2
+      ],
+      "literalFundstelle_BP1964_pages": [
+        3
+      ]
+    },
+    "opened/modell.pdf": {
+      "pages": 6,
+      "literalFundstelle_BP1101_pages": [
+        3
+      ],
+      "literalFundstelle_BP1964_pages": [
+        3
+      ]
+    },
+    "opened/architektur.pdf": {
+      "pages": 10,
+      "literalFundstelle_BP1101_pages": [
+        5
+      ],
+      "literalFundstelle_BP1964_pages": [
+        5
+      ]
+    },
+    "opened/entscheidung.pdf": {
+      "pages": 13,
+      "literalFundstelle_BP1101_pages": [
+        7
+      ],
+      "literalFundstelle_BP1964_pages": [
+        7
+      ]
+    }
+  },
+  "mermaidRendered": {
+    "nodes": [
+      "BP-1101 Award ContractQuelle: NFR, FRP XXXII, 2)",
+      "BP-1964 Select SupplierRef. NATO International Staff Procurement Manual",
+      "IP-1158 Evaluation Reports",
+      "IP-2070 Financial Support Reports"
+    ],
+    "edges": [
+      "konsumiert",
+      "erzeugt"
+    ],
+    "rendererSha256": "07e37dfa97b337ccc85365d57eddf99b9706f09db3b59b260d0333b23b343c4b"
+  },
+  "pixelCountsForProcessAndInformationProductFill": {
+    "svg": [
+      34374,
+      34113
+    ],
+    "mermaid": [
+      39809,
+      30097
+    ],
+    "id-view-000000076c617965726564": [
+      20588,
+      26380
+    ]
+  },
+  "files": {
+    "archi/returned.xml": "140c21e820541a38d2b9beaf8ce55553dc28165d7dc3491533009ea33c60f5ab",
+    "architektur.docx": "890c99b31ad65c5ad0bc39d46180bb9cac33b427be88394ee756703e86aa64db",
+    "entscheidung.csv": "693668b8dec68c9b04c25d01683d96c43c6e6410cf0412a7c0c5039747ee96e5",
+    "entscheidung.docx": "38b5dfb7e60574e8a3c8600eaceb5e6acd235fea2d12448ee1d63e4e4f7eab67",
+    "entscheidung.html": "1eb15b6c80c7dc7502b10728ac236e445b3471bf79923f9cde057288a63ba2a4",
+    "entscheidung.json": "4e26eb653faf5dc97f57bc72471c2d827a4ce229ef40287753e141e239b1ab41",
+    "entscheidung.xlsx": "c437af4b1a36c76aa73a758cdafdf743a56075f3c492a1361a9d64285948a600",
+    "modell.archimate.xml": "5da0fb1754554ab40c82ab0339a65b1a5036ae16ccdcea12301136d7152eaf43",
+    "modell.csv": "bec55b3d22cb1ba454049b99d4275ec9135c64d9b7c25e0e09c37514f32dc331",
+    "modell.dsl": "0c6685417b78584f8dd1ebef3b6b915f68d42cda4e07d5a12ec8b1182b7eb396",
+    "modell.mmd": "882c6dd37b09b00c66d7eafd521bee4f059bc5efd259e9fb96a3bbbe6bbbd3a3",
+    "modell.pdf": "9168099d0dfb2be934426fbcfb4cec89daf1d5478a2479d00f80447dce68a73d",
+    "modell.sparx.zip": "04fdcd49d07fa43227d953ce8bf00d22ebf72046306e20d999b9f75e0406aca1",
+    "modell.svg": "b3674a9261b0d5f8c9721037a253814f236de91ecbd9bdad8ff3d266eb3d2643",
+    "modell.vsdx": "45a7df0534573a61a0ab0198d5c207937a63332a72e105c99eb1f276530bd047",
+    "modell.xlsx": "2fb77d700731a7117cb370dfa6b0ab1fcd13bf8d05572d552e92529c0e7f3575"
+  }
+}

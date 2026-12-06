@@ -150,6 +150,9 @@ public final class ArchitectureReportDocxRenderer {
                                                         e.recordedRelevance() == null ? labels.notEvaluated() : percent(e.recordedRelevance()),
                                                         value(e.getIncludedBecause(), labels)))
                                 .toList());
+                ElementCatalogueSources.writeWord(w, labels, graph.nodes().stream()
+                        .filter(node -> node.catalogueOrigin() != null)
+                        .map(node -> ElementCatalogueSources.row(node.id(), node.catalogueOrigin())).toList());
                 ArchitectureWordSectionRenderer.writeResponsibilities(w, labels, graph);
             }
             RequirementEvidenceSection.writeWord(w, report.getNodeAssessments(),

@@ -22,6 +22,20 @@ class CatalogueSourceUuidsTest {
                 node("CI-1151", FIRST, 4), node("CI-1151", SECOND, 4), node("CR-1038", SECOND, 3))));
     }
 
+    @Test void codeOnlyOriginsExcludeAmbiguousRowsEvenWhenTheirUuidAgrees() {
+        var a = node("BP-1002", FIRST, 2);
+        a.setSource("first");
+        var b = node("BP-1002", FIRST, 3);
+        b.setSource("second");
+        assertNull(CatalogueSourceUuids.retainedRows(List.of(a, b)).origin("BP-1002", null, null, null));
+    }
+
+    @Test void retainsExactOriginalTextAndNeverShowsAnEditionOnItsOwn() {
+        String original = "  Quelle & Abschnitt 3\n(Teil 2)  ";
+        assertEquals(original, CatalogueElementOrigin.of(original, " ", null).source());
+        assertNull(CatalogueElementOrigin.of(" ", null, "revision:2026"));
+    }
+
     private static TaxonomyNodeDto node(String code, String uuid, int level) {
         var node = new TaxonomyNodeDto();
         node.setCode(code);

@@ -1208,6 +1208,12 @@ Auf einem schmalen Bildschirm bleibt derselbe Dialog verfügbar. Die häufig ben
 
 Schlägt ein Download fehl, bleiben Ihre Einstellungen im geöffneten Dialog erhalten. Lesen Sie den Hinweis, passen Sie gegebenenfalls das Seitenformat an und wählen Sie erneut **Herunterladen**. Wenn der gespeicherte Umfang nicht geladen werden konnte, verwenden Sie **Erneut laden**. **Abbrechen** oder die Escape-Taste schließen den Dialog, solange kein Download läuft.
 
+### Originalquelle eines Architekturelements nachschlagen
+
+Wählen Sie in der Architekturansicht ein Element. Für Katalogzeilen mit Quellenangabe erscheinen die ursprünglichen Werte aus **Source** und **Reference**. Der Katalogstand bezeichnet die für die Analyse gespeicherte Taxonomie. Bei einem älteren Ergebnis kann die Anwendung die Angaben aus dem damals gespeicherten Katalogbaum wiederherstellen.
+
+In Visio stehen die Angaben in den Shape-Daten, in Archi in den Elementeigenschaften. In Word und PDF finden Sie sie über die Elementkennung im Verzeichnis. Mermaid zeigt einen kurzen Beleg am Knoten und den vollständigen Eintrag im Diagrammquelltext. Über das Exportmenü der Analyse oder der gespeicherten Architektur können Sie die Elemente und gerichteten Beziehungen als Excel oder CSV herunterladen. Die Excel-Arbeitsmappe enthält für beide jeweils ein eigenes Blatt. [Geprüfte Originaldateien und visueller Vergleich](../testing/fragment-reuse/source-pilots/export-formats/README.md)
+
 Weitere Einzelheiten zu Quellen, Formatgrenzen und Screenshot-Herkunft stehen in den [Exportverträgen und Prüfnachweisen](https://github.com/carstenartur/Taxonomy/blob/main/docs/testing/contextual-exports.md).
 
 ---

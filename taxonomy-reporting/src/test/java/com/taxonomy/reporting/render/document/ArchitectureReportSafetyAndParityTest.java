@@ -23,6 +23,7 @@ class ArchitectureReportSafetyAndParityTest {
         var item = new RequirementElementView();
         item.setNodeCode("CP-match");
         item.setTitle("Matched capability");
+        item.setCatalogueOrigin(CatalogueElementOrigin.of("ITILv4, 5.2.15.1", "ITIL 4", "revision:saved-catalogue"));
         item.setTaxonomySheet("CP");
         item.setRelevance(.75);
         item.setResponsibility(new TaxonomyResponsibilityLookup.Assignment("unit-42", "Operations & Review", "CP"));
@@ -45,7 +46,7 @@ class ArchitectureReportSafetyAndParityTest {
         byte[] bytes = new ArchitectureReportDocxRenderer().render(report, "en", reasons);
         try (var document = new XWPFDocument(new ByteArrayInputStream(bytes));
                 var extractor = new XWPFWordExtractor(document)) {
-            for (String content : List.of("unit-42", "retained-graph-branch", "retained-graph-commit",
+            for (String content : List.of("ITILv4, 5.2.15.1", "ITIL 4", "revision:saved-catalogue", "unit-42", "retained-graph-branch", "retained-graph-commit",
                     "RETAINED-ANCHOR-RATIONALE", "1 / 2..4", "RETAINED-GAP-JUDGMENT", "SAVED-NODE-REASON-END")) {
                 assertThat(markdown).contains(content);
                 assertThat(html).contains(content);

@@ -163,9 +163,33 @@ test('current exchange exports recover only unambiguous UUIDs from the matching 
     assert.deepEqual(JSON.parse(f.requests[0].options.body).includedElements,
         [{nodeCode: 'CI-1151', catalogueUuid: uuid},
             {nodeCode: 'BR-1075', catalogueUuid: '57fee725-b3fb-4247-9054-f2eff238b4b8'},
-            ...codes.slice(2).map(nodeCode => ({nodeCode}))]);
+            ...codes.slice(2, -1).map(nodeCode => ({nodeCode})),
+            {nodeCode: 'CI-mismatch', unresolvedCatalogueUuid: uuid}]);
     assert.equal(view.includedElements[0].catalogueUuid, undefined);
     assert.equal(view.includedElements.at(-1).catalogueUuid, uuid);
+});
+
+test('current model exports use original H/I only from the matching retained row, even without a historical UUID', async () => {
+    const uuid = '78505b43-d4b8-4d10-8546-b9ecc42f9803';
+    const stale = {source:'another revision'};
+    const view = {includedElements: [
+        {nodeCode:'A', taxonomySheet:'BP'}, {nodeCode:'B', unresolvedCatalogueUuid:uuid, catalogueOrigin:stale},
+        {nodeCode:'C', taxonomySheet:'BP', catalogueOrigin:stale}, {nodeCode:'D', catalogueOrigin:stale}
+    ], includedRelationships:[]};
+    const f = fixture(view);
+    const row = {level:2, code:'A', taxonomyRoot:'BP', source:'ITIL 4', reference:' 5.2.15.1 '};
+    f.api.retainArchitectureCatalogue(view, [row, {...row, code:'B'}, {...row, code:'C', taxonomyRoot:'IP'},
+        {...row, code:'D'}, {...row, code:'D'}], {analysisCatalogueRevision:'42'});
+    row.source = 'changed after capture';
+    const pending = f.api.exportStructurizrDsl('original');
+    await Promise.resolve();
+    f.resolve({ok:true, headers:{get:() => 'text/plain'}, blob:async () => new Blob(['workspace {}'])});
+    assert.ok(await pending);
+    const [a,b,c,d] = JSON.parse(f.requests[0].options.body).includedElements;
+    assert.deepEqual(a.catalogueOrigin, {source:'ITIL 4', reference:' 5.2.15.1 ', edition:'revision:42'});
+    assert.equal(b.unresolvedCatalogueUuid, uuid);
+    for (const suppressed of [b,c,d]) assert.equal(suppressed.catalogueOrigin, undefined);
+    assert.equal(view.includedElements[1].catalogueOrigin, stale);
 });
 
 test('current Mermaid requests the recorded German content language even when the interface is English', async () => {
@@ -699,6 +723,7 @@ test('main Export SVG and PNG handlers request full-model exports rather than vi
     assert.match(browse,/btnId === 'exportPng'[\s\S]*?TaxonomyExport\.exportPng\(\)/);
     assert.doesNotMatch(browse,/btnId === 'exportSvg'[\s\S]{0,180}?exportSvg\('taxonomyTree'\)/);
     assert.doesNotMatch(browse,/btnId === 'exportPng'[\s\S]{0,180}?exportPng\('taxonomyTree'\)/);
+    assert.doesNotMatch(browse, /btn\.disabled = !svgViewActive/);
 });
 
 

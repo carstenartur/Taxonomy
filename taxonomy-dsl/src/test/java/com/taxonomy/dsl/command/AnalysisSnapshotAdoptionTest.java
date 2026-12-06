@@ -109,16 +109,32 @@ class AnalysisSnapshotAdoptionTest {
     }
     @Test void originalCatalogueIdentitySurvivesAdoptionAndCannotBeReassignedToAnotherSource() {
         String first = "4ec1702a-929e-42a8-807b-cb7c82e1ab47";
-        var reference = com.taxonomy.dsl.model.CatalogueReference.from(first, "Accounting", "Buchhaltung");
+        var reference = com.taxonomy.dsl.model.CatalogueReference.from(first, "Accounting", "Buchhaltung",
+                "ITILv4, 5.2.15.1", "ITIL 4", "revision:catalogue-1");
         var input = new AdoptAnalysisSnapshot("analysis-accounting", "Analysis", "", "a".repeat(64),
                 List.of(new SnapshotElement("accounts", "Component", "Accounting", "", null, reference)), List.of(), Map.of());
         String after = dsl.apply("", input).dsl();
         var adopted = dsl.model(after).findElement("accounts").orElseThrow();
         assertThat(adopted.getExtensions()).containsEntry("x-catalogue-uuid", first)
+                .containsEntry("x-catalogue-source", "ITILv4, 5.2.15.1")
+                .containsEntry("x-catalogue-reference", "ITIL 4")
+                .containsEntry("x-catalogue-edition", "revision:catalogue-1")
                 .doesNotContainKey("x-admbw-catalogue-guid");
         assertThat(com.taxonomy.dsl.model.CatalogueReference.displayTitle(adopted, "de")).isEqualTo("Buchhaltung");
         adopted.setTitle("Kostenstelle");
         assertThat(com.taxonomy.dsl.model.CatalogueReference.displayTitle(adopted, "de")).isEqualTo("Kostenstelle");
+        var earlier = """
+                element accounts type Component {
+                  title: "Locally edited";
+                  x-catalogue-uuid: "%s";
+                }
+                """.formatted(first);
+        var upgraded = dsl.model(dsl.apply(earlier, input).dsl()).findElement("accounts").orElseThrow();
+        assertThat(upgraded.getTitle()).isEqualTo("Locally edited");
+        assertThat(upgraded.getExtensions()).containsEntry("x-catalogue-source", "ITILv4, 5.2.15.1");
+        var authored = earlier.replace("Locally edited\";", "Locally edited\";\n  x-catalogue-reference: \"Earlier edition\";");
+        assertThat(dsl.model(dsl.apply(authored, input).dsl()).findElement("accounts").orElseThrow().getExtensions())
+                .containsEntry("x-catalogue-reference", "Earlier edition").doesNotContainKey("x-catalogue-source");
         var unrelated = com.taxonomy.dsl.model.CatalogueReference.from("d3483d54-ed70-420e-8da9-f4851258cb65", "Accounting", null);
         var conflict = new AdoptAnalysisSnapshot("analysis-other", "Analysis", "", "b".repeat(64),
                 List.of(new SnapshotElement("accounts", "Component", "Accounting", "", null, unrelated)), List.of(), Map.of());

@@ -391,6 +391,12 @@
             [t('workbench.ui.detail.hierarchy'), metadata.hierarchyPath],
             [t('workbench.ui.detail.decision'), metadata.decisionComment]
         ];
+        if (node.catalogueOrigin) {
+            for (const field of ['source', 'reference', 'edition']) {
+                const value = node.catalogueOrigin[field];
+                if (value) rows.push([t('catalogue.origin.' + field), value]);
+            }
+        }
         if (unit) {
             rows.push([t('responsibility.unit'), unit.name + ' (' + unit.unitId + ')']);
             rows.push([t('responsibility.assignmentSource'), unit.sourceId]);
@@ -752,7 +758,7 @@
         // The print adapter observes Fit readiness before cloning the source SVG.
         fitButton.disabled = !enabled;
         layerSelect.disabled = !enabled || layerSelect.options.length < 2;
-        ['downloadArchitectureSvg','downloadArchitecturePdf','downloadArchitectureWord','downloadDecisionWord','downloadArchitectureArchiMate','downloadArchitectureVisio',
+        ['downloadArchitectureSvg','downloadArchitecturePdf','downloadArchitectureCsv','downloadArchitectureExcel','downloadArchitectureWord','downloadDecisionWord','downloadArchitectureArchiMate','downloadArchitectureVisio',
             'downloadSourceCoverage','sourceCoverageCheckpoint'].forEach(function(id) { if(el(id))el(id).disabled=!enabled; });
     }
     function normalizeSource(source) {

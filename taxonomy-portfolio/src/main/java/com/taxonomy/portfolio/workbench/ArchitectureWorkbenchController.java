@@ -183,6 +183,49 @@ public class ArchitectureWorkbenchController {
                 .body(content);
     }
 
+    @GetMapping(value = "/api/projects/{projectId}/architecture-workbench/{snapshotId}.csv", produces = "text/csv")
+    @ResponseBody
+    @Operation(summary = "Export the retained architecture inventory as CSV")
+    public ResponseEntity<byte[]> csv(@PathVariable Long projectId, @PathVariable String snapshotId,
+                                      @RequestParam(required = false) String language) {
+        return inventory(projectId, snapshotId, language, false);
+    }
+
+    @GetMapping(value = "/api/projects/{projectId}/architecture-workbench/{snapshotId}.xlsx",
+            produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    @ResponseBody
+    @Operation(summary = "Export retained architecture elements and directed relationships as an Excel workbook")
+    public ResponseEntity<byte[]> excel(@PathVariable Long projectId, @PathVariable String snapshotId,
+                                        @RequestParam(required = false) String language) {
+        return inventory(projectId, snapshotId, language, true);
+    }
+
+    private ResponseEntity<byte[]> inventory(Long projectId, String snapshotId, String language, boolean excel) {
+        var request = scope();
+        var projection = service.load(projectId, snapshotId, request.username(), request.context());
+        var locale = ArchitectureWorkbenchService.diagramLocale(projection, DocumentLanguage.optionalOverride(language));
+        var renderer = new com.taxonomy.reporting.render.document.ArchitectureInventoryTable(excel);
+        var metadata = new java.util.LinkedHashMap<String,String>();
+        metadata.put("snapshot_id", projection.snapshotId());
+        metadata.put("project_id", java.util.Objects.toString(projection.projectId(), ""));
+        metadata.put("requirement_id", java.util.Objects.toString(projection.requirementId(), ""));
+        if (projection.exportProvenance() != null) {
+            var provenance = projection.exportProvenance();
+            metadata.put("requirement_version_id", java.util.Objects.toString(provenance.requirementVersionId(), ""));
+            metadata.put("repository_id", provenance.repositoryId());
+            metadata.put("taxonomy_fingerprint", provenance.taxonomyFingerprint());
+        }
+        metadata.put("branch", projection.branchName());
+        metadata.put("commit", projection.commitSha());
+        var bytes = renderer.render(projection.diagram(), projection.nodeReasons(), projection.relationReasons(),
+                metadata, "de".equals(locale.getLanguage()));
+        var format = renderer.descriptor();
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(format.contentType())).contentLength(bytes.length)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        disposition(projection.exportLabel().fileName("architecture." + format.fileExtension())))
+                .body(bytes);
+    }
+
     @GetMapping(value = "/api/projects/{projectId}/architecture-workbench/{snapshotId}.archimate.zip",
             produces = "application/zip")
     @ResponseBody

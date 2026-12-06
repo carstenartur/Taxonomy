@@ -115,7 +115,8 @@ public class TaxDslExportService implements ProjectCatalogueSeed {
                 el.setTitle(node.getNameEn());
                 el.setDescription(node.getDescriptionEn());
                 el.setTaxonomy(node.getTaxonomyRoot());
-                var reference = CatalogueReference.from(node.getUuid(), node.getNameEn(), node.getNameDe());
+                var reference = CatalogueReference.from(node.getUuid(), node.getNameEn(), node.getNameDe(),
+                        node.getSource(), node.getReference(), null);
                 if (reference != null) reference.writeTo(el.getExtensions());
                 if (node.getParentCode() != null) el.getExtensions().put("x-catalogue-parent", node.getParentCode());
                 if (node.getSortOrder() != null) el.getExtensions().put("x-catalogue-order", node.getSortOrder().toString());

@@ -1174,6 +1174,12 @@ The same dialog is available on narrow screens. Common choices appear first; ope
 
 If a download fails, your settings remain in the open dialog. Read the message, adjust the page layout if needed and click **Download** again. If the saved scope could not be loaded, use **Retry loading**. **Cancel** or Escape closes the dialog while no download is running.
 
+### Look up the original source of an architecture element
+
+Select an element in the architecture view. For catalogue rows that carry a citation, the element details show the original **Source** and **Reference** values. The catalogue revision identifies the taxonomy retained for the analysis. A historical result can recover its citations from its own saved catalogue tree.
+
+Visio exposes the citation in Shape Data and Archi in the element properties. Use the element ID to find its entry in the Word or PDF inventory. Mermaid displays a short citation on the node and keeps the complete entry in the diagram source. Use the export menu in the analysis or the saved architecture to download the elements and directed relationships in Excel or CSV format. The Excel workbook contains a separate worksheet for each. [Verified example files and visual comparison](../testing/fragment-reuse/source-pilots/export-formats/README.md)
+
 See the [export contracts and verification evidence](https://github.com/carstenartur/Taxonomy/blob/main/docs/testing/contextual-exports.md) for source handling, format limits and screenshot provenance.
 
 ---

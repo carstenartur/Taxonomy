@@ -133,7 +133,7 @@ class NativeReferencePortfolioSessionTest {
         JsonNode snapshot = retainedSnapshot;
         String snapshotId = snapshot.required("summary").required("id").asString();
         var checks = new ArrayList<Executable>();
-        for (String format : List.of("json","html","docx")) {
+        for (String format : List.of("json","html","docx","csv","xlsx")) {
             checks.add(() -> {
                 var response = request("GET",project+"/snapshots/"+snapshotId+"/decision-report/"+format+"?language=de",null,null,200);
                 assertThat(response.headers().firstValue("X-Taxonomy-Snapshot-Id")).contains(snapshotId);
@@ -214,6 +214,12 @@ class NativeReferencePortfolioSessionTest {
             }
         }
         if (!empty && Boolean.getBoolean("taxonomy.reference.exchangeBundles")) {
+            for (String format : List.of("svg", "csv", "xlsx")) {
+                var response = request("GET", project + "/architecture-workbench/" + id + "." + format + "?language=de",
+                        null, null, 200);
+                assertThat(response.body()).isNotEmpty();
+                Files.write(exports.resolve("architecture." + format), response.body(), StandardOpenOption.CREATE_NEW);
+            }
             for (String format : List.of("archimate", "visio")) {
                 var response = request("GET", project + "/architecture-workbench/" + id + "." + format + ".zip",
                         null, null, 200);

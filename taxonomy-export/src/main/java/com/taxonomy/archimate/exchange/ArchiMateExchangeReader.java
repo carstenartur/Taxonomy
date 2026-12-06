@@ -125,12 +125,14 @@ public final class ArchiMateExchangeReader {
             var p = element.properties();
             boolean unscored = relevanceUnrecorded(p);
             boolean depthUnrecorded = p.containsKey("taxonomy.depthUnrecorded") && flag(p, "taxonomy.depthUnrecorded");
+            var origin = com.taxonomy.dto.CatalogueElementOrigin.of(optional(p, "taxonomy.catalogueSource"),
+                    optional(p, "taxonomy.catalogueReference"), optional(p, "taxonomy.catalogueEdition"));
             return new DiagramNode(element.id(), element.label(), value(p, "taxonomy.type"),
                     unscored ? 0 : number(p, "taxonomy.relevance"), flag(p, "taxonomy.anchor"), integer(p, "taxonomy.layer"),
                     integer(p, "taxonomy.depth"), flag(p, "taxonomy.selectedForImpact"),
                     optional(p, "taxonomy.parentId"), false, responsibility(p),
                     unscored || depthUnrecorded ? new DiagramNode.MissingMeasurements(unscored, depthUnrecorded) : null,
-                    optional(p, "taxonomy.catalogueUuid"));
+                    optional(p, "taxonomy.catalogueUuid"), origin);
         }).toList();
         List<DiagramEdge> edges = model.relationships().stream().map(relation -> {
             var p = relation.properties();

@@ -351,7 +351,7 @@
     }
 
     // Only a tree delivered together with this specific view identifies its historical catalogue.
-    var retainedCatalogueUuids = new WeakMap();
+    var retainedCatalogues = new WeakMap();
     function normalizedCatalogueUuid(value) {
         if (typeof value !== 'string') return null;
         var uuid = value.trim().toLowerCase();
@@ -361,9 +361,10 @@
                 || uuid === '00000000-0000-0000-0000-000000000000') return null;
         return uuid;
     }
-    function retainArchitectureCatalogue(view, tree) {
+    function retainArchitectureCatalogue(view, tree, binding) {
         if (!view || typeof view !== 'object' || !Array.isArray(tree) || !tree.length) return;
         var byCode = new Map(), byUuid = new Map(), ambiguous = new Set(), visited = new Set();
+        var rows = new Map(), repeated = new Set();
         var pending = tree.slice();
         while (pending.length) {
             var node = pending.pop();
@@ -371,6 +372,8 @@
             visited.add(node);
             if (Array.isArray(node.children)) node.children.forEach(function (child) { pending.push(child); });
             if (!(node.level > 0) || typeof node.code !== 'string' || !node.code.trim()) continue;
+            if (rows.has(node.code)) repeated.add(node.code);
+            else rows.set(node.code, {sheet:node.taxonomyRoot, source:node.source, reference:node.reference});
             var uuid = normalizedCatalogueUuid(node.uuid);
             if (!uuid) continue;
             if (byCode.has(node.code) && byCode.get(node.code) !== uuid) ambiguous.add(node.code);
@@ -380,8 +383,28 @@
                 ambiguous.add(byUuid.get(uuid));
             } else byUuid.set(uuid, node.code);
         }
-        ambiguous.forEach(function (code) { byCode.delete(code); });
-        retainedCatalogueUuids.set(view, byCode);
+        ambiguous.forEach(function (code) { byCode.delete(code); rows.delete(code); });
+        repeated.forEach(function (code) { rows.delete(code); });
+        var revision = binding?.analysisCatalogueRevision;
+        retainedCatalogues.set(view, {uuids:byCode, rows:rows, edition:revision == null ? undefined : 'revision:' + revision});
+    }
+
+    function retainedCatalogueElement(element, catalogue) {
+        var recorded = catalogue.uuids.get(element.nodeCode);
+        var claim = normalizedCatalogueUuid(element.unresolvedCatalogueUuid) || normalizedCatalogueUuid(element.catalogueUuid);
+        var conflict = claim && claim !== recorded;
+        var row = catalogue.rows.get(element.nodeCode);
+        var origin;
+        if (row && !conflict && (element.taxonomySheet == null || element.taxonomySheet === row.sheet)) {
+            var source = typeof row.source === 'string' && row.source.trim() ? row.source : undefined;
+            var reference = typeof row.reference === 'string' && row.reference.trim() ? row.reference : undefined;
+            if (source || reference) origin = {source:source, reference:reference, edition:catalogue.edition};
+        }
+        return Object.assign({}, element, {
+            catalogueUuid: conflict ? undefined : recorded,
+            unresolvedCatalogueUuid: conflict ? claim : undefined,
+            catalogueOrigin: origin
+        });
     }
 
     var diagramExportBusy = false;
@@ -561,13 +584,9 @@
             if (/\/(visio|pdf|svg)$/.test(url) && typeof exportView.originalRequirementText !== 'string') {
                 exportView.originalRequirementText = state.lastAnalyzedText;
             }
-            var sourceUuids = retainedCatalogueUuids.get(state.currentArchView);
+            var catalogue = retainedCatalogues.get(state.currentArchView);
             exportView.includedElements = exportView.includedElements.map(function (element) {
-                if (sourceUuids) {
-                    var recorded = sourceUuids.get(element.nodeCode);
-                    var explicit = normalizedCatalogueUuid(element.catalogueUuid);
-                    element = Object.assign({}, element, {catalogueUuid: !explicit || explicit === recorded ? recorded : undefined});
-                }
+                if (catalogue) element = retainedCatalogueElement(element, catalogue);
                 var reason = state.currentReasons?.[element.nodeCode];
                 if (typeof reason !== 'string' || !reason.trim()
                         || reason === element.includedBecause || reason === element.presenceReason) return element;

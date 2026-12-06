@@ -50,6 +50,7 @@ public final class SparxDiagramHandoff {
             Map<String, String> attributes = new TreeMap<>();
             attributes.put("tag:taxonomy.mappingProfile", SparxMappingProfile.PROFILE + "@3");
             attributes.put("tag:taxonomy.sourceId", node.id());
+            CatalogueExportProperties.from(node.catalogueOrigin()).forEach((key, value) -> attributes.put("tag:" + key, value));
             if (node.catalogueUuid() != null) attributes.put("tag:taxonomy.catalogueUuid", node.catalogueUuid());
             if (node.responsibility() != null) {
                 var owner = node.responsibility();

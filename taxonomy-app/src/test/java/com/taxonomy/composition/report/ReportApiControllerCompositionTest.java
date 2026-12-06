@@ -69,7 +69,7 @@ class ReportApiControllerCompositionTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"markdown", "html", "docx", "json"})
+    @ValueSource(strings = {"markdown", "html", "docx", "csv", "xlsx", "json"})
     void invalidRequestsRemainBadRequestsBeforeAnyBackendAccess(String format) {
         var invalid = new ReportApiController.ReportRequest[] {
                 null, new ReportApiController.ReportRequest(null, "business", 0),
@@ -81,7 +81,7 @@ class ReportApiControllerCompositionTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"markdown", "html", "docx"})
+    @ValueSource(strings = {"markdown", "html", "docx", "csv", "xlsx"})
     void fileFormatsKeepRendererBytesAndDownloadHeaders(String format) {
         var report = new ArchitectureReport();
         when(reports.generateReport(request.scores(), request.businessText(), request.minScore())).thenReturn(report);
@@ -179,6 +179,8 @@ class ReportApiControllerCompositionTest {
             case "markdown" -> controller.exportMarkdown(value);
             case "html" -> controller.exportHtml(value);
             case "docx" -> controller.exportDocx(value);
+            case "csv" -> controller.exportCsv(value);
+            case "xlsx" -> controller.exportExcel(value);
             case "json" -> controller.exportJson(value);
             default -> throw new AssertionError(format);
         };

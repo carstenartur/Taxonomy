@@ -97,10 +97,10 @@ class MermaidExportTests {
 
         String result = mermaidExportService.export(model);
 
-        assertThat(result).contains("classDef cap fill:#4A90D9");
-        assertThat(result).contains("classDef proc fill:#27AE60");
-        assertThat(result).contains("classDef svc fill:#F39C12");
-        assertThat(result).contains("classDef app fill:#8E44AD");
+        assertThat(result).contains("classDef cap fill:" + com.taxonomy.export.DiagramPresentation.fill("Capabilities"));
+        assertThat(result).contains("classDef proc fill:" + com.taxonomy.export.DiagramPresentation.fill("Business Processes"));
+        assertThat(result).contains("classDef svc fill:" + com.taxonomy.export.DiagramPresentation.fill("Services"));
+        assertThat(result).contains("classDef app fill:" + com.taxonomy.export.DiagramPresentation.fill("Applications"));
     }
 
     @Test

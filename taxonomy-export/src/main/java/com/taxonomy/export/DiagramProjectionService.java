@@ -1,6 +1,7 @@
 package com.taxonomy.export;
 
 import com.taxonomy.diagram.DiagramEdge;
+import com.taxonomy.dto.CatalogueSourceUuids.RetainedRows;
 import com.taxonomy.diagram.DiagramLayout;
 import com.taxonomy.diagram.DiagramModel;
 import com.taxonomy.diagram.DiagramNode;
@@ -156,6 +157,19 @@ public class DiagramProjectionService {
 
     public DiagramModel projectRaw(RequirementArchitectureView view, String title, boolean german,
                                    Map<String, String> retainedUuids, boolean candidateReview) {
+        return projectRaw(view, title, german, retainedUuids, candidateReview, null, null);
+    }
+
+    /** Resolve bibliography and UUID against the same frozen row before any identity sanitization. */
+    public DiagramModel projectRetained(RequirementArchitectureView view, String title, boolean german,
+                                        RetainedRows retained, String revision, boolean candidateReview) {
+        return projectRaw(view, title, german, retained == null ? null : retained.uuids(), candidateReview,
+                retained, revision);
+    }
+
+    private DiagramModel projectRaw(RequirementArchitectureView view, String title, boolean german,
+                                    Map<String, String> retainedUuids, boolean candidateReview,
+                                    RetainedRows retained, String revision) {
         if (view == null) {
             return new DiagramModel(title, List.of(), List.of(),
                     new DiagramLayout("LR", true));
@@ -185,7 +199,14 @@ public class DiagramProjectionService {
             String sourceUuid = el.getCatalogueUuid();
             if (retainedUuids != null) {
                 String recorded = retainedUuids.get(el.getNodeCode());
-                sourceUuid = sourceUuid == null || sourceUuid.equals(recorded) ? recorded : null;
+                String claimed = el.claimedCatalogueUuid();
+                sourceUuid = claimed == null || claimed.equals(recorded) ? recorded : null;
+            }
+            var origin = el.getCatalogueOrigin();
+            if (retained != null) {
+                origin = retained.origin(el.getNodeCode(), el.getTaxonomySheet(), el.claimedCatalogueUuid(), revision);
+            } else if (el.claimedCatalogueUuid() != null && sourceUuid == null) {
+                origin = null;
             }
             nodes.add(new DiagramNode(
                     el.getNodeCode(),
@@ -199,7 +220,8 @@ public class DiagramProjectionService {
                     parentId,
                     false,
                     el.getResponsibility(), relevanceMissing || depthMissing
-                            ? new DiagramNode.MissingMeasurements(relevanceMissing, depthMissing) : null, sourceUuid));
+                            ? new DiagramNode.MissingMeasurements(relevanceMissing, depthMissing) : null, sourceUuid,
+                    origin));
         }
 
         List<DiagramEdge> edges = new ArrayList<>();

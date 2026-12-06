@@ -560,7 +560,7 @@
             S.currentProductCoverageGaps = payload.productCoverageGaps || [];
             const workingView = window.TaxonomyCandidateEvidence?.workingView?.(payload) || payload?.architectureView;
             S.currentArchView = workingView || null;
-            window.TaxonomyExport?.retainArchitectureCatalogue?.(workingView, payload.taxonomyTree);
+            window.TaxonomyExport?.retainArchitectureCatalogue?.(workingView, payload.taxonomyTree, payload.modelBinding);
             // Hydration precedes renderer readiness; never depend on the scoring module here.
             var report = Object.prototype.hasOwnProperty.call(payload, 'relationSearchReport')
                 ? payload.relationSearchReport : payload.architectureView?.relationSearchReport;

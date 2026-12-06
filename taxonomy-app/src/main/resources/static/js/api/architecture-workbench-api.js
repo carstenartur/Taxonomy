@@ -83,6 +83,12 @@ window.ArchitectureWorkbenchApi = (function () {
         pdfUrl: function (projectId, snapshotId, source) {
             return base(projectId, snapshotId, '.pdf', source, true);
         },
+        csvUrl: function (projectId, snapshotId, source) {
+            return base(projectId, snapshotId, '.csv', source, true);
+        },
+        excelUrl: function (projectId, snapshotId, source) {
+            return base(projectId, snapshotId, '.xlsx', source, true);
+        },
         sourceCoverageUrl: function (projectId, snapshotId, source, checkpoint) {
             const path = base(projectId, snapshotId, '.source-coverage.json', source);
             if (!checkpoint) return path;

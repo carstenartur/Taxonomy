@@ -140,6 +140,8 @@ class OpenApiSecurityDocumentationTest {
             "/api/projects/{projectId}/snapshots/{snapshotId}/architecture-report/docx",
             "/api/projects/{projectId}/snapshots/{snapshotId}/decision-report/{formatId}",
             "/api/projects/{projectId}/architecture-workbench/{snapshotId}.svg",
+            "/api/projects/{projectId}/architecture-workbench/{snapshotId}.csv",
+            "/api/projects/{projectId}/architecture-workbench/{snapshotId}.xlsx",
             "/api/projects/{projectId}/architecture-workbench/{snapshotId}.pdf",
             "/api/projects/{projectId}/architecture-workbench/{snapshotId}.archimate.xml",
             "/api/projects/{projectId}/architecture-workbench/{snapshotId}.archimate.zip",

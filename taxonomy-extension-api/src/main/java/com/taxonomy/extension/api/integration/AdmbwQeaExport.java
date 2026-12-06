@@ -57,6 +57,8 @@ public interface AdmbwQeaExport extends IntegrationConnectorExtension {
     /** Set when the writer preserves reviewed BWRequirement tagged values. */
     default boolean supportsAssessedRequirementTags() { return false; }
 
+    default boolean supportsCatalogueOrigins() { return false; }
+
     record Delivery(String projectCode, String commit, List<View> views, String coverageNotes) {
         public Delivery { views = List.copyOf(views); }
         public Delivery(String projectCode, String commit, List<View> views) {
@@ -70,10 +72,34 @@ public interface AdmbwQeaExport extends IntegrationConnectorExtension {
             elements = List.copyOf(elements);
             connectors = List.copyOf(connectors);
         }
+
+        /** Printable, element-keyed evidence for native diagram Notes, including reused unmodified EA objects. */
+        public String catalogueNotes() {
+            var notes = new StringBuilder();
+            for (var element : elements) {
+                if (element.catalogueOrigin() == null && element.catalogueBinding() == null) continue;
+                notes.append("\n").append(element.ref()).append(" · ").append(element.name());
+                if (element.catalogueGuid() != null) notes.append(" · ").append(element.catalogueGuid());
+                if (element.catalogueBinding() != null) notes.append("\nEA catalogue binding: ").append(element.catalogueBinding());
+                var origin = element.catalogueOrigin();
+                if (origin == null) continue;
+                if (origin.source() != null) notes.append("\nOriginal catalogue source: ").append(origin.source());
+                if (origin.reference() != null) notes.append("\nOriginal catalogue reference: ").append(origin.reference());
+                if (origin.edition() != null) notes.append("\nCatalogue edition or revision: ").append(origin.edition());
+            }
+            return notes.isEmpty() ? "" : "\nCatalogue sources · " + name + "\n" + notes;
+        }
     }
 
+    record CatalogueOrigin(String source, String reference, String edition) { }
+
     record Element(String ref, String stereotype, String name, String notes, String catalogueGuid,
-                   Integer requirementVersion, String requirementContentHash, Map<String, String> assessedTags) {
+                   Integer requirementVersion, String requirementContentHash, Map<String, String> assessedTags,
+                   String catalogueBinding, CatalogueOrigin catalogueOrigin) {
+        public Element(String ref, String stereotype, String name, String notes, String catalogueGuid,
+                       Integer requirementVersion, String requirementContentHash, Map<String, String> assessedTags) {
+            this(ref, stereotype, name, notes, catalogueGuid, requirementVersion, requirementContentHash, assessedTags, null, null);
+        }
         public Element { assessedTags = assessedTags == null ? Map.of() : Map.copyOf(assessedTags); }
         public Element(String ref, String stereotype, String name, String notes, String catalogueGuid,
                        Integer requirementVersion, String requirementContentHash) {

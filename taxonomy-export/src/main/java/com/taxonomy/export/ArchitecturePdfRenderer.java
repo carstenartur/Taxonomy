@@ -593,6 +593,7 @@ public final class ArchitecturePdfRenderer {
             lines.add(node.type() + language.text(" | Parent: ", " | Übergeordnet: ")
                     + (node.parentId() == null ? language.text("not included", "nicht enthalten") : node.parentId()));
             lines.addAll(DiagramPresentation.responsibilityDetails(node.responsibility(), language));
+            lines.addAll(CatalogueExportProperties.lines(node.catalogueOrigin(), language));
             String reason = nodeReasons.get(node.id());
             if (reason != null && !reason.isBlank()) lines.add(language.text("Explanation: ", "Begründung: ") + reason);
             entries.add(new Entry(node.id(), lines));

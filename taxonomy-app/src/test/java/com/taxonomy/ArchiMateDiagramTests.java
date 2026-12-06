@@ -321,66 +321,16 @@ class ArchiMateDiagramTests {
     }
 
     @Test
-    void convertCapabilitiesColorIsYellow() {
-        DiagramModel model = new DiagramModel("Color",
-                List.of(new DiagramNode("N1", "Cap", "Capabilities", 0.9, true, 1)),
-                List.of(),
-                new DiagramLayout("LR", true));
-
-        ArchiMateModel result = archiMateDiagramService.convert(model);
-        ArchiMateViewNode node = result.view().nodes().get(0);
-
-        assertThat(node.r()).isEqualTo(255);
-        assertThat(node.g()).isEqualTo(255);
-        assertThat(node.b()).isEqualTo(181);
-    }
-
-    @Test
-    void convertServicesColorIsBlue() {
-        int[] color = ArchiMateDiagramService.toColor("Services");
-        assertThat(color).containsExactly(181, 255, 255);
-    }
-
-    @Test
-    void convertInformationProductsColorIsGreen() {
-        int[] color = ArchiMateDiagramService.toColor("Information Products");
-        assertThat(color).containsExactly(204, 255, 204);
-    }
-
-    @Test
-    void convertDefaultColorIsGray() {
-        int[] color = ArchiMateDiagramService.toColor("Unknown");
-        assertThat(color).containsExactly(224, 224, 224);
-    }
-
-    @Test
-    void convertBusinessRolesColorIsLightOrange() {
-        int[] color = ArchiMateDiagramService.toColor("Business Roles");
-        assertThat(color).containsExactly(255, 224, 181);
-    }
-
-    @Test
-    void convertCOIServicesColorIsBlue() {
-        int[] color = ArchiMateDiagramService.toColor("COI Services");
-        assertThat(color).containsExactly(181, 255, 255);
-    }
-
-    @Test
-    void convertCommunicationsServicesColorIsLightBlue() {
-        int[] color = ArchiMateDiagramService.toColor("Communications Services");
-        assertThat(color).containsExactly(204, 224, 255);
-    }
-
-    @Test
-    void convertCoreServicesColorIsBlue() {
-        int[] color = ArchiMateDiagramService.toColor("Core Services");
-        assertThat(color).containsExactly(181, 255, 255);
-    }
-
-    @Test
-    void convertUserApplicationsColorIsBlue() {
-        int[] color = ArchiMateDiagramService.toColor("User Applications");
-        assertThat(color).containsExactly(181, 255, 255);
+    void convertUsesSharedLayerPalette() {
+        for (String type : List.of("Capabilities", "Services", "Information Products", "Business Roles",
+                "COI Services", "Core Services", "Communications Services", "User Applications")) {
+            DiagramModel model = new DiagramModel("Colors", List.of(new DiagramNode("N1", "Node", type, .9, true, 1)),
+                    List.of(), new DiagramLayout("LR", true));
+            ArchiMateViewNode node = archiMateDiagramService.convert(model).view().nodes().get(0);
+            String color = "#%02X%02X%02X".formatted(node.r(), node.g(), node.b());
+            assertThat(color).as(type).isEqualTo(com.taxonomy.export.DiagramPresentation.fill(type));
+        }
+        assertThat(ArchiMateDiagramService.toColor("Unknown")).containsExactly(224, 224, 224);
     }
 
     @Test

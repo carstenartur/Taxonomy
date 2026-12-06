@@ -2,6 +2,8 @@
 
 Am 6. Dezember 2026 lieferte die lokale Vorschau bei acht fachlich positiven Kurzfällen mit Quellenbausteinen alle 16 vorab festgelegten C3-Zieltreffer. Der Stand von [PR #1662](https://github.com/carstenartur/Taxonomy/pull/1662) und der Vergleich mit erweitertem Wortschatz erreichten jeweils zwölf. Alle vier zusätzlichen Treffer betrafen deutschsprachige Eingaben. Für zwei unvollständige Anforderungen zeigte die Vorschau offene Rollen. Die vier fachfremden Kontrollen lösten keinen Bausteinvorschlag aus. Die zusätzliche Prüfung erhöhte in diesem Lauf die warme p95-Latenz gegenüber #1662 um 0,953063 ms. [Messwerte pro Fall und Vergleichsarm](comparison.json)
 
+[Architekturvergleich mit sechs geöffneten Ansichten, Originalexporten und geprüften Quellen je Element](export-formats/README.md)
+
 ## Versuchsaufbau
 
 | Vergleichsarm | Implementierung und Konfiguration | Sichtbare Solltreffer | Positive Fälle mit allen Soll-IDs | Warme p50 | Warme p95 |

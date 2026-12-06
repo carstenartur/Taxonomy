@@ -4,6 +4,7 @@ import com.taxonomy.reporting.render.decision.DecisionReportLabels;
 import com.taxonomy.diagram.*;
 import com.taxonomy.export.DiagramEdgeRouting;
 import com.taxonomy.export.DiagramTextWrapper;
+import com.taxonomy.export.ExportTheme;
 
 import java.awt.*;
 import java.awt.geom.*;
@@ -42,6 +43,10 @@ public final class ArchitectureFigureRenderer {
     }
 
     public RenderedFigure render(ArchitectureFigurePlanner.Panel panel, String language) {
+        return render(panel, language, true);
+    }
+
+    public RenderedFigure render(ArchitectureFigurePlanner.Panel panel, String language, boolean showResponsibilities) {
         var labels = new DecisionReportLabels(language);
         var scene = panel.scene();
         if (!Double.isFinite(scene.width())
@@ -82,8 +87,9 @@ public final class ArchitectureFigureRenderer {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             for (var edge : figureEdges) {
-                g.setColor(new Color(0x64748B));
-                g.setStroke(stroke(edge.edge().relationCategory()));
+                boolean proposed = edge.edge().metadata() != null && edge.edge().metadata().proposed();
+                g.setColor(Color.decode(ExportTheme.defaults().relationshipStroke(edge.edge().relationType(), proposed)));
+                g.setStroke(proposed ? new BasicStroke(2, 0, 0, 10, new float[] {6, 4}, 0) : new BasicStroke(2));
                 g.draw(edge.path());
                 double dx = Math.cos(edge.angle()), dy = Math.sin(edge.angle());
                 double x = edge.targetX(), y = edge.targetY();
@@ -130,7 +136,7 @@ public final class ArchitectureFigureRenderer {
                         (float) (node.x() + node.width() - scoreWidth - 10),
                         (float) node.y() + 23);
                 g.setFont(new Font("SansSerif", Font.PLAIN, NODE_TITLE_SIZE));
-                var assignment = node.responsibility();
+                var assignment = showResponsibilities ? node.responsibility() : null;
                 float x = (float) node.x() + 10;
                 float titleY = (float) node.y() + 47;
                 int textWidth = (int) node.width() - 20;
@@ -147,50 +153,19 @@ public final class ArchitectureFigureRenderer {
                     drawBounded(g, assignment.name(), x + 14, (float) node.y() + 72, textWidth - 14);
                 }
             }
-            // Compact stable IDs cross-reference the adjacent native relation key and full
-            // inventory.
-            // Long source identifiers remain in those tables rather than covering nearby graph
-            // evidence.
-            if (!panel.overview()) {
+            // Detailed panels keep their inventory keys. Small overviews identify the relation
+            // directly; the collision checks preserve nearby cards, arrows, and other labels.
+            if (!compactOverview || figureEdges.size() <= 18) {
                 var captions = new ArrayList<Rectangle2D>();
                 var connectorInk = figureEdges.stream()
                         .map(edge -> new BasicStroke(5).createStrokedShape(edge.path())).toList();
-                g.setFont(new Font("SansSerif", Font.BOLD, 20));
-                for (int edgeIndex = 0; edgeIndex < figureEdges.size(); edgeIndex++) {
-                    var edge = figureEdges.get(edgeIndex);
-                    String key = edge.edge().id();
-                    int keyWidth = g.getFontMetrics().stringWidth(key);
-                    if (keyWidth > 120) continue;
-                    boolean placed = false;
-                    // A crossing midpoint or a nearby card must not silently remove the key.
-                    // Search along this actual routed path and on both sides of the connector.
-                    for (var anchor : captionAnchors(edge)) {
-                        for (int offset : new int[]{-8, 20, 0}) {
-                            double x = anchor.x, y = anchor.y + offset;
-                            var labelBounds = new Rectangle2D.Double(x - keyWidth / 2.0 - 3, y - 18, keyWidth + 6, 24);
-                            var clearance = new Rectangle2D.Double(labelBounds.x - 4, labelBounds.y - 4,
-                                    labelBounds.width + 8, labelBounds.height + 8);
-                            if (!bounds.contains(labelBounds) || captions.stream().anyMatch(clearance::intersects)
-                                    || scene.nodes().stream().anyMatch(node ->
-                                            labelBounds.intersects(node.x(), node.y(), node.width(), node.height()))) continue;
-                            boolean coversAnotherConnector = false;
-                            for (int other = 0; other < connectorInk.size(); other++) {
-                                if (other != edgeIndex && connectorInk.get(other).intersects(labelBounds)) {
-                                    coversAnotherConnector = true;
-                                    break;
-                                }
-                            }
-                            if (coversAnotherConnector) continue;
-                            g.setColor(Color.WHITE);
-                            g.fill(labelBounds);
-                            g.setColor(new Color(0x334155));
-                            g.drawString(key, (float) (x - keyWidth / 2.0), (float) y);
-                            captions.add(labelBounds);
-                            placed = true;
-                            break;
-                        }
-                        if (placed) break;
-                    }
+                for (int index = 0; index < figureEdges.size(); index++) {
+                    var edge = figureEdges.get(index);
+                    String primary = panel.overview() ? edge.edge().relationType() : edge.edge().id();
+                    String fallback = panel.overview() ? edge.edge().id() : edge.edge().relationType();
+                    g.setFont(new Font("SansSerif", Font.BOLD, panel.overview() ? 15 : 20));
+                    if (!drawEdgeCaption(g, primary, edge, index, bounds, captions, connectorInk, scene))
+                        drawEdgeCaption(g, fallback, edge, index, bounds, captions, connectorInk, scene);
                 }
             }
             var output = new ByteArrayOutputStream();
@@ -247,6 +222,35 @@ public final class ArchitectureFigureRenderer {
 
     private record FigureEdge(DiagramSceneEdge edge, Shape path, double targetX, double targetY,
                               double angle, double labelX, double labelY, boolean detoured) { }
+
+    private static boolean drawEdgeCaption(Graphics2D g, String text, FigureEdge edge, int index, Rectangle2D bounds,
+                                           List<Rectangle2D> captions, List<Shape> connectors, DiagramScene scene) {
+        if (text == null || text.isBlank()) return false;
+        int width = g.getFontMetrics().stringWidth(text);
+        if (width > 160) return false;
+        for (var anchor : captionAnchors(edge)) {
+            for (int offset : new int[]{-8, 20, 0}) {
+                double x = anchor.x, y = anchor.y + offset;
+                var label = new Rectangle2D.Double(x - width / 2.0 - 3, y - g.getFontMetrics().getAscent(),
+                        width + 6, g.getFontMetrics().getHeight());
+                var clearance = new Rectangle2D.Double(label.x - 4, label.y - 4, label.width + 8, label.height + 8);
+                if (!bounds.contains(label) || captions.stream().anyMatch(clearance::intersects)
+                        || scene.nodes().stream().anyMatch(node ->
+                                label.intersects(node.x(), node.y(), node.width(), node.height()))) continue;
+                boolean overlaps = false;
+                for (int other = 0; other < connectors.size(); other++)
+                    if (other != index && connectors.get(other).intersects(clearance)) { overlaps = true; break; }
+                if (overlaps) continue;
+                g.setColor(Color.WHITE);
+                g.fill(label);
+                g.setColor(new Color(0x334155));
+                g.drawString(text, (float) (x - width / 2.0), (float) y);
+                captions.add(label);
+                return true;
+            }
+        }
+        return false;
+    }
 
     private static List<Point2D.Double> captionAnchors(FigureEdge edge) {
         var points = new ArrayList<Point2D.Double>();
@@ -322,12 +326,6 @@ public final class ArchitectureFigureRenderer {
         if (Math.abs(tx - sx) >= Math.abs(ty - sy))
             return new CubicCurve2D.Double(sx, sy, (sx + tx) / 2, sy, (sx + tx) / 2, ty, tx, ty);
         return new CubicCurve2D.Double(sx, sy, sx, (sy + ty) / 2, tx, (sy + ty) / 2, tx, ty);
-    }
-
-    private BasicStroke stroke(String category) {
-        if ("trace".equals(category)) return new BasicStroke(2, 0, 0, 10, new float[] {8, 5}, 0);
-        if ("seed".equals(category)) return new BasicStroke(2, 0, 0, 10, new float[] {2, 5}, 0);
-        return new BasicStroke(2);
     }
 
     private Color color(String type) {

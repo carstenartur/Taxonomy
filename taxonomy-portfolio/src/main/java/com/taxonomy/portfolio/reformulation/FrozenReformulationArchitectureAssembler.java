@@ -49,7 +49,9 @@ final class FrozenReformulationArchitectureAssembler {
                 && Objects.equals(json.write(catalogue), json.write(detail.analysis().getTree() == null ? List.of() : detail.analysis().getTree())),
                 "Frozen catalogue or mappings disagree with snapshot detail");
 
-        var sourceUuids = new HashMap<>(CatalogueSourceUuids.fromTree(Arrays.asList(catalogue)));
+        var retainedRows = CatalogueSourceUuids.retainedRows(Arrays.asList(catalogue));
+        var sourceUuids = new HashMap<>(retainedRows.uuids());
+        var declaredUuids = new HashMap<String, String>();
         var names = new HashMap<String, TaxonomyNodeDto>();
         for (var root : catalogue) index(root, names);
         var view = payload.getArchitectureView();
@@ -61,7 +63,8 @@ final class FrozenReformulationArchitectureAssembler {
                 if (element.getScoreDetail() == null && (element.getOrigin() == com.taxonomy.dto.NodeOrigin.RELATION_EVIDENCE
                         || element.getOrigin() == com.taxonomy.dto.NodeOrigin.REQUIREMENT_EVIDENCE))
                     unscoredElements.add(element.getNodeCode());
-                String explicit = element.getCatalogueUuid();
+                String explicit = element.claimedCatalogueUuid();
+                declaredUuids.put(element.getNodeCode(), explicit);
                 if (explicit != null && !explicit.equals(sourceUuids.get(element.getNodeCode()))) sourceUuids.remove(element.getNodeCode());
                 if (element.getResponsibility() != null) assignments.putIfAbsent(element.getNodeCode(), element.getResponsibility());
             }
@@ -82,7 +85,9 @@ final class FrozenReformulationArchitectureAssembler {
                     element.directScore() > 0, 0, node.getLevel(), element.selectedForImpact(),
                     parent, false, assignments.get(element.nodeCode()),
                     candidate || unscoredElements.contains(element.nodeCode()) ? new DiagramNode.MissingMeasurements(true, false) : null,
-                    sourceUuids.get(element.nodeCode())));
+                    sourceUuids.get(element.nodeCode()),
+                    retainedRows.origin(element.nodeCode(), element.taxonomyRoot(), declaredUuids.get(element.nodeCode()),
+                            com.taxonomy.dto.CatalogueElementOrigin.revision(payload.getModelBinding()))));
             elementDetails.add(element.nodeCode() + " — " + label + " · " + Objects.toString(element.presenceReason(), "")
                     + " · " + Objects.toString(baseline.language().equals("de") ? node.getDescriptionDe() : node.getDescriptionEn(), "")
                     + " · " + element.reviewStatus());

@@ -130,6 +130,12 @@ public class RetainedCataloguePreview {
             return prepareFragments(original, model).matches(admittedCodes, recorded);
         }
 
+        public com.taxonomy.dto.CatalogueElementOrigin catalogueOrigin(String code, String root, String edition) {
+            var row = index.node(code);
+            return row == null || row.level() <= 0 || !row.taxonomyRoot().equals(root) ? null :
+                    com.taxonomy.dto.CatalogueElementOrigin.of(row.source(), row.reference(), edition);
+        }
+
         RootCatalogueSnapshot.Node node(String code) {
             return index.node(code);
         }

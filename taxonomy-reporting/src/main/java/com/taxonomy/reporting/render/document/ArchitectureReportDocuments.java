@@ -45,7 +45,8 @@ public final class ArchitectureReportDocuments {
                                                 n.anchor(),
                                                 n.parentId(),
                                                 n.container(),
-                                                n.depthRecorded() ? n.depth() : null))
+                                                n.depthRecorded() ? n.depth() : null,
+                                                n.catalogueUuid(), n.catalogueOrigin()))
                         .toList(),
                 graph.edges().stream()
                         .sorted(Comparator.comparing(DiagramEdge::id))

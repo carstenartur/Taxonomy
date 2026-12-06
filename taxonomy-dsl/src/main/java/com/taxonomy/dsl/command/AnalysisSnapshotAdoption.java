@@ -75,6 +75,18 @@ final class AnalysisSnapshotAdoption {
                     throw problem("SNAPSHOT_IDENTITY_CONFLICT", "Existing element has a different source catalogue UUID: " + element.id());
                 if (existing.getProperties().stream().map(PropertyAst::key).distinct().count() != existing.getProperties().size())
                     throw problem("DUPLICATE_PROPERTY", "Existing element has ambiguous properties");
+                if (existingUuid != null && reference != null && existingUuid.equalsIgnoreCase(reference.uuid())
+                        && existing.property(CatalogueReference.SOURCE) == null
+                        && existing.property(CatalogueReference.REFERENCE) == null
+                        && existing.property(CatalogueReference.EDITION) == null) {
+                    var captured = new LinkedHashMap<String, String>();
+                    reference.writeOriginTo(captured);
+                    if (!captured.isEmpty()) {
+                        var current = ArchitectureSemanticPatch.index(next).get("element:" + element.id());
+                        next = ArchitectureSemanticPatch.replace(next, current,
+                                ArchitectureDslCommands.block("element", current.getHeaderTokens(), captured, current));
+                    }
+                }
             } else {
                 // The element inputs were validated above. Mark only the generated value we actually install.
                 var properties = new LinkedHashMap<String, String>();

@@ -236,22 +236,26 @@ it does not measure model quality or the newer analysis path.
 ```mermaid
 flowchart TD
     subgraph Capabilities["🔵 Capabilities"]
-        CP_1023(["Communication and Information System Ca…<br/>★ ⚠ 85%"])
+    %% catalogue {"element":"CP-1023","origin":{"reference":"Bi-SC Capability Hierarchy"}}
+        CP_1023(["Communication and Information System Ca…<br/>★ ⚠ 85%<br/>Ref. Bi-SC Capability Hierarchy"])
     end
     subgraph Business_Roles["🟢 Roles"]
         BR["Business Roles<br/>60.75%"]
     end
     subgraph Business_Processes["🟢 Processes"]
-        BP_1490["Health Services<br/>58%"]
+    %% catalogue {"element":"BP-1490","origin":{"source":"AJP-4.10, 2.3"}}
+        BP_1490["Health Services<br/>58%<br/>Source: AJP-4.10, 2.3"]
     end
     subgraph Core_Services["🟠 Core Services"]
-        CR_1047(["Infrastructure Services<br/>★ 75%"])
+    %% catalogue {"element":"CR-1047","origin":{"reference":"AC/322-D(2009)0027"}}
+        CR_1047(["Infrastructure Services<br/>★ 75%<br/>Ref. AC/322-D(2009)0027"])
     end
     subgraph COI_Services["🟠 COI Services"]
         CI["COI Services<br/>73.6%"]
     end
     subgraph User_Applications["🟣 Applications"]
-        UA_1574["Unified Communication Applications<br/>62%"]
+    %% catalogue {"element":"UA-1574","origin":{"reference":"2011"}}
+        UA_1574["Unified Communication Applications<br/>62%<br/>Ref. 2011"]
     end
     subgraph Communications_Services["🔴 Communications"]
         CO_1011(["Communications Access Services<br/>★ ⚠ 80%"])
@@ -269,14 +273,14 @@ flowchart TD
     UA_1574 -->|supports| BP_1490
     CO_1011 -->|supports| BP_1490
     CP_1023 -->|is realized by| CO_1050
-    classDef cap fill:#4A90D9,color:#fff,stroke:#2171B5
-    classDef proc fill:#27AE60,color:#fff,stroke:#1E8449
-    classDef role fill:#27AE60,color:#fff,stroke:#1E8449
-    classDef svc fill:#F39C12,color:#fff,stroke:#D68910
-    classDef app fill:#8E44AD,color:#fff,stroke:#6C3483
-    classDef info fill:#3498DB,color:#fff,stroke:#2980B9
-    classDef comm fill:#E74C3C,color:#fff,stroke:#C0392B
-    classDef hotspot fill:#D32F2F,color:#fff,stroke:#B71C1C,stroke-width:3px
+    classDef cap fill:#DBEAFE,color:#172033,stroke:#64748B
+    classDef proc fill:#DCFCE7,color:#172033,stroke:#64748B
+    classDef role fill:#DCFCE7,color:#172033,stroke:#64748B
+    classDef svc fill:#FEF3C7,color:#172033,stroke:#64748B
+    classDef app fill:#F3E8FF,color:#172033,stroke:#64748B
+    classDef info fill:#FFE4E6,color:#172033,stroke:#64748B
+    classDef comm fill:#CFFAFE,color:#172033,stroke:#64748B
+    classDef hotspot stroke:#334155,stroke-width:3px
     class CP_1023 cap
     class CP_1023 hotspot
     class BR role

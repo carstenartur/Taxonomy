@@ -15,11 +15,17 @@ import java.util.*;
 /** The same architecture evidence is embedded in both snapshot Word reports. */
 public final class ArchitectureWordSectionRenderer {
     private final WordEvidenceTexts evidenceTexts;
+    private final boolean showResponsibilities;
 
     public ArchitectureWordSectionRenderer() { this(null); }
 
     public ArchitectureWordSectionRenderer(WordEvidenceTexts evidenceTexts) {
+        this(evidenceTexts, true);
+    }
+
+    public ArchitectureWordSectionRenderer(WordEvidenceTexts evidenceTexts, boolean showResponsibilities) {
         this.evidenceTexts = evidenceTexts;
+        this.showResponsibilities = showResponsibilities;
     }
 
     public void write(XWPFDocument document, ArchitectureReportDocument report) throws Exception {
@@ -59,7 +65,7 @@ public final class ArchitectureWordSectionRenderer {
         var plan = new ArchitectureFigurePlanner().plan(report.diagram(), report.scene());
         var renderer = new ArchitectureFigureRenderer();
         for (var panel : plan.figures()) {
-            var figure = renderer.render(panel, report.languageTag());
+            var figure = renderer.render(panel, report.languageTag(), showResponsibilities);
             writer.architecturePicture(figure, panel.overview());
             writer.caption(figure.caption(), true);
             if (!panel.overview() && !panel.diagram().edges().isEmpty()) {
@@ -120,7 +126,10 @@ public final class ArchitectureWordSectionRenderer {
                                                 value(e.parentId(), labels)))
                         .toList());
         writer.columnWidths(elements, 14, 26, 21, 13, 9, 17);
-        writeResponsibilities(writer, labels, report.diagram());
+        var sources = report.elements().stream().filter(element -> element.catalogueOrigin() != null)
+                .map(element -> ElementCatalogueSources.row(element.id(), element.catalogueOrigin())).toList();
+        ElementCatalogueSources.writeWord(writer, labels, sources);
+        if (showResponsibilities) writeResponsibilities(writer, labels, report.diagram());
         if (!report.nodeReasons().isEmpty()) {
             writer.heading(labels.recordedNodeReasons(), 2, null);
             report.nodeReasons().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
