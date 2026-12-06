@@ -45,6 +45,26 @@ class WordWitnessInventoryTest {
         }
     }
 
+    @Test void largeFindingsKeepEachOrdinalAndItsCounterpartInShortParagraphs() throws Exception {
+        var location = new Location(Attribution.NO_QUOTE, null, null, null);
+        var witnesses = java.util.stream.IntStream.rangeClosed(1, 17)
+                .mapToObj(i -> new Witness(Kind.OPEN_RELATION, "A", List.of("B-" + i), "SUPPORTS", Direction.OUTGOING,
+                        "", location, State.UNRESOLVED, null, null, "", "", "", null, List.of()))
+                .toList();
+        var register = new RequirementEvidenceRegister(1, "0".repeat(64), List.of(), witnesses, "");
+        try (var doc = new XWPFDocument()) {
+            RequirementEvidenceSection.inventoryWord(new WordDocumentWriter(doc, new DecisionReportLabels("de")),
+                    register, true, new WordEvidenceTexts());
+            var paragraphs = doc.getParagraphs().stream().map(XWPFParagraph::getText).toList();
+            assertThat(paragraphs).contains("17 Belege im Register");
+            var entries = paragraphs.stream().filter(p -> p.startsWith("#")).toList();
+            assertThat(entries).hasSize(5).allMatch(p -> p.chars().filter(c -> c == '#').count() <= 4);
+            assertThat(entries.stream().flatMap(p -> java.util.Arrays.stream(p.split("   ·   "))).toList())
+                    .containsExactlyElementsOf(java.util.stream.IntStream.rangeClosed(1, 17)
+                            .mapToObj(i -> "#" + i + " B-" + i).toList());
+        }
+    }
+
     private Witness relation(String source, String target, Direction direction, String quote, Location location, String reason) {
         return new Witness(Kind.VERIFIED_RELATION, source, List.of(target), "SUPPORTS", direction,
                 quote, location, State.SUPPORTED, "REQUIRED", null, "", reason, "", null, List.of());

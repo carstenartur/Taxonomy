@@ -65,7 +65,7 @@ public class CandidateAnalysisAdmission {
         var seeds = fragmentReview != null ? fragmentReview.augmentForFragments(balanced.ranking(),
                 roots, CANDIDATES_PER_ROOT) : balanced.ranking();
         var ranking = relationIndex.expand(seeds, roots, CANDIDATES_PER_ROOT);
-        var codes = CatalogueAnalysisPreview.Ranking.fairCandidates(ranking.nodes()).stream()
+        var codes = CatalogueAnalysisPreview.Ranking.fairCandidates(ranking.nodes(), balanced.whole()).stream()
                 .map(CatalogueAnalysisPreview.Node::code).toList();
         var admittedCodes = java.util.Set.copyOf(codes);
         var fragments = fragmentReview != null ? fragmentReview.architectureFragments(

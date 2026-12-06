@@ -48,7 +48,8 @@ public final class CanonicalVisioScene {
         for (var node : scene.nodes()) {
             String nativeId = Integer.toString(nativeIds.size() + 1);
             nativeIds.put(node.id(), nativeId);
-            var shape = new VisioShape(nativeId, node.id() + "\n" + node.label(),
+            var shape = new VisioShape(nativeId, node.id() + "\n" + com.taxonomy.dto.CatalogueTerm.displayLabel(
+                    node.label(), node.catalogueTerm(), document.isGerman()),
                     (node.x() + node.width() / 2) / PIXELS_PER_INCH,
                     (scene.height() - node.y() - node.height() / 2) / PIXELS_PER_INCH,
                     node.width() / PIXELS_PER_INCH, node.height() / PIXELS_PER_INCH, node.type(), false);

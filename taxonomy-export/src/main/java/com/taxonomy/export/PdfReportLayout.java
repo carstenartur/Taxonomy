@@ -32,6 +32,9 @@ final class PdfReportLayout implements AutoCloseable {
     private record Measure(String value, PDFont font, float size, float width) {}
     // Measured groups usually print immediately. Consume their line plans instead of wrapping twice.
     private final Map<Measure, List<String>> pendingLines = new HashMap<>();
+    private record Section(String title, boolean fresh, float minimumRoom) {}
+    private Section nextSection;
+    private PDPage sectionPage;
     private String runningSection;
     private String continued;
 
@@ -83,6 +86,20 @@ final class PdfReportLayout implements AutoCloseable {
     PDPageContentStream stream() { return stream; }
 
     void ensure(float amount) throws IOException {
+        if (nextSection != null) {
+            // The first content block supplies its real keep-together height before we paint the heading.
+            var section = nextSection;
+            nextSection = null;
+            float heading = 9 + 24 * measure(section.title(), bold, 18, WIDTH).size() + 7;
+            if (section.fresh() || stream == null || remaining() < Math.max(section.minimumRoom(), heading + amount))
+                newPage();
+            if (!section.fresh()) space(9);
+            sectionPage = page;
+            bookmark(section.title());
+            wrapped(section.title(), bold, 18, 24, ink, LEFT, WIDTH);
+            runningSection = section.title();
+            space(7);
+        }
         if (stream == null || remaining() < amount) newPage();
     }
 
@@ -104,22 +121,18 @@ final class PdfReportLayout implements AutoCloseable {
 
     void eyebrow(String value) throws IOException { wrapped(value, bold, 10, 15, accent, LEFT, WIDTH); space(3); }
 
-    void section(String title, boolean fresh) throws IOException {
+    private void section(Section section) throws IOException {
+        if (nextSection != null) ensure(0);
         continued = null;
         runningSection = null;
-        if (fresh) newPage(); else { ensure(86); space(9); }
-        bookmark(title);
-        wrapped(title, bold, 18, 24, ink, LEFT, WIDTH);
-        runningSection = title;
-        space(7);
+        nextSection = section;
     }
 
-    void section(String title, float minimumRoom) throws IOException {
-        runningSection = null;
-        continued = null;
-        ensure(minimumRoom);
-        section(title, false);
-    }
+    void section(String title, boolean fresh) throws IOException { section(new Section(title, fresh, 86)); }
+
+    void section(String title, float minimumRoom) throws IOException { section(new Section(title, false, minimumRoom)); }
+
+    PDPage sectionPage() { return sectionPage; }
 
     record PrintedLine(PDPage page, int pageNumber, float x, float top, float size, PDFont font, String text) {
         float width(String value) throws IOException { return PdfDiagramText.width(font, size, value); }
@@ -128,9 +141,13 @@ final class PdfReportLayout implements AutoCloseable {
     interface LineAction { void accept(PrintedLine line) throws IOException; }
 
     void entry(String title, String identifier, LineAction action) throws IOException {
+        entry(title, identifier, 0, action);
+    }
+
+    void entry(String title, String identifier, float groupRoom, LineAction action) throws IOException {
         continued = null;
         int titleLines = measure(title, bold, 13.2f, WIDTH).size();
-        ensure(Math.min(165, 57 + titleLines * 18));
+        ensure(Math.max(groupRoom, Math.min(165, 57 + titleLines * 18)));
         line(LEFT, y - 2, RIGHT, y - 2, RULE, .55f);
         space(11);
         wrapped(title, bold, 13.2f, 18, ink, LEFT, WIDTH, action);

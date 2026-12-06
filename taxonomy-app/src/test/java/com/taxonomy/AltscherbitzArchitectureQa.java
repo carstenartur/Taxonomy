@@ -24,6 +24,7 @@ import java.util.TreeSet;
 /** Post-processes the selected, version-bound architecture view. Never supplies candidate answers. */
 final class AltscherbitzArchitectureQa {
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    static final String WORKBOOK = "/scenarios/bilingual-v1/C3_Taxonomy_Catalogue_25AUG2025.xlsx";
     static final String REQUIREMENTS = "/scenarios/altscherbitz-backup-reference-v1.json";
     static final String ARCHITECTURE = "/scenarios/altscherbitz-architecture-reference-v1.json";
 

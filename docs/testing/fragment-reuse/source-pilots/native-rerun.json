@@ -1,0 +1,982 @@
+{
+  "schemaVersion": 1,
+  "runDate": "2026-12-06",
+  "purpose": "Native HTTP playbook replay and regression diagnostics for the source-grounded fragment pull request.",
+  "baseGitCommit": "50fcda787f0fe5d918a02e039425a35e023c2b36",
+  "builds": {
+    "published-head": "Captured before the resource-stop and budget fixes.",
+    "integrated-journal": "Integrated local PR worktree with the first resource-stop journaling fix.",
+    "integrated-journal-and-reserve": "Integrated local PR worktree plus returned-reply journaling, preflight and lending otherwise idle target capacity to fully rejected source cohorts.",
+    "integrated-journal-reserve-and-ranked-roots": "Same frozen server classes and fixes with relevance-ordered root turns for new admissions."
+  },
+  "provider": {
+    "id": "CUSTOM_OPENAI",
+    "model": "assistant-source-fragments",
+    "kind": "Local OpenAI-compatible HTTP relay. A human-directed assistant answered new model prompts. Archived answers were replayed for matching prompts or revalidated against the new offered IDs, schema and text. Guided-synthesis and review decisions use an explicitly authored test fixture.",
+    "externalVendorModelBenchmarked": false,
+    "oracleIsolation": "The provider received the application prompt, offered catalogue nodes and original requirement. Held-out reference paths were assessed separately; no expected path, product or node list was injected into the provider."
+  },
+  "measurements": {
+    "elapsed": "Wall time from each requirement-version analysis request to reading its snapshot, including local polling and responder time. It excludes application startup and the subsequent export downloads. The scoped receipts are counted cumulatively since version admission, including on later slices; relation calls and trial caps are stored separately.",
+    "coldWarmComparison": "No controlled cold-vs-warm paired timing or vendor latency experiment. Multiple runs reuse archived responses.",
+    "timeToIndependentlyVerifiedFullDesignSeconds": null,
+    "resourceEnvelope": "Native application, relay and client in separate processes. Earlier attempts were externally terminated under host pressure. Isolated technical runs used a 442 MiB heap, SerialGC and preserved application heap guards. The guided two-version run used a 420 MiB application heap."
+  },
+  "cases": [
+    {
+      "case": "PROC-001",
+      "build": "published-head",
+      "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "versions": [
+        {
+          "version": "V1",
+          "id": 1,
+          "jobId": "52b6743c-0e62-41c0-ae2e-b3e20a245d4b",
+          "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+          "taxonomyFingerprint": "9c15c99343bf7d98de01b70997c457bf3f71a53746c7b8d89d23bab920256a6a",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "rootScope": ["BP", "IP"],
+          "callsPerSlice": 8,
+          "maxTotalCalls": 8,
+          "slices": [
+            {
+              "slice": 1,
+              "snapshotId": "1cab94e0-b267-48c0-aec1-6d0c83a2083f",
+              "snapshotJsonSha256": "9b14f7decfa896b4f72c4520aa51dd76d20f1f7523d16ed78c6cc6137293d22b",
+              "observedAt": "2026-12-06T18:03:27.162078241Z",
+              "elapsedSinceVersionAdmissionSeconds": 41.692,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 1,
+              "newCalls": 1,
+              "assessedSources": 0,
+              "contributingSourceCodes": [],
+              "elements": [],
+              "relationships": [],
+              "verifiedRelations": 0,
+              "receiptCountSinceVersionAdmission": 1,
+              "freshAssistantReceiptsSinceVersionAdmission": 0,
+              "receiptKindsSinceVersionAdmission": {"normalizedRequestReplay": 1},
+              "searchStopReason": "MEMORY_PRESSURE: completed evidence retained; no further model evaluations.",
+              "openRecoveryQuestions": [
+                {
+                  "nodes": ["BP-1964"],
+                  "error": "OUTCOME_UNCERTAIN: interrupted call; the provider may have processed it",
+                  "attempts": 1,
+                  "outcomeUncertain": true
+                }
+              ],
+              "continuation": {
+                "continuationId": "1acabac3-7b04-3bf5-8436-423275d5b7ca",
+                "continuationVersion": 6,
+                "available": false,
+                "reason": "MEMORY_PRESSURE: The memory guard stopped the analysis. Once server memory is available, review the question journal for this snapshot."
+              }
+            }
+          ],
+          "downloadedFiles": ["report.csv", "report.docx", "report.html", "report.json", "report.xlsx"],
+          "unavailableExports": ["architecture-docx-unavailable.json", "architecture-pdf-unavailable.json"]
+        }
+      ],
+      "versionReview": {
+        "previewId": "fda79385-885a-42ae-9d5f-f2050faf1b99",
+        "previewHash": "024c2cc335aa4fb3cd78d10b509cacb29b054eadc97c5f54ee4805be54eacdd2",
+        "edited": "Es begründet → Das Gremium begründet",
+        "blocked": false,
+        "acknowledgedWarnings": true,
+        "newVersionId": 3,
+        "rereadOriginalSnapshotAfterV2": false
+      },
+      "outcomeReview": "Pre-fix memory pressure immediately after a delivered response. Zero retained source assessments and one question with uncertain outcome. The later V2 attempt was interrupted before S2."
+    },
+    {
+      "case": "ARCH-001",
+      "build": "published-head",
+      "sourceSha256": "f2f2d32b613b152e7825e34102fdc690e33eeda59a6a1382619f42acf2fb5065",
+      "versions": [
+        {
+          "version": "V1",
+          "id": 2,
+          "jobId": "083684b6-3ce9-448b-9eb4-d0e06b4a6f2f",
+          "sourceSha256": "f2f2d32b613b152e7825e34102fdc690e33eeda59a6a1382619f42acf2fb5065",
+          "taxonomyFingerprint": "1cddf4d7350edc7860ab284576c789f000f81f9e6f2e77cbd4bb244626ecc72d",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "rootScope": ["CR", "BR"],
+          "callsPerSlice": 8,
+          "maxTotalCalls": 8,
+          "slices": [
+            {
+              "slice": 1,
+              "snapshotId": "c20619ed-601b-4205-8a44-e301846e57bf",
+              "snapshotJsonSha256": "c17cd014d6dfd0e4ea5a0a2231f49821fd2851c2159e1172e9c5877b5b389568",
+              "observedAt": "2026-12-06T18:04:30.510518991Z",
+              "elapsedSinceVersionAdmissionSeconds": 26.887,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 8,
+              "newCalls": 8,
+              "assessedSources": 9,
+              "contributingSourceCodes": ["BR-1292", "CR-1004"],
+              "elements": ["BR-1292"],
+              "relationships": [],
+              "verifiedRelations": 0,
+              "receiptCountSinceVersionAdmission": 8,
+              "freshAssistantReceiptsSinceVersionAdmission": 0,
+              "receiptKindsSinceVersionAdmission": {"normalizedRequestReplay": 8},
+              "continuation": {
+                "continuationId": "40815295-3bda-395e-9c0c-40aa80ce16be",
+                "continuationVersion": 32,
+                "available": false,
+                "reason": "TOTAL_CALL_BUDGET: 8/8 relation evaluations spent. Increase the total budget in Server settings to continue."
+              }
+            }
+          ],
+          "downloadedFiles": [
+            "architecture.archimate.zip",
+            "architecture.csv",
+            "architecture.docx",
+            "architecture.pdf",
+            "architecture.svg",
+            "architecture.visio.zip",
+            "architecture.xlsx",
+            "report.csv",
+            "report.docx",
+            "report.html",
+            "report.json",
+            "report.xlsx"
+          ],
+          "unavailableExports": []
+        }
+      ],
+      "outcomeReview": "Partial. Archive Management Roles appears in the graph. Package acceptance, transfer of custody, and the missing-file-number return path are not connected by verified relationships."
+    },
+    {
+      "case": "PROC-001",
+      "build": "integrated-journal",
+      "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "versions": [
+        {
+          "version": "V1",
+          "id": 1,
+          "jobId": "f79b853a-83cd-434d-8c2a-0dccfaf8af4f",
+          "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+          "taxonomyFingerprint": "9c15c99343bf7d98de01b70997c457bf3f71a53746c7b8d89d23bab920256a6a",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "rootScope": ["BP", "IP"],
+          "callsPerSlice": 8,
+          "maxTotalCalls": 8,
+          "slices": [
+            {
+              "slice": 1,
+              "snapshotId": "ef5213eb-26bd-490c-b0c0-a0840d9a042c",
+              "snapshotJsonSha256": "4f3c50156b31ed4e9182307a3f6026b8dbd2680c12582c802077bf77135dda73",
+              "observedAt": "2026-12-06T18:13:44.087869079Z",
+              "elapsedSinceVersionAdmissionSeconds": 42.116,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 8,
+              "newCalls": 8,
+              "assessedSources": 8,
+              "contributingSourceCodes": ["BP-1964", "IP-1158", "BP-1101", "IP-2070"],
+              "elements": ["BP-1101", "IP-1158", "BP-1964", "IP-2070"],
+              "relationships": [["BP-1101", "CONSUMES", "IP-1158"], ["BP-1964", "PRODUCES", "IP-1158"]],
+              "verifiedRelations": 2,
+              "receiptCountSinceVersionAdmission": 8,
+              "freshAssistantReceiptsSinceVersionAdmission": 0,
+              "receiptKindsSinceVersionAdmission": {"normalizedRequestReplay": 3, "offeredIdsAndSchemaRevalidated": 5},
+              "verifiedRelationEvidence": [
+                {"source": "BP-1101", "type": "CONSUMES", "target": "IP-1158", "necessity": "REQUIRED", "condition": ""},
+                {"source": "BP-1964", "type": "PRODUCES", "target": "IP-1158", "necessity": "REQUIRED", "condition": ""}
+              ],
+              "continuation": {
+                "continuationId": "28e8d72d-7cbc-3959-b4ee-c4ab7df84c65",
+                "continuationVersion": 32,
+                "available": false,
+                "reason": "TOTAL_CALL_BUDGET: 8/8 relation evaluations spent. Increase the total budget in Server settings to continue."
+              }
+            }
+          ],
+          "downloadedFiles": [
+            "architecture.archimate.zip",
+            "architecture.csv",
+            "architecture.docx",
+            "architecture.pdf",
+            "architecture.svg",
+            "architecture.visio.zip",
+            "architecture.xlsx",
+            "report.csv",
+            "report.docx",
+            "report.html",
+            "report.json",
+            "report.xlsx"
+          ],
+          "unavailableExports": []
+        }
+      ],
+      "outcomeReview": "Partial. BP-1964 produces IP-1158 and BP-1101 consumes it. These edges establish report production and consumption. They do not establish the full rejection/revision loop. IP-2070 (“Financial Support Reports”) remains an overly broad element for a procurement evaluation report."
+    },
+    {
+      "case": "WQW-001",
+      "build": "integrated-journal",
+      "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+      "versions": [
+        {
+          "version": "V1",
+          "id": 2,
+          "jobId": "dfb4a4d2-1bf3-4530-9f55-d83b0c6045d2",
+          "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+          "taxonomyFingerprint": "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "rootScope": ["BP", "BR", "CP", "CI", "CO", "CR", "IP", "UA"],
+          "callsPerSlice": 8,
+          "maxTotalCalls": 8,
+          "slices": [
+            {
+              "slice": 1,
+              "snapshotId": "20c247e9-0d33-44a9-8d57-f03527df9d45",
+              "snapshotJsonSha256": "0aa22bfe4f172384d5c408481964569f4b2898603dc7939b3d8935cc58808478",
+              "observedAt": "2026-12-06T18:14:39.311130292Z",
+              "elapsedSinceVersionAdmissionSeconds": 43.957,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 4,
+              "newCalls": 4,
+              "assessedSources": 7,
+              "contributingSourceCodes": [],
+              "elements": [],
+              "relationships": [],
+              "verifiedRelations": 0,
+              "receiptCountSinceVersionAdmission": 4,
+              "freshAssistantReceiptsSinceVersionAdmission": 4,
+              "receiptKindsSinceVersionAdmission": {"freshCurrentRequest": 4},
+              "continuation": {
+                "continuationId": "02f0cb34-654a-36b7-b09c-0fbfcb8a0eca",
+                "continuationVersion": 18,
+                "available": true,
+                "reason": "The saved analysis stopped at a budget limit. Continue one further bounded cycle; accepted open questions remain open."
+              }
+            }
+          ],
+          "downloadedFiles": ["report.csv", "report.docx", "report.html", "report.json", "report.xlsx"],
+          "unavailableExports": ["architecture-docx-unavailable.json", "architecture-pdf-unavailable.json"]
+        }
+      ],
+      "outcomeReview": "Initial 8-call ceiling: the candidate review stopped after four all-rejected source batches. Four reserved target calls remained idle. No validated element or edge."
+    },
+    {
+      "case": "WQW-001",
+      "build": "integrated-journal-and-reserve",
+      "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+      "versions": [
+        {
+          "version": "V1",
+          "id": 1,
+          "jobId": "784006ef-d0f7-4274-ab49-aac1e42186ef",
+          "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+          "taxonomyFingerprint": "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "rootScope": ["BP", "BR", "CP", "CI", "CO", "CR", "IP", "UA"],
+          "callsPerSlice": 8,
+          "maxTotalCalls": 8,
+          "slices": [
+            {
+              "slice": 1,
+              "snapshotId": "78558583-7eeb-457c-bbbb-cf33a7b91b14",
+              "snapshotJsonSha256": "55eb8928ef6db9bf7183043a421095bfe847fb8c780e5e02f1a77dd66c4ca1c6",
+              "observedAt": "2026-12-06T18:19:45.848165459Z",
+              "elapsedSinceVersionAdmissionSeconds": 65.42,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 8,
+              "newCalls": 8,
+              "assessedSources": 10,
+              "contributingSourceCodes": ["CP-1122"],
+              "elements": ["CP-1122"],
+              "relationships": [],
+              "verifiedRelations": 0,
+              "receiptCountSinceVersionAdmission": 8,
+              "freshAssistantReceiptsSinceVersionAdmission": 4,
+              "receiptKindsSinceVersionAdmission": {"freshCurrentRequest": 4, "normalizedRequestReplay": 4},
+              "continuation": {
+                "continuationId": "fb063b13-85c5-3bb0-94f8-2db9eb91a4a2",
+                "continuationVersion": 32,
+                "available": false,
+                "reason": "TOTAL_CALL_BUDGET: 8/8 relation evaluations spent. Increase the total budget in Server settings to continue."
+              }
+            }
+          ],
+          "downloadedFiles": [
+            "architecture.archimate.zip",
+            "architecture.csv",
+            "architecture.docx",
+            "architecture.pdf",
+            "architecture.svg",
+            "architecture.visio.zip",
+            "architecture.xlsx",
+            "report.csv",
+            "report.docx",
+            "report.html",
+            "report.json",
+            "report.xlsx"
+          ],
+          "unavailableExports": []
+        }
+      ],
+      "outcomeReview": "Partial. A single grounded service or capability does not establish durable acceptance → execution → authorized result across the same job, or correctness across a restart/redelivery."
+    },
+    {
+      "case": "DR-001",
+      "build": "integrated-journal-and-reserve",
+      "sourceSha256": "c15360e4a7d306ae9a493bc58d8cd2d9016195d48169b8d8ca6320ad81aab92b",
+      "versions": [
+        {
+          "version": "V1",
+          "id": 1,
+          "jobId": "c89c8981-c68c-4c68-9592-3d3622cb54e7",
+          "sourceSha256": "c15360e4a7d306ae9a493bc58d8cd2d9016195d48169b8d8ca6320ad81aab92b",
+          "taxonomyFingerprint": "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "rootScope": ["BP", "BR", "CP", "CI", "CO", "CR", "IP", "UA"],
+          "callsPerSlice": 8,
+          "maxTotalCalls": 8,
+          "slices": [
+            {
+              "slice": 1,
+              "snapshotId": "d253c5fa-32f4-4527-98de-cd166cf5bf59",
+              "snapshotJsonSha256": "6be8dadbc819e1b27826d36807918c4771077041c249f11fb44ce743b4a8304e",
+              "observedAt": "2026-12-06T18:22:42.704155874Z",
+              "elapsedSinceVersionAdmissionSeconds": 97.272,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 8,
+              "newCalls": 8,
+              "assessedSources": 10,
+              "contributingSourceCodes": ["CP-1067"],
+              "elements": [],
+              "relationships": [],
+              "verifiedRelations": 0,
+              "receiptCountSinceVersionAdmission": 8,
+              "freshAssistantReceiptsSinceVersionAdmission": 7,
+              "receiptKindsSinceVersionAdmission": {"freshCurrentRequest": 7, "normalizedRequestReplay": 1},
+              "continuation": {
+                "continuationId": "95d66a52-1ceb-3f9f-bc7c-1a8e8ec892af",
+                "continuationVersion": 32,
+                "available": false,
+                "reason": "TOTAL_CALL_BUDGET: 8/8 relation evaluations spent. Increase the total budget in Server settings to continue."
+              }
+            }
+          ],
+          "downloadedFiles": ["report.csv", "report.docx", "report.html", "report.json", "report.xlsx"],
+          "unavailableExports": ["architecture-docx-unavailable.json", "architecture-pdf-unavailable.json"]
+        }
+      ],
+      "outcomeReview": "Partial. CP-1067 describes an independent recovery environment after total regional failure. Its contribution is conditional. Recovery sequencing, restored access and RPO/RTO have no verified path."
+    },
+    {
+      "case": "WQW-001",
+      "build": "integrated-journal-reserve-and-ranked-roots",
+      "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+      "versions": [
+        {
+          "version": "V1",
+          "id": 1,
+          "jobId": "54799eae-f0df-4d74-92ce-383df49ccf03",
+          "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+          "taxonomyFingerprint": "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "rootScope": ["BP", "BR", "CP", "CI", "CO", "CR", "IP", "UA"],
+          "callsPerSlice": 8,
+          "maxTotalCalls": 16,
+          "slices": [
+            {
+              "slice": 1,
+              "snapshotId": "8e522f5b-f7bb-4502-8fcc-782a0b44684f",
+              "snapshotJsonSha256": "ecf31bee5be595af94c29604d7b6da84bad39696f0fe0906afe8c8c0c0e8773d",
+              "observedAt": "2026-12-06T18:37:23.505926585Z",
+              "elapsedSinceVersionAdmissionSeconds": 168.289,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 8,
+              "newCalls": 8,
+              "assessedSources": 8,
+              "contributingSourceCodes": ["CR-1095"],
+              "elements": [],
+              "relationships": [],
+              "verifiedRelations": 1,
+              "receiptCountSinceVersionAdmission": 8,
+              "freshAssistantReceiptsSinceVersionAdmission": 7,
+              "receiptKindsSinceVersionAdmission": {"freshCurrentRequest": 7, "normalizedRequestReplay": 1},
+              "verifiedRelationEvidence": [
+                {
+                  "source": "CP-1122",
+                  "type": "REALIZES",
+                  "target": "CR-1095",
+                  "necessity": "OPTIONAL",
+                  "condition": "bei einem Neustart der Verarbeitungskomponente"
+                }
+              ],
+              "continuation": {
+                "continuationId": "0686d2c1-43c1-3060-bf20-665907e77420",
+                "continuationVersion": 32,
+                "available": true,
+                "reason": "The saved analysis stopped at a budget limit. Continue one further bounded cycle; accepted open questions remain open."
+              }
+            },
+            {
+              "slice": 2,
+              "snapshotId": "0621aa1b-3937-45d6-8010-1e9d3aa38d60",
+              "snapshotJsonSha256": "eae09f4189b0935e92bddd0ba3a9a5c26d8e114a9347bdb07d2a5854f036762c",
+              "observedAt": "2026-12-06T18:37:53.292339484Z",
+              "elapsedSinceVersionAdmissionSeconds": 198.075,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 16,
+              "newCalls": 8,
+              "assessedSources": 17,
+              "contributingSourceCodes": ["CP-1122", "CR-1095"],
+              "elements": ["CP-1122"],
+              "relationships": [],
+              "verifiedRelations": 1,
+              "receiptCountSinceVersionAdmission": 16,
+              "freshAssistantReceiptsSinceVersionAdmission": 8,
+              "receiptKindsSinceVersionAdmission": {"freshCurrentRequest": 8, "normalizedRequestReplay": 8},
+              "verifiedRelationEvidence": [
+                {
+                  "source": "CP-1122",
+                  "type": "REALIZES",
+                  "target": "CR-1095",
+                  "necessity": "OPTIONAL",
+                  "condition": "bei einem Neustart der Verarbeitungskomponente"
+                }
+              ],
+              "continuation": {
+                "continuationId": "0686d2c1-43c1-3060-bf20-665907e77420",
+                "continuationVersion": 63,
+                "available": false,
+                "reason": "TOTAL_CALL_BUDGET: 16/16 relation evaluations spent. Increase the total budget in Server settings to continue."
+              }
+            }
+          ],
+          "downloadedFiles": [
+            "architecture.archimate.zip",
+            "architecture.csv",
+            "architecture.docx",
+            "architecture.pdf",
+            "architecture.svg",
+            "architecture.visio.zip",
+            "architecture.xlsx",
+            "report.csv",
+            "report.docx",
+            "report.html",
+            "report.json",
+            "report.xlsx"
+          ],
+          "unavailableExports": []
+        }
+      ],
+      "outcomeReview": "Partial. A single grounded service or capability does not establish durable acceptance → execution → authorized result across the same job, or correctness across a restart/redelivery."
+    },
+    {
+      "case": "EA-001",
+      "build": "integrated-journal-reserve-and-ranked-roots",
+      "sourceSha256": "7201213b04cf9c88b5774f270f0f64bc8b3270398ffa25fb145a1f2f11d4f787",
+      "versions": [
+        {
+          "version": "V1",
+          "id": 1,
+          "jobId": "13497450-bab6-4a3c-ac29-9a3793a9eeeb",
+          "sourceSha256": "7201213b04cf9c88b5774f270f0f64bc8b3270398ffa25fb145a1f2f11d4f787",
+          "taxonomyFingerprint": "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "rootScope": ["BP", "BR", "CP", "CI", "CO", "CR", "IP", "UA"],
+          "callsPerSlice": 8,
+          "maxTotalCalls": 8,
+          "slices": [
+            {
+              "slice": 1,
+              "snapshotId": "aa6a1a05-592d-4c6e-a83f-3f386cd6e3da",
+              "snapshotJsonSha256": "3fb78a90ba7a5ec6b47d7b6210f26bc1a2d04d5d7f5e970c4411e353edcc0517",
+              "observedAt": "2026-12-06T18:40:53.491353151Z",
+              "elapsedSinceVersionAdmissionSeconds": 135.338,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 8,
+              "newCalls": 8,
+              "assessedSources": 6,
+              "contributingSourceCodes": ["CR-1085"],
+              "elements": ["CR-1085"],
+              "relationships": [],
+              "verifiedRelations": 0,
+              "receiptCountSinceVersionAdmission": 8,
+              "freshAssistantReceiptsSinceVersionAdmission": 8,
+              "receiptKindsSinceVersionAdmission": {"freshCurrentRequest": 8},
+              "continuation": {
+                "continuationId": "0f25b8c8-55ee-382e-aa65-8a163389e77c",
+                "continuationVersion": 32,
+                "available": false,
+                "reason": "TOTAL_CALL_BUDGET: 8/8 relation evaluations spent. Increase the total budget in Server settings to continue."
+              }
+            }
+          ],
+          "downloadedFiles": [
+            "architecture.archimate.zip",
+            "architecture.csv",
+            "architecture.docx",
+            "architecture.pdf",
+            "architecture.svg",
+            "architecture.visio.zip",
+            "architecture.xlsx",
+            "report.csv",
+            "report.docx",
+            "report.html",
+            "report.json",
+            "report.xlsx"
+          ],
+          "unavailableExports": []
+        }
+      ],
+      "outcomeReview": "Partial. Neither the successful archival transfer path nor the missing-receipt deletion gate was independently demonstrated."
+    },
+    {
+      "case": "PROC-001",
+      "build": "integrated-journal-and-reserve",
+      "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "versions": [
+        {
+          "version": "V1",
+          "id": 1,
+          "jobId": "e9b0eeb9-2bb4-4503-b9c4-e7c853b1ab65",
+          "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+          "taxonomyFingerprint": "9c15c99343bf7d98de01b70997c457bf3f71a53746c7b8d89d23bab920256a6a",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "rootScope": ["BP", "IP"],
+          "callsPerSlice": 8,
+          "maxTotalCalls": 8,
+          "slices": [
+            {
+              "slice": 1,
+              "snapshotId": "70c62324-493b-42be-94ee-672242ab39a9",
+              "snapshotJsonSha256": "f654350a49b5316c4bb0765c1378697e7b06e7fca7950ec5714397ebc01ed6f4",
+              "observedAt": "2026-12-06T18:43:06.661847784Z",
+              "elapsedSinceVersionAdmissionSeconds": 8.269,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 8,
+              "newCalls": 8,
+              "assessedSources": 8,
+              "contributingSourceCodes": ["BP-1964", "IP-1158", "BP-1101"],
+              "elements": ["BP-1101", "IP-1158", "BP-1964"],
+              "relationships": [["BP-1101", "CONSUMES", "IP-1158"], ["BP-1964", "PRODUCES", "IP-1158"]],
+              "verifiedRelations": 2,
+              "receiptCountSinceVersionAdmission": 8,
+              "freshAssistantReceiptsSinceVersionAdmission": 0,
+              "receiptKindsSinceVersionAdmission": {"normalizedRequestReplay": 7, "operatorAuthoredFixture": 1},
+              "verifiedRelationEvidence": [
+                {"source": "BP-1101", "type": "CONSUMES", "target": "IP-1158", "necessity": "REQUIRED", "condition": ""},
+                {"source": "BP-1964", "type": "PRODUCES", "target": "IP-1158", "necessity": "REQUIRED", "condition": ""}
+              ],
+              "continuation": {
+                "continuationId": "e7f45af2-0d24-333d-ae81-5f75918e125b",
+                "continuationVersion": 32,
+                "available": false,
+                "reason": "TOTAL_CALL_BUDGET: 8/8 relation evaluations spent. Increase the total budget in Server settings to continue."
+              }
+            }
+          ],
+          "downloadedFiles": [
+            "architecture.archimate.zip",
+            "architecture.csv",
+            "architecture.docx",
+            "architecture.pdf",
+            "architecture.svg",
+            "architecture.visio.zip",
+            "architecture.xlsx",
+            "report.csv",
+            "report.docx",
+            "report.html",
+            "report.json",
+            "report.xlsx"
+          ],
+          "unavailableExports": []
+        }
+      ],
+      "outcomeReview": "Controlled provider correction for the identical requirement and offered source batch. The financial-support qualifier of IP-2070 is unsupported. Change its model outcome to REJECT, leave IP-1158 and the remaining offered decisions intact, and compare the graph with the original retained snapshot."
+    },
+    {
+      "case": "WQW-001",
+      "build": "integrated-journal-reserve-and-ranked-roots",
+      "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+      "versions": [
+        {
+          "version": "V1",
+          "id": 1,
+          "jobId": "4a85b799-f3ef-485f-bca2-5e81d21a40f0",
+          "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+          "taxonomyFingerprint": "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "rootScope": ["BP", "BR", "CP", "CI", "CO", "CR", "IP", "UA"],
+          "callsPerSlice": 16,
+          "maxTotalCalls": 64,
+          "slices": [
+            {
+              "slice": 1,
+              "snapshotId": "21edb268-2958-4ecd-9f57-1c8225df5cf0",
+              "snapshotJsonSha256": "5abec9a07600b89dacc29b410083587a7c7eb7a8a5f4a8795c04ed5dbdc71245",
+              "observedAt": "2026-12-06T18:44:40.811877415Z",
+              "elapsedSinceVersionAdmissionSeconds": 49.828,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 16,
+              "newCalls": 16,
+              "assessedSources": 17,
+              "contributingSourceCodes": ["CP-1122", "CR-1095"],
+              "elements": ["CP-1122"],
+              "relationships": [],
+              "verifiedRelations": 0,
+              "receiptCountSinceVersionAdmission": 16,
+              "freshAssistantReceiptsSinceVersionAdmission": 2,
+              "receiptKindsSinceVersionAdmission": {"freshCurrentRequest": 2, "normalizedRequestReplay": 13, "operatorAuthoredFixture": 1},
+              "continuation": {
+                "continuationId": "d54c0ec6-2aa1-3ced-9daf-8a6033429d03",
+                "continuationVersion": 58,
+                "available": true,
+                "reason": "The saved analysis stopped at a budget limit. Continue one further bounded cycle; accepted open questions remain open."
+              }
+            },
+            {
+              "slice": 2,
+              "snapshotId": "86b505d9-89df-4aec-9bc7-6f53e71b68a1",
+              "snapshotJsonSha256": "8bb4c4434645a6e58f7537d74400d55c1455a7c7dd54033114f25b36b775322c",
+              "observedAt": "2026-12-06T18:45:37.564527885Z",
+              "elapsedSinceVersionAdmissionSeconds": 106.58,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 32,
+              "newCalls": 16,
+              "assessedSources": 33,
+              "contributingSourceCodes": ["CP-1122", "CR-1095", "CR-1125", "CP-1104"],
+              "elements": ["CP-1122", "CR-1125", "CP-1104"],
+              "relationships": [],
+              "verifiedRelations": 0,
+              "receiptCountSinceVersionAdmission": 32,
+              "freshAssistantReceiptsSinceVersionAdmission": 5,
+              "receiptKindsSinceVersionAdmission": {"freshCurrentRequest": 5, "normalizedRequestReplay": 13, "operatorAuthoredFixture": 14},
+              "openRecoveryQuestions": [
+                {
+                  "nodes": ["CR-1072"],
+                  "error": "INVALID_RELATION_RESPONSE: {CR-1072=Optional relation requires an explicit condition}",
+                  "attempts": 2,
+                  "outcomeUncertain": false
+                }
+              ],
+              "continuation": {
+                "continuationId": "d54c0ec6-2aa1-3ced-9daf-8a6033429d03",
+                "continuationVersion": 113,
+                "available": false,
+                "reason": "Failed, unassessed or cancelled assessments require their own decision; budget continuation is unavailable"
+              }
+            }
+          ],
+          "downloadedFiles": [
+            "architecture.archimate.zip",
+            "architecture.csv",
+            "architecture.docx",
+            "architecture.pdf",
+            "architecture.svg",
+            "architecture.visio.zip",
+            "architecture.xlsx",
+            "report.csv",
+            "report.docx",
+            "report.html",
+            "report.json",
+            "report.xlsx"
+          ],
+          "unavailableExports": []
+        }
+      ],
+      "outcomeReview": "The 16/64 trial stopped at the second slice because the operator-supplied optional container relation lacked an explicit condition twice. Strict validation left that decision unassessed and correctly blocked a budget continuation. The original failure is retained."
+    },
+    {
+      "case": "WQW-001",
+      "build": "integrated-journal-reserve-and-ranked-roots",
+      "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+      "versions": [
+        {
+          "version": "V1",
+          "id": 1,
+          "jobId": "720a4580-429a-4498-988c-bd89831cda88",
+          "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+          "taxonomyFingerprint": "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "rootScope": ["BP", "BR", "CP", "CI", "CO", "CR", "IP", "UA"],
+          "callsPerSlice": 16,
+          "maxTotalCalls": 64,
+          "slices": [
+            {
+              "slice": 1,
+              "snapshotId": "ece15c98-3a8a-4238-8598-2a6262328a24",
+              "snapshotJsonSha256": "07f0e89784171a230e6f6f07371121192bb9baf8e7c28095d2731a0c5e6780b5",
+              "observedAt": "2026-12-06T18:47:08.317837937Z",
+              "elapsedSinceVersionAdmissionSeconds": 13.443,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 16,
+              "newCalls": 16,
+              "assessedSources": 17,
+              "contributingSourceCodes": ["CP-1122", "CR-1095"],
+              "elements": ["CP-1122"],
+              "relationships": [],
+              "verifiedRelations": 0,
+              "receiptCountSinceVersionAdmission": 16,
+              "freshAssistantReceiptsSinceVersionAdmission": 0,
+              "receiptKindsSinceVersionAdmission": {"normalizedRequestReplay": 15, "operatorAuthoredFixture": 1},
+              "continuation": {
+                "continuationId": "2f25281f-b2b4-3d56-8324-cb2764febff6",
+                "continuationVersion": 56,
+                "available": true,
+                "reason": "The saved analysis stopped at a budget limit. Continue one further bounded cycle; accepted open questions remain open."
+              }
+            },
+            {
+              "slice": 2,
+              "snapshotId": "876ddad9-cfb6-4d31-bbb2-5c32698224f5",
+              "snapshotJsonSha256": "ec518f1541b5bd047f97fcb887392673edbd118acf86058169ad393a777ddfff",
+              "observedAt": "2026-12-06T18:47:32.752159422Z",
+              "elapsedSinceVersionAdmissionSeconds": 37.876,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 32,
+              "newCalls": 16,
+              "assessedSources": 33,
+              "contributingSourceCodes": ["CP-1122", "CR-1095", "CR-1125", "CP-1104"],
+              "elements": ["CP-1122", "CR-1125", "CP-1104"],
+              "relationships": [],
+              "verifiedRelations": 1,
+              "receiptCountSinceVersionAdmission": 32,
+              "freshAssistantReceiptsSinceVersionAdmission": 1,
+              "receiptKindsSinceVersionAdmission": {"freshCurrentRequest": 1, "normalizedRequestReplay": 30, "operatorAuthoredFixture": 1},
+              "verifiedRelationEvidence": [
+                {
+                  "source": "CP-1122",
+                  "type": "REALIZES",
+                  "target": "CR-1072",
+                  "necessity": "OPTIONAL",
+                  "condition": "Bei Wahl einer getrennten Container-Laufzeit muss die gesamte Auftragsbearbeitung nachvollziehbar bleiben."
+                }
+              ],
+              "continuation": {
+                "continuationId": "2f25281f-b2b4-3d56-8324-cb2764febff6",
+                "continuationVersion": 111,
+                "available": true,
+                "reason": "The saved analysis stopped at a budget limit. Continue one further bounded cycle; accepted open questions remain open."
+              }
+            },
+            {
+              "slice": 3,
+              "snapshotId": "29d2a792-e44f-4a16-9ae0-4b9f5019e0de",
+              "snapshotJsonSha256": "95da3f2e13c47063f0f02624ee8c7afcc069f3f914f546938edd3f1505ce8e80",
+              "observedAt": "2026-12-06T18:49:42.381001522Z",
+              "elapsedSinceVersionAdmissionSeconds": 167.505,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 48,
+              "newCalls": 16,
+              "assessedSources": 50,
+              "contributingSourceCodes": ["CP-1122", "CR-1095", "CR-1125", "CP-1104"],
+              "elements": ["CP-1122", "CR-1125", "CP-1104"],
+              "relationships": [],
+              "verifiedRelations": 1,
+              "receiptCountSinceVersionAdmission": 48,
+              "freshAssistantReceiptsSinceVersionAdmission": 10,
+              "receiptKindsSinceVersionAdmission": {"freshCurrentRequest": 10, "normalizedRequestReplay": 30, "operatorAuthoredFixture": 8},
+              "verifiedRelationEvidence": [
+                {
+                  "source": "CP-1122",
+                  "type": "REALIZES",
+                  "target": "CR-1072",
+                  "necessity": "OPTIONAL",
+                  "condition": "Bei Wahl einer getrennten Container-Laufzeit muss die gesamte Auftragsbearbeitung nachvollziehbar bleiben."
+                }
+              ],
+              "continuation": {
+                "continuationId": "2f25281f-b2b4-3d56-8324-cb2764febff6",
+                "continuationVersion": 166,
+                "available": true,
+                "reason": "The saved analysis stopped at a budget limit. Continue one further bounded cycle; accepted open questions remain open."
+              }
+            },
+            {
+              "slice": 4,
+              "snapshotId": "68a9fb58-465f-4fbc-a103-3836c31f6f1a",
+              "snapshotJsonSha256": "abe71f43206afd24669ddcfa9dda8308df5f4ae8a2bab399563dbd3f32bec7ae",
+              "observedAt": "2026-12-06T18:51:21.601230991Z",
+              "elapsedSinceVersionAdmissionSeconds": 266.726,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 64,
+              "newCalls": 16,
+              "assessedSources": 67,
+              "contributingSourceCodes": ["CP-1122", "CR-1095", "CR-1125", "CP-1104"],
+              "elements": ["CP-1122", "CR-1125", "CP-1104"],
+              "relationships": [],
+              "verifiedRelations": 2,
+              "receiptCountSinceVersionAdmission": 64,
+              "freshAssistantReceiptsSinceVersionAdmission": 18,
+              "receiptKindsSinceVersionAdmission": {"freshCurrentRequest": 18, "normalizedRequestReplay": 30, "operatorAuthoredFixture": 16},
+              "verifiedRelationEvidence": [
+                {
+                  "source": "CP-1122",
+                  "type": "REALIZES",
+                  "target": "CR-1072",
+                  "necessity": "OPTIONAL",
+                  "condition": "Bei Wahl einer getrennten Container-Laufzeit muss die gesamte Auftragsbearbeitung nachvollziehbar bleiben."
+                },
+                {
+                  "source": "CR-1125",
+                  "type": "SUPPORTS",
+                  "target": "BP-1536",
+                  "necessity": "OPTIONAL",
+                  "condition": "Bei Wahl einer gemeinsamen Transaktion für die Auftragsablage und die Übergabe zur Verarbeitung."
+                }
+              ],
+              "continuation": {
+                "continuationId": "2f25281f-b2b4-3d56-8324-cb2764febff6",
+                "continuationVersion": 221,
+                "available": false,
+                "reason": "TOTAL_CALL_BUDGET: 64/64 relation evaluations spent. Increase the total budget in Server settings to continue."
+              }
+            }
+          ],
+          "downloadedFiles": [
+            "architecture.archimate.zip",
+            "architecture.csv",
+            "architecture.docx",
+            "architecture.pdf",
+            "architecture.svg",
+            "architecture.visio.zip",
+            "architecture.xlsx",
+            "report.csv",
+            "report.docx",
+            "report.html",
+            "report.json",
+            "report.xlsx"
+          ],
+          "unavailableExports": []
+        }
+      ],
+      "outcomeReview": "Corrected 16/64 normal-budget trial. Three ordinary continuations on one job produced four distinct snapshots at 16, 32, 48 and 64 calls. At 64 calls, CP-1122 covers background processing, CR-1125 covers a potential consistency mechanism, and CP-1104 covers operational visibility. Two optional design relations were separately assessed. There are zero mandatory edges. Neither WQW-RESULT nor WQW-RESTART is established. No end-to-end timing or external-model speedup is inferred."
+    },
+    {
+      "case": "PROC-002",
+      "build": "integrated-journal-and-reserve",
+      "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "versions": [
+        {
+          "version": "V1",
+          "id": 1,
+          "jobId": "c74a308f-099a-4f16-94f4-358255397528",
+          "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+          "taxonomyFingerprint": "9c15c99343bf7d98de01b70997c457bf3f71a53746c7b8d89d23bab920256a6a",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "rootScope": ["BP", "IP"],
+          "callsPerSlice": 2,
+          "maxTotalCalls": 2,
+          "slices": [
+            {
+              "slice": 1,
+              "snapshotId": "9f6854cb-9400-4394-b22e-b20cee000178",
+              "snapshotJsonSha256": "c9e93392263113b55a929bc3b854c805f024497f71c5a4774e5fce6a865310dd",
+              "observedAt": "2026-12-06T18:41:44.003617352Z",
+              "elapsedSinceVersionAdmissionSeconds": 6.977,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 2,
+              "newCalls": 2,
+              "assessedSources": 1,
+              "contributingSourceCodes": ["BP-1964"],
+              "elements": ["BP-1964"],
+              "relationships": [],
+              "verifiedRelations": 0,
+              "receiptCountSinceVersionAdmission": 2,
+              "freshAssistantReceiptsSinceVersionAdmission": 0,
+              "receiptKindsSinceVersionAdmission": {"normalizedRequestReplay": 1, "offeredIdsAndSchemaRevalidated": 1},
+              "continuation": {
+                "continuationId": "8d629ff1-db70-3f5b-9c75-53475ae3b79e",
+                "continuationVersion": 14,
+                "available": false,
+                "reason": "TOTAL_CALL_BUDGET: 2/2 relation evaluations spent. Increase the total budget in Server settings to continue."
+              }
+            }
+          ],
+          "downloadedFiles": [
+            "architecture.archimate.zip",
+            "architecture.csv",
+            "architecture.docx",
+            "architecture.pdf",
+            "architecture.svg",
+            "architecture.visio.zip",
+            "architecture.xlsx",
+            "report.csv",
+            "report.docx",
+            "report.html",
+            "report.json",
+            "report.xlsx"
+          ],
+          "unavailableExports": []
+        },
+        {
+          "version": "V2",
+          "id": 2,
+          "jobId": "b85145d7-854d-428e-8368-9fe80521a371",
+          "sourceSha256": "9a42c52ff8b542285d7269230157cc2215def5318b1465f59c8da07d0c24a197",
+          "taxonomyFingerprint": "9c15c99343bf7d98de01b70997c457bf3f71a53746c7b8d89d23bab920256a6a",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "rootScope": ["BP", "IP"],
+          "callsPerSlice": 2,
+          "maxTotalCalls": 2,
+          "slices": [
+            {
+              "slice": 1,
+              "snapshotId": "70850bad-96cc-4be9-ae94-037d72481b95",
+              "snapshotJsonSha256": "dc4572f599261c701a74e054afdd8b76ef9b57373132533d1c1d61c0ca05072c",
+              "observedAt": "2026-12-06T18:42:18.305246269Z",
+              "elapsedSinceVersionAdmissionSeconds": 2.909,
+              "itemStatus": "PARTIAL",
+              "spentCalls": 2,
+              "newCalls": 2,
+              "assessedSources": 1,
+              "contributingSourceCodes": ["BP-1964"],
+              "elements": ["BP-1964"],
+              "relationships": [],
+              "verifiedRelations": 0,
+              "receiptCountSinceVersionAdmission": 2,
+              "freshAssistantReceiptsSinceVersionAdmission": 0,
+              "receiptKindsSinceVersionAdmission": {"offeredIdsAndSchemaRevalidated": 2},
+              "continuation": {
+                "continuationId": "ee573af6-498e-3ad0-ab7f-315fdad6731f",
+                "continuationVersion": 14,
+                "available": false,
+                "reason": "TOTAL_CALL_BUDGET: 2/2 relation evaluations spent. Increase the total budget in Server settings to continue."
+              }
+            }
+          ],
+          "downloadedFiles": [
+            "architecture.archimate.zip",
+            "architecture.csv",
+            "architecture.docx",
+            "architecture.pdf",
+            "architecture.svg",
+            "architecture.visio.zip",
+            "architecture.xlsx",
+            "report.csv",
+            "report.docx",
+            "report.html",
+            "report.json",
+            "report.xlsx"
+          ],
+          "unavailableExports": []
+        }
+      ],
+      "versionReview": {
+        "previewId": "cf768e67-fd32-48dd-8dcf-eb3ede98a7d4",
+        "previewHash": "fbf5f1e9242bf30fbb8042c80ccf084b46847d85a8f47a8d49a6574fdd8936fd",
+        "edited": "Es begründet → Das Gremium begründet",
+        "blocked": false,
+        "acknowledgedWarnings": true,
+        "newVersionId": 2,
+        "rereadOriginalSnapshotAfterV2": true
+      },
+      "outcomeReview": "The source is identical to PROC-001. The guided fixture replaces a pronoun with its explicit actor and preserves all original decisions and open thresholds."
+    }
+  ],
+  "overlayClassSha256": {
+    "fix/com/taxonomy/analysis/service/AnalysisRunControl.class": "347b4f31da5ca125603f4763a4ef1a8284316943e0c8cbdfbbbce86f4d7b025c",
+    "fix/com/taxonomy/analysis/recovery/AnalysisCheckpointSession.class": "1a8cf56c5e89e92fd6a1d118b892652f45e941e04948c12f3de7626d3d301d3d",
+    "fix/com/taxonomy/analysis/relations/RequirementRelationSearch.class": "43fd97f956aae432a42261dfd5e60220892f46dcf216f8fcf994d1d66cf09ec3",
+    "rank/com/taxonomy/dto/CatalogueAnalysisPreview$Ranking.class": "7e75b231e80f59f82c7089a9b068eebb882159653b51105fc76d46afd63fe1d8",
+    "rank/com/taxonomy/analysis/usecase/CandidateAnalysisAdmission.class": "a4595f31760bb924e47a9ef135398939050046b1f7b1249004ce6022623e7b45"
+  }
+}

@@ -140,12 +140,11 @@ public final class ArchitectureFigureRenderer {
                 float x = (float) node.x() + 10;
                 float titleY = (float) node.y() + 47;
                 int textWidth = (int) node.width() - 20;
+                String title = com.taxonomy.dto.CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), labels.german());
                 if (assignment == null) {
-                    var titleLines = DiagramTextWrapper.wrapMeasured(node.label(), g.getFont(), textWidth, 3, node.id());
-                    for (int i = 0; i < titleLines.size(); i++)
-                        g.drawString(titleLines.get(i), x, (float) node.y() + 42 + i * 18);
+                    drawNodeTitle(g, node, title, x, textWidth);
                 } else {
-                    drawBounded(g, node.label(), x, titleY, textWidth);
+                    drawBounded(g, title, x, titleY, textWidth);
                     g.setColor(Color.decode(assignment.color()));
                     g.fill(new Ellipse2D.Double(x, node.y() + 62, 9, 9));
                     g.setColor(new Color(0x334155));
@@ -161,8 +160,11 @@ public final class ArchitectureFigureRenderer {
                         .map(edge -> new BasicStroke(5).createStrokedShape(edge.path())).toList();
                 for (int index = 0; index < figureEdges.size(); index++) {
                     var edge = figureEdges.get(index);
-                    String primary = panel.overview() ? edge.edge().relationType() : edge.edge().id();
-                    String fallback = panel.overview() ? edge.edge().id() : edge.edge().relationType();
+                    String type = labels.german()
+                            ? com.taxonomy.export.DiagramPresentation.relationshipLabel(edge.edge().relationType(), true)
+                            : edge.edge().relationType();
+                    String primary = panel.overview() ? type : edge.edge().id();
+                    String fallback = panel.overview() ? edge.edge().id() : type;
                     g.setFont(new Font("SansSerif", Font.BOLD, panel.overview() ? 15 : 20));
                     if (!drawEdgeCaption(g, primary, edge, index, bounds, captions, connectorInk, scene))
                         drawEdgeCaption(g, fallback, edge, index, bounds, captions, connectorInk, scene);
@@ -340,6 +342,34 @@ public final class ArchitectureFigureRenderer {
                     case "Communications Services" -> 0xCFFAFE;
                     default -> 0xF1F5F9;
                 });
+    }
+
+    private static void drawNodeTitle(Graphics2D g, DiagramSceneNode node, String title, float x, int width) {
+        double availableHeight = node.height() - 35; // Header through y=28 and 7 pt bottom padding.
+        for (int size = NODE_TITLE_SIZE; size >= 16; size--) {
+            g.setFont(new Font("SansSerif", Font.PLAIN, size));
+            var font = g.getFont();
+            var metrics = g.getFontRenderContext();
+            double top = 0, bottom = 0;
+            var lines = DiagramTextWrapper.wrapMeasured(title, font, width, 4, node.id());
+            for (var line : lines) {
+                var ink = new java.awt.font.TextLayout(line.isEmpty() ? " " : line, font, metrics).getBounds();
+                top = Math.min(top, ink.getMinY());
+                bottom = Math.max(bottom, ink.getMaxY());
+            }
+            double leading = Math.max(1, Math.ceil(bottom - top) + 3);
+            int count = Math.max(1, Math.min(3, (int) ((availableHeight + 3) / leading)));
+            if (lines.size() > count) {
+                if (size > 16) continue;
+                lines = DiagramTextWrapper.wrapMeasured(title, font, width, count, node.id());
+            }
+            float baseline = (float) (node.y() + 28 - top);
+            for (var line : lines) {
+                g.drawString(line, x, baseline);
+                baseline += (float) leading;
+            }
+            return;
+        }
     }
 
     private void drawBounded(Graphics2D g, String text, float x, float y, int width) {

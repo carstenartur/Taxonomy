@@ -17,6 +17,12 @@ public record CatalogueTerm(String nameEn, String nameDe, String descriptionEn, 
     }
 
     public String name(boolean german) { return german ? nameDe : nameEn; }
+    /** A translated catalogue title is appropriate only when the model still uses that catalogue's title. */
+    public static String displayLabel(String label, CatalogueTerm term, boolean german) {
+        if (term == null || label == null || !label.equals(term.name(!german))) return label;
+        String translated = term.name(german);
+        return translated == null || translated.isBlank() ? label : translated;
+    }
     public String description(boolean german) { return german ? descriptionDe : descriptionEn; }
     public List<String> aliases(boolean german) { return german ? aliasesDe : aliasesEn; }
 

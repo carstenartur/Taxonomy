@@ -25,7 +25,7 @@ final class ScenarioReplayGateway implements LlmGateway {
         try {
             String reply = replies.reply(prompt);
             LlmTransportMeter.replay(invocation, provider);
-            AnalysisRunControl.checkpoint();
+            AnalysisRunControl.checkpointWithReturnedResponse();
             return reply;
         } catch (ScenarioReplayProviders.MissingReplyException missing) {
             throw new LlmProviderException(LlmProviderException.Reason.REQUEST_REJECTED,

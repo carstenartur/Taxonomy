@@ -40,6 +40,13 @@ public final class RecoveryCheckpointPersistenceProbe {
                 return null;
             });
         }
+        public void releaseUnsent(AnalysisCheckpointSession.Question question, LlmCallDetail detail, boolean debited) {
+            db.transaction(em -> { db.store(em).releaseUnsent(claim, question, detail, debited, owner); return null; });
+        }
+        public void beforeRelationCall(int maximum) {
+            db.transaction(em -> { db.store(em).beforeRelationCall(claim, maximum); return null; });
+        }
+        public int relationCallsSpent() { return db.transaction(em -> db.store(em).relationCallsSpent(claim)); }
         public void checkActive() {
             if (!"RUNNING".equals(db.transaction(em -> db.store(em).state(claim))))
                 throw new com.taxonomy.analysis.service.AnalysisStoppedException(

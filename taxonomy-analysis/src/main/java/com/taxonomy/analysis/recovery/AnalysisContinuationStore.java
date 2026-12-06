@@ -867,6 +867,11 @@ public class AnalysisContinuationStore {
 
     @Transactional
     public void finishDistributed(Claim claim, AnalysisCheckpointSession.Question request, String state, LlmCallDetail detail, QuestionOwner owner) {
+        requireQuestionOwner(claim, request, owner);
+        finish(claim, request, state, detail);
+    }
+
+    private void requireQuestionOwner(Claim claim, AnalysisCheckpointSession.Question request, QuestionOwner owner) {
         var run = checkpointOwner(claim, true);
         if (!Objects.equals(run.operationId(), owner.operationId())) throw conflict("Question operation binding was superseded");
         var question = question(claim.id(), request.key());
@@ -874,7 +879,6 @@ public class AnalysisContinuationStore {
                 || !Objects.equals(question.clusterOperationId, owner.operationId())
                 || !Objects.equals(question.clusterTaskId, owner.taskId())
                 || !Objects.equals(question.clusterDelivery, owner.delivery())) throw conflict("Question belongs to another worker delivery");
-        finish(claim, request, state, detail);
     }
 
     /** Redundant corrective questions retain raw evidence but no longer block the current assessment. */
@@ -938,6 +942,24 @@ public class AnalysisContinuationStore {
             changed = true;
         }
         if (changed) updateCheckpointOwner(claim, run, "RUNNING", run.payloadCharacters(), run.currentNode());
+    }
+
+    /** The question fence, READY transition and single reserved-call release commit together. */
+    @Transactional
+    public void releaseUnsent(Claim claim, AnalysisCheckpointSession.Question request, LlmCallDetail detail,
+            boolean debited, QuestionOwner owner) {
+        if (owner != null) requireQuestionOwner(claim, request, owner);
+        finish(claim, request, "READY", detail);
+        var checkpoint = question(claim.id(), request.key());
+        if (checkpoint.attempts < 1) throw conflict("Unsent question no longer owns its attempt");
+        checkpoint.attempts--;
+        if (debited) {
+            int rows = em.createQuery("update AnalysisContinuationRun r set r.relationCallsSpent=r.relationCallsSpent-1, "
+                            + "r.version=r.version+1 where r.id=:id and r.claimToken=:token "
+                            + "and r.relationCallsSpent>0")
+                    .setParameter("id", claim.id()).setParameter("token", claim.token()).executeUpdate();
+            if (rows != 1) throw conflict("Unsent relation no longer owns its reserved call");
+        }
     }
 
     /** Whether the checkpoint write retained the reply within its storage limits. */

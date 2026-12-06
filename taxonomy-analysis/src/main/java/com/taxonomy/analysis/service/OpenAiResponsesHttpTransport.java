@@ -1,5 +1,7 @@
 package com.taxonomy.analysis.service;
 
+import com.taxonomy.analysis.recovery.RelationCallDispatch;
+
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatusCode;
@@ -36,12 +38,14 @@ class OpenAiResponsesHttpTransport {
         // subscriptions; no abandoned Count can keep a background transport alive after admission.
         try (var client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER)
                 .version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofMillis(Math.min(timeoutMillis, 5000))).build()) {
-            var future = client.sendAsync(builder.build(), info -> {
+            var preparedRequest = builder.build();
+            RelationCallDispatch.start();
+            var future = client.sendAsync(preparedRequest, info -> {
                 responseInfo.set(info); return new BoundedBody(responseLimit);
             });
             try {
                 while (true) {
-                    AnalysisRunControl.checkpoint();
+                    AnalysisRunControl.checkpointWithReturnedResponse(() -> future.isDone() && !future.isCompletedExceptionally());
                     long remaining = deadline - System.nanoTime();
                     if (remaining <= 0) throw timeout();
                     try {

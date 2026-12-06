@@ -70,22 +70,51 @@ class ScenarioProcurementQaTest {
   }
 
   @Test
+  void nativeRerunRetainsFullOriginalAndLinksToTheDisplayedPassages() throws Exception {
+    String requirement =
+        Files.readString(FIXTURE.resolve(expected.get("requirementFile").asString()));
+    ProcurementPdfChecks.verifyRerun(
+        Files.readAllBytes(FIXTURE.resolveSibling("PROC-001-neulauf.pdf")),
+        requirement,
+        expected,
+        "ef5213eb-26bd-490c-b0c0-a0840d9a042c",
+        "admin");
+    var reviewed = expected.deepCopy();
+    ((tools.jackson.databind.node.ObjectNode) reviewed.get("elements")).remove("IP-2070");
+    ProcurementPdfChecks.verifyRerun(
+        Files.readAllBytes(FIXTURE.resolveSibling("PROC-001-fachpruefung.pdf")),
+        requirement,
+        reviewed,
+        "70c62324-493b-42be-94ee-672242ab39a9",
+        "qa-export");
+  }
+
+  @Test
   void aLinkToTheWrongSentenceOnTheRightPageFailsTheReaderCheck() throws Exception {
     byte[] damaged;
     try (var pdf = org.apache.pdfbox.Loader.loadPDF(files.get("modell.pdf"));
-         var buffer = new java.io.ByteArrayOutputStream()) {
-      var link = pdf.getPage(6).getAnnotations().stream()
-          .filter(a -> "Anforderung, Textstelle 3 · S. 1".equals(a.getContents()))
-          .map(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink.class::cast)
-          .findFirst().orElseThrow();
-      var target = (org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageXYZDestination)((org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo)link.getAction()).getDestination();
+        var buffer = new java.io.ByteArrayOutputStream()) {
+      var link =
+          pdf.getPage(6).getAnnotations().stream()
+              .filter(a -> "Anforderung, Textstelle 3 · S. 1".equals(a.getContents()))
+              .map(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink.class::cast)
+              .findFirst()
+              .orElseThrow();
+      var target =
+          (org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination
+                  .PDPageXYZDestination)
+              ((org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo) link.getAction())
+                  .getDestination();
       target.setLeft(48);
       pdf.save(buffer);
       damaged = buffer.toByteArray();
     }
-    String requirement = Files.readString(FIXTURE.resolve(expected.get("requirementFile").asString()));
-    org.assertj.core.api.Assertions.assertThatThrownBy(() -> ProcurementPdfChecks.verify(damaged, expected, requirement))
-        .isInstanceOf(AssertionError.class).hasMessageContaining("Es begründet");
+    String requirement =
+        Files.readString(FIXTURE.resolve(expected.get("requirementFile").asString()));
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> ProcurementPdfChecks.verify(damaged, expected, requirement))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("Es begründet");
   }
 
   @Test
@@ -257,7 +286,11 @@ class ScenarioProcurementQaTest {
   void verifyInventory(List<List<String>> rows) {
     for (String code : codes) {
       JsonNode node = elements.get(code);
-      assertThat(rows).anyMatch(r -> r.contains(code) && (r.contains(value(node, "title")) || r.contains(value(node, "titleDe"))));
+      assertThat(rows)
+          .anyMatch(
+              r ->
+                  r.contains(code)
+                      && (r.contains(value(node, "title")) || r.contains(value(node, "titleDe"))));
       if (!value(node, "source").isBlank())
         assertThat(rows)
             .contains(

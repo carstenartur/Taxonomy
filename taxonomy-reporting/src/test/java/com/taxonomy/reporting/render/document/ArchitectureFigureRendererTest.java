@@ -11,6 +11,32 @@ import java.util.List;
 
 class ArchitectureFigureRendererTest {
     @Test
+    void longGermanCatalogueTitleWrapsInsideTheCardWithBottomPadding() throws Exception {
+        var node = new DiagramNode("IP-2070", "Berichte zur finanziellen Unterstützung", "Information Products", 1, false, 1);
+        var graph = new DiagramModel("Übersicht", List.of(node), List.of(), null);
+        var scene = new LayeredDiagramLayoutService().layout(graph);
+        var figure = new ArchitectureFigureRenderer().render(new ArchitectureFigurePlanner().plan(graph, scene).overview(), "de");
+        var image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(figure.png()));
+        double scale = figure.rasterScale();
+        var card = scene.nodes().getFirst();
+        int left = (int) ((24 + 8) * scale);
+        int right = (int) ((24 + card.width() - 8) * scale);
+        int bottom = (int) ((24 + card.height()) * scale);
+        int bands = 0, lastInk = 0;
+        boolean inkAbove = false;
+        for (int y = (int) ((24 + 27) * scale); y < bottom - 3 * scale; y++) {
+            boolean ink = false;
+            for (int x = left; x < right && !ink; x++)
+                ink = ((image.getRGB(x, y) >> 16) & 255) < 145;
+            if (ink && !inkAbove) bands++;
+            if (ink) lastInk = y;
+            inkAbove = ink;
+        }
+        assertThat(bands).as("title occupies multiple visible lines").isGreaterThanOrEqualTo(2);
+        assertThat(bottom - lastInk).as("clear paper below the longest title").isGreaterThanOrEqualTo((int) (7 * scale));
+    }
+
+    @Test
     void savedA1OverviewKeepsVisibleInkAcrossTheIntermediateCardsColumn() throws Exception {
         var cards = List.of(
                 a1Card("CI-1151", 1168, 400), a1Card("BP-2125", 576, 400), a1Card("CI-1047", 906, 400),

@@ -3,7 +3,7 @@
   "fixture": "Native PROC-001, archived architecture and analysis.tree, precedence of recorded element source fields; de output",
   "semanticChecks": {
     "result": "passed",
-    "command": "python check_examples.py extracted-exportbeispiele",
+    "command": "./mvnw -pl taxonomy-app -am test -Dtest=ScenarioProcurementQaTest -Dsurefire.failIfNoSpecifiedTests=false",
     "architectureNodes": 4,
     "directedRelationships": 2,
     "nodesWithOriginalReference": 2,
@@ -81,10 +81,10 @@
   },
   "mermaidRendered": {
     "nodes": [
-      "BP-1101 Award ContractQuelle: NFR, FRP XXXII, 2)",
-      "BP-1964 Select SupplierRef. NATO International Staff Procurement Manual",
-      "IP-1158 Evaluation Reports",
-      "IP-2070 Financial Support Reports"
+      "BP-1101 Auftrag vergebenQuelle: NFR, FRP XXXII, 2)",
+      "BP-1964 Lieferanten auswählenRef. NATO International Staff Procurement Manual",
+      "IP-1158 Evaluierungsberichte",
+      "IP-2070 Berichte zur finanziellen Unterstützung"
     ],
     "edges": [
       "konsumiert",
@@ -94,22 +94,22 @@
   },
   "files": {
     "archi/returned.xml": "e434f418996e887a69521291f977e4eff5a0e90aacf6f5e2f3acc72b7f3dd6c8",
-    "architektur.docx": "434e8bc539dd5d7194ede8bade3bc13b9ecc8cf3c7c768e14f3c8b3b70c8979f",
-    "architektur.html": "137168f3c6fdfae126766bdc8f6a9131989d2124c3b25d9706486fb0ff51692d",
-    "architektur.md": "8f713b5a32b5759356c653f00cb7a943df01361278318bf76659ddf7d37a17f4",
+    "architektur.docx": "80d5efba8dad120744f0dc976355b7211129aab5f92ec3827e797e742c4ca542",
+    "architektur.html": "e60496e5da83c2f41a19b3dd690335dde55707d704c8aae798b940b915712d90",
+    "architektur.md": "270eb4eb14e2419a04bb3b156e05e45d3483a28fccf06bcf8f5b8d972ef72298",
     "entscheidung.csv": "99e1dca25c39960bb1a257a3e001d478ec6ce360d16e63e9fc0e16c46ea6db10",
-    "entscheidung.docx": "262b11bde1c0ccadb3c59bfed576208f55882cea8e01f797b28f85e1a73ca6e0",
-    "entscheidung.html": "b865b0f0a282cba23f89bb5e358efcc6206a15060d48da966cafec73e80a1667",
-    "entscheidung.json": "a54cf52a36706323689ce610941c562fcbdf2af6a6abf1d06eb143de921ee668",
+    "entscheidung.docx": "9c1cf30ad8c4249e0bad779fe689d33af95ca788e3e0d98db8b90fd5614f5342",
+    "entscheidung.html": "1dd90d02abc00ceab68d15a7d90e28ded4017725064ad37988a5e2bc81e1f541",
+    "entscheidung.json": "ceabb58948aac5c560ea4c9b4bbea29295ad474039dcb87a00739fa95e90cf67",
     "entscheidung.xlsx": "0acfb94e791c6b95e234b0d53abbedbe3e996e82623809a0cc841311bee2a12b",
     "modell.archimate.xml": "6cdeca257cb68456941793d85cf361f084a605aa06fe082ccf3aa5e39b263a41",
     "modell.csv": "204ad2794254e7b56652871cea368a90e8c7bd2de0db3f9d7ee5e19319564233",
     "modell.dsl": "a4de9264bb27fc6401dcec44d8d0f8298577a755a87bb5a7fc1e32a7873b03a5",
-    "modell.mmd": "2cbfba240baf80fd84428ac4d9014cb4f50bde15b26468851f1cc222ed57389c",
+    "modell.mmd": "ac57f8ddb7e913e6cddcacf3195afb9d277c2e24f19a7bf2e2df28c45860e37f",
     "modell.pdf": "ee4cd43afe0e27e4a29a3ddb9b038ab3928f916efc77516792a6523c808c7b7e",
     "modell.sparx.zip": "40f9c041f94c2975ceda5197e5f8344bd800a1a7bff7d95f716319cd2ed078d7",
-    "modell.svg": "225880c266d2690b6727c82cf777894dfa7749010894aa5a9bcb9ac238f1b2b7",
-    "modell.vsdx": "69c56eb307a6db8625a7fd633f27873a0d3d992f462668b2b20472ad3fc34bb2",
+    "modell.svg": "b5e5442682759e32b69ad4b8e86ccef840cb288f927198861f4851ddccc7f626",
+    "modell.vsdx": "e81f6e9185f477aa7e94062310f2c0869fd6f5c7905d50a91946befcf08b6463",
     "modell.xlsx": "4191b3befb519c0124ecb712aa851ec8685d7d869ec1983a402a0912c79527fc"
   },
   "pdfReview": {
@@ -257,7 +257,7 @@
         5760,
         4228
       ],
-      "pngBytes": 4375429,
+      "pngBytes": 4375841,
       "qea": "SQLite integration fixture (new-object tagged values); no Sparx desktop reader"
     },
     "workbookInternalLinks": {
@@ -751,7 +751,57 @@
             "pairedDeltaMedianMs": 1.267
           }
         ]
+      },
+      "measurementRevision": "50fcda7; separate paired run preceding the Word witness layout and localized figure-title changes"
+    }
+  },
+  "presentationReplay": {
+    "archivedCatalogue": {
+      "releasedBilingualSha256": "000b695bcd09a2ec7aff889cf62b2f83929861a3f147eaa3c2b60e2bf77b7f9d",
+      "currentBundledBilingualSha256": "208e38b0924bf29f16ad53cb908b4eb1943ece737f5f3398430b2463b398c487",
+      "correctedProjectTranslation": "BP-1101, Description DE",
+      "historicalDefinitionsVerified": true
+    },
+    "groupedWordWitnesses": {
+      "architektur.docx": {
+        "witnessRowsCompared": 162,
+        "priorLongestWitnessParagraphCharacters": 8014,
+        "newLongestGroupedWitnessParagraphCharacters": 141
+      },
+      "entscheidung.docx": {
+        "witnessRowsCompared": 162,
+        "priorLongestWitnessParagraphCharacters": 8014,
+        "newLongestGroupedWitnessParagraphCharacters": 141
       }
+    },
+    "visibleGermanCatalogueNames": [
+      "Auftrag vergeben",
+      "Lieferanten auswählen",
+      "Evaluierungsberichte",
+      "Berichte zur finanziellen Unterstützung"
+    ],
+    "checkedViews": [
+      "Word architecture and decision report, rendered figures and element tables",
+      "Visio overview in Draw and native shapes",
+      "Mermaid in Chromium",
+      "SVG in Chromium",
+      "published native PDF and a separate replay of the download endpoint"
+    ],
+    "independentArchiImportReexportByteIdentical": true,
+    "browserSuites": {
+      "tests": 282,
+      "passedFirstRun": 281,
+      "passedIsolatedRerun": 1,
+      "rerun": "progressive architecture keeps its component positions and focus in en at 390px",
+      "widths": [
+        390,
+        781,
+        1180
+      ],
+      "languages": [
+        "de",
+        "en"
+      ]
     }
   }
 }

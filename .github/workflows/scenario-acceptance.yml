@@ -5,6 +5,9 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths:
       - 'taxonomy-*/**'
+      - 'docs/testing/fragment-reuse/source-pilots/PROC-001.txt'
+      - 'docs/testing/fragment-reuse/source-pilots/PROC-001-*.pdf'
+      - 'docs/testing/fragment-reuse/source-pilots/export-formats/**'
       - 'pom.xml'
       - '.mvn/verification-suites.json'
       - '.github/workflows/scenario-acceptance.yml'

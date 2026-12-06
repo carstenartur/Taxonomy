@@ -1394,7 +1394,14 @@ public final class RelationSearchProtocol {
         LlmCallDetail detail = AnalysisCheckpointSession.evaluateEvidence(step.name(), provider, nodes, prompt, () -> {
             var answer = new LlmCallDetail(); answer.setProvider(provider); answer.setPrompt(prompt);
             answer.setScores(Map.of());
-            String raw = complete.complete(step, nodes, prompt); answer.setRawResponse(raw);
+            String raw;
+            try { raw = complete.complete(step, nodes, prompt); }
+            catch (com.taxonomy.analysis.service.LlmIncompleteResponseException incomplete) {
+                answer.setRawResponse(incomplete.rawText());
+                answer.setError("INVALID_RELATION_RESPONSE: LLM_INCOMPLETE_RESPONSE:" + incomplete.finishReason());
+                return answer;
+            }
+            answer.setRawResponse(raw);
             try {
                 decoded.value = decode.apply(raw);
                 String questions = clarification.apply(decoded.value);
@@ -1406,6 +1413,10 @@ public final class RelationSearchProtocol {
             }
             return answer;
         }, () -> admission.accept(step, nodes));
+        if (detail.getError() != null && detail.getError().startsWith("INVALID_RELATION_RESPONSE: LLM_INCOMPLETE_RESPONSE:")) {
+            String reason = detail.getError().substring(detail.getError().lastIndexOf(':') + 1);
+            throw new com.taxonomy.analysis.service.LlmIncompleteResponseException(detail.getRawResponse(), reason);
+        }
         if (decoded.error != null) throw decoded.error;
         if (decoded.available) return decoded.value;
         // A durable replay bypasses the operation above and still requires decoding

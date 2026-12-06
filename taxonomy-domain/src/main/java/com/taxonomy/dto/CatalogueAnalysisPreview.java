@@ -1,6 +1,8 @@
 package com.taxonomy.dto;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.TreeMap;
@@ -137,7 +139,23 @@ public record CatalogueAnalysisPreview(String method, String catalogueRevision, 
 
         /** Keep each root's priority order while sharing early source batches and the global cap. */
         public static List<Node> fairCandidates(List<Node> nodes) {
-            var roots = new TreeMap<String, List<Node>>();
+            return fairCandidates(nodes, Comparator.naturalOrder());
+        }
+
+        /** Rank root turns by their best whole-requirement match, retaining passage order inside each root. */
+        public static List<Node> fairCandidates(List<Node> nodes, Ranking wholeRequirement) {
+            var best = new HashMap<String, Double>();
+            for (Node node : wholeRequirement.nodes()) {
+                if (node.architectureCandidate() && node.score() != null)
+                    best.merge(node.taxonomyRoot(), node.score(), Math::max);
+            }
+            Comparator<String> priority = Comparator.<String>comparingDouble(
+                    root -> best.getOrDefault(root, Double.NEGATIVE_INFINITY)).reversed();
+            return fairCandidates(nodes, priority.thenComparing(Comparator.naturalOrder()));
+        }
+
+        private static List<Node> fairCandidates(List<Node> nodes, Comparator<String> rootOrder) {
+            var roots = new TreeMap<String, List<Node>>(rootOrder);
             for (Node node : nodes) if (node.architectureCandidate())
                 roots.computeIfAbsent(node.taxonomyRoot(), unused -> new ArrayList<>()).add(node);
             var ordered = new LinkedHashMap<String, Node>();

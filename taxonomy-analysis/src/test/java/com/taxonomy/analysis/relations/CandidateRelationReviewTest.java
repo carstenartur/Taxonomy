@@ -27,6 +27,27 @@ class CandidateRelationReviewTest {
     private static final Node FOREIGN = new Node("unselected", "CR", "Unselected target", "Out of scope", false);
 
     @Test
+    void fullyRejectedCandidatesCanUseUnspentTargetCallsInBothExecutionModes() {
+        var options = new RequirementRelationSearch.Options(new Limits(4, 8, 1, 16), 16);
+        var codes = List.of(SOURCE.id(), TARGET.id(), PEER.id(), OTHER.id());
+        var roots = Set.of("BP", "IP");
+        var engine = engine(prompt -> {
+            var input = JSON.readTree(prompt.substring(prompt.lastIndexOf("INPUT\n") + 6));
+            String id = input.required("nodes").get(0).required("id").asString();
+            return JSON.writeValueAsString(Map.of("selections", List.of(Map.of("nodeId", id,
+                    "outcome", "REJECT", "contributions", List.of(), "rationale", "Different task", "question", ""))));
+        });
+        var local = engine.searchCandidates(READ, codes, roots, options, true, Set.of());
+        var distributed = engine.prepareCandidates("rejected", READ, codes, roots, List.of("candidate-snapshot"), options, true, Set.of());
+        assertThat(local.sources()).hasSize(4);
+        assertThat(local.totalCalls()).isEqualTo(4);
+        assertThat(local.result().edges()).isEmpty();
+        assertThat(distributed.sources()).isEqualTo(local.sources());
+        assertThat(distributed.sourceCalls()).isEqualTo(4);
+        assertThat(distributed.items()).isEmpty();
+    }
+
+    @Test
     void aSmallRelationBudgetHonoursTheExactPassageRankingOnlyOnNewAdmissions() {
         String original = "The clerk releases the bulletin. A separate team inspects the park.";
         var spans = CandidateRetrievalPlan.sourceSpans(original, CandidateRetrievalPlan.RANKED_TARGET_POLICY);

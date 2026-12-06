@@ -24,7 +24,7 @@ final class VisioEvidencePages {
         for (var node : overview.getShapes()) {
             var values = node.getProperties();
             var reasons = reasons(values, german);
-            String label = value(values, "taxonomy.label");
+            String label = displayLabel(values, german);
             String id = value(values, "taxonomy.id");
             String key = value(values, "taxonomy.displayKey");
             String identity = key + " | " + id;
@@ -102,7 +102,7 @@ final class VisioEvidencePages {
                 var reason = values.get("taxonomy.presenceReason");
                 if (reason == null || reason.value().isBlank()) continue;
                 String id = value(values, "taxonomy.id");
-                var fields = List.of(id + " · " + value(values, "taxonomy.label"), reason.value());
+                var fields = List.of(id + " · " + displayLabel(values, document.isGerman()), reason.value());
                 entries.add(new Entry(id, fields, values));
             }
         }
@@ -151,7 +151,7 @@ final class VisioEvidencePages {
             if (origin.isEmpty()) continue;
             var fields = new ArrayList<String>();
             String id = value(values, "taxonomy.id");
-            fields.add(id + " · " + value(values, "taxonomy.label"));
+            fields.add(id + " · " + displayLabel(values, german));
             fields.addAll(origin);
             entries.add(new Entry(id, fields, values));
         }
@@ -245,6 +245,13 @@ final class VisioEvidencePages {
             }
         }
         return grouped.entrySet().stream().map(entry -> String.join(" / ", entry.getValue()) + ": " + entry.getKey()).toList();
+    }
+
+    private static String displayLabel(Map<String, VisioProperty> properties, boolean german) {
+        String label = value(properties, "taxonomy.label");
+        String source = value(properties, german ? "taxonomy.catalogueNameEn" : "taxonomy.catalogueNameDe");
+        String target = value(properties, german ? "taxonomy.catalogueNameDe" : "taxonomy.catalogueNameEn");
+        return label.equals(source) && !target.isBlank() ? target : label;
     }
 
     private static String value(Map<String, VisioProperty> values, String key) {

@@ -35,18 +35,27 @@ final class WordWitnessInventory {
                     w.questionOwner(), w.catalogueConditions());
         }
     }
+    private record Endpoint(String subject, List<String> counterparts, int ordinal) {
+        String full() {
+            return "#" + ordinal + " " + subject + (counterparts.isEmpty() ? "" : " " + String.join(" ", counterparts));
+        }
+        String targets() {
+            return "#" + ordinal + (counterparts.isEmpty() ? "" : " " + String.join(", ", counterparts));
+        }
+    }
 
     void write(List<Witness> witnesses) {
-        Map<Quote, Map<Classification, Map<Finding, List<String>>>> groups = new LinkedHashMap<>();
+        Map<Quote, Map<Classification, Map<Finding, List<Endpoint>>>> groups = new LinkedHashMap<>();
         for (int i = 0; i < witnesses.size(); i++) {
             var w = witnesses.get(i);
-            var endpoint = new ArrayList<>(List.of("#" + (i + 1), w.nodeCode()));
+            var endpoint = new ArrayList<>(List.of(w.nodeCode()));
             if (w.direction() != null) endpoint.add(label(w.direction()));
-            if (w.relationType() != null) endpoint.add(w.relationType());
-            endpoint.addAll(w.counterparts());
+            if (w.relationType() != null) endpoint.add(german
+                    ? com.taxonomy.export.DiagramPresentation.relationshipLabel(w.relationType(), true) : w.relationType());
             groups.computeIfAbsent(new Quote(w.quote(), w.location()), ignored -> new LinkedHashMap<>())
                     .computeIfAbsent(new Classification(w), ignored -> new LinkedHashMap<>())
-                    .computeIfAbsent(new Finding(w), ignored -> new ArrayList<>()).add(String.join(" ", endpoint));
+                    .computeIfAbsent(new Finding(w), ignored -> new ArrayList<>())
+                    .add(new Endpoint(String.join(" ", endpoint), w.counterparts(), i + 1));
         }
         if (!groups.isEmpty()) writer.paragraph(german
                 ? "Die Nummern entsprechen den Belegen im JSON-Bericht. T-Verweise führen zum identischen Wortlaut im Dokument."
@@ -72,12 +81,34 @@ final class WordWitnessInventory {
         });
     }
 
-    private void finding(Finding finding, List<String> witnesses) {
-        var paragraph = writer.paragraph(String.join(" / ", witnesses));
+    private void finding(Finding finding, List<Endpoint> witnesses) {
+        XWPFParagraph paragraph;
+        if (witnesses.size() <= 4) {
+            paragraph = writer.paragraph(String.join(" / ", witnesses.stream().map(Endpoint::full).toList()));
+        } else {
+            Map<String, List<String>> bySubject = new LinkedHashMap<>();
+            witnesses.forEach(w -> bySubject.computeIfAbsent(w.subject(), ignored -> new ArrayList<>()).add(w.targets()));
+            paragraph = writer.paragraph(german ? witnesses.size() + " Belege im Register" : witnesses.size() + " evidence records");
+            paragraph.setKeepNext(true);
+            bySubject.forEach((subject, targets) -> {
+                var heading = writer.paragraph(subject);
+                heading.getRuns().getFirst().setBold(true);
+                heading.setKeepNext(true);
+                for (int i = 0; i < targets.size(); i += 4) {
+                    var line = writer.paragraph(String.join("   ·   ", targets.subList(i, Math.min(i + 4, targets.size()))));
+                    line.setSpacingAfter(25);
+                }
+            });
+        }
         paragraph.setSpacingAfter(20);
         paragraph.getRuns().getFirst().setBold(true);
         field(paragraph, german ? "Bedingung" : "Condition", finding.condition());
-        field(paragraph, "Interpretation", finding.interpretation());
+        String explanation = finding.interpretation();
+        if ("TOTAL_CALL_BUDGET".equals(explanation)) {
+            explanation = german ? "Das Gesamtbudget für die Prüfung von Beziehungen ist ausgeschöpft."
+                    : "The total budget for relationship assessments has been reached.";
+        }
+        field(paragraph, "Interpretation", explanation);
         field(paragraph, german ? "Frage" : "Question", finding.question());
         if (finding.owner() != null) WordEvidenceTexts.text(paragraph, " · " + label(finding.owner()));
         for (var c : finding.catalogue()) {

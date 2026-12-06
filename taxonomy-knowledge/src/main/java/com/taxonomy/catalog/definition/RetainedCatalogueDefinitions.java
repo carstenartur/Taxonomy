@@ -118,7 +118,7 @@ public class RetainedCatalogueDefinitions implements CatalogueDefinitionResolver
         var generation = revision == null ? null : sources.findRevision(revision).orElse(null);
         if (generation == null || generation.workbook().use() != CatalogueSourceJournal.Use.APPLIED)
             return new SourceIndex(CatalogueDefinition.standard(), Map.of());
-        if (BundledCatalogue.needsTranslationUpgrade(generation.workbook().sha256())) {
+        if (BundledCatalogue.lacksGermanDescriptions(generation.workbook().sha256())) {
             // The bilingual edition preserves every original English cell and source UUID.
             return bundledIndex();
         }

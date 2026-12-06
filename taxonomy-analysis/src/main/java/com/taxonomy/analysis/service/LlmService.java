@@ -1,5 +1,7 @@
 package com.taxonomy.analysis.service;
 
+import com.taxonomy.analysis.recovery.RelationCallDispatch;
+
 import com.taxonomy.dto.SiblingAssessmentReview;
 import com.taxonomy.extension.api.llm.ProviderId;
 
@@ -2118,6 +2120,7 @@ public class LlmService {
     /** Sends an opted completion while retaining the same provider and execution boundary. */
     public String callLlmRaw(String prompt, LlmCompletionOptions options) {
         if (providerConfig.isMockMode()) {
+            RelationCallDispatch.start();
             recordSuccess();
             return MockRelationReplies.reply(prompt, options);
         }

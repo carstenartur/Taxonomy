@@ -86,7 +86,9 @@ class SavedArchitecturePdfReplayTest {
                 new LayeredDiagramLayoutService(), new SvgDiagramRenderer(),
                 new com.taxonomy.portfolio.workbench.ArchitecturePdfRenderer(renderer));
         var controller = new ArchitectureWorkbenchController(workbench, mock(ArchitectureSnapshotExportService.class),
-                projects, resolver);
+                projects, resolver,
+                new com.taxonomy.reporting.render.document.ArchitectureInventoryTable(false),
+                new com.taxonomy.reporting.render.document.ArchitectureInventoryTable(true));
         var response = MockMvcBuilders.standaloneSetup(controller).build().perform(
                 get("/api/projects/{project}/architecture-workbench/{snapshot}.pdf", project.id(), summary.id())
                         .param("language", "de"))

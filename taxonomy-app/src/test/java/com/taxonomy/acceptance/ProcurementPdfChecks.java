@@ -54,19 +54,8 @@ final class ProcurementPdfChecks {
       assertThat(info.getAuthor()).isEqualTo(value(expected, "exportAccount"));
       assertThat(info.getCOSObject().getString("CreationDate")).matches("D:\\d{14}(?:Z|\\+00'00')");
       assertThat(pdf.getDocumentCatalog().getLanguage()).startsWith("de");
-      var pages = new ArrayList<Page>();
-      for (int i = 0; i < pdf.getNumberOfPages(); i++) {
-        var page = new Page(pdf, i);
-        pages.add(page);
-        assertThat(page.text).contains("Seite " + (i + 1) + " von " + pdf.getNumberOfPages());
-        page.checkLayout(i);
-      }
+      var pages = readVisiblePages(pdf, requirement);
       String full = String.join(" ", pages.stream().map(p -> p.text).toList());
-      assertThat(pages.getFirst().text)
-          .contains(
-              clean(requirement),
-              "Erstellt am " + MINUTE.format(info.getCreationDate().toInstant()))
-          .doesNotContain("…", "...");
       assertThat(full)
           .contains(
               "Architektur",
@@ -135,6 +124,43 @@ final class ProcurementPdfChecks {
               dir.resolve("seite-%02d.png".formatted(i + 1)).toFile());
       }
     }
+  }
+
+  static void verifyRerun(
+      byte[] bytes, String requirement, JsonNode expected, String snapshot, String exporter)
+      throws Exception {
+    try (var pdf = Loader.loadPDF(bytes)) {
+      var pages = readVisiblePages(pdf, requirement);
+      var info = pdf.getDocumentInformation();
+      assertThat(info.getAuthor()).isEqualTo(exporter);
+      assertThat(info.getSubject()).contains(snapshot);
+      assertThat(info.getProducer()).contains("Taxonomy Architecture Analyzer");
+      assertThat(pdf.getDocumentCatalog().getLanguage()).startsWith("de");
+      assertThat(pages.getFirst().text)
+          .contains("Exportkonto " + info.getAuthor(), "Anforderung PROC-001 · Version 1");
+      assertThat(String.join(" ", pages.stream().map(p -> p.text).toList()))
+          .contains(
+              "Mit dem Zuschlag trifft die zuständige Stelle die förmliche Entscheidung", snapshot);
+      verifyLinks(pdf, pages, expected);
+    }
+  }
+
+  private static List<Page> readVisiblePages(PDDocument pdf, String requirement)
+      throws IOException {
+    var pages = new ArrayList<Page>();
+    for (int i = 0; i < pdf.getNumberOfPages(); i++) {
+      var page = new Page(pdf, i);
+      page.checkLayout(i);
+      assertThat(page.text).contains("Seite " + (i + 1) + " von " + pdf.getNumberOfPages());
+      pages.add(page);
+    }
+    assertThat(pages.getFirst().text)
+        .contains(
+            clean(requirement),
+            "Erstellt am "
+                + MINUTE.format(pdf.getDocumentInformation().getCreationDate().toInstant()))
+        .doesNotContain("…", "...");
+    return pages;
   }
 
   private static void verifyLinks(PDDocument pdf, List<Page> pages, JsonNode expected)
@@ -282,6 +308,19 @@ final class ProcurementPdfChecks {
             glyphs.stream()
                 .filter(g -> g.getYDirAdj() > 48 && g.getYDirAdj() < box.getHeight() - 48)
                 .toList();
+        double lastBaseline =
+            body.stream().mapToDouble(TextPosition::getYDirAdj).max().orElseThrow();
+        String lastLine =
+            join(body.stream().filter(g -> Math.abs(g.getYDirAdj() - lastBaseline) < 1).toList());
+        assertThat(lastLine)
+            .as("last body line on page %d", index + 1)
+            .isNotIn(
+                "Beziehungen und Nachweise",
+                "Abdeckung der Anforderung",
+                "Architekturelemente",
+                "Dokumentherkunft",
+                "Glossar",
+                "Prüfhinweise");
         assertThat(body.size()).isGreaterThan(160);
         assertThat(body)
             .anyMatch(g -> g.getFontSizeInPt() >= 10 && !g.getFont().getName().contains("Bold"));
@@ -300,16 +339,20 @@ final class ProcurementPdfChecks {
                           && g.getYDirAdj() < top + 35)
               .toList();
       float y = (float) region.stream().mapToDouble(TextPosition::getYDirAdj).min().orElseThrow();
-      var line = glyphs.stream().filter(g -> Math.abs(g.getYDirAdj() - y) < 1)
-              .sorted(Comparator.comparingDouble(TextPosition::getXDirAdj)).toList();
+      var line =
+          glyphs.stream()
+              .filter(g -> Math.abs(g.getYDirAdj() - y) < 1)
+              .sorted(Comparator.comparingDouble(TextPosition::getXDirAdj))
+              .toList();
       // A destination can fall in the last glyphs of the preceding word. Compare
       // complete words starting inside the target area, as a reader would see them.
       for (int i = 0; i < line.size(); i++) {
         var g = line.get(i);
         if (g.getXDirAdj() < left || g.getUnicode().isBlank()) continue;
-        if (i == 0 || line.get(i - 1).getUnicode().isBlank()
-                || g.getXDirAdj() - line.get(i - 1).getEndX() > 1.7) {
-          return join(line.subList(i,line.size()));
+        if (i == 0
+            || line.get(i - 1).getUnicode().isBlank()
+            || g.getXDirAdj() - line.get(i - 1).getEndX() > 1.7) {
+          return join(line.subList(i, line.size()));
         }
       }
       throw new AssertionError("No target word at " + left + ", " + top);

@@ -741,6 +741,9 @@ public class AnalysisContinuationService {
                     if ("SUCCESS".equals(state) && completion == AnalysisContinuationStore.CheckpointCompletion.STORAGE_LIMIT)
                         throw new AnalysisStoppedException(AnalysisStoppedException.Reason.AWAITING_DECISION);
                 }
+                public void releaseUnsent(AnalysisCheckpointSession.Question q, LlmCallDetail detail, boolean debited) {
+                    store.releaseUnsent(claim, q, detail, debited, null);
+                }
                 public void checkActive() {
                     String state = store.state(claim);
                     if ("CANCELLED".equals(state)) throw new AnalysisStoppedException(AnalysisStoppedException.Reason.CANCELLED);

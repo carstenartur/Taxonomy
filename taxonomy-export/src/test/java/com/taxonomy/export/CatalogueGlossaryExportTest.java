@@ -28,6 +28,19 @@ class CatalogueGlossaryExportTest {
             List.of(new DiagramEdge("ref", "BP-1101", "IP-1158", "CONSUMES", 1)), new DiagramLayout("LR", true));
 
     @Test
+    void graphCardsUseTheRequestedCatalogueTitleAndPreserveAnEditedModelLabel() {
+        var known = new DiagramNode("IP-1158", term.nameEn(), "Information Products", 1, true, 1, 2,
+                false, null, false, null, null, null, null, term);
+        var model = new DiagramModel("Test", List.of(known), List.of(), graph.layout());
+        var mermaid = new MermaidExportService();
+        assertThat(mermaid.export(model, MermaidLabels.german()).lines().filter(s -> s.contains("[\"IP-1158 ")))
+                .anyMatch(s -> s.contains("IP-1158 Bewertungsbericht"));
+        assertThat(mermaid.export(graph, MermaidLabels.german()).lines().filter(s -> s.contains("[\"IP-1158 ")))
+                .anyMatch(s -> s.contains("IP-1158 Bericht"));
+        assertThat(CatalogueTerm.displayLabel(term.nameDe(), term, false)).isEqualTo(term.nameEn());
+    }
+
+    @Test
     void glossaryRoundTripsThroughArchiMateAndStructurizrWithoutNeedingPublicationReferences() throws Exception {
         var archi = new ArchiMateDiagramService().convert(graph);
         var xml = new ArchiMateXmlExporter().export(archi);

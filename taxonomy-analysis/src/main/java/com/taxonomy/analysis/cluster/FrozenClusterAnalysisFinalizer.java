@@ -175,11 +175,8 @@ public final class FrozenClusterAnalysisFinalizer implements Consumer<AnalysisOp
         var pending = new java.util.ArrayDeque<>(tree);
         while (!pending.isEmpty()) {
             var row = pending.removeFirst();
-            com.taxonomy.catalog.snapshot.CatalogueSearchVocabulary.lookup(byRoot.get(row.getTaxonomyRoot()), row)
-                    .ifPresent(vocabulary -> {
-                        row.setCatalogueAliasesEn(vocabulary.english().aliases());
-                        row.setCatalogueAliasesDe(vocabulary.german().aliases());
-                    });
+            var root = byRoot.get(row.getTaxonomyRoot());
+            if (root != null) root.captureCatalogueAliases(row);
             if (row.getChildren() != null) pending.addAll(row.getChildren());
         }
     }

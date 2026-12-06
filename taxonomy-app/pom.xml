@@ -729,6 +729,7 @@
                             <argument>target/surefire-reports/TEST-com.taxonomy.acceptance.ReformulationScenarioBrowserTest.xml</argument><argument>1</argument>
                             <argument>target/surefire-reports/TEST-com.taxonomy.acceptance.ReformulationAuthoredScenarioTest.xml</argument><argument>2</argument>
                             <argument>target/surefire-reports/TEST-com.taxonomy.acceptance.ScenarioLlmPlaybackTest.xml</argument><argument>17</argument>
+                            <argument>target/surefire-reports/TEST-com.taxonomy.acceptance.ScenarioProcurementQaTest.xml</argument><argument>6</argument>
                             <argument>target/surefire-reports/TEST-com.taxonomy.portfolio.reformulation.ReformulationBrowserTest.xml</argument><argument>1</argument>
                         </arguments></configuration>
                     </execution>

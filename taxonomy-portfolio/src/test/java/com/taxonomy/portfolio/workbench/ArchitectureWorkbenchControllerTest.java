@@ -40,7 +40,9 @@ class ArchitectureWorkbenchControllerTest {
                     service,
                     snapshotExportService,
                     projectService,
-                    workspaceResolver);
+                    workspaceResolver,
+                new com.taxonomy.reporting.render.document.ArchitectureInventoryTable(false),
+                new com.taxonomy.reporting.render.document.ArchitectureInventoryTable(true));
 
     @Test
     void legacyPageRedirectKeepsPrivateSourceAndPresentationCoordinates() throws Exception {

@@ -165,7 +165,8 @@ public class SvgDiagramRenderer {
             String status = canonical == null ? DiagramPresentation.relationshipStatus(edge.metadata(), language.german())
                     : DiagramPresentation.canonicalRelationshipStatus(canonical, edge.id(), language);
             String kind = edge.relationType() == null || edge.relationType().isBlank()
-                    ? language.text("Relationship", "Beziehung") : edge.relationType();
+                    ? language.text("Relationship", "Beziehung") : language.german()
+                    ? DiagramPresentation.relationshipLabel(edge.relationType(), true) : edge.relationType();
             edgeLabels.put(edge, captions.place(edge, detours.get(edge), kind, status));
         }
         for (var edge : scene.edges()) {
@@ -203,13 +204,14 @@ public class SvgDiagramRenderer {
             svg.append("</g></a>\n");
         }
         for (var node : scene.nodes()) {
+            String nodeTitle = com.taxonomy.dto.CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), language.german());
             double nodeTextWidth = node.width() - 28;
             var assignment = node.responsibility();
             String ownerDetails = assignment == null ? "" : "\n" + String.join("\n", DiagramPresentation.responsibilityDetails(assignment, language));
             svg.append("<a xlink:href=\"#").append(nodeReferences.get(node.id())).append("\"><g class=\"architecture-node\" id=\"shape-")
                 .append(nodeReferences.get(node.id())).append("\" data-node-id=\"").append(xml(node.id()))
                 .append("\" transform=\"translate(").append(number(node.x())).append(',').append(number(node.y())).append(")\">")
-                .append("<title>").append(xml(node.id() + " | " + node.label() + " | " + node.type()
+                .append("<title>").append(xml(node.id() + " | " + nodeTitle + " | " + node.type()
                         + (canonical == null ? " | " + language.depth(node) : "")
                         + (node.container() ? " | Container" : "")
                         + ownerDetails)).append("</title>\n")
@@ -219,7 +221,7 @@ public class SvgDiagramRenderer {
             text(svg, 14, 17, "start", 10, true, theme.nodeText(node.type(), "#334155"), DiagramTextWrapper.wrapMeasured(node.id(), font(10, true), nodeTextWidth, 1, language.text("ID unrecorded", "Kennung nicht aufgezeichnet")).getFirst());
             int labelLines = assignment == null ? 2 : 1;
             if (canonical != null && node.height() >= LayeredDiagramLayoutService.NODE_HEIGHT) labelLines++;
-            var labels = DiagramTextWrapper.wrapMeasured(node.label(), font(13, false), nodeTextWidth, labelLines,
+            var labels = DiagramTextWrapper.wrapMeasured(nodeTitle, font(13, false), nodeTextWidth, labelLines,
                     language.text("Unnamed architecture element", "Unbenanntes Architekturelement"));
             double labelTop = canonical == null ? 36 : 30;
             double labelLeading = canonical == null ? 17 : 13;
@@ -230,8 +232,10 @@ public class SvgDiagramRenderer {
                 text(svg, 26, 56, "start", 11, false, theme.nodeText(node.type(), "#0f172a"),
                         DiagramTextWrapper.wrapMeasured(assignment.name(), font(11, false), nodeTextWidth - 12, 1, "").getFirst());
             }
+            String layer = node.type() == null ? language.text("Unclassified", "Nicht klassifiziert")
+                    : DiagramPresentation.labels(language.german()).layerLabel(node.type());
             text(svg, 14, 72, "start", 10, false, theme.nodeText(node.type(), "#475569"), DiagramTextWrapper.wrapMeasured(
-                    canonical == null ? node.type() + " · " + language.score(node) : node.type(), font(10, false), nodeTextWidth, 1, language.text("Unclassified", "Nicht klassifiziert")).getFirst());
+                    canonical == null ? layer + " · " + language.score(node) : layer, font(10, false), nodeTextWidth, 1, language.text("Unclassified", "Nicht klassifiziert")).getFirst());
             svg.append("</g></a>\n");
         }
         svg.append("</g>\n");
@@ -297,7 +301,7 @@ public class SvgDiagramRenderer {
             var parts = new ArrayList<String>();
             String metrics = canonical == null ? " | " + language.score(node) + " | " + language.depth(node) : "";
             parts.add(language.text("Node ", "Knoten ") + node.id() + metrics + (node.container() ? " | Container" : ""));
-            parts.add(node.label());
+            parts.add(com.taxonomy.dto.CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), language.german()));
             parts.add((node.type() == null ? language.text("Unclassified", "Nicht klassifiziert") : node.type()) + language.text(" | Parent: ", " | Übergeordnet: ")
                     + (node.parentId() == null ? language.text("not included", "nicht enthalten") : node.parentId()));
             parts.addAll(DiagramPresentation.responsibilityDetails(node.responsibility(), language));

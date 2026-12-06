@@ -1,6 +1,7 @@
 package com.taxonomy.reporting.render.document;
 
 import com.taxonomy.diagram.DiagramModel;
+import com.taxonomy.reporting.api.document.ArchitectureInventory;
 import com.taxonomy.export.DiagramPresentation;
 import com.taxonomy.export.DiagramProjectionService;
 import com.taxonomy.export.PersistedDiagramProjection;
@@ -50,6 +51,10 @@ public final class ArchitectureInventoryTable implements ReportRendererExtension
     }
 
     @Override public ReportRenderResult render(ReportRenderContext context) {
+        if (context.payload() instanceof ArchitectureInventory inventory) {
+            return new ReportRenderResult(render(inventory.graph(), inventory.nodeReasons(), inventory.relationReasons(),
+                    inventory.metadata(), inventory.german(), inventory.evidence(), inventory.requirement()));
+        }
         var report = context.report();
         var labels = new DecisionReportLabels(DecisionReportLanguage.rendererLanguage(context));
         var view = report.getArchitectureView();

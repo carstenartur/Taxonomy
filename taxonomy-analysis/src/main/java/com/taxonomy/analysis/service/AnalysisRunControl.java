@@ -33,6 +33,7 @@ public final class AnalysisRunControl implements AutoCloseable {
     private final BooleanSupplier cancelled;
     private final AnalysisMemoryGuard guard;
     private boolean closed;
+    private AnalysisStoppedException.Reason postResponseResourceStop;
     // Thread-confined identity only: the observer owns the bounded prompt preview.
     private long activeCallId = -1;
 
@@ -104,10 +105,29 @@ public final class AnalysisRunControl implements AutoCloseable {
                     || (current != null && current.cancelled.getAsBoolean())) {
                 throw new AnalysisStoppedException(AnalysisStoppedException.Reason.CANCELLED);
             }
+            if (current != null && current.postResponseResourceStop != null)
+                throw new AnalysisStoppedException(current.postResponseResourceStop);
             if (current != null) current.guard.check();
         } catch (AnalysisStoppedException stopped) {
             if (current != null) current.observer.stopped(stopped.reason());
             throw stopped;
+        }
+    }
+
+    /** A complete relation reply must reach its strict validator even if a gateway discovers a resource stop here. */
+    static void checkpointWithReturnedResponse() {
+        checkpointWithReturnedResponse(() -> true);
+    }
+
+    static void checkpointWithReturnedResponse(BooleanSupplier available) {
+        try {
+            checkpoint();
+        } catch (AnalysisStoppedException stopped) {
+            var current = CURRENT.get();
+            if (current == null || !com.taxonomy.analysis.recovery.RelationCallDispatch.gatewayDispatched()
+                    || !available.getAsBoolean() || (stopped.reason() != AnalysisStoppedException.Reason.MEMORY_PRESSURE
+                        && stopped.reason() != AnalysisStoppedException.Reason.TIME_LIMIT)) throw stopped;
+            current.postResponseResourceStop = stopped.reason();
         }
     }
 
@@ -119,6 +139,22 @@ public final class AnalysisRunControl implements AutoCloseable {
 
     public static LlmCallDetail call(String provider, String node, Supplier<LlmCallDetail> operation) {
         return call(provider, node, operation, Function.identity());
+    }
+
+    /** Validate and journal the already returned relation before enforcing a resource stop at the next boundary. */
+    public static LlmCallDetail relationCall(String provider, String prompt, Supplier<LlmCallDetail> operation) {
+        try {
+            return call(provider, "RELATION_SEARCH", operation);
+        } catch (AnalysisStoppedException stopped) {
+            var current = CURRENT.get();
+            var answer = stopped.completedCallEvidence();
+            if (current == null || answer == null || !Objects.equals(prompt, answer.getPrompt())
+                    || answer.getError() != null || answer.getRawResponse() == null || answer.getRawResponse().isBlank()
+                    || (stopped.reason() != AnalysisStoppedException.Reason.MEMORY_PRESSURE
+                        && stopped.reason() != AnalysisStoppedException.Reason.TIME_LIMIT)) throw stopped;
+            current.postResponseResourceStop = stopped.reason();
+            return answer;
+        }
     }
 
     /** Run a typed assessment through the existing cancellation, memory and evidence path. */
@@ -142,8 +178,9 @@ public final class AnalysisRunControl implements AutoCloseable {
             if (current != null) current.observer.stopped(stopped.reason());
             throw stopped;
         } catch (RuntimeException failure) {
-            // A provider exception must not hide a stop that arrived during its call.
-            checkpoint();
+            // An explicit provider truncation carries a known reply for strict relation diagnostics.
+            if (failure instanceof LlmIncompleteResponseException) checkpointWithReturnedResponse();
+            else checkpoint();
             if (current != null) current.observer.failed(id, failure.getClass().getSimpleName(),
                     (System.nanoTime() - started) / 1_000_000);
             throw failure;

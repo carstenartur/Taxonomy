@@ -38,6 +38,14 @@ public record RootCatalogueSnapshot(int schemaVersion, CatalogueSourceIdentity s
         this(schemaVersion, source, rootCode, nodes, overlayMetadata, catalogueProvenance, embeddings, null);
     }
 
+    /** Copy only vocabulary attached to this workbook and the exact retained row identity. */
+    public void captureCatalogueAliases(com.taxonomy.dto.TaxonomyNodeDto row) {
+        CatalogueSearchVocabulary.lookup(this, row).ifPresent(vocabulary -> {
+            row.setCatalogueAliasesEn(vocabulary.english().aliases());
+            row.setCatalogueAliasesDe(vocabulary.german().aliases());
+        });
+    }
+
     public RootCatalogueSnapshot {
         if (schemaVersion != (catalogueDefinition == null ? SCHEMA_VERSION : CONFIGURED_SCHEMA_VERSION)) throw new IllegalArgumentException("Unsupported catalogue snapshot schema");
         Objects.requireNonNull(source, "source");

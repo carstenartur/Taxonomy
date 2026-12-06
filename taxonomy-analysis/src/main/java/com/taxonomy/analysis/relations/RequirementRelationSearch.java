@@ -8,6 +8,7 @@ import com.taxonomy.dto.CandidateCohort.RejectedRelation;
 import com.taxonomy.dto.RelationSearchReport;
 import com.taxonomy.analysis.assessment.ChildAssessmentContract;
 import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
+import com.taxonomy.analysis.recovery.RelationCallDispatch;
 import com.taxonomy.dto.RelationSearchProgress.Step;
 import com.taxonomy.model.RelationType;
 import com.taxonomy.relations.service.RelationCompatibilityMatrix;
@@ -160,9 +161,18 @@ public final class RequirementRelationSearch {
     }
     public RequirementRelationSearch(InputCatalogue catalogue, RelationCompatibilityMatrix rules,
                                      Function<String, String> complete, Runnable checkpoint, String provider) {
+        this(catalogue, rules, complete, checkpoint, provider, false);
+    }
+    RequirementRelationSearch(InputCatalogue catalogue, RelationCompatibilityMatrix rules,
+            Function<String, String> complete, Runnable checkpoint, String provider, boolean tracksTransport) {
         this.catalogue = Objects.requireNonNull(catalogue);
         this.rules = new RelationCompatibilityMatrix(Objects.requireNonNull(rules).definition());
-        this.completion = Objects.requireNonNull(complete);
+        Objects.requireNonNull(complete);
+        this.completion = prompt -> {
+            if (tracksTransport) RelationCallDispatch.trackingGateway();
+            else RelationCallDispatch.start();
+            return complete.apply(prompt);
+        };
         this.provider = Objects.requireNonNull(provider);
         this.checkpoint = Objects.requireNonNull(checkpoint);
     }
@@ -256,6 +266,7 @@ public final class RequirementRelationSearch {
             nodes = selected == null ? sourceNodes(scores, warnings) : candidateNodes(selected, warnings);
             var routes = new RelationTargetRoutes(nodes, roots, rules, selected != null, options.preparedFocus(), options.rejectedRelations(), options.admittedDirections());
             budget.targetRoutes(routes.available());
+            budget.reviewedCandidates = selected == null ? List.of() : sources;
             plan = new RelationWorkPlan(nodes, routes, options.limits().maxCalls(), true);
             plan.restore(previous);
             if (options.budget() != null) plan.budget(() -> options.budget().usage(budget.calls, budget.totalSources.size(), budget.newWork));
@@ -426,16 +437,21 @@ public final class RequirementRelationSearch {
                 if (charged[0] >= sourceAllowance[0] && options.budget() != null && options.budget().automatic()
                         && sources.stream().allMatch(source -> source.contributions().isEmpty()))
                     sourceAllowance[0] += sourceCallAllowance(options.limits().maxCalls() - charged[0]);
+                if (charged[0] >= sourceAllowance[0] && selected != null && step == Step.SOURCES
+                        && allOfferedCandidatesRejected(sources, admittedSources))
+                    sourceAllowance[0]++;
                 if (charged[0] >= sourceAllowance[0])
                     throw new AnalysisCheckpointSession.DeferredException("SOURCE_LIMIT");
                 long additional = ids.stream().filter(id -> !admittedSources.contains(id)).count();
-                if (admittedSources.size() + additional > options.maxSources()) {
-                    if (options.budget() == null || !options.budget().automatic()
-                            || ids.size() > options.budget().sourceCohortSize())
-                        throw new AnalysisCheckpointSession.DeferredException("SOURCE_LIMIT");
-                    admittedSources.clear();
-                }
-                charged[0]++; admittedSources.addAll(ids); charged[1] = Math.toIntExact(charged[1] + additional); progress.calls(charged[0]);
+                boolean nextCohort = admittedSources.size() + additional > options.maxSources();
+                if (nextCohort && (options.budget() == null || !options.budget().automatic()
+                        || ids.size() > options.budget().sourceCohortSize()))
+                    throw new AnalysisCheckpointSession.DeferredException("SOURCE_LIMIT");
+                RelationCallDispatch.grant(() -> {
+                    if (nextCohort) admittedSources.clear();
+                    charged[0]++; admittedSources.addAll(ids);
+                    charged[1] = Math.toIntExact(charged[1] + additional); progress.calls(charged[0]);
+                });
             }, options.maxPromptCharacters(), options.templates(), options.preparedFocus());
             protocol.useDutyReview(options.dutyReview());
             protocol.offerFlowPeers(nodes, routes, catalogue.knownParents());
@@ -545,7 +561,7 @@ public final class RequirementRelationSearch {
         }, provider, (step, ids) -> {
             if (calls[0] >= work.maxCalls()) throw new AnalysisCheckpointSession.DeferredException("CALL_BUDGET");
             if (calls[0] >= work.maxWorkItems()) throw new AnalysisCheckpointSession.DeferredException("WORK_LIMIT");
-            calls[0]++; progress.calls(calls[0]);
+            RelationCallDispatch.grant(() -> { calls[0]++; progress.calls(calls[0]); });
         }, plan.options().maxPromptCharacters(), plan.options().templates(), plan.options().preparedFocus());
         protocol.useDutyReview(plan.options().dutyReview());
         Limits limits = plan.options().limits();
@@ -778,6 +794,7 @@ public final class RequirementRelationSearch {
         private final Options options;
         private int calls, newWork, sourceCalls;
         private int sourceAllowance;
+        private List<SourceAssessment> reviewedCandidates = List.of();
         private boolean sourceLimitReached;
         private final Set<String> newSources = new HashSet<>();
         private final Set<String> totalSources = new HashSet<>();
@@ -807,6 +824,9 @@ public final class RequirementRelationSearch {
         }
         String complete(Step step, List<String> nodes, String prompt) {
             if (calls >= options.limits().maxCalls()) throw new AnalysisCheckpointSession.DeferredException(callBudgetReason(options));
+            if (step == Step.SOURCES && sourceCalls >= sourceAllowance
+                    && allOfferedCandidatesRejected(reviewedCandidates, totalSources))
+                sourceAllowance++;
             if (step == Step.SOURCES && sourceCalls >= sourceAllowance) {
                 sourceLimitReached = true;
                 throw new AnalysisCheckpointSession.DeferredException("SOURCE_LIMIT");
@@ -820,9 +840,11 @@ public final class RequirementRelationSearch {
             if (step != Step.SOURCES && newWork >= options.limits().maxWorkItems())
                 throw new AnalysisCheckpointSession.DeferredException("WORK_LIMIT");
             beforeNewCall(options);
-            if (step == Step.SOURCES) { newSources.addAll(nodes); totalSources.addAll(nodes); sourceCalls++; }
-            else newWork++;
-            calls++; plan.calls(calls);
+            RelationCallDispatch.grant(() -> {
+                if (step == Step.SOURCES) { newSources.addAll(nodes); totalSources.addAll(nodes); sourceCalls++; }
+                else newWork++;
+                calls++; plan.calls(calls);
+            });
             return completion.apply(prompt);
         }
     }
@@ -834,6 +856,17 @@ public final class RequirementRelationSearch {
 
     private static void beforeNewCall(Options options) {
         if (options.budget() != null) AnalysisCheckpointSession.beforeRelationCall(options.budget().maxTotalCalls());
+    }
+
+    /** Lend one otherwise unusable target call only after all offered candidate answers are valid rejections. */
+    private static boolean allOfferedCandidatesRejected(List<SourceAssessment> reviewed, Set<String> offered) {
+        if (reviewed.isEmpty() || offered.isEmpty() || reviewed.size() < offered.size()) return false;
+        Set<String> rejected = new HashSet<>();
+        for (var source : reviewed) {
+            if (!source.contributions().isEmpty() || !source.question().isBlank()) return false;
+            rejected.add(source.node().id());
+        }
+        return rejected.containsAll(offered);
     }
 
     /** Leave at least half of the remaining calls for target navigation and verification. */

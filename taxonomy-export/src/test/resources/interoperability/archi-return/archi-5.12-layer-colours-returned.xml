@@ -1,0 +1,450 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd" identifier="id-model-00000014666978747572652d736e617073686f742d393637">
+  <name>Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " '</name>
+  <properties>
+    <property propertyDefinitionRef="propid-10">
+      <value>0000000000000000000000000000000000000000</value>
+    </property>
+    <property propertyDefinitionRef="propid-11">
+      <value>archimate-writer-v4</value>
+    </property>
+    <property propertyDefinitionRef="propid-12">
+      <value>true</value>
+    </property>
+    <property propertyDefinitionRef="propid-3">
+      <value>fixture-snapshot-967</value>
+    </property>
+    <property propertyDefinitionRef="propid-13">
+      <value>length-prefixed-utf8-hex-v1</value>
+    </property>
+    <property propertyDefinitionRef="propid-14">
+      <value>LR</value>
+    </property>
+    <property propertyDefinitionRef="propid-15">
+      <value>type</value>
+    </property>
+    <property propertyDefinitionRef="propid-16">
+      <value>space id</value>
+    </property>
+    <property propertyDefinitionRef="propid-17">
+      <value>MAPPED</value>
+    </property>
+    <property propertyDefinitionRef="propid-18">
+      <value>Taxonomy category projected to ArchiMate; exact source type retained in taxonomy.type.</value>
+    </property>
+    <property propertyDefinitionRef="propid-19">
+      <value>element</value>
+    </property>
+    <property propertyDefinitionRef="propid-20">
+      <value>type</value>
+    </property>
+    <property propertyDefinitionRef="propid-21">
+      <value>space-id</value>
+    </property>
+    <property propertyDefinitionRef="propid-22">
+      <value>MAPPED</value>
+    </property>
+    <property propertyDefinitionRef="propid-23">
+      <value>Taxonomy category projected to ArchiMate; exact source type retained in taxonomy.type.</value>
+    </property>
+    <property propertyDefinitionRef="propid-24">
+      <value>element</value>
+    </property>
+    <property propertyDefinitionRef="propid-25">
+      <value>type</value>
+    </property>
+    <property propertyDefinitionRef="propid-26">
+      <value>other</value>
+    </property>
+    <property propertyDefinitionRef="propid-27">
+      <value>MAPPED</value>
+    </property>
+    <property propertyDefinitionRef="propid-28">
+      <value>Taxonomy category projected to ArchiMate; exact source type retained in taxonomy.type.</value>
+    </property>
+    <property propertyDefinitionRef="propid-29">
+      <value>element</value>
+    </property>
+    <property propertyDefinitionRef="propid-30">
+      <value>type</value>
+    </property>
+    <property propertyDefinitionRef="propid-31">
+      <value>r</value>
+    </property>
+    <property propertyDefinitionRef="propid-32">
+      <value>APPROXIMATED</value>
+    </property>
+    <property propertyDefinitionRef="propid-33">
+      <value>Serving from TechnologyService to Capability is unavailable. A directed Association retains endpoint order; taxonomy.type records USES.</value>
+    </property>
+    <property propertyDefinitionRef="propid-34">
+      <value>relationship</value>
+    </property>
+    <property propertyDefinitionRef="propid-35">
+      <value>type</value>
+    </property>
+    <property propertyDefinitionRef="propid-36">
+      <value>read</value>
+    </property>
+    <property propertyDefinitionRef="propid-37">
+      <value>MAPPED</value>
+    </property>
+    <property propertyDefinitionRef="propid-38">
+      <value>Primary native projection, checked against the directed endpoint matrix. The Taxonomy type is retained.</value>
+    </property>
+    <property propertyDefinitionRef="propid-39">
+      <value>relationship</value>
+    </property>
+    <property propertyDefinitionRef="propid-40">
+      <value>taxonomy-archimate-3.1-v4</value>
+    </property>
+    <property propertyDefinitionRef="propid-41">
+      <value>synthetic-acceptance-repository</value>
+    </property>
+    <property propertyDefinitionRef="propid-42">
+      <value>relevance in [0,1]; anchor and impact are separate selection flags</value>
+    </property>
+    <property propertyDefinitionRef="propid-43">
+      <value>fixture-snapshot-967</value>
+    </property>
+  </properties>
+  <elements>
+    <element identifier="id-element-000000087370616365206964" xsi:type="Capability">
+      <name>Duplicate name</name>
+      <properties>
+        <property propertyDefinitionRef="propid-1">
+          <value>true</value>
+        </property>
+        <property propertyDefinitionRef="propid-2">
+          <value>2.0</value>
+        </property>
+        <property propertyDefinitionRef="propid-3">
+          <value>space id</value>
+        </property>
+        <property propertyDefinitionRef="propid-4">
+          <value>1.0</value>
+        </property>
+        <property propertyDefinitionRef="propid-5">
+          <value>0.9123456789</value>
+        </property>
+        <property propertyDefinitionRef="propid-6">
+          <value>false</value>
+        </property>
+        <property propertyDefinitionRef="propid-7">
+          <value>Capabilities</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-element-000000056f74686572" xsi:type="DataObject">
+      <name>Other</name>
+      <properties>
+        <property propertyDefinitionRef="propid-1">
+          <value>false</value>
+        </property>
+        <property propertyDefinitionRef="propid-2">
+          <value>0.0</value>
+        </property>
+        <property propertyDefinitionRef="propid-3">
+          <value>other</value>
+        </property>
+        <property propertyDefinitionRef="propid-4">
+          <value>3.0</value>
+        </property>
+        <property propertyDefinitionRef="propid-5">
+          <value>0.2</value>
+        </property>
+        <property propertyDefinitionRef="propid-6">
+          <value>false</value>
+        </property>
+        <property propertyDefinitionRef="propid-7">
+          <value>Information Products</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-element-0000000873706163652d6964" xsi:type="TechnologyService">
+      <name>Duplicate name</name>
+      <properties>
+        <property propertyDefinitionRef="propid-1">
+          <value>false</value>
+        </property>
+        <property propertyDefinitionRef="propid-2">
+          <value>3.0</value>
+        </property>
+        <property propertyDefinitionRef="propid-3">
+          <value>space-id</value>
+        </property>
+        <property propertyDefinitionRef="propid-4">
+          <value>2.0</value>
+        </property>
+        <property propertyDefinitionRef="propid-8">
+          <value>space id</value>
+        </property>
+        <property propertyDefinitionRef="propid-5">
+          <value>0.78654321</value>
+        </property>
+        <property propertyDefinitionRef="propid-6">
+          <value>true</value>
+        </property>
+        <property propertyDefinitionRef="propid-7">
+          <value>Core Services</value>
+        </property>
+      </properties>
+    </element>
+  </elements>
+  <relationships>
+    <relationship identifier="id-relationship-0000000172" source="id-element-000000087370616365206964" target="id-element-0000000873706163652d6964" xsi:type="Association" isDirected="true">
+      <name>USES</name>
+      <properties>
+        <property propertyDefinitionRef="propid-3">
+          <value>r</value>
+        </property>
+        <property propertyDefinitionRef="propid-9">
+          <value>dependency</value>
+        </property>
+        <property propertyDefinitionRef="propid-5">
+          <value>0.876543</value>
+        </property>
+        <property propertyDefinitionRef="propid-7">
+          <value>USES</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-relationship-0000000472656164" source="id-element-0000000873706163652d6964" target="id-element-000000056f74686572" xsi:type="Access" accessType="Read">
+      <name>CONSUMES</name>
+      <properties>
+        <property propertyDefinitionRef="propid-3">
+          <value>read</value>
+        </property>
+        <property propertyDefinitionRef="propid-9">
+          <value>data</value>
+        </property>
+        <property propertyDefinitionRef="propid-5">
+          <value>0.234567</value>
+        </property>
+        <property propertyDefinitionRef="propid-7">
+          <value>CONSUMES</value>
+        </property>
+      </properties>
+    </relationship>
+  </relationships>
+  <propertyDefinitions>
+    <propertyDefinition identifier="propid-1" type="string">
+      <name>taxonomy.anchor</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-10" type="string">
+      <name>taxonomy.authoritativeCommit</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-2" type="string">
+      <name>taxonomy.depth</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-11" type="string">
+      <name>taxonomy.exporterVersion</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-12" type="string">
+      <name>taxonomy.groupByLayer</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-3" type="string">
+      <name>taxonomy.id</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-13" type="string">
+      <name>taxonomy.idProfile</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-4" type="string">
+      <name>taxonomy.layer</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-14" type="string">
+      <name>taxonomy.layoutDirection</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-15" type="string">
+      <name>taxonomy.loss.0.field</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-16" type="string">
+      <name>taxonomy.loss.0.id</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-17" type="string">
+      <name>taxonomy.loss.0.kind</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-18" type="string">
+      <name>taxonomy.loss.0.rationale</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-19" type="string">
+      <name>taxonomy.loss.0.scope</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-20" type="string">
+      <name>taxonomy.loss.1.field</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-21" type="string">
+      <name>taxonomy.loss.1.id</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-22" type="string">
+      <name>taxonomy.loss.1.kind</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-23" type="string">
+      <name>taxonomy.loss.1.rationale</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-24" type="string">
+      <name>taxonomy.loss.1.scope</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-25" type="string">
+      <name>taxonomy.loss.2.field</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-26" type="string">
+      <name>taxonomy.loss.2.id</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-27" type="string">
+      <name>taxonomy.loss.2.kind</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-28" type="string">
+      <name>taxonomy.loss.2.rationale</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-29" type="string">
+      <name>taxonomy.loss.2.scope</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-30" type="string">
+      <name>taxonomy.loss.3.field</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-31" type="string">
+      <name>taxonomy.loss.3.id</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-32" type="string">
+      <name>taxonomy.loss.3.kind</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-33" type="string">
+      <name>taxonomy.loss.3.rationale</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-34" type="string">
+      <name>taxonomy.loss.3.scope</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-35" type="string">
+      <name>taxonomy.loss.4.field</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-36" type="string">
+      <name>taxonomy.loss.4.id</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-37" type="string">
+      <name>taxonomy.loss.4.kind</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-38" type="string">
+      <name>taxonomy.loss.4.rationale</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-39" type="string">
+      <name>taxonomy.loss.4.scope</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-40" type="string">
+      <name>taxonomy.mappingProfile</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-8" type="string">
+      <name>taxonomy.parentId</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-9" type="string">
+      <name>taxonomy.relationCategory</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-5" type="string">
+      <name>taxonomy.relevance</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-41" type="string">
+      <name>taxonomy.repositoryId</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-42" type="string">
+      <name>taxonomy.scoreSemantics</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-6" type="string">
+      <name>taxonomy.selectedForImpact</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-43" type="string">
+      <name>taxonomy.snapshotId</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-7" type="string">
+      <name>taxonomy.type</name>
+    </propertyDefinition>
+  </propertyDefinitions>
+  <views>
+    <diagrams>
+      <view identifier="id-view-000000076c617965726564" xsi:type="Diagram" viewpoint="Layered">
+        <name>Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " ' Long Unicode name: Grüße 漢字 &#x1f30d; &amp; &lt; &gt; " '</name>
+        <properties>
+          <property propertyDefinitionRef="propid-3">
+            <value>layered</value>
+          </property>
+        </properties>
+        <node identifier="id-node-000000076c617965726564000000087370616365206964" elementRef="id-element-000000087370616365206964" xsi:type="Element" x="40" y="40" w="220" h="52">
+          <style>
+            <fillColor r="219" g="234" b="254" a="100" />
+            <lineColor r="92" g="92" b="92" a="100" />
+            <font name="Sans" size="9">
+              <color r="0" g="0" b="0" />
+            </font>
+          </style>
+        </node>
+        <node identifier="id-node-000000076c6179657265640000000873706163652d6964" elementRef="id-element-0000000873706163652d6964" xsi:type="Element" x="404" y="40" w="220" h="52">
+          <style>
+            <fillColor r="254" g="243" b="199" a="100" />
+            <lineColor r="92" g="92" b="92" a="100" />
+            <font name="Sans" size="9">
+              <color r="0" g="0" b="0" />
+            </font>
+          </style>
+        </node>
+        <node identifier="id-node-000000076c617965726564000000056f74686572" elementRef="id-element-000000056f74686572" xsi:type="Element" x="768" y="40" w="220" h="52">
+          <style>
+            <fillColor r="255" g="228" b="230" a="100" />
+            <lineColor r="92" g="92" b="92" a="100" />
+            <font name="Sans" size="9">
+              <color r="0" g="0" b="0" />
+            </font>
+          </style>
+        </node>
+        <connection identifier="id-connection-000000076c6179657265640000000172" relationshipRef="id-relationship-0000000172" xsi:type="Relationship" source="id-node-000000076c617965726564000000087370616365206964" target="id-node-000000076c6179657265640000000873706163652d6964">
+          <style>
+            <lineColor r="0" g="0" b="0" />
+            <font name="Sans" size="9">
+              <color r="0" g="0" b="0" />
+            </font>
+          </style>
+        </connection>
+        <connection identifier="id-connection-000000076c6179657265640000000472656164" relationshipRef="id-relationship-0000000472656164" xsi:type="Relationship" source="id-node-000000076c6179657265640000000873706163652d6964" target="id-node-000000076c617965726564000000056f74686572">
+          <style>
+            <lineColor r="0" g="0" b="0" />
+            <font name="Sans" size="9">
+              <color r="0" g="0" b="0" />
+            </font>
+          </style>
+        </connection>
+      </view>
+      <view identifier="id-view-00000006696d70616374" xsi:type="Diagram" viewpoint="Layered">
+        <name>Anchor and impact selection</name>
+        <properties>
+          <property propertyDefinitionRef="propid-3">
+            <value>impact</value>
+          </property>
+        </properties>
+        <node identifier="id-node-00000006696d70616374000000087370616365206964" elementRef="id-element-000000087370616365206964" xsi:type="Element" x="40" y="40" w="220" h="52">
+          <style>
+            <fillColor r="219" g="234" b="254" a="100" />
+            <lineColor r="92" g="92" b="92" a="100" />
+            <font name="Sans" size="9">
+              <color r="0" g="0" b="0" />
+            </font>
+          </style>
+        </node>
+        <node identifier="id-node-00000006696d706163740000000873706163652d6964" elementRef="id-element-0000000873706163652d6964" xsi:type="Element" x="404" y="40" w="220" h="52">
+          <style>
+            <fillColor r="254" g="243" b="199" a="100" />
+            <lineColor r="92" g="92" b="92" a="100" />
+            <font name="Sans" size="9">
+              <color r="0" g="0" b="0" />
+            </font>
+          </style>
+        </node>
+        <connection identifier="id-connection-00000006696d706163740000000172" relationshipRef="id-relationship-0000000172" xsi:type="Relationship" source="id-node-00000006696d70616374000000087370616365206964" target="id-node-00000006696d706163740000000873706163652d6964">
+          <style>
+            <lineColor r="0" g="0" b="0" />
+            <font name="Sans" size="9">
+              <color r="0" g="0" b="0" />
+            </font>
+          </style>
+        </connection>
+      </view>
+    </diagrams>
+  </views>
+</model>

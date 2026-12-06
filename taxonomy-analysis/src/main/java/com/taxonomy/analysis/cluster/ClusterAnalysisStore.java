@@ -132,6 +132,13 @@ public final class ClusterAnalysisStore implements ClusterRelationService.Store 
                 if ("PAUSED".equals(continuations.state(claim))) throw new com.taxonomy.analysis.service.AnalysisStoppedException(
                         com.taxonomy.analysis.service.AnalysisStoppedException.Reason.AWAITING_DECISION);
             }
+            public void releaseUnsent(com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Question question,
+                    LlmCallDetail detail, boolean debited) {
+                tx.executeWithoutResult(status -> {
+                    diagnosticAuthority(task, input.deliveryAttempt());
+                    continuations.releaseUnsent(claim, question, detail, debited, questionOwner);
+                });
+            }
             public void supersedeEvidence(String kind, String provider,
                     java.util.function.Predicate<com.taxonomy.analysis.recovery.AnalysisCheckpointSession.Question> covered) {
                 tx.executeWithoutResult(status -> {

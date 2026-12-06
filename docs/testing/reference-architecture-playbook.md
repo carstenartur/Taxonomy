@@ -2,6 +2,8 @@
 
 Dieses Drehbuch verbindet den [Abnahmelauf für eine konkrete Organisation](#organisationsabnahme) mit den technischen Prüfschritten A–J. Ein Ergebnis gilt erst mit einem zugehörigen Laufprotokoll und gespeicherter Evidenz. Die drei technischen Referenzfälle stehen in [reference-architecture-cases.json](reference-architecture-cases.json). Die Quelle beschreibt ein Referenzmuster; zusätzliche Testannahmen sind gesondert gekennzeichnet.
 
+Der [Prüflauf vom 6. Dezember 2026](../qa/2026-12-06-reference-and-export-rerun.md) dokumentiert die erneute fachliche Prüfung, die Übergaben an die Lesewerkzeuge und die nachgestellten Fehlerfälle.
+
 Der [Fachablauf mit zwei Empfängern](cross-sector-acceptance/source-process/README.md) prüft getrennt, ob Haupt- und Ausnahmeweg aus dem Original nachvollziehbar sind und ob das Katalogmodell ihre Umsetzung belegt.
 
 Nur `cases[i].requirement.text` wird als ursprüngliche Anforderung in die Anwendung eingegeben. `oracle`, Quellen, Erwartungsfunktionen und Prüfkriterien bleiben vom antwortenden Modell getrennt. Der Prüfer erhält sie erst zur Auswertung. Ein identischer Graph oder bestimmte Katalog-IDs sind nicht vorgeschrieben.

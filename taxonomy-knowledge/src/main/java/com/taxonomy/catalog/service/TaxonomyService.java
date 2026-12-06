@@ -594,12 +594,21 @@ public class TaxonomyService {
         return SourceUse.applied(bytes);
     }
 
-    /** Only the exact earlier shipped editions are eligible for this additive, in-place upgrade. */
+    /** Only upgrade an earlier shipped edition whose translations match the retained or packaged wording. */
     private CatalogueSourceBytes upgradeBundledTranslations(Map<String, TaxonomyNode> persisted) throws IOException {
         if (!BundledCatalogue.BILINGUAL_RESOURCE.equals(catalogueResource)) return null;
         var previous = catalogueSourceJournal.current();
         if (previous == null || previous.workbook().use() != Use.APPLIED
                 || !BundledCatalogue.needsTranslationUpgrade(previous.workbook().sha256())) return null;
+        Map<String, String> priorDescriptions = Map.of();
+        if (BundledCatalogue.FIRST_BILINGUAL_SHA256.equals(previous.workbook().sha256())) {
+            try (var input = catalogueSourceJournal.retainedWorkbook(previous.workbook()).openStream();
+                 var workbook = new XSSFWorkbook(input)) {
+                priorDescriptions = new HashMap<>();
+                for (var node : readWorkbookNodes(workbook).nodes().values())
+                    priorDescriptions.put(node.getCode(), node.getDescriptionDe());
+            }
+        }
         var bytes = CatalogueSourceBytes.capture(() -> resourceLoader.getResource(catalogueResource).getInputStream());
         try (var input = bytes.openStream(); var workbook = new XSSFWorkbook(input)) {
             var incoming = readWorkbookNodes(workbook).nodes();
@@ -609,7 +618,8 @@ public class TaxonomyService {
                         || !Objects.equals(stored.getNameEn(), candidate.getNameEn())
                         || !Objects.equals(stored.getDescriptionEn(), candidate.getDescriptionEn())
                         || stored.getNameDe() != null && !stored.getNameDe().equals(candidate.getNameDe())
-                        || stored.getDescriptionDe() != null && !stored.getDescriptionDe().equals(candidate.getDescriptionDe())) {
+                        || !Objects.equals(stored.getDescriptionDe(), candidate.getDescriptionDe())
+                                && !Objects.equals(stored.getDescriptionDe(), priorDescriptions.get(candidate.getCode()))) {
                     log.info("Retaining customized catalogue translations for existing generation {}", previous.id());
                     return null;
                 }

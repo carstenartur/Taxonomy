@@ -18,6 +18,10 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
+import org.springframework.beans.factory.annotation.Qualifier;
+import com.taxonomy.extension.api.report.ReportRenderContext;
+import com.taxonomy.extension.api.report.ReportRendererExtension;
+import com.taxonomy.reporting.api.document.ArchitectureInventory;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -56,16 +60,22 @@ public class ArchitectureWorkbenchController {
     private final ArchitectureSnapshotExportService snapshotExportService;
     private final ProjectPortfolioService projectService;
     private final WorkspaceResolver workspaceResolver;
+    private final ReportRendererExtension csvRenderer;
+    private final ReportRendererExtension excelRenderer;
 
     public ArchitectureWorkbenchController(
             ArchitectureWorkbenchService service,
             ArchitectureSnapshotExportService snapshotExportService,
             ProjectPortfolioService projectService,
-            WorkspaceResolver workspaceResolver) {
+            WorkspaceResolver workspaceResolver,
+            @Qualifier("architectureCsv") ReportRendererExtension csvRenderer,
+            @Qualifier("architectureExcel") ReportRendererExtension excelRenderer) {
         this.service = service;
         this.snapshotExportService = snapshotExportService;
         this.projectService = projectService;
         this.workspaceResolver = workspaceResolver;
+        this.csvRenderer = csvRenderer;
+        this.excelRenderer = excelRenderer;
     }
 
     @GetMapping("/architecture/workbench")
@@ -204,7 +214,7 @@ public class ArchitectureWorkbenchController {
         var request = scope();
         var projection = service.load(projectId, snapshotId, request.username(), request.context());
         var locale = ArchitectureWorkbenchService.diagramLocale(projection, DocumentLanguage.optionalOverride(language));
-        var renderer = new com.taxonomy.reporting.render.document.ArchitectureInventoryTable(excel);
+        var renderer = excel ? excelRenderer : csvRenderer;
         var metadata = new java.util.LinkedHashMap<String,String>();
         metadata.put("snapshot_id", projection.snapshotId());
         metadata.put("project_id", java.util.Objects.toString(projection.projectId(), ""));
@@ -217,9 +227,10 @@ public class ArchitectureWorkbenchController {
         }
         metadata.put("branch", projection.branchName());
         metadata.put("commit", projection.commitSha());
-        var bytes = renderer.render(projection.diagram(), projection.nodeReasons(), projection.relationReasons(),
+        var inventory = new ArchitectureInventory(projection.diagram(), projection.nodeReasons(), projection.relationReasons(),
                 metadata, "de".equals(locale.getLanguage()), projection.assessmentSource() == null ? null :
                         projection.assessmentSource().requirementEvidence(), projection.requirementText());
+        var bytes = renderer.render(ReportRenderContext.ofPayload(inventory)).bytes();
         var format = renderer.descriptor();
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(format.contentType())).contentLength(bytes.length)
                 .header(HttpHeaders.CONTENT_DISPOSITION,

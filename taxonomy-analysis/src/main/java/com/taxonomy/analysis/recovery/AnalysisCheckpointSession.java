@@ -25,6 +25,10 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
     public interface Store {
         Checkpoint prepare(Question question);
         void finish(Question question, String state, LlmCallDetail detail);
+        /** Release only a reservation from this live, provably unsent attempt. */
+        default void releaseUnsent(Question question, LlmCallDetail detail, boolean debited) {
+            finish(question, "READY", detail);
+        }
         void checkActive();
         default void supersedeEvidence(String kind, String provider, java.util.function.Predicate<Question> covered) { }
         /** Older journal adapters still apply their original full-input predicate. */
@@ -78,7 +82,7 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
     }
     public static void beforeRelationCall(int maximum) {
         var current = CURRENT.get();
-        if (current != null) current.store.beforeRelationCall(maximum);
+        if (current != null) RelationCallDispatch.debit(() -> current.store.beforeRelationCall(maximum));
     }
 
     /** Advances a slice's retained report while every journal and ownership callback stays authoritative. */
@@ -91,6 +95,9 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
         return new AnalysisCheckpointSession(new Store() {
             public Checkpoint prepare(Question question) { return delegate.prepare(question); }
             public void finish(Question question, String state, LlmCallDetail detail) { delegate.finish(question, state, detail); }
+            public void releaseUnsent(Question question, LlmCallDetail detail, boolean debited) {
+                delegate.releaseUnsent(question, detail, debited);
+            }
             public void checkActive() { delegate.checkActive(); }
             public void supersedeEvidence(String kind, String provider, java.util.function.Predicate<Question> covered) {
                 delegate.supersedeEvidence(kind, provider, covered);
@@ -161,9 +168,12 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
                                                 String input, Supplier<LlmCallDetail> operation, Runnable admission) {
         Objects.requireNonNull(operation, "operation");
         Objects.requireNonNull(admission, "admission");
+        // Check ownership and resources before preparing a new attempt or debiting its budget.
+        com.taxonomy.analysis.service.AnalysisRunControl.checkpoint();
         var current = CURRENT.get();
-        if (current == null) { admission.run(); return operation.get(); }
-        current.store.checkActive();
+        if (current == null) {
+            try (var dispatch = new RelationCallDispatch()) { return dispatch.evaluate(admission, operation); }
+        }
         Question question = evidenceQuestion(kind, provider, nodes, input);
         Checkpoint saved = current.store.prepare(question);
         question = saved.question();
@@ -177,13 +187,20 @@ public final class AnalysisCheckpointSession implements AutoCloseable {
         }
         if (!"ATTEMPT".equals(saved.state())) throw paused();
         LlmCallDetail result;
-        try { admission.run(); result = Objects.requireNonNull(operation.get()); }
+        var dispatch = new RelationCallDispatch();
+        try (dispatch) { result = Objects.requireNonNull(dispatch.evaluate(admission, operation)); }
         catch (DeferredException deferred) {
             var ready = new LlmCallDetail(); ready.setProvider(provider); ready.setScores(Map.of());
             ready.setError(deferred.getMessage()); current.store.finish(question, "READY", ready);
             throw deferred;
-        } catch (AnalysisStoppedException stopped) { throw stopped; }
-        catch (RuntimeException failed) {
+        } catch (AnalysisStoppedException stopped) {
+            if (dispatch.definitelyUnsent() && (stopped.reason() == AnalysisStoppedException.Reason.MEMORY_PRESSURE
+                    || stopped.reason() == AnalysisStoppedException.Reason.TIME_LIMIT)) {
+                var ready = new LlmCallDetail(); ready.setProvider(provider); ready.setScores(Map.of());
+                ready.setError(stopped.reason().name()); current.store.releaseUnsent(question, ready, dispatch.debited());
+            }
+            throw stopped;
+        } catch (RuntimeException failed) {
             com.taxonomy.analysis.service.AnalysisExecutionFailures.rethrow(failed);
             result = new LlmCallDetail(); result.setProvider(provider); result.setPrompt(input);
             result.setScores(Map.of()); result.setError("RELATION_FAILURE: " + failed.getClass().getSimpleName());

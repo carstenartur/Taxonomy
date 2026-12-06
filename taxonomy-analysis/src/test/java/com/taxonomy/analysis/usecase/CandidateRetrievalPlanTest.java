@@ -14,9 +14,10 @@ class CandidateRetrievalPlanTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Test void oldCohortBytesAndMissingProvenanceRemainCompatible() {
-        String old = "{\"catalogueRevision\":\"catalogue\",\"method\":\"CATALOGUE_LEXICAL\",\"codes\":[\"entry\"]}";
+        String old = "{\"catalogueRevision\":\"catalogue\",\"method\":\"CATALOGUE_LEXICAL\",\"codes\":[\"z-first\",\"a-second\"]}";
         var cohort = JSON.readValue(old, CandidateCohort.class);
         assertThat(cohort.retrievalPlan()).isNull();
+        assertThat(cohort.codes()).containsExactly("z-first", "a-second");
         assertThat(JSON.writeValueAsString(cohort)).isEqualTo(old);
         assertThatCode(() -> cohort.requireSource("Any historical source")).doesNotThrowAnyException();
     }

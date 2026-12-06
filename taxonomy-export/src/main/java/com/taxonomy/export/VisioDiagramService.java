@@ -118,7 +118,8 @@ public class VisioDiagramService {
                 var presenceReason = elementProperties.get("taxonomy.presenceReason");
                 String reason = presenceReason == null ? null : presenceReason.value();
                 if ((reason == null || reason.isBlank()) && decision != null) reason = decision.reason();
-                String displayedLabel = VisioPresentation.display(node.label(), options == null ? 24 : 46, 3);
+                String title = com.taxonomy.dto.CatalogueTerm.displayLabel(node.label(), node.catalogueTerm(), german);
+                String displayedLabel = VisioPresentation.display(title, options == null ? 24 : 46, 3);
                 String caption = options == null
                         ? VisioPresentation.display("N" + shapeId + " | " + node.id(), 24, 1) + "\n"
                             + displayedLabel + "\n" + VisioPresentation.nodeFooter(Integer.toString(node.depth()), owner, 24, german)
@@ -134,7 +135,7 @@ public class VisioDiagramService {
                 var values = shape.getProperties();
                 values.put("taxonomy.label", VisioProperty.text(node.label()));
                 values.put("taxonomy.displayKey", VisioProperty.text("N" + shapeId));
-                VisioPresentation.labelLoss(doc, node.id(), node.label(), displayedLabel);
+                VisioPresentation.labelLoss(doc, node.id(), title, displayedLabel);
                 values.put("taxonomy.id", VisioProperty.text(node.id()));
                 values.put("taxonomy.type", VisioProperty.text(node.type()));
                 if (node.relevanceRecorded()) values.put("taxonomy.relevance", VisioProperty.number(node.relevance()));
