@@ -13,12 +13,14 @@ import tools.jackson.databind.ObjectMapper;
 /** Reviewed, packaged C3 candidate patterns. A published edition is part of the saved evidence contract. */
 record ArchitectureFragmentCatalogue(Set<String> workbooks, List<Definition> definitions, Set<String> bindingCodes) {
     record Definition(String id, Slot anchor, int sentenceWindow, List<Slot> slots, List<Binding> bindings) {}
-    record Slot(String id, boolean required, boolean polarity, Pattern expression) {}
-    private record RawSlot(String id, boolean required, boolean polarity, String expression) {
+    record Slot(String id, boolean required, boolean polarity, Pattern expression, boolean hasNegativeReferences) {}
+    private record RawSlot(String id, boolean required, boolean polarity, String expression, String negativeReference) {
         Slot compile() {
             if (id == null || id.isBlank() || expression == null || expression.isBlank() || (required && !polarity))
                 throw new IllegalArgumentException("Invalid fragment slot " + id);
-            return new Slot(id, required, polarity, Pattern.compile("(?iu)\\b(?:" + expression + ")\\b"));
+            boolean withReference = negativeReference != null && !negativeReference.isBlank();
+            String wording = withReference ? expression + "|(?<negativeReference>" + negativeReference + ")" : expression;
+            return new Slot(id, required, polarity, Pattern.compile("(?iuU)\\b(?:" + wording + ")\\b"), withReference);
         }
     }
     private record RawDefinition(String id, String anchor, int sentenceWindow, List<RawSlot> slots, List<Binding> bindings) {

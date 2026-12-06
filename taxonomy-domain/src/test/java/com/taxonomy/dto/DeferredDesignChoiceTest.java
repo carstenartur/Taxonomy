@@ -36,6 +36,7 @@ class DeferredDesignChoiceTest {
         for (String method : List.of("Wie das Saatgut verpackt wird, bleibt offen.",
                 "How the concert programme will be printed remains undecided.",
                 "How the samples are numbered remains open.",
+                "How unfortunate that the delivery method remains undecided.",
                 "Der Ausschuss hat noch nicht entschieden, wie die Eintrittskarten gedruckt werden.",
                 "The art centre has yet to specify how catalogues are bound.",
                 "Ungeklärt bleibt, wie das Saatgut gereinigt wird.",

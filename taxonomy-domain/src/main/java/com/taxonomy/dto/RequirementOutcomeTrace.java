@@ -86,10 +86,10 @@ public record RequirementOutcomeTrace(int version, String sourceSha256, List<Out
     private static boolean explicitSourceDecision(String quote) {
         if (quote.isEmpty()) return false;
         if (quote.endsWith("?")) return true;
-        if (EXCLAMATIVE_HOW.matcher(quote).find()) return false;
-        return DutyInventory.isOpenQuestion(quote) || DeferredDesignChoice.matches(quote)
-                || METHOD_THEN_DECISION.matcher(quote).matches() || DECISION_THEN_METHOD.matcher(quote).find()
-                || EXPLICITLY_OPEN.matcher(quote).find() && DECISION_SUBJECT.matcher(quote).find();
+        if (DeferredDesignChoice.matches(quote) || DECISION_THEN_METHOD.matcher(quote).find()
+                || EXPLICITLY_OPEN.matcher(quote).find() && DECISION_SUBJECT.matcher(quote).find()) return true;
+        return !EXCLAMATIVE_HOW.matcher(quote).find()
+                && (DutyInventory.isOpenQuestion(quote) || METHOD_THEN_DECISION.matcher(quote).matches());
     }
 
     /** Explicit questions or open decisions in the original remain source-level, even when a workflow is complete. */
