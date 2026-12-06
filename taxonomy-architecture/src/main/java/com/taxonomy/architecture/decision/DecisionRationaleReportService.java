@@ -464,7 +464,7 @@ public class DecisionRationaleReportService {
                         + snapshotValue(input, AnalysisSnapshotProvenance::snapshotId, "unknown")
                 : catalogue.filename();
         String dataVersion = immutableSnapshot
-                ? labels.snapshotFingerprint(abbreviateHash(recordedTaxonomyFingerprint))
+                ? labels.catalogueFingerprint(abbreviateHash(recordedTaxonomyFingerprint))
                 : catalogue.version();
         String catalogueResourceFingerprint = immutableSnapshot
                 ? labels.historicalResourceNotRecorded()

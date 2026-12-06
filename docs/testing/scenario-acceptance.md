@@ -9,6 +9,11 @@ Anwendungskomponenten. Die Abnahme prüft einen begrenzten funktionalen Referenz
 mit fachlich verfassten Modellantworten. Sie ist kein Nachweis, dass ein beliebiges
 Live-Modell vollständige oder bessere Produktionsarchitekturen erzeugt.
 
+Für einen Lauf mit dem eigenen Anbieter und einer Anforderung aus Behörde oder Unternehmen
+führt das [Referenzdrehbuch](reference-architecture-playbook.md#organisationsabnahme)
+vom Originaltext über die fachliche Prüfung bis zur Übergabe im Zielprogramm.
+Die fachliche Beurteilung und die Entscheidung der betreibenden Organisation werden dort je Einsatz dokumentiert.
+
 ## Nachvollziehbare Anforderung
 
 `FLOOD-001` beschreibt einen ergänzenden Hochwasserinformationsdienst für England.

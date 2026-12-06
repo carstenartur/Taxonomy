@@ -20,6 +20,7 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,10 +37,15 @@ class NativeReferencePortfolioSessionTest {
     private final HttpClient http = HttpClient.newBuilder().cookieHandler(cookies).connectTimeout(Duration.ofSeconds(10)).build();
     private ScenarioHttpSession session;
     private int port;
+    private boolean candidateReview;
+    private int maxSlices;
 
     @Test
     void captureTwoReviewedRequirementVersions() throws Exception {
         String caseId = setting("case"), model = setting("model");
+        boolean singleVersion = Boolean.getBoolean("taxonomy.reference.singleVersion");
+        candidateReview = Boolean.getBoolean("taxonomy.reference.candidateReview");
+        maxSlices = sliceLimit(System.getProperty("taxonomy.reference.maxSlices"), singleVersion);
         String original = Files.readString(Path.of(setting("source")), StandardCharsets.UTF_8);
         assertThat(caseId).matches("[A-Za-z0-9_-]{1,32}");
         assertThat(original).isNotBlank();
@@ -53,9 +59,10 @@ class NativeReferencePortfolioSessionTest {
         String requirement = project + "/requirements/" + post(project + "/requirements", Map.of("requirementKey",caseId,
                 "title",caseId,"text",original,"status","DRAFT","requirementType","TECHNICAL","reviewStatus","PROPOSED",
                 "source", Map.of("originalText",original)),null,201).required("id").asLong();
-        save(output.resolve("identity.json"),Map.of("requirement",requirement,"project",project,"sourceSha256",digest(original)));
+        save(output.resolve("identity.json"),Map.of("requirement",requirement,"project",project,"sourceSha256",digest(original),
+                "candidateReview",candidateReview,"singleVersion",singleVersion,"maxSlices",maxSlices));
         String first = analyze(output.resolve("V1"),project,requirement,caseId,model,original);
-        if (Boolean.getBoolean("taxonomy.reference.singleVersion")) return;
+        if (singleVersion) return;
         String revised = reviewAndAdopt(output,requirement,first);
         analyze(output.resolve("V2"),project,requirement,caseId,model,revised);
         assertThat(get(project + "/snapshots/" + first).at("/analysis/requirementEvidence/sourceSha256").asString())
@@ -68,30 +75,34 @@ class NativeReferencePortfolioSessionTest {
         assertThat(current.required("text").asString()).isEqualTo(source);
         long version = current.required("id").asLong(), started = System.nanoTime();
         Instant start = Instant.now();
-        var job = post(requirement + "/analyses", Map.of("provider","CUSTOM_OPENAI","analysisLanguage","de",
-                "maxArchitectureNodes",50,"requirementVersionId",version,"idempotencyKey",UUID.randomUUID().toString()),null,202);
+        var request = analysisRequest(version, candidateReview);
+        save(dir.resolve("analysis-request.json"), request);
+        var job = post(requirement + "/analyses", request, null, 202);
         save(dir.resolve("admission.json"),job);
         String jobPath = project + "/analysis-jobs/" + job.required("id").asString();
         String previous = null;
         JsonNode retainedSnapshot = null;
-        for (int attempt = 1; attempt <= 4; attempt++) {
+        for (int attempt = 1; attempt <= maxSlices; attempt++) {
             String prior = previous;
             JsonNode terminal = poll(jobPath, j -> {
                 var item = j.at("/items/0");
                 String status = item.path("status").asString("");
-                assertThat(status).as("Native item in %s",jobPath).isNotIn("FAILED","CANCELLED");
+                if (Set.of("FAILED","CANCELLED").contains(status)) return true;
                 return (status.equals("SUCCESS") || status.equals("PARTIAL")) && item.path("snapshotId").isString()
                         && !item.required("snapshotId").asString().equals(prior);
             });
             var item = terminal.at("/items/0");
+            Path slice = Files.createDirectory(dir.resolve(Integer.toString(attempt)));
+            save(slice.resolve("job.json"),terminal);
+            assertThat(item.required("status").asString()).as("Native item in %s; terminal job saved in %s",jobPath,slice)
+                    .isIn("SUCCESS","PARTIAL");
             previous = item.required("snapshotId").asString();
             var snapshot = get(project + "/snapshots/" + previous);
             retainedSnapshot = snapshot;
             assertThat(snapshot.at("/summary/requirementVersionId").asLong()).isEqualTo(version);
             assertThat(snapshot.at("/summary/modelName").asString()).isEqualTo(model);
             assertThat(snapshot.at("/analysis/requirementEvidence/sourceSha256").asString()).isEqualTo(digest(source));
-            Path slice = Files.createDirectory(dir.resolve(Integer.toString(attempt)));
-            save(slice.resolve("snapshot.json"),snapshot); save(slice.resolve("job.json"),terminal);
+            save(slice.resolve("snapshot.json"),snapshot);
             var observation=JSON.createObjectNode().put("at",Instant.now().toString()).put("start",start.toString())
                     .put("seconds",Duration.ofNanos(System.nanoTime()-started).toMillis()/1000d).put("caseId",caseId)
                     .put("versionId",version).put("sourceSha256",digest(source)).put("snapshotId",previous);
@@ -103,12 +114,11 @@ class NativeReferencePortfolioSessionTest {
                 observation.putNull("relationCalls").putNull("relationCallsThisCycle");
             }
             save(slice.resolve("observation.json"),observation);
-            if (attempt == 4 || Boolean.getBoolean("taxonomy.reference.singleVersion")
-                    || !item.path("status").asString().equals("PARTIAL")) break;
+            if (!item.path("status").asString().equals("PARTIAL")) break;
             String itemPath=jobPath+"/items/"+item.required("id").asLong();
             JsonNode next=get(itemPath+"/continuation");
             save(slice.resolve("continuation.json"),next);
-            if (!next.required("available").asBoolean()) break;
+            if (!next.required("available").asBoolean() || attempt == maxSlices) break;
             assertThat(next.required("snapshotId").asString()).isEqualTo(previous);
             assertThat(next.required("requirementVersionId").asLong()).isEqualTo(version);
             post(itemPath+"/continue",Map.of("snapshotId",previous,"continuationVersion",next.required("continuationVersion").asLong()),null,202);
@@ -123,6 +133,29 @@ class NativeReferencePortfolioSessionTest {
         assertThat(retainedSnapshot).isNotNull();
         captureArchitectureReports(exports, project, retainedSnapshot);
         return previous;
+    }
+
+    static int sliceLimit(String configured, boolean singleVersion) {
+        if (configured == null) return singleVersion ? 1 : 4;
+        if (!configured.matches("[1-9][0-9]{0,4}")) {
+            throw new IllegalArgumentException("taxonomy.reference.maxSlices must identify a positive, at most five-digit capture index");
+        }
+        return Integer.parseInt(configured);
+    }
+
+    static Map<String,Object> analysisRequest(long version, boolean candidateReview) {
+        var request = new LinkedHashMap<String,Object>();
+        request.put("provider","CUSTOM_OPENAI");
+        request.put("analysisLanguage","de");
+        request.put("maxArchitectureNodes",candidateReview ? 48 : 50);
+        request.put("requirementVersionId",version);
+        request.put("idempotencyKey",UUID.randomUUID().toString());
+        if (candidateReview) {
+            request.put("candidateReview",true);
+            request.put("model",Map.of("scope",Map.of("taxonomyRoots",List.of("BP","IP","UA"),
+                    "mode","FULL","architectureFragments",false)));
+        }
+        return request;
     }
 
     private void captureArchitectureReports(Path exports, String project, JsonNode snapshot) throws Exception {

@@ -37,6 +37,57 @@ class ReferenceBudgetEvaluationTest {
     }
 
     @Test
+    void pinTheOriginalVersionAndCheckTheDecisionInTheNativeTraceIndependentlyOfTheReviewer() throws Exception {
+        Path file = oracle();
+        var oracle = (ObjectNode) JSON.readTree(file.toFile());
+        oracle.put("sourceSha256", SOURCE);
+        var decision = oracle.putObject("expectedSourceDecision").put("start", 3).put("end", 7).put("quote", "How?");
+        JSON.writeValue(file.toFile(), oracle);
+        slice(1, 16, "one");
+        assertThat(ReferenceBudgetEvaluation.evaluate(temp, file).at("/observations/0/expectedSourceDecisionRecorded").asBoolean()).isFalse();
+
+        Path snapshotFile = temp.resolve("1/snapshot.json");
+        var snapshot = (ObjectNode) JSON.readTree(snapshotFile.toFile());
+        var trace = ((ObjectNode) snapshot.at("/analysis/requirementEvidence")).putObject("outcomeTrace");
+        var observed = trace.putArray("sourceDecisions").addObject().put("start", 4).put("end", 8).put("quote", "How?");
+        JSON.writeValue(snapshotFile.toFile(), snapshot);
+        assertThat(ReferenceBudgetEvaluation.evaluate(temp, file).at("/observations/0/expectedSourceDecisionRecorded").asBoolean()).isFalse();
+        observed.put("start", 3).put("end", 7);
+        JSON.writeValue(snapshotFile.toFile(), snapshot);
+        var row = ReferenceBudgetEvaluation.evaluate(temp, file).at("/observations/0");
+        assertThat(row.path("expectedSourceDecisionRecorded").asBoolean()).isTrue();
+        assertThat(row.path("functionalReview").isNull()).isTrue();
+
+        decision.put("end", 8);
+        JSON.writeValue(file.toFile(), oracle);
+        assertThatThrownBy(() -> ReferenceBudgetEvaluation.evaluate(temp, file)).hasMessageContaining("UTF-16");
+        decision.put("end", 7);
+        oracle.put("sourceSha256", "b".repeat(64));
+        JSON.writeValue(file.toFile(), oracle);
+        assertThatThrownBy(() -> ReferenceBudgetEvaluation.evaluate(temp, file)).hasMessageContaining("different source revision");
+    }
+
+    @Test
+    void preserveAContradictedRuleSeparatelyFromAMissingOne() throws Exception {
+        Path file = oracle();
+        var snapshot = (ObjectNode) JSON.readTree(slice(2, 16, "two"));
+        ((ObjectNode) snapshot.at("/analysis/relationSearchReport/functionalFlows/0"))
+                .put("goalQuote", "A repeated delivery triggers another credit.");
+        var second = JSON.writeValueAsBytes(snapshot);
+        Files.write(temp.resolve("2/snapshot.json"), second);
+        var judgments = review(second, file);
+        ((ObjectNode) judgments.at("/criteria/0")).put("verdict", "CONTRADICTED")
+                .put("rationale", "The recorded flow calls for a second credit on duplicate delivery.");
+        ((ObjectNode) judgments.at("/criteria/1")).put("verdict", "UNASSESSED")
+                .put("rationale", "The reviewer only inspected the duplicate case.");
+        JSON.writeValue(temp.resolve("2/independent-review.json").toFile(), judgments);
+        var review = ReferenceBudgetEvaluation.evaluate(temp, file).at("/observations/0/functionalReview");
+        assertThat(review.at("/DUTY/CONTRADICTED").asInt()).isOne();
+        assertThat(review.at("/DUTY/MISSING").asInt()).isZero();
+        assertThat(review.at("/openCriteria/0").asString()).isEqualTo("D1");
+    }
+
+    @Test
     void rejectMismatchedBudgetDifferentSourceAndReviewThatDropsAnObligation() throws Exception {
         Path oracle = oracle();
         slice(1,16,"one");

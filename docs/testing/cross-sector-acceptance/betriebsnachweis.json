@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-06",
+  "application": "1.5.4-SNAPSHOT",
+  "scope": "Synthetische HSQLDB-Installation und Repository-/Branch-Trennung im Testbetrieb",
+  "nativeRecovery": {
+    "status": "PASSED",
+    "applicationVersion": "1.5.4-SNAPSHOT",
+    "databaseFamily": "HSQLDB",
+    "recovery": "same-version native cold installation; complete configured data root",
+    "sourceUnchanged": true,
+    "targetRestartCount": 2,
+    "manifestSha256": "5378da8ea20836ff0fa28267484d06585b99eb989bbd6b9f32181d38e8ad21d1",
+    "sharedWorkingCopyOptInPreserved": true,
+    "authenticatedActorPrincipalPreserved": true,
+    "fileCount": 53,
+    "bytes": 192073748,
+    "coveredData": [
+      "project and two requirement versions",
+      "immutable saved analysis and source references",
+      "curated solution and selected product",
+      "retained source bytes",
+      "original SQL-backed Git commits and branches",
+      "editor checkpoint, draft, journal, undo and redo",
+      "Git-backed preferences and uploaded template",
+      "filesystem Lucene catalogue search"
+    ],
+    "limits": [
+      "Test-authored saved analysis, no model-quality claim",
+      "No portable owner imports or activation",
+      "No cross-database or cross-version conversion",
+      "No running-writer or power-loss snapshot",
+      "No container-volume or Windows certification",
+      "Remote providers and brokers disabled; no unfinished external jobs seeded"
+    ]
+  },
+  "scopeIsolation": {
+    "status": "PASSED",
+    "selection": [
+      "RequirementTenantIsolationTest",
+      "AnalysisArtifactTenantIsolationTest"
+    ],
+    "entrypoint": "JUnit Platform Launcher with Maven Surefire classpath (existing compiled tests)",
+    "java": "25.0.5",
+    "heapMiB": 600,
+    "availableProcessors": 2,
+    "database": "HSQLDB",
+    "junitSummary": {
+      "found": 2,
+      "started": 2,
+      "successful": 2,
+      "skipped": 0,
+      "aborted": 0,
+      "failed": 0
+    },
+    "classSha256": {
+      "RequirementTenantIsolationTest": "35daa1f6acf730347a4e8e47a7b372a512c70e730357e3b4a12526ace0c629ae",
+      "AnalysisArtifactTenantIsolationTest": "0381829ce366ed565d596a4923a5e5ea61d308ce25147806f75d0abb4e310aca"
+    },
+    "durationMilliseconds": 37793,
+    "repeatWithCleanJvmExit": {
+      "durationMilliseconds": 39017,
+      "exitCode": 0,
+      "successful": 2,
+      "skipped": 0,
+      "aborted": 0,
+      "failed": 0
+    }
+  },
+  "scopeIsolationLimits": "Derselbe Test-Prinzipal architect führt die Zugriffe in A/main, A/draft und B/main aus. Eine organisationsübergreifende Anmeldung am produktiven Identity-Provider wurde hier nicht geprüft."
+}

@@ -39,12 +39,13 @@ class DecisionRationaleProvenanceLanguageTest {
                         List.of(), tree, provenance),
                 new WorkspaceContext("auditor", "workspace", "main", "repo"), null,
                 Locale.forLanguageTag(language));
-        assertThat(report.metadata().taxonomyDataVersion()).startsWith(
-                language.equals("de") ? "Snapshot-Fingerabdruck " : "snapshot fingerprint ");
+        String catalogueLabel = language.equals("de") ? "Katalog-Fingerabdruck " : "catalogue fingerprint ";
+        assertThat(report.metadata().taxonomyDataVersion()).isEqualTo(catalogueLabel + fingerprint.substring(0, 16));
         assertThat(report.metadata().taxonomyCatalogueResourceSha256()).isEqualTo(
                 language.equals("de") ? "Im historischen Snapshot nicht separat gespeichert"
                         : "not persisted separately in the historical snapshot");
         assertThat(report.metadata().recordedTaxonomyFingerprintSha256()).isEqualTo(fingerprint);
+        assertThat(report.metadata().analysisSnapshotFingerprintSha256()).isNotBlank().isNotEqualTo(fingerprint);
         assertThat(report.metadata().analysisSnapshotId()).isEqualTo("saved-snapshot");
         assertThat(report.requirement()).isEqualTo("Saved English requirement");
         assertThat(report.leadingLeaves()).extracting(DecisionRationaleReport.LeafCandidate::title)
@@ -53,8 +54,9 @@ class DecisionRationaleProvenanceLanguageTest {
         try (var document = new org.apache.poi.xwpf.usermodel.XWPFDocument(new java.io.ByteArrayInputStream(docx))) {
             String text = new org.apache.poi.xwpf.extractor.XWPFWordExtractor(document).getText();
             assertThat(text).contains(report.metadata().taxonomyDataVersion(),
+                    fingerprint, report.metadata().analysisSnapshotFingerprintSha256(), "saved-snapshot",
                     report.metadata().taxonomyCatalogueResourceSha256(), "Saved English requirement");
-            if (language.equals("de")) assertThat(text).doesNotContain("snapshot fingerprint ",
+            if (language.equals("de")) assertThat(text).doesNotContain("catalogue fingerprint ",
                     "not persisted separately in the historical snapshot");
         }
         var qa = java.nio.file.Files.createDirectories(java.nio.file.Path.of("target/final-word-review"));

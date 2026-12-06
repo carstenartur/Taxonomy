@@ -1,0 +1,253 @@
+{
+  "scope": "Empfängerprüfung der nach Neustart erneut exportierten gespeicherten V1-Erststände",
+  "date": "2026-12-06",
+  "browser": "Google Chrome for Testing 151.0.7922.34 (headless, Linux)",
+  "writer": "LibreOfficeDev 26.8.0.0.alpha0 2c87e51eeaa2b413ff4ae097b2705eea1995d8e5 (headless, Linux)",
+  "distribution": {
+    "baseArchitectureSha256": "e29e0b72d07e6a648cd0d74379561da52a1325ce2a614242b12556040d88fa13",
+    "architectureSha256": "028105ce97889529461a31b95b1482fb04c593328903d8b2d13fd06aa7c07d9f",
+    "classSha256": {
+      "com/taxonomy/architecture/decision/DecisionRationaleReportService.class": "2162acf351119977d85d538effee477087555860e7b75c08d735d484bb658e04",
+      "com/taxonomy/architecture/decision/DecisionReportSourceLabels.class": "6cda90eee4add658fdf1611c249cc5dce0be51918a8d4a5144ebaa714d450060"
+    },
+    "changedZipEntries": [
+      "com/taxonomy/architecture/decision/DecisionRationaleReportService.class",
+      "com/taxonomy/architecture/decision/DecisionReportSourceLabels.class"
+    ]
+  },
+  "method": "Authentifizierte GETs für decision-report/{json,html,docx} mit language=de und en. Alle zwölf Antworten wurden auf HTTP 200 und X-Taxonomy-Snapshot-Id geprüft. HTML im Browser geöffnet, DOCX mit Writer als PDF gerendert und über Text und Seitenbilder geprüft.",
+  "limits": [
+    "Lesetest. Microsoft Word und assistive Technologie mit tatsächlicher Sprach- oder Brailleausgabe wurden nicht ausgeführt.",
+    "Die beiden technischen Teilstände sind fachlich separat zu bewerten. Die Mailinfrastruktur einer Zielorganisation wurde hier nicht geprüft."
+  ],
+  "runs": [
+    {
+      "case": "RET-001",
+      "textVersion": "V1",
+      "analysisSlice": 1,
+      "technicalStatus": "PARTIAL",
+      "sourceSha256": "0e3327874dce4812b4d1179103692bae776555e6145caad5df9d442dd2654abe",
+      "snapshotId": "a96d101d-68fb-4e93-9c60-bc8158c011a7",
+      "snapshotFileSha256": "609ef56bf797a83923c0cb48e1a1211ad4e152cd29dbaa07a0c08ef4c2c67dce",
+      "analysisFingerprintSha256": "219ef5c71e133d970678ecf3520cd2696ac18c029f63e94c7667a49a3c2cfc56",
+      "catalogueFingerprintSha256": "5f3568d52ee213e558feacf186c8300f017541a81cf175a46426d3137f24c4d0",
+      "openDecision": "Der Übertragungsweg zur Buchhaltung ist noch offen.",
+      "beforeCatalogueLabel": "Snapshot-Fingerabdruck 5f3568d52ee213e5",
+      "afterCatalogueLabelDe": "Katalog-Fingerabdruck 5f3568d52ee213e5",
+      "afterCatalogueLabelEn": "catalogue fingerprint 5f3568d52ee213e5",
+      "originalDeHashes": {
+        "json": "d99f84e08d2d83adbb2bf1fd1b5eb0f897d176c01b26d7da9535cff5223c5380",
+        "html": "d36826117b55184b5b9ef9a23dbe72cc97ab0f59097058789e005d777e3a2748",
+        "docx": "3d71b301c7c1f31c4a7181f6945ce8b1aed12a57e96db71df1923d3c7f0ebade"
+      },
+      "correctedDeHashes": {
+        "json": "bd3a835b3c48f43f058965b3dcf802eb977adbe5ebf43a65df8e42eaebab7b5a",
+        "html": "9df31f81c2824628c6ce7d3fd9ddb37b3e6e274e672e1ee27f7d1e5d5512d721",
+        "docx": "fe997b54845a6477ed3faf800e5affc88c529468bb1dd9c2ad2c00577aaf0110"
+      },
+      "correctedEnHashes": {
+        "report-en.html": "6b1cba58ff38d84863d3bd3dc83ff06ec7e01231557e7d5905c7c443190d927b",
+        "report-en.json": "2b2acd05ed053db8086d044d19830d0683d3d591024ff4b35c9e214780f12032",
+        "report-en.docx": "357257341e48dacbd2949e7d545af4588f70cd1d4d3b2bb74f418198e7ac4031"
+      },
+      "wordDe": {
+        "pageCount": 7,
+        "pdfSha256": "ee396d2bed7cd7a0b6bf26f40a2eea9b5aa19409207bb881e0cf0142478f8835",
+        "nonemptyPages": 7,
+        "catalogueLabelPages": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "snapshotIdPages": [
+          4,
+          5,
+          6
+        ],
+        "analysisFingerprintPages": [
+          4,
+          5,
+          6
+        ],
+        "catalogueFingerprintPages": [
+          5,
+          6
+        ],
+        "decisionHeadingPages": [
+          2
+        ],
+        "stopReasonPages": [
+          2
+        ]
+      },
+      "wordEn": {
+        "pageCount": 7,
+        "partialOnCover": true,
+        "openDecisionOnPage": 2,
+        "renderedPdfSha256": "93b2e2efbe43574496c5208412532cf7581d2f3f6d9d6b3ad079031997a2756f"
+      },
+      "htmlDe": {
+        "viewportAndDocumentWidths": [
+          [
+            320,
+            320
+          ],
+          [
+            390,
+            390
+          ],
+          [
+            1440,
+            1440
+          ]
+        ],
+        "accessibleDecisionHeading": "- heading \"Offene Entscheidungen im Originaltext\" [level=3]",
+        "accessibleDecisionItem": "- listitem: Der Übertragungsweg zur Buchhaltung ist noch offen.",
+        "namedNavigation": "- navigation \"Inhalt und Navigation\":",
+        "stopDiagnosis": "RELATION_SEARCH_PARTIAL"
+      },
+      "htmlEn": {
+        "viewportAndDocumentWidths": [
+          [
+            390,
+            390
+          ]
+        ],
+        "language": "en"
+      },
+      "authenticatedUi": {
+        "widths": [
+          320,
+          1440
+        ],
+        "pageErrors": [],
+        "postLoginWrites": [],
+        "resultVisible": [
+          "Anforderungsversion v1",
+          "Teilweise",
+          "Offene Entscheidungen im Originaltext",
+          "RELATION_SEARCH_PARTIAL"
+        ],
+        "workbench": "Bei leerer Architektur lesbarer Teilstand und Rückkehr zum gespeicherten Ergebnis. Der gebundene Workbench-Datenabruf liefert 409."
+      }
+    },
+    {
+      "case": "PRUEF-001",
+      "textVersion": "V1",
+      "analysisSlice": 1,
+      "technicalStatus": "PARTIAL",
+      "sourceSha256": "45743e440c375e722dfc791ab655c3fefd301786398fc20dec6b61a3d4a48be0",
+      "snapshotId": "06057210-20f7-4fdd-9616-8443860ca039",
+      "snapshotFileSha256": "5de1389525f0815f83c0c44f4296f73174020f7b6e3815df49cdf938c0dddf1a",
+      "analysisFingerprintSha256": "764139343b1d19c6187573d216d3c847bcabb35da199908e521e64592d5e9679",
+      "catalogueFingerprintSha256": "5f3568d52ee213e558feacf186c8300f017541a81cf175a46426d3137f24c4d0",
+      "openDecision": "Wie der Ausschuss die abweichenden Bewertungen erhält, ist noch offen.",
+      "beforeCatalogueLabel": "Snapshot-Fingerabdruck 5f3568d52ee213e5",
+      "afterCatalogueLabelDe": "Katalog-Fingerabdruck 5f3568d52ee213e5",
+      "afterCatalogueLabelEn": "catalogue fingerprint 5f3568d52ee213e5",
+      "originalDeHashes": {
+        "json": "82ac9f4bb0843711b15838314f88786e5935ce0959786953196e918d379df164",
+        "html": "0b5ab541b98c9b0da9daf222e30deabd1ff4106c319dbe667df6d2f0b9dd5094",
+        "docx": "5008273d32cf9889c8a1516f6065f69790b96c16d0cc6ae93a42069400b510cc"
+      },
+      "correctedDeHashes": {
+        "json": "d59f5a7523baa7755138d32f43a596f00cceab87c6604032ebcff4f7919ef16c",
+        "html": "20f45021121e83276b91f4c87de26cd185ec03950ebff80bcadae410912d5809",
+        "docx": "32df62986b45fa78efa45556c2654d2aebd87fd8a444320324b8b9a697b8d8f7"
+      },
+      "correctedEnHashes": {
+        "report-en.html": "38179d696593547ed6405936ebc0a8c22f008917fd8e8aac5abf89ace7b47801",
+        "report-en.json": "568a0cac7ef0531d98925e3fb6ff1e79a2a49ad84a7e2b9cca09d65b5079e75d",
+        "report-en.docx": "23143757ce69ad37cdabf4ad5ae5b16808f1ef7716c70e1fbdcaf35327226655"
+      },
+      "wordDe": {
+        "pageCount": 7,
+        "pdfSha256": "ebd29add60a45fc467cec879a52d0eec2973251c55a806e2f4fe8377c34eb074",
+        "nonemptyPages": 7,
+        "catalogueLabelPages": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "snapshotIdPages": [
+          4,
+          5,
+          6
+        ],
+        "analysisFingerprintPages": [
+          4,
+          5,
+          6
+        ],
+        "catalogueFingerprintPages": [
+          5,
+          6
+        ],
+        "decisionHeadingPages": [
+          2
+        ],
+        "stopReasonPages": [
+          2
+        ]
+      },
+      "wordEn": {
+        "pageCount": 7,
+        "partialOnCover": true,
+        "openDecisionOnPage": 2,
+        "renderedPdfSha256": "63ffd80a84a1d1e0256f308c5ee3f4b5547cece795edb7289c9374e4631fdf6f"
+      },
+      "htmlDe": {
+        "viewportAndDocumentWidths": [
+          [
+            320,
+            320
+          ],
+          [
+            390,
+            390
+          ],
+          [
+            1440,
+            1440
+          ]
+        ],
+        "accessibleDecisionHeading": "- heading \"Offene Entscheidungen im Originaltext\" [level=3]",
+        "accessibleDecisionItem": "- listitem: Wie der Ausschuss die abweichenden Bewertungen erhält, ist noch offen.",
+        "namedNavigation": "- navigation \"Inhalt und Navigation\":",
+        "stopDiagnosis": "RELATION_SEARCH_PARTIAL"
+      },
+      "htmlEn": {
+        "viewportAndDocumentWidths": [
+          [
+            390,
+            390
+          ]
+        ],
+        "language": "en"
+      },
+      "authenticatedUi": {
+        "widths": [
+          320,
+          1440
+        ],
+        "pageErrors": [],
+        "postLoginWrites": [],
+        "resultVisible": [
+          "Anforderungsversion v1",
+          "Teilweise",
+          "Offene Entscheidungen im Originaltext",
+          "RELATION_SEARCH_PARTIAL"
+        ],
+        "workbench": "Bei leerer Architektur lesbarer Teilstand und Rückkehr zum gespeicherten Ergebnis. Der gebundene Workbench-Datenabruf liefert 409."
+      }
+    }
+  ]
+}
