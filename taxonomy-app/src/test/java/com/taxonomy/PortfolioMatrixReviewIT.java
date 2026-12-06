@@ -13,7 +13,9 @@ import org.openqa.selenium.Keys;
 import org.openqa.selenium.OutputType;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.chromium.HasCdp;
 import org.openqa.selenium.interactions.Actions;
+import org.openqa.selenium.remote.Augmenter;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import tools.jackson.databind.json.JsonMapper;
@@ -55,7 +57,7 @@ class PortfolioMatrixReviewIT {
         data.put("requirements", List.of(
                 Map.of("id", 2, "requirementKey", "REQ-ZERO"),
                 Map.of("id", 3, "requirementKey", "REQ-POSITIVE"),
-                Map.of("id", 4, "requirementKey", "REQ-MISSING"),
+                Map.of("id", 4, "requirementKey", "REQ-MISSING", "title", "Record a partial credit"),
                 Map.of("id", 5, "requirementKey", "REQ-UNKNOWN")));
         var solution = new LinkedHashMap<String, Object>();
         solution.put("solution", Map.of("solutionKey", "SOL-1"));
@@ -234,6 +236,81 @@ class PortfolioMatrixReviewIT {
                 .containsIgnoringCase(locale.equals("de") ? "unbekannt" : "unknown")
                 .doesNotContain("No stored relationship exists", "keine Beziehung gespeichert", "0%");
         closeDetail();
+    }
+
+    @Test void unlinkedRequirementsUseTheWholeMatrixAndRetainAccessibleDirectLinks() {
+        var data = portfolio(null);
+        var unknown = new LinkedHashMap<String, Object>();
+        unknown.put("TAX-2", null);
+        data.put("requirementTaxonomyMatrix", matrix(COLUMNS, List.of("TAX-1", "TAX-2"),
+                Map.of("REQ-ZERO", Map.of("TAX-1", 0), "REQ-UNKNOWN", unknown,
+                        "REQ-POSITIVE", Map.of("TAX-1", 65))));
+        open("de", data, "");
+        for (String type : List.of("taxonomy", "solution")) {
+            if (type.equals("solution")) selectTab(type);
+            var disclosure = page.driver().findElement(By.cssSelector("#" + type + "MatrixPane .matrix-unlinked"));
+            var summary = disclosure.findElement(By.tagName("summary"));
+            assertThat(summary.getText()).contains("Anforderungen ohne", "(1)");
+            summary.sendKeys(Keys.ENTER);
+            var link = wait.until(driver -> disclosure.findElement(By.tagName("a")));
+            assertThat(disclosure.findElements(By.tagName("a"))).hasSize(1);
+            assertThat(link.getAccessibleName()).isEqualTo("REQ-MISSING — Record a partial credit");
+            assertThat(link.getDomAttribute("href")).endsWith("/projects/1/requirements/4?lang=de");
+
+            minimum("100");
+            var search = page.driver().findElement(By.id("matrixSearch"));
+            search.sendKeys("no-such-requirement");
+            wait.until(driver -> buttons(type + "Matrix", "table").isEmpty());
+            assertThat(link.isDisplayed()).isTrue();
+            assertThat(disclosure.getText()).contains("gesamte Projekt");
+            click("resetFilters");
+        }
+        var link = page.driver().findElement(By.cssSelector("#solutionMatrixPane .matrix-unlinked a"));
+        page.route("GET", "/projects/1/requirements/4", request ->
+                new PortfolioClientTestPage.Response(200, "text/html", "<h1>Record a partial credit</h1>"));
+        link.sendKeys(Keys.ENTER);
+        wait.until(ExpectedConditions.urlContains("/projects/1/requirements/4?lang=de"));
+        assertThat(page.driver().findElement(By.tagName("h1")).getText()).isEqualTo("Record a partial credit");
+        assertThat(page.requests().stream().filter(request -> request.path().equals(API + "/portfolio"))).hasSize(1);
+    }
+
+    @Test void unlinkedRequirementsRemainReachableWhenBothCounterpartAxesAreEmpty() {
+        var data = portfolio(null);
+        data.put("requirementTaxonomyMatrix", matrix(COLUMNS, List.of(), Map.of()));
+        data.put("requirementSolutionMatrix", matrix(List.of(), COLUMNS, Map.of()));
+        open("en", data, "");
+        for (String type : List.of("taxonomy", "solution")) {
+            if (type.equals("solution")) selectTab(type);
+            var disclosure = page.driver().findElement(By.cssSelector("#" + type + "MatrixPane .matrix-unlinked"));
+            var summary = disclosure.findElement(By.tagName("summary"));
+            assertThat(summary.getText()).endsWith("(4)");
+            click(summary);
+            wait.until(driver -> disclosure.findElements(By.tagName("a")).size() == 4);
+            assertThat(disclosure.findElements(By.tagName("a"))).extracting(WebElement::getText)
+                    .containsExactly("REQ-ZERO", "REQ-POSITIVE", "REQ-MISSING — Record a partial credit", "REQ-UNKNOWN");
+        }
+        selectTab("product");
+        assertThat(page.driver().findElements(By.cssSelector("#productMatrixPane .matrix-unlinked"))).isEmpty();
+    }
+
+    @Test void germanFilterLabelsAndMatrixTabsFitAt320CssPixels() {
+        // Device emulation sets the layout viewport below the native browser window's minimum width.
+        var cdp = (HasCdp) new Augmenter().augment(page.driver());
+        cdp.executeCdpCommand("Emulation.setDeviceMetricsOverride", Map.of(
+                "mobile", false, "width", 320, "height", 800, "deviceScaleFactor", 1));
+        try {
+            open("de", portfolio(null), "");
+            assertThat(page.driver().executeScript("""
+                    const minimum = document.querySelector('label[for="minimumValue"]').getBoundingClientRect();
+                    const relation = document.querySelector('label[for="relationState"]').getBoundingClientRect();
+                    return innerWidth === 320 && document.documentElement.scrollWidth <= innerWidth
+                        && (minimum.bottom <= relation.top || minimum.right + 4 <= relation.left)
+                        && Array.from(document.querySelectorAll('[role=tab]'), tab => tab.getBoundingClientRect())
+                                .every(rect => rect.left >= 0 && rect.right <= innerWidth);
+                    """)).isEqualTo(true);
+        } finally {
+            cdp.executeCdpCommand("Emulation.clearDeviceMetricsOverride", Map.of());
+        }
     }
 
     @Test void aZeroTaxonomyMappingKeepsItsSnapshotProvenance() {

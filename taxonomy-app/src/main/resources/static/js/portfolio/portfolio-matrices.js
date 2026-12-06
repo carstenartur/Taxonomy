@@ -24,6 +24,17 @@
     Object.assign(labels.en, { unknown: 'Unknown', relationUnknown: 'Coverage is unknown for this stored relationship.', filtered: 'Excluded by filters' });
     Object.assign(labels.de, { unknown: 'Unbekannt', relationUnknown: 'Die Abdeckung dieser gespeicherten Beziehung ist unbekannt.', filtered: 'Durch Filter ausgeschlossen' });
 
+    Object.assign(labels.en, {
+        taxonomyGaps: 'Requirements without a taxonomy mapping', solutionGaps: 'Requirements without a linked solution',
+        allTaxonomyMapped: 'Each requirement has a stored taxonomy mapping.', allSolutionsMapped: 'Each requirement has a linked solution.',
+        gapScope: 'This list covers the entire project, regardless of the matrix filters.'
+    });
+    Object.assign(labels.de, {
+        taxonomyGaps: 'Anforderungen ohne Taxonomiezuordnung', solutionGaps: 'Anforderungen ohne verknüpfte Lösung',
+        allTaxonomyMapped: 'Jede Anforderung hat eine gespeicherte Taxonomiezuordnung.', allSolutionsMapped: 'Jede Anforderung hat eine verknüpfte Lösung.',
+        gapScope: 'Die Liste umfasst das gesamte Projekt, unabhängig von den Matrixfiltern.'
+    });
+
     document.addEventListener('DOMContentLoaded', initialize);
     function l(key) { return labels[locale][key] || labels.en[key] || key; }
 
@@ -38,6 +49,9 @@
             ]);
             document.getElementById('matrixProject').textContent = `${state.project.projectKey} — ${state.project.title}`;
             window.TaxonomyAppChrome?.updateContext({project: {id: projectId, key: state.project.projectKey, title: state.project.title}});
+            const requirementsByKey = new Map((state.portfolio.requirements || []).map(item => [item.requirementKey, item]));
+            showUnlinkedRequirements('taxonomy', requirementsByKey);
+            showUnlinkedRequirements('solution', requirementsByKey);
             renderAll();
         } catch (error) {
             showError(error);
@@ -85,6 +99,67 @@
             const cell = event.target.closest('.matrix-drilldown');
             if (cell) openCellDetail(cell.dataset.matrixType, cell.dataset.row, cell.dataset.column);
         });
+    }
+
+    function requirementUrl(id) {
+        return applicationUrl(`/projects/${projectId}/requirements/${id}?lang=${locale}`);
+    }
+
+    function showUnlinkedRequirements(type, requirementsByKey) {
+        const definition = matrixDefinitions[type];
+        const matrix = state.portfolio[definition.property];
+        if (!Array.isArray(matrix?.rows) || !Array.isArray(matrix.columns) || !matrix.values) return;
+        const requirementsInRows = type === 'taxonomy';
+        const missing = new Set(requirementsInRows ? matrix.rows : matrix.columns);
+        if (!missing.size) return;
+
+        // MatrixView records only stored links, including links scored zero or unknown.
+        const columns = new Set(matrix.columns);
+        for (const row of matrix.rows) {
+            const entries = Object.keys(Object.hasOwn(matrix.values, row) ? matrix.values[row] || {} : {});
+            if (requirementsInRows) {
+                if (entries.some(column => columns.has(column))) missing.delete(row);
+            } else {
+                for (const requirement of entries) missing.delete(requirement);
+            }
+        }
+
+        const target = document.getElementById(definition.target);
+        if (!missing.size) {
+            const complete = document.createElement('p');
+            complete.className = 'small text-body-secondary mb-2';
+            complete.textContent = l(requirementsInRows ? 'allTaxonomyMapped' : 'allSolutionsMapped');
+            target.before(complete);
+            return;
+        }
+        const details = document.createElement('details');
+        details.className = 'matrix-unlinked mb-3 border rounded p-2';
+        const summary = document.createElement('summary');
+        summary.className = 'fw-semibold';
+        summary.textContent = `${l(requirementsInRows ? 'taxonomyGaps' : 'solutionGaps')} (${missing.size})`;
+        details.appendChild(summary);
+        details.addEventListener('toggle', () => {
+            const scope = document.createElement('p');
+            scope.className = 'small text-body-secondary mt-2 mb-1';
+            scope.textContent = l('gapScope');
+            const list = document.createElement('ul');
+            list.className = 'mb-1 text-break';
+            for (const key of missing) {
+                const requirement = requirementsByKey.get(key);
+                const entry = document.createElement('li');
+                if (requirement?.id) {
+                    const link = document.createElement('a');
+                    link.href = requirementUrl(requirement.id);
+                    link.textContent = requirement.title ? `${key} — ${requirement.title}` : key;
+                    entry.appendChild(link);
+                } else {
+                    entry.textContent = key;
+                }
+                list.appendChild(entry);
+            }
+            details.append(scope, list);
+        }, {once: true});
+        target.before(details);
     }
 
     function renderAll() {
@@ -210,7 +285,7 @@
         body.appendChild(dl);
         if (!cell.present || cell.value === null) { const warning = document.createElement('div'); warning.className = 'alert alert-secondary mt-3'; warning.textContent = l(cell.present ? 'relationUnknown' : 'relationAbsent'); body.appendChild(warning); }
         if (detail.requirementId) {
-            const link = document.createElement('a'); link.className = 'btn btn-primary mt-3'; link.href = applicationUrl(`/projects/${projectId}/requirements/${detail.requirementId}?lang=${locale}`); link.textContent = l('openRequirement'); body.appendChild(link);
+            const link = document.createElement('a'); link.className = 'btn btn-primary mt-3'; link.href = requirementUrl(detail.requirementId); link.textContent = l('openRequirement'); body.appendChild(link);
         }
         bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('cellDetail')).show();
     }

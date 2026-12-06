@@ -350,6 +350,8 @@ The workspace contains:
 
 Search, filter and sort the visible relationships. Select a non-empty cell to open its drill-down with origin, coverage, snapshot, review state, evidence and links to the corresponding requirement, taxonomy node, solution or product.
 
+In the two requirement matrices, expand the list above the table to find requirements with no stored taxonomy mapping or linked solution. Select a requirement by key and title to open it. The list covers the entire project, including requirements for which there are no target elements yet. A stored link counts even when its coverage is zero or unknown.
+
 Empty cells mean that no relationship is stored. They do not mean that a relationship was evaluated at zero.
 
 <a id="portfolio-versioning"></a>

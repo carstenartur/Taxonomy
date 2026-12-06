@@ -366,6 +366,8 @@ Der Arbeitsbereich enthält:
 
 Suchen, filtern und sortieren Sie die sichtbaren Beziehungen. Eine nicht leere Zelle öffnet einen Drill-down mit Herkunft, Abdeckung, Snapshot, Reviewstatus, Evidenz und Verweisen auf die zugehörige Anforderung, den Taxonomieknoten, die Lösung oder das Produkt.
 
+In den beiden Anforderungsmatrizen zeigt die aufklappbare Liste oberhalb der Tabelle jede Anforderung ohne gespeicherte Zuordnung zur Taxonomie beziehungsweise zu einer Lösung. Sie können die Anforderung direkt über ihren Schlüssel und Titel öffnen. Die Liste berücksichtigt das gesamte Projekt einschließlich Anforderungen, für die noch keine Zielobjekte existieren. Ein gespeicherter Bezug zählt auch bei null Prozent oder unbekannter Abdeckung.
+
 Leere Zellen bedeuten, dass keine Beziehung gespeichert ist. Sie bedeuten nicht, dass eine Beziehung mit null bewertet wurde.
 
 <a id="portfolio-versioning"></a>
