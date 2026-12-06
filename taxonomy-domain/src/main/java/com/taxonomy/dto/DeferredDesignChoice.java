@@ -15,8 +15,8 @@ public final class DeferredDesignChoice {
     // an independent action or a conditional clause must still reach catalogue retrieval.
     private static final Pattern GERMAN = Pattern.compile(
             "(?:(?:der|die|das|ein|eine)\\s+)?"
-            + "(?:[\\p{L}-]*format|(?:benachrichtigungs|zustell|versand|übermittlungs)weg|versandart)"
-            + "(?:\\s+(?:für|der|des)\\s+(?:(?:die|den|das|eine|einen|ein)\\s+)?" + WORD + "){0,2}"
+            + "(?:[\\p{L}-]*format|(?:benachrichtigungs|zustell|versand|übermittlungs|übertragungs)weg|versandart)"
+            + "(?:\\s+(?:für|der|des|zur|zum)\\s+(?:(?:die|den|das|eine|einen|ein)\\s+)?" + WORD + "){0,2}"
             + "\\s+(?:(?:ist|bleibt)\\s+(?:noch offen|(?:noch )?ungeklärt|(?:noch )?nicht festgelegt)"
             + "|wird (?:erst )?später (?:gewählt|ausgewählt|festgelegt))[.!]?", FLAGS);
     private static final Pattern ENGLISH = Pattern.compile(

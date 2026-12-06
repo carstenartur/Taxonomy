@@ -22,7 +22,7 @@ import java.util.Set;
 final class ReferenceBudgetEvaluation {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final List<Integer> BUDGETS = List.of(16, 32, 64);
-    private static final Set<String> VERDICTS = Set.of("SUPPORTED", "PARTIAL", "MISSING", "UNASSESSED");
+    private static final Set<String> VERDICTS = Set.of("SUPPORTED", "PARTIAL", "MISSING", "CONTRADICTED", "UNASSESSED");
     private ReferenceBudgetEvaluation() {}
 
     static ObjectNode evaluate(Path series, Path oracle) throws IOException {
@@ -38,6 +38,13 @@ final class ReferenceBudgetEvaluation {
                     "Declare each duty/path criterion once");
         });
         var result = JSON.createObjectNode().put("oracleSha256", oracleHash);
+        String expectedSource = oracleContent.has("sourceSha256") ? text(oracleContent, "sourceSha256") : null;
+        if (expectedSource != null) require(expectedSource.matches("[0-9a-f]{64}"), "Invalid oracle source SHA-256");
+        JsonNode decision = oracleContent.path("expectedSourceDecision");
+        if (!decision.isMissingNode()) {
+            require(expectedSource != null && number(decision, "end") - number(decision, "start") == text(decision, "quote").length(),
+                    "A source decision must be bound to the original text and its UTF-16 range");
+        }
         var selectedPaths = benchmarkPaths(oracleContent, expectedIds);
         if (!selectedPaths.isEmpty()) result.set("benchmarkPaths", oracleContent.required("benchmarkPaths"));
         var firstByPath = result.putObject("firstObservedBenchmarkPaths");
@@ -63,6 +70,7 @@ final class ReferenceBudgetEvaluation {
                 JsonNode report = analysis.path("relationSearchReport");
                 String id = text(summary, "id");
                 String source = text(observation, "sourceSha256");
+                require(expectedSource == null || expectedSource.equals(source), "Independent oracle is for a different source revision");
                 String caseId = text(summary, "requirementKey");
                 if (oracleContent.has("caseId")) {
                     require(caseId.equals(text(oracleContent, "caseId")), "Independent oracle is for a different requirement");
@@ -93,6 +101,12 @@ final class ReferenceBudgetEvaluation {
                         .put("elapsedToObservedSnapshotMs", elapsed).put("technicalStatus", text(summary, "status"));
                 row.put("model", text(summary, "modelName"));
                 row.put("sourceSha256", source);
+                if (!decision.isMissingNode()) {
+                    var recorded = analysis.at("/requirementEvidence/outcomeTrace/sourceDecisions");
+                    row.put("expectedSourceDecisionRecorded", recorded.isArray() && recorded.valueStream().anyMatch(value ->
+                            decision.path("quote").equals(value.path("quote")) && decision.path("start").equals(value.path("start"))
+                                    && decision.path("end").equals(value.path("end"))));
+                }
                 Path jobFile = slice.resolve("job.json");
                 if (Files.isRegularFile(jobFile)) {
                     byte[] jobBytes = Files.readAllBytes(jobFile);

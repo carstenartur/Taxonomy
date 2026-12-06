@@ -1,0 +1,39 @@
+package com.taxonomy;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+class NativeReferenceCaptureOptionsTest {
+    @Test
+    void versionCountAndSliceCountCanBeSelectedIndependently() {
+        assertThat(NativeReferencePortfolioSessionTest.sliceLimit(null, true)).isOne();
+        assertThat(NativeReferencePortfolioSessionTest.sliceLimit(null, false)).isEqualTo(4);
+        assertThat(NativeReferencePortfolioSessionTest.sliceLimit("4", true)).isEqualTo(4);
+        assertThat(NativeReferencePortfolioSessionTest.sliceLimit("1", false)).isOne();
+        for (String invalid : List.of("", "0", "5", "unlimited")) {
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> NativeReferencePortfolioSessionTest.sliceLimit(invalid, true));
+        }
+    }
+
+    @Test
+    void ordinaryAndCandidateCapturesUseSeparateNativeAdmissionRequests() {
+        var ordinary = NativeReferencePortfolioSessionTest.analysisRequest(21, false);
+        assertThat(ordinary).containsEntry("maxArchitectureNodes", 50)
+                .containsEntry("requirementVersionId", 21L)
+                .doesNotContainKeys("model", "candidateReview");
+
+        var candidate = NativeReferencePortfolioSessionTest.analysisRequest(21, true);
+        assertThat(candidate).containsEntry("candidateReview", true)
+                .containsEntry("maxArchitectureNodes", 48)
+                .containsEntry("requirementVersionId", 21L)
+                .containsEntry("model", Map.of("scope", Map.of("taxonomyRoots", List.of("BP", "IP", "UA"),
+                        "mode", "FULL", "architectureFragments", false)));
+        assertThat(candidate.get("idempotencyKey")).isNotEqualTo(ordinary.get("idempotencyKey"));
+    }
+}

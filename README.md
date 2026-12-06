@@ -198,6 +198,13 @@ or [German](docs/de/EXAMPLES.md#1-anforderung--architektur). The
 acceptance; the [independent reference](docs/qa/scenario-reference-review.md)
 explains required functions, permitted additions and open decisions.
 
+For a pilot at a public authority or company, the
+[acceptance playbook (German)](docs/testing/reference-architecture-playbook.md#organisationsabnahme)
+follows an organization's own requirement from entry through independent review
+and opening the actual files in the recipient's tools. It includes public-sector
+and commercial cases, an optional email route and the evidence needed for a
+scoped pilot or a [production decision](docs/en/DEPLOYMENT_CHECKLIST.md#sign-off).
+
 The [versioned architecture-quality corpus](docs/testing/architecture-quality-corpus.md)
 adds independent cases for alternatives, incomplete and contradictory requirements,
 updates to existing elements, and models that need no additions. It reports missing

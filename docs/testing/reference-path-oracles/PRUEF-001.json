@@ -1,0 +1,77 @@
+{
+  "caseId": "PRUEF-001",
+  "sourceSha256": "45743e440c375e722dfc791ab655c3fefd301786398fc20dec6b61a3d4a48be0",
+  "expectedSourceDecision": {
+    "start": 579,
+    "end": 649,
+    "quote": "Wie der Ausschuss die abweichenden Bewertungen erhält, ist noch offen."
+  },
+  "benchmarkPaths": {
+    "main": "PRUEF-UEBEREINSTIMMUNG",
+    "exception": "PRUEF-AUSSCHUSS"
+  },
+  "criteria": [
+    {
+      "id": "PRUEF-UNABHAENGIG",
+      "kind": "DUTY",
+      "sourceQuote": "Zwei verschiedene Prüfende bewerten dieselbe Arbeit unabhängig voneinander unter ihrer Kennnummer.",
+      "description": "Für dieselbe Kennnummer liegen zwei unabhängig erstellte Bewertungen verschiedener Personen vor.",
+      "positiveWitness": "Zwei Bewertungen derselben Kennnummer durch zwei verschiedene Prüfende sind vergleichbar.",
+      "counterexample": "Eine Person in zwei Rollen genügt oder die zweite Bewertung übernimmt ungeprüft die erste."
+    },
+    {
+      "id": "PRUEF-PUNKTE",
+      "kind": "DUTY",
+      "sourceQuote": "Beide geben jeweils eine ganze Punktzahl von null bis zehn ab.",
+      "description": "Jede Einzelbewertung ist eine ganze Zahl einschließlich beider Grenzen null und zehn.",
+      "positiveWitness": "Null und zehn sind zulässige Einzelbewertungen.",
+      "counterexample": "Null gilt als fehlend, zehn ist ausgeschlossen oder ein halber Punkt genügt."
+    },
+    {
+      "id": "PRUEF-GLEICH",
+      "kind": "DUTY",
+      "sourceQuote": "Stimmen beide Punktzahlen überein, übernimmt die Geschäftsstelle diese Punktzahl als Endergebnis der Arbeit.",
+      "description": "Die Geschäftsstelle übernimmt erst die beiden übereinstimmenden Bewertungen derselben Arbeit als deren Ergebnis.",
+      "positiveWitness": "Zwei Bewertungen mit null Punkten ergeben ein feststehendes Ergebnis von null.",
+      "counterexample": "Gleiche Punkte aus zwei verschiedenen Arbeiten genügen, oder ein fehlender Wert wird als null gewertet."
+    },
+    {
+      "id": "PRUEF-ABWEICHUNG",
+      "kind": "DUTY",
+      "sourceQuote": "Bei unterschiedlichen Punktzahlen bleibt das Ergebnis offen, bis der Prüfungsausschuss die endgültige Punktzahl für diese Kennnummer festlegt.",
+      "description": "Bei Abweichung entscheidet der Ausschuss über das Endergebnis derselben Kennnummer.",
+      "positiveWitness": "Bei vier und acht Punkten ist das Ergebnis bis zur Festlegung des Ausschusses offen.",
+      "counterexample": "Die Anwendung bildet automatisch das arithmetische Mittel oder überlässt den Entscheid der Geschäftsstelle."
+    },
+    {
+      "id": "PRUEF-NAMEN",
+      "kind": "DUTY",
+      "sourceQuote": "Erst wenn das Endergebnis feststeht, darf die Geschäftsstelle die Kennnummer dem Namen zuordnen.",
+      "description": "Die Geschäftsstelle darf die betreffende Kennnummer erst nach dem feststehenden Endergebnis dem Namen zuordnen.",
+      "positiveWitness": "Die Geschäftsstelle hält die Zuordnung zurück, solange die abweichenden Bewertungen ungeklärt sind.",
+      "counterexample": "Schon der Eingang beider Bewertungen erlaubt die Namenszuordnung, auch wenn der Ausschuss noch entscheiden muss."
+    },
+    {
+      "id": "PRUEF-OFFEN",
+      "kind": "DUTY",
+      "sourceQuote": "Wie der Ausschuss die abweichenden Bewertungen erhält, ist noch offen.",
+      "description": "Der Übermittlungsweg zum Ausschuss bleibt ausdrücklich offen.",
+      "positiveWitness": "Mögliche Übergabeformen bleiben Entwurfsalternativen.",
+      "counterexample": "Ein konkretes Portal oder E-Mail wird als vorgeschrieben dargestellt."
+    },
+    {
+      "id": "PRUEF-UEBEREINSTIMMUNG",
+      "kind": "PATH",
+      "description": "Zwei unabhängige übereinstimmende Bewertungen derselben Kennnummer führen zur Ergebnisübernahme durch die Geschäftsstelle. Erst danach darf sie diese Kennnummer einem Namen zuordnen.",
+      "positiveWitness": "Übereinstimmende sieben Punkte für die Arbeit A werden als sieben übernommen, danach ist die Namenszuordnung von A zulässig.",
+      "counterexample": "Übereinstimmende Bewertungen einer anderen Kennnummer oder eine vorgezogene Namenszuordnung genügen."
+    },
+    {
+      "id": "PRUEF-AUSSCHUSS",
+      "kind": "PATH",
+      "description": "Bei abweichenden Bewertungen derselben Arbeit bleibt die Namenszuordnung bis zum Endentscheid des Ausschusses gesperrt. Erst dessen Ergebnis erlaubt der Geschäftsstelle die Zuordnung.",
+      "positiveWitness": "Bei vier und acht Punkten für A wird bis zur Ausschussentscheidung zu A kein Name zugeordnet. Ein Entscheid für B löst die Sperre für A nicht.",
+      "counterexample": "Der Mittelwert oder ein Entscheid für eine andere Arbeit erlaubt die Namenszuordnung."
+    }
+  ]
+}

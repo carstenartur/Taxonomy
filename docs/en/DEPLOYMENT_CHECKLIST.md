@@ -40,7 +40,7 @@ verified data migration; changing a profile does not copy existing records.
 - [ ] **Security audit logging enabled** — `TAXONOMY_AUDIT_LOGGING=true`.
 - [ ] **Swagger restricted or disabled** — `TAXONOMY_SWAGGER_PUBLIC=false` and preferably `TAXONOMY_SPRINGDOC_ENABLED=false`.
 - [ ] **TLS termination configured** — use Caddy, nginx, ingress, or native TLS; port 8080 remains internal.
-- [ ] **Role assignment reviewed** — USER, ARCHITECT and ADMIN follow least privilege.
+- [ ] **Role assignment reviewed** — test READER, USER, ARCHITECT and ADMIN separately with their intended permissions. The local bootstrap administrator has multiple roles, so use a separate ADMIN-only account for that check.
 - [ ] **Admin functions verified** — diagnostics, prompt templates, logs and preferences require `ROLE_ADMIN`; no second shared admin password is used.
 - [ ] **CSRF verified for browser sessions** — unsafe requests with a form-login session fail without a CSRF token.
 - [ ] **Stateless API authentication verified** — Basic/Bearer clients are explicitly authenticated and do not reuse browser session cookies.
@@ -101,7 +101,7 @@ verified data migration; changing a profile does not copy existing records.
 ## 8. Post-deployment acceptance
 
 - [ ] Login and forced password change behave as configured.
-- [ ] Taxonomy loads and exposes the expected eight roots.
+- [ ] The selected catalogue loads and its revision and root entries match the agreed reference.
 - [ ] Requirement analysis succeeds with the selected provider.
 - [ ] Interactive and non-interactive analyses produce consistent, traceable results.
 - [ ] Hypotheses are stored in the active workspace and their committed TaxDSL parses successfully.
@@ -112,16 +112,31 @@ verified data migration; changing a profile does not copy existing records.
 - [ ] Restart persistence test is repeated against the deployed environment.
 - [ ] Backup restoration is verified on a separate instance.
 
+## Pilot acceptance for each organization and use case
+
+Record the organization, business process, permitted data classification, deployment, image digest, catalogue revision, model and required target products. Before testing, agree on mandatory business outcomes, expected concurrent users, maximum wait, recovery point objective (RPO) and recovery time objective (RTO). Start with synthetic data in a dedicated test deployment.
+
+| Check | Action and expected result | Decision evidence |
+|---|---|---|
+| Private projects and roles | Give two accounts access to their own private repositories. In each, create a project with the same requirement title and different marker text. Each account sees its own marker in its list, analysis and export. A saved link to the other account's private result denies access. A READER can read an authorized view. An attempted edit as READER fails and preserves the revision. | Record roles, repository assignments, markers, revisions, responses and an export extract. Identify public or intentionally shared content before testing. [Access model](SECURITY.md) |
+| Model and data flow | Submit a synthetic marker through the intended analysis path. Match the selected provider and model to run diagnostics. Check browser and server connections, diagnostics, exports, retention and the deletion procedure for this case. For an isolated deployment, deny external egress from both browser and application. Exercise local embeddings and any required generative model with their respective tasks. | Record model revision, observed destinations, permitted data classes and storage locations. Remove secrets and input text from shared logs. [AI providers](AI_PROVIDERS.md) · [Data protection](DATA_PROTECTION.md) |
+| Load, interruption and recovery | Run the agreed number of concurrent analyses in the selected operating mode. Measure wait times and confirm terminal states. Cancel a queued job and check the cancellation. In an isolated recovery exercise, restore a known project, source and DSL commit into a fresh target. Compare login, roles, search results and an export with the original state. | Record the last recovered change and time of successful functional verification, observed data loss and recovery time, and compare with the agreed limits. Use the database-specific native procedure for full installation recovery. [HSQLDB](../testing/native-installation-recovery.md) · [PostgreSQL 16](../testing/native-postgresql-recovery.md) · [Multi-user operation](MULTIUSER_ANALYSIS.md) |
+| Business process and target products | A domain reviewer defines mandatory roles, directed relationships and at least one case that must remain unaccepted. The reviewer checks source evidence, unresolved proposals and the saved decision after reopening. Open each required export in the deployed product version. Compare roles, direction and labels. If the process requires a return import, compare identities and changes. | Record expected and observed outcomes, reasons for deviations, the file, product version and inspection result. [Scenario acceptance](../testing/scenario-acceptance.md) · [Product evidence](../qa/standards-interoperability.md) |
+| Accessibility | A participant completes the intended task through result verification using the keyboard and the deployed screen reader/browser combination. Read the same roles and relationship directions from the text or table view as from the diagram. | Record the task, assistive technology and versions, expected and observed outcome, and remaining obstacles. [Evidence matrix](ACCESSIBILITY.md) |
+
+For each check record **passed**, **failed**, **open** or **outside the agreed scope**, with a reason and evidence. Stop the affected use if another account's private data appears, data reaches an unapproved model destination, or measured data loss exceeds the agreed limit. Repeat the same case after correction. Keep approval for that scope pending while a mandatory check is open or failed.
+
 ## Sign-off
 
 | Checkpoint | Responsible | Evidence / ticket | Date | Approval |
 |---|---|---|---|---|
 | Architecture and persistence | | | | |
+| Business acceptance for the named process | | | | |
 | Security | | | | |
 | Data protection / AI governance | | | | |
 | Accessibility | | | | |
 | Operations and recovery | | | | |
-| Go-live decision | | | | |
+| Pilot or production decision for the recorded scope | | | | |
 
 ## Related documentation
 

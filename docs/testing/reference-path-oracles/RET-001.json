@@ -1,0 +1,77 @@
+{
+  "caseId": "RET-001",
+  "sourceSha256": "0e3327874dce4812b4d1179103692bae776555e6145caad5df9d442dd2654abe",
+  "expectedSourceDecision": {
+    "start": 517,
+    "end": 568,
+    "quote": "Der Übertragungsweg zur Buchhaltung ist noch offen."
+  },
+  "benchmarkPaths": {
+    "main": "RET-TEILANNAHME",
+    "exception": "RET-DOPPELMELDUNG"
+  },
+  "criteria": [
+    {
+      "id": "RET-POSITION",
+      "kind": "DUTY",
+      "sourceQuote": "Der Wareneingang ordnet jede eingegangene Retourenposition der ursprünglichen Auftragsposition zu.",
+      "description": "Retouren- und Auftragsposition bleiben über die Bearbeitung eindeutig aufeinander bezogen.",
+      "positiveWitness": "Zwei Auftragspositionen desselben Artikels lassen sich über ihre Position auseinanderhalten.",
+      "counterexample": "Die Artikelnummer allein genügt für die Zuordnung."
+    },
+    {
+      "id": "RET-MENGEN",
+      "kind": "DUTY",
+      "sourceQuote": "Nach der Prüfung meldet der Wareneingang der Buchhaltung für diese Retourenposition die angenommene und die abgelehnte Stückzahl getrennt.",
+      "description": "Der Wareneingang gibt beide geprüften Mengen derselben Position getrennt an die Buchhaltung weiter.",
+      "positiveWitness": "Bei fünf eingegangenen und drei angenommenen Stück sind drei angenommen und zwei abgelehnt sichtbar.",
+      "counterexample": "Die Buchhaltung erhält nur die Gesamtmenge fünf oder einen einzigen Status für die ganze Position."
+    },
+    {
+      "id": "RET-GUTSCHRIFT",
+      "kind": "DUTY",
+      "sourceQuote": "Die Buchhaltung schreibt dem Kunden nur die angenommene Stückzahl gut.",
+      "description": "Die Gutschrift der Buchhaltung gilt dem Kunden der zugeordneten Auftragsposition und ausschließlich der angenommenen Menge.",
+      "positiveWitness": "Von drei angenommenen und zwei abgelehnten Stück werden genau drei gutgeschrieben.",
+      "counterexample": "Alle eingegangenen oder die abgelehnten Stück werden gutgeschrieben."
+    },
+    {
+      "id": "RET-ABLEHNUNG",
+      "kind": "DUTY",
+      "sourceQuote": "Ist die gesamte Position abgelehnt, entsteht keine Gutschrift.",
+      "description": "Vollständige Ablehnung ist ein eigener Ausgang ohne Gutschrift.",
+      "positiveWitness": "Bei null angenommenen und fünf abgelehnten Stück entsteht kein Gutschriftbeleg.",
+      "counterexample": "Auch im Ablehnungsfall wird eine Gutschrift über null Stück angelegt."
+    },
+    {
+      "id": "RET-WIEDERHOLUNG",
+      "kind": "DUTY",
+      "sourceQuote": "Geht dieselbe Eingangsmeldung erneut ein, darf sie keine weitere Gutschrift auslösen.",
+      "description": "Wiederholte Zustellung derselben Meldung bewirkt keine zusätzliche Gutschrift.",
+      "positiveWitness": "Die erneute Zustellung einer bereits gutgeschriebenen Menge von drei lässt die gutgeschriebene Menge bei drei.",
+      "counterexample": "Eine zweite Zustellung desselben Vorgangs führt zur zweiten Gutschrift."
+    },
+    {
+      "id": "RET-OFFEN",
+      "kind": "DUTY",
+      "sourceQuote": "Der Übertragungsweg zur Buchhaltung ist noch offen.",
+      "description": "Die Übergabe an die Buchhaltung ist gefordert; die Wahl des Übertragungswegs bleibt ausdrücklich offen.",
+      "positiveWitness": "Ein Entwurf kann eine Schnittstelle als Alternative zur Prüfung benennen.",
+      "counterexample": "Ein bestimmtes ERP, eine Datei oder ein Nachrichtenprotokoll wird als verbindliche Anforderung dargestellt."
+    },
+    {
+      "id": "RET-TEILANNAHME",
+      "kind": "PATH",
+      "description": "Die identifizierte Retourenposition führt über die geprüfte Mengenmeldung an die Buchhaltung zur Gutschrift nur für die angenommene Menge des richtigen Kunden.",
+      "positiveWitness": "Von fünf Stück der Position A sind drei angenommen. Von Eingang und Mengenmeldung bis zur Gutschrift lassen sich dieselbe Position und die drei Stück verfolgen.",
+      "counterexample": "Der Mengenbezug geht beim Übergang in die Buchhaltung verloren."
+    },
+    {
+      "id": "RET-DOPPELMELDUNG",
+      "kind": "PATH",
+      "description": "Nach der ersten wirksamen Gutschrift führt die wiederholte identische Eingangsmeldung bei derselben Retourenposition zu keiner weiteren Gutschrift.",
+      "positiveWitness": "Nach zwei Zustellungen der ersten Meldung über drei angenommene Stück stehen insgesamt drei gutgeschriebene Stück.",
+      "counterexample": "Die zweite Zustellung erzeugt drei weitere gutgeschriebene Stück oder eine zweite Gutschrift wird erst nachträglich storniert."
+    }
+  ]
+}
