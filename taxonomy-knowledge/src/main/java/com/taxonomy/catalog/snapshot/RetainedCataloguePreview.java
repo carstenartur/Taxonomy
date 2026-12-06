@@ -30,10 +30,12 @@ public class RetainedCataloguePreview {
                               Long semanticRevision, Set<String> roots, int limit, Object rankingIdentity, String text) {}
     private static final class IndexedCatalogue {
         private final CataloguePreviewIndex index;
+        private final Map<String, RootCatalogueSnapshot.Node> pinnedFragmentNodes;
         private final LinkedHashMap<PassageKey, Ranking> passages = new LinkedHashMap<>(16, 0.75f, true);
 
         private IndexedCatalogue(List<RootCatalogueSnapshot> roots) {
             index = new CataloguePreviewIndex(roots);
+            pinnedFragmentNodes = ArchitectureFragmentLibrary.pinnedNodes(roots);
         }
 
         synchronized Ranking lookup(PassageKey key) { return passages.get(key); }
@@ -84,21 +86,54 @@ public class RetainedCataloguePreview {
         private final List<RootCatalogueSnapshot> snapshot;
 
         private final IndexedCatalogue catalogue;
+        private final FragmentEvidence fragments;
+
+        private record FragmentEvidence(List<ArchitectureFragmentLibrary.Lead> leads, AnalysisModelBinding model,
+                                        CatalogueDefinition definition) { }
 
         private Selection(IndexedCatalogue catalogue, List<RootCatalogueSnapshot> snapshot) {
+            this(catalogue, snapshot, null);
+        }
+
+        private Selection(IndexedCatalogue catalogue, List<RootCatalogueSnapshot> snapshot, FragmentEvidence fragments) {
             this.catalogue = catalogue;
             this.index = catalogue.index;
             this.snapshot = List.copyOf(snapshot);
+            this.fragments = fragments;
+        }
+
+        /** One requirement-local evidence scan serves both candidate ranking and its final, scoped explanation. */
+        public Selection prepareFragments(String original, AnalysisModelBinding model) {
+            var declared = snapshot.getFirst().catalogueDefinition();
+            var definition = declared == null ? CatalogueDefinition.standard() : declared.definition();
+            return new Selection(catalogue, snapshot, new FragmentEvidence(
+                    ArchitectureFragmentLibrary.recognize(original), model, definition));
+        }
+
+        public Ranking augmentForFragments(Ranking ranking, Set<String> roots, int limitPerRoot) {
+            if (fragments == null || fragments.leads().isEmpty() || !permitsArchitectureFragments(fragments.model())) return ranking;
+            return ArchitectureFragmentLibrary.augment(architectureFragments(catalogue.pinnedFragmentNodes.keySet(), List.of()),
+                    this, ranking, roots, limitPerRoot);
+        }
+
+        public List<ArchitectureFragmentMatch> architectureFragments(Set<String> admittedCodes, List<Relationship> recorded) {
+            if (fragments == null) return List.of();
+            return ArchitectureFragmentLibrary.bind(fragments.leads(), catalogue.pinnedFragmentNodes, admittedCodes, recorded,
+                    fragments.model(), fragments.definition());
         }
 
         public Ranking augmentForFragments(String original, AnalysisModelBinding model, Ranking ranking,
                 Set<String> roots, int limitPerRoot) {
-            return ArchitectureFragmentLibrary.augment(original, model, this, ranking, roots, limitPerRoot);
+            return prepareFragments(original, model).augmentForFragments(ranking, roots, limitPerRoot);
         }
 
         public List<ArchitectureFragmentMatch> architectureFragments(String original, AnalysisModelBinding model,
                 Set<String> admittedCodes, List<Relationship> recorded) {
-            return ArchitectureFragmentLibrary.match(original, model, snapshot, admittedCodes, recorded);
+            return prepareFragments(original, model).architectureFragments(admittedCodes, recorded);
+        }
+
+        RootCatalogueSnapshot.Node node(String code) {
+            return index.node(code);
         }
 
         boolean architectureCandidate(String code) {

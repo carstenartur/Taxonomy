@@ -61,13 +61,14 @@ public class CandidateAnalysisAdmission {
                         : selection.passageCandidates(query, roots, CANDIDATES_PER_ROOT, requirement.actor(),
                                 requirement.projectId(), requirement.requirementId(), model.semanticRevision()));
         var relationIndex = relationships.open(model, selection.snapshots(), admitted.projectRelations());
-        var seeds = usesFragments(scope, model) ? selection.augmentForFragments(text, model, balanced.ranking(),
+        var fragmentReview = usesFragments(scope, model) ? selection.prepareFragments(text, model) : null;
+        var seeds = fragmentReview != null ? fragmentReview.augmentForFragments(balanced.ranking(),
                 roots, CANDIDATES_PER_ROOT) : balanced.ranking();
         var ranking = relationIndex.expand(seeds, roots, CANDIDATES_PER_ROOT);
         var codes = CatalogueAnalysisPreview.Ranking.fairCandidates(ranking.nodes()).stream()
                 .map(CatalogueAnalysisPreview.Node::code).toList();
         var admittedCodes = java.util.Set.copyOf(codes);
-        var fragments = usesFragments(scope, model) ? selection.architectureFragments(text, model,
+        var fragments = fragmentReview != null ? fragmentReview.architectureFragments(
                 admittedCodes, ranking.relationships()) : java.util.List.<com.taxonomy.dto.ArchitectureFragmentMatch>of();
         var plan = new CandidateRetrievalPlan(CandidateRetrievalPlan.ADJACENT_TARGET_POLICY, StableIdentityHash.sha256(text),
                 balanced.totalPassages(), survivingCodes(balanced.whole(), admittedCodes), balanced.queries().stream()

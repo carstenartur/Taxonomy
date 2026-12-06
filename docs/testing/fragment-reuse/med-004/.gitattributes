@@ -1,0 +1,2 @@
+# The verbatim HTML keeps spaces adjacent to line breaks in quoted source passages.
+C-entscheidungsbericht.html whitespace=-blank-at-eol

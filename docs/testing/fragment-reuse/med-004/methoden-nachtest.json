@@ -1,0 +1,304 @@
+{
+  "method": "RequirementEvidenceRegister.freeze(original, emptyClaims, null, emptyStopReason).getOutcomeTrace(); UTF-16 offsets, half-open. Search wording retained and no model outcome for every input. Stage keys with no run are omitted.",
+  "rendererSources": {
+    "first": "0e18d5bf1ed092c5f7fc5fac70a5166f17ea50899d94bc3343b1872c487425db",
+    "second": "ae58a2c364b11ea26280b082ea4c52afbceb747e45bc7fee2a20a6659c5606be",
+    "final": "2a82367c7d3b8e0bdc5a8256e50036613081520f925607a9ecf5009c7cce8252"
+  },
+  "med004": {
+    "before": {
+      "sourceSha256": "6b0b9d75dbcb1f43f7e4bc505263cf3f35c18e71382dd60f64f6ffd5b1e31a36",
+      "catalogueWordingKept": true,
+      "case": "MED-004.txt",
+      "sourceDecisions": [],
+      "outcomes": []
+    },
+    "first": {
+      "sourceSha256": "6b0b9d75dbcb1f43f7e4bc505263cf3f35c18e71382dd60f64f6ffd5b1e31a36",
+      "outcomes": [],
+      "sourceDecisions": [
+        {
+          "start": 478,
+          "end": 529,
+          "quote": "Wie der Abholschein übermittelt wird, bleibt offen."
+        }
+      ],
+      "case": "MED-004.txt",
+      "catalogueWordingKept": true
+    },
+    "second": {
+      "catalogueWordingKept": true,
+      "sourceSha256": "6b0b9d75dbcb1f43f7e4bc505263cf3f35c18e71382dd60f64f6ffd5b1e31a36",
+      "outcomes": [],
+      "sourceDecisions": [
+        {
+          "start": 478,
+          "end": 529,
+          "quote": "Wie der Abholschein übermittelt wird, bleibt offen."
+        }
+      ],
+      "case": "MED-004.txt"
+    },
+    "final": {
+      "catalogueWordingKept": true,
+      "sourceSha256": "6b0b9d75dbcb1f43f7e4bc505263cf3f35c18e71382dd60f64f6ffd5b1e31a36",
+      "outcomes": [],
+      "sourceDecisions": [
+        {
+          "start": 478,
+          "end": 529,
+          "quote": "Wie der Abholschein übermittelt wird, bleibt offen."
+        }
+      ],
+      "case": "MED-004.txt"
+    }
+  },
+  "controls": [
+    {
+      "group": 1,
+      "tsvSha256": "3e8edd9ab642f714884e5c171fa48a3aa3d3d1399e73cbecf4e22257cf7f8877",
+      "cases": [
+        {
+          "language": "DE",
+          "source": "Im Stadtarchiv ist noch nicht entschieden, wie die Originalurkunden in das Außenmagazin gelangen.",
+          "expectedDecision": true,
+          "observations": {
+            "before": {
+              "decisionQuotes": []
+            },
+            "first": {
+              "decisionQuotes": []
+            },
+            "second": {
+              "decisionQuotes": [
+                {
+                  "start": 0,
+                  "end": 97,
+                  "quote": "Im Stadtarchiv ist noch nicht entschieden, wie die Originalurkunden in das Außenmagazin gelangen."
+                }
+              ]
+            },
+            "final": {
+              "decisionQuotes": [
+                {
+                  "start": 0,
+                  "end": 97,
+                  "quote": "Im Stadtarchiv ist noch nicht entschieden, wie die Originalurkunden in das Außenmagazin gelangen."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "language": "EN",
+          "source": "The conservation team has yet to decide how fragile canvases will travel between galleries.",
+          "expectedDecision": true,
+          "observations": {
+            "before": {
+              "decisionQuotes": []
+            },
+            "first": {
+              "decisionQuotes": []
+            },
+            "second": {
+              "decisionQuotes": [
+                {
+                  "start": 0,
+                  "end": 91,
+                  "quote": "The conservation team has yet to decide how fragile canvases will travel between galleries."
+                }
+              ]
+            },
+            "final": {
+              "decisionQuotes": [
+                {
+                  "start": 0,
+                  "end": 91,
+                  "quote": "The conservation team has yet to decide how fragile canvases will travel between galleries."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "language": "DE",
+          "source": "Der Museumsrat hat entschieden, wie die antiken Vasen befördert werden: Ein gepolstertes Transportfahrzeug bringt sie zum Depot.",
+          "expectedDecision": false,
+          "observations": {
+            "before": {
+              "decisionQuotes": []
+            },
+            "first": {
+              "decisionQuotes": []
+            },
+            "second": {
+              "decisionQuotes": []
+            },
+            "final": {
+              "decisionQuotes": []
+            }
+          }
+        },
+        {
+          "language": "EN",
+          "source": "The archive has already specified how rare maps are digitised: staff use the overhead scanner.",
+          "expectedDecision": false,
+          "observations": {
+            "before": {
+              "decisionQuotes": []
+            },
+            "first": {
+              "decisionQuotes": []
+            },
+            "second": {
+              "decisionQuotes": []
+            },
+            "final": {
+              "decisionQuotes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "group": 2,
+      "tsvSha256": "0152d5cf873a27a92484edd7ed7461b7c8751174cbcaa03e4256ae2f097e7002",
+      "cases": [
+        {
+          "language": "DE",
+          "source": "Noch ungeklärt ist, wie die Sternwarte ihre Beobachtungsdaten an die Gastforscher übergibt.",
+          "expectedDecision": true,
+          "observations": {
+            "before": {
+              "decisionQuotes": []
+            },
+            "second": {
+              "decisionQuotes": []
+            },
+            "final": {
+              "decisionQuotes": [
+                {
+                  "start": 0,
+                  "end": 91,
+                  "quote": "Noch ungeklärt ist, wie die Sternwarte ihre Beobachtungsdaten an die Gastforscher übergibt."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "language": "EN",
+          "source": "It remains an open question how the gardeners will measure the moisture of each seed tray.",
+          "expectedDecision": true,
+          "observations": {
+            "before": {
+              "decisionQuotes": []
+            },
+            "second": {
+              "decisionQuotes": []
+            },
+            "final": {
+              "decisionQuotes": [
+                {
+                  "start": 0,
+                  "end": 90,
+                  "quote": "It remains an open question how the gardeners will measure the moisture of each seed tray."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "language": "DE",
+          "source": "Die Betriebsordnung legt verbindlich fest, wie die Wetterstation Frost meldet: Sie schaltet das rote Blinklicht ein.",
+          "expectedDecision": false,
+          "observations": {
+            "before": {
+              "decisionQuotes": []
+            },
+            "second": {
+              "decisionQuotes": []
+            },
+            "final": {
+              "decisionQuotes": []
+            }
+          }
+        },
+        {
+          "language": "EN",
+          "source": "The team settled how the telescope dome opens during an observation: the operator presses the local switch.",
+          "expectedDecision": false,
+          "observations": {
+            "before": {
+              "decisionQuotes": []
+            },
+            "second": {
+              "decisionQuotes": []
+            },
+            "final": {
+              "decisionQuotes": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "group": 3,
+      "tsvSha256": "edb1b782b1a3af093a3f5e239759b3719342cefde85f30d9f26f30d194eab19d",
+      "cases": [
+        {
+          "language": "DE",
+          "source": "Die Entscheidung darüber, wie das Tonstudio die historischen Bandaufnahmen entrauscht, fällt erst nach der Hörprobe.",
+          "expectedDecision": true,
+          "observations": {
+            "before": {
+              "decisionQuotes": []
+            },
+            "final": {
+              "decisionQuotes": []
+            }
+          }
+        },
+        {
+          "language": "EN",
+          "source": "The beekeepers postponed deciding how to transport the hives until the autumn inspection.",
+          "expectedDecision": true,
+          "observations": {
+            "before": {
+              "decisionQuotes": []
+            },
+            "final": {
+              "decisionQuotes": []
+            }
+          }
+        },
+        {
+          "language": "DE",
+          "source": "Der Redaktionsplan regelt bereits, wie die Sprechertexte freigegeben werden: Die Aufnahmeleitung zeichnet jeden Text ab.",
+          "expectedDecision": false,
+          "observations": {
+            "before": {
+              "decisionQuotes": []
+            },
+            "final": {
+              "decisionQuotes": []
+            }
+          }
+        },
+        {
+          "language": "EN",
+          "source": "The groundskeeper has confirmed how seedlings will be counted: each occupied tray cell is recorded once.",
+          "expectedDecision": false,
+          "observations": {
+            "before": {
+              "decisionQuotes": []
+            },
+            "final": {
+              "decisionQuotes": []
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

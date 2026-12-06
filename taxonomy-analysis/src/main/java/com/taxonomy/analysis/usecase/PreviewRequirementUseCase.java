@@ -56,18 +56,18 @@ public class PreviewRequirementUseCase {
                             RetainedCataloguePreview.PREVIEW_PER_ROOT)).ranking();
         });
         var binding = selection.binding();
-        var seeds = request.architectureFragments() ? selection.catalogue().augmentForFragments(text, binding,
+        var fragments = request.architectureFragments() ? selection.catalogue().prepareFragments(text, binding) : null;
+        var seeds = fragments != null ? fragments.augmentForFragments(
                 ranking, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT) : ranking;
         var preview = selection.relationships().expand(seeds, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT)
                 .at(binding.analysisCatalogueRevision(), binding.commit(), binding.semanticRevision(), selection.publishedCheckpoint());
         if (request.publicAdministrationRevision() != null)
             preview = preview.withAdministrativeSources(request.publicAdministrationRevision(),
                     administrativeCatalogue.search(request.publicAdministrationRevision(), text, selection.workspace()));
-        if (!request.architectureFragments()) return preview;
+        if (fragments == null) return preview;
         var codes = preview.nodes().stream().filter(CatalogueAnalysisPreview.Node::architectureCandidate)
                 .map(CatalogueAnalysisPreview.Node::code).collect(java.util.stream.Collectors.toSet());
-        return preview.withArchitectureFragments(selection.catalogue().architectureFragments(text, binding,
-                codes, preview.relationships()));
+        return preview.withArchitectureFragments(fragments.architectureFragments(codes, preview.relationships()));
     }
 
     public void prepare(Request request) {

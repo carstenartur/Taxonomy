@@ -1,0 +1,584 @@
+{
+  "consumer": "Archi 5.11.0 for Linux, command-line XML exchange import and export",
+  "consumerDistributionSha256": "a13f4f058c16d8653c1307a145b9dd6bddd4226abc952f58c586c46d61db219e",
+  "scope": "Four authored reference views and the isolated production export of the native MED-004 A snapshot. Compared stable identifiers, types, directed endpoints, access modes, occurrence geometry and connection references. Language or label changes are recorded separately.",
+  "cases": [
+    {
+      "model": "APPLICATION_DECISION",
+      "sha256": "c67ac90ef795d2e1f73b7873c2a97fc0127470a5a6d2f921b1473487c1990709",
+      "archiReturnSha256": "0b55de57bcf41792cffedded07d51cf64721fda36570d743d9ab7f402a8f91b8",
+      "inventory": {
+        "elements": 4,
+        "relationships": 3,
+        "views": 1,
+        "placements": 4,
+        "connections": 3
+      },
+      "preserved": {
+        "elements": true,
+        "relationships": true,
+        "views": true,
+        "placements": true,
+        "connections": true
+      },
+      "labelsWithChangedTextOrLanguage": [
+        {
+          "id": "id-taxonomy-ref-application-decision-application",
+          "before": [
+            [
+              "de",
+              "Antrag"
+            ],
+            [
+              "en",
+              "Application"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Application"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-application-decision-review",
+          "before": [
+            [
+              "de",
+              "Antrag prüfen"
+            ],
+            [
+              "en",
+              "Review the application"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Review the application"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-application-decision-decide",
+          "before": [
+            [
+              "de",
+              "Entscheidung treffen"
+            ],
+            [
+              "en",
+              "Make a decision"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Make a decision"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-application-decision-decision",
+          "before": [
+            [
+              "de",
+              "Entscheidung"
+            ],
+            [
+              "en",
+              "Decision record"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Decision record"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-application-decision-r-review-decide",
+          "before": [
+            [
+              "de",
+              "Prüfergebnis"
+            ],
+            [
+              "en",
+              "Review result"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Review result"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-application-decision-view",
+          "before": [
+            [
+              "de",
+              "Antrag prüfen und entscheiden"
+            ],
+            [
+              "en",
+              "Review and decide on an application"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Review and decide on an application"
+            ]
+          ]
+        }
+      ],
+      "returnFile": "APPLICATION_DECISION.archi-return.xml.gz"
+    },
+    {
+      "model": "EVIDENCE_ASSIGNMENT",
+      "sha256": "e1b7994ae83b4350cbec318df1b89c07c6e23b6886c885f33baa53cfb07aed03",
+      "archiReturnSha256": "e23e525ebb5b31cee253c72c63b1fc22df5fb6ceffc2c80ab403d2618e0f14b0",
+      "inventory": {
+        "elements": 4,
+        "relationships": 4,
+        "views": 1,
+        "placements": 4,
+        "connections": 4
+      },
+      "preserved": {
+        "elements": true,
+        "relationships": true,
+        "views": true,
+        "placements": true,
+        "connections": true
+      },
+      "labelsWithChangedTextOrLanguage": [
+        {
+          "id": "id-taxonomy-ref-evidence-assignment-retrieve",
+          "before": [
+            [
+              "de",
+              "Nachweis abrufen"
+            ],
+            [
+              "en",
+              "Retrieve evidence"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Retrieve evidence"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-evidence-assignment-evidence",
+          "before": [
+            [
+              "de",
+              "Nachweis"
+            ],
+            [
+              "en",
+              "Evidence item"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Evidence item"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-evidence-assignment-assign",
+          "before": [
+            [
+              "de",
+              "Nachweis zuordnen"
+            ],
+            [
+              "en",
+              "Assign evidence to the case"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Assign evidence to the case"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-evidence-assignment-case",
+          "before": [
+            [
+              "de",
+              "Zuordnung zum Vorgang"
+            ],
+            [
+              "en",
+              "Link to the case"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Link to the case"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-evidence-assignment-r-retrieve-assign",
+          "before": [
+            [
+              "de",
+              "Abgerufener Nachweis"
+            ],
+            [
+              "en",
+              "Retrieved evidence"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Retrieved evidence"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-evidence-assignment-view",
+          "before": [
+            [
+              "de",
+              "Nachweis abrufen und zuordnen"
+            ],
+            [
+              "en",
+              "Retrieve and assign evidence"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Retrieve and assign evidence"
+            ]
+          ]
+        }
+      ],
+      "returnFile": "EVIDENCE_ASSIGNMENT.archi-return.xml.gz"
+    },
+    {
+      "model": "RESOURCE_BOOKING",
+      "sha256": "f33106747b021b7a4727ddabe1e5178704c2595237bac8cec2e8081fc869e847",
+      "archiReturnSha256": "3ff9eb1a08d1ea5c908b7f4f7cf4ad288027868efe354eccfbae8aa80a801b17",
+      "inventory": {
+        "elements": 4,
+        "relationships": 3,
+        "views": 1,
+        "placements": 4,
+        "connections": 3
+      },
+      "preserved": {
+        "elements": true,
+        "relationships": true,
+        "views": true,
+        "placements": true,
+        "connections": true
+      },
+      "labelsWithChangedTextOrLanguage": [
+        {
+          "id": "id-taxonomy-ref-resource-booking-resource",
+          "before": [
+            [
+              "de",
+              "Ressourcenbeschreibung"
+            ],
+            [
+              "en",
+              "Resource description"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Resource description"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-resource-booking-book",
+          "before": [
+            [
+              "de",
+              "Reservierung festhalten"
+            ],
+            [
+              "en",
+              "Record the confirmed booking"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Record the confirmed booking"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-resource-booking-calendar",
+          "before": [
+            [
+              "de",
+              "Belegungskalender"
+            ],
+            [
+              "en",
+              "Booking calendar"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Booking calendar"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-resource-booking-reservation",
+          "before": [
+            [
+              "de",
+              "Verbindliche Reservierung"
+            ],
+            [
+              "en",
+              "Confirmed reservation"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Confirmed reservation"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-resource-booking-view",
+          "before": [
+            [
+              "de",
+              "Verbindliche Ressourcenbuchung"
+            ],
+            [
+              "en",
+              "Confirmed resource booking"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Confirmed resource booking"
+            ]
+          ]
+        }
+      ],
+      "returnFile": "RESOURCE_BOOKING.archi-return.xml.gz"
+    },
+    {
+      "model": "WAITLIST_OFFER",
+      "sha256": "1c01e927b2fde7c2d74a481b890c2ff776236304942196995e7e495eac7f960f",
+      "archiReturnSha256": "da021fba668072521400d0a609ba076ea1ddbe897e11268a82f87fb4be78e299",
+      "inventory": {
+        "elements": 4,
+        "relationships": 3,
+        "views": 1,
+        "placements": 4,
+        "connections": 3
+      },
+      "preserved": {
+        "elements": true,
+        "relationships": true,
+        "views": true,
+        "placements": true,
+        "connections": true
+      },
+      "labelsWithChangedTextOrLanguage": [
+        {
+          "id": "id-taxonomy-ref-waitlist-offer-available",
+          "before": [
+            [
+              "de",
+              "Freiwerden einer Ressource melden"
+            ],
+            [
+              "en",
+              "Report that a resource is available"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Report that a resource is available"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-waitlist-offer-offer",
+          "before": [
+            [
+              "de",
+              "Der nächsten berechtigten Person ein Angebot machen"
+            ],
+            [
+              "en",
+              "Make offer to next eligible person"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Make offer to next eligible person"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-waitlist-offer-queue",
+          "before": [
+            [
+              "de",
+              "Warteliste"
+            ],
+            [
+              "en",
+              "Waiting list"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Waiting list"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-waitlist-offer-proposal",
+          "before": [
+            [
+              "de",
+              "Angebot"
+            ],
+            [
+              "en",
+              "Offer"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Offer"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-waitlist-offer-r-available-offer",
+          "before": [
+            [
+              "de",
+              "Freigabemeldung"
+            ],
+            [
+              "en",
+              "Availability notice"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Availability notice"
+            ]
+          ]
+        },
+        {
+          "id": "id-taxonomy-ref-waitlist-offer-view",
+          "before": [
+            [
+              "de",
+              "Angebot an die Warteliste"
+            ],
+            [
+              "en",
+              "Offer a resource to the waiting list"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Offer a resource to the waiting list"
+            ]
+          ]
+        }
+      ],
+      "returnFile": "WAITLIST_OFFER.archi-return.xml.gz"
+    },
+    {
+      "model": "MED-004",
+      "sha256": "b18b1005eeecc68940ad729156dfd155e9b9b3731884a7d16d138f11505fc42e",
+      "archiReturnSha256": "9adf2e00481dbf07da69e899a25f08a4d62d2b10a46543471f999625b0e93a70",
+      "inventory": {
+        "elements": 1,
+        "relationships": 0,
+        "views": 1,
+        "placements": 1,
+        "connections": 0
+      },
+      "preserved": {
+        "elements": true,
+        "relationships": true,
+        "views": true,
+        "placements": true,
+        "connections": true
+      },
+      "labelsWithChangedTextOrLanguage": [
+        {
+          "id": "id-element-0000000749502d31383936",
+          "before": [
+            [
+              "en",
+              "Training and Deployability Record"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "Training and Deployability Record"
+            ]
+          ]
+        },
+        {
+          "id": "id-view-000000076c617965726564",
+          "before": [
+            [
+              "en",
+              "REF-053CCA3E / MED-004 — MED-004 — PARTIAL · 1857 unassessed, including 1857 open or blocked (BP, IP, UA)"
+            ]
+          ],
+          "after": [
+            [
+              null,
+              "REF-053CCA3E / MED-004 — MED-004 — PARTIAL · 1857 unassessed, including 1857 open or blocked (BP, IP, UA)"
+            ]
+          ]
+        }
+      ],
+      "returnFile": "MED-004.archi-return.xml.gz"
+    }
+  ]
+}

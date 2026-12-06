@@ -16,6 +16,7 @@ acceptance of the current application.
 
 | Area | Delivered behavior / current state | Boundary |
 |---|---|---|
+| Reusable architecture fragments | Four Git-versioned C3 patterns expose source spans and catalogue candidates. Each suggested match offers an editable ArchiMate 3.1 reference view. [Patterns and recipient tests](../testing/fragment-reuse/README.md) | The relationships in each reference view need their own project evidence. |
 | Architecture-guided requirement clarification | Saved proposals, typed questions, human decisions, adoption review, inherited decisions and historical exports | Explicit adoption is separate from approval and reanalysis; live-model semantic quality is not established by playback tests. |
 | Selectable analysis and continuation | Selected roots, FULL/TAXONOMIES_ONLY modes, retained work plans and reuse of validated answers | Scope and errors remain visible; a completed plan is not proof of universal coverage. |
 | Source process in the requirement | The v7 source register identifies supported handoffs, participants, objects and conditions at their original text positions. HTML and Word can show these even for an empty model. [Worked case](../testing/cross-sector-acceptance/source-process/README.md) | A claim of realization in C3 needs separate evidence. Ambiguous or nested conditions remain open for review. |
@@ -48,7 +49,7 @@ The [view and control inventory](../testing/ui-view-control-inventory.md) maps c
 | Relation proposals (accept/reject) | ✅ | ✅ | ✅ §9 | #12, 13, 36 | ✅ | ✅ | Implemented |
 | Snapshot-bound browser/SVG/vector PDF views | ✅ | ✅ | ✅ export boundary | [Workbench](../images/architecture-workbench-current-en.png) | ✅ | ✅ | ✅ Supported human-readable views of the selected persisted snapshot |
 | Mermaid/JSON architecture projections | ✅ | ✅ | ✅ export boundary | #23, 33 | ✅ | ✅ | ⚠️ Special-purpose projections. Check the source and provenance of the particular download. |
-| ArchiMate 3.1 export subset | ✅ | ✅ | ✅ export boundary | #23, 33 | ✅ | ✅ | ⚠️ Workbench profile v4 includes a loss manifest. Installed Archi evidence covers earlier profiles. |
+| ArchiMate 3.1 export subset | ✅ | ✅ | ✅ export boundary | #23, 33 | ✅ | ✅ | ⚠️ Workbench profile v4 includes a loss manifest. Archi 5.11.0 retained the elements and directed relationships in the [four-element v4 fixture](../testing/fragment-reuse/README.md#archi). |
 | Visio 2012 VSDX export subset | ✅ | ✅ | ✅ export boundary | #23, 33 | ✅ | ✅ | ⚠️ Experimental bounded subset; typed identities, authorized metadata and versioned loss manifests are implemented; Microsoft Visio desktop certification remains pending |
 | Full-text search | ✅ | ✅ | ✅ §11 | #29 | ✅ | ✅ | Implemented |
 | Semantic/Hybrid search | ✅ | ✅ | ✅ §11 | #30, 31 | ✅ | ✅ | Implemented |
@@ -97,7 +98,7 @@ result. Export formats may still omit or transform semantics.
 |---|---|---|---|
 | Browser view, SVG, and vector PDF | Supported human-readable views of the selected persisted snapshot | One neutral server-side diagram scene and snapshot-bound rendering | General model interchange or editability in an external architecture tool |
 | Mermaid and JSON architecture projections | Special-purpose text and data projections | Each endpoint and its input determine the source. | Check each route individually: do not infer snapshot equivalence without endpoint evidence. |
-| **ArchiMate 3.1** | **Experimental bounded ArchiMate 3.1 subset** | Workbench profile v4, offline 3.1 XSD validation, snapshot ZIP and loss manifest. Archi 5.11.0 was exercised with v3. | **Independent-tool interoperability is not certified**. Reviewed Archi returns require the original export. The v3 product run does not establish v4 acceptance. [Profile and evidence](../dev/ARCHIMATE_EXCHANGE_PROFILE.md#consumer-evidence-and-remaining-acceptance) |
+| **ArchiMate 3.1** | **Experimental bounded ArchiMate 3.1 subset** | Workbench profile v4, offline 3.1 XSD validation, snapshot ZIP and loss manifest. Archi 5.11.0 opened and re-exported v3 examples and two v4 files, the four-element fixture and the one-element MED-004 snapshot export. | **Independent-tool interoperability is not certified**. Reviewed Archi returns require the original export. The [recipient dossier](../testing/fragment-reuse/README.md#archi) also covers the four editable reference views, including geometry and language changes. [Profile and evidence](../dev/ARCHIMATE_EXCHANGE_PROFILE.md#consumer-evidence-and-remaining-acceptance) |
 | **Visio 2012 VSDX** | **Experimental bounded Visio 2012 subset** | Deterministic OPC/VSDX package structure, relationship and content-type checks, masterless connector geometry, XMLBeans validation, and Apache POI technical-reader loading/rendering; the workbench download is bound to the selected snapshot | **Microsoft Visio desktop certification pending**: open, edit, save, and reopen behavior in a documented Microsoft Visio desktop version has not been certified; the versioned handoff/loss manifest and stable typed Shape Data are included |
 
 ### Required product wording

@@ -1,0 +1,50 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" identifier="id-taxonomy-ref-evidence-assignment-model" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd">
+  <name xml:lang="de">Nachweis abrufen und zuordnen</name>
+  <name xml:lang="en">Retrieve and assign evidence</name>
+  <documentation xml:lang="de">Redaktionelles Referenzmodell. Zuständigkeiten, Ausnahmen und Beziehungen bei der Übernahme am Originaltext prüfen.</documentation>
+  <documentation xml:lang="en">Authored reference model. Check responsibilities, exceptions and relationships against the original requirement before adoption.</documentation>
+  <elements>
+    <element identifier="id-taxonomy-ref-evidence-assignment-retrieve" xsi:type="BusinessProcess">
+      <name xml:lang="de">Nachweis abrufen</name>
+      <name xml:lang="en">Retrieve evidence</name>
+    </element>
+    <element identifier="id-taxonomy-ref-evidence-assignment-evidence" xsi:type="BusinessObject">
+      <name xml:lang="de">Nachweis</name>
+      <name xml:lang="en">Evidence item</name>
+    </element>
+    <element identifier="id-taxonomy-ref-evidence-assignment-assign" xsi:type="BusinessProcess">
+      <name xml:lang="de">Nachweis zuordnen</name>
+      <name xml:lang="en">Assign evidence to the case</name>
+    </element>
+    <element identifier="id-taxonomy-ref-evidence-assignment-case" xsi:type="BusinessObject">
+      <name xml:lang="de">Zuordnung zum Vorgang</name>
+      <name xml:lang="en">Link to the case</name>
+    </element>
+  </elements>
+  <relationships>
+    <relationship identifier="id-taxonomy-ref-evidence-assignment-r-retrieve-evidence" source="id-taxonomy-ref-evidence-assignment-retrieve" target="id-taxonomy-ref-evidence-assignment-evidence" xsi:type="Access" accessType="Read"/>
+    <relationship identifier="id-taxonomy-ref-evidence-assignment-r-retrieve-assign" source="id-taxonomy-ref-evidence-assignment-retrieve" target="id-taxonomy-ref-evidence-assignment-assign" xsi:type="Flow">
+      <name xml:lang="de">Abgerufener Nachweis</name>
+      <name xml:lang="en">Retrieved evidence</name>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-evidence-assignment-r-assign-evidence" source="id-taxonomy-ref-evidence-assignment-assign" target="id-taxonomy-ref-evidence-assignment-evidence" xsi:type="Access" accessType="Read"/>
+    <relationship identifier="id-taxonomy-ref-evidence-assignment-r-assign-case" source="id-taxonomy-ref-evidence-assignment-assign" target="id-taxonomy-ref-evidence-assignment-case" xsi:type="Access" accessType="Write"/>
+  </relationships>
+  <views>
+    <diagrams>
+      <view identifier="id-taxonomy-ref-evidence-assignment-view" xsi:type="Diagram">
+        <name xml:lang="de">Nachweis abrufen und zuordnen</name>
+        <name xml:lang="en">Retrieve and assign evidence</name>
+        <node identifier="id-taxonomy-ref-evidence-assignment-n-retrieve" elementRef="id-taxonomy-ref-evidence-assignment-retrieve" x="40" y="70" w="242" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-evidence-assignment-n-evidence" elementRef="id-taxonomy-ref-evidence-assignment-evidence" x="350" y="235" w="242" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-evidence-assignment-n-assign" elementRef="id-taxonomy-ref-evidence-assignment-assign" x="350" y="70" w="242" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-evidence-assignment-n-case" elementRef="id-taxonomy-ref-evidence-assignment-case" x="660" y="70" w="242" h="68" xsi:type="Element"/>
+        <connection identifier="id-taxonomy-ref-evidence-assignment-c-retrieve-evidence" relationshipRef="id-taxonomy-ref-evidence-assignment-r-retrieve-evidence" source="id-taxonomy-ref-evidence-assignment-n-retrieve" target="id-taxonomy-ref-evidence-assignment-n-evidence" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-evidence-assignment-c-retrieve-assign" relationshipRef="id-taxonomy-ref-evidence-assignment-r-retrieve-assign" source="id-taxonomy-ref-evidence-assignment-n-retrieve" target="id-taxonomy-ref-evidence-assignment-n-assign" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-evidence-assignment-c-assign-evidence" relationshipRef="id-taxonomy-ref-evidence-assignment-r-assign-evidence" source="id-taxonomy-ref-evidence-assignment-n-assign" target="id-taxonomy-ref-evidence-assignment-n-evidence" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-evidence-assignment-c-assign-case" relationshipRef="id-taxonomy-ref-evidence-assignment-r-assign-case" source="id-taxonomy-ref-evidence-assignment-n-assign" target="id-taxonomy-ref-evidence-assignment-n-case" xsi:type="Relationship"/>
+      </view>
+    </diagrams>
+  </views>
+</model>

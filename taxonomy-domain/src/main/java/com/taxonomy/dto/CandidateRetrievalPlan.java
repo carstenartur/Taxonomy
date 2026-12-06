@@ -64,7 +64,7 @@ public record CandidateRetrievalPlan(String policy, String originalSha256, int t
         if (!(POLICY.equals(policy) || reviewsDuties(policy)) || originalSha256 == null || !originalSha256.matches("[0-9a-f]{64}"))
             throw new IllegalArgumentException("Invalid source retrieval identity");
         architectureFragments = architectureFragments == null ? List.of() : List.copyOf(architectureFragments);
-        if (architectureFragments.size() > 3 || architectureFragments.stream().map(ArchitectureFragmentMatch::id)
+        if (architectureFragments.size() > ArchitectureFragmentMatch.CURRENT_IDS.size() || architectureFragments.stream().map(ArchitectureFragmentMatch::id)
                 .distinct().count() != architectureFragments.size() || (!architectureFragments.isEmpty() && !reviewsDuties(policy)))
             throw new IllegalArgumentException("Invalid architecture fragment selection");
         scopeNotes = scopeNotes == null ? Map.of() : java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(scopeNotes));

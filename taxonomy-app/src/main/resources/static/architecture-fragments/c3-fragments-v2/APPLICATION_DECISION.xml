@@ -1,0 +1,48 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" identifier="id-taxonomy-ref-application-decision-model" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd">
+  <name xml:lang="de">Antrag prüfen und entscheiden</name>
+  <name xml:lang="en">Review and decide on an application</name>
+  <documentation xml:lang="de">Redaktionelles Referenzmodell. Zuständigkeiten, Ausnahmen und Beziehungen bei der Übernahme am Originaltext prüfen.</documentation>
+  <documentation xml:lang="en">Authored reference model. Check responsibilities, exceptions and relationships against the original requirement before adoption.</documentation>
+  <elements>
+    <element identifier="id-taxonomy-ref-application-decision-application" xsi:type="BusinessObject">
+      <name xml:lang="de">Antrag</name>
+      <name xml:lang="en">Application</name>
+    </element>
+    <element identifier="id-taxonomy-ref-application-decision-review" xsi:type="BusinessProcess">
+      <name xml:lang="de">Antrag prüfen</name>
+      <name xml:lang="en">Review the application</name>
+    </element>
+    <element identifier="id-taxonomy-ref-application-decision-decide" xsi:type="BusinessProcess">
+      <name xml:lang="de">Entscheidung treffen</name>
+      <name xml:lang="en">Make a decision</name>
+    </element>
+    <element identifier="id-taxonomy-ref-application-decision-decision" xsi:type="BusinessObject">
+      <name xml:lang="de">Entscheidung</name>
+      <name xml:lang="en">Decision record</name>
+    </element>
+  </elements>
+  <relationships>
+    <relationship identifier="id-taxonomy-ref-application-decision-r-review-application" source="id-taxonomy-ref-application-decision-review" target="id-taxonomy-ref-application-decision-application" xsi:type="Access" accessType="Read"/>
+    <relationship identifier="id-taxonomy-ref-application-decision-r-review-decide" source="id-taxonomy-ref-application-decision-review" target="id-taxonomy-ref-application-decision-decide" xsi:type="Flow">
+      <name xml:lang="de">Prüfergebnis</name>
+      <name xml:lang="en">Review result</name>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-application-decision-r-decide-decision" source="id-taxonomy-ref-application-decision-decide" target="id-taxonomy-ref-application-decision-decision" xsi:type="Access" accessType="Write"/>
+  </relationships>
+  <views>
+    <diagrams>
+      <view identifier="id-taxonomy-ref-application-decision-view" xsi:type="Diagram">
+        <name xml:lang="de">Antrag prüfen und entscheiden</name>
+        <name xml:lang="en">Review and decide on an application</name>
+        <node identifier="id-taxonomy-ref-application-decision-n-application" elementRef="id-taxonomy-ref-application-decision-application" x="40" y="70" w="242" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-application-decision-n-review" elementRef="id-taxonomy-ref-application-decision-review" x="350" y="70" w="242" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-application-decision-n-decide" elementRef="id-taxonomy-ref-application-decision-decide" x="660" y="70" w="242" h="68" xsi:type="Element"/>
+        <node identifier="id-taxonomy-ref-application-decision-n-decision" elementRef="id-taxonomy-ref-application-decision-decision" x="660" y="240" w="242" h="68" xsi:type="Element"/>
+        <connection identifier="id-taxonomy-ref-application-decision-c-review-application" relationshipRef="id-taxonomy-ref-application-decision-r-review-application" source="id-taxonomy-ref-application-decision-n-review" target="id-taxonomy-ref-application-decision-n-application" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-application-decision-c-review-decide" relationshipRef="id-taxonomy-ref-application-decision-r-review-decide" source="id-taxonomy-ref-application-decision-n-review" target="id-taxonomy-ref-application-decision-n-decide" xsi:type="Relationship"/>
+        <connection identifier="id-taxonomy-ref-application-decision-c-decide-decision" relationshipRef="id-taxonomy-ref-application-decision-r-decide-decision" source="id-taxonomy-ref-application-decision-n-decide" target="id-taxonomy-ref-application-decision-n-decision" xsi:type="Relationship"/>
+      </view>
+    </diagrams>
+  </views>
+</model>

@@ -29,6 +29,10 @@ class SnapshotWordReportServiceTest {
     static DecisionRationaleReport decision() { return decision("en"); }
 
     static DecisionRationaleReport decision(String language) {
+        return decision(language, "Saved requirement");
+    }
+
+    private static DecisionRationaleReport decision(String language, String requirement) {
         var m =
                 new DecisionRationaleReport.ReportMetadata(
                         Instant.EPOCH,
@@ -71,7 +75,7 @@ class SnapshotWordReportServiceTest {
         return new DecisionRationaleReport(
                 "Saved title",
                 language,
-                "Saved requirement",
+                requirement,
                 DecisionRationaleReport.ReportStatus.FINAL,
                 m,
                 new DecisionRationaleReport.ExecutiveSummary(
@@ -85,6 +89,10 @@ class SnapshotWordReportServiceTest {
     }
 
     static Projection projection(String title, String commit) {
+        return projection(title, commit, "Saved requirement");
+    }
+
+    private static Projection projection(String title, String commit, String requirement) {
         var graph =
                 new DiagramModel(
                         title,
@@ -100,7 +108,7 @@ class SnapshotWordReportServiceTest {
                 42L,
                 "mutable requirement key",
                 title,
-                "Saved requirement",
+                requirement,
                 "snapshot-1",
                 AnalysisStatus.SUCCESS,
                 Instant.EPOCH,
@@ -115,6 +123,28 @@ class SnapshotWordReportServiceTest {
                 Map.of(),
                 List.of("Saved warning"),
                 new SnapshotProvenance(43L, "data-sha", "repository-a"));
+    }
+
+    @Test
+    void wordAndEvidenceReportsPreserveExactOriginalWhitespaceAndRejectChangedText() {
+        String original = "  First duty.\r\nSecond duty.\n";
+        var decisions = mock(DecisionRationaleSnapshotReportService.class);
+        var workbench = mock(ArchitectureWorkbenchService.class);
+        var options = DecisionReportOptions.full();
+        when(decisions.generate(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH, options))
+                .thenReturn(decision("en", original));
+        when(workbench.loadIfPresent(41L, "snapshot-1", "auditor", CONTEXT)).thenReturn(
+                Optional.of(projection("Saved", "commit-a", original)),
+                Optional.of(projection("Saved", "commit-a", original)),
+                Optional.of(projection("Saved", "commit-a", original.stripTrailing())));
+        var service = new SnapshotWordReportService(decisions, workbench);
+        assertThat(service.load(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH, options)
+                .architecture().requirement()).isEqualTo(original);
+        assertThat(service.loadEvidence(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH, options)
+                .architecture().requirement()).isEqualTo(original);
+        assertThatThrownBy(() -> service.loadEvidence(41L, "snapshot-1", "auditor", CONTEXT, Locale.ENGLISH, options))
+                .isInstanceOf(com.taxonomy.portfolio.service.PortfolioException.class)
+                .hasMessage("Frozen snapshot requirement text disagreement");
     }
 
     @Test

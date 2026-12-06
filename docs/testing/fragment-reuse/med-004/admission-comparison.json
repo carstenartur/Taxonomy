@@ -1,0 +1,103 @@
+{
+  "method": "CandidateAnalysisAdmission.capturePortfolio with the native blind source, A model binding, bundled workbook, overlay and relations, lexical retrieval, no project relation assertions. The catalogue journal and model port supply frozen input data.",
+  "nativeSnapshot": "ee61beab-22cc-42a7-815b-09c0844fec8c",
+  "sourceSha256": "6b0b9d75dbcb1f43f7e4bc505263cf3f35c18e71382dd60f64f6ffd5b1e31a36",
+  "frozenCatalogueSha256": "5f3568d52ee213e558feacf186c8300f017541a81cf175a46426d3137f24c4d0",
+  "workbookSha256": "000b695bcd09a2ec7aff889cf62b2f83929861a3f147eaa3c2b60e2bf77b7f9d",
+  "overlaySha256": "f82b7d614d00700760bb009ece94949080148d244974b2363037bed3d3b10d3e",
+  "relationsSha256": "c22e6f87c9f2c33c9b53bea0843b335d02bf078154a9fc2430f3bbd8614c33b5",
+  "orderedCodes": [
+    "BP-1456",
+    "IP-1177",
+    "UA-1186",
+    "BP-1315",
+    "IP-1172",
+    "UA-1084",
+    "BP-1097",
+    "IP-1049",
+    "UA-1449",
+    "BP-1552",
+    "IP-1896",
+    "UA-1235",
+    "BP-1864",
+    "IP-1857",
+    "UA-1015",
+    "BP-1164",
+    "IP-1088",
+    "UA-1185",
+    "BP-1088",
+    "IP-2068",
+    "UA-1193",
+    "BP-1072",
+    "IP-1903",
+    "UA-1361",
+    "BP-1317",
+    "IP-1797",
+    "UA-1301",
+    "BP-1747",
+    "IP-1160",
+    "UA-1582",
+    "BP-1487",
+    "IP-1095",
+    "UA-1293",
+    "BP-1192",
+    "IP-2086",
+    "UA-1410",
+    "BP-2120",
+    "IP-1512",
+    "UA-1311",
+    "BP-1327",
+    "IP-1081",
+    "UA-1524",
+    "BP-2035",
+    "IP-1178",
+    "UA-1453",
+    "BP-1071",
+    "IP-1273",
+    "UA-1312"
+  ],
+  "codesAndOrderEqual": true,
+  "allOtherCohortPropertiesEqualExceptFragmentEdition": true,
+  "editionA": "c3-administrative-fragments-v1",
+  "editionB": "c3-fragments-v2",
+  "fragment": {
+    "id": "EVIDENCE_ASSIGNMENT",
+    "status": "INCOMPLETE",
+    "roles": [
+      {
+        "id": "evidence",
+        "required": true,
+        "finding": "PRESENT",
+        "evidence": {
+          "start": 213,
+          "end": 296,
+          "exactText": " Liegt ein gültiger Nachweis vor, sendet die Ausleihe den Abholschein an das Lager."
+        }
+      },
+      {
+        "id": "retrieval",
+        "required": true,
+        "finding": "PRESENT",
+        "evidence": {
+          "start": 296,
+          "end": 387,
+          "exactText": " Andernfalls fordert die Ausleihe die Lehrkraft auf, den Einweisungsnachweis nachzureichen."
+        }
+      },
+      {
+        "id": "assignment",
+        "required": true,
+        "finding": "MISSING",
+        "evidence": null
+      },
+      {
+        "id": "case",
+        "required": true,
+        "finding": "MISSING",
+        "evidence": null
+      }
+    ],
+    "candidates": [],
+    "recordedRelationships": []
+  }
+}

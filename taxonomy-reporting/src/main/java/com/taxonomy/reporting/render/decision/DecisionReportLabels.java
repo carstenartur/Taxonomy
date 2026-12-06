@@ -138,6 +138,11 @@ public final class DecisionReportLabels {
     public String missingReason() { return german ? "Keine Begründung vorhanden" : "No reason available"; }
     public String warnings() { return german ? "Hinweise und Prüfvorbehalte" : "Warnings and review reservations"; }
     public String leadingLeaves() { return german ? "Rangliste nach effektiver Relevanz" : "Ranking by effective relevance"; }
+    public String emptyLeafRanking() {
+        return german() ? "Für diese Berichtsauswahl ist kein bewerteter Blattkandidat in der Rangliste gespeichert."
+                : "No scored leaf candidate is recorded in the ranking for this report selection.";
+    }
+
     public String taxonomyRoot() { return german ? "Taxonomiebereich" : "Taxonomy root"; }
     public String hierarchyPath() { return german ? "Hierarchiepfad" : "Hierarchy path"; }
     public String appendix() { return german ? "Nachweis und Methodik" : "Evidence and methodology"; }

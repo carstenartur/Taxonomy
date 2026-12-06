@@ -3,6 +3,7 @@ package com.taxonomy;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.function.Executable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -19,6 +20,7 @@ import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,6 +29,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** Operator-assisted live reference run against a disposable local packaged server. See the reference playbook. */
 @Tag("real-llm")
@@ -38,6 +41,7 @@ class NativeReferencePortfolioSessionTest {
     private ScenarioHttpSession session;
     private int port;
     private boolean candidateReview;
+    private boolean architectureFragments;
     private int maxSlices;
 
     @Test
@@ -45,6 +49,7 @@ class NativeReferencePortfolioSessionTest {
         String caseId = setting("case"), model = setting("model");
         boolean singleVersion = Boolean.getBoolean("taxonomy.reference.singleVersion");
         candidateReview = Boolean.getBoolean("taxonomy.reference.candidateReview");
+        architectureFragments = Boolean.getBoolean("taxonomy.reference.architectureFragments");
         maxSlices = sliceLimit(System.getProperty("taxonomy.reference.maxSlices"), singleVersion);
         String original = Files.readString(Path.of(setting("source")), StandardCharsets.UTF_8);
         assertThat(caseId).matches("[A-Za-z0-9_-]{1,32}");
@@ -60,7 +65,7 @@ class NativeReferencePortfolioSessionTest {
                 "title",caseId,"text",original,"status","DRAFT","requirementType","TECHNICAL","reviewStatus","PROPOSED",
                 "source", Map.of("originalText",original)),null,201).required("id").asLong();
         save(output.resolve("identity.json"),Map.of("requirement",requirement,"project",project,"sourceSha256",digest(original),
-                "candidateReview",candidateReview,"singleVersion",singleVersion,"maxSlices",maxSlices));
+                "candidateReview",candidateReview,"architectureFragments",architectureFragments,"singleVersion",singleVersion,"maxSlices",maxSlices));
         String first = analyze(output.resolve("V1"),project,requirement,caseId,model,original);
         if (singleVersion) return;
         String revised = reviewAndAdopt(output,requirement,first);
@@ -75,7 +80,7 @@ class NativeReferencePortfolioSessionTest {
         assertThat(current.required("text").asString()).isEqualTo(source);
         long version = current.required("id").asLong(), started = System.nanoTime();
         Instant start = Instant.now();
-        var request = analysisRequest(version, candidateReview);
+        var request = analysisRequest(version, candidateReview, architectureFragments);
         save(dir.resolve("analysis-request.json"), request);
         var job = post(requirement + "/analyses", request, null, 202);
         save(dir.resolve("admission.json"),job);
@@ -124,14 +129,20 @@ class NativeReferencePortfolioSessionTest {
             post(itemPath+"/continue",Map.of("snapshotId",previous,"continuationVersion",next.required("continuationVersion").asLong()),null,202);
         }
         Path exports = Files.createDirectory(dir.resolve("exports"));
-        for (String format : List.of("json","html","docx")) {
-            var response = request("GET",project+"/snapshots/"+previous+"/decision-report/"+format+"?language=de",null,null,200);
-            assertThat(response.headers().firstValue("X-Taxonomy-Snapshot-Id")).contains(previous);
-            assertThat(response.body()).isNotEmpty();
-            Files.write(exports.resolve("report."+format),response.body(),StandardOpenOption.CREATE_NEW);
-        }
         assertThat(retainedSnapshot).isNotNull();
-        captureArchitectureReports(exports, project, retainedSnapshot);
+        JsonNode snapshot = retainedSnapshot;
+        String snapshotId = snapshot.required("summary").required("id").asString();
+        var checks = new ArrayList<Executable>();
+        for (String format : List.of("json","html","docx")) {
+            checks.add(() -> {
+                var response = request("GET",project+"/snapshots/"+snapshotId+"/decision-report/"+format+"?language=de",null,null,200);
+                assertThat(response.headers().firstValue("X-Taxonomy-Snapshot-Id")).contains(snapshotId);
+                assertThat(response.body()).isNotEmpty();
+                Files.write(exports.resolve("report."+format),response.body(),StandardOpenOption.CREATE_NEW);
+            });
+        }
+        checks.add(() -> captureArchitectureReports(exports, project, snapshot));
+        assertAll("Recipient exports for snapshot " + snapshotId, checks);
         return previous;
     }
 
@@ -143,7 +154,7 @@ class NativeReferencePortfolioSessionTest {
         return Integer.parseInt(configured);
     }
 
-    static Map<String,Object> analysisRequest(long version, boolean candidateReview) {
+    static Map<String,Object> analysisRequest(long version, boolean candidateReview, boolean architectureFragments) {
         var request = new LinkedHashMap<String,Object>();
         request.put("provider","CUSTOM_OPENAI");
         request.put("analysisLanguage","de");
@@ -152,8 +163,11 @@ class NativeReferencePortfolioSessionTest {
         request.put("idempotencyKey",UUID.randomUUID().toString());
         if (candidateReview) {
             request.put("candidateReview",true);
-            request.put("model",Map.of("scope",Map.of("taxonomyRoots",List.of("BP","IP","UA"),
-                    "mode","FULL","architectureFragments",false)));
+        }
+        if (candidateReview || architectureFragments) {
+            List<String> roots = candidateReview ? List.of("BP", "IP", "UA") : List.of();
+            request.put("model", Map.of("scope", Map.of("taxonomyRoots", roots,
+                    "mode", "FULL", "architectureFragments", architectureFragments)));
         }
         return request;
     }
@@ -187,6 +201,16 @@ class NativeReferencePortfolioSessionTest {
                     assertThat(response.headers().firstValue("X-Taxonomy-Snapshot-Id")).contains(id);
                 }
                 Files.write(exports.resolve("architecture." + format), response.body(), StandardOpenOption.CREATE_NEW);
+            }
+        }
+        if (!empty && Boolean.getBoolean("taxonomy.reference.exchangeBundles")) {
+            for (String format : List.of("archimate", "visio")) {
+                var response = request("GET", project + "/architecture-workbench/" + id + "." + format + ".zip",
+                        null, null, 200);
+                assertThat(response.headers().firstValue("X-Taxonomy-Snapshot-Id")).contains(id);
+                String received = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(response.body()));
+                assertThat(response.headers().firstValue("X-Taxonomy-Artifact-Sha256")).contains(received);
+                Files.write(exports.resolve("architecture." + format + ".zip"), response.body(), StandardOpenOption.CREATE_NEW);
             }
         }
     }
@@ -259,6 +283,11 @@ class NativeReferencePortfolioSessionTest {
         if (revision!=null) builder.header("If-Match","\"" + revision + "\"");
         var publisher=body==null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(body));
         var response=http.send(builder.method(method,publisher).build(),HttpResponse.BodyHandlers.ofByteArray());
+        if (response.statusCode() != expected && response.headers().firstValue("Content-Type").orElse("").contains("json")) {
+            var problem = JSON.readTree(response.body());
+            assertThat(response.statusCode()).as("%s %s (%s)",method,path,
+                    problem.path("detail").asString(problem.path("message").asString(""))).isEqualTo(expected);
+        }
         assertThat(response.statusCode()).as("%s %s",method,path).isEqualTo(expected);
         return response;
     }

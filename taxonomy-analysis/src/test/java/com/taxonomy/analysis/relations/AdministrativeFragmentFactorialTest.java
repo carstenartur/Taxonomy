@@ -48,6 +48,58 @@ class AdministrativeFragmentFactorialTest {
         return new CatalogueSnapshotService(null,overlay,CatalogueRuntimePolicy.fullCatalogue(),journal);
     }
 
+    /** Compare revisions with the same captured workbook and already-open application JVM. */
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named = "measureFragmentPreview", matches = "true")
+    void measureWarmFragmentPreview() throws Exception {
+        var captured = archive().captureRevision(SOURCE, REVISION, Set.of());
+        var archives = mock(CatalogueSnapshotService.class);
+        when(archives.captureRevision(SOURCE, REVISION, Set.of())).thenReturn(captured);
+        var access = mock(AnalysisAdmissionModelPort.class, CALLS_REAL_METHODS);
+        var resolver = mock(com.taxonomy.workspace.service.WorkspaceResolver.class);
+        when(resolver.resolveUnambiguousContextForRead()).thenReturn(CONTEXT);
+        var roots = Set.of("BP", "UA", "IP", "CR");
+        var model = new AnalysisModelBinding(AnalysisModelBinding.State.RESOLVED, "civic", "desk", "design", COMMIT,
+                null, "GIT_CHECKPOINT", "a".repeat(64), REVISION, "standard-v1", ROOTS,
+                new AnalysisScope(roots, AnalysisMode.FULL, true), "1", Map.of(), List.of(), Set.of(), null);
+        when(access.capture(eq(CONTEXT), eq(COMMIT), isNull(), any())).thenReturn(model);
+        var catalogue = new RetainedCataloguePreview(archives, mock(SemanticCataloguePreview.class));
+        var preview = new PreviewRequirementUseCase(access, resolver, (k,v) -> 4000, catalogue,
+                new CataloguePreviewRelationIndex(archives));
+        var corpus = List.of(
+                "The campus calendar lists a firm booking for the room.",
+                "Der Geräteverleih zeigt die verbindliche Reservierung für das Gerät im Buchungskalender.",
+                "A room calendar contains tentative allocations only.",
+                "The clerk records the application after review and a decision, but the decision is withdrawn.",
+                "Die Verwaltung ruft einen Nachweis ab und muss ihn dem Vorgang zuordnen.",
+                "The timetable lists the opening hours of both exhibitions.");
+        var requests = corpus.stream().map(text -> new CatalogueAnalysisPreview.Request(text, roots, COMMIT, null, true)).toList();
+        var samples = new long[50 * requests.size()];
+        var results = new LinkedHashMap<String, Map<String, ArchitectureFragmentMatch.Status>>();
+        for (int round = 0; round < 80; round++) {
+            for (int i = 0; i < requests.size(); i++) {
+                long start = System.nanoTime();
+                var result = preview.preview(requests.get(i));
+                long elapsed = System.nanoTime() - start;
+                if (round >= 30) samples[(round - 30) * requests.size() + i] = elapsed;
+                if (round == 79) {
+                    var findings = new LinkedHashMap<String, ArchitectureFragmentMatch.Status>();
+                    result.architectureFragments().forEach(fragment -> findings.put(fragment.id(), fragment.status()));
+                    results.put(requests.get(i).businessText(), findings);
+                }
+            }
+        }
+        var sorted = samples.clone();
+        Arrays.sort(sorted);
+        var measurements = Map.of("unit", "nanoseconds", "runs", samples.length, "samples", samples,
+                "p50", sorted[(sorted.length - 1) / 2], "p95", sorted[(sorted.length * 95 + 99) / 100 - 1],
+                "warmupPerRequirement", 30, "results", results);
+        Path output = Path.of(System.getProperty("fragmentPreviewMeasurementFile", "target/fragment-preview-timings.json"));
+        Files.createDirectories(output.toAbsolutePath().getParent());
+        Files.writeString(output, JSON.writerWithDefaultPrettyPrinter().writeValueAsString(measurements));
+        assertThat(results).hasSize(corpus.size());
+    }
+
     /** One reproducible corrupt evidence probe plus ordinary lexical decisions based only on the native prompt. */
     private static final class Responder {
         final List<String> prompts = new ArrayList<>();
