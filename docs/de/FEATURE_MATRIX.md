@@ -19,6 +19,10 @@ aufgezeichnete Abnahme der aktuellen Anwendung.
 |---|---|---|
 | Architekturgestützte Anforderungsklärung | Gespeicherte Vorschläge, typisierte Fragen, menschliche Entscheidungen, Übernahmeprüfung, vererbte Entscheidungen und historische Exporte | Ausdrückliche Übernahme, Freigabe und Reanalyse sind getrennt; Playback-Tests belegen keine semantische Qualität realer Modelle. |
 | Auswählbare Analyse und Fortsetzung | Ausgewählte Wurzeln, FULL/TAXONOMIES_ONLY, gespeicherte Arbeitspläne und Wiederverwendung validierter Antworten | Umfang und Fehler bleiben sichtbar; ein abgeschlossener Plan beweist keine universelle Abdeckung. |
+| Fachablauf aus dem Anforderungstext | Das Quellregister v7 zeigt unterstützte Übergaben, Gegenstand, Beteiligte und Bedingungen mit Fundstellen im Original. HTML und Word zeigen den Ablauf auch bei leerem Modell. [Prüfbeispiel](../testing/cross-sector-acceptance/source-process/README.md) | Jede behauptete Realisierung im C3-Modell braucht eigene Belege. Verschachtelte oder mehrdeutige Bedingungen bleiben zur Prüfung offen. |
+| Projektmatrizen und Jobcenter | Beide Anforderungsmatrizen führen auch Anforderungen ohne Zuordnung. Bei einer Speicherpause kann der Bearbeiter einen Modellaufruf mit ungewissem Ausgang im Journal ausdrücklich wiederholen oder überspringen. [Portfolio](PROJECT_REQUIREMENT_PORTFOLIO.md) | Eine fehlende Zuordnung liefert noch kein fachliches Urteil. Der Wiederanlauf verwendet die geprüfte Journalrevision. |
+| Verwaltungsquellen | Eine feste Ausgabe oder unterstütztes FIM-Portal-JSON für die Analyse auswählen und die gespeicherten Quellen im Bericht nachvollziehen. [Verwaltungsintegration](VERWALTUNGSINTEGRATION.md) | Der Import benötigt einen privaten beschreibbaren Arbeitsbereich. Eine Referenz liefert noch keinen Umsetzungsnachweis. |
+| Sparx und ADMBw | XMI für eine ausgewählte Sicht, optionaler QEA-Import und geprüfte QEA-Ausgabekopien. Im Editor lassen sich ausgewählte C1–S1-/R7-Regeln des Lieferprofils am Checkpoint prüfen. [Sparx-Anleitung](../features/sparx-integration-de.md) · [Lieferprofil](../features/admbw-conformance-de.md) | Eine Abnahme mit der vereinbarten EA-Version, MDG und dem konkreten Lieferkatalog steht beim Empfänger aus. |
 | Semantische Bearbeitung und Git-Checkpoints | Dauerhafte Operationen mit Begründung/Gegenoperation und getrennte stabile Git-Versionen | Editor-Undo/Redo und das Zurücksetzen eines Branch-Heads sind unterschiedliche Aktionen. |
 | Lokales ONNX | Embedding-Suche/-Bewertung | Kein generatives Relations- oder Neuformulierungsmodell; DE/EN-Oberflächen belegen keine gleichwertige Suchqualität. |
 | Planungsprofile | Versionierter geplanter Betriebsbeginn und Norm-/Vorgabenverweise | Ein Datum ist keine Betriebsverfügbarkeit; ein Verweis ist kein Erfüllungsnachweis. |
@@ -44,9 +48,9 @@ Das [Ansichts- und Bedienelementinventar](../testing/ui-view-control-inventory.m
 | Architekturansicht | ✅ | ✅ | ✅ §7 | — | ✅ | ✅ | ⚠️ Implementiert; #20/38 sind zurückgezogene vorbereitete Beispiele, keine aktuellen Nachweise |
 | Relationsvorschläge (annehmen/ablehnen) | ✅ | ✅ | ✅ §9 | #12, 13, 36 | ✅ | ✅ | Implementiert |
 | Snapshot-gebundene Browser-/SVG-/Vektor-PDF-Ansichten | ✅ | ✅ | ✅ Exportgrenze | [Workbench](../images/architecture-workbench-current-de.png) | ✅ | ✅ | ✅ Unterstützte menschenlesbare Ansichten des ausgewählten persistierten Snapshots |
-| Mermaid-/JSON-Architekturprojektionen | ✅ | ✅ | ✅ Exportgrenze | #23, 33 | ✅ | ✅ | ⚠️ Migration in die gemeinsame Snapshot-gebundene Artefakthülle, Autoritäts-Header und Verlustmanifest bleibt in #966 offen |
-| ArchiMate-3.1-Exportteilmenge | ✅ | ✅ | ✅ Exportgrenze | #23, 33 | ✅ | ✅ | ⚠️ Experimentelle begrenzte Teilmenge; versioniertes Mapping-/Verlustprofil umgesetzt; Abnahme durch unabhängige Werkzeuge bleibt in #967 offen |
-| Visio-2012-VSDX-Exportteilmenge | ✅ | ✅ | ✅ Exportgrenze | #23, 33 | ✅ | ✅ | ⚠️ Experimentelle begrenzte Teilmenge; typisierte Identitäten, freigegebene Metadaten und versionierte Verlustmanifeste sind umgesetzt; Microsoft-Visio-Desktop-Zertifizierung bleibt in #965 offen |
+| Mermaid-/JSON-Architekturprojektionen | ✅ | ✅ | ✅ Exportgrenze | #23, 33 | ✅ | ✅ | ⚠️ Zweckgebundene Projektionen. Maßgeblich ist der jeweilige Exportendpunkt. |
+| ArchiMate-3.1-Exportteilmenge | ✅ | ✅ | ✅ Exportgrenze | #23, 33 | ✅ | ✅ | ⚠️ Workbench-Profil v4 mit Verlustmanifest. Installierte Archi-Prüfungen beziehen sich auf frühere Profile. |
+| Visio-2012-VSDX-Exportteilmenge | ✅ | ✅ | ✅ Exportgrenze | #23, 33 | ✅ | ✅ | ⚠️ Experimentelle begrenzte Teilmenge; typisierte Identitäten, freigegebene Metadaten und versionierte Verlustmanifeste sind umgesetzt; Microsoft-Visio-Desktop-Zertifizierung steht aus |
 | Volltextsuche | ✅ | ✅ | ✅ §11 | #29 | ✅ | ✅ | Implementiert |
 | Semantische/Hybridsuche | ✅ | ✅ | ✅ §11 | #30, 31 | ✅ | ✅ | Implementiert |
 | Graphexploration (Upstream/Downstream) | ✅ | ✅ | ✅ §8 | [Graph-Einstieg](../images/graph-entry-current-de.png) | ✅ | ✅ | Implementiert |
@@ -92,11 +96,11 @@ transformieren.
 
 ### Nachweise je Format
 
-| Ausgabe | Unterstützungsgrenze in 1.4.0 | Bereits vorhandene Nachweise | Nicht beanspruchte Nachweise |
+| Ausgabe | Aktuelle Unterstützungsgrenze | Bereits vorhandene Nachweise | Nicht beanspruchte Nachweise |
 |---|---|---|---|
 | Browseransicht, SVG und Vektor-PDF | Unterstützte menschenlesbare Ansichten des ausgewählten persistierten Snapshots | Eine neutrale serverseitige Diagrammszene und Snapshot-gebundenes Rendering | Allgemeiner Modellaustausch oder Bearbeitbarkeit in einem externen Architekturwerkzeug |
-| Mermaid- und JSON-Architekturprojektionen | Verfügbare zweckgebundene Text-/Datenprojektionen | Vorhandene begrenzte Serialisierer | Die Migration in die gemeinsame Snapshot-gebundene Artefakthülle, exakte Autoritäts-Header und ein vollständiges formatübergreifendes Verlustmanifest bleiben in #966 offen; ohne Endpunktnachweis darf keine Snapshot-Gleichheit angenommen werden |
-| **ArchiMate 3.1** | **Experimentelle begrenzte ArchiMate-3.1-Teilmenge** | Offline-Validierung gegen den festgeschriebenen 3.1-XSD-Satz; Snapshot-gebundenes Workbench-ZIP und Verlustmanifest; gesonderte Prüfung des exakten Workbench-Profils mit installiertem Archi 5.10.0 und dokumentierten Darstellungsverlusten | **Interoperabilität mit unabhängigen Werkzeugen ist nicht zertifiziert**; Archi entfernt Zahlen-/Boolean-Deklarationstypen, Sprachmarkierungen der Eigenschaftswerte und Quellordner. Der strikte typisierte Reader weist den geänderten Vertrag ab; die Abnahme in einem weiteren unabhängigen Werkzeug steht aus. Siehe [Profil und Nachweisvertrag](../dev/ARCHIMATE_EXCHANGE_PROFILE.md#consumer-evidence-and-remaining-acceptance). |
+| Mermaid- und JSON-Architekturprojektionen | Zweckgebundene Text- und Datenprojektionen | Der jeweilige Endpunkt und seine Eingabe bestimmen die Herkunft. | Ohne Endpunktnachweis darf keine Snapshot-Gleichheit angenommen werden. |
+| **ArchiMate 3.1** | **Experimentelle begrenzte ArchiMate-3.1-Teilmenge** | Workbench-Profil v4, Offline-Validierung gegen 3.1-XSD, Snapshot-ZIP und Verlustmanifest. Archi 5.11.0 wurde mit v3 geprüft. | **Interoperabilität mit unabhängigen Werkzeugen ist nicht zertifiziert**. Für die begrenzte Rückübernahme mit Archi gehört das Original zur Prüfung. Der v3-Nachweis deckt v4 nicht ab. [Profil und Nachweise](../dev/ARCHIMATE_EXCHANGE_PROFILE.md#consumer-evidence-and-remaining-acceptance) |
 | **Visio 2012 VSDX** | **Experimentelle begrenzte Visio-2012-Teilmenge** | Deterministische OPC-/VSDX-Paketstruktur, Beziehungs- und Content-Type-Prüfungen, masterlose Konnektorgeometrie, XMLBeans-Validierung und technisches Laden und Rendern mit Apache POI; der Workbench-Download ist an den ausgewählten Snapshot gebunden | **Microsoft-Visio-Desktop-Zertifizierung ausstehend**: Öffnen, Bearbeiten, Speichern und erneutes Öffnen in einer dokumentierten Microsoft-Visio-Desktopversion sind nicht zertifiziert; das versionierte Übergabe-/Verlustmanifest und stabile typisierte Shape-Daten sind enthalten |
 
 ### Produktweit erforderliche Formulierungen
@@ -107,12 +111,9 @@ Diese Beschreibungen sind einheitlich zu verwenden:
 - **Experimentelle begrenzte Visio-2012-Teilmenge – Microsoft-Visio-Desktop-Zertifizierung ausstehend.**
 - **Snapshot-gebundener Export – der Download ruft das LLM nicht auf.**
 
-Bis #965 und #967 abgeschlossen sind, dürfen öffentliche Dokumentation und UI
-keine allgemeine Visio-2013+-Kompatibilität, keinen produktionsreifen editierbaren
-VSDX-Handoff, keine allgemeine ArchiMate-Standardzertifizierung, keinen verlustfreien
-semantischen Roundtrip und keine Importzusage für benannte Drittwerkzeuge behaupten.
-#964 verantwortet den Dokumentationsabgleich auf dem eingefrorenen SHA; #966
-verantwortet die gemeinsame Artefakthülle und Autoritätsnachweise.
+Die früheren Arbeiten sind unter #964, #965, #966 und #967 dokumentiert.
+Für neue Lieferungen gilt der Nachweis des konkreten Profils und Werkzeugs.
+[Dokumentierte Interoperabilitätsprüfungen](../qa/standards-interoperability.md)
 
 ## Admin-/Automatisierungsfunktionen (API-first — keine GUI erforderlich)
 

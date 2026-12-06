@@ -12,8 +12,7 @@ Begrüßungsdialog einen optionalen Datenbankassistenten an. Schließen, Escape 
 Fortfahren mit der aktuellen Datenbank erhält Konfiguration und Anwendungsdaten.
 Die Entscheidung wird über `PreferencesService` serverseitig für die Installation
 gespeichert und überlebt neue Browsersitzungen. Bei In-Memory-HSQLDB geht sie mit
-einem Zurücksetzen der Datenbank verloren. Unter **Einstellungen >
-Datenbank einrichten** kann ein Administrator den Assistenten erneut öffnen.
+einem Zurücksetzen der Datenbank verloren. Unter **Werkzeuge → Datenbank einrichten** kann ein Administrator den Assistenten erneut öffnen.
 
 Der Assistent nimmt PostgreSQL-, SQL-Server- oder Oracle-Verbindungsdaten entgegen,
 verwendet standardmäßig geprüftes TLS und bietet einen begrenzten, separaten
@@ -28,12 +27,20 @@ Datenbankanmeldung, keine Schema-/Migrationsrechte oder Produktionsfreigabe.
 SQL Server und Oracle bleiben Evaluierungsprofile ohne vollständig abgenommene
 Migrationsstrecke.
 
-Der Betreiber übernimmt Konfiguration und Passwort über das vorhandene
-Deployment-Secret beziehungsweise geschützte Spring-Konfiguration und deployt
-bewusst neu. Es gibt keinen Datentransfer, laufenden Datenquellenwechsel,
-automatischen Neustart oder Datenbank-Provisionierung. Die Hilfe enthält einen
-praktischen PostgreSQL-Pod-Ablauf mit StatefulSet, PVC, ClusterIP-Service,
-dediziertem Konto, TLS, NetworkPolicies und Sicherung:
+Auf einem erreichbaren Server können Administratoren auch Ressourcen für Taxonomy anlegen.
+Der Assistent prüft mit einem separaten administrativen Zugang, welche Ressourcen
+bereits bestehen, und zeigt die vorgesehenen Änderungen vor der Bestätigung.
+PostgreSQL ab Version 15 unterstützt eine Datenbank mit eingeschränktem
+Anwendungskonto, SQL Server eine Datenbank mit Login und zugeordnetem Benutzer,
+Oracle einen Benutzer mit Schema und begrenzter Tablespace-Quota in einer vorhandenen PDB.
+
+Der Betreiber übernimmt die Konfiguration und das Anwendungskennwort in die
+geschützte Deployment-Konfiguration und startet die Anwendung mit der neuen
+Verbindung. Für die Übernahme vorhandener Daten ist ein gesondertes Verfahren
+erforderlich. Voraussetzungen, Ablauf und Grenzen erläutert der
+[Datenbankassistent](de/DATABASE_SETUP.md#optionaler-datenbankassistent).
+Die Hilfe enthält auch einen PostgreSQL-Pod-Ablauf mit StatefulSet, PVC,
+ClusterIP-Service, dediziertem Konto, TLS, NetworkPolicies und Sicherung:
 [Deutsch](de/DATABASE_SETUP.md#postgresql-pod-in-rancher-oder-kubernetes) /
 [English](en/DATABASE_SETUP.md#postgresql-pod-in-rancher-or-kubernetes).
 
@@ -102,16 +109,16 @@ Do not bypass existing Recreate/migration/storage safety guards.
 
 ## Gemeinsame Konfigurationsprüfung
 
-Die folgenden Befehle verwenden dasselbe ausführbare Taxonomy-JAR wie der normale
-Betrieb. `--setup-help` benötigt keine Datenbank und keine gültige Konfiguration.
+Führen Sie die JAR-Beispiele im entpackten Distributionsverzeichnis aus. Dort
+liegen `app.jar`, `features/` und `plugins/` nebeneinander. `--setup-help` benötigt keine Datenbank und keine gültige Konfiguration.
 Die Prüfung startet keinen Spring-Anwendungskontext, keinen Webserver, keine
 Migration und keine KI. Sie liest Spring ConfigData einschließlich Profilen,
 Umgebungsvariablen, JSON-Konfiguration, configtree und Kommandozeilenüberschreibungen.
 
 ```sh
-java -jar taxonomy-app.jar --setup-help
-java -jar taxonomy-app.jar --check-configuration=static
-java -jar taxonomy-app.jar --check-configuration=connections
+java -jar app.jar --setup-help
+java -jar app.jar --check-configuration=static
+java -jar app.jar --check-configuration=connections
 ```
 
 Run these **inside the target pod** or as the intended operating-system account,
@@ -147,7 +154,7 @@ Benutzerverwaltung und Bindung an `127.0.0.1`. Sie ist kein öffentlich erreichb
 Serverstandard. Programmdateien und Nutzerdaten werden strikt getrennt.
 
 ```sh
-java -jar taxonomy-app.jar --configure
+java -jar app.jar --configure
 ```
 
 The console requests the initial admin password without echoing it. A console is
@@ -168,8 +175,8 @@ The password must contain at least 12 characters and no more than 72 UTF-8 bytes
 For an ordinary JAR, point Spring at the generated file explicitly:
 
 ```sh
-java -jar taxonomy-app.jar --check-configuration=static --spring.config.additional-location=file:/absolute/config/application.properties
-java -jar taxonomy-app.jar --spring.config.additional-location=file:/absolute/config/application.properties
+java -jar app.jar --check-configuration=static --spring.config.additional-location=file:/absolute/config/application.properties
+java -jar app.jar --spring.config.additional-location=file:/absolute/config/application.properties
 ```
 
 Native launchers use that per-user file automatically and fail closed when it is
@@ -184,10 +191,10 @@ For an installation in another directory, set the JVM option
 `--configure=/absolute/config` argument only chooses where setup writes; it does not
 change the default directory of future processes. Ordinary `java -jar` use keeps
 its existing developer behavior and normal Spring location handling. The local initializer
-currently creates **HSQLDB + local authentication only**. The browser database
-assistant prepares external connection configuration after administrator login;
-the operator applies it using normal Spring properties and protected configtree
-or deployment Secrets. OIDC/AI setup remains in the existing configuration
+currently creates **HSQLDB + local authentication only**. After administrator login, the [browser assistant](en/DATABASE_SETUP.md#optional-database-setup-assistant)
+can test an existing target or prepare database resources after explicit review.
+The operator applies the generated settings through Spring configuration and supplies
+the application password through a protected configtree or deployment Secret. OIDC/AI setup remains in the existing configuration
 reference and Keycloak guide.
 A bootstrap-secret change does not reset an already-created administrator account.
 

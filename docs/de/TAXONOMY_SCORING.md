@@ -43,12 +43,11 @@ Quell-Unterordnung, ergänzte Klassifikation, Navigation und Architekturbeziehun
 
 ## Heutige Kategorie-Rechnung: Gewichtungsbudget
 
-Der Prompt verlangt ganzzahlige Scores und Begründungen mit Summe `P`, dem Elternbudget. Bei positiver gelieferter Summe `S` normalisiert der Parser Abweichungen proportional:
+Der Prompt verlangt Prozentwerte für die angebotenen Kategorien. Bei positiver gelieferter Summe `S` verteilt der Parser das Elternbudget `P` proportional. Unter einem Elternknoten mit 1 % erhalten zwei gleich gewichtete Kinder je 0,5 %. Weitere Unterteilungen können kleinere positive Werte behalten. In der JSON-Antwort steht ein Dezimalpunkt.
 
 ```text
 w_i = P * r_i / S
-Abrunden, dann restliche Einheiten an die größten Nachkommareste vergeben.
-P = 60; gelieferte Kinderwerte 80, 40 -> 40, 20.
+P = 60, Gewichte 80 und 40 → 40 und 20
 ```
 
 Bei `S = P` bleiben Werte unverändert; ein vollständig mit null beantworteter Satz bleibt null. Eine gelieferte Summe über `P` erzeugt einen `TaxonomyDiscrepancy`-Eintrag. Dieser Summenbefund ist nicht die noch fehlende semantische Kind-/Vater-Konsistenzprüfung.
@@ -72,8 +71,8 @@ Begründung zu erfinden. [Anzeige und Beispiele](USER_GUIDE.md#root-relevance-cl
 `analysisRole=PRODUCT` aktiviert unabhängige Eignung für die Originalanforderung. Kandidaten werden nach Code sortiert, in konfigurierbaren Paketen von höchstens zehn geprüft und anhand der Standard-Mindestgrenze 50 gefiltert: `49, 80, 90` wird im strukturierten Ergebnis `0, 80, 90`. Das ist keine Aufteilung auf 100.
 
 ```text
-Version 1: effektive Relevanz = round(direkte Elternrelevanz * Produkteignung / 100)
-Elternwert 40 und Produkteignung 80 -> effektiver Wert 32.
+Version 2: effektive Relevanz = direkte Elternrelevanz * Produkteignung / 100
+Elternwert 1,5 und Produkteignung 60 -> effektiver Wert 0,9.
 ```
 
 Fehlt ein bewerteter direkter Elternwert, entsteht ein effektiver Ersatzwert `0` mit Warnung, kein Nachweis fehlender Eignung. Die Multiplikation ist eine bestehende Gewichtungsheuristik, keine validierte bedingte Wahrscheinlichkeit. Ein falscher Elternbezug kann die Suche oder den abgeleiteten Wert verzerren. In gemischten Geschwistersätzen erhalten Kategorien das Elternbudget und Produkte unabhängige Eignung; beide Werte dürfen nicht zu einer Erfüllungssumme addiert werden.
@@ -86,7 +85,7 @@ Gleich hohe Scores können gemeinsam benötigte Beiträge, Alternativen oder nur
 
 ## Fehler, gespeicherte Werte und Grenzen
 
-Die beschriebene Basis enthält noch fehlende-Kategorieantwort-zu-null-Ergänzungen und Fehlernullen. Null muss zusammen mit Fehler, Warnung, Status und Rohantwort interpretiert werden. #1113 bearbeitet dies separat; seine Integration ist nicht vorausgesetzt. Eine unterschwellige Antwort ist ebenfalls keine ursprünglich gelieferte Null.
+Der Parser der hierarchischen Analyse prüft die Antwort für alle angebotenen Knoten vor der Normalisierung. Fehlende, fremde oder ungültige Antworten lassen die Frage offen. Ein ausdrücklich gelieferter Nullwert, eine unterhalb des Schwellwerts liegende Produkteignung und ein unbewerteter Knoten haben unterschiedliche Bedeutungen. Ältere Datensätze mit einem nackten Zahlenwert sind nur zusammen mit dem damaligen Status und den verfügbaren Belegen interpretierbar.
 
 `LlmCallDetail` und inkrementelle Ereignisse enthalten bereits normalisierte/gefilterte Werte. `AnalysisResult.rawScores` liegt vor der zusätzlichen Produkt-Elterngewichtung, nicht zwingend vor jeder Transformation der Modellantwort. Rohantwort, `scoreDetails`, `scoreSemanticsVersion`, Warnungen und eingefrorener Katalog gehören zum Nachweis. Bei der weiteren Migration müssen Originalwerte und Transformationen getrennt erhalten bleiben.
 

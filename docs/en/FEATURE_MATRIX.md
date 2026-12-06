@@ -18,6 +18,10 @@ acceptance of the current application.
 |---|---|---|
 | Architecture-guided requirement clarification | Saved proposals, typed questions, human decisions, adoption review, inherited decisions and historical exports | Explicit adoption is separate from approval and reanalysis; live-model semantic quality is not established by playback tests. |
 | Selectable analysis and continuation | Selected roots, FULL/TAXONOMIES_ONLY modes, retained work plans and reuse of validated answers | Scope and errors remain visible; a completed plan is not proof of universal coverage. |
+| Source process in the requirement | The v7 source register identifies supported handoffs, participants, objects and conditions at their original text positions. HTML and Word can show these even for an empty model. [Worked case](../testing/cross-sector-acceptance/source-process/README.md) | A claim of realization in C3 needs separate evidence. Ambiguous or nested conditions remain open for review. |
+| Project matrices and job centre | Both requirement matrices include unmapped requirements. After a memory pause, an operator can explicitly retry or skip a provider call with uncertain outcome in the journal. [Portfolio guide](PROJECT_REQUIREMENT_PORTFOLIO.md) | A missing mapping leaves the assessment open. Resumption uses the reviewed journal revision. |
+| Administrative references | Select a fixed edition or supported FIM Portal JSON for analysis and inspect its saved source references in the report. [Administration integration](VERWALTUNGSINTEGRATION.md) | Imports require a writable private workspace. A source match still needs separate implementation evidence. |
+| Sparx exchange and ADMBw | Export a selected view as XMI, optionally import QEA or produce reviewed native copies, and assess selected C1–S1/R7 delivery rules at a checkpoint. [Sparx guide](../features/sparx-integration.md) · [Delivery profile](../features/admbw-conformance-de.md) | The recipient still needs to verify the agreed EA version, MDG and delivery catalogue. |
 | Semantic editing and Git checkpoints | Durable operations with rationale/inverse data and separate stable Git versions | Editor undo/redo and branch-head undo are different operations. |
 | Local ONNX | Embedding search/scoring | Not a generative relationship or reformulation model; DE/EN interface support is not equal retrieval quality. |
 | Planning profiles | Versioned planned go-live and standard/directive references | A date is not operational availability; a reference is not proof of compliance. |
@@ -43,9 +47,9 @@ The [view and control inventory](../testing/ui-view-control-inventory.md) maps c
 | Architecture view | ✅ | ✅ | ✅ §7 | — | ✅ | ✅ | ⚠️ Implemented; #20/38 are retired seeded illustrations, not current evidence |
 | Relation proposals (accept/reject) | ✅ | ✅ | ✅ §9 | #12, 13, 36 | ✅ | ✅ | Implemented |
 | Snapshot-bound browser/SVG/vector PDF views | ✅ | ✅ | ✅ export boundary | [Workbench](../images/architecture-workbench-current-en.png) | ✅ | ✅ | ✅ Supported human-readable views of the selected persisted snapshot |
-| Mermaid/JSON architecture projections | ✅ | ✅ | ✅ export boundary | #23, 33 | ✅ | ✅ | ⚠️ Migration to the common snapshot-bound artifact envelope, authority headers, and loss manifest remains open in #966 |
-| ArchiMate 3.1 export subset | ✅ | ✅ | ✅ export boundary | #23, 33 | ✅ | ✅ | ⚠️ Experimental bounded subset; versioned mapping/loss profile implemented; independent-tool acceptance remains open in #967 |
-| Visio 2012 VSDX export subset | ✅ | ✅ | ✅ export boundary | #23, 33 | ✅ | ✅ | ⚠️ Experimental bounded subset; typed identities, authorized metadata and versioned loss manifests are implemented; Microsoft Visio desktop certification remains open in #965 |
+| Mermaid/JSON architecture projections | ✅ | ✅ | ✅ export boundary | #23, 33 | ✅ | ✅ | ⚠️ Special-purpose projections. Check the source and provenance of the particular download. |
+| ArchiMate 3.1 export subset | ✅ | ✅ | ✅ export boundary | #23, 33 | ✅ | ✅ | ⚠️ Workbench profile v4 includes a loss manifest. Installed Archi evidence covers earlier profiles. |
+| Visio 2012 VSDX export subset | ✅ | ✅ | ✅ export boundary | #23, 33 | ✅ | ✅ | ⚠️ Experimental bounded subset; typed identities, authorized metadata and versioned loss manifests are implemented; Microsoft Visio desktop certification remains pending |
 | Full-text search | ✅ | ✅ | ✅ §11 | #29 | ✅ | ✅ | Implemented |
 | Semantic/Hybrid search | ✅ | ✅ | ✅ §11 | #30, 31 | ✅ | ✅ | Implemented |
 | Graph exploration (upstream/downstream) | ✅ | ✅ | ✅ §8 | [Graph entry, DE](../images/graph-entry-current-de.png) | ✅ | ✅ | Implemented |
@@ -89,11 +93,11 @@ result. Export formats may still omit or transform semantics.
 
 ### Evidence by format
 
-| Output | 1.4.0 support boundary | Evidence already present | Evidence not claimed |
+| Output | Current support boundary | Evidence already present | Evidence not claimed |
 |---|---|---|---|
 | Browser view, SVG, and vector PDF | Supported human-readable views of the selected persisted snapshot | One neutral server-side diagram scene and snapshot-bound rendering | General model interchange or editability in an external architecture tool |
-| Mermaid and JSON architecture projections | Available special-purpose text/data projections | Existing bounded serializers | Migration to the common snapshot-bound artifact envelope, exact authority headers, and a complete cross-format loss manifest remain pending in #966; do not infer snapshot equivalence without endpoint evidence |
-| **ArchiMate 3.1** | **Experimental bounded ArchiMate 3.1 subset** | Offline validation against the pinned 3.1 XSD set; snapshot-bound workbench ZIP and loss manifest; a separate installed-Archi 5.10.0 check of the exact workbench profile with recorded representation losses | **Independent-tool interoperability is not certified**; Archi erases numeric/boolean declaration types, property-value language markers and source folders. The strict typed reader rejects that changed contract; acceptance in another independent consumer remains pending. See the [profile and evidence contract](../dev/ARCHIMATE_EXCHANGE_PROFILE.md#consumer-evidence-and-remaining-acceptance). |
+| Mermaid and JSON architecture projections | Special-purpose text and data projections | Each endpoint and its input determine the source. | Check each route individually: do not infer snapshot equivalence without endpoint evidence. |
+| **ArchiMate 3.1** | **Experimental bounded ArchiMate 3.1 subset** | Workbench profile v4, offline 3.1 XSD validation, snapshot ZIP and loss manifest. Archi 5.11.0 was exercised with v3. | **Independent-tool interoperability is not certified**. Reviewed Archi returns require the original export. The v3 product run does not establish v4 acceptance. [Profile and evidence](../dev/ARCHIMATE_EXCHANGE_PROFILE.md#consumer-evidence-and-remaining-acceptance) |
 | **Visio 2012 VSDX** | **Experimental bounded Visio 2012 subset** | Deterministic OPC/VSDX package structure, relationship and content-type checks, masterless connector geometry, XMLBeans validation, and Apache POI technical-reader loading/rendering; the workbench download is bound to the selected snapshot | **Microsoft Visio desktop certification pending**: open, edit, save, and reopen behavior in a documented Microsoft Visio desktop version has not been certified; the versioned handoff/loss manifest and stable typed Shape Data are included |
 
 ### Required product wording
@@ -104,11 +108,9 @@ Use these descriptions consistently:
 - **Experimental bounded Visio 2012 subset — Microsoft Visio desktop certification pending.**
 - **Snapshot-bound export — downloading does not invoke the LLM.**
 
-Until #965 and #967 are complete, public documentation and UI text must not claim
-general Visio 2013+ compatibility, production-ready editable VSDX handoff, general
-ArchiMate standards certification, lossless semantic round trips, or import
-acceptance by named third-party tools. #964 owns the frozen-SHA documentation
-reconciliation; #966 owns the common artifact-envelope and authority work.
+The historical implementation records are #964, #965, #966 and #967.
+For a new delivery, use the evidence for the specific profile and recipient tool.
+[Recorded interoperability checks](../qa/standards-interoperability.md)
 
 ## Admin/Automation Features (API-first — no GUI required)
 

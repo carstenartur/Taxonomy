@@ -297,12 +297,12 @@ See the [email intake setup guide](../de/MAIL_ANALYSIS.md) for the mailbox, SMTP
 
 ## Local security, administration and Keycloak
 
-`ADMIN_PASSWORD` and `TAXONOMY_ADMIN_PASSWORD` are deliberately separate. The former is an additional token for sensitive Actuator/admin-token checks. The latter bootstraps the local `admin` account. When local authentication starts outside the production profile without `TAXONOMY_ADMIN_PASSWORD`, the application writes a one-time random bootstrap password to an owner-only temporary file, logs only its path, and requires the password to be changed. The production profile fails startup unless the configured password is non-placeholder and at least 16 characters.
+`ADMIN_PASSWORD` and `TAXONOMY_ADMIN_PASSWORD` are deliberately separate. The former is an additional token for sensitive Actuator/admin-token checks. The latter bootstraps the local `admin` account. When local authentication starts outside the production profile without `TAXONOMY_ADMIN_PASSWORD`, the application writes a one-time random bootstrap password to an owner-only temporary file, logs only its path, and requires the password to be changed. Local production login requires a unique value of at least 16 characters. The Keycloak production profile validates its OIDC credentials instead.
 
 | Variable | Spring property / scope | Default | Meaning |
 |---|---|---|---|
 | `ADMIN_PASSWORD` | `admin.token` | empty | Optional `X-Admin-Token`/Bearer value for sensitive Actuator and legacy admin-token checks. Empty disables this extra token layer; it does not replace role-based login authorization. |
-| `TAXONOMY_ADMIN_PASSWORD` | `taxonomy.admin-password` | empty outside production; required in production | Initial local administrator credential. An empty value in non-production causes Taxonomy to write a one-time random password to an owner-only temporary file and log only its path. |
+| `TAXONOMY_ADMIN_PASSWORD` | `taxonomy.admin-password` | required for local production login | Initial local administrator credential. An empty value in non-production causes Taxonomy to write a one-time random password to an owner-only temporary file and log only its path. |
 | `TAXONOMY_BEARER_MAX_TOKEN_LENGTH` | `taxonomy.security.bearer.max-token-length` | `8192` | Maximum bearer token length in characters for Keycloak API authentication. Longer tokens are rejected before provider authentication. |
 | `TAXONOMY_LOGIN_RATE_LIMIT` | `taxonomy.security.login-rate-limit.enabled` | `true` | Enables failed-login rate limiting by client address. |
 | `TAXONOMY_LOGIN_MAX_ATTEMPTS` | `taxonomy.security.login-rate-limit.max-attempts` | `5` | Failed attempts allowed before lockout. |

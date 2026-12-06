@@ -38,13 +38,13 @@ Concept provenance and proposed-relationship provenance remain separate: an AI e
 
 Families/categories use the parent budget. Concrete `PRODUCT` entries receive independent suitability against the original requirement in batches of at most ten. The default threshold 50 turns lower values into structured zeros. Multiple products can score highly at once; their sum need not equal the family score.
 
-Downstream weighting remains `round(parent relevance * suitability / 100)`: 40 and 80 produce 32. The heuristic is not validated conditional probability. The shared contract explains failure zeros, absent parent scores, root normalization, and original-response versus stored/effective values. Only complete successful assessment without a suitable candidate may establish a confirmed catalogue coverage-gap finding. #1118 does not change these formulas.
+Version 2 derives effective relevance as `parent relevance × suitability / 100`. A family relevance of 1.5% and suitability of 60% retain an effective 0.9%. This weighting supports ranking. A confirmed catalogue coverage gap requires a complete, successful assessment without a suitable candidate. Missing parent scores and open product assessments require separate interpretation. [Scoring contract](../TAXONOMY_SCORING.md)
 
 A hazard record, action plan and effectiveness evidence can be jointly needed; other reporting forms can be alternatives for one contribution. Suitability does not distinguish these cases. Concrete contribution, access and conditions must justify need and relationships.
 
 ## Acceptance
 
-Preserve original identity, content, status, sensible parent relationships and order. Attach only documented IP gaps; lose or duplicate no original entry. A local navigation level changes neither suitability nor necessity. A matching local branch remains navigable, but architectural edges to it are visibly rejected. Original intermediate nodes remain possible; jointly required products coexist. Unresolved attachment must not silently exclude matching original entries. Semantic placement, active navigation, endpoint enforcement and coordinated scoring changes remain open in #1111.
+Preserve original identity, content, status, sensible parent relationships and order. Attach only documented IP gaps; lose or duplicate no original entry. A local navigation level changes neither suitability nor necessity. A matching local branch remains navigable, but architectural edges to it are visibly rejected. Original intermediate nodes remain possible; jointly required products coexist. Unresolved attachment must not silently exclude matching original entries. The [original acceptance criteria](https://github.com/carstenartur/Taxonomy/issues/1111) describe the intended placement and enforcement. A reviewed regrouping requires evidence for the particular catalogue version.
 
 ## Implementation sources
 

@@ -21,17 +21,18 @@ This guide describes supported deployment modes and their persistence, security 
 ```bash
 git clone https://github.com/carstenartur/Taxonomy.git
 cd Taxonomy
-./mvnw install -DskipTests
-./mvnw -pl taxonomy-app spring-boot:run
+./mvnw -pl taxonomy-app -am package -DskipTests
+java -Dloader.path=taxonomy-app/target/features -jar taxonomy-app/target/taxonomy-app-*.jar --taxonomy.plugins.directory=taxonomy-app/target/plugins
 ```
 
 Or run the published image:
 
 ```bash
-docker run --rm -p 8080:8080 ghcr.io/carstenartur/taxonomy:latest
+export TAXONOMY_ADMIN_PASSWORD="${TAXONOMY_ADMIN_PASSWORD:-$(openssl rand -hex 24)}"
+docker run --rm -p 127.0.0.1:8080:8080 -e TAXONOMY_ADMIN_PASSWORD ghcr.io/carstenartur/taxonomy:latest
 ```
 
-Open `http://localhost:8080`. This exposes unencrypted HTTP and uses in-memory persistence unless additional variables are supplied. Never expose this command directly to the internet.
+Open `http://localhost:8080`. Sign in as `admin` with the supplied password. This local container serves HTTP on loopback and stores its database in memory.
 
 ## 2. Production baseline: Docker Compose with Caddy
 
@@ -99,7 +100,7 @@ docker compose -f docker-compose.prod.yml up -d --force-recreate taxonomy
 The supplied embedded baseline uses:
 
 ```text
-jdbc:hsqldb:file:/app/data/taxonomydb;hsqldb.default_table_type=cached;shutdown=true
+jdbc:hsqldb:file:/app/data/taxonomydb;hsqldb.default_table_type=cached;hsqldb.write_delay_millis=0;shutdown=true
 TAXONOMY_DDL_AUTO=update
 TAXONOMY_SEARCH_DIRECTORY_TYPE=local-filesystem
 TAXONOMY_SEARCH_DIRECTORY_ROOT=/app/data/lucene-index
@@ -152,7 +153,7 @@ Production requirements:
 - never use `admin` as the password;
 - enable `TAXONOMY_REQUIRE_PASSWORD_CHANGE=true`;
 - keep login rate limiting and audit logging enabled;
-- assign USER, ARCHITECT and ADMIN according to least privilege;
+- assign READER, USER (Analyst), ARCHITECT and ADMIN independently. ADMIN alone grants technical administration. See the [role and scope matrix](SECURITY.md#roles-and-permissions).
 - use Keycloak/OIDC for centralized enterprise identity where available.
 
 Administrative diagnostics, prompts, logs and preferences are authorized by `ROLE_ADMIN`. There is no separate shared admin-panel password.
@@ -235,7 +236,7 @@ A backup is not accepted until it has been restored on a separate instance and t
 
 ## 8. Render.com
 
-Render Free is suitable for a public demonstration only:
+Render delivery is disabled in the [delivery workflow](../../.github/workflows/delivery.yml). For a manually configured Render service, set the health check path to `/actuator/health/readiness`. The `/api/status/startup` path in the example blueprint requires an authenticated user. The free configuration has the following limits:
 
 - no persistent disk;
 - in-memory HSQLDB and heap index;
@@ -298,16 +299,16 @@ Complete [Deployment Checklist](DEPLOYMENT_CHECKLIST.md), including:
 The release archive `taxonomy-<version>-distribution.tar.gz` contains `app.jar`, `features/`
 (six feature JARs) and `plugins/` (the independently built Mermaid adapter). Copy
 all three together. A lone host JAR intentionally provides only the fixed core.
-Docker and native packages include the complete distribution; native launchers
-resolve the two directories against the installation, independently of the working directory.
-For a downloaded 1.5.0 release, verify the archive and start from its extracted directory:
+Docker and native packages include these six features and Mermaid. Operators install the optional [Sparx](../../plugins/taxonomy-sparx-plugin/README.md), [LeanIX](../../plugins/taxonomy-leanix-plugin/README.md) and [Alfabet](../../plugins/taxonomy-alfabet-plugin/README.md) plugins separately. Native launchers resolve both directories relative to the installation.
+Download the distribution and its matching checksum from the [release page](https://github.com/carstenartur/Taxonomy/releases). Set `taxonomy_version` to the downloaded version (without the leading `v`). Run these commands in the download directory.
 
 ```sh
-sha256sum --check taxonomy-1.5.0-distribution.tar.gz.sha256
-tar -xzf taxonomy-1.5.0-distribution.tar.gz
-cd taxonomy-1.5.0
-sha256sum --check SHA256SUMS
-java -jar app.jar
+: "${taxonomy_version:?Set taxonomy_version to the downloaded version}"
+sha256sum --check "taxonomy-${taxonomy_version}-distribution.tar.gz.sha256" &&
+  tar -xzf "taxonomy-${taxonomy_version}-distribution.tar.gz" &&
+  cd "taxonomy-${taxonomy_version}" &&
+  sha256sum --check SHA256SUMS &&
+  java -jar app.jar
 ```
 
 For a source build, run these commands from the repository root after `./mvnw package`.

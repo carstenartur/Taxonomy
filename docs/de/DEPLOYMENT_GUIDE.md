@@ -16,6 +16,8 @@ Dieses Dokument beschreibt die sicherheits- und persistenzrelevanten Mindestanfo
 | `mssql` / `oracle` | externe Testdatenbank | Kompatibilitätsevaluation; produktiver Migrations-, Upgrade- und Restore-Vertrag ausstehend |
 | Render Free | flüchtig | öffentliche Demonstration, nicht kollaborative Produktion |
 
+Der [Delivery-Workflow](../../.github/workflows/delivery.yml) aktiviert keine Render-Bereitstellung. Bei manueller Nutzung der Render-Vorlage den Health-Check-Pfad auf `/actuator/health/readiness` setzen. Der in der Vorlage eingetragene Pfad `/api/status/startup` erfordert eine angemeldete Identität.
+
 ## Produktivstart mit Docker und Caddy
 
 ```bash
@@ -29,13 +31,13 @@ Nur Caddy veröffentlicht Ports am Host. Mit `SERVER_FORWARD_HEADERS_STRATEGY=na
 Der Stack aktiviert `production,hsqldb` und verwendet folgende Einstellungen:
 
 ```text
-TAXONOMY_DATASOURCE_URL=jdbc:hsqldb:file:/app/data/taxonomydb;hsqldb.default_table_type=cached;shutdown=true
+TAXONOMY_DATASOURCE_URL=jdbc:hsqldb:file:/app/data/taxonomydb;hsqldb.default_table_type=cached;hsqldb.write_delay_millis=0;shutdown=true
 TAXONOMY_DDL_AUTO=update
 TAXONOMY_SEARCH_DIRECTORY_TYPE=local-filesystem
 TAXONOMY_SEARCH_DIRECTORY_ROOT=/app/data/lucene-index
 ```
 
-Ein Produktionsstart wird verweigert, wenn das Administratorpasswort fehlt, einem dokumentierten Platzhalter entspricht oder kürzer als 16 Zeichen ist.
+Bei lokaler Anmeldung verlangt das Produktionsprofil ein eigenes Administratorpasswort mit mindestens 16 Zeichen. Der geführte Keycloak-Betrieb prüft stattdessen Issuer, Client-ID und Client-Secret. Siehe [Keycloak-Einrichtung](KEYCLOAK_SETUP.md).
 
 Das generische `production`-Profil verwendet für die HSQLDB-Compose-Basis
 `ddl-auto=update`. Für PostgreSQL setzen Sie ausdrücklich
@@ -79,7 +81,7 @@ Umstellung prüfen und erhalten.
 
 - TLS über Caddy, Ingress oder einen freigegebenen Reverse Proxy terminieren.
 - `TAXONOMY_SWAGGER_PUBLIC=false`, Audit-Logging und Login-Limitierung aktiv lassen.
-- USER, ARCHITECT und ADMIN nach dem Minimalprinzip vergeben.
+- READER, USER (Analyst), ARCHITECT und ADMIN unabhängig zuweisen. ADMIN allein berechtigt zur technischen Administration. Siehe [Rollen und Berechtigungen](SECURITY.md#rollen-und-berechtigungen).
 - Browser-Sitzungen benötigen für schreibende API-Aufrufe einen CSRF-Token.
 - Diagnose, Prompts, Logs und Einstellungen sind ausschließlich über `ROLE_ADMIN` zugänglich.
 - Container über Image-Digest statt nur über `latest` festlegen.
@@ -105,17 +107,16 @@ Vor dem Go-live die [Deployment-Checkliste](DEPLOYMENT_CHECKLIST.md) vollständi
 Das Release-Archiv `taxonomy-<version>-distribution.tar.gz` enthält `app.jar` sowie
 `features/` mit sechs Fach-JARs und `plugins/` mit dem separat gebauten Mermaid-Adapter.
 Alle drei gemeinsam ausliefern. Die Host-JAR allein enthält absichtlich nur den festen
-Kern. Docker und native Pakete enthalten die Vollausstattung; native Starter beziehen
-beide Verzeichnisse auf die Installation, unabhängig vom Arbeitsverzeichnis.
-Bei einem heruntergeladenen Release 1.5.0 zuerst die Prüfsummen prüfen und dann
-aus dem entpackten Verzeichnis starten:
+Kern. Docker und native Pakete enthalten diese sechs Fachpakete und Mermaid. [Sparx](../../plugins/taxonomy-sparx-plugin/README.md), [LeanIX](../../plugins/taxonomy-leanix-plugin/README.md) und [Alfabet](../../plugins/taxonomy-alfabet-plugin/README.md) lassen sich separat als Plugins installieren. Native Starter beziehen beide Verzeichnisse auf die Installation.
+Distribution und zugehörige Prüfsumme von der [Release-Seite](https://github.com/carstenartur/Taxonomy/releases) herunterladen. Im Download-Verzeichnis `taxonomy_version` auf die heruntergeladene Version ohne führendes `v` setzen und ausführen.
 
 ```sh
-sha256sum --check taxonomy-1.5.0-distribution.tar.gz.sha256
-tar -xzf taxonomy-1.5.0-distribution.tar.gz
-cd taxonomy-1.5.0
-sha256sum --check SHA256SUMS
-java -jar app.jar
+: "${taxonomy_version:?Set taxonomy_version to the downloaded version}"
+sha256sum --check "taxonomy-${taxonomy_version}-distribution.tar.gz.sha256" &&
+  tar -xzf "taxonomy-${taxonomy_version}-distribution.tar.gz" &&
+  cd "taxonomy-${taxonomy_version}" &&
+  sha256sum --check SHA256SUMS &&
+  java -jar app.jar
 ```
 
 Für einen Quellcode-Build nach `./mvnw package` diese Befehle im Repository-Stamm

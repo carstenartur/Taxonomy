@@ -8,7 +8,7 @@ BR means Business Roles, not Business Rules. The prompt considers actors, stakeh
 
 ## Current scoring
 
-BR uses category / parent-budget scoring, not independent product suitability. Two roles may receive 30 each from parent 60. These numbers measure neither staffing nor authority. Shared normalization, zero, root and failure limitations apply. Original ancestor descriptions remain in LLM context.
+BR uses category / parent-budget scoring, not independent product suitability. Two roles may receive 30 each from parent 60. These numbers measure neither staffing nor authority. The root is assessed independently. Child weights retain fractional percentages. Original ancestor descriptions remain in LLM context.
 
 ## Multiple matches and consequences
 

@@ -8,7 +8,7 @@ CP betrachtet funktionale Fähigkeiten, Kapazitäten sowie Fähigkeitsbedarfe od
 
 ## Bewertung heute
 
-Der CP-Prompt verwendet dieselbe Kategorie-/Elternbudgetverteilung wie BP. Mehrere Fähigkeitskinder können positive Anteile erhalten. Bei Elternwert 60 können zwei gleichgewichtige Kinder je 30 erhalten, obwohl beide vollständig benötigt werden. Eigene und anwendbare Quell-Vorfahrenbeschreibungen bestimmen den LLM-Kontext. Die gemeinsamen Grenzen für Wurzeln, fehlende Antworten und Rundung gelten unverändert.
+Der CP-Prompt verwendet dieselbe Kategorie-/Elternbudgetverteilung wie BP. Mehrere Fähigkeitskinder können positive Anteile erhalten. Bei Elternwert 60 können zwei gleichgewichtige Kinder je 30 erhalten, obwohl beide vollständig benötigt werden. Eigene und anwendbare Quell-Vorfahrenbeschreibungen bestimmen den LLM-Kontext. Die Wurzel wird unabhängig bewertet. Ein fehlender Beleg lässt die Frage offen.
 
 ## Mehrere Treffer und Konsequenzen
 

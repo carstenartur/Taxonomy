@@ -46,7 +46,7 @@
 
 | Begriff | Definition |
 |---------|-----------|
-| **Bewertung (Score)** | Ganzzahl 0–100, die das LLM einem Taxonomie-Knoten zuweist und die Relevanz für eine Geschäftsanforderung angibt. 0 = „bewertet, aber nicht relevant"; Abwesenheit = „noch nicht bewertet". |
+| **Bewertung (Score)** | Prozentwert von 0 bis 100, auch mit Nachkommastellen. Wurzelrelevanz, Kategorieanteil und Produkteignung folgen unterschiedlichen Regeln. Eine offene Bewertung hat keinen gemessenen Zahlenwert. |
 | **Anker** | Ein Knoten, dessen LLM-Bewertung die Ankerschwelle erreicht (≥ 70, oder ≥ 50 als Rückfall). Anker sind die Ausgangspunkte für die Relevanzpropagierung. |
 | **Relevanz** | Gleitkommawert 0,0–1,0, abgeleitet aus der Ankerbewertung geteilt durch 100 und durch BFS-Sprünge gedämpft. |
 | **Propagierung** | BFS-Durchlauf von Taxonomie-Beziehungen ausgehend von Ankerknoten. Jeder Sprung multipliziert die Relevanz mit einem typspezifischen Gewicht und einem Dämpfungsfaktor. |
@@ -102,14 +102,9 @@ Phase 4: Diagrammprojektion und Export (falls angefordert)
 
 Das LLM bewertet Taxonomie-Knoten nach einem Top-Down-Budget-Propagierungsmuster:
 
-1. **Root-Level-Bewertung:** Jede der 8 Taxonomie-Wurzeln wird unabhängig
-   durch das LLM auf einer Skala von 0–100 bewertet. Die Reihenfolge ist:
-   `BP, CP, CR, CO, CI, UA, BR, IP`.
+1. **Wurzelbewertung.** Jede ausgewählte Taxonomiewurzel wird unabhängig bewertet. Eine begründete Rückfrage lässt sie ohne numerischen Wert offen.
 
-2. **Budget-Propagierung:** Wenn die Bewertung einer Wurzel > 0 ist,
-   wird diese Bewertung zum _Budget_ für ihre Level-1-Kinder. Das LLM
-   wird erneut mit den Kindern aufgerufen, deren Summe das Budget des
-   Elternknotens nicht überschreiten sollte.
+2. **Elternbudget.** Der positive Wert einer Kategorie wird auf ihre angebotenen Unterkategorien verteilt. Bei abweichender positiver Summe normalisiert der Parser die gültigen Werte proportional. Ein vollständig mit null beantworteter Satz bleibt null. Konkrete Produkte erhalten eine eigenständige Eignungsbewertung.
 
 3. **Rekursiver Abstieg:** Wenn ein Kind eine Bewertung > 0 hat, wird
    der Prozess rekursiv auf dessen Kinder angewandt.
@@ -119,7 +114,7 @@ Das LLM bewertet Taxonomie-Knoten nach einem Top-Down-Budget-Propagierungsmuster
 5. **Ratenlimit-Behandlung:** Bei einer `LlmRateLimitException` werden
    verbleibende Wurzeln übersprungen. Der Ergebnisstatus wird `PARTIAL`.
 
-**Ausgabe:** `AnalysisResult` mit `Map<String, Integer>` nodeCode → Bewertung.
+**Ausgabe:** `AnalysisResult` mit `Map<String, Double>` nodeCode → Bewertung.
 
 **Nur Altmodus — was das LLM _nicht_ tut:** Das LLM wählt keine Anker aus, propagiert
 keine Relevanz, erzeugt keine Wirkungsbeziehungen und entscheidet nicht,
@@ -132,7 +127,7 @@ deterministische Schritte _nach_ Abschluss der Bewertung.
 
 **Nur Altmodus.** Die standardmäßige anforderungsspezifische Suche ruft diesen Generator nicht auf.
 
-**Einstiegspunkt:** `AnalysisRelationGenerator.generate(Map<String, Integer> scores)`
+**Einstiegspunkt:** `AnalysisRelationGenerator.generate(Map<String, Double> scores)`
 
 Nach der LLM-Bewertung erzeugt das System deterministisch provisorische
 Beziehungshypothesen:
@@ -332,22 +327,19 @@ Beziehungsvorschlag-Feature verwendet).
 
 ## Persistenzmodell
 
-Die folgende Tabelle beschreibt alte/globale Katalogobjekte. Die Portfolioanalyse
-speichert Snapshots mit eingefrorenem anforderungsspezifischem `relationSearchReport`;
-die In-Memory-Beschreibung von `SavedAnalysis` betrifft nur den Ad-hoc-Clientexport.
-Standardmäßige Beziehungsbefunde fügen keine globale Hypothese ein und ändern die
-aktive Workspace-DSL nicht.
+Ein Ad-hoc-Arbeitsentwurf, eine portable JSON-Datei und der unveränderliche Projektsnapshot haben verschiedene Lebenszyklen. Ein neuer Projekt-Snapshot bindet die Analyse an genau eine Anforderungsversion. Ein gespeicherter Beziehungsbefund wird erst durch eine separate Modellentscheidung übernommen.
 
 | Daten | Speicher | Tabelle/Ort | Lebensdauer |
 |-------|---------|-------------|-------------|
-| Taxonomie-Knoten (~2.500) | HSQLDB | `taxonomy_node` | Aus Excel beim Start geladen |
-| Bestätigte Beziehungen | HSQLDB | `taxonomy_relation` | Permanent |
-| Beziehungshypothesen | HSQLDB | `relation_hypothesis` | Permanent bis gelöscht |
-| Hypothesen-Nachweise | HSQLDB | `relation_evidence` | Permanent; mit Hypothese verknüpft |
-| DSL-Snapshots | HSQLDB (JGit) | `git_packs`, `git_reflog` | Permanent; versioniert |
-| Analyse-Bewertungen | **Nicht serverseitig** | In-Memory `SavedAnalysis` DTO | Client lädt als JSON herunter |
-| Architekturansichten | **Nicht persistiert** | In-Memory | Pro Anfrage |
-| Diagrammmodelle | **Nicht persistiert** | In-Memory | Pro Anfrage |
+| Taxonomie-Knoten (~2.500) | Datenbank | `taxonomy_node` | Aus Excel beim Start geladen |
+| Bestätigte Beziehungen | Datenbank | `taxonomy_relation` | Permanent |
+| Beziehungshypothesen | Datenbank | `relation_hypothesis` | Permanent bis gelöscht |
+| Hypothesen-Nachweise | Datenbank | `relation_evidence` | Permanent; mit Hypothese verknüpft |
+| DSL-Snapshots | Datenbank (JGit) | `git_packs`, `git_reflog` | Permanent; versioniert |
+| Ad-hoc-Arbeitsentwurf | Datenbank | `analysis_working_draft` | Revisionsgebundener Arbeitsstand pro Benutzer und Workspace |
+| Projektanalyse mit Bewertungen und gespeicherter Architektur | Datenbank | `req_analysis_snapshot` | Unveränderlicher Snapshot der Anforderungsversion |
+| Portable Analyse | JSON-Datei | `SavedAnalysis` | Exportiert und wieder ladbar |
+| Diagrammprojektion | In-Memory | `DiagramModel` | Aus dem ausgewählten Stand für die Darstellung abgeleitet |
 
 ---
 
@@ -436,8 +428,7 @@ an diese Konstanten, sodass es genau eine Wahrheitsquelle gibt.
 2. **`LLM_SUPPORTED`-Herkunft ungenutzt.** Reserviert für zukünftige
    LLM-Evaluierung von Hypothesen.
 
-3. **SavedAnalysis nicht serverseitig persistiert.** Analyseergebnisse
-   müssen clientseitig gespeichert werden.
+3. **Nachweishistorie.** Ein Arbeitsentwurf hält den aktuellen Stand. Zur versionierten Nachprüfung einer Projektanforderung den passenden [Projektsnapshot](PROJECT_REQUIREMENT_PORTFOLIO.md) wählen.
 
 4. **Kompatibilitätsmatrix unvollständig.** Nicht alle Root-Kombinationen
    sind abgedeckt.
@@ -445,5 +436,4 @@ an diese Konstanten, sodass es genau eine Wahrheitsquelle gibt.
 5. **Einzelanbieter-Bewertung.** Keine Ensemble-Bewertung oder
    Kreuzvalidierung zwischen Anbietern.
 
-6. **Budget-Propagierung nicht strikt erzwungen.** Das LLM kann
-   Bewertungen liefern, die das Budget über- oder unterschreiten.
+6. **Aussagekraft der Gewichte.** Die Normalisierung verteilt ein Kategorienbudget. Ein kleiner Anteil kann für die Anforderung unverzichtbar sein. [Bewertungsregeln](TAXONOMY_SCORING.md)

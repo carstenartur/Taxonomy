@@ -28,23 +28,18 @@ Dieses Dokument beschreibt die betrieblichen Verfahren für den Betrieb des Taxo
 
 ## Systemanforderungen
 
-### Minimum (Entwicklung / Kleine Teams)
+Taxonomy läuft mit Java 25. Der Ressourcenbedarf hängt von den aktivierten
+Funktionen, dem Modell, dem Katalog, der Zahl paralleler Analysen und den
+gespeicherten Daten ab. Das Standard-Image begrenzt den Java-Heap für kleine
+Demo-Container auf 220 MiB. Das Image mit ONNX-Modell verwendet 768 MiB Heap,
+das zugehörige Beispiel startet mit 2 GiB Container-Speicher. Native Inferenz,
+Lucene und der übrige Prozess belegen zusätzlich Speicher außerhalb des Heaps.
+Prüfen Sie die Reserven mit einer typischen Suche, Portfolioanalyse und einem
+Export. Planen Sie persistenten Speicher für Datenbank, Indizes, Sicherungen
+und gegebenenfalls lokale Modelldateien ein.
 
-| Ressource | Anforderung |
-|---|---|
-| **CPU** | 2 Kerne |
-| **RAM** | 512 MB (ohne Embedding), 1 GB (mit Embedding) |
-| **Festplatte** | 500 MB (Anwendung + Daten) |
-| **Java** | 25+ (JRE) |
-
-### Empfohlen (Produktion / 10+ Benutzer)
-
-| Ressource | Anforderung |
-|---|---|
-| **CPU** | 4 Kerne |
-| **RAM** | 2–4 GB |
-| **Festplatte** | 5 GB (SSD empfohlen für Lucene-Index) |
-| **Datenbank** | PostgreSQL 16+ (extern) |
+Siehe [Image-Varianten und ONNX-Messbeispiel](CONTAINER_IMAGE.md) und
+[Datenbank-Betriebsarten](DATABASE_SETUP.md).
 
 ---
 
@@ -54,18 +49,18 @@ Dieses Dokument beschreibt die betrieblichen Verfahren für den Betrieb des Taxo
 
 | Endpunkt | Authentifizierung erforderlich | Zweck |
 |---|---|---|
-| `GET /api/status/startup` | Nein | Gibt 200 zurück, sobald die Anwendung Verbindungen akzeptiert. Verwenden Sie diesen Endpunkt als Docker/Kubernetes Health Check. |
-| `GET /actuator/health` | Nein (Zusammenfassung), Ja (Details) | Spring Boot Health Indicator — aggregiert Datenbank-, Festplatten- und Lucene-Status |
+| `GET /api/status/startup` | Ja | Fortschritt der Kataloginitialisierung für angemeldete Benutzer. |
+| `GET /actuator/health` | Nein (Zusammenfassung), Ja (Details) | Zusammengefasster Spring-Boot-Zustand einschließlich Kataloginitialisierung |
 | `GET /actuator/health/liveness` | Nein | Kubernetes Liveness Probe |
 | `GET /actuator/health/readiness` | Nein | Kubernetes Readiness Probe |
-| `GET /api/ai-status` | Ja | Verfügbarkeit des LLM-Anbieters (connected / degraded / unavailable) |
-| `GET /api/embedding/status` | Ja | Status des lokalen Embedding-Modells |
+| `GET /api/ai-status` | Ja | Anbieterverfügbarkeit (`FULL`, `LIMITED`, `UNAVAILABLE`, `UNKNOWN`) |
+| `GET /api/embedding/status` | Ja | Lokales Modell und Bereitschaft der semantischen Suche (`semanticReady`) |
 
 ### Docker Health Check
 
 ```dockerfile
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD wget -q --spider http://localhost:8080/api/status/startup || exit 1
+HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=5 \
+  CMD curl --fail --silent --show-error http://127.0.0.1:8080/actuator/health/readiness >/dev/null || exit 1
 ```
 
 ### Kubernetes Probes
@@ -194,6 +189,8 @@ LOGGING_LEVEL_ORG_ECLIPSE_JGIT=INFO    # JGit-Operationen
 ---
 
 ## Sicherung und Wiederherstellung
+
+Für eine angehaltene Installation beschreiben die versionsgebundenen Verfahren die native Wiederherstellung mit [dateibasierter HSQLDB](../testing/native-installation-recovery.md) beziehungsweise [PostgreSQL 16](../testing/native-postgresql-recovery.md). In ein separates Ziel wiederherstellen und die Anwendung dort prüfen. Für die portablen Exporte der Oberfläche gilt ein eigener [Wiederherstellungsumfang](../testing/portable-restore-owner-gaps.md).
 
 ### Was gesichert werden muss
 
@@ -327,7 +324,7 @@ Worker. Mehrere Web-Replikate bleiben eine gesondert zu prüfende Konfiguration.
 
 | Parameter | Umgebungsvariable | Standard | Empfehlung |
 |---|---|---|---|
-| JVM-Heap | `JAVA_OPTS` | 220 MB | 1–2 GB für Produktion |
+| JVM-Heap | `JAVA_OPTS` | 220 MiB (Standard-Image), 768 MiB (ONNX-Image) | Heap und Prozesslimit anhand der typischen Arbeitslast bemessen |
 | LLM-Ratenlimit | `TAXONOMY_LLM_RPM` | 5 | An Anbieterkontingent anpassen |
 | Eingehendes LLM-Kontingent | `TAXONOMY_RATE_LIMIT_PER_MINUTE` | 10 | Je authentifizierter Identität und Anwendungsinstanz dimensionieren |
 | JDBC-Batch-Größe | `spring.jpa.properties.hibernate.jdbc.batch_size` | 50 | Für die meisten Workloads geeignet |

@@ -8,7 +8,7 @@ CP addresses functional abilities, capacities and capability needs or gaps. Grou
 
 ## Current scoring
 
-CP shares BP's category / parent-budget calculation. Two equally weighted children may receive 30 each from parent 60 even when both are indispensable. Own and applicable source-ancestor descriptions provide LLM context. Shared root, missing-answer and rounding limitations apply.
+CP shares BP's category / parent-budget calculation. Two equally weighted children may receive 30 each from parent 60 even when both are indispensable. Own and applicable source-ancestor descriptions provide LLM context. The root is assessed independently. A missing assessment leaves the question open.
 
 ## Multiple matches and consequences
 

@@ -72,8 +72,7 @@ Zugriffskontrolle. ETags unterstützen bedingtes Lesen. Der aktuelle Stream ist 
 einzige unterstützte Konfigurationskontext. Anforderungsendpunkte liefern nur die
 aktuell freigegebene Textversion: Ältere Versionen sind kein historisches
 Freigabearchiv. Beliebige OSLC-Abfragen und allgemeines Configuration Management
-sind nicht implementiert. XMI-, UAF-, SysML- und Herstelleradapter bleiben optionale
-Erweiterungen derselben Schnittstelle.
+sind nicht implementiert. Der gesonderte Sparx-XMI-2.1-Konnektor ermöglicht den geprüften Austausch mit stabilen GUIDs. Das separat installierbare QEA-Plugin ergänzt den nativen Dateiaustausch. Für ausgewählte UAF-/DoDAF-Konstrukte steht außerdem der [Framework-Import](../de/FRAMEWORK_IMPORT.md) bereit. [Sparx-Austauschprofile](sparx-integration-de.md)
 
 Dateien sind auf 16 MiB und 10.000 fachliche Objekte begrenzt. Anforderungen haben
 höchstens 240 Titel- und 100.000 Textzeichen. Architekturbatches sind auf 2.000
@@ -136,8 +135,7 @@ CI-Abnahme bleibt erforderlich. Details und API-Verträge stehen in der
 
 Das explizite Profil `taxonomy-archi-5.10-return-v1` unterstützt die **inhaltserhaltende
 Rückgabe** eines Taxonomy-Workbench-Exports über Archi 5.10. Inhaltliche Bearbeitung
-in Archi wird nicht unterstützt. Der Reader prüft ursprüngliche Workbench-Exporte der Versionen v2 und v3
-jeweils anhand ihres Profilvertrags. Beide HTTP-Importaktionen erfordern
+in Archi wird nicht unterstützt. Der Reader prüft Originale mit den Workbench-Profilen v2, v3 und v4. Neue Exporte verwenden v4. Ein Produkttest gilt für die jeweils verwendete Profilfassung, Datei und Archi-Version. [Workbench-Profile](../dev/ARCHIMATE_EXCHANGE_PROFILE.md) Beide HTTP-Importaktionen erfordern
 eine bearbeitbare Arbeitskopie; zentrale Lesekontexte erlauben nur die Vorschau.
 
 Hat Archi die abschließenden Leerzeichen eines Modell- oder Sichtnamens entfernt, zeigt die Vorschau das Profil `taxonomy-archi-5.12-return-v1` an. Sie weist den Verlust für jeden betroffenen Namen aus und übernimmt die genaue Schreibweise aus der Originaldatei. Der Prüffingerabdruck bindet das angewandte Profil an beide Dateien.
@@ -176,8 +174,7 @@ werden nicht wiederhergestellt; diese Auslassungen stehen in der Vorschau.
 
 Die Multipart-Endpunkte lauten `POST /api/import/preview/archimate-return`
 (`original`, `file`) und `POST /api/import/archimate-return` (dieselben Dateien und
-`reviewedFingerprint`), jeweils maximal 16 MiB pro Datei. Für die Übernahme gilt die
-bestehende Architekt-/Administratorberechtigung. Der bestehende Produkttest prüft den
+`reviewedFingerprint`), jeweils maximal 16 MiB pro Datei. Für die Vorschau gilt `analysis:run` (Rolle `USER` oder `ARCHITECT`). Die Übernahme erfordert die Rolle `ARCHITECT` mit Importberechtigung. Bei Bearer-Anmeldung muss der Token für die jeweilige Aktion den Scope `analysis:run` bzw. `integration:import` enthalten. Der bestehende Produkttest prüft den
 Adapter mit seinem frisch durch Archi erzeugten Dateipaar und speichert beide Hashes
 und Rückgabeverluste. `ArchiMateReturnUiIT` im bestehenden Browser-Owner prüft echten Dateiupload,
 Bestätigung, Übernahme und Duplikaterkennung nach Neuladen. Beide Nachweise müssen

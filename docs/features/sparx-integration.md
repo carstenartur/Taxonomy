@@ -1,10 +1,18 @@
 # Sparx Enterprise Architect exchange
 
-Status: **experimental XMI and optional QEA implementations; real-product compatibility unverified**.
-This is a delivery slice of [#1075](https://github.com/carstenartur/Taxonomy/issues/1075),
-which remains open. Neither Enterprise Architect nor Pro Cloud Server was available
-for product acceptance. The fixture is synthetic and does not establish support
-for any EA release.
+Choose the route according to what you need to hand over. Acceptance in licensed Enterprise Architect and Pro Cloud Server is outstanding. [Product evidence](../qa/sparx-compatibility.json) · [Original delivery scope in #1075](https://github.com/carstenartur/Taxonomy/issues/1075)
+
+| Task | Entry point and supported result |
+|---|---|
+| Give a modeller the architecture currently on screen | [Sparx EA / XMI under Export](../en/SPARX_CURRENT_VIEW_EXPORT.md) creates a fresh, independent copy. |
+| Exchange changes repeatedly with the same EA model | In **Tool integrations**, create an XMI connection with a fixed profile version, GUID mappings and review of changes. `sparx-xmi-2.1@3` preserves the twelve declared Taxonomy relationship meanings, endpoints and direction. Stereotypes and tags identify the exact meaning even when a connector uses UML Association as its transport. |
+| Read a native QEA or deliver a changed copy | The optional plugin reads with `sparx-qea@1`. Profile `sparx-qea@2` also delivers reviewed copies based on an empty template or the exact imported file. |
+| Prepare ADMBw delivery views | The editor assesses a Git checkpoint. For native delivery, the plugin writes C1–S1 and R7 into a copy of the QEA containing the required catalogues. [Delivery and review](../en/ARCHITECTURE_EDITOR.md#prepare-an-admbw-delivery) |
+| Read a configured PCS model | OSLC AM supports discovery, reading and reviewed pull. Publication to the production PCS provider is disabled. |
+
+## From requirement review to EA handoff
+
+Before exchanging a model, open the project portfolio matrices to find requirements that still need a catalogue or solution mapping. Select a requirement to inspect the wording and saved analysis. Its decision report can show a handoff stated in the text, the condition and recipient, and unresolved questions. A source passage can support the handoff even when the analysis yields no publishable architecture relationship. During export review, check the chosen GUIDs, connector direction and losses. The receiving modeller can then inspect those objects and diagrams in the delivered EA copy. [Portfolio guide](../en/PROJECT_REQUIREMENT_PORTFOLIO.md) · [Recorded library-service handoff example](../testing/administrative-architecture/bibliotheksauskunft-admbw.md)
 
 ## Optional QEA import plugin
 

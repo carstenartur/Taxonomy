@@ -186,7 +186,7 @@ Each framework is backed by a **mapping profile** that defines:
 - `supportedElementTypes()` — Lists all external element types the profile can handle
 - `supportedRelationTypes()` — Lists all external relation types the profile can handle
 
-An **ArchiMate mapping profile** is also available in the codebase for future ArchiMate model import, mapping 10 ArchiMate element types and 11 relation types.
+ArchiMate 3.x XML has dedicated routes. `POST /api/import/preview/archimate` checks the file and matches its elements against the catalogue. `POST /api/import/archimate` creates matched relationships in the active working copy. To review a workbench export returned from Archi, also supply the original file. [Standards exchange and Archi return](../features/standards-interoperability.md)
 
 ---
 

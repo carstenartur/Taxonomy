@@ -15,9 +15,9 @@ ghcr.io/carstenartur/taxonomy
 | `latest` | `ghcr.io/carstenartur/taxonomy:latest` | Erfolgreicher Push auf `main` | Lokale Evaluierung |
 | `main` | `ghcr.io/carstenartur/taxonomy:main` | Erfolgreicher Push auf `main` | Nachverfolgung des Standard-Branches |
 | `vX.Y.Z` | `ghcr.io/carstenartur/taxonomy:v1.2.6` | Erfolgreicher Release-Tag-Build | Versioniertes Release |
-| `sha-<hash>` | `ghcr.io/carstenartur/taxonomy:sha-abc1234` | Erfolgreicher veröffentlichter Build | Unveränderliche Deployment-Referenz |
+| `sha-<hash>` | `ghcr.io/carstenartur/taxonomy:sha-<full-commit-SHA>` | Erfolgreicher veröffentlichter Build | Zuordnung zum Quell-Commit |
 
-Verwenden Sie in Produktion ein per Digest fixiertes Image oder einen geprüften `sha-`-Tag. Feature-Branches veröffentlichen keine Anwendungs-Images.
+Für reproduzierbare Deployments das Image über den geprüften `sha256:`-Digest festlegen. Feature-Branches veröffentlichen keine Anwendungs-Images.
 
 ## 2. Schnellstart mit dem veröffentlichten Image
 
@@ -25,8 +25,9 @@ Nur zur lokalen Evaluierung:
 
 ```bash
 docker pull ghcr.io/carstenartur/taxonomy:latest
-docker run --rm -p 8080:8080 \
-  -e TAXONOMY_ADMIN_PASSWORD='ein-eindeutiges-lokales-passwort' \
+export TAXONOMY_ADMIN_PASSWORD="${TAXONOMY_ADMIN_PASSWORD:-$(openssl rand -hex 24)}"
+docker run --rm -p 127.0.0.1:8080:8080 \
+  -e TAXONOMY_ADMIN_PASSWORD \
   ghcr.io/carstenartur/taxonomy:latest
 ```
 
@@ -92,9 +93,11 @@ Nutzen Sie für Anwendungsstatus-Endpunkte die übliche Deployment-Authentifizie
 
 ### Cloud-LLM
 
+`GEMINI_API_KEY` und das lokale Bootstrap-Passwort vor dem Containerstart in der Host-Umgebung bereitstellen.
+
 ```bash
-docker run --rm -p 8080:8080 \
-  -e GEMINI_API_KEY=your-gemini-api-key \
+docker run --rm -p 127.0.0.1:8080:8080 \
+  -e TAXONOMY_ADMIN_PASSWORD -e GEMINI_API_KEY \
   ghcr.io/carstenartur/taxonomy:latest
 ```
 
@@ -108,7 +111,7 @@ Anleitung [Daten und Einstellungen behalten](DATABASE_SETUP.md#persistent-instal
 
 ```bash
 docker run -d --name taxonomy-analyzer \
-  -p 8080:8080 \
+  -p 127.0.0.1:8080:8080 \
   -e SPRING_PROFILES_ACTIVE=production,hsqldb \
   -e TAXONOMY_ADMIN_PASSWORD="$TAXONOMY_ADMIN_PASSWORD" \
   -e TAXONOMY_DATASOURCE_URL='jdbc:hsqldb:file:/app/data/taxonomydb;hsqldb.default_table_type=cached;hsqldb.write_delay_millis=0;shutdown=true' \
@@ -120,7 +123,7 @@ docker run -d --name taxonomy-analyzer \
 Setzen Sie `TAXONOMY_ADMIN_PASSWORD` vor diesem Befehl in der Host-Umgebung
 auf ein einmaliges Secret mit mindestens 16 Zeichen. Der Produktionsschutz
 weist fehlende Werte und wörtliche `replace-with-...`-Platzhalter zurück.
-Dieses direkte `docker run -p 8080:8080` bietet nur HTTP und braucht für
+Dieses direkte `docker run -p 127.0.0.1:8080:8080` bietet nur HTTP und braucht für
 nichtlokalen Betrieb einen gesondert eingerichteten TLS-Reverse-Proxy.
 
 Port 8080 verwendet unverschlüsseltes HTTP. Nutzen Sie für jede nicht-lokale Bereitstellung einen TLS-terminierenden Reverse-Proxy.
@@ -216,7 +219,7 @@ Laufzeitvariablen:
 
 | Variable | Standard | Beschreibung |
 |---|---|---|
-| `TAXONOMY_ADMIN_PASSWORD` | außerhalb der Produktion leer; in Produktion erforderlich | Initiales lokales Administratorpasswort. Ein leerer Nicht-Produktionswert erzeugt eine eigentümergeschützte einmalige Zugangsdaten-Datei und protokolliert nur deren Pfad. |
+| `TAXONOMY_ADMIN_PASSWORD` | erforderlich bei lokaler Anmeldung im Produktionsprofil | Initiales lokales Administratorpasswort. Ein leerer Nicht-Produktionswert erzeugt eine eigentümergeschützte einmalige Zugangsdaten-Datei und protokolliert nur deren Pfad. |
 | `LLM_PROVIDER` | automatisch erkannt | `GEMINI`, `OPENAI`, `DEEPSEEK`, `QWEN`, `LLAMA`, `MISTRAL`, `CUSTOM_OPENAI` oder `LOCAL_ONNX` |
 | `GEMINI_API_KEY`, `OPENAI_API_KEY`, … | leer | Provider-Zugangsdaten |
 | `TAXONOMY_EMBEDDING_ENABLED` | `false` | Semantische/KNN-Suche aktivieren |
@@ -333,15 +336,11 @@ wiederhergestellten Datenbankdateien mit einem veralteten Index-Snapshot.
 
 ## 6. Health Checks
 
-Das Image stellt die Spring-Boot-Actuator-Readiness intern bereit. Der Produktions-Compose-Dienst prüft:
+Der Produktions-Compose-Dienst übernimmt die Readiness-Prüfung aus dem [Dockerfile](../../Dockerfile).
 
-```yaml
-healthcheck:
-  test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/actuator/health/readiness"]
-  interval: 30s
-  timeout: 10s
-  retries: 5
-  start_period: 90s
+```dockerfile
+HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=5 \
+  CMD curl --fail --silent --show-error http://127.0.0.1:8080/actuator/health/readiness >/dev/null || exit 1
 ```
 
 Nützliche Endpunkte:
@@ -382,7 +381,7 @@ TAXONOMY_JGIT_STORAGE_LEGACY_ADOPTION=true \
 
 Prüfen Sie danach Refs, Commit-Verlauf, Reflogs und BLOB-Prüfsummen und setzen Sie die Variable anschließend wieder auf `false`. Doppelte Pack-Identitäten, partielle Schemata, überlange Pack-Erweiterungen und andere unsichere Formen werden vor dem Übernahme-DDL abgewiesen.
 
-`jgit-storage-hibernate-core` veröffentlicht Flyway-Migrationen für HSQLDB und PostgreSQL. SQL Server und Oracle bleiben auf Taxonomys Hibernate-Schema-Verwaltung, bis passende Upstream-Migrationen und Tests mit realen Datenbanken veröffentlicht sind.
+Taxonomy aktiviert die Core-Flyway-Migrationen für HSQLDB und PostgreSQL. Für SQL Server und Oracle enthält die Bibliothek ebenfalls Migrationsressourcen. Die zugehörigen Taxonomy-Profile lassen Flyway deaktiviert. Siehe [Datenbankprofile und Migrationsumfang](JGIT_STORAGE_HIBERNATE.md).
 
 ## 8. Lokal bauen
 
@@ -393,7 +392,7 @@ git clone https://github.com/carstenartur/Taxonomy.git
 cd Taxonomy
 
 docker build -t taxonomy-analyzer .
-docker run --rm -p 8080:8080 taxonomy-analyzer
+docker run --rm -p 127.0.0.1:8080:8080 taxonomy-analyzer
 ```
 
 Ein GitHub-Token oder eine Maven-`settings.xml` mit Zugangsdaten darf für diesen Build nicht erforderlich sein. Der mehrstufige Build verwendet Maven mit Eclipse Temurin 25 und ein Temurin-25-JRE-Laufzeit-Image.

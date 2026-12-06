@@ -28,14 +28,16 @@ contract. Product families and all other ancestors remain hierarchically scored 
 
 ## Effective product relevance
 
-Version 1 supplies generic downstream ranking with a deterministic weighting heuristic. It retains
+Version 2 supplies generic downstream ranking with a deterministic weighting heuristic. It retains
 product suitability after thresholding and derives a separate value. The formula remains implemented,
 but has not been justified as conditional-probability or necessity arithmetic:
 
 ```text
 effective product relevance
-    = round(direct family relevance × product suitability / 100)
+    = direct family relevance × product suitability / 100
 ```
+
+The calculation retains fractional percentages. A family score of 1.5 and suitability of 60 yield an effective 0.9.
 
 Example:
 
@@ -55,7 +57,7 @@ The product is displayed as `Suitability 80%; effective relevance 32/100`. It is
 - `rawScores`: analysis-path values before additional product-relevance weighting; category values
   may already be normalized and product values thresholded (consult the full LLM reply for original values); malformed legacy
   entries with blank keys or null values are discarded once, keys are trimmed and values are
-  bounded to 0–100; multiple source keys that collapse to the same canonical code fail closed;
+  validated as finite percentages from 0 to 100; multiple source keys that collapse to the same canonical code fail closed;
 - `scores` and `effectiveScores`: comparable relevance used by existing generic consumers;
 - `productSuitabilityScores`: raw values for concrete products only;
 - `scoreDetails`: node-level kind, raw value, effective value, parent identity and parent value;

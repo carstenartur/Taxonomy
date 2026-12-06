@@ -8,7 +8,7 @@ The BP prompt focuses on activities, operational workflows, execution steps and 
 
 ## Current scoring
 
-BP uses category / parent-budget scoring. With parent 60, returned weights 80 and 40 produce 40 and 20. This is not a claim that the second activity is only partly needed. The shared singleton-root normalization limitation applies.
+BP uses category / parent-budget scoring. With parent 60, returned weights 80 and 40 produce 40 and 20. This is not a claim that the second activity is only partly needed. The BP root receives an independent value on the 0–100 scale.
 
 Assessment includes original descriptions and applicable source ancestor descriptions. A parent defining “security incident handling” supplies the context for a briefly named child “perform assessment”. These labels are illustrative, not new original C3 identities. Shared ancestor text need not be repeated for each sibling.
 

@@ -24,7 +24,7 @@ The Taxonomy Architecture Analyzer supports multiple LLM (Large Language Model) 
 
 ## Overview
 
-The `LlmService` is the central component for AI analysis. It supports eight runtime providers and implements budget-constrained scoring, streaming analysis, rate limiting, diagnostics, and per-request provider selection.
+The `LlmService` is the central component for AI analysis. It supports eight built-in providers plus registered provider extensions and implements budget-constrained scoring, streaming analysis, rate limiting, diagnostics, and per-request provider selection.
 
 ---
 

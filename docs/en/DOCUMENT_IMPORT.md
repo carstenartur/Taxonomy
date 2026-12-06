@@ -7,15 +7,11 @@ documents.  This is especially useful when working with administrative
 regulations (*Verwaltungsvorschriften*), technical specifications, or any other
 document that contains requirement-like statements.
 
-Every requirement in the system is **traceable to its source**.  Whether a
-requirement was typed manually, imported from a regulation document, or derived
-from a meeting note, the provenance information is recorded and visible in the
-UI.
+Reviewed project import can link accepted requirements to the document version and selected fragments. A manually entered requirement may have no external source reference. Its requirement version preserves the text entered by the user. [Project import](PROJECT_REQUIREMENT_PORTFOLIO.md#portfolio-import)
 
 ## Source Provenance Model
 
-Every requirement is linked to a **Source Artifact** — a logical identity of the
-material it originated from.  Source types include:
+A **Source Artifact** identifies the originating material. Examples include the following source types.
 
 | Source Type        | Description                                      |
 |--------------------|--------------------------------------------------|
@@ -85,8 +81,8 @@ After importing and analyzing a document, the **Source Provenance** panel shows:
 
 | Format | Extension | Support Level |
 |--------|-----------|---------------|
-| PDF    | `.pdf`    | Full text extraction, heading detection |
-| DOCX   | `.docx`   | Full text extraction, heading detection |
+| PDF    | `.pdf`    | Available document text and recognizable headings |
+| DOCX   | `.docx`   | Available document text and recognizable headings |
 
 ## DSL Representation
 
@@ -113,9 +109,7 @@ details.
 - AI extraction quality depends on document structure and language.  German
   administrative regulations are best supported by the specialized
   `extract-regulation` prompt.
-- This is the first stage of administrative integration.  Future versions will
-  support FIM catalogue import, XÖV schema mapping, and 115 knowledge base
-  connections.
+- Supported FIM Portal JSON can be imported as a versioned administrative reference. [Administration integration](VERWALTUNGSINTEGRATION.md)
 
 ## Import Modes
 

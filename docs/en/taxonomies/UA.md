@@ -10,7 +10,7 @@ The UA prompt addresses end-user tools, operational applications and interfaces.
 
 ## Current scoring
 
-UA categories share the parent-budget allocation. Communication and evaluation functions might receive 40 and 20 from a parent value of 60. These weights neither count required programs nor prove that two separate applications are needed. Own and applicable source-ancestor descriptions remain available. Shared rounding, root and error limitations apply.
+UA categories share the parent-budget allocation. Communication and evaluation functions might receive 40 and 20 from a parent value of 60. These weights neither count required programs nor prove that two separate applications are needed. Own and applicable source-ancestor descriptions remain available. Small positive shares are retained as fractional values.
 
 ## Classification and actual contribution
 

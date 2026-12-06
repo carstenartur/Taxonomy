@@ -38,13 +38,13 @@ Originalbegriff und vorgeschlagene Beziehung besitzen getrennte Herkunft: Auch e
 
 Familien/Kategorien verwenden das Elternbudget. Konkrete `PRODUCT`-Einträge erhalten unabhängige Eignung zur Originalanforderung in Paketen von höchstens zehn. Die Standardgrenze 50 setzt kleinere Werte im strukturierten Ergebnis auf null. Mehrere Produkte können gleichzeitig hohe Werte haben; ihre Summe muss nicht dem Familienwert entsprechen.
 
-Nachgelagert gilt noch `round(Elternrelevanz * Produkteignung / 100)`: 40 und 80 ergeben 32. Die Heuristik ist keine validierte bedingte Wahrscheinlichkeit. Der gemeinsame Vertrag erklärt Fehlernullen, fehlende Elternwerte, Wurzelnormalisierung sowie Modellantwort gegenüber gespeichertem Ausgangs-/Effektivwert. Nur vollständig erfolgreiche Produktprüfung ohne geeigneten Kandidaten darf einen bestätigten Katalogabdeckungsbefund liefern. #1118 ändert diese Formeln nicht.
+Die effektive Relevanz beträgt in Version 2 `Elternrelevanz × Produkteignung / 100`. Bei 1,5 % Familienrelevanz und 60 % Eignung bleiben 0,9 % erhalten. Diese Gewichtung unterstützt die Sortierung. Eine Kataloglücke setzt die vollständige erfolgreiche Prüfung ohne geeigneten Kandidaten voraus. Fehlende Elternbewertungen und offene Produktprüfungen sind bei der Interpretation getrennt zu berücksichtigen. [Bewertungsvertrag](../TAXONOMY_SCORING.md)
 
 Gefährdungsdatensatz, Maßnahmenplan und Wirksamkeitsnachweis können gemeinsam nötig sein; andere Berichtsformen können Alternativen für denselben Beitrag sein. Eignung allein unterscheidet das nicht. Der konkrete Beitrag, Zugriff und Bedingungen müssen Bedarf und Beziehung begründen.
 
 ## Abnahme
 
-Quellidentitäten, Inhalte, Status, sinnvolle Elternbeziehungen und Reihenfolge bleiben erhalten. Nur belegte IP-Lücken werden angebunden; kein Original wird dupliziert oder verloren. Eine lokale Navigationsstufe ändert weder Eignung noch Bedarf. Ein gefundener lokaler Ast bleibt navigierbar, aber jede fachliche Kante zu ihm wird sichtbar abgewiesen. Originale Zwischenknoten bleiben möglich; notwendige Produkte bleiben gemeinsam auswählbar. Eine ungeklärte Anbindung darf passende Originaleinträge nicht still ausschließen. Fachliche Zuordnung, aktive Navigation, Endpunktsperre und koordinierte Bewertungsänderungen bleiben offene Arbeit in #1111.
+Quellidentitäten, Inhalte, Status, sinnvolle Elternbeziehungen und Reihenfolge bleiben erhalten. Nur belegte IP-Lücken werden angebunden; kein Original wird dupliziert oder verloren. Eine lokale Navigationsstufe ändert weder Eignung noch Bedarf. Ein gefundener lokaler Ast bleibt navigierbar, aber jede fachliche Kante zu ihm wird sichtbar abgewiesen. Originale Zwischenknoten bleiben möglich; notwendige Produkte bleiben gemeinsam auswählbar. Eine ungeklärte Anbindung darf passende Originaleinträge nicht still ausschließen. Die [ursprünglichen Abnahmekriterien](https://github.com/carstenartur/Taxonomy/issues/1111) beschreiben die angestrebte fachliche Zuordnung und Durchsetzung. Eine fachlich geprüfte Umgruppierung erfordert Nachweise für die konkrete Katalogversion.
 
 ## Implementierungsquellen
 

@@ -26,6 +26,13 @@ Einzelentscheidungen und Begründungen stehen vor den umfangreichen Architektur-
 
 **Kompakt** enthält standardmäßig Übersicht und Bäume sowie die zugehörigen vollständigen Originalbegründungen. Kurze Kartenauszüge verweisen auf diese Texte, auch wenn Entscheidungskapitel und ausführliche Evidenz nicht ausgewählt sind. Die kurzen Quellen- und Statusangaben bleiben vor den Bäumen sichtbar.
 
+<a id="source-process-review"></a>
+## Fachablauf im Originaltext und Realisierung im Modell prüfen
+
+Enthält das gespeicherte Nachweisregister ab Version 7 passende Formulierungen, zeigt **Fachablauf aus dem Originaltext** im Word- oder HTML-Bericht, wer welchen Gegenstand mit welcher Handlung an wen übergibt. Die Fundstellen für Absender, Verb, Gegenstand und Empfänger beziehen sich auf genau die gespeicherte Textversion. Bei einem unmittelbar anschließenden „Andernfalls“ kann der Bericht auf die zugehörige Bedingung zurückverweisen. Im JSON stehen Originaltextbezüge und UTF-16-Positionen in `requirementEvidence.sourceProcessReview`. Ältere eingefrorene Register behalten ihren damaligen Inhalt.
+
+Prüfen Sie zuerst Wortlaut, Bedingung und Empfänger. Prüfen Sie anschließend im Architekturergebnis, welche Modellobjekte und gerichteten Beziehungen diese Pflicht tatsächlich stützen. Bei der [versiegelten Probe](../testing/cross-sector-acceptance/source-process/README.md) ließen sich alle drei Übergaben im Text belegen. Der zugehörige Teilsnapshot enthielt dennoch kein C3-Element und keine bestätigte Modellbeziehung. Mehrdeutige Bedingungen und fehlende Realisierungsbelege bleiben fachlich zu klären.
+
 ## Dokumentsprache
 
 **Dokumentsprache** bietet **Wie Analyse**, **Wie Oberfläche**, **Deutsch** und **Englisch**. Ohne explizite Angabe verwendet der Bericht die aufgezeichnete Analysesprache; bei älteren Ergebnissen ohne Sprachangabe gilt die Anfrage-/Oberflächensprache. Ein explizites `language=de` oder `language=en` hat Vorrang.
@@ -39,7 +46,7 @@ Die Werte sind **Relevanz- und Zuordnungswerte**, keine statistischen Wahrschein
 - Die Taxonomie-Wurzelbereiche werden unabhängig auf einer Skala von 0 bis 100 bewertet. Ihre Werte müssen zusammen nicht 100 ergeben.
 - Unterhalb eines Vaterknotens ist der absolute Kinderwert der bis zu diesem Kind weitergetragene Relevanzwert.
 - Der lokale Anteil wird als `Kinderwert / Vaterwert × 100` berechnet und erläutert die Entscheidung innerhalb der Geschwistergruppe.
-- Ein vorhandener Wert `0` bedeutet: Der Knoten wurde bewertet und für diese Anforderung verworfen.
+- Ein vorhandener Wert `0` steht im bewerteten Ergebnis. Bei Produkttreffern kann die Eignung unter dem Schwellwert liegen. Prüfen Sie Bewertungsart, ursprüngliche Begründung und gegebenenfalls Warnungen zur Elternbewertung.
 - Ein fehlender Wert bedeutet: Der Knoten wurde nicht bewertet. Fehlend wird niemals als 0% dargestellt.
 
 ## Vollständigkeit und Dokumentstatus
@@ -184,7 +191,7 @@ Die Architekturansicht bietet **Architektur als Word** und **Entscheidungen als 
 - `GET /api/projects/{projectId}/snapshots/{snapshotId}/architecture-report/docx?language=de`
 - `GET /api/projects/{projectId}/snapshots/{snapshotId}/decision-report/docx?language=de`
 
-Beide verwenden dieselbe gespeicherte Anforderungsversion, Entscheidungsevidenz und den persistierten Architekturgraphen. Aktuelle Katalogauswahlen, Präferenzen und Vorschläge berechnen den Graphen nicht erneut. Beide enthalten Architekturübersicht, begrenzte Detailabbildungen, vollständige Element- und Beziehungsinventare, Empfehlung, dokumentierte Lücken und Herkunftsnachweise. Der Entscheidungsbericht enthält außerdem alle Vaterknoten und Alternativen im verlinkten Entscheidungsbaum sowie sämtliche Entscheidungskapitel. Fehlende Werte bleiben „Nicht bewertet“; null Prozent bedeutet bewertet und verworfen.
+Beide verwenden dieselbe gespeicherte Anforderungsversion, Entscheidungsevidenz und den persistierten Architekturgraphen. Aktuelle Katalogauswahlen, Präferenzen und Vorschläge berechnen den Graphen nicht erneut. Beide enthalten Architekturübersicht, begrenzte Detailabbildungen, vollständige Element- und Beziehungsinventare, Empfehlung, dokumentierte Lücken und Herkunftsnachweise. Der Entscheidungsbericht enthält außerdem alle Vaterknoten und Alternativen im verlinkten Entscheidungsbaum sowie sämtliche Entscheidungskapitel. Offene Bewertungen und gespeicherte Nullwerte sind unterscheidbar.
 
 `X-Taxonomy-Snapshot-Id` und `X-Taxonomy-Graph-SHA256` kennzeichnen die gemeinsame Quelle. Dieselben Werte stehen in den Dokumenteigenschaften `taxonomy.snapshot.id` und `taxonomy.graph.sha256`. Der Graphen-Fingerabdruck umfasst alle eingefrorenen Knoten- und Beziehungsdaten einschließlich Container-Metadaten, ohne veränderliche Anzeigetitel. Er unterscheidet sich vom rein semantischen Fingerabdruck der Austauschformate.
 

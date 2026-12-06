@@ -1,10 +1,14 @@
 # Austausch mit Sparx Enterprise Architect
 
-Status: **experimentelle XMI- und optionale QEA-Implementierungen; Produktkompatibilität noch ungeprüft**.
-Dies ist ein Umsetzungsschritt von [#1075](https://github.com/carstenartur/Taxonomy/issues/1075).
-Das Issue bleibt offen. Für die Produktabnahme standen weder Enterprise Architect
-noch Pro Cloud Server zur Verfügung. Die synthetische Testdatei belegt keine
-Unterstützung einer bestimmten EA-Version.
+Für einen einmaligen Export der Arbeitsansicht, wiederholten Dateiaustausch und den Zugriff auf Pro Cloud Server gelten verschiedene Profile. Die dokumentierte Produktabnahme in lizenziertem EA und PCS steht aus. [Prüfstand](../qa/sparx-compatibility.json) · [Ursprünglicher Lieferumfang in #1075](https://github.com/carstenartur/Taxonomy/issues/1075)
+
+| Ziel | Einstieg und verfügbarer Umfang |
+|---|---|
+| Angezeigte Architektur an einen Modellierer geben | [Sparx EA / XMI unter Export](../de/SPARX_CURRENT_VIEW_EXPORT.md) erzeugt eine neue, unabhängige Kopie. |
+| Änderungen wiederholt mit derselben EA-Datei austauschen | **Werkzeugintegrationen** verwalten eine XMI-Verbindung mit fester Profilversion, GUID-Zuordnungen und Prüfung der Unterschiede. `sparx-xmi-2.1@3` bewahrt die zwölf deklarierten Taxonomy-Beziehungsbedeutungen, Endpunkte und Richtung. Das Profil hält Typ und Richtung auch bei als UML-Assoziation übertragenen Beziehungen in Stereotyp und Tags fest. |
+| Native QEA lesen oder eine geänderte Kopie bereitstellen | Das optionale Plugin liest mit `sparx-qea@1`. `sparx-qea@2` unterstützt zusätzlich den geprüften Export auf einer leeren Vorlage oder einer exakt identifizierten Importbasis. |
+| ADMBw-Sichten zur Abgabe vorbereiten | Der Editor prüft einen Git-Checkpoint. Für die native Ausgabe schreibt das Plugin C1–S1 und R7 in eine Kopie der QEA mit den benötigten Katalogen. [Lieferprofil und Fachprüfung](admbw-conformance-de.md) |
+| Ein konfiguriertes PCS-Modell lesen | Die OSLC-AM-Profile unterstützen Discovery, Lesen und geprüfte Übernahme. Schreiben auf das produktive PCS ist gesperrt. |
 
 ## Vom Fachreview zur Übergabe an Enterprise Architect
 

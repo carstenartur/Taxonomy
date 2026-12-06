@@ -15,9 +15,9 @@ ghcr.io/carstenartur/taxonomy
 | `latest` | `ghcr.io/carstenartur/taxonomy:latest` | Successful push to `main` | Local evaluation |
 | `main` | `ghcr.io/carstenartur/taxonomy:main` | Successful push to `main` | Default-branch tracking |
 | `vX.Y.Z` | `ghcr.io/carstenartur/taxonomy:v1.2.6` | Successful release-tag build | Versioned release |
-| `sha-<hash>` | `ghcr.io/carstenartur/taxonomy:sha-abc1234` | Successful published build | Immutable deployment reference |
+| `sha-<hash>` | `ghcr.io/carstenartur/taxonomy:sha-<full-commit-SHA>` | Successful published build | Trace a build to its source commit |
 
-Use a digest-pinned image or a verified `sha-` tag for production. Feature branches do not publish application images.
+For a reproducible deployment, pin the verified `sha256:` image digest. Feature branches do not publish application images.
 
 ## 2. Quick start with the published image
 
@@ -25,8 +25,9 @@ For local evaluation only:
 
 ```bash
 docker pull ghcr.io/carstenartur/taxonomy:latest
-docker run --rm -p 8080:8080 \
-  -e TAXONOMY_ADMIN_PASSWORD='choose-a-unique-local-password' \
+export TAXONOMY_ADMIN_PASSWORD="${TAXONOMY_ADMIN_PASSWORD:-$(openssl rand -hex 24)}"
+docker run --rm -p 127.0.0.1:8080:8080 \
+  -e TAXONOMY_ADMIN_PASSWORD \
   ghcr.io/carstenartur/taxonomy:latest
 ```
 
@@ -88,9 +89,11 @@ for application status endpoints.
 
 ### Cloud LLM
 
+Supply `GEMINI_API_KEY` and the local bootstrap password in the host environment before starting the container.
+
 ```bash
-docker run --rm -p 8080:8080 \
-  -e GEMINI_API_KEY=your-gemini-api-key \
+docker run --rm -p 127.0.0.1:8080:8080 \
+  -e TAXONOMY_ADMIN_PASSWORD -e GEMINI_API_KEY \
   ghcr.io/carstenartur/taxonomy:latest
 ```
 
@@ -104,7 +107,7 @@ valuable settings or work, follow
 
 ```bash
 docker run -d --name taxonomy-analyzer \
-  -p 8080:8080 \
+  -p 127.0.0.1:8080:8080 \
   -e SPRING_PROFILES_ACTIVE=production,hsqldb \
   -e TAXONOMY_ADMIN_PASSWORD="$TAXONOMY_ADMIN_PASSWORD" \
   -e TAXONOMY_DATASOURCE_URL='jdbc:hsqldb:file:/app/data/taxonomydb;hsqldb.default_table_type=cached;hsqldb.write_delay_millis=0;shutdown=true' \
@@ -116,7 +119,7 @@ docker run -d --name taxonomy-analyzer \
 Set `TAXONOMY_ADMIN_PASSWORD` to a unique secret of at least 16 characters in
 the host environment before this command. The production guard rejects a
 missing value or a literal `replace-with-...` placeholder. This direct
-`docker run -p 8080:8080` example serves plain HTTP and is suitable only behind
+`docker run -p 127.0.0.1:8080:8080` example serves plain HTTP and is suitable only behind
 a separately configured TLS reverse proxy.
 
 Port 8080 is plain HTTP. Use a TLS-terminating reverse proxy for any non-local deployment.
@@ -209,7 +212,7 @@ Runtime variables:
 
 | Variable | Default | Description |
 |---|---|---|
-| `TAXONOMY_ADMIN_PASSWORD` | empty outside production; required in production | Initial local administrator password. An empty non-production value creates an owner-only one-time credential file and logs only its path. |
+| `TAXONOMY_ADMIN_PASSWORD` | required for local production login | Initial local administrator password. An empty non-production value creates an owner-only one-time credential file and logs only its path. |
 | `LLM_PROVIDER` | auto-detected | `GEMINI`, `OPENAI`, `DEEPSEEK`, `QWEN`, `LLAMA`, `MISTRAL`, `CUSTOM_OPENAI` or `LOCAL_ONNX` |
 | `GEMINI_API_KEY`, `OPENAI_API_KEY`, … | empty | Provider credentials |
 | `TAXONOMY_EMBEDDING_ENABLED` | `false` | Enable semantic/KNN search |
@@ -320,13 +323,9 @@ captured root needs its own explicit backup and restore plan.
 
 ## 6. Health checks
 
-The image exposes Spring Boot Actuator readiness internally. The production Compose service checks:
+Production Compose inherits the image’s readiness check from the [Dockerfile](../../Dockerfile).
 
-```yaml
-healthcheck:
-  test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/actuator/health/readiness"]
-  interval: 30s
-  timeout: 10s
-  retries: 5
-  start_period: 90s
+```dockerfile
+HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=5 \
+  CMD curl --fail --silent --show-error http://127.0.0.1:8080/actuator/health/readiness >/dev/null || exit 1
 ```

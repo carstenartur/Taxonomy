@@ -45,7 +45,7 @@
 
 | Term | Definition |
 |------|-----------|
-| **Score** | Integer 0–100 assigned by the LLM to a taxonomy node, indicating relevance to a business requirement. A score of 0 means "evaluated but not relevant"; absence means "not yet evaluated". |
+| **Score** | Percentage from 0 to 100, including fractional values. Root relevance, category allocation and product suitability follow distinct rules. An open assessment has no measured numerical value. |
 | **Anchor** | A node whose LLM score meets the anchor threshold (≥ 70, or ≥ 50 as fallback). Anchors are the starting points for relevance propagation. |
 | **Relevance** | Floating-point 0.0–1.0 value derived from an anchor's score divided by 100, then decayed through BFS hops. |
 | **Propagation** | BFS traversal of taxonomy relations starting from anchor nodes. Each hop multiplies relevance by a type-specific weight and a decay factor. |
@@ -101,13 +101,9 @@ Phase 4: Diagram Projection and Export (if requested)
 
 The LLM scores taxonomy nodes in a top-down budget-propagation pattern:
 
-1. **Root-level scoring:** Each of the 8 taxonomy roots is scored
-   independently by the LLM on a 0–100 scale. Roots are processed in
-   priority order: `BP, CP, CR, CO, CI, UA, BR, IP`.
+1. **Root assessment.** Each selected taxonomy root is assessed independently. A root can remain open with a clarification question and no numeric value.
 
-2. **Budget propagation:** If a root's score is > 0, that score becomes
-   the _budget_ for its Level-1 children. The LLM is called again with
-   the children, and their scores must sum to (at most) the parent's score.
+2. **Parent budget.** The positive score of a category is allocated across its offered child categories. If valid answers have a different positive sum, the parser scales them proportionally. An all-zero response stays zero. Concrete products receive independent suitability scores.
 
 3. **Recursive descent:** If a child has score > 0, the process recurses
    to its children, with the child's score as the new budget.
@@ -119,7 +115,7 @@ The LLM scores taxonomy nodes in a top-down budget-propagation pattern:
    remaining roots are skipped. The result status becomes `PARTIAL`
    instead of `SUCCESS`. Warnings list which roots were skipped.
 
-**Output:** `AnalysisResult` containing `Map<String, Integer>` of
+**Output:** `AnalysisResult` containing `Map<String, Double>` of
 nodeCode → score for all evaluated nodes.
 
 **Legacy mode only — what the LLM does _not_ do:** The LLM does not select anchors,
@@ -133,7 +129,7 @@ happen _after_ scoring is complete.
 
 **Legacy mode only.** The default scoped search described above does not invoke this generator.
 
-**Entry point:** `AnalysisRelationGenerator.generate(Map<String, Integer> scores)`
+**Entry point:** `AnalysisRelationGenerator.generate(Map<String, Double> scores)`
 
 After LLM scoring, the system deterministically generates provisional
 relation hypotheses:
@@ -410,32 +406,25 @@ relation-proposal feature.
 
 ## Persistence Model
 
-The table below documents legacy/global catalogue objects. Portfolio analysis
-snapshots and their frozen requirement-scoped `relationSearchReport` are stored by
-the portfolio workflow; the old in-memory `SavedAnalysis` description applies only
-to the ad-hoc client export path. Saving default scoped evidence does not insert a
-global relation hypothesis or mutate the active workspace DSL.
+An ad-hoc working draft, a portable JSON file and an immutable project snapshot have different lifecycles. Each new project snapshot binds its analysis to one exact requirement version. Adopting a saved relationship finding requires a separate model decision.
 
 ### What Is Stored Where
 
 | Data | Storage | Table/Location | Lifetime |
 |------|---------|----------------|----------|
-| Taxonomy nodes (~2,500) | HSQLDB | `taxonomy_node` | Loaded from Excel at startup |
-| Confirmed relations | HSQLDB | `taxonomy_relation` | Permanent; created from seeds or accepted hypotheses |
-| Relation hypotheses | HSQLDB | `relation_hypothesis` | Permanent until deleted |
-| Hypothesis evidence | HSQLDB | `relation_evidence` | Permanent; linked to hypothesis |
-| DSL snapshots | HSQLDB (JGit) | `git_packs`, `git_reflog` | Permanent; versioned on `draft` / `accepted` branches |
-| Analysis scores | **Not persisted server-side** | In-memory `SavedAnalysis` DTO | Client may download as JSON |
-| Architecture views | **Not persisted** | In-memory `RequirementArchitectureView` | Per-request only |
-| Diagram models | **Not persisted** | In-memory `DiagramModel` | Per-request only |
+| Taxonomy nodes (~2,500) | Database | `taxonomy_node` | Loaded from Excel at startup |
+| Confirmed relations | Database | `taxonomy_relation` | Permanent; created from seeds or accepted hypotheses |
+| Relation hypotheses | Database | `relation_hypothesis` | Permanent until deleted |
+| Hypothesis evidence | Database | `relation_evidence` | Permanent; linked to hypothesis |
+| DSL snapshots | Database (JGit) | `git_packs`, `git_reflog` | Permanent; versioned on `draft` / `accepted` branches |
+| Ad-hoc working draft | Database | `analysis_working_draft` | Revisioned working state for the user and workspace |
+| Project analysis with scores and saved architecture | Database | `req_analysis_snapshot` | Immutable snapshot of the requirement version |
+| Portable analysis | JSON file | `SavedAnalysis` | Exported and reloadable |
+| Diagram projection | In memory | `DiagramModel` | Derived from the selected source for display |
 
 ### SavedAnalysis Semantics
 
-The `SavedAnalysis` DTO (version 2) captures scores and reasons for
-client-side storage. It is **not** stored in the database.
-
-- Node code present with value `0` → evaluated and scored 0% (explicitly not relevant)
-- Node code absent → not yet evaluated
+The portable JSON format supports historical records. Version 4 carries decimal percentages and distinguishes raw scores from effective relevance. Inspect the saved scope, coverage and status to distinguish a zero score, an excluded subtree and an open question. See the [score contract](../dev/ANALYSIS_SCORE_SEMANTICS.md).
 
 ### JGit Repository Architecture
 
@@ -603,9 +592,7 @@ to these constants so that there is exactly one source of truth.
 3. **`SUGGESTED_CANDIDATE` origin.** Set only by the relation-proposal
    service, not by the analysis pipeline.
 
-4. **SavedAnalysis not server-persisted.** Analysis scores exist only
-   in the response JSON and must be saved client-side. There is no
-   server-side history of past analyses.
+4. **Analysis history.** A working draft holds the current state. For versioned evidence about a project requirement, select its [project snapshot](PROJECT_REQUIREMENT_PORTFOLIO.md).
 
 5. **Relation compatibility matrix coverage.** The matrix defines 26+
    rules but does not cover all possible root combinations. Missing
@@ -616,7 +603,4 @@ to these constants so that there is exactly one source of truth.
    provider. There is no ensemble scoring or cross-validation between
    providers.
 
-7. **Budget propagation constraint.** Children's scores should sum to
-   the parent's budget, but this is not strictly enforced — the LLM
-   may return scores that exceed or undercount the budget. The system
-   uses the raw LLM output.
+7. **Meaning of allocated weights.** Normalization distributes the category budget. A small share can still describe a necessary contribution. [Scoring rules](TAXONOMY_SCORING.md)

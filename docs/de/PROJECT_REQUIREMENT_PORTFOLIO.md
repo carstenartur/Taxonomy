@@ -316,6 +316,13 @@ Die Anfrage wird als persistenter Hintergrundjob angenommen. Während der Verarb
 
 Aktive und abgeschlossene Jobs werden nach dem Neuladen des Browsers wiederhergestellt. Jeder erfolgreiche oder teilweise erfolgreiche Eintrag erzeugt genau einen unveränderlichen Snapshot für genau eine Anforderungsversion.
 
+<a id="portfolio-journal-recovery"></a>
+### Gespeicherte Modellfragen nach einem Speicherstopp prüfen
+
+Öffnen Sie den betroffenen Eintrag im Job-Center oder den gespeicherten Projekt-Copilot-Vorgang bei der Anforderung. **Gespeicherten Analysestand prüfen** lädt den aktuellen Fragenstand. Erscheint eine Modellfrage mit ungewissem Ausgang, markieren Sie die Frage und wählen Sie **Ausgewählte Fragen wiederholen** oder **Ausgewählte Fragen überspringen**. Eine Wiederholung kann einen zweiten kostenpflichtigen Anbieteraufruf auslösen. Eine übersprungene Frage bleibt im Ergebnis offen.
+
+Die Entscheidung gilt für die angezeigte Anforderungsversion und Journalrevision. Hat sich der Stand inzwischen geändert, laden Sie ihn neu. Beim Fortsetzen werden gespeicherte Antworten weiterverwendet. Der frühere Snapshot bleibt für den Vergleich erhalten. Ob die Fortsetzung zugelassen wird, zeigt der Server für den konkreten Stand an. [Zwei beobachtete Wiederanläufe](../testing/cross-sector-acceptance/pruefprotokoll.md)
+
 ## 5. Taxonomiezuordnungen und Architekturfolgen prüfen
 
 Öffnen Sie den Detailarbeitsbereich einer Anforderung und wählen Sie einen Analyse-Snapshot.

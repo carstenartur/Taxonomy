@@ -176,6 +176,8 @@ See [Project portfolio](PROJECT_REQUIREMENT_PORTFOLIO.md) and the
 
 Opening a requirement, refreshing its status or restoring the page only reads the saved operation. To resume interrupted processing, choose **Resume processing** in the project Copilot panel. It uses that operation's recorded settings, even if defaults have since changed, and can finish pending result processing. Business editing and analysis execution permissions are both required. Cancelled operations cannot be resumed. If the response is uncertain, refresh the saved status before deciding whether to retry; the browser does not automatically repeat the POST.
 
+After a memory stop with an uncertain provider request, open **Check saved analysis state**. The [job centre guide](PROJECT_REQUIREMENT_PORTFOLIO.md#portfolio-journal-recovery) explains how to retry or skip individual questions.
+
 <a id="analysis-scope-and-progress"></a>
 ## Select scope and interpret progress
 
@@ -316,6 +318,8 @@ The **Taxonomy Architecture Analyzer** helps architects, analysts and requiremen
 | Manage user accounts or server settings | Open **Tools → Administration / Server settings**; administrator entries depend on server capabilities |
 
 > For the REST API reference used by developers and integrators, see [API Reference](API_REFERENCE.md).
+
+In the [decision report](DECISION_RATIONALE_REPORT.md#source-process-review), you can read handoffs against the original passages and compare them with the model evidence for the same duty.
 
 ---
 
@@ -548,7 +552,7 @@ This mode is useful for very large taxonomies or when you want to focus on one b
 
 ### Architecture View Checkbox
 
-Tick the **Architecture View** checkbox before running analysis to also build an architecture view after the scores are computed. The Architecture View traces how the highest-scoring nodes relate to each other through confirmed architecture relationships. See [Section 7](#7-architecture-view) for details.
+Select **Architecture View** to inspect the full analysis as a diagram. The default search selects elements and directed relationships using evidence for this requirement. A high node score alone does not establish a relationship. [Architecture view](#7-architecture-view)
 
 ### Understanding Scores and the Colour Legend
 
@@ -982,11 +986,13 @@ The Export tab provides a dedicated panel with all available export formats orga
 
 ![Export tab — full view](../images/33-export-tab.png)
 
-The overview includes import options as well as export groups. See [Configure a decision report](#configurable-decision-report) below for the shared decision-report dialog.
+Export from **Current analysis** uses the loaded working view. For a new analysis, enable **Architecture View**. For a saved result, select its snapshot in the project workbench. See [Configure a decision report](#configurable-decision-report) below for the shared decision-report dialog.
 
 The [scenario reference workflow](https://github.com/carstenartur/Taxonomy/blob/main/docs/testing/scenario-acceptance.md) explains Copilot and Workbench controls using a sourced flood-information requirement and describes the corresponding export QA (German guide).
 
 > **Support boundary:** Browser/SVG/vector-PDF views are human-readable views of the selected result. Mermaid and JSON are special-purpose projections. ArchiMate 3.1 and Visio 2012 downloads are experimental bounded subsets; named-tool interoperability and Microsoft Visio desktop open/edit/save/reopen behavior are not certified. These controls do not by themselves prove equivalence with a persisted snapshot; use an explicitly snapshot-bound Architecture Workbench endpoint for that authority. See the [Architecture export support boundary](FEATURE_MATRIX.md#architecture-export-support-boundary), [#965](https://github.com/carstenartur/Taxonomy/issues/965), [#966](https://github.com/carstenartur/Taxonomy/issues/966), and [#967](https://github.com/carstenartur/Taxonomy/issues/967).
+
+For a handoff to Sparx EA, the direct XMI export creates an independent copy. To keep an existing model’s identity mappings across deliveries, use a reviewed connection in the architecture editor. With the optional Sparx plugin, that connection can deliver an updated native QEA copy. [Working-view Sparx export](SPARX_CURRENT_VIEW_EXPORT.md) · [Sparx tool integrations](../features/sparx-integration.md)
 
 ### SVG Export
 
@@ -1008,7 +1014,7 @@ The `AnalysisTaxonomies` and `AnalysisMode` columns identify the recorded analys
 
 ### Experimental Visio 2012 VSDX Subset
 
-Click **📥 Visio 2012 subset** to download the experimental bounded Visio 2012 VSDX subset representing the Architecture View. The package includes anchor nodes, related elements, and labelled relationships. Package-level checks do not certify Microsoft Visio desktop open/edit/save/reopen behavior; Microsoft Visio desktop acceptance remains open in [#965](https://github.com/carstenartur/Taxonomy/issues/965).
+Click **📥 Visio 2012 subset** to download the experimental bounded Visio 2012 VSDX subset representing the Architecture View. The package includes anchor nodes, related elements, and labelled relationships. The package has technical validation. The Microsoft Visio desktop check for open, edit, save and reopen is outstanding. [External acceptance EXT-04](../internal/TODO-EXTERNAL-INPUT.md#ext-04)
 
 For an exact persisted result, open the **Architecture Workbench**, select its snapshot and review the snapshot/commit and `visio-2012-opc-supported-subset-v3` profile shown before download. **Download Visio + manifest** returns a ZIP with `diagram.vsdx`, `mapping-profile.json` and `manifest.json`. The VSDX also embeds the same handoff/profile data. Stable Taxonomy identities, original types, scores, selection flags and authorized human review data are preserved as typed Shape Data; the manifest records every declared mapping and omission and binds the VSDX/profile bytes with SHA-256.
 
@@ -1022,15 +1028,13 @@ Dense diagrams add native relationship detail pages with at most six endpoints a
 
 Complete recorded node and relationship explanations also appear on visible evidence pages. The `N…`/`R…` keys connect compact diagram shapes to these wrapped original texts. Required explanations are never silently dropped when an export limit is exceeded.
 
-VSDX is an experimental visual handoff. ArchiMate Exchange with canonical JSON evidence serves the separate semantic interchange use case; its own independent-tool acceptance remains tracked in #967. Editing a VSDX does not update Taxonomy. See the [VSDX profile and acceptance procedure](../dev/VISIO_HANDOFF_PROFILE.md) and [1.4.1 release notes](https://github.com/carstenartur/Taxonomy/blob/v1.4.1/docs/en/RELEASE_NOTES_1_4_1.md).
+Use the VSDX for visual editing. Changes stay in the edited file. Use ArchiMate Exchange for model handoff with type mappings and a loss report. [VSDX profile and acceptance procedure](../dev/VISIO_HANDOFF_PROFILE.md)
 
-> **Requires:** The Architecture View checkbox must have been enabled before running the analysis.
+If a Visio download fails, record the build commit, exact error and downloaded file if available. The application checks for login pages and incomplete ZIP responses before download.
 
 ### Experimental ArchiMate 3.1 Subset
 
-Click **📥 ArchiMate 3.1 subset** to download the experimental bounded ArchiMate 3.1 subset. Every file is validated against the pinned 3.1 XSD set. In the snapshot workbench, **Download ArchiMate + manifest** includes the XML, versioned mapping profile and machine-readable loss report. Stable IDs, typed properties and view membership survive the supported Taxonomy reader round trip. Independent-tool interoperability remains uncertified in [#967](https://github.com/carstenartur/Taxonomy/issues/967); see [the exact profile and limits](../dev/ARCHIMATE_EXCHANGE_PROFILE.md).
-
-> **Requires:** The Architecture View checkbox must have been enabled before running the analysis.
+Click **📥 ArchiMate 3.1 subset** to download the experimental bounded ArchiMate 3.1 subset. Every file is validated against the pinned 3.1 XSD set. In the snapshot workbench, **Download ArchiMate + manifest** includes the XML, versioned mapping profile and machine-readable loss report. Stable IDs, typed properties and view membership survive the supported Taxonomy reader round trip. New workbench exports use profile v4. Independent-tool interoperability evidence covers specific example files. For an Archi return, the preview uses the original and returned files to report observed representation changes. General product certification is outstanding. [Profile and limits](../dev/ARCHIMATE_EXCHANGE_PROFILE.md) · [Archi return](../features/standards-interoperability.md#bounded-archi-return-to-catalogue-relations)
 
 ### Mermaid Flowchart Export
 
@@ -1042,8 +1046,6 @@ Click **📥 Mermaid** to download the Architecture View as a Mermaid flowchart 
 - **Anchor markers** (★) and relevance percentages
 
 The Mermaid file can be embedded directly in GitHub READMEs, Confluence pages, and any Markdown renderer that supports Mermaid syntax. Simply paste the content inside a ` ```mermaid ` code block.
-
-> **Requires:** The Architecture View checkbox must have been enabled before running the analysis.
 
 ### JSON Scores Export
 
@@ -2213,7 +2215,7 @@ For full details, see the [Document Import guide](DOCUMENT_IMPORT.md).
 - Use **CSV** to share scores with colleagues who do not have access to the application.
 - Use **JSON** to save a complete snapshot of the analysis result (scores + reasons + requirement text) that can be loaded back later with **📤 Load Scores**.
 - Use **Visio** or **ArchiMate** export to integrate results into your enterprise architecture tooling.
-- Always enable the **Architecture View** checkbox before analysis if you intend to export Visio or ArchiMate files.
+- For a new working view, enable **Architecture View** before analysis. Export saved snapshots directly from the project workbench.
 
 ---
 

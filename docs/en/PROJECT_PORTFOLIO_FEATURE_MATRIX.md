@@ -24,6 +24,8 @@ not establish general live-model language quality.
 | Immutable requirement versions | requirement detail + import | requirement version API | Service and detail browser tests | §3 | Complete |
 | Separate asynchronous analysis | project workspace and requirement detail | persisted `202` analysis jobs | Three-requirement browser workflow | §3–4 | Complete |
 | Persistent job centre and retry | `/projects` | job status and `retry-failed` | Reload/recovery browser workflow | §4 | Complete |
+| Saved model questions after a memory stop | Job centre and requirement detail | Journal inspection and revision-bound decision | [Two recorded recoveries](../testing/cross-sector-acceptance/pruefprotokoll.md) | [Retry or skip selected questions](PROJECT_REQUIREMENT_PORTFOLIO.md#portfolio-journal-recovery) | For eligible partial states |
+| Source-text handoffs | Requirement decision report | Evidence register from v7 | [Sealed-sample case](../testing/cross-sector-acceptance/source-process/README.md) | [Check a handoff](DECISION_RATIONALE_REPORT.md#source-process-review) | Source passages available, implementation evidence assessed separately |
 | Requirement detail and deep link | `/projects/{projectId}/requirements/{requirementId}` | requirement, version and snapshot APIs | Route and browser acceptance | §3–5 | Complete |
 | Snapshot history and baseline | requirement detail | snapshot/detail/diff APIs | Browser and service tests | §5 | Complete |
 | Evidence-backed mapping review | project and requirement detail | mapping review APIs | Browser decision workflow | §5 | Complete |

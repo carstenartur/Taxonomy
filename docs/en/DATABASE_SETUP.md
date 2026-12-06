@@ -427,15 +427,17 @@ docker compose -f docker-compose-postgres.yml down -v
 
 ### Example: Connecting to an Existing Server
 
+Run in the extracted distribution directory containing `app.jar`, `features/` and `plugins/`.
+
 ```bash
 export SPRING_PROFILES_ACTIVE=production,postgres
 export TAXONOMY_DATASOURCE_URL="jdbc:postgresql://myserver.example.com:5432/taxonomy"
 export SPRING_DATASOURCE_USERNAME=taxonomy_user
-export SPRING_DATASOURCE_PASSWORD="$DATABASE_PASSWORD"
-export TAXONOMY_ADMIN_PASSWORD="$TAXONOMY_ADMIN_PASSWORD"
+export SPRING_DATASOURCE_PASSWORD="${DATABASE_PASSWORD:?Set DATABASE_PASSWORD}"
+export TAXONOMY_ADMIN_PASSWORD="${TAXONOMY_ADMIN_PASSWORD:?Set TAXONOMY_ADMIN_PASSWORD}"
 export TAXONOMY_DDL_AUTO=validate
 
-java -jar taxonomy-app/target/taxonomy-app-*.jar
+java -jar app.jar
 ```
 
 ### Character Encoding
@@ -495,14 +497,16 @@ docker compose -f docker-compose-mssql.yml down -v
 
 ### Example: Connecting to an Existing Server
 
+Run in the extracted distribution directory containing `app.jar`, `features/` and `plugins/`.
+
 ```bash
 export SPRING_PROFILES_ACTIVE=mssql
 export TAXONOMY_DATASOURCE_URL="jdbc:sqlserver://myserver.example.com:1433;databaseName=taxonomy;encrypt=true;trustServerCertificate=false"
 export SPRING_DATASOURCE_USERNAME=taxonomy_user
-export SPRING_DATASOURCE_PASSWORD=SecurePassword123!
+export SPRING_DATASOURCE_PASSWORD="${DATABASE_PASSWORD:?Set DATABASE_PASSWORD}"
 export TAXONOMY_DDL_AUTO=validate
 
-java -jar taxonomy-app/target/taxonomy-app-*.jar
+java -jar app.jar
 ```
 
 ### Character Encoding — Why `nvarchar`?
@@ -570,14 +574,16 @@ docker compose -f docker-compose-oracle.yml down -v
 
 ### Example: Connecting to an Existing Server
 
+Run in the extracted distribution directory containing `app.jar`, `features/` and `plugins/`.
+
 ```bash
 export SPRING_PROFILES_ACTIVE=oracle
 export TAXONOMY_DATASOURCE_URL="jdbc:oracle:thin:@myserver.example.com:1521/ORCLPDB1"
 export SPRING_DATASOURCE_USERNAME=taxonomy_user
-export SPRING_DATASOURCE_PASSWORD=SecurePassword123!
+export SPRING_DATASOURCE_PASSWORD="${DATABASE_PASSWORD:?Set DATABASE_PASSWORD}"
 export TAXONOMY_DDL_AUTO=validate
 
-java -jar taxonomy-app/target/taxonomy-app-*.jar
+java -jar app.jar
 ```
 
 ### Character Encoding
