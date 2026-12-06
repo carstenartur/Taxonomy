@@ -25,6 +25,16 @@ final class ArchitectureFragmentLibrary {
     private static final Pattern AFTER_NEGATION = Pattern.compile(
             "(?iuU)^\\s+(?:(?:ist|sind|wird|werden|darf|soll|erfolgt|findet|erfolgen|is|are|must|does|shall)\\s+)?(?:entfällt|widerrufen|zurückgezogen|gestrichen|ausgeschlossen|untersagt|nicht|not|withdrawn|revoked|forbidden|prohibited)\\b");
 
+    // A prohibition on what a job or result may do does not exclude the entity itself.
+    private static final Pattern ENTITY_BEFORE_NEGATION = Pattern.compile(
+            "(?iuU)\\b(?:kein(?:e[nmrs]?)?|no|without|ohne)\\s+"
+                    + "(?:(?:an?|the|einen?|den|accepted|new|confirmed|angenommen[enmr]*|neu[enmr]*|bestätigt[enmr]*)\\s+){0,2}$");
+    private static final Pattern ENTITY_AFTER_NEGATION = Pattern.compile(
+            "(?iuU)^\\s+(?:(?:is|are|must|shall|ist|sind|wird|werden|darf|dürfen|soll|sollen)\\s+)?"
+                    + "(?:absent|prohibited|forbidden|excluded|withdrawn|entfällt|widerrufen|gestrichen|ausgeschlossen|untersagt|"
+                    + "not (?:be )?(?:accepted|created|submitted|processed|permitted|supported|used|required|needed|available|in scope)|"
+                    + "nicht (?:angenommen|angelegt|erstellt|verarbeitet|zugelassen|vorgesehen|erforderlich|verfügbar))\\b");
+
     private static final Pattern UNRESOLVED = Pattern.compile(
             "(?iuU)\\b(?:noch offen|offen(?: ist)?,? ob|ungeklärt|zu klären|undecided|unclear whether|to be determined)\\b");
 
@@ -231,11 +241,13 @@ final class ArchitectureFragmentLibrary {
                 continue;
             }
             var matcher = slot.expression().matcher(text);
+            var before = slot.entity() ? ENTITY_BEFORE_NEGATION : BEFORE_NEGATION;
+            var after = slot.entity() ? ENTITY_AFTER_NEGATION : AFTER_NEGATION;
             while (matcher.find()) {
                 // Check repeated mentions too: "an offer, but the offer is withdrawn".
-                boolean negated = slot.polarity() && (BEFORE_NEGATION.matcher(text)
+                boolean negated = slot.polarity() && (before.matcher(text)
                         .region(Math.max(0, matcher.start() - 160), matcher.start()).find()
-                        || AFTER_NEGATION.matcher(text).region(matcher.end(), text.length()).lookingAt());
+                        || after.matcher(text).region(matcher.end(), text.length()).lookingAt());
                 // A bare reference can cancel an earlier commitment but cannot establish one.
                 if (!negated && slot.hasNegativeReferences() && matcher.start("negativeReference") >= 0) continue;
                 if (found[i] == null || negated) {

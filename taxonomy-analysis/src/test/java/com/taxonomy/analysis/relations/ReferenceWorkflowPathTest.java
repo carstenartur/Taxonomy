@@ -118,7 +118,7 @@ class ReferenceWorkflowPathTest {
                 "A background worker retrieves jobs. An accepted job must survive a worker restart. "
                         + "Redelivery of a job must not produce duplicate results. Job results must remain available.")) {
             var result = analyze(original, false);
-            assertThat(result.register.getWorkflowSteps()).extracting(RequirementEvidenceRegister.WorkflowStep::role)
+            assertThat(result.register.getWorkflowSteps()).as(original).extracting(RequirementEvidenceRegister.WorkflowStep::role)
                     .containsExactlyInAnyOrder("restartRetention", "singleResult", "resultAvailability");
             assertThat(result.preview.architectureFragments()).filteredOn(f -> f.id().equals("BACKGROUND_JOB"))
                     .singleElement().satisfies(f -> {
@@ -126,6 +126,14 @@ class ReferenceWorkflowPathTest {
                         assertThat(f.candidates()).extracting(ArchitectureFragmentMatch.Binding::code).contains("CR-1097", "CR-1142");
                     });
             assertThat(result.register.getWorkflowSteps()).allMatch(step -> step.modelState() == RequirementDuty.State.OPEN);
+        }
+        for (String original : List.of(
+                "Background processing is available. Jobs must not be accepted. Job results must remain available.",
+                "Die Bearbeitung erfolgt im Hintergrund. Aufträge dürfen nicht angenommen werden. Ergebnisse müssen verfügbar bleiben.")) {
+            var excluded = analyze(original, false);
+            assertThat(excluded.preview.architectureFragments()).filteredOn(f -> f.id().equals("BACKGROUND_JOB"))
+                    .singleElement().satisfies(f -> assertThat(f.status()).isEqualTo(ArchitectureFragmentMatch.Status.EXCLUDED));
+            assertThat(excluded.register.getWorkflowSteps()).isEmpty();
         }
         String noRequirement = "Background processing handles a job. Results might remain available. No redelivery is required.";
         assertThat(analyze(noRequirement, false).register.getWorkflowSteps()).isEmpty();

@@ -160,13 +160,15 @@
           "id": "job",
           "required": true,
           "polarity": true,
-          "expression": "(?:verarbeitungs)?auftr(?:ag(?:skennung|s)?|äge[n]?)|bearbeitungsstand|job(?:s| id)?|work items?"
+          "expression": "(?:verarbeitungs)?auftr(?:ag(?:skennung|s)?|äge[n]?)|bearbeitungsstand|job(?:s| id)?|work items?",
+          "entity": true
         },
         {
           "id": "result",
           "required": false,
           "polarity": true,
-          "expression": "(?<!(?:duplicate|second) )(?<!(?:duplicate|second) business )(?<!(?:doppelten|zweiten) )(?<!(?:doppelten|zweiten) fachlichen )(?:(?:auftrags)?ergebnisse?|ergebnissen|(?:job )?results?|(?:job |processing )?status)"
+          "expression": "(?<!(?:duplicate|second) )(?<!(?:duplicate|second) business )(?<!(?:doppelten|zweiten) )(?<!(?:doppelten|zweiten) fachlichen )(?:(?:auftrags)?ergebnisse?|ergebnissen|(?:job )?results?|(?:job |processing )?status)",
+          "entity": true
         },
         {
           "id": "redelivery",
