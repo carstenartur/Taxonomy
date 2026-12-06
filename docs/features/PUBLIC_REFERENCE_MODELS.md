@@ -16,13 +16,15 @@ Save the exact originals in a local directory outside build output. The importer
 
 The [selection manifest](../../taxonomy-knowledge/src/main/resources/catalogue/administration/models/originals.json) records the three original byte sizes, digests, model identifiers, selected view membership, original relationship identifiers and retrieval vocabulary. Each node in an excerpt is an endpoint of a selected relationship. The extractor checks that each relationship actually occurs as a connection in its named view, then resolves direction from the underlying model relationship.
 
-From the repository root, run the following commands with Java 25. The Python check independently regenerates and compares the packaged FITKO and GEMMA data byte for byte. Passing an additional `--output-dir DIR` writes corresponding editable JSON files. The Maven check also processes all three real originals through the Java reader. Routine tests exercise the packaged graphs, wrong original bytes, association semantics and a relationship which exists in the model but is absent from its selected view.
+From the repository root, run the following Maven check with Java 25. It rebuilds the FITKO and GEMMA files independently from the original XML using a DOM reader and compares the packaged JSON byte for byte. It also checks all three original files through the application's streaming reader. Routine tests exercise the packaged graphs, wrong original bytes, association semantics and a relationship which exists in the model but is absent from its selected view.
 
 ```bash
-python3 tools/catalogue-overlay/project_public_models.py /path/to/originals
-./mvnw -pl taxonomy-knowledge -am test -Dtest=PublicReferenceModelCatalogueTest \
+./mvnw -pl taxonomy-knowledge -am test \
+  -Dtest=BundledReferenceModelReproductionTest,PublicReferenceModelCatalogueTest \
   -Dsurefire.failIfNoSpecifiedTests=false -Dtaxonomy.reference.originals=/path/to/originals
 ```
+
+For a check of just the two redistributable files, use `-Dtest=BundledReferenceModelReproductionTest` and `-Dtaxonomy.reference.bundledOriginals=/path/to/originals`. To write copies of the regenerated JSON for review, add `-Dtaxonomy.reference.output=/path/to/output`. The comparison still runs after writing the copies.
 
 ## Inspecting a relationship in the application
 
