@@ -57,7 +57,7 @@ public class PreviewRequirementUseCase {
         });
         var binding = selection.binding();
         var fragments = request.architectureFragments() ? selection.catalogue().prepareFragments(text, binding) : null;
-        var seeds = fragments != null ? fragments.augment(
+        var seeds = fragments != null ? fragments.augmentForFragments(
                 ranking, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT) : ranking;
         var preview = selection.relationships().expand(seeds, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT)
                 .at(binding.analysisCatalogueRevision(), binding.commit(), binding.semanticRevision(), selection.publishedCheckpoint());
@@ -70,7 +70,7 @@ public class PreviewRequirementUseCase {
         if (fragments == null) return preview;
         var codes = preview.nodes().stream().filter(CatalogueAnalysisPreview.Node::architectureCandidate)
                 .map(CatalogueAnalysisPreview.Node::code).collect(java.util.stream.Collectors.toSet());
-        return preview.withArchitectureFragments(fragments.matches(codes, preview.relationships()));
+        return preview.withArchitectureFragments(fragments.architectureFragments(codes, preview.relationships()));
     }
 
     public void prepare(Request request) {

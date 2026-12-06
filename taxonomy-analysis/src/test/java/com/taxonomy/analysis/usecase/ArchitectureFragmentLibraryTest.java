@@ -205,6 +205,20 @@ class ArchitectureFragmentLibraryTest {
             assertThat(fragment(preview(source, true, Set.of("UA")), "RESOURCE_BOOKING").candidates())
                     .extracting(ArchitectureFragmentMatch.Binding::code).doesNotContain("BP-1160");
         }
+        for (String source : List.of(
+                "A room calendar records a confirmed booking, but the booking is withdrawn.",
+                "The room calendar records a firm reservation. The reservation is revoked.",
+                "Der Raumkalender enthält eine verbindliche Buchung. Die Buchung ist widerrufen.",
+                "Der Raumkalender enthält eine verbindliche Reservierung, aber die Reservierung entfällt.")) {
+            var match = fragment(preview(source, true, roots), "RESOURCE_BOOKING");
+            assertThat(match.status()).isEqualTo(Status.EXCLUDED);
+            assertThat(match.candidates()).isEmpty();
+            assertThat(reviews.capture(source, model, WORKSPACE, model.scope()).retrievalPlan().architectureFragments())
+                    .contains(match);
+        }
+        for (String source : List.of("The room calendar shows a booking.", "Der Belegungskalender zeigt die Reservierung für das Laborgerät.")) {
+            assertThat(fragment(preview(source, true, roots), "RESOURCE_BOOKING").status()).isEqualTo(Status.INCOMPLETE);
+        }
         var tentative = fragment(preview("The equipment calendar only shows tentative offers.", true, roots), "RESOURCE_BOOKING");
         assertThat(tentative.status()).isEqualTo(Status.INCOMPLETE);
         assertThat(tentative.candidates()).extracting(ArchitectureFragmentMatch.Binding::code).doesNotContain("BP-1160");

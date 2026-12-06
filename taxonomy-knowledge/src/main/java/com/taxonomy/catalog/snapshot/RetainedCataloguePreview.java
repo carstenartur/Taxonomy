@@ -85,49 +85,50 @@ public class RetainedCataloguePreview {
         private final List<RootCatalogueSnapshot> snapshot;
 
         private final IndexedCatalogue catalogue;
+        private final FragmentEvidence fragments;
+
+        private record FragmentEvidence(List<ArchitectureFragmentLibrary.Lead> leads, AnalysisModelBinding model,
+                                        CatalogueDefinition definition) { }
 
         private Selection(IndexedCatalogue catalogue, List<RootCatalogueSnapshot> snapshot) {
+            this(catalogue, snapshot, null);
+        }
+
+        private Selection(IndexedCatalogue catalogue, List<RootCatalogueSnapshot> snapshot, FragmentEvidence fragments) {
             this.catalogue = catalogue;
             this.index = catalogue.index;
             this.snapshot = List.copyOf(snapshot);
+            this.fragments = fragments;
         }
 
         /** One requirement-local evidence scan serves both candidate ranking and its final, scoped explanation. */
-        public final class FragmentReview {
-            private final List<ArchitectureFragmentLibrary.Lead> leads;
-            private final AnalysisModelBinding binding;
-            private final CatalogueDefinition definition;
-
-            private FragmentReview(String text, AnalysisModelBinding binding) {
-                this.binding = binding;
-                this.leads = ArchitectureFragmentLibrary.recognize(text);
-                this.definition = snapshot.getFirst().catalogueDefinition() == null
-                        ? CatalogueDefinition.standard() : snapshot.getFirst().catalogueDefinition().definition();
-            }
-
-            public Ranking augment(Ranking ranking, Set<String> roots, int limitPerRoot) {
-                if (leads.isEmpty() || !permitsArchitectureFragments(binding)) return ranking;
-                return ArchitectureFragmentLibrary.augment(matches(catalogue.pinnedFragmentNodes.keySet(), List.of()),
-                        Selection.this, ranking, roots, limitPerRoot);
-            }
-
-            public List<ArchitectureFragmentMatch> matches(Set<String> admittedCodes, List<Relationship> recorded) {
-                return ArchitectureFragmentLibrary.bind(leads, catalogue.pinnedFragmentNodes, admittedCodes, recorded, binding, definition);
-            }
+        public Selection prepareFragments(String original, AnalysisModelBinding model) {
+            var declared = snapshot.getFirst().catalogueDefinition();
+            var definition = declared == null ? CatalogueDefinition.standard() : declared.definition();
+            return new Selection(catalogue, snapshot, new FragmentEvidence(
+                    ArchitectureFragmentLibrary.recognize(original), model, definition));
         }
 
-        public FragmentReview prepareFragments(String original, AnalysisModelBinding model) {
-            return new FragmentReview(original, model);
+        public Ranking augmentForFragments(Ranking ranking, Set<String> roots, int limitPerRoot) {
+            if (fragments == null || fragments.leads().isEmpty() || !permitsArchitectureFragments(fragments.model())) return ranking;
+            return ArchitectureFragmentLibrary.augment(architectureFragments(catalogue.pinnedFragmentNodes.keySet(), List.of()),
+                    this, ranking, roots, limitPerRoot);
+        }
+
+        public List<ArchitectureFragmentMatch> architectureFragments(Set<String> admittedCodes, List<Relationship> recorded) {
+            if (fragments == null) return List.of();
+            return ArchitectureFragmentLibrary.bind(fragments.leads(), catalogue.pinnedFragmentNodes, admittedCodes, recorded,
+                    fragments.model(), fragments.definition());
         }
 
         public Ranking augmentForFragments(String original, AnalysisModelBinding model, Ranking ranking,
                 Set<String> roots, int limitPerRoot) {
-            return prepareFragments(original, model).augment(ranking, roots, limitPerRoot);
+            return prepareFragments(original, model).augmentForFragments(ranking, roots, limitPerRoot);
         }
 
         public List<ArchitectureFragmentMatch> architectureFragments(String original, AnalysisModelBinding model,
                 Set<String> admittedCodes, List<Relationship> recorded) {
-            return prepareFragments(original, model).matches(admittedCodes, recorded);
+            return prepareFragments(original, model).architectureFragments(admittedCodes, recorded);
         }
 
         public com.taxonomy.dto.CatalogueElementOrigin catalogueOrigin(String code, String root, String edition) {

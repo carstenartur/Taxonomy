@@ -213,6 +213,8 @@ final class ArchitectureFragmentLibrary {
                 boolean negated = slot.polarity() && (BEFORE_NEGATION.matcher(text)
                         .region(Math.max(0, matcher.start() - 160), matcher.start()).find()
                         || AFTER_NEGATION.matcher(text).region(matcher.end(), text.length()).lookingAt());
+                // A bare reference can cancel an earlier commitment but cannot establish one.
+                if (!negated && slot.hasNegativeReferences() && matcher.start("negativeReference") >= 0) continue;
                 if (found[i] == null || negated) {
                     Finding finding = negated ? Finding.NEGATED
                             : slot.polarity() && UNRESOLVED.matcher(text).find() ? Finding.UNRESOLVED : Finding.PRESENT;

@@ -183,7 +183,8 @@
           "id": "commitment",
           "required": true,
           "polarity": true,
-          "expression": "verbindliche[nmrs]? (?:reservierung(?:en)?|buchung(?:en)?)|verbindlich (?:reserviert|gebucht|reservieren|buchen)|(?:firm|confirmed|binding) (?:reservations?|bookings?)|firmly (?:reserved|booked)"
+          "expression": "verbindliche[nmrs]? (?:reservierung(?:en)?|buchung(?:en)?)|verbindlich (?:reserviert|gebucht|reservieren|buchen)|(?:firm|confirmed|binding) (?:reservations?|bookings?)|firmly (?:reserved|booked)",
+          "negativeReference": "buchung(?:en)?|reservierung(?:en)?|bookings?|reservations?"
         }
       ],
       "bindings": [

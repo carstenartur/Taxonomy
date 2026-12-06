@@ -177,16 +177,20 @@ test('current model exports use original H/I only from the matching retained row
         {nodeCode:'C', taxonomySheet:'BP', catalogueOrigin:stale}, {nodeCode:'D', catalogueOrigin:stale}
     ], includedRelationships:[]};
     const f = fixture(view);
-    const row = {level:2, code:'A', taxonomyRoot:'BP', source:'ITIL 4', reference:' 5.2.15.1 '};
+    const row = {level:2, code:'A', taxonomyRoot:'BP', source:'ITIL 4', reference:' 5.2.15.1 ',
+        descriptionDe:'Gespeicherter Text', catalogueAliasesDe:['Gespeichertes Stichwort']};
     f.api.retainArchitectureCatalogue(view, [row, {...row, code:'B'}, {...row, code:'C', taxonomyRoot:'IP'},
         {...row, code:'D'}, {...row, code:'D'}], {analysisCatalogueRevision:'42'});
     row.source = 'changed after capture';
+    row.descriptionDe = 'später geändert';
+    row.catalogueAliasesDe[0] = 'später geändert';
     const pending = f.api.exportStructurizrDsl('original');
     await Promise.resolve();
     f.resolve({ok:true, headers:{get:() => 'text/plain'}, blob:async () => new Blob(['workspace {}'])});
     assert.ok(await pending);
     const [a,b,c,d] = JSON.parse(f.requests[0].options.body).includedElements;
     assert.deepEqual(a.catalogueOrigin, {source:'ITIL 4', reference:' 5.2.15.1 ', edition:'revision:42'});
+    assert.deepEqual(a.catalogueTerm, {descriptionDe:'Gespeicherter Text', aliasesDe:['Gespeichertes Stichwort']});
     assert.equal(b.unresolvedCatalogueUuid, uuid);
     for (const suppressed of [b,c,d]) assert.equal(suppressed.catalogueOrigin, undefined);
     assert.equal(view.includedElements[1].catalogueOrigin, stale);

@@ -90,9 +90,11 @@ public final class DecisionReportPresentation {
             if (architecture == null) {
                 lines.add(de ? "Keine gespeicherte Architektur für diese Berichtsauswahl." : "No saved architecture for this report selection.");
             } else {
-                lines.add(de ? "Architektur der Berichtsauswahl · Elemente: " + architecture.elements().size()
+                long elements = architecture.elements().stream().filter(row -> !row.container())
+                        .map(row -> row.id()).distinct().count();
+                lines.add(de ? "Architektur der Berichtsauswahl · Elemente: " + elements
                         + " · Beziehungen: " + architecture.relations().size()
-                        : "Architecture in this report selection · Elements: " + architecture.elements().size()
+                        : "Architecture in this report selection · Elements: " + elements
                         + " · Relationships: " + architecture.relations().size());
             }
         }

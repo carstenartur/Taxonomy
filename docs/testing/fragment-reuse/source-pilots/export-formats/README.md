@@ -72,19 +72,14 @@ Mit den vollständigen Katalogbeschreibungen umfasst das Architektur-PDF im Grö
 
 ## Prüfung wiederholen
 
-Die [Sollwerte](expected.json) stammen unmittelbar aus den vier Architekturzeilen und dem gespeicherten Katalogbaum des Originalsnapshots. Die Datei nennt auch die SHA-256-Prüfsumme der ursprünglichen Snapshotdatei. Die [Prüfergebnisse](pruefung.json) enthalten die Dateiprüfsummen, die verwendeten Leser und das Ergebnis der Sichtprüfung. Die Originaldateien lassen sich damit unabhängig von einem neuen Analyseaufruf vergleichen.
+Die [Sollwerte](expected.json) stammen aus den vier Architekturzeilen und dem gespeicherten Katalogbaum des Originalsnapshots. Der Integritätstest vergleicht jede der 18 ausgelieferten Dateien mit ihrer veröffentlichten Prüfsumme, öffnet die Originalformate und prüft außerdem die semantischen Zuordnungen, Verweise, Druckseiten und die erneut von Archi gespeicherte Datei. Die [Prüfergebnisse](pruefung.json) dokumentieren den damaligen Lauf. Vom Repository-Stamm aus lässt sich die Prüfung mit Java 25 und Maven wiederholen.
 
 ```sh
-unzip exportbeispiele.zip -d beispiele
-python -m pip install lxml openpyxl pymupdf
-python check_examples.py beispiele
+./mvnw -pl taxonomy-app -am test -Dtest=ScenarioProcurementQaTest \
+  -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
-Die Druckansicht lässt sich aus dem heruntergeladenen Beispiel unabhängig vom Exporter erneut erzeugen und prüfen.
-
-```sh
-python check_pdf.py architektur.pdf --render-to seiten
-```
+Für die Prüfung eines separat heruntergeladenen Pakets und der dazugehörigen direkten PDF können `-Dtaxonomy.procurement.archive=/pfad/exportbeispiele.zip` und `-Dtaxonomy.procurement.pdf=/pfad/architektur.pdf` ergänzt werden. `-Dtaxonomy.procurement.renderTo=/pfad/zu/den/prüfseiten` schreibt jede unbeschnittene PDF-Seite als PNG für die Sichtprüfung.
 
 Bei einem neuen nativen Referenzlauf speichert das Testdrehbuch zusätzlich die ursprünglichen Projekt- und Anforderungsdatensätze. Mit diesen Daten, dem gespeicherten Analyseausschnitt und dem zugehörigen Entscheidungsbericht lässt sich die Ausgabe über den regulären MVC-Download reproduzieren. Der angegebene Ausgabepfad muss neu sein. Die Nummer bezeichnet den Analyseschritt, zu dem der aufgezeichnete Entscheidungsbericht gehört.
 

@@ -1,5 +1,10 @@
 package com.taxonomy.reporting.render.decision;
 
+import com.taxonomy.reporting.api.document.ArchitectureReportDocument;
+import com.taxonomy.diagram.DiagramModel;
+import com.taxonomy.diagram.DiagramNode;
+import com.taxonomy.export.LayeredDiagramLayoutService;
+import com.taxonomy.reporting.render.document.ArchitectureReportDocuments;
 import com.taxonomy.dto.RequirementNodeAssessment;
 import com.taxonomy.dto.RequirementDuty;
 import com.taxonomy.dto.RelationSearchModel.Direction;
@@ -294,6 +299,25 @@ class DecisionRequirementEvidenceReportTest {
             assertThat(paragraphs.indexOf("No saved architecture for this report selection."))
                     .isBetween(0, paragraphs.indexOf("Evidence by source passage"));
             assertThat(document.getTables()).noneMatch(table -> table.getRow(0).getCell(0).getText().equals(labels.rank()));
+        }
+    }
+
+    @Test
+    void reportScopeCountsConcreteElementsInBothLanguages() {
+        var nodes = List.of(new DiagramNode("group", "Navigation", "Group", 0, false, 0, 1, false, null, true),
+                new DiagramNode("e", "Element", "Process", 1, true, 1));
+        var graph = new DiagramModel("Selection", nodes, List.of(), null);
+        var evidence = new ArchitectureReportDocument.SnapshotEvidence(1L, 2L, 3L, 4, "fixture-snapshot",
+                "fixture-repository", "fixture-workspace", "fixture-branch", "a".repeat(40), "MOCK", "fixture-model",
+                "fixture-taxonomy", ArchitectureReportDocument.graphSha256(graph));
+        for (String language : List.of("de", "en")) {
+            var report = ReportPresentationRegressionTest.report(language);
+            var architecture = ArchitectureReportDocuments.from("Selection", language, report.requirement(),
+                    "", "", List.of(), graph, new LayeredDiagramLayoutService().layout(graph), null, evidence);
+            var notice = DecisionReportPresentation.scopeNotice(report.withArchitecture(architecture));
+            assertThat(notice).contains(language.equals("de")
+                    ? "Architektur der Berichtsauswahl · Elemente: 1 · Beziehungen: 0"
+                    : "Architecture in this report selection · Elements: 1 · Relationships: 0");
         }
     }
 

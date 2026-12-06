@@ -373,7 +373,12 @@
             if (Array.isArray(node.children)) node.children.forEach(function (child) { pending.push(child); });
             if (!(node.level > 0) || typeof node.code !== 'string' || !node.code.trim()) continue;
             if (rows.has(node.code)) repeated.add(node.code);
-            else rows.set(node.code, node);
+            else rows.set(node.code, {
+                taxonomyRoot: node.taxonomyRoot, source: node.source, reference: node.reference,
+                nameEn: node.nameEn, nameDe: node.nameDe, descriptionEn: node.descriptionEn, descriptionDe: node.descriptionDe,
+                catalogueAliasesEn: Array.isArray(node.catalogueAliasesEn) ? node.catalogueAliasesEn.slice() : undefined,
+                catalogueAliasesDe: Array.isArray(node.catalogueAliasesDe) ? node.catalogueAliasesDe.slice() : undefined
+            });
             var uuid = normalizedCatalogueUuid(node.uuid);
             if (!uuid) continue;
             if (byCode.has(node.code) && byCode.get(node.code) !== uuid) ambiguous.add(node.code);
