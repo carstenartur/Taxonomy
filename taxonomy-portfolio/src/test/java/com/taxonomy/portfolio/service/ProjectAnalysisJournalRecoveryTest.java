@@ -3,6 +3,7 @@ package com.taxonomy.portfolio.service;
 import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
 import com.taxonomy.analysis.recovery.AnalysisContinuationService;
 import com.taxonomy.analysis.recovery.AnalysisContinuationStore;
+import com.taxonomy.analysis.recovery.RelationCallDispatch;
 import com.taxonomy.analysis.service.AnalysisStoppedException;
 import com.taxonomy.analysis.service.LlmCompletionOptions;
 import com.taxonomy.analysis.relations.RelationSearchBudgetSettings;
@@ -206,6 +207,8 @@ class ProjectAnalysisJournalRecoveryTest {
         try (var f = fixture()) {
             var calls = new java.util.concurrent.atomic.AtomicInteger();
             doAnswer(call -> {
+                // The stop interrupts an already dispatched provider request with an unknown outcome.
+                RelationCallDispatch.start();
                 if (calls.incrementAndGet() == 3)
                     throw new AnalysisStoppedException(AnalysisStoppedException.Reason.MEMORY_PRESSURE);
                 return f.answer(call.getArgument(0));

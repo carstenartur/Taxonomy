@@ -41,10 +41,12 @@ Die Funktion deckt bevorzugte **vorhandene Elemente** der ausgewählten Architek
 
 ## Prüfung im Projekt
 
+Für eine Vergabeanforderung wurde die Zielorganisation auf einem lokalen Anwendungsserver mit dem vollständigen C3-Katalog viermal variiert. Die Vergabestelle erbte das städtische Vergabeportal. Das Bauamt bekam sein eigenes Bauvergabeportal. Beim Landesbetrieb und nach dem Entfernen der Zielorganisation enthielt die Antwort den allgemeinen Vorschlag ohne lokalen Dienst. Die vier Antworten stammen aus aufeinanderfolgenden Revisionen derselben privaten Arbeitskopie. Beide Editorformulare und die Vorschlagstexte wurden in Chromium mit den gespeicherten Serverantworten geprüft. [Anforderung, Regeln und Ergebnisse](../testing/fragment-reuse/organization-example.json)
+
 Mit Java 25 lässt sich die Auswahllogik mitsamt Autorisierung, Snapshot und Export über Maven prüfen. Der folgende Aufruf umfasst die Regressionen für Zielorganisation, Vererbung, Vorschau, Freigabe des Analyseauftrags, Empfängerdokumente und die beiden Austauschformate.
 
 ```sh
 ./mvnw -pl taxonomy-app -am package -DskipITs \
-  -Dtest=OrganizationFragmentPreferencesTest,ArchitectureEditorControllerTest,SelectedArchitectureAdmissionModelTest,ReferenceWorkflowPathTest,DecisionRequirementEvidenceReportTest,SnapshotFragmentImplementationsTest \
+  -Dtest=OrganizationFragmentPreferencesTest,ArchitectureEditorControllerTest,CatalogueAnalysisPreviewControllerTest,SelectedArchitectureAdmissionModelTest,ReferenceWorkflowPathTest,RetainedCatalogueHybridTest,DecisionRequirementEvidenceReportTest,SnapshotFragmentImplementationsTest \
   -Dsurefire.failIfNoSpecifiedTests=false
 ```

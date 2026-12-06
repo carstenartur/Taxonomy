@@ -1,0 +1,56 @@
+{
+  "setup": "Disposable local Taxonomy server with its full bundled bilingual C3 catalogue and default catalogue overlay",
+  "requirement": "Die Vergabestelle bewertet die Angebote. Das Gremium sendet den Bewertungsbericht an die Direktion. Die Direktion unterzeichnet die Zuschlagsentscheidung.",
+  "fragment": "PROCUREMENT_AWARD",
+  "fragmentVersion": "c3-fragments-v4",
+  "organizations": {
+    "Stadt": [
+      "Vergabestelle",
+      "Bauamt"
+    ],
+    "Landesbetrieb": []
+  },
+  "rules": [
+    {
+      "unit": "Stadt",
+      "element": "Vergabeportal",
+      "elementId": "award-portal"
+    },
+    {
+      "unit": "Bauamt",
+      "element": "Bauvergabeportal",
+      "elementId": "housing-portal"
+    }
+  ],
+  "observations": [
+    {
+      "target": "Vergabestelle",
+      "semanticRevision": 3,
+      "status": "SUGGESTED",
+      "ruleOwner": "Stadt",
+      "preferredElement": "award-portal"
+    },
+    {
+      "target": "Bauamt",
+      "semanticRevision": 4,
+      "status": "SUGGESTED",
+      "ruleOwner": "Bauamt",
+      "preferredElement": "housing-portal"
+    },
+    {
+      "target": "Landesbetrieb",
+      "semanticRevision": 5,
+      "status": "SUGGESTED",
+      "ruleOwner": null,
+      "preferredElement": null
+    },
+    {
+      "target": null,
+      "semanticRevision": 6,
+      "status": "SUGGESTED",
+      "ruleOwner": null,
+      "preferredElement": null
+    }
+  ],
+  "verification": "The semantic editor accepted each change in a private working copy. The authenticated analysis preview returned the observed status and local implementation at each selected semantic revision."
+}

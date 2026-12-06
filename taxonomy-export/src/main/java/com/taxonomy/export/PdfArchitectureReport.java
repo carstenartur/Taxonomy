@@ -150,6 +150,8 @@ final class PdfArchitectureReport {
         boolean inline = plan.panels().size() == 1 && scale >= .66f && h < 380
                 && full.nodes().stream().allMatch(n -> n.width() * scale >= 100 && n.height() * scale >= 43);
         paper.section(tr("Architecture overview", "Architekturübersicht"), false);
+        String viewTitle = DiagramExportContext.title(scene.title(), Locale.forLanguageTag(language.tag()));
+        if (present(viewTitle) && !viewTitle.equals(title())) paper.caption(viewTitle);
         long proposals = scene.edges().stream().filter(e -> e.metadata() != null && e.metadata().proposed()).count();
         int isolated = nodes.size() - connected.size();
         paper.caption(tr("Elements: ", "Elemente: ") + nodes.size() + "    ·    "
@@ -202,8 +204,7 @@ final class PdfArchitectureReport {
         else if (hasRelevance) measurements.add(tr("Relevance unrecorded", "Relevanz nicht aufgezeichnet"));
         if (present(n.parentId())) measurements.add(tr("Parent ", "Übergeordnet ") + n.parentId());
         if (!measurements.isEmpty()) paper.caption(String.join("   ·   ", measurements));
-        if (n.responsibility() != null) paper.paired(tr("Responsibility", "Zuständigkeit"),
-                n.responsibility().name() + " (" + n.responsibility().sourceId() + ")");
+        for (var detail : DiagramPresentation.responsibilityDetails(n.responsibility(), language)) paper.caption(detail);
         for (int start = 0; start < items.size();) {
             int end = groupEnd(items, start);
             float size = groupHeight(items, start, end);
@@ -229,7 +230,7 @@ final class PdfArchitectureReport {
         paper.caption(e.id() + "   ·   " + e.sourceId() + " → " + e.targetId() + "   ·   " + relation,
                 glossary.relationship(paper, e, relation));
         var details = new ArrayList<String>();
-        if (e.relevanceRecorded()) details.add(tr("Relevance ", "Relevanz ") + language.score(e));
+        details.add(e.relevanceRecorded() ? tr("Relevance ", "Relevanz ") + language.score(e) : language.score(e));
         if (plan.panels().size() > 1) details.add("D" + plan.nodePages().get(e.sourceId()) + " → D" + plan.nodePages().get(e.targetId()));
         if (present(e.relationCategory())) details.add(switch (e.relationCategory()) {
             case "impact" -> tr("Impact relationship", "Wirkungsbeziehung");
