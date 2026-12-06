@@ -134,16 +134,22 @@ continues to identify the admitted C3 node. See the offline
 [workbook comparison procedure](INFORMATION_PRODUCT_OVERLAY.md) for inspecting
 a more detailed C3 workbook on its own terms.
 
-New reviews record `source-duty-candidates-v5`. If a single target exceeds its wire budget, its navigation or verification
+Profiles from `source-duty-candidates-v5` onward compact oversized requests. If a single target exceeds its wire budget, its navigation or verification
 request uses shorter built-in instructions. The requirement, catalogue descriptions including ancestors, proposed claims,
 phase instructions and response schema stay intact. A genuinely oversized input remains an explicit budget gap.
 Earlier profiles keep their original envelopes on replay.
 
-The v4 and v5 profiles use the
-admitted ranking for the unique source passage containing the contribution's exact
-quote. The remaining eligible candidates keep their cohort order. Repeated wording
-and cross-passage quotes use the cohort order directly. Earlier policies retain
-identifier-ordered target batches, so resuming a stored run reuses its original questions.
+New reviews record `source-duty-candidates-v6`. An exact contribution quote can connect two
+consecutive passages, for instance dispatch of a document and its signed receipt. When both
+passages supply words to the unique quote and the frozen plan covers every passage, the
+review orders already eligible targets by their best place in either passage's list.
+Equal ranks retain cohort order. Quotes spanning more than two passages and ambiguous
+occurrences keep the original cohort order. Navigation and independent verification
+still use the complete original, their existing call budget and admissible directions.
+
+Profiles v4 and v5 use the ranking for a single passage containing the unique quote;
+cross-passage quotes keep cohort order. Earlier policies retain identifier-ordered target
+batches. Older analyses retain their admitted policy on continuation.
 
 The `source-duty-candidates-v3` and v4 profiles share source context. A source batch can transmit its
 identical ancestor text once, retaining each candidate's complete description
@@ -172,6 +178,38 @@ verified evidence enters the architecture.
 
 The frozen bilingual retrieval benchmark in
 `CatalogueVocabularyBenchmark` records per-root ranks and interleaved warm
-timings. Its ten held-out strings cover asset tracking, archive ingest,
-repair requests and two unrelated quality checks. Use the full catalogue and
+timings. Its held-out strings cover asset tracking, archive ingest, repair requests,
+German compounds and unrelated controls. Use the full catalogue and
 report positive retrieval and irrelevant matches separately.
+
+For an unknown German compound of 8 to 48 letters, the lexical index can use two
+complete indexed stems of at least four letters each, optionally joined by a linking
+‘s’. A node qualifies only if both stems occur in its German title or description.
+A whole-word posting or curated search cue takes precedence. A compound contributes
+at most 55% of its query weight, including when several decompositions reach the same
+node. The lookup uses the existing postings and supplies a retrieval lead.
+
+## Fachablauf aus dem Originaltext
+
+Quellregister ab Version 7 enthalten bei erkannten Formulierungen eine eigene
+`sourceProcessReview`. Sie ist auch bei null C3-Elementen in der Belegansicht
+und im HTML- und Word-Entscheidungsbericht verfügbar. Bei einer ausgewählten
+Teilansicht bezieht sie sich auf die gesamte ursprüngliche Anforderung.
+Alle Fundstellen verwenden UTF-16-Positionen mit exklusivem Ende, bezogen auf
+denselben Quellhash wie das Register.
+
+Die Sicht gliedert explizit eingeleitete Bedingungen in Voraussetzung und Folge.
+Ein unmittelbar folgender Satz mit „Andernfalls“ oder „Otherwise“ verweist auf
+die vorherige eindeutig gegliederte Bedingung. Eine dazwischenliegende Aussage
+oder eine verschachtelte Bedingung lässt den Bezug offen. Eine einfache aktive
+Versandaussage kann Absender, Übergabeverb, Adressat und Gegenstand im
+Originalwortlaut ausweisen. Der Adressat ist das im Text genannte Ziel. Eine
+Klassifikation als Person, Organisation oder technische Komponente benötigt
+eigene Belege.
+
+Die Nummerierung bezeichnet die Textreihenfolge. Pfade, Ausführungsreihenfolge,
+Implementierung und Vollständigkeit sind fachlich zu prüfen. Die Sicht erzeugt
+keine Elemente, Kanten oder Erfüllungsurteile im Katalogmodell. Sie erkennt
+begrenzte deutsche und englische Satzformen. Bei überlangen Einzelsätzen oder
+nach 128 Einträgen zeigt die Ansicht die Zahl der noch manuell zu prüfenden
+Sätze an. Frühere Quellregister behalten ihre ursprüngliche Darstellung.

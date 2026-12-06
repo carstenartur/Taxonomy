@@ -18,7 +18,7 @@ class CrossSectorReferenceCasesTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @ParameterizedTest
-    @ValueSource(strings = {"RET-001", "PRUEF-001"})
+    @ValueSource(strings = {"RET-001", "PRUEF-001", "KAL-001"})
     void originalDutiesRemainSearchableAndTheRegisterRecordsTheIndependentlySpecifiedDecision(String id) throws Exception {
         Path docs = Path.of("docs/testing");
         if (!Files.isDirectory(docs)) docs = Path.of("..").resolve(docs);

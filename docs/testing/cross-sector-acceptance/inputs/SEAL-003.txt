@@ -1,0 +1,1 @@
+The supplier sends the sample to the laboratory. If the seal is intact, the laboratory forwards the sample to the examiner. Otherwise the laboratory returns the sample to the supplier. The supplier must not authorize testing of a returned sample. The delivery method remains open.

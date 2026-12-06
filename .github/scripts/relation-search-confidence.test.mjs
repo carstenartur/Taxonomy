@@ -467,14 +467,18 @@ for (const locale of ['de', 'en']) {
     h.state.account.architectureMutationAllowed = true;
     assert.match(h.renderClarificationAction(detail), /data-clarify-snapshot="snapshot-previous"/);
 
-    for (const architectureView of [null, {includedElements:[]}, {includedElements:[{nodeCode:' '}]}]) {
+    for (const architectureView of [undefined, null, {includedElements:[]}, {includedElements:[{nodeCode:' '}]}]) {
       const empty = {summary:{id:'snapshot-empty', status:'SUCCESS'}, analysis:{architectureView}, elementMappings:[{nodeCode:'IP-1000'}]};
       h.updateWorkbenchLink(empty);
       assert.equal(link.hidden, true);
       assert.equal(link.href, undefined);
       const html = h.renderAnalysisSummary(empty);
       assert.doesNotMatch(html, /href="[^"]*architecture\/workbench/);
-      assert.match(html, locale === 'de' ? /keine Architekturelemente/ : /no architecture elements/);
+      assert.match(html, locale === 'de' ? /keine belegten Architekturelemente/ : /no substantiated architecture elements/);
+      assert.match(html, locale === 'de' ? /Analyseumfang, offene Fragen und den Prüffortschritt/
+        : /analysis scope, outstanding questions and review progress/);
+      assert.doesNotMatch(html, locale === 'de' ? /Prüfung abgeschlossen|mit aktivierter Architekturansicht/
+        : /Review complete|with the architecture view enabled/);
       assert.doesNotMatch(html, questions);
     }
   });

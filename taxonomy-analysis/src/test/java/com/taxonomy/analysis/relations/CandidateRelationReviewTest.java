@@ -36,7 +36,8 @@ class CandidateRelationReviewTest {
         var queries = List.of(new CandidateRetrievalPlan.Query(spans.getFirst(), "CATALOGUE_LEXICAL", List.of(rare.id())),
                 new CandidateRetrievalPlan.Query(spans.getLast(), "CATALOGUE_LEXICAL", List.of(first.id())));
         var contribution = new Contribution(SOURCE, "Release the bulletin", "releases the bulletin", "");
-        for (String policy : List.of(CandidateRetrievalPlan.SHARED_CONTEXT_POLICY, CandidateRetrievalPlan.RANKED_TARGET_POLICY, CandidateRetrievalPlan.COMPACT_TARGET_POLICY)) {
+        for (String policy : List.of(CandidateRetrievalPlan.SHARED_CONTEXT_POLICY, CandidateRetrievalPlan.RANKED_TARGET_POLICY, CandidateRetrievalPlan.COMPACT_TARGET_POLICY,
+                CandidateRetrievalPlan.ADJACENT_TARGET_POLICY)) {
             var plan = new CandidateRetrievalPlan(policy, com.taxonomy.identity.StableIdentityHash.sha256(original),
                     spans.size(), List.of(), queries);
             var engine = new RelationSearchEngine(node -> List.of(), q -> RelationSearchContract.decisions(q, Outcome.REJECT),
@@ -53,6 +54,44 @@ class CandidateRelationReviewTest {
                 com.taxonomy.identity.StableIdentityHash.sha256(original), spans.size(), List.of(), queries);
         assertThat(CandidateDutyReview.targets(original, "the", alternatives, newPlan)).containsExactly(first, rare);
         assertThat(CandidateDutyReview.targets(original, "absent wording", alternatives, newPlan)).containsExactly(first, rare);
+    }
+
+    @Test
+    void anExactHandoffAcrossTwoPassagesUsesBothRankingsAndStillRequiresIndependentVerification() {
+        String original = "The depot issues a dispatch slip. The recipient signs the slip. The archivist orders folders.";
+        String quote = "issues a dispatch slip. The recipient signs";
+        var spans = CandidateRetrievalPlan.sourceSpans(original, CandidateRetrievalPlan.ADJACENT_TARGET_POLICY);
+        var dispatch = new Node("dispatch", "IP", "Dispatch slip", "", false);
+        var receipt = new Node("receipt", "IP", "Signed receipt", "", false);
+        var folder = new Node("folder", "IP", "Archive folder", "", false);
+        var offered = List.of(folder, receipt, dispatch);
+        var queries = List.of(new CandidateRetrievalPlan.Query(spans.get(0), "CATALOGUE_LEXICAL", List.of(dispatch.id())),
+                new CandidateRetrievalPlan.Query(spans.get(1), "CATALOGUE_LEXICAL", List.of(receipt.id())),
+                new CandidateRetrievalPlan.Query(spans.get(2), "CATALOGUE_LEXICAL", List.of(folder.id())));
+        var digest = com.taxonomy.identity.StableIdentityHash.sha256(original);
+        var plan = new CandidateRetrievalPlan(CandidateRetrievalPlan.ADJACENT_TARGET_POLICY, digest, spans.size(), List.of(), queries);
+        plan.requireSource(original);
+        var contribution = new Contribution(SOURCE, "Document receipt", quote, "");
+        assertThat(CandidateDutyReview.targets(original, quote, offered, plan)).containsExactly(receipt, dispatch, folder);
+        assertThat(CandidateDutyReview.targets(original, "slip.", offered, plan)).isEqualTo(offered);
+        assertThat(CandidateDutyReview.targets(original, ". The recipient", offered, plan)).isEqualTo(offered);
+        assertThat(CandidateDutyReview.targets(original, original, offered, plan)).isEqualTo(offered);
+        var old = new CandidateRetrievalPlan(CandidateRetrievalPlan.COMPACT_TARGET_POLICY, digest, spans.size(), List.of(), queries);
+        assertThat(CandidateDutyReview.targets(original, quote, offered, old)).isEqualTo(offered);
+        var sampled = new CandidateRetrievalPlan(CandidateRetrievalPlan.ADJACENT_TARGET_POLICY, digest, spans.size() + 1, List.of(), queries);
+        assertThat(CandidateDutyReview.targets(original, quote, offered, sampled)).isEqualTo(offered);
+
+        var engine = new RelationSearchEngine(node -> List.of(), q -> {
+            assertThat(q.candidates()).containsExactly(receipt);
+            if (q.phase() == Phase.VERIFY) return RelationSearchContract.decisions(q, Outcome.REJECT);
+            return List.of(new Decision(receipt.id(), Outcome.MATCH, "Document receipt", quote, Necessity.REQUIRED,
+                    "", "", "Possible receipt document", ""));
+        }, () -> {}, new RelationSearchEngine.Observer() {}, false, 16_000, q -> 1, null, plan);
+        var result = engine.search(original, List.of(new Intent(contribution, "PRODUCES", Direction.OUTGOING, offered)),
+                new Limits(2, 1, 1, 8));
+        assertThat(result.calls()).isEqualTo(2);
+        assertThat(result.trace()).extracting(Trace::outcome).containsExactly(Outcome.MATCH, Outcome.REJECT);
+        assertThat(result.edges()).isEmpty();
     }
 
     @Test
@@ -100,7 +139,8 @@ class CandidateRelationReviewTest {
                 new CandidateRetrievalPlan.Query(spans.getLast(), "CATALOGUE_LEXICAL", List.of("IP-39", first.id(), "not-admitted")));
         int budget = 14500;
         for (String policy : List.of(CandidateRetrievalPlan.DUTY_POLICY, CandidateRetrievalPlan.SHARED_CONTEXT_POLICY,
-                CandidateRetrievalPlan.RANKED_TARGET_POLICY, CandidateRetrievalPlan.COMPACT_TARGET_POLICY)) {
+                CandidateRetrievalPlan.RANKED_TARGET_POLICY, CandidateRetrievalPlan.COMPACT_TARGET_POLICY,
+                CandidateRetrievalPlan.ADJACENT_TARGET_POLICY)) {
             var observed = new ArrayList<String>();
             var protocol = new RelationSearchProtocol((step, ids, prompt) -> {
                 observed.add(prompt);

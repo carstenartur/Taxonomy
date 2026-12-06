@@ -19,6 +19,21 @@
         };
     }
 
+    function emptyArchitectureMessage(detail) {
+        const analysis = detail.analysis || {};
+        const view = analysis.architectureView;
+        if (array(view?.includedElements).some(item => literal(item?.nodeCode))) return null;
+        if (analysis.analysisScope?.mode === 'TAXONOMIES_ONLY') return 'emptyArchitecture';
+        const report = Object.hasOwn(analysis, 'relationSearchReport')
+            ? analysis.relationSearchReport : view?.relationSearchReport;
+        const progress = report?.progress;
+        const completed = view && detail.summary?.status === 'SUCCESS' && report?.searchExhausted === true
+            && Number.isSafeInteger(progress?.totalSources) && progress.totalSources > 0
+            && progress.assessedSources === progress.totalSources && progress.pendingSearches === 0
+            && progress.unresolvedSearches === 0 && progress.completedSearches === progress.totalSearches;
+        return completed ? 'emptyArchitectureReviewed' : 'emptyArchitectureUnresolved';
+    }
+
     function conditionalEvidence(detail) {
         const analysis = detail.analysis || {};
         const report = (Object.hasOwn(analysis, 'relationSearchReport')
@@ -126,6 +141,6 @@
     }
 
     window.TaxonomySavedEvidencePerspectives = Object.freeze({
-        reviewEvidence, conditionalEvidence, authorizedSnapshot, sameSnapshot, baselines, compare, hasPublishedCheckpoint, affectedRequirementsUrl
+        reviewEvidence, emptyArchitectureMessage, conditionalEvidence, authorizedSnapshot, sameSnapshot, baselines, compare, hasPublishedCheckpoint, affectedRequirementsUrl
     });
 }());

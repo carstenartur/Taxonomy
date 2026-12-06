@@ -30,6 +30,7 @@ import java.util.*;
 public class ProjectAnalysisJournalRecoveryService {
     public record Claimed(PortfolioAnalysisWorkQueue.WorkItem work, AnalysisContinuationService.Execution execution) { }
 
+    private static final String SNAPSHOT_DECISION = "This item has a saved snapshot; use its snapshot continuation decision";
     private final ProjectPortfolioService projects;
     private final PortfolioAnalysisPersistenceService persistence;
     private final RequirementAnalysisJobRepository jobs;
@@ -65,16 +66,19 @@ public class ProjectAnalysisJournalRecoveryService {
         var item = item(jobId, projectId, itemId, PortfolioScope.key(username, context), false);
         String limitation = ownerProblem(username, context, owner);
         if (limitation != null) return unavailable(item, limitation);
+        var saved = snapshotInputs(item);
+        if (item.getSnapshotId() != null && !ProjectAnalysisContinuationService.memoryStopped(saved))
+            return unavailable(item, SNAPSHOT_DECISION);
         AnalysisContinuationStore.Snapshot source;
         // A worker may have been interrupted before creating its journal. The
         // store's expected 404 must not mark this enclosing observation rollback-only.
         // Keep admission/claim lookups in their existing joined transactions.
-        try { source = journalObservation.execute(status -> source(item, context)); }
+        try { source = journalObservation.execute(status -> source(item, context, saved)); }
         catch (ResponseStatusException absent) {
             if (absent.getStatusCode().value() != 404) throw absent;
             return unavailable(item, "This attempt has no retained local question journal; ordinary retry remains available");
         }
-        String problem = problem(item, source, username, context);
+        String problem = problem(item, saved, source, username, context, owner);
         var next = receipt(item, Math.addExact(item.getAttempt(), 1));
         boolean queued = next != null && "QUEUED".equals(next.getState());
         var actions = problem == null ? actions(source) : List.<String>of();
@@ -99,9 +103,10 @@ public class ProjectAnalysisJournalRecoveryService {
         String scope = PortfolioScope.key(username, context);
         lockJob(jobId, projectId, scope);
         var item = item(jobId, projectId, itemId, scope, true);
-        var source = source(item, context);
+        var saved = snapshotInputs(item);
+        var source = source(item, context, saved);
         requireIdentity(item, source, request);
-        String problem = problem(item, source, username, context);
+        String problem = problem(item, saved, source, username, context, owner);
         if (problem != null) throw PortfolioException.conflict(problem);
         validateDecision(source, request);
         requireProvider(item, username, context);
@@ -135,10 +140,11 @@ public class ProjectAnalysisJournalRecoveryService {
         if (!"QUEUED".equals(receipt.getState())) return null;
         var item = item(job.id(), job.projectId(), receipt.getItemId(), scope, true);
         requireReceiptSource(receipt, item);
-        var source = source(item, context);
+        var saved = snapshotInputs(item);
+        var source = source(item, context, saved);
         var decision = json.read(receipt.getDecisionJson(), RecoverAnalysisRequest.class);
         requireIdentity(item, source, decision);
-        String problem = problem(item, source, username, context);
+        String problem = problem(item, saved, source, username, context, owner);
         if (problem != null) throw PortfolioException.conflict(problem);
         validateDecision(source, decision);
         requireProvider(item, username, context);
@@ -199,7 +205,17 @@ public class ProjectAnalysisJournalRecoveryService {
                 .ifPresent(receipt -> receipt.reject(reason));
     }
 
-    private AnalysisContinuationStore.Snapshot source(RequirementAnalysisJobItem item, WorkspaceContext context) {
+    private ContinuationPolicyInputs snapshotInputs(RequirementAnalysisJobItem item) {
+        return item.getSnapshotId() == null ? null : portfolio.requireContinuationInputs(item, item.getSnapshotId());
+    }
+
+    private AnalysisContinuationStore.Snapshot source(RequirementAnalysisJobItem item, WorkspaceContext context,
+            ContinuationPolicyInputs saved) {
+        // A budget continuation increments the portfolio attempt while retaining the original journal.
+        if (item.getSnapshotId() != null) {
+            if (!ProjectAnalysisContinuationService.memoryStopped(saved)) throw PortfolioException.conflict(SNAPSHOT_DECISION);
+            return journals.read(saved.recovery().id(), context);
+        }
         var previous = receipt(item, item.getAttempt());
         String id;
         if (previous != null && "CLAIMED".equals(previous.getState())) {
@@ -215,10 +231,22 @@ public class ProjectAnalysisJournalRecoveryService {
         return journals.read(id, context);
     }
 
-    private String problem(RequirementAnalysisJobItem item, AnalysisContinuationStore.Snapshot source,
-            String username, WorkspaceContext context) {
-        if (item.getSnapshotId() != null) return "This item has a saved snapshot; use its snapshot continuation decision";
-        if (!Set.of(AnalysisStatus.RUNNING, AnalysisStatus.FAILED).contains(item.getStatus()))
+    private String problem(RequirementAnalysisJobItem item, ContinuationPolicyInputs snapshot,
+            AnalysisContinuationStore.Snapshot source, String username, WorkspaceContext context, AnalysisOwner owner) {
+        if (snapshot != null) {
+            if (item.getStatus() != AnalysisStatus.PARTIAL
+                    || snapshot.recovery().version() != source.recovery().version()
+                    || !ProjectAnalysisContinuationService.memoryStopped(ContinuationPolicyInputs.from(source.result())))
+                return "The memory-stopped snapshot and the retained journal no longer share the same revision";
+            if (!ProjectAnalysisContinuationService.canResumeVersion(snapshot, item.getRequirementVersionId(),
+                    item.getRequirement().getCurrentVersionId()))
+                return "The requirement version changed; start a new analysis for the current version";
+            if (snapshot.relation() != null) {
+                var funding = continuations.portfolioRelationFundingProblem(source.recovery().id(), username, context, owner,
+                        snapshot.relation().budget());
+                if (funding != null) return funding;
+            }
+        } else if (!Set.of(AnalysisStatus.RUNNING, AnalysisStatus.FAILED).contains(item.getStatus()))
             return "Only an interrupted running or failed item without a saved snapshot can recover its journal";
         if (item.getJob().getStatus() == AnalysisStatus.CANCELLED) return "The analysis job was cancelled";
         try { portfolio.rejectCancelledOperation(item); }
@@ -277,6 +305,7 @@ public class ProjectAnalysisJournalRecoveryService {
     private static void requireIdentity(RequirementAnalysisJobItem item, AnalysisContinuationStore.Snapshot source,
             RecoverAnalysisRequest decision) {
         if (decision == null || decision.attempt() != item.getAttempt()
+                || !Objects.equals(decision.snapshotId(), item.getSnapshotId())
                 || !Objects.equals(decision.requirementVersionId(), item.getRequirementVersionId())
                 || !Objects.equals(decision.continuationId(), source.recovery().id()))
             throw PortfolioException.conflict("The recovery source identity changed; refresh the original item before deciding");

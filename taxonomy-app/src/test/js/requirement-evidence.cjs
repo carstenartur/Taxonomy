@@ -420,3 +420,20 @@ test('frozen outcomes separate the chosen sequence, protect source anchors and e
     trace.sourceDecisions[0].quote='<modified>';
     assert.doesNotMatch(api.html(data),/modified|data-outcome-id/);
 });
+
+test('a source-only process keeps its revision and renders typed endpoints without an architecture witness', () => {
+    const text = 'The clerk sends the notice to the tenant.';
+    const range = term => ({start:text.indexOf(term), end:text.indexOf(term) + term.length});
+    const row = {kind:'TRANSFER', span:range(text), action:range(text), transfer:{
+        sender:range('The clerk'), recipient:range('the tenant'), object:range('the notice'), verb:range('sends')}};
+    const register = {sourceSha256:'revision', passages:[{span:{exactText:text}}], sourceProcessReview:{
+        sourceSha256:'revision', clauses:[row], unexaminedSentences:2}};
+    const api = renderer();
+    const html = api.html({requirementEvidence:register}, {locale:'de'});
+    assert.match(html, /Fachablauf aus dem Originaltext/);
+    assert.match(html, /Von · The clerk \| An · the tenant \| Gegenstand · the notice/);
+    assert.match(html, /Weitere Sätze im Original zu prüfen · 2/);
+    assert.doesNotMatch(html, /data-outcome-id=/);
+    register.sourceProcessReview.sourceSha256 = 'stale';
+    assert.doesNotMatch(api.html({requirementEvidence:register}, {locale:'de'}), /data-source-process/);
+});

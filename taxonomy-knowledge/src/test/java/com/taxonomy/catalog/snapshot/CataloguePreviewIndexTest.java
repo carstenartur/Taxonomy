@@ -31,6 +31,32 @@ class CataloguePreviewIndexTest {
     }
 
     @Test
+    void anUnseenGermanCompoundRequiresBothCompletePartsInTheSameCatalogueNode() {
+        var nodes = List.of(node("UA", null, "UA", 0, "Catalogue", "Katalog", null),
+                node("UA.translation", "UA", "UA", 1, "Translator", "Text und Übersetzung", null),
+                node("UA.text", "UA", "UA", 1, "Editor", "Text bearbeiten", null),
+                node("UA.interpreter", "UA", "UA", 1, "Interpreter", "Mündliche Übersetzung", null),
+                node("UA.calendar", "UA", "UA", 1, "Scheduling", "Kalender für Veranstaltungen", null),
+                node("UA.list", "UA", "UA", 1, "List", "Wortliste", null));
+        var index = new CataloguePreviewIndex(List.of(root("UA", nodes)));
+        var hit = index.query("Das Stadtarchiv benötigt eine Textübersetzung.", Set.of("UA"));
+        assertThat(hit.matches()).extracting(CataloguePreviewIndex.Match::code).containsExactly("UA.translation");
+        assertThat(index.query("Veranstaltungskalender", Set.of("UA")).matches())
+                .extracting(CataloguePreviewIndex.Match::code).containsExactly("UA.calendar");
+        for (var unrelated : List.of("Textwortliste", "Bergwerksübersetzung", "Textübersetzungskartoffel"))
+            assertThat(index.query(unrelated, Set.of("UA")).matches()).as(unrelated).isEmpty();
+        assertThat(hit.associations()).isEmpty();
+        assertThat(index.query("Textübersetzung", Set.of("UA")).matches().getFirst().score())
+                .isLessThan(index.query("Übersetzung", Set.of("UA")).matches().getFirst().score());
+
+        var literal = new ArrayList<>(nodes);
+        literal.add(node("UA.exact", "UA", "UA", 1, "Translation job", "Textübersetzung", null));
+        var exactIndex = new CataloguePreviewIndex(List.of(root("UA", literal)));
+        assertThat(exactIndex.query("Textübersetzung", Set.of("UA")).matches())
+                .extracting(CataloguePreviewIndex.Match::code).containsExactly("UA.exact");
+    }
+
+    @Test
     void componentEligibilityUsesChildrenOutsideTheMatches() {
         var index = index();
         var wrapper = index.query("Front desk", Set.of("BP")).matches();

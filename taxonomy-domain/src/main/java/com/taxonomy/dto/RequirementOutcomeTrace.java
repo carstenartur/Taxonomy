@@ -72,9 +72,7 @@ public record RequirementOutcomeTrace(int version, String sourceSha256, List<Out
     /** Explicit questions or open decisions in the original remain source-level, even when a workflow is complete. */
     private static List<SourceDecision> sourceDecisions(RequirementEvidenceRegister register) {
         if (register.version() == 1) return List.of();
-        StringBuilder original = new StringBuilder();
-        for (var passage : register.passages()) original.append(passage.span().exactText());
-        String source = original.toString();
+        String source = register.sourceText();
         var sentences = BreakIterator.getSentenceInstance(Locale.ROOT);
         sentences.setText(source);
         var decisions = new ArrayList<SourceDecision>();

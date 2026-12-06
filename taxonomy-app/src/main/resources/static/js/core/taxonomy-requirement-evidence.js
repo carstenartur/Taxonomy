@@ -6,6 +6,8 @@
     const colors = {CONFLICT:'danger', UNRESOLVED:'warning', SUPPORTED:'success'};
     const labels = {
         en: {
+            processRemaining:'Additional sentences to review in the original', processTitle:'Business process in the original requirement', processScope:'Business process draft for review against the whole requirement. Numbering follows the wording. Implementation in the catalogue model requires separate evidence.',
+            processTransfer:'Handoff', processCondition:'Conditional step', processElse:'Otherwise for step', processUnbound:'Alternative · check reference', processAction:'Action', processFrom:'From', processTo:'To', processObject:'Object',
             title:'Requirement contributions and evidence', explanation:'AI proposals for the recorded requirement. Colour describes the evidence assessment; it is separate from numerical ranking and human approval.',
             SUPPORTED:'Supported', UNRESOLVED:'Clarification needed', CONFLICT:'Conflicting evidence', NOT_APPLICABLE:'Not applicable', OUT_OF_SCOPE:'Outside the considered scope', NOT_ASSESSED:'Not assessed',
             DIRECT_SUBJECT:'Direct subject', PROVIDES:'Provides', SUPPORTS:'Supports', REQUIRES:'Requires', CONSTRAINS:'Constrains', UNDETERMINED:'Undetermined',
@@ -18,6 +20,8 @@
             classified:'Nodes with recorded assessments', missing:'Scored nodes without assessment metadata', relation:'Contribution', basis:'Basis', necessity:'Necessity', scope:'Scope', details:'Inspect recorded passages'
         },
         de: {
+            processRemaining:'Weitere Sätze im Original zu prüfen', processTitle:'Fachablauf aus dem Originaltext', processScope:'Fachentwurf zur Prüfung anhand der gesamten Anforderung. Die Nummerierung folgt dem Wortlaut. Die Umsetzung im Katalogmodell benötigt eigene Nachweise.',
+            processTransfer:'Übergabe', processCondition:'Bedingter Schritt', processElse:'Andernfalls zu Schritt', processUnbound:'Alternative · Bezug prüfen', processAction:'Folge', processFrom:'Von', processTo:'An', processObject:'Gegenstand',
             title:'Anforderungsbeiträge und Beleglage', explanation:'KI-Vorschläge zur aufgezeichneten Anforderung. Die Farbe beschreibt die Bewertung der Beleglage; sie ist unabhängig von numerischer Gewichtung und fachlicher Freigabe.',
             SUPPORTED:'Belegt', UNRESOLVED:'Klärung erforderlich', CONFLICT:'Widersprüchliche Belege', NOT_APPLICABLE:'Nicht anwendbar', OUT_OF_SCOPE:'Außerhalb des betrachteten Umfangs', NOT_ASSESSED:'Nicht beurteilt',
             DIRECT_SUBJECT:'Direkter Gegenstand', PROVIDES:'Stellt bereit', SUPPORTS:'Unterstützt', REQUIRES:'Benötigt', CONSTRAINS:'Schränkt ein', UNDETERMINED:'Ungeklärt',
@@ -245,6 +249,43 @@
             + (duties.length ? '<details data-source-passages="' + surface + '" data-inventory="duties" data-source-revision="'
                 + escape(register.sourceSha256) + '"><summary>' + escape(t.dutyAll) + '</summary><div data-passage-list tabindex="-1"></div></details>' : '')
             + '</section>';
+    }
+    function sourceProcess(analysis, t) {
+        const register = analysis?.requirementEvidence, review = register?.sourceProcessReview;
+        const report = analysis?.relationSearchReport || analysis?.architectureView?.relationSearchReport;
+        if (!review?.sourceSha256 || review.sourceSha256 !== register.sourceSha256
+                || (report && report.originalSha256 !== review.sourceSha256)) return '';
+        const source = array(register.passages).map(p => p?.span?.exactText || '').join('');
+        const numbers = new Map(), rows = [];
+        function wording(range, within) {
+            return Number.isSafeInteger(range?.start) && Number.isSafeInteger(range?.end) && range.start >= within.start
+                && range.end <= within.end && range.end > range.start ? source.slice(range.start, range.end) : '';
+        }
+        const bounds = {start:0, end:source.length};
+        for (const row of array(review.clauses)) {
+            const quote = wording(row?.span, bounds);
+            if (!quote || !['TRANSFER','CONDITION','OTHERWISE'].includes(row.kind)) continue;
+            let label = row.kind === 'TRANSFER' ? t.processTransfer : t.processCondition;
+            if (row.kind === 'OTHERWISE') label = numbers.has(row.alternativeTo)
+                ? t.processElse + ' ' + numbers.get(row.alternativeTo) : t.processUnbound;
+            const number = rows.length + 1;
+            if (row.kind === 'CONDITION') numbers.set(row.span.start, number);
+            let detail = '';
+            const condition = wording(row.condition, row.span), action = wording(row.action, row.span);
+            if (condition && action) detail += '<p class="mb-1">' + escape(t.condition + ' · ' + condition)
+                + ' | ' + escape(t.processAction + ' · ' + action) + '</p>';
+            if (row.transfer && action) {
+                const from = wording(row.transfer.sender, row.action), to = wording(row.transfer.recipient, row.action);
+                const object = wording(row.transfer.object, row.action), verb = wording(row.transfer.verb, row.action);
+                if (from && to && object && verb) detail += '<p class="mb-1">' + escape(t.processFrom + ' · ' + from)
+                    + ' | ' + escape(t.processTo + ' · ' + to) + ' | ' + escape(t.processObject + ' · ' + object) + '</p>';
+            }
+            rows.push('<li class="mb-2 text-break"><strong>' + escape(label) + '</strong> · ' + escape(quote) + detail + '</li>');
+        }
+        const remaining = Number.isSafeInteger(review.unexaminedSentences) && review.unexaminedSentences > 0
+            ? '<p>' + escape(t.processRemaining) + ' · ' + review.unexaminedSentences + '</p>' : '';
+        return rows.length || remaining ? '<section data-source-process><h3 class="h6">' + escape(t.processTitle) + '</h3><p class="small">'
+            + escape(t.processScope) + '</p>' + remaining + (rows.length ? '<ol>' + rows.join('') + '</ol>' : '') + '</section>' : '';
     }
     function outcomeEvidence(analysis, t) {
         const register = analysis?.requirementEvidence, trace = register?.outcomeTrace;
@@ -504,7 +545,7 @@
         const trace = options.nodeCode ? '' : outcomeEvidence(analysis, t);
         const search = options.nodeCode ? '' : workflowEvidence(analysis, t);
         let result = '<section class="requirement-evidence border rounded p-3 my-3" data-requirement-evidence>'
-            + (options.nodeCode ? '' : trace + (trace.includes('data-outcome-id=') && search ? '<details><summary>' + escape(t.searchDetails) + '</summary>' + search + '</details>' : search)
+            + (options.nodeCode ? '' : sourceProcess(analysis, t) + trace + (trace.includes('data-outcome-id=') && search ? '<details><summary>' + escape(t.searchDetails) + '</summary>' + search + '</details>' : search)
                 + externalHandoffs(analysis, t) + dutyOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live')
                 + sourceOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live', analysis?.analysisScope))
             + '<h3 class="h6 mt-3">' + escape(t.title) + '</h3><p class="small text-body-secondary">' + escape(t.explanation) + '</p>';

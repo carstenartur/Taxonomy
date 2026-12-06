@@ -386,7 +386,7 @@ window.TaxonomyPortfolioApi = (function () {
                 + positiveInteger(itemId, 'itemId') + '/recover', 'POST', {
                     attempt: decision.attempt, requirementVersionId: decision.requirementVersionId,
                     continuationId: decision.continuationId, continuationVersion: decision.continuationVersion,
-                    action: decision.action, questions: decision.questions
+                    action: decision.action, questions: decision.questions, snapshotId: decision.snapshotId
                 }, options);
         },
         analyzeRequirement: function (projectId, requirementId, body) {

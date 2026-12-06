@@ -23,6 +23,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.openqa.selenium.By;
+import org.openqa.selenium.Keys;
 import org.openqa.selenium.Dimension;
 import org.openqa.selenium.ElementClickInterceptedException;
 import org.openqa.selenium.NoAlertPresentException;
@@ -611,6 +612,49 @@ class PortfolioClientRoutingIT {
         assertThat(postStatus("/taxonomy-other/api/projects/42/analyses")).isEqualTo(202L);
     }
 
+    @Test void recoverySelectionSurvivesAnotherJobPollAndExpiresOnSnapshotChange() {
+        String prefix = "/taxonomy";
+        String jobs = "/api/projects/42/analysis-jobs/";
+        String item = prefix + jobs + "stopped/items/27";
+        installRoutes(prefix);
+        page.route("GET", prefix + "/api/account/me", request -> PortfolioClientTestPage.json(200,
+                Map.of("architectureMutationAllowed", true, "analysisExecutionAllowed", true)));
+        page.route("GET", item + "/continuation", request -> PortfolioClientTestPage.json(200,
+                Map.of("snapshotId", "saved-v1", "available", false, "reason", "MEMORY_PRESSURE: Test")));
+        page.route("GET", item + "/recovery", request -> PortfolioClientTestPage.json(200,
+                Map.of("itemId", 27, "attempt", 1, "requirementVersionId", 8, "continuationId", "journal",
+                        "continuationVersion", 3, "available", true, "actions", List.of("SKIP", "RETRY"),
+                        "questions", List.of(Map.of("key", "q1", "outcomeUncertain", true, "attempts", 1)))));
+        page.route("GET", prefix + jobs + "neighbour", request -> PortfolioClientTestPage.json(200,
+                Map.of("id", "neighbour", "projectId", 42, "status", "SUCCESS", "items", List.of())));
+        openJobPage(prefix, "");
+        var stoppedItem = new LinkedHashMap<String, Object>(Map.of("id", 27, "status", "PARTIAL",
+                "requirementId", 7, "requirementKey", "RET-7", "requirementVersionId", 8,
+                "requirementVersionNumber", 1, "attempt", 1, "snapshotId", "saved-v1"));
+        var stopped = Map.<String, Object>of("id", "stopped", "projectId", 42,
+                "status", "PARTIAL", "items", List.of(stoppedItem));
+        assertThat(registerJob(jobs + "stopped", stopped)).isTrue();
+        click(By.cssSelector(".job-toggle"));
+        click(By.cssSelector(".job-continue"));
+        var check = wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("#portfolioJobRecovery input")));
+        wait.until(d -> check.equals(d.switchTo().activeElement()));
+        check.sendKeys(Keys.SPACE);
+        assertThat(check.isSelected()).isTrue();
+        assertThat(registerJob(jobs + "neighbour", Map.of("id", "neighbour", "projectId", 42,
+                "status", "RUNNING", "items", List.of()))).isTrue();
+        wait.until(d -> !requests("GET", prefix + jobs + "neighbour").isEmpty()
+                && d.findElements(By.cssSelector(".portfolio-job [role=progressbar][aria-valuetext]")).isEmpty());
+        assertThat(check.isDisplayed()).isTrue();
+        assertThat(check.isSelected()).isTrue();
+        assertThat(driver.switchTo().activeElement()).isEqualTo(check);
+        assertThat(requests("GET", item + "/recovery")).hasSize(1);
+        stoppedItem.put("snapshotId", "saved-v2");
+        assertThat(registerJob(jobs + "stopped", stopped)).isTrue();
+        wait.until(ExpectedConditions.invisibilityOfElementLocated(By.id("portfolioJobRecovery")));
+        assertThat(driver.findElements(By.cssSelector("#portfolioJobRecovery [data-recovery-action]"))).isEmpty();
+        assertThat(requests("POST", item + "/recover")).isEmpty();
+    }
+
     @Test void externalSiblingAndMalformedJobLocationsAreNotStoredOrPolled() {
         String prefix = "/taxonomy";
         installRoutes(prefix);
@@ -1180,8 +1224,9 @@ class PortfolioClientRoutingIT {
                 <script src="%s/js/shared/taxonomy-utils.js"></script>
                 <script src="%s/js/api/taxonomy-api-client.js"></script>
                 <script src="%s/js/api/portfolio-api.js"></script>
+                <script src="%s/js/portfolio/portfolio-journal-recovery.js"></script>
                 <script src="%s/js/portfolio/taxonomy-portfolio-async.js"></script></body></html>
-                """.formatted(OBSERVE_FETCH, setup, prefix, prefix, prefix, prefix, prefix);
+                """.formatted(OBSERVE_FETCH, setup, prefix, prefix, prefix, prefix, prefix, prefix);
         page.openHtml(prefix, "/projects", html);
         wait.until(ignored -> Boolean.TRUE.equals(driver.executeScript("return typeof window.taxonomyPortfolioRegisterJob === 'function';")));
     }

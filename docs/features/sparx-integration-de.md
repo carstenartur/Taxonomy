@@ -6,6 +6,19 @@ Das Issue bleibt offen. Für die Produktabnahme standen weder Enterprise Archite
 noch Pro Cloud Server zur Verfügung. Die synthetische Testdatei belegt keine
 Unterstützung einer bestimmten EA-Version.
 
+## Vom Fachreview zur Übergabe an Enterprise Architect
+
+| Aufgabe | In Taxonomy | In Enterprise Architect 17.2 |
+|---|---|---|
+| Anforderungen ohne Bezug finden | Im Projekt die Portfolio-Matrizen öffnen. Die Liste über der aktiven Anforderungsmatrix führt direkt zur Anforderung. Taxonomiezuordnung und Lösungszuordnung lassen sich getrennt prüfen. Eine gespeicherte Beziehung mit 0 % oder unbekanntem Wert bleibt eine Beziehung. | Die Relationship Matrix kann unverbundene Elemente hervorheben. Das Traceability-Fenster verfolgt die ein- und ausgehenden Beziehungen des gewählten Elements über weitere Ebenen. |
+| Regelweg und Alternative besprechen | Der Fachablauf zeigt ausdrücklich beschriebene Übergaben aus dem Originaltext und stellt Bedingung und Empfänger nebeneinander. Im HTML-Bericht führt der Verweis einer unmittelbar anschließenden Alternative zu ihrem Entscheidungsschritt zurück. | Im Szenarioeditor können Modellierer Basis-, Alternativ- und Ausnahmepfade an Schritten bearbeiten und aus strukturierten Szenarien Diagramme erzeugen. |
+| Einen Befund entscheiden | Vom Originalwortlaut über den zugehörigen Analysestand zur Quellstelle, offenen Frage oder belegten Übergabe gehen. Der gespeicherte Zwischenstand bleibt für die fachliche Prüfung identifizierbar. | Ein formales Modellreview kann mehrere Elemente und Diagramme umfassen. Teilnehmer führen Diskussionen am jeweiligen Prüfgegenstand. |
+| Eine geänderte Architektur übergeben | Die verwendete Basis, Objektzuordnungen, gerichtete Beziehungen und den Verlustbericht in der QEA-Vorschau prüfen. Für ein vorhandenes Modell die geprüfte Aktualisierungskopie mit den bestehenden GUIDs herunterladen. | Im Zielmodell lassen sich Pakete und Diagramme mit einer Baseline vergleichen. Für die konkrete Abnahme die gelieferte Kopie öffnen, Diagramme lesen, eine Änderung vornehmen und die Rückgabe im Import prüfen. |
+
+Die Matrix beantwortet die Frage, ob eine Zuordnung gespeichert ist. Ob diese Zuordnung die fachliche Pflicht erfüllt, entscheidet sich anhand des Anforderungstexts und der Belege. Bleibt eine kritische Übergabe offen, gehört sie mit dem Stand der Analyse in das Fachreview. Maßstab für die Übergabe an EA sind die wiedererkennbaren Modellobjekte, die richtige Beziehungsrichtung und die im Zielprodukt lesbare Sicht. Eine Prüfung mit Fachanwendern kann je Aufgabe Dauer, Fehlentscheidungen und Rücksprünge erfassen. Ein vergleichender Bedienzeittest mit EA steht aus.
+
+[Taxonomy-Portfoliomatrizen](../de/PROJECT_REQUIREMENT_PORTFOLIO.md) · [Geprüfte QEA-Beispieldatei](../testing/administrative-architecture/bibliotheksauskunft-admbw.md) · [Sparx: Anforderungsbeziehungen](https://sparxsystems.com/enterprise_architect_user_guide/17.2/guide_books/visualizing_requirement_relationships.html) · [Sparx: strukturierte Szenarien](https://sparxsystems.com/enterprise_architect_user_guide/17.2/modeling_fundamentals/objectscenarios.html) · [Sparx: Modellreviews](https://sparxsystems.com/enterprise_architect_user_guide/17.2/guide_books/model_reviews.html) · [Sparx: Paket-Baselines](https://sparxsystems.com/enterprise_architect_user_guide/17.2/modeling_fundamentals/package_baselines.html)
+
 ## Optionaler QEA-Import als Plugin
 
 Das eigenständige [Sparx-QEA-Plugin](../../plugins/taxonomy-sparx-plugin/README.md)

@@ -141,3 +141,22 @@ test('affected requirements handoff pins the exact saved source and preserves th
         assert.equal(api.affectedRequirementsUrl({...selection, ...overrides}), null);
     }
 });
+
+test('the empty architecture action reflects the executed scope and actual review completion', () => {
+    const ui = perspectives();
+    const analysis = {analysisScope:{mode:'FULL'}, architectureView:{includedElements:[]},
+        relationSearchReport:{searchExhausted:true, progress:{assessedSources:48, totalSources:48, pendingSearches:0,
+            unresolvedSearches:0, completedSearches:96, totalSearches:96}}};
+    const detail = {analysis, summary:{status:'SUCCESS'}};
+    assert.equal(ui.emptyArchitectureMessage(detail), 'emptyArchitectureReviewed');
+    analysis.relationSearchReport.progress.unresolvedSearches = 1;
+    assert.equal(ui.emptyArchitectureMessage(detail), 'emptyArchitectureUnresolved');
+    analysis.relationSearchReport.progress.unresolvedSearches = 0;
+    detail.summary.status = 'PARTIAL';
+    assert.equal(ui.emptyArchitectureMessage(detail), 'emptyArchitectureUnresolved');
+    analysis.analysisScope.mode = 'TAXONOMIES_ONLY';
+    assert.equal(ui.emptyArchitectureMessage(detail), 'emptyArchitecture');
+    assert.equal(ui.emptyArchitectureMessage({analysis:{}}), 'emptyArchitectureUnresolved');
+    analysis.architectureView.includedElements.push({nodeCode:'BP-1017'});
+    assert.equal(ui.emptyArchitectureMessage(detail), null);
+});

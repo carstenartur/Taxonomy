@@ -2,6 +2,8 @@
 
 Dieses Drehbuch verbindet den [Abnahmelauf für eine konkrete Organisation](#organisationsabnahme) mit den technischen Prüfschritten A–J. Ein Ergebnis gilt erst mit einem zugehörigen Laufprotokoll und gespeicherter Evidenz. Die drei technischen Referenzfälle stehen in [reference-architecture-cases.json](reference-architecture-cases.json). Die Quelle beschreibt ein Referenzmuster; zusätzliche Testannahmen sind gesondert gekennzeichnet.
 
+Der [Fachablauf mit zwei Empfängern](cross-sector-acceptance/source-process/README.md) prüft getrennt, ob Haupt- und Ausnahmeweg aus dem Original nachvollziehbar sind und ob das Katalogmodell ihre Umsetzung belegt.
+
 Nur `cases[i].requirement.text` wird als ursprüngliche Anforderung in die Anwendung eingegeben. `oracle`, Quellen, Erwartungsfunktionen und Prüfkriterien bleiben vom antwortenden Modell getrennt. Der Prüfer erhält sie erst zur Auswertung. Ein identischer Graph oder bestimmte Katalog-IDs sind nicht vorgeschrieben.
 
 ### Zusätzliche kommunale Abnahmefälle
@@ -158,6 +160,8 @@ Als Gegenproben dienen verwechselte Objektidentitäten, eine Rechercheberechtigu
 
 ### Pflichten, Fehlerpfade und Nutzen bei 16, 32 und 64 Relationsaufrufen
 
+Ein weiterer unabhängiger Fall begleitet die Kalibrierung eines Messgeräts von der Geräteverwaltung über das Prüflabor bis zur Freigabe oder Reparatur. Für die Analyse nur den [Originaltext KAL-001](cross-sector-acceptance/inputs/KAL-001.txt) verwenden. Die [sechs Einzelkriterien und beiden Pflichtpfade](reference-path-oracles/KAL-001.json) dienen der separaten Ergebnisprüfung. Das [Prüfprotokoll zur Kalibrierung](cross-sector-acceptance/kalibrierung.md) verknüpft die nativen Ergebnisse und Einzelurteile.
+
 Für zwei Modellstärken denselben gebauten Anwendungsstand, Ursprungswortlaut, Katalog und dieselben Budgets verwenden. Jeder Arm erhält eine eigene lokale Installation oder ein separates Projekt und eigene Ergebnisverzeichnisse. Beim Assistant Completion Relay die tatsächlich eingesetzten Antwortgeber und deren Modellkonfiguration protokollieren. Ein zweiter Anzeigename für denselben Antwortgeber genügt für einen Modellvergleich nicht.
 
 Der Maven-Test durchläuft die normale Portfolio-API einer bereits gestarteten lokalen Testinstallation. Vor dem Start den Relay gemäß Abschnitt 1 anschließen und dessen einzelne Originalanfragen beantworten. Die Anwendung mit `taxonomy.analysis.relations.hierarchical.max-calls=16`, `taxonomy.analysis.relations.hierarchical.max-total-calls=64` und `taxonomy.analysis.relations.hierarchical.auto-continue=false` starten. Das Prüforacle bleibt beim separaten Prüfer. Die Eingabedatei enthält ausschließlich den ursprünglichen Anforderungstext. Das Ausgabeverzeichnis muss neu sein. Für jeden Fall und Antwortgeber separat ausführen. Beispiel ab Repositorywurzel:
@@ -184,7 +188,7 @@ Auch ein gespeicherter Teilstand ohne Architekturelemente oder Beziehungen ist e
 
 Für die unabhängige Auswertung vor der Generierung eine Oracle-Datei mit `criteria` festlegen. Jedes Kriterium besitzt eine eindeutige `id`, den Typ `kind` (`DUTY` oder `PATH`) und eine fachliche Beschreibung. Für jeden gespeicherten Stand kann der separate Prüfer eine `independent-review.json` neben `snapshot.json` ablegen. Sie enthält `reviewer`, `snapshotId`, SHA-256 der tatsächlichen Dateien als `snapshotSha256` und `oracleSha256`, `usableDraft` und `usabilityRationale`. Unter `criteria` erhält jede vorab festgelegte ID einen Befund mit `verdict` (`SUPPORTED`, `PARTIAL`, `MISSING`, `CONTRADICTED` oder `UNASSESSED`), `rationale` und `pointers` als JSON-Pointer auf die inspizierten nativen Daten. Auch ein fehlender Übergang braucht Angaben zum tatsächlich geprüften Bereich. Die optionalen Felder `humanCorrectionSeconds`, `assistantCorrectionSeconds` und `unsupportedAdditions` erfassen nur tatsächlich erhobene Werte.
 
-Bei RET-001 und PRUEF-001 bindet `sourceSha256` die Kriterien an den ursprünglichen Wortlaut. Für einen geänderten V2-Text vor dessen Analyse eine eigene Prüfreferenz auf dem neuen Wortlaut festlegen. `expectedSourceDecision` enthält das wörtliche Zitat und seine UTF-16-Positionen (Ende exklusiv). Das Feld `expectedSourceDecisionRecorded` zeigt je Snapshot, ob die Anwendung diese offene Entscheidung mit genau dieser Textspanne gespeichert hat. Die gerichteten Pflichtpfade beurteilt der Fachprüfer anhand ihrer tatsächlichen Übergaben.
+Bei RET-001, PRUEF-001 und KAL-001 bindet `sourceSha256` die Kriterien an den ursprünglichen Wortlaut. Für einen geänderten V2-Text vor dessen Analyse eine eigene Prüfreferenz auf dem neuen Wortlaut festlegen. `expectedSourceDecision` enthält das wörtliche Zitat und seine UTF-16-Positionen (Ende exklusiv). Das Feld `expectedSourceDecisionRecorded` zeigt je Snapshot, ob die Anwendung diese offene Entscheidung mit genau dieser Textspanne gespeichert hat. Die gerichteten Pflichtpfade beurteilt der Fachprüfer anhand ihrer tatsächlichen Übergaben.
 
 ```bash
 ./mvnw -pl taxonomy-app -am test -Dtest=ReferenceBudgetCampaignTest \

@@ -79,10 +79,10 @@ class ProjectAnalysisContinuationPolicyTest {
         try {
             LocaleContextHolder.setLocale(java.util.Locale.ENGLISH);
             assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).startsWith("MEMORY_PRESSURE:")
-                    .contains("new project analysis", "sufficient server memory", "snapshot");
+                    .contains("journal", "server memory", "snapshot");
             LocaleContextHolder.setLocale(java.util.Locale.GERMAN);
             assertThat(ProjectAnalysisContinuationService.budgetProblem(analysis)).startsWith("MEMORY_PRESSURE:")
-                    .contains("neue Projektanalyse", "Serverspeicher", "Teilergebnis");
+                    .contains("Fragenjournal", "Entlastung des Servers", "Teilstands");
         } finally {
             LocaleContextHolder.setLocaleContext(previous);
         }

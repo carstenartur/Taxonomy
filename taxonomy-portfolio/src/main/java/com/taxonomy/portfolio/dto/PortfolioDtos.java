@@ -264,7 +264,11 @@ public final class PortfolioDtos {
 
     /** A reviewed decision for the original journal, never replacement source/model/provider input. */
     public record RecoverAnalysisRequest(int attempt, Long requirementVersionId, String continuationId,
-            Long continuationVersion, String action, List<String> questions) {
+            Long continuationVersion, String action, List<String> questions, String snapshotId) {
+        public RecoverAnalysisRequest(int attempt, Long requirementVersionId, String continuationId,
+                Long continuationVersion, String action, List<String> questions) {
+            this(attempt, requirementVersionId, continuationId, continuationVersion, action, questions, null);
+        }
         public RecoverAnalysisRequest { questions = questions == null ? List.of() : List.copyOf(questions); }
     }
 

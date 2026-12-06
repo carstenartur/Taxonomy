@@ -22,6 +22,21 @@ import java.util.stream.Collectors;
 
 /** Common presentation of the recorded, source-bound node evidence in HTML and Word. */
 public final class RequirementEvidenceSection {
+    public static String sourceProcessStyles(RequirementEvidenceRegister register) {
+        if (register == null || register.version() < 7) return "";
+        return """
+                <style>
+                .source-process {padding:1rem clamp(.75rem,3vw,2rem); overflow-wrap:anywhere}
+                .source-process ol {padding-inline-start:1.5rem}
+                .source-process li {padding:.75rem 0; border-top:1px solid #b8c7d0; break-inside:avoid}
+                .source-process li p {margin:.4rem 0}
+                .source-process dl {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10em),1fr)); gap:.4rem 1rem; margin:.6rem 0 0}
+                .source-process dt {font-size:.85em; font-weight:600}
+                .source-process dd {margin:0}
+                </style>
+                """;
+    }
+
 
     private RequirementEvidenceSection() {}
 

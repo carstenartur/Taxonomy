@@ -66,6 +66,25 @@ before opening the journal, so a binding closed after enqueue cannot admit provi
 work. The eligibility read reports the unavailable reason using an isolated
 admission check, without making its surrounding read transaction rollback-only.
 
+## Recovering a saved memory stop
+
+On a saved `MEMORY_PRESSURE` result, the job detail and Copilot can inspect the
+project item's original journal through `GET .../items/{itemId}/recovery`.
+The response includes the reviewed attempt, requirement version, journal identity
+and revision, available actions, and individual open questions. Reads make no model
+calls. A snapshot saved after several budget cycles still identifies the first
+journal even though the portfolio attempt number has advanced.
+
+Once server memory is available, the operator can submit a single decision through
+`POST .../items/{itemId}/recover`. Include the current `snapshotId` from the
+job item together with the reviewed `attempt`, `requirementVersionId`,
+`continuationId`, `continuationVersion`, `action` and selected `questions`.
+Retrying an uncertain call may send it to the provider again. Skipping it
+preserves the gap. Accepted answers are reused. On submission and worker claim,
+the server checks the source revision, retained provider, scoped job and remaining
+relationship budget. A queued decision survives a worker restart. Jobs interrupted
+before their first snapshot use the same interface with an absent `snapshotId`.
+
 ## Status and restart semantics
 
 | Situation | Item/job behavior |
@@ -78,7 +97,7 @@ admission check, without making its surrounding read transaction rollback-only.
 | The complete procedure finishes | Save a `SUCCESS` snapshot with completed recovery state and no unassessed sources or unfinished relation searches under the declared procedure. |
 | Independent budget work finishes while accepted domain questions remain | Save a `PARTIAL` snapshot with `analysis.recovery.state=COMPLETED_WITH_GAPS`; retain the same questions and evidence, and offer no further budget action. |
 | An assessment failed, is unassessed, was skipped or has an uncertain provider outcome | Retain that partial state; the budget action cannot retry, skip or reinterpret it, even if another part reached a budget. Eligibility checks actual persisted checkpoint states, not similar error texts. |
-| Memory interruption | The analysis and its evidence register report `MEMORY_PRESSURE`. The project budget action is unavailable, including for historical snapshots with a generic partial summary and a recorded memory stop in the relation report. Once sufficient server memory is available, start a new project analysis. The original snapshot retains the completed work. |
+| Memory interruption | The analysis and its evidence register report `MEMORY_PRESSURE`. The project budget action is unavailable, including for historical snapshots with a generic partial summary and a recorded memory stop in the relation report. Once sufficient server memory is available, inspect the original question journal from the project job details or the requirement Copilot. A reviewed decision can resume the same journal within its cumulative budget. A call with an uncertain outcome requires an explicit retry or skip. The original snapshot retains the completed work. |
 | Cancellation or time interruption | Do not expose the budget action as a substitute for the corresponding recovery decision. |
 | Application restarts after a partial snapshot | Read the same SQL journal and immutable snapshot; no provider work starts from a continuation eligibility read. |
 | Application restarts after continuation was admitted but before its pending item ran | The retained snapshot reference is the durable continuation instruction. Re-dispatching the existing pending job resumes that already authorized attempt without creating a new journal or budget decision. |

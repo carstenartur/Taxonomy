@@ -272,7 +272,7 @@ public class ProjectAnalysisContinuationService {
     }
 
     /** The scoped snapshot read has already matched its immutable version to this job item. */
-    private static boolean canResumeVersion(ContinuationPolicyInputs saved, Long itemVersion, Long currentVersion) {
+    static boolean canResumeVersion(ContinuationPolicyInputs saved, Long itemVersion, Long currentVersion) {
         return Objects.equals(itemVersion, currentVersion)
                 || (itemVersion != null && saved != null && saved.modelBound());
     }
@@ -325,15 +325,14 @@ public class ProjectAnalysisContinuationService {
     private static String evidenceProblem(ContinuationPolicyInputs analysis) {
         if (analysis == null || !"PARTIAL".equals(analysis.status()) || analysis.recovery() == null)
             return "This snapshot has no resumable partial analysis";
+        if (memoryStopped(analysis))
+            return "de".equals(LocaleContextHolder.getLocale().getLanguage())
+                    ? "MEMORY_PRESSURE: Der Speicherschutz hat die Analyse angehalten. Prüfen Sie nach der Entlastung des Servers das Fragenjournal dieses Teilstands."
+                    : "MEMORY_PRESSURE: The memory guard stopped the analysis. Once server memory is available, review the question journal for this snapshot.";
         var recovery = analysis.recovery();
         if (!"STOPPED".equals(recovery.state()) || recovery.openQuestions().stream().anyMatch(question -> !recordedClarification(question)))
             return "Failed, unassessed or cancelled assessments require their own decision; budget continuation is unavailable";
         var report = analysis.relation();
-        if (Reason.MEMORY_PRESSURE.matches(analysis.errorMessage())
-                || report != null && Reason.MEMORY_PRESSURE.matches(report.stopReason()))
-            return "de".equals(LocaleContextHolder.getLocale().getLanguage())
-                    ? "MEMORY_PRESSURE: Der Speicherschutz hat die Analyse angehalten. Starten Sie eine neue Projektanalyse, sobald wieder genügend Serverspeicher verfügbar ist. Das Teilergebnis bleibt in diesem Snapshot erhalten."
-                    : "MEMORY_PRESSURE: The memory guard stopped the analysis. Start a new project analysis when sufficient server memory is available. This snapshot retains the completed work.";
         boolean clarifications = !recovery.openQuestions().isEmpty();
         if (analysis.errorMessage() != null && !analysis.errorMessage().isBlank()
                 && !analysis.errorMessage().startsWith("RELATION_SEARCH_PARTIAL:"))
@@ -428,7 +427,13 @@ public class ProjectAnalysisContinuationService {
                 .orElseThrow(() -> PortfolioException.notFound("Analysis snapshot not found")).inputs();
     }
 
-    private ContinuationPolicyInputs requireContinuationInputs(RequirementAnalysisJobItem item, String snapshotId) {
+    static boolean memoryStopped(ContinuationPolicyInputs saved) {
+        return saved != null && "PARTIAL".equals(saved.status()) && saved.recovery() != null
+                && (Reason.MEMORY_PRESSURE.matches(saved.errorMessage())
+                    || saved.relation() != null && Reason.MEMORY_PRESSURE.matches(saved.relation().stopReason()));
+    }
+
+    ContinuationPolicyInputs requireContinuationInputs(RequirementAnalysisJobItem item, String snapshotId) {
         return evidence.readContinuation(item.getProjectId(), snapshotId, item.getScopeKey(), item.getJobId(),
                         item.getRequirementId(), item.getRequirementVersionId())
                 .orElseThrow(() -> PortfolioException.notFound("Analysis snapshot not found")).inputs();

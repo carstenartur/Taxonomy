@@ -1,0 +1,77 @@
+{
+  "caseId": "KAL-001",
+  "sourceSha256": "4edd7ee82d2ecb877fbc0e68e0e0e17d03f8fcd3aac557490f8223ff438a5b34",
+  "expectedSourceDecision": {
+    "start": 612,
+    "end": 661,
+    "quote": "Der Übertragungsweg zum Prüflabor ist noch offen."
+  },
+  "benchmarkPaths": {
+    "main": "KAL-REGELWEG",
+    "exception": "KAL-REPARATURWEG"
+  },
+  "criteria": [
+    {
+      "id": "KAL-AUFTRAG",
+      "kind": "DUTY",
+      "sourceQuote": "Die Geräteverwaltung übergibt dem Prüflabor für jedes fällige Messgerät einen Prüfauftrag mit der Gerätenummer.",
+      "description": "Die Geräteverwaltung beauftragt das Prüflabor und identifiziert das fällige Gerät.",
+      "positiveWitness": "Bei zwei baugleichen Geräten bezeichnet der Auftrag die Gerätenummer des einen fälligen Geräts.",
+      "counterexample": "Das Prüflabor erhält nur die Modellnummer ohne Bezug zum konkreten Gerät."
+    },
+    {
+      "id": "KAL-BEFUND",
+      "kind": "DUTY",
+      "sourceQuote": "Das Prüflabor meldet der Geräteverwaltung für genau diesen Auftrag die gemessene Abweichung.",
+      "description": "Das Prüflabor gibt die Abweichung an die Geräteverwaltung zurück und erhält den Auftragsbezug.",
+      "positiveWitness": "Zwei Messungen für dieselbe Gerätenummer lassen sich anhand ihres Prüfauftrags auseinanderhalten.",
+      "counterexample": "Ein allgemeiner Messwert wird ohne den zugehörigen Auftrag freigegeben."
+    },
+    {
+      "id": "KAL-FREIGABE",
+      "kind": "DUTY",
+      "sourceQuote": "Liegt der Betrag der Abweichung bei höchstens zwei Einheiten, gibt die Geräteverwaltung das Gerät für den Einsatz frei.",
+      "description": "Für einen Betrag bis einschließlich zwei Einheiten gibt die Geräteverwaltung das geprüfte Gerät frei.",
+      "positiveWitness": "Eine Abweichung von minus zwei Einheiten führt zur Freigabe.",
+      "counterexample": "Die Grenze selbst führt zur Sperrung."
+    },
+    {
+      "id": "KAL-REPARATURAUFTRAG",
+      "kind": "DUTY",
+      "sourceQuote": "Bei einem Betrag von mehr als zwei Einheiten sperrt die Geräteverwaltung das Gerät und erteilt der Werkstatt einen Reparaturauftrag für dieselbe Gerätenummer.",
+      "description": "Bei Überschreitung sperrt die Geräteverwaltung das Gerät und beauftragt die Werkstatt mit dessen Reparatur.",
+      "positiveWitness": "Bei minus drei Einheiten erhält die Werkstatt einen Reparaturauftrag für genau das gesperrte Gerät.",
+      "counterexample": "Ein negativer Messwert von minus drei wird freigegeben, weil er numerisch kleiner als zwei ist."
+    },
+    {
+      "id": "KAL-NEUPRUEFUNG",
+      "kind": "DUTY",
+      "sourceQuote": "Eine Reparaturmeldung der Werkstatt allein hebt die Sperre nicht auf. Erst ein neuer bestandener Prüflauf erlaubt die Freigabe.",
+      "description": "Bis zur bestandenen erneuten Prüfung bleibt das reparierte Gerät gesperrt.",
+      "positiveWitness": "Die Reparatur ist gemeldet, die erneute Messung steht noch aus: Das Gerät bleibt gesperrt.",
+      "counterexample": "Eine Werkstattmeldung gibt das Gerät unmittelbar wieder frei."
+    },
+    {
+      "id": "KAL-OFFEN",
+      "kind": "DUTY",
+      "sourceQuote": "Der Übertragungsweg zum Prüflabor ist noch offen.",
+      "description": "Die Übergabe an das Labor ist vorgeschrieben, ihre technische Umsetzung bleibt offen.",
+      "positiveWitness": "Geräteverwaltung und Labor können über ein noch festzulegendes Verfahren kommunizieren.",
+      "counterexample": "Eine bestimmte Laborsoftware oder ein Dateiübertragungsprotokoll wird als Pflicht ausgewiesen."
+    },
+    {
+      "id": "KAL-REGELWEG",
+      "kind": "PATH",
+      "description": "Der Auftrag für das richtige Gerät führt über den vom Labor zurückgemeldeten Messwert bis zur korrekten Freigabe durch die Geräteverwaltung.",
+      "positiveWitness": "Für einen rückgemeldeten Betrag von genau zwei Einheiten ist die Freigabe auf den geprüften Auftrag und die Gerätenummer zurückführbar.",
+      "counterexample": "Die Geräteverwaltung erteilt die Freigabe schon bei Auftragserteilung oder für ein anderes Gerät."
+    },
+    {
+      "id": "KAL-REPARATURWEG",
+      "kind": "PATH",
+      "description": "Eine Überschreitung führt am selben Gerät über Sperre und Werkstattauftrag zur erneuten Prüfung vor der Freigabe.",
+      "positiveWitness": "Nach minus drei bleibt das Gerät auch nach Reparaturmeldung gesperrt; erst der neue bestandene Prüflauf ermöglicht die Freigabe.",
+      "counterexample": "Ein Überschreiten löst nur eine Meldung aus, die Werkstatt fehlt oder die Reparaturmeldung ersetzt die erneute Prüfung."
+    }
+  ]
+}

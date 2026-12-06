@@ -111,6 +111,8 @@
             gapDescription: 'Gap description', patternDescription: 'Pattern description',
             missingElement: 'Missing element',
             executionStatus: 'Analysis run',
+            emptyArchitectureReviewed: 'Review complete. No architecture was substantiated within the reviewed catalogue scope. Check the original duties against the available catalogue components and document missing roles, information objects or handoffs before starting a new analysis.',
+            emptyArchitectureUnresolved: 'This snapshot contains no substantiated architecture elements. Check the recorded analysis scope, outstanding questions and review progress.',
             emptyArchitecture: 'This snapshot contains no architecture elements. To obtain a diagram, run the selected requirement version again with the architecture view enabled.',
             openSnapshotQuestions: 'This snapshot contains open domain questions. Review the answers before handing over the architecture.',
             relationSearch: 'Relationship search', relationBudgetTotal: 'Total budget',
@@ -226,6 +228,8 @@
             gapDescription: 'Lückenbeschreibung', patternDescription: 'Musterbeschreibung',
             missingElement: 'Fehlendes Element',
             executionStatus: 'Analyseausführung',
+            emptyArchitectureReviewed: 'Prüfung abgeschlossen. Für den geprüften Katalogumfang ist keine Architektur belegt. Gleichen Sie die Quellpflichten mit den verfügbaren Katalogelementen ab und halten Sie fehlende Rollen, Informationsobjekte oder Übergaben vor einer neuen Analyse fest.',
+            emptyArchitectureUnresolved: 'Dieser Stand enthält keine belegten Architekturelemente. Prüfen Sie den gespeicherten Analyseumfang, offene Fragen und den Prüffortschritt.',
             emptyArchitecture: 'Dieser Snapshot enthält keine Architekturelemente. Für ein Diagramm die gewählte Anforderungsversion erneut mit aktivierter Architekturansicht analysieren.',
             openSnapshotQuestions: 'Dieser Snapshot enthält offene Fachfragen. Vor der Übergabe der Architektur die Antworten fachlich prüfen.',
             relationSearch: 'Relationssuche', relationBudgetTotal: 'Gesamtbudget',
@@ -927,6 +931,11 @@
                 `<dt>${escapeHtml(label)}</dt><dd class="text-break">${escapeHtml(value || '—')}</dd>`).join('')}</dl></details>`;
     }
 
+    function emptyArchitectureNotice(detail) {
+        const key = evidence.emptyArchitectureMessage(detail);
+        return key ? `<p class="alert alert-info" data-empty-architecture>${escapeHtml(t(key))}</p>` : '';
+    }
+
     function renderAnalysisSummary(detail) {
         const analysis = detail.analysis || {};
         const copilot = analysis.copilot;
@@ -960,7 +969,7 @@
             + `<div class="d-flex flex-wrap justify-content-between gap-2 align-items-center mb-2">`
             + `<h3 id="snapshotResultTitle" class="h5 mb-0">${escapeHtml(t('resultOverview'))}</h3>`
             + (workbench ? `<a class="btn btn-sm btn-outline-success" href="${escapeHtml(workbench)}">${escapeHtml(t('openWorkbench'))}</a>` : '') + '</div>'
-            + (workbench || candidates ? '' : `<p class="alert alert-warning">${escapeHtml(t('emptyArchitecture'))}</p>`)
+            + (workbench ? '' : emptyArchitectureNotice(detail))
             + (snapshotHasQuestions(detail) ? `<p id="snapshotOpenQuestions" class="alert alert-warning">${escapeHtml(t('openSnapshotQuestions'))}</p>` : '')
             + `<div class="portfolio-result-kpis">`
             + resultMetric(t('mappedElements'), mappings.length,
@@ -1235,7 +1244,7 @@
         }
         const mappings = asArray(detail.elementMappings);
         const relations = asArray(detail.relationMappings);
-        summary.innerHTML = `<div class="row row-cols-2 row-cols-md-4 g-2">`
+        summary.innerHTML = emptyArchitectureNotice(detail) + `<div class="row row-cols-2 row-cols-md-4 g-2">`
             + metric(t('node'), mappings.length) + metric(t('relation'), relations.length)
             + metric(t('review'), mappings.filter(m => m.reviewStatus === 'CONFIRMED').length)
             + metric(t('open'), mappings.filter(m => m.reviewStatus === 'PROPOSED').length) + '</div>';

@@ -39,8 +39,8 @@
         <div class="card-body">
             <div class="row g-3 align-items-end">
                 <div class="col-12 col-md-5"><label for="matrixSearch" class="form-label">Search rows and columns</label><input id="matrixSearch" type="search" class="form-control" autocomplete="off"/></div>
-                <div class="col-6 col-md-3"><label for="minimumValue" class="form-label">Minimum coverage</label><input id="minimumValue" type="number" min="0" max="100" value="0" class="form-control"/></div>
-                <div class="col-6 col-md-2"><label for="relationState" class="form-label">Relationship</label><select id="relationState" class="form-select"><option value="all">All</option><option value="related">Related</option><option value="empty">Empty</option></select></div>
+                <div class="col-12 col-sm-6 col-md-3"><label for="minimumValue" class="form-label">Minimum coverage</label><input id="minimumValue" type="number" min="0" max="100" value="0" class="form-control"/></div>
+                <div class="col-12 col-sm-6 col-md-2"><label for="relationState" class="form-label">Relationship</label><select id="relationState" class="form-select"><option value="all">All</option><option value="related">Related</option><option value="empty">Empty</option></select></div>
                 <div class="col-12 col-md-2"><button id="resetFilters" type="button" class="btn btn-outline-secondary w-100">Reset</button></div>
             </div>
             <div id="activeFilters" class="small text-body-secondary mt-3"></div>
@@ -49,10 +49,10 @@
 
     <section class="card shadow-sm">
         <div class="card-header p-0 border-bottom-0">
-            <ul class="nav nav-tabs px-2 pt-2 flex-nowrap overflow-x-auto" role="tablist">
-                <li class="nav-item"><button class="nav-link active" id="taxonomyMatrixTab" data-bs-toggle="tab" data-bs-target="#taxonomyMatrixPane" type="button" role="tab">Requirements × taxonomy</button></li>
-                <li class="nav-item"><button class="nav-link" id="solutionMatrixTab" data-bs-toggle="tab" data-bs-target="#solutionMatrixPane" type="button" role="tab">Requirements × solutions</button></li>
-                <li class="nav-item"><button class="nav-link" id="productMatrixTab" data-bs-toggle="tab" data-bs-target="#productMatrixPane" type="button" role="tab">Solutions × products</button></li>
+            <ul class="nav nav-tabs px-2 pt-2 flex-column flex-sm-row flex-sm-nowrap overflow-x-auto" role="tablist">
+                <li class="nav-item"><button class="nav-link active w-100 text-start" id="taxonomyMatrixTab" data-bs-toggle="tab" data-bs-target="#taxonomyMatrixPane" type="button" role="tab">Requirements × taxonomy</button></li>
+                <li class="nav-item"><button class="nav-link w-100 text-start" id="solutionMatrixTab" data-bs-toggle="tab" data-bs-target="#solutionMatrixPane" type="button" role="tab">Requirements × solutions</button></li>
+                <li class="nav-item"><button class="nav-link w-100 text-start" id="productMatrixTab" data-bs-toggle="tab" data-bs-target="#productMatrixPane" type="button" role="tab">Solutions × products</button></li>
             </ul>
         </div>
         <div class="card-body tab-content">

@@ -226,6 +226,84 @@ class DecisionRequirementEvidenceReportTest {
         }
     }
 
+    @Test
+    void exportedStepsKeepEachRecipientAndObjectWithTheCorrectBranch() throws Exception {
+        String first = "The clerk sends the form to the archivist.";
+        String guard = "If the notice mentions <draft>";
+        String action = "the archivist sends the file to the reviewer.";
+        String conditional = guard + ", " + action;
+        String alternative = "Otherwise the archivist returns the notice to the clerk.";
+        String unbound = "Otherwise the office forwards the copy to the registrar.";
+        String original = String.join(" ", first, conditional, alternative, "The office closes at noon.", unbound);
+        var reports = forward(original, RequirementEvidenceRegister.freeze(original, Map.of(), null, ""));
+        var conditionOffset = original.indexOf(conditional);
+
+        assertThat(reports.htmlStep(0)).contains("<strong>Handoff</strong>", first,
+                "<dt>From</dt><dd>The clerk</dd>", "<dt>To</dt><dd>the archivist</dd>", "<dt>Object</dt><dd>the form</dd>");
+        assertThat(reports.htmlStep(conditionOffset)).contains("<strong>Conditional step</strong>",
+                "<strong>If the notice mentions &lt;draft&gt;</strong>, " + action,
+                "<dt>To</dt><dd>the reviewer</dd>", "<dt>Object</dt><dd>the file</dd>").doesNotContain("<draft>");
+        assertThat(reports.htmlStep(original.indexOf(alternative))).contains(
+                "href=\"#process-step-" + conditionOffset + "\">Otherwise for step 2</a>", alternative,
+                "<dt>To</dt><dd>the clerk</dd>", "<dt>Object</dt><dd>the notice</dd>");
+        assertThat(reports.htmlStep(original.indexOf(unbound))).contains("<strong>Alternative &middot; check reference</strong>",
+                unbound, "<dt>To</dt><dd>the registrar</dd>", "<dt>Object</dt><dd>the copy</dd>").doesNotContain("href=");
+
+        assertThat(reports.word()).containsSequence(
+                "1. Handoff · " + first, "From · The clerk | To · the archivist | Object · the form",
+                "2. Conditional step · " + conditional, "Condition · " + guard + " | Action · " + action,
+                "From · the archivist | To · the reviewer | Object · the file",
+                "3. Otherwise for step 2 · " + alternative, "From · the archivist | To · the clerk | Object · the notice",
+                "4. Alternative · check reference · " + unbound, "From · the office | To · the registrar | Object · the copy");
+    }
+
+    @Test
+    void sourceProcessLimitIsVisibleInBothFormatsWithoutPromotingOmittedSteps() throws Exception {
+        String sentence = "The clerk sends the file to the archivist.";
+        String last = "The office sends the result to the buyer.";
+        String original = (sentence + " ").repeat(128) + last;
+        var reports = forward(original, RequirementEvidenceRegister.freeze(original, Map.of(), null, ""));
+        String limit = "Additional sentences to review in the original · 1";
+        assertThat(reports.html()).contains(limit).doesNotContain("id=\"process-step-" + original.indexOf(last) + "\"");
+        assertThat(reports.htmlStep(127 * (sentence.length() + 1))).contains("<strong>Handoff</strong>", sentence);
+        assertThat(reports.word()).contains(limit, "128. Handoff · " + sentence).doesNotContain("129. Handoff · " + last);
+    }
+
+    @Test
+    void historicalEvidenceOmitsTheProcessSectionInBothDeliverables() throws Exception {
+        String original = "The clerk sends the file to the archivist.";
+        var current = RequirementEvidenceRegister.freeze(original, Map.of(), null, "");
+        var historical = new RequirementEvidenceRegister(6, current.sourceSha256(), current.passages(),
+                current.witnesses(), current.stopReason(), current.duties(), current.externalHandoffs());
+        var reports = forward(original, historical);
+        String heading = "Business process in the original requirement";
+        assertThat(reports.html()).contains(original).doesNotContain(heading, "id=\"process-step-", ".source-process");
+        assertThat(reports.word()).anyMatch(paragraph -> paragraph.contains(original))
+                .doesNotContain(heading, "1. Handoff · " + original);
+    }
+
+    private record ForwardedReports(String html, List<String> word) {
+        String htmlStep(int offset) {
+            String anchor = "<li id=\"process-step-" + offset + "\">";
+            assertThat(html).containsOnlyOnce(anchor);
+            int start = html.indexOf(anchor);
+            return html.substring(start, html.indexOf("</li>", start));
+        }
+    }
+
+    private ForwardedReports forward(String original, RequirementEvidenceRegister register) throws Exception {
+        var fixture = baseReport();
+        var report = new DecisionRationaleReport(fixture.title(), "en", original, fixture.status(),
+                fixture.metadata(), fixture.executiveSummary(), fixture.chapters(), fixture.leadingLeaves(),
+                fixture.warnings(), fixture.productCoverageGaps(), fixture.discrepancies(), fixture.viewContext())
+                .withRequirementEvidence(register);
+        var diagrams = new DecisionChapterDiagramRenderer();
+        var html = new DecisionRationaleHtmlRenderer(diagrams).render(report);
+        try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(report)))) {
+            return new ForwardedReports(html, document.getParagraphs().stream().map(XWPFParagraph::getText).toList());
+        }
+    }
+
     private DecisionRationaleReport assessedReport() {
         var supported = new RequirementNodeAssessment(QUOTE, List.of(SubjectKind.INFORMATION),
                 List.of(RequirementKind.FUNCTIONAL), ContributionType.SUPPORTS, EvidenceStatus.SUPPORTED,

@@ -38,11 +38,14 @@ public record CandidateCohort(String catalogueRevision, String method, List<Stri
 
     public static final String COMPACT_TARGET_REVIEW_POLICY = "candidate-review-v6/bounded-single-target-v1";
 
+    public static final String ADJACENT_TARGET_REVIEW_POLICY = "candidate-review-v7/adjacent-source-targets-v1";
+
     public String reviewPolicy() {
         if (retrievalPlan == null) return REVIEW_POLICY;
         return reviewPolicy(retrievalPlan);
     }
     public static String reviewPolicy(CandidateRetrievalPlan plan) {
+        if (plan.ranksAdjacentPassages()) return ADJACENT_TARGET_REVIEW_POLICY;
         if (plan.compactsOversizeTargets()) return COMPACT_TARGET_REVIEW_POLICY;
         if (plan.ranksTargets()) return RANKED_TARGET_REVIEW_POLICY;
         if (CandidateRetrievalPlan.SHARED_CONTEXT_POLICY.equals(plan.policy())) return SHARED_CONTEXT_REVIEW_POLICY;
@@ -51,7 +54,8 @@ public record CandidateCohort(String catalogueRevision, String method, List<Stri
     public static boolean isReviewPolicy(String policy) {
         return REVIEW_POLICY.equals(policy) || PASSAGE_REVIEW_POLICY.equals(policy)
                 || DUTY_REVIEW_POLICY.equals(policy) || SHARED_CONTEXT_REVIEW_POLICY.equals(policy)
-                || RANKED_TARGET_REVIEW_POLICY.equals(policy) || COMPACT_TARGET_REVIEW_POLICY.equals(policy);
+                || RANKED_TARGET_REVIEW_POLICY.equals(policy) || COMPACT_TARGET_REVIEW_POLICY.equals(policy)
+                || ADJACENT_TARGET_REVIEW_POLICY.equals(policy);
     }
 
     public CandidateCohort(String catalogueRevision, String method, List<String> codes) {

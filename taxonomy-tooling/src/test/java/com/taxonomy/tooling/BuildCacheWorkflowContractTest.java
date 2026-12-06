@@ -150,6 +150,14 @@ class BuildCacheWorkflowContractTest {
                 "path: ${{ steps.maven-wrapper-env.outputs.path }}", "key: ${{ steps.maven-wrapper-cache.outputs.cache-primary-key }}");
         assertThat(scope.indexOf("Compile Maven-owned scope planner")).isLessThan(scope.indexOf("Save Maven wrapper distribution"));
     }
+    @Test void constrainedSmokeRestoresTheSameMavenCachesAsTheScopePlanner() throws Exception {
+        String planner = workflowStep(Files.readString(root().resolve(".github/workflows/ci-cd.yml")), "Set up Java 25");
+        String smoke = workflowStep(Files.readString(root().resolve(".github/workflows/kubernetes-constrained-smoke.yml")),
+                "Set up Java 25 for Maven metadata and fixture trust stores");
+        String cacheInputs = planner.substring(planner.indexOf("          cache: maven")).stripTrailing();
+        assertThat(smoke).as("the host Maven Wrapper and dependencies must reuse the shared read-only cache")
+                .contains(cacheInputs);
+    }
     @Test void scenarioFallbackUsesOnlyTheCurrentEpochsTrustedMavenSeed() throws Exception {
         String key = "taxonomy-scenario-maven-seed-v1-${{ runner.os }}-${{ runner.arch }}-"
                 + "${{ hashFiles('.mvn/dependency-cache-epoch') }}";

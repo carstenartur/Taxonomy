@@ -1,0 +1,74 @@
+[
+  {
+    "language": "de",
+    "width": 1440,
+    "snapshot": "425371cf-2b99-4a45-9426-aad104bd9caa",
+    "views": [
+      {
+        "tab": "analyses-tab",
+        "notice": "Prüfung abgeschlossen. Für den geprüften Katalogumfang ist keine Architektur belegt. Gleichen Sie die Quellpflichten mit den verfügbaren Katalogelementen ab und halten Sie fehlende Rollen, Informationsobjekte oder Übergaben vor einer neuen Analyse fest.",
+        "width": 832
+      },
+      {
+        "tab": "architecture-tab",
+        "notice": "Prüfung abgeschlossen. Für den geprüften Katalogumfang ist keine Architektur belegt. Gleichen Sie die Quellpflichten mit den verfügbaren Katalogelementen ab und halten Sie fehlende Rollen, Informationsobjekte oder Übergaben vor einer neuen Analyse fest.",
+        "width": 1358
+      }
+    ],
+    "readCount": 1
+  },
+  {
+    "language": "de",
+    "width": 320,
+    "snapshot": "425371cf-2b99-4a45-9426-aad104bd9caa",
+    "views": [
+      {
+        "tab": "analyses-tab",
+        "notice": "Prüfung abgeschlossen. Für den geprüften Katalogumfang ist keine Architektur belegt. Gleichen Sie die Quellpflichten mit den verfügbaren Katalogelementen ab und halten Sie fehlende Rollen, Informationsobjekte oder Übergaben vor einer neuen Analyse fest.",
+        "width": 202
+      },
+      {
+        "tab": "architecture-tab",
+        "notice": "Prüfung abgeschlossen. Für den geprüften Katalogumfang ist keine Architektur belegt. Gleichen Sie die Quellpflichten mit den verfügbaren Katalogelementen ab und halten Sie fehlende Rollen, Informationsobjekte oder Übergaben vor einer neuen Analyse fest.",
+        "width": 262
+      }
+    ],
+    "readCount": 1
+  },
+  {
+    "language": "en",
+    "width": 1440,
+    "snapshot": "425371cf-2b99-4a45-9426-aad104bd9caa",
+    "views": [
+      {
+        "tab": "analyses-tab",
+        "notice": "Review complete. No architecture was substantiated within the reviewed catalogue scope. Check the original duties against the available catalogue components and document missing roles, information objects or handoffs before starting a new analysis.",
+        "width": 832
+      },
+      {
+        "tab": "architecture-tab",
+        "notice": "Review complete. No architecture was substantiated within the reviewed catalogue scope. Check the original duties against the available catalogue components and document missing roles, information objects or handoffs before starting a new analysis.",
+        "width": 1358
+      }
+    ],
+    "readCount": 1
+  },
+  {
+    "language": "en",
+    "width": 320,
+    "snapshot": "425371cf-2b99-4a45-9426-aad104bd9caa",
+    "views": [
+      {
+        "tab": "analyses-tab",
+        "notice": "Review complete. No architecture was substantiated within the reviewed catalogue scope. Check the original duties against the available catalogue components and document missing roles, information objects or handoffs before starting a new analysis.",
+        "width": 202
+      },
+      {
+        "tab": "architecture-tab",
+        "notice": "Review complete. No architecture was substantiated within the reviewed catalogue scope. Check the original duties against the available catalogue components and document missing roles, information objects or handoffs before starting a new analysis.",
+        "width": 262
+      }
+    ],
+    "readCount": 1
+  }
+]

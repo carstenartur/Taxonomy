@@ -3,7 +3,9 @@ package com.taxonomy.portfolio.service;
 import com.taxonomy.analysis.recovery.AnalysisCheckpointSession;
 import com.taxonomy.analysis.recovery.AnalysisContinuationService;
 import com.taxonomy.analysis.recovery.AnalysisContinuationStore;
+import com.taxonomy.analysis.service.AnalysisStoppedException;
 import com.taxonomy.analysis.service.LlmCompletionOptions;
+import com.taxonomy.analysis.relations.RelationSearchBudgetSettings;
 import com.taxonomy.analysis.usecase.AnalyzeRequirementCommand;
 import com.taxonomy.dto.AnalysisResult;
 import com.taxonomy.portfolio.dto.PortfolioDtos.*;
@@ -196,6 +198,66 @@ class ProjectAnalysisJournalRecoveryTest {
                     "stale-session", new AnalysisResult(), null, null, null, "CUSTOM_OPENAI", null, "prompt", "tree",
                     "owner", f.scope, 1L)).isInstanceOf(PortfolioException.class).hasMessageContaining("no longer active");
             assertThat(f.service.listSnapshots(f.projectId, f.requirementId, "owner", f.scope)).hasSize(1);
+        }
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"RETRY", "SKIP"})
+    void aSavedMemoryStopRetainsTheSnapshotAndRecoversOnlyExplicitQuestions(String action) throws Exception {
+        try (var f = fixture()) {
+            var calls = new java.util.concurrent.atomic.AtomicInteger();
+            doAnswer(call -> {
+                if (calls.incrementAndGet() == 3)
+                    throw new AnalysisStoppedException(AnalysisStoppedException.Reason.MEMORY_PRESSURE);
+                return f.answer(call.getArgument(0));
+            }).when(f.llm).callLlmRaw(anyString(), any(LlmCompletionOptions.class));
+            boolean afterBudgetCycle = "SKIP".equals(action);
+            if (afterBudgetCycle)
+                when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(1, 4096, false, 32, 512));
+            var first = f.start("memory-stop");
+            if (afterBudgetCycle) {
+                var budget = f.eligibility(first);
+                assertThat(budget.available()).as(budget.reason()).isTrue();
+                when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(24, 4096, false, 32, 512));
+                f.continueWith(first, new ContinueAnalysisRequest(budget.snapshotId(), budget.continuationVersion()));
+                f.runQueued();
+            }
+            var job = f.current(first);
+            var original = f.snapshot(job);
+            String before = f.json.writeValueAsString(original.analysis());
+            var item = job.items().getFirst();
+            assertThat(item.status()).isEqualTo(AnalysisStatus.PARTIAL);
+            assertThat(f.eligibility(job).available()).isFalse();
+            var view = f.service.getRecovery(job.id(), f.projectId, item.id(), "owner", f.scope);
+            assertThat(view.available()).as(view.reason()).isTrue();
+            assertThat(view.actions()).containsExactly("RETRY", "SKIP");
+            var uncertain = view.questions().stream().filter(q -> q.outcomeUncertain()).findFirst().orElseThrow();
+            assertThatThrownBy(() -> f.service.enqueueRecovery(job.id(), f.projectId, item.id(),
+                    new RecoverAnalysisRequest(view.attempt(), view.requirementVersionId(), view.continuationId(),
+                            view.continuationVersion(), "CONTINUE", List.of(), item.snapshotId()), "owner", f.scope))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining("decision");
+            assertThatThrownBy(() -> f.service.enqueueRecovery(job.id(), f.projectId, item.id(),
+                    request(view, action, List.of(uncertain.key())), "owner", f.scope))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining("identity");
+            var decision = new RecoverAnalysisRequest(view.attempt(), view.requirementVersionId(), view.continuationId(),
+                    view.continuationVersion(), action, List.of(uncertain.key()), item.snapshotId());
+            when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(1, 3, false, 32, 512));
+            assertThat(f.service.getRecovery(job.id(), f.projectId, item.id(), "owner", f.scope).reason()).contains("3/3");
+            assertThatThrownBy(() -> f.service.enqueueRecovery(job.id(), f.projectId, item.id(), decision, "owner", f.scope))
+                    .isInstanceOf(PortfolioException.class).hasMessageContaining("3/3");
+            when(f.relationBudgets.snapshot()).thenReturn(new RelationSearchBudgetSettings.Snapshot(24, 4096, false, 32, 512));
+            f.service.enqueueRecovery(job.id(), f.projectId, item.id(), decision, "owner", f.scope);
+            f.service.enqueueRecovery(job.id(), f.projectId, item.id(), decision, "owner", f.scope);
+            assertThat(f.prompts).hasSize(2);
+            f.runQueued();
+            var completed = f.current(job);
+            assertThat(completed.items().getFirst().attempt()).isEqualTo(item.attempt() + 1);
+            assertThat(f.snapshot(completed).analysis().getRecovery().id()).isEqualTo(view.continuationId());
+            assertThat(f.questionState(view.continuationId(), uncertain.key())).isEqualTo("RETRY".equals(action) ? "SUCCESS" : "SKIPPED");
+            assertThat(f.prompts).doesNotHaveDuplicates();
+            assertThat(f.classifications).hasValue(1);
+            assertThat(f.service.listSnapshots(f.projectId, f.requirementId, "owner", f.scope)).hasSize(afterBudgetCycle ? 3 : 2);
+            assertThat(f.json.writeValueAsString(f.service.getSnapshot(f.projectId, original.summary().id(), "owner", f.scope).analysis()))
+                    .isEqualTo(before);
         }
     }
 
