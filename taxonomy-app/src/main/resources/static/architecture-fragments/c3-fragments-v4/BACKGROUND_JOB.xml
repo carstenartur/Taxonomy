@@ -2,28 +2,28 @@
 <model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd" identifier="id-taxonomy-ref-background-job-model">
   <name xml:lang="de">Asynchrone Auftragsbearbeitung und Wiederanlauf</name>
   <name xml:lang="en">Asynchronous job processing and recovery</name>
-  <documentation xml:lang="de">Referenzentwurf mit möglichen Übergaben. Der Transport und die Umsetzung der Wiederaufnahme sind projektspezifisch. Microsoft Azure Architecture Center, Asynchronous Request-Reply und Competing Consumers.</documentation>
-  <documentation xml:lang="en">Reference design of possible handoffs. Transport and recovery mechanisms depend on the project. Microsoft Azure Architecture Center, Asynchronous Request-Reply and Competing Consumers.</documentation>
+  <documentation xml:lang="de">Die Anwendung bietet Auftragsannahme, Hintergrundbearbeitung und Ergebniszugriff als logische Dienste an. Eine Komponente kann alle drei Dienste bereitstellen. Der Transport und die Umsetzung der Wiederaufnahme sind projektspezifisch. Microsoft Azure Architecture Center, Asynchronous Request-Reply und Competing Consumers.</documentation>
+  <documentation xml:lang="en">The application offers logical services for job submission, background processing and result access. One component can provide all three services. Transport and recovery mechanisms depend on the project. Microsoft Azure Architecture Center, Asynchronous Request-Reply and Competing Consumers.</documentation>
   <elements>
-    <element identifier="id-taxonomy-ref-background-job-accept" xsi:type="ApplicationProcess">
-      <name xml:lang="de">Auftrag annehmen</name>
-      <name xml:lang="en">Accept job</name>
+    <element identifier="id-taxonomy-ref-background-job-accept" xsi:type="ApplicationService">
+      <name xml:lang="de">Auftragsannahme</name>
+      <name xml:lang="en">Job submission</name>
     </element>
     <element identifier="id-taxonomy-ref-background-job-job" xsi:type="DataObject">
       <name xml:lang="de">Auftrag mit Kennung</name>
       <name xml:lang="en">Identified job</name>
     </element>
-    <element identifier="id-taxonomy-ref-background-job-worker" xsi:type="ApplicationProcess">
-      <name xml:lang="de">Auftrag bearbeiten oder wiederaufnehmen</name>
-      <name xml:lang="en">Process or resume job</name>
+    <element identifier="id-taxonomy-ref-background-job-worker" xsi:type="ApplicationService">
+      <name xml:lang="de">Auftragsbearbeitung und Wiederaufnahme</name>
+      <name xml:lang="en">Job processing and recovery</name>
     </element>
     <element identifier="id-taxonomy-ref-background-job-result" xsi:type="DataObject">
       <name xml:lang="de">Ergebnis mit Auftragsbezug</name>
       <name xml:lang="en">Result linked to job</name>
     </element>
-    <element identifier="id-taxonomy-ref-background-job-deliver" xsi:type="ApplicationProcess">
-      <name xml:lang="de">Ergebnis bereitstellen</name>
-      <name xml:lang="en">Make result available</name>
+    <element identifier="id-taxonomy-ref-background-job-deliver" xsi:type="ApplicationService">
+      <name xml:lang="de">Ergebnisbereitstellung</name>
+      <name xml:lang="en">Result access</name>
     </element>
   </elements>
   <relationships>
