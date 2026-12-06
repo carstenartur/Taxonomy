@@ -70,9 +70,11 @@ test('fragment opt-in sends the selection and renders verbatim duty evidence alo
         f.element('div','analysisPreview' + id);
     const data = {method:'CATALOGUE_LEXICAL',catalogueRevision:'catalogue',semanticRevision:4,associations:[],nodes:[
         {code:'CR-1065',taxonomyRoot:'CR',nameEn:'Workflow',architectureCandidate:true,retrievalProvenance:'ARCHITECTURE_FRAGMENT'}
-    ], architectureFragments:[{id:'APPLICATION_DECISION',status:'SUGGESTED',roles:[{id:'review',required:true,finding:'PRESENT',
-        evidence:{start:offset,end:offset + quotation.length,exactText:quotation}}],candidates:[{code:'CR-1065',role:'review'}]}]};
-    const window = {location:{hash:'#analyze'}, TaxonomyI18n:{t:key=>key},
+    ], architectureFragments:[{id:'APPLICATION_DECISION',version:'c3-fragments-v2',status:'SUGGESTED',roles:[{id:'review',required:true,finding:'PRESENT',
+        evidence:{start:offset,end:offset + quotation.length,exactText:quotation}}],candidates:[{code:'CR-1065',role:'review'}]},
+        {id:'RESOURCE_BOOKING',version:'c3-fragments-v2',status:'EXCLUDED',roles:[],candidates:[]},
+        {id:'WAITLIST_OFFER',version:'c3-administrative-fragments-v1',status:'SUGGESTED',roles:[],candidates:[]}]};
+    const window = {location:{hash:'#analyze'}, TaxonomyI18n:{t:key=>key,resolveUrl:path=>'/tenant' + path},
         TaxonomyRoleSurface:{ready:Promise.resolve(),getContext:()=>({analysisExecutionAllowed:true})},
         TaxonomyAnalysisScope:{read:()=>({taxonomyRoots:['CR'],architectureFragments:checkbox.checked})},
         TaxonomyArchitectureWorkflow:{getScope:()=>({repositoryId:'repo',workspaceId:'desk',branch:'draft'})},
@@ -87,6 +89,11 @@ test('fragment opt-in sends the selection and renders verbatim duty evidence alo
     assert.equal(sent[0].architectureFragments,true);
     const region = f.document.getElementById('analysisPreviewFragments');
     assert.equal(region.hidden,false);
+    const downloads = f.all.filter(n => n.tagName === 'a' && n.download);
+    assert.equal(downloads.length, 1, 'Excluded and older matches cannot offer a current reference model');
+    const reference = downloads[0];
+    assert.equal(reference.download, 'APPLICATION_DECISION.xml');
+    assert.equal(reference.href, '/tenant/architecture-fragments/c3-fragments-v2/APPLICATION_DECISION.xml');
     assert.ok(f.all.some(n=>n.tagName==='q' && n.textContent===quotation && n.innerHTML===''));
     assert.ok(f.all.some(n => n.tagName === 'li' && n.textContent.endsWith('Workflow (CR-1065)')));
     const jump = f.all.find(n => n.tagName === 'button' && n.textContent.endsWith('fragments.showSource'));

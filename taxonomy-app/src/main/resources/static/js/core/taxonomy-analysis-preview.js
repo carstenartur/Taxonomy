@@ -603,6 +603,14 @@
             for (const edge of match.recordedRelationships || []) {
                 details.append(element('p', edge.sourceCode + ' ' + edge.relationType + ' → ' + edge.targetCode, 'small'));
             }
+            if (match.status === 'SUGGESTED' && match.version === 'c3-fragments-v2'
+                    && ['APPLICATION_DECISION', 'EVIDENCE_ASSIGNMENT', 'WAITLIST_OFFER', 'RESOURCE_BOOKING'].includes(match.id)) {
+                const path = '/architecture-fragments/c3-fragments-v2/' + match.id + '.xml';
+                const link = element('a', t('fragments.downloadReference'), 'small');
+                link.href = window.TaxonomyI18n.resolveUrl?.(path) || path;
+                link.download = match.id + '.xml';
+                details.append(link);
+            }
             region.append(details);
         }
     }

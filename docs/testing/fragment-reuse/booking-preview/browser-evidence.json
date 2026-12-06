@@ -1,0 +1,38 @@
+{
+  "kind": "Offline Chromium replay: original preview panel, JavaScript, Bootstrap and German labels. Responses captured from PreviewRequirementUseCase against the packaged workbook; session, API transport and lookup authority are local fixtures.",
+  "browserVersion": "151.0.7922.34",
+  "contextPath": "/taxonomy",
+  "rendererSha256": "3217dd8d4a5603782b3358d990f9420c16c281693a7b20b31a74a0be6554d35f",
+  "samples": [
+    {
+      "responseSha256": "719f23f8f779df8a31ef4f808df68f059f5c447db41578f8491f39e27d6cdf19",
+      "source": "Die Leitstelle verwaltet gemeinsam genutzte Geräte. Im Kalender wird das Gerät für die Messung verbindlich gebucht. Der Übertragungsweg bleibt offen.",
+      "cardSummary": "Ressource mit bestätigter Kalenderreservierung · Zur Prüfung vorgeschlagen",
+      "status": "SUGGESTED",
+      "commitment": "PRESENT",
+      "selectedSource": [
+        53,
+        117,
+        " Im Kalender wird das Gerät für die Messung verbindlich gebucht."
+      ],
+      "downloadLink": "/taxonomy/architecture-fragments/c3-fragments-v2/RESOURCE_BOOKING.xml",
+      "downloadedBytes": 4229,
+      "downloadedSha256": "f33106747b021b7a4727ddabe1e5178704c2595237bac8cec2e8081fc869e847"
+    },
+    {
+      "responseSha256": "cf90b0ef47087c1706efa133315bd3b4ea44c238586ec5d88b8d90afade09d5c",
+      "source": "Die Leitstelle verwaltet gemeinsam genutzte Geräte. Im Kalender wird das Gerät für die Messung nicht verbindlich gebucht. Der Übertragungsweg bleibt offen.",
+      "cardSummary": "Ressource mit bestätigter Kalenderreservierung · Erforderlicher Schritt verneint",
+      "status": "EXCLUDED",
+      "commitment": "NEGATED",
+      "selectedSource": [
+        53,
+        123,
+        " Im Kalender wird das Gerät für die Messung nicht verbindlich gebucht."
+      ],
+      "downloadLink": null,
+      "downloadedBytes": 0,
+      "downloadedSha256": null
+    }
+  ]
+}
