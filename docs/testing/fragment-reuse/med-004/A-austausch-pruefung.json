@@ -1,0 +1,32 @@
+{
+  "snapshotId": "ee61beab-22cc-42a7-815b-09c0844fec8c",
+  "httpSnapshotSha256": "cff5477b9a315cb35dd229ea7e81dc87b24ed961a2ea646784fc67bd2952cd4d",
+  "sourceSha256": "6b0b9d75dbcb1f43f7e4bc505263cf3f35c18e71382dd60f64f6ffd5b1e31a36",
+  "method": "Offline replay of the saved HTTP snapshot, mapping rows and source with production graph projection and bundle exporters. Database/HTTP authorization and desktop imports were not exercised. Unavailable author and requirement-version creation-time metadata were omitted.",
+  "ArchiMate": {
+    "payloadSha256": "b18b1005eeecc68940ad729156dfd155e9b9b3731884a7d16d138f11505fc42e",
+    "bundleSha256": "fe1b87de93aec9309ebadddb07170e437ffe16f8e6aca7df95eea082dcbb460e",
+    "schemaValidation": "bundled ArchiMate 3.1 Diagram XSD passed (lxml)",
+    "elements": [
+      "IP-1896"
+    ],
+    "catalogueUuid": "da234308-60f6-4690-93ab-2eefd8b223b6",
+    "relationships": 0,
+    "type": "DataObject"
+  },
+  "Visio": {
+    "payloadSha256": "ba33a1c27587ae3dae2537c68fb374029d9a1a52fa6a37baef04c285a561f173",
+    "bundleSha256": "eeea364b47f9b13f60a72a33e9c6ec1dc42330ac05349ca99fc7f7a2c6295ea6",
+    "packageParts": 26,
+    "allXmlPartsWellFormed": true,
+    "drawingPages": 3,
+    "connectRecords": 0,
+    "code": "IP-1896",
+    "originalRequirementVisible": true,
+    "physicalShapesPerPageIncludingLabels": [
+      3,
+      2,
+      3
+    ]
+  }
+}

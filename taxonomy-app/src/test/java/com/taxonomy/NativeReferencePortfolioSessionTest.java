@@ -3,6 +3,7 @@ package com.taxonomy;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.function.Executable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -19,6 +20,7 @@ import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,6 +29,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** Operator-assisted live reference run against a disposable local packaged server. See the reference playbook. */
 @Tag("real-llm")
@@ -126,14 +129,20 @@ class NativeReferencePortfolioSessionTest {
             post(itemPath+"/continue",Map.of("snapshotId",previous,"continuationVersion",next.required("continuationVersion").asLong()),null,202);
         }
         Path exports = Files.createDirectory(dir.resolve("exports"));
-        for (String format : List.of("json","html","docx")) {
-            var response = request("GET",project+"/snapshots/"+previous+"/decision-report/"+format+"?language=de",null,null,200);
-            assertThat(response.headers().firstValue("X-Taxonomy-Snapshot-Id")).contains(previous);
-            assertThat(response.body()).isNotEmpty();
-            Files.write(exports.resolve("report."+format),response.body(),StandardOpenOption.CREATE_NEW);
-        }
         assertThat(retainedSnapshot).isNotNull();
-        captureArchitectureReports(exports, project, retainedSnapshot);
+        JsonNode snapshot = retainedSnapshot;
+        String snapshotId = snapshot.required("summary").required("id").asString();
+        var checks = new ArrayList<Executable>();
+        for (String format : List.of("json","html","docx")) {
+            checks.add(() -> {
+                var response = request("GET",project+"/snapshots/"+snapshotId+"/decision-report/"+format+"?language=de",null,null,200);
+                assertThat(response.headers().firstValue("X-Taxonomy-Snapshot-Id")).contains(snapshotId);
+                assertThat(response.body()).isNotEmpty();
+                Files.write(exports.resolve("report."+format),response.body(),StandardOpenOption.CREATE_NEW);
+            });
+        }
+        checks.add(() -> captureArchitectureReports(exports, project, snapshot));
+        assertAll("Recipient exports for snapshot " + snapshotId, checks);
         return previous;
     }
 
@@ -274,6 +283,11 @@ class NativeReferencePortfolioSessionTest {
         if (revision!=null) builder.header("If-Match","\"" + revision + "\"");
         var publisher=body==null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(body));
         var response=http.send(builder.method(method,publisher).build(),HttpResponse.BodyHandlers.ofByteArray());
+        if (response.statusCode() != expected && response.headers().firstValue("Content-Type").orElse("").contains("json")) {
+            var problem = JSON.readTree(response.body());
+            assertThat(response.statusCode()).as("%s %s (%s)",method,path,
+                    problem.path("detail").asString(problem.path("message").asString(""))).isEqualTo(expected);
+        }
         assertThat(response.statusCode()).as("%s %s",method,path).isEqualTo(expected);
         return response;
     }
