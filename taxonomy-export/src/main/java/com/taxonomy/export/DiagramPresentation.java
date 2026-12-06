@@ -313,7 +313,15 @@ public final class DiagramPresentation {
 
     static String canonicalRelationshipStatus(DiagramCanonicalEvidence evidence, String id, DiagramLanguage language) {
         String status = canonicalRelationshipStatus(evidence, id);
-        return "unrecorded".equals(status) ? language.text(status, "nicht aufgezeichnet") : status;
+        if (!language.german()) return status;
+        return switch (status) {
+            case "accepted" -> "akzeptiert";
+            case "proposed" -> "vorgeschlagen";
+            case "provisional" -> "vorläufig";
+            case "rejected" -> "abgelehnt";
+            case "unrecorded" -> "nicht aufgezeichnet";
+            default -> status;
+        };
     }
 
     static boolean canonicalRelationshipProposed(DiagramCanonicalEvidence evidence, String id) {

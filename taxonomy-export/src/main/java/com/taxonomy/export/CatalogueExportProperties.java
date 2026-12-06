@@ -8,10 +8,10 @@ import java.util.List;
 import java.util.Map;
 
 /** Property names shared by editable architecture handoffs. Values come from the element's frozen catalogue row. */
-final class CatalogueExportProperties {
+public final class CatalogueExportProperties {
     private CatalogueExportProperties() { }
 
-    static Map<String, String> from(CatalogueElementOrigin origin) {
+    public static Map<String, String> from(CatalogueElementOrigin origin) {
         if (origin == null) return Map.of();
         var values = new LinkedHashMap<String, String>();
         if (origin.source() != null) values.put("taxonomy.catalogueSource", origin.source());

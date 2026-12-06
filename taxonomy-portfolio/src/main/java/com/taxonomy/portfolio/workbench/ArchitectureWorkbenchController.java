@@ -195,7 +195,8 @@ public class ArchitectureWorkbenchController {
 
     @GetMapping(value = "/api/projects/{projectId}/architecture-workbench/{snapshotId}.csv", produces = "text/csv")
     @ResponseBody
-    @Operation(summary = "Export the retained architecture inventory as CSV")
+    @Operation(summary = "Export the retained architecture inventory as CSV",
+            description = "Downloads the retained snapshot inventory and the catalogue evidence for its selected architecture as CSV")
     public ResponseEntity<byte[]> csv(@PathVariable Long projectId, @PathVariable String snapshotId,
                                       @RequestParam(required = false) String language) {
         return inventory(projectId, snapshotId, language, false);
@@ -204,7 +205,8 @@ public class ArchitectureWorkbenchController {
     @GetMapping(value = "/api/projects/{projectId}/architecture-workbench/{snapshotId}.xlsx",
             produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     @ResponseBody
-    @Operation(summary = "Export retained architecture elements and directed relationships as an Excel workbook")
+    @Operation(summary = "Export retained architecture elements and directed relationships as an Excel workbook",
+            description = "Downloads the retained snapshot as an Excel workbook with architecture elements, directed relationships and catalogue evidence")
     public ResponseEntity<byte[]> excel(@PathVariable Long projectId, @PathVariable String snapshotId,
                                         @RequestParam(required = false) String language) {
         return inventory(projectId, snapshotId, language, true);
