@@ -808,6 +808,8 @@ Siehe [Architektureditor und Lupe](ARCHITECTURE_EDITOR.md).
 
 Für Verwaltungsanforderungen lassen sich **Verwaltungsquellen** und **C3-Teilarchitekturen** einzeln zuschalten. Im Quellenbaum sind Ebene, Herausgeber, Art und Fassung eines Eintrags sichtbar. In der Live-Vorschau öffnet **Vorgeschlagene C3-Teilarchitektur** die zum Anforderungstext passenden C3-Teilnehmer. Die Detailprüfung verfolgt die Belege weiter. Eine verbindliche ADMBw-Lieferung für C1–S1 und R7 lässt sich im Architekturauftrag festlegen. [Bedienung, Fallvergleich und Beispieldateien](../testing/administrative-architecture/README.md)
 
+Mit **Wiederverwendbare C3-Teilarchitekturen prüfen** vergleicht Taxonomy den Anforderungstext mit vier hinterlegten Mustern. Taxonomy erkennt Antrag und Entscheidung, Nachweisabruf und Zuordnung, Angebote an die Warteliste sowie verbindliche Ressourcenbuchungen. Öffnen Sie den passenden Vorschlag. Neben jeder Rolle stehen der Befund und, soweit vorhanden, die Textstelle. **Im Anforderungstext zeigen** markiert genau diese Stelle im Eingabefeld. Bei Katalogkandidaten sehen Sie Bezeichnung und C3-Kennung. Prüfen Sie insbesondere widerrufene oder offengelassene Schritte, bevor Sie Kandidaten in der vertieften Analyse bewerten. [Katalog, Beispiele und Prüfergebnisse](../testing/fragment-reuse/README.md)
+
 Arbeitskopien sind zunächst privat. Ihre Eigentümerin oder ihr Eigentümer kann
 [gemeinsames Bearbeiten freigeben](ARCHITECTURE_EDITOR.md#shared-editing) und den
 genauen Link mit berechtigten Mitwirkenden teilen.

@@ -1,0 +1,208 @@
+{
+  "version": "c3-fragments-v2",
+  "workbookSha256": [
+    "6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130",
+    "000b695bcd09a2ec7aff889cf62b2f83929861a3f147eaa3c2b60e2bf77b7f9d"
+  ],
+  "definitions": [
+    {
+      "id": "APPLICATION_DECISION",
+      "anchor": "application",
+      "sentenceWindow": 3,
+      "slots": [
+        {
+          "id": "application",
+          "required": true,
+          "polarity": true,
+          "expression": "antrag|anträge|antrags|anfrage[n]?|application[s]?|request[s]?"
+        },
+        {
+          "id": "review",
+          "required": true,
+          "polarity": true,
+          "expression": "prüf(?:ung|en|t)|geprüft|sachprüfung|bewert(?:ung|et)|review(?:ed|s)?|assessment"
+        },
+        {
+          "id": "decision",
+          "required": true,
+          "polarity": true,
+          "expression": "entscheid(?:ung|et|en)|genehmig(?:ung|t)|bewillig(?:ung|t)|ablehn(?:ung|en)|abgelehnt|bestätig(?:ung|t)|abschluss (?:des |eines )?mietvertrag(?:s|es)?|mietvertrag (?:wurde |wird )?abgeschlossen|decision|approv(?:al|ed)|reject(?:ion|ed)"
+        }
+      ],
+      "bindings": [
+        {
+          "code": "CR-1065",
+          "uuid": "9a740413-5005-459b-9100-7e7cc08fa41d",
+          "role": "review"
+        },
+        {
+          "code": "UA-1584",
+          "uuid": "0ca1d6cd-c11e-4f74-8a71-f2a3bc46c867",
+          "role": "application"
+        },
+        {
+          "code": "BR-1117",
+          "uuid": "fe66526c-4392-4025-bf15-b51de3c04adc",
+          "role": "decision"
+        }
+      ]
+    },
+    {
+      "id": "EVIDENCE_ASSIGNMENT",
+      "anchor": "evidence",
+      "sentenceWindow": 3,
+      "slots": [
+        {
+          "id": "evidence",
+          "required": true,
+          "polarity": true,
+          "expression": "nachweis(?:e|en|es)?|beleg(?:e|en)?|bescheinigung(?:en)?|evidence|certificate[s]?"
+        },
+        {
+          "id": "retrieval",
+          "required": true,
+          "polarity": true,
+          "expression": "abruf(?:en)?|abgerufen|abruft|fordert?|anfordern|angefordert|retrieve[ds]?|retrieval|fetch(?:ed)?|ruf(?:t|en|st)\\s+(?:(?:den|die|das|einen?|eine|diesen?|dieses|vorliegenden?|elektronischen?)\\s+){0,3}(?:nachweis(?:e|en)?|beleg(?:e|en)?|bescheinigung(?:en)?)\\s+ab"
+        },
+        {
+          "id": "assignment",
+          "required": true,
+          "polarity": true,
+          "expression": "zuordn(?:en|ung)|zugeordnet|ordnet|verknüpf(?:t|en|ung)|link(?:ed|s)?|assign(?:ed|ment)?"
+        },
+        {
+          "id": "case",
+          "required": true,
+          "polarity": true,
+          "expression": "akte[n]?|fall(?:s)?|vorgang(?:s)?|antrag|case|file|application"
+        }
+      ],
+      "bindings": [
+        {
+          "code": "CR-1086",
+          "uuid": "6143f4be-fb3c-40ac-b38a-4926edc272f2",
+          "role": "retrieval"
+        },
+        {
+          "code": "CR-1198",
+          "uuid": "37e0f1d2-056a-4f48-a168-744d349ff274",
+          "role": "assignment"
+        },
+        {
+          "code": "BP-1535",
+          "uuid": "2312aea1-475e-49fd-85d7-7b0b9d71873e",
+          "role": "retrieval"
+        }
+      ]
+    },
+    {
+      "id": "WAITLIST_OFFER",
+      "anchor": "recipient",
+      "sentenceWindow": 1,
+      "slots": [
+        {
+          "id": "release",
+          "required": true,
+          "polarity": true,
+          "expression": "storniert|stornierung|freigabe|frei(?:gegeben|geworden)|cancell?ation|cancell?ed|released?"
+        },
+        {
+          "id": "offer",
+          "required": true,
+          "polarity": true,
+          "expression": "angebot(?:s|e)?|anbieten|angeboten|offer(?:ed|s)?"
+        },
+        {
+          "id": "recipient",
+          "required": true,
+          "polarity": true,
+          "expression": "vorgemerkte[nmrs]? (?:person|bewerber[in]*|verein)|wartende[nmrs]?(?: person)?|nachrückende[nmrs]?(?: person)?|person on (?:the )?wait(?:ing)?[ -]?list|waitlisted (?:person|applicant)"
+        },
+        {
+          "id": "receipt",
+          "required": true,
+          "polarity": true,
+          "expression": "erhält|erhalten|erhielt|zugestellt|zugesandt|unterbreitet|receive[sd]?|sent|offered"
+        },
+        {
+          "id": "priority",
+          "required": true,
+          "polarity": true,
+          "expression": "(?:erste[nmrs]?|nächste[nmrs]?|first|next)\\s+(?:(?:berechtigte[nmrs]?|eligible|qualified)\\s+)?(?:vorgemerkte[nmrs]?|wartende[nmrs]?|nachrückende[nmrs]?|person on (?:the )?wait(?:ing)?[ -]?list|waitlisted (?:person|applicant))"
+        },
+        {
+          "id": "acceptancePeriod",
+          "required": false,
+          "polarity": true,
+          "expression": "annahmefrist|acceptance deadline|within [0-9]+ (?:hours|days)|innerhalb (?:von )?[0-9]+ (?:stunden|tagen)"
+        },
+        {
+          "id": "nonBinding",
+          "required": false,
+          "polarity": false,
+          "expression": "(?:keine|keinen|ohne) (?:neue |verbindliche )(?:reservierung|buchung)|no binding (?:reservation|booking)"
+        },
+        {
+          "id": "openChannel",
+          "required": false,
+          "polarity": false,
+          "expression": "(?:zustellweg|benachrichtigungsweg|delivery channel)[^.!?;]{0,50}?(?:offen|undecided|open)"
+        }
+      ],
+      "bindings": [
+        {
+          "code": "UA-1505",
+          "uuid": "d5f74ee0-2ee2-4e01-9f93-647a6983774d",
+          "role": "offer"
+        },
+        {
+          "code": "IP-1384",
+          "uuid": "453b6118-cb5d-41a4-b074-d263b1b2bbc8",
+          "role": "offer"
+        }
+      ]
+    },
+    {
+      "id": "RESOURCE_BOOKING",
+      "anchor": "calendar",
+      "sentenceWindow": 3,
+      "slots": [
+        {
+          "id": "resource",
+          "required": true,
+          "polarity": true,
+          "expression": "gerät(?:e|en|es|s)?|laborgerät(?:e|en|es|s)?|raum|räume[n]?|besprechungsraum|laborraum|fahrzeug(?:e|en|s)?|equipment|devices?|rooms?|vehicles?"
+        },
+        {
+          "id": "calendar",
+          "required": true,
+          "polarity": true,
+          "expression": "(?:ressourcen|raum|geräte|belegungs|buchungs)?kalender|belegungsplan|(?:booking |resource |equipment |room )?calendars?"
+        },
+        {
+          "id": "commitment",
+          "required": true,
+          "polarity": true,
+          "expression": "verbindliche[nmrs]? (?:reservierung(?:en)?|buchung(?:en)?)|verbindlich (?:reserviert|gebucht|reservieren|buchen)|(?:firm|confirmed|binding) (?:reservations?|bookings?)|firmly (?:reserved|booked)"
+        }
+      ],
+      "bindings": [
+        {
+          "code": "UA-1168",
+          "uuid": "ebc1ded6-872d-4ac1-ab75-4dd231f1f5cd",
+          "role": "calendar"
+        },
+        {
+          "code": "UA-1505",
+          "uuid": "d5f74ee0-2ee2-4e01-9f93-647a6983774d",
+          "role": "resource"
+        },
+        {
+          "code": "BP-1160",
+          "uuid": "54e9e305-296f-46b9-8dff-ad0690ec369b",
+          "role": "commitment"
+        }
+      ]
+    }
+  ]
+}

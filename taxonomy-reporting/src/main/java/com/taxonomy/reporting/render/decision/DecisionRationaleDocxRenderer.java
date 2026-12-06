@@ -169,8 +169,8 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         var evidence = new DecisionNodeEvidence(report);
         boolean shortCompact = options.profile() == DecisionReportOptions.Profile.COMPACT
                 && !options.includes(DecisionReportOptions.Section.CHAPTERS) && !options.includes(DecisionReportOptions.Section.EVIDENCE);
-        var sourceNotice = DecisionReportPresentation.sourceNotice(report);
-        sourceNotice.stream().limit(4).forEach(writer::paragraph);
+        var sourceDetails = DecisionReportPresentation.sourceDetails(report);
+        DecisionReportPresentation.scopeNotice(report).forEach(writer::paragraph);
         if (!report.scope().analysisComplete() || !report.scope().selectionComplete())
             writer.paragraph(labels.german() ? "Unvollständiger Analyse- oder Auswahlstand; siehe Quellnachweise."
                     : "Analysis or selection is incomplete; see source evidence.");
@@ -200,7 +200,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         if (options.includes(DecisionReportOptions.Section.CHAPTERS)) renderChapters(document, report, labels, evidence);
         evidence.writeReasons(document, labels);
         if (shortCompact) {
-            sourceNotice.stream().skip(4).forEach(writer::paragraph);
+            sourceDetails.forEach(writer::paragraph);
             writer.paragraph(report.executiveSummary().methodologyNote());
             if (options.includes(DecisionReportOptions.Section.TITLE_PAGE)) renderTitleEvidence(document, report, labels);
         }
@@ -215,7 +215,7 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
         }
         if (!shortCompact) {
             writer.heading(labels.reportProvenance(), 1, "decision_source");
-            sourceNotice.stream().skip(4).forEach(writer::paragraph);
+            sourceDetails.forEach(writer::paragraph);
             writer.paragraph(report.executiveSummary().methodologyNote());
             if (options.includes(DecisionReportOptions.Section.TITLE_PAGE)) renderTitleEvidence(document, report, labels);
         }
@@ -550,24 +550,28 @@ public class DecisionRationaleDocxRenderer implements ReportRendererExtension {
             DecisionReportLabels labels) {
         new WordDocumentWriter(document, labels).heading(labels.appendix(), 1, "decision_evidence");
         addHeading(document, labels.leadingLeaves(), 2, false);
-        XWPFTable leafTable = document.createTable(1, 5);
-        RationaleIndex reasons = new RationaleIndex();
-        setHeaderRow(leafTable.getRow(0), new String[]{
-                labels.rank(), labels.node(), labels.score(), labels.hierarchyPath(), labels.rationale()});
-        int rank = 1;
-        for (LeafCandidate leaf : report.leadingLeaves()) {
-            XWPFTableRow row = leafTable.createRow();
-            setCellText(row.getCell(0), String.valueOf(rank), 8, false, NAVY, ParagraphAlignment.CENTER);
-            setCodeAndName(row.getCell(1), leaf.code(), leaf.title());
-            setCellText(row.getCell(2), leaf.score() + " %", 8, true, NAVY, ParagraphAlignment.CENTER);
-            setCellText(row.getCell(3), leaf.taxonomyRoot() + " · " + leaf.hierarchyPath(), 8, false, NAVY, ParagraphAlignment.LEFT);
-            setCellText(row.getCell(4), reasons.reference(leaf.code(), leaf.reason(), leaf.reasonSource()),
-                    8, false, NAVY, ParagraphAlignment.LEFT);
-            styleDataRow(row, rank % 2 == 0 ? LIGHT_GRAY : "FFFFFF");
-            rank++;
+        if (report.leadingLeaves().isEmpty()) {
+            addBodyParagraph(document, labels.emptyLeafRanking(), false);
+        } else {
+            XWPFTable leafTable = document.createTable(1, 5);
+            RationaleIndex reasons = new RationaleIndex();
+            setHeaderRow(leafTable.getRow(0), new String[]{
+                    labels.rank(), labels.node(), labels.score(), labels.hierarchyPath(), labels.rationale()});
+            int rank = 1;
+            for (LeafCandidate leaf : report.leadingLeaves()) {
+                XWPFTableRow row = leafTable.createRow();
+                setCellText(row.getCell(0), String.valueOf(rank), 8, false, NAVY, ParagraphAlignment.CENTER);
+                setCodeAndName(row.getCell(1), leaf.code(), leaf.title());
+                setCellText(row.getCell(2), leaf.score() + " %", 8, true, NAVY, ParagraphAlignment.CENTER);
+                setCellText(row.getCell(3), leaf.taxonomyRoot() + " · " + leaf.hierarchyPath(), 8, false, NAVY, ParagraphAlignment.LEFT);
+                setCellText(row.getCell(4), reasons.reference(leaf.code(), leaf.reason(), leaf.reasonSource()),
+                        8, false, NAVY, ParagraphAlignment.LEFT);
+                styleDataRow(row, rank % 2 == 0 ? LIGHT_GRAY : "FFFFFF");
+                rank++;
+            }
+            tableWidths(leafTable, 7, 31, 12, 36, 14);
+            reasons.render(document, labels);
         }
-        tableWidths(leafTable, 7, 31, 12, 36, 14);
-        reasons.render(document, labels);
 
         addHeading(document, labels.taxonomyBasis(), 2, false);
         XWPFTable evidence = document.createTable(1, 2);

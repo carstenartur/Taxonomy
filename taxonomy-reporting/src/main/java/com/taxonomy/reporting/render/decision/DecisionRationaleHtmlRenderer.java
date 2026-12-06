@@ -100,13 +100,13 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
         var reasonCodes = nodeEvidence.linkedReasonCodes();
         boolean hasTitlePage = options.includes(DecisionReportOptions.Section.TITLE_PAGE);
         if (hasTitlePage) renderTitlePage(html, report, labels);
-        html.append("<section class=\"source-notice\">");
+        html.append("<section class=\"source-notice report-scope\">");
         if (!hasTitlePage) {
             html.append("<h1>").append(text(report.title())).append("</h1><div class=\"requirement-text\">")
                     .append(RequirementReportText.html(report.requirement())).append("</div>");
         }
-        DecisionReportPresentation.sourceNotice(report).forEach(line -> html.append("<p>").append(text(line)).append("</p>"));
-        html.append("</section>");
+        DecisionReportPresentation.scopeNotice(report).forEach(line -> html.append("<p>").append(text(line)).append("</p>"));
+        html.append("<a href=\"#decision_source\">").append(text(labels.reportProvenance())).append("</a></section>");
         RequirementEvidenceSection.overviewHtml(html, report.requirementEvidence(), labels.german(), options.includes(DecisionReportOptions.Section.EVIDENCE));
         var navigation = new java.util.LinkedHashMap<String, String>();
         if (options.includes(DecisionReportOptions.Section.SUMMARY)) navigation.put("decision_summary", labels.executiveSummary());
@@ -207,7 +207,11 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
         if (options.includes(DecisionReportOptions.Section.EVIDENCE)) { html.append("<div id=\"decision_evidence\">"); renderAppendix(html, report, labels);
             RequirementEvidenceSection.inventoryHtml(html, report.requirementEvidence(), labels.german()); html.append("</div>"); }
         AdministrativeReferenceSection.html(html, report.administrativeReferences(), labels.german());
-        html.append("</body></html>");
+        html.append("<section id=\"decision_source\" class=\"report-section source-notice\"><h2>")
+                .append(text(labels.reportProvenance())).append("</h2>");
+        if (hasTitlePage) renderTitleMetadata(html, report, labels);
+        DecisionReportPresentation.sourceDetails(report).forEach(line -> html.append("<p>").append(text(line)).append("</p>"));
+        html.append("</section></body></html>");
         return html.toString();
     }
 
@@ -300,7 +304,6 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
             StringBuilder html,
             DecisionRationaleReport report,
             DecisionReportLabels labels) {
-        DecisionRationaleReport.ReportMetadata metadata = report.metadata();
         html.append("<section class=\"title-page\">")
                 .append("<div class=\"brand-rule\"></div>")
                 .append("<div class=\"eyebrow\">").append(text(labels.evidenceEyebrow())).append("</div>")
@@ -311,8 +314,12 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
                 .append("\">").append(text(statusLabel(report, labels))).append("</div>")
                 .append("<div class=\"requirement-card\"><h2>")
                 .append(text(labels.requirement())).append("</h2><div class=\"requirement-text\">")
-                .append(RequirementReportText.html(report.requirement())).append("</div></div>")
-                .append("<div class=\"metadata-grid\">");
+                .append(RequirementReportText.html(report.requirement())).append("</div></div></section>");
+    }
+
+    private void renderTitleMetadata(StringBuilder html, DecisionRationaleReport report, DecisionReportLabels labels) {
+        var metadata = report.metadata();
+        html.append("<div class=\"metadata-grid\">");
         metadataItem(html, labels.dataVersion(), metadata.taxonomyDataVersion());
         metadataItem(html, labels.sourceFile(), metadata.taxonomyCatalogueFile());
         metadataItem(html, labels.dataDigest(), shortHash(metadata.taxonomyDataFingerprintSha256()));
@@ -334,7 +341,7 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
         html.append("</div><div class=\"classification-note\">")
                 .append(text(labels.methodology())).append(": ")
                 .append(text(report.executiveSummary().methodologyNote()))
-                .append("</div></section>");
+                .append("</div>");
     }
 
     private void renderExecutiveSummary(
@@ -475,26 +482,31 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
             DecisionReportLabels labels) {
         html.append("<section class=\"report-section appendix\"><div class=\"section-kicker\">03</div><h2>")
                 .append(text(labels.appendix())).append("</h2><h3 id=\"decision_leaf_ranking\">")
-                .append(text(labels.leadingLeaves())).append("</h3>")
-                .append("<div class=\"decision-table-scroll\" role=\"region\" aria-labelledby=\"decision_leaf_ranking\" tabindex=\"0\">")
-                .append("<table><thead><tr><th>").append(text(labels.rank()))
-                .append("</th><th>").append(text(labels.node()))
-                .append("</th><th>").append(text(labels.score()))
-                .append("</th><th>").append(text(labels.taxonomyRoot()))
-                .append("</th><th>").append(text(labels.hierarchyPath()))
-                .append("</th><th>").append(text(labels.rationale()))
-                .append("</th></tr></thead><tbody>");
-        int rank = 1;
-        for (LeafCandidate leaf : report.leadingLeaves()) {
-            html.append("<tr><td>").append(rank++).append("</td><td><code>")
-                    .append(text(leaf.code())).append("</code><br><span class=\"muted\">")
-                    .append(text(leaf.title())).append("</span></td><td>")
-                    .append(leaf.score()).append(" %</td><td>")
-                    .append(text(leaf.taxonomyRoot())).append("</td><td>")
-                    .append(text(leaf.hierarchyPath())).append("</td><td>")
-                    .append(text(DecisionReportPresentation.reason(leaf.reason(), leaf.reasonSource(), labels))).append("</td></tr>");
+                .append(text(labels.leadingLeaves())).append("</h3>");
+        if (report.leadingLeaves().isEmpty()) {
+            html.append("<p>").append(text(labels.emptyLeafRanking())).append("</p>");
+        } else {
+            html.append("<div class=\"decision-table-scroll\" role=\"region\" aria-labelledby=\"decision_leaf_ranking\" tabindex=\"0\">")
+                    .append("<table><thead><tr><th>").append(text(labels.rank()))
+                    .append("</th><th>").append(text(labels.node()))
+                    .append("</th><th>").append(text(labels.score()))
+                    .append("</th><th>").append(text(labels.taxonomyRoot()))
+                    .append("</th><th>").append(text(labels.hierarchyPath()))
+                    .append("</th><th>").append(text(labels.rationale()))
+                    .append("</th></tr></thead><tbody>");
+            int rank = 1;
+            for (LeafCandidate leaf : report.leadingLeaves()) {
+                html.append("<tr><td>").append(rank++).append("</td><td><code>")
+                        .append(text(leaf.code())).append("</code><br><span class=\"muted\">")
+                        .append(text(leaf.title())).append("</span></td><td>")
+                        .append(leaf.score()).append(" %</td><td>")
+                        .append(text(leaf.taxonomyRoot())).append("</td><td>")
+                        .append(text(leaf.hierarchyPath())).append("</td><td>")
+                        .append(text(DecisionReportPresentation.reason(leaf.reason(), leaf.reasonSource(), labels))).append("</td></tr>");
+            }
+            html.append("</tbody></table></div>");
         }
-        html.append("</tbody></table></div><h3>").append(text(labels.taxonomyBasis()))
+        html.append("<h3>").append(text(labels.taxonomyBasis()))
                 .append("</h3><dl class=\"evidence-list\">");
         evidence(html, labels.catalogue(), report.metadata().taxonomyDataSource());
         evidence(html, labels.sourceFile(), report.metadata().taxonomyCatalogueFile());
@@ -552,10 +564,13 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
                 .decision-diagram{margin:24px 0;page-break-inside:avoid}.decision-diagram svg{width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:#fff}.decision-diagram figcaption{font-size:11px;color:var(--muted);text-align:right}.rationale-grid{display:grid;grid-template-columns:1fr 1.3fr;gap:22px}.rationale-grid>div{background:#f6f8fa;padding:14px 18px;border-top:4px solid var(--teal)}.rationale-grid h3{margin-top:0}.row-leading{background:var(--teal-light)!important}.row-rejected{color:var(--muted)}.row-missing{font-style:italic;color:var(--muted)}
                 .evidence-list{display:grid;grid-template-columns:210px 1fr;border-top:1px solid var(--line)}.evidence-list dt,.evidence-list dd{margin:0;padding:8px;border-bottom:1px solid var(--line)}.evidence-list dt{font-weight:700;color:var(--navy)}.evidence-list dd{overflow-wrap:anywhere}pre{white-space:pre-wrap;background:#f6f8fa;padding:12px;border:1px solid var(--line)}
                 .recorded-reasons p{white-space:pre-wrap;overflow-wrap:anywhere;break-inside:auto}.recorded-reasons h3,.recorded-reasons h4{break-after:avoid}.relationship-evidence{break-inside:avoid;margin-bottom:1em}.relationship-evidence p{margin:.4em 0}td{overflow-wrap:anywhere}
-                @media screen and (max-width:760px){body{box-shadow:none}.title-page,.report-section{padding:28px 20px}.metadata-grid,.rationale-grid{grid-template-columns:1fr}.chapter-heading{display:block}.parent-score{display:inline-block;margin-top:12px}.running-footer{display:none}}
+                @media screen{.title-page{min-height:0;padding-bottom:1.5rem}.title-page .requirement-card{margin-top:1.4rem}
+                    .report-scope,.source-passage-overview{padding:1rem clamp(20px,5vw,18mm)}.report-scope{background:#f6f8fa;border-block:1px solid var(--line)}
+                    .report-scope p{margin:.15rem 0}.report-scope a{display:inline-block;margin-top:.4rem}.source-notice{overflow-wrap:anywhere}}
+                @media screen and (max-width:760px){.title-page h1{font-size:2rem}body{box-shadow:none}.title-page,.report-section{padding:28px 20px}.metadata-grid,.rationale-grid{grid-template-columns:1fr}.chapter-heading{display:block}.parent-score{display:inline-block;margin-top:12px}.running-footer{display:none}}
                 @media screen and (max-width:760px){.decision-table-scroll{overflow-x:auto}#architecture_figures p{overflow-wrap:anywhere}}
                 @media print{html,body{background:#fff;box-shadow:none;max-width:none}.running-footer{display:none}
-                @page{size:A4;margin:14mm 12mm 18mm;@bottom-left{content:"FOOTER_TEXT";width:145mm;font:8pt Arial,sans-serif;color:#485568}@bottom-right{content:PAGE_COUNTER;font:8pt Arial,sans-serif;color:#485568;white-space:nowrap}}.title-page,.report-section{padding:12mm 10mm 18mm}.title-page{min-height:255mm;padding:8mm}.title-page .brand-rule{margin-bottom:5mm}.title-page h1{font-size:30pt;margin:3mm 0}.title-page .subtitle{font-size:14pt;margin:2mm 0}.title-page .status{margin-top:3mm}.title-page .requirement-card{margin-top:5mm;padding:3mm 4mm}.title-page .metadata-grid{margin-top:4mm}.title-page .metadata-item{padding:2mm 3mm;font-size:10pt;break-inside:avoid}}
+                @page{size:A4;margin:14mm 12mm 18mm;@bottom-left{content:"FOOTER_TEXT";width:145mm;font:8pt Arial,sans-serif;color:#485568}@bottom-right{content:PAGE_COUNTER;font:8pt Arial,sans-serif;color:#485568;white-space:nowrap}}.title-page,.report-section{padding:12mm 10mm 18mm}.title-page{min-height:255mm;padding:8mm}.title-page .brand-rule{margin-bottom:5mm}.title-page h1{font-size:30pt;margin:3mm 0}.title-page .subtitle{font-size:14pt;margin:2mm 0}.title-page .status{margin-top:3mm}.title-page .requirement-card{margin-top:5mm;padding:3mm 4mm}#decision_source .metadata-grid{margin-top:4mm}#decision_source .metadata-item{padding:2mm 3mm;font-size:10pt;break-inside:avoid}#decision_source>p{margin:.35em 0}}
                 </style>
                 """.replace("PAGE_COUNTER", pageCounter).replace("FOOTER_TEXT", cssString(footerText(report, labels)));
     }

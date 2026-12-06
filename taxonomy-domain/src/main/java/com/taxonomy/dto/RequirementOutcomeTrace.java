@@ -25,6 +25,20 @@ public record RequirementOutcomeTrace(int version, String sourceSha256, List<Out
             + "priorisierung|auswahl|frage|zuständigkeit|versandart|delivery (?:method|channel)|"
             + "decision|choice|question|responsibility|priority)\\b");
 
+    // An indirect question names a method even when its subject contains no word such as "channel".
+    // Require an explicit deferral; the original passage remains available to catalogue search.
+    private static final String OPEN_DE = "(?:noch\\s+)?(?:offen|ungeklärt|unentschieden|nicht\\s+(?:entschieden|festgelegt))";
+    private static final String OPEN_EN = "(?:still\\s+)?(?:undecided|unresolved|unspecified|unclear|an\\s+open\\s+question)";
+    private static final Pattern METHOD_THEN_DECISION = Pattern.compile(
+            "(?iU)(?:wie\\s+[^\\s,;.!?]++\\s+[^,;.!?]++,\\s*(?:ist|bleibt)\\s+" + OPEN_DE
+            + "|how\\s+[^,;.!?]+\\s(?:is|remains)\\s+" + OPEN_EN + ")[.!]?");
+    private static final Pattern DECISION_THEN_METHOD = Pattern.compile(
+            "(?iU)\\b(?:(?:ist|bleibt)\\s+" + OPEN_DE + "|^" + OPEN_DE + "\\s+(?:ist|bleibt)"
+            + "|(?:hat|haben)\\s+(?:noch\\s+)?nicht\\s+(?:entschieden|festgelegt)|steht\\s+(?:noch\\s+)?nicht\\s+fest),\\s*wie\\s+[^,;:.!?]++[.!]?$"
+            + "|\\b(?:(?:has|have)\\s+yet\\s+to\\s+(?:decide|determine|specify)|(?:has|have)\\s+not\\s+(?:yet\\s+)?(?:decided|determined|specified)"
+            + "|(?:is|remains)\\s+" + OPEN_EN + ")\\s+how\\s+[^,;:.!?]++[.!]?$");
+    private static final Pattern EXCLAMATIVE_HOW = Pattern.compile("(?iU)^how\\s+[\\p{L}-]++\\s+that\\b");
+
     static RequirementOutcomeTrace from(RequirementEvidenceRegister register) {
         var groups = new LinkedHashMap<Scope, List<Integer>>();
         for (int i = 0; i < register.witnesses().size(); i++) {
@@ -69,6 +83,15 @@ public record RequirementOutcomeTrace(int version, String sourceSha256, List<Out
         return StableIdentityHash.sha256(framed.toString());
     }
 
+    private static boolean explicitSourceDecision(String quote) {
+        if (quote.isEmpty()) return false;
+        if (quote.endsWith("?")) return true;
+        if (EXCLAMATIVE_HOW.matcher(quote).find()) return false;
+        return DutyInventory.isOpenQuestion(quote) || DeferredDesignChoice.matches(quote)
+                || METHOD_THEN_DECISION.matcher(quote).matches() || DECISION_THEN_METHOD.matcher(quote).find()
+                || EXPLICITLY_OPEN.matcher(quote).find() && DECISION_SUBJECT.matcher(quote).find();
+    }
+
     /** Explicit questions or open decisions in the original remain source-level, even when a workflow is complete. */
     private static List<SourceDecision> sourceDecisions(RequirementEvidenceRegister register) {
         if (register.version() == 1) return List.of();
@@ -79,8 +102,7 @@ public record RequirementOutcomeTrace(int version, String sourceSha256, List<Out
         for (int start = sentences.first(), end = sentences.next(); end != BreakIterator.DONE; start = end, end = sentences.next()) {
             String sentence = source.substring(start, end);
             String quote = sentence.strip();
-            if (!quote.isEmpty() && (DutyInventory.isOpenQuestion(quote) || DeferredDesignChoice.matches(quote)
-                    || EXPLICITLY_OPEN.matcher(quote).find() && DECISION_SUBJECT.matcher(quote).find())) {
+            if (explicitSourceDecision(quote)) {
                 int at = start + sentence.indexOf(quote);
                 decisions.add(new SourceDecision(at, at + quote.length(), quote));
             }

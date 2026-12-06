@@ -24,17 +24,28 @@ class NativeReferenceCaptureOptionsTest {
 
     @Test
     void ordinaryAndCandidateCapturesUseSeparateNativeAdmissionRequests() {
-        var ordinary = NativeReferencePortfolioSessionTest.analysisRequest(21, false);
+        var ordinary = NativeReferencePortfolioSessionTest.analysisRequest(21, false, false);
         assertThat(ordinary).containsEntry("maxArchitectureNodes", 50)
                 .containsEntry("requirementVersionId", 21L)
                 .doesNotContainKeys("model", "candidateReview");
 
-        var candidate = NativeReferencePortfolioSessionTest.analysisRequest(21, true);
+        var candidate = NativeReferencePortfolioSessionTest.analysisRequest(21, true, false);
         assertThat(candidate).containsEntry("candidateReview", true)
                 .containsEntry("maxArchitectureNodes", 48)
                 .containsEntry("requirementVersionId", 21L)
                 .containsEntry("model", Map.of("scope", Map.of("taxonomyRoots", List.of("BP", "IP", "UA"),
                         "mode", "FULL", "architectureFragments", false)));
         assertThat(candidate.get("idempotencyKey")).isNotEqualTo(ordinary.get("idempotencyKey"));
+    }
+    @Test
+    void fragmentOptionKeepsTheSelectedAnalysisAndRoots() {
+        var candidate = NativeReferencePortfolioSessionTest.analysisRequest(21, true, true);
+        assertThat(candidate).containsEntry("candidateReview", true).containsEntry("model",
+                Map.of("scope", Map.of("taxonomyRoots", List.of("BP", "IP", "UA"),
+                        "mode", "FULL", "architectureFragments", true)));
+        var ordinary = NativeReferencePortfolioSessionTest.analysisRequest(21, false, true);
+        assertThat(ordinary).doesNotContainKey("candidateReview").containsEntry("model",
+                Map.of("scope", Map.of("taxonomyRoots", List.of(),
+                        "mode", "FULL", "architectureFragments", true)));
     }
 }

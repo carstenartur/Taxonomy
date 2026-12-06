@@ -58,10 +58,16 @@ public final class DecisionReportPresentation {
     }
 
     public static List<String> sourceNotice(DecisionRationaleReport report) {
-        boolean de = new DecisionReportLabels(report.languageTag()).german();
+        var lines = new ArrayList<>(scopeNotice(report));
+        lines.addAll(sourceDetails(report));
+        return List.copyOf(lines);
+    }
+
+    static List<String> scopeNotice(DecisionRationaleReport report) {
+        var labels = DecisionReportLabels.forReport(report);
+        boolean de = labels.german();
         var scope = report.scope();
         var lines = new ArrayList<String>();
-        var labels = new DecisionReportLabels(report.languageTag());
         String status = switch (report.status()) {
             case FINAL -> labels.finalStatus(); case FINAL_WITH_WARNINGS -> labels.finalWarnings();
             case DRAFT_INCOMPLETE -> labels.draft(); case NO_RESULT -> labels.noResult();
@@ -79,11 +85,28 @@ public final class DecisionReportPresentation {
             };
             lines.add((de ? "Vorgabe für Begründungen: " : "Requested explanation length: ") + length);
         }
+        if (scope.options().includes(DecisionReportOptions.Section.ARCHITECTURE)) {
+            var architecture = report.architecture();
+            if (architecture == null) {
+                lines.add(de ? "Keine gespeicherte Architektur für diese Berichtsauswahl." : "No saved architecture for this report selection.");
+            } else {
+                lines.add(de ? "Architektur der Berichtsauswahl · Elemente: " + architecture.elements().size()
+                        + " · Beziehungen: " + architecture.relations().size()
+                        : "Architecture in this report selection · Elements: " + architecture.elements().size()
+                        + " · Relationships: " + architecture.relations().size());
+            }
+        }
+        return List.copyOf(lines);
+    }
+
+    static List<String> sourceDetails(DecisionRationaleReport report) {
+        var labels = DecisionReportLabels.forReport(report);
+        var scope = report.scope();
+        boolean de = labels.german();
+        var lines = new ArrayList<String>();
         lines.add("Snapshot: " + report.metadata().analysisSnapshotId() + " · "
                 + (de ? "Anforderungsversion: " : "Requirement version: ") + report.metadata().requirementVersionNumber());
         lines.add((de ? "Quellfingerabdruck: " : "Source fingerprint: ") + report.metadata().analysisSnapshotFingerprintSha256());
-        if (scope.options().includes(DecisionReportOptions.Section.ARCHITECTURE) && report.architecture() == null)
-            lines.add(de ? "Keine gespeicherte Architektur für diese Berichtsauswahl." : "No saved architecture for this report selection.");
         lines.addAll(com.taxonomy.reporting.render.document.ReportInventory.tree(scope.decisionTree(), de));
         if (scope.options().includes(DecisionReportOptions.Section.ARCHITECTURE) && report.architecture() != null)
             lines.addAll(com.taxonomy.reporting.render.document.ReportInventory.diagram(report.architecture().diagram(), de));

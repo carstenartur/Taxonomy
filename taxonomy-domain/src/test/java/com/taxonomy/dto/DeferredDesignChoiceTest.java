@@ -31,6 +31,33 @@ class DeferredDesignChoiceTest {
     }
 
     @Test
+    void recordsAnExplicitlyDeferredMethodWithItsOriginalOffsetsOnly() {
+        String prefix = "Stillstand 🕑. ";
+        for (String method : List.of("Wie das Saatgut verpackt wird, bleibt offen.",
+                "How the concert programme will be printed remains undecided.",
+                "How the samples are numbered remains open.",
+                "Der Ausschuss hat noch nicht entschieden, wie die Eintrittskarten gedruckt werden.",
+                "The art centre has yet to specify how catalogues are bound.",
+                "Ungeklärt bleibt, wie das Saatgut gereinigt wird.",
+                "It is an open question how the script will be selected.")) {
+            String original = prefix + method + " Record the result.";
+            var trace = RequirementEvidenceRegister.freeze(original, Map.of(), null, "").getOutcomeTrace();
+            assertEquals(List.of(new RequirementOutcomeTrace.SourceDecision(prefix.length(), prefix.length() + method.length(), method)),
+                    trace.sourceDecisions(), method);
+            assertEquals(List.of(), trace.outcomes(), method);
+            assertEquals(original, DeferredDesignChoice.catalogueWording(original), method);
+        }
+        for (String sentence : List.of("Wie das Saatgut verpackt wird, ist abschließend festgelegt.",
+                "How the concert programme will be printed has already been decided.",
+                "How nice that the garden remains open.", "Wie vereinbart, bleibt die Tür offen.",
+                "Nicht ungeklärt ist, wie das Saatgut verpackt wird.",
+                "It is no longer an open question how our script was selected.")) {
+            var trace = RequirementEvidenceRegister.freeze(sentence, Map.of(), null, "").getOutcomeTrace();
+            assertEquals(List.of(), trace.sourceDecisions(), sentence);
+        }
+    }
+
+    @Test
     void retainsObligationsPhysicalStateAndMixedOrConditionalDecisions() {
         for (String wording : List.of(
                 "Das Dateiformat muss nach der Prüfung festgelegt werden.",

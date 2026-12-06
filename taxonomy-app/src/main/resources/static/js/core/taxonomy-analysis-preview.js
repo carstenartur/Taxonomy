@@ -541,7 +541,28 @@
         return byCode;
     }
 
-    function renderFragments(matches) {
+    function fragmentSourceButton(span, submittedText, roleName) {
+        if (!Number.isInteger(span.start) || !Number.isInteger(span.end) || span.start < 0
+                || span.end <= span.start || span.end > submittedText.length
+                || submittedText.slice(span.start, span.end) !== span.exactText) return null;
+        const button = element('button', t('fragments.showSource'), 'btn btn-link btn-sm px-0');
+        button.type = 'button';
+        button.setAttribute('aria-label', t('fragments.showRoleSource', roleName));
+        button.addEventListener('click', () => {
+            const current = input.value;
+            if (current.trim() !== submittedText) {
+                status.textContent = t('fragments.sourceChanged');
+                return;
+            }
+            // Preview offsets refer to the trimmed request. DOM selections use UTF-16 too.
+            const leading = current.length - current.trimStart().length;
+            input.focus();
+            input.setSelectionRange(leading + span.start, leading + span.end);
+        });
+        return button;
+    }
+
+    function renderFragments(matches, nodes, submittedText) {
         const region = byId('analysisPreviewFragments');
         if (!region) return;
         region.replaceChildren();
@@ -552,19 +573,33 @@
             region.append(element('p', t('fragments.empty'), 'small'));
             return;
         }
+        const catalogue = new Map(nodes.map(node => [node.code, node]));
         for (const match of matches) {
             const details = element('details', null, 'mb-2');
             details.append(element('summary', t('fragments.' + match.id) + ' · ' + t('fragments.' + match.status)));
             const list = element('ul', null, 'small mt-1');
             for (const role of match.roles || []) {
                 if (!role.required && !role.evidence) continue;
-                const item = element('li', t('fragments.role.' + role.id) + ' · ' + t('fragments.' + role.finding));
-                if (role.evidence) item.append(element('q', role.evidence.exactText.trim(), 'd-block'));
+                const roleName = t('fragments.role.' + role.id);
+                const item = element('li', roleName + ' · ' + t('fragments.' + role.finding));
+                if (role.evidence) {
+                    item.append(element('q', role.evidence.exactText.trim(), 'd-block'));
+                    const source = fragmentSourceButton(role.evidence, submittedText, roleName);
+                    if (source) item.append(source);
+                }
                 list.append(item);
             }
             if (list.childElementCount) details.append(list);
-            if (match.candidates?.length) details.append(element('p', t('fragments.catalogue') + ' ' +
-                match.candidates.map(c => c.code + ' (' + t('fragments.role.' + c.role) + ')').join(', '), 'small'));
+            if (match.candidates?.length) {
+                details.append(element('p', t('fragments.catalogue'), 'small mb-0'));
+                const bindings = element('ul', null, 'small');
+                for (const candidate of match.candidates) {
+                    const node = catalogue.get(candidate.code);
+                    bindings.append(element('li', t('fragments.role.' + candidate.role) + ' · '
+                        + (node ? label(node) : candidate.code)));
+                }
+                details.append(bindings);
+            }
             for (const edge of match.recordedRelationships || []) {
                 details.append(element('p', edge.sourceCode + ' ' + edge.relationType + ' → ' + edge.targetCode, 'small'));
             }
@@ -572,7 +607,7 @@
         }
     }
 
-    function render(data, roots) {
+    function render(data, roots, submittedText) {
         const methods = {CATALOGUE_LEXICAL:'lexical',CATALOGUE_ONNX:'semantic',CATALOGUE_HYBRID:'hybrid'};
         if (!Object.hasOwn(methods, data.method) || !Array.isArray(data.nodes) || !Array.isArray(data.associations)) {
             throw new Error('Unsupported catalogue preview');
@@ -598,7 +633,7 @@
         confirmed = count ? previewModel : null;
         assessedLabels.clear();
         window.TaxonomyAdministrativeCatalogue?.render(data.publicAdministrationRevision, data.administrativeSources);
-        renderFragments(data.architectureFragments);
+        renderFragments(data.architectureFragments, data.nodes, submittedText);
         if (!count) {
             clearResultRegions();
             presentArchitecture();
@@ -909,7 +944,7 @@
                     || model.expectedSemanticRevision != null && model.expectedSemanticRevision !== data.semanticRevision) {
                     throw Object.assign(new Error('Preview source changed'), {status:409});
                 }
-                render(data, scope.taxonomyRoots);
+                render(data, scope.taxonomyRoots, text);
                 admittedContext = context;
             } catch (failure) {
                 if (ticket !== generation || !text) return;

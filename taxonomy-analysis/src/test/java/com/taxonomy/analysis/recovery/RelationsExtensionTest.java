@@ -8,6 +8,8 @@ import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.function.Function;
 import static org.assertj.core.api.Assertions.*;
@@ -46,6 +48,37 @@ class RelationsExtensionTest {
         assertThat(cohort.retrievalPlan()).isEqualTo(retrieval);
         assertThat(cohort.retainedSourceCodes()).containsExactly(source.id());
         assertThat(cohort.codes()).containsExactly(source.id(), target.id());
+    }
+
+    @Test void relationsContinuationPreservesTheNativeMainAdmissionBeforeTheFragmentUpgrade() throws Exception {
+        Path fixtures = Path.of("docs/testing/fragment-reuse/med-004");
+        if (!Files.isDirectory(fixtures)) fixtures = Path.of("..").resolve(fixtures);
+        String original = Files.readString(fixtures.resolve("MED-004.txt"));
+        String saved = Files.readString(fixtures.resolve("admitted-v1-cohort.json"));
+        var admitted = MAPPER.readValue(saved, CandidateCohort.class);
+        assertThat(com.taxonomy.identity.StableIdentityHash.sha256(saved))
+                .isEqualTo("8fd7a71fb65deab74e494899742a4cf6bdacd8436a8de4c5a719cf21237f761f");
+        admitted.requireSource(original);
+        assertThat(admitted.codes()).hasSize(48);
+        assertThat(admitted.retrievalPlan().architectureFragments()).singleElement().satisfies(fragment -> {
+            assertThat(fragment.id()).isEqualTo("EVIDENCE_ASSIGNMENT");
+            assertThat(fragment.version()).isEqualTo("c3-administrative-fragments-v1");
+            assertThat(fragment.status()).isEqualTo(ArchitectureFragmentMatch.Status.INCOMPLETE);
+        });
+
+        var source = new RelationSearchModel.Node(admitted.codes().getFirst(), "BP", "Process", "", false);
+        var request = new AnalysisRequest(original);
+        request.setCandidateCohort(admitted);
+        var result = new AnalysisResult();
+        result.setRelationSearchReport(new RelationSearchReport(2, admitted.retrievalPlan().originalSha256(), admitted.reviewPolicy(),
+                List.of(new RelationSearchModel.SourceAssessment(source, List.of(), "Reviewed", "")),
+                new RelationSearchModel.Result(List.of(), List.of(), List.of(), 0, 0, 0), 0, 1, 0, List.of(), ""));
+        var resumed = AnalysisContinuationStore.relationCandidateCohort(request, result);
+        resumed.requireSource(original);
+        assertThat(resumed.retainedSourceCodes()).containsExactly(source.id());
+        assertThat(resumed.codes()).isEqualTo(admitted.codes());
+        assertThat(MAPPER.writeValueAsString(resumed.retrievalPlan()))
+                .isEqualTo(MAPPER.readTree(saved).get("retrievalPlan").toString());
     }
 
     @Test void completedNodeOnlyAssessmentSeedsAnIndependentRelationsContinuation() {

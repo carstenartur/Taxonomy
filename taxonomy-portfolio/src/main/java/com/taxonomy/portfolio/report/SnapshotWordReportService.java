@@ -111,7 +111,7 @@ public class SnapshotWordReportService {
         same(
                 "requirement text",
                 decision.requirement(),
-                p.requirementText() == null ? null : p.requirementText().strip());
+                p.requirementText());
         same("workspace", workspace(m.workspaceId()), workspace(p.workspaceId()));
         same("branch", normalized(m.branch()), normalized(p.branchName()));
         same("commit", normalized(m.basedOnCommit()), normalized(p.commitSha()));

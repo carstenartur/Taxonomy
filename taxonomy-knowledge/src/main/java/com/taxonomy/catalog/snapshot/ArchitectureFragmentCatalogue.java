@@ -1,0 +1,56 @@
+package com.taxonomy.catalog.snapshot;
+
+import com.taxonomy.dto.ArchitectureFragmentMatch;
+import com.taxonomy.dto.ArchitectureFragmentMatch.Binding;
+import java.io.IOException;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
+import tools.jackson.databind.ObjectMapper;
+
+/** Reviewed, packaged C3 candidate patterns. A published edition is part of the saved evidence contract. */
+record ArchitectureFragmentCatalogue(Set<String> workbooks, List<Definition> definitions, Set<String> bindingCodes) {
+    record Definition(String id, Slot anchor, int sentenceWindow, List<Slot> slots, List<Binding> bindings) {}
+    record Slot(String id, boolean required, boolean polarity, Pattern expression) {}
+    private record RawSlot(String id, boolean required, boolean polarity, String expression) {
+        Slot compile() {
+            if (id == null || id.isBlank() || expression == null || expression.isBlank() || (required && !polarity))
+                throw new IllegalArgumentException("Invalid fragment slot " + id);
+            return new Slot(id, required, polarity, Pattern.compile("(?iu)\\b(?:" + expression + ")\\b"));
+        }
+    }
+    private record RawDefinition(String id, String anchor, int sentenceWindow, List<RawSlot> slots, List<Binding> bindings) {
+        Definition compile() {
+            var compiled = slots.stream().map(RawSlot::compile).toList();
+            var anchorSlot = compiled.stream().filter(slot -> slot.required() && slot.id().equals(anchor)).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Unknown required anchor of " + id));
+            var names = compiled.stream().map(Slot::id).toList();
+            if (sentenceWindow < 1 || sentenceWindow > 8 || new HashSet<>(names).size() != names.size()
+                    || bindings.isEmpty() || bindings.stream().anyMatch(binding -> !names.contains(binding.role())))
+                throw new IllegalArgumentException("Invalid roles, bindings or sentence window for " + id);
+            return new Definition(id, anchorSlot, sentenceWindow, compiled, List.copyOf(bindings));
+        }
+    }
+    private record Edition(String version, Set<String> workbookSha256, List<RawDefinition> definitions) {}
+
+    static ArchitectureFragmentCatalogue load() {
+        String path = "/catalogue/fragments/" + ArchitectureFragmentMatch.VERSION + ".json";
+        try (var input = Objects.requireNonNull(ArchitectureFragmentCatalogue.class.getResourceAsStream(path), path)) {
+            var edition = new ObjectMapper().readValue(input, Edition.class);
+            var definitions = edition.definitions().stream().map(RawDefinition::compile).toList();
+            var ids = definitions.stream().map(Definition::id).toList();
+            if (!ArchitectureFragmentMatch.VERSION.equals(edition.version()) || edition.workbookSha256().isEmpty()
+                    || edition.workbookSha256().stream().anyMatch(hash -> !hash.matches("[0-9a-f]{64}"))
+                    || ids.size() != ArchitectureFragmentMatch.CURRENT_IDS.size()
+                    || !new HashSet<>(ids).equals(ArchitectureFragmentMatch.CURRENT_IDS))
+                throw new IllegalArgumentException("Unexpected architecture fragment edition or inventory in " + path);
+            var codes = new HashSet<String>();
+            for (var definition : definitions) definition.bindings().forEach(binding -> codes.add(binding.code()));
+            return new ArchitectureFragmentCatalogue(Set.copyOf(edition.workbookSha256()), definitions, Set.copyOf(codes));
+        } catch (IOException error) {
+            throw new ExceptionInInitializerError(error);
+        }
+    }
+}

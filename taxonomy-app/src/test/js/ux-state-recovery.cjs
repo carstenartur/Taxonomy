@@ -58,7 +58,12 @@ test('fragment opt-in sends the selection and renders verbatim duty evidence alo
     const f = dom(), timers = new Map(), sent = [];
     let sequence = 0, now = 0;
     const input = f.element('textarea','businessText');
-    input.value = 'Prüfung und <Entscheidung>';
+    const quotation = 'Prüfung und <Entscheidung>';
+    const submitted = '📄 ' + quotation + '. ' + quotation;
+    const offset = submitted.lastIndexOf(quotation);
+    input.value = '  ' + submitted + '  ';
+    let selection;
+    input.setSelectionRange = (start, end) => { selection = [start, end]; };
     const panel = f.element('details','analysisPreview'); panel.open = true;
     const checkbox = f.element('input','analysisArchitectureFragments'); checkbox.checked = true;
     for (const id of ['Status','Results','Tree','Associations','Relationships','Fragments','Source','Retry','Components'])
@@ -66,7 +71,7 @@ test('fragment opt-in sends the selection and renders verbatim duty evidence alo
     const data = {method:'CATALOGUE_LEXICAL',catalogueRevision:'catalogue',semanticRevision:4,associations:[],nodes:[
         {code:'CR-1065',taxonomyRoot:'CR',nameEn:'Workflow',architectureCandidate:true,retrievalProvenance:'ARCHITECTURE_FRAGMENT'}
     ], architectureFragments:[{id:'APPLICATION_DECISION',status:'SUGGESTED',roles:[{id:'review',required:true,finding:'PRESENT',
-        evidence:{start:0,end:input.value.length,exactText:input.value}}],candidates:[{code:'CR-1065',role:'review'}]}]};
+        evidence:{start:offset,end:offset + quotation.length,exactText:quotation}}],candidates:[{code:'CR-1065',role:'review'}]}]};
     const window = {location:{hash:'#analyze'}, TaxonomyI18n:{t:key=>key},
         TaxonomyRoleSurface:{ready:Promise.resolve(),getContext:()=>({analysisExecutionAllowed:true})},
         TaxonomyAnalysisScope:{read:()=>({taxonomyRoots:['CR'],architectureFragments:checkbox.checked})},
@@ -82,7 +87,18 @@ test('fragment opt-in sends the selection and renders verbatim duty evidence alo
     assert.equal(sent[0].architectureFragments,true);
     const region = f.document.getElementById('analysisPreviewFragments');
     assert.equal(region.hidden,false);
-    assert.ok(f.all.some(n=>n.tagName==='q' && n.textContent===input.value && n.innerHTML===''));
+    assert.ok(f.all.some(n=>n.tagName==='q' && n.textContent===quotation && n.innerHTML===''));
+    assert.ok(f.all.some(n => n.tagName === 'li' && n.textContent.endsWith('Workflow (CR-1065)')));
+    const jump = f.all.find(n => n.tagName === 'button' && n.textContent.endsWith('fragments.showSource'));
+    await jump.fire('click');
+    assert.equal(f.document.activeElement, input);
+    assert.deepEqual(selection, [offset + 2, offset + quotation.length + 2]);
+    assert.equal(input.value.slice(...selection), quotation);
+    input.value = '📎 ' + submitted;
+    selection = null;
+    await jump.fire('click');
+    assert.equal(selection, null);
+    assert.match(f.document.getElementById('analysisPreviewStatus').textContent, /fragments.sourceChanged/);
     const card = f.all.find(n=>n.tagName==='li' && n.dataset.code==='CR-1065');
     assert.match(card.children[1].textContent,/fragments.origin/);
     checkbox.checked=false;

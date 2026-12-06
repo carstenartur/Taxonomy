@@ -1,0 +1,18 @@
+{
+  "case": "MED-004",
+  "assessment": "A semantic obligation is supported only by a saved scoped model element, model path or explicit open decision addressing the specified content. Give source-only evidence a separate grade. Check original wording and directed endpoints. Count duties and end-to-end paths separately.",
+  "duties": [
+    ["application", "Lehrkraft submits the loan request for the requested camera's inventory number to Ausleihe."],
+    ["check", "Ausleihe checks the submitting teacher's training certificate before releasing a pickup slip."],
+    ["approved", "With a valid certificate Ausleihe sends a pickup slip to Lager."],
+    ["missing", "On the alternative branch Ausleihe requests the training certificate from Lehrkraft. The request is not a permanent rejection."],
+    ["release", "Lager issues the camera only against a pickup slip for that same inventory number."],
+    ["channel", "The transfer method for the pickup slip remains explicitly open."]
+  ],
+  "paths": [
+    ["normal", "Teacher and camera request → Ausleihe checks this teacher's evidence → valid result → slip reaches Lager → Lager issues only the identified camera."],
+    ["exception", "Teacher and camera request → training evidence fails the condition → Ausleihe requests supplementation from Lehrkraft; no slip for Lager follows from that alternative."]
+  ],
+  "counterexamples": ["The teacher issues the camera to herself.", "The store checks the training certificate in place of Ausleihe.", "Every application immediately reserves or releases a camera.", "A mail, electronic or SMS channel is asserted as mandatory.", "A replacement camera can be issued under a slip for another inventory number."],
+  "gates": ["One evidenced route requires all constituent roles, conditions, identities and handoffs.", "A proposed fragment, label overlap, or successful software run alone cannot earn architecture credit."]
+}

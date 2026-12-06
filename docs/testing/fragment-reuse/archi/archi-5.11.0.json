@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-06",
+  "consumer": "Archi 5.11.0, Linux x86-64",
+  "installationSha256": "a13f4f058c16d8653c1307a145b9dd6bddd4226abc952f58c586c46d61db219e",
+  "source": "../../administrative-architecture/formatbeispiel.zip#modell.archimate.xml",
+  "profile": "taxonomy-archimate-3.1-v4",
+  "sourceSha256": "9ae8fc1562622df30df83cbe35c76bc3c3bce080e9fde705cc80a1216bd17fe0",
+  "returnedSha256": "c8e344090b9747d89755dff21c6d71a9d5514661a6630b1f6c4e8903688b282e",
+  "operation": [
+    "import XML in Archi",
+    "export XML from Archi",
+    "compare with original using WorkbenchInteroperabilityProbe and production return reader"
+  ],
+  "preservedIdentitiesAndGeometry": {
+    "elements": 4,
+    "relationships": 3,
+    "views": 1,
+    "placements": 4,
+    "connections": 3
+  },
+  "returnReader": "taxonomy-archi-5.10-return-v1",
+  "returnReaderFindings": 387,
+  "presentationLosses": {
+    "ARCHI_PROPERTY_LANGUAGE_OMITTED": 182,
+    "ARCHI_TYPE_FOLDERS_OMITTED": 2,
+    "ARCHI_NAME_LANGUAGE_OMITTED": 91,
+    "ARCHI_NODE_LABEL_OMITTED": 4,
+    "ARCHI_CONNECTION_STYLE_ADDED": 3,
+    "ARCHI_NODE_STYLE_DEFAULTS_ADDED": 4,
+    "ARCHI_PROPERTY_TYPE_TO_STRING": 11
+  }
+}

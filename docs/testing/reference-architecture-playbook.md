@@ -23,7 +23,27 @@ Für jede Pflicht die genaue Quellstelle, ihren Zustand in der gespeicherten Abl
 
 Bei der Sichtprüfung dieselbe gespeicherte Version im Anforderungseditor, in Ergebnis, Architektur, Klärung, Übernahme und Export öffnen. Die erreichbaren Ansichten und Dateien bei Desktop- und schmaler mobiler Breite prüfen. Für leere Architekturen die Meldung, den Zugriff auf den Analysebericht und die Antwort der Diagrammexporte erfassen. Für vorhandene Graphen zusätzlich Kantenbeschriftung, Richtung und Übereinstimmung mit dem exportierten Modell prüfen. Pro Fläche das konkrete Ergebnis, einen Bildnachweis und den Grund für jeden ausgelassenen Schritt erfassen.
 
+### Wiederverwendbare Teilarchitekturen prüfen
+
+Vor dem Lauf einen ungesehenen Fachtext und seine Sollkriterien getrennt ablegen. Für ein vorhandenes Muster zusätzlich ein Positivbeispiel, einen ausdrücklich zurückgenommenen Schritt und einen fachfremden Text prüfen. Erst nach der Ausführung den Fachprüfer mit den Sollkriterien vergleichen lassen. Für jede Variante Katalogedition, Textstellen, Kandidaten, verifizierte Kanten, fehlende Pflichtpfade und Modellaufrufe festhalten. Für die Zeitmessung gehören die warme lokale Vorschau, der erste gespeicherte Stand und der erste fachlich brauchbare Entwurf in getrennte Spalten. Falls ein Entwurf den Maßstab verfehlt, bleibt die letzte Zeitangabe offen.
+
+Beim Empfänger dieselben Word-, HTML- und Diagrammdateien öffnen, die das Projekt ausgegeben hat. Die erste erkennbare fachliche Aussage, die Lesbarkeit auf schmalem Bildschirm und die Navigation zum Original prüfen. Für die Übergabe an ein Modellierungswerkzeug die importierte und erneut exportierte Datei mit dem Original vergleichen, einschließlich Objektkennungen, Richtung, Diagrammvorkommen und Verlusten. [Durchlauf mit Katalog, Gegenproben und Empfängerdateien](fragment-reuse/README.md)
+
+### Bedienbarkeit im Zusammenspiel mit einem Modellierungswerkzeug
+
+Zwei Bearbeitungswege erhalten gleich schwere, vorab bewertete Fälle. Der erste verwendet den üblichen Ablauf des Fachbereichs mit seinem Modellierungswerkzeug, der zweite ergänzt denselben Ablauf um Taxonomy. Installation, EA-Profil oder Archi-Version, Eingangsmodell, verfügbare Zeit und Ergebnisformat protokollieren. Fachprüfer und Modellierer führen beide Wege aus. Für die zweite Person die Reihenfolge und die Fälle tauschen. Die fachliche Bewertung der gespeicherten Ergebnisse erfolgt ohne Kenntnis des Bearbeitungswegs.
+
+| Aufgabe | Erfolgsnachweis am gespeicherten Ergebnis |
+|---|---|
+| Eine Übergabe erklären | Richtigen Sender, Empfänger und Gegenstand mit wörtlicher Fundstelle zeigen. |
+| Einen Ausnahmeweg verfolgen | Auslösende Bedingung, abweichenden Empfänger und daraus resultierende Aktion belegen. |
+| Eine geänderte Anforderung übernehmen | Betroffenen Schritt finden, fachlich anpassen und seine stabile Kennung sowie die unveränderten Nachbarelemente in der Rückgabe nachweisen. |
+| Eine Lieferung fachlich abnehmen | Eine vorab eingebaute falsche Richtung und eine unbegründete Kanalvorgabe erkennen und beide Entscheidungen begründen. |
+
+Je Person und Aufgabe Erfolg, Bearbeitungszeit, benötigte Hilfe und Wiederholungen festhalten. Maschinenlaufzeit, aktive Bearbeitungszeit und Wartezeit auf eine Person getrennt erfassen. Fehlgeschlagene Aufgaben sowie nicht erreichte Pflichtpfade bleiben in der Auswertung sichtbar. Die Empfängerprüfung an einer einzelnen Beispieldatei belegt den geprüften Austauschweg. Für Aussagen zur Bedienbarkeit sind die abgeschlossenen Aufgaben der Teilnehmenden maßgeblich.
+
 <a id="organisationsabnahme"></a>
+
 ## Abnahme für eine konkrete Organisation
 
 Der Fachbereich legt zuerst fest, wofür er das Ergebnis verwenden will, wer es prüft und welche Fehler diesen Einsatz ausschließen. Dazu gehören der Hauptablauf, ein Ausnahmefall, offen zu haltende Entscheidungen, die erforderlichen Ausgaben und das empfangende System mit Version. Die Betriebsverantwortlichen ergänzen Einsatzumgebung, zugelassene Daten, Modellanbieter, Rollen, erwartete gleichzeitige Nutzung und die lokal akzeptablen Wartezeiten. Diese Angaben kommen in denselben Laufbericht wie die Prüfschritte A–J.
@@ -179,6 +199,16 @@ Der Maven-Test durchläuft die normale Portfolio-API einer bereits gestarteten l
 Im Beispiel Port, Modellkennung und Ausgabepfad an die Testinstallation anpassen. Das Passwort des lokalen Testkontos wird aus `TAXONOMY_REFERENCE_PASSWORD` gelesen. Bei Bedarf mit `taxonomy.reference.user` einen anderen Benutzernamen wählen. Nach jedem begrenzten Durchlauf stehen der native Snapshot, der Auftragsstatus und die monotone Zeit seit Beginn der jeweiligen Anforderungsversion unter `V1/<Versuch>/` bzw. `V2/<Versuch>/`. Der Test setzt ausschließlich nativ fortsetzbare Ergebnisse mit geprüfter Versionsbindung fort. Bei 16 Aufrufen je Abschnitt entstehen bis zu vier Stände (16, 32, 48, 64). Ein früherer Abschluss oder eine gesperrte Fortsetzung bleibt im Protokoll. Die Entscheidungsberichte in HTML, JSON und Word sowie die Anfragen für Architektur-PDF und -DOCX beziehen sich auf den **zuletzt erreichten Snapshot je Version**. Die Dateien und etwaige Fehlerantworten liegen in `V1/exports/` bzw. `V2/exports/`. Darstellung, weitere Zielformate und die tatsächlichen Ansichten gemäß Abschnitt 5 zusätzlich prüfen.
 
 Für die gezielte Kandidatenprüfung mit den Katalogbereichen BP, IP und UA und bis zu 48 Architekturkandidaten zusätzlich `-Dtaxonomy.reference.candidateReview=true` setzen. Das ist ein eigener Suchumfang. Für den Vergleich mit dem regulären Analysepfad Modell, Original und Budget beibehalten und beide Ergebnisse getrennt ausweisen. Mit `-Dtaxonomy.reference.maxSlices=N` die gewünschte Obergrenze je Version setzen. Ein Abschnitt kann schon vor dem Aufruflimit enden, wenn die für diesen Abschnitt zugelassenen Katalogquellen geprüft sind. Für die Auswertung eines längeren Laufs die tatsächlich verbrauchten Aufrufe und den letzten Fortsetzungsentscheid lesen. `-Dtaxonomy.reference.singleVersion=true` beschränkt den Lauf auf V1. Zusammen mit `-Dtaxonomy.reference.maxSlices=2` lassen sich somit die Erstanalyse und höchstens eine verfügbare Fortsetzung auf V1 prüfen. Ohne ausdrücklich gewählte Abschnittszahl erfasst der Einversionslauf einen Stand, der Zweiversionslauf bis zu vier je Version. Aus einem Einversionslauf ergibt sich keine Aussage zur Übernahme oder zu V2/S2.
+
+Für einen Vergleich der vorbereiteten C3-Teilarchitekturen in beiden Läufen
+Original, Katalogwurzeln, Anbieter, Abschnittszahl und übrige Einstellungen
+gleich halten. `-Dtaxonomy.reference.architectureFragments=true` aktiviert
+die Vorschläge im nativen Portfolioauftrag. Ohne diese Option bleiben sie aus.
+Der Erfassungsordner enthält die genaue Auftragsanfrage. Mit
+`-Dtaxonomy.reference.exchangeBundles=true` speichert der Test für eine
+vorhandene Architektur zusätzlich die ArchiMate- und Visio-Workbench-ZIPs
+und prüft Snapshot-ID sowie SHA-256 der empfangenen Bytes. Die Prüfung im
+Empfängerwerkzeug wird für das konkrete Dateipaar getrennt protokolliert.
 
 Nach V1 startet die Synthese. Der Operator prüft `synthesis.json` und `proposal-to-review.json`, einschließlich etwaiger Fehler und offener Fragen. Er legt atomar eine `reviewed.json` ab, die `proposalId`, numerische `revision` und `rationale` enthält. Das optionale Feld `text` legt eine bewusst editierte Fassung fest. Nach Erzeugung der Vorschau `preview.json` prüfen. Zur ausdrücklichen Übernahme `confirmation.json` mit deren exaktem `hash`, `confirmed: true` und der bewussten Entscheidung `acknowledgeWarnings` schreiben. Die tatsächlichen Zeitaufwände der redaktionellen Bearbeitung separat stoppen. Der Test sichert die Übernahmequittung und wiederholt die Analyse auf der neuen Version. Für Varianten mit einzeln beantworteten Rückfragen die Schritte D–F des Drehbuchs ausführen.
 

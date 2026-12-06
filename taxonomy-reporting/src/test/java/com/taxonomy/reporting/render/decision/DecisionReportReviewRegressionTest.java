@@ -100,7 +100,13 @@ class DecisionReportReviewRegressionTest {
     }
 
     @Test void appendixLeafRankingFitsTheReportThroughItsOwnFocusableScrollRegion() {
-        var report = DecisionRationaleTemplateRendererTest.report();
+        var base = DecisionRationaleTemplateRendererTest.report();
+        var leaf = new DecisionRationaleReport.LeafCandidate("CP-1", "Selected leaf", 70, "CP", 1, "CP → CP-1",
+                "Saved decision", DecisionRationaleReport.ReasonSource.AI_SCORING);
+        var report = new DecisionRationaleReport(base.title(), base.languageTag(), base.requirement(), base.status(),
+                base.metadata(), base.executiveSummary(), base.chapters(), List.of(leaf), base.warnings(),
+                base.productCoverageGaps(), base.discrepancies(), base.viewContext(), base.scoreDetails(),
+                base.architecture(), base.scope());
         var html = new DecisionRationaleHtmlRenderer(new DecisionChapterDiagramRenderer()).render(report);
         assertThat(html).contains("<h3 id=\"decision_leaf_ranking\">")
                 .contains("</h3><div class=\"decision-table-scroll\" role=\"region\" "

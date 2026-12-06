@@ -47,6 +47,10 @@ public final class CataloguePreviewIndex {
     private final LanguageIndex english = new LanguageIndex();
     private final LanguageIndex german = new LanguageIndex();
 
+    RootCatalogueSnapshot.Node node(String code) {
+        return nodes.get(code);
+    }
+
     boolean architectureCandidate(String code) {
         return nodes.containsKey(code) && !navigationOnly.contains(code);
     }

@@ -308,7 +308,7 @@ XML alongside the separate input/returned XML files. The pinned Archi release SH
 `a13f4f058c16d8653c1307a145b9dd6bddd4226abc952f58c586c46d61db219e`, from the
 [official 5.11.0 release](https://github.com/archimatetool/archi.io/releases/tag/5_11).
 
-The retained Archi 5.11.0 runs used v3 workbench examples. Separate comparisons with Archi 5.12.0 report changes to names, language tags and node labels for specific files. Record the exact consumer version, source commit, mapping profile, file hashes and observed losses for each new v4 acceptance run. The workbench download remains experimental. [Archi 5.11.0 results](../qa/standards-interoperability.md) · [Archi 5.12.0 comparison](../testing/administrative-architecture/README.md)
+The November Archi 5.11.0 runs used v3 workbench examples. A separate December [v4 recipient check](../testing/fragment-reuse/README.md#archi) imported the four-element format fixture in Archi 5.11.0, re-exported it and compared the result with the original using the production return reader. Separate comparisons with Archi 5.12.0 report changes to names, language tags and node labels for specific files. Record the exact consumer version, source commit, mapping profile, file hashes and observed losses for each new v4 acceptance run. The workbench download remains experimental. [Archi 5.11.0 results](../qa/standards-interoperability.md) · [Archi 5.12.0 comparison](../testing/administrative-architecture/README.md)
 
 For comparison: VSDX is the experimental editable visual handoff; SVG/PDF are
 human-readable views; Mermaid/Structurizr are special-purpose textual projections;

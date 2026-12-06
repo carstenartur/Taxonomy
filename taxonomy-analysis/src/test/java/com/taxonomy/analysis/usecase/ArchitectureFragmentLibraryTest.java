@@ -35,12 +35,16 @@ class ArchitectureFragmentLibraryTest {
     private final CandidateAnalysisAdmission reviews = new CandidateAnalysisAdmission(catalogue,index,Optional.of(models));
 
     private AnalysisModelBinding admit(boolean strict, boolean correctUuid) {
+        return admit(strict, correctUuid, ROOTS);
+    }
+
+    private AnalysisModelBinding admit(boolean strict, boolean correctUuid, Set<String> roots) {
         var refs = strict ? List.of(new AnalysisModelBinding.Reference("r","profile",null,null,
                 Map.of("rule",AdmbwFffmlvProfile.ID,"role","binding","scope","architecture","edition","1","section","C1-S1")))
                 : List.<AnalysisModelBinding.Reference>of();
-        var scope = new AnalysisScope(ROOTS, AnalysisMode.FULL, true);
+        var scope = new AnalysisScope(roots, AnalysisMode.FULL, true);
         var binding = new AnalysisModelBinding(AnalysisModelBinding.State.RESOLVED, "civic","desk","design",COMMIT,null,
-                "GIT_CHECKPOINT","a".repeat(64),REVISION,"standard-v1",ROOTS,scope,"1",Map.of(),refs,Set.of(),null);
+                "GIT_CHECKPOINT","a".repeat(64),REVISION,"standard-v1",roots,scope,"1",Map.of(),refs,Set.of(),null);
         when(models.capture(eq(WORKSPACE),eq(COMMIT),isNull(),any())).thenReturn(binding);
         when(workspaces.resolveUnambiguousContextForRead()).thenReturn(WORKSPACE);
         var snapshots = List.of(root("IP","IP-1384", "453b6118-cb5d-41a4-b074-d263b1b2bbc8"),
@@ -161,6 +165,76 @@ class ArchitectureFragmentLibraryTest {
         var matches = catalogue.open(SOURCE,REVISION).architectureFragments(RAUM, null, Set.of("UA-1505"), List.of());
         assertThat(matches).filteredOn(f -> f.id().equals("WAITLIST_OFFER")).singleElement()
                 .satisfies(f -> { assertThat(f.status()).isEqualTo(Status.INCOMPLETE); assertThat(f.candidates()).isEmpty(); });
+    }
+
+    @Test void laterWithdrawalInTheSameSentenceBlocksTheInitiallyPositiveLeadInBothLanguages() {
+        var model = admit(false, true);
+        for (String original : List.of(
+                "🗂 Nach der Prüfung entscheidet das Amt über den Antrag, diese Entscheidung ist widerrufen.",
+                "The clerk records the application after review and a decision, but the decision is withdrawn.")) {
+            var match = fragment(preview(original, true, ROOTS), "APPLICATION_DECISION");
+            assertThat(match.status()).isEqualTo(Status.EXCLUDED);
+            assertThat(match.roles()).filteredOn(r -> r.id().equals("decision")).singleElement().satisfies(r -> {
+                assertThat(r.finding()).isEqualTo(ArchitectureFragmentMatch.Finding.NEGATED);
+                assertThat(r.evidence().matches(original)).isTrue();
+            });
+            assertThat(reviews.capture(original, model, WORKSPACE, model.scope()).retrievalPlan().architectureFragments())
+                    .contains(match);
+        }
+    }
+
+    @Test void resourceCalendarRequiresExplicitCommitmentAndProducesTheSameScopedHintsInPreviewAndAnalysis() {
+        var roots = Set.of("UA", "BP");
+        var model = admit(false, true, roots);
+        var ua = root("UA", "UA-1168", "ebc1ded6-872d-4ac1-ab75-4dd231f1f5cd");
+        var nodes = new java.util.ArrayList<>(ua.nodes());
+        nodes.add(node("UA-1505", "UA", "d5f74ee0-2ee2-4e01-9f93-647a6983774d"));
+        var completeUa = new RootCatalogueSnapshot(2, SOURCE, "UA", nodes, ua.overlayMetadata(), ua.catalogueProvenance());
+        when(archives.captureRevision(SOURCE, REVISION, Set.of())).thenReturn(List.of(completeUa,
+                root("BP", "BP-1160", "54e9e305-296f-46b9-8dff-ad0690ec369b")));
+        for (String source : List.of("A room calendar records the confirmed booking for the room.",
+                "Der Belegungskalender zeigt die verbindliche Reservierung für das Laborgerät.")) {
+            var match = fragment(preview(source, true, roots), "RESOURCE_BOOKING");
+            assertThat(match.version()).isEqualTo("c3-fragments-v2");
+            assertThat(match.status()).isEqualTo(Status.SUGGESTED);
+            assertThat(match.candidates()).extracting(ArchitectureFragmentMatch.Binding::code)
+                    .containsExactly("UA-1168", "UA-1505", "BP-1160");
+            assertThat(match.recordedRelationships()).isEmpty();
+            assertThat(match.roles()).allMatch(role -> role.evidence().matches(source));
+            assertThat(reviews.capture(source, model, WORKSPACE, model.scope()).retrievalPlan().architectureFragments()).contains(match);
+            assertThat(fragment(preview(source, true, Set.of("UA")), "RESOURCE_BOOKING").candidates())
+                    .extracting(ArchitectureFragmentMatch.Binding::code).doesNotContain("BP-1160");
+        }
+        var tentative = fragment(preview("The equipment calendar only shows tentative offers.", true, roots), "RESOURCE_BOOKING");
+        assertThat(tentative.status()).isEqualTo(Status.INCOMPLETE);
+        assertThat(tentative.candidates()).extracting(ArchitectureFragmentMatch.Binding::code).doesNotContain("BP-1160");
+        var denied = fragment(preview("The booking calendar for the vehicle has no confirmed reservation.", true, roots), "RESOURCE_BOOKING");
+        assertThat(denied.status()).isEqualTo(Status.EXCLUDED);
+    }
+
+    @Test void separatedRetrievalVerbNeedsItsAffirmativeComplement() {
+        var roots = Set.of("CR");
+        admit(false, true, roots);
+        when(archives.captureRevision(SOURCE, REVISION, Set.of())).thenReturn(List.of(
+                root("CR", "CR-1086", "6143f4be-fb3c-40ac-b38a-4926edc272f2")));
+        String source = "Die Verwaltung ruft einen Nachweis ab und muss ihn dem Vorgang zuordnen.";
+        var match = fragment(preview(source, true, roots), "EVIDENCE_ASSIGNMENT");
+        assertThat(match.status()).isEqualTo(Status.SUGGESTED);
+        assertThat(match.roles()).filteredOn(r -> r.id().equals("retrieval")).singleElement().satisfies(r -> {
+            assertThat(r.evidence().exactText()).contains("ruft einen Nachweis ab");
+            assertThat(r.evidence().matches(source)).isTrue();
+        });
+        var denied = fragment(preview(source.replace("Nachweis ab", "Nachweis nicht ab"), true, roots), "EVIDENCE_ASSIGNMENT");
+        assertThat(denied.status()).isNotEqualTo(Status.SUGGESTED);
+    }
+
+    @Test void persistedV1FragmentKeepsItsEditionAndRejectsNamesIntroducedOnlyInV2() {
+        var mapper = JsonMapper.builder().build();
+        String old = "{\"id\":\"EVIDENCE_ASSIGNMENT\",\"version\":\"c3-administrative-fragments-v1\","
+                + "\"status\":\"INCOMPLETE\",\"roles\":[],\"candidates\":[],\"recordedRelationships\":[]}";
+        assertThat(mapper.writeValueAsString(mapper.readValue(old, ArchitectureFragmentMatch.class))).isEqualTo(old);
+        assertThatThrownBy(() -> mapper.readValue(old.replace("EVIDENCE_ASSIGNMENT", "RESOURCE_BOOKING"), ArchitectureFragmentMatch.class))
+                .hasRootCauseInstanceOf(IllegalArgumentException.class);
     }
 
     @Test void historicalJsonRetainsItsBytesAndOmittedOptionsStayOff() {

@@ -7,6 +7,8 @@ import com.taxonomy.dto.RelationSearchModel.Handoff;
 import com.taxonomy.dto.RequirementEvidenceRegister;
 import com.taxonomy.extension.api.report.ReportRenderContext;
 import com.taxonomy.reporting.api.decision.DecisionRationaleReport;
+import com.taxonomy.reporting.api.decision.DecisionReportOptions;
+import com.taxonomy.reporting.api.decision.DecisionReportScope;
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
@@ -267,6 +269,52 @@ class DecisionRequirementEvidenceReportTest {
         assertThat(reports.html()).contains(limit).doesNotContain("id=\"process-step-" + original.indexOf(last) + "\"");
         assertThat(reports.htmlStep(127 * (sentence.length() + 1))).contains("<strong>Handoff</strong>", sentence);
         assertThat(reports.word()).contains(limit, "128. Handoff · " + sentence).doesNotContain("129. Handoff · " + last);
+    }
+
+    @Test
+    void deliveredReportExplainsAnEmptyRankingAndKeepsProvenanceReachableAfterTheFindings() throws Exception {
+        var fixture = baseReport();
+        var report = new DecisionRationaleReport(fixture.title(), "en", SOURCE, fixture.status(),
+                fixture.metadata(), fixture.executiveSummary(), fixture.chapters(), List.of(),
+                List.of("Check the source revision"), fixture.productCoverageGaps(), fixture.discrepancies(), fixture.viewContext());
+        var diagrams = new DecisionChapterDiagramRenderer();
+        var labels = DecisionReportLabels.forReport(report);
+        String html = new DecisionRationaleHtmlRenderer(diagrams).render(report);
+        int passage = html.indexOf("class=\"source-passage-overview\"");
+        int provenance = html.indexOf("id=\"decision_source\"");
+        assertThat(html).containsOnlyOnce("id=\"decision_source\"").contains("href=\"#decision_source\"",
+                labels.emptyLeafRanking(), "Check the source revision");
+        assertThat(html.indexOf("No saved architecture for this report selection.")).isBetween(0, passage);
+        assertThat(passage).isLessThan(provenance);
+        assertThat(html.indexOf("class=\"metadata-grid\"")).isGreaterThan(provenance);
+        assertThat(html).doesNotContain("aria-labelledby=\"decision_leaf_ranking\"");
+        try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(report)))) {
+            var paragraphs = document.getParagraphs().stream().map(XWPFParagraph::getText).toList();
+            assertThat(paragraphs).contains(labels.emptyLeafRanking(), "Check the source revision");
+            assertThat(paragraphs.indexOf("No saved architecture for this report selection."))
+                    .isBetween(0, paragraphs.indexOf("Evidence by source passage"));
+            assertThat(document.getTables()).noneMatch(table -> table.getRow(0).getCell(0).getText().equals(labels.rank()));
+        }
+    }
+
+    @Test
+    void modelInventoryHonorsTheReportSelectionAndTheAuditRemainsAvailableInCompactExports() throws Exception {
+        var report = ReportPresentationRegressionTest.report("en");
+        assertThat(DecisionReportPresentation.scopeNotice(report)).contains("Architecture in this report selection · Elements: 2 · Relationships: 1");
+        var scope = report.scope();
+        var compact = new DecisionReportOptions(DecisionReportOptions.Profile.COMPACT, null, null, null, null);
+        var selection = report.withScope(new DecisionReportScope(scope.analysisScope(), scope.analysisCoverage(),
+                scope.availableRoots(), scope.reportRoots(), scope.selectedNodeCodes(), scope.decisionTree(), compact,
+                scope.analysisComplete(), scope.selectionComplete()));
+        var diagrams = new DecisionChapterDiagramRenderer();
+        var html = new DecisionRationaleHtmlRenderer(diagrams).render(selection);
+        try (var document = new XWPFDocument(new ByteArrayInputStream(new DecisionRationaleDocxRenderer(diagrams).render(selection)));
+                var extractor = new XWPFWordExtractor(document)) {
+            for (String output : List.of(html, extractor.getText())) {
+                assertThat(output).contains("fixture-snapshot").doesNotContain("Architecture in this report selection", "No saved architecture for this report selection");
+            }
+            assertThat(html).contains("href=\"#decision_source\"", "id=\"decision_source\"");
+        }
     }
 
     @Test
