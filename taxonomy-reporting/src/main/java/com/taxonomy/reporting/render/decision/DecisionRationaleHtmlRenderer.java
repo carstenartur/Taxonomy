@@ -86,6 +86,7 @@ public class DecisionRationaleHtmlRenderer implements ReportRendererExtension {
                 .append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">")
                 .append("<title>").append(text(report.title())).append("</title>")
                 .append(styles(report, labels))
+                .append(RequirementEvidenceSection.sourceProcessStyles(report.requirementEvidence()))
                 .append(themes.current().htmlReportStyles())
                 .append("</head><body>");
 

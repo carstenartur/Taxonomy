@@ -1,0 +1,10 @@
+{
+  "case": "BELEG-002",
+  "businessObject": "Lieferschein",
+  "common": ["Eingangsstelle", "Prüfstelle"],
+  "decision": "die Unterschrift vorliegt",
+  "normal": ["Prüfstelle", "Buchhaltung"],
+  "exception": ["Prüfstelle", "Klärungsstelle"],
+  "negative": ["Keine Freigabe durch die Klärungsstelle", "Kein Sendekanal vorgegeben", "Keine zweite Freigabe oder Katalogkante aus den Quellübergaben ableiten", "Ausnahme führt nicht zur Buchhaltung"],
+  "requires": ["Quelltext und UTF-16-Positionen prüfbar", "beide Wege im Empfängerbericht unterscheidbar", "Katalogbelege getrennt ausweisen"]
+}

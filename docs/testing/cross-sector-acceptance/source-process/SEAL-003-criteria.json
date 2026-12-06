@@ -1,0 +1,5 @@
+{
+  "case": "SEAL-003", "common": ["supplier", "sample", "laboratory"], "normal": ["laboratory", "sample", "examiner"], "exception": ["laboratory", "sample", "supplier"],
+  "condition": "If the seal is intact", "forbidden": "The supplier must not authorize testing of a returned sample.", "open": "The delivery method remains open.",
+  "requires": ["Precise source ranges for all roles and the transferred object", "The exception refers to the same decision", "No permission to test the returned sample", "No implicit channel", "A business transfer must not create a C3 connector", "Recipient HTML and Word identify the two alternatives"]
+}

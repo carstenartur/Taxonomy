@@ -67,6 +67,38 @@ class SourceProcessReviewTest {
     }
 
     @Test
+    void locationsNestedConditionsAndModifiersDoNotAnchorAnOtherwiseBranch() {
+        String location = "Bei der Eingangsstelle liegt der Antrag, den die Sachbearbeitung prüft. "
+                + "Andernfalls wird der Antrag zurückgegeben.";
+        var local = RequirementEvidenceRegister.freeze(location, Map.of(), null, "").getSourceProcessReview().clauses();
+        assertThat(local).hasSize(1);
+        assertThat(local.getFirst().alternativeTo()).isNull();
+        for (String source : List.of("When the office knows when the letter arrived, the clerk returns the form to the sender. ",
+                "If the office opens once the key arrives, the clerk returns the form to the sender. ",
+                "Wenn die Stelle öffnet sobald der Schlüssel eintrifft, sendet die Stelle dem Lager das Protokoll. ")) {
+            var nested = RequirementEvidenceRegister.freeze(source + "Otherwise the office waits.", Map.of(), null, "")
+                    .getSourceProcessReview().clauses();
+            assertThat(nested.getFirst().action()).isNull();
+            assertThat(nested.getLast().alternativeTo()).isNull();
+        }
+        String simple = "If the form is complete, the clerk records it. ";
+        var nestedElse = RequirementEvidenceRegister.freeze(simple + "Otherwise if the office agrees, the clerk waits.",
+                Map.of(), null, "").getSourceProcessReview().clauses();
+        assertThat(nestedElse).hasSize(2);
+        assertThat(nestedElse.getLast().alternativeTo()).isNull();
+        var repeated = RequirementEvidenceRegister.freeze(simple + "Otherwise the office waits. Otherwise the clerk waits.",
+                Map.of(), null, "").getSourceProcessReview().clauses();
+        assertThat(repeated).hasSize(3);
+        assertThat(repeated.get(1).alternativeTo()).isEqualTo(0);
+        assertThat(repeated.getLast().alternativeTo()).isNull();
+        var modifier = RequirementEvidenceRegister.freeze(simple + "Otherwise valid permits remain effective.",
+                Map.of(), null, "").getSourceProcessReview().clauses();
+        assertThat(modifier).hasSize(1);
+        assertThat(RequirementEvidenceRegister.freeze("Bei weniger als fünf Anträgen wartet die Stelle.", Map.of(), null, "")
+                .getSourceProcessReview().clauses().getFirst().kind()).isEqualTo(SourceProcessReview.Kind.CONDITION);
+    }
+
+    @Test
     void longRequirementsRetainLateFindingsAndDiscloseAnyUnexaminedSentences() {
         String source = "This is contextual information. ".repeat(550)
                 + "A".repeat(4500) + ". The clerk sends the notice to the tenant.";

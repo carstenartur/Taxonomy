@@ -1,0 +1,1 @@
+Die Eingangsstelle sendet den Lieferschein an die Prüfstelle. Wenn die Unterschrift vorliegt, sendet die Prüfstelle den Lieferschein an die Buchhaltung. Andernfalls sendet die Prüfstelle den Lieferschein an die Klärungsstelle. Die Klärungsstelle darf keine Zahlung freigeben. Der Übertragungsweg zur Buchhaltung ist noch offen.

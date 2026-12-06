@@ -121,24 +121,25 @@ final class OutcomeEvidenceSection {
     }
 
     private static void sourceProcessHtml(StringBuilder html, RequirementEvidenceRegister register, boolean de) {
-        var review = register.getSourceProcessReview();
-        if (review == null) return;
-        var original = register.sourceText();
+        var reading = SourceProcessReview.read(register);
+        if (reading == null) return;
+        var review = reading.review();
+        var original = reading.original();
         var numbers = new java.util.HashMap<Integer, Integer>();
-        html.append("<section class=\"source-process\" style=\"padding:1rem clamp(.75rem,3vw,2rem);overflow-wrap:anywhere\"><h3>")
+        html.append("<section class=\"source-process\"><h3>")
                 .append(processHeading(de)).append("</h3><p>").append(processScope(de)).append("</p>");
         if (review.unexaminedSentences() > 0)
             html.append("<p>").append(remaining(de, review.unexaminedSentences())).append("</p>");
-        html.append("<ol style=\"padding-inline-start:1.5rem\">");
+        html.append("<ol>");
         for (var clause : review.clauses()) {
             numbers.put(clause.span().start(), numbers.size() + 1);
             String label = processLabel(clause, de, numbers);
             html.append("<li id=\"process-step-").append(clause.span().start())
-                    .append("\" style=\"padding:.75rem 0;border-top:1px solid #b8c7d0;break-inside:avoid\"><strong>");
+                    .append("\"><strong>");
             if (clause.alternativeTo() == null) html.append(esc(label));
             else html.append("<a href=\"#process-step-").append(clause.alternativeTo()).append("\">")
                     .append(esc(label)).append("</a>");
-            html.append("</strong><p style=\"margin:.4rem 0\">");
+            html.append("</strong><p>");
             var span = clause.span();
             var guard = clause.condition();
             if (guard == null) html.append(esc(span.text(original)));
@@ -147,7 +148,7 @@ final class OutcomeEvidenceSection {
             html.append("</p>");
             var transfer = clause.transfer();
             if (transfer != null) {
-                html.append("<dl style=\"display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10em),1fr));gap:.4rem 1rem;margin:.6rem 0 0\">");
+                html.append("<dl>");
                 processField(html, de ? "Von" : "From", transfer.sender().text(original));
                 processField(html, de ? "An" : "To", transfer.recipient().text(original));
                 processField(html, de ? "Gegenstand" : "Object", transfer.object().text(original));
@@ -159,8 +160,8 @@ final class OutcomeEvidenceSection {
     }
 
     private static void processField(StringBuilder html, String label, String value) {
-        html.append("<div><dt style=\"font-size:.85em;font-weight:600\">").append(label)
-                .append("</dt><dd style=\"margin:0\">").append(esc(value)).append("</dd></div>");
+        html.append("<div><dt>").append(label)
+                .append("</dt><dd>").append(esc(value)).append("</dd></div>");
     }
 
     private static String processScope(boolean de) {
@@ -182,9 +183,10 @@ final class OutcomeEvidenceSection {
     }
 
     private static java.util.List<String> processLines(RequirementEvidenceRegister register, boolean de) {
-        var review = register.getSourceProcessReview();
-        if (review == null) return java.util.List.of();
-        var original = register.sourceText();
+        var reading = SourceProcessReview.read(register);
+        if (reading == null) return java.util.List.of();
+        var review = reading.review();
+        var original = reading.original();
         var lines = new java.util.ArrayList<String>();
         lines.add(processScope(de));
         if (review.unexaminedSentences() > 0) lines.add(remaining(de, review.unexaminedSentences()));

@@ -226,6 +226,22 @@ class DecisionRequirementEvidenceReportTest {
         }
     }
 
+    @Test
+    void otherwiseLinkReturnsToTheQuotedConditionInTheRenderedPage() {
+        String original = "The clerk sends the file to the archivist. "
+                + "If the notice mentions <draft>, the archivist sends the file to the reviewer. "
+                + "Otherwise the archivist returns the file to the clerk.";
+        var register = com.taxonomy.dto.RequirementEvidenceRegister.freeze(original, Map.of(), null, "");
+        var html = new StringBuilder();
+        com.taxonomy.reporting.render.document.RequirementEvidenceSection.overviewHtml(html, register, false, false);
+        int condition = original.indexOf("If the notice");
+        assertThat(html.toString()).contains("id=\"process-step-" + condition + "\"",
+                "href=\"#process-step-" + condition + "\">Otherwise for step 2</a>",
+                "<strong>If the notice mentions &lt;draft&gt;</strong>",
+                "<dt>To</dt><dd>the reviewer</dd>", "<dt>To</dt><dd>the clerk</dd>")
+                .doesNotContain("<draft>");
+    }
+
     private DecisionRationaleReport assessedReport() {
         var supported = new RequirementNodeAssessment(QUOTE, List.of(SubjectKind.INFORMATION),
                 List.of(RequirementKind.FUNCTIONAL), ContributionType.SUPPORTS, EvidenceStatus.SUPPORTED,

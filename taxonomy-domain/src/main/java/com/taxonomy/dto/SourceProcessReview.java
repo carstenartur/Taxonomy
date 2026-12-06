@@ -21,12 +21,19 @@ public record SourceProcessReview(String sourceSha256, List<Clause> clauses, int
     public record Clause(Kind kind, Range span, Range condition, Range action, Integer alternativeTo, Transfer transfer) { }
 
     private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
-    private static final Pattern CONDITIONAL = Pattern.compile(
-            "^(?:wenn|falls|sofern|sobald|bei|im Falle|if|when|unless|once|in case of)\\b", FLAGS);
+    private static final String CONDITION_WORDS = "wenn|falls|sofern|sobald|im Falle|if|when|unless|once|in case of";
+    private static final String OTHERWISE_WORDS = "andernfalls|sonst|otherwise";
+    private static final Pattern CONDITIONAL = Pattern.compile("^(?:" + CONDITION_WORDS + ")\\b", FLAGS);
+    // "Bei der Eingangsstelle" names a place. Only an explicit quantity threshold identifies this kind of decision.
+    private static final Pattern QUANTIFIED = Pattern.compile(
+            "^(?iu:bei)\\s+(?:(?iu:einem|einer|dem|der)\\s+\\p{Lu}[\\p{L}-]+\\s+(?:(?iu:von)\\s+)?)?"
+                    + "(?iu:mehr als|weniger als|mindestens|höchstens|genau|unter|über)\\s+"
+                    + "(?:[+−-]?\\d|(?iu:ein(?:s|e[nmrs]?)?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf)\\b)");
     private static final Pattern INVERSION = Pattern.compile(
             "^(?:ist|sind|liegt|liegen|fehlt|fehlen|stimmt|stimmen|erreicht|überschreitet|unterschreitet)\\b", FLAGS);
-    private static final Pattern OTHERWISE = Pattern.compile("^(?:andernfalls|sonst|otherwise)\\b[, ]*", FLAGS);
-    private static final Pattern EMBEDDED = Pattern.compile("\\b(?:wenn|falls|sofern|if|unless|otherwise|andernfalls)\\b", FLAGS);
+    private static final Pattern OTHERWISE = Pattern.compile("^(" + OTHERWISE_WORDS + ")\\b(,)?\\s*", FLAGS);
+    private static final Pattern ENGLISH_SUBJECT = Pattern.compile("^(?:the|a|an|he|she|it|they|we|you|this|that)\\b", FLAGS);
+    private static final Pattern EMBEDDED = Pattern.compile("\\b(?:" + CONDITION_WORDS + "|" + OTHERWISE_WORDS + ")\\b", FLAGS);
     private static final String DE_NOUN = "\\p{Lu}[\\p{L}-]*";
     private static final String DE_ACTOR = "(?<sender>(?i:der|die|das) " + DE_NOUN + ")";
     private static final String DE_VERB = "(?<verb>(?i:sendet|schickt|übergibt|übermittelt|liefert|meldet))";
@@ -42,7 +49,10 @@ public record SourceProcessReview(String sourceSha256, List<Clause> clauses, int
             "(?<sender>the [\\p{L}-]+) (?<verb>sends|delivers|forwards|submits|returns|hands) "
                     + "(?<object>(?:the|a|an) [\\p{L}-]+) to (?<recipient>the [\\p{L}-]+)[.!]?", FLAGS);
 
-    static SourceProcessReview from(RequirementEvidenceRegister register) {
+    /** Coordinates and their original text share the same register and are kept together only during rendering. */
+    public record Reading(String original, SourceProcessReview review) { }
+
+    public static Reading read(RequirementEvidenceRegister register) {
         if (register.version() < 7 || register.passages().isEmpty()) return null;
         var original = register.sourceText();
         var sentences = BreakIterator.getSentenceInstance(Locale.ROOT);
@@ -61,7 +71,8 @@ public record SourceProcessReview(String sourceSha256, List<Clause> clauses, int
             if (clause != null) clauses.add(clause);
             previous = clause; // An intervening sentence breaks the link, even when it contains no recognised wording.
         }
-        return clauses.isEmpty() && unexamined == 0 ? null : new SourceProcessReview(register.sourceSha256(), List.copyOf(clauses), unexamined);
+        return clauses.isEmpty() && unexamined == 0 ? null
+                : new Reading(original, new SourceProcessReview(register.sourceSha256(), List.copyOf(clauses), unexamined));
     }
 
     private static Clause read(String original, Range sentence, Clause previous) {
@@ -70,12 +81,15 @@ public record SourceProcessReview(String sourceSha256, List<Clause> clauses, int
         var otherwise = OTHERWISE.matcher(text);
         if (otherwise.find()) {
             var action = trim(original, sentence.start() + otherwise.end(), sentence.end());
-            Integer preceding = previous != null && previous.kind() == Kind.CONDITION && previous.action() != null
+            boolean nested = EMBEDDED.matcher(text).region(otherwise.end(), text.length()).find();
+            if (!nested && "otherwise".equalsIgnoreCase(otherwise.group(1)) && otherwise.group(2) == null
+                    && !ENGLISH_SUBJECT.matcher(action.text(original)).find()) return null;
+            Integer preceding = !nested && previous != null && previous.kind() == Kind.CONDITION && previous.action() != null
                     ? previous.span().start() : null;
             return new Clause(Kind.OTHERWISE, sentence, null, action, preceding, transfer(original, action));
         }
         int comma = text.indexOf(',');
-        if (CONDITIONAL.matcher(text).find() || comma > 0 && INVERSION.matcher(text).find()) {
+        if (CONDITIONAL.matcher(text).find() || QUANTIFIED.matcher(text).find() || comma > 0 && INVERSION.matcher(text).find()) {
             // Multiple delimiters, nested conditions, and unsigned nominal conditions need human interpretation.
             if (comma <= 0 || comma != text.lastIndexOf(',') || text.indexOf(';') >= 0
                     || EMBEDDED.matcher(text).region(1, text.length()).find())

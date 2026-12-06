@@ -1,0 +1,276 @@
+{
+  "BELEG-002": {
+    "sourceSha256": "f95dcef6fdc98a6f1324fde1c539333d0795b1f6eec30244aafbb1ba629305e5",
+    "criteriaSha256": "d0a2ac0de597bebfec2708c2474a0c67c76e23240b666d57fab41f915386fa6c",
+    "handoffs": [
+      {
+        "sender": "Die Eingangsstelle",
+        "verb": "sendet",
+        "recipient": "die Prüfstelle",
+        "object": "den Lieferschein"
+      },
+      {
+        "sender": "die Prüfstelle",
+        "verb": "sendet",
+        "recipient": "die Buchhaltung",
+        "object": "den Lieferschein"
+      },
+      {
+        "sender": "die Prüfstelle",
+        "verb": "sendet",
+        "recipient": "die Klärungsstelle",
+        "object": "den Lieferschein"
+      }
+    ],
+    "guard": "Wenn die Unterschrift vorliegt",
+    "alternativeForSourceOffset": 62,
+    "projection": {
+      "sourceSha256": "f95dcef6fdc98a6f1324fde1c539333d0795b1f6eec30244aafbb1ba629305e5",
+      "clauses": [
+        {
+          "kind": "TRANSFER",
+          "span": {
+            "start": 0,
+            "end": 61
+          },
+          "action": {
+            "start": 0,
+            "end": 61
+          },
+          "transfer": {
+            "sender": {
+              "start": 0,
+              "end": 18
+            },
+            "verb": {
+              "start": 19,
+              "end": 25
+            },
+            "recipient": {
+              "start": 46,
+              "end": 60
+            },
+            "object": {
+              "start": 26,
+              "end": 42
+            }
+          }
+        },
+        {
+          "kind": "CONDITION",
+          "span": {
+            "start": 62,
+            "end": 152
+          },
+          "condition": {
+            "start": 62,
+            "end": 92
+          },
+          "action": {
+            "start": 94,
+            "end": 152
+          },
+          "transfer": {
+            "sender": {
+              "start": 101,
+              "end": 115
+            },
+            "verb": {
+              "start": 94,
+              "end": 100
+            },
+            "recipient": {
+              "start": 136,
+              "end": 151
+            },
+            "object": {
+              "start": 116,
+              "end": 132
+            }
+          }
+        },
+        {
+          "kind": "OTHERWISE",
+          "span": {
+            "start": 153,
+            "end": 226
+          },
+          "action": {
+            "start": 165,
+            "end": 226
+          },
+          "alternativeTo": 62,
+          "transfer": {
+            "sender": {
+              "start": 172,
+              "end": 186
+            },
+            "verb": {
+              "start": 165,
+              "end": 171
+            },
+            "recipient": {
+              "start": 207,
+              "end": 225
+            },
+            "object": {
+              "start": 187,
+              "end": 203
+            }
+          }
+        }
+      ],
+      "unexaminedSentences": 0
+    }
+  },
+  "SEAL-003": {
+    "sourceSha256": "7e7f45f608cfddc5fd8bd153a742df481409d0d32bf3cec1414409223f846f78",
+    "criteriaSha256": "d1f8c35f169271ef32c039dbe78b0e6be30ee43f7f5d7145fa06d38cbc1a8620",
+    "handoffs": [
+      {
+        "sender": "The supplier",
+        "verb": "sends",
+        "recipient": "the laboratory",
+        "object": "the sample"
+      },
+      {
+        "sender": "the laboratory",
+        "verb": "forwards",
+        "recipient": "the examiner",
+        "object": "the sample"
+      },
+      {
+        "sender": "the laboratory",
+        "verb": "returns",
+        "recipient": "the supplier",
+        "object": "the sample"
+      }
+    ],
+    "guard": "If the seal is intact",
+    "alternativeForSourceOffset": 49,
+    "projection": {
+      "sourceSha256": "7e7f45f608cfddc5fd8bd153a742df481409d0d32bf3cec1414409223f846f78",
+      "clauses": [
+        {
+          "kind": "TRANSFER",
+          "span": {
+            "start": 0,
+            "end": 48
+          },
+          "action": {
+            "start": 0,
+            "end": 48
+          },
+          "transfer": {
+            "sender": {
+              "start": 0,
+              "end": 12
+            },
+            "verb": {
+              "start": 13,
+              "end": 18
+            },
+            "recipient": {
+              "start": 33,
+              "end": 47
+            },
+            "object": {
+              "start": 19,
+              "end": 29
+            }
+          }
+        },
+        {
+          "kind": "CONDITION",
+          "span": {
+            "start": 49,
+            "end": 123
+          },
+          "condition": {
+            "start": 49,
+            "end": 70
+          },
+          "action": {
+            "start": 72,
+            "end": 123
+          },
+          "transfer": {
+            "sender": {
+              "start": 72,
+              "end": 86
+            },
+            "verb": {
+              "start": 87,
+              "end": 95
+            },
+            "recipient": {
+              "start": 110,
+              "end": 122
+            },
+            "object": {
+              "start": 96,
+              "end": 106
+            }
+          }
+        },
+        {
+          "kind": "OTHERWISE",
+          "span": {
+            "start": 124,
+            "end": 184
+          },
+          "action": {
+            "start": 134,
+            "end": 184
+          },
+          "alternativeTo": 49,
+          "transfer": {
+            "sender": {
+              "start": 134,
+              "end": 148
+            },
+            "verb": {
+              "start": 149,
+              "end": 156
+            },
+            "recipient": {
+              "start": 171,
+              "end": 183
+            },
+            "object": {
+              "start": 157,
+              "end": 167
+            }
+          }
+        }
+      ],
+      "unexaminedSentences": 0
+    },
+    "nativeSnapshotId": "f68a1c21-3ff6-4fe1-8426-a92ed8d28e60",
+    "nativeStatus": "PARTIAL",
+    "observation": {
+      "at": "2026-12-06T05:23:11.456872504Z",
+      "start": "2026-12-06T05:22:18.570789798Z",
+      "seconds": 52.886,
+      "caseId": "SEAL-003",
+      "versionId": 1,
+      "sourceSha256": "7e7f45f608cfddc5fd8bd153a742df481409d0d32bf3cec1414409223f846f78",
+      "snapshotId": "f68a1c21-3ff6-4fe1-8426-a92ed8d28e60",
+      "relationCalls": 6,
+      "relationCallsThisCycle": 6
+    },
+    "nativeReportJsonSha256": "bf07f08c3a0e20d6e8eb02e9d22cd87e6728cd349b5ec0b325906a4558c3cc2c",
+    "nativeWordSha256": "e68a16976fe31a7cd0f3a8b0e4811f771bda9a7ca70e601a980939099b8522ef",
+    "reflow": [
+      {
+        "width": 320,
+        "document": 320
+      },
+      {
+        "width": 1440,
+        "document": 1440
+      }
+    ],
+    "originalWordPagesInLibreOffice": 8
+  }
+}

@@ -361,6 +361,7 @@ public final class ArchitectureReportTextRenderer {
         html.append("    strong { color: #2c3e50; }\n");
         html.append("    p,td,th { overflow-wrap: anywhere; } h2,h3,h4 { break-after: avoid; }\n");
         html.append("  </style>\n");
+        html.append(RequirementEvidenceSection.sourceProcessStyles(report.getRequirementEvidence()));
         html.append(themes.current().htmlReportStyles());
         html.append("</head>\n<body>\n");
 

@@ -248,7 +248,10 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
 
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
-    public SourceProcessReview getSourceProcessReview() { return SourceProcessReview.from(this); }
+    public SourceProcessReview getSourceProcessReview() {
+        var reading = SourceProcessReview.read(this);
+        return reading == null ? null : reading.review();
+    }
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     public RequirementOutcomeTrace getOutcomeTrace() { return RequirementOutcomeTrace.from(this); }
