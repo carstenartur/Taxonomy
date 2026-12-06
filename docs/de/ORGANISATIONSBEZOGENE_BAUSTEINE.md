@@ -41,7 +41,19 @@ Die Funktion deckt bevorzugte **vorhandene Elemente** der ausgewählten Architek
 
 ## Prüfung im Projekt
 
-Für eine Vergabeanforderung wurde die Zielorganisation auf einem lokalen Anwendungsserver mit dem vollständigen C3-Katalog viermal variiert. Die Vergabestelle erbte das städtische Vergabeportal. Das Bauamt bekam sein eigenes Bauvergabeportal. Beim Landesbetrieb und nach dem Entfernen der Zielorganisation enthielt die Antwort den allgemeinen Vorschlag ohne lokalen Dienst. Die vier Antworten stammen aus aufeinanderfolgenden Revisionen derselben privaten Arbeitskopie. Beide Editorformulare und die Vorschlagstexte wurden in Chromium mit den gespeicherten Serverantworten geprüft. [Anforderung, Regeln und Ergebnisse](../testing/fragment-reuse/organization-example.json)
+Ein angemeldeter Architekt hat im Chromium-Browser an einem laufenden Taxonomy-Server mit vollständigem C3-Katalog dieselbe Vergabeanforderung geprüft. Der Editor speicherte die Festlegungen in einer privaten Arbeitskopie. Die reguläre Analysevorschau ergab folgende Auswahl.
+
+| Architekturstand | Zielorganisation | Gewählte Umsetzung | Festgelegt durch |
+| --- | --- | --- | --- |
+| Revision 3 | Vergabestelle | Vergabeportal | Stadt |
+| Revision 4 | Bauamt | Bauvergabeportal | Bauamt |
+| Revision 5 | Landesbetrieb | Allgemeiner Vergabebaustein | – |
+| Revision 6 | Ohne Zielorganisation | Allgemeiner Vergabebaustein | – |
+| Erneuter Aufruf der Revision 3 nach Revision 6 | Vergabestelle | Vergabeportal | Stadt |
+
+Beim erneuten Aufruf lieferte die Vorschau dieselbe Elementkennung und dieselbe SHA-256-Prüfsumme des Architekturmodells wie beim ersten Aufruf. Die Hinweise im Browser nennen sowohl die Zielorganisation als auch die Einheit, auf deren Regel die Auswahl beruht. [Anforderung, Regeln und Prüfergebnisse](../testing/fragment-reuse/organization-example.json) · [Festlegung im Editor](../testing/fragment-reuse/organization-editor-de.png)
+
+![Vorschlag für die Vergabestelle beim erneuten Aufruf von Revision 3](../testing/fragment-reuse/organization-preview-de.png)
 
 Mit Java 25 lässt sich die Auswahllogik mitsamt Autorisierung, Snapshot und Export über Maven prüfen. Der folgende Aufruf umfasst die Regressionen für Zielorganisation, Vererbung, Vorschau, Freigabe des Analyseauftrags, Empfängerdokumente und die beiden Austauschformate.
 

@@ -1,5 +1,5 @@
 {
-  "setup": "Disposable local Taxonomy server with its full bundled bilingual C3 catalogue and default catalogue overlay",
+  "setup": "Full-C3 rerun of the organization-fragment-reuse pilot in a native local Taxonomy server and a real Chromium session. The private working copy used the complete bilingual C3 catalogue and its default overlay.",
   "requirement": "Die Vergabestelle bewertet die Angebote. Das Gremium sendet den Bewertungsbericht an die Direktion. Die Direktion unterzeichnet die Zuschlagsentscheidung.",
   "fragment": "PROCUREMENT_AWARD",
   "fragmentVersion": "c3-fragments-v4",
@@ -24,20 +24,25 @@
   ],
   "observations": [
     {
+      "case": "child inherits parent rule",
       "target": "Vergabestelle",
       "semanticRevision": 3,
       "status": "SUGGESTED",
       "ruleOwner": "Stadt",
-      "preferredElement": "award-portal"
+      "preferredElement": "award-portal",
+      "modelSha256": "dfeb382e54d6a4c02e6366102ffae4fd343fc703c7ddf13a6eafa22cf2c73b5e"
     },
     {
+      "case": "peer overrides parent",
       "target": "Bauamt",
       "semanticRevision": 4,
       "status": "SUGGESTED",
       "ruleOwner": "Bauamt",
-      "preferredElement": "housing-portal"
+      "preferredElement": "housing-portal",
+      "modelSha256": "d4f6b9d1c9a8410d11160bba52df5d130f00a95e0bf8a84456e1102b3173da3b"
     },
     {
+      "case": "unrelated root",
       "target": "Landesbetrieb",
       "semanticRevision": 5,
       "status": "SUGGESTED",
@@ -45,12 +50,28 @@
       "preferredElement": null
     },
     {
+      "case": "no target organization",
       "target": null,
       "semanticRevision": 6,
       "status": "SUGGESTED",
       "ruleOwner": null,
       "preferredElement": null
+    },
+    {
+      "case": "earlier child revision",
+      "target": "Vergabestelle",
+      "semanticRevision": 3,
+      "status": "SUGGESTED",
+      "ruleOwner": "Stadt",
+      "preferredElement": "award-portal",
+      "modelSha256": "dfeb382e54d6a4c02e6366102ffae4fd343fc703c7ddf13a6eafa22cf2c73b5e"
     }
   ],
-  "verification": "The semantic editor accepted each change in a private working copy. The authenticated analysis preview returned the observed status and local implementation at each selected semantic revision."
+  "verification": "The signed-in architect submitted and accepted the target organization and both preference rules in the editor. The analysis preview was read at each semantic revision. After clearing the target at revision 6, the browser reopened revision 3 and displayed the same local implementation and model SHA-256 as the original revision-3 response.",
+  "applicationCommit": "8a5b79105f450b2a1b7434c38ec384a1f3485042",
+  "actorRole": "ARCHITECT",
+  "screenshots": {
+    "departmentRule": "organization-editor-de.png",
+    "historicalPreviewExcerpt": "organization-preview-de.png"
+  }
 }
