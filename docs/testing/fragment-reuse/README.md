@@ -30,7 +30,7 @@ Im Kontrollkorpus wurden die bestätigten Buchungen auf Deutsch und Englisch erk
 
 ## Fachlicher Ertrag im Kameraverleih
 
-Im vorab bewerteten Fall MED-004 erzeugte der erste native Stand ein Element zum Einweisungsnachweis, null Beziehungen und keinen vollständigen Haupt- oder Ausnahmeweg. Beim Wechsel der Musteredition blieben alle 48 zugelassenen Kandidaten und ihre Reihenfolge gleich. Der nach der Auswertung korrigierte Bericht nennt den ausdrücklich offenen Übermittlungsweg mit exakter Fundstelle. Die Fachpflichten im Modell bleiben offen. [Original, Fachbewertung und Empfängerdateien](med-004/README.md) · [Nativer Lauf und Grenzen des Vergleichs](med-004/laufnachweis.md)
+Im vorab bewerteten Fall MED-004 erzeugte der erste native Stand ein Element zum Einweisungsnachweis, null Beziehungen und keinen vollständigen Haupt- oder Ausnahmeweg. Beim Wechsel der Musteredition blieben alle 48 zugelassenen Kandidaten und ihre Reihenfolge gleich. Der nach der Auswertung korrigierte Bericht nennt den ausdrücklich offenen Übermittlungsweg mit exakter Fundstelle. In einem gesonderten Durchlauf des neuen Relationsprüfers mit sechs frischen Antworten wurden neun von 48 Kandidaten bewertet. Unter diesen neun fand sich keine belegte Beziehung. Für den vollständigen neuen Portfolioauftrag liegt kein Snapshot vor. Die Fachpflichten im Modell bleiben offen. [Original, Fachbewertung und Empfängerdateien](med-004/README.md) · [Nativer Lauf und Grenzen des Vergleichs](med-004/laufnachweis.md)
 
 ## Was in den Ergebnisdateien früher sichtbar wird
 

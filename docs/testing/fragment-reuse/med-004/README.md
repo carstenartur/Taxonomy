@@ -80,3 +80,25 @@ Auch die XML-Datei dieses konkreten Ein-Knoten-Entwurfs wurde in Archi 5.11.0 ge
 Der Ausgangsstand mit der isolierten Reparatur für Text mit abschließendem Zeilenumbruch lieferte die gespeicherten Ergebnisse über die gewöhnlichen HTTP-Endpunkte aus. Alle Dateien wurden mit der Snapshotkennung `ee61beab-22cc-42a7-815b-09c0844fec8c` abgerufen. [Originaldownloads und HTTP-Belege](native-a-exports.tar.xz)
 
 Das direkt ausgelieferte Architektur-PDF umfasst zwei Seiten. Seite 1 zeigt IP-1896, „Training and Deployability Record“ und „Bewertung nicht aufgezeichnet“. Auf der Fläche ist kein Pfeil zu sehen. Seite 2 nennt ein Element und null Beziehungen. Auch die ArchiMate-Datei enthält dieses eine benannte Element, keine Beziehung und eine Sicht. Die drei Seiten der ausgelieferten VSDX-Datei enthalten keine Verbinder. Die vorlagenbasierte Word-Datei umfasst elf A4-Seiten. Der Originaltext ist auf Seite 1 lesbar. Der erste Fachablauf folgt auf Seite 2. Das leere Verzeichnis offener Quellenentscheidungen entspricht dem archivierten Ausgangsstand.
+
+**Verifizierter HTML-Vergleich über dieselbe Downloadroute.** Der finale HTTP-Bericht wurde mit derselben Sprache, denselben drei Taxonomiewurzeln und exakt demselben gespeicherten Modell abgerufen. JSON und HTML wurden mit HTTP 200 ausgeliefert. Die offene Übermittlungsart steht jetzt als ausdrücklich offene Quellenentscheidung im Bericht. Beide JSON-Exporte verweisen auf denselben Snapshot und liefern denselben Graph-Fingerabdruck `53482557cb05d96f65ede7407b1068452a68b97de34627f70433e7deb3bb98fe`. [Finale Standarddownloads und HTTP-Belege](native-final-exports.tar.xz)
+
+| MED-004 im Chromium-Fenster | Ausgangsrenderer (HTTP) | Finaler Renderer (HTTP) |
+|---|---:|---:|
+| Erster Fachablauf bei 320 CSS-Pixeln Breite | 4761 px | 1513 px |
+| Erster Fachablauf bei 1440 CSS-Pixeln Breite | 2785 px | 958 px |
+| Überbreite bei beiden Fensterbreiten | 0 px | 0 px |
+| Defekte interne Sprungziele bei beiden Fensterbreiten | 0 | 0 |
+
+### Word mit identischer Standardvorlage
+
+Für den [finalen vorlagenbasierten Word-Bericht](C-standardvorlage.docx) verarbeitete Taxonomys produktiver `DecisionRationaleTemplateRenderer` die finale, per HTTP ausgelieferte `report.json` mit dem unveränderten Vorlagenstand. Ausgangspunkt zum Vergleich war die direkt heruntergeladene `report.docx` im [HTTP-Archiv der Ausgangsfassung](native-a-exports.tar.xz). Beide Dateien wurden mit derselben LibreOffice-Version als A4-PDF geöffnet und kontrolliert. Die finale Word-Anfrage erreichte zunächst keine erfolgreiche HTTP-Antwort; dieser Gegenversuch verwendet das Vorlagenrepository aus den beiden Laufständen und denselben Renderer wie der Download.
+
+| Merkmal in Word, jeweils Standardvorlage | Ursprünglicher Download | Finaler Vorlagen-Replay |
+|---|---:|---:|
+| Seiten | 11 | 11 |
+| Erste Seite mit Anzahl der gespeicherten Elemente und Beziehungen | 5 | 1 |
+| Erste Seite mit Fachablauf und Gegenfall | 2 | 2 |
+| Kennzeichnung der Übermittlungsart unter „Offene Entscheidungen im Originaltext“ | fehlt | Seite 2 |
+
+Der auf Seite 1 neu sichtbare Modellumfang beträgt ein Element und null Beziehungen. Die Vorlagenkennung `decision-rationale-report`, Commit `f38affa34f6504118de1698a509e4b6839fa4254` und Schemaserie 1 stimmen mit den Headern des erfolgreichen ursprünglichen Word-Downloads überein. Die Datenbankkopien beider Läufe enthielten denselben Vorlagen-Git-Pack. Die zehn aus diesem Commit geladenen OOXML-Teile wurden validiert und mit `OoxmlTemplatePackageCodec` gepackt und erneut geöffnet. Ihr kanonischer Paketfingerabdruck `e6cf1b4996b374d5e308460e6ff54136faed110f8d130336b7215f7a610849fc` stimmt mit dem Manifest und dem HTTP-Header überein. Die weiter oben verglichene Achtseitenfassung verwendet den separaten Renderer-Einstieg ohne diese Vorlage.
