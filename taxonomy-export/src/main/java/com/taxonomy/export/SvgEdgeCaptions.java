@@ -10,6 +10,7 @@ import java.awt.font.FontRenderContext;
 import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -131,7 +132,8 @@ final class SvgEdgeCaptions {
             }
         }
         // When every local position has foreign ink, retain the visible label beside its route.
-        if (keepVisible && text.contains(" ") && placeWrapped(labels, anchors, text)) return true;
+        if (keepVisible && text.contains(" ") && (placeWrapped(labels, anchors, text)
+                || placeAlongRoute(labels, anchors, text, offsets))) return true;
         if (fallback == null) return false;
         reserve(fallbackBox);
         labels.add(fallback);
@@ -179,6 +181,36 @@ final class SvgEdgeCaptions {
                     }
                 }
             }
+        }
+        return false;
+    }
+
+    /** On thin parallel tracks keep complete words in nearby free intervals when a stack cannot clear the strokes. */
+    private boolean placeAlongRoute(List<Label> labels, List<Point> anchors, String text, double[] offsets) {
+        String[] words = text.split(" ");
+        var splits = new ArrayList<List<String>>();
+        for (int split = 1; split < words.length; split++) {
+            splits.add(List.of(String.join(" ", java.util.Arrays.copyOfRange(words, 0, split)),
+                    String.join(" ", java.util.Arrays.copyOfRange(words, split, words.length))));
+        }
+        if (words.length > 2) splits.add(List.of(words));
+        for (var pieces : splits) {
+            var placed = new ArrayList<Label>();
+            int reserved = occupied.size();
+            List<Point> nearby = anchors;
+            for (String piece : pieces) {
+                if (!placeLabel(placed, nearby, piece, offsets, false)) break;
+                var previous = placed.getLast();
+                // Keep successive words on this part of the edge, within one normal caption width.
+                nearby = anchors.stream().filter(a -> Math.hypot(a.x() - previous.x(), a.y() - previous.baseline()) <= 210)
+                        .sorted(Comparator.comparingDouble(a -> Math.hypot(a.x() - previous.x(), a.y() - previous.baseline())))
+                        .toList();
+            }
+            if (placed.size() == pieces.size()) {
+                labels.addAll(placed);
+                return true;
+            }
+            occupied.subList(reserved, occupied.size()).clear();
         }
         return false;
     }
