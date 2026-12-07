@@ -462,7 +462,8 @@ public final class RelationSearchProtocol {
     }
 
     private String currentSourcePrompt(String original, List<Node> nodes, Map<String, String> errors) {
-        var focus = CandidateDutyReview.focus(original, nodes, dutyReview);
+        var operations = CandidateDutyReview.workflowFocus(original, nodes, dutyReview);
+        var focus = operations.isEmpty() ? CandidateDutyReview.focus(original, nodes, dutyReview) : operations;
         boolean sharedContext = usesSharedContext();
         String base = sourcePromptWithPeers(original, nodes, errors, sharedContext,
                 sharedContext ? CandidateDutyReview.focusBytes(focus) : 0);

@@ -1,0 +1,390 @@
+{
+  "compiledLocalCommit": "38c0059166b415de8d5a4fb6d687f45e77883f9b",
+  "equivalentPublishedCommit": "c64a9f7eb45a0823968017c7337a3ec7de0746c6",
+  "tree": "24de015bcf61204dcfa5c01163eca3fec24e95af",
+  "workflowClassSha256": "3b5ab7261a4c507156dd09c11f55270fcec0b766d7eae8f37f0eb08ffd1af55e",
+  "domainTests": 302,
+  "files": [
+    {
+      "archive": "native-evidence.tar.xz",
+      "file": "PROC-001/V1/1/snapshot.json",
+      "sha256": "fd30d0ef702fffd17bba8dd4724fac71b5ea901baf726fd421c1e30516883326",
+      "recorded": [
+        [
+          "reportSubmission",
+          "OPEN",
+          []
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ],
+      "reviewedProjection": [
+        [
+          "reportSubmission",
+          "DESIGN_SUPPORTED",
+          [
+            9,
+            10
+          ]
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ]
+    },
+    {
+      "archive": "native-evidence.tar.xz",
+      "file": "PROC-001/V1/exports/report.json",
+      "sha256": "594571ca027d11e897b09752911607626301a160ab0361e319133291b93fd46c",
+      "recorded": [
+        [
+          "reportSubmission",
+          "OPEN",
+          []
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ],
+      "reviewedProjection": [
+        [
+          "reportSubmission",
+          "DESIGN_SUPPORTED",
+          [
+            9,
+            10
+          ]
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ]
+    },
+    {
+      "archive": "extended-native-evidence.tar.xz",
+      "file": "PROC-001/V1/1/snapshot.json",
+      "sha256": "f1a617ec6ddec4e329901a4f5968b46c3788b3c75ad47fdb714aee0754ec10c0",
+      "recorded": [
+        [
+          "reportSubmission",
+          "OPEN",
+          []
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ],
+      "reviewedProjection": [
+        [
+          "reportSubmission",
+          "OPEN",
+          []
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ]
+    },
+    {
+      "archive": "extended-native-evidence.tar.xz",
+      "file": "PROC-001/V1/2/snapshot.json",
+      "sha256": "76ca491487a05389e0a4cfa4ab9d9f2bf9cd631da74286bef543db588db134a8",
+      "recorded": [
+        [
+          "reportSubmission",
+          "OPEN",
+          []
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ],
+      "reviewedProjection": [
+        [
+          "reportSubmission",
+          "DESIGN_SUPPORTED",
+          [
+            16,
+            14
+          ]
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ]
+    },
+    {
+      "archive": "extended-native-evidence.tar.xz",
+      "file": "PROC-001/V1/3/snapshot.json",
+      "sha256": "4bb60376dd6643b5ffcfdd230d649b725bd9f317f4e731e77606c81f8e7fd8fd",
+      "recorded": [
+        [
+          "reportSubmission",
+          "OPEN",
+          []
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ],
+      "reviewedProjection": [
+        [
+          "reportSubmission",
+          "DESIGN_SUPPORTED",
+          [
+            16,
+            14
+          ]
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ]
+    },
+    {
+      "archive": "extended-native-evidence.tar.xz",
+      "file": "PROC-001/V1/4/snapshot.json",
+      "sha256": "5026092ddf2f9efc9fd484e2aa6e0c2731b594c03453f08ce70d1e297f132ba5",
+      "recorded": [
+        [
+          "reportSubmission",
+          "OPEN",
+          []
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ],
+      "reviewedProjection": [
+        [
+          "reportSubmission",
+          "DESIGN_SUPPORTED",
+          [
+            16,
+            14
+          ]
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ]
+    },
+    {
+      "archive": "extended-native-evidence.tar.xz",
+      "file": "PROC-001/V1/exports/report.json",
+      "sha256": "2156e102c8d144468c2529369f08f45ff2003e661d1e9aa10e924577f9d3250d",
+      "recorded": [
+        [
+          "reportSubmission",
+          "OPEN",
+          []
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ],
+      "reviewedProjection": [
+        [
+          "reportSubmission",
+          "DESIGN_SUPPORTED",
+          [
+            16,
+            14
+          ]
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ]
+    },
+    {
+      "archive": "native-recorded-replay.tar.xz",
+      "file": "PROC-001/V1/1/snapshot.json",
+      "sha256": "ac6e9bce9c433118b0407fb91e30bfd423cfe16ed08ff76e5164a307bbe0f5a3",
+      "recorded": [
+        [
+          "reportSubmission",
+          "DESIGN_SUPPORTED",
+          [
+            9,
+            10
+          ]
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ],
+      "reviewedProjection": [
+        [
+          "reportSubmission",
+          "DESIGN_SUPPORTED",
+          [
+            9,
+            10
+          ]
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ]
+    },
+    {
+      "archive": "native-recorded-replay.tar.xz",
+      "file": "PROC-001/V1/exports/report.json",
+      "sha256": "773408c21ff2a2a61c255c76249d64b6d98d20ead35ec8c73b888f6d77e374f9",
+      "recorded": [
+        [
+          "reportSubmission",
+          "DESIGN_SUPPORTED",
+          [
+            9,
+            10
+          ]
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ],
+      "reviewedProjection": [
+        [
+          "reportSubmission",
+          "DESIGN_SUPPORTED",
+          [
+            9,
+            10
+          ]
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ]
+    }
+  ]
+}

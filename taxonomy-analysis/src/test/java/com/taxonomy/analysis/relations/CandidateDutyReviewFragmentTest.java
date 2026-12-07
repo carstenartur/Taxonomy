@@ -35,6 +35,40 @@ class CandidateDutyReviewFragmentTest {
         }
     }
 
+    @Test void narrowRequestsPreserveOnlyTheAdmittedOperationAndItsEligibleCounterpart() {
+        String original = "The manager records the decision. If rejected, send the report for revision.";
+        var awardSpan = new SourceSpan(0, 33, original.substring(0, 33));
+        var returnSpan = new SourceSpan(34, original.length(), original.substring(34));
+        var award = new Node("BP-1101", "BP", "Award contract", "", false);
+        var report = new Node("IP-1158", "IP", "Evaluation report", "", false);
+        var other = new Node("IP-1111", "IP", "Unrelated product", "", false);
+        var roles = List.of(new Role("award", false, Finding.PRESENT, awardSpan),
+                new Role("report", false, Finding.PRESENT, returnSpan),
+                new Role("documentedAward", false, Finding.PRESENT, awardSpan, "award"),
+                new Role("returnForRevision", false, Finding.PRESENT, returnSpan, "report"));
+        var bindings = List.of(new Binding(award.id(), "a5ba6750-97bc-46d5-a810-98ae0a3fa222", "award"),
+                new Binding(report.id(), "0a32df88-d25a-4513-a0f0-f8ca6fda534a", "report"));
+        var match = new ArchitectureFragmentMatch("PROCUREMENT_AWARD", ArchitectureFragmentMatch.VERSION,
+                Status.SUGGESTED, roles, bindings, List.of());
+        var plan = new CandidateRetrievalPlan(CandidateRetrievalPlan.WORKFLOW_REVIEW_POLICY, StableIdentityHash.sha256(original),
+                1, List.of(), List.of(new CandidateRetrievalPlan.Query(awardSpan, "CATALOGUE_LEXICAL", List.of(other.id(), award.id()))),
+                Map.of(award.id(), "Complete catalogue context. ".repeat(15)), List.of(match));
+        var focus = CandidateDutyReview.workflowFocus(original, List.of(award), plan);
+        String base = RelationSearchProtocol.sourcePrompt(original, List.of(award), Map.of());
+        String prompt = CandidateDutyReview.prompt(base, focus, 16000);
+        assertThat(prompt).contains("sourceOperationsToReview", "documentedAward").doesNotContain("returnForRevision");
+        int budget = RelationSearchProtocol.requestCharacters(prompt);
+        assertThat(CandidateDutyReview.prompt(base, CandidateDutyReview.focus(original, List.of(award), plan), budget)).isEqualTo(base);
+        assertThat(CandidateDutyReview.prompt(base, focus, budget)).isEqualTo(prompt);
+        assertThat(CandidateDutyReview.workflowFocus("Foreign source", List.of(award), plan)).isEmpty();
+        assertThat(CandidateDutyReview.peers(original, List.of(award), List.of(other, report), plan)).containsExactly(report, other);
+        assertThat(CandidateDutyReview.peers(original, List.of(award), List.of(other), plan)).containsExactly(other);
+        var historical = new CandidateRetrievalPlan(CandidateRetrievalPlan.ADJACENT_TARGET_POLICY, plan.originalSha256(),
+                plan.totalPassages(), plan.wholeSourceCodes(), plan.queries(), plan.scopeNotes(), plan.architectureFragments());
+        assertThat(CandidateDutyReview.workflowFocus(original, List.of(award), historical)).isEmpty();
+        assertThat(CandidateDutyReview.peers(original, List.of(award), List.of(other, report), historical)).containsExactly(other, report);
+    }
+
     @Test void independentReviewCanConsultOnlyTheAdmittedRoleAndKeepsTheOriginalBatchWithinBudget() {
         String original = "Archive the files with metadata.";
         var span = new SourceSpan(0, original.length(), original);

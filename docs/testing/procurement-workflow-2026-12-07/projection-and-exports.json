@@ -1,0 +1,168 @@
+{
+  "projectionCodeCommit": "4771465",
+  "nativeInputs": {
+    "applicationCommit": "a9a2c79daa368ccc6af41b58f6210ec05ce44260",
+    "gitTree": "fd6b811811715045a53de82ce0d014fa4caf43d1",
+    "source": {
+      "file": "docs/testing/fragment-reuse/source-pilots/PROC-001.txt",
+      "sha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99"
+    },
+    "oracle": {
+      "file": "docs/testing/reference-path-oracles/PROC-001.json",
+      "sha256": "059afc42f70893d9cea14ad4338c2b9195e645b6413993358b462b82f85af706"
+    },
+    "distribution": {
+      "features/taxonomy-analysis-1.5.4-SNAPSHOT.jar": "adeebb2b2e443029c30989783941205cf5134c81c551c067a3cc06c5cf8553f8",
+      "features/taxonomy-architecture-1.5.4-SNAPSHOT.jar": "9650f66bb6a64970be71e6b11af88645568141f57f0dbf7f784b3aa905992c91",
+      "features/taxonomy-interop-1.5.4-SNAPSHOT.jar": "3305bc7462ec187b8c8e0678658c5984b693936553d7897169bf6f3d52ee8392",
+      "features/taxonomy-portfolio-1.5.4-SNAPSHOT.jar": "da6a8fe7c980fa31e4f47bdab8af97e7e76a5075710b0e78f4f32d1a35d3e439",
+      "features/taxonomy-reporting-1.5.4-SNAPSHOT.jar": "230db8383eaf8c2d0c152e61fdbb9d3ec1877513efdf59b30ea9f5f0e5c56828",
+      "features/taxonomy-templates-1.5.4-SNAPSHOT.jar": "acbcc8a0e13289d6bc81b39748c2781407ff9a30edc18aa36831af81444db625",
+      "plugins/taxonomy-mermaid-plugin-1.5.4-SNAPSHOT.jar": "3190a0ac91bf86d2ec92c19fc516832a862a16f32422c945997857f57b8d0a61",
+      "taxonomy-app-1.5.4-SNAPSHOT.jar": "e05eb080738529b1fa74869c09740754875585edbb6add7e7f4793f85005ad0a"
+    }
+  },
+  "snapshotId": "43369952-6578-4c40-a718-1c79bdd15144",
+  "snapshotState": "PARTIAL",
+  "sourceHash": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+  "freshDeliveredModelCalls": 16,
+  "snapshotAndDecisionReportRecordedStepsEqual": true,
+  "snapshotAndDecisionReportReplayEqual": true,
+  "nativeSnapshotSha256": "fd30d0ef702fffd17bba8dd4724fac71b5ea901baf726fd421c1e30516883326",
+  "nativeDecisionReportSha256": "594571ca027d11e897b09752911607626301a160ab0361e319133291b93fd46c",
+  "recorded": [
+    {
+      "fragment": "PROCUREMENT_AWARD",
+      "edition": "c3-fragments-v4",
+      "role": "reportSubmission",
+      "source": {
+        "start": 159,
+        "end": 266,
+        "exactText": "Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor."
+      },
+      "modelState": "OPEN",
+      "witnesses": []
+    },
+    {
+      "fragment": "PROCUREMENT_AWARD",
+      "edition": "c3-fragments-v4",
+      "role": "documentedAward",
+      "source": {
+        "start": 267,
+        "end": 336,
+        "exactText": "Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag."
+      },
+      "modelState": "OPEN",
+      "witnesses": []
+    },
+    {
+      "fragment": "PROCUREMENT_AWARD",
+      "edition": "c3-fragments-v4",
+      "role": "returnForRevision",
+      "source": {
+        "start": 337,
+        "end": 431,
+        "exactText": "Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück."
+      },
+      "modelState": "OPEN",
+      "witnesses": []
+    }
+  ],
+  "recomputed": [
+    {
+      "fragment": "PROCUREMENT_AWARD",
+      "edition": "c3-fragments-v4",
+      "role": "reportSubmission",
+      "source": {
+        "start": 159,
+        "end": 266,
+        "exactText": "Es begründet seine Zuschlagsempfehlung in einem Bewertungsbericht und legt ihn der zuständigen Leitung vor."
+      },
+      "modelState": "DESIGN_SUPPORTED",
+      "witnesses": [
+        9,
+        10
+      ]
+    },
+    {
+      "fragment": "PROCUREMENT_AWARD",
+      "edition": "c3-fragments-v4",
+      "role": "documentedAward",
+      "source": {
+        "start": 267,
+        "end": 336,
+        "exactText": "Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag."
+      },
+      "modelState": "OPEN",
+      "witnesses": []
+    },
+    {
+      "fragment": "PROCUREMENT_AWARD",
+      "edition": "c3-fragments-v4",
+      "role": "returnForRevision",
+      "source": {
+        "start": 337,
+        "end": 431,
+        "exactText": "Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück."
+      },
+      "modelState": "OPEN",
+      "witnesses": []
+    }
+  ],
+  "exports": {
+    "architecture.archimate.zip": {
+      "bytes": 28157,
+      "sha256": "18f4705680a03eccc7e11be0b6371a25d16e279e0349a01d20575cfc18979e81",
+      "innerFile": "model.archimate.xml",
+      "innerSha256": "afb0045352916963d470c35481201acb8df12a1fbdfd6202b707a861cb55fe04",
+      "snapshotId": "43369952-6578-4c40-a718-1c79bdd15144"
+    },
+    "architecture.csv": {
+      "bytes": 18787,
+      "sha256": "bb7b2b470e39be9fd71c79e3879c8b63f812b6a40c9943208de5acac5f5c95fa"
+    },
+    "architecture.docx": {
+      "bytes": 97326,
+      "sha256": "3077093fc6f6b72c0c9933c27b52edabdbbe75fcea3043aaca31c61e1c91dbb1"
+    },
+    "architecture.pdf": {
+      "bytes": 46557,
+      "sha256": "3f8b337094d69074d272fc0203e07c54ceaeb923d04ddcac4f047a3d2d29a1bd"
+    },
+    "architecture.svg": {
+      "bytes": 99245,
+      "sha256": "57e6231e57c5092c3e503877115eef07d1fa457b948d840647507e0a3656643b"
+    },
+    "architecture.visio.zip": {
+      "bytes": 65095,
+      "sha256": "3cacc0de7909a6dd28f614ca0035cdf0fcf7517fd54e89431c64f8c5fd304e80",
+      "innerFile": "diagram.vsdx",
+      "innerSha256": "0eb833faad910fb984810bd9eb85bc8c8dbf66b4564b9dfa8939c69784f324d1",
+      "snapshotId": "43369952-6578-4c40-a718-1c79bdd15144"
+    },
+    "architecture.xlsx": {
+      "bytes": 17068,
+      "sha256": "7cc26fd0d906546230a868cfb9b5f9c0ceee0a0728b277aa073f46f4f68c6073"
+    },
+    "report.csv": {
+      "bytes": 26694,
+      "sha256": "39b3df2af64d4389af57d50cbd66fb00d7ca6b89c1413d9d6f82a14e5f834d16"
+    },
+    "report.docx": {
+      "bytes": 114446,
+      "sha256": "d4d196c006a72eb8bdab214d7c5b4dfda12d8d198bd68f9dff08853cc8721eb8"
+    },
+    "report.html": {
+      "bytes": 144310,
+      "sha256": "244c988fe02e106185275babccb4f12af79556b453136abb4b2398d9f08d9f41"
+    },
+    "report.json": {
+      "bytes": 544785,
+      "sha256": "594571ca027d11e897b09752911607626301a160ab0361e319133291b93fd46c"
+    },
+    "report.xlsx": {
+      "bytes": 20516,
+      "sha256": "6d11c06a15c2095d6d23f499f4347ba1522169a832ecc309c226acb52329d1ed"
+    }
+  }
+}

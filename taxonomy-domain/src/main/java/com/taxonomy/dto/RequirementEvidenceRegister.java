@@ -268,7 +268,7 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                     && fragment.status() != ArchitectureFragmentMatch.Status.INCOMPLETE) continue;
             for (var role : fragment.roles()) {
                 if (role.reviewRole() == null) continue;
-                var duty = WorkflowPathEvidence.find(role, duties, witnesses, version);
+                var duty = WorkflowPathEvidence.find(fragment, role, duties, witnesses, version);
                 steps.add(new WorkflowStep(fragment.id(), fragment.version(), role.id(), role.evidence(),
                         duty == null ? RequirementDuty.State.OPEN : duty.state(),
                         duty == null ? List.of() : duty.witnessIndices()));

@@ -1,0 +1,341 @@
+{
+  "nativeInputs": {
+    "applicationCommit": "a9a2c79daa368ccc6af41b58f6210ec05ce44260",
+    "gitTree": "fd6b811811715045a53de82ce0d014fa4caf43d1",
+    "source": {
+      "file": "docs/testing/fragment-reuse/source-pilots/PROC-001.txt",
+      "sha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99"
+    },
+    "oracle": {
+      "file": "docs/testing/reference-path-oracles/PROC-001.json",
+      "sha256": "059afc42f70893d9cea14ad4338c2b9195e645b6413993358b462b82f85af706"
+    },
+    "distribution": {
+      "taxonomy-app-1.5.4-SNAPSHOT.jar": "d7f483c0aba8b33352484548014bc3b84c5bbd75e949fcbc6c77b4a4ffcc5f37",
+      "features/taxonomy-analysis-1.5.4-SNAPSHOT.jar": "adeebb2b2e443029c30989783941205cf5134c81c551c067a3cc06c5cf8553f8",
+      "features/taxonomy-templates-1.5.4-SNAPSHOT.jar": "acbcc8a0e13289d6bc81b39748c2781407ff9a30edc18aa36831af81444db625",
+      "features/taxonomy-interop-1.5.4-SNAPSHOT.jar": "3305bc7462ec187b8c8e0678658c5984b693936553d7897169bf6f3d52ee8392",
+      "features/taxonomy-architecture-1.5.4-SNAPSHOT.jar": "9650f66bb6a64970be71e6b11af88645568141f57f0dbf7f784b3aa905992c91",
+      "features/taxonomy-reporting-1.5.4-SNAPSHOT.jar": "230db8383eaf8c2d0c152e61fdbb9d3ec1877513efdf59b30ea9f5f0e5c56828",
+      "features/taxonomy-portfolio-1.5.4-SNAPSHOT.jar": "da6a8fe7c980fa31e4f47bdab8af97e7e76a5075710b0e78f4f32d1a35d3e439",
+      "plugins/taxonomy-mermaid-plugin-1.5.4-SNAPSHOT.jar": "3190a0ac91bf86d2ec92c19fc516832a862a16f32422c945997857f57b8d0a61"
+    }
+  },
+  "projectionCommit": "226363b",
+  "distributionMatchAgainstPairedRun": {
+    "taxonomy-app-1.5.4-SNAPSHOT.jar": false,
+    "features/taxonomy-analysis-1.5.4-SNAPSHOT.jar": true,
+    "features/taxonomy-templates-1.5.4-SNAPSHOT.jar": true,
+    "features/taxonomy-interop-1.5.4-SNAPSHOT.jar": true,
+    "features/taxonomy-architecture-1.5.4-SNAPSHOT.jar": true,
+    "features/taxonomy-reporting-1.5.4-SNAPSHOT.jar": true,
+    "features/taxonomy-portfolio-1.5.4-SNAPSHOT.jar": true,
+    "plugins/taxonomy-mermaid-plugin-1.5.4-SNAPSHOT.jar": true
+  },
+  "attestedFreshDeliveries": 64,
+  "observations": [
+    {
+      "attempt": 1,
+      "spentCalls": 16,
+      "newCalls": 16,
+      "triggerState": "PAUSED",
+      "pendingSearches": 19,
+      "unresolvedSearches": 1,
+      "nativeStatus": "PARTIAL",
+      "snapshotId": "1233be5c-263b-4693-9ee6-46acb917cef8",
+      "snapshotSha256": "f1a617ec6ddec4e329901a4f5968b46c3788b3c75ad47fdb714aee0754ec10c0",
+      "seconds": 173.097,
+      "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "graphElements": 3,
+      "graphRelationships": 1,
+      "verifiedRelations": 4,
+      "observedSubmissionPath": [],
+      "nativeStates": [
+        [
+          "reportSubmission",
+          "OPEN"
+        ],
+        [
+          "documentedAward",
+          "OPEN"
+        ],
+        [
+          "returnForRevision",
+          "OPEN"
+        ]
+      ],
+      "recomputed": [
+        [
+          "reportSubmission",
+          "OPEN",
+          []
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ],
+      "continuation": {
+        "snapshotId": "1233be5c-263b-4693-9ee6-46acb917cef8",
+        "requirementVersionId": 1,
+        "continuationId": "0f8059df-07fc-39cb-941c-5ced77d46c23",
+        "continuationVersion": 56,
+        "state": "STOPPED",
+        "available": true,
+        "reason": "The saved analysis stopped at a budget limit. Continue one further bounded cycle; accepted open questions remain open."
+      }
+    },
+    {
+      "attempt": 2,
+      "spentCalls": 32,
+      "newCalls": 16,
+      "triggerState": "PAUSED",
+      "pendingSearches": 8,
+      "unresolvedSearches": 3,
+      "nativeStatus": "PARTIAL",
+      "snapshotId": "fd5887ad-7f2d-4a72-bb2a-0505e8eb6851",
+      "snapshotSha256": "76ca491487a05389e0a4cfa4ab9d9f2bf9cd631da74286bef543db588db134a8",
+      "seconds": 258.137,
+      "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "graphElements": 6,
+      "graphRelationships": 2,
+      "verifiedRelations": 6,
+      "observedSubmissionPath": [
+        1,
+        0
+      ],
+      "nativeStates": [
+        [
+          "reportSubmission",
+          "OPEN"
+        ],
+        [
+          "documentedAward",
+          "OPEN"
+        ],
+        [
+          "returnForRevision",
+          "OPEN"
+        ]
+      ],
+      "recomputed": [
+        [
+          "reportSubmission",
+          "DESIGN_SUPPORTED",
+          [
+            16,
+            14
+          ]
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ],
+      "continuation": {
+        "snapshotId": "fd5887ad-7f2d-4a72-bb2a-0505e8eb6851",
+        "requirementVersionId": 1,
+        "continuationId": "0f8059df-07fc-39cb-941c-5ced77d46c23",
+        "continuationVersion": 111,
+        "state": "STOPPED",
+        "available": true,
+        "reason": "The saved analysis stopped at a budget limit. Continue one further bounded cycle; accepted open questions remain open."
+      }
+    },
+    {
+      "attempt": 3,
+      "spentCalls": 48,
+      "newCalls": 16,
+      "triggerState": "PAUSED",
+      "pendingSearches": 0,
+      "unresolvedSearches": 6,
+      "nativeStatus": "PARTIAL",
+      "snapshotId": "c1f42018-0392-4215-96e8-181b46cedfc3",
+      "snapshotSha256": "4bb60376dd6643b5ffcfdd230d649b725bd9f317f4e731e77606c81f8e7fd8fd",
+      "seconds": 325.687,
+      "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "graphElements": 6,
+      "graphRelationships": 2,
+      "verifiedRelations": 6,
+      "observedSubmissionPath": [
+        1,
+        0
+      ],
+      "nativeStates": [
+        [
+          "reportSubmission",
+          "OPEN"
+        ],
+        [
+          "documentedAward",
+          "OPEN"
+        ],
+        [
+          "returnForRevision",
+          "OPEN"
+        ]
+      ],
+      "recomputed": [
+        [
+          "reportSubmission",
+          "DESIGN_SUPPORTED",
+          [
+            16,
+            14
+          ]
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ],
+      "continuation": {
+        "snapshotId": "c1f42018-0392-4215-96e8-181b46cedfc3",
+        "requirementVersionId": 1,
+        "continuationId": "0f8059df-07fc-39cb-941c-5ced77d46c23",
+        "continuationVersion": 164,
+        "state": "STOPPED",
+        "available": true,
+        "reason": "The saved analysis stopped at a budget limit. Continue one further bounded cycle; accepted open questions remain open."
+      }
+    },
+    {
+      "attempt": 4,
+      "spentCalls": 64,
+      "newCalls": 16,
+      "triggerState": "PAUSED",
+      "pendingSearches": 0,
+      "unresolvedSearches": 6,
+      "nativeStatus": "PARTIAL",
+      "snapshotId": "d88eedeb-8610-43b1-86c7-561d92402410",
+      "snapshotSha256": "5026092ddf2f9efc9fd484e2aa6e0c2731b594c03453f08ce70d1e297f132ba5",
+      "seconds": 401.745,
+      "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "graphElements": 6,
+      "graphRelationships": 2,
+      "verifiedRelations": 7,
+      "observedSubmissionPath": [
+        1,
+        0
+      ],
+      "nativeStates": [
+        [
+          "reportSubmission",
+          "OPEN"
+        ],
+        [
+          "documentedAward",
+          "OPEN"
+        ],
+        [
+          "returnForRevision",
+          "OPEN"
+        ]
+      ],
+      "recomputed": [
+        [
+          "reportSubmission",
+          "DESIGN_SUPPORTED",
+          [
+            16,
+            14
+          ]
+        ],
+        [
+          "documentedAward",
+          "OPEN",
+          []
+        ],
+        [
+          "returnForRevision",
+          "OPEN",
+          []
+        ]
+      ],
+      "continuation": {
+        "snapshotId": "d88eedeb-8610-43b1-86c7-561d92402410",
+        "requirementVersionId": 1,
+        "continuationId": "0f8059df-07fc-39cb-941c-5ced77d46c23",
+        "continuationVersion": 217,
+        "state": "STOPPED",
+        "available": false,
+        "reason": "TOTAL_CALL_BUDGET: 64/64 relation evaluations spent. Increase the total budget in Server settings to continue."
+      }
+    }
+  ],
+  "finalNativeReportAndSnapshotProjectionMatch": true,
+  "finalExports": {
+    "architecture.archimate.zip": {
+      "bytes": 34847,
+      "sha256": "16fa880fe6f79856f71995519c0673ef432ffb4d137b842f79d288a91f81fa1e",
+      "snapshotId": "d88eedeb-8610-43b1-86c7-561d92402410",
+      "innerFile": "model.archimate.xml",
+      "innerSha256": "c7efdaaf633981a0ccb7bbaff73205dd563c1c1a6f5938b6f8a2cbaa45d56e8a"
+    },
+    "architecture.csv": {
+      "bytes": 28740,
+      "sha256": "b0669b29bc3e856c12d8b85004f1b9d5c034dba47285cc9f34123ad167852a58"
+    },
+    "architecture.docx": {
+      "bytes": 147617,
+      "sha256": "90484ed55aea9859ebfe1a73a1575b85b6a6ccb157014f8a5b55fc94e7b5e88f"
+    },
+    "architecture.pdf": {
+      "bytes": 57082,
+      "sha256": "4511c46dd20430d180cdbbcabb4738589ba233ff4e53977f74ad722b4f007447"
+    },
+    "architecture.svg": {
+      "bytes": 148872,
+      "sha256": "0dd5d6bc00a0b9e69f950a1e47c596275ff24f0fb22e2cd7b1b19b88e4099445"
+    },
+    "architecture.visio.zip": {
+      "bytes": 84298,
+      "sha256": "a5f6a0035384ef75cc09385f2d30cbf0f6abfaddec70b90a7e2ce72b65ba5739",
+      "snapshotId": "d88eedeb-8610-43b1-86c7-561d92402410",
+      "innerFile": "diagram.vsdx",
+      "innerSha256": "4d2d514537ad4862eee7b4fcc06e357d98ba201b61c0b4e088e7144a8f0a5b44"
+    },
+    "architecture.xlsx": {
+      "bytes": 22063,
+      "sha256": "509bd219b2c9325c31fd6e35f9a1375c40c34f336fe52ef5763bd26304529008"
+    },
+    "report.csv": {
+      "bytes": 37807,
+      "sha256": "3bd83017e563698ed3edc38f55c533d005c7814a09229d10964e839d471e5fa1"
+    },
+    "report.docx": {
+      "bytes": 164768,
+      "sha256": "2c6e3329ef2535bd348a3216d673babb37925dea47f1a420bc66589525147f36"
+    },
+    "report.html": {
+      "bytes": 218517,
+      "sha256": "6888946c99846d6aeb0b31f3e53c48f256a004e3ad220738669b66b438daf0d7"
+    },
+    "report.json": {
+      "bytes": 666967,
+      "sha256": "2156e102c8d144468c2529369f08f45ff2003e661d1e9aa10e924577f9d3250d"
+    },
+    "report.xlsx": {
+      "bytes": 25901,
+      "sha256": "6692580ed67b3b8d6e2b1cfb72549d59f5e1c94d7364df1294af00cca2030330"
+    }
+  }
+}
