@@ -59,6 +59,12 @@
 .architecture-editor-surface .editor-change-set-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
 .architecture-editor-surface #editorChangeSetPanel { max-width: 72rem; overflow-wrap: anywhere; }
 .architecture-editor-surface #editorChangeSetPanel button { margin-block: .6rem; }
+.architecture-editor-surface #editorBuildingBlocksPanel { max-inline-size: 72rem; overflow-wrap: anywhere; }
+.architecture-editor-surface #editorBuildingBlocksPanel button { margin-block: .6rem; }
+.architecture-editor-surface #editorBuildingBlocksPanel .editor-block-choices { max-block-size: 20rem; overflow: auto; padding: .3rem; scrollbar-gutter: stable; }
+.architecture-editor-surface #editorBuildingBlocksPanel .editor-context { white-space: pre-wrap; overflow-wrap: anywhere; }
+.architecture-editor-surface #editorBuildingBlocksPanel legend { margin-block-start: 1rem; font-weight: 600; }
+.architecture-editor-surface #editorBuildingBlocksPanel .editor-diff pre { background: var(--taxonomy-panel-background, #fff); border: 1px solid var(--taxonomy-panel-border, #c8d1dd); color: inherit; }
 .architecture-editor-surface #editorChangeSetPanel .editor-diff pre {
     border: 1px solid var(--taxonomy-panel-border, #c8d1dd);
     background: var(--taxonomy-panel-background, #fff);

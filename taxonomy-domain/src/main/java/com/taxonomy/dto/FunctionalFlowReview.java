@@ -29,6 +29,17 @@ public record FunctionalFlowReview(String goalQuote, String actorQuote, String o
     public record Join(int before, int after) {}
     private record BranchEndpoint(Handoff.Branch guard, Endpoint endpoint) {}
     public enum State { OPEN, CONDITIONAL, CHECKED }
+    public enum PathGap {
+        MISSING_START, MISSING_END, UNCONFIRMED_STEPS, UNMAPPED_STEPS, DISCONNECTED_BOUNDARY,
+        CONDITION_COMPATIBILITY_OPEN, CONDITION_CONFLICT, NO_FUNCTIONAL_TRANSFER
+    }
+    /** Indices refer to the unchanged step inventory. Diagnostics never upgrade a proposed or conditional transfer. */
+    public record PathDiagnostic(PathGap kind, List<Integer> stepIndices) {
+        public PathDiagnostic {
+            Objects.requireNonNull(kind);
+            stepIndices = List.copyOf(stepIndices);
+        }
+    }
     public record Step(String sourceId, String targetId, String inputState, String outputState,
                        Handoff.Position position, State state, String condition,
                        @JsonInclude(JsonInclude.Include.NON_NULL) String catalogueSourceId,
@@ -60,6 +71,43 @@ public record FunctionalFlowReview(String goalQuote, String actorQuote, String o
         connectedPath = List.copyOf(connectedPath);
         branchEvidence = branchEvidence == null ? List.of() : List.copyOf(branchEvidence);
         conditionalPath = conditionalPath == null ? List.of() : List.copyOf(conditionalPath);
+    }
+
+    /** Explain this route's evidentiary gaps; a checked route still does not establish full requirement coverage. */
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public List<PathDiagnostic> getPathDiagnostics() {
+        if (!connectedPath.isEmpty() || !conditionalPath.isEmpty() && conditionReview != null
+                && conditionReview.state() == Compatibility.BRANCH_CONSISTENT) return List.of();
+        var result = new ArrayList<PathDiagnostic>();
+        var all = java.util.stream.IntStream.range(0, steps.size()).boxed().toList();
+        boolean hasStart = steps.stream().anyMatch(step -> step.position() == Handoff.Position.START);
+        boolean hasEnd = steps.stream().anyMatch(step -> step.position() == Handoff.Position.END);
+        if (!hasStart) result.add(new PathDiagnostic(PathGap.MISSING_START, all));
+        if (!hasEnd) result.add(new PathDiagnostic(PathGap.MISSING_END, all));
+        var unconfirmed = all.stream().filter(i -> steps.get(i).state() == State.OPEN).toList();
+        if (!unconfirmed.isEmpty()) result.add(new PathDiagnostic(PathGap.UNCONFIRMED_STEPS, unconfirmed));
+        var unmapped = all.stream().filter(i -> {
+            var step = steps.get(i);
+            return step.sourceId().isEmpty() || step.targetId().isEmpty() || step.catalogueRelation() == null;
+        }).toList();
+        if (!unmapped.isEmpty()) result.add(new PathDiagnostic(PathGap.UNMAPPED_STEPS, unmapped));
+        boolean functional = steps.stream().anyMatch(FunctionalFlowReview::functionalRelation);
+        if (!functional) result.add(new PathDiagnostic(PathGap.NO_FUNCTIONAL_TRANSFER, all));
+        if (hasStart && hasEnd && functional) {
+            // This is a topology-only diagnostic. It may inspect unconfirmed proposals but never accepts them.
+            var proposed = new BitSet(steps.size());
+            proposed.set(0, steps.size());
+            if (path(steps, proposed).isEmpty()) result.add(new PathDiagnostic(PathGap.DISCONNECTED_BOUNDARY, all));
+        }
+        if (conditionReview != null && conditionReview.state() != Compatibility.BRANCH_CONSISTENT)
+            result.add(new PathDiagnostic(conditionReview.state() == Compatibility.CONFLICT
+                    ? PathGap.CONDITION_CONFLICT : PathGap.CONDITION_COMPATIBILITY_OPEN, conditionReview.path()));
+        else if (conditionReview == null) {
+            var conditional = all.stream().filter(i -> steps.get(i).state() == State.CONDITIONAL).toList();
+            if (!conditional.isEmpty()) result.add(new PathDiagnostic(PathGap.CONDITION_COMPATIBILITY_OPEN, conditional));
+        }
+        return List.copyOf(result);
     }
 
     static List<FunctionalFlowReview> evaluate(List<SourceAssessment> assessments, List<Edge> edges) {

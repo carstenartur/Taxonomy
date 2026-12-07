@@ -1,5 +1,7 @@
 # Architecture editor
 
+[Publish, install and update complete architecture building blocks](ARCHITECTURE_BUILDING_BLOCKS.md)
+
 Open **Architecture** in the shared main navigation and choose **Working architecture** under **Displayed architecture**. Links from Projects or saved analyses open the same workspace with their selected context. The shared context shows the architecture, project, requirement and selected stand. **Technical details** exposes the exact repository/workspace identities, full commit and available snapshot/version identifiers. Historical revisions/versions and central read contexts are read-only. Use **Create private workspace** when repository membership allows it; editing also requires the **ARCHITECT** role.
 
 **Current analysis**, **Saved analysis snapshot** and **Working architecture** are

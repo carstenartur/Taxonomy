@@ -191,6 +191,20 @@ class AdmbwFffmlvProfileTest {
     }
 
     @Test
+    void buildingBlockViewRetainsItsExplicitEmptyRelationshipSelection() {
+        var definition = new com.taxonomy.dsl.command.ArchitectureBuildingBlocks.Definition("view-scope", "1", "Selected endpoints", "",
+                List.of("capability", "service"), List.of(), java.util.Set.of("capability", "service"));
+        var commands = new ArchitectureDslCommands();
+        var published = commands.apply(CAPABILITY_VIEW, new com.taxonomy.dsl.command.ArchitectureCommand.PublishBuildingBlock(definition)).dsl();
+        var block = com.taxonomy.dsl.command.ArchitectureBuildingBlocks.publication(published, "view-scope", "1");
+        var pin = new com.taxonomy.dsl.command.ArchitectureBuildingBlocks.SourcePin("source", "main", "a".repeat(40), block.blockId(), block.version(), block.digest());
+        var adopted = commands.apply(CAPABILITY_VIEW, new com.taxonomy.dsl.command.ArchitectureCommand.AdoptBuildingBlock("subset", pin, block,
+                Map.of("capability", "capability", "service", "service"), null)).dsl();
+        assertThat(assess(adopted, "block-instance-subset").capabilityToService().connectors()).isEmpty();
+        assertThat(assess(adopted, "warning").capabilityToService().connectors()).hasSize(1);
+    }
+
+    @Test
     void attachesExactlyOneTypedSourceAndTheOptionalTypedRealizerToTheVersionedRequirement() {
         var view = assess(plan("operation", "warning-office"), null).requirementDerivation();
         assertThat(view.issues()).isEmpty();

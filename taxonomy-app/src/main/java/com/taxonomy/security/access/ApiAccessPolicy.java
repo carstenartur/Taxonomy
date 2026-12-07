@@ -265,6 +265,8 @@ public final class ApiAccessPolicy {
         }
         add(rules, "PATCH", ARCHITECTURE_WRITE, "/api/projects/**", "/api/solutions/**", "/api/products/**");
         add(rules, "GET", ARCHITECTURE_READ, "/api/inventory-comparisons/**");
+        add(rules, "GET", ARCHITECTURE_READ, "/api/architecture/editor/building-blocks/sources",
+                "/api/architecture/editor/building-blocks/catalogue", "/api/architecture/editor/building-blocks/installations");
         add(rules, "POST", ARCHITECTURE_WRITE, "/api/architecture/editor/**", "/api/architecture/lifecycle/**", "/api/context/**",
                 "/api/documents/**", "/api/coverage/**", "/api/architecture/metadata/recompute", "/api/product-demo/**", "/api/inventory-comparisons/**");
         add(rules, "DELETE", ARCHITECTURE_DELETE, "/api/coverage/**");

@@ -10,6 +10,22 @@ import java.util.List;
 
 /** Renderer- and framework-independent semantic intents. Identity is never an editable property. */
 public sealed interface ArchitectureCommand {
+    /** Internal server-composed publication. The selected graph is read from the exact editor revision. */
+    record PublishBuildingBlock(ArchitectureBuildingBlocks.Definition definition) implements ArchitectureCommand {
+        public PublishBuildingBlock { Objects.requireNonNull(definition); }
+    }
+    /** Internal, re-authorized source publication; the public editor wire union cannot supply this graph. */
+    record AdoptBuildingBlock(String instanceId, ArchitectureBuildingBlocks.SourcePin source,
+                              ArchitectureBuildingBlocks.Published publication, Map<String, String> interfaceBindings,
+                              ArchitectureBuildingBlocks.SourcePin previousSource) implements ArchitectureCommand {
+        public AdoptBuildingBlock {
+            Objects.requireNonNull(instanceId); Objects.requireNonNull(source); Objects.requireNonNull(publication);
+            interfaceBindings = Map.copyOf(interfaceBindings);
+        }
+    }
+    /** Null removes the direct rule, restoring nearest-ancestor inheritance. */
+    record SetBuildingBlockPolicy(String organizationId, String repositoryId, String blockId,
+                                  ArchitectureBuildingBlocks.Policy mode) implements ArchitectureCommand {}
     /** The server supplies actor and time after exact-context authorization. */
     record ReviewRequirementRealization(String requirementId,
                                         com.taxonomy.dsl.requirements.RequirementRealization.Review review)

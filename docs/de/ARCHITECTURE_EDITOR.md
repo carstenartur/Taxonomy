@@ -1,5 +1,7 @@
 # Architektureditor
 
+[Ganze Architekturbausteine veröffentlichen, übernehmen und aktualisieren](ARCHITECTURE_BUILDING_BLOCKS.md)
+
 **Architektur** in der gemeinsamen Hauptnavigation öffnen und unter **Angezeigte Architektur** die **Arbeitsarchitektur** wählen. Links aus Projekten oder gespeicherten Analysen öffnen denselben Arbeitsbereich mit dem jeweiligen Kontext. Der gemeinsame Kontext zeigt Architektur, Projekt, Anforderung und gewählten Stand. **Technische Details** enthält die exakten Repository-/Workspace-Kennungen, den vollständigen Commit und vorhandene Snapshot-/Versionskennungen. Historische Revisionen/Versionen und zentrale Lesekontexte sind schreibgeschützt. **Privaten Workspace anlegen** erstellt bei passender Repository-Mitgliedschaft eine Arbeitskopie. Zum Bearbeiten ist außerdem die Rolle **ARCHITECT** nötig.
 
 **Aktuelle Analyse**, **Gespeicherter Analysezustand** und **Arbeitsarchitektur**

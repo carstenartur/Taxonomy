@@ -100,6 +100,20 @@
             await load(preserveWorkspacePin(accepted.context, origin), null, hasDraft());
         }
     });
+    var buildingBlocksPanel = window.TaxonomyBuildingBlocks?.create({root:root, api:api, t:t, report:report,
+        newMetadata:function (rationale) { return Object.assign(metadata(), {rationale:rationale}); },
+        lock:function (value) { busy = value; permissions(); },
+        onAccepted:async function (result, origin) {
+            if (result.viewId) selectedView = result.viewId;
+            await load(preserveWorkspacePin(result.accepted?.context || result.checkpoint?.context, origin), null, hasDraft());
+        }
+    });
+    root.addEventListener('input', function (event) {
+        if (!event.target.closest('#editorBuildingBlocksPanel')) buildingBlocksPanel?.invalidate();
+    });
+    root.addEventListener('change', function (event) {
+        if (!event.target.closest('#editorBuildingBlocksPanel')) buildingBlocksPanel?.invalidate();
+    });
     function el(id) { return id.startsWith('editorLens') ? document.getElementById(id) : root.querySelector('#' + id); }
     function t(key) { return window.TaxonomyI18n.t.apply(null, arguments); }
     function short(commit) { return commit ? commit.substring(0, 12) : t('editor.emptyBranch'); }
@@ -299,6 +313,7 @@
         planningPanel.setEnabled(writable);
         preparationPanel?.update(active ? view : null, active && !busy && !loading);
         changeSetPanel?.update(active ? view : null, writable);
+        buildingBlocksPanel?.update(active ? view : null, writable);
         focusPanel.setLocked(!active || busy || loading);
         renderAdmbwExport();
         el('editorArrange').disabled = busy || loading || !view;
@@ -1034,7 +1049,7 @@
     function canLeave(next, settings) {
         if (busy || dialog.open) { if (dialog.open) dialog.focus(); return false; }
         if (settings?.retain || (sameSelection(next) && (next.element || null) === selected)) return true;
-        return (!hasDraft() && !changeSetPanel?.hasDraft()) || window.confirm(t('architecture.workspace.discardDraft'));
+        return (!hasDraft() && !changeSetPanel?.hasDraft() && !buildingBlocksPanel?.hasDraft()) || window.confirm(t('architecture.workspace.discardDraft'));
     }
     async function previewRequestedAdoption() {
         if (activeSource?.adoption !== 'preview' || !adoptionPanel.getSource()) return;

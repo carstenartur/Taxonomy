@@ -406,6 +406,8 @@ public final class AdmbwFffmlvProfile {
 
     static String recordedRelationMembers(ArchitectureView view) {
         if (view == null) return null;
+        String block = com.taxonomy.dsl.command.ArchitectureBuildingBlocks.recordedRelationMembers(view);
+        if (block != null) return block;
         var properties = view.getExtensions();
         String frozen = properties.get("x-analysis-relation-members");
         if (frozen != null) return frozen;

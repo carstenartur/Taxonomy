@@ -102,6 +102,26 @@ window.ArchitectureEditorApi = (function () {
         },
         previewChangeSet: function (request) { return write('/change-sets/preview', request, request.context); },
         acceptChangeSet: function (request) { return write('/change-sets/accept', request, request.context, {preservePreconditionFailure:true}); },
+        buildingBlockSources: function (context) {
+            return window.TaxonomyApiClient.getJson(base + '/building-blocks/sources?' + query(context), exactPolicy(context));
+        },
+        buildingBlockInstallations: function (context) {
+            var selected = context.writeMode === 'READ_ONLY' ? context.commit : context.revision;
+            return window.TaxonomyApiClient.getJson(base + '/building-blocks/installations?' + query(context, selected), exactPolicy(context));
+        },
+        buildingBlockCatalogue: function (context, source) {
+            var params = new URLSearchParams(query(context));
+            ['sourceRepositoryId', 'sourceBranch', 'sourceCommit'].forEach(function (key) {
+                if (source[key]) params.set(key, source[key]);
+            });
+            return window.TaxonomyApiClient.getJson(base + '/building-blocks/catalogue?' + params, exactPolicy(context));
+        },
+        previewBuildingBlockPublication: function (request) { return write('/building-blocks/publications/preview', request, request.context); },
+        publishBuildingBlock: function (request) { return write('/building-blocks/publications', request, request.context, {preservePreconditionFailure:true}); },
+        previewBuildingBlockInstallation: function (request) { return write('/building-blocks/installations/preview', request, request.context); },
+        installBuildingBlock: function (request) { return write('/building-blocks/installations', request, request.context, {preservePreconditionFailure:true}); },
+        previewBuildingBlockPolicy: function (request) { return write('/building-blocks/policies/preview', request, request.context); },
+        setBuildingBlockPolicy: function (request) { return write('/building-blocks/policies', request, request.context, {preservePreconditionFailure:true}); },
         preview: function (command) { return write('/preview', command, command.context); },
         setSharing: function (context, enabled) { return write('/collaboration', {context:context, enabled:enabled}, context); },
         // Only the command receipt needs a 412 from the preceding revision.

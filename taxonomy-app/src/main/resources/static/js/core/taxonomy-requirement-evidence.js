@@ -49,6 +49,16 @@
         externalTitle:'Handoffs to external recipients', recipient:'Recipient in the requirement', VERIFIED_DESIGN:'Verified in the design', REJECTED:'Rejected in design review',
         flows:'Required workflows', actor:'Actor', object:'Business object', transitions:'Inspect handoffs', openTransition:'Open handoff',
         connected:'Connected, model-checked path', disconnected:'No end-to-end path has been confirmed without conditions.',
+        pathGapsTitle:'Open workflow issues', pathGaps:{
+            MISSING_START:'No initial transfer has been proposed.',
+            MISSING_END:'The final transfer is missing.',
+            UNCONFIRMED_STEPS:'Transfers still need independent confirmation.',
+            UNMAPPED_STEPS:'Concrete counterparts or allowed catalogue relationships are missing.',
+            DISCONNECTED_BOUNDARY:'Transfers do not join at the same element and object state.',
+            CONDITION_COMPATIBILITY_OPEN:'The conditions have not been shown to hold together.',
+            CONDITION_CONFLICT:'The path requires opposite outcomes of the same decision.',
+            NO_FUNCTIONAL_TRANSFER:'No functional transfer has been described.'
+        },
         branchSteps:'Verified handoffs for this decision outcome', matchedSteps:'Examples with matching endpoint and state',
         conditionalSequence:'Handoffs linked under conditions', conditionalReview:'Whether all conditions can hold together remains open.',
         catalogueRelation:'Catalogue relationship', offeredCount:'Catalogue elements queried for handoffs', noWorkflow:'No workflow proposal has been recorded yet.',
@@ -77,6 +87,16 @@
         externalTitle:'Übergaben an externe Empfänger', recipient:'Empfänger laut Anforderung', VERIFIED_DESIGN:'Im Entwurf bestätigt', REJECTED:'Im Entwurf verworfen',
         flows:'Geforderte Abläufe', actor:'Akteur', object:'Fachliches Objekt', transitions:'Übergaben prüfen', openTransition:'Offene Übergabe',
         connected:'Zusammenhängender, modellgeprüfter Pfad', disconnected:'Für diesen Ablauf ist noch kein durchgehend und ohne Vorbehalt bestätigter Pfad dokumentiert.',
+        pathGapsTitle:'Offene Punkte im Ablauf', pathGaps:{
+            MISSING_START:'Der Anfang des Ablaufs ist noch nicht beschrieben.',
+            MISSING_END:'Der abschließende Übergabeschritt fehlt.',
+            UNCONFIRMED_STEPS:'Übergaben sind noch nicht unabhängig bestätigt.',
+            UNMAPPED_STEPS:'Konkrete Gegenstellen oder zulässige Katalogbeziehungen fehlen.',
+            DISCONNECTED_BOUNDARY:'Übergaben schließen bei Element oder Objektzustand nicht aneinander an.',
+            CONDITION_COMPATIBILITY_OPEN:'Die gemeinsame Gültigkeit der Bedingungen ist noch nicht belegt.',
+            CONDITION_CONFLICT:'Der Pfad setzt gegensätzliche Ausgänge derselben Entscheidung voraus.',
+            NO_FUNCTIONAL_TRANSFER:'Es ist keine funktionale Übergabe beschrieben.'
+        },
         branchSteps:'Geprüfte Übergaben für diesen Entscheidungsausgang', matchedSteps:'Beispiele mit übereinstimmendem Katalogelement und Zustand',
         conditionalSequence:'Unter Bedingungen verknüpfte Übergaben', conditionalReview:'Die gemeinsame Erfüllung der Bedingungen ist offen.',
         catalogueRelation:'Katalogbeziehung', offeredCount:'Katalogelemente mit angefragten Übergaben', noWorkflow:'Bisher ist kein Ablaufvorschlag gespeichert.',
@@ -416,6 +436,27 @@
             return '<br>' + escape(t.catalogueRelation) + ' · ' + escape(from) + ' '
                 + escape(step.catalogueRelation) + ' → ' + escape(to);
         }
+        function pathDiagnostics(flow, steps) {
+            const items = [];
+            for (const diagnostic of array(flow.pathDiagnostics)) {
+                if (typeof diagnostic?.kind !== 'string' || !Object.hasOwn(t.pathGaps, diagnostic.kind)) continue;
+                const indices = diagnostic.stepIndices;
+                if (!Array.isArray(indices) || !indices.length || indices.length > steps.length
+                        || new Set(indices).size !== indices.length) continue;
+                let valid = true;
+                for (const index of indices) {
+                    if (!Number.isSafeInteger(index) || index < 0 || index >= steps.length || !steps[index]) {
+                        valid = false;
+                        break;
+                    }
+                }
+                if (!valid) continue;
+                items.push('<li>' + escape(t.pathGaps[diagnostic.kind]) + ' <span class="text-muted">· '
+                    + indices.map(index => '#' + (index + 1)).join(', ') + '</span></li>');
+            }
+            return items.length ? '<div class="small mb-2" data-workflow-diagnostics><strong>'
+                + escape(t.pathGapsTitle) + '</strong><ul class="mb-1">' + items.join('') + '</ul></div>' : '';
+        }
         function branchEvidence(flow, steps) {
             const groups = [];
             for (const branch of array(flow.branchEvidence)) {
@@ -494,6 +535,7 @@
                 + ((guarded || review?.state === 'CONFLICT') && guardLabels.length
                     ? '<ul class="small">' + guardLabels.map(line => '<li>' + escape(line) + '</li>').join('') + '</ul>' : '')
                 + branchEvidence(flow, steps)
+                + (!chosen.length ? pathDiagnostics(flow, steps) : '')
                 + (gap ? '<p class="small mb-1">' + escape(t.openTransition) + ': ' + escape(label(gap)) + '</p>' : '')
                 + (chosen.length ? '<ol data-selected-workflow-steps>' + chosen.map(line).join('') + '</ol>' : '')
                 + (others.length ? '<details><summary>' + escape(t.transitions) + ' (' + others.length + ')</summary><ul>'

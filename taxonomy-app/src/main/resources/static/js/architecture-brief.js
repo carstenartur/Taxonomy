@@ -126,7 +126,7 @@
             if (oldFamily && Array.from(family.options).some(o => o.value === oldFamily)) family.value = oldFamily;
             element.replaceChildren();
             option(element, '', t('inheritPreference'));
-            for (const item of view.model.elements || []) {
+            for (const item of view.model?.elements || []) {
                 option(element, item.id, (view.displayTitles?.[item.id] || item.title || item.id) + ' · ' + item.id);
             }
             loadDirectPreference();

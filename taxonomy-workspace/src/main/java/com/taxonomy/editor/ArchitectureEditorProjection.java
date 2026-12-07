@@ -153,7 +153,8 @@ public class ArchitectureEditorProjection {
         var view = model.getViews().stream().filter(item -> selectedViewId.equals(item.getId())).findFirst()
                 .orElseThrow(() -> new ArchitectureDslCommands.CommandProblem("NOT_FOUND", "viewId", "Canonical view is not present in this revision", List.of()));
         var members = new java.util.HashSet<>(view.getIncludes());
-        String recorded = view.getExtensions().get("x-analysis-relation-members");
+        String blockSelection = com.taxonomy.dsl.command.ArchitectureBuildingBlocks.recordedRelationMembers(view);
+        String recorded = blockSelection == null ? view.getExtensions().get("x-analysis-relation-members") : blockSelection;
         var relations = recorded == null || recorded.isEmpty() ? java.util.Set.<String>of()
                 : new java.util.HashSet<>(java.util.Arrays.asList(recorded.split("\n")));
         return new DiagramModel(view.getTitle(), diagram.nodes().stream().filter(node -> members.contains(node.id())).toList(),

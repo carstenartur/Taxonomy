@@ -49,6 +49,31 @@ class FunctionalFlowReviewTest {
         return FunctionalFlowReview.evaluate(sources, List.of(edges)).getFirst();
     }
 
+    @Test void diagnosticsExplainMissingBoundariesAndUnconfirmedStepsWithoutTreatingThemAsProof() {
+        var endOnly = review(end(FLOW, REQUIRED, "", true));
+        assertEquals(List.of(new FunctionalFlowReview.PathDiagnostic(FunctionalFlowReview.PathGap.MISSING_START,
+                List.of(0))), endOnly.getPathDiagnostics());
+        assertEquals(FunctionalFlowReview.PathGap.MISSING_END, review(start(FLOW)).getPathDiagnostics().getFirst().kind());
+        var pending = review(start(FLOW), end(FLOW, REQUIRED, "", false));
+        assertEquals(List.of(new FunctionalFlowReview.PathDiagnostic(FunctionalFlowReview.PathGap.UNCONFIRMED_STEPS,
+                List.of(1))), pending.getPathDiagnostics());
+        assertTrue(pending.connectedPath().isEmpty());
+        assertTrue(review(start(FLOW), end(FLOW, REQUIRED, "", true)).getPathDiagnostics().isEmpty());
+    }
+
+    @Test void diagnosticsDistinguishAStateBreakFromRoleOnlyLinksAndOpenConditions() {
+        var mismatched = step("office", "target", FLOW, OUTGOING, OUTGOING, "different record state", "delivered",
+                END, REQUIRED, "", "", true);
+        assertEquals(List.of(FunctionalFlowReview.PathGap.DISCONNECTED_BOUNDARY), review(start(FLOW), mismatched)
+                .getPathDiagnostics().stream().map(FunctionalFlowReview.PathDiagnostic::kind).toList());
+        assertEquals(List.of(FunctionalFlowReview.PathGap.NO_FUNCTIONAL_TRANSFER), review(start(ROLE), end(ROLE, REQUIRED, "", true))
+                .getPathDiagnostics().stream().map(FunctionalFlowReview.PathDiagnostic::kind).toList());
+        var conditional = review(start(FLOW), end(FLOW, REQUIRED, GUARD, true));
+        assertEquals(List.of(FunctionalFlowReview.PathGap.CONDITION_COMPATIBILITY_OPEN), conditional
+                .getPathDiagnostics().stream().map(FunctionalFlowReview.PathDiagnostic::kind).toList());
+        assertTrue(conditional.connectedPath().isEmpty());
+    }
+
     @Test void requiredConfirmedGuardsRetainTheirConditionsAndIndependentCatalogueDirections() {
         var first = step("office", "origin", ROLE, OUTGOING, INCOMING, "requested", "received",
                 START, REQUIRED, "The office is available", "", true);
@@ -148,6 +173,8 @@ class FunctionalFlowReviewTest {
         assertEquals(FunctionalFlowReview.State.OPEN, step.state());
         assertNull(step.catalogueSourceId());
         assertNull(step.catalogueTargetId());
+        assertTrue(review.getPathDiagnostics().stream().anyMatch(d -> d.kind() == FunctionalFlowReview.PathGap.UNMAPPED_STEPS
+                && d.stepIndices().equals(List.of(0))));
         assertNull(step.catalogueRelation());
         assertTrue(review.connectedPath().isEmpty());
         assertTrue(review.conditionalPath().isEmpty());
@@ -188,6 +215,8 @@ class FunctionalFlowReviewTest {
         assertEquals(FunctionalFlowReview.Compatibility.CONFLICT, result.conditionReview().state());
         assertEquals(List.of(0, 1), result.conditionReview().path());
         assertEquals(List.of(true, false), result.conditionReview().guards().stream().map(Handoff.Branch::holds).toList());
+        assertEquals(List.of(FunctionalFlowReview.PathGap.CONDITION_CONFLICT), result.getPathDiagnostics().stream()
+                .map(FunctionalFlowReview.PathDiagnostic::kind).toList());
     }
 
     @Test void aConflictingFirstCandidateDoesNotHideAConsistentAlternative() {
