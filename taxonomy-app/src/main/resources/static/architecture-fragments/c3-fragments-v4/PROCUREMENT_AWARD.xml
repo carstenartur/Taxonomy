@@ -1,0 +1,325 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" identifier="id-taxonomy-ref-procurement-award-model" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd">
+  <name xml:lang="de">Angebote bewerten und über den Zuschlag entscheiden</name>
+  <name xml:lang="en">Evaluate bids and decide on the award</name>
+  <documentation xml:lang="de">Fachliches Referenzverfahren für den NATO International Staff. Welche Prüfer und Genehmigungsstellen zuständig sind, bestimmt das Beschaffungsprofil der Organisation.
+
+Übertragbarer Entwurf. Kanten sind Modellierungsvorschläge. C3-Zuordnungen sind fachliche Kandidaten.
+
+[1] NATO International Staff Procurement Manual, FC(2017)103-REV1 (2020-03-11), §§ 12.2, 12.8 — Das Bewertungsgremium wendet die vorab festgelegten Kriterien an. Der Bewertungsbericht dokumentiert die Auswahl und begründet die Vergabeempfehlung. https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf
+
+[2] NATO International Staff Procurement Manual, FC(2017)103-REV1 (2020-03-11), § 14.1 — Die Vergabeempfehlung und die Entscheidung der zuständigen Vergabestelle sind getrennte Schritte. Die Genehmigung richtet sich nach der jeweiligen Befugnis. https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf
+
+Abnahmeprüfung — Lassen sich angewandte Kriterien und Zuschlagsentscheidung über den Bewertungsbericht derselben Vergabe zuordnen?
+
+Abnahmeprüfung — Bleibt eine Empfehlung ohne dokumentierte Genehmigung als Empfehlung erkennbar?
+
+Projektentscheidung — Welche Vergabeordnung, Zuständigkeitsgrenzen und Freigaberollen gelten für diese Organisation?
+
+eAwarding AW-1/AW-2: Die entscheidungsbefugte Person erhält den Bericht und zeichnet die Entscheidung. Der Rücklauf zur erneuten Bewertung gilt bei einer entsprechenden Projektvorgabe. https://docs.ted.europa.eu/epo-home/stories_eAwarding.html</documentation>
+  <documentation xml:lang="en">Business reference procedure for NATO International Staff. The organization’s procurement profile determines reviewers and approval authorities.
+
+Reusable design. Edges are proposed modelling choices. C3 mappings are candidates for review.
+
+[1] NATO International Staff Procurement Manual, FC(2017)103-REV1 (2020-03-11), §§ 12.2, 12.8 — The evaluation panel assesses bids using previously specified criteria. Its report records the selection rationale and supports the award recommendation. https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf
+
+[2] NATO International Staff Procurement Manual, FC(2017)103-REV1 (2020-03-11), § 14.1 — The award recommendation and the award authority’s decision are distinct steps. Approval depends on delegated authority. https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf
+
+Acceptance check — Can the award decision and the criteria actually used be traced to the evaluation report for the same procurement?
+
+Acceptance check — Does a recommendation awaiting approval remain identifiable as a recommendation?
+
+Project decision — Which procurement rules, authority limits and approval roles apply to this organization?
+
+eAwarding AW-1/AW-2: The award authority receives the report and signs the decision. Return for reassessment applies when required by the project. https://docs.ted.europa.eu/epo-home/stories_eAwarding.html</documentation>
+  <elements>
+    <element identifier="id-taxonomy-ref-procurement-award-invite" xsi:type="BusinessProcess">
+      <name xml:lang="de">Zur Angebotsabgabe auffordern</name>
+      <name xml:lang="en">Issue invitation to tender</name>
+      <documentation xml:lang="de">Option bei bestätigtem Projektbedarf. Mögliche fachliche Zuordnung zu BP-1551 (Initiate the Bidding Process), C3 25AUG2025, Business Processes!A197.</documentation>
+      <documentation xml:lang="en">Optional when the project requires it. Candidate mapping to BP-1551 (Initiate the Bidding Process), C3 25AUG2025, Business Processes!A197.</documentation>
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-candidate-code">
+          <value>BP-1551</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-candidate-uuid">
+          <value>5e9ab2fa-6201-4096-b801-e0b097f9a3c0</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-catalogue-state">
+          <value>approved</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-taxonomy-ref-procurement-award-criteria" xsi:type="BusinessObject">
+      <name xml:lang="de">Bekannt gegebene Kriterien</name>
+      <name xml:lang="en">Published evaluation criteria</name>
+    </element>
+    <element identifier="id-taxonomy-ref-procurement-award-evaluate" xsi:type="BusinessProcess">
+      <name xml:lang="de">Angebote bewerten</name>
+      <name xml:lang="en">Evaluate bids</name>
+      <documentation xml:lang="de">Mögliche fachliche Zuordnung zu BP-1964 (Select Supplier), C3 25AUG2025, Business Processes!A357.</documentation>
+      <documentation xml:lang="en">Candidate mapping to BP-1964 (Select Supplier), C3 25AUG2025, Business Processes!A357.</documentation>
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-candidate-code">
+          <value>BP-1964</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-candidate-uuid">
+          <value>474bce51-4f05-4506-86f3-b1f597dca228</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-catalogue-state">
+          <value>approved</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-taxonomy-ref-procurement-award-panel" xsi:type="BusinessRole">
+      <name xml:lang="de">Bewertungsgremium</name>
+      <name xml:lang="en">Evaluation panel</name>
+    </element>
+    <element identifier="id-taxonomy-ref-procurement-award-report" xsi:type="BusinessObject">
+      <name xml:lang="de">Bewertungsbericht</name>
+      <name xml:lang="en">Evaluation report</name>
+      <documentation xml:lang="de">Option bei bestätigtem Projektbedarf. Mögliche fachliche Zuordnung zu IP-1158 (Evaluation Reports), C3 25AUG2025, Information Products!A300.</documentation>
+      <documentation xml:lang="en">Optional when the project requires it. Candidate mapping to IP-1158 (Evaluation Reports), C3 25AUG2025, Information Products!A300.</documentation>
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-candidate-code">
+          <value>IP-1158</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-candidate-uuid">
+          <value>0a32df88-d25a-4513-a0f0-f8ca6fda534a</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-catalogue-state">
+          <value>draft</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-taxonomy-ref-procurement-award-recommend" xsi:type="BusinessProcess">
+      <name xml:lang="de">Zuschlag empfehlen</name>
+      <name xml:lang="en">Recommend award</name>
+    </element>
+    <element identifier="id-taxonomy-ref-procurement-award-authority" xsi:type="BusinessRole">
+      <name xml:lang="de">Zuständige Vergabestelle</name>
+      <name xml:lang="en">Award authority</name>
+      <documentation xml:lang="de">Mögliche Zuordnung zur C3-Rolle Resource Approval Roles, wenn eine formale Freigabe ausdrücklich vorgesehen ist.</documentation>
+      <documentation xml:lang="en">Candidate mapping to C3 Resource Approval Roles when the project explicitly requires formal approval.</documentation>
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-candidate-code">
+          <value>BR-1117</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-candidate-uuid">
+          <value>fe66526c-4392-4025-bf15-b51de3c04adc</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-taxonomy-ref-procurement-award-award" xsi:type="BusinessProcess">
+      <name xml:lang="de">Über Zuschlag entscheiden</name>
+      <name xml:lang="en">Decide on the award</name>
+      <documentation xml:lang="de">Mögliche fachliche Zuordnung zu BP-1101 (Award Contract), C3 25AUG2025, Business Processes!A34.</documentation>
+      <documentation xml:lang="en">Candidate mapping to BP-1101 (Award Contract), C3 25AUG2025, Business Processes!A34.</documentation>
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-candidate-code">
+          <value>BP-1101</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-candidate-uuid">
+          <value>a5ba6750-97bc-46d5-a810-98ae0a3fa222</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-catalogue-state">
+          <value>approved</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-taxonomy-ref-procurement-award-record" xsi:type="BusinessObject">
+      <name xml:lang="de">Dokumentierte Entscheidung</name>
+      <name xml:lang="en">Award decision record</name>
+    </element>
+  </elements>
+  <relationships>
+    <relationship identifier="id-taxonomy-ref-procurement-award-r-invite-criteria" source="id-taxonomy-ref-procurement-award-invite" target="id-taxonomy-ref-procurement-award-criteria" xsi:type="Access" accessType="Read">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-source">
+          <value>NATO International Staff Procurement Manual, FC(2017)103-REV1 (2020-03-11), §§ 12.2, 12.8</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-procurement-award-r-panel-evaluate" source="id-taxonomy-ref-procurement-award-panel" target="id-taxonomy-ref-procurement-award-evaluate" xsi:type="Assignment">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-source">
+          <value>NATO International Staff Procurement Manual, FC(2017)103-REV1 (2020-03-11), §§ 12.2, 12.8</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-procurement-award-r-evaluate-criteria" source="id-taxonomy-ref-procurement-award-evaluate" target="id-taxonomy-ref-procurement-award-criteria" xsi:type="Access" accessType="Read">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-source">
+          <value>NATO International Staff Procurement Manual, FC(2017)103-REV1 (2020-03-11), §§ 12.2, 12.8</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-procurement-award-r-evaluate-report" source="id-taxonomy-ref-procurement-award-evaluate" target="id-taxonomy-ref-procurement-award-report" xsi:type="Access" accessType="Write">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-source">
+          <value>NATO International Staff Procurement Manual, FC(2017)103-REV1 (2020-03-11), §§ 12.2, 12.8</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-procurement-award-r-recommend-report" source="id-taxonomy-ref-procurement-award-recommend" target="id-taxonomy-ref-procurement-award-report" xsi:type="Access" accessType="Read">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-source">
+          <value>NATO International Staff Procurement Manual, FC(2017)103-REV1 (2020-03-11), §§ 12.2, 12.8</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-procurement-award-r-recommend-award" source="id-taxonomy-ref-procurement-award-recommend" target="id-taxonomy-ref-procurement-award-award" xsi:type="Flow">
+      <name xml:lang="de">Empfehlung</name>
+      <name xml:lang="en">Recommendation</name>
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-source">
+          <value>NATO International Staff Procurement Manual, FC(2017)103-REV1 (2020-03-11), § 14.1</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-procurement-award-r-authority-award" source="id-taxonomy-ref-procurement-award-authority" target="id-taxonomy-ref-procurement-award-award" xsi:type="Assignment">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-source">
+          <value>NATO International Staff Procurement Manual, FC(2017)103-REV1 (2020-03-11), § 14.1</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-procurement-award-r-award-record" source="id-taxonomy-ref-procurement-award-award" target="id-taxonomy-ref-procurement-award-record" xsi:type="Access" accessType="Write">
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-source">
+          <value>NATO International Staff Procurement Manual, FC(2017)103-REV1 (2020-03-11), § 14.1</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-procurement-award-r-award-report" source="id-taxonomy-ref-procurement-award-award" target="id-taxonomy-ref-procurement-award-report" xsi:type="Access" accessType="Read">
+      <name xml:lang="de">Bewertungsbericht lesen</name>
+      <name xml:lang="en">Read evaluation report</name>
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-basis">
+          <value>SOURCE_BACKED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-source">
+          <value>EU Publications Office, eAwarding ORSD, AW-1</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-taxonomy-ref-procurement-award-r-award-panel" source="id-taxonomy-ref-procurement-award-award" target="id-taxonomy-ref-procurement-award-panel" xsi:type="Flow">
+      <name xml:lang="de">Bei gefordertem Rücklauf: Bericht zur Überarbeitung</name>
+      <name xml:lang="en">When return is required: report for revision</name>
+      <documentation xml:lang="de">Lokale Verfahrensvariante, die eine entsprechende Vorgabe der Organisation voraussetzt.</documentation>
+      <documentation xml:lang="en">Local procedure variant requiring an explicit organizational rule.</documentation>
+      <properties>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-status">
+          <value>PROPOSED</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-basis">
+          <value>LOCAL_VARIANT</value>
+        </property>
+        <property propertyDefinitionRef="id-taxonomy-ref-procurement-award-p-source">
+          <value>Project-specific procedure</value>
+        </property>
+      </properties>
+    </relationship>
+  </relationships>
+  <propertyDefinitions>
+    <propertyDefinition identifier="id-taxonomy-ref-procurement-award-p-catalogue-state" type="string">
+      <name>Reference.C3CatalogueState</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="id-taxonomy-ref-procurement-award-p-candidate-code" type="string">
+      <name>Reference.C3CandidateCode</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="id-taxonomy-ref-procurement-award-p-candidate-uuid" type="string">
+      <name>Reference.C3CandidateUUID</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="id-taxonomy-ref-procurement-award-p-status" type="string">
+      <name>taxonomy.reviewStatus</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="id-taxonomy-ref-procurement-award-p-basis" type="string">
+      <name>Reference.RelationshipBasis</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="id-taxonomy-ref-procurement-award-p-source" type="string">
+      <name>Reference.SourceLocator</name>
+    </propertyDefinition>
+  </propertyDefinitions>
+  <views>
+    <diagrams>
+      <view identifier="id-taxonomy-ref-procurement-award-view" xsi:type="Diagram">
+        <name xml:lang="de">Angebote bewerten und über den Zuschlag entscheiden</name>
+        <name xml:lang="en">Evaluate bids and decide on the award</name>
+        <node identifier="id-taxonomy-ref-procurement-award-n-invite" elementRef="id-taxonomy-ref-procurement-award-invite" x="380" y="40" w="256" h="68" xsi:type="Element" />
+        <node identifier="id-taxonomy-ref-procurement-award-n-criteria" elementRef="id-taxonomy-ref-procurement-award-criteria" x="40" y="40" w="256" h="68" xsi:type="Element" />
+        <node identifier="id-taxonomy-ref-procurement-award-n-evaluate" elementRef="id-taxonomy-ref-procurement-award-evaluate" x="40" y="205" w="256" h="68" xsi:type="Element" />
+        <node identifier="id-taxonomy-ref-procurement-award-n-panel" elementRef="id-taxonomy-ref-procurement-award-panel" x="40" y="370" w="256" h="68" xsi:type="Element" />
+        <node identifier="id-taxonomy-ref-procurement-award-n-report" elementRef="id-taxonomy-ref-procurement-award-report" x="380" y="205" w="256" h="68" xsi:type="Element" />
+        <node identifier="id-taxonomy-ref-procurement-award-n-recommend" elementRef="id-taxonomy-ref-procurement-award-recommend" x="380" y="370" w="256" h="68" xsi:type="Element" />
+        <node identifier="id-taxonomy-ref-procurement-award-n-authority" elementRef="id-taxonomy-ref-procurement-award-authority" x="820" y="205" w="256" h="68" xsi:type="Element" />
+        <node identifier="id-taxonomy-ref-procurement-award-n-award" elementRef="id-taxonomy-ref-procurement-award-award" x="820" y="370" w="256" h="68" xsi:type="Element" />
+        <node identifier="id-taxonomy-ref-procurement-award-n-record" elementRef="id-taxonomy-ref-procurement-award-record" x="820" y="535" w="256" h="68" xsi:type="Element" />
+        <connection identifier="id-taxonomy-ref-procurement-award-c-invite-criteria" relationshipRef="id-taxonomy-ref-procurement-award-r-invite-criteria" source="id-taxonomy-ref-procurement-award-n-invite" target="id-taxonomy-ref-procurement-award-n-criteria" xsi:type="Relationship" />
+        <connection identifier="id-taxonomy-ref-procurement-award-c-panel-evaluate" relationshipRef="id-taxonomy-ref-procurement-award-r-panel-evaluate" source="id-taxonomy-ref-procurement-award-n-panel" target="id-taxonomy-ref-procurement-award-n-evaluate" xsi:type="Relationship" />
+        <connection identifier="id-taxonomy-ref-procurement-award-c-evaluate-criteria" relationshipRef="id-taxonomy-ref-procurement-award-r-evaluate-criteria" source="id-taxonomy-ref-procurement-award-n-evaluate" target="id-taxonomy-ref-procurement-award-n-criteria" xsi:type="Relationship" />
+        <connection identifier="id-taxonomy-ref-procurement-award-c-evaluate-report" relationshipRef="id-taxonomy-ref-procurement-award-r-evaluate-report" source="id-taxonomy-ref-procurement-award-n-evaluate" target="id-taxonomy-ref-procurement-award-n-report" xsi:type="Relationship" />
+        <connection identifier="id-taxonomy-ref-procurement-award-c-recommend-report" relationshipRef="id-taxonomy-ref-procurement-award-r-recommend-report" source="id-taxonomy-ref-procurement-award-n-recommend" target="id-taxonomy-ref-procurement-award-n-report" xsi:type="Relationship" />
+        <connection identifier="id-taxonomy-ref-procurement-award-c-recommend-award" relationshipRef="id-taxonomy-ref-procurement-award-r-recommend-award" source="id-taxonomy-ref-procurement-award-n-recommend" target="id-taxonomy-ref-procurement-award-n-award" xsi:type="Relationship" />
+        <connection identifier="id-taxonomy-ref-procurement-award-c-authority-award" relationshipRef="id-taxonomy-ref-procurement-award-r-authority-award" source="id-taxonomy-ref-procurement-award-n-authority" target="id-taxonomy-ref-procurement-award-n-award" xsi:type="Relationship" />
+        <connection identifier="id-taxonomy-ref-procurement-award-c-award-record" relationshipRef="id-taxonomy-ref-procurement-award-r-award-record" source="id-taxonomy-ref-procurement-award-n-award" target="id-taxonomy-ref-procurement-award-n-record" xsi:type="Relationship" />
+        <connection identifier="id-taxonomy-ref-procurement-award-c-award-report" relationshipRef="id-taxonomy-ref-procurement-award-r-award-report" source="id-taxonomy-ref-procurement-award-n-award" target="id-taxonomy-ref-procurement-award-n-report" xsi:type="Relationship" />
+        <connection identifier="id-taxonomy-ref-procurement-award-c-award-panel" relationshipRef="id-taxonomy-ref-procurement-award-r-award-panel" source="id-taxonomy-ref-procurement-award-n-award" target="id-taxonomy-ref-procurement-award-n-panel" xsi:type="Relationship">
+          <bendpoint x="948" y="508" />
+          <bendpoint x="168" y="508" />
+        </connection>
+      </view>
+    </diagrams>
+  </views>
+</model>

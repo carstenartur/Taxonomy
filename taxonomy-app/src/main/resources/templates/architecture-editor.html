@@ -314,6 +314,22 @@
                     <input id="editorBriefReason" required maxlength="1000"/>
                     <button id="editorBriefSave" type="submit" disabled data-i18n="editor.preview">Preview change</button>
                 </form>
+                <details>
+                    <summary data-i18n="editor.brief.localPreference">Preferred local building blocks</summary>
+                    <form id="editorBriefPreferenceForm">
+                        <fieldset id="editorBriefPreferenceFields" disabled>
+                            <label for="editorBriefRuleUnit" data-i18n="editor.brief.ruleUnit">Rule applies to this unit and its descendants</label>
+                            <select id="editorBriefRuleUnit" required></select>
+                            <label for="editorBriefFamily" data-i18n="editor.brief.family">Building block</label>
+                            <select id="editorBriefFamily" required></select>
+                            <label for="editorBriefElement" data-i18n="editor.brief.localElement">Preferred element in this architecture</label>
+                            <select id="editorBriefElement"></select>
+                            <label for="editorBriefPreferenceReason" data-i18n="editor.rationale">Reason for the command</label>
+                            <input id="editorBriefPreferenceReason" required maxlength="1000"/>
+                            <button type="submit" data-i18n="editor.preview">Preview change</button>
+                        </fieldset>
+                    </form>
+                </details>
                 <h3 data-i18n="editor.brief.references">Sources and modelling constraints</h3>
                 <section aria-labelledby="editorBriefRequirementsTitle">
                     <h3 id="editorBriefRequirementsTitle" data-i18n="editor.brief.pins">Assigned requirement versions</h3>

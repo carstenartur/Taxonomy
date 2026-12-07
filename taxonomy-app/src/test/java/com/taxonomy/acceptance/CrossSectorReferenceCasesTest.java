@@ -2,6 +2,7 @@ package com.taxonomy.acceptance;
 
 import com.taxonomy.dto.DeferredDesignChoice;
 import com.taxonomy.dto.RequirementEvidenceRegister;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
@@ -17,11 +18,33 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CrossSectorReferenceCasesTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
+    @Test
+    void independentlyReviewedFinancialCaseRetainsItsFrozenInputAndOracle() throws Exception {
+        Path docs = docs();
+        var input = Files.readAllBytes(docs.resolve("cross-sector-acceptance/inputs/FIBF-001.txt"));
+        var oracleBytes = Files.readAllBytes(docs.resolve("reference-path-oracles/FIBF-001.json"));
+        assertThat(ReferenceBudgetEvaluation.digest(oracleBytes))
+                .isEqualTo("d48d3f4c2788dcf5c02aa0cc354f9f39bd6a9b08f977024e40355fb1d00355d3");
+        var oracle = JSON.readTree(oracleBytes);
+        assertThat(ReferenceBudgetEvaluation.digest(input)).isEqualTo(oracle.required("sourceSha256").asString());
+        String source = new String(input, java.nio.charset.StandardCharsets.UTF_8);
+        for (var criterion : oracle.required("criteria")) {
+            if (criterion.has("sourceQuote")) assertThat(source).containsOnlyOnce(criterion.required("sourceQuote").asString());
+        }
+        var decision = oracle.required("expectedSourceDecision");
+        assertThat(source.substring(decision.required("start").asInt(), decision.required("end").asInt()))
+                .isEqualTo(decision.required("quote").asString());
+    }
+
+    private static Path docs() {
+        Path path = Path.of("docs/testing");
+        return Files.isDirectory(path) ? path : Path.of("..").resolve(path);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"RET-001", "PRUEF-001", "KAL-001"})
     void originalDutiesRemainSearchableAndTheRegisterRecordsTheIndependentlySpecifiedDecision(String id) throws Exception {
-        Path docs = Path.of("docs/testing");
-        if (!Files.isDirectory(docs)) docs = Path.of("..").resolve(docs);
+        Path docs = docs();
         var oracle = JSON.readTree(docs.resolve("reference-path-oracles/" + id + ".json").toFile());
         String original = Files.readString(docs.resolve("cross-sector-acceptance/inputs/" + id + ".txt"));
         var evidence = RequirementEvidenceRegister.freeze(original, Map.of(), null, "");

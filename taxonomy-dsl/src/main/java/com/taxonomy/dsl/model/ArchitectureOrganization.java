@@ -22,6 +22,8 @@ public record ArchitectureOrganization(String id, String title, String parentId,
         if ("".equals(parentId)) parentId = null;
     }
 
+    static boolean validId(String id) { return id != null && IDENTIFIER.matcher(id).matches(); }
+
     public static boolean validTitle(String title) {
         return title != null && !title.isBlank() && title.length() <= 8000
                 && title.chars().noneMatch(c -> (c < 32 && c != '\t' && c != '\n' && c != '\r')
@@ -32,7 +34,7 @@ public record ArchitectureOrganization(String id, String title, String parentId,
     public static void validate(CanonicalArchitectureModel model, BiConsumer<String, String> error) {
         Map<String, ArchitectureOrganization> units = new LinkedHashMap<>();
         for (var unit : model.getOrganizations()) {
-            if (unit.id() == null || !IDENTIFIER.matcher(unit.id()).matches()) {
+            if (!validId(unit.id())) {
                 error.accept("INVALID_ORGANIZATION_ID", "An organization requires a stable DSL identifier");
                 continue;
             }
@@ -64,6 +66,7 @@ public record ArchitectureOrganization(String id, String title, String parentId,
             if (id != null && !id.isEmpty() && !units.containsKey(id))
                 error.accept("UNKNOWN_ORGANIZATION", "Element " + element.getId() + " references unknown organization " + id);
         }
+        OrganizationFragmentPreferences.validate(model, error);
         Set<String> assignedCodes = new HashSet<>();
         String revision = model.responsibilityCatalogueRevision();
         for (var assignment : model.getCatalogueResponsibilities()) {

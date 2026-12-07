@@ -4,7 +4,10 @@ import com.taxonomy.catalog.model.TaxonomyNode;
 import com.taxonomy.catalog.service.CatalogueOverlayService.NodeMetadata;
 import com.taxonomy.catalog.service.CatalogueOverlayService.OverlayMetadata;
 import com.taxonomy.catalog.service.LocalEmbeddingService;
+import com.taxonomy.dto.ArchitectureFragmentMatch;
 import com.taxonomy.dto.CatalogueAnalysisPreview;
+import com.taxonomy.dto.OrganizationFragmentUse;
+import com.taxonomy.reformulation.Statement.SourceSpan;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -59,6 +62,33 @@ class RetainedCatalogueHybridTest {
                 .extracting(CatalogueAnalysisPreview.Node::code).containsExactly("UA.backup");
         assertThat(result.nodes().stream().filter(node -> node.score() == null))
                 .extracting(CatalogueAnalysisPreview.Node::code).containsExactly("UA", "UA.systems");
+    }
+
+    @Test void localPreferenceGetsTheLastSlotUnlessAnExplicitWorkflowStepNeedsIt() {
+        var selection = selection();
+        var roots = Set.of("UA");
+        var lexical = selection.query("backup", roots);
+        var identityEvidence = new SourceSpan(0, 8, "Identity");
+        var backupEvidence = new SourceSpan(9, 15, "backup");
+        var preferred = new OrganizationFragmentUse("it", "IT", "it", "IT", "local-identity", "Identity service",
+                "UserApplication", "repo", "b".repeat(64));
+        var local = new ArchitectureFragmentMatch("ATTRIBUTE_ACCESS_DECISION", ArchitectureFragmentMatch.VERSION,
+                ArchitectureFragmentMatch.Status.SUGGESTED,
+                List.of(new ArchitectureFragmentMatch.Role("identity", true, ArchitectureFragmentMatch.Finding.PRESENT, identityEvidence)),
+                List.of(new ArchitectureFragmentMatch.Binding("UA.identity", "00000000-0000-0000-0000-000000000001", "identity")),
+                List.of(), List.of(), List.of(), List.of(), preferred);
+        var workflow = new ArchitectureFragmentMatch("BACKGROUND_JOB", ArchitectureFragmentMatch.VERSION,
+                ArchitectureFragmentMatch.Status.SUGGESTED,
+                List.of(new ArchitectureFragmentMatch.Role("backup", true, ArchitectureFragmentMatch.Finding.PRESENT, backupEvidence, "backup")),
+                List.of(new ArchitectureFragmentMatch.Binding("UA.backup", "00000000-0000-0000-0000-000000000002", "backup")),
+                List.of());
+
+        assertThat(ArchitectureFragmentLibrary.augment(List.of(local), selection, lexical, roots, 1).nodes())
+                .filteredOn(CatalogueAnalysisPreview.Node::architectureCandidate)
+                .extracting(CatalogueAnalysisPreview.Node::code).containsExactly("UA.identity");
+        assertThat(ArchitectureFragmentLibrary.augment(List.of(local, workflow), selection, lexical, roots, 1).nodes())
+                .filteredOn(CatalogueAnalysisPreview.Node::architectureCandidate)
+                .extracting(CatalogueAnalysisPreview.Node::code).containsExactly("UA.backup");
     }
 
     private RetainedCataloguePreview.Selection selection() {

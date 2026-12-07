@@ -1,0 +1,999 @@
+{
+  "case": "FIBF-001",
+  "baselineCommit": "70b08573f90022b448b6350fad3793e706873b7f",
+  "candidateSourceTree": "b7e1f104efd06e749237d1c70628613068f5b7d7",
+  "comparison": {
+    "baseline": {
+      "oracleSha256": "d48d3f4c2788dcf5c02aa0cc354f9f39bd6a9b08f977024e40355fb1d00355d3",
+      "submittedAnalysisSettings": {
+        "provider": "CUSTOM_OPENAI",
+        "analysisLanguage": "de",
+        "maxArchitectureNodes": 48,
+        "candidateReview": true,
+        "model": {
+          "scope": {
+            "taxonomyRoots": [
+              "BP",
+              "BR",
+              "CP",
+              "CI",
+              "CO",
+              "CR",
+              "IP",
+              "UA"
+            ],
+            "architectureFragments": true,
+            "mode": "FULL"
+          }
+        }
+      },
+      "benchmarkPaths": {
+        "main": "FIBF-ZAHLUNG",
+        "exception": "FIBF-OHNE-MITTEL"
+      },
+      "firstObservedBenchmarkPaths": {
+        "main": null,
+        "exception": null
+      },
+      "observations": [
+        {
+          "attempt": "1",
+          "snapshotId": "57f3ef4c-bfac-4412-8241-45a55fc3b182",
+          "snapshotSha256": "06458570aaf83064bd25c5f355a951d8c293fa569229065264444989e60b6bdb",
+          "elapsedToObservedSnapshotMs": 83375,
+          "technicalStatus": "PARTIAL",
+          "model": "assistant-source-fragments",
+          "provider": "CUSTOM_OPENAI",
+          "taxonomyFingerprint": "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "analysisScope": {
+            "taxonomyRoots": [
+              "BP",
+              "BR",
+              "CI",
+              "CO",
+              "CP",
+              "CR",
+              "IP",
+              "UA"
+            ],
+            "mode": "FULL",
+            "architectureFragments": true
+          },
+          "sourceSha256": "a3914d7d6b699eb9dc08f59279c25cf589ead2080690f1954a8ea0669a2d0e56",
+          "expectedSourceDecisionRecorded": false,
+          "jobSha256": "14c3919bfc010f6d2dc5a6542e82824e93662fb2d421ab47802609e296cd8806",
+          "relationStopReason": "",
+          "maxTotalCalls": 8,
+          "callsPerSlice": 8,
+          "relationCalls": 8,
+          "relationCallsThisCycle": 8,
+          "journalAttemptedCalls": 10,
+          "journalCompletedCalls": 8,
+          "functionalReview": {
+            "reviewer": "Independent model review; the saved design was assessed separately from the operator answering provider prompts.",
+            "DUTY": {
+              "CONTRADICTED": 0,
+              "MISSING": 4,
+              "PARTIAL": 2,
+              "SUPPORTED": 0,
+              "UNASSESSED": 0
+            },
+            "PATH": {
+              "CONTRADICTED": 0,
+              "MISSING": 1,
+              "PARTIAL": 1,
+              "SUPPORTED": 0,
+              "UNASSESSED": 0
+            },
+            "openCriteria": [
+              "FIBF-EINGANG",
+              "FIBF-DREIWEGE",
+              "FIBF-ERGEBNIS",
+              "FIBF-MITTEL",
+              "FIBF-SPERRE",
+              "FIBF-KANAL",
+              "FIBF-ZAHLUNG",
+              "FIBF-OHNE-MITTEL"
+            ],
+            "humanCorrectionSeconds": null,
+            "assistantCorrectionSeconds": null,
+            "unsupportedAdditions": 0,
+            "benchmarkPathVerdicts": {
+              "main": "MISSING",
+              "exception": "PARTIAL"
+            },
+            "requiredPathCoverage": {
+              "supported": 0,
+              "required": 2,
+              "recall": 0.0
+            }
+          },
+          "relay": {
+            "completedRequestsContainingExactSource": 8,
+            "deliveredRequestsContainingExactSource": 8,
+            "otherReceiptsOverlappingWindow": 0,
+            "sourceBoundRelayWaitMs": 76073,
+            "attestedFreshDeliveries": 7,
+            "unclassifiedDeliveries": 1,
+            "sourceBoundRequestsAcrossWindowBoundary": 0,
+            "freshModelCalls": null,
+            "requestsWithoutTerminalReceiptForModel": 0
+          }
+        }
+      ],
+      "caseId": "FIBF-001",
+      "firstObservedSupportedPath": null,
+      "firstObservedUsableDraft": null,
+      "unobservedRelationBudgets": [
+        16,
+        32,
+        64
+      ]
+    },
+    "candidate": {
+      "oracleSha256": "d48d3f4c2788dcf5c02aa0cc354f9f39bd6a9b08f977024e40355fb1d00355d3",
+      "submittedAnalysisSettings": {
+        "provider": "CUSTOM_OPENAI",
+        "analysisLanguage": "de",
+        "maxArchitectureNodes": 48,
+        "candidateReview": true,
+        "model": {
+          "scope": {
+            "taxonomyRoots": [
+              "BP",
+              "BR",
+              "CP",
+              "CI",
+              "CO",
+              "CR",
+              "IP",
+              "UA"
+            ],
+            "architectureFragments": true,
+            "mode": "FULL"
+          }
+        }
+      },
+      "benchmarkPaths": {
+        "main": "FIBF-ZAHLUNG",
+        "exception": "FIBF-OHNE-MITTEL"
+      },
+      "firstObservedBenchmarkPaths": {
+        "main": null,
+        "exception": null
+      },
+      "observations": [
+        {
+          "attempt": "1",
+          "snapshotId": "a308970f-f31f-4583-9ef4-e0f63a0dacec",
+          "snapshotSha256": "0e4dc4e2a612aef564d3edc736b87f9dd0b943d6cc2a7fcf2092685d365498d0",
+          "elapsedToObservedSnapshotMs": 7821,
+          "technicalStatus": "PARTIAL",
+          "model": "assistant-source-fragments",
+          "provider": "CUSTOM_OPENAI",
+          "taxonomyFingerprint": "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+          "promptFingerprint": "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+          "analysisScope": {
+            "taxonomyRoots": [
+              "BP",
+              "BR",
+              "CI",
+              "CO",
+              "CP",
+              "CR",
+              "IP",
+              "UA"
+            ],
+            "mode": "FULL",
+            "architectureFragments": true
+          },
+          "sourceSha256": "a3914d7d6b699eb9dc08f59279c25cf589ead2080690f1954a8ea0669a2d0e56",
+          "expectedSourceDecisionRecorded": false,
+          "jobSha256": "8278c608c726cd3e01bd070c58dffd50dae54c401f2c930236cfe79d4d53676f",
+          "relationStopReason": "",
+          "maxTotalCalls": 8,
+          "callsPerSlice": 8,
+          "relationCalls": 8,
+          "relationCallsThisCycle": 8,
+          "journalAttemptedCalls": 10,
+          "journalCompletedCalls": 8,
+          "functionalReview": {
+            "reviewer": "Independent model review; the saved design was assessed separately from the operator answering provider prompts.",
+            "DUTY": {
+              "CONTRADICTED": 0,
+              "MISSING": 4,
+              "PARTIAL": 2,
+              "SUPPORTED": 0,
+              "UNASSESSED": 0
+            },
+            "PATH": {
+              "CONTRADICTED": 0,
+              "MISSING": 1,
+              "PARTIAL": 1,
+              "SUPPORTED": 0,
+              "UNASSESSED": 0
+            },
+            "openCriteria": [
+              "FIBF-EINGANG",
+              "FIBF-DREIWEGE",
+              "FIBF-ERGEBNIS",
+              "FIBF-MITTEL",
+              "FIBF-SPERRE",
+              "FIBF-KANAL",
+              "FIBF-ZAHLUNG",
+              "FIBF-OHNE-MITTEL"
+            ],
+            "humanCorrectionSeconds": null,
+            "assistantCorrectionSeconds": null,
+            "unsupportedAdditions": 0,
+            "benchmarkPathVerdicts": {
+              "main": "MISSING",
+              "exception": "PARTIAL"
+            },
+            "requiredPathCoverage": {
+              "supported": 0,
+              "required": 2,
+              "recall": 0.0
+            }
+          },
+          "relay": {
+            "completedRequestsContainingExactSource": 8,
+            "deliveredRequestsContainingExactSource": 8,
+            "otherReceiptsOverlappingWindow": 0,
+            "sourceBoundRelayWaitMs": 1126,
+            "attestedFreshDeliveries": 0,
+            "unclassifiedDeliveries": 8,
+            "sourceBoundRequestsAcrossWindowBoundary": 0,
+            "freshModelCalls": null,
+            "requestsWithoutTerminalReceiptForModel": 0
+          }
+        }
+      ],
+      "caseId": "FIBF-001",
+      "firstObservedSupportedPath": null,
+      "firstObservedUsableDraft": null,
+      "unobservedRelationBudgets": [
+        16,
+        32,
+        64
+      ]
+    }
+  },
+  "artifacts": {
+    "baseline": {
+      "relayReceiptExcerpts": [
+        {
+          "receiptSha256": "167db9ac8f9c71bdafd328b4a51a23f630806b27e3a9a23f6fa561c3b9abf10a",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:14:23.300003652Z",
+          "finishedAt": "2026-12-06T20:14:23.368714531Z",
+          "requestSha256": "0bd7afdd3158cc8d138a63f4e430edc2b00734b09dca3e7a454e8ad7af63e891",
+          "deliveredSha256": "af21b3b4c98aed81e016e01d76c29fe9bbd2452c8b408aa2ff7a7a09e8df759f",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "687242c36fd4950dd60de85e4c9477afd86c107085da9c594989c36875720308",
+          "answerMode": "FRESH",
+          "startedAt": "2026-12-06T20:14:23.442379461Z",
+          "finishedAt": "2026-12-06T20:14:30.461727541Z",
+          "requestSha256": "a619538506f5fe7877d55d996f404042e66535c2c3594abd36836a95f7790ec2",
+          "deliveredSha256": "81fd347588ed52843ef6a3e5cea7c7a14d00e8ed7a5fc0150608a75a806f64d7",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "725ad911ca43db639619976d996af16cfe37ff97b902f58cb26e5acac69423ad",
+          "answerMode": "FRESH",
+          "startedAt": "2026-12-06T20:14:30.672360591Z",
+          "finishedAt": "2026-12-06T20:14:45.822762114Z",
+          "requestSha256": "177eaeab33068d115f81740ffb277f80a9c3a437efc4a64919f6c214d12715b2",
+          "deliveredSha256": "7fe36fcda362e1602ac523b8a5ea17db0679559e9735747c4ff8054071210f0d",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "9dd90c9cf9ddd3c3fe270c520bceb758e42f8ad1573e186aa1d2ae62f299ae13",
+          "answerMode": "FRESH",
+          "startedAt": "2026-12-06T20:14:45.912753622Z",
+          "finishedAt": "2026-12-06T20:15:07.521099038Z",
+          "requestSha256": "5c3e8c38cc6232e7e9bdefa40f46fe6a7da97a7c2f9a8310b7c0a4e13cf0df7e",
+          "deliveredSha256": "d9b7109ce90383b55a364884ba897c1891fc5b1cb7909b0d66cebf6350c65b62",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "d3beffad6e543329005c9c2111aba4436ab86b8b5a14c844d2ef477654f2f3db",
+          "answerMode": "FRESH",
+          "startedAt": "2026-12-06T20:15:07.610113355Z",
+          "finishedAt": "2026-12-06T20:15:16.644706980Z",
+          "requestSha256": "01e9aeff74697e25a3f60d8330505fd74a69a4754b660c2eee5b2b99a7ce5485",
+          "deliveredSha256": "4dd85a5df70959213c11a3faac94b4df221b14ef9599d9db73b24afbcf6336a4",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "ead2277b484a6d70788a2e5ce5ca95aca7845039d83a39385408dae2161ede10",
+          "answerMode": "FRESH",
+          "startedAt": "2026-12-06T20:15:16.677646701Z",
+          "finishedAt": "2026-12-06T20:15:23.557604483Z",
+          "requestSha256": "90bbf7d90e17d64179aea36bef323735d280aa2a8bfffd5b8cf5a6e8c6798be6",
+          "deliveredSha256": "f795e95942a99c998f12ac53e2a24ac3b89ec409e6f667c5c4dfb2109af0238f",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "0335e49d8bd4eb0ef1ecc2906c5b8e971edd94c54658c7ab7229712c4fb2587f",
+          "answerMode": "FRESH",
+          "startedAt": "2026-12-06T20:15:23.628558619Z",
+          "finishedAt": "2026-12-06T20:15:29.951761380Z",
+          "requestSha256": "a45ef26c0f5c501b3f78428043c91d4b7a092176a24ec74f7579c6154eb64bfc",
+          "deliveredSha256": "28269b9df12e74ec81c176f8c83ed44521947ddedd3408cfca3fe5d3f824144c",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "28da01200b4692d6669aaefc903b3619bd250ff5b9f37a5faa829a6c946a22ed",
+          "answerMode": "FRESH",
+          "startedAt": "2026-12-06T20:15:29.998026425Z",
+          "finishedAt": "2026-12-06T20:15:39.986756357Z",
+          "requestSha256": "9352d9f14084de43158ca7cc496d6c84f884683e1f4fb341a4831c9df4ed0a31",
+          "deliveredSha256": "3a7ed609f87d3d76fe694728eb7ec5ad5f4d30caffd76e6f4e7341c9276b3789",
+          "outcome": "delivered"
+        }
+      ],
+      "nativeSnapshotSha256": "06458570aaf83064bd25c5f355a951d8c293fa569229065264444989e60b6bdb",
+      "jobSha256": "14c3919bfc010f6d2dc5a6542e82824e93662fb2d421ab47802609e296cd8806",
+      "observation": {
+        "at": "2026-12-06T20:15:42.261325Z",
+        "start": "2026-12-06T20:14:18.595770Z",
+        "seconds": 83.375,
+        "caseId": "FIBF-001",
+        "versionId": 1,
+        "sourceSha256": "a3914d7d6b699eb9dc08f59279c25cf589ead2080690f1954a8ea0669a2d0e56",
+        "snapshotId": "57f3ef4c-bfac-4412-8241-45a55fc3b182",
+        "relationCalls": 8,
+        "relationCallsThisCycle": 8
+      },
+      "analysisRequest": {
+        "analysisLanguage": "de",
+        "maxArchitectureNodes": 48,
+        "candidateReview": true,
+        "model": {
+          "scope": {
+            "taxonomyRoots": [
+              "BP",
+              "BR",
+              "CP",
+              "CI",
+              "CO",
+              "CR",
+              "IP",
+              "UA"
+            ],
+            "architectureFragments": true,
+            "mode": "FULL"
+          }
+        },
+        "provider": "CUSTOM_OPENAI"
+      },
+      "exportSha256": {
+        "report.html": "9a2d5b103c2a244d980847ec3776e975544f74d242aa961d4f23959c11f146c8",
+        "report.json": "cbdaae128efd3bafde58febd241163c067b62ffea8d56d6810c3d2a3265fd0b5"
+      },
+      "reportStatus": "DRAFT_INCOMPLETE",
+      "independentReview": {
+        "snapshotId": "57f3ef4c-bfac-4412-8241-45a55fc3b182",
+        "snapshotSha256": "06458570aaf83064bd25c5f355a951d8c293fa569229065264444989e60b6bdb",
+        "oracleSha256": "d48d3f4c2788dcf5c02aa0cc354f9f39bd6a9b08f977024e40355fb1d00355d3",
+        "reviewer": "Independent model review; the saved design was assessed separately from the operator answering provider prompts.",
+        "criteria": [
+          {
+            "id": "FIBF-EINGANG",
+            "verdict": "MISSING",
+            "rationale": "Im Projektmodell sind weder Lieferant oder Empfänger noch die gerichtete Rechnungsübergabe modelliert.",
+            "pointers": [
+              "/analysis/architectureView/includedElements",
+              "/analysis/architectureView/includedRelationships"
+            ]
+          },
+          {
+            "id": "FIBF-DREIWEGE",
+            "verdict": "MISSING",
+            "rationale": "Rechnung, Wareneingang und Bestellung des Vorgangs fehlen als modellierte Eingaben eines gemeinsamen Abgleichs.",
+            "pointers": [
+              "/analysis/architectureView/includedElements",
+              "/analysis/architectureView/includedRelationships"
+            ]
+          },
+          {
+            "id": "FIBF-ERGEBNIS",
+            "verdict": "MISSING",
+            "rationale": "Das Modell enthält kein Ergebnisobjekt für die aus einem erfolgreichen Abgleich hervorgehende validierte Rechnung.",
+            "pointers": [
+              "/analysis/architectureView/includedElements",
+              "/analysis/architectureView/includedRelationships"
+            ]
+          },
+          {
+            "id": "FIBF-MITTEL",
+            "verdict": "PARTIAL",
+            "rationale": "Der Antwortgeber hat die Mittelbedingung für BR-1001 konkretisiert. Der Schritt steht auf OPEN, sein Ziel fehlt im Modell.",
+            "pointers": [
+              "/analysis/relationSearchReport/functionalFlows/0/steps/0",
+              "/analysis/requirementEvidence/duties/0",
+              "/analysis/architectureView/includedRelationships"
+            ]
+          },
+          {
+            "id": "FIBF-SPERRE",
+            "verdict": "PARTIAL",
+            "rationale": "Die ausstehende Rückmeldung und die Sperre stehen im offenen Schritt ohne gebundenes Empfängerobjekt.",
+            "pointers": [
+              "/analysis/relationSearchReport/functionalFlows/0/steps/1",
+              "/analysis/requirementEvidence/duties/1",
+              "/analysis/architectureView/includedRelationships"
+            ]
+          },
+          {
+            "id": "FIBF-KANAL",
+            "verdict": "MISSING",
+            "rationale": "Die Wahl des Übermittlungswegs steht im Original. Die gesonderte Liste offener Quellenentscheidungen ist leer.",
+            "pointers": [
+              "/analysis/requirementEvidence/outcomeTrace/sourceDecisions",
+              "/analysis/architectureView/originalRequirementText"
+            ]
+          },
+          {
+            "id": "FIBF-ZAHLUNG",
+            "verdict": "MISSING",
+            "rationale": "Kein gerichteter Modellpfad verbindet die eingehenden Unterlagen und Freigabevoraussetzungen mit der Zahlungsanforderung.",
+            "pointers": [
+              "/analysis/architectureView/includedElements",
+              "/analysis/architectureView/includedRelationships",
+              "/analysis/relationSearchReport/functionalFlows/0/connectedPath"
+            ]
+          },
+          {
+            "id": "FIBF-OHNE-MITTEL",
+            "verdict": "PARTIAL",
+            "rationale": "Die Sperrbedingung ist fachlich zutreffend erfasst, aber der einzige einschlägige Schritt hat kein Ziel. Der Pfad ist leer.",
+            "pointers": [
+              "/analysis/relationSearchReport/functionalFlows/0/steps/1",
+              "/analysis/relationSearchReport/functionalFlows/0/connectedPath",
+              "/analysis/architectureView/includedRelationships"
+            ]
+          }
+        ],
+        "usableDraft": false,
+        "usabilityRationale": "Keiner der beiden Pflichtpfade ist vollständig modelliert.",
+        "unsupportedAdditions": 0
+      },
+      "snapshotExcerpt": {
+        "analysis": {
+          "architectureView": {
+            "originalRequirementText": "Für bereits bestellte Lieferungen braucht die Finanzstelle einen nachvollziehbaren Weg bis zur Zahlungsanforderung. Der Lieferant reicht der Behörde seine Rechnung ein. Die Prüfung führt die angenommene Rechnung, den Nachweis des Wareneingangs und die genehmigte Bestellung zu demselben Vorgang zusammen. Aus einem erfolgreichen Abgleich entsteht die validierte Rechnung. Die Finanzstelle darf die Zahlung erst nach positiver Rückmeldung zur Mittelverfügbarkeit anfordern. Fehlt diese Rückmeldung, muss die Zahlungsanforderung gesperrt bleiben. Ob die Nachweise per Schnittstelle oder manuell eintreffen, bleibt offen.",
+            "totalElements": 0,
+            "totalRelationships": 0,
+            "includedElements": [],
+            "includedRelationships": []
+          },
+          "requirementEvidence": {
+            "sourceSha256": "a3914d7d6b699eb9dc08f59279c25cf589ead2080690f1954a8ea0669a2d0e56",
+            "duties": [
+              {
+                "id": "18b21a6b7171001a0b2377cf7520b4b4241727117a0b6c3a9a683b287631f743",
+                "span": {
+                  "start": 372,
+                  "end": 472,
+                  "exactText": "Die Finanzstelle darf die Zahlung erst nach positiver Rückmeldung zur Mittelverfügbarkeit anfordern."
+                },
+                "kind": "CONSTRAINT",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              },
+              {
+                "id": "59d182f27f1b129eaf2c8d5aa2e49de28251b66fc24fd1b3a93fb0bafcb6ed0f",
+                "span": {
+                  "start": 473,
+                  "end": 544,
+                  "exactText": "Fehlt diese Rückmeldung, muss die Zahlungsanforderung gesperrt bleiben."
+                },
+                "kind": "FUNCTION",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              }
+            ],
+            "architectureFragments": [
+              {
+                "id": "EVIDENCE_ASSIGNMENT",
+                "version": "c3-fragments-v3",
+                "status": "INCOMPLETE",
+                "roles": [
+                  {
+                    "id": "evidence",
+                    "required": true,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 168,
+                      "end": 297,
+                      "exactText": " Die Prüfung führt die angenommene Rechnung, den Nachweis des Wareneingangs und die genehmigte Bestellung zu demselben Vorgang zu"
+                    }
+                  },
+                  {
+                    "id": "retrieval",
+                    "required": true,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 390,
+                      "end": 472,
+                      "exactText": "arf die Zahlung erst nach positiver Rückmeldung zur Mittelverfügbarkeit anfordern."
+                    }
+                  },
+                  {
+                    "id": "assignment",
+                    "required": true,
+                    "finding": "MISSING",
+                    "evidence": null
+                  },
+                  {
+                    "id": "case",
+                    "required": true,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 215,
+                      "end": 304,
+                      "exactText": "n Nachweis des Wareneingangs und die genehmigte Bestellung zu demselben Vorgang zusammen."
+                    }
+                  }
+                ],
+                "candidates": [],
+                "recordedRelationships": []
+              }
+            ],
+            "sourceProcessReview": {
+              "sourceSha256": "a3914d7d6b699eb9dc08f59279c25cf589ead2080690f1954a8ea0669a2d0e56",
+              "clauses": [
+                {
+                  "kind": "CONDITION",
+                  "span": {
+                    "start": 473,
+                    "end": 544
+                  },
+                  "condition": {
+                    "start": 473,
+                    "end": 496
+                  },
+                  "action": {
+                    "start": 498,
+                    "end": 544
+                  }
+                }
+              ],
+              "unexaminedSentences": 0
+            },
+            "outcomeTrace": {
+              "sourceDecisions": []
+            }
+          },
+          "relationSearchReport": {
+            "totalCalls": 8,
+            "maxCalls": 8,
+            "stopReason": "",
+            "functionalFlows": [
+              {
+                "goalQuote": "bis zur Zahlungsanforderung",
+                "actorQuote": "Die Finanzstelle",
+                "objectQuote": "die Zahlungsanforderung",
+                "steps": [
+                  {
+                    "sourceId": "BR-1001",
+                    "targetId": "",
+                    "inputState": "Für den Rechnungsvorgang liegt eine positive Rückmeldung zur Mittelverfügbarkeit vor.",
+                    "outputState": "Die Finanzstelle darf die Zahlung für diesen Vorgang anfordern.",
+                    "position": "END",
+                    "state": "OPEN",
+                    "condition": "erst nach positiver Rückmeldung zur Mittelverfügbarkeit"
+                  },
+                  {
+                    "sourceId": "BR-1001",
+                    "targetId": "",
+                    "inputState": "Für den Rechnungsvorgang fehlt die positive Rückmeldung zur Mittelverfügbarkeit.",
+                    "outputState": "Die Zahlungsanforderung für diesen Rechnungsvorgang bleibt gesperrt.",
+                    "position": "END",
+                    "state": "OPEN",
+                    "condition": "Fehlt diese Rückmeldung"
+                  }
+                ],
+                "connectedPath": []
+              }
+            ],
+            "budget": {
+              "callsPerSlice": 8,
+              "maxTotalCalls": 8,
+              "newCalls": 8,
+              "spentCalls": 8,
+              "automatic": false,
+              "slices": 1,
+              "sourcesPerSlice": 128,
+              "workItemsPerSlice": 4096,
+              "sourceCohortSize": 128
+            }
+          }
+        }
+      }
+    },
+    "candidate": {
+      "relayReceiptExcerpts": [
+        {
+          "receiptSha256": "fcf9093abff7b5a882bc0a7871abc99d5e87fa5c13a9b3352bb341117426500d",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:22:17.782921265Z",
+          "finishedAt": "2026-12-06T20:22:17.855369755Z",
+          "requestSha256": "b039080476cfedf6d9b921f6758e134c01fcfa88e1fbee2d862253891109ac3e",
+          "deliveredSha256": "ee4c3520007e4cbab74430e78296765fe943d98b10285834e9b55bfb329bed77",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "c9bde4db42ed1b79d87b3ada0f726452b468608b19bcb1ef16cf29fc61159fc1",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:22:17.928058234Z",
+          "finishedAt": "2026-12-06T20:22:18.032247124Z",
+          "requestSha256": "69c113b5e03a01db2b3a0de9c0e4b88fe08b433ae588c326a0b8e4c9c028425e",
+          "deliveredSha256": "6023301fe7baaef476769f2920f3a910aa148eeb5c08963462fc7947877d423b",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "3487cb24c0c22af3a11d399071770dd0c5dbf50652d96fd61427ef77dd0c975e",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:22:18.075975901Z",
+          "finishedAt": "2026-12-06T20:22:18.230034135Z",
+          "requestSha256": "a1f87175d4974a8dd970002398a830bd77a49da50afbbd437e5ea52f39a57460",
+          "deliveredSha256": "074df7dfdd3d6c852815b8e952c6fe719b4f4372a71b076979b80f8c2e7c8d80",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "de3fc683181cf2ad931b982f1741dc57d6bc647fdd854f230e4f33f64cb13a03",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:22:18.271115677Z",
+          "finishedAt": "2026-12-06T20:22:18.425085892Z",
+          "requestSha256": "cce7a493eda07762a2c08a710f9e03093c52dd501cfe97c19851ec480620b91e",
+          "deliveredSha256": "2f96e2eb7c29a4e90513e20bce789a3f740cbe7cb62cebe190d8f361dcab5606",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "09659aa64441bb2e1ddecb8b21945220b159e744d5f46c3017781d117329c84b",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:22:18.501085243Z",
+          "finishedAt": "2026-12-06T20:22:18.630008125Z",
+          "requestSha256": "aadf57405500df0d856019710a2dbbe4b170d363f59f9ab6d676567016f029db",
+          "deliveredSha256": "2280d1da43f692b14fb58353f126ea32f35a75876b3b23b33c03e85e7101bcd0",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "560d3621bba8e86581962e814bc594efeb71b6add4775c6ebfb95ae6967223bb",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:22:18.661994712Z",
+          "finishedAt": "2026-12-06T20:22:18.815997223Z",
+          "requestSha256": "1bc5019ae93b3056a81bce875ef33434724b0183f7dc36b6e116cf5c1dc91577",
+          "deliveredSha256": "c982ee3f19b14301e0caf03d067030012783a28e2da2fc43e028006269d1df37",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "161ccac3c0c8c59ce0da6a10262aaf247c12c1bc8ec0bc56e4a67eb9aff07ebf",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:22:18.847054822Z",
+          "finishedAt": "2026-12-06T20:22:19.026694566Z",
+          "requestSha256": "09e19d879c405105ae1646adb188d1a6907e8f76bee5b5fc4e0bc1e0de62600f",
+          "deliveredSha256": "59c2c340a47d9505a13d61d082696d27fcefbe064fd2ca3303281831f0f01e88",
+          "outcome": "delivered"
+        },
+        {
+          "receiptSha256": "b8293e0fdbcc5b30368c08658df68e1329b8ccefceb051f8698c12b262558ae8",
+          "answerMode": "CANONICAL_REPLAY",
+          "startedAt": "2026-12-06T20:22:19.051562460Z",
+          "finishedAt": "2026-12-06T20:22:19.230803182Z",
+          "requestSha256": "4d64e7ce1ee2d9ebaf729515066f08b8ee6e5b734d0253ae05d5521d56a3c123",
+          "deliveredSha256": "4576ddcce5f6d7807708aed3030bbda132a7b54c134d9c2318eb09d836910978",
+          "outcome": "delivered"
+        }
+      ],
+      "nativeSnapshotSha256": "0e4dc4e2a612aef564d3edc736b87f9dd0b943d6cc2a7fcf2092685d365498d0",
+      "jobSha256": "8278c608c726cd3e01bd070c58dffd50dae54c401f2c930236cfe79d4d53676f",
+      "observation": {
+        "at": "2026-12-06T20:22:21.300052Z",
+        "start": "2026-12-06T20:22:13.250863Z",
+        "seconds": 7.821,
+        "caseId": "FIBF-001",
+        "versionId": 1,
+        "sourceSha256": "a3914d7d6b699eb9dc08f59279c25cf589ead2080690f1954a8ea0669a2d0e56",
+        "snapshotId": "a308970f-f31f-4583-9ef4-e0f63a0dacec",
+        "relationCalls": 8,
+        "relationCallsThisCycle": 8
+      },
+      "analysisRequest": {
+        "analysisLanguage": "de",
+        "maxArchitectureNodes": 48,
+        "candidateReview": true,
+        "model": {
+          "scope": {
+            "taxonomyRoots": [
+              "BP",
+              "BR",
+              "CP",
+              "CI",
+              "CO",
+              "CR",
+              "IP",
+              "UA"
+            ],
+            "architectureFragments": true,
+            "mode": "FULL"
+          }
+        },
+        "provider": "CUSTOM_OPENAI"
+      },
+      "exportSha256": {
+        "report.html": "e471ed634f8dc8837fa0121f29790a5da51cca29cca727ff193ecab329ff4ed4",
+        "report.json": "6b33c98e7869309ad93fef5b7871013978abdb0eb2fd887004d698735f3f7ca1"
+      },
+      "reportStatus": "DRAFT_INCOMPLETE",
+      "independentReview": {
+        "snapshotId": "a308970f-f31f-4583-9ef4-e0f63a0dacec",
+        "snapshotSha256": "0e4dc4e2a612aef564d3edc736b87f9dd0b943d6cc2a7fcf2092685d365498d0",
+        "oracleSha256": "d48d3f4c2788dcf5c02aa0cc354f9f39bd6a9b08f977024e40355fb1d00355d3",
+        "reviewer": "Independent model review; the saved design was assessed separately from the operator answering provider prompts.",
+        "criteria": [
+          {
+            "id": "FIBF-EINGANG",
+            "verdict": "MISSING",
+            "rationale": "Der Auftrag nennt den externen Rechnungseingang. Weder Lieferant noch Empfänger wurden als Architekturelement mit einer Rechnungsübergabe gespeichert.",
+            "pointers": [
+              "/analysis/architectureView/includedElements",
+              "/analysis/architectureView/includedRelationships"
+            ]
+          },
+          {
+            "id": "FIBF-DREIWEGE",
+            "verdict": "MISSING",
+            "rationale": "Das unvollständige Fragment EVIDENCE_ASSIGNMENT markiert Textstellen zu Nachweisen und zum Vorgang. Ein Abgleich mit je einer Eingabe für Rechnung, Bestellung und Wareneingang fehlt.",
+            "pointers": [
+              "/analysis/architectureView/includedElements",
+              "/analysis/architectureView/includedRelationships",
+              "/analysis/requirementEvidence/architectureFragments/0"
+            ]
+          },
+          {
+            "id": "FIBF-ERGEBNIS",
+            "verdict": "MISSING",
+            "rationale": "Weder die Liste der Elemente noch die Liste ihrer Beziehungen enthält ein Ergebnis des Abgleichs.",
+            "pointers": [
+              "/analysis/architectureView/includedElements",
+              "/analysis/architectureView/includedRelationships"
+            ]
+          },
+          {
+            "id": "FIBF-MITTEL",
+            "verdict": "PARTIAL",
+            "rationale": "Der erste BR-1001-Schritt bindet die Zahlungsanforderung an die positive Mittelrückmeldung. Er steht auf OPEN, die Zielkennung ist leer.",
+            "pointers": [
+              "/analysis/relationSearchReport/functionalFlows/0/steps/0",
+              "/analysis/requirementEvidence/duties/0",
+              "/analysis/architectureView/includedRelationships"
+            ]
+          },
+          {
+            "id": "FIBF-SPERRE",
+            "verdict": "PARTIAL",
+            "rationale": "Der zweite offene Schritt beschreibt die ausstehende Rückmeldung und die Sperre zutreffend. Gefunden wurde kein an ein Ziel gebundener Übergang.",
+            "pointers": [
+              "/analysis/relationSearchReport/functionalFlows/0/steps/1",
+              "/analysis/requirementEvidence/duties/1",
+              "/analysis/architectureView/includedRelationships"
+            ]
+          },
+          {
+            "id": "FIBF-KANAL",
+            "verdict": "MISSING",
+            "rationale": "Die Originalanforderung ist vollständig erhalten. Die Liste der offenen Quellenentscheidungen enthält den Übermittlungsweg nicht.",
+            "pointers": [
+              "/analysis/requirementEvidence/outcomeTrace/sourceDecisions",
+              "/analysis/architectureView/originalRequirementText"
+            ]
+          },
+          {
+            "id": "FIBF-ZAHLUNG",
+            "verdict": "MISSING",
+            "rationale": "Die Prüfung der drei Eingaben und die validierte Rechnung fehlen im Architekturmodell. Der einzige Funktionsfluss enthält zwei isolierte Endschritte und einen leeren Pfad.",
+            "pointers": [
+              "/analysis/architectureView/includedElements",
+              "/analysis/architectureView/includedRelationships",
+              "/analysis/relationSearchReport/functionalFlows/0"
+            ]
+          },
+          {
+            "id": "FIBF-OHNE-MITTEL",
+            "verdict": "PARTIAL",
+            "rationale": "Der bedingte Endschritt beschreibt das Sperren. Die validierte Rechnung und der Empfänger der Sperre sind als Modellknoten ungebunden.",
+            "pointers": [
+              "/analysis/architectureView/includedElements",
+              "/analysis/architectureView/includedRelationships",
+              "/analysis/relationSearchReport/functionalFlows/0/steps/1",
+              "/analysis/relationSearchReport/functionalFlows/0/connectedPath"
+            ]
+          }
+        ],
+        "usableDraft": false,
+        "usabilityRationale": "Das Modell enthält weder die vollständige positive Prüfungskette noch einen gebundenen Sperrpfad.",
+        "unsupportedAdditions": 0
+      },
+      "snapshotExcerpt": {
+        "analysis": {
+          "architectureView": {
+            "originalRequirementText": "Für bereits bestellte Lieferungen braucht die Finanzstelle einen nachvollziehbaren Weg bis zur Zahlungsanforderung. Der Lieferant reicht der Behörde seine Rechnung ein. Die Prüfung führt die angenommene Rechnung, den Nachweis des Wareneingangs und die genehmigte Bestellung zu demselben Vorgang zusammen. Aus einem erfolgreichen Abgleich entsteht die validierte Rechnung. Die Finanzstelle darf die Zahlung erst nach positiver Rückmeldung zur Mittelverfügbarkeit anfordern. Fehlt diese Rückmeldung, muss die Zahlungsanforderung gesperrt bleiben. Ob die Nachweise per Schnittstelle oder manuell eintreffen, bleibt offen.",
+            "totalElements": 0,
+            "totalRelationships": 0,
+            "includedElements": [],
+            "includedRelationships": []
+          },
+          "requirementEvidence": {
+            "sourceSha256": "a3914d7d6b699eb9dc08f59279c25cf589ead2080690f1954a8ea0669a2d0e56",
+            "duties": [
+              {
+                "id": "18b21a6b7171001a0b2377cf7520b4b4241727117a0b6c3a9a683b287631f743",
+                "span": {
+                  "start": 372,
+                  "end": 472,
+                  "exactText": "Die Finanzstelle darf die Zahlung erst nach positiver Rückmeldung zur Mittelverfügbarkeit anfordern."
+                },
+                "kind": "CONSTRAINT",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              },
+              {
+                "id": "59d182f27f1b129eaf2c8d5aa2e49de28251b66fc24fd1b3a93fb0bafcb6ed0f",
+                "span": {
+                  "start": 473,
+                  "end": 544,
+                  "exactText": "Fehlt diese Rückmeldung, muss die Zahlungsanforderung gesperrt bleiben."
+                },
+                "kind": "FUNCTION",
+                "origin": "SOURCE_CANDIDATE",
+                "actor": "",
+                "object": "",
+                "condition": "",
+                "requiredEvidence": "",
+                "state": "OPEN",
+                "witnessIndices": []
+              }
+            ],
+            "architectureFragments": [
+              {
+                "id": "EVIDENCE_ASSIGNMENT",
+                "version": "c3-fragments-v4",
+                "status": "INCOMPLETE",
+                "roles": [
+                  {
+                    "id": "evidence",
+                    "required": true,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 168,
+                      "end": 297,
+                      "exactText": " Die Prüfung führt die angenommene Rechnung, den Nachweis des Wareneingangs und die genehmigte Bestellung zu demselben Vorgang zu"
+                    }
+                  },
+                  {
+                    "id": "retrieval",
+                    "required": true,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 390,
+                      "end": 472,
+                      "exactText": "arf die Zahlung erst nach positiver Rückmeldung zur Mittelverfügbarkeit anfordern."
+                    }
+                  },
+                  {
+                    "id": "assignment",
+                    "required": true,
+                    "finding": "MISSING",
+                    "evidence": null
+                  },
+                  {
+                    "id": "case",
+                    "required": true,
+                    "finding": "PRESENT",
+                    "evidence": {
+                      "start": 215,
+                      "end": 304,
+                      "exactText": "n Nachweis des Wareneingangs und die genehmigte Bestellung zu demselben Vorgang zusammen."
+                    }
+                  }
+                ],
+                "candidates": [],
+                "recordedRelationships": []
+              }
+            ],
+            "sourceProcessReview": {
+              "sourceSha256": "a3914d7d6b699eb9dc08f59279c25cf589ead2080690f1954a8ea0669a2d0e56",
+              "clauses": [
+                {
+                  "kind": "CONDITION",
+                  "span": {
+                    "start": 473,
+                    "end": 544
+                  },
+                  "condition": {
+                    "start": 473,
+                    "end": 496
+                  },
+                  "action": {
+                    "start": 498,
+                    "end": 544
+                  }
+                }
+              ],
+              "unexaminedSentences": 0
+            },
+            "outcomeTrace": {
+              "sourceDecisions": []
+            }
+          },
+          "relationSearchReport": {
+            "totalCalls": 8,
+            "maxCalls": 8,
+            "stopReason": "",
+            "functionalFlows": [
+              {
+                "goalQuote": "bis zur Zahlungsanforderung",
+                "actorQuote": "Die Finanzstelle",
+                "objectQuote": "die Zahlungsanforderung",
+                "steps": [
+                  {
+                    "sourceId": "BR-1001",
+                    "targetId": "",
+                    "inputState": "Für den Rechnungsvorgang liegt eine positive Rückmeldung zur Mittelverfügbarkeit vor.",
+                    "outputState": "Die Finanzstelle darf die Zahlung für diesen Vorgang anfordern.",
+                    "position": "END",
+                    "state": "OPEN",
+                    "condition": "erst nach positiver Rückmeldung zur Mittelverfügbarkeit"
+                  },
+                  {
+                    "sourceId": "BR-1001",
+                    "targetId": "",
+                    "inputState": "Für den Rechnungsvorgang fehlt die positive Rückmeldung zur Mittelverfügbarkeit.",
+                    "outputState": "Die Zahlungsanforderung für diesen Rechnungsvorgang bleibt gesperrt.",
+                    "position": "END",
+                    "state": "OPEN",
+                    "condition": "Fehlt diese Rückmeldung"
+                  }
+                ],
+                "connectedPath": []
+              }
+            ],
+            "budget": {
+              "callsPerSlice": 8,
+              "maxTotalCalls": 8,
+              "newCalls": 8,
+              "spentCalls": 8,
+              "automatic": false,
+              "slices": 1,
+              "sourcesPerSlice": 128,
+              "workItemsPerSlice": 4096,
+              "sourceCohortSize": 128
+            }
+          }
+        }
+      }
+    }
+  }
+}

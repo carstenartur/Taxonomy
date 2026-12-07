@@ -24,6 +24,7 @@ public class AstToModelMapper {
         }
 
         for (BlockAst block : document.getBlocks()) {
+            if (OrganizationFragmentPreferences.hasAmbiguousProperties(block)) model.markAmbiguousFragmentPreferences();
             switch (block.getKind()) {
                 case "organization" -> model.getOrganizations().add(new ArchitectureOrganization(
                         block.getHeaderTokens().size() == 1 ? block.getHeaderTokens().getFirst() : null,

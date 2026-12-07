@@ -89,8 +89,11 @@ final class CandidateDutyReview {
                 if (fragment.status() != com.taxonomy.dto.ArchitectureFragmentMatch.Status.SUGGESTED
                         || fragment.candidates().stream().noneMatch(c -> c.code().equals(node.id()))) continue;
                 var wordingByRole = new LinkedHashMap<String,String>();
+                var offeredRoles = fragment.candidates().stream().filter(b -> b.code().equals(node.id()))
+                        .map(ArchitectureFragmentMatch.Binding::role).toList();
                 for (var role : fragment.roles()) {
-                    if (role.evidence() != null && role.evidence().matches(original))
+                    if ((role.reviewRole() == null || offeredRoles.contains(role.id()) || offeredRoles.contains(role.reviewRole()))
+                            && role.evidence() != null && role.evidence().matches(original))
                         wordingByRole.put(role.id(), role.evidence().exactText());
                 }
                 patterns.put(fragment.id(), wordingByRole);

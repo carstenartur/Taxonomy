@@ -84,8 +84,8 @@ public class PreviewRequirementUseCase {
     private Selection admit(Request request) {
         if (request == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A preview selection is required");
         var workspace = workspaces.resolveUnambiguousContextForRead();
-        var admitted = models.capturePreview(workspace, request.expectedCommit(), request.expectedSemanticRevision(),
-                AnalysisScope.full());
+        var modelScope = new AnalysisScope(Set.of(), AnalysisMode.FULL, request.architectureFragments());
+        var admitted = models.capturePreview(workspace, request.expectedCommit(), request.expectedSemanticRevision(), modelScope);
         var binding = AnalysisRequestModelAdmission.requireExpected(admitted.binding(), request.expectedCommit(),
                 request.expectedSemanticRevision());
         String revision = AdmittedCatalogue.revision(binding);

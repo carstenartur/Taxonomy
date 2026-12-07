@@ -563,9 +563,12 @@
     }
 
     const v2ReferenceModels = ['APPLICATION_DECISION', 'EVIDENCE_ASSIGNMENT', 'WAITLIST_OFFER', 'RESOURCE_BOOKING'];
+    const v3ReferenceModels = [...v2ReferenceModels, 'ARCHIVE_TRANSFER', 'PROCUREMENT_AWARD', 'DATA_CATALOGUE', 'ATTRIBUTE_ACCESS_DECISION'];
+    const v4RevisedModels = ['PROCUREMENT_AWARD', 'BACKGROUND_JOB'];
     const referenceModels = new Map([
         ['c3-fragments-v2', v2ReferenceModels],
-        ['c3-fragments-v3', [...v2ReferenceModels, 'ARCHIVE_TRANSFER', 'PROCUREMENT_AWARD', 'DATA_CATALOGUE', 'ATTRIBUTE_ACCESS_DECISION']]
+        ['c3-fragments-v3', v3ReferenceModels],
+        ['c3-fragments-v4', [...v3ReferenceModels, 'BACKGROUND_JOB']]
     ]);
 
     function catalogueStateLabel(state) {
@@ -613,11 +616,16 @@
         for (const match of ordered) {
             const details = element('details', null, 'mb-2');
             details.append(element('summary', t('fragments.' + match.id) + ' · ' + t('fragments.' + match.status)));
+            if (match.localImplementation) {
+                const use = match.localImplementation;
+                details.append(element('p', t('fragments.localUse', use.elementTitle, use.elementId,
+                    use.targetOrgTitle, use.ruleOrgTitle), 'small'));
+            }
             const list = element('ul', null, 'small mt-1');
             for (const role of match.roles || []) {
                 if (!role.required && !role.evidence) continue;
                 const roleName = t('fragments.role.' + role.id);
-                const item = element('li', roleName + ' · ' + t('fragments.' + role.finding));
+                const item = element('li', roleName + ' · ' + t(role.reviewRole ? 'fragments.specified' : 'fragments.' + role.finding));
                 if (role.evidence) {
                     item.append(element('q', role.evidence.exactText.trim(), 'd-block'));
                     const source = fragmentSourceButton(role.evidence, submittedText, roleName);
@@ -643,7 +651,8 @@
                     + (edge.bidirectional ? ' ↔ ' : ' → ') + edge.targetCode, 'small'));
             }
             if (match.status === 'SUGGESTED' && referenceModels.get(match.version)?.includes(match.id)) {
-                const path = '/architecture-fragments/' + match.version + '/' + match.id + '.xml';
+                const edition = match.version === 'c3-fragments-v4' && !v4RevisedModels.includes(match.id) ? 'c3-fragments-v3' : match.version;
+                const path = '/architecture-fragments/' + edition + '/' + match.id + '.xml';
                 const link = element('a', t('fragments.downloadReference'), 'small');
                 link.href = window.TaxonomyI18n.resolveUrl?.(path) || path;
                 link.download = match.id + '.xml';

@@ -86,6 +86,38 @@ class SelectedArchitectureAdmissionModelTest {
         assertEquals("CR", preview.projectRelations().getFirst().targetRoot());
     }
 
+    @Test void capturedPreferenceReferencesTheLocalElementOfTheAuthorizedHistoricalModel() throws Exception {
+        retain(A, CatalogueDefinition.standard());
+        String initial = ProjectCatalogue.initial("administration", A) + """
+                organization city {
+                  title: "Stadt";
+                  x-preferred-fragment.PROCUREMENT_AWARD: "award-service";
+                }
+                organization buying {
+                  title: "Vergabestelle";
+                  parentId: "city";
+                }
+                element award-service type UserApplication {
+                  title: "Vergabeportal";
+                }
+                """;
+        String dsl = ArchitectureBrief.store(initial, Map.of("objective", "Vergabe prüfen", "targetOrganizationId", "buying"));
+        when(editor.readSource(PROJECT, null, 4L)).thenReturn(semantic(FIRST, dsl, 4, 3, "HISTORICAL"));
+        var scope = new AnalysisScope(Set.of(), AnalysisMode.FULL, true);
+        var preview = admission.capturePreview(WORKSPACE, null, 4L, scope);
+        var captured = admission.capture(WORKSPACE, null, 4L, scope);
+        assertEquals(preview.binding().fragmentPreferences(), captured.fragmentPreferences());
+        var use = captured.fragmentPreferences().get("PROCUREMENT_AWARD");
+        assertNotNull(use);
+        assertEquals("buying", use.targetOrgId());
+        assertEquals("city", use.ruleOrgId());
+        assertEquals("award-service", use.elementId());
+        assertEquals("Vergabeportal", use.elementTitle());
+        assertEquals(PROJECT.repositoryId(), use.repositoryId());
+        assertEquals(StableIdentityHash.sha256(dsl), use.modelSha256());
+        assertTrue(admission.capture(WORKSPACE, null, 4L, AnalysisScope.full()).fragmentPreferences().isEmpty());
+    }
+
     @Test void primarySourceReadinessUsesOnlyTheConfiguredCentralBranch() throws Exception {
         var primary = new SystemRepository();
         primary.setPrimaryRepo(true);

@@ -53,6 +53,9 @@ public class ArchitectureEditorProjection {
         public List<com.taxonomy.dsl.planning.PlanningProfile.Descriptor> getPlanningProfiles() {
             return new com.taxonomy.dsl.planning.PlanningInformation().descriptors();
         }
+        public List<String> getFragmentFamilies() {
+            return com.taxonomy.dto.ArchitectureFragmentMatch.CURRENT_IDS.stream().sorted().toList();
+        }
         public String getMetamodelVersion() { return com.taxonomy.dsl.validation.RelationMetamodel.VERSION; }
         public List<String> getPackageProperties() { return List.of("title", "description"); }
         public List<String> getPackageCommands() { return List.of("CREATE_PACKAGE", "UPDATE_PACKAGE", "SET_PACKAGE_PLACEMENTS", "DELETE_PACKAGE"); }

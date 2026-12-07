@@ -1,0 +1,270 @@
+{
+  "version": "c3-fragments-v4",
+  "workbookSha256": [
+    "6b19743eff1487a76ea3e5b788d90831ba1705da31790cf58f2d69a979b14130",
+    "000b695bcd09a2ec7aff889cf62b2f83929861a3f147eaa3c2b60e2bf77b7f9d",
+    "208e38b0924bf29f16ad53cb908b4eb1943ece737f5f3398430b2463b398c487"
+  ],
+  "definitions": [
+    {
+      "id": "PROCUREMENT_AWARD",
+      "anchor": "procurement",
+      "sentenceWindow": 4,
+      "slots": [
+        {
+          "id": "procurement",
+          "required": true,
+          "polarity": true,
+          "expression": "vergabeverfahren(?:s)?|vergabe|ausschreibung(?:en)?|angebote?|beschaffung(?:sverfahren)?|angebotsbewertung|tender(?:s|ing)?|procurement|bids?|bidding"
+        },
+        {
+          "id": "evaluation",
+          "required": true,
+          "polarity": true,
+          "expression": "angebotsbewertung|wertungsmatrix|bewert(?:et|ung|en)|gewertet|bewerten|(?:bewertungs|zuschlags|auswahl)kriterien|evaluation|evaluat(?:e|es|ed|ing)|assessment criteria|evaluation criteria"
+        },
+        {
+          "id": "award",
+          "required": true,
+          "polarity": true,
+          "expression": "zuschlag(?:sentscheidung|serteilung)?|vergabeentscheidung|award decision|award of (?:a |the )?contract|award(?:ed|s)? (?:a |the )?contract|contract (?:is |was |has been )?awarded|(?:approv(?:e|ed|es)|confirm(?:ed|s)?|authori[sz](?:e|ed|es)) (?:the |a )?(?:contract )?award(?!\\s+recommendation)|decision to award"
+        },
+        {
+          "id": "invitation",
+          "required": false,
+          "polarity": true,
+          "expression": "angebotsaufforderung(?:en)?|aufforderung zur angebotsabgabe|(?:schreibt|schreiben) [^.!?;]{1,40} aus|(?:ausschreibung|angebotsaufforderung) (?:veröffentlich(?:en|t)|einleit(?:en|et))|(?:einleitung|veröffentlichung) der ausschreibung|invitation to (?:tender|bid)|solicitation of (?:offers|bids)|(?:invite|invites|inviting) (?:bids|tenders)|forder(?:t|n) (?:schriftliche |verbindliche )?angebote an|(?:request|requests|requesting) (?:bids|tenders)"
+        },
+        {
+          "id": "report",
+          "required": false,
+          "polarity": true,
+          "expression": "bewertungsbericht(?:e|en|s)?|wertungsbericht(?:e|en|s)?|evaluation reports?|assessment reports?"
+        },
+        {
+          "id": "reportSubmission",
+          "required": false,
+          "polarity": false,
+          "expression": "(?:(?:das |dem |der |den )?(?:bewertungs|wertungs|vergabe|auswahl)?(?:gremium|ausschuss|kommission)|es) (?:begründet|dokumentiert) (?:seine|ihre|die) (?:zuschlags?|vergabe)empfehlung in einem (?:bewertungs|wertungs|prüf)?bericht und legt (?:ihn|diesen) (?:der|die|dem) (?:(?:zuständigen?|befugten?) )?(?:leitung|vergabestelle|direktion|amtsleitung) vor|(?:das |dem |der |den )?(?:bewertungs|wertungs|vergabe|auswahl)?(?:gremium|ausschuss|kommission) (?:legt|leitet|übermittelt|sendet) (?:den |seinen |ihren )(?:bewertungs|wertungs|prüf)?bericht (?:an )?(?:der|die|dem) (?:(?:zuständigen?|befugten?) )?(?:leitung|vergabestelle|direktion|amtsleitung)(?: vor| weiter)?|(?:the )?(?:(?:evaluation|review|assessment) )?(?:panel|committee|board) (?:submits|sends|forwards) (?:the |its |an? )?(?:(?:evaluation|assessment) )?report to (?:the )?(?:(?:responsible|authori[sz]ed|procurement) )?(?:director|manager|authority|management)(?: for (?:decision|approval))?",
+          "reviewRole": "report"
+        },
+        {
+          "id": "documentedAward",
+          "required": false,
+          "polarity": false,
+          "expression": "(?:erst |nur )?(?:die )?(?:dokumentierte|schriftliche|unterzeichnete) entscheidung (?:der|die|dem) (?:(?:zuständigen?|befugten?) )?(?:leitung|vergabestelle|direktion|amtsleitung) (?:erteilt|bestätigt|bewirkt) den zuschlag|(?:der|die|dem) (?:(?:zuständigen?|befugten?) )?(?:leitung|vergabestelle|direktion|amtsleitung) (?:dokumentiert|unterzeichnet) (?:die |ihre )?(?:zuschlags|vergabe)entscheidung|(?:the )?(?:(?:responsible|authori[sz]ed|procurement) )?(?:director|manager|authority|management) (?:records|signs|documents) (?:the |its )?(?:contract )?award decision",
+          "reviewRole": "award"
+        },
+        {
+          "id": "returnForRevision",
+          "required": false,
+          "polarity": false,
+          "expression": "(?:(?:lehnt (?:der|die|dem) (?:(?:zuständigen?|befugten?) )?(?:leitung|vergabestelle|direktion|amtsleitung) (?:den bericht|die empfehlung) ab|(?:bei|nach) (?:einer )?ablehnung(?: (?:der empfehlung|des berichts))?),? (?:geht (?:der |dieser )(?:bewertungs|wertungs|prüf)?bericht (?:zur (?:überarbeitung|nachbearbeitung|neubewertung) (?:zurück )?an (?:das |dem |der |den )?(?:bewertungs|wertungs|vergabe|auswahl)?(?:gremium|ausschuss|kommission)(?: zurück)?|(?:zurück an|an) (?:das |dem |der |den )?(?:bewertungs|wertungs|vergabe|auswahl)?(?:gremium|ausschuss|kommission) zur (?:überarbeitung|nachbearbeitung|neubewertung)(?: zurück)?)|(?:gibt|sendet) (?:der|die|dem) (?:(?:zuständigen?|befugten?) )?(?:leitung|vergabestelle|direktion|amtsleitung) (?:den |diesen )(?:bewertungs|wertungs|prüf)?bericht (?:zur (?:überarbeitung|nachbearbeitung|neubewertung) an (?:das |dem |der |den )?(?:bewertungs|wertungs|vergabe|auswahl)?(?:gremium|ausschuss|kommission) zurück|an (?:das |dem |der |den )?(?:bewertungs|wertungs|vergabe|auswahl)?(?:gremium|ausschuss|kommission) zur (?:überarbeitung|nachbearbeitung|neubewertung) zurück))|(?:if|when) (?:the )?(?:(?:responsible|authori[sz]ed|procurement) )?(?:director|manager|authority|management) rejects (?:the |its )?(?:recommendation|report), (?:(?:the )?(?:(?:responsible|authori[sz]ed|procurement) )?(?:director|manager|authority|management)|it) returns (?:the |its |an? )?(?:(?:evaluation|assessment) )?report to (?:the )?(?:(?:evaluation|review|assessment) )?(?:panel|committee|board) for revision|(?:if|when) (?:the |its )?(?:recommendation|report) is rejected, (?:the |its |an? )?(?:(?:evaluation|assessment) )?report (?:is returned|goes back) to (?:the )?(?:(?:evaluation|review|assessment) )?(?:panel|committee|board) for revision)",
+          "reviewRole": "evaluation"
+        }
+      ],
+      "bindings": [
+        {
+          "code": "BP-1551",
+          "uuid": "5e9ab2fa-6201-4096-b801-e0b097f9a3c0",
+          "role": "invitation"
+        },
+        {
+          "code": "BP-1964",
+          "uuid": "474bce51-4f05-4506-86f3-b1f597dca228",
+          "role": "evaluation"
+        },
+        {
+          "code": "BP-1101",
+          "uuid": "a5ba6750-97bc-46d5-a810-98ae0a3fa222",
+          "role": "award"
+        },
+        {
+          "code": "IP-1158",
+          "uuid": "0a32df88-d25a-4513-a0f0-f8ca6fda534a",
+          "role": "report"
+        },
+        {
+          "code": "BR-1117",
+          "uuid": "fe66526c-4392-4025-bf15-b51de3c04adc",
+          "role": "documentedAward"
+        }
+      ],
+      "references": [
+        {
+          "role": "report",
+          "title": "EU Publications Office, eEvaluation",
+          "edition": "eProcurement Ontology 5.0.0",
+          "locator": "Evaluation by the Evaluation Committee, use case 3",
+          "url": "https://docs.ted.europa.eu/EPO/5/stories_eEvaluation.html",
+          "statementDe": "Das Gremium wertet die Angebote aus und erstellt den Bewertungsbericht als Grundlage der Vergabeentscheidung.",
+          "statementEn": "The evaluation committee assesses tenders and prepares the evaluation report for the award decision."
+        },
+        {
+          "role": "award",
+          "title": "EU Publications Office, eAwarding",
+          "edition": "ORSD, 2026-12-06",
+          "locator": "Award decision, AW-1 and AW-2",
+          "url": "https://docs.ted.europa.eu/epo-home/stories_eAwarding.html",
+          "statementDe": "Die entscheidungsbefugte Person nutzt den Bewertungsbericht und zeichnet die Vergabeentscheidung. Ob ein abgelehnter Bericht zurückgeht, regelt das Projekt.",
+          "statementEn": "The responsible person uses the evaluation report and signs the award decision. The project determines any return for revision."
+        },
+        {
+          "role": "evaluation",
+          "title": "NATO International Staff Procurement Manual",
+          "edition": "FC(2017)103-REV1 (2020-03-11)",
+          "locator": "§§ 12.2, 12.8",
+          "url": "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf",
+          "statementDe": "Das Bewertungsgremium wendet die vorab festgelegten Kriterien an. Der Bewertungsbericht dokumentiert die Auswahl und begründet die Vergabeempfehlung.",
+          "statementEn": "The evaluation panel assesses bids using previously specified criteria. Its report records the selection rationale and supports the award recommendation."
+        },
+        {
+          "role": "award",
+          "title": "NATO International Staff Procurement Manual",
+          "edition": "FC(2017)103-REV1 (2020-03-11)",
+          "locator": "§ 14.1",
+          "url": "https://www.nato.int/nato_static_fl2014/assets/pdf/2023/6/pdf/230605-FC-2017-103-ProcurementManual.pdf",
+          "statementDe": "Die Vergabeempfehlung und die Entscheidung der zuständigen Vergabestelle sind getrennte Schritte. Die Genehmigung richtet sich nach der jeweiligen Befugnis.",
+          "statementEn": "The award recommendation and the award authority’s decision are distinct steps. Approval depends on delegated authority."
+        }
+      ],
+      "checks": [
+        {
+          "de": "Lassen sich angewandte Kriterien und Zuschlagsentscheidung über den Bewertungsbericht derselben Vergabe zuordnen?",
+          "en": "Can the award decision and the criteria actually used be traced to the evaluation report for the same procurement?"
+        },
+        {
+          "de": "Bleibt eine Empfehlung ohne dokumentierte Genehmigung als Empfehlung erkennbar?",
+          "en": "Does a recommendation awaiting approval remain identifiable as a recommendation?"
+        }
+      ],
+      "questions": [
+        {
+          "de": "Welche Zuständigkeits- oder Wertgrenzen sind im konkreten Verfahren ausdrücklich offengelassen?",
+          "en": "Which authority limits or thresholds does the project explicitly leave undecided?"
+        }
+      ]
+    },
+    {
+      "id": "BACKGROUND_JOB",
+      "anchor": "worker",
+      "sentenceWindow": 8,
+      "slots": [
+        {
+          "id": "worker",
+          "required": true,
+          "polarity": true,
+          "expression": "hintergrundverarbeitung|bearbeitung (?:erfolgt |läuft )?im hintergrund|asynchron(?:e[nr]?|es)? (?:verarbeitung|bearbeitung)|background (?:worker|processing|job)s?|(?:process(?:ed|ing)|runs?) (?:it )?in the background"
+        },
+        {
+          "id": "job",
+          "required": true,
+          "polarity": true,
+          "expression": "(?:verarbeitungs)?auftr(?:ag(?:skennung|s)?|äge[n]?)|bearbeitungsstand|job(?:s| id)?|work items?",
+          "entity": true
+        },
+        {
+          "id": "result",
+          "required": false,
+          "polarity": true,
+          "expression": "(?<!(?:duplicate|second) )(?<!(?:duplicate|second) business )(?<!(?:doppelten|zweiten) )(?<!(?:doppelten|zweiten) fachlichen )(?:(?:auftrags)?ergebnisse?|ergebnissen|(?:job )?results?|(?:job |processing )?status)",
+          "entity": true
+        },
+        {
+          "id": "redelivery",
+          "required": false,
+          "polarity": true,
+          "expression": "(?:wiederholte[nr]?|erneute[nr]?) zustellung|erneut zugestellt|redeliver(?:y|ed)|retried|duplicate (?:deliveries|delivery|messages?)"
+        },
+        {
+          "id": "jobReceipt",
+          "required": false,
+          "polarity": false,
+          "expression": "(?:nach|bei) (?:erfolgreicher )?annahme erhält (?:der benutzer|die benutzerin|der antragsteller) eine (?:eindeutige )?(?:auftragskennung|vorgangsnummer)|(?:upon|after) (?:successful )?(?:acceptance|submission),? the (?:user|caller|client) (?:gets|receives) a(?: unique)? (?:job|request) (?:id|identifier)",
+          "reviewRole": "worker"
+        },
+        {
+          "id": "resultAvailability",
+          "required": false,
+          "polarity": false,
+          "expression": "(?:die )?(?:ergebnisse und bearbeitungszustände|bearbeitungszustände und ergebnisse|auftragsergebnisse|ergebnisse) (?:müssen|sollen) (?:dauerhaft )?(?:verfügbar|abrufbar) (?:bleiben|sein)|(?:job |the )?(?:results?(?: and (?:processing )?status)?|status and results?) (?:must|shall) (?:remain|be) (?:available|retrievable)(?: to (?:the )?(?:owner|requester|caller))?",
+          "reviewRole": "result"
+        },
+        {
+          "id": "ownerResultAccess",
+          "required": false,
+          "polarity": false,
+          "expression": "(?:benutzer|nutzer|antragsteller) dürfen (?:nur|ausschließlich) (?:ihre|die) eigenen aufträge und ergebnisse (?:sehen|abrufen|einsehen)|(?:authenticated )?(?:users?|callers?) (?:may|can) (?:only (?:see|retrieve|access)|(?:see|retrieve|access) only) their own (?:jobs and )?results",
+          "reviewRole": "result"
+        },
+        {
+          "id": "restartRetention",
+          "required": false,
+          "polarity": false,
+          "expression": "(?:ein |der )?(?:angenommener |bestätigter )?auftrag darf bei (?:einem |dem )?(?:neustart|ausfall)(?: (?:der|des) [\\w-]+)? nicht verloren gehen|(?:an? |the )?(?:accepted |confirmed )?(?:job|request) (?:must|shall) (?:survive (?:a |the )?(?:worker |service )?restart|not be lost (?:on|after|during) (?:a |the )?(?:worker |service )?restart)",
+          "reviewRole": "worker"
+        },
+        {
+          "id": "singleResult",
+          "required": false,
+          "polarity": false,
+          "expression": "(?:eine |die )?(?:wiederholte|erneute) zustellung (?:desselben auftrags|derselben nachricht) darf keine (?:doppelten|zweiten) (?:fachlichen )?ergebnisse erzeugen|(?:redelivery|repeated delivery) of (?:the same|a) (?:job|message) (?:must|shall) not (?:produce|create) (?:a second|duplicate) (?:business )?results?",
+          "reviewRole": "redelivery"
+        }
+      ],
+      "bindings": [
+        {
+          "code": "CP-1122",
+          "uuid": "943df9e8-eaa8-4fb7-9c9f-076a412f3a99",
+          "role": "worker"
+        },
+        {
+          "code": "CR-1142",
+          "uuid": "61163dbd-4293-4d07-89ab-e91b38473077",
+          "role": "result"
+        },
+        {
+          "code": "CR-1097",
+          "uuid": "d1ad974a-d916-4779-b640-668012377024",
+          "role": "redelivery"
+        }
+      ],
+      "references": [
+        {
+          "role": "result",
+          "title": "Microsoft Azure Architecture Center",
+          "edition": "2026-12-06",
+          "locator": "Asynchronous Request-Reply, Solution",
+          "url": "https://learn.microsoft.com/en-us/azure/architecture/patterns/asynchronous-request-reply",
+          "statementDe": "Ein Statuszugang kann die laufende Verarbeitung und den Verweis auf das fertige Ergebnis darstellen.",
+          "statementEn": "A status endpoint can expose progress and direct the caller to the finished result."
+        },
+        {
+          "role": "redelivery",
+          "title": "Microsoft Azure Architecture Center",
+          "edition": "2026-12-06",
+          "locator": "Competing Consumers, Service resiliency and Result handling",
+          "url": "https://learn.microsoft.com/en-us/azure/architecture/patterns/competing-consumers",
+          "statementDe": "Erneute Zustellung kann eine idempotente Bearbeitung erfordern. Eine Antwortnachricht lässt sich über die Auftragskennung zuordnen.",
+          "statementEn": "Redelivery can require idempotent processing. A reply message can be correlated to its original request."
+        }
+      ],
+      "checks": [
+        {
+          "de": "Kann der berechtigte Auftraggeber sein Ergebnis über dieselbe Kennung finden?",
+          "en": "Can the authorized requester find the result using the same identifier?"
+        },
+        {
+          "de": "Bleibt ein angenommener Auftrag nach Neustart auffindbar und geschäftlich einmalig wirksam?",
+          "en": "Does an accepted job survive restart and produce a single business effect?"
+        }
+      ],
+      "questions": [
+        {
+          "de": "Welche im Projekt zulässige Lösung stellt das Ergebnis bereit, etwa Statusabfrage oder Antwortnachricht?",
+          "en": "Which permitted design delivers results, for example status polling or a reply message?"
+        }
+      ]
+    }
+  ]
+}

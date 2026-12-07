@@ -25,6 +25,16 @@ final class ArchitectureFragmentLibrary {
     private static final Pattern AFTER_NEGATION = Pattern.compile(
             "(?iuU)^\\s+(?:(?:ist|sind|wird|werden|darf|soll|erfolgt|findet|erfolgen|is|are|must|does|shall)\\s+)?(?:entfällt|widerrufen|zurückgezogen|gestrichen|ausgeschlossen|untersagt|nicht|not|withdrawn|revoked|forbidden|prohibited)\\b");
 
+    // A prohibition on what a job or result may do does not exclude the entity itself.
+    private static final Pattern ENTITY_BEFORE_NEGATION = Pattern.compile(
+            "(?iuU)\\b(?:kein(?:e[nmrs]?)?|no|without|ohne)\\s+"
+                    + "(?:(?:an?|the|einen?|den|accepted|new|confirmed|angenommen[enmr]*|neu[enmr]*|bestätigt[enmr]*)\\s+){0,2}$");
+    private static final Pattern ENTITY_AFTER_NEGATION = Pattern.compile(
+            "(?iuU)^\\s+(?:(?:is|are|must|shall|ist|sind|wird|werden|darf|dürfen|soll|sollen)\\s+)?"
+                    + "(?:absent|prohibited|forbidden|excluded|withdrawn|entfällt|widerrufen|gestrichen|ausgeschlossen|untersagt|"
+                    + "not (?:be )?(?:accepted|created|submitted|processed|permitted|supported|used|required|needed|available|in scope)|"
+                    + "nicht (?:angenommen|angelegt|erstellt|verarbeitet|zugelassen|vorgesehen|erforderlich|verfügbar))\\b");
+
     private static final Pattern UNRESOLVED = Pattern.compile(
             "(?iuU)\\b(?:noch offen|offen(?: ist)?,? ob|ungeklärt|zu klären|undecided|unclear whether|to be determined)\\b");
 
@@ -35,19 +45,28 @@ final class ArchitectureFragmentLibrary {
         var existing = new LinkedHashMap<String,Node>();
         ranking.nodes().forEach(n -> existing.put(n.code(), n));
         var additions = new LinkedHashMap<String,Node>();
+        var explicit = new LinkedHashMap<String,Node>();
+        var preferred = new LinkedHashMap<String,Node>();
         for (var match : matches) {
             if (match.status() != Status.SUGGESTED) continue;
+            var workflowRoles = match.roles().stream().filter(r -> r.reviewRole() != null)
+                    .flatMap(r -> java.util.stream.Stream.of(r.id(), r.reviewRole())).collect(java.util.stream.Collectors.toSet());
             for (var binding : match.candidates()) {
                 String code = binding.code();
                 var target = selection.node(code);
                 if (!roots.contains(target.taxonomyRoot()) || !selection.architectureCandidate(code)) continue;
                 Node found = existing.get(code);
-                if (found == null || !found.architectureCandidate())
+                if (workflowRoles.contains(binding.role()) || match.localImplementation() != null) {
+                    var destination = workflowRoles.contains(binding.role()) ? explicit : preferred;
+                    destination.putIfAbsent(code, found != null && found.architectureCandidate() ? found : project(target, true));
+                } else if (found == null || !found.architectureCandidate())
                     additions.putIfAbsent(code, project(target, true));
             }
         }
-        if (additions.isEmpty()) return ranking;
-        var ordered = new ArrayList<>(additions.values());
+        if (additions.isEmpty() && explicit.isEmpty() && preferred.isEmpty()) return ranking;
+        var ordered = new ArrayList<>(explicit.values());
+        ordered.addAll(preferred.values());
+        ordered.addAll(additions.values());
         ranking.nodes().stream().filter(Node::architectureCandidate).forEach(ordered::add);
         var counts = new HashMap<String, Integer>();
         var selected = new LinkedHashMap<String, Node>();
@@ -136,8 +155,12 @@ final class ArchitectureFragmentLibrary {
             boolean includeGuidance = !bindings.isEmpty() && status != Status.EXCLUDED;
             result.add(new ArchitectureFragmentMatch(definition.id(), ArchitectureFragmentMatch.VERSION, status, roles, bindings, edges,
                     includeGuidance ? definition.references() : List.of(), includeGuidance ? definition.checks() : List.of(),
-                    includeGuidance ? definition.questions() : List.of()));
+                    includeGuidance ? definition.questions() : List.of(),
+                    model != null && status == Status.SUGGESTED ? model.fragmentPreferences().get(definition.id()) : null));
         }
+        // Stable within each group. This ordering also feeds the bounded candidate-review pass.
+        if (model != null && !model.fragmentPreferences().isEmpty())
+            result.sort(Comparator.comparing(match -> match.localImplementation() == null));
         return List.copyOf(result);
     }
 
@@ -175,6 +198,7 @@ final class ArchitectureFragmentLibrary {
         int window = definition.sentenceWindow();
         List<Role> best = List.of();
         int bestScore = 1;
+        int bestSteps = 0;
         for (int start = 0; start < sentences.size(); start++) {
             var roles = new ArrayList<Role>();
             int score = 0;
@@ -193,10 +217,14 @@ final class ArchitectureFragmentLibrary {
                 roles.add(role);
             }
             if (roles.stream().noneMatch(r -> r.id().equals(definition.anchor().id()) && r.finding() != Finding.MISSING)) continue;
+            int steps = (int) roles.stream().filter(r -> r.reviewRole() != null).count();
+            boolean negated = roles.stream().anyMatch(r -> r.required() && r.finding() == Finding.NEGATED);
+            boolean previouslyNegated = best.stream().anyMatch(r -> r.required() && r.finding() == Finding.NEGATED);
             if (score > bestScore || score == bestScore && !best.isEmpty()
-                    && roles.stream().anyMatch(r -> r.required() && r.finding() == Finding.NEGATED)) {
+                    && (negated || !previouslyNegated && steps > bestSteps)) {
                 best = roles;
                 bestScore = score;
+                bestSteps = steps;
             }
         }
         return List.copyOf(best);
@@ -207,12 +235,26 @@ final class ArchitectureFragmentLibrary {
         for (int i = 0; i < sentences.size(); i++) {
             var sentence = sentences.get(i);
             String text = sentence.exactText();
+            // Workflow steps use complete declarative clauses. A quoted option, negation, question
+            // or reversal must not become an asserted step merely because it names a familiar role.
+            if (slot.reviewRole() != null) {
+                int left = text.length() - text.stripLeading().length();
+                int right = text.stripTrailing().length();
+                int contentEnd = right > left && ".!;".indexOf(text.charAt(right - 1)) >= 0 ? right - 1 : right;
+                if (slot.expression().matcher(text).region(left, contentEnd).matches()) {
+                    var span = new SourceSpan(sentence.start() + left, sentence.start() + right, text.substring(left, right));
+                    found[i] = new Role(slot.id(), slot.required(), Finding.PRESENT, span, slot.reviewRole());
+                }
+                continue;
+            }
             var matcher = slot.expression().matcher(text);
+            var before = slot.entity() ? ENTITY_BEFORE_NEGATION : BEFORE_NEGATION;
+            var after = slot.entity() ? ENTITY_AFTER_NEGATION : AFTER_NEGATION;
             while (matcher.find()) {
                 // Check repeated mentions too: "an offer, but the offer is withdrawn".
-                boolean negated = slot.polarity() && (BEFORE_NEGATION.matcher(text)
+                boolean negated = slot.polarity() && (before.matcher(text)
                         .region(Math.max(0, matcher.start() - 160), matcher.start()).find()
-                        || AFTER_NEGATION.matcher(text).region(matcher.end(), text.length()).lookingAt());
+                        || after.matcher(text).region(matcher.end(), text.length()).lookingAt());
                 // A bare reference can cancel an earlier commitment but cannot establish one.
                 if (!negated && slot.hasNegativeReferences() && matcher.start("negativeReference") >= 0) continue;
                 if (found[i] == null || negated) {

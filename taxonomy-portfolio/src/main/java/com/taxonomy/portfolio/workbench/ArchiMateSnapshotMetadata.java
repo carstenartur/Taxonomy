@@ -63,9 +63,11 @@ final class ArchiMateSnapshotMetadata {
                             : "Outside the authorized model exchange subset; use the canonical evidence report when separately authorized."));
         }
         Map<String, Map<String, ArchiMateProperty>> elements = new LinkedHashMap<>();
+        var implementations = projection.localImplementations(graph);
         for (var node : graph.nodes()) {
             if (node.container()) continue;
             Map<String, ArchiMateProperty> values = new LinkedHashMap<>();
+            put(values, "preferredFragmentImplementations", SnapshotFragmentImplementations.property(implementations.get(node.id())));
             var metadata = projection.elements().get(node.id());
             if (metadata != null) {
                 if (node.relevanceRecorded()) {

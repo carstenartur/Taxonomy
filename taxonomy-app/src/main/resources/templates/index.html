@@ -333,6 +333,7 @@
                             <label class="form-label" for="analysisAdministrativeCatalogue" th:text="#{analysis.administration.label}">Administrative sources</label>
                             <select class="form-select form-select-sm" id="analysisAdministrativeCatalogue" aria-describedby="administrativeCatalogueHint">
                                 <option value="" th:text="#{analysis.administration.off}">Off</option>
+                                <option value="bundled-2" th:text="#{analysis.administration.modelsEdition}">Reference model excerpts · bundled-2</option>
                                 <option value="bundled-1" th:text="#{analysis.administration.bundled}">Reference catalogue · bundled-1</option>
                             </select>
                             <p id="administrativeCatalogueHint" class="form-text" th:text="#{analysis.administration.contextHint}">External references for review. Architecture generation uses its selected profile.</p>
@@ -341,8 +342,9 @@
                                 <button id="administrativeCatalogueReload" type="button" class="btn btn-sm btn-outline-secondary my-2" th:text="#{analysis.administration.refresh}">Reload</button>
                                 <div id="administrativeCatalogueTree" class="small text-break"></div>
                                 <div data-required-roles="ARCHITECT" hidden>
-                                    <label for="administrativeCatalogueFile" class="form-label mt-2" th:text="#{analysis.administration.file}">FIM Portal JSON file</label>
-                                    <input id="administrativeCatalogueFile" type="file" class="form-control form-control-sm" accept=".json,application/json">
+                                    <label for="administrativeCatalogueFile" class="form-label mt-2" th:text="#{analysis.administration.file}">FIM JSON or EIRA 7.0.0 exchange XML</label>
+                                    <input id="administrativeCatalogueFile" type="file" class="form-control form-control-sm" accept=".json,application/json,.xml,application/xml,text/xml">
+                                    <a href="https://interoperable-europe.ec.europa.eu/licence/isa-product-license-v14" target="_blank" rel="noopener noreferrer" class="small" th:text="#{analysis.administration.eiraLicense}">EIRA terms for private use</a>
                                     <button id="administrativeCatalogueImport" type="button" class="btn btn-sm btn-outline-primary mt-2" th:text="#{analysis.administration.import}">Import into this workspace</button>
                                 </div>
                                 <div id="administrativeCatalogueStatus" class="form-text" role="status"></div>

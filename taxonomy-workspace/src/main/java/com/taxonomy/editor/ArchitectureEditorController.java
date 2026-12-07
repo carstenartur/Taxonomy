@@ -421,6 +421,8 @@ public class ArchitectureEditorController {
             case "UPDATE_PACKAGE" -> new SemanticCommand(new UpdateArchitecturePackage(body.id(), body.properties()));
             case "UPSERT_ORGANIZATION" -> new SemanticCommand(new UpsertOrganization(body.id(), body.properties()));
             case "DELETE_ORGANIZATION" -> new SemanticCommand(new DeleteOrganization(body.id()));
+            case "SET_FRAGMENT_PREFERENCE" -> new SemanticCommand(new SetFragmentPreference(body.id(),
+                    body.properties().get("fragmentId"), body.properties().get("elementId")));
             case "SET_CATALOGUE_RESPONSIBILITY" -> new SemanticCommand(
                     new SetCatalogueResponsibility(body.id(), body.properties().get(CatalogueResponsibility.ORGANIZATION)));
             case "IMPORT_CATALOGUE_RESPONSIBILITIES" -> {

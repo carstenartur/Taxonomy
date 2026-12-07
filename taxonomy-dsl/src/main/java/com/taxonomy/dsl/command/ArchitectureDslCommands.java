@@ -8,6 +8,7 @@ import com.taxonomy.dsl.ast.PropertyAst;
 import com.taxonomy.dsl.command.ArchitectureCommand.*;
 import com.taxonomy.dsl.mapper.AstToModelMapper;
 import com.taxonomy.dsl.model.ArchitectureOrganization;
+import com.taxonomy.dsl.model.OrganizationFragmentPreferences;
 import com.taxonomy.dsl.model.CanonicalArchitectureModel;
 import com.taxonomy.dsl.model.CatalogueDefinition;
 import com.taxonomy.dsl.model.CatalogueDefinitionResolver.AssignmentTarget;
@@ -151,6 +152,7 @@ public final class ArchitectureDslCommands {
             case SetArchitecturePackagePlacements placements -> placePackages(source, blocks, placements);
             case UpsertOrganization organization -> upsertOrganization(source, blocks, organization);
             case DeleteOrganization organization -> deleteOrganization(source, blocks, organization.id());
+            case SetFragmentPreference preference -> setFragmentPreference(source, blocks, preference);
             case ImportCatalogueResponsibilities batch -> importCatalogueResponsibilities(source, blocks, batch);
             case SetCatalogueResponsibility assignment -> setCatalogueResponsibility(source, blocks, assignment);
             case DeleteArchitecturePackage delete -> deletePackage(source, blocks, delete.id());
@@ -256,6 +258,8 @@ public final class ArchitectureDslCommands {
         var ast = new TaxDslParser().parse(source);
         for (BlockAst block : ast.getBlocks()) {
             if ("organization".equals(block.getKind())) {
+                for (String property : block.getExtensions().keySet())
+                    if (property.startsWith(OrganizationFragmentPreferences.PREFIX)) requireSingleProperty(block, property);
                 requireSingleProperty(block, "parentId");
                 requireSingleProperty(block, "title");
             } else if ("element".equals(block.getKind())) {
@@ -266,6 +270,14 @@ public final class ArchitectureDslCommands {
             }
         }
         var model = new AstToModelMapper().map(ast);
+        for (BlockAst block : ast.getBlocks()) {
+            if (!"source".equals(block.getKind()) || block.property(ArchitectureBrief.TARGET_ORGANIZATION_PROPERTY) == null) continue;
+            requireSingleProperty(block, ArchitectureBrief.TARGET_ORGANIZATION_PROPERTY);
+            String target = block.property(ArchitectureBrief.TARGET_ORGANIZATION_PROPERTY);
+            if (ArchitectureBrief.isTargetOrganizationReference(block, target)
+                    && model.getOrganizations().stream().noneMatch(unit -> target.equals(unit.id())))
+                throw problem("UNKNOWN_ORGANIZATION", ArchitectureBrief.TARGET_ORGANIZATION, "Unknown target organization");
+        }
         ArchitectureOrganization.validate(model, (code, message) -> { throw problem(code, "organization", message); });
         return model;
     }
@@ -273,6 +285,21 @@ public final class ArchitectureDslCommands {
     private static void requireSingleProperty(BlockAst block, String key) {
         if (block.propertyValues(key).size() > 1)
             throw problem("DUPLICATE_PROPERTY", key, "Ambiguous " + key + " on " + ArchitectureSemanticPatch.key(block));
+    }
+
+    private String setFragmentPreference(String source, Map<String, BlockAst> blocks, SetFragmentPreference command) {
+        var unit = require(blocks, "organization:" + command.organizationId());
+        if (!OrganizationFragmentPreferences.knownFamily(command.fragmentId()))
+            throw problem("UNKNOWN_FRAGMENT_FAMILY", "fragmentId", "Unknown reusable fragment family");
+        if (command.elementId() == null)
+            throw problem("INVALID_ELEMENT_ID", "elementId", "Specify a model element or an empty value to remove the preference");
+        if (!command.elementId().isEmpty()) require(blocks, "element:" + command.elementId());
+        String key = OrganizationFragmentPreferences.PREFIX + command.fragmentId();
+        if (command.elementId().equals(Objects.toString(unit.property(key), ""))) return source;
+        var replacement = block("organization", unit.getHeaderTokens(), Map.of(key, command.elementId()), unit);
+        String next = ArchitectureSemanticPatch.replace(source, unit, replacement);
+        validateOrganizations(next);
+        return next;
     }
 
     private String upsertOrganization(String source, Map<String, BlockAst> blocks, UpsertOrganization command) {
@@ -741,13 +768,16 @@ public final class ArchitectureDslCommands {
                         yield key.sourceId().equals(id) || key.targetId().equals(id);
                     }
                     case "mapping" -> candidate.getHeaderTokens().contains(id);
+                    case "organization" -> candidate.getProperties().stream().anyMatch(property ->
+                            property.key().startsWith(OrganizationFragmentPreferences.PREFIX) && id.equals(property.value()));
                     case "view" -> candidate.propertyValues("include").contains(id);
                     case "element" -> id.equals(candidate.property("x-system-reference")) || id.equals(candidate.property("x-product-reference"));
                     case "evidence" -> referencesElement(candidate.property("for-relation"), id);
                     default -> false;
                 };
             } else if ("organization".equals(removed.getKind())) {
-                references = "organization".equals(candidate.getKind()) && candidate.propertyValues("parentId").contains(id)
+                references = ArchitectureBrief.isTargetOrganizationReference(candidate, id)
+                        || "organization".equals(candidate.getKind()) && candidate.propertyValues("parentId").contains(id)
                         || "element".equals(candidate.getKind()) && candidate.propertyValues(ArchitectureOrganization.RESPONSIBLE_ID).contains(id)
                         || CatalogueResponsibility.KIND.equals(candidate.getKind())
                             && candidate.propertyValues(CatalogueResponsibility.ORGANIZATION).contains(id);
@@ -787,6 +817,8 @@ public final class ArchitectureDslCommands {
         // The form sends an empty selection to detach. Keep the canonical absence of a reference.
         if ("element".equals(kind) && "".equals(changes.get(ArchitectureOrganization.RESPONSIBLE_ID)))
             properties.remove(ArchitectureOrganization.RESPONSIBLE_ID);
+        if ("organization".equals(kind)) properties.entrySet().removeIf(entry ->
+                entry.getKey().startsWith(OrganizationFragmentPreferences.PREFIX) && "".equals(changes.get(entry.getKey())));
         if ("organization".equals(kind) && "".equals(changes.get("parentId")))
             properties.remove("parentId");
         List<PropertyAst> values = properties.entrySet().stream().map(e -> new PropertyAst(e.getKey(), e.getValue(), null)).toList();

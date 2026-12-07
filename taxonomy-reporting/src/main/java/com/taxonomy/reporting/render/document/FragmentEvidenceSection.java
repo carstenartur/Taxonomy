@@ -34,17 +34,27 @@ final class FragmentEvidenceSection {
     static List<Fragment> project(RequirementEvidenceRegister register, boolean german) {
         if (register == null || register.architectureFragments().isEmpty()) return List.of();
         var labels = bundle(german);
+        var steps = register.getWorkflowSteps();
         return register.architectureFragments().stream()
                 .sorted(java.util.Comparator.comparing(match -> match.status() != ArchitectureFragmentMatch.Status.SUGGESTED))
-                .map(match -> fragment(match, labels, german)).toList();
+                .map(match -> fragment(match, labels, german, steps)).toList();
     }
 
-    private static Fragment fragment(ArchitectureFragmentMatch match, ResourceBundle labels, boolean german) {
+    private static Fragment fragment(ArchitectureFragmentMatch match, ResourceBundle labels, boolean german,
+                                     List<RequirementEvidenceRegister.WorkflowStep> steps) {
         var groups = new ArrayList<Group>();
+        var use = match.localImplementation();
+        if (use != null) {
+            add(groups, labels, "localHeading", List.of(
+                    new Entry(java.text.MessageFormat.format(label(labels, "localUse"),
+                            use.elementTitle(), use.elementId(), use.targetOrgTitle(), use.ruleOrgTitle())),
+                    new Entry(use.targetOrgId() + " · " + use.ruleOrgId() + " · " + use.elementType()
+                            + " · " + use.repositoryId() + " · SHA-256 " + use.modelSha256())));
+        }
         // One occurrence can support several roles. Retain its exact position and every role once.
         var occurrences = new LinkedHashMap<Occurrence, List<String>>();
         for (var role : match.roles()) {
-            if (role.required() || role.evidence() != null) {
+            if (role.reviewRole() == null && (role.required() || role.evidence() != null)) {
                 occurrences.computeIfAbsent(new Occurrence(role.finding(), role.evidence()), unused -> new ArrayList<>())
                         .add(label(labels, "role." + role.id()));
             }
@@ -58,6 +68,9 @@ final class FragmentEvidenceSection {
             project.add(new Entry(line));
         });
         add(groups, labels, "projectEvidence", project);
+        add(groups, labels, "projectSteps", steps.stream().filter(step -> step.fragment().equals(match.id()))
+                .map(step -> new Entry(label(labels, "role." + step.role()) + " · "
+                        + label(labels, "design." + step.modelState()) + " · “" + step.source().exactText() + "”")).toList());
         add(groups, labels, "referenceKnowledge", match.references().stream().map(ref -> new Entry(
                 label(labels, "role." + ref.role()) + " · " + (german ? ref.statementDe() : ref.statementEn()),
                 java.util.stream.Stream.of(ref.title(), ref.edition(), ref.locator()).filter(s -> !s.isBlank())

@@ -524,14 +524,28 @@ for (const navigate of [false, true]) test('brief acceptance preserves an unrela
             ArchitectureEditorApi.load = async (...args) => {
                 const result = await original(...args);
                 result.document.context.revision = loaded.length;
-                result.architectureBrief = {present:true, version:'1', fields:{objective:'Registry'}, references:[], bindings:[]};
+                result.architectureBrief = {present:true, version:'1', fields:{objective:'Registry',targetOrganizationId:'office'}, references:[], bindings:[]};
+                result.model.organizations = [{id:'office',title:'Office',extensions:{'x-preferred-fragment.registry':'saved-fragment'}}];
+                result.model.elements = [{id:'saved-fragment',type:'capability',title:'Saved fragment'},
+                    {id:'draft-fragment',type:'capability',title:'Draft fragment'}];
+                result.schema.fragmentFamilies = ['registry'];
                 if (args[0].workspaceScopeKey === 'private-b') await new Promise(resolve => window.finishNavigation = resolve);
                 return result;
+            };
+            window.preferencePreviews = [];
+            window.pinAcceptances = [];
+            ArchitectureEditorApi.exportUrl = () => '/export';
+            ArchitectureEditorApi.preview = async command => {
+                preferencePreviews.push(command);
+                return {context:command.context,change:{changes:[{id:'organization:office',before:'saved',after:'proposed'}]}};
             };
             window.TaxonomyArchitectureLifecycleApi = {
                 overview: async context => ({context, mayEdit:true, requirements:[]}),
                 previewBriefScope: async () => ({fingerprint:'digest', bindings:[]}),
-                acceptBriefScope: request => new Promise(resolve => window.finishAcceptance = () => resolve({state:'CHECKPOINTED',context:request.context}))
+                acceptBriefScope: request => {
+                    pinAcceptances.push(request);
+                    return new Promise(resolve => window.finishAcceptance = () => resolve({state:'CHECKPOINTED',context:request.context}));
+                }
             };
             window.editor = TaxonomyArchitectureEditor.mount(document.getElementById('architectureWorkingSource'));
             await editor.activate({kind:'working',repositoryId:'repo',workspaceScopeKey:'private-a',branch:'draft/a'});
@@ -541,6 +555,9 @@ for (const navigate of [false, true]) test('brief acceptance preserves an unrela
         await page.locator('#editorBriefReason').fill('Reason for objective');
         await page.locator('#editorBriefReferenceFields-identifier').fill('Unsubmitted reference');
         await page.locator('#editorBriefReferenceReason').fill('Reason for reference');
+        await page.locator('#editorBriefPreferenceForm').evaluate(form => { form.closest('details').open = true; });
+        await page.locator('#editorBriefElement').selectOption('draft-fragment');
+        await page.locator('#editorBriefPreferenceReason').fill('Reason for local preference');
         await page.locator('#editorBriefPinEdit').click();
         await page.locator('#editorBriefPinReason').fill('Review scope');
         await page.locator('#editorBriefPinForm button').click();
@@ -555,6 +572,8 @@ for (const navigate of [false, true]) test('brief acceptance preserves an unrela
             await page.evaluate(() => { window.finishNavigation(); return window.newSelection; });
             assert.equal(await page.evaluate(()=>editor.getData().document.context.workspaceScopeKey), 'private-b');
             assert.deepEqual(await page.evaluate(()=>loaded.map(r=>r.scope.workspaceScopeKey)), ['private-a','private-b']);
+            assert.equal(await page.locator('#editorBriefElement').inputValue(), 'saved-fragment');
+            assert.equal(await page.locator('#editorBriefPreferenceReason').inputValue(), '');
         } else {
             await page.waitForFunction(()=>loaded.length === 2 && document.querySelector('#architectureEditor').getAttribute('aria-busy') === 'false');
             assert.equal(await page.locator('#editorTitle').inputValue(),'Unrelated unsaved element');
@@ -562,6 +581,21 @@ for (const navigate of [false, true]) test('brief acceptance preserves an unrela
             assert.equal(await page.locator('#editorBriefReferenceFields-identifier').inputValue(),'Unsubmitted reference');
             assert.equal(await page.locator('#editorBriefReason').inputValue(),'Reason for objective');
             assert.equal(await page.locator('#editorBriefReferenceReason').inputValue(),'Reason for reference');
+            assert.equal(await page.locator('#editorBriefElement').inputValue(),'draft-fragment');
+            assert.equal(await page.locator('#editorBriefPreferenceReason').inputValue(),'Reason for local preference');
+        }
+        assert.equal(await page.locator('#editorBriefPinAccept').isHidden(), true);
+        await page.locator('#editorBriefPinAccept').evaluate(button => button.click());
+        assert.equal(await page.evaluate(() => pinAcceptances.length), 1, 'The previous revision\'s acceptance token is invalidated');
+        if (!navigate) {
+            await page.locator('#editorBriefPreferenceForm button').click();
+            await page.waitForFunction(() => preferencePreviews.length === 1);
+            const preview = await page.evaluate(() => preferencePreviews[0]);
+            assert.equal(preview.context.revision, 2, 'The retained preference needs a fresh review at the new revision');
+            assert.equal(preview.kind, 'SET_FRAGMENT_PREFERENCE');
+            assert.equal(preview.id, 'office');
+            assert.deepEqual(preview.properties, {fragmentId:'registry',elementId:'draft-fragment'});
+            assert.equal(preview.metadata.rationale, 'Reason for local preference');
         }
     } finally { await page.close(); }
 });

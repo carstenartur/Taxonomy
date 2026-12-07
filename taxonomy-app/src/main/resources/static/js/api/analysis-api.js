@@ -31,7 +31,7 @@ window.AnalysisApi = (function () {
         return Object.freeze({repositoryId:scope.repositoryId, workspaceId:scope.workspaceId, branch:scope.branch,
             isCurrent:client.captureWorkspaceSource()});
     }
-    async function administrativeRequest(path, query, pin, signal, file) {
+    async function administrativeRequest(path, query, pin, signal, file, contentType = 'application/json') {
         const cancelled = () => new client.ApiError('The administrative source selection changed', 0, path, null, {code:'ABORTED'});
         function requireOriginalScope() {
             if (signal?.aborted || !pin?.isCurrent()) throw cancelled();
@@ -56,7 +56,7 @@ window.AnalysisApi = (function () {
         const url = path + '?' + params;
         const policy = {pinnedWorkspaceId:pin.workspaceId, retries:0, signal};
         return file === undefined ? client.getJson(url, policy) :
-            client.requestJson(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:file}, policy);
+            client.requestJson(url, {method:'POST', headers:{'Content-Type':contentType}, body:file}, policy);
     }
     async function captureContext() {
         var lifecycle = window.TaxonomyArchitectureLifecycle;
@@ -125,6 +125,10 @@ window.AnalysisApi = (function () {
         },
         importAdministrativeFim: function (expected, file, pin, signal) {
             return administrativeRequest('/api/integrations/fim/administrative-catalogues', {expectedHead:expected}, pin, signal, file);
+        },
+        importAdministrativeEira: function (expected, file, pin, signal) {
+            return administrativeRequest('/api/integrations/eira/administrative-catalogues', {expectedHead:expected},
+                pin, signal, file, 'application/xml');
         },
         preparePreview: function (model, signal) {
             return client.sendJson('/api/analysis/preview/prepare', model, 'POST', {signal:signal, selectedRepository:true, retries:0});

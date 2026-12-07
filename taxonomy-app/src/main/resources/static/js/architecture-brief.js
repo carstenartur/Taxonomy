@@ -4,7 +4,7 @@
     function create(options) {
         const el = id => (options.root || document).querySelector('#editorBrief' + id);
         const t = key => options.t('editor.brief.' + key);
-        const fields = ['objective', 'decision', 'stakeholders', 'boundary', 'stage', 'context', 'referenceArchitecture', 'views', 'deliverables'];
+        const fields = ['objective', 'decision', 'stakeholders', 'boundary', 'stage', 'context', 'targetOrganizationId', 'referenceArchitecture', 'views', 'deliverables'];
         const referenceFields = ['identifier', 'edition', 'section', 'purpose', 'role', 'scope', 'appliesTo', 'derivation', 'rule', 'relation'];
         const admbwRule = 'admbw-2026.05-fffmlv-2.0-c1-s1-r7';
         const wholeAdmbwRule = admbwRule + '-whole-checkpoint';
@@ -108,6 +108,38 @@
             } catch (error) { if (ticket === pinEpoch) pinFailure(error); }
             finally { pinBusy = false; permissions(); }
         });
+        let organizations = new Map(), preferenceDirty = false;
+        function loadDirectPreference() {
+            const unit = organizations.get(el('RuleUnit').value);
+            el('Element').value = unit?.extensions?.['x-preferred-fragment.' + el('Family').value] || '';
+            el('PreferenceReason').value = '';
+            preferenceDirty = false;
+        }
+        function refreshPreference(view) {
+            const unit = el('RuleUnit'), family = el('Family'), element = el('Element');
+            const oldUnit = unit.value, oldFamily = family.value;
+            unit.replaceChildren();
+            for (const org of organizations.values()) option(unit, org.id, org.title + ' · ' + org.id);
+            unit.value = organizations.has(oldUnit) ? oldUnit : snapshot?.fields?.targetOrganizationId || unit.options?.[0]?.value || '';
+            family.replaceChildren();
+            for (const id of view.schema.fragmentFamilies || []) option(family, id, options.t('analysis.preview.fragments.' + id));
+            if (oldFamily && Array.from(family.options).some(o => o.value === oldFamily)) family.value = oldFamily;
+            element.replaceChildren();
+            option(element, '', t('inheritPreference'));
+            for (const item of view.model?.elements || []) {
+                option(element, item.id, (view.displayTitles?.[item.id] || item.title || item.id) + ' · ' + item.id);
+            }
+            loadDirectPreference();
+        }
+        el('RuleUnit').addEventListener('change', loadDirectPreference);
+        el('Family').addEventListener('change', loadDirectPreference);
+        el('PreferenceForm').addEventListener('input', () => { preferenceDirty = true; });
+        el('PreferenceForm').addEventListener('submit', event => {
+            event.preventDefault();
+            if (el('PreferenceFields').disabled || !el('PreferenceForm').reportValidity()) return;
+            options.stage({kind:'SET_FRAGMENT_PREFERENCE', id:el('RuleUnit').value,
+                properties:{fragmentId:el('Family').value, elementId:el('Element').value}}, el('PreferenceReason'));
+        });
         function option(select, value, label) {
             const item = document.createElement('option');
             item.value = value;
@@ -118,7 +150,8 @@
             const fieldset = el(target);
             fieldset.replaceChildren();
             for (const key of keys) {
-                const variants = key === 'relation' ? ['', ...relationTypes] : choices[key];
+                const variants = key === 'targetOrganizationId' ? ['', ...organizations.keys()]
+                    : key === 'relation' ? ['', ...relationTypes] : choices[key];
                 // A tighter profile may hide a type that an existing, separately authored rule still excludes.
                 if (key === 'relation' && values.relation && !relationTypes.includes(values.relation)) {
                     variants.push(values.relation);
@@ -131,7 +164,9 @@
                 label.textContent = t('field.' + key);
                 if (variants) {
                     for (const value of variants) {
-                        option(input, value, !value ? t('choose') : key === 'relation' ? value : t('choice.' + value));
+                        const text = key === 'targetOrganizationId' ? (value ? organizations.get(value).title + ' · ' + value : t('noTarget'))
+                            : !value ? t('choose') : key === 'relation' ? value : t('choice.' + value);
+                        option(input, value, text);
                     }
                 } else input.maxLength = 4096;
                 if (key === 'identifier') input.setAttribute('list', 'editorBriefSources');
@@ -146,6 +181,7 @@
         }
         function permissions() {
             const mayEdit = writable && !snapshot?.problem && (!snapshot?.present || snapshot.version === '1');
+            el('PreferenceFields').disabled = !mayEdit || !organizations.size || !el('Family').value;
             el('PinEdit').disabled = !mayEdit || !snapshot?.present || pinBusy;
             el('PinChoices').disabled = el('PinReason').disabled = el('PinAccept').disabled = !mayEdit || pinBusy;
             el('Fields').disabled = el('Save').disabled = !mayEdit;
@@ -265,6 +301,8 @@
                 source = next;
                 workspace = nextWorkspace;
                 snapshot = view.architectureBrief;
+                organizations = new Map((view.model?.organizations || []).map(org => [org.id, org]));
+                if (changedScope && !keepBrief || !preserveDraft || !preferenceDirty) refreshPreference(view);
                 listPins('Pins', snapshot?.bindings);
                 relationTypes = Object.keys(view.schema.relationDomains || {}).sort();
                 offerSources(view);
@@ -279,7 +317,7 @@
                 }
                 permissions();
             },
-            hasDraft() { return briefDirty || refDirty || pinDirty; },
+            hasDraft() { return briefDirty || refDirty || pinDirty || preferenceDirty; },
             setEnabled(enabled) { writable = Boolean(enabled); permissions(); }
         };
     }

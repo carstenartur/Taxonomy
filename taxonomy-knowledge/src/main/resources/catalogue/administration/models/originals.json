@@ -1,0 +1,119 @@
+[
+  {
+    "scheme": "FITKO",
+    "version": "2025-09-25",
+    "publisher": "FITKO / Föderales IT-Architekturboard",
+    "jurisdiction": "DE",
+    "sourceUri": "https://docs.fitko.de/fit/fit-referenz/dokumentation_refarc/inanspruchnahme/archimate_inanspruchnahme/",
+    "sha256": "a3ff8c451dfd1e1f930f1cd533778cfa39a1135283780c57dd93195ef78b947b",
+    "size": 3338251,
+    "modelId": "id-e88c9303-1fe0-4092-b983-dd136d2291bb",
+    "selections": [
+      {
+        "id": "id-59281",
+        "terms": [
+          "Onlineantrag übermitteln",
+          "Antrag an die zuständige Stelle",
+          "Fachverfahren der zuständigen Stelle",
+          "submit an online application",
+          "submit an application to the competent authority"
+        ],
+        "relationships": [
+          "id-66577",
+          "id-66581",
+          "id-66589"
+        ]
+      },
+      {
+        "id": "id-59390",
+        "terms": [
+          "Bescheid zustellen",
+          "Zustellung des Bescheids",
+          "Bescheid im Postfach",
+          "Bescheid im OZG-Postfach",
+          "notify the applicant",
+          "serve the decision",
+          "deliver the decision"
+        ],
+        "relationships": [
+          "id-66643",
+          "id-66644",
+          "id-66645",
+          "id-66646",
+          "id-67533"
+        ]
+      }
+    ]
+  },
+  {
+    "scheme": "GEMMA",
+    "version": "2026-11-18",
+    "publisher": "VNG Realisatie",
+    "jurisdiction": "NL",
+    "sourceUri": "https://www.gemmaonline.nl/wiki/DisplayArchiMateExports",
+    "sha256": "b1faff6b5601682ecc493dcb46d3bd279d19e651d5b40af326df27d04e0f68db",
+    "size": 13374782,
+    "modelId": "id-d47463497ef83403bedb663bff370727",
+    "selections": [
+      {
+        "id": "id-a984c5aa-1ffd-4a3d-8d2e-3f04ff90bd4d",
+        "terms": [
+          "Vorgangsregistrierung",
+          "Vorgangsregister",
+          "Zaken API",
+          "case registration",
+          "zaakregistratie"
+        ],
+        "relationships": [
+          "id-042575d9-c28a-447a-8421-f0085e4884d0",
+          "id-32f429c0-6960-4620-9cb8-dc924456ccd2",
+          "id-9af78d01-e5fc-4f23-b8f0-fd64b439f659"
+        ]
+      },
+      {
+        "id": "id-92c6ec08-5616-49a8-9bc9-cbd2147fee28",
+        "terms": [
+          "Entscheidungsregister",
+          "Besluiten API",
+          "decision register",
+          "Entscheidungen zum Vorgang",
+          "register a case decision"
+        ],
+        "relationships": [
+          "id-81c2d0ce-7432-4aa4-a903-85265708eaf5",
+          "id-1b819053-8d9e-4967-bdf7-2672e89c26ac",
+          "id-e862f293-d2c3-4b41-969b-cf55a5e68611"
+        ]
+      }
+    ]
+  },
+  {
+    "scheme": "EIRA",
+    "version": "7.0.0",
+    "publisher": "European Commission",
+    "jurisdiction": "EU",
+    "sourceUri": "https://interoperable-europe.ec.europa.eu/collection/interoperability-architecture-solutions/solution/eira/release/700",
+    "sha256": "2efdda6794e5017777a37879d915c48fc9974d7eb9d773ab00ee3748ba80620c",
+    "size": 4983651,
+    "modelId": "id-3d54d4b1",
+    "selections": [
+      {
+        "id": "id-7ab3e6db",
+        "terms": [
+          "interoperable Verwaltungsleistung",
+          "interoperable Verwaltungsleistungen",
+          "digitale öffentliche Dienstleistung",
+          "digital public service",
+          "interoperable public services"
+        ],
+        "relationships": [
+          "id-180ec4a4",
+          "id-2f4b2946-8b8b-4985-8eb8-d2c10f9850fd",
+          "id-d5ccc1d2-f0a0-4234-aaac-fe7cd0ef7236",
+          "id-482660b22e7b4e33be35b27796f904ef",
+          "id-037a1d9fadf04742aba4be92af761763"
+        ]
+      }
+    ]
+  }
+]

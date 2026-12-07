@@ -13,6 +13,8 @@ import com.taxonomy.dsl.model.CatalogueReference;
 import com.taxonomy.dsl.model.ArchitectureOrganization;
 import com.taxonomy.dsl.parser.TaxDslParser;
 import com.taxonomy.dsl.planning.ArchitectureBrief;
+import com.taxonomy.dsl.model.OrganizationFragmentPreferences;
+import com.taxonomy.dto.OrganizationFragmentUse;
 import com.taxonomy.dto.AnalysisModelBinding;
 import com.taxonomy.dto.AnalysisScope;
 import com.taxonomy.dto.CatalogueAnalysisPreview.Relationship;
@@ -124,12 +126,22 @@ public class SelectedArchitectureAdmissionModel implements AnalysisAdmissionMode
             responsibilities = nodes.stream().filter(node -> requested.selects(node.root()) && assigned.containsKey(node.code()))
                     .collect(Collectors.toUnmodifiableMap(node -> node.code(), node -> assigned.get(node.code())));
         }
+        String modelHash = StableIdentityHash.sha256(document.dsl());
+        Map<String, OrganizationFragmentUse> preferences = Map.of();
+        if (requested.architectureFragments() && validRules) {
+            preferences = OrganizationFragmentPreferences.resolve(model).entrySet().stream().collect(Collectors.toUnmodifiableMap(
+                    Map.Entry::getKey, entry -> {
+                        var p = entry.getValue();
+                        return new OrganizationFragmentUse(p.targetOrgId(), p.targetOrgTitle(), p.ruleOrgId(), p.ruleOrgTitle(),
+                                p.elementId(), p.elementTitle(), p.elementType(), selected.repositoryId(), modelHash);
+                    }));
+        }
         var binding = new AnalysisModelBinding(state(version.published(), catalogueRevision, definition, brief, profileProblem), selected.repositoryId(), selected.workspaceScopeKey(),
-                selected.branch(), version.commit(), version.revision(), document.source(), StableIdentityHash.sha256(document.dsl()),
+                selected.branch(), version.commit(), version.revision(), document.source(), modelHash,
                 catalogueRevision, definition == null ? null : definition.version(), roots, requested,
                 brief.version(), brief.fields(), references,
                 validRules ? brief.excludedRelationTypes() : Set.of(), profileProblem,
-                execution.map(AppliedGeneration::revision).orElse(null), responsibilities);
+                execution.map(AppliedGeneration::revision).orElse(null), responsibilities, preferences);
         return new PreviewAdmission(binding, includeRelations && definition != null
                 ? projectRelations(parsed, definition) : List.of(), version.published());
     }

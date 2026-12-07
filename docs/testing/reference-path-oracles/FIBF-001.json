@@ -1,0 +1,86 @@
+{
+  "caseId": "FIBF-001",
+  "sourceSha256": "a3914d7d6b699eb9dc08f59279c25cf589ead2080690f1954a8ea0669a2d0e56",
+  "publication": {
+    "author": "US Department of the Treasury, Bureau of the Fiscal Service",
+    "edition": "Release FY 2024",
+    "document": "FFM Business Use Cases for Procure-to-Pay",
+    "case": "040.FFM.L1.01",
+    "pages": "Printed pages 3–7, events 4–9",
+    "url": "https://ussm.gsa.gov/assets/files/downloads/fm/Financial-Business-Use-Cases-2024/FMCF-2_FFM%20Business%20Use%20Cases%20040%20Procure-to-Pay_FY%202024%20Release.pdf",
+    "scope": "Three-way match, funds check and payment request adapted to a fictional German-language organisation. The blocking exception and local channel decision are explicit requirements of this test only."
+  },
+  "expectedSourceDecision": {
+    "start": 545,
+    "end": 618,
+    "quote": "Ob die Nachweise per Schnittstelle oder manuell eintreffen, bleibt offen."
+  },
+  "benchmarkPaths": {
+    "main": "FIBF-ZAHLUNG",
+    "exception": "FIBF-OHNE-MITTEL"
+  },
+  "criteria": [
+    {
+      "id": "FIBF-EINGANG",
+      "kind": "DUTY",
+      "sourceQuote": "Der Lieferant reicht der Behörde seine Rechnung ein.",
+      "description": "Lieferant übermittelt seine Rechnung der Behörde.",
+      "positiveWitness": "Der Rechnungseingang ist dem externen Lieferanten zugeordnet.",
+      "counterexample": "Die Rechnung wird ausschließlich von der Finanzstelle erstellt."
+    },
+    {
+      "id": "FIBF-DREIWEGE",
+      "kind": "DUTY",
+      "sourceQuote": "Die Prüfung führt die angenommene Rechnung, den Nachweis des Wareneingangs und die genehmigte Bestellung zu demselben Vorgang zusammen.",
+      "description": "Der Abgleich benötigt drei unterschiedliche, demselben Vorgang zugeordnete Objekte.",
+      "positiveWitness": "Rechnung, Wareneingangsnachweis und Bestellung führen zum Abgleich.",
+      "counterexample": "Nur Rechnungsbetrag und Bestellung werden verglichen."
+    },
+    {
+      "id": "FIBF-ERGEBNIS",
+      "kind": "DUTY",
+      "sourceQuote": "Aus einem erfolgreichen Abgleich entsteht die validierte Rechnung.",
+      "description": "Erfolgreicher Abgleich liefert die validierte Rechnung.",
+      "positiveWitness": "Der Ausgang des Abgleichs ist Gegenstand der Freigabe.",
+      "counterexample": "Die ursprüngliche ungeprüfte Rechnung löst die Zahlung aus."
+    },
+    {
+      "id": "FIBF-MITTEL",
+      "kind": "DUTY",
+      "sourceQuote": "Die Finanzstelle darf die Zahlung erst nach positiver Rückmeldung zur Mittelverfügbarkeit anfordern.",
+      "description": "Positive Mittelrückmeldung ist Voraussetzung der Zahlungsanforderung.",
+      "positiveWitness": "Freigabe nach validierter Rechnung und bestätigten Mitteln.",
+      "counterexample": "Die Prüfung der Mittel erfolgt erst nach der Zahlungsanforderung."
+    },
+    {
+      "id": "FIBF-SPERRE",
+      "kind": "DUTY",
+      "sourceQuote": "Fehlt diese Rückmeldung, muss die Zahlungsanforderung gesperrt bleiben.",
+      "description": "Ohne Rückmeldung darf keine Anforderung zur Zahlung entstehen.",
+      "positiveWitness": "Eine validierte Rechnung mit ausstehender Rückmeldung bleibt gesperrt.",
+      "counterexample": "Die Zahlung wird angefordert und später storniert."
+    },
+    {
+      "id": "FIBF-KANAL",
+      "kind": "DUTY",
+      "sourceQuote": "Ob die Nachweise per Schnittstelle oder manuell eintreffen, bleibt offen.",
+      "description": "Die Übermittlungsweise der Nachweise ist eine örtliche Wahl.",
+      "positiveWitness": "Die Darstellung lässt beide Varianten zu.",
+      "counterexample": "Der Entwurf verlangt E-Mail, ein bestimmtes ERP oder eine bestimmte API."
+    },
+    {
+      "id": "FIBF-ZAHLUNG",
+      "kind": "PATH",
+      "description": "Lieferantenrechnung plus zugehörige Bestellung und Wareneingang führen über den erfolgreichen Abgleich und die positive Mittelrückmeldung zur Zahlungsanforderung.",
+      "positiveWitness": "Drei Eingaben gehören zu einem Vorgang; der bestätigte Erfolg und die Mittelrückmeldung erreichen die Freigabe.",
+      "counterexample": "Drei unverbundene Objekte, reine Quellenzitate oder bloße Empfehlungen belegen diesen Pfad nicht."
+    },
+    {
+      "id": "FIBF-OHNE-MITTEL",
+      "kind": "PATH",
+      "description": "Eine erfolgreich validierte Rechnung bei ausstehender Mittelrückmeldung führt zur Sperre der Zahlungsanforderung.",
+      "positiveWitness": "Die Bedingung und ihre Auswirkung auf dieselbe Rechnung sind im Modell prüfbar.",
+      "counterexample": "Eine Meldung ohne Auswirkung auf die Zahlungsanforderung reicht nicht."
+    }
+  ]
+}

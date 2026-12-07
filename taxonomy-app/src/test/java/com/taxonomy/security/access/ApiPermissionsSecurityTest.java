@@ -112,20 +112,22 @@ class ApiPermissionsSecurityTest {
     @Test
     void externalAdministrativeReadAndPrivateImportHaveIndependentPermissions() throws Exception {
         String catalogue = "/api/analysis/administrative-catalogues";
-        String upload = "/api/integrations/fim/administrative-catalogues";
-        for (String route : java.util.List.of(catalogue,catalogue + "/bundled-1")) {
+        for (String route : java.util.List.of(catalogue,catalogue + "/bundled-1",catalogue + "/bundled-2")) {
             mvc.perform(get(route)).andExpect(status().isUnauthorized());
             mvc.perform(get(route).with(user("reader").roles("READER"))).andExpect(status().isOk());
             mvc.perform(post(route).with(csrf()).with(user("architect").roles("ARCHITECT"))).andExpect(status().isForbidden());
         }
-        mvc.perform(post(upload).with(csrf())).andExpect(status().isUnauthorized());
-        for (String role : java.util.List.of("READER","USER","ADMIN"))
-            mvc.perform(post(upload).with(csrf()).with(user("only").roles(role))).andExpect(status().isForbidden());
-        mvc.perform(post(upload).with(user("architect").roles("ARCHITECT"))).andExpect(status().isForbidden());
-        mvc.perform(post(upload).with(csrf()).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ARCHITECT"),
-                new SimpleGrantedAuthority("SCOPE_architecture:read")))).andExpect(status().isForbidden());
-        mvc.perform(post(upload).with(csrf()).with(user("architect").roles("ARCHITECT"))).andExpect(status().isOk());
-        mvc.perform(get(upload).with(user("architect").roles("ARCHITECT"))).andExpect(status().isForbidden());
+        for (var scheme : java.util.List.of("fim", "eira")) {
+            String upload = "/api/integrations/" + scheme + "/administrative-catalogues";
+            mvc.perform(post(upload).with(csrf())).andExpect(status().isUnauthorized());
+            for (String role : java.util.List.of("READER","USER","ADMIN"))
+                mvc.perform(post(upload).with(csrf()).with(user("only").roles(role))).andExpect(status().isForbidden());
+            mvc.perform(post(upload).with(user("architect").roles("ARCHITECT"))).andExpect(status().isForbidden());
+            mvc.perform(post(upload).with(csrf()).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ARCHITECT"),
+                    new SimpleGrantedAuthority("SCOPE_architecture:read")))).andExpect(status().isForbidden());
+            mvc.perform(post(upload).with(csrf()).with(user("architect").roles("ARCHITECT"))).andExpect(status().isOk());
+            mvc.perform(get(upload).with(user("architect").roles("ARCHITECT"))).andExpect(status().isForbidden());
+        }
     }
 
     @Test
@@ -484,6 +486,7 @@ class ApiPermissionsSecurityTest {
     @RestController
     static class Probe {
         @RequestMapping({"/api/analysis/administrative-catalogues","/api/analysis/administrative-catalogues/bundled-1",
+                "/api/analysis/administrative-catalogues/bundled-2","/api/integrations/eira/administrative-catalogues",
                 "/api/integrations/fim/administrative-catalogues","/api/admin/catalogue/provisional-information-products/IP-1/reviews",
                 "/api/admin/catalogue/provisional-information-products/IP-1/reviews/0000000000000000000000000000000000000001/overlay",
                 "/api/projects/p", "/api/analyze", "/api/analysis-drafts", "/api/workspace/provision",

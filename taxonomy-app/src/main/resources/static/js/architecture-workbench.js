@@ -391,6 +391,11 @@
             [t('workbench.ui.detail.hierarchy'), metadata.hierarchyPath],
             [t('workbench.ui.detail.decision'), metadata.decisionComment]
         ];
+        for (const entry of projection.localImplementations?.[node.id] || []) {
+            const use = entry.implementation;
+            rows.push([t('analysis.preview.fragments.' + entry.fragmentId),
+                t('analysis.preview.fragments.localUse', use.elementTitle, use.elementId, use.targetOrgTitle, use.ruleOrgTitle)]);
+        }
         if (node.catalogueOrigin) {
             for (const field of ['source', 'reference', 'edition']) {
                 const value = node.catalogueOrigin[field];

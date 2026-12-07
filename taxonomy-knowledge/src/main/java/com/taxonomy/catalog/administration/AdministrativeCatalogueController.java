@@ -38,7 +38,7 @@ public class AdministrativeCatalogueController {
     @GetMapping("/api/analysis/administrative-catalogues/{revision}")
     @Operation(summary = "Inspect the external source IDs, versions, authorities and responsibilities at one revision",
             description = "Use the bundled edition ID or an exact import commit reachable from the selected workspace branch. "
-                    + "An imported edition combines its saved FIM records with the bundled sources. "
+                    + "An imported edition combines its saved external records with its pinned bundled edition. "
                     + "Each record identifies its source scheme, external ID, publisher, jurisdiction and source URI.")
     public ResponseEntity<List<AdministrativeSourceMatch.Source>> sources(@PathVariable String revision) {
         return response(catalogue.sources(revision, workspaces.currentReadScope()));
@@ -65,6 +65,24 @@ public class AdministrativeCatalogueController {
         var bytes = input.readNBytes(FimServiceImporter.MAX_BYTES + 1);
         if (bytes.length > FimServiceImporter.MAX_BYTES) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
         return response(new Selection(AdministrativeSourceMatch.BUNDLED_REVISION,store.importFim(expectedHead, bytes, context),List.of()));
+    }
+
+    @PostMapping(value = "/api/integrations/eira/administrative-catalogues", consumes = MediaType.APPLICATION_XML_VALUE)
+    @Operation(summary = "Import EIRA 7.0.0 reference model views into a private workspace",
+            description = "Accepts the original ArchiMate Open Exchange XML with the pinned EIRA 7.0.0 digest. "
+                    + "The selected excerpts remain external model evidence. "
+                    + "Requires integration:import and a writable private workspace; expectedHead enables atomic updates.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+                    content = @io.swagger.v3.oas.annotations.media.Content(mediaType = MediaType.APPLICATION_XML_VALUE,
+                            schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string", format = "binary"))))
+    @Transactional
+    public ResponseEntity<Selection> uploadEira(@RequestParam String expectedHead, InputStream input) throws IOException {
+        var context = workspaces.acquireImportScope();
+        var bytes = input.readNBytes(PublicReferenceModelCatalogue.EIRA_BYTES + 1);
+        if (bytes.length > PublicReferenceModelCatalogue.EIRA_BYTES)
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
+        return response(new Selection(AdministrativeSourceMatch.BUNDLED_REVISION,
+                store.importEira(expectedHead, bytes, context), List.of()));
     }
 
     private static <T> ResponseEntity<T> response(T body) {

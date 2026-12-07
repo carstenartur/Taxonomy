@@ -28,6 +28,22 @@ final class AdministrativeReferenceSection {
         if (!source.matchedTerms().isEmpty())
             lines.add((de ? "Gefundene Suchbegriffe · " : "Matched terms · ") + String.join(", ", source.matchedTerms()));
         lines.add(source.sourceUri());
+        if (source.model() != null) {
+            var names = new java.util.HashMap<String, String>();
+            for (var node : source.model().nodes()) {
+                names.put(node.id(), node.name());
+                lines.add(node.name() + " · " + node.type() + " · " + node.id());
+            }
+            for (var edge : source.model().edges()) {
+                var details = new ArrayList<String>();
+                details.add(names.get(edge.source()));
+                details.add(edge.type());
+                details.add(names.get(edge.target()));
+                new java.util.TreeMap<>(edge.qualifiers()).forEach((key, value) -> details.add(key + "=" + value));
+                details.add(edge.id());
+                lines.add(String.join(" · ", details));
+            }
+        }
         return lines;
     }
     static void html(StringBuilder out, AdministrativeReferenceAppendix appendix, boolean de) {

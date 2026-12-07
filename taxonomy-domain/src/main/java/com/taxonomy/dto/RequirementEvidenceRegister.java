@@ -249,8 +249,32 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                 DutyInventory.select(sourceSha256, duties, indices, selected, version),
                 externalHandoffs.stream().filter(e -> codes.contains(e.sourceId())
                         && codes.contains(e.predecessorSourceId()) && codes.contains(e.predecessorTargetId())).toList(),
-                architectureFragments.stream().filter(f -> !f.candidates().isEmpty()
-                        && f.candidates().stream().allMatch(b -> codes.contains(b.code()))).toList());
+                architectureFragments.stream().map(f -> {
+                    if (f.roles().stream().anyMatch(r -> r.reviewRole() != null)) return f.selectWorkflow(codes);
+                    return !f.candidates().isEmpty() && f.candidates().stream().allMatch(b -> codes.contains(b.code())) ? f : null;
+                }).filter(Objects::nonNull).toList());
+    }
+
+    /** Source wording and independently checked project paths have different evidentiary scopes. */
+    public record WorkflowStep(String fragment, String edition, String role, SourceSpan source,
+                               RequirementDuty.State modelState, List<Integer> witnesses) {}
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public List<WorkflowStep> getWorkflowSteps() {
+        var steps = new ArrayList<WorkflowStep>();
+        for (var fragment : architectureFragments) {
+            if (fragment.status() != ArchitectureFragmentMatch.Status.SUGGESTED
+                    && fragment.status() != ArchitectureFragmentMatch.Status.INCOMPLETE) continue;
+            for (var role : fragment.roles()) {
+                if (role.reviewRole() == null) continue;
+                var duty = WorkflowPathEvidence.find(role, duties, witnesses, version);
+                steps.add(new WorkflowStep(fragment.id(), fragment.version(), role.id(), role.evidence(),
+                        duty == null ? RequirementDuty.State.OPEN : duty.state(),
+                        duty == null ? List.of() : duty.witnessIndices()));
+            }
+        }
+        return List.copyOf(steps);
     }
 
     public String sourceText() {

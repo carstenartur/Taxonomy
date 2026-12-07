@@ -24,7 +24,6 @@ public class GitAdministrativeEditionArchive implements AdministrativeEditionArc
         @Override protected boolean removeEldestEntry(Map.Entry<String,Edition> oldest) { return size() > 8; }
     });
     private static final String INDEX = "catalogue.json";
-    private static final String RAW = "fim.json";
     private static final int MAX_INDEX_BYTES = 4 * 1024 * 1024;
     public GitAdministrativeEditionArchive(DslGitRepositoryFactory repositories, ObjectMapper mapper) {
         this.repositories = repositories;
@@ -99,18 +98,19 @@ public class GitAdministrativeEditionArchive implements AdministrativeEditionArc
         var repo = storage.getGitRepository();
         var head = ObjectId.fromString(expectedHead);
         var index = mapper.writeValueAsBytes(snapshot);
-        if (index.length > MAX_INDEX_BYTES) throw new IllegalArgumentException("FIM catalogue too large");
+        if (index.length > MAX_INDEX_BYTES) throw new IllegalArgumentException("Administrative catalogue too large");
         try (var objects = repo.newObjectInserter()) {
             var tree = new TreeFormatter();
             tree.append(INDEX, FileMode.REGULAR_FILE, objects.insert(Constants.OBJ_BLOB, index));
-            tree.append(RAW, FileMode.REGULAR_FILE, objects.insert(Constants.OBJ_BLOB, raw));
+            var eira = snapshot.uploadFormat() == AdministrativeEditionArchive.UploadFormat.EIRA_XML;
+            tree.append(eira ? "eira.xml" : "fim.json", FileMode.REGULAR_FILE, objects.insert(Constants.OBJ_BLOB, raw));
             var commit = new CommitBuilder();
             commit.setTreeId(objects.insert(tree));
             if (!head.equals(ObjectId.zeroId())) commit.setParentId(head);
-            var author = new PersonIdent(context.username(), "fim-import@localhost");
+            var author = new PersonIdent(context.username(), "catalogue-import@localhost");
             commit.setAuthor(author);
             commit.setCommitter(author);
-            commit.setMessage("Import FIM service metadata " + snapshot.uploadSha256());
+            commit.setMessage("Import " + snapshot.uploadFormat() + " reference metadata " + snapshot.uploadSha256());
             String ref = ref(context);
             storage.signCommit(commit, ref);
             var saved = objects.insert(commit);
@@ -125,9 +125,9 @@ public class GitAdministrativeEditionArchive implements AdministrativeEditionArc
     }
 
     private static ResponseStatusException conflict() {
-        return new ResponseStatusException(HttpStatus.CONFLICT, "The FIM catalogue head changed");
+        return new ResponseStatusException(HttpStatus.CONFLICT, "The administrative catalogue head changed");
     }
     private static ResponseStatusException unavailable() {
-        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown FIM revision in the selected source");
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown administrative revision in the selected source");
     }
 }

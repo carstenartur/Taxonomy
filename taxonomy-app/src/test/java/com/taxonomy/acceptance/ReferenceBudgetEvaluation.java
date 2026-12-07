@@ -38,6 +38,14 @@ final class ReferenceBudgetEvaluation {
                     "Declare each duty/path criterion once");
         });
         var result = JSON.createObjectNode().put("oracleSha256", oracleHash);
+        Path submitted = series.resolve("analysis-request.json");
+        if (Files.isRegularFile(submitted)) {
+            var request = JSON.readTree(submitted.toFile());
+            var settings = result.putObject("submittedAnalysisSettings");
+            for (String key : List.of("provider", "analysisLanguage", "maxArchitectureNodes", "candidateReview", "model")) {
+                if (request.has(key)) settings.set(key, request.required(key));
+            }
+        }
         String expectedSource = oracleContent.has("sourceSha256") ? text(oracleContent, "sourceSha256") : null;
         if (expectedSource != null) require(expectedSource.matches("[0-9a-f]{64}"), "Invalid oracle source SHA-256");
         JsonNode decision = oracleContent.path("expectedSourceDecision");
@@ -100,6 +108,10 @@ final class ReferenceBudgetEvaluation {
                 var row = rows.addObject().put("attempt", slice.getFileName().toString()).put("snapshotId", id).put("snapshotSha256", digest(bytes))
                         .put("elapsedToObservedSnapshotMs", elapsed).put("technicalStatus", text(summary, "status"));
                 row.put("model", text(summary, "modelName"));
+                row.put("provider", text(summary, "provider"));
+                row.put("taxonomyFingerprint", text(summary, "taxonomyFingerprint"));
+                row.put("promptFingerprint", text(summary, "promptFingerprint"));
+                if (analysis.has("analysisScope")) row.set("analysisScope", analysis.get("analysisScope"));
                 row.put("sourceSha256", source);
                 if (!decision.isMissingNode()) {
                     var recorded = analysis.at("/requirementEvidence/outcomeTrace/sourceDecisions");
@@ -118,6 +130,8 @@ final class ReferenceBudgetEvaluation {
                 if (report.isObject()) {
                     require(source.equals(text(report,"originalSha256")), "Search report belongs to a different source");
                     JsonNode budget = report.required("budget");
+                    if (budget.has("maxTotalCalls")) row.put("maxTotalCalls", number(budget, "maxTotalCalls"));
+                    if (budget.has("callsPerSlice")) row.put("callsPerSlice", number(budget, "callsPerSlice"));
                     long calls = number(budget, "spentCalls");
                     long cycleCalls = number(report, "totalCalls");
                     require(cycleCalls <= calls && calls - cycleCalls >= lastCalls
@@ -182,6 +196,14 @@ final class ReferenceBudgetEvaluation {
         var findings = new LinkedHashMap<String, String>();
         for (JsonNode finding : review.required("criteria")) findings.put(text(finding, "id"), text(finding, "verdict"));
         var verdicts = counts.putObject("benchmarkPathVerdicts");
+        var coverage = counts.putObject("requiredPathCoverage");
+        long supported = targets.values().stream().filter(id -> "SUPPORTED".equals(findings.get(id))).count();
+        coverage.put("supported", supported).put("required", targets.size());
+        if (targets.values().stream().anyMatch(id -> "UNASSESSED".equals(findings.get(id)))) {
+            coverage.putNull("recall");
+        } else {
+            coverage.put("recall", (double) supported / targets.size());
+        }
         targets.forEach((role, criterion) -> {
             String verdict = findings.get(criterion);
             verdicts.put(role, verdict);
