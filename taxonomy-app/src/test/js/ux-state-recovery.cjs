@@ -51,7 +51,8 @@ test('prepared relation neighbors remain visible without invented scores and ret
     assert.ok(importButton); await importButton.click();
     assert.equal(imports.length,1);
     assert.deepEqual(JSON.parse(JSON.stringify(imports[0])),{preparationId:'preparation-1',hypothesisId:'hypothesis-1',catalogueRevision:'catalogue'});
-    assert.match(f.document.getElementById('analysisPreviewStatus').textContent,/matched 2/);
+    assert.equal(f.document.getElementById('analysisPreviewStatus').textContent,
+        'analysis.preview.method.lexical · analysis.preview.matchSummary 2 0');
 });
 
 test('fragment opt-in sends the selection and renders verbatim duty evidence alongside separately marked C3 candidates', async () => {
@@ -3304,7 +3305,7 @@ test('editing a requirement debounces a scoped preview, rejects a late response 
         {sourceCode:'IP-3',targetCode:'EV-1',relationType:'SUPPORTS',provenance:'Other taxonomy',status:'proposed',bidirectional:false}]};
     requests[1].resolve(preview); await tick();
     old.resolve({method:'CATALOGUE_LEXICAL',nodes:[],associations:[]}); await tick();
-    assert.match(node('Status').textContent,/hybrid.*matched 2/);
+    assert.equal(node('Status').textContent, 'analysis.preview.method.hybrid · analysis.preview.matchSummary 2 1');
     const entries = node('Tree').querySelectorAll('li');
     assert.equal(entries.length,3);
     assert.equal(entries[0].children[0].textContent,'Abläufe (BP)');
