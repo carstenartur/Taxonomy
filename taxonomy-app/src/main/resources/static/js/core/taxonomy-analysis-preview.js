@@ -87,6 +87,29 @@
         start?.scrollIntoView?.({block:'start', behavior:'instant'});
     }
 
+    function fitVisibleEditor() {
+        const viewport = window.visualViewport;
+        if (!viewport) return;
+        const occluded = workspaceActive && pairedColumns?.matches === false && viewport.scale === 1
+            && window.innerHeight - viewport.height > 1 && document.activeElement === input;
+        const style = document.body.style;
+        if (!occluded) {
+            style.removeProperty('--analysis-visual-height');
+            return;
+        }
+        style.setProperty('--analysis-visual-height', viewport.height + 'px');
+        const top = input.getBoundingClientRect().top - viewport.offsetTop - 8;
+        if (Math.abs(top) > 1) window.scrollBy({top, behavior:'instant'});
+    }
+
+    function returnToWriting() {
+        input.focus({preventScroll:true});
+        // First reveal the text inside its scrollable card, then align the editor and diagram together.
+        input.scrollIntoView({block:'nearest', behavior:'instant'});
+        revealLiveWorkspace();
+        fitVisibleEditor();
+    }
+
     function projection() {
         if (!previewModel) return null;
         const selected = question?.value || 'overview';
@@ -567,7 +590,7 @@
             }
             // Preview offsets refer to the trimmed request. DOM selections use UTF-16 too.
             const leading = current.length - current.trimStart().length;
-            input.focus();
+            returnToWriting();
             input.setSelectionRange(leading + span.start, leading + span.end);
         });
         return button;
@@ -1059,7 +1082,7 @@
         } finally { updateImpactAction(); }
     });
     panel.querySelector?.('.analysis-preview-input-link')?.addEventListener('click', event => {
-        event.preventDefault(); input.focus({preventScroll:true}); input.scrollIntoView({block:'nearest', behavior:'instant'});
+        event.preventDefault(); returnToWriting();
     });
     byId('analysisWorkspacePreviewJump')?.addEventListener('click', () => {
         const region = architectureMode === 'tree' ? tree : graph && !graph.hidden ? graph : components;
@@ -1106,6 +1129,10 @@
         if (event.isComposing) composing = true;
         refresh(false, !composing && committedBoundary(event));
     });
+    // Pinch zoom and deliberate page panning remain under the reader's control.
+    window.visualViewport?.addEventListener('resize', fitVisibleEditor);
+    input.addEventListener('focus', fitVisibleEditor);
+    input.addEventListener('blur', () => document.body.style.removeProperty('--analysis-visual-height'));
     pairedColumns?.addEventListener?.('change', syncWorkspace);
     shortEditor?.addEventListener?.('change', event => {
         if (event.matches && workspaceActive && document.activeElement === input) {

@@ -3280,6 +3280,12 @@ for (const viewport of [{width: 1366, height: 768}, {width: 1280, height: 720},
             await back.focus();
             await page.keyboard.press('Enter');
             await expect(input).toBeFocused();
+            await page.waitForFunction(() => {
+                const editor = document.getElementById('businessText').getBoundingClientRect();
+                const diagram = document.querySelector('#analysisPreviewGraph svg').getBoundingClientRect();
+                return editor.top >= -0.5 && diagram.top >= -0.5 && editor.bottom <= innerHeight + 0.5
+                    && diagram.bottom <= innerHeight + 0.5;
+            });
             const returned = await page.evaluate(measureWritingViewport);
             assert.equal(returned.input.visibleH, returned.input.h, 'The return link brings the whole editor back into view');
             assert.equal(returned.canvas.visibleH, returned.canvas.h, 'Returning to the requirement also restores its live diagram');
@@ -3312,6 +3318,42 @@ for (const viewport of [{width: 1366, height: 768}, {width: 1280, height: 720},
         } finally { await finish(page); }
     });
 }
+
+test('a visual-viewport-only keyboard leaves the focused requirement and a readable diagram visible', async () => {
+    const page = await liveWritingPage({width: 390, height: 844});
+    try {
+        const input = page.locator('#businessText');
+        await page.locator('#analysisPreviewLive').check();
+        await input.fill('Das Gremium erstellt den Bewertungsbericht.');
+        await page.locator('#analysisPreviewGraph .impact-map-node').first().waitFor();
+        // Mobile engines can keep the layout viewport unchanged when showing a keyboard.
+        await page.evaluate(() => {
+            Object.defineProperties(visualViewport, {
+                height: {configurable:true, get:() => 450}, offsetTop: {configurable:true, get:() => 18}
+            });
+            visualViewport.dispatchEvent(new Event('resize'));
+        });
+        await input.press('End');
+        await page.keyboard.insertText(' ');
+        await expect(input).toBeFocused();
+        assert.equal(await page.evaluate(() => innerHeight), 844);
+        await page.waitForFunction(() => {
+            const top = visualViewport.offsetTop, bottom = top + visualViewport.height;
+            const visible = element => {
+                const box = element.getBoundingClientRect();
+                return box.height > 0 && box.top >= top - 1 && box.bottom <= bottom + 1;
+            };
+            return visible(document.getElementById('businessText')) && visible(document.querySelector('#analysisPreviewGraph svg'))
+                && [...document.querySelectorAll('#analysisPreviewGraph .impact-map-node')].some(visible);
+        }, null, {timeout:3000});
+        await page.evaluate(() => {
+            delete visualViewport.height;
+            delete visualViewport.offsetTop;
+            visualViewport.dispatchEvent(new Event('resize'));
+        });
+        await expect(input).toBeFocused();
+    } finally { await finish(page); }
+});
 
 test('opening the live summary beside a filled requirement keeps the text and graph visible', async () => {
     const page = await liveWritingPage({width: 390, height: 844});

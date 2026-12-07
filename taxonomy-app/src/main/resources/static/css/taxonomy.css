@@ -2128,8 +2128,9 @@ body.analysis-live-workspace #rightPanel { order: 0; width: 100%; }
 body.analysis-live-workspace #leftPanel { order: 1; width: 100%; }
 #analysisLiveWorkspace { scroll-margin-block-start: .5rem; }
 body.analysis-live-workspace #businessText {
+    scroll-margin-block-start: .5rem;
     min-height: 4.5rem;
-    height: clamp(4.5rem, 12dvh, 7rem);
+    height: clamp(4.5rem, calc(var(--analysis-visual-height, 100dvh) * .12), 7rem);
     resize: vertical;
 }
 #analysisPreviewHost, #analysisInlinePreviewHost, #analysisRequirementCard { min-width: 0; }
@@ -2157,7 +2158,7 @@ body.analysis-live-workspace #analysisLiveWorkspace:has(#analysisPreviewResults:
 #analysisPreviewGraph .impact-map-preview-legend { order: 1; padding: .5rem .8rem; font-size: .82rem; }
 #analysisPreviewGraph .impact-map-canvas {
     min-height: 10rem;
-    height: clamp(10rem, 34dvh, 22rem);
+    height: clamp(10rem, calc(var(--analysis-visual-height, 100dvh) * .34), 22rem);
 }
 #analysisPreviewGraph .impact-map-workbench:fullscreen .impact-map-canvas { height: 65dvh; }
 #analysisPreviewComponentsHeading {
