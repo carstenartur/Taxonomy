@@ -3021,7 +3021,8 @@ for (const locale of ['en','de']) for (const width of [390,781,1180]) {
                 'Changing the camera must not invent a selected architecture element');
             const tiny=locale==='de'?/<0,1\/100/:/<0\.1\/100/,unreviewed=locale==='de'?/Ungeprüft/:/Unreviewed/;
             const tinyNode=graph.locator('.impact-map-node[data-node-id="UA-8"]');
-            assert.match(await tinyNode.textContent(),tiny);assert.match(await tinyNode.getAttribute('aria-label'),tiny);
+            assert.match(await tinyNode.textContent(),tiny);
+            await expect(tinyNode).toHaveAccessibleName(tiny);
             assert.match(await graph.locator('.impact-map-node[data-node-id="CR-8"]').textContent(),/0\/100/);
             const edgeLabels=graph.locator('.impact-map-edge-group[data-source="UA-1"][data-target="CR-1"] .impact-map-edge-label, .impact-map-edge-group[data-source="CR-1"][data-target="UA-1"] .impact-map-edge-label');
             assert.equal(await edgeLabels.count(),2);

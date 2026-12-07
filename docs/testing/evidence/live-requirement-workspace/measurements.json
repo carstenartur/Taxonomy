@@ -1,0 +1,429 @@
+{
+  "catalogue": "HANNOVER-1283",
+  "beforeSource": "931852a6",
+  "screenshots": "native browser viewport",
+  "scenarios": [
+    {
+      "size": "1366x768",
+      "before": {
+        "scrollY": 423,
+        "horizontalPageOverflow": 0,
+        "input": {
+          "x": 523,
+          "y": 162,
+          "w": 810,
+          "h": 182,
+          "visibleW": 810,
+          "visibleH": 182
+        },
+        "svg": {
+          "x": 34,
+          "y": 878,
+          "w": 438,
+          "h": 353,
+          "visibleW": 438,
+          "visibleH": 0
+        },
+        "graphCards": 60,
+        "fullyVisibleCards": 0,
+        "focus": "businessText"
+      },
+      "after": {
+        "scrollY": 276,
+        "horizontalPageOverflow": 0,
+        "input": {
+          "x": 33,
+          "y": 146,
+          "w": 404,
+          "h": 200,
+          "visibleW": 404,
+          "visibleH": 200
+        },
+        "svg": {
+          "x": 492,
+          "y": 137,
+          "w": 840,
+          "h": 407,
+          "visibleW": 840,
+          "visibleH": 407
+        },
+        "graphCards": 60,
+        "fullyVisibleCards": 15,
+        "focus": "businessText",
+        "keyboard": {
+          "jump": "analysisWorkspacePreviewJump",
+          "graphFocus": true,
+          "query": "conditions",
+          "back": "businessText"
+        },
+        "statusText": "Lokale Textsuche · Angezeigte Treffer: 60 · Erfasste Beziehungen: 0",
+        "accessibleCard": {
+          "name": "- button \"UA-1307 Ungeprüft Anwendungen für erste Planungsvorgaben der… 5,3/100\"",
+          "description": "UA-1307, Anwendungen für erste Planungsvorgaben der Führung bei Landoperationen, UA, Lokaler Treffer 5,3/100, Ungeprüft",
+          "tooltip": "UA-1307 — Anwendungen für erste Planungsvorgaben der Führung bei Landoperationen\nUA\nLokaler Treffer 5,3/100\nUngeprüft"
+        }
+      }
+    },
+    {
+      "size": "1280x720",
+      "before": {
+        "scrollY": 628,
+        "horizontalPageOverflow": 0,
+        "input": {
+          "x": 493,
+          "y": 162,
+          "w": 754,
+          "h": 182,
+          "visibleW": 754,
+          "visibleH": 182
+        },
+        "svg": {
+          "x": 34,
+          "y": 672,
+          "w": 408,
+          "h": 331,
+          "visibleW": 408,
+          "visibleH": 48
+        },
+        "graphCards": 60,
+        "fullyVisibleCards": 0,
+        "focus": "businessText"
+      },
+      "after": {
+        "scrollY": 276,
+        "horizontalPageOverflow": 0,
+        "input": {
+          "x": 33,
+          "y": 146,
+          "w": 376,
+          "h": 187,
+          "visibleW": 376,
+          "visibleH": 187
+        },
+        "svg": {
+          "x": 463,
+          "y": 137,
+          "w": 783,
+          "h": 382,
+          "visibleW": 783,
+          "visibleH": 382
+        },
+        "graphCards": 60,
+        "fullyVisibleCards": 15,
+        "focus": "businessText",
+        "keyboard": {
+          "jump": "analysisWorkspacePreviewJump",
+          "graphFocus": true,
+          "query": "conditions",
+          "back": "businessText"
+        },
+        "statusText": "Lokale Textsuche · Angezeigte Treffer: 60 · Erfasste Beziehungen: 0",
+        "accessibleCard": {
+          "name": "- button \"UA-1307 Ungeprüft Anwendungen für erste Planungsvorgaben der… 5,3/100\"",
+          "description": "UA-1307, Anwendungen für erste Planungsvorgaben der Führung bei Landoperationen, UA, Lokaler Treffer 5,3/100, Ungeprüft",
+          "tooltip": "UA-1307 — Anwendungen für erste Planungsvorgaben der Führung bei Landoperationen\nUA\nLokaler Treffer 5,3/100\nUngeprüft"
+        }
+      }
+    },
+    {
+      "size": "390x844",
+      "before": {
+        "scrollY": 539,
+        "horizontalPageOverflow": 0,
+        "input": {
+          "x": 33,
+          "y": -88,
+          "w": 324,
+          "h": 112,
+          "visibleW": 324,
+          "visibleH": 24
+        },
+        "svg": {
+          "x": 34,
+          "y": 1221,
+          "w": 322,
+          "h": 388,
+          "visibleW": 322,
+          "visibleH": 0
+        },
+        "graphCards": 60,
+        "fullyVisibleCards": 0,
+        "focus": "businessText"
+      },
+      "after": {
+        "scrollY": 329,
+        "horizontalPageOverflow": 0,
+        "input": {
+          "x": 33,
+          "y": 170,
+          "w": 324,
+          "h": 101,
+          "visibleW": 324,
+          "visibleH": 101
+        },
+        "svg": {
+          "x": 34,
+          "y": 425,
+          "w": 322,
+          "h": 287,
+          "visibleW": 322,
+          "visibleH": 287
+        },
+        "graphCards": 60,
+        "fullyVisibleCards": 3,
+        "focus": "businessText",
+        "keyboard": {
+          "jump": "analysisWorkspacePreviewJump",
+          "graphFocus": true,
+          "query": "conditions",
+          "back": "businessText"
+        },
+        "statusText": "Lokale Textsuche · Angezeigte Treffer: 60 · Erfasste Beziehungen: 0",
+        "accessibleCard": {
+          "name": "- button \"UA-1307 Ungeprüft Anwendungen für erste Planungsvorgaben der… 5,3/100\"",
+          "description": "UA-1307, Anwendungen für erste Planungsvorgaben der Führung bei Landoperationen, UA, Lokaler Treffer 5,3/100, Ungeprüft",
+          "tooltip": "UA-1307 — Anwendungen für erste Planungsvorgaben der Führung bei Landoperationen\nUA\nLokaler Treffer 5,3/100\nUngeprüft"
+        }
+      }
+    },
+    {
+      "size": "640x360",
+      "before": {
+        "scrollY": 680,
+        "horizontalPageOverflow": 0,
+        "input": {
+          "x": 33,
+          "y": -343,
+          "w": 574,
+          "h": 112,
+          "visibleW": 574,
+          "visibleH": 0
+        },
+        "svg": {
+          "x": 34,
+          "y": 649,
+          "w": 572,
+          "h": 300,
+          "visibleW": 572,
+          "visibleH": 0
+        },
+        "graphCards": 60,
+        "fullyVisibleCards": 0,
+        "focus": "businessText"
+      },
+      "after": {
+        "scrollY": 239,
+        "horizontalPageOverflow": 0,
+        "input": {
+          "x": 27,
+          "y": 188,
+          "w": 218,
+          "h": 96,
+          "visibleW": 218,
+          "visibleH": 96
+        },
+        "svg": {
+          "x": 277,
+          "y": 153,
+          "w": 336,
+          "h": 158,
+          "visibleW": 336,
+          "visibleH": 158
+        },
+        "graphCards": 60,
+        "fullyVisibleCards": 1,
+        "focus": "businessText",
+        "keyboard": {
+          "jump": "analysisWorkspacePreviewJump",
+          "graphFocus": true,
+          "query": "conditions",
+          "back": "businessText"
+        },
+        "statusText": "Lokale Textsuche · Angezeigte Treffer: 60 · Erfasste Beziehungen: 0",
+        "accessibleCard": {
+          "name": "- button \"UA-1307 Ungeprüft Anwendungen für erste Planungsvorgaben der… 5,3/100\"",
+          "description": "UA-1307, Anwendungen für erste Planungsvorgaben der Führung bei Landoperationen, UA, Lokaler Treffer 5,3/100, Ungeprüft",
+          "tooltip": "UA-1307 — Anwendungen für erste Planungsvorgaben der Führung bei Landoperationen\nUA\nLokaler Treffer 5,3/100\nUngeprüft"
+        }
+      }
+    }
+  ],
+  "response": {
+    "status": 200,
+    "requirement": "Raumanfrage in einer Stadtteilkultureinrichtung, Landeshauptstadt Hannover. Es handelt sich um eine Anfrage. Erst nach der Prüfung und Abschluss des Mietvertrages ist die Raumanmietung verbindlich.",
+    "methods": [
+      "CATALOGUE_LEXICAL"
+    ],
+    "nodes": 151,
+    "relationships": 0,
+    "associations": 9
+  },
+  "initialForm": {
+    "390": {
+      "viewport": [
+        390,
+        844
+      ],
+      "scrollY": 0,
+      "input": {
+        "y": 446.765625,
+        "height": 182,
+        "bottom": 628.765625
+      },
+      "primary": {
+        "y": 686.15625,
+        "height": 63.203125,
+        "bottom": 749.359375
+      },
+      "steps": {
+        "y": 166.046875,
+        "height": 110.71875,
+        "bottom": 276.765625
+      },
+      "search": true,
+      "passed": true
+    },
+    "1024": {
+      "viewport": [
+        1024,
+        768
+      ],
+      "scrollY": 0,
+      "input": {
+        "y": 417.71875,
+        "height": 182,
+        "bottom": 599.71875
+      },
+      "primary": {
+        "y": 657.109375,
+        "height": 77.015625,
+        "bottom": 734.125
+      },
+      "steps": {
+        "y": 148.1875,
+        "height": 115.53125,
+        "bottom": 263.71875
+      },
+      "search": true,
+      "passed": true
+    },
+    "1366": {
+      "viewport": [
+        1366,
+        768
+      ],
+      "scrollY": 0,
+      "input": {
+        "y": 417.71875,
+        "height": 182,
+        "bottom": 599.71875
+      },
+      "primary": {
+        "y": 657.109375,
+        "height": 63.203125,
+        "bottom": 720.3125
+      },
+      "steps": {
+        "y": 148.1875,
+        "height": 115.53125,
+        "bottom": 263.71875
+      },
+      "search": true,
+      "passed": true
+    }
+  },
+  "selectedAdministration": {
+    "status": 200,
+    "revision": "bundled-2",
+    "presentedStatus": "Lokale Textsuche · Angezeigte Treffer: 60 · Erfasste Beziehungen: 0",
+    "basis": [
+      [
+        "HANNOVER-SERVICE",
+        "1283",
+        "Raumanfrage in einer Stadtteilkultureinrichtung"
+      ]
+    ],
+    "summary": "Fachliche Quellenhinweise\n\nExterne Quellen zur fachlichen Einordnung. Für die Architekturerstellung gilt das gewählte Architekturprofil. · bundled-2\n\nRaumanfrage in einer Stadtteilkultureinrichtung · 1283"
+  },
+  "axe": {
+    "1366": {
+      "version": "4.14.1",
+      "scope": "#analysisLiveWorkspace",
+      "violations": [],
+      "passes": [
+        "aria-allowed-attr",
+        "aria-command-name",
+        "aria-conditional-attr",
+        "aria-deprecated-role",
+        "aria-hidden-focus",
+        "aria-prohibited-attr",
+        "aria-required-attr",
+        "aria-roles",
+        "aria-valid-attr-value",
+        "aria-valid-attr",
+        "autocomplete-valid",
+        "avoid-inline-spacing",
+        "button-name",
+        "color-contrast",
+        "duplicate-id-aria",
+        "form-field-multiple-labels",
+        "label-content-name-mismatch",
+        "label",
+        "link-name",
+        "nested-interactive",
+        "scrollable-region-focusable",
+        "select-name",
+        "summary-name",
+        "target-size"
+      ],
+      "incomplete": [
+        "color-contrast",
+        "label-content-name-mismatch"
+      ]
+    },
+    "390": {
+      "version": "4.14.1",
+      "scope": "#analysisLiveWorkspace",
+      "violations": [],
+      "passes": [
+        "aria-allowed-attr",
+        "aria-command-name",
+        "aria-conditional-attr",
+        "aria-deprecated-role",
+        "aria-hidden-focus",
+        "aria-prohibited-attr",
+        "aria-required-attr",
+        "aria-roles",
+        "aria-valid-attr-value",
+        "aria-valid-attr",
+        "autocomplete-valid",
+        "avoid-inline-spacing",
+        "button-name",
+        "color-contrast",
+        "duplicate-id-aria",
+        "form-field-multiple-labels",
+        "label-content-name-mismatch",
+        "label",
+        "link-name",
+        "nested-interactive",
+        "select-name",
+        "summary-name",
+        "target-size"
+      ],
+      "incomplete": [
+        "color-contrast",
+        "label-content-name-mismatch"
+      ]
+    }
+  },
+  "afterResourcesSha256": {
+    "i18n/messages.properties": "b5d6337381a1d709dc0a9ace546f7d27c33655b5fed9980445b73f70e0001928",
+    "i18n/messages_de.properties": "90898a92570143fb4c2d3005bd6c9ec3caf47ca518fe39248f4fdbabd6447a12",
+    "static/css/taxonomy.css": "1af06ae3f05ae2233498dbc67a7bb93c7d0774d89c87623f00ef595c454fa60d",
+    "static/js/core/taxonomy-analysis-preview.js": "330c78d2a02d22c9724d25c9ce1f39cf8f649a7b8a202dcebd79ad4425f9bdc7",
+    "static/js/shared/architecture-diagram.js": "da249a88866d73699967a69592ac69d797f9853e71aeac5930ad82c033148dba",
+    "static/js/shared/taxonomy-impact-map.js": "3a7eb10941a3b0d535257125a0ee4a4e9542bdad3e0e1f7a28029fcdd915a579",
+    "static/js/shared/taxonomy-onboarding.js": "ed076ff6c1fe651a4a70be5e21425a1563445e253d6b7534991ca34d5d70ce28",
+    "templates/index.html": "27addc6b698138a5308fa846c61f63b5c09865d321b87b26f5b32eeab6815f78"
+  }
+}

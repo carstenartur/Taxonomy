@@ -41,19 +41,21 @@
     function renderNode(parent, node, callbacks) {
         callbacks = callbacks || {};
         var prefix = node.prefix || 'architecture';
+        var description = node.ariaLabel || node.label || node.id;
         var group = element('g', { 'class': node.className || prefix + '-node', transform: 'translate(' + node.x + ',' + node.y + ')',
-            'data-node-id': node.id, tabindex: 0, role: 'button', 'aria-label': node.ariaLabel || node.label || node.id,
+            'data-node-id': node.id, tabindex: 0, role: 'button',
+            'aria-label': node.compact ? description : null, 'aria-description': node.compact ? null : description,
             'aria-pressed': Boolean(node.selected) });
-        var visibleLabel = '';
-        function labelText(className, x, y, value, color, wordBoundary) {
+        var hasCaption = false;
+        function labelText(className, x, y, value, color) {
             value = value === undefined || value === null ? '' : String(value);
-            if (value && visibleLabel && wordBoundary !== false) {
-                group.appendChild(document.createTextNode(' ')); visibleLabel += ' ';
-            }
-            visibleLabel += value;
+            if (value && hasCaption) group.appendChild(document.createTextNode(' '));
+            if (value) hasCaption = true;
             return text(group, className, x, y, value, color);
         }
-        group.appendChild(element('rect', { 'class': prefix + '-node-card', x: 0, y: 0, width: node.width, height: node.height, rx: node.compact ? 6 : 9, fill: node.color }));
+        var card = element('rect', { 'class': prefix + '-node-card', x: 0, y: 0, width: node.width, height: node.height,
+            rx: node.compact ? 6 : 9, fill: node.color });
+        group.appendChild(card);
         if (node.compact) {
             var inlinePadding = 8;
             var lineHeight = 16;
@@ -75,20 +77,28 @@
         else {
             var dense = node.dense;
             labelText(prefix + '-node-code', 12, dense ? 16 : 19, node.id, node.textColor);
-            var scoreWidth = node.scoreWidth || 58;
-            group.appendChild(element('rect', { 'class': prefix + '-node-score-pill', x: node.width - scoreWidth - 8, y: dense ? 4 : 7,
-                width: scoreWidth, height: dense ? 18 : 22, rx: 11, fill: node.scoreFill }));
-            labelText(prefix + '-node-score', node.width - 8 - scoreWidth / 2, dense ? 17 : 22, node.score, node.textColor).setAttribute('text-anchor', 'middle');
+            labelText(prefix + '-node-meta', 12, node.metaY === undefined ? node.height - 8 : node.metaY, node.meta, node.textColor);
             var titleLines = dense ? compactCaption(node.label || node.id, node.width - 32, node.responsibleUnit ? 1 : 2) : node.titleLines || [];
             var titleCaption = String(node.label || node.id).trim().replace(/\s+/g, ' '), titleOffset = 0;
-            titleLines.forEach(function (line, index) {
-                var wordBoundary = !index || titleCaption.charAt(titleOffset) === ' ';
-                if (index && wordBoundary) titleOffset++;
-                labelText(prefix + '-node-title', 12, (dense ? 36 : 43) + index * 15, line, node.textColor, wordBoundary);
-                titleOffset += line.length;
-            });
-            labelText(prefix + '-node-meta', 12, node.metaY === undefined ? node.height - 8 : node.metaY, node.meta, node.textColor);
-            if (node.hotspot) labelText(prefix + '-hotspot-mark', node.width - 13, 80, '⚠', '#b42318').setAttribute('text-anchor', 'end');
+            if (titleLines.length) {
+                if (hasCaption) group.appendChild(document.createTextNode(' '));
+                // One SVG text run lets the accessibility tree preserve both wrapped
+                // words and word boundaries across separately positioned lines.
+                var titleText = element('text');
+                titleLines.forEach(function (line, index) {
+                    if (index && titleCaption.charAt(titleOffset) === ' ') {
+                        titleText.appendChild(document.createTextNode(' '));
+                        titleOffset++;
+                    }
+                    var span = element('tspan', {'class': prefix + '-node-title', x: 12,
+                        y: (dense ? 36 : 43) + index * 15, fill: node.textColor});
+                    span.textContent = line;
+                    titleText.appendChild(span);
+                    titleOffset += line.length;
+                });
+                group.appendChild(titleText);
+                hasCaption = true;
+            }
         }
         if (node.responsibleUnit) {
             var unit = node.responsibleUnit;
@@ -101,13 +111,22 @@
             responsibility.setAttribute('font-size', '11');
         }
         if (!node.compact) {
-            // Voice activation follows the visible fields in DOM order. Keep full
-            // titles, relevance, distance and responsibility in the description.
-            group.setAttribute('aria-description', group.getAttribute('aria-label'));
-            group.setAttribute('aria-label', visibleLabel.trim().replace(/\s+/g, ' '));
+            // Keep the right-hand badge outside the run of left-aligned labels.
+            // Panning a card can clip the badge while its identity and title stay visible.
+            var scoreWidth = node.scoreWidth || 58;
+            group.appendChild(element('rect', { 'class': prefix + '-node-score-pill', x: node.width - scoreWidth - 8, y: node.dense ? 4 : 7,
+                width: scoreWidth, height: node.dense ? 18 : 22, rx: 11, fill: node.scoreFill }));
+            labelText(prefix + '-node-score', node.width - 8 - scoreWidth / 2, node.dense ? 17 : 22, node.score, node.textColor).setAttribute('text-anchor', 'middle');
+            if (node.hotspot) labelText(prefix + '-hotspot-mark', node.width - 13, 80, '⚠', '#b42318').setAttribute('text-anchor', 'end');
+            // The button takes its native name from the text painted on the card.
+            // Keep the mouse tooltip on its background so it cannot replace or
+            // duplicate that name. Commands and focus still belong to the group.
+            group.setAttribute('pointer-events', 'none');
+            card.setAttribute('pointer-events', 'all');
+            card.setAttribute('aria-hidden', 'true');
         }
         var tooltip = node.tooltip || (node.compact && (node.label || node.id));
-        if (tooltip) { var title = element('title'); title.textContent = tooltip; group.appendChild(title); }
+        if (tooltip) { var title = element('title'); title.textContent = tooltip; (node.compact ? group : card).appendChild(title); }
         activate(group, function () { if (callbacks.select) callbacks.select(node.id); }, callbacks.focus && function () { callbacks.focus(node.id); });
         parent.appendChild(group); return group;
     }

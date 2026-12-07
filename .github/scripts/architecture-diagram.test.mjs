@@ -160,12 +160,12 @@ for (const dense of [false, true]) for (const label of ['Audio-based Communicati
       x: 0, y: 0, width: 238, height: 86, color: '#075985', textColor: '#ffffff',
       titleLines: h.api.wrapLabel(label, 25, 2), score: '80%', meta: 'Hop 1 · CR', ariaLabel: description });
     const visibleText = group.children.filter(node => node.tagName === 'text' || node.tagName === '#text')
-      .map(node => node.textContent).join('').replace(/\s+/g, ' ').trim();
-    const expected = `CR-1005 80% ${label} Hop 1 · CR`;
+      .map(svgText).join('').replace(/\s+/g, ' ').trim();
+    const expected = `CR-1005 Hop 1 · CR ${label} 80%`;
     assert.equal(visibleText, expected, 'SVG fields must be separated without splitting a wrapped long word');
-    assert.equal(group.getAttribute('aria-label'), expected, 'The name must follow the visible field order');
+    assert.equal(group.getAttribute('aria-label'), null, 'The browser names the button from its painted text');
     assert.equal(group.getAttribute('aria-description'), description, 'Relevance and distance retain their meaning');
-    assert.equal(group.querySelectorAll('[aria-hidden="true"]').length, 0, 'All visible text remains exposed');
+    assert.equal(group.children.filter(node => node.tagName === 'text' && node.getAttribute('aria-hidden') === 'true').length, 0, 'All visible text remains exposed');
   });
 }
 test('expanded names retain truncated responsibility and title captions while describing their full values', () => {
@@ -176,9 +176,9 @@ test('expanded names retain truncated responsibility and title captions while de
     x: 0, y: 0, width: 238, height: 86, color: '#075985', textColor: '#ffffff',
     titleLines: h.api.wrapLabel(label, 24, 1), score: '★ 90%', meta: 'Direct match · SY', ariaLabel: description });
   const visibleText = group.children.filter(node => node.tagName === 'text' || node.tagName === '#text')
-    .map(node => node.textContent).join('').replace(/\s+/g, ' ').trim();
-  assert.equal(visibleText, 'SY-7 ★ 90% Operational… Direct match · SY Architecture Coordination O…');
-  assert.equal(group.getAttribute('aria-label'), visibleText);
+    .map(svgText).join('').replace(/\s+/g, ' ').trim();
+  assert.equal(visibleText, 'SY-7 Direct match · SY Operational… Architecture Coordination O… ★ 90%');
+  assert.equal(group.getAttribute('aria-label'), null);
   assert.equal(group.getAttribute('aria-description'), description);
 });
 const scene = {
@@ -202,6 +202,9 @@ function activate(element, key = 'Enter') {
   const target = element.getAttribute('role') === 'button' ? element : element.querySelector('[role="button"]') || element;
   target.fire('keydown', { key });
 }
+function svgText(node) {
+  return node.textContent + node.children.map(svgText).join('');
+}
 function ids(model) { return Array.from(model.nodes, node => node.id); }
 function copy(value) { return JSON.parse(JSON.stringify(value)); }
 
@@ -209,15 +212,15 @@ test('expanded node names survive focus assessments while their semantic descrip
   const h = engineHarness(), renderer = configured(h, 'analysis');
   const description = 'A, Alpha capability, relevance 90 percent, Direct match';
   renderer.render({ ...scene, nodes: [{ ...scene.nodes[0], score: '★ 90%', meta: 'Direct match · CP', ariaLabel: description }], edges: [] });
-  const card = h.node('A'), name = 'A ★ 90% Alpha capability Direct match · CP';
-  assert.equal(card.getAttribute('aria-label'), name);
+  const card = h.node('A');
+  assert.equal(card.getAttribute('aria-label'), null);
   assert.equal(card.getAttribute('aria-description'), description);
   renderer.presentFocus({ enabled: true, states: { A: 'error' }, label: value => `Assessment: ${value}` });
   assert.equal(h.node('A'), card, 'An assessment must preserve the existing native event target');
-  assert.equal(card.getAttribute('aria-label'), name);
+  assert.equal(card.getAttribute('aria-label'), null);
   assert.equal(card.getAttribute('aria-description'), description + ' · Assessment: error');
   renderer.presentFocus({ enabled: false });
-  assert.equal(card.getAttribute('aria-label'), name);
+  assert.equal(card.getAttribute('aria-label'), null);
   assert.equal(card.getAttribute('aria-description'), description);
   renderer.destroy();
 });
