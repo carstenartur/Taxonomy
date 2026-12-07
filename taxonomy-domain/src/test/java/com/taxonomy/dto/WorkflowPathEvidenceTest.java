@@ -76,6 +76,34 @@ class WorkflowPathEvidenceTest {
         assertOpen(germanAward.select(Set.of("middle", "end")));
     }
 
+    @Test void writtenSignedAndRecordedDecisionsMustProduceTheSpecificRequestedAwardEffect() {
+        for (String verb : List.of("erteilt", "bewirkt", "bestätigt")) {
+            for (String form : List.of("schriftliche", "dokumentierte", "unterzeichnete")) {
+                String goal = "Erst die " + form + " Entscheidung der Leitung " + verb + " den Zuschlag.";
+                String decision = switch (form) {
+                    case "schriftliche" -> "Entscheidung schriftlich";
+                    case "unterzeichnete" -> "Entscheidung unterzeichnet";
+                    default -> "Entscheidung dokumentiert";
+                };
+                String effect = verb.equals("bestätigt") ? "Zuschlag bestätigt" : "Zuschlag erteilt";
+                assertEquals(RequirementDuty.State.DESIGN_SUPPORTED, register(goal, "documentedAward", "Leitung", "Entscheidung",
+                        decision, effect, RequirementNodeAssessment.EvidenceStatus.SUPPORTED).getWorkflowSteps().getFirst().modelState());
+                assertOpen(register(goal, "documentedAward", "Leitung", "Entscheidung", "Entscheidung mündlich", effect,
+                        RequirementNodeAssessment.EvidenceStatus.SUPPORTED));
+                assertOpen(register(goal, "documentedAward", "Leitung", "Entscheidung", decision));
+                assertOpen(register(goal, "documentedAward", "Leitung", "Entscheidung", decision,
+                        verb.equals("bestätigt") ? "Zuschlag erteilt" : "Zuschlag bestätigt", RequirementNodeAssessment.EvidenceStatus.SUPPORTED));
+            }
+        }
+        assertOpen(register("Die Entscheidung der Leitung erteilt den Zuschlag.", "documentedAward", "Leitung", "Entscheidung",
+                "Empfehlung vorbereitet", "Zuschlag erteilt", RequirementNodeAssessment.EvidenceStatus.SUPPORTED));
+        assertOpen(register("Die Leitung unterzeichnet die Zuschlagsentscheidung.", "documentedAward", "Leitung", "Zuschlagsentscheidung",
+                "Entscheidung schriftlich"));
+        assertEquals(RequirementDuty.State.DESIGN_SUPPORTED,
+                register("Die Leitung dokumentiert die Zuschlagsentscheidung.", "documentedAward", "Leitung", "Zuschlagsentscheidung",
+                        "Zuschlagsentscheidung dokumentiert").getWorkflowSteps().getFirst().modelState());
+    }
+
     @Test void onlyTheConfirmedRejectionBranchCanReturnTheReportToTheNamedCommittee() {
         String source = "Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück.";
         String condition = "Lehnt die Leitung die Empfehlung ab";
@@ -157,6 +185,23 @@ class WorkflowPathEvidenceTest {
         var revoked = edge(quote, "Das Gremium", "Bewertungsbericht", report, authority, Handoff.Position.END,
                 "Bericht fertig", receipt + " Die Zustellung wurde widerrufen.", null, "CONSUMES", Direction.INCOMING);
         assertOpen(fragmentRegister(source, fragment, List.of(making, revoked)));
+        assertOpen(fragmentRegister(source, fragment, List.of(making, forward, revoked)));
+        String withoutPeriod = quote.substring(0, quote.length() - 1);
+        var shortStart = edge(withoutPeriod, "Das Gremium", "Bewertungsbericht", panel, report, Handoff.Position.START,
+                "Angebote bewertet", "Bericht fertig", null, "PRODUCES", Direction.OUTGOING);
+        var shortEnd = edge(withoutPeriod, "Das Gremium", "Bewertungsbericht", report, authority, Handoff.Position.END,
+                "Bericht fertig", receiving.contribution().handoff().outputState(), null, "CONSUMES", Direction.INCOMING);
+        assertEquals(RequirementDuty.State.DESIGN_SUPPORTED,
+                fragmentRegister(source, fragment, List.of(shortStart, shortEnd)).getWorkflowSteps().getFirst().modelState());
+        var contradiction = new RequirementNodeAssessment(withoutPeriod, List.of(RequirementNodeAssessment.SubjectKind.PROCESS),
+                List.of(RequirementNodeAssessment.RequirementKind.FUNCTIONAL), RequirementNodeAssessment.ContributionType.PROVIDES,
+                RequirementNodeAssessment.EvidenceStatus.CONFLICT, RequirementNodeAssessment.EvidenceBasis.EXPLICIT,
+                RequirementNodeAssessment.Necessity.REQUIRED, RequirementNodeAssessment.Scope.DELIVERY, "", "Widerspruch", "", null);
+        assertOpen(fragmentRegister(source, fragment, List.of(making, receiving), Map.of("authority", List.of(contradiction))));
+        var shorter = edge(withoutPeriod.substring(0, withoutPeriod.length() - 4), "Das Gremium", "Bewertungsbericht",
+                report, authority, Handoff.Position.END, "Bericht fertig", receiving.contribution().handoff().outputState(),
+                null, "CONSUMES", Direction.INCOMING);
+        assertOpen(fragmentRegister(source, fragment, List.of(making, shorter)));
         assertOpen(fragmentRegister(source, fragment, List.of(receiving)));
     }
 
