@@ -9,6 +9,7 @@ import java.util.List;
  * <ol>
  *   <li><b>Summary</b> — counts of added/changed/removed elements and relations</li>
  *   <li><b>Semantic changes</b> — individual change descriptions</li>
+ *   <li><b>Findings</b> — changes to directed relations supported by a recorded review</li>
  *   <li><b>Raw DSL diff</b> — textual diff for expert users</li>
  * </ol>
  *
@@ -17,14 +18,34 @@ import java.util.List;
  * @param summary       change counts
  * @param changes       individual semantic changes
  * @param rawDslDiff    raw DSL text diff (optional, may be null)
+ * @param findings     version-bound semantic review findings
  */
 public record ContextComparison(
     ContextRef left,
     ContextRef right,
     DiffSummary summary,
     List<SemanticChange> changes,
-    String rawDslDiff
+    String rawDslDiff,
+    List<SemanticFinding> findings
 ) {
+    public ContextComparison {
+        findings = findings == null ? List.of() : List.copyOf(findings);
+    }
+
+    public ContextComparison(ContextRef left, ContextRef right, DiffSummary summary,
+                             List<SemanticChange> changes, String rawDslDiff) {
+        this(left, right, summary, changes, rawDslDiff, List.of());
+    }
+
+    public record RelationIdentity(String id, String sourceId, String relationType, String targetId) {}
+
+    public record ReviewedRequirementVersion(String requirementId, int version, String contentHash) {}
+
+    public record SemanticFinding(String code, String sourceCommit, String targetCommit,
+                                  RelationIdentity beforeRelation, RelationIdentity afterRelation,
+                                  List<ReviewedRequirementVersion> reviewedRequirements) {
+        public SemanticFinding { reviewedRequirements = List.copyOf(reviewedRequirements); }
+    }
 
     /**
      * Counts of changes grouped by category.

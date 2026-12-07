@@ -581,10 +581,10 @@ public class DslGitRepository implements AutoCloseable {
 
     // ── Diff operations ─────────────────────────────────────────────
 
-    /** Compute a semantic model diff between two commits. */
+    /** Compute a semantic model diff between two commits. A null commit represents an absent branch. */
     public ModelDiff diffBetween(String fromCommitId, String toCommitId) throws IOException {
-        String beforeDsl = getDslAtCommit(fromCommitId);
-        String afterDsl = getDslAtCommit(toCommitId);
+        String beforeDsl = fromCommitId == null ? null : getDslAtCommit(fromCommitId);
+        String afterDsl = toCommitId == null ? null : getDslAtCommit(toCommitId);
         return differ.diff(toModel(beforeDsl), toModel(afterDsl));
     }
 

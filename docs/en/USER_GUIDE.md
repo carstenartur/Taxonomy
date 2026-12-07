@@ -1886,6 +1886,22 @@ To create a new variant, click **+ New Variant** in the card header. This opens 
 
 ![Variant Creation Modal](../images/46-variant-creation-modal.png)
 
+### Review Branch Comparison Findings
+
+Choose **Compare** in **Variants**. Select the source on the left and the target
+on the right. Leave a commit field empty to compare that branch at its current
+HEAD. The comparison shows the full IDs of the two Git commits it used.
+
+Under **All** or **Relations**, a review finding shows when the target reverses
+a relationship that supports a valid requirement review in the source commit. The finding
+shows both directed relationships and the immutable requirement versions that
+were reviewed. Expand **SHA-256 of the reviewed version** to see a version's
+content hash. One reversed relationship produces one finding even if multiple
+reviewed versions cite it.
+
+Changes to formatting alone appear under **Show DSL Diff** and produce no
+review finding.
+
 ### Deleting Variants
 
 Non-protected variant branches can be deleted using the **🗑 Delete** button. A confirmation dialog appears before deletion. Protected branches (`draft`, `accepted`, `main`) cannot be deleted — the delete button does not appear for these.

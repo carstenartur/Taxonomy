@@ -309,7 +309,7 @@ public class WorkspaceController {
     @PostMapping("/compare")
     @Operation(summary = "Compare two branches or contexts",
             description = "Performs a semantic diff between two branches or specific commits. " +
-                    "Returns a summary of changes, individual semantic changes, and an " +
+                    "Returns a summary of changes, individual semantic changes, review findings with exact commit pins, and an " +
                     "optional raw DSL diff.")
     public ResponseEntity<?> compare(
             @RequestParam String leftBranch,
@@ -664,7 +664,8 @@ public class WorkspaceController {
                 })
                 .toList();
         return new ContextComparison(comparison.left(), comparison.right(),
-                comparison.summary(), filtered, comparison.rawDslDiff());
+                comparison.summary(), filtered, comparison.rawDslDiff(),
+                filter.contains("relations") ? comparison.findings() : List.of());
     }
 
     @GetMapping("/history/origin-stack")

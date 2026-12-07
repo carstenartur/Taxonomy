@@ -140,7 +140,7 @@ public class ContextNavigationController {
     @Operation(summary = "Compare two architecture contexts",
             description = "Returns a semantic diff between two contexts identified by " +
                     "branch/commit pairs. Includes summary counts, individual changes, " +
-                    "and optional raw DSL diff.")
+                    "review findings with exact commit pins, and optional raw DSL diff.")
     public ResponseEntity<ContextComparison> compare(
             @RequestParam String leftBranch,
             @RequestParam(required = false) String leftCommit,
@@ -229,6 +229,7 @@ public class ContextNavigationController {
                 })
                 .toList();
         return new ContextComparison(comparison.left(), comparison.right(),
-                comparison.summary(), filtered, comparison.rawDslDiff());
+                comparison.summary(), filtered, comparison.rawDslDiff(),
+                filter.contains("relations") ? comparison.findings() : List.of());
     }
 }
