@@ -14,7 +14,8 @@ final class WorkflowPathEvidence {
     private static final String PANEL = "(?:(?:evaluation |review |assessment )?(?:panel|committee|board)|"
             + "(?:bewertungs|wertungs|vergabe|auswahl)?(?:gremium|ausschuss|kommission))";
     private static final String REPORT = "(?:(?:evaluation |assessment )?report|(?:bewertungs|wertungs|prüf)?bericht)";
-    private static final String DECISION = "(?:(?:contract )?award decision|(?:zuschlags|vergabe)?entscheidung|zuschlag)";
+    private static final String SIGNABLE_DECISION = "(?:(?:contract )?award decision|(?:zuschlags|vergabe)?entscheidung)";
+    private static final String DECISION = "(?:" + SIGNABLE_DECISION + "|zuschlag)";
     private static final String JOB_ID = "(?:(?:job|request) (?:identifier|id)|auftragskennung|vorgangsnummer)";
     private static final String ARTICLE = "(?:(?:the|a|an|an die|der|die|dem|den|das|ein|eine) )?";
     private static final String APPROVER = ARTICLE + "(?:(?:responsible|authorized|authorised|procurement|zuständigen?|befugten?) )?" + AUTHORITY;
@@ -40,13 +41,18 @@ final class WorkflowPathEvidence {
     private static final Pattern AUTHORITY_NAME = pattern("\\b" + AUTHORITY + "\\b");
     private static final Pattern PANEL_NAME = pattern("\\b" + PANEL + "\\b");
     private static final Pattern USER_NAME = pattern("\\b(?:user|caller|client|benutzer|benutzerin|antragsteller)\\b");
-    private static final Pattern SIGNATURE_REQUIRED = pattern(".*\\b(?:signs|unterzeichnet)\\b.*");
-    private static final Pattern SIGNED = pattern(".*\\b(?:signed|unterzeichnet)\\b.*");
-    private static final Pattern AWARD_GRANTED = pattern(".*\\b(?:erteilt|bewirkt)\\b.*");
+    private static final Pattern SIGNATURE_REQUIRED = pattern("\\b(?:signs|signed|unterzeichnet(?:e[nrms]?)?)\\b");
+    private static final Pattern SIGNED_DECISION = pattern(ARTICLE + SIGNABLE_DECISION + " (?:is |ist )?(?:signed|unterzeichnet)"
+            + "|" + ARTICLE + "(?:signed|unterzeichnet(?:e[nrms]?)?) " + SIGNABLE_DECISION);
+    private static final Pattern AWARD_GRANTED = pattern("\\b(?:erteilt|bewirkt)\\b");
     private static final Pattern GRANTED = pattern("(?:der )?zuschlag (?:ist )?erteilt");
     private static final Pattern REJECTION = pattern(".*\\b(?:rejects|rejected|ablehnung|lehnt)\\b.*");
 
-    static RequirementDuty find(Role role, List<RequirementDuty> duties, List<Witness> witnesses, int version) {
+    record Match(RequirementDuty.State state, List<Integer> witnessIndices) {
+        Match { witnessIndices = List.copyOf(witnessIndices); }
+    }
+
+    static Match find(Role role, List<RequirementDuty> duties, List<Witness> witnesses, int version) {
         Criterion criterion = switch (role.id()) {
             case "reportSubmission" -> SUBMISSION;
             case "documentedAward" -> AWARD;
@@ -56,18 +62,23 @@ final class WorkflowPathEvidence {
             default -> null;
         };
         if (criterion == null) return null;
-        var matches = duties.stream().filter(duty -> duty.origin() == RequirementDuty.Origin.MODEL
+        var scoped = duties.stream().filter(duty -> duty.origin() == RequirementDuty.Origin.MODEL
                 && sameClause(role.evidence(), duty.span())
-                && (duty.state() == RequirementDuty.State.DESIGN_SUPPORTED || duty.state() == RequirementDuty.State.CONDITIONAL)
                 && role.evidence().exactText().contains(duty.actor()) && criterion.actor().matcher(duty.actor()).matches()
-                && role.evidence().exactText().contains(duty.object()) && criterion.object().matcher(duty.object()).matches()
+                && role.evidence().exactText().contains(duty.object()) && criterion.object().matcher(duty.object()).matches()).toList();
+        // A contradiction is source evidence in its own right; a successful transfer is not required to retain it.
+        var conflicts = scoped.stream().filter(duty -> duty.state() == RequirementDuty.State.CONFLICT).toList();
+        if (!conflicts.isEmpty()) return new Match(RequirementDuty.State.CONFLICT,
+                conflicts.stream().flatMap(duty -> duty.witnessIndices().stream()).distinct().sorted().toList());
+        var matches = scoped.stream().filter(duty ->
+                (duty.state() == RequirementDuty.State.DESIGN_SUPPORTED || duty.state() == RequirementDuty.State.CONDITIONAL)
                 && DutyInventory.provesPath(duty, duty.witnessIndices(), witnesses, version))
                 .filter(duty -> {
                     var end = witnesses.get(duty.witnessIndices().getLast()).confirmedHandoff();
                     if (!criterion.result().matcher(end.outputState()).matches()) return false;
                     String source = role.evidence().exactText();
-                    if (criterion == AWARD) return (!SIGNATURE_REQUIRED.matcher(source).matches() || SIGNED.matcher(end.outputState()).matches())
-                            && (!AWARD_GRANTED.matcher(source).matches() || GRANTED.matcher(end.outputState()).matches());
+                    if (criterion == AWARD) return (!SIGNATURE_REQUIRED.matcher(source).find() || provesSignedDecision(duty, witnesses))
+                            && (!AWARD_GRANTED.matcher(source).find() || GRANTED.matcher(end.outputState()).matches());
                     var receiver = (criterion == SUBMISSION ? AUTHORITY_NAME : criterion == RECEIPT ? USER_NAME : PANEL_NAME)
                             .matcher(end.outputState());
                     if (!receiver.find() || !source.toLowerCase(java.util.Locale.ROOT)
@@ -77,7 +88,20 @@ final class WorkflowPathEvidence {
                     return branch != null && branch.holds() && role.evidence().exactText().contains(branch.conditionQuote())
                             && REJECTION.matcher(branch.propositionQuote()).matches();
                 }).toList();
-        return matches.size() == 1 ? matches.getFirst() : null;
+        return matches.size() == 1 ? new Match(matches.getFirst().state(), matches.getFirst().witnessIndices()) : null;
+    }
+
+    private static boolean provesSignedDecision(RequirementDuty duty, List<Witness> witnesses) {
+        boolean signed = false, granted = false;
+        for (int index : duty.witnessIndices()) {
+            String output = witnesses.get(index).confirmedHandoff().outputState();
+            granted = GRANTED.matcher(output).matches();
+            // A grant must consume the signed decision from the preceding confirmed step.
+            // An earlier signature does not establish that it survived another transformation.
+            if (granted && !signed) return false;
+            signed = SIGNED_DECISION.matcher(output).matches();
+        }
+        return signed || granted;
     }
 
     private static boolean sameClause(SourceSpan source, SourceSpan duty) {

@@ -40,6 +40,49 @@ class WorkflowPathEvidenceTest {
         assertOpen(register(source, "singleResult", "job", "restart", "job recovered"));
     }
 
+    @Test void signedDecisionMustBeEstablishedBeforeTheAwardIsGranted() {
+        String source = "Die unterzeichnete Entscheidung der Leitung bewirkt den Zuschlag.";
+        assertOpen(register(source, "documentedAward", "Leitung", "Entscheidung", "Zuschlag erteilt"));
+        assertOpen(register(source, "documentedAward", "Leitung", "Entscheidung",
+                "Bericht unterzeichnet", "Zuschlag erteilt", RequirementNodeAssessment.EvidenceStatus.SUPPORTED));
+        var signed = register(source, "documentedAward", "Leitung", "Entscheidung",
+                "Entscheidung unterzeichnet", "Zuschlag erteilt", RequirementNodeAssessment.EvidenceStatus.SUPPORTED);
+        assertEquals(RequirementDuty.State.DESIGN_SUPPORTED, signed.getWorkflowSteps().getFirst().modelState());
+        assertEquals(2, signed.getWorkflowSteps().getFirst().witnesses().size());
+        assertOpen(signed.select(Set.of("middle", "end")));
+        assertOpen(register(source, "documentedAward", "Leitung", "Entscheidung",
+                "Zuschlag erteilt", "Entscheidung unterzeichnet", RequirementNodeAssessment.EvidenceStatus.SUPPORTED));
+        assertOpen(register(source, "documentedAward", "Leitung", "Entscheidung",
+                List.of("Zuschlag erteilt", "Entscheidung unterzeichnet", "Zuschlag erteilt"),
+                RequirementNodeAssessment.EvidenceStatus.SUPPORTED));
+    }
+
+    @Test void signatureRequirementSurvivesALineBreakInTheSource() {
+        String source = "Die unterzeichnete Entscheidung\n der Leitung bewirkt den Zuschlag.";
+        assertOpen(register(source, "documentedAward", "Leitung", "Entscheidung", "Zuschlag erteilt"));
+    }
+
+    @Test void awardCannotConsumeADecisionWhoseSignedStateWasLost() {
+        String source = "Die unterzeichnete Entscheidung der Leitung bewirkt den Zuschlag.";
+        assertOpen(register(source, "documentedAward", "Leitung", "Entscheidung",
+                List.of("Entscheidung unterzeichnet", "Entscheidung nicht unterzeichnet", "Zuschlag erteilt"),
+                RequirementNodeAssessment.EvidenceStatus.SUPPORTED));
+    }
+
+    @Test void sameClauseContradictionRemainsAConflictWithoutAProvenTransfer() {
+        String source = "The panel submits the report to the director.";
+        var inventory = register(source, "reportSubmission", "panel", "report", "prepared", "report prepared",
+                RequirementNodeAssessment.EvidenceStatus.CONFLICT);
+        var duty = inventory.duties().stream().filter(d -> d.state() == RequirementDuty.State.CONFLICT).findFirst().orElseThrow();
+        var step = inventory.getWorkflowSteps().getFirst();
+        assertEquals(RequirementDuty.State.CONFLICT, step.modelState());
+        assertEquals(duty.witnessIndices(), step.witnesses());
+        assertTrue(step.witnesses().stream().allMatch(i -> inventory.witnesses().get(i).state() == RequirementEvidenceRegister.State.CONFLICT));
+        assertEquals(RequirementDuty.State.CONFLICT, inventory.select(Set.of("start")).getWorkflowSteps().getFirst().modelState());
+        assertOpen(register(source, "reportSubmission", "director", "report", "prepared", "report prepared",
+                RequirementNodeAssessment.EvidenceStatus.CONFLICT));
+    }
+
     private static void assertOpen(RequirementEvidenceRegister inventory) {
         assertEquals(1, inventory.getWorkflowSteps().size());
         var step = inventory.getWorkflowSteps().getFirst();
@@ -48,23 +91,37 @@ class WorkflowPathEvidenceTest {
     }
 
     private RequirementEvidenceRegister register(String source, String role, String actor, String object, String output) {
+        return register(source, role, actor, object, "prepared", output, RequirementNodeAssessment.EvidenceStatus.SUPPORTED);
+    }
+
+    private RequirementEvidenceRegister register(String source, String role, String actor, String object,
+            String intermediate, String output, RequirementNodeAssessment.EvidenceStatus status) {
+        return register(source, role, actor, object, List.of(intermediate, output), status);
+    }
+
+    private RequirementEvidenceRegister register(String source, String role, String actor, String object,
+            List<String> outputs, RequirementNodeAssessment.EvidenceStatus status) {
         String quote = source.substring(0, source.length() - 1);
         var claim = new RequirementNodeAssessment(quote, List.of(RequirementNodeAssessment.SubjectKind.PROCESS),
                 List.of(RequirementNodeAssessment.RequirementKind.FUNCTIONAL), RequirementNodeAssessment.ContributionType.PROVIDES,
-                RequirementNodeAssessment.EvidenceStatus.SUPPORTED, RequirementNodeAssessment.EvidenceBasis.EXPLICIT,
+                status, RequirementNodeAssessment.EvidenceBasis.EXPLICIT,
                 RequirementNodeAssessment.Necessity.REQUIRED, RequirementNodeAssessment.Scope.DELIVERY, "", "checked", "", null,
                 new RequirementDuty.Claim(quote, RequirementDuty.Kind.FUNCTION, actor, object, "", "Show the end state"));
-        var start = new Node("start", "r", "start", "", false);
-        var middle = new Node("middle", "r", "middle", "", false);
-        var end = new Node("end", "r", "end", "", false);
-        var edges = List.of(edge(quote, actor, object, start, middle, Handoff.Position.START, "requested", "prepared"),
-                edge(quote, actor, object, middle, end, Handoff.Position.END, "prepared", output));
+        var nodes = java.util.stream.IntStream.rangeClosed(0, outputs.size()).mapToObj(index -> {
+            String id = index == 0 ? "start" : index == outputs.size() ? "end" : index == 1 ? "middle" : "step-" + index;
+            return new Node(id, "r", id, "", false);
+        }).toList();
+        var edges = java.util.stream.IntStream.range(0, outputs.size()).mapToObj(index -> edge(quote, actor, object,
+                nodes.get(index), nodes.get(index + 1), index == 0 ? Handoff.Position.START
+                        : index == outputs.size() - 1 ? Handoff.Position.END : Handoff.Position.INTERMEDIATE,
+                index == 0 ? "requested" : outputs.get(index - 1), outputs.get(index))).toList();
         var sources = edges.stream().map(e -> new SourceAssessment(e.contribution().source(),
                 List.of(e.contribution()), "Transfer", "")).toList();
         var report = new RelationSearchReport(1, StableIdentityHash.sha256(source), "test", sources,
-                new Result(edges, List.of(), List.of(), 0, 0, 0), 3, 3, 1, List.of(), "");
+                new Result(edges, List.of(), List.of(), 0, 0, 0), nodes.size(), nodes.size(), 1, List.of(), "");
         var inventory = RequirementEvidenceRegister.freeze(source, Map.of("start", List.of(claim)), report, "");
-        assertTrue(inventory.duties().stream().anyMatch(d -> d.state() == RequirementDuty.State.DESIGN_SUPPORTED));
+        assertTrue(inventory.duties().stream().anyMatch(d -> d.state() == (status == RequirementNodeAssessment.EvidenceStatus.CONFLICT
+                ? RequirementDuty.State.CONFLICT : RequirementDuty.State.DESIGN_SUPPORTED)));
         var span = new SourceSpan(0, source.length(), source);
         var fragment = new ArchitectureFragmentMatch(Set.of("reportSubmission", "documentedAward").contains(role) ? "PROCUREMENT_AWARD" : "BACKGROUND_JOB",
                 ArchitectureFragmentMatch.VERSION, ArchitectureFragmentMatch.Status.SUGGESTED,
