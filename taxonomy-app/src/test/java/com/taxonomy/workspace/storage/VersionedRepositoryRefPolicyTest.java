@@ -471,10 +471,16 @@ class VersionedRepositoryRefPolicyTest {
 
     @Test
     void selectedEvidenceWriterRechecksRevocationAndArchiveBeforeAttaching() throws Exception {
-        var selection = RepositoryContext.collaborativeWorkspace("project", "other", "draft", "contributor");
+        var selection = RepositoryContext.workspace("project", "personal", "draft", "contributor");
         transaction.executeWithoutResult(status -> {
-            workspaces.findByWorkspaceIdForUpdate("other").orElseThrow();
-            assertThat(workspaces.updateCollaborationFlag("other", true)).isOne();
+            var workspace = new UserWorkspace();
+            workspace.setWorkspaceId("personal");
+            workspace.setUsername("contributor");
+            workspace.assignOwnerPrincipal(identities.local(2).id().value());
+            workspace.setSourceRepositoryId("project");
+            workspace.setSourceBranch("main");
+            workspace.setCreatedAt(Instant.now());
+            workspaces.saveAndFlush(workspace);
         });
         String commit = git.resolveRepository(selection).commitDsl("draft", "# reviewed", "owner", "checkpoint");
         String subject = "e".repeat(64);
@@ -490,9 +496,16 @@ class VersionedRepositoryRefPolicyTest {
         assertThatThrownBy(() -> writer.append(selection, subject, commit, "reviewed")).isInstanceOf(AccessDeniedException.class);
         login(1);
         var owner = RepositoryContext.workspace("project", "other", "draft", "owner");
+        String ownedCommit = git.resolveRepository(owner).commitDsl("draft", "# owned", "owner", "checkpoint");
+        writer.append(owner, subject, ownedCommit, "before archiving");
         transaction.executeWithoutResult(status -> workspaces.findByWorkspaceIdForUpdate("other").orElseThrow().setArchived(true));
-        assertThatThrownBy(() -> writer.append(owner, subject, commit, "new")).isInstanceOf(AccessDeniedException.class);
-        assertThat(writer.list(owner, subject)).containsExactly(entry);
+        assertThatThrownBy(() -> writer.append(owner, subject, ownedCommit, "new")).isInstanceOf(AccessDeniedException.class);
+        transaction.executeWithoutResult(status -> {
+            workspaces.findByWorkspaceIdForUpdate("other").orElseThrow().setArchived(false);
+            repositories.findByRepositoryId("project").orElseThrow().setLifecycleState(RepositoryLifecycleState.ARCHIVED);
+        });
+        assertThatThrownBy(() -> writer.append(owner, subject, ownedCommit, "new")).isInstanceOf(AccessDeniedException.class);
+        assertThat(writer.list(selection, subject)).containsExactly(entry);
     }
 
     private GitWorkspaceVerificationLedger verificationLedger(DslGitRepositoryFactory store, int entryLimit) {
