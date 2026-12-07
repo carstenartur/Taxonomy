@@ -202,6 +202,37 @@ class RequirementIntakeCandidatesTest {
         verify(document).getDslAtCommit(HEAD);
     }
 
+    @Test void globalScopeRetainsEligibleProjectsEvenWhenRequirementsFillEveryCandidateSlot() throws Exception {
+        readable(null);
+        var context = new WorkspaceContext("alice", null, "draft", "repo");
+        var first = project(1L, "ONE", "Project one");
+        var empty = project(2L, "TWO", "Project two");
+        var restricted = project(3L, "PRIVATE", "Restricted project");
+        var policy = mock(RequirementIntakePolicy.class);
+        when(policy.allowsProviderReview(anyLong(), eq("alice"), eq(context))).thenAnswer(call -> !Long.valueOf(3).equals(call.getArgument(0)));
+        when(policies.orderedStream()).thenAnswer(call -> Stream.of(policy));
+        when(projects.findByScopeKeyOrderByUpdatedAtDesc(anyString(), any())).thenReturn(new SliceImpl<>(List.of(first, empty, restricted)));
+        when(repositories.findByLifecycleStateOrderByDisplayNameAsc(any(), any())).thenReturn(new SliceImpl<>(List.of()));
+        var rows = java.util.stream.LongStream.rangeClosed(1, 32).mapToObj(id -> {
+            var row = mock(ProjectRequirementReadRow.class);
+            when(row.id()).thenReturn(id); when(row.projectId()).thenReturn(1L);
+            when(row.versionId()).thenReturn(id); when(row.text()).thenReturn("Requirement " + id);
+            return row;
+        }).toList();
+        when(requirements.findIntakeRows(anyString(), isNull(), any())).thenReturn(new SliceImpl<>(rows));
+
+        var captured = candidates.discover(candidates.freeze(null, "alice", context), "alice");
+        assertThat(captured.candidates()).hasSize(32).extracting(Candidate::kind).containsOnly("REQUIREMENT");
+        assertThat(captured.coverage().truncated()).isTrue();
+        assertThat(captured.searchScope().projects()).containsExactly(
+                new SearchedProject(1L, "ONE", "Project one"), new SearchedProject(2L, "TWO", "Project two"));
+
+        when(projects.findByScopeKeyAndIdIn(anyString(), eq(List.of(1L, 2L)))).thenReturn(captured.searchScope().projects());
+        when(policy.allowsProviderReview(2L, "alice", context)).thenReturn(false);
+        assertThatThrownBy(() -> candidates.recheck(captured, "alice", context))
+                .isInstanceOfSatisfying(PortfolioException.class, error -> assertThat(error.getKind()).isEqualTo(PortfolioException.Kind.CONFLICT));
+    }
+
     @Test void selectedProjectSearchReceiptDoesNotDiscoverCentralRepositories() {
         var setup = privateWorkspace();
         var response = setup.service().review(new Request(7L, null, "Incoming text", null), "alice", setup.context());
@@ -326,6 +357,14 @@ class RequirementIntakeCandidatesTest {
         assertThatThrownBy(()->setup.service().review(new Request(7L,null,"Incoming text",null),"alice",setup.context()))
                 .isInstanceOfSatisfying(PortfolioException.class,error->assertThat(error.getKind()).isEqualTo(PortfolioException.Kind.NOT_FOUND));
         verify(setup.matcher()).review(anyString(),anyList(),any(),any());
+    }
+
+    private static ArchitectureProject project(long id, String key, String title) {
+        var project = mock(ArchitectureProject.class);
+        when(project.getId()).thenReturn(id);
+        when(project.getProjectKey()).thenReturn(key);
+        when(project.getTitle()).thenReturn(title);
+        return project;
     }
 
     private WorkspacePortfolioDocumentPort.DocumentHandle readable(String dsl) throws Exception {

@@ -319,6 +319,18 @@ test('intake discloses scoped admission, distinct organizations and both directi
     assert.equal(article.querySelector('button'),null);
   }
 });
+test('global receipt lists inspected projects without candidate rows in German', async () => {
+  const selected={repositoryId:'repo',workspaceId:'work',branch:'draft'};
+  const h=harness(async()=>({...completedReview(selected),status:'PARTIAL',coverage:{scanned:34,admitted:32,truncated:true},
+    searchScope:{projectId:null,projects:[{id:2,projectKey:'PUMP',title:'Pumpwerk'}],repositories:[]}}),null,'de');
+  h.input.value='candidate';
+  const {section}=h.api.attach(h.form,{textElement:h.input,projectId:null});
+  await new Promise(resolve=>setImmediate(resolve));
+  const projects=section.querySelectorAll('details').find(detail=>detail.querySelector('summary')?.textContent==='Berücksichtigte Projekte (1)');
+  assert.ok(projects);
+  assert.deepEqual(projects.querySelectorAll('li').map(row=>row.textContent),['Pumpwerk · PUMP · #2']);
+  assert.ok(section.children.some(row=>row.textContent==='Berücksichtigte zentrale Repositories (0)'));
+});
 test('selected project makes its limited search scope explicit in German', async () => {
   const selected={repositoryId:'repo',workspaceId:'work',branch:'draft'};
   const h=harness(async()=>({...completedReview(selected),searchScope:{projectId:7,repositories:[]},

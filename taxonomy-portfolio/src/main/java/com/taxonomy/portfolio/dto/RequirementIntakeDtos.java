@@ -13,8 +13,15 @@ public final class RequirementIntakeDtos {
     public record Coverage(int scanned, int admitted, boolean truncated) { }
     public record SearchedRepository(String repositoryId, String branch, String title, String sourceCommit,
                                      boolean modelInspected) { }
-    public record SearchScope(Long projectId, List<SearchedRepository> repositories) {
-        public SearchScope { repositories = List.copyOf(repositories); }
+    public record SearchedProject(Long id, String projectKey, String title) { }
+    public record SearchScope(Long projectId, List<SearchedRepository> repositories, List<SearchedProject> projects) {
+        public SearchScope {
+            repositories = List.copyOf(repositories);
+            projects = List.copyOf(projects);
+        }
+        public SearchScope(Long projectId, List<SearchedRepository> repositories) {
+            this(projectId, repositories, List.of());
+        }
     }
     public record OrganizationRef(String id, String title) { }
     public record RelationEndpoint(String id, String title, OrganizationRef organization) { }

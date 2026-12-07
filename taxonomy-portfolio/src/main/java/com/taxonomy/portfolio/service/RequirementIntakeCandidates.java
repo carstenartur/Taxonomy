@@ -55,10 +55,18 @@ public class RequirementIntakeCandidates {
         }
     }
     public record Frozen(Scope scope, Long projectId, List<Candidate> candidates, List<Repository> repositories,
-                         Coverage coverage, boolean providerAllowed) {
-        public Frozen { candidates = List.copyOf(candidates); repositories = List.copyOf(repositories); }
+                         Coverage coverage, boolean providerAllowed, List<SearchedProject> inspectedProjects) {
+        public Frozen {
+            candidates = List.copyOf(candidates);
+            repositories = List.copyOf(repositories);
+            inspectedProjects = List.copyOf(inspectedProjects);
+        }
+        public Frozen(Scope scope, Long projectId, List<Candidate> candidates, List<Repository> repositories,
+                      Coverage coverage, boolean providerAllowed) {
+            this(scope, projectId, candidates, repositories, coverage, providerAllowed, List.of());
+        }
         public SearchScope searchScope() {
-            return new SearchScope(projectId, repositories.stream().map(Repository::searched).toList());
+            return new SearchScope(projectId, repositories.stream().map(Repository::searched).toList(), inspectedProjects);
         }
     }
 
@@ -88,19 +96,23 @@ public class RequirementIntakeCandidates {
                     context.currentBranch(), row.projectId(), project.getProjectKey(), row.id(), row.versionId(), row.requirementKey(),
                     row.title(), row.text(), row.contentHash(), null, null, List.of(), List.of("NEW", "CHANGE", "LINK", "VIEW")));
         }
+        List<SearchedProject> inspectedProjects = new ArrayList<>();
         List<Repository> sourceRepositories = new ArrayList<>();
         if (projectId == null) {
-            for (var project : projectMap.values()) budget.add(new Candidate("project:" + project.getId(), "PROJECT",
+            for (var project : projectMap.values()) {
+                inspectedProjects.add(new SearchedProject(project.getId(), project.getProjectKey(), project.getTitle()));
+                budget.add(new Candidate("project:" + project.getId(), "PROJECT",
                     context.repositoryId(), context.workspaceId(), context.currentBranch(), project.getId(), project.getProjectKey(),
                     null, null, null, project.getTitle(), join(project.getTitle(), project.getDescription(), project.getTargetArchitecture()),
                     null, null, null, List.of(), List.of("NEW", "VIEW")));
+            }
             var discovery = sources.readableSources(username);
             budget.partial |= discovery.truncated();
             for (var source : discovery.sources())
                 sourceRepositories.add(new Repository(source.repositoryId(), source.branch(), source.title(), source.description()));
         }
         return new Frozen(new Scope(context.repositoryId(), context.workspaceId(), WorkspaceOverlayScope.keyFor(context.workspaceId()),
-                context.currentBranch()), projectId, budget.candidates, sourceRepositories, budget.coverage(), allowed);
+                context.currentBranch()), projectId, budget.candidates, sourceRepositories, budget.coverage(), allowed, inspectedProjects);
     }
 
     /** Canonical central documents are immutable observations, never another workspace's projections. */
@@ -149,7 +161,8 @@ public class RequirementIntakeCandidates {
             if (i < elements.size()) budget.admit(elements.get(i));
             if (i < relations.size()) budget.admit(relations.get(i));
         }
-        return new Frozen(frozen.scope(), frozen.projectId(), budget.candidates, observations, budget.coverage(), frozen.providerAllowed());
+        return new Frozen(frozen.scope(), frozen.projectId(), budget.candidates, observations, budget.coverage(), frozen.providerAllowed(),
+                frozen.inspectedProjects());
     }
 
     private static void captureArchitecture(DocumentAst document, Repository source, Budget budget,
@@ -270,6 +283,13 @@ public class RequirementIntakeCandidates {
             throw PortfolioException.conflict("The review context changed");
         authorize(username, context);
         if (frozen.projectId() != null) portfolio.requireProject(frozen.projectId(), username, context);
+        if (!frozen.inspectedProjects().isEmpty()) {
+            var ids = frozen.inspectedProjects().stream().map(SearchedProject::id).toList();
+            var current = projects.findByScopeKeyAndIdIn(PortfolioScope.key(username, context), ids);
+            if (!Set.copyOf(current).equals(Set.copyOf(frozen.inspectedProjects()))
+                    || ids.stream().anyMatch(id -> !allowed(id, username, context)))
+                throw PortfolioException.conflict("The inspected projects changed during intake review; review again");
+        }
         for (var repository : frozen.repositories()) if (!canRead(repository.id(), username))
             throw PortfolioException.notFound("Architecture is unavailable");
         for (var candidate : frozen.candidates()) if (candidate.requirementId() != null) {

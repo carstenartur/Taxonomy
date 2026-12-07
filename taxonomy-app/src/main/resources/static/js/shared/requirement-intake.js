@@ -215,21 +215,30 @@
             label('Admitted ','Berücksichtigt ')+response.coverage.admitted+
             (response.coverage.truncated?' · '+label('Coverage limited','Abdeckung begrenzt'):'')));
         if(search.projectId!=null) return;
+        if(Array.isArray(search.projects)) {
+            renderInspectedList(section,label('Projects considered','Berücksichtigte Projekte'),
+                search.projects.map(project=>[project.title,project.projectKey,'#'+project.id].filter(Boolean).join(' · ')));
+        }
         var repositories=search.repositories||[];
-        var sourceCount=label('Central repositories considered ','Berücksichtigte zentrale Repositories ')+'('+repositories.length+')';
-        if(!repositories.length) {
-            section.append(evidenceText(sourceCount));
+        renderInspectedList(section,label('Central repositories considered','Berücksichtigte zentrale Repositories'),
+            repositories.map(repository=>[
+                sourceLocation(repository.repositoryId,null,repository.branch,repository.title),
+                repository.sourceCommit?'Commit '+repository.sourceCommit:null,
+                repository.modelInspected?label('Model inspected','Modell geprüft'):label('Model not inspected','Modell nicht geprüft')
+            ].filter(Boolean).join(' · ')));
+    }
+    function renderInspectedList(section,title,rows) {
+        var count=title+' ('+rows.length+')';
+        if(!rows.length) {
+            section.append(evidenceText(count));
             return;
         }
         var details=node('details');
         details.className='small mb-2';
-        details.append(node('summary',sourceCount));
+        details.append(node('summary',count));
         var items=node('ul');
-        repositories.forEach(function (repository) {
-            var coordinates=[sourceLocation(repository.repositoryId,null,repository.branch,repository.title),
-                repository.sourceCommit?'Commit '+repository.sourceCommit:null,
-                repository.modelInspected?label('Model inspected','Modell geprüft'):label('Model not inspected','Modell nicht geprüft')];
-            var item=node('li',coordinates.filter(Boolean).join(' · '));
+        rows.forEach(function (text) {
+            var item=node('li',text);
             item.className='text-break';
             items.append(item);
         });
