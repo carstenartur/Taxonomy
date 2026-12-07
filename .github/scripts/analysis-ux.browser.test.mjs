@@ -3187,7 +3187,7 @@ function measureWritingViewport() {
 }
 
 for (const viewport of [{width: 1366, height: 768}, {width: 1280, height: 720},
-    {width: 390, height: 844}, {width: 640, height: 360}]) {
+    {width: 390, height: 844}, {width: 640, height: 360}, {width: 390, height: 450}, {width: 320, height: 568}]) {
     test(`editing and live diagram share a viewport at ${viewport.width}x${viewport.height}`, async () => {
         const page = await liveWritingPage(viewport);
         try {
@@ -3243,6 +3243,15 @@ for (const viewport of [{width: 1366, height: 768}, {width: 1280, height: 720},
             await page.keyboard.press('Enter');
             await expect(input).toBeFocused();
 
+            if (viewport.width === 390 && viewport.height === 844) {
+                await page.setViewportSize({width: 390, height: 450});
+                await expect(input).toBeFocused();
+                await page.waitForFunction(() => {
+                    const editor = document.getElementById('businessText').getBoundingClientRect();
+                    const canvas = document.querySelector('#analysisPreviewGraph svg').getBoundingClientRect();
+                    return editor.top >= 0 && editor.bottom <= innerHeight && canvas.top + 100 <= innerHeight;
+                });
+            }
             if (viewport.width === 1366) {
                 const layers = page.locator('#analysisPreviewLayersButton');
                 await layers.focus();

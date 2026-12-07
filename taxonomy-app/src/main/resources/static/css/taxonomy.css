@@ -2181,6 +2181,9 @@ body.analysis-live-workspace #analysisLiveWorkspace:has(#analysisPreviewResults:
     body.analysis-live-workspace #businessText { height: clamp(7rem, 26dvh, 18rem); }
     #analysisPreviewGraph .impact-map-canvas { height: clamp(12rem, 53dvh, 38rem); }
 }
+@media (max-width: 23rem) {
+    body.analysis-live-workspace #analysisRequirementCard > .card-body { padding-inline: .5rem; }
+}
 @media (min-width: 36rem) and (max-height: 28rem) {
     body.analysis-live-workspace #analysisLiveWorkspace { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
     body.analysis-live-workspace #analysisRequirementCard .card-header,

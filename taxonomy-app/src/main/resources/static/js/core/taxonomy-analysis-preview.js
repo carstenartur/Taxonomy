@@ -38,6 +38,7 @@
     const previewHome = panel.parentElement, previewNext = panel.nextSibling, workspaceHost = byId('analysisPreviewHost');
     const inlineHost = byId('analysisInlinePreviewHost');
     const pairedColumns = window.matchMedia?.('(min-width: 48rem), (min-width: 36rem) and (max-height: 28rem)');
+    const shortEditor = window.matchMedia?.('(max-width: 35.99rem) and (max-height: 38rem)');
     const advanced = byId('analysisAdvancedControls');
     let workspaceActive = false, advancedWasOpen = Boolean(advanced?.open);
     const assessedLabels = new Map();
@@ -1086,10 +1087,18 @@
         refresh(false, !composing && committedBoundary(event));
     });
     pairedColumns?.addEventListener?.('change', syncWorkspace);
+    shortEditor?.addEventListener?.('change', event => {
+        if (event.matches && workspaceActive && document.activeElement === input) {
+            input.scrollIntoView({block:'start', behavior:'instant'});
+        }
+    });
     live?.addEventListener('change', () => {
         panel.open = live.checked;
         refresh(false, true);
-        if (live.checked) byId('analysisLiveWorkspace')?.scrollIntoView?.({block:'start', behavior:'instant'});
+        if (live.checked) {
+            const start = shortEditor?.matches ? input : byId('analysisLiveWorkspace');
+            start?.scrollIntoView?.({block:'start', behavior:'instant'});
+        }
     });
     panel.addEventListener('toggle', () => {
         syncWorkspace();

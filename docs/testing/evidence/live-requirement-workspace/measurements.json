@@ -419,11 +419,63 @@
   "afterResourcesSha256": {
     "i18n/messages.properties": "b5d6337381a1d709dc0a9ace546f7d27c33655b5fed9980445b73f70e0001928",
     "i18n/messages_de.properties": "90898a92570143fb4c2d3005bd6c9ec3caf47ca518fe39248f4fdbabd6447a12",
-    "static/css/taxonomy.css": "1af06ae3f05ae2233498dbc67a7bb93c7d0774d89c87623f00ef595c454fa60d",
-    "static/js/core/taxonomy-analysis-preview.js": "330c78d2a02d22c9724d25c9ce1f39cf8f649a7b8a202dcebd79ad4425f9bdc7",
+    "static/css/taxonomy.css": "a6816e137c9e4ff8c78fa7359fd95e917f383fddacec5962fd412552158afe18",
+    "static/js/core/taxonomy-analysis-preview.js": "9b1509f303dc8ec8b696f2d9173dd309e2a7726738a063cafa7a9183dcb46364",
     "static/js/shared/architecture-diagram.js": "da249a88866d73699967a69592ac69d797f9853e71aeac5930ad82c033148dba",
     "static/js/shared/taxonomy-impact-map.js": "3a7eb10941a3b0d535257125a0ee4a4e9542bdad3e0e1f7a28029fcdd915a579",
     "static/js/shared/taxonomy-onboarding.js": "ed076ff6c1fe651a4a70be5e21425a1563445e253d6b7534991ca34d5d70ce28",
     "templates/index.html": "27addc6b698138a5308fa846c61f63b5c09865d321b87b26f5b32eeab6815f78"
-  }
+  },
+  "shortPortraitViewports": [
+    {
+      "size": "320x568",
+      "horizontalPageOverflow": 0,
+      "input": {
+        "x": 25,
+        "y": 0,
+        "w": 270,
+        "h": 72,
+        "visibleW": 270,
+        "visibleH": 72
+      },
+      "svg": {
+        "x": 26,
+        "y": 225,
+        "w": 268,
+        "h": 193,
+        "visibleW": 268,
+        "visibleH": 193
+      },
+      "graphCards": 60,
+      "fullyVisibleCards": 1,
+      "focus": "businessText",
+      "statusText": "Lokale Textsuche · Angezeigte Treffer: 60 · Erfasste Beziehungen: 0",
+      "responseStatus": 200
+    },
+    {
+      "size": "390x450",
+      "horizontalPageOverflow": 0,
+      "input": {
+        "x": 33,
+        "y": 0,
+        "w": 324,
+        "h": 72,
+        "visibleW": 324,
+        "visibleH": 72
+      },
+      "svg": {
+        "x": 34,
+        "y": 226,
+        "w": 322,
+        "h": 160,
+        "visibleW": 322,
+        "visibleH": 160
+      },
+      "graphCards": 60,
+      "fullyVisibleCards": 1,
+      "focus": "businessText",
+      "statusText": "Lokale Textsuche · Angezeigte Treffer: 60 · Erfasste Beziehungen: 0",
+      "responseStatus": 200
+    }
+  ]
 }
