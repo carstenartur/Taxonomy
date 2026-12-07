@@ -1,0 +1,187 @@
+{
+  "fall": "PROC-001",
+  "pruefung": "Unabhängige fachliche Aktenprüfung durch einen KI-Prüfer; keine menschliche Abzeichnung.",
+  "original": {
+    "datei": "Taxonomy/docs/testing/fragment-reuse/source-pilots/PROC-001.txt",
+    "sha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99"
+  },
+  "orakel": {
+    "datei": "Taxonomy/docs/testing/reference-path-oracles/PROC-001.json",
+    "sha256": "059afc42f70893d9cea14ad4338c2b9195e645b6413993358b462b82f85af706"
+  },
+  "soll": "Die Beschaffungsstelle holt Angebote ein und veröffentlicht die Kriterien. Das Gremium bewertet die Angebote, begründet seine Empfehlung im Bericht und legt ihn der zuständigen Leitung vor. Erst deren dokumentierte positive Entscheidung erteilt den Zuschlag. Bei Ablehnung muss derselbe Bericht an das bewertende Gremium zur Überarbeitung zurück. Die örtlichen Wertgrenzen bleiben offen.",
+  "bewertungsregel": "SUPPORTED bezeichnet einen belegten Sollinhalt, PARTIAL einen belegten Teil, MISSING einen fehlenden Modellnachweis und CONFLICTING einen ausdrücklichen fachlichen Widerspruch. Maßgeblich für die Pfade sind Richtung, Zustand, Auslöser und Verbindlichkeit. Ein bestätigter Übergang im Analyseergebnis ist noch keine Freigabe in der aktiven Architektur.",
+  "pruefungen": [
+    {
+      "lauf": "V1/1",
+      "datei": "proc-native-live/PROC-001/V1/1/snapshot.json",
+      "sha256": "fd30d0ef702fffd17bba8dd4724fac71b5ea901baf726fd421c1e30516883326",
+      "snapshotId": "43369952-6578-4c40-a718-1c79bdd15144",
+      "jobId": "6109f928-714c-4aee-b789-0067211dd010",
+      "kriterien": [
+        {
+          "id": "PROC-AWARD",
+          "urteil": "PARTIAL",
+          "teilbefunde": [
+            {
+              "aspekt": "Bewertungsbericht und Vorlage",
+              "urteil": "SUPPORTED",
+              "befund": "Der geprüfte Übergang beginnt nach der kriteriengebundenen Bewertung durch das Gremium. BP-1964 erzeugt den begründeten Bericht IP-1158. Derselbe Bericht geht funktional an BP-1101, wo er der zuständigen Leitung vorliegt. Die Katalogkante BP-1101 CONSUMES IP-1158 zeigt deshalb entgegen der fachlichen Übergaberichtung. Die Akteure stehen in Übergangstexten, die Knoten bezeichnen Prozesse und Informationsprodukt.",
+              "belege": [
+                "/analysis/requirementEvidence/outcomeTrace/outcomes/0/selectedPath/0/transfer",
+                "/analysis/requirementEvidence/outcomeTrace/outcomes/0/selectedPath/1/transfer",
+                "/relationMappings/1",
+                "/relationMappings/0"
+              ]
+            },
+            {
+              "aspekt": "Dokumentierter Leitungsentscheid als einzig zuschlagswirksamer Abschluss",
+              "urteil": "MISSING",
+              "befund": "Der vorgeschlagene Abschluss nennt den richtigen Akteur und die Dokumentationsvoraussetzung. Der Schritt IP-1158 → BP-1101 ist OPEN, seine Katalogkante steht für den Berichtseingang. Das zugehörige Entscheidungsziel hat keinen ausgewählten Pfad.",
+              "belege": [
+                "/analysis/relationSearchReport/functionalFlows/2/steps/0",
+                "/analysis/relationSearchReport/functionalFlows/2/connectedPath",
+                "/analysis/requirementEvidence/workflowSteps/1",
+                "/analysis/requirementEvidence/duties/0",
+                "/analysis/requirementEvidence/witnesses/5"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "PROC-RETURN",
+          "urteil": "CONFLICTING",
+          "befund": "Der Auslöser, die Identität des zuvor vorgelegten Berichts, das ursprüngliche Gremium und die ausstehende Überarbeitung sind richtig beschrieben. Die fachliche Richtung IP-1158 → BP-1964 passt für den Eingang beim Gremium. Sämtliche zugehörigen Beziehungszeugen setzen trotz fixierter Ablehnung necessity=OPTIONAL. Damit bleibt innerhalb des Ablehnungsfalls ein Verzicht auf Rückgabe möglich. Die Quelle schreibt die Rückgabe für diesen Fall vor.",
+          "gegenbeleg": "Zwei END-Beschreibungen decken denselben Eingang beim Gremium ab. Der vorgeschlagene Beginn bei der Leitung (BP-1101 → IP-1158) ist OPEN. Der Rückgabepfad ist leer.",
+          "belege": [
+            "/analysis/requirementEvidence/witnesses/11/necessity",
+            "/analysis/requirementEvidence/witnesses/12/necessity",
+            "/analysis/relationSearchReport/functionalFlows/0/steps",
+            "/analysis/relationSearchReport/functionalFlows/0/connectedPath",
+            "/analysis/relationSearchReport/functionalFlows/0/pathDiagnostics",
+            "/analysis/requirementEvidence/workflowSteps/2"
+          ]
+        }
+      ],
+      "weitere_beobachtungen": [
+        {
+          "aspekt": "Ausschreibung",
+          "befund": "Angebotsanforderung und Veröffentlichung der Kriterien sind der Beschaffungsstelle als Quellenbeiträge zugeordnet. Sie sind keine eigenen bestätigten Übergänge des Vorlagepfads.",
+          "belege": [
+            "/analysis/requirementEvidence/witnesses/7",
+            "/analysis/requirementEvidence/witnesses/8"
+          ]
+        },
+        {
+          "aspekt": "Örtliche Wertgrenzen",
+          "urteil": "SUPPORTED",
+          "befund": "Die Sachentscheidung bleibt mit exaktem Quellzitat und Zeichenintervall [432,472) offen.",
+          "belege": [
+            "/analysis/requirementEvidence/outcomeTrace/sourceDecisions/0"
+          ]
+        },
+        {
+          "aspekt": "Status der Architektur",
+          "befund": "Die beiden Beziehungsvorschläge im Snapshot stehen auf PROPOSED. Die Architekturansicht bezeichnet sie als Vorschläge außerhalb der aktiven Architektur. Der separate Fragmentnachweis führt selbst die über die Transferanalyse belegte Vorlage noch als OPEN.",
+          "belege": [
+            "/relationMappings/0/reviewStatus",
+            "/relationMappings/1/reviewStatus",
+            "/analysis/architectureView/notes/0",
+            "/analysis/requirementEvidence/workflowSteps/0",
+            "/analysis/requirementEvidence/architectureFragments/0/recordedRelationships"
+          ]
+        }
+      ],
+      "fachlichAbnahmefaehig": false,
+      "begruendung": "Die nachvollziehbare Berichtsvorlage reicht für eine Teilabnahme dieses Teilschritts. Ein fachlicher Nachweis für den zuschlagswirksamen Entscheid und die verpflichtende Rückgabe desselben Berichts bei Ablehnung fehlt."
+    },
+    {
+      "lauf": "V1/4",
+      "datei": "proc-native-extended/PROC-001/V1/4/snapshot.json",
+      "sha256": "5026092ddf2f9efc9fd484e2aa6e0c2731b594c03453f08ce70d1e297f132ba5",
+      "snapshotId": "d88eedeb-8610-43b1-86c7-561d92402410",
+      "jobId": "e15eed14-eec5-4970-ad2e-e869e639d453",
+      "kriterien": [
+        {
+          "id": "PROC-AWARD",
+          "urteil": "PARTIAL",
+          "teilbefunde": [
+            {
+              "aspekt": "Bewertungsbericht und Vorlage",
+              "urteil": "SUPPORTED",
+              "befund": "Der geprüfte Übergang beginnt nach der kriteriengebundenen Bewertung durch das Gremium. BP-1964 erzeugt den begründeten Bericht IP-1158. Derselbe Bericht geht funktional an BP-1101, wo er der zuständigen Leitung vorliegt. Die Katalogkante BP-1101 CONSUMES IP-1158 zeigt deshalb entgegen der fachlichen Übergaberichtung. Die Akteure stehen in Übergangstexten, die Knoten bezeichnen Prozesse und Informationsprodukt.",
+              "belege": [
+                "/analysis/requirementEvidence/outcomeTrace/outcomes/0/selectedPath/0/transfer",
+                "/analysis/requirementEvidence/outcomeTrace/outcomes/0/selectedPath/1/transfer",
+                "/relationMappings/1",
+                "/relationMappings/0"
+              ]
+            },
+            {
+              "aspekt": "Dokumentierter Leitungsentscheid als einzig zuschlagswirksamer Abschluss",
+              "urteil": "MISSING",
+              "befund": "Der bestätigte Vorlagepfad endet ausdrücklich bei ausstehendem Zuschlag. Zeuge 18 nennt den notwendigen Leitungsentscheid, belegt strukturell aber nur den Bericht als Eingabe. Der vorgeschlagene Entscheidungsabschluss hat ein leeres Ziel, ist OPEN und hat keinen bestätigten Übergang.",
+              "belege": [
+                "/analysis/relationSearchReport/functionalFlows/2/steps/0",
+                "/analysis/relationSearchReport/functionalFlows/2/connectedPath",
+                "/analysis/requirementEvidence/workflowSteps/1",
+                "/analysis/requirementEvidence/duties/0",
+                "/analysis/requirementEvidence/witnesses/4",
+                "/analysis/requirementEvidence/witnesses/18",
+                "/analysis/requirementEvidence/outcomeTrace/outcomes/0/selectedPath/1/transfer/outputState"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "PROC-RETURN",
+          "urteil": "CONFLICTING",
+          "befund": "Der Auslöser, die Identität des zuvor vorgelegten Berichts, das ursprüngliche Gremium und die ausstehende Überarbeitung sind richtig beschrieben. Die fachliche Richtung IP-1158 → BP-1964 passt für den Eingang beim Gremium. Sämtliche zugehörigen Beziehungszeugen setzen trotz fixierter Ablehnung necessity=OPTIONAL. Damit bleibt innerhalb des Ablehnungsfalls ein Verzicht auf Rückgabe möglich. Die Quelle schreibt die Rückgabe für diesen Fall vor.",
+          "gegenbeleg": "START und END wiederholen denselben Eingang IP-1158 → BP-1964 mit identischen Zuständen. Ein gerichteter Abgang bei der Leitung fehlt. Der Rückgabepfad ist leer.",
+          "belege": [
+            "/analysis/requirementEvidence/witnesses/12/necessity",
+            "/analysis/requirementEvidence/witnesses/13/necessity",
+            "/analysis/requirementEvidence/witnesses/17/necessity",
+            "/analysis/relationSearchReport/functionalFlows/0/steps",
+            "/analysis/relationSearchReport/functionalFlows/0/connectedPath",
+            "/analysis/relationSearchReport/functionalFlows/0/pathDiagnostics",
+            "/analysis/requirementEvidence/workflowSteps/2"
+          ]
+        }
+      ],
+      "weitere_beobachtungen": [
+        {
+          "aspekt": "Ausschreibung",
+          "befund": "Angebotsanforderung und Veröffentlichung der Kriterien sind der Beschaffungsstelle als Quellenbeiträge zugeordnet. Sie sind keine eigenen bestätigten Übergänge des Vorlagepfads.",
+          "belege": [
+            "/analysis/requirementEvidence/witnesses/6",
+            "/analysis/requirementEvidence/witnesses/7",
+            "/analysis/requirementEvidence/witnesses/8",
+            "/analysis/requirementEvidence/witnesses/10"
+          ]
+        },
+        {
+          "aspekt": "Örtliche Wertgrenzen",
+          "urteil": "SUPPORTED",
+          "befund": "Die Sachentscheidung bleibt mit exaktem Quellzitat und Zeichenintervall [432,472) offen.",
+          "belege": [
+            "/analysis/requirementEvidence/outcomeTrace/sourceDecisions/0"
+          ]
+        },
+        {
+          "aspekt": "Status der Architektur",
+          "befund": "Die beiden Beziehungsvorschläge im Snapshot stehen auf PROPOSED. Die Architekturansicht bezeichnet sie als Vorschläge außerhalb der aktiven Architektur. Der separate Fragmentnachweis führt selbst die über die Transferanalyse belegte Vorlage noch als OPEN.",
+          "belege": [
+            "/relationMappings/0/reviewStatus",
+            "/relationMappings/1/reviewStatus",
+            "/analysis/architectureView/notes/0",
+            "/analysis/requirementEvidence/workflowSteps/0",
+            "/analysis/requirementEvidence/architectureFragments/0/recordedRelationships"
+          ]
+        }
+      ],
+      "fachlichAbnahmefaehig": false,
+      "begruendung": "Die nachvollziehbare Berichtsvorlage reicht für eine Teilabnahme dieses Teilschritts. Ein fachlicher Nachweis für den zuschlagswirksamen Entscheid und die verpflichtende Rückgabe desselben Berichts bei Ablehnung fehlt."
+    }
+  ]
+}

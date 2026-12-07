@@ -67,6 +67,22 @@ Der Ablehnungszweig hat zwei bedingte, optionale Prüfungen für den Empfang bei
 
 [Vier Snapshots, Zustellbelege und letzte Exporte](extended-native-evidence.tar.xz) · [Erneut geprüfte Schritte und Exporthashes](extended-review.json) · [Auswertung der vier Abschnitte](extended-evaluation.json)
 
+## Neu gespeicherter Snapshot und neu ausgelieferte Exporte
+
+Der reguläre Portfolioauftrag wurde mit dem gepackten Anwendungscode von `226363b` (`da6e495` auf GitHub, identischer Git-Baum) noch einmal gegen die echten REST-Endpunkte ausgeführt. Er legte eine neue Version und den Snapshot `d357531e-5021-4f2f-a661-779c6f9bd824` im separaten Testprojekt an. Hierfür wurden die bereits erfassten Antwortinhalte des ersten 16er-Versuchs erneut zugestellt. Für alle 16 Anfragen stimmten die vollständigen Rollenmeldungen und Modellparameter überein. Die Schemas wurden bis auf die Reihenfolge von JSON-Objektschlüsseln und der Feldnamen in `required` vollständig abgeglichen. Das Archiv enthält die Zuordnung der tatsächlichen HTTP-Anfragen. Dieser Test bestätigt Speicherung und Auslieferung mit einem reproduzierbaren Modelleingang. Er fügt keine unabhängigen Modellantworten hinzu.
+
+Die 153 Quellen- und Relationsbelege, das Pflichtenregister und die funktionalen Flüsse stimmen mit dem ursprünglichen Snapshot überein. Im **neu gespeicherten Snapshot** und im **neu ausgelieferten deutschen JSON-Entscheidungsbericht** stehen nun tatsächlich `reportSubmission=DESIGN_SUPPORTED [9,10]`, `documentedAward=OPEN []` und `returnForRevision=OPEN []`. Der neue Snapshot ist weiterhin PARTIAL. Alle zwölf Auslieferungen wurden erfasst. Beide Austauschpakete tragen die neue Snapshot-ID; die Prüfsummen ihres inneren ArchiMate-XML bzw. VSDX stimmen mit den Manifesten überein.
+
+[Schreibender Nachweis mit Modell- und Exportprüfsummen](native-recorded-replay.json) · [Neue Originaldateien, Abgleich und Zustellbelege](native-recorded-replay.tar.xz)
+
+## Zweite unabhängige fachliche Beurteilung
+
+Ein zweiter Assistant hat den Snapshot des Paarlaufs mit 16 und den letzten Snapshot des Diagnoselaufs mit 64 Aufrufen anhand des Originaltexts und des unveränderten Orakels blind beurteilt. Beide Gutachten stufen den Zuschlagsweg als PARTIAL ein. Sie stimmen darin überein, dass die Wertgrenzen offen bleiben und der Entwurf die erforderliche Rückgabe bei Ablehnung nicht erfüllt.
+
+Bei der Rückgabe legt der implementierende Prüfer den belegten bedingten Empfang als Teilpfad aus und vergibt PARTIAL. Der unabhängige Prüfer bewertet dieselbe Modellierung als CONFLICTING. Nach eingetretener Ablehnung ist die Rückgabe verpflichtend; die verifizierten Empfangsbeziehungen kennzeichnen sie auch dann als OPTIONAL. Die Kennzeichnungen drücken unterschiedliche Bewertungen der Verbindlichkeit aus. Beide Urteile bleiben mit ihren Belegstellen erhalten. Die vollständige fachliche Abnahme bleibt bei beiden Prüfungen offen.
+
+[Unabhängige Beurteilung mit Teilbefunden und Belegstellen](independent-review.json)
+
 ## Reproduktion
 
 Das Archiv in ein frisches Verzeichnis entpacken. `PROC-001/V1/1/snapshot.json` und `PROC-001/V1/exports/report.json` sind die Originaldateien. `inputs.json` nennt den Anwendungsbaum und die SHA-256-Prüfsummen der eingesetzten Distribution. Der kompilierte Java-25-Testklassenpfad von `taxonomy-analysis` sowie die aktuellen Klassen aus `taxonomy-domain/target/classes` genügen für den lesenden Vergleich. Von der Repositorywurzel aus beispielsweise:
