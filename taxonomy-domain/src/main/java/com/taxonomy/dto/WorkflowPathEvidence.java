@@ -3,7 +3,7 @@ package com.taxonomy.dto;
 import com.taxonomy.dto.ArchitectureFragmentMatch.Role;
 import com.taxonomy.dto.RequirementEvidenceRegister.Witness;
 import com.taxonomy.reformulation.Statement.SourceSpan;
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -31,8 +31,9 @@ final class WorkflowPathEvidence {
             ARTICLE + REPORT + " (?:submitted|forwarded|delivered|sent) to " + APPROVER
             + "|" + ARTICLE + REPORT + " (?:an )?" + APPROVER + " (?:vorgelegt|zugestellt|übermittelt|weitergeleitet)");
     private static final Pattern REPORT_RECEIVED = pattern(SUBMISSION.result().pattern()
-            + "|" + APPROVER + " liegt (?:genau )?(?:dieser|der) " + REPORT
-            + "(?: mit der (?:begründeten )?(?:zuschlags)?empfehlung)? vor"
+            + "|" + APPROVER + " liegt (?:genau )?(?:derselbe|dieser|der) " + REPORT
+            + "(?: mit der (?:begründeten )?(?:zuschlags)?empfehlung)?(?: zur entscheidung)? vor"
+            + "(?:\\. (?:ein|der) zuschlag steht (?:noch )?aus)?"
             + "|" + APPROVER + " has received (?:the|that|this) " + REPORT);
     private static final Criterion AWARD = new Criterion(APPROVER, DECISION,
             ARTICLE + DECISION + " (?:is |ist )?(?:signed|documented|recorded|unterzeichnet|dokumentiert|erteilt|bestätigt)"
@@ -117,6 +118,9 @@ final class WorkflowPathEvidence {
         return matches.size() == 1 ? new Match(matches.getFirst().state(), matches.getFirst().witnessIndices()) : null;
     }
 
+    // Verifiers at opposite ends of one catalogue edge may report the very same operational transition.
+    private record SubmissionTransfer(String actor, String object, FunctionalFlowReview.Step step) {}
+
     private static Match checkedSubmission(ArchitectureFragmentMatch fragment, Role role, List<Witness> witnesses,
                                            List<RequirementDuty> duties) {
         String panel = binding(fragment, "evaluation"), report = binding(fragment, "report"), authority = binding(fragment, "award");
@@ -124,8 +128,8 @@ final class WorkflowPathEvidence {
         if (duties.stream().anyMatch(d -> sameClause(role.evidence(), d.span()) && d.state() == RequirementDuty.State.CONFLICT))
             return null;
         String source = role.evidence().exactText();
-        var starts = new ArrayList<Integer>();
-        var ends = new ArrayList<Integer>();
+        var starts = new LinkedHashMap<SubmissionTransfer, Integer>();
+        var ends = new LinkedHashMap<SubmissionTransfer, Integer>();
         for (int i = 0; i < witnesses.size(); i++) {
             var witness = witnesses.get(i);
             if (witness.state() == RequirementEvidenceRegister.State.CONFLICT && source.equals(witness.quote())) return null;
@@ -135,24 +139,25 @@ final class WorkflowPathEvidence {
                     || !SUBMISSION.object().matcher(h.objectQuote()).matches() || !SUBMISSION.actor().matcher(h.actorQuote()).matches()
                     || !panelActor(fragment, role, h.actorQuote())) continue;
             var step = FunctionalFlowReview.step(witness.nodeCode(), h, FunctionalFlowReview.State.CHECKED, "");
+            var transfer = new SubmissionTransfer(h.actorQuote(), h.objectQuote(), step);
             if (h.position() == RelationSearchModel.Handoff.Position.START && "PRODUCES".equals(h.type())
                     && panel.equals(step.catalogueSourceId()) && report.equals(step.catalogueTargetId())
-                    && panel.equals(step.sourceId()) && report.equals(step.targetId())) starts.add(i);
+                    && panel.equals(step.sourceId()) && report.equals(step.targetId())) starts.putIfAbsent(transfer, i);
             if (h.position() == RelationSearchModel.Handoff.Position.END && "CONSUMES".equals(h.type())
                     && authority.equals(step.catalogueSourceId()) && report.equals(step.catalogueTargetId())
                     && report.equals(step.sourceId()) && authority.equals(step.targetId())
                     && REPORT_RECEIVED.matcher(h.outputState().strip().replaceFirst("\\.$", "")).matches()) {
                 var receiver = AUTHORITY_NAME.matcher(h.outputState());
                 if (receiver.find() && source.toLowerCase(java.util.Locale.ROOT)
-                        .contains(receiver.group().toLowerCase(java.util.Locale.ROOT))) ends.add(i);
+                        .contains(receiver.group().toLowerCase(java.util.Locale.ROOT))) ends.putIfAbsent(transfer, i);
             }
         }
         if (starts.size() != 1 || ends.size() != 1) return null;
-        var start = witnesses.get(starts.getFirst()).confirmedHandoff();
-        var end = witnesses.get(ends.getFirst()).confirmedHandoff();
-        if (!start.actorQuote().equals(end.actorQuote()) || !start.objectQuote().equals(end.objectQuote())
-                || !start.outputState().equals(end.inputState())) return null;
-        return new Match(RequirementDuty.State.DESIGN_SUPPORTED, List.of(starts.getFirst(), ends.getFirst()));
+        var start = starts.firstEntry();
+        var end = ends.firstEntry();
+        if (!start.getKey().actor().equals(end.getKey().actor()) || !start.getKey().object().equals(end.getKey().object())
+                || !start.getKey().step().outputState().equals(end.getKey().step().inputState())) return null;
+        return new Match(RequirementDuty.State.DESIGN_SUPPORTED, List.of(start.getValue(), end.getValue()));
     }
 
     private static boolean returnsSubmittedReport(ArchitectureFragmentMatch fragment, RequirementDuty duty,

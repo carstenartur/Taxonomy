@@ -142,6 +142,21 @@ class WorkflowPathEvidenceTest {
         var wrongReceiver = edge(quote, "Das Gremium", "Bewertungsbericht", report, authority, Handoff.Position.END,
                 "Bericht fertig", "Der Direktion liegt dieser Bewertungsbericht vor.", null, "CONSUMES", Direction.INCOMING);
         assertOpen(fragmentRegister(source, fragment, List.of(making, wrongReceiver)));
+        String receipt = "Der zuständigen Leitung liegt derselbe Bericht zur Entscheidung vor. Ein Zuschlag steht noch aus.";
+        var forward = edge(quote, "Das Gremium", "Bewertungsbericht", report, authority, Handoff.Position.END,
+                "Bericht fertig", receipt, null, "CONSUMES", Direction.INCOMING);
+        var reverseHandoff = new Handoff(quote, "Das Gremium", "Bewertungsbericht", "Bericht fertig", receipt,
+                report.id(), "CONSUMES", Direction.OUTGOING, Direction.INCOMING, Handoff.Position.END);
+        var reverse = new Edge(new Contribution(authority, "Receives report", quote, "", reverseHandoff), report, "CONSUMES",
+                Direction.OUTGOING, new Decision(report.id(), Outcome.VERIFIED, "Receive", quote, Necessity.REQUIRED,
+                "", "", "Checked", "").withHandoffConfirmation(true));
+        var mirrored = fragmentRegister(source, fragment, List.of(making, forward, reverse));
+        assertEquals(RequirementDuty.State.DESIGN_SUPPORTED, mirrored.getWorkflowSteps().getFirst().modelState());
+        assertEquals(2, mirrored.getWorkflowSteps().getFirst().witnesses().size());
+        assertOpen(fragmentRegister(source, fragment, List.of(making, forward, changedReport)));
+        var revoked = edge(quote, "Das Gremium", "Bewertungsbericht", report, authority, Handoff.Position.END,
+                "Bericht fertig", receipt + " Die Zustellung wurde widerrufen.", null, "CONSUMES", Direction.INCOMING);
+        assertOpen(fragmentRegister(source, fragment, List.of(making, revoked)));
         assertOpen(fragmentRegister(source, fragment, List.of(receiving)));
     }
 
