@@ -29,10 +29,64 @@
       "reproduction": "Imported target DSL contains two UUID properties; the AST property helper and mapped model select different values.",
       "resolution": "When the source declares a catalogue UUID contract, multiple target UUID declarations cannot satisfy it.",
       "fixCommit": "ec2b88825c6e737387a61f02bb2b4889ca596413"
+    },
+    {
+      "id": "EMPTY_ROOT_ORGANIZATION_PARENT",
+      "status": "FIXED",
+      "reproduction": "A canonical root organization has parentId equal to the empty string; policy ancestry treated that as a missing parent and rejected valid direct/inherited rules.",
+      "resolution": "Normalize the exact empty parent to null, retaining rejection of whitespace, missing parents and cycles.",
+      "fixCommit": "3ec831b40bf819e385c8eff30318b7346d04843e",
+      "integrationCommit": "6a545858c370ac0989699d34d406357aec45caea"
+    },
+    {
+      "id": "LOCALIZED_BUILDING_BLOCK_HELP_UNREACHABLE",
+      "status": "FIXED",
+      "reproduction": "New guide files existed but their HelpController allowlist entry and localized table-of-contents title were absent.",
+      "resolution": "Register the guide and DE/EN title, with real MockMvc checks for both guide URLs.",
+      "fixCommit": "b99a8b99ae2377a1074bd8487c280be8636bb134",
+      "integrationCommit": "0f4fa9c55a6b436fc4adb7766fdc8c8a64ba3866"
+    },
+    {
+      "id": "WORKFLOW_CONFLICT_DOWNGRADED_TO_OPEN",
+      "status": "FIXED",
+      "reproduction": "A source-scoped MODEL duty with state CONFLICT was filtered out of the workflow projection and appeared OPEN.",
+      "resolution": "Retain scoped conflict state and witness identities before considering supported paths.",
+      "fixCommit": "448682d9f4b7b3b58d12fc8d4fcf0bfcce7ca664",
+      "integrationCommit": "a9d2ebf58d3ee97729b4a550c6d7fe80a9791df5",
+      "dependency": "PR #1664"
+    },
+    {
+      "id": "SIGNED_DECISION_PRECONDITION",
+      "status": "FIXED",
+      "reproduction": "Adjectival or multiline signing requirements could bypass the signature guard; a signed report or historical signature could be confused with the signed decision immediately required for grant.",
+      "resolution": "Recognize the signing requirement independently of line breaks and prove a signed decision in the immediately preceding confirmed state before award; preserve path identity and reject earlier grants or intervening loss of that state.",
+      "fixCommits": [
+        "448682d9f4b7b3b58d12fc8d4fcf0bfcce7ca664",
+        "592e7258bbca757e5f61ae1ac9b0a8255ec7daa2"
+      ],
+      "integrationCommit": "7bf07909f960f4f58dd833720ec0feb304c0cf8a",
+      "dependency": "PR #1664"
+    },
+    {
+      "id": "ORGANIZATION_PREFERENCE_DRAFT_LOST_ON_BRIEF_REFRESH",
+      "status": "FIXED",
+      "reproduction": "Requirement-pin acceptance refreshed the same workspace and replaced a drafted organization preference/rationale with the saved value despite keepBrief.",
+      "resolution": "Retain the draft on same-workspace keepBrief refresh, reset it on workspace change, invalidate the old token and issue a new revision-bound preview.",
+      "fixCommit": "f664baa955d611fada8803d842936aa99fe9a529",
+      "integrationCommit": "817daf77",
+      "dependency": "PR #1664"
     }
   ],
   "explicitLimitations": [
     "Legacy instance-v1 manifests without stored contracts remain readable; if they bind interfaces, REQUIRE remains pending and update/retry requires a reviewed replacement. No automatic migration or inference from mutable targets is implemented.",
     "A structurally valid installed building block and a fulfilled installation policy do not prove functional completion of the target business requirement."
-  ]
+  ],
+  "postFixWorkflowReplay": {
+    "report": "workflow-projection-replay.json",
+    "source": "WorkflowProjectionReplay.java",
+    "compiledSourceCommit": "7bf07909f960f4f58dd833720ec0feb304c0cf8a",
+    "cases": 6,
+    "changedCases": 0,
+    "method": "Read-only deterministic derivation; no new native model run and no original artifact edits."
+  }
 }

@@ -65,6 +65,8 @@ final class BuildingBlockPolicies {
                 decisions.putIfAbsent(property.key(), new PolicyDecision(target, id, rule.repository(), rule.block(), rule.mode()));
             }
             id = unit.property("parentId");
+            // Match ArchitectureOrganization: only the exact empty string denotes a root.
+            if ("".equals(id)) id = null;
         }
         return decisions.values().stream().sorted(Comparator.comparing(PolicyDecision::repositoryId).thenComparing(PolicyDecision::blockId)).toList();
     }

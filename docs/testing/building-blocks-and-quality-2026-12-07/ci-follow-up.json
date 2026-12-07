@@ -8,7 +8,8 @@
       "query": "js/bad-tag-filter",
       "resolution": "Use mixed-case hostile fixtures and case-insensitive img/script tag boundaries in the existing output assertion. No production sanitizer or scanner policy was changed.",
       "fixCommit": "78c401696e910580f53a7d8196b824690d9aa19e",
-      "focusedTestsPassed": 25
+      "focusedTestsPassed": 25,
+      "observedHead": "26793a322fcf2bab705725031cbc7904f9cc53e0"
     },
     {
       "id": "STANDALONE_EDITOR_EVENT_TARGET",
@@ -16,7 +17,8 @@
       "observedFailures": 17,
       "resolution": "Back the standalone document.body selector fixture with native EventTarget so the real input/change invalidation listeners can register. No production listener was made optional.",
       "fixCommit": "3e27bdce3b1fc22c3e79c0f0a280b05ac96a67a8",
-      "focusedTestsPassed": 24
+      "focusedTestsPassed": 24,
+      "observedHead": "26793a322fcf2bab705725031cbc7904f9cc53e0"
     },
     {
       "id": "BROWSER_SHARD_CATALOGUE",
@@ -25,8 +27,68 @@
       "observedErrors": 1,
       "resolution": "Register the new FQCN in applicationTestShards.groups.browser.tests; retain existing catalogue and balance thresholds.",
       "fixCommit": "4c13eb1c4015ee9bec5e319668273adf3944fd29",
-      "focusedTestsPassed": 11
+      "focusedTestsPassed": 11,
+      "observedHead": "26793a322fcf2bab705725031cbc7904f9cc53e0"
+    },
+    {
+      "id": "PORTFOLIO_RESULT_SIDE_SEARCH_POLICY_VERSION",
+      "observedHead": "18cefa011cd8a4d2e5d712c826d50576b69f153e",
+      "job": "https://github.com/carstenartur/Taxonomy/actions/runs/47759544362/job/146430561333",
+      "observedPortfolioTests": 1090,
+      "observedFailures": 1,
+      "observedErrors": 0,
+      "observedSkipped": 1,
+      "focusedReproduction": {
+        "tests": 4,
+        "failures": 1
+      },
+      "resolution": "Require the current result-side-search-v2 prompt marker, reject the obsolete v1 marker, and reject every result-side-search marker for the historical no-gap fixture. Historical recovery and authored-prompt assertions remain unchanged. Production protocol code is unchanged.",
+      "fixCommit": "7d6d8d23a63107ee75cc884854c0266807d42bcb",
+      "focusedTestsPassed": 4
+    },
+    {
+      "id": "REVIEWED_BUILDING_BLOCK_WORKSPACE_BOUNDARY",
+      "observedHead": "18cefa011cd8a4d2e5d712c826d50576b69f153e",
+      "job": "https://github.com/carstenartur/Taxonomy/actions/runs/47759544232/job/146430560452",
+      "observedFailures": 1,
+      "reviewedCounts": {
+        "com.taxonomy.editor": [
+          64,
+          81
+        ],
+        "com.taxonomy.editor.persistence": [
+          3,
+          4
+        ],
+        "com.taxonomy.workspace.model": [
+          13,
+          17
+        ],
+        "com.taxonomy.workspace.repository": [
+          4,
+          5
+        ],
+        "com.taxonomy.workspace.service": [
+          44,
+          51
+        ]
+      },
+      "resolution": "Review the two building-block adapters, then retain 30 exact managed class pairs and 50 exact managed calls, including nested records. Forbid direct persistence and composition delegation, forbid external managed field writes, and transitively prevent source/catalogue/inventory/preview entrypoints from reaching editor.execute. Update only the five reviewed baseline counts.",
+      "negativeProbe": {
+        "method": "Temporarily route a policy preview through the existing apply/execute helper without adding a package dependency.",
+        "tests": 2,
+        "failures": 1,
+        "globalDependencyRatchet": "PASS",
+        "newBoundaryGuard": "FAIL as expected",
+        "probeRemoved": true
+      },
+      "fixCommit": "9ae9bb15d289ffd82edf8219174e87364b39d5eb",
+      "focusedTestsPassed": 37
     }
   ],
-  "gateStatus": "Focused repairs passed locally. Full current-head CI must run again; failed earlier jobs are not represented as green."
+  "gateStatus": "Focused repairs passed locally. Full current-head CI must run again; failed earlier jobs are not represented as green.",
+  "observedHeads": [
+    "26793a322fcf2bab705725031cbc7904f9cc53e0",
+    "18cefa011cd8a4d2e5d712c826d50576b69f153e"
+  ]
 }

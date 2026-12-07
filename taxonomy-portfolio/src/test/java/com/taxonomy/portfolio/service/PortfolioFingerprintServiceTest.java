@@ -65,8 +65,9 @@ class PortfolioFingerprintServiceTest {
 
         var beforeResultSideSearch = new RelationSearchProtocol.Templates(current.sources(), current.navigate(), current.verify(),
                 current.questionOwnership(), current.conditionalRootNavigation(), current.compactInstructions(), true, true);
-        assertTrue(currentPolicy.contains("/result-side-search-v1="));
-        assertFalse(RelationSearchProtocol.promptPolicyFingerprint(beforeResultSideSearch).contains("/result-side-search-v1="));
+        assertTrue(currentPolicy.contains("/result-side-search-v2="));
+        assertFalse(currentPolicy.contains("/result-side-search-v1="));
+        assertFalse(RelationSearchProtocol.promptPolicyFingerprint(beforeResultSideSearch).contains("/result-side-search-"));
         assertEquals(beforeResultSideSearch, relations.captureRelationTemplates(
                 AnalysisCheckpointSession.digest(relations.recoveryPolicyFingerprint(beforeResultSideSearch))));
 

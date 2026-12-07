@@ -302,7 +302,7 @@
                 workspace = nextWorkspace;
                 snapshot = view.architectureBrief;
                 organizations = new Map((view.model?.organizations || []).map(org => [org.id, org]));
-                if (changedScope || !preserveDraft || !preferenceDirty) refreshPreference(view);
+                if (changedScope && !keepBrief || !preserveDraft || !preferenceDirty) refreshPreference(view);
                 listPins('Pins', snapshot?.bindings);
                 relationTypes = Object.keys(view.schema.relationDomains || {}).sort();
                 offerSources(view);

@@ -504,6 +504,40 @@ class ArchitectureBuildingBlocksTest {
         assertThat(ArchitectureBuildingBlocks.policies(preferred).getFirst().mode()).isEqualTo(Policy.PREFER);
     }
 
+    @Test void anExplicitlyEmptyParentEndsPolicyAncestryForTheRootAndItsDescendants() {
+        String source = TARGET + """
+                organization city {
+                  title: "City";
+                  parentId: "";
+                }
+                organization office {
+                  title: "Office";
+                  parentId: "city";
+                }
+                """;
+        source = commands.apply(source,
+                new SetBuildingBlockPolicy("city", "catalogue-repository", "archive-transfer", Policy.REQUIRE)).dsl();
+        assertThat(commands.model(source).getOrganizations()).filteredOn(unit -> "city".equals(unit.id()))
+                .singleElement().satisfies(unit -> assertThat(unit.parentId()).isNull());
+        for (String target : List.of("city", "office")) {
+            String scoped = ArchitectureBrief.store(source, Map.of("objective", "Plan archive", "targetOrganizationId", target));
+            commands.validateReconciledSource(scoped);
+            assertThat(ArchitectureBuildingBlocks.policies(scoped)).containsExactly(
+                    new PolicyDecision(target, "city", "catalogue-repository", "archive-transfer", Policy.REQUIRE));
+            assertThat(ArchitectureBuildingBlocks.obligations(scoped)).singleElement()
+                    .satisfies(required -> assertThat(required.fulfilled()).isFalse());
+        }
+    }
+
+    @Test void nonemptyInvalidParentReferencesAreNotTreatedAsRootOrganizations() {
+        for (String parent : List.of(" ", "missing")) {
+            String source = ArchitectureBrief.store("organization city {\n title: \"City\";\n parentId: \"" + parent + "\";\n}\n",
+                    Map.of("objective", "Plan archive", "targetOrganizationId", "city"));
+            assertCode(() -> commands.validateReconciledSource(source), "UNKNOWN_ORGANIZATION");
+            assertCode(() -> ArchitectureBuildingBlocks.policies(source), "INVALID_BUILDING_BLOCK_POLICY");
+        }
+    }
+
     private static void assertCode(ThrowingCallable operation, String code) {
         assertThatThrownBy(operation).isInstanceOfSatisfying(ArchitectureDslCommands.CommandProblem.class,
                 problem -> assertThat(problem.code()).isEqualTo(code));

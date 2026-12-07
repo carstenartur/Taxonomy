@@ -36,9 +36,14 @@ Quellcommit und der beim Start saubere Arbeitsstand liegen in den Evidenzarchive
 JAR, Features und Plugins wurden vor dem Start in eine getrennte Distribution
 kopiert, damit nachfolgende Paketierung die laufende Anwendung nicht verändert.
 
-Die später aus der Codeprüfung entstandenen Korrekturen an Regelentfernung und
-Schnittstellenverträgen werden separat getestet. Die nativen Vergleichsartefakte
-bleiben unverändert an die oben genannten Quellstände gebunden.
+Die später aus der Codeprüfung entstandenen Korrekturen an Regelentfernung,
+Schnittstellenverträgen, Organisationswurzeln, Hilfe und Eingabeerhalt werden
+separat getestet. Hinzu kommen Korrekturen aus dem Vorgänger-PR zur Erhaltung
+widersprüchlicher Belege und zu ausdrücklich geforderten unterzeichneten
+Entscheidungen. Die nativen Vergleichsartefakte bleiben unverändert an die oben
+genannten Quellstände gebunden. Ein zusätzlicher rein lesender Replay prüft die
+abgeleiteten Workflow-Schritte mit dem aktualisierten Code; er ersetzt keinen
+neuen nativen Modelllauf.
 
 ## Vorgehen und Aussagegrenzen
 
@@ -179,7 +184,7 @@ autoritative Ersatzkopie des Quellgraphen. Erreichbarkeit des Quellcommits,
 gerichtete Profilregeln, bestehende Ablehnungsentscheidungen und externe
 Abhängigkeiten bleiben Bestandteil der Prüfung.
 
-Zwei konkrete Befunde wurden vor der abschließenden Integration korrigiert:
+Die Codeprüfung führte zu folgenden Korrekturen:
 
 1. **Regelentfernung nach Verlust des Quellzugriffs.** Die Oberfläche kann eine
    gespeicherte direkte Regel jetzt anhand ihrer Identität im aktuellen
@@ -195,14 +200,42 @@ Zwei konkrete Befunde wurden vor der abschließenden Integration korrigiert:
    mehrdeutige doppelte UUID-Felder können den Vertrag nicht erfüllen. Die finalen
    27 Domänen- und zwei Journaltests bestanden; die neuen Fehlerfälle wurden vor
    ihren jeweiligen Korrekturen als fehlschlagende Regressionen nachgewiesen.
+3. **Gültige Organisationswurzel mit leerem Elternfeld.** Ein exakt leeres
+   `parentId` wird wie im kanonischen Organisationsmodell als Wurzel behandelt.
+   Dadurch bleiben Regeln einer solchen Organisation und ihrer Nachfahren
+   anwendbar. Unbekannte Eltern, Leerzeichenwerte und Zyklen bleiben ungültig.
+   Der neue Fehlerfall wurde reproduziert; alle 29 Baustein-Domänentests bestanden.
+4. **Erreichbarkeit der Anleitung.** Die neue Anleitung ist im HelpController
+   zugelassen und in den deutschen und englischen Inhaltsverzeichnissen benannt.
+   Die Regression prüft beide tatsächlichen Hilfe-HTTP-Pfade; alle 20 Hilfetests
+   bestanden.
+
+Aus dem Vorgänger-PR wurden außerdem drei zusammengehörige Reviewkorrekturen
+übernommen: Ein zu derselben Pflicht gehörender `CONFLICT` bleibt in der
+Workflow-Projektion widersprüchlich. Eine ausdrücklich geforderte unterzeichnete
+Entscheidung muss als Zustand derselben bestätigten Kette nachgewiesen werden;
+ein unterschriebener Bericht oder eine vor einer weiteren Umwandlung vorhandene
+Unterschrift reichen nicht aus. Adjektivische Formulierungen und Zeilenumbrüche
+dürfen diese Bedingung nicht umgehen. Die finale Domänenprüfung bestand mit
+294 Tests. Beim Aktualisieren derselben Arbeitsumgebung bleiben zudem noch
+nicht gespeicherte Organisationspräferenzen samt Begründung erhalten; ein
+Arbeitsumgebungswechsel setzt sie zurück und alte Annahmetoken bleiben ungültig.
+Alle 39 Tests des betroffenen Browserablaufs bestanden.
 
 Ältere Instanzmanifeste ohne Vertrag bleiben lesbar. Wenn sie Schnittstellen
 binden, gelten sie als prüfbedürftig und benötigen eine geprüfte Ersetzung;
 eine automatische Migration ist nicht implementiert. Die Prüfung leitet keinen
 früheren Vertrag aus bereits veränderten Zielelementen ab. Die Befunde und ihre
 Fix-Commits stehen in [implementation-review.json](implementation-review.json).
-Diese Nacharbeiten ändern keine Klassen der funktionalen Pfadsuche; deren
-eingefrorener Vorher-/Nachher-Vergleich wird deshalb unverändert dokumentiert.
+Die nachträgliche Prüfung in
+[workflow-projection-replay.json](workflow-projection-replay.json) lädt alle sechs
+ursprünglichen Register, validiert ihre genaue Quelle und berechnet ausschließlich
+`workflowSteps` mit Implementierungsstand `7bf07909` neu. Alle sechs Projektionen
+sind gegenüber der gespeicherten Fassung unverändert; Quellen, Zeugen, Pflichten
+und Originaldateien blieben erhalten. Der ausführbare
+[Replay-Quelltext](WorkflowProjectionReplay.java) und der SHA-256 der kompilierten
+Ableitungsklasse liegen bei. Es wurden weder Modellaufrufe wiederholt noch
+Artefakte nachträglich als verbesserte Modellantworten ausgegeben.
 
 ### Gezielte technische Prüfungen
 
@@ -228,12 +261,13 @@ vorgegeben; HTTP, Sicherheitsfilter, semantische Verarbeitung und Persistenz war
 real. Der [Ergebnisdatensatz](editor/result.json) und der
 [Screenshot](editor/building-block-browser.png) liegen bei.
 
-Nach beiden Reviewkorrekturen wurde die zusammengeführte Anwendung erneut
-geprüft: **alle 20 Service-, Sicherheits- und nativen Browsertests bestanden**
-auf Implementierungscommit `3260eb07` (vollständige Identität im Prüfdatensatz).
-Der beigefügte Editor-Ergebnisdatensatz und Screenshot stammen aus dieser letzten
-integrierten Prüfung. Die ursprünglichen nativen Referenzsnapshots wurden dabei
-nicht ersetzt.
+Nach den jüngsten Reviewkorrekturen wurde die zusammengeführte Anwendung erneut
+geprüft: **alle 40 Anwendungstests bestanden** – 13 Service-, 6 Sicherheits-,
+20 Hilfe- und ein nativer Browsertest. Im selben Reaktorlauf bestanden zusätzlich
+die sechs `WorkflowPathEvidenceTest`-Fälle. Der geprüfte Implementierungscommit
+ist `7bf07909` (vollständige Identität im Prüfdatensatz). Der beigefügte
+Editor-Ergebnisdatensatz und Screenshot stammen aus dieser integrierten Prüfung.
+Die ursprünglichen nativen Referenzsnapshots wurden dabei nicht ersetzt.
 
 Die anschließende vollständige CI auf PR-Head `26793a32` fand drei weitere
 Probleme der Testeinbindung. Sie sind in [ci-follow-up.json](ci-follow-up.json)
@@ -245,6 +279,41 @@ CI-Testkatalog. Die fokussierten Nachprüfungen bestanden mit 25, 24 beziehungsw
 keine Produktionsklasse, Schutzschwelle oder Scannerregel. Die früheren
 fehlgeschlagenen CI-Jobs werden nicht als grün gezählt; die vollständigen Gates
 müssen auf dem korrigierten Head erneut bestehen.
+
+Der nächste vollständige CI-Lauf auf `18cefa01` erreichte zwei weitere bisher
+nicht ausgeführte Prüfstellen. Der Portfolio-Test erwartete noch den alten
+Promptmarker `result-side-search-v1`, obwohl die Erweiterung der Rückwärtssuche
+bewusst Version 2 verwendet. Die korrigierten vier Testfälle verlangen den neuen
+Marker, schließen den alten aus und erhalten die historischen Recovery- und
+Promptprüfungen. Der Fehler wurde vorher mit genau einem der vier Fälle
+reproduziert.
+
+Die Architekturprüfung meldete außerdem fünf gewachsene bestehende
+Abhängigkeiten des Anwendungsteils zur Arbeitsumgebung. Diese Zugriffe wurden
+einzeln geprüft: Sie lesen Berechtigungen, Repositoryzustand, ausgewählten
+Kontext und Quellen; angenommene Änderungen laufen über `editor.execute`.
+Der Journaltyp wird ausschließlich zur Übersetzung eines Revisionskonflikts
+verwendet. Es wurden nur folgende geprüfte Baseline-Zahlen aktualisiert:
+
+| Zielpaket von `com.taxonomy.composition.architecture` | Vorher | Jetzt |
+|---|---:|---:|
+| `com.taxonomy.editor` | 64 | 81 |
+| `com.taxonomy.editor.persistence` | 3 | 4 |
+| `com.taxonomy.workspace.model` | 13 | 17 |
+| `com.taxonomy.workspace.repository` | 4 | 5 |
+| `com.taxonomy.workspace.service` | 44 | 51 |
+
+Ein neuer Architekturvertrag begrenzt die Bausteinklassen einschließlich ihrer
+Request-/Receipt-Records auf 30 genaue Klassenpaare und 50 bestehende Aufrufe.
+Er schließt direkte Persistenzzugriffe, Delegation an andere Composition-Services
+und externe Feldänderungen aus. Für Quellen-, Inventar- und Vorschauzugriffe
+prüft er zusätzlich transitiv, dass kein Editor-Schreibbefehl erreichbar ist.
+Die Negativprobe fügte vorübergehend einen solchen indirekten Schreibpfad in
+die Vorschau ein: Der allgemeine Paketvergleich blieb grün, der neue Vertrag
+schlug gezielt fehl. Nach vollständigem Entfernen der Probe bestanden alle
+**37 Architektur-Ratchet-Tests**. Auch diese Korrekturen verändern ausschließlich
+Tests und die fünf begründeten Baseline-Einträge; Produktionscode und allgemeine
+Qualitätsschwellen bleiben gleich.
 
 Alle sechs nativen Aufzeichnungen und alle drei gepaarten Evaluatorläufe waren
 technisch erfolgreich; ihre Log-Hashes und Ergebnisauszüge stehen in
@@ -328,6 +397,8 @@ entsprechenden Modellnachweise und die Beurteilung der verantwortlichen Fachseit
 | [reviews](reviews/) | Die sechs unabhängigen Urteile als direkt lesbare JSON-Dateien. |
 | [evaluations](evaluations/) | Die drei validierten, gepaarten Budget- und Herkunftsauswertungen. |
 | [export-inspection.json](export-inspection.json) | Format-, Quellen-, Identitäts- und Graphprüfungen samt Export-Hashes. |
+| [workflow-projection-replay.json](workflow-projection-replay.json), [WorkflowProjectionReplay.java](WorkflowProjectionReplay.java) | Rein lesende Neuberechnung der sechs gespeicherten Workflow-Projektionen nach den fachlichen Reviewkorrekturen, mit Quellen-, Snapshot- und Klassen-Hashes. |
+| [implementation-review.json](implementation-review.json), [local-verification.json](local-verification.json), [ci-follow-up.json](ci-follow-up.json) | Konkrete Codebefunde, Korrektur-Commits, fokussierte Prüfergebnisse und nachgewiesene CI-Nacharbeiten. |
 
 SHA-256 der Archive:
 
