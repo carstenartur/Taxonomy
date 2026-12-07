@@ -50,6 +50,23 @@ Alle zwölf tatsächlich ausgelieferten Dateien sind mit Größe und SHA-256 erf
 
 [Projektions- und Exportvergleich](projection-and-exports.json) · [Lesender Vergleich für einen Snapshot oder JSON-Bericht](ReviewProjection.java) · [Native Erfassung mit Originalanfragen, Antworten, Zustellbelegen, Snapshot, Urteil und Exporten](native-evidence.tar.xz)
 
+## Separater Diagnoselauf bis zur Budgetgrenze
+
+Ein zweiter nativer Auftrag hat dieselbe Quelle, denselben Katalog, dieselbe Modellkennung und denselben Anwendungsgitbaum verwendet. Die sechs Feature-JARs und das Plugin sind bytegleich mit dem ersten Versuch. Das neu gepackte Spring-Boot-Archiv hat eine eigene SHA-256-Prüfsumme. Der JUnit-Launcher hat dieselbe kompilierte `NativeReferencePortfolioSessionTest`-Klasse mit vier erlaubten Abschnitten ausgeführt. Für jeden der 64 HTTP-Aufrufe liegt ein frischer Zustellbeleg vor. Der erste Abschnitt dieses Laufs hat eigene Modellantworten und eine eigene Snapshot-ID.
+
+| Verbrauchte Modellaufrufe | Zeit seit Auftragsbeginn | Elemente / Kanten | Bestätigter Ablauf der Berichtsvorlage | Vollständige Referenzpfade |
+|---|---:|---:|---|---:|
+| 16 | 173,097 s | 3 / 1 | Empfang bestätigt, Beginn offen | 0 / 2 |
+| 32 | 258,137 s | 6 / 2 | Berichtserstellung und Empfang verbunden | 0 / 2 |
+| 48 | 325,687 s | 6 / 2 | Berichtserstellung und Empfang verbunden | 0 / 2 |
+| 64 | 401,745 s | 6 / 2 | Berichtserstellung und Empfang verbunden | 0 / 2 |
+
+Die Empfangsprüfung wurde in diesem Durchlauf von beiden Enden derselben Kante vorgenommen. Katalogrichtung und tatsächliche Flussrichtung, Anfangs- und Endzustand, Akteur, Quelle und Objekt sind nach Normalisierung identisch. Commit `226363b` erkennt diese doppelte Bestätigung derselben Übergabe. Die gespeicherten Schritte bleiben unverändert. Bei 16 ergibt die erneute Prüfung dreimal OPEN. Ab 32 sind ausschließlich die Belege 16 und 14 der Berichtsvorlage zugeordnet. Diese Zuordnung stimmt beim letzten Snapshot und beim ausgelieferten JSON-Entscheidungsbericht überein. Beim ersten Paarvergleich ergibt derselbe Code weiterhin die Belege 9 und 10.
+
+Der Ablehnungszweig hat zwei bedingte, optionale Prüfungen für den Empfang beim Gremium. Die Bezeichnungen START und END in diesen Vorschlägen betreffen dieselbe operative Richtung vom Bericht zum Gremium. Sie bilden keinen Weg von der Leitung zum Gremium. Die vorgeschlagene Zuschlagserteilung hat bis zum vierten Abschnitt keine zugeordnete, bestätigte Übergabe. Die reguläre Fortsetzung meldet am Ende `TOTAL_CALL_BUDGET: 64/64`; sechs Suchaufgaben sind ungeklärt. Die örtlichen Wertgrenzen bleiben beim ursprünglichen Entscheidungsträger.
+
+[Vier Snapshots, Zustellbelege und letzte Exporte](extended-native-evidence.tar.xz) · [Erneut geprüfte Schritte und Exporthashes](extended-review.json) · [Auswertung der vier Abschnitte](extended-evaluation.json)
+
 ## Reproduktion
 
 Das Archiv in ein frisches Verzeichnis entpacken. `PROC-001/V1/1/snapshot.json` und `PROC-001/V1/exports/report.json` sind die Originaldateien. `inputs.json` nennt den Anwendungsbaum und die SHA-256-Prüfsummen der eingesetzten Distribution. Der kompilierte Java-25-Testklassenpfad von `taxonomy-analysis` sowie die aktuellen Klassen aus `taxonomy-domain/target/classes` genügen für den lesenden Vergleich. Von der Repositorywurzel aus beispielsweise:
