@@ -616,6 +616,98 @@ test('snapshot workbench shows unrecorded relationship relevance and retains gen
         ['candidate', 'Not recorded'], ['recorded', '0%'], ['positive', '48%']]);
 });
 
+test('snapshot workbench records verification once against the pinned source and ignores a late reply after switching', async () => {
+    const f = dom(), posts = [];
+    const root = f.element('section', 'architectureWorkspace');
+    root.querySelector = selector => f.document.getElementById(selector.slice(1));
+    for (const id of ['architectureWorkbench', 'architectureCanvasShell', 'architectureCanvas', 'architectureStatus',
+        'architectureAlert', 'architectureDetails', 'detailHint', 'architectureSearch', 'clearArchitectureSearch',
+        'showArchitectureContext', 'architectureOverview', 'architectureFocus', 'fitArchitecture', 'zoomArchitectureIn',
+        'zoomArchitectureOut', 'fullscreenArchitecture', 'architectureTitle', 'architectureProvenance', 'requirementText',
+        'architectureWarnings', 'architectureWarningsSection', 'externalVerificationPanel', 'externalVerificationFields',
+        'externalVerificationStatus', 'sourceCoverageCheckpoint']) f.element('div', id);
+    f.element('select', 'architectureLayer').append(f.element('option'));
+    const form = f.element('form', 'externalVerificationForm');
+    form.reset = () => { form.values = {}; };
+    form.reportValidity = () => true;
+    const panel = f.document.getElementById('externalVerificationPanel');
+    const fields = f.document.getElementById('externalVerificationFields');
+    const status = f.document.getElementById('externalVerificationStatus');
+    const exportCheckpoint = f.document.getElementById('sourceCoverageCheckpoint');
+    f.document.querySelector = selector => selector === 'meta[name="_csrf"]' ? {content: 'csrf-fixture'}
+        : selector === 'meta[name="_csrf_header"]' ? {content: 'X-CSRF-TOKEN'} : null;
+
+    let mayRecord = false;
+    const window = {
+        TaxonomyI18n: {t: key => key, ready: async () => {}, resolveUrl: target => target.startsWith('/tenant/') ? target : '/tenant' + target},
+        TaxonomyRoleSurface: {canMutateArchitecture: () => mayRecord},
+        TaxonomyArchitectureDiagram: {taxonomyPalette: () => ({}), create: () => ({render() {}, fit() {},
+            getState: () => ({}), destroy() {}, captureSession: () => ({state: {}})})},
+        fetch(url, init) {
+            const target = new URL(url, 'https://example.test');
+            if (init.method === 'POST') {
+                const gate = deferred();
+                posts.push({target, init, ...gate});
+                return gate.promise;
+            }
+            return Response.json({projectId: 42, snapshotId: target.pathname.split('/').at(-1),
+                workspaceId: target.searchParams.get('workspaceId'), branchName: target.searchParams.get('branch'),
+                exportProvenance: {repositoryId: target.searchParams.get('repositoryId')},
+                scene: {title: 'Retained test snapshot', nodes: [], edges: []}});
+        }
+    };
+    const context = canonicalFixture.install({window, document: f.document}, ['api/architecture-workbench-api.js']);
+    context.ArchitectureWorkbenchApi = window.ArchitectureWorkbenchApi;
+    context.FormData = class { constructor(form) { this.values = form.values; } get(name) { return this.values[name]; } };
+    vm.runInContext(source('architecture-workbench.js'), context);
+    const snapshot = window.TaxonomyArchitectureSnapshot.mount(root);
+    const first = {projectId: 42, snapshotId: 'snapshot-A', repositoryId: 'repo-A', workspaceId: 'desk-A',
+        workspaceScopeKey: 'desk-A', branch: 'review/warnings'};
+    const second = {...first, snapshotId: 'snapshot-B', repositoryId: 'repo-B', workspaceId: 'desk-B',
+        workspaceScopeKey: 'desk-B', branch: 'review/next'};
+    assert.equal(await snapshot.activate(first), true);
+    assert.equal(panel.hidden, true);
+    mayRecord = true;
+    await f.document.fire('taxonomy:roles-ready');
+    assert.equal(panel.hidden, false);
+
+    const evidence = {checkpoint: 'A'.repeat(40), modelId: 'CP-1', outcome: 'PASSED',
+        tool: 'Warning simulator', evidenceReference: 'run-42'};
+    form.values = {...evidence, evidenceReference: ' run-42 '};
+    const firstSubmission = form.fire('submit');
+    await form.fire('submit');
+    assert.equal(posts.length, 1);
+    assert.equal(fields.disabled, true);
+    const assertPinnedPost = (post, selected, body) => {
+        assert.equal(post.target.pathname, '/tenant/api/projects/42/architecture-workbench/' + selected.snapshotId + '/external-verifications');
+        for (const key of ['repositoryId', 'workspaceId', 'workspaceScopeKey', 'branch']) {
+            assert.equal(post.target.searchParams.get(key), selected[key]);
+        }
+        assert.equal(post.init.headers.get('X-Taxonomy-Workspace-Id'), selected.workspaceId);
+        assert.equal(post.init.headers.get('X-CSRF-TOKEN'), 'csrf-fixture');
+        assert.deepEqual(JSON.parse(post.init.body), body);
+    };
+    assertPinnedPost(posts[0], first, evidence);
+
+    assert.equal(await snapshot.activate(second), true);
+    assert.equal(posts[0].init.signal.aborted, true);
+    posts[0].resolve(Response.json({id: 'verification-A'}));
+    await firstSubmission;
+    assert.equal(exportCheckpoint.value, '');
+    assert.equal(status.textContent, '');
+    assert.deepEqual(form.values, {});
+
+    form.values = {...evidence, checkpoint: 'B'.repeat(40)};
+    const secondSubmission = form.fire('submit');
+    assert.equal(posts.length, 2);
+    assertPinnedPost(posts[1], second, form.values);
+    posts[1].resolve(Response.json({id: 'verification-B'}));
+    await secondSubmission;
+    assert.equal(exportCheckpoint.value, 'b'.repeat(40));
+    assert.equal(status.textContent, 'workbench.verification.saved');
+    assert.equal(fields.disabled, false);
+});
+
 function snapshotLayout() {
     const window = {}, {document} = dom();
     vm.runInNewContext(source('shared/architecture-diagram.js'), {window, document});
