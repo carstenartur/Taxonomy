@@ -83,6 +83,18 @@ Bei der Rückgabe legt der implementierende Prüfer den belegten bedingten Empfa
 
 [Unabhängige Beurteilung mit Teilbefunden und Belegstellen](independent-review.json)
 
+## Überprüfung nach dem Code-Review
+
+Der geprüfte Code in `38c0059` ordnet die drei zugelassenen Entscheidungsformen *schriftlich*, *dokumentiert* und *unterzeichnet* ihren Nachweisen zu. Bei „erteilt“ oder „bewirkt“ folgt auf diesen Nachweis ein erteilter Zuschlag. Bei „bestätigt“ folgt eine bestätigte Zuschlagswirkung. Quellen, die ausschließlich die Dokumentation oder Unterzeichnung verlangen, erhalten die entsprechende Entscheidungsprüfung. Ein mündlicher Entscheid oder eine fehlende qualifizierte Entscheidung trägt keinen Zuschlag. Die Regressionen prüfen alle neun Kombinationen und jeweils unzureichende oder vertauschte Endzustände.
+
+Bei der Vorlage vergleicht die Projektion erst sämtliche unabhängig bestätigten Zustandsübergänge an den gebundenen Endpunkten. Ein zugleich bestätigt eingegangener und widerrufener Bericht bleibt offen. Identische Bestätigungen von beiden Enden einer Kante unterstützen weiterhin genau eine Übergabe. Ein fehlendes abschließendes Satzzeichen ist nur bei übereinstimmender Quellstelle zulässig. Eine kürzere inhaltliche Teilpassage gilt weiterhin als unzureichend. Ein am richtigen Ort zitierter Gegenbeleg behält seine Wirkung auch ohne abschließenden Punkt.
+
+Alle 302 Domänentests bestanden. Der lesende Vergleich des Original-Paarlaufs, der vier Stände des Diagnosearms und der gespeicherten Wiedergabe, jeweils einschließlich des ausgelieferten JSON-Berichts, ergibt an allen neun geprüften Dateien dieselben fachlichen Befunde wie vor der Korrektur. [Prüfsummen und Ergebnisse der neun Vergleiche](review-follow-up.json)
+
+Der abschließende schreibende Test verwendete die regulär gepackte Fassung von `38c0059` und hat einen weiteren Snapshot `a835583f-a401-4542-960c-d6ca424709e4` erzeugt. Auch dort und im tatsächlich ausgelieferten JSON-Bericht sind die drei Zustände DESIGN_SUPPORTED [9,10], OPEN und OPEN gespeichert. Alle 153 Belege, die Pflichten und die funktionalen Flüsse entsprechen dem Original. Alle 16 gespeicherten Antworten wurden nach dem vollständigen Abgleich erneut zugestellt. Die zwölf finalen Exporte beziehen sich auf den neuen Testlauf. Die wiederholte Zustellung erhöht die Zahl der frischen Modellbeobachtungen nicht.
+
+[Endgültiger Schreib- und Exportvergleich](reviewed-native-replay.json) · [Originaldateien des abschließenden Durchlaufs](reviewed-native-replay.tar.xz)
+
 ## Reproduktion
 
 Das Archiv in ein frisches Verzeichnis entpacken. `PROC-001/V1/1/snapshot.json` und `PROC-001/V1/exports/report.json` sind die Originaldateien. `inputs.json` nennt den Anwendungsbaum und die SHA-256-Prüfsummen der eingesetzten Distribution. Der kompilierte Java-25-Testklassenpfad von `taxonomy-analysis` sowie die aktuellen Klassen aus `taxonomy-domain/target/classes` genügen für den lesenden Vergleich. Von der Repositorywurzel aus beispielsweise:
