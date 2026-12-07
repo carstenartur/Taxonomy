@@ -104,7 +104,6 @@ final class ScenarioBrowserWalkthrough implements AutoCloseable {
         return new ScenarioArchitectureAcceptanceTest.Run(projectId, requirementId, operation);
     }
 
-    /** Exercise both refresh paths before analysis, using the existing application's provisioned workspace. */
     /** Check the shipped catalogue in the same signed-in browser used by the scenario. */
     private void inspectLiveCatalogue() throws Exception {
         Path repository = Path.of(System.getProperty("project.basedir", ".")).toAbsolutePath().normalize().getParent();
@@ -161,6 +160,7 @@ final class ScenarioBrowserWalkthrough implements AutoCloseable {
         }
     }
 
+    /** Exercise both refresh paths before analysis, using the existing application's provisioned workspace. */
     private void verifySessionRefresh(ScenarioArchitectureAcceptanceTest app) throws Exception {
         String originalUrl = driver.getCurrentUrl();
         String sourceText = "Original review note\n  Preserve this source fragment and the existing requirement version.";

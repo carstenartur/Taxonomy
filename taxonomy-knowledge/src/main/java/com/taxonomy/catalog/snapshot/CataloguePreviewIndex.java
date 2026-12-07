@@ -284,7 +284,14 @@ public final class CataloguePreviewIndex {
     }
 
     private static final class LanguageIndex {
-        private record Cue(String target, Set<String> terms, double weight) {}
+        private enum CueKind {
+            ALIAS(0.90), USAGE(0.78), REFERENCE(0.74);
+
+            final double weight;
+            CueKind(double weight) { this.weight = weight; }
+        }
+
+        private record Cue(String target, Set<String> terms, CueKind kind) {}
         private final Map<String, List<Cue>> cuesByTerm = new HashMap<>();
         private final Map<String, Set<String>> additionalDocuments = new HashMap<>();
 
@@ -311,18 +318,18 @@ public final class CataloguePreviewIndex {
         void addHints(String code, CatalogueSearchVocabulary.Fields fields, List<CatalogueSearchVocabulary.Reference> references,
                       boolean isEnglish, boolean hasDocument, Analyzer analyzer) {
             if (!hasDocument) documents++;
-            for (String alias : fields.aliases()) addCue(code, alias, 0.90, analyzer);
-            for (String example : fields.usage()) addCue(code, example, 0.78, analyzer);
+            for (String alias : fields.aliases()) addCue(code, alias, CueKind.ALIAS, analyzer);
+            for (String example : fields.usage()) addCue(code, example, CueKind.USAGE, analyzer);
             for (var ref : references) {
                 var phrases = isEnglish ? ref.english() : ref.german();
-                for (String phrase : phrases) addCue(code, phrase, 0.74, analyzer);
+                for (String phrase : phrases) addCue(code, phrase, CueKind.REFERENCE, analyzer);
             }
         }
 
-        private void addCue(String code, String phrase, double weight, Analyzer analyzer) {
+        private void addCue(String code, String phrase, CueKind kind, Analyzer analyzer) {
             var tokens = Set.copyOf(terms(analyzer, phrase).keySet());
             if (tokens.isEmpty()) return;
-            var cue = new Cue(code, tokens, weight);
+            var cue = new Cue(code, tokens, kind);
             for (String token : tokens) {
                 cuesByTerm.computeIfAbsent(token, ignored -> new ArrayList<>()).add(cue);
                 if (!postings.getOrDefault(token, Map.of()).containsKey(code))
@@ -389,10 +396,10 @@ public final class CataloguePreviewIndex {
                 var strongest = new HashMap<String, Double>();
                 for (var cue : cues) {
                     if (terms.containsAll(cue.terms())) {
-                        strongest.merge(cue.target(), cue.weight(), Math::max);
+                        strongest.merge(cue.target(), cue.kind().weight, Math::max);
                         // A complete phrase or an uncommon explicit alias remains meaningful in
                         // a long requirement. Ordinary description words do not get this exemption.
-                        if (live && (cue.terms().size() >= 2 || cue.weight() == 0.90
+                        if (live && (cue.terms().size() >= 2 || cue.kind() == CueKind.ALIAS
                                 && frequency <= Math.max(1, documents / 200))) supported.add(cue.target());
                     }
                 }
@@ -410,7 +417,7 @@ public final class CataloguePreviewIndex {
                 // A compact direct search, a complete title or curated phrase, and a substantive
                 // share of the requirement are independent ways to ground a lexical preview card.
                 if (!live || terms.size() == 1 || supported.contains(code)
-                        || titleMatches > 0 && titleMatches == titleSizes.get(code)
+                        || titleMatches > 0 && titleMatches == titleSizes.getOrDefault(code, 0)
                         || coverage >= LIVE_MIN_WORD_COVERAGE) {
                     scores.merge(code, coverage, Math::max);
                 }
