@@ -696,6 +696,22 @@
         }
     }
 
+    function matchSummary(displayed, recordedCount) {
+        let direct = 0, fragments = 0, prepared = 0, other = 0;
+        for (const node of displayed) {
+            if (node.retrievalProvenance === 'ARCHITECTURE_FRAGMENT') fragments++;
+            else if (node.retrievalProvenance === 'PREPARED_RELATION') prepared++;
+            else if (node.score != null && (!node.retrievalProvenance || node.retrievalProvenance === 'DIRECT')) direct++;
+            else other++;
+        }
+        const parts = [t('directMatches', direct)];
+        if (fragments) parts.push(t('fragmentElements', fragments));
+        if (prepared) parts.push(t('preparedNeighbors', prepared));
+        if (other) parts.push(t('otherSuggestions', other));
+        if (recordedCount != null) parts.push(t('recordedCount', recordedCount));
+        return parts.join(' · ');
+    }
+
     function render(data, roots, submittedText) {
         const methods = {CATALOGUE_LEXICAL:'lexical',CATALOGUE_ONNX:'semantic',CATALOGUE_HYBRID:'hybrid'};
         if (!Object.hasOwn(methods, data.method) || !Array.isArray(data.nodes) || !Array.isArray(data.associations)) {
@@ -712,12 +728,12 @@
             sourceKey:JSON.stringify([currentContext(),data.catalogueRevision,data.commit,data.semanticRevision]),
             language:document.documentElement.lang});
         activeRoots = roots;
-        const nodes = previewModel.nodes;
-        const count = nodes.filter(node => node.score != null || node.architectureCandidate === true).length;
+        const displayed = previewModel.nodes.filter(node => node.score != null || node.architectureCandidate === true);
+        const count = displayed.length;
         retry.hidden = data.method !== 'CATALOGUE_LEXICAL';
-        const matches = Array.isArray(data.relationships)
-            ? t('matchSummary', count, previewModel.relationships.length) : t('matched', count);
-        status.textContent = t('method.' + methods[data.method]) + ' · ' + (count ? matches : t('noMatches'));
+        const recordedCount = Array.isArray(data.relationships) ? previewModel.relationships.length : null;
+        status.textContent = t('method.' + methods[data.method]) + ' · '
+            + (count ? matchSummary(displayed, recordedCount) : t('noMatches'));
         localStatus = status.textContent;
         results.hidden = !count;
         if (emptyActions) emptyActions.hidden = Boolean(count);

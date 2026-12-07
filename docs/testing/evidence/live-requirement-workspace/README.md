@@ -1,5 +1,7 @@
 # Echtzeitansicht beim Schreiben einer Anforderung
 
+Die [Nachprüfung mit dem echten Verwaltungsvorgang](#nachprüfung-der-korrigierten-live-vorschau) zeigt den aktuellen Stand.
+
 Am 7. Dezember 2026 wurde dieselbe Anforderung auf zwei lokal gestarteten Spring-Boot-Anwendungen geprüft. Auf dem Notebook lag das Architekturdiagramm vor der Änderung beim Schreiben ganz oder überwiegend unterhalb des sichtbaren Bereichs. Nach der Änderung bleiben das vollständige Eingabefeld und die vollständige Zeichenfläche auf allen vier geprüften Größen gleichzeitig sichtbar. Einzelne Ausschnitte großer Graphen lassen sich weiterhin verschieben.
 
 | Browserfenster in CSS-Pixeln | Sichtbare Diagrammhöhe vorher | Sichtbare Eingabe nachher | Sichtbare Zeichenfläche nachher | Vollständig sichtbare Karten nachher | Bildschirmfotos |
@@ -52,3 +54,13 @@ Fünf angemeldete POST-Anfragen an `/api/analysis/preview` haben auf der lokal g
 Für die aktuelle Wiederholung von Schritt 3 oben zuerst den Leerzustand prüfen. Über die Quellenauswahl den Verwaltungskatalog einschalten. Für die Geometrieprüfung anschließend Architekturfragmente aktivieren. Die bisherige Diagrammansicht bleibt aktiv, auch wenn die Vorschau beim Weiterschreiben automatisch die passenden Fragmente auswählt. Der Rücksprung vom Diagramm oder von einem Beleg markiert die Anforderung und bringt beide Arbeitsbereiche gemeinsam ins Sichtfeld.
 
 Die Browserprüfung umfasst sechs Fenstergrößen. Ein zusätzlicher Test lässt die Layoutfläche bei 390 × 844 CSS-Pixeln und verkleinert nur die sichtbare Fläche auf 450 Pixel Höhe bei 18 Pixeln oberem Versatz. Beim Weiterschreiben müssen das ganze Textfeld, das ganze SVG und mindestens eine vollständig sichtbare beschriftete Karte in dieser Fläche liegen. Der Test bildet das Verhalten einer eingeblendeten Tastatur nach. Eine physische Bildschirmtastatur wurde dabei nicht bedient.
+
+Im angemeldeten Chromium-Lauf zeigt der Status für den vorgeschlagenen Baustein „Direkte Treffer: 0 · Aus Bausteinen: 3 · Erfasste Beziehungen: 0“. Auf dem Notebook stehen Anforderung und Diagramm nebeneinander. Auf dem Handy folgen sie direkt aufeinander. Beide Bereiche liegen vollständig im sichtbaren Ausschnitt. Die Karten im Diagramm lassen sich verschieben. [Notebook, 1366 × 768](hannover-fragment-1366.png) · [Handy, 390 × 844](hannover-fragment-390.png) · [Geometrie und Fokus](native-browser-after.json)
+
+| Fenster | Sichtbares Eingabefeld | Sichtbare Zeichenfläche |
+|---|---:|---:|
+| 1366 × 768 | 404 × 200 px | 840 × 407 px |
+| 390 × 844 | 324 × 101 px | 322 × 287 px |
+| 390 × 844 mit simuliertem sichtbarem Ausschnitt von 450 px Höhe | 72 px Höhe, y = 26–98 | 160 px Höhe, y = 251–411 |
+
+Der Klick auf den Entscheidungsbeleg des Bausteins markierte im Originaltext den vollständigen Satz zur Prüfung und zum Abschluss des Mietvertrags. Der Fokus lag wieder im Textfeld. In allen sechs aufgezeichneten Ansichten verzeichnete Chromium keine unbehandelte JavaScript-Ausnahme.

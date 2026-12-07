@@ -52,7 +52,7 @@ test('prepared relation neighbors remain visible without invented scores and ret
     assert.equal(imports.length,1);
     assert.deepEqual(JSON.parse(JSON.stringify(imports[0])),{preparationId:'preparation-1',hypothesisId:'hypothesis-1',catalogueRevision:'catalogue'});
     assert.equal(f.document.getElementById('analysisPreviewStatus').textContent,
-        'analysis.preview.method.lexical · analysis.preview.matchSummary 2 0');
+        'analysis.preview.method.lexical · analysis.preview.directMatches 1 · analysis.preview.preparedNeighbors 1 · analysis.preview.recordedCount 0');
 });
 
 test('fragment opt-in sends the selection and renders verbatim duty evidence alongside separately marked C3 candidates', async () => {
@@ -3118,6 +3118,18 @@ test('live architecture views share admitted candidates and preserve their own g
     assert.equal(graph.destroyed,true);assert.equal(f.el('Graph').children.length,0);
 });
 
+test('legacy scores count as direct hits while missing origins and relationship data remain unspecified', async () => {
+    const f = livePreviewFixture();
+    await f.enable('Review archived records');
+    const {relationships, preparedFocus, ...legacy} = f.data;
+    const [ancestor, direct, neighbor] = legacy.nodes;
+    const suggestion = {...neighbor};
+    delete suggestion.retrievalProvenance;
+    await f.resolve(f.requests[0], {...legacy, nodes:[ancestor, direct, suggestion]});
+    assert.equal(f.el('Status').textContent,
+        'analysis.preview.method.semantic · analysis.preview.directMatches 1 · analysis.preview.otherSuggestions 1');
+});
+
 test('live architecture pauses an empty same-source result and resumes its graph with the latest candidates',async()=>{
     const f=livePreviewFixture(true);
     f.window.TaxonomyState={};
@@ -3474,7 +3486,7 @@ test('editing a requirement debounces a scoped preview, rejects a late response 
         {sourceCode:'IP-3',targetCode:'EV-1',relationType:'SUPPORTS',provenance:'Other taxonomy',status:'proposed',bidirectional:false}]};
     requests[1].resolve(preview); await tick();
     old.resolve({method:'CATALOGUE_LEXICAL',nodes:[],associations:[]}); await tick();
-    assert.equal(node('Status').textContent, 'analysis.preview.method.hybrid · analysis.preview.matchSummary 2 1');
+    assert.equal(node('Status').textContent, 'analysis.preview.method.hybrid · analysis.preview.directMatches 2 · analysis.preview.recordedCount 1');
     const entries = node('Tree').querySelectorAll('li');
     assert.equal(entries.length,3);
     assert.equal(entries[0].children[0].textContent,'Abläufe (BP)');

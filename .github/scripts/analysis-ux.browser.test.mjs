@@ -3160,6 +3160,31 @@ async function liveWritingPage(viewport) {
     return page;
 }
 
+test('live status distinguishes the three captured Hannover fragment nodes from direct search hits', async () => {
+    const capture = JSON.parse(await readFile(new URL('../../docs/testing/evidence/live-requirement-workspace/catalogue-preview-after.json', import.meta.url), 'utf8'))
+        .find(entry => entry.case === 'fragment');
+    assert.equal(capture.directCount, 0);
+    assert.equal(capture.candidates.length, 3);
+    const page = await liveWritingPage({width: 390, height: 844});
+    try {
+        await page.evaluate(capture => {
+            window.TaxonomyAnalysisScope.read = () => ({taxonomyRoots:[], mode:'FULL'});
+            window.AnalysisApi.preview = async () => ({
+                method:capture.method, catalogueRevision:capture.catalogueRevision, semanticRevision:1,
+                nodes:capture.candidates.map(row => ({code:row.code, nameDe:row.name, score:row.score,
+                    taxonomyRoot:row.code.split('-')[0], architectureCandidate:true, retrievalProvenance:row.provenance})),
+                associations:[], relationships:[]
+            });
+        }, capture);
+        await page.locator('#analysisPreviewLive').check();
+        await page.locator('#businessText').fill(await readFile(new URL('../../docs/testing/municipal-acceptance/inputs/HANNOVER-1283.txt', import.meta.url), 'utf8'));
+        await expect(page.locator('#analysisPreviewStatus')).toHaveText(
+            'Lokale Textsuche · Direkte Treffer: 0 · Aus Bausteinen: 3 · Erfasste Beziehungen: 0');
+        await expect(page.locator('#analysisPreviewGraph .impact-map-node')).toHaveCount(3);
+        await expect(page.locator('#analysisPreviewEmptyActions')).toBeHidden();
+    } finally { await finish(page); }
+});
+
 test('empty live preview leads from the editor to the source options and the available full analysis', async () => {
     const page = await liveWritingPage({width: 390, height: 844});
     try {
