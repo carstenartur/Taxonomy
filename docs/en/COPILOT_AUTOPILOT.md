@@ -74,6 +74,8 @@ The browser, SVG download and PDF download use the same deterministic server-sid
 
 In the snapshot inspector, **Record external verification** lets an architect record a result from another tool. Enter the full tested Git commit ID, the allocated model element ID, the outcome, the tool name and a reference such as a run ID or report URL. The exact requirement version and allocation must both exist at that commit in the selected workspace branch. The recorded result is available under `externalVerifications` in the source coverage JSON.
 
+When a successful or partial analysis has no saved diagram, its summary provides the source coverage download and the recording form for the authorized workspace.
+
 At the tested stand, the record names its original requirement version, model ID and checkpoint. Use the same full commit ID to read the historical manifest while that commit remains in the selected branch's history. On a later stand, changed or removed allocations and changed requirement versions make the existing record `STALE`. Unrelated model edits keep its `CURRENT` status, and `outcome` always preserves the original result. Full Git-history backups retain the Git verification records.
 
 ## Complete-run result surface

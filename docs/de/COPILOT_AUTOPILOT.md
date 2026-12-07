@@ -75,6 +75,8 @@ Browseransicht, SVG-Download und PDF-Download verwenden dieselbe deterministisch
 
 Über **Externes Prüfergebnis erfassen** können Architektinnen und Architekten im Detailbereich des Snapshots ein Ergebnis aus einem anderen Werkzeug erfassen. Geben Sie die vollständige geprüfte Commit-ID, die Modell-ID des zugeordneten Elements, das Ergebnis, den Werkzeugnamen und eine Referenz wie die Lauf-ID oder Berichts-URL ein. Am gewählten Commit im Arbeitsbranch müssen die genaue Anforderungsversion und ihre Zuordnung vorhanden sein. Das Ergebnis erscheint im JSON zur Quellenabdeckung unter `externalVerifications`.
 
+Bei einer erfolgreichen oder teilweise abgeschlossenen Analyse ohne gespeichertes Diagramm stehen der Download der Quellenabdeckung und die Erfassung im berechtigten Arbeitsbereich in der Zusammenfassung zur Verfügung.
+
 Am geprüften Stand enthält der Nachweis die ursprüngliche Anforderungsversion, Modell-ID und Commit-ID. Das historische Manifest lässt sich über dieselbe vollständige Commit-ID abrufen, solange dieser Commit in der Historie des gewählten Branches liegt. An einem späteren Stand erscheint der Nachweis bei geänderter oder entfernter Zuordnung sowie bei geänderter Anforderungsversion als `STALE`. Änderungen an unbeteiligten Modellelementen lassen den Status `CURRENT`. Das ursprüngliche Prüfergebnis bleibt unter `outcome` erhalten. Sicherungen der vollständigen Git-Historie erfassen die Git-Nachweise.
 
 ## Ergebnisoberfläche eines vollständigen Laufs

@@ -54,7 +54,8 @@
                         th:text="#{workbench.download.architectureWord}">Architecture Word</button>
                 <button id="downloadDecisionWord" class="btn btn-sm btn-outline-light" type="button"
                         th:text="#{workbench.download.decisionWord}">Decision Word</button>
-                <div class="d-grid gap-1">
+                <div id="snapshotCoverageHome">
+                <div id="sourceCoverageControls" class="d-grid gap-1">
                     <label for="sourceCoverageCheckpoint" class="small" th:text="#{workbench.coverage.checkpoint}">Git checkpoint (optional)</label>
                     <input id="sourceCoverageCheckpoint" class="form-control form-control-sm" type="text"
                            pattern="[0-9A-Fa-f]{40}" maxlength="40" spellcheck="false" autocomplete="off"
@@ -62,6 +63,7 @@
                     <small id="sourceCoverageCheckpointHelp" th:text="#{workbench.coverage.checkpointHelp}">Leave blank to use the Git commit recorded by the analysis.</small>
                     <button id="downloadSourceCoverage" class="btn btn-sm btn-outline-light" type="button" disabled
                             th:text="#{workbench.coverage.download}">Download source coverage JSON</button>
+                </div>
                 </div>
                 <div class="d-grid gap-2" role="group"
                      th:attr="aria-label=#{workbench.ui.exports}" aria-label="Experimental architecture export formats">
@@ -99,6 +101,7 @@
     <h2 id="snapshotEmptyTitle" class="h5" th:text="#{workbench.empty.title}">No diagram saved for this analysis</h2>
     <p id="snapshotEmptyOutcome"></p>
     <a id="snapshotEmptyRequirement" class="btn btn-primary align-self-start" th:text="#{workbench.empty.review}">Review saved analysis</a>
+    <div id="snapshotEmptyEvidence" class="vstack gap-3 mt-3 d-none"></div>
 </section>
 
 <div class="workbench-grid">
@@ -213,6 +216,7 @@
             <h2 id="warningsTitle" class="h6" th:text="#{workbench.ui.warnings}">Snapshot warnings</h2>
             <ul id="architectureWarnings" class="small"></ul>
         </section>
+        <div id="snapshotVerificationHome">
         <details id="externalVerificationPanel" class="mt-4" hidden>
             <summary class="fw-semibold" th:text="#{workbench.verification.title}">Record external verification</summary>
             <form id="externalVerificationForm" class="mt-2" aria-describedby="externalVerificationHelp">
@@ -251,6 +255,7 @@
             </form>
             <p id="externalVerificationStatus" class="small mt-2 mb-0" role="status" aria-live="polite"></p>
         </details>
+        </div>
     </aside>
 </div>
 </section>
