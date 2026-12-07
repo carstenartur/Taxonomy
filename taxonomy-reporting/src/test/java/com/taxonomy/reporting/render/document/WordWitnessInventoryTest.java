@@ -45,7 +45,7 @@ class WordWitnessInventoryTest {
         }
     }
 
-    @Test void largeFindingsKeepEachOrdinalAndItsCounterpartInShortParagraphs() throws Exception {
+    @Test void largeFindingsKeepEachOrdinalSubjectAndCounterpartInShortParagraphs() throws Exception {
         var location = new Location(Attribution.NO_QUOTE, null, null, null);
         var witnesses = java.util.stream.IntStream.rangeClosed(1, 17)
                 .mapToObj(i -> new Witness(Kind.OPEN_RELATION, "A", List.of("B-" + i), "SUPPORTS", Direction.OUTGOING,
@@ -61,7 +61,32 @@ class WordWitnessInventoryTest {
             assertThat(entries).hasSize(5).allMatch(p -> p.chars().filter(c -> c == '#').count() <= 4);
             assertThat(entries.stream().flatMap(p -> java.util.Arrays.stream(p.split("   ·   "))).toList())
                     .containsExactlyElementsOf(java.util.stream.IntStream.rangeClosed(1, 17)
-                            .mapToObj(i -> "#" + i + " B-" + i).toList());
+                            .mapToObj(i -> "#" + i + " A B-" + i).toList());
+        }
+    }
+
+    @Test
+    void largeFindingsPreserveOriginalOrdinalsAcrossSubjectsAndDirections() throws Exception {
+        var location = new Location(Attribution.NO_QUOTE, null, null, null);
+        var witnesses = java.util.stream.IntStream.rangeClosed(1, 6)
+                .mapToObj(i -> new Witness(Kind.OPEN_RELATION, i % 2 == 0 ? "C" : "A",
+                        i == 6 ? List.<String>of() : List.of("B-" + i), "SUPPORTS",
+                        i % 3 == 0 ? Direction.INCOMING : Direction.OUTGOING,
+                        "", location, State.UNRESOLVED, null, null, "", "", "", null, List.of()))
+                .toList();
+        var register = new RequirementEvidenceRegister(1, "0".repeat(64), List.of(), witnesses, "");
+        try (var doc = new XWPFDocument()) {
+            RequirementEvidenceSection.inventoryWord(new WordDocumentWriter(doc, new DecisionReportLabels("en")),
+                    register, false, new WordEvidenceTexts());
+            var paragraphs = doc.getParagraphs().stream().map(XWPFParagraph::getText).toList();
+            assertThat(paragraphs).containsSubsequence(
+                    "A Outgoing SUPPORTS", "#1 A B-1   ·   #5 A B-5",
+                    "C Outgoing SUPPORTS", "#2 C B-2   ·   #4 C B-4",
+                    "A Incoming SUPPORTS", "#3 A B-3",
+                    "C Incoming SUPPORTS", "#6 C");
+            assertThat(paragraphs.stream().filter(p -> p.startsWith("#"))
+                    .flatMap(p -> java.util.Arrays.stream(p.split("   ·   "))).toList())
+                    .containsExactlyInAnyOrder("#1 A B-1", "#2 C B-2", "#3 A B-3", "#4 C B-4", "#5 A B-5", "#6 C");
         }
     }
 

@@ -120,6 +120,7 @@ public final class DecisionRationaleTemplateRenderer {
             contract.validateDocument(document);
             if ("taxonomy-bootstrap".equals(template.manifest().updatedBy())) {
                 localizeDefaultTemplate(document, labels);
+                com.taxonomy.reporting.render.document.WordDocumentWriter.configureBundledTemplateTypography(document);
             }
             replaceTokens(document, tokenValues(report, labels, template));
             removeBodyMarker(document, report.scope().options().includes(DecisionReportOptions.Section.TITLE_PAGE));

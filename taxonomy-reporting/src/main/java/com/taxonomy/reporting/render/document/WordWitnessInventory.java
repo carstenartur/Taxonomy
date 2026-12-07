@@ -35,12 +35,13 @@ final class WordWitnessInventory {
                     w.questionOwner(), w.catalogueConditions());
         }
     }
-    private record Endpoint(String subject, List<String> counterparts, int ordinal) {
+    private record Endpoint(String nodeCode, String subject, List<String> counterparts, int ordinal) {
         String full() {
             return "#" + ordinal + " " + subject + (counterparts.isEmpty() ? "" : " " + String.join(" ", counterparts));
         }
         String targets() {
-            return "#" + ordinal + (counterparts.isEmpty() ? "" : " " + String.join(", ", counterparts));
+            return "#" + ordinal + " " + nodeCode
+                    + (counterparts.isEmpty() ? "" : " " + String.join(", ", counterparts));
         }
     }
 
@@ -55,7 +56,7 @@ final class WordWitnessInventory {
             groups.computeIfAbsent(new Quote(w.quote(), w.location()), ignored -> new LinkedHashMap<>())
                     .computeIfAbsent(new Classification(w), ignored -> new LinkedHashMap<>())
                     .computeIfAbsent(new Finding(w), ignored -> new ArrayList<>())
-                    .add(new Endpoint(String.join(" ", endpoint), w.counterparts(), i + 1));
+                    .add(new Endpoint(w.nodeCode(), String.join(" ", endpoint), w.counterparts(), i + 1));
         }
         if (!groups.isEmpty()) writer.paragraph(german
                 ? "Die Nummern entsprechen den Belegen im JSON-Bericht. T-Verweise führen zum identischen Wortlaut im Dokument."

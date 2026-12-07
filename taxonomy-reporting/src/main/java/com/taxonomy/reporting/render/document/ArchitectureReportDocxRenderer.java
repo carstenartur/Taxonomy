@@ -347,10 +347,10 @@ public final class ArchitectureReportDocxRenderer {
         // Only fresh standalone documents reach this setup; custom DOTX styles stay authoritative.
         var styles = document.createStyles();
         var fonts = org.openxmlformats.schemas.wordprocessingml.x2006.main.CTFonts.Factory.newInstance();
-        fonts.setAscii("Aptos");
-        fonts.setHAnsi("Aptos");
-        fonts.setCs("Aptos");
-        fonts.setEastAsia("Aptos");
+        fonts.setAscii(WordDocumentWriter.DEFAULT_REPORT_FONT);
+        fonts.setHAnsi(WordDocumentWriter.DEFAULT_REPORT_FONT);
+        fonts.setCs(WordDocumentWriter.DEFAULT_REPORT_FONT);
+        fonts.setEastAsia(WordDocumentWriter.DEFAULT_REPORT_FONT);
         styles.setDefaultFonts(fonts);
         styles.getDefaultRunStyle().getRPr().addNewSz().setVal(BigInteger.valueOf(20));
         var section = document.getDocument().getBody().addNewSectPr();
