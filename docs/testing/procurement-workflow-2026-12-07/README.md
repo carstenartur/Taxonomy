@@ -1,0 +1,64 @@
+# Beschaffung – Berichtsvorlage, Zuschlagswirkung und Rückgabe
+
+Am 7. Dezember 2026 hat die native Portfolioanalyse die Vorlage des begründeten Bewertungsberichts belegt. Der vollständige Zuschlagsweg und die verpflichtende Rückgabe bei Ablehnung bleiben nach 16 tatsächlichen Modellaufrufen fachlich offen. Der aktuelle Entwurf erfüllt 0 von 2 vollständigen Referenzpfaden.
+
+| Kriterium | Vorheriger nativer Kandidat | Neuer nativer Lauf | Beleg im neuen Snapshot |
+|---|---|---|---|
+| PROC-AWARD | PARTIAL | PARTIAL | Bewertung als Eingangszustand, geprüfte Berichtserstellung und Vorlage. Die dokumentierte Entscheidung mit Zuschlagswirkung erscheint nur als offener END-Vorschlag. |
+| PROC-RETURN | MISSING | PARTIAL | Zwei Verifikationen prüfen dieselbe Empfangsseite unter bestätigter Ablehnung. Die Übergabe der Leitung, ein anschließender identischer Berichtszustand und die Verbindlichkeit des Rückwegs fehlen. |
+| Örtliche Wertgrenzen | Offen erfasst | Offen erfasst | Die Quellentscheidung bleibt in beiden Ständen der Anforderung zugeordnet. |
+
+## Vergleich
+
+Die Ausgangsdatei und die beiden fachlichen Kriterien stammen aus dem bestehenden Prüfdrehbuch. `ReferenceBudgetCampaignTest` hat die getrennt gespeicherten Snapshots bewertet und identische Auftragsparameter, Quellenhash, Katalogfingerprint, Anbieter, Modellkennung, BP/IP-Suchraum und Budget geprüft. Der Auftrag erlaubte einen beobachteten Abschnitt mit 16 Aufrufen und höchstens 64 kumulierte Aufrufe. Der neue Snapshot enthält vier Elemente und zwei gerichtete Architekturbeziehungen. Weitere 19 Suchaufgaben stehen aus. Die Aufgaben lassen sich nativ fortsetzen. Für den Vorher-nachher-Vergleich zählt der jeweils erste Abschnitt.
+
+| Merkmal | Vorheriger Kandidat vom selben Tag | Neuer Lauf |
+|---|---|---|
+| Nativer Anwendungscommit | `fcf741f2e555f9e71c2d0369f18f535914a9626d` | `a9a2c79daa368ccc6af41b58f6210ec05ce44260` |
+| Snapshot | `ae334973-6314-4c6d-8d1f-30226ca683d3` | `43369952-6578-4c40-a718-1c79bdd15144` |
+| Modell | CUSTOM_OPENAI / assistant-path-review | CUSTOM_OPENAI / assistant-path-review |
+| Frisch zugestellte Antworten | 16 | 16 |
+| Zeit von Auftragsbeginn bis zur Beobachtung des Snapshots | 274,992 s | 170,819 s |
+| Davon Wartezeit des Modell-Relays | 268,874 s | 163,936 s |
+| Nativer Status | PARTIAL | PARTIAL |
+
+Ein frischer Assistant hat die Anfragen des neuen Laufs anhand der übermittelten Nachrichten beantwortet. Er erhielt keinen Zugriff auf Referenzkriterien oder frühere Antworten aus dem Vergleichsarm. Der implementierende Assistant hat anschließend den neuen Stand anhand des unveränderten Orakels geprüft. Die früheren, verblindeten Urteile wurden aus dem bestehenden Archiv übernommen. Eine menschliche Fachabnahme steht aus. Aus den beiden Einzelläufen lässt sich keine allgemeine Erfolgs- oder Laufzeitverbesserung ableiten.
+
+[Ursprungstext](../fragment-reuse/source-pilots/PROC-001.txt) · [Prüfkriterien](../reference-path-oracles/PROC-001.json) · [Vorheriger nativer Lauf](../building-blocks-and-quality-2026-12-07/README.md) · [Maschinell geprüfter Paarvergleich](paired-evaluation.json)
+
+## Fachlicher Befund
+
+**Berichtsvorlage.** Das bewertende Gremium erzeugt den begründeten Bericht über `BP-1964 PRODUCES IP-1158`. Die zuständige Leitung nimmt ihn über `BP-1101 CONSUMES IP-1158` entgegen. Der zweite operative Übergang verläuft vom Informationsprodukt zum konsumierenden Prozess. Beide Verifikationen sind REQUIRED. Der Ausgangszustand der ersten ist wortgleich mit dem Eingangszustand der zweiten. Die ursprüngliche Pflichtquelle identifiziert den Bericht und die zuständige Leitung. Das Pronomen „Es“ verweist auf das Gremium im unmittelbar vorhergehenden Satz. Die Belege 9 und 10 tragen denselben Akteur, dasselbe Objekt und dieselbe Quellstelle.
+
+**Zuschlag.** Der offene END-Vorschlag beschreibt die Aufnahme des Berichts in den Vergabeprozess sowie Dokumentation und Erteilung als Wirkung. Die Suche hat keinen START für die Entscheidung und keinen eigenständig bestätigten Übergang zur Zuschlagserteilung gefunden. Die bestätigte Aufnahme eines Bewertungsberichts belegt keine dokumentierte Entscheidung der Leitung. Eine dokumentierte Entscheidung allein genügt ebenfalls nicht für den ausdrücklich geforderten Zuschlagszustand.
+
+**Rückgabe.** Beide Empfangsverifikationen tragen `handoffConfirmed=true` und denselben expliziten Guard „Lehnt die Leitung die Empfehlung ab“ mit `holds=true`. Sie betreffen dieselbe Katalogkante `BP-1964 CONSUMES IP-1158`, beide sind OPTIONAL. Die Quelle verlangt den Rücklauf unter dieser Bedingung. Der vorgeschlagene Start bei der Leitung ist offen und benutzt `BP-1101 PRODUCES IP-1158`. Eine Erzeugung belegt keine Rückgabe des bereits vorgelegten Berichts. Außerdem passt der angebotene Start-Ausgangszustand zu keinem der beiden Empfangs-Eingangszustände. Im finalen Diagramm erscheinen nur die beiden erforderlichen Beziehungen der ersten Vorlage.
+
+## Erneute Prüfung desselben gespeicherten Ergebnisses
+
+Der unveränderte Snapshot und der native JSON-Entscheidungsbericht enthalten für alle drei Workflow-Schritte den damaligen Projektionszustand OPEN. Der getrennte, rein lesende Durchlauf mit Commit `4771465` rekonstruiert das Belegregister aus beiden Originalen. Er prüft den vollständigen Originaltext und erhält in beiden Fällen dieselben Ergebnisse.
+
+| Workflow-Schritt | Nativ gespeichert | Aus denselben Belegen erneut abgeleitet | Belegindizes |
+|---|---|---|---|
+| Übergabe des Bewertungsberichts | OPEN | DESIGN_SUPPORTED | 9, 10 |
+| Dokumentierte Zuschlagsentscheidung | OPEN | OPEN | Keine |
+| Rückgabe zur Überarbeitung | OPEN | OPEN | Keine |
+
+Die Projektion prüft Rollenbindungen, Katalog- und Übergaberichtung, Akteur, konkretes Dokument, Empfänger und die exakte Zustandsverbindung. Entfernt die Ansicht einen erforderlichen Endpunkt oder ändert sich der Bericht beim Übergang, bleibt die betroffene Pflicht offen. Bei einer Ablehnung müssen zusätzlich deren bestätigte Polarität und der geforderte Empfänger stimmen. Die Projektionskorrektur ändert keine historischen Dateien und bestätigt keinen der beiden vollständigen Referenzpfade.
+
+Alle zwölf tatsächlich ausgelieferten Dateien sind mit Größe und SHA-256 erfasst. Der JSON-Bericht und beide Austauschmanifeste referenzieren den beobachteten Snapshot. Für den ArchiMate-XML-Inhalt und das Visio-VSDX stimmen die inneren SHA-256-Werte mit dem jeweiligen Manifest überein. Eine manuelle Öffnung dieser konkreten Exporte in Archi oder Visio wurde für diesen Lauf nicht vorgenommen.
+
+[Projektions- und Exportvergleich](projection-and-exports.json) · [Lesender Vergleich für einen Snapshot oder JSON-Bericht](ReviewProjection.java) · [Native Erfassung mit Originalanfragen, Antworten, Zustellbelegen, Snapshot, Urteil und Exporten](native-evidence.tar.xz)
+
+## Reproduktion
+
+Das Archiv in ein frisches Verzeichnis entpacken. `PROC-001/V1/1/snapshot.json` und `PROC-001/V1/exports/report.json` sind die Originaldateien. `inputs.json` nennt den Anwendungsbaum und die SHA-256-Prüfsummen der eingesetzten Distribution. Der kompilierte Java-25-Testklassenpfad von `taxonomy-analysis` sowie die aktuellen Klassen aus `taxonomy-domain/target/classes` genügen für den lesenden Vergleich. Von der Repositorywurzel aus beispielsweise:
+
+```bash
+java -cp "taxonomy-domain/target/classes:$ANALYSIS_TEST_CLASSPATH" \
+  docs/testing/procurement-workflow-2026-12-07/ReviewProjection.java \
+  "$CAPTURE/PROC-001/V1/1/snapshot.json" \
+  docs/testing/fragment-reuse/source-pilots/PROC-001.txt
+```
+
+Für den Bericht den ersten Datenpfad durch `$CAPTURE/PROC-001/V1/exports/report.json` ersetzen. Der Vergleich gibt die Prüfsumme der Eingabedatei, den Quellenhash sowie die gespeicherten und erneut abgeleiteten Workflow-Schritte aus.
