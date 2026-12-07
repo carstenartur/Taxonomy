@@ -109,7 +109,11 @@
             edited(state);
         });
         form.addEventListener('input',function (event) { if(event.target!==options.textElement) edited(state); });
-        form.addEventListener('change',function () { edited(state); });
+        form.addEventListener('change',function () {
+            // Text controls fire change on blur after their input events have already started a review.
+            var capture=fingerprint(state,state.options.textElement.value,project(state));
+            if(state.response?.capture!==capture&&state.pending?.capture!==capture) edited(state);
+        });
         var dialog = form.closest?.('dialog, .modal');
         if (dialog) ['close','cancel','hidden.bs.modal'].forEach(function (event) {
             dialog.addEventListener(event,function () {
@@ -156,6 +160,7 @@
             if (!response) throw new Error('Review unavailable');
             if (generation !== state.generation || !matching(state,capture)) return null;
             if (!response.scope || scopeKey(response.scope) !== scopeKey(scope())) throw new Error('Review scope changed');
+            if (response.searchScope && (response.searchScope.projectId ?? null) !== projectId) throw new Error('Review project changed');
             if (response.inputHash !== await inputHash(text)) throw new Error('Review input changed');
             if (generation !== state.generation || !matching(state,capture)) return null;
             state.response = {capture:capture,value:response}; render(state,response,capture); return response;
@@ -181,50 +186,158 @@
         var value=node('button',text);value.type='button';value.className='btn btn-outline-primary btn-sm me-2 mt-2';value.dataset.intakeChoice=choice;
         value.addEventListener('click',function(){choose(state,choice,candidate,capture,response);});return value;
     }
+    function identity(id,title) {
+        return title&&title!==id ? [title,id].filter(Boolean).join(' · ') : id||title;
+    }
+    function sourceLocation(repositoryId,workspaceId,branch,title) {
+        return [
+            'Repository '+identity(repositoryId,title),
+            workspaceId?label('Workspace ','Arbeitsbereich ')+workspaceId:label('Central stand','Zentraler Stand'),
+            'Branch '+branch
+        ].join(' · ');
+    }
+    function evidenceText(text) {
+        var paragraph=node('p',text);
+        paragraph.className='small text-break mb-1';
+        return paragraph;
+    }
+    function renderSearchScope(section,response) {
+        var search=response.searchScope;
+        if(!search) return;
+        var selected=response.scope;
+        section.append(node('h4',label('Search scope','Suchbereich')),
+            evidenceText(sourceLocation(selected.repositoryId,selected.workspaceId,selected.branch)),
+            evidenceText(search.projectId!=null
+                ? label('Current requirements in selected project #','Aktuelle Anforderungen im gewählten Projekt #')+search.projectId
+                : label('Eligible projects in this scope and readable central default branches.','Berücksichtigte Projekte in diesem Bereich und lesbare zentrale Standardbranches.')));
+        if(response.coverage) section.append(evidenceText(
+            label('Scanned for admission ','Für die Aufnahme gesichtet ')+response.coverage.scanned+' · '+
+            label('Admitted ','Berücksichtigt ')+response.coverage.admitted+
+            (response.coverage.truncated?' · '+label('Coverage limited','Abdeckung begrenzt'):'')));
+        if(search.projectId!=null) return;
+        if(Array.isArray(search.projects)) {
+            renderInspectedList(section,label('Projects considered','Berücksichtigte Projekte'),
+                search.projects.map(project=>[project.title,project.projectKey,'#'+project.id].filter(Boolean).join(' · ')));
+        }
+        var repositories=search.repositories||[];
+        renderInspectedList(section,label('Central repositories considered','Berücksichtigte zentrale Repositories'),
+            repositories.map(repository=>[
+                sourceLocation(repository.repositoryId,null,repository.branch,repository.title),
+                repository.sourceCommit?'Commit '+repository.sourceCommit:null,
+                repository.modelInspected?label('Model inspected','Modell geprüft'):label('Model not inspected','Modell nicht geprüft')
+            ].filter(Boolean).join(' · ')));
+    }
+    function renderInspectedList(section,title,rows) {
+        var count=title+' ('+rows.length+')';
+        if(!rows.length) {
+            section.append(evidenceText(count));
+            return;
+        }
+        var details=node('details');
+        details.className='small mb-2';
+        details.append(node('summary',count));
+        var items=node('ul');
+        rows.forEach(function (text) {
+            var item=node('li',text);
+            item.className='text-break';
+            items.append(item);
+        });
+        details.append(items);
+        section.append(details);
+    }
+    function admissionReason(kind) {
+        var reasons={
+            REQUIREMENT:label('Current stored requirement version within the search scope.','Aktuell gespeicherte Anforderungsversion im Suchbereich.'),
+            PROJECT:label('Eligible project considered as a destination.','Berücksichtigtes Projekt als mögliches Ziel.'),
+            ARCHITECTURE:label('Readable central repository considered as a destination.','Lesbares zentrales Repository als mögliches Ziel.'),
+            ARCHITECTURE_REQUIREMENT:label('Requirement text recorded in the source model.','Im Quellmodell erfasster Anforderungstext.'),
+            ARCHITECTURE_ELEMENT:label('Element with a recorded name or description in the source model.','Element mit Name oder Beschreibung im Quellmodell.'),
+            ARCHITECTURE_RELATION:label('Accepted directed relation with both endpoints in the source model.','Akzeptierte gerichtete Relation mit beiden Endpunkten im Quellmodell.')
+        };
+        return Object.hasOwn(reasons,kind)?reasons[kind]:null;
+    }
+    function endpointLabel(endpoint) {
+        var organization=endpoint.organization;
+        return identity(endpoint.id,endpoint.title)+(organization?' ('+identity(organization.id,organization.title)+')':'');
+    }
+    function renderCandidate(state,response,capture,candidate) {
+        var article=node('article');
+        article.className='border-top pt-2 mt-2';
+        var key=candidate.requirementKey||candidate.projectKey||candidate.sourceObjectId;
+        article.append(node('strong',[key,candidate.title].filter(function(value,index,values){
+            return value&&values.indexOf(value)===index;
+        }).join(' · ')));
+        var repository=response.searchScope?.repositories?.find(item=>item.repositoryId===candidate.repositoryId&&item.branch===candidate.branch);
+        var coordinates=[sourceLocation(candidate.repositoryId,candidate.workspaceId,candidate.branch,repository?.title),
+            candidate.sourceVersion?label('Source version ','Quellversion ')+candidate.sourceVersion:null,
+            candidate.requirementVersionId?label('Requirement version ID ','Anforderungsversion-ID ')+candidate.requirementVersionId:null,
+            candidate.sourceObjectId&&candidate.sourceObjectId!==key?label('Source object ','Quellobjekt ')+candidate.sourceObjectId:null,
+            candidate.sourceCommit?'Commit '+candidate.sourceCommit:null];
+        article.append(evidenceText(coordinates.filter(Boolean).join(' · ')));
+        var reason=admissionReason(candidate.kind);
+        if(reason) article.append(evidenceText(label('Admission reason','Aufnahmegrund')+' · '+reason));
+        if(candidate.organization) article.append(evidenceText(label('Recorded responsible organization','Erfasste verantwortliche Organisation')
+            +' · '+identity(candidate.organization.id,candidate.organization.title)));
+        if(candidate.relation) {
+            var relation=candidate.relation;
+            article.append(evidenceText(label('Source ','Quelle ')+endpointLabel(relation.source)+' → '+relation.type
+                +' → '+label('Target ','Ziel ')+endpointLabel(relation.target)));
+            if(relation.provenance) article.append(evidenceText(label('Recorded relation provenance','Erfasster Relationsbeleg')+' · '+relation.provenance));
+        }
+        var classifications=de?{DUPLICATE:'Duplikat',CHANGE:'Änderung',ADDITION:'Ergänzung',CONFLICT:'Konflikt',NONE:'Kein Bezug'}
+            :{DUPLICATE:'Duplicate',CHANGE:'Change',ADDITION:'Addition',CONFLICT:'Conflict',NONE:'No relationship'};
+        var assessment=classifications[candidate.classification]||label('Not assessed','Nicht bewertet');
+        article.append(node('p',assessment+(candidate.rationale?' — '+candidate.rationale:'')));
+        var quotes=candidate.quotes||[];
+        var quoteLabels=quotes.length===1?[label('Exact text in both records','Identischer Wortlaut in beiden Texten')]
+            :[label('Incoming text','Eingabetext'),label('Source evidence','Quellbeleg')];
+        quotes.forEach(function(quote,index){article.append(evidenceText(quoteLabels[index]),node('blockquote',quote));});
+        var local=candidate.repositoryId===response.scope?.repositoryId
+            && (candidate.workspaceId||'')===(response.scope?.workspaceId||'') && candidate.branch===response.scope?.branch;
+        if(candidate.classification!=='NONE'&&local) {
+            if(!state.options.versionTarget&&candidate.requirementId&&candidate.requirementVersionId&&candidate.contentHash){
+                article.append(button(state,label('New version','Neue Version'),'CHANGE',candidate,capture,response),
+                    button(state,label('Link existing requirement','Bestehende Anforderung verknüpfen'),'LINK',candidate,capture,response));
+            } else if(candidate.projectId) article.append(button(state,label('Add to this project','Diesem Projekt hinzufügen'),'NEW',candidate,capture,response));
+        }
+        var linkText=candidate.kind==='ARCHITECTURE_RELATION'
+            ? label('View source element','Quellelement ansehen') : label('View existing','Bestehenden Stand ansehen');
+        var link=node('a',linkText);link.target='_blank';link.rel='noopener';link.className='btn btn-link btn-sm';
+        var path=candidate.projectId&&candidate.requirementId?'/projects/'+candidate.projectId+'/requirements/'+candidate.requirementId:'/architecture/editor';
+        var url=new URL(window.TaxonomyI18n?.resolveUrl?.(path)||path,window.location.href);
+        url.searchParams.set('repositoryId',candidate.repositoryId);url.searchParams.set('workspaceId',candidate.workspaceId||'');url.searchParams.set('branch',candidate.branch);
+        if(candidate.sourceCommit) url.searchParams.set('commit',candidate.sourceCommit);
+        if(candidate.kind==='ARCHITECTURE_ELEMENT'&&candidate.sourceObjectId)
+            url.searchParams.set('element',candidate.sourceObjectId);
+        if(candidate.kind==='ARCHITECTURE_RELATION'&&candidate.sourceObjectId)
+            url.searchParams.set('element',candidate.relation?.source?.id||candidate.sourceObjectId.split(' ')[0]);
+        link.href=url.href;
+        article.append(link);
+        return article;
+    }
     function render(state,response,capture) {
         state.section.replaceChildren(node('h3',label('Review before saving','Prüfung vor dem Speichern')));
         var complete=response.status==='COMPLETE';
         state.section.append(node('p',complete
             ? label('Choose how to use this text. Suggestions do not change existing requirements.','Wählen Sie, wie der Text verwendet werden soll. Vorschläge ändern keine bestehenden Anforderungen.')
             : label('The review is incomplete or unavailable. This is not evidence that no match exists. Review the available candidates and choose explicitly.','Die Prüfung ist unvollständig oder nicht verfügbar. Das bedeutet nicht, dass kein Treffer existiert. Prüfen Sie die verfügbaren Kandidaten und wählen Sie ausdrücklich.')));
+        renderSearchScope(state.section,response);
         if(state.options.versionTarget) state.section.append(button(state,
             label('Create a new version of this requirement','Neue Version dieser Anforderung erstellen'),
             'CHANGE',state.options.versionTarget,capture,response));
+        var unrelated=[];
         (response.candidates||[]).forEach(function(candidate){
-            if(candidate.classification==='NONE') return;
-            var article=node('article');article.className='border-top pt-2 mt-2';
-            var key=candidate.requirementKey||candidate.projectKey||candidate.sourceObjectId;
-            article.append(node('strong',[key,candidate.title].filter(function(value,index,values){
-                return value&&values.indexOf(value)===index;
-            }).join(' · ')));
-            if(candidate.sourceCommit) article.append(node('p',[
-                candidate.sourceVersion?label('Source version ','Quellversion ')+candidate.sourceVersion:null,
-                label('Commit ','Commit ')+candidate.sourceCommit.slice(0,12)
-            ].filter(Boolean).join(' · ')));
-            if(candidate.classification) {
-                var classifications=de?{DUPLICATE:'Duplikat',CHANGE:'Änderung',ADDITION:'Ergänzung',CONFLICT:'Konflikt',NONE:'Kein Bezug'}
-                    :{DUPLICATE:'Duplicate',CHANGE:'Change',ADDITION:'Addition',CONFLICT:'Conflict',NONE:'No relationship'};
-                article.append(node('p',(classifications[candidate.classification]||candidate.classification)+(candidate.rationale?' — '+candidate.rationale:'')));
-            }
-            (candidate.quotes||[]).forEach(function(quote){article.append(node('blockquote',quote));});
-            var local=candidate.repositoryId===response.scope?.repositoryId
-                && (candidate.workspaceId||'')===(response.scope?.workspaceId||'') && candidate.branch===response.scope?.branch;
-            if(!state.options.versionTarget&&local&&candidate.requirementId&&candidate.requirementVersionId&&candidate.contentHash){
-                article.append(button(state,label('New version','Neue Version'),'CHANGE',candidate,capture,response),
-                    button(state,label('Link existing requirement','Bestehende Anforderung verknüpfen'),'LINK',candidate,capture,response));
-            } else if(local&&candidate.projectId) article.append(button(state,label('Add to this project','Diesem Projekt hinzufügen'),'NEW',candidate,capture,response));
-            var link=node('a',label('View existing','Bestehenden Stand ansehen'));link.target='_blank';link.rel='noopener';link.className='btn btn-link btn-sm';
-            var path=candidate.projectId&&candidate.requirementId?'/projects/'+candidate.projectId+'/requirements/'+candidate.requirementId:'/architecture/editor';
-            var url=new URL(window.TaxonomyI18n?.resolveUrl?.(path)||path,window.location.href);
-            url.searchParams.set('repositoryId',candidate.repositoryId);url.searchParams.set('workspaceId',candidate.workspaceId||'');url.searchParams.set('branch',candidate.branch);
-            if(candidate.sourceCommit) url.searchParams.set('commit',candidate.sourceCommit);
-            if(candidate.kind==='ARCHITECTURE_ELEMENT'&&candidate.sourceObjectId)
-                url.searchParams.set('element',candidate.sourceObjectId);
-            if(candidate.kind==='ARCHITECTURE_RELATION'&&candidate.sourceObjectId)
-                url.searchParams.set('element',candidate.sourceObjectId.split(' ')[0]);
-            link.href=url.href;
-            article.append(link);state.section.append(article);
+            var article=renderCandidate(state,response,capture,candidate);
+            if(candidate.classification==='NONE') unrelated.push(article);
+            else state.section.append(article);
         });
+        if(unrelated.length) {
+            var details=node('details');
+            details.className='mb-2 mt-2';
+            details.append(node('summary',label('Candidates with no supported relationship ','Kandidaten ohne belegten Bezug ')+'('+unrelated.length+')'),
+                ...unrelated);
+            state.section.append(details);
+        }
         state.section.append(button(state,label('Create a separate new requirement','Separate neue Anforderung erstellen'),'NEW',null,capture,response));
         var help=node('a',label('How requirement review works','So funktioniert die Anforderungsprüfung'));
         var helpPath='/?lang='+(de?'de':'en')+'#help/PROJECT_REQUIREMENT_PORTFOLIO/requirement-intake';

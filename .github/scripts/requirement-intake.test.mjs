@@ -75,6 +75,28 @@ test('pending retry retains visible and accessible priority over newer intake la
   h.api.setPendingLabel(h.form,null);
   assert.equal(submit.textContent,'Review text');assert.equal(submit['aria-label'],'Review text');
 });
+test('native change on blur keeps an exact review while a real form change refreshes it',async()=>{
+  const active={repositoryId:'repo',workspaceId:'work',branch:'draft'};
+  let requests=0;
+  const h=harness(async()=>{requests++;return completedReview(active);});
+  const title=new Element('input');title.value='Original title';h.form.append(title);
+  h.input.value='candidate';
+  const state=h.api.attach(h.form,{textElement:h.input,projectId:7});
+  await new Promise(resolve=>setImmediate(resolve));
+  const reviewHeading=state.section.children[0];
+  h.form.dispatch('change');
+  h.flushTimers();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(requests,1);
+  assert.equal(state.section.children[0],reviewHeading);
+
+  title.value='Updated title';
+  h.form.dispatch('change');
+  h.flushTimers();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(requests,2);
+  assert.notEqual(state.section.children[0],reviewHeading);
+});
 test('portable digest preserves raw whitespace and Unicode when WebCrypto is absent',async()=>{
   const h=harness(()=>{throw new Error('No transport expected');});
   for(const text of ['abc',' a ','🧭\r\nÄ']) assert.equal(await h.api.inputHash(text),createHash('sha256').update(text,'utf8').digest('hex'));
@@ -239,9 +261,101 @@ test('reuse candidates retain model identities and open read-only source checkpo
     assert.equal(article.children.some(element => element.dataset.intakeChoice), false);
   }
 });
+test('intake discloses scoped admission, distinct organizations and both directions, including no relationship', async () => {
+  const input='Share dispatch schedules';
+  const commit='c'.repeat(40);
+  const source={repositoryId:'operations',workspaceId:null,branch:'main',sourceCommit:commit,actions:['VIEW']};
+  const harbor={id:'harbor-dispatch',title:'Dispatch service',organization:{id:'harbor',title:'Harbor operations'}};
+  const inland={id:'inland-dispatch',title:'Dispatch service',organization:{id:'inland',title:'Inland operations'}};
+  const h=harness(async()=>({status:'PARTIAL',inputHash:createHash('sha256').update(input).digest('hex'),
+    scope:{repositoryId:'repo',workspaceId:'work',branch:'draft'},
+    searchScope:{repositories:[
+      {repositoryId:'operations',branch:'main',title:'Operations architecture',sourceCommit:commit,modelInspected:true},
+      {repositoryId:'archive',branch:'baseline',title:'Archive',sourceCommit:'d'.repeat(40),modelInspected:false}
+    ]},coverage:{scanned:8,admitted:4,truncated:true},candidates:[
+      {...source,kind:'ARCHITECTURE_ELEMENT',sourceObjectId:harbor.id,title:harbor.title,organization:harbor.organization,classification:'ADDITION'},
+      {...source,kind:'ARCHITECTURE_ELEMENT',sourceObjectId:inland.id,title:inland.title,organization:inland.organization},
+      {...source,kind:'ARCHITECTURE_RELATION',sourceObjectId:'harbor-dispatch DEPENDS_ON inland-dispatch',
+        relation:{source:harbor,type:'DEPENDS_ON',target:inland,provenance:'Harbor receives schedules.'},
+        classification:'ADDITION',rationale:'Uses the same schedules',quotes:[input,'Harbor receives schedules.']},
+      {...source,kind:'ARCHITECTURE_RELATION',sourceObjectId:'inland-dispatch DEPENDS_ON harbor-dispatch',
+        relation:{source:inland,type:'DEPENDS_ON',target:harbor,provenance:'Inland receives status.'},classification:'NONE'}
+    ]}));
+  h.input.value=input;
+  const {section}=h.api.attach(h.form,{textElement:h.input,projectId:null});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(section.children.some(row=>row.textContent==='Search scope'));
+  assert.ok(section.children.some(row=>row.textContent==='Repository repo · Workspace work · Branch draft'));
+  assert.ok(section.children.some(row=>row.textContent==='Scanned for admission 8 · Admitted 4 · Coverage limited'));
+  const repositories=section.querySelectorAll('li').map(row=>row.textContent);
+  assert.ok(repositories[0].includes('Operations architecture · operations · Central stand · Branch main'));
+  assert.ok(repositories[0].includes('Model inspected'));
+  assert.ok(repositories[1].includes('Model not inspected'));
+  const [first,second,forward]=section.children.filter(row=>row.tagName==='article');
+  const reverse=section.children.find(row=>row.children[0]?.textContent==='Candidates with no supported relationship (1)').querySelector('article');
+  function paragraphs(row) { return row.querySelectorAll('p').map(child=>child.textContent); }
+  assert.equal(first.children[0].textContent,'harbor-dispatch · Dispatch service');
+  assert.equal(second.children[0].textContent,'inland-dispatch · Dispatch service');
+  assert.ok(paragraphs(first).includes('Recorded responsible organization · Harbor operations · harbor'));
+  assert.ok(paragraphs(second).includes('Recorded responsible organization · Inland operations · inland'));
+  assert.ok(paragraphs(second).includes('Not assessed'));
+  assert.ok(paragraphs(reverse).includes('No relationship'));
+  assert.ok(paragraphs(forward).includes('Admission reason · Accepted directed relation with both endpoints in the source model.'));
+  assert.ok(paragraphs(forward).includes('Source Dispatch service · harbor-dispatch (Harbor operations · harbor) → DEPENDS_ON → Target Dispatch service · inland-dispatch (Inland operations · inland)'));
+  assert.ok(paragraphs(reverse).includes('Source Dispatch service · inland-dispatch (Inland operations · inland) → DEPENDS_ON → Target Dispatch service · harbor-dispatch (Harbor operations · harbor)'));
+  assert.ok(paragraphs(forward).includes('Recorded relation provenance · Harbor receives schedules.'));
+  assert.ok(paragraphs(forward).includes('Addition — Uses the same schedules'));
+  assert.ok(paragraphs(forward).includes('Incoming text'));
+  assert.ok(paragraphs(forward).includes('Source evidence'));
+  assert.deepEqual(forward.querySelectorAll('blockquote').map(row=>row.textContent),[input,'Harbor receives schedules.']);
+  for (const [article,id] of [[forward,harbor.id],[reverse,inland.id]]) {
+    const anchor=article.querySelector('a');
+    assert.equal(anchor.textContent,'View source element');
+    const target=new URL(anchor.href);
+    assert.equal(target.searchParams.get('repositoryId'),'operations');
+    assert.equal(target.searchParams.get('branch'),'main');
+    assert.equal(target.searchParams.get('commit'),commit);
+    assert.equal(target.searchParams.get('element'),id);
+    assert.equal(article.querySelector('button'),null);
+  }
+});
+test('global receipt lists inspected projects without candidate rows in German', async () => {
+  const selected={repositoryId:'repo',workspaceId:'work',branch:'draft'};
+  const h=harness(async()=>({...completedReview(selected),status:'PARTIAL',coverage:{scanned:34,admitted:32,truncated:true},
+    searchScope:{projectId:null,projects:[{id:2,projectKey:'PUMP',title:'Pumpwerk'}],repositories:[]}}),null,'de');
+  h.input.value='candidate';
+  const {section}=h.api.attach(h.form,{textElement:h.input,projectId:null});
+  await new Promise(resolve=>setImmediate(resolve));
+  const projects=section.querySelectorAll('details').find(detail=>detail.querySelector('summary')?.textContent==='Berücksichtigte Projekte (1)');
+  assert.ok(projects);
+  assert.deepEqual(projects.querySelectorAll('li').map(row=>row.textContent),['Pumpwerk · PUMP · #2']);
+  assert.ok(section.children.some(row=>row.textContent==='Berücksichtigte zentrale Repositories (0)'));
+});
+test('selected project makes its limited search scope explicit in German', async () => {
+  const selected={repositoryId:'repo',workspaceId:'work',branch:'draft'};
+  const h=harness(async()=>({...completedReview(selected),searchScope:{projectId:7,repositories:[]},
+    coverage:{scanned:0,admitted:0,truncated:false}}),null,'de');
+  h.input.value='candidate';
+  const {section}=h.api.attach(h.form,{textElement:h.input,projectId:7});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(section.children.some(row=>row.textContent==='Suchbereich'));
+  assert.ok(section.children.some(row=>row.textContent==='Aktuelle Anforderungen im gewählten Projekt #7'));
+  assert.equal(section.querySelector('details'),null);
+});
+test('admission details for another project are withheld even when the branch and text match', async () => {
+  const selected={repositoryId:'repo',workspaceId:'work',branch:'draft'};
+  const h=harness(async()=>({...completedReview(selected),searchScope:{projectId:8,repositories:[]},
+    candidates:[{kind:'REQUIREMENT',title:'Other project evidence'}]}));
+  h.input.value='candidate';
+  const {section}=h.api.attach(h.form,{textElement:h.input,projectId:7});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(section.querySelector('article'),null);
+  assert.ok(section.children.some(row=>row.textContent?.includes('incomplete or unavailable')));
+});
 test('a response for another branch cannot display evidence or offer a change despite matching input text',async()=>{
   const h=harness(async()=>({status:'COMPLETE',inputHash:createHash('sha256').update('incoming').digest('hex'),
-    scope:{repositoryId:'repo',workspaceId:'work',workspaceScopeKey:'work',branch:'other-branch'},candidates:[{
+    scope:{repositoryId:'repo',workspaceId:'work',workspaceScopeKey:'work',branch:'other-branch'},
+    searchScope:{projectId:null,repositories:[{repositoryId:'foreign',branch:'draft',title:'Foreign sources'}]},candidates:[{
       kind:'REQUIREMENT',repositoryId:'repo',workspaceId:'work',branch:'other-branch',projectId:7,requirementId:2,
       requirementVersionId:12,contentHash:'a'.repeat(64),title:'Foreign draft',classification:'CHANGE',quotes:[]
     }]}));
@@ -249,6 +363,7 @@ test('a response for another branch cannot display evidence or offer a change de
   await new Promise(resolve=>setImmediate(resolve));
   const section=h.form.children[0];
   assert.equal(section.children.some(element=>element.tagName==='article'),false);
+  assert.equal(section.querySelector('details'),null);
   assert.ok(section.children.some(element=>element.textContent?.includes('incomplete or unavailable')));
   assert.ok(section.children.some(element=>element.dataset.intakeChoice==='NEW'));
 });

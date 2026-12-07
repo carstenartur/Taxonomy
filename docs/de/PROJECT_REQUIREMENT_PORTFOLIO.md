@@ -135,24 +135,44 @@ und beitragendes Projekt getrennt prüfen. Ein Treffer in einer anderen Architek
 ist ein prüfbarer Hinweis, keine Berechtigung zur Änderung dieser Architektur.
 Die angebotenen Aktionen berücksichtigen den Geltungsbereich des Kandidaten.
 
-Die Prüfung ohne ausgewähltes Projekt kann auch Elemente und akzeptierte
-gerichtete Relationen aus lesbaren zentralen Architekturen vorschlagen. Der
-Vorschlag zeigt die vorhandene Modellidentität und öffnet ihren Git-Checkpoint
-schreibgeschützt. Relationen führen zum Quellelement der gerichteten Verbindung.
+Die Projektauswahl beschränkt die Prüfung auf die aktuellen Anforderungsversionen
+dieses Projekts im aktiven Geltungsbereich. Ohne Projektauswahl kommen
+geeignete Projekte und ihre Anforderungen im aktiven Repository, Workspace und
+Branch infrage. Die Prüfung umfasst dann auch eine begrenzte Auswahl lesbarer
+zentraler Repositories und deren Standardbranches.
 
-Der Anbieter prüft bis zu vier Kandidaten derselben Art pro Anfrage. Bei einem
-vorgeschlagenen Treffer zeigt Taxonomy die ausgewählten Passagen aus den
-Originaltexten. Bei einer Relation beide Endpunkte, die Richtung und den Zweck
-vergleichen. Zwei Förderprogramme können dieselben Angaben für unterschiedliche
-Entscheidungen nutzen. Bei `PARTIAL` vor dem Speichern prüfen, welche Kandidaten
-eine Bewertung erhalten haben.
+| Kandidat | Grund für die Aufnahme in die Prüfung |
+|---|---|
+| Projektanforderung | Die aktuelle Textversion gehört zu einem Projekt im Geltungsbereich. |
+| Projekt | Ein geeignetes Projekt im aktiven Geltungsbereich kommt als Ziel für den neuen Text infrage. |
+| Zentrale Architektur | Ein lesbares zentrales Repository kommt als Ziel zur weiteren Prüfung infrage. |
+| Anforderung aus einer zentralen Architektur | Der gespeicherte Checkpoint des Standardbranches enthält den Anforderungstext. |
+| Architekturelement | Der Checkpoint enthält das Element mit Titel oder Beschreibung. |
+| Architekturrelation | Der Checkpoint enthält eine akzeptierte gerichtete Relation mit eindeutig identifizierbaren Endpunkten. |
 
-Suche und Providerbewertung sind begrenzt. Abdeckung und Providerzustand beachten:
-Ein ungeprüfter Kandidat, nicht verfügbarer Provider, Timeout oder fehlgeschlagene
-Antwort ist kein Nachweis fehlender Duplikate oder Konflikte. Exakte Textgleichheit
-kann ohne Aussage über semantische Gleichwertigkeit erkannt werden. Manuelle Prüfung
-und ausdrückliche Auswahl bleiben bei nicht verfügbarer KI möglich. Lokale Embeddings
-und simulierte Provider belegen keine Qualität einer realen generativen Bewertung.
+Die Abdeckung zeigt, wie viele Kandidaten die begrenzte Suche **gesichtet** und
+wie viele sie zur Prüfung **zugelassen** hat. Suchgrenzen oder fehlende
+Quellbelege können die Abdeckung einschränken. Der Anbieter prüft bis zu vier
+Kandidaten derselben Art pro Anfrage. `PARTIAL` kann auch auf eine unvollständige
+Bewertung hinweisen. Klappen Sie **Kandidaten ohne belegten Bezug** auf, um die
+als **Kein Bezug** bewerteten Einträge zu sehen. Unbewertete Einträge bleiben
+mit eigenem Status sichtbar. Prüfen Sie vor dem Speichern Abdeckung und Bewertung.
+Bei einem nicht verfügbaren Anbieter, einer Zeitüberschreitung oder einer
+fehlgeschlagenen Antwort bleiben mögliche Treffer offen. Taxonomy kann weiterhin
+den exakten Wortlaut vergleichen. Die Belege lassen sich manuell prüfen und eine
+Auswahl ausdrücklich treffen.
+
+Die Kandidatendetails zeigen das Quell-Repository und den Branch sowie je nach
+Kandidat den Workspace, den erfassten Commit, die Objekt-ID und die
+Anforderungsversion. Ein zentraler Quelllink mit Commit öffnet den Git-Checkpoint
+schreibgeschützt. Die kanonische Objekt-ID unterscheidet Elemente mit gleichem
+Titel. Eine Organisationsreferenz zeigt die ausdrücklich im Checkpoint erfasste
+Zuordnung. Eine akzeptierte Relation zeigt in dieser Reihenfolge Quellelement,
+Relationstyp und Zielelement. Ihr Link öffnet das Quellelement im angegebenen
+Checkpoint. Vergleichen Sie bei einem vorgeschlagenen Treffer die ausgewählten
+Passagen aus dem eingehenden Text und der Quelle des Kandidaten. Prüfen Sie bei
+einer Relation zusätzlich den Zweck, beide Endpunkte und die Richtung. Zwei
+Programme können dieselben Angaben für unterschiedliche Entscheidungen nutzen.
 
 Geänderter Text oder Kontext macht die vorherige Prüfung ungültig. `CHANGE` und
 `LINK` binden an ausgewählte aktuelle Version und Hash. Bei geänderter Version neu

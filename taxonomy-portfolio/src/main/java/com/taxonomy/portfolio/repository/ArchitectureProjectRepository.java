@@ -1,6 +1,7 @@
 package com.taxonomy.portfolio.repository;
 
 import com.taxonomy.portfolio.model.ArchitectureProject;
+import com.taxonomy.portfolio.dto.RequirementIntakeDtos.SearchedProject;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -16,6 +17,8 @@ public interface ArchitectureProjectRepository extends JpaRepository<Architectur
 
     org.springframework.data.domain.Slice<ArchitectureProject> findByScopeKeyOrderByUpdatedAtDesc(
             String scopeKey, org.springframework.data.domain.Pageable pageable);
+
+    List<SearchedProject> findByScopeKeyAndIdIn(String scopeKey, List<Long> ids);
 
     Optional<ArchitectureProject> findByIdAndScopeKey(Long id, String scopeKey);
 

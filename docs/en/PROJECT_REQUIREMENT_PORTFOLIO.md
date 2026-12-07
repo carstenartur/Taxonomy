@@ -128,23 +128,42 @@ requirement and the contributing project separately. A candidate in another
 architecture is evidence to inspect, not permission to mutate that architecture.
 The offered actions respect the candidate's scope.
 
-An intake without a selected project can also suggest elements and accepted
-directed relations from readable central architectures. Each suggestion shows
-the existing model identity and opens its Git checkpoint read-only. Relation
-links select the source element of the directed connection.
+Selecting a project limits the review to that project's current requirement
+versions in the active scope. Without a project selected, it considers eligible
+projects and their requirements in the active repository, workspace and branch.
+It also considers a bounded set of readable central repositories and their
+default branches.
 
-The provider reviews up to four candidates of the same kind per request. For a
-suggested match, Taxonomy displays the selected passages from the original texts.
-For a relation, compare both endpoints, the direction and the purpose. Two
-programs can use the same information for different decisions. With a
-`PARTIAL` result, check which candidates received an assessment before saving.
+| Candidate | Why it enters the review |
+|---|---|
+| Project requirement | Its current text version belongs to a project in scope. |
+| Project | An eligible project in the active scope can be a destination for the new text. |
+| Central architecture | A readable central repository can be a destination to inspect. |
+| Requirement from a central architecture | The default branch's retained checkpoint contains the requirement text. |
+| Architecture element | The checkpoint records the element with a title or description. |
+| Architecture relation | The checkpoint records an accepted directed relation with identifiable endpoints. |
 
-Retrieval and provider assessment are bounded. Inspect the displayed coverage and
-provider status; an unassessed candidate, unavailable provider, timeout or failed
-response is not a finding that no duplicate or conflict exists. Exact text equality
-can be reported without proving semantic equivalence. Manual review and an explicit
-choice remain available when AI review is unavailable. Local embeddings and mock
-providers do not establish real generative assessment quality.
+Coverage shows how many candidates the bounded lookup considered (**scanned**)
+and how many it included in the review (**admitted**). Incomplete coverage can
+reflect a limit or unavailable source evidence. The provider reviews up to four
+candidates of the same kind per request. A `PARTIAL` result can also reflect an
+incomplete assessment. Expand **Candidates with no supported relationship** to
+inspect the admitted rows assessed as **No relationship**. Unassessed rows stay
+visible with their own status. Check coverage and assessment before saving.
+Treat possible matches as open when the provider is unavailable, times out or
+returns a failed response. Taxonomy can still compare the exact wording, and you
+can review the evidence and make an explicit choice manually.
+
+Candidate details show the source repository and branch plus any applicable
+workspace, recorded commit, object identifier and requirement version. A central
+source link with a commit opens that Git checkpoint read-only. Use the canonical
+identifiers to distinguish elements with the same title. An organization
+reference shows the explicit assignment recorded in that checkpoint. An accepted
+relation shows its source element, relation type and target element in that order.
+Its link opens the source element at the recorded checkpoint. For a suggested
+match, compare the selected passages from the incoming text and the candidate's
+source. When reviewing a relation, check its purpose as well as both endpoints and
+their direction. Two programs can use the same information for different decisions.
 
 Changing text or context invalidates the previous review. `CHANGE` and `LINK` bind
 to the selected current version and hash; if that version changes, reload, compare

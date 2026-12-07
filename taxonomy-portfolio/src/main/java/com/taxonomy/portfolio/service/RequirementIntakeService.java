@@ -38,7 +38,7 @@ public class RequirementIntakeService {
                         : candidate).toList();
         Status status = result.status() == Status.COMPLETE && frozen.coverage().truncated() ? Status.PARTIAL : result.status();
         return new Response(status, result.code(), inputHash(request.text()), frozen.scope(), result.provider(),
-                frozen.coverage(), assessed, status != Status.COMPLETE);
+                frozen.coverage(), assessed, status != Status.COMPLETE, frozen.searchScope());
     }
     public static String inputHash(String text) {
         try { return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")

@@ -57,6 +57,8 @@ class RequirementIntakeCandidatesTest {
         var result=candidates.discover(frozen(),"alice");
         assertThat(result.coverage().truncated()).isTrue();
         assertThat(result.candidates()).noneMatch(candidate->candidate.kind().equals("ARCHITECTURE_REQUIREMENT"));
+        assertThat(result.searchScope().repositories()).containsExactly(
+                new SearchedRepository("repo", "draft", "Control architecture", HEAD, false));
     }
 
     @Test void revokedRepositoryReadNeverOpensItsDocument() {
@@ -72,6 +74,7 @@ class RequirementIntakeCandidatesTest {
         var json=new ObjectMapper().valueToTree(candidate.assessed(Classification.CHANGE,"Different control",List.of("Stop the pump")));
         assertThat(json.path("sourceCommit").asText()).isEqualTo(HEAD);
         assertThat(json.path("sourceVersion").asText()).isEqualTo("3");
+        assertThat(json.path("sourceObjectId").asText()).isEqualTo("CONTROL");
         assertThat(candidate.contentHash()).isEqualTo(RequirementIntakeService.inputHash("Stop the pump"));
         assertThat(candidate.requirementVersionId()).isNull();
     }
@@ -114,6 +117,129 @@ class RequirementIntakeCandidatesTest {
                     assertThat(candidate.sourceCommit()).isEqualTo(HEAD);
                     assertThat(candidate.actions()).containsExactly("VIEW");
                 });
+    }
+
+    @Test void scopeAndCandidateEvidenceDistinguishSameNamedServicesAndReversedRelations() throws Exception {
+        readable("""
+                organization harbor {
+                  title: "Harbor operations";
+                }
+                organization inland {
+                  title: "Inland operations";
+                }
+                element harbor-dispatch type CoreService {
+                  title: "Dispatch service";
+                  x-responsible-organization-id: "harbor";
+                }
+                element inland-dispatch type CoreService {
+                  title: "Dispatch service";
+                  x-responsible-organization-id: "inland";
+                }
+                relation harbor-dispatch DEPENDS_ON inland-dispatch {
+                  status: accepted;
+                  provenance: "Harbor dispatch receives inland schedules.";
+                }
+                relation inland-dispatch DEPENDS_ON harbor-dispatch {
+                  status: accepted;
+                  provenance: "Inland dispatch receives harbor status.";
+                }
+                """);
+        var response = reviewCentral(() -> { });
+        assertThat(response.searchScope()).isEqualTo(new SearchScope(null, List.of(
+                new SearchedRepository("repo", "draft", "Control architecture", HEAD, true))));
+        var harbor = new OrganizationRef("harbor", "Harbor operations");
+        var inland = new OrganizationRef("inland", "Inland operations");
+        assertThat(response.candidates()).filteredOn(candidate -> "ARCHITECTURE_ELEMENT".equals(candidate.kind()))
+                .satisfiesExactly(first -> {
+                    assertThat(first.title()).isEqualTo("Dispatch service");
+                    assertThat(first.sourceObjectId()).isEqualTo("harbor-dispatch");
+                    assertThat(first.organization()).isEqualTo(harbor);
+                    assertThat(first.contentHash()).isEqualTo(RequirementIntakeService.inputHash("Dispatch service"));
+                }, second -> {
+                    assertThat(second.title()).isEqualTo("Dispatch service");
+                    assertThat(second.sourceObjectId()).isEqualTo("inland-dispatch");
+                    assertThat(second.organization()).isEqualTo(inland);
+                });
+        var source = new RelationEndpoint("harbor-dispatch", "Dispatch service", harbor);
+        var target = new RelationEndpoint("inland-dispatch", "Dispatch service", inland);
+        assertThat(response.candidates()).filteredOn(candidate -> "ARCHITECTURE_RELATION".equals(candidate.kind()))
+                .satisfiesExactly(first -> {
+                    assertThat(first.sourceObjectId()).isEqualTo("harbor-dispatch DEPENDS_ON inland-dispatch");
+                    assertThat(first.relation()).isEqualTo(new DirectedRelation(source, "DEPENDS_ON", target,
+                            "Harbor dispatch receives inland schedules."));
+                    var assessed = first.assessed(Classification.ADDITION, "Uses the same schedules", List.of());
+                    assertThat(assessed.relation()).isEqualTo(first.relation());
+                    assertThat(assessed.sourceCommit()).isEqualTo(HEAD);
+                }, second -> {
+                    assertThat(second.sourceObjectId()).isEqualTo("inland-dispatch DEPENDS_ON harbor-dispatch");
+                    assertThat(second.relation()).isEqualTo(new DirectedRelation(target, "DEPENDS_ON", source,
+                            "Inland dispatch receives harbor status."));
+                });
+    }
+
+    @Test void globalSearchReceiptExcludesUnreadableRepositoryNamesAndNeverReadsTheirModels() throws Exception {
+        var document = readable(CANONICAL_REQUIREMENT);
+        var visible = repositories.findByRepositoryId("repo").orElseThrow();
+        visible.setDisplayName("Visible architecture");
+        var hidden = new SystemRepository();
+        hidden.setRepositoryId("hidden");
+        hidden.setDisplayName("Restricted architecture");
+        when(repositories.findByLifecycleStateOrderByDisplayNameAsc(eq(RepositoryLifecycleState.ACTIVE), any()))
+                .thenReturn(new SliceImpl<>(List.of(visible, hidden)));
+        when(projects.findByScopeKeyOrderByUpdatedAtDesc(anyString(), any())).thenReturn(new SliceImpl<>(List.of()));
+        when(requirements.findIntakeRows(anyString(), isNull(), any())).thenReturn(new SliceImpl<>(List.of()));
+        var context = new WorkspaceContext("alice", null, "draft", "repo");
+        var matcher = mock(RequirementIntakeMatcher.class);
+        when(matcher.review(anyString(), anyList(), any(), any())).thenAnswer(call ->
+                new RequirementIntakeMatcher.Result(Status.UNAVAILABLE, "PROVIDER_NOT_CONFIGURED", null, call.getArgument(1)));
+        var response = new RequirementIntakeService(candidates, matcher)
+                .review(new Request(null, null, "Incoming text", null), "alice", context);
+
+        assertThat(response.searchScope()).isEqualTo(new SearchScope(null, List.of(
+                new SearchedRepository("repo", "draft", "Visible architecture", HEAD, true))));
+        assertThat(response.candidates()).extracting(Candidate::repositoryId).containsOnly("repo");
+        verify(documents, never()).resolveRepository(new WorkspaceContext("alice", null, "draft", "hidden"));
+        verify(document).getDslAtCommit(HEAD);
+    }
+
+    @Test void globalScopeRetainsEligibleProjectsEvenWhenRequirementsFillEveryCandidateSlot() throws Exception {
+        readable(null);
+        var context = new WorkspaceContext("alice", null, "draft", "repo");
+        var first = project(1L, "ONE", "Project one");
+        var empty = project(2L, "TWO", "Project two");
+        var restricted = project(3L, "PRIVATE", "Restricted project");
+        var policy = mock(RequirementIntakePolicy.class);
+        when(policy.allowsProviderReview(anyLong(), eq("alice"), eq(context))).thenAnswer(call -> !Long.valueOf(3).equals(call.getArgument(0)));
+        when(policies.orderedStream()).thenAnswer(call -> Stream.of(policy));
+        when(projects.findByScopeKeyOrderByUpdatedAtDesc(anyString(), any())).thenReturn(new SliceImpl<>(List.of(first, empty, restricted)));
+        when(repositories.findByLifecycleStateOrderByDisplayNameAsc(any(), any())).thenReturn(new SliceImpl<>(List.of()));
+        var rows = java.util.stream.LongStream.rangeClosed(1, 32).mapToObj(id -> {
+            var row = mock(ProjectRequirementReadRow.class);
+            when(row.id()).thenReturn(id); when(row.projectId()).thenReturn(1L);
+            when(row.versionId()).thenReturn(id); when(row.text()).thenReturn("Requirement " + id);
+            return row;
+        }).toList();
+        when(requirements.findIntakeRows(anyString(), isNull(), any())).thenReturn(new SliceImpl<>(rows));
+
+        var captured = candidates.discover(candidates.freeze(null, "alice", context), "alice");
+        assertThat(captured.candidates()).hasSize(32).extracting(Candidate::kind).containsOnly("REQUIREMENT");
+        assertThat(captured.coverage().truncated()).isTrue();
+        assertThat(captured.searchScope().projects()).containsExactly(
+                new SearchedProject(1L, "ONE", "Project one"), new SearchedProject(2L, "TWO", "Project two"));
+
+        when(projects.findByScopeKeyAndIdIn(anyString(), eq(List.of(1L, 2L)))).thenReturn(captured.searchScope().projects());
+        when(policy.allowsProviderReview(2L, "alice", context)).thenReturn(false);
+        assertThatThrownBy(() -> candidates.recheck(captured, "alice", context))
+                .isInstanceOfSatisfying(PortfolioException.class, error -> assertThat(error.getKind()).isEqualTo(PortfolioException.Kind.CONFLICT));
+    }
+
+    @Test void selectedProjectSearchReceiptDoesNotDiscoverCentralRepositories() {
+        var setup = privateWorkspace();
+        var response = setup.service().review(new Request(7L, null, "Incoming text", null), "alice", setup.context());
+        assertThat(response.searchScope()).isEqualTo(new SearchScope(7L, List.of()));
+        assertThat(response.candidates()).extracting(Candidate::requirementVersionId).containsExactly(12L);
+        verify(repositories, never()).findByLifecycleStateOrderByDisplayNameAsc(any(), any());
+        verifyNoInteractions(documents);
     }
 
     @Test void architectureEvidenceDoesNotDisplaceExistingCandidatesOrCrowdOutAllRelations() throws Exception {
@@ -231,6 +357,14 @@ class RequirementIntakeCandidatesTest {
         assertThatThrownBy(()->setup.service().review(new Request(7L,null,"Incoming text",null),"alice",setup.context()))
                 .isInstanceOfSatisfying(PortfolioException.class,error->assertThat(error.getKind()).isEqualTo(PortfolioException.Kind.NOT_FOUND));
         verify(setup.matcher()).review(anyString(),anyList(),any(),any());
+    }
+
+    private static ArchitectureProject project(long id, String key, String title) {
+        var project = mock(ArchitectureProject.class);
+        when(project.getId()).thenReturn(id);
+        when(project.getProjectKey()).thenReturn(key);
+        when(project.getTitle()).thenReturn(title);
+        return project;
     }
 
     private WorkspacePortfolioDocumentPort.DocumentHandle readable(String dsl) throws Exception {
