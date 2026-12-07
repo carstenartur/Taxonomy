@@ -51,6 +51,20 @@ class ArchitectureBuildingBlocksTest {
                 new PublishBuildingBlock(definition(version))).dsl(), "archive-transfer", version);
     }
 
+    private Published interfaceOnlyPublication(String source, String version) {
+        var definition = new Definition("archive-transfer", version, "Archive interface", "", List.of("system"),
+                List.of(), Set.of("system"));
+        return ArchitectureBuildingBlocks.publication(commands.apply(source,
+                new PublishBuildingBlock(definition)).dsl(), "archive-transfer", version);
+    }
+
+    private String requiredTarget(String target) {
+        String source = target + "organization office {\n title: \"Office\";\n}\n";
+        source = ArchitectureBrief.store(source, Map.of("objective", "Plan archive", "targetOrganizationId", "office"));
+        return commands.apply(source,
+                new SetBuildingBlockPolicy("office", "catalogue-repository", "archive-transfer", Policy.REQUIRE)).dsl();
+    }
+
     private SourcePin pin(Published publication, char commit) {
         return new SourcePin("catalogue-repository", "released", String.valueOf(commit).repeat(40),
                 publication.blockId(), publication.version(), publication.digest());
@@ -235,6 +249,171 @@ class ArchitectureBuildingBlocksTest {
             assertThat(required.fulfilled()).isFalse();
             assertThat(required.instanceIds()).containsExactly("archive");
         });
+    }
+
+    @Test void aRequiredInterfaceOnlyBlockBecomesUnfulfilledWhenTheBoundTypeChanges() {
+        Published first = interfaceOnlyPublication(MODEL, "1");
+        String installed = commands.apply(requiredTarget(TARGET), install(first, null)).dsl();
+        assertThat(ArchitectureBuildingBlocks.obligations(installed)).singleElement()
+                .satisfies(required -> assertThat(required.fulfilled()).isTrue());
+
+        String changed = commands.apply(installed, new UpdateArchitectureElement("destination", "Capability", Map.of())).dsl();
+        commands.validateReconciledSource(changed);
+        assertThat(ArchitectureBuildingBlocks.obligations(changed)).singleElement().satisfies(required -> {
+            assertThat(required.fulfilled()).isFalse();
+            assertThat(required.instanceIds()).containsExactly("archive");
+        });
+    }
+
+    @Test void aRequiredInterfaceOnlyBlockBecomesUnfulfilledWhenTheBoundCatalogueIdentityChanges() {
+        String uuid = "7b68b6f9-0173-4fdb-b7a4-9a1588aa215a";
+        String identity = CatalogueReference.UUID_PROPERTY + ": \"" + uuid + "\";";
+        String source = MODEL.replace("title: \"Archive system\";", "title: \"Archive system\";\n " + identity);
+        String target = TARGET.replace("title: \"Local archive\";", "title: \"Local archive\";\n " + identity);
+        String installed = commands.apply(requiredTarget(target), install(interfaceOnlyPublication(source, "1"), null)).dsl();
+        assertThat(ArchitectureBuildingBlocks.obligations(installed)).singleElement()
+                .satisfies(required -> assertThat(required.fulfilled()).isTrue());
+
+        String changed = installed.replace(identity, CatalogueReference.UUID_PROPERTY + ": \"24b72c7c-d7f5-4e27-96db-549a7b3b0f3f\";");
+        commands.validateReconciledSource(changed);
+        assertThat(ArchitectureBuildingBlocks.obligations(changed)).singleElement()
+                .satisfies(required -> assertThat(required.fulfilled()).isFalse());
+        Published first = interfaceOnlyPublication(source, "1");
+        assertCode(() -> commands.apply(changed, install(first, null)), "BLOCK_LOCAL_CONFLICT");
+    }
+
+    @Test void catalogueInterfaceContractsRetainCaseInsensitiveUuidMatching() {
+        String uuid = "7b68b6f9-0173-4fdb-b7a4-9a1588aa215a";
+        String source = MODEL.replace("title: \"Archive system\";",
+                "title: \"Archive system\";\n " + CatalogueReference.UUID_PROPERTY + ": \"" + uuid + "\";");
+        String target = TARGET.replace("title: \"Local archive\";",
+                "title: \"Local archive\";\n " + CatalogueReference.UUID_PROPERTY + ": \"7B68B6F9-0173-4FDB-B7A4-9A1588AA215A\";");
+        Published first = interfaceOnlyPublication(source, "1");
+        String installed = commands.apply(requiredTarget(target), install(first, null)).dsl();
+        assertThat(ArchitectureBuildingBlocks.obligations(installed)).singleElement()
+                .satisfies(required -> assertThat(required.fulfilled()).isTrue());
+        assertThat(commands.apply(installed, install(first, null)).changes()).isEmpty();
+    }
+
+    @Test void ambiguousCatalogueIdentitiesCannotSatisfyAnInstalledInterfaceContract() {
+        String identity = CatalogueReference.UUID_PROPERTY + ": \"7b68b6f9-0173-4fdb-b7a4-9a1588aa215a\";";
+        String source = MODEL.replace("title: \"Archive system\";", "title: \"Archive system\";\n " + identity);
+        String target = TARGET.replace("title: \"Local archive\";", "title: \"Local archive\";\n " + identity);
+        Published first = interfaceOnlyPublication(source, "1");
+        String installed = commands.apply(requiredTarget(target), install(first, null)).dsl();
+        String ambiguous = installed.replace(identity,
+                identity + "\n  " + CatalogueReference.UUID_PROPERTY + ": \"24b72c7c-d7f5-4e27-96db-549a7b3b0f3f\";");
+        commands.validateReconciledSource(ambiguous);
+        assertThat(commands.model(ambiguous).getElements()).filteredOn(element -> "destination".equals(element.getId()))
+                .singleElement().satisfies(element -> assertThat(element.getExtensions().get(CatalogueReference.UUID_PROPERTY))
+                        .isEqualTo("24b72c7c-d7f5-4e27-96db-549a7b3b0f3f"));
+        assertThat(ArchitectureBuildingBlocks.obligations(ambiguous)).singleElement()
+                .satisfies(required -> assertThat(required.fulfilled()).isFalse());
+        assertCode(() -> commands.apply(ambiguous, install(first, null)), "BLOCK_LOCAL_CONFLICT");
+    }
+
+    @Test void interfacesWithoutAPublishedCatalogueIdentityDoNotPinTheTargetsIdentity() {
+        String identity = CatalogueReference.UUID_PROPERTY + ": \"7b68b6f9-0173-4fdb-b7a4-9a1588aa215a\";";
+        String target = TARGET.replace("title: \"Local archive\";", "title: \"Local archive\";\n " + identity);
+        Published first = interfaceOnlyPublication(MODEL, "1");
+        String installed = commands.apply(requiredTarget(target), install(first, null)).dsl();
+        String changed = installed.replace(identity, CatalogueReference.UUID_PROPERTY + ": \"24b72c7c-d7f5-4e27-96db-549a7b3b0f3f\";");
+        commands.validateReconciledSource(changed);
+        assertThat(ArchitectureBuildingBlocks.obligations(changed)).singleElement()
+                .satisfies(required -> assertThat(required.fulfilled()).isTrue());
+        assertThat(commands.apply(changed, install(first, null)).changes()).isEmpty();
+    }
+
+    @Test void repeatingAnInstallationCannotAcceptAnIncompatibleInterfaceBinding() {
+        Published first = interfaceOnlyPublication(MODEL, "1");
+        String installed = commands.apply(TARGET, install(first, null)).dsl();
+        String changed = commands.apply(installed, new UpdateArchitectureElement("destination", "Capability", Map.of())).dsl();
+        assertCode(() -> commands.apply(changed, install(first, null)), "BLOCK_LOCAL_CONFLICT");
+    }
+
+    @Test void anUpdateCannotConcealDriftByAdoptingANewlyCompatibleInterfaceType() {
+        Published first = interfaceOnlyPublication(MODEL, "1");
+        String installed = commands.apply(TARGET, install(first, null)).dsl();
+        String changed = commands.apply(installed, new UpdateArchitectureElement("destination", "Capability", Map.of())).dsl();
+        Published second = interfaceOnlyPublication("element system type Capability {\n title: \"Capability\";\n}\n", "2");
+        assertThatThrownBy(() -> commands.apply(changed, install(second, pin(first, 'a'))))
+                .isInstanceOfSatisfying(ArchitectureDslCommands.CommandProblem.class, problem -> {
+                    assertThat(problem.code()).isEqualTo("BLOCK_LOCAL_CONFLICT");
+                    assertThat(problem.dependencies()).containsExactly("element:destination");
+                });
+    }
+
+    @Test void interfaceTitlesRemainLocallyOwnedAcrossRequirementChecksAndUpdates() {
+        Published first = interfaceOnlyPublication(MODEL, "1");
+        String installed = commands.apply(requiredTarget(TARGET), install(first, null)).dsl();
+        String edited = commands.apply(installed, new UpdateArchitectureElement("destination", null,
+                Map.of("title", "Locally chosen title", "description", "Local interface decision"))).dsl();
+        assertThat(ArchitectureBuildingBlocks.obligations(edited)).singleElement()
+                .satisfies(required -> assertThat(required.fulfilled()).isTrue());
+        assertThat(commands.apply(edited, install(first, null)).changes()).isEmpty();
+
+        Published second = interfaceOnlyPublication(MODEL, "2");
+        String updated = commands.apply(edited, install(second, pin(first, 'a'))).dsl();
+        assertThat(ArchitectureSemanticPatch.index(updated).get("element:destination"))
+                .satisfies(element -> {
+                    assertThat(element.property("title")).isEqualTo("Locally chosen title");
+                    assertThat(element.property("description")).isEqualTo("Local interface decision");
+                    assertThat(element.property("x-block-instance")).isNull();
+                });
+        assertThat(ArchitectureBuildingBlocks.obligations(updated)).singleElement()
+                .satisfies(required -> assertThat(required.fulfilled()).isTrue());
+    }
+
+    @Test void legacyInterfaceInstallationsRemainReadableButRequireReviewBeforeFulfillmentOrUpdates() {
+        Published first = interfaceOnlyPublication(MODEL, "1");
+        String installed = commands.apply(requiredTarget(TARGET), install(first, null)).dsl();
+        String legacy = withInterfaceContracts(installed, null);
+        commands.validateReconciledSource(legacy);
+        assertThat(ArchitectureBuildingBlocks.installations(legacy))
+                .isEqualTo(ArchitectureBuildingBlocks.installations(installed));
+        assertThat(ArchitectureBuildingBlocks.obligations(legacy)).singleElement()
+                .satisfies(required -> assertThat(required.fulfilled()).isFalse());
+        Published second = interfaceOnlyPublication(MODEL, "2");
+        for (var command : List.of(install(first, null), install(second, pin(first, 'a')))) {
+            assertThatThrownBy(() -> commands.apply(legacy, command))
+                    .isInstanceOfSatisfying(ArchitectureDslCommands.CommandProblem.class, problem -> {
+                        assertThat(problem.code()).isEqualTo("BLOCK_LOCAL_CONFLICT");
+                        assertThat(problem.getMessage()).contains("contracts were not recorded");
+                        assertThat(problem.dependencies()).containsExactly("element:destination");
+                    });
+        }
+    }
+
+    @Test void importedInterfaceContractsMustCoverEveryBindingAndContainValidContractData() {
+        Published first = interfaceOnlyPublication(MODEL, "1");
+        String installed = commands.apply(TARGET, install(first, null)).dsl();
+        for (String invalid : List.of("", "another=System", "system=System\nanother=System", "system=System *")) {
+            String malformed = withInterfaceContracts(installed, invalid);
+            assertCode(() -> commands.validateReconciledSource(malformed), "INVALID_BUILDING_BLOCK");
+            assertCode(() -> ArchitectureBuildingBlocks.installations(malformed), "INVALID_BUILDING_BLOCK");
+        }
+    }
+
+    @Test void legacyInstallationsWithoutInterfacesRemainEligibleForFulfillment() {
+        var definition = new Definition("archive-transfer", "1", "Archive system", "", List.of("system"), List.of(), Set.of());
+        Published publication = ArchitectureBuildingBlocks.publication(commands.apply(MODEL,
+                new PublishBuildingBlock(definition)).dsl(), "archive-transfer", "1");
+        var command = new AdoptBuildingBlock("archive", pin(publication, 'a'), publication, Map.of(), null);
+        String installed = commands.apply(requiredTarget(TARGET), command).dsl();
+        String legacy = withInterfaceContracts(installed, null);
+        commands.validateReconciledSource(legacy);
+        assertThat(ArchitectureBuildingBlocks.obligations(legacy)).singleElement()
+                .satisfies(required -> assertThat(required.fulfilled()).isTrue());
+        assertThat(commands.apply(legacy, command).changes()).isEmpty();
+    }
+
+    private String withInterfaceContracts(String source, String value) {
+        var existing = ArchitectureSemanticPatch.index(source).get("view:block-instance-archive");
+        var fields = ArchitectureBuildingBlocks.properties(existing);
+        if (value == null) fields.remove("x-block-interface-contracts");
+        else fields.put("x-block-interface-contracts", value);
+        return ArchitectureSemanticPatch.replace(source, existing, ArchitectureBuildingBlocks.view(
+                "block-instance-archive", existing.propertyValues("include"), fields));
     }
 
     @Test void excludingAnAlreadyInstalledBlockExposesTheConflictWithoutDeletingItsArchitecture() {

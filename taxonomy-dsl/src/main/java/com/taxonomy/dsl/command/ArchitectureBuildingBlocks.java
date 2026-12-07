@@ -23,6 +23,7 @@ public final class ArchitectureBuildingBlocks {
     static final String INTERFACES = "x-block-interfaces";
     static final String RELATIONS = "x-block-relations";
     static final String BINDINGS = "x-block-bindings";
+    static final String INTERFACE_CONTRACTS = "x-block-interface-contracts";
     static final String ELEMENT_IDS = "x-block-element-ids";
     static final String BASELINE = "x-block-baseline";
     static final String OWNED = "x-block-owned";

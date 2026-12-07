@@ -4,13 +4,48 @@ import com.taxonomy.dsl.ast.BlockAst;
 import com.taxonomy.dsl.command.ArchitectureBuildingBlocks.*;
 import com.taxonomy.dsl.command.ArchitectureCommand.*;
 import com.taxonomy.dsl.model.CatalogueReference;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import static com.taxonomy.dsl.command.ArchitectureBuildingBlocks.*;
 
 /** Pinned graph adoption and conservative updates. No source declaration becomes a requirement claim. */
 final class BuildingBlockInstallation {
     private BuildingBlockInstallation() {}
-    private record Manifest(Installation installation, Map<String, String> baseline, Set<String> owned, Set<String> relations) {}
+    private record Manifest(Installation installation, Map<String, String> baseline, Set<String> owned, Set<String> relations,
+                            Map<String, InterfaceContract> interfaceContracts) {}
+    private record InterfaceContract(String type, String catalogueUuid) {
+        private InterfaceContract {
+            identifier(type, 128);
+            if (catalogueUuid != null) text(catalogueUuid, 8000, true);
+        }
+        static InterfaceContract from(BlockAst element) {
+            return new InterfaceContract(element.getHeaderTokens().get(2), element.property(CatalogueReference.UUID_PROPERTY));
+        }
+        boolean matchesType(BlockAst element) {
+            return element != null && element.getHeaderTokens().size() == 3
+                    && "type".equals(element.getHeaderTokens().get(1)) && type.equals(element.getHeaderTokens().get(2));
+        }
+        boolean matchesIdentity(BlockAst element) {
+            return catalogueUuid == null || element.propertyValues(CatalogueReference.UUID_PROPERTY).size() <= 1
+                    && catalogueUuid.equalsIgnoreCase(Objects.toString(element.property(CatalogueReference.UUID_PROPERTY), ""));
+        }
+        String encoded() {
+            // A missing UUID imposes no identity restriction. Base64 preserves even an explicitly empty value.
+            return type + (catalogueUuid == null ? "" : " "
+                    + Base64.getEncoder().encodeToString(catalogueUuid.getBytes(StandardCharsets.UTF_8)));
+        }
+        static InterfaceContract decode(String value) {
+            try {
+                int split = value.indexOf(' ');
+                var contract = new InterfaceContract(split < 0 ? value : value.substring(0, split), split < 0 ? null
+                        : new String(Base64.getDecoder().decode(value.substring(split + 1)), StandardCharsets.UTF_8));
+                if (!contract.encoded().equals(value)) throw new IllegalArgumentException("Noncanonical interface contract");
+                return contract;
+            } catch (IllegalArgumentException invalid) {
+                throw problem("INVALID_BUILDING_BLOCK", "Invalid installed interface contract");
+            }
+        }
+    }
 
     static Installation read(BlockAst view) { return manifest(view).installation(); }
 
@@ -47,7 +82,19 @@ final class BuildingBlockInstallation {
                 || !owned.containsAll(expectedOwnedElements) || baseline.values().stream().anyMatch(value -> !value.matches("[0-9a-f]{64}"))
                 || view.propertyValues("include").size() != ids.size() || !Set.copyOf(view.propertyValues("include")).equals(Set.copyOf(ids.values())))
             throw problem("INVALID_BUILDING_BLOCK", "Installed graph provenance is incomplete");
-        return new Manifest(new Installation(instance, source, bindings, ids), Map.copyOf(baseline), owned, relations);
+        return new Manifest(new Installation(instance, source, bindings, ids), Map.copyOf(baseline), owned, relations,
+                interfaceContracts(view.property(INTERFACE_CONTRACTS), bindings.keySet()));
+    }
+
+    private static Map<String, InterfaceContract> interfaceContracts(String value, Set<String> interfaces) {
+        // Legacy manifests remain readable. Their original interface contracts cannot be inferred from mutable targets.
+        if (value == null) return interfaces.isEmpty() ? Map.of() : null;
+        var encoded = decodeMap(value);
+        if (!encoded.keySet().equals(interfaces))
+            throw problem("INVALID_BUILDING_BLOCK", "Installed interface contracts must cover every binding exactly once");
+        var contracts = new TreeMap<String, InterfaceContract>();
+        encoded.forEach((id, contract) -> contracts.put(id, InterfaceContract.decode(contract)));
+        return Map.copyOf(contracts);
     }
 
     static String adopt(ArchitectureDslCommands commands, String source, AdoptBuildingBlock command) {
@@ -64,7 +111,11 @@ final class BuildingBlockInstallation {
         var oldView = target.get("view:" + viewId);
         Manifest previous = oldView == null ? null : manifest(oldView);
         if (previous != null && previous.installation().source().equals(pin)
-                && previous.installation().interfaceBindings().equals(command.interfaceBindings())) return source;
+                && previous.installation().interfaceBindings().equals(command.interfaceBindings())) {
+            requireReviewedInterfaces(previous);
+            requireNoChanges(changedInterfaces(target, previous));
+            return source;
+        }
         if (previous == null && command.previousSource() != null || previous != null
                 && !previous.installation().source().equals(command.previousSource()))
             throw problem("BLOCK_PREVIOUS_VERSION", "Update requires the exact currently installed source pin");
@@ -145,6 +196,9 @@ final class BuildingBlockInstallation {
         fields.putAll(origin(pin, command.instanceId()));
         fields.put(KIND, INSTANCE); fields.put("title", publication.title()); fields.put("description", publication.description());
         fields.put(BINDINGS, encodeMap(command.interfaceBindings())); fields.put(ELEMENT_IDS, encodeMap(ids));
+        var contracts = new TreeMap<String, String>();
+        publication.interfaceElementIds().forEach(id -> contracts.put(id, InterfaceContract.from(graph.elements().get(id)).encoded()));
+        fields.put(INTERFACE_CONTRACTS, encodeMap(contracts));
         fields.put(BASELINE, encodeMap(baseline)); fields.put(OWNED, lines(owned));
         fields.put(RELATIONS, lines(desiredRelations.keySet().stream().map(key -> key.substring(9)).toList()));
         next = ArchitectureSemanticPatch.replace(next, null, view(viewId, ids.values(), fields));
@@ -161,12 +215,11 @@ final class BuildingBlockInstallation {
             if (!interfaces.contains(sourceId)) { ids.put(sourceId, elementId(instance, sourceId)); continue; }
             String id = bindings.get(sourceId); identifier(id, 128);
             var existing = target.get("element:" + id);
-            if (existing == null || existing.getHeaderTokens().size() != 3
-                    || !entry.getValue().getHeaderTokens().get(2).equals(existing.getHeaderTokens().get(2)))
+            var contract = InterfaceContract.from(entry.getValue());
+            if (!contract.matchesType(existing))
                 throw problem("BLOCK_INTERFACE_TYPE", "Bind the published interface to an existing element of its exact type");
             properties(existing);
-            String uuid = entry.getValue().property(CatalogueReference.UUID_PROPERTY);
-            if (uuid != null && !uuid.equalsIgnoreCase(Objects.toString(existing.property(CatalogueReference.UUID_PROPERTY), "")))
+            if (!contract.matchesIdentity(existing))
                 throw problem("BLOCK_INTERFACE_IDENTITY", "A catalogue interface must retain its exact catalogue identity");
             ids.put(sourceId, id);
         }
@@ -175,20 +228,38 @@ final class BuildingBlockInstallation {
     }
 
     private static void requireUnedited(Map<String, BlockAst> target, Manifest previous) {
-        var changed = changedMembers(target, previous);
+        requireReviewedInterfaces(previous);
+        requireNoChanges(changedMembers(target, previous));
+    }
+    private static void requireReviewedInterfaces(Manifest previous) {
+        if (previous.interfaceContracts() == null) throw new ArchitectureDslCommands.CommandProblem("BLOCK_LOCAL_CONFLICT", "buildingBlock",
+                "Installed interface contracts were not recorded; review the pinned source before replacing this legacy installation",
+                previous.installation().interfaceBindings().values().stream().map(id -> "element:" + id).sorted().toList());
+    }
+    private static void requireNoChanges(Set<String> changed) {
         if (!changed.isEmpty()) throw new ArchitectureDslCommands.CommandProblem("BLOCK_LOCAL_CONFLICT", "buildingBlock",
-                "Installed members have local changes; review them before choosing an update", List.copyOf(changed));
+                "Installed members have local changes or interface bindings no longer match their contracts; review them before choosing an update", List.copyOf(changed));
     }
     static boolean unchanged(Map<String, BlockAst> target, BlockAst view) {
         var previous = manifest(view);
-        return previous.installation().elementIds().values().stream().allMatch(id -> target.containsKey("element:" + id))
+        return previous.interfaceContracts() != null
+                && previous.installation().elementIds().values().stream().allMatch(id -> target.containsKey("element:" + id))
                 && changedMembers(target, previous).isEmpty();
     }
     private static Set<String> changedMembers(Map<String, BlockAst> target, Manifest previous) {
-        var changed = new TreeSet<String>();
+        var changed = changedInterfaces(target, previous);
         previous.baseline().forEach((key, digest) -> {
             var current = target.get(key);
             if (current == null || !digest.equals(hash(canonical(current)))) changed.add(key);
+        });
+        return changed;
+    }
+    private static Set<String> changedInterfaces(Map<String, BlockAst> target, Manifest previous) {
+        var changed = new TreeSet<String>();
+        previous.interfaceContracts().forEach((id, contract) -> {
+            String key = "element:" + previous.installation().interfaceBindings().get(id);
+            var current = target.get(key);
+            if (!contract.matchesType(current) || !contract.matchesIdentity(current)) changed.add(key);
         });
         return changed;
     }

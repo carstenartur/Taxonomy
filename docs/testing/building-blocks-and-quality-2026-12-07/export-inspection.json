@@ -1,0 +1,627 @@
+{
+  "method": "Read-only format, source, identity and graph checks; no native proprietary consumer certification.",
+  "results": [
+    {
+      "arm": "baseline",
+      "case": "FIBF-001",
+      "captureComplete": true,
+      "snapshotId": "155545a9-8258-433e-99a4-3ff9369bb478",
+      "snapshotSha256": "6278298a18388dd5fe0b370bc2413f9c46f7e7fa2e845ac8096f142edce83e76",
+      "sourceSha256": "a3914d7d6b699eb9dc08f59279c25cf589ead2080690f1954a8ea0669a2d0e56",
+      "checks": {
+        "sourceHashMatchesSavedEvidence": true,
+        "reportDocxZipValid": true,
+        "reportDocxContainsCompleteRequirement": true,
+        "architectureDocxZipValid": true,
+        "architectureDocxContainsCompleteRequirement": true,
+        "architecturePdfContainsCompleteRequirement": true,
+        "architecturePdfContainsSnapshotId": true,
+        "csvElementIdsMatchSavedView": true,
+        "csvDirectedRelationshipsMatchSavedView": true,
+        "csvRowsReferenceSavedSnapshot": true,
+        "archimateXmlDigestMatchesManifest": true,
+        "archimateSnapshotMatches": true,
+        "archimateRequirementHashMatches": true,
+        "archimateCountsMatchSavedView": true,
+        "visioArtifactDigestMatchesManifest": true,
+        "visioSnapshotMatches": true,
+        "visioPackageZipValid": true,
+        "visioFirstPageHasTwoConnectionsPerRelationship": true
+      },
+      "artifacts": {
+        "architecture.archimate.zip": {
+          "sha256": "81da884812708dea230051b53e7ab8a168ef1932c4593a2f54d6dd493acb4986",
+          "bytes": 14280
+        },
+        "architecture.csv": {
+          "sha256": "750ad8e81b574a1e1ccc14d226659d5cf262e13d90ec35d12c8ea67bf0e6bf7c",
+          "bytes": 4121
+        },
+        "architecture.docx": {
+          "sha256": "d259f26f23cdf54166dc14b12517a297481e951684970d1275bb3c0dfb5e136b",
+          "bytes": 21086
+        },
+        "architecture.pdf": {
+          "sha256": "9cca91c2cbc1b2feb2cc86c3e37d84c6e1f681979160550ab0dd561f9cdc33f2",
+          "bytes": 32519
+        },
+        "architecture.svg": {
+          "sha256": "5d2443b5831e3cd910d8730829a26a3a59b09dc8de6b9e789e324cec7fb08632",
+          "bytes": 15501
+        },
+        "architecture.visio.zip": {
+          "sha256": "0ab570056f8831eb7e995337ffc999a1d6528139a90de5a79b39a1ffb86edc75",
+          "bytes": 32889
+        },
+        "architecture.xlsx": {
+          "sha256": "9478c31ac3bd8a7742c137c645e9d9ccd1b8e0532345480869459bdf9379d899",
+          "bytes": 8659
+        },
+        "report.csv": {
+          "sha256": "69cacd900864093d5597f394950675c83b211efd1dd4f4b0eb16735ac46bd51b",
+          "bytes": 6523
+        },
+        "report.docx": {
+          "sha256": "2c01e221cc8201cbb301ab424412f47e9494a0324c77f5127117b8120e762e0f",
+          "bytes": 69345
+        },
+        "report.html": {
+          "sha256": "f534311bd0c1eb213bb914357fe47350d76a732ba165441be8906ac0aa7b1efb",
+          "bytes": 73081
+        },
+        "report.json": {
+          "sha256": "631dde6e6a2610cdb2128e476dee62d71281726d2305dd93f1efbb68f06cd008",
+          "bytes": 697239
+        },
+        "report.xlsx": {
+          "sha256": "5a48c6810fa1f210efaba4db8eeafffaff77cc43b0ecca5e681a8b0af9912c60",
+          "bytes": 9258
+        }
+      },
+      "architecturePdfPages": 4,
+      "csvRowKinds": [
+        "architecture_element",
+        "glossary_passage",
+        "glossary_use"
+      ],
+      "directedRelationships": [],
+      "archimateRelationships": [],
+      "archimateConsumerAcceptance": "Pending Archi and an independent consumer; no interoperability certification claimed.",
+      "visioPages": 4,
+      "visioFirstPageConnects": 0,
+      "visioCertification": "EXPERIMENTAL_NOT_MICROSOFT_VISIO_CERTIFIED"
+    },
+    {
+      "arm": "baseline",
+      "case": "PROC-001",
+      "captureComplete": true,
+      "snapshotId": "1cfa3e6f-ed6b-4bb7-a6bd-a6bf5b5e73d7",
+      "snapshotSha256": "a53cd3b3ef4dc52d0ea08d68dd9b700cff1391a234d151e50656f93c2c57caa7",
+      "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "checks": {
+        "sourceHashMatchesSavedEvidence": true,
+        "reportDocxZipValid": true,
+        "reportDocxContainsCompleteRequirement": true,
+        "architectureDocxZipValid": true,
+        "architectureDocxContainsCompleteRequirement": true,
+        "architecturePdfContainsCompleteRequirement": true,
+        "architecturePdfContainsSnapshotId": true,
+        "csvElementIdsMatchSavedView": true,
+        "csvDirectedRelationshipsMatchSavedView": true,
+        "csvRowsReferenceSavedSnapshot": true,
+        "archimateXmlDigestMatchesManifest": true,
+        "archimateSnapshotMatches": true,
+        "archimateRequirementHashMatches": true,
+        "archimateCountsMatchSavedView": true,
+        "visioArtifactDigestMatchesManifest": true,
+        "visioSnapshotMatches": true,
+        "visioPackageZipValid": true,
+        "visioFirstPageHasTwoConnectionsPerRelationship": true
+      },
+      "artifacts": {
+        "architecture.archimate.zip": {
+          "sha256": "63d31c367e7112ed1c250b1975b22d2c511872e60d9b6fc796669621998cb8da",
+          "bytes": 28540
+        },
+        "architecture.csv": {
+          "sha256": "f3848c66f2c871218510c992e30d3108445d5ee8f310df1e30c211ebc0a8a822",
+          "bytes": 21422
+        },
+        "architecture.docx": {
+          "sha256": "98d00d259d4404d7a56bea3b80763dce33eff69f351ac8a5068f1c62a190f440",
+          "bytes": 97978
+        },
+        "architecture.pdf": {
+          "sha256": "8a591572a426d4fb04d56281fd5b82ac80899e643dbb627304b6d269e0575f99",
+          "bytes": 49278
+        },
+        "architecture.svg": {
+          "sha256": "352656236194ecb3017b7983d67107dc0597d775c2ba31c7b3dfe28007e49eaa",
+          "bytes": 123336
+        },
+        "architecture.visio.zip": {
+          "sha256": "ad9dfb3efa6ceb51b33b2ee98fb5c1abdeb4a709ea907cbe2b60775ba4031825",
+          "bytes": 72478
+        },
+        "architecture.xlsx": {
+          "sha256": "ac114d3b59bcb615cf8907b72c27f5ffb70143d51841eb1896227843fd5ff937",
+          "bytes": 17761
+        },
+        "report.csv": {
+          "sha256": "8059622f93a1590fb604728dcdede6e5c9b0bedc1916ed40ce18746c4fdaa859",
+          "bytes": 28703
+        },
+        "report.docx": {
+          "sha256": "6e5debe6e7b8eec3c8098e49132f19f260b03d7580a6313dd5c72fd9adcf5637",
+          "bytes": 115158
+        },
+        "report.html": {
+          "sha256": "587ed1999701d3bbb1b72e2ed4cde4fa8884989fc91aa9eff3f8eda4a0997b4e",
+          "bytes": 148728
+        },
+        "report.json": {
+          "sha256": "0b2e5f45dd16a556c847d055fe4fec8f101dfb84ba2a443ec2db9b3f2768439f",
+          "bytes": 558181
+        },
+        "report.xlsx": {
+          "sha256": "d10ec5d6936cfd9052e45ba7dad378edbebbaae66c052668c1390427598449eb",
+          "bytes": 20788
+        }
+      },
+      "architecturePdfPages": 10,
+      "csvRowKinds": [
+        "architecture_element",
+        "architecture_relation",
+        "glossary_passage",
+        "glossary_use"
+      ],
+      "directedRelationships": [
+        [
+          "BP-1101",
+          "CONSUMES",
+          "IP-1158"
+        ],
+        [
+          "BP-1964",
+          "PRODUCES",
+          "IP-1158"
+        ]
+      ],
+      "archimateRelationships": [
+        {
+          "identifier": "id-relationship-000000026531",
+          "{http://www.w3.org/2001/XMLSchema-instance}type": "Access",
+          "source": "id-element-0000000742502d31393634",
+          "target": "id-element-0000000749502d31313538",
+          "accessType": "Write"
+        },
+        {
+          "identifier": "id-relationship-000000026532",
+          "{http://www.w3.org/2001/XMLSchema-instance}type": "Access",
+          "source": "id-element-0000000742502d31313031",
+          "target": "id-element-0000000749502d31313538",
+          "accessType": "Read"
+        }
+      ],
+      "archimateConsumerAcceptance": "Pending Archi and an independent consumer; no interoperability certification claimed.",
+      "visioPages": 9,
+      "visioFirstPageConnects": 4,
+      "visioCertification": "EXPERIMENTAL_NOT_MICROSOFT_VISIO_CERTIFIED"
+    },
+    {
+      "arm": "baseline",
+      "case": "WQW-001",
+      "captureComplete": true,
+      "snapshotId": "abcb43f1-5b37-4198-b2ae-722c939d39e2",
+      "snapshotSha256": "d22f978fc12c8309057f7fa9d4c105a3284fb836a33df9365eec877148ad94d8",
+      "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+      "checks": {
+        "sourceHashMatchesSavedEvidence": true,
+        "reportDocxZipValid": true,
+        "reportDocxContainsCompleteRequirement": true,
+        "architectureDocxZipValid": true,
+        "architectureDocxContainsCompleteRequirement": true,
+        "architecturePdfContainsCompleteRequirement": true,
+        "architecturePdfContainsSnapshotId": true,
+        "csvElementIdsMatchSavedView": true,
+        "csvDirectedRelationshipsMatchSavedView": true,
+        "csvRowsReferenceSavedSnapshot": true,
+        "archimateXmlDigestMatchesManifest": true,
+        "archimateSnapshotMatches": true,
+        "archimateRequirementHashMatches": true,
+        "archimateCountsMatchSavedView": true,
+        "visioArtifactDigestMatchesManifest": true,
+        "visioSnapshotMatches": true,
+        "visioPackageZipValid": true,
+        "visioFirstPageHasTwoConnectionsPerRelationship": true
+      },
+      "artifacts": {
+        "architecture.archimate.zip": {
+          "sha256": "ce339d320c576bdd01b749f965d382128ff56e74d72897f4adc19bee02f270ba",
+          "bytes": 24680
+        },
+        "architecture.csv": {
+          "sha256": "21b7c0a8dc236be70f4783b15c8f31fecdc3b823da21ac487e73044ca79d9972",
+          "bytes": 18325
+        },
+        "architecture.docx": {
+          "sha256": "5f5d27381c12ec2020c286fc57a4d92c98313c42243e866bf77fd481fb5449eb",
+          "bytes": 110843
+        },
+        "architecture.pdf": {
+          "sha256": "1867e48234ee6575e42978d8422125bcdedcdc87dcae2524a01b0dae2a04fb03",
+          "bytes": 48505
+        },
+        "architecture.svg": {
+          "sha256": "cfd83a51d8283f03ab407b11870135815791c2a14ab7df268e8efad9895142b5",
+          "bytes": 83811
+        },
+        "architecture.visio.zip": {
+          "sha256": "564d89b9189649c10f7b2632c369eca3370a75df066caba74bb94ceb6cb581ac",
+          "bytes": 62334
+        },
+        "architecture.xlsx": {
+          "sha256": "09959672b11e86db20b7483d6c5d74bc5c247d6dcbc3bdb5e415d864fd897ce6",
+          "bytes": 17175
+        },
+        "report.csv": {
+          "sha256": "1c77298d273c1e6e53f2ac8413b11f87b6eeb470a4cb2aba746e82b5bb39d775",
+          "bytes": 29560
+        },
+        "report.docx": {
+          "sha256": "7d5f43c12553723d6a95c8cf4736389e0728b32d3ca7eab1f567c3749167c533",
+          "bytes": 159791
+        },
+        "report.html": {
+          "sha256": "a613dbd2fc3d1dd957d9c3610c607965b2497b2436637fb26a7412f8a3d051b4",
+          "bytes": 273379
+        },
+        "report.json": {
+          "sha256": "caa4497a58887dd35ca56e943cb2666f59f6e1d1a1e49dc137282639cc0c302a",
+          "bytes": 1074295
+        },
+        "report.xlsx": {
+          "sha256": "cb76636a3c893dff3343a09e8de057b299abe1542ef5fea83d5c825b216882cf",
+          "bytes": 22762
+        }
+      },
+      "architecturePdfPages": 9,
+      "csvRowKinds": [
+        "architecture_element",
+        "architecture_relation",
+        "glossary_passage",
+        "glossary_use"
+      ],
+      "directedRelationships": [
+        [
+          "CP-1122",
+          "REALIZES",
+          "CR-1142"
+        ]
+      ],
+      "archimateRelationships": [
+        {
+          "identifier": "id-relationship-000000026531",
+          "{http://www.w3.org/2001/XMLSchema-instance}type": "Realization",
+          "source": "id-element-0000000743522d31313432",
+          "target": "id-element-0000000743502d31313232"
+        }
+      ],
+      "archimateConsumerAcceptance": "Pending Archi and an independent consumer; no interoperability certification claimed.",
+      "visioPages": 6,
+      "visioFirstPageConnects": 2,
+      "visioCertification": "EXPERIMENTAL_NOT_MICROSOFT_VISIO_CERTIFIED"
+    },
+    {
+      "arm": "candidate",
+      "case": "FIBF-001",
+      "captureComplete": true,
+      "snapshotId": "0050fa31-da56-4d7e-b1eb-d5f43f047d5a",
+      "snapshotSha256": "7a76a69949eb71ee428a8c37d96fc3102b6fbda1308fb4290cf0abc82ee3cd07",
+      "sourceSha256": "a3914d7d6b699eb9dc08f59279c25cf589ead2080690f1954a8ea0669a2d0e56",
+      "checks": {
+        "sourceHashMatchesSavedEvidence": true,
+        "reportDocxZipValid": true,
+        "reportDocxContainsCompleteRequirement": true,
+        "architectureDocxZipValid": true,
+        "architectureDocxContainsCompleteRequirement": true,
+        "architecturePdfContainsCompleteRequirement": true,
+        "architecturePdfContainsSnapshotId": true,
+        "csvElementIdsMatchSavedView": true,
+        "csvDirectedRelationshipsMatchSavedView": true,
+        "csvRowsReferenceSavedSnapshot": true,
+        "archimateXmlDigestMatchesManifest": true,
+        "archimateSnapshotMatches": true,
+        "archimateRequirementHashMatches": true,
+        "archimateCountsMatchSavedView": true,
+        "visioArtifactDigestMatchesManifest": true,
+        "visioSnapshotMatches": true,
+        "visioPackageZipValid": true,
+        "visioFirstPageHasTwoConnectionsPerRelationship": true
+      },
+      "artifacts": {
+        "architecture.archimate.zip": {
+          "sha256": "51e4fd62b65d9419dd5671a0dd204fa06056c9ed5674bd9e6bdedf133ec91c54",
+          "bytes": 14293
+        },
+        "architecture.csv": {
+          "sha256": "588d012bb97dc9c35e3fbff1a7c182543e92f146278584fed5af12583835f12e",
+          "bytes": 3377
+        },
+        "architecture.docx": {
+          "sha256": "b2bb592d83c32ad1a21bea6109c4f5f485acfb6a422a13e3f65e7394d3134ffa",
+          "bytes": 20744
+        },
+        "architecture.pdf": {
+          "sha256": "5cd2edeafa1375adccf7f46d62cc22ba5611b9a41d21507d732955c1e28f8b75",
+          "bytes": 32752
+        },
+        "architecture.svg": {
+          "sha256": "5ab363d57a2a77074bfd211604de7bb1a07be76f2ff9c672db1e4589c2c8d213",
+          "bytes": 16281
+        },
+        "architecture.visio.zip": {
+          "sha256": "1f7810217d4482f77f775d2ed2bc42d0fc9e8c5b267b2d09faabd9f49b1cae56",
+          "bytes": 32987
+        },
+        "architecture.xlsx": {
+          "sha256": "3a2ed3cf6c36570cfd62bf5e14b08d5964bde25b1832921aa5d8c7ce658eb430",
+          "bytes": 8401
+        },
+        "report.csv": {
+          "sha256": "3d94add89059ec33663fe29e34a9944021acfc14af110f8e3375d93c21b682e9",
+          "bytes": 6297
+        },
+        "report.docx": {
+          "sha256": "0111860b8f8ad603f09fb001089094696499c9b12faa16247bed02bfb6e9a2f6",
+          "bytes": 69106
+        },
+        "report.html": {
+          "sha256": "fa5a37f2c40e66823b564006481fcb789722e4fadb9501d0dcdfd84e9d08fd9c",
+          "bytes": 67350
+        },
+        "report.json": {
+          "sha256": "95a828911d97f1009d84ef0cbf99adefd0f70fd6eff24e8399e73bcbed1d3cd9",
+          "bytes": 683426
+        },
+        "report.xlsx": {
+          "sha256": "beb91caf2edf5825c3ccc1f87e69d204962231cdaa0ce929abfe3a60f71af256",
+          "bytes": 9289
+        }
+      },
+      "architecturePdfPages": 4,
+      "csvRowKinds": [
+        "architecture_element",
+        "glossary_passage",
+        "glossary_use"
+      ],
+      "directedRelationships": [],
+      "archimateRelationships": [],
+      "archimateConsumerAcceptance": "Pending Archi and an independent consumer; no interoperability certification claimed.",
+      "visioPages": 4,
+      "visioFirstPageConnects": 0,
+      "visioCertification": "EXPERIMENTAL_NOT_MICROSOFT_VISIO_CERTIFIED"
+    },
+    {
+      "arm": "candidate",
+      "case": "PROC-001",
+      "captureComplete": true,
+      "snapshotId": "ae334973-6314-4c6d-8d1f-30226ca683d3",
+      "snapshotSha256": "e6c74ea8adefb92a11ed66147c823ee4c7656dccd3474a203ea910f7943f059c",
+      "sourceSha256": "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "checks": {
+        "sourceHashMatchesSavedEvidence": true,
+        "reportDocxZipValid": true,
+        "reportDocxContainsCompleteRequirement": true,
+        "architectureDocxZipValid": true,
+        "architectureDocxContainsCompleteRequirement": true,
+        "architecturePdfContainsCompleteRequirement": true,
+        "architecturePdfContainsSnapshotId": true,
+        "csvElementIdsMatchSavedView": true,
+        "csvDirectedRelationshipsMatchSavedView": true,
+        "csvRowsReferenceSavedSnapshot": true,
+        "archimateXmlDigestMatchesManifest": true,
+        "archimateSnapshotMatches": true,
+        "archimateRequirementHashMatches": true,
+        "archimateCountsMatchSavedView": true,
+        "visioArtifactDigestMatchesManifest": true,
+        "visioSnapshotMatches": true,
+        "visioPackageZipValid": true,
+        "visioFirstPageHasTwoConnectionsPerRelationship": true
+      },
+      "artifacts": {
+        "architecture.archimate.zip": {
+          "sha256": "bd8614124aeab1d4cd48f18a76c1aea6a1a56320ad69f6a2bc8f5aefce4d78ab",
+          "bytes": 30454
+        },
+        "architecture.csv": {
+          "sha256": "feaa4e77e4ff878dd4878d5e10c09d32957ea06ad954f7093742f00c2d4dc5e9",
+          "bytes": 24151
+        },
+        "architecture.docx": {
+          "sha256": "73a7e367b01a12aeb205590067b924ae9e534884c3270b6aae4042d9c4060b41",
+          "bytes": 98839
+        },
+        "architecture.pdf": {
+          "sha256": "6557cd1dc928c2f5e3fb9242df6fb98ba377c0faa08f242b5dc8f75c97f92ab3",
+          "bytes": 52687
+        },
+        "architecture.svg": {
+          "sha256": "d05daae27612bd11d546b5ec21d9cc0de0862fc29b32fda2c726165081c54967",
+          "bytes": 152428
+        },
+        "architecture.visio.zip": {
+          "sha256": "502bf0e0cc1e58587c7aeed89dfe6833799662225fa27a9d9398be8cdac53c84",
+          "bytes": 85413
+        },
+        "architecture.xlsx": {
+          "sha256": "20ecd912f80601462f218901379ac8e4b7788bd5960f5896c1fc737eb552cea1",
+          "bytes": 18408
+        },
+        "report.csv": {
+          "sha256": "703f48c8bbeab2cab051d9e62850243595cb030eccf25e27d52b12e707cb92b8",
+          "bytes": 35307
+        },
+        "report.docx": {
+          "sha256": "f5dea52311200b1aa85362cfc817a7c3cf8a28c5bbc69377dea2bf9af241cae8",
+          "bytes": 115879
+        },
+        "report.html": {
+          "sha256": "cc246682ffd41faae69b72e4b0f9d2ebe949a57d02b1dc5bb9f28dafe9b592cd",
+          "bytes": 159989
+        },
+        "report.json": {
+          "sha256": "3ac3f5fc6caeb879eeefe534554d0aa908963dfee097f34ead4aabe813c77c90",
+          "bytes": 606030
+        },
+        "report.xlsx": {
+          "sha256": "a8f3ea65843ff6d13fa5b9f1574cd021f511ade5bb02c68cc7110f1c1a600f86",
+          "bytes": 23033
+        }
+      },
+      "architecturePdfPages": 12,
+      "csvRowKinds": [
+        "architecture_element",
+        "architecture_relation",
+        "glossary_passage",
+        "glossary_use"
+      ],
+      "directedRelationships": [
+        [
+          "BP-1101",
+          "CONSUMES",
+          "IP-1158"
+        ],
+        [
+          "BP-1964",
+          "PRODUCES",
+          "IP-1158"
+        ]
+      ],
+      "archimateRelationships": [
+        {
+          "identifier": "id-relationship-000000026531",
+          "{http://www.w3.org/2001/XMLSchema-instance}type": "Access",
+          "source": "id-element-0000000742502d31313031",
+          "target": "id-element-0000000749502d31313538",
+          "accessType": "Read"
+        },
+        {
+          "identifier": "id-relationship-000000026532",
+          "{http://www.w3.org/2001/XMLSchema-instance}type": "Access",
+          "source": "id-element-0000000742502d31393634",
+          "target": "id-element-0000000749502d31313538",
+          "accessType": "Write"
+        }
+      ],
+      "archimateConsumerAcceptance": "Pending Archi and an independent consumer; no interoperability certification claimed.",
+      "visioPages": 10,
+      "visioFirstPageConnects": 4,
+      "visioCertification": "EXPERIMENTAL_NOT_MICROSOFT_VISIO_CERTIFIED"
+    },
+    {
+      "arm": "candidate",
+      "case": "WQW-001",
+      "captureComplete": true,
+      "snapshotId": "65234dfc-98a9-4b98-8865-5d84a4a713d0",
+      "snapshotSha256": "fd6644a538f86a94004dcd25f0e015adbeb6d2a393abcda0a6d94737486006cb",
+      "sourceSha256": "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+      "checks": {
+        "sourceHashMatchesSavedEvidence": true,
+        "reportDocxZipValid": true,
+        "reportDocxContainsCompleteRequirement": true,
+        "architectureDocxZipValid": true,
+        "architectureDocxContainsCompleteRequirement": true,
+        "architecturePdfContainsCompleteRequirement": true,
+        "architecturePdfContainsSnapshotId": true,
+        "csvElementIdsMatchSavedView": true,
+        "csvDirectedRelationshipsMatchSavedView": true,
+        "csvRowsReferenceSavedSnapshot": true,
+        "archimateXmlDigestMatchesManifest": true,
+        "archimateSnapshotMatches": true,
+        "archimateRequirementHashMatches": true,
+        "archimateCountsMatchSavedView": true,
+        "visioArtifactDigestMatchesManifest": true,
+        "visioSnapshotMatches": true,
+        "visioPackageZipValid": true,
+        "visioFirstPageHasTwoConnectionsPerRelationship": true
+      },
+      "artifacts": {
+        "architecture.archimate.zip": {
+          "sha256": "d13185e0e398338fd3c1080cdc4478ce8d4b26b50a07c61d095c4a8405af80fc",
+          "bytes": 25110
+        },
+        "architecture.csv": {
+          "sha256": "0025216de7a7fe7c54b9b0835dbd90f200f22c6fe69226f805a2cfb0d08be74f",
+          "bytes": 19393
+        },
+        "architecture.docx": {
+          "sha256": "f2e881b42d468df939469e1db58ffc37d1eb85a694054e2427f9687379c1e6f3",
+          "bytes": 110251
+        },
+        "architecture.pdf": {
+          "sha256": "7e385269002076b6209ecaf7d5bd05d4f604c3d4ad25259a1545b1f4fff42cb5",
+          "bytes": 49485
+        },
+        "architecture.svg": {
+          "sha256": "1d00af0cf0ae060c5c7ba0db4c2a8226c4d364c6ac03e850f477905a2524d9aa",
+          "bytes": 85839
+        },
+        "architecture.visio.zip": {
+          "sha256": "abb2e3151e3caf3f6d6e1c8f050b7028c804a6eee4e4932ed7d473f14f62565d",
+          "bytes": 65563
+        },
+        "architecture.xlsx": {
+          "sha256": "69bb92f50a407159d16e532f8d5484794e721f9b87000a0584ef77e6bdb2581d",
+          "bytes": 17348
+        },
+        "report.csv": {
+          "sha256": "23590c6ecd782ce62ec967ea3302fff522313ba4570b76985952facd894888e1",
+          "bytes": 29928
+        },
+        "report.docx": {
+          "sha256": "cbd7acd6b97227e3dd42147630243e66543879a1e77e7eec3d79b09ee1dbacbf",
+          "bytes": 159290
+        },
+        "report.html": {
+          "sha256": "7993ede339b8cff649b4abe051304020d94216d12192965364a32a64aa08155f",
+          "bytes": 259104
+        },
+        "report.json": {
+          "sha256": "d7c5ea5943a9fd6e9c0d4d4b24eb10dc6dc7fe30713ec86dc6d974ba59935e51",
+          "bytes": 1037897
+        },
+        "report.xlsx": {
+          "sha256": "7dc76275ecf01a0464eabe6e7728831240b32ac6678a69d0afc765b0eeecb550",
+          "bytes": 22623
+        }
+      },
+      "architecturePdfPages": 9,
+      "csvRowKinds": [
+        "architecture_element",
+        "architecture_relation",
+        "glossary_passage",
+        "glossary_use"
+      ],
+      "directedRelationships": [
+        [
+          "CP-1122",
+          "REALIZES",
+          "CR-1142"
+        ]
+      ],
+      "archimateRelationships": [
+        {
+          "identifier": "id-relationship-000000026531",
+          "{http://www.w3.org/2001/XMLSchema-instance}type": "Realization",
+          "source": "id-element-0000000743522d31313432",
+          "target": "id-element-0000000743502d31313232"
+        }
+      ],
+      "archimateConsumerAcceptance": "Pending Archi and an independent consumer; no interoperability certification claimed.",
+      "visioPages": 7,
+      "visioFirstPageConnects": 2,
+      "visioCertification": "EXPERIMENTAL_NOT_MICROSOFT_VISIO_CERTIFIED"
+    }
+  ]
+}

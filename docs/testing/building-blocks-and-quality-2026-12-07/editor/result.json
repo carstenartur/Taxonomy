@@ -1,0 +1,16 @@
+{
+  "browserErrors": [],
+  "loginSucceeded": true,
+  "sourceOptions": [
+    "",
+    "consumer",
+    "publisher"
+  ],
+  "interfaceOptions": "Existing public service · service · CoreServiceSelect a compatible existing element…Local implementation · local · CoreService",
+  "firstReview": "element:bb-procurement-45e84635bc4803c5cc5dBeforeObject absentAfterelement bb-procurement-45e84635bc4803c5cc5d type Capability {\n  title: \"Reviewed capability\";\n  x-block-digest: \"f37f605c8befbce51ac8293502688b0f264a8d3ae9d70fb21b783bbcca9bb91f\";\n  x-block-id: \"case-service\";\n  x-block-instance: \"procurement\";\n  x-block-source-branch: \"draft\";\n  x-block-source-commit: \"6e5f6eb6b5b74d9e6b02c6da8eb2e837650ccb21\";\n  x-block-source-element: \"cap\";\n  x-block-source-repository: \"publisher\";\n  x-block-version: 1;\n}\nrelation:local FULFILLS bb-procurement-45e84635bc4803c5cc5dBeforeObject absentAfterrelation local FULFILLS bb-procurement-45e84635bc4803c5cc5d {\n  status: proposed;\n  x-block-digest: \"f37f605c8befbce51ac8293502688b0f264a8d3ae9d70fb21b783bbcca9bb91f\";\n  x-block-id: \"case-service\";\n  x-block-instance: \"procurement\";\n  x-block-source-branch: \"draft\";\n  x-block-source-commit: \"6e5f6eb6b5b74d9e6b02c6da8eb2e837650ccb21\";\n  x-block-source-relation: \"service FULFILLS cap\";\n  x-block-source-repository: \"publisher\";\n  x-block-version: 1;\n}\nview:block-instance-procurementBeforeObject absentAfterview block-instance-procurement {\n  title: \"Case service\";\n  include: \"bb-procurement-45e84635bc4803c5cc5d\";\n  include: \"local\";\n  description: \"Reviewed reusable structure\";\n  x-block-baseline: \"element:bb-procurement-45e84635bc4803c5cc5d=3d03fceb8bf4fb24839d20abd17f2763ef25380e83cca37753424177fcc77a61\\nrelation:local FULFILLS bb-procurement-45e84635bc4803c5cc5d=b4dd00cf61742505f5eeb3c5574da19102fc9f1ef109d47c7b86a964d5e2c2ee\";\n  x-block-bindings: \"service=local\";\n  x-block-digest: \"f37f605c8befbce51ac8293502688b0f264a8d3ae9d70fb21b783bbcca9bb91f\";\n  x-block-element-ids: \"cap=bb-procurement-45e84635bc4803c5cc5d\\nservice=local\";\n  x-block-id: \"case-service\";\n  x-block-instance: \"procurement\";\n  x-block-interface-contracts: \"service=CoreService\";\n  x-block-owned: \"element:bb-procurement-45e84635bc4803c5cc5d\\nrelation:local FULFILLS bb-procurement-45e84635bc4803c5cc5d\";\n  x-block-relations: \"local FULFILLS bb-procurement-45e84635bc4803c5cc5d\";\n  x-block-source-branch: \"draft\";\n  x-block-source-commit: \"6e5f6eb6b5b74d9e6b02c6da8eb2e837650ccb21\";\n  x-block-source-repository: \"publisher\";\n  x-block-version: 1;\n  x-building-block-kind: \"instance-v1\";\n}\n",
+  "firstRevision": 1,
+  "secondRevision": 2,
+  "conflict": "Installed members have local changes or interface bindings no longer match their contracts; review them before choosing an update: element:bb-procurement-45e84635bc4803c5cc5d",
+  "conflictAcceptDisabled": true,
+  "publicationReceipt": "Building-block version saved in the working revision. Create a checkpoint and publish it through the source repository workflow before other repositories can reuse it."
+}

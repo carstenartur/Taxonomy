@@ -162,6 +162,59 @@ test('organization rules preserve source identity, require explicit acceptance a
     });
 });
 
+test('a direct policy can be removed after source access is lost without selecting an inherited rule or accepting a stale review',async()=>{
+    await fixture(async(page,field)=>{
+        await page.evaluate(()=>{
+            window.blockApi.buildingBlockSources=async()=>[];
+            window.blockApi.buildingBlockInstallations=async()=>({installations:[],obligations:[],policies:[
+                {targetOrganizationId:'city',ruleOrganizationId:'city',repositoryId:'source',blockId:'portal',mode:'REQUIRE'},
+                {targetOrganizationId:'city',ruleOrganizationId:'region',repositoryId:'source',blockId:'inherited',mode:'EXCLUDE'}
+            ]});
+            window.blockView.model.organizations.push({id:'region',title:'Region'});
+            window.blockPanel.update(null,false);
+            window.blockPanel.update(window.blockView,true);
+        });
+        await page.waitForFunction(()=>document.getElementById('editorBuildingBlocksPolicyInventory').textContent.includes('inherited'));
+        assert.deepEqual(await field('SourceRepository').locator('option').evaluateAll(nodes=>nodes.map(node=>node.value)),['']);
+        await field('Policies').locator('summary').click();
+        await field('Organization').selectOption('city'); await field('PolicyMode').selectOption('');
+        await field('PolicyRationale').fill('Remove the retired source policy and restore inheritance');
+        assert.equal(await field('PolicyToRemove').count(),1,'persisted direct rules remain selectable without their source catalogue');
+        const key=JSON.stringify(['city','source','portal']);
+        assert.deepEqual(await field('PolicyToRemove').locator('option').evaluateAll(nodes=>nodes.map(node=>node.value)),['',key]);
+        await field('PolicyToRemove').selectOption(key);
+        assert.equal(await field('PolicyPreview').isDisabled(),false);
+        await field('PolicyPreview').click(); await field('Review').waitFor({state:'visible'});
+        const first=await page.evaluate(()=>window.blockCalls.filter(call=>call.name.startsWith('policy')));
+        assert.equal(first.length,1);
+        assert.deepEqual({...first[0].request,context:undefined,metadata:undefined},
+            {context:undefined,metadata:undefined,organizationId:'city',sourceRepositoryId:'source',blockId:'portal',mode:null});
+        assert.match(await field('ReviewIdentity').textContent(),/city.*source.*portal/);
+        assert.equal(await page.evaluate(()=>window.blockCalls.filter(call=>call.name==='catalogue').length),0);
+        await field('Organization').selectOption('region');
+        assert.equal(await field('Review').isHidden(),true);
+        assert.equal(await field('PolicyPreview').isDisabled(),true);
+        assert.deepEqual(await field('PolicyToRemove').locator('option').evaluateAll(nodes=>nodes.map(node=>node.value)),['']);
+        await field('Organization').selectOption('city'); await field('PolicyToRemove').selectOption(key);
+        await field('PolicyPreview').click(); await field('Review').waitFor({state:'visible'});
+        await page.evaluate(()=>{
+            window.blockView.document.context.revision=8;
+            window.blockPanel.update(window.blockView,true);
+        });
+        assert.equal(await field('Review').isHidden(),true);
+        assert.equal(await field('Accept').isDisabled(),true);
+        assert.equal(await page.evaluate(()=>window.blockCalls.filter(call=>call.name==='policy-accept').length),0);
+        await field('PolicyToRemove').selectOption(key);
+        await field('PolicyPreview').click(); await field('Review').waitFor({state:'visible'});
+        await field('Accept').click(); await page.waitForFunction(()=>window.blockAccepts.length===1);
+        const calls=await page.evaluate(()=>window.blockCalls.filter(call=>call.name.startsWith('policy')));
+        assert.deepEqual(calls.at(-1),{name:'policy-accept',request:{...calls.at(-2).request,previewFingerprint:'f'.repeat(64)}});
+        assert.equal(calls.at(-1).request.context.revision,8);
+        assert.equal(calls.at(-1).request.organizationId,'city');
+        assert.equal(calls.at(-1).request.mode,null);
+    });
+});
+
 test('uncertain acceptance stays a deliberate retry of the same reviewed command without issuing an automatic second write',async()=>{
     await fixture(async(page,field)=>{
         await field('SourceRepository').selectOption('source'); await field('LoadCatalogue').click();

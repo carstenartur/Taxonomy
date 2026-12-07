@@ -141,6 +141,10 @@
                     <option value="EXCLUDE" data-i18n="editor.blocks.mode.EXCLUDE">Exclude</option>
                     <option value="" data-i18n="editor.blocks.mode.inherit">Remove direct rule and use inherited rules</option>
                 </select>
+                <div id="editorBuildingBlocksPolicyRemoval" hidden>
+                    <label for="editorBuildingBlocksPolicyToRemove" data-i18n="editor.blocks.policyToRemove">Saved direct rule to remove</label><select id="editorBuildingBlocksPolicyToRemove" disabled aria-describedby="editorBuildingBlocksPolicyRemovalHelp"></select>
+                    <p id="editorBuildingBlocksPolicyRemovalHelp" data-i18n="editor.blocks.policyRemovalHelp">Select a saved rule owned directly by the target organization. Removal remains available when its source repository is unavailable. Inherited ancestor rules are not removed here.</p>
+                </div>
                 <label for="editorBuildingBlocksPolicyRationale" data-i18n="editor.rationale">Reason</label><textarea id="editorBuildingBlocksPolicyRationale" rows="2" required maxlength="1000"></textarea>
                 <button id="editorBuildingBlocksPolicyPreview" type="submit" data-i18n="editor.preview">Preview change</button>
             </fieldset></form>

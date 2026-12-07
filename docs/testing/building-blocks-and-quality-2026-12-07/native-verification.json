@@ -1,0 +1,100 @@
+{
+  "runs": [
+    {
+      "kind": "native-capture",
+      "arm": "baseline",
+      "case": "PROC-001",
+      "logSha256": "874984001836653bf603486182263584c7807b23d9a4c14aa4b71fd908c8834c",
+      "summary": [
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 237.0 s -- in com.taxonomy.NativeReferencePortfolioSessionTest",
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "kind": "native-capture",
+      "arm": "baseline",
+      "case": "FIBF-001",
+      "logSha256": "cf54dc8fc6af010310260b123c3bb5a332e89786cfc603f2d585396e9f3846a1",
+      "summary": [
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 180.1 s -- in com.taxonomy.NativeReferencePortfolioSessionTest",
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "kind": "native-capture",
+      "arm": "baseline",
+      "case": "WQW-001",
+      "logSha256": "00c42db65f9e3df30cfde69c8da942aa92f3deeebe02c8766dad71728e2e12a9",
+      "summary": [
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 259.6 s -- in com.taxonomy.NativeReferencePortfolioSessionTest",
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "kind": "native-capture",
+      "arm": "candidate",
+      "case": "PROC-001",
+      "logSha256": "43e50f44d3f5216143842e81ab4002e3a5ce954650e806b2143c8f616caa1dc5",
+      "summary": [
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 284.6 s -- in com.taxonomy.NativeReferencePortfolioSessionTest",
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "kind": "native-capture",
+      "arm": "candidate",
+      "case": "FIBF-001",
+      "logSha256": "185ed3185b9e5a2b5ebb89dc24c243672fd520153d11f39bc4f87a9659bd71a9",
+      "summary": [
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 233.3 s -- in com.taxonomy.NativeReferencePortfolioSessionTest",
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "kind": "native-capture",
+      "arm": "candidate",
+      "case": "WQW-001",
+      "logSha256": "5dd6b254a9abaa094ad8abc00043818ca75c9ce664678c2f1e47f4e77acd864a",
+      "summary": [
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 282.6 s -- in com.taxonomy.NativeReferencePortfolioSessionTest",
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "kind": "paired-evaluation",
+      "case": "PROC-001",
+      "logSha256": "194313ad7e1dfc0e88bf89667818c2101a940189796cea95aed24f3a1273318e",
+      "summary": [
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.084 s -- in com.taxonomy.acceptance.ReferenceBudgetCampaignTest",
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "kind": "paired-evaluation",
+      "case": "FIBF-001",
+      "logSha256": "bc8efef666debaffec59e96803d3163a3b6f5f65aa345f951ea809bef3cbbb6a",
+      "summary": [
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.141 s -- in com.taxonomy.acceptance.ReferenceBudgetCampaignTest",
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "kind": "paired-evaluation",
+      "case": "WQW-001",
+      "logSha256": "6768c2278fbccd8fd5dd668a1d920c071f66f58be2e94c4ece028b7c2fca95bc",
+      "summary": [
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.199 s -- in com.taxonomy.acceptance.ReferenceBudgetCampaignTest",
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    }
+  ]
+}

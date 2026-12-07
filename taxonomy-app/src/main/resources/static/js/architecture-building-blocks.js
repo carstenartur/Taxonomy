@@ -6,7 +6,7 @@ window.TaxonomyBuildingBlocks = (function () {
         function el(name) { return options.root.querySelector('#editorBuildingBlocks' + name); }
         var panel = el('Panel'), view = null, writable = false, busy = false, locked = false;
         var generation = 0, reviewed = null, catalogue = null, inventory = null, loadedStand = null, dirty = false;
-        var currentStand = null, currentScope = null;
+        var currentStand = null, currentScope = null, inventoryStand = null;
         function context() { return view?.document.context; }
         function snapshotContext() { return Object.defineProperties({}, Object.getOwnPropertyDescriptors(context())); }
         function scope(value) {
@@ -29,7 +29,8 @@ window.TaxonomyBuildingBlocks = (function () {
             ['PublishFields','SourceFields','InstallFields','PolicyFields'].forEach(name => { el(name).disabled = disabled; });
             el('Installed').disabled = disabled; el('Refresh').disabled = disabled;
             el('InstallPreview').disabled = disabled || !selectedBlock();
-            el('PolicyPreview').disabled = disabled || !selectedBlock() || !(view?.model?.organizations || []).length;
+            el('PolicyPreview').disabled = disabled || !(value('PolicyMode') ? selectedBlock() : selectedDirectPolicy())
+                || !(view?.model?.organizations || []).length;
             el('Accept').disabled = disabled || !reviewed || reviewed.conflicts;
             panel.setAttribute('aria-busy', String(busy));
         }
@@ -41,6 +42,20 @@ window.TaxonomyBuildingBlocks = (function () {
         function clearError() { el('Error').textContent = ''; el('Error').hidden = true; }
         function report(error) { options.report(error, el('Error')); el('Error').focus(); }
         function selectedBlock() { return catalogue && value('Block') !== '' ? catalogue.blocks[Number(value('Block'))] : null; }
+        function policyKey(rule) { return JSON.stringify([rule.ruleOrganizationId,rule.repositoryId,rule.blockId]); }
+        function directPolicies() {
+            if (inventoryStand !== stand(context())) return [];
+            return (inventory?.policies || []).filter(rule => rule.targetOrganizationId === rule.ruleOrganizationId
+                && rule.ruleOrganizationId === value('Organization'));
+        }
+        function selectedDirectPolicy() { return directPolicies().find(rule => policyKey(rule) === value('PolicyToRemove')); }
+        function renderPolicyRemoval() {
+            var removal = value('PolicyMode') === '';
+            el('PolicyRemoval').hidden = !removal;
+            el('PolicyToRemove').disabled = !removal; el('PolicyToRemove').required = removal;
+            choices('PolicyToRemove', directPolicies().map(rule => [policyKey(rule), t('editor.blocks.directPolicyEntry',
+                rule.ruleOrganizationId,rule.repositoryId,rule.blockId,t('editor.blocks.mode.' + rule.mode))]));
+        }
         function sourcePin(block) {
             return {repositoryId:catalogue.repositoryId,branch:catalogue.branch,commit:catalogue.commit,
                 blockId:block.blockId,version:block.version,digest:block.digest};
@@ -71,7 +86,7 @@ window.TaxonomyBuildingBlocks = (function () {
             checkboxes('Elements', (view?.model?.elements || []).map(item => ({id:item.id,title:label(item)})), selected);
             renderSelection();
             choices('Organization', (view?.model?.organizations || []).map(item => [item.id, item.title + ' · ' + item.id]));
-            renderBindings();
+            renderBindings(); renderPolicyRemoval();
         }
         function renderBindings() {
             var block = selectedBlock(), container = el('Bindings'), previous = {};
@@ -121,6 +136,7 @@ window.TaxonomyBuildingBlocks = (function () {
                 item.textContent = t('editor.blocks.' + key, rule.targetOrganizationId,rule.repositoryId,rule.blockId,instances.join(', '));
                 obligations.append(item);
             });
+            renderPolicyRemoval();
         }
         async function overview() {
             if (panel.hidden || !panel.open || !context() || loadedStand === stand(context())) return;
@@ -128,7 +144,7 @@ window.TaxonomyBuildingBlocks = (function () {
             try {
                 var results = await Promise.all([api.buildingBlockSources(origin), api.buildingBlockInstallations(origin)]);
                 if (panel.hidden || identity !== stand(context())) return;
-                var sources = results[0]; inventory = results[1];
+                var sources = results[0]; inventory = results[1]; inventoryStand = identity;
                 choices('SourceRepository', sources.map(item => [item.repositoryId,item.displayName || item.repositoryId]));
                 el('SourceRepository').__sources = sources;
                 renderInventory(); renderBindings(); controls();
@@ -173,6 +189,7 @@ window.TaxonomyBuildingBlocks = (function () {
             renderBindings(); dirty = true;
         });
         el('Elements').addEventListener('change', renderSelection);
+        ['Organization','PolicyMode'].forEach(name => el(name).addEventListener('change', renderPolicyRemoval));
         ['PublishForm','InstallForm','PolicyForm'].forEach(name => {
             ['input','change'].forEach(event => el(name).addEventListener(event, function () { dirty = true; invalidate(); clearError(); }));
         });
@@ -182,6 +199,8 @@ window.TaxonomyBuildingBlocks = (function () {
                 request.context.branch,request.context.revision,request.metadata.rationale);
             if (request.source) el('ReviewIdentity').textContent += '\n' + t('editor.blocks.sourceIdentity',request.source.repositoryId,
                 request.source.branch,request.source.commit,request.source.blockId,request.source.version);
+            if (kind === 'policy') el('ReviewIdentity').textContent += '\n' + t('editor.blocks.policyReviewIdentity',
+                request.organizationId,request.sourceRepositoryId,request.blockId,t('editor.blocks.mode.' + (request.mode || 'inherit')));
             var changes = result.preview?.change?.changes || result.preview?.changes || [], container = el('Changes');
             changes.forEach(change => {
                 var heading = document.createElement('h4'), diff = document.createElement('div'); heading.textContent = change.id;
@@ -228,9 +247,15 @@ window.TaxonomyBuildingBlocks = (function () {
                 {source:sourcePin(block),instanceId:value('InstanceId'),interfaceBindings:bindings}));
         });
         el('PolicyForm').addEventListener('submit', function (event) {
-            event.preventDefault(); var block = selectedBlock(); if (!block) return;
+            event.preventDefault(); var mode = value('PolicyMode');
+            if (!mode) {
+                var rule = selectedDirectPolicy(); if (!rule) return;
+                return preview('policy',Object.assign(baseRequest(value('PolicyRationale')),{organizationId:rule.ruleOrganizationId,
+                    sourceRepositoryId:rule.repositoryId,blockId:rule.blockId,mode:null}));
+            }
+            var block = selectedBlock(); if (!block) return;
             return preview('policy',Object.assign(baseRequest(value('PolicyRationale')),{organizationId:value('Organization'),
-                sourceRepositoryId:catalogue.repositoryId,blockId:block.blockId,mode:value('PolicyMode') || null}));
+                sourceRepositoryId:catalogue.repositoryId,blockId:block.blockId,mode}));
         });
         el('Accept').addEventListener('click', async function () {
             if (!writable || busy || locked || !reviewed || reviewed.conflicts || stand(reviewed.request.context) !== stand(context())) return;
@@ -260,7 +285,7 @@ window.TaxonomyBuildingBlocks = (function () {
                 if (changed || panel.hidden) invalidate();
                 if (changedScope) {
                     ['PublishForm','SourceForm','InstallForm','PolicyForm'].forEach(name => el(name).reset());
-                    catalogue = null; inventory = null; loadedStand = null; dirty = false;
+                    catalogue = null; inventory = null; inventoryStand = null; loadedStand = null; dirty = false;
                     el('Receipt').textContent = ''; clearError(); choices('Block',[]); renderInventory();
                 }
                 if (changed) renderModel(); controls(); overview();

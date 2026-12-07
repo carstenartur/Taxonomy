@@ -1,0 +1,190 @@
+{
+  "baseline" : {
+    "oracleSha256" : "88f093dcbdc97db16d3aab18bc4ae46aeef8a3a70e1eecd1dc94aea87869183f",
+    "submittedAnalysisSettings" : {
+      "provider" : "CUSTOM_OPENAI",
+      "analysisLanguage" : "de",
+      "maxArchitectureNodes" : 48,
+      "candidateReview" : true,
+      "model" : {
+        "scope" : {
+          "taxonomyRoots" : [ "BP", "BR", "CP", "CI", "CO", "CR", "IP", "UA" ],
+          "mode" : "FULL",
+          "architectureFragments" : true
+        }
+      }
+    },
+    "benchmarkPaths" : {
+      "main" : "WQW-RESULT",
+      "exception" : "WQW-RESTART"
+    },
+    "firstObservedBenchmarkPaths" : {
+      "main" : null,
+      "exception" : null
+    },
+    "observations" : [ {
+      "attempt" : "1",
+      "snapshotId" : "abcb43f1-5b37-4198-b2ae-722c939d39e2",
+      "snapshotSha256" : "d22f978fc12c8309057f7fa9d4c105a3284fb836a33df9365eec877148ad94d8",
+      "elapsedToObservedSnapshotMs" : 252746,
+      "technicalStatus" : "PARTIAL",
+      "model" : "assistant-path-review",
+      "provider" : "CUSTOM_OPENAI",
+      "taxonomyFingerprint" : "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+      "promptFingerprint" : "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+      "analysisScope" : {
+        "taxonomyRoots" : [ "BP", "BR", "CI", "CO", "CP", "CR", "IP", "UA" ],
+        "mode" : "FULL",
+        "architectureFragments" : true
+      },
+      "sourceSha256" : "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+      "jobSha256" : "0d8731e8b4364e6d289a7d0b677e9278b5888958382d2746bd19d5e605031b41",
+      "relationStopReason" : "",
+      "maxTotalCalls" : 64,
+      "callsPerSlice" : 16,
+      "relationCalls" : 16,
+      "relationCallsThisCycle" : 16,
+      "journalAttemptedCalls" : 18,
+      "journalCompletedCalls" : 13,
+      "functionalReview" : {
+        "reviewer" : "Independent assistant functional architecture review (not human; blinded arms A/B)",
+        "DUTY" : {
+          "CONTRADICTED" : 0,
+          "MISSING" : 0,
+          "PARTIAL" : 0,
+          "SUPPORTED" : 0,
+          "UNASSESSED" : 0
+        },
+        "PATH" : {
+          "CONTRADICTED" : 0,
+          "MISSING" : 1,
+          "PARTIAL" : 1,
+          "SUPPORTED" : 0,
+          "UNASSESSED" : 0
+        },
+        "openCriteria" : [ "WQW-RESULT", "WQW-RESTART" ],
+        "humanCorrectionSeconds" : null,
+        "assistantCorrectionSeconds" : null,
+        "unsupportedAdditions" : null,
+        "benchmarkPathVerdicts" : {
+          "main" : "PARTIAL",
+          "exception" : "MISSING"
+        },
+        "requiredPathCoverage" : {
+          "supported" : 0,
+          "required" : 2,
+          "recall" : 0.0
+        }
+      },
+      "relay" : {
+        "completedRequestsContainingExactSource" : 16,
+        "deliveredRequestsContainingExactSource" : 16,
+        "otherReceiptsOverlappingWindow" : 0,
+        "sourceBoundRelayWaitMs" : 248569,
+        "attestedFreshDeliveries" : 16,
+        "unclassifiedDeliveries" : 0,
+        "sourceBoundRequestsAcrossWindowBoundary" : 0,
+        "freshModelCalls" : 16,
+        "requestsWithoutTerminalReceiptForModel" : 0
+      }
+    } ],
+    "caseId" : "WQW-001",
+    "firstObservedSupportedPath" : null,
+    "firstObservedUsableDraft" : null,
+    "unobservedRelationBudgets" : [ 32, 64 ]
+  },
+  "candidate" : {
+    "oracleSha256" : "88f093dcbdc97db16d3aab18bc4ae46aeef8a3a70e1eecd1dc94aea87869183f",
+    "submittedAnalysisSettings" : {
+      "provider" : "CUSTOM_OPENAI",
+      "analysisLanguage" : "de",
+      "maxArchitectureNodes" : 48,
+      "candidateReview" : true,
+      "model" : {
+        "scope" : {
+          "taxonomyRoots" : [ "BP", "BR", "CP", "CI", "CO", "CR", "IP", "UA" ],
+          "mode" : "FULL",
+          "architectureFragments" : true
+        }
+      }
+    },
+    "benchmarkPaths" : {
+      "main" : "WQW-RESULT",
+      "exception" : "WQW-RESTART"
+    },
+    "firstObservedBenchmarkPaths" : {
+      "main" : null,
+      "exception" : null
+    },
+    "observations" : [ {
+      "attempt" : "1",
+      "snapshotId" : "65234dfc-98a9-4b98-8865-5d84a4a713d0",
+      "snapshotSha256" : "fd6644a538f86a94004dcd25f0e015adbeb6d2a393abcda0a6d94737486006cb",
+      "elapsedToObservedSnapshotMs" : 276972,
+      "technicalStatus" : "PARTIAL",
+      "model" : "assistant-path-review",
+      "provider" : "CUSTOM_OPENAI",
+      "taxonomyFingerprint" : "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+      "promptFingerprint" : "ef0c8c61c82c1c815462d0e1465a35c3f0d65f95ba53bf24a871643329b94fc7",
+      "analysisScope" : {
+        "taxonomyRoots" : [ "BP", "BR", "CI", "CO", "CP", "CR", "IP", "UA" ],
+        "mode" : "FULL",
+        "architectureFragments" : true
+      },
+      "sourceSha256" : "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+      "jobSha256" : "3dfd16a16d3da9ac13c2c8091369825440e422eb6214c1239dc325ba35fa66e4",
+      "relationStopReason" : "",
+      "maxTotalCalls" : 64,
+      "callsPerSlice" : 16,
+      "relationCalls" : 16,
+      "relationCallsThisCycle" : 16,
+      "journalAttemptedCalls" : 18,
+      "journalCompletedCalls" : 14,
+      "functionalReview" : {
+        "reviewer" : "Independent assistant functional architecture review (not human; blinded arms A/B)",
+        "DUTY" : {
+          "CONTRADICTED" : 0,
+          "MISSING" : 0,
+          "PARTIAL" : 0,
+          "SUPPORTED" : 0,
+          "UNASSESSED" : 0
+        },
+        "PATH" : {
+          "CONTRADICTED" : 0,
+          "MISSING" : 1,
+          "PARTIAL" : 1,
+          "SUPPORTED" : 0,
+          "UNASSESSED" : 0
+        },
+        "openCriteria" : [ "WQW-RESULT", "WQW-RESTART" ],
+        "humanCorrectionSeconds" : null,
+        "assistantCorrectionSeconds" : null,
+        "unsupportedAdditions" : null,
+        "benchmarkPathVerdicts" : {
+          "main" : "PARTIAL",
+          "exception" : "MISSING"
+        },
+        "requiredPathCoverage" : {
+          "supported" : 0,
+          "required" : 2,
+          "recall" : 0.0
+        }
+      },
+      "relay" : {
+        "completedRequestsContainingExactSource" : 16,
+        "deliveredRequestsContainingExactSource" : 16,
+        "otherReceiptsOverlappingWindow" : 0,
+        "sourceBoundRelayWaitMs" : 272373,
+        "attestedFreshDeliveries" : 16,
+        "unclassifiedDeliveries" : 0,
+        "sourceBoundRequestsAcrossWindowBoundary" : 0,
+        "freshModelCalls" : 16,
+        "requestsWithoutTerminalReceiptForModel" : 0
+      }
+    } ],
+    "caseId" : "WQW-001",
+    "firstObservedSupportedPath" : null,
+    "firstObservedUsableDraft" : null,
+    "unobservedRelationBudgets" : [ 32, 64 ]
+  }
+}

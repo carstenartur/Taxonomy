@@ -65,6 +65,8 @@ class BuildingBlockEditorJournalTest {
                 new RedoArchitectureCommand(UUID.fromString(undo.operationId()))));
         assertThat(ArchitectureBuildingBlocks.installations(restarted.read(context, null).dsl())).singleElement()
                 .extracting(Installation::source).isEqualTo(pin);
+        // A readable legacy installation may lack contracts; a valid retry also proves the contract survived replay.
+        assertThat(new ArchitectureDslCommands().apply(restarted.read(context, null).dsl(), install).changes()).isEmpty();
     }
 
     private static Metadata metadata() {

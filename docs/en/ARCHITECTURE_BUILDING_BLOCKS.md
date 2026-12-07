@@ -34,6 +34,18 @@ of obsolete members. Resolve those design decisions and preview again; the
 operation does not silently overwrite them. Existing rejected relationships
 cannot become proposals through reuse.
 
+An interface binding records its required element type and any catalogue identity
+declared by the source. If either constraint later becomes incompatible with the
+target element, a required installation remains an outstanding review obligation;
+updates and retries of the same source pin are blocked. Local title and description
+changes remain valid.
+
+Instances from earlier intermediate versions without recorded interface contracts
+remain readable. Those with interfaces do not satisfy REQUIRE and cannot be
+updated automatically. They need a reviewed replacement; this version does not
+automatically migrate them or infer their original contracts from mutable target
+elements.
+
 ## Organization rules
 
 Rules identify a source repository and block family. The nearest rule on the
@@ -42,9 +54,15 @@ selected organization's ancestor chain wins; siblings do not apply.
 | Rule | Effect |
 |---|---|
 | **PREFER** | Ranks the publication before ordinary catalogue offers; adoption remains explicit. |
-| **REQUIRE** | Ranks and labels the publication. A missing instance or changed installed member baseline remains an outstanding review obligation. |
+| **REQUIRE** | Ranks and labels the publication. A missing instance, changed installed member baseline or incompatible interface binding remains an outstanding review obligation. |
 | **EXCLUDE** | Prevents adoption and updates. Existing instances remain visible as policy conflicts until the architecture is explicitly resolved. |
 | **Remove direct rule** | Restores the nearest inherited rule, if present. |
+
+To remove a direct rule, select its owning target organization, choose **Remove
+direct rule** and select the saved rule by its organization, source repository
+and block identity. Preview and accept the removal. This remains available if
+the source repository is no longer readable. Inherited ancestor rules do not
+appear in this removal selection.
 
 Historical versions retain their recorded pins, rules and obligations. Reuse
 provides a graph and its provenance; it does not prove that the target project's

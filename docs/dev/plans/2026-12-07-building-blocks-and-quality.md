@@ -74,3 +74,20 @@ The domain change, browser change and functional-search change are developed in
 separate worktrees. The integration branch owns application endpoints, security,
 end-to-end execution, source review and the final evidence report. No public
 reference criteria or existing quality threshold is relaxed to improve a result.
+
+## Recorded implementation and review
+
+The lifecycle, editor, authorization, diagnostics and bounded missing-start search
+are implemented. Independent review additionally repaired removal of direct
+policies after source-access loss and persisted interface-contract checks for
+REQUIRE and safe updates. Legacy interface bindings without a recorded contract
+remain readable and require a reviewed replacement; no automatic migration was
+introduced.
+
+The [implementation and quality report](../../testing/building-blocks-and-quality-2026-12-07/README.md)
+contains the final focused verification, six original native captures, 96 fresh
+responder deliveries, independent criterion reviews, paired evaluations and
+export evidence. No complete reference main/exception pair was supported within
+the observed 16-call budget. The report preserves that limitation and the excluded
+setup attempts. Required main-target CI and ordinary integration remain tracked
+by the linked pull requests.

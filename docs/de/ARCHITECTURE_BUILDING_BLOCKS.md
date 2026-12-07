@@ -50,6 +50,19 @@ geprüft. Ein vorhandener Ablehnungsentscheid wird durch die Übernahme nicht
 aufgehoben. Die Regeln des aktiven Architekturprofils gelten auch für die
 eingefügten Beziehungen.
 
+Eine Schnittstellenbindung hält den erforderlichen Elementtyp und, falls die
+Quelle sie festlegt, die Katalogidentität fest. Ändert sich einer dieser Werte
+später am Zielelement, bleibt eine vorgeschriebene Installation prüfbedürftig;
+auch Aktualisierung und erneute Übernahme desselben Quellstands werden blockiert.
+Lokale Änderungen an Titel oder Beschreibung bleiben möglich.
+
+Instanzen aus älteren Zwischenständen ohne aufgezeichneten Schnittstellenvertrag
+bleiben lesbar. Bei vorhandenen Schnittstellen gelten sie jedoch nicht als
+erfüllte Pflicht und können nicht automatisch aktualisiert werden. Dafür ist
+eine fachlich geprüfte Ersetzung erforderlich; eine automatische Migration oder
+Ableitung des ursprünglichen Vertrags aus inzwischen veränderten Zielelementen
+findet nicht statt.
+
 ## Organisationsregeln
 
 Eine Regel bezieht sich auf ein Quellrepository und eine Bausteinkennung.
@@ -59,9 +72,15 @@ Die nächstgelegene Festlegung der ausgewählten Zielorganisation oder ihrer
 | Regel | Wirkung |
 |---|---|
 | **PREFER – bevorzugen** | Der Baustein erscheint im Katalog vor gewöhnlichen Angeboten. Die Übernahme bleibt eine ausdrückliche Entscheidung. |
-| **REQUIRE – vorschreiben** | Der Katalog hebt den Baustein hervor. Eine fehlende Instanz oder ein nach der Übernahme geänderter Mitgliederstand bleibt als offene Pflicht sichtbar. |
+| **REQUIRE – vorschreiben** | Der Katalog hebt den Baustein hervor. Eine fehlende Instanz, ein geänderter Mitgliederstand oder eine unpassende Schnittstellenbindung bleibt als offene Pflicht sichtbar. |
 | **EXCLUDE – ausschließen** | Neue Übernahmen und Aktualisierungen sind gesperrt. Bereits vorhandene Instanzen bleiben erhalten und werden als zu klärender Regelkonflikt genannt. |
 | **Direkte Regel entfernen** | Die Festlegung der nächstgelegenen übergeordneten Einheit wird wieder wirksam, sofern eine vorhanden ist. |
+
+Zum Entfernen wählen Sie die regelgebende Zielorganisation, **Eigene Regel
+entfernen** und die gespeicherte Regel anhand von Organisation, Quellrepository
+und Bausteinkennung. Prüfen und bestätigen Sie die Vorschau. Das bleibt möglich,
+wenn das Quellrepository nicht mehr lesbar ist. Geerbte Regeln übergeordneter
+Einheiten erscheinen nicht in dieser Auswahl.
 
 Die Regeln und ihre Erfüllung gehören zur angezeigten Architekturversion.
 Historische Stände behalten ihre damaligen Instanzen und Pflichten. Eine Regel

@@ -1,0 +1,38 @@
+{
+  "reviewScope": "Focused independent code architecture review; not a formal proof or human domain acceptance.",
+  "componentBoundaries": {
+    "dsl": "Frozen portable graph integrity, publication identity, interface contracts and safe updates",
+    "application": "Source authorization, pinned source reconstruction, target context and exact preview",
+    "workspaceEditor": "Optimistic revisions, command identity, audit, checkpoint, undo/redo",
+    "browser": "Selection, explicit preview and acceptance, stale input/context invalidation"
+  },
+  "findings": [
+    {
+      "id": "POLICY_REMOVAL_AFTER_SOURCE_LOSS",
+      "status": "FIXED",
+      "reproduction": "Save a direct policy, revoke source access or archive the source, then reopen the editor. The original form required a catalogue selection and could not remove the persisted rule.",
+      "resolution": "Select a persisted direct rule from current target inventory by organization/repository/block identity, excluding inherited ancestor rules; retain explicit preview/accept and revision invalidation.",
+      "fixCommit": "ea5155e8667a075a5b2e8eec7bf44fe9a15772ef",
+      "integrationCommit": "a43cd608"
+    },
+    {
+      "id": "INTERFACE_CONTRACT_DRIFT",
+      "status": "FIXED",
+      "reproduction": "Adopt a legal interface-only System block under REQUIRE, then change the existing bound target to Capability. The original member-only baseline still reported fulfillment.",
+      "resolution": "Persist required type and optional catalogue UUID separately from owned members; check REQUIRE, update and same-pin retry while preserving local title/description ownership.",
+      "fixCommit": "ec2b88825c6e737387a61f02bb2b4889ca596413",
+      "integrationCommit": "40502261"
+    },
+    {
+      "id": "AMBIGUOUS_CATALOGUE_UUID",
+      "status": "FIXED",
+      "reproduction": "Imported target DSL contains two UUID properties; the AST property helper and mapped model select different values.",
+      "resolution": "When the source declares a catalogue UUID contract, multiple target UUID declarations cannot satisfy it.",
+      "fixCommit": "ec2b88825c6e737387a61f02bb2b4889ca596413"
+    }
+  ],
+  "explicitLimitations": [
+    "Legacy instance-v1 manifests without stored contracts remain readable; if they bind interfaces, REQUIRE remains pending and update/retry requires a reviewed replacement. No automatic migration or inference from mutable targets is implemented.",
+    "A structurally valid installed building block and a fulfilled installation policy do not prove functional completion of the target business requirement."
+  ]
+}
