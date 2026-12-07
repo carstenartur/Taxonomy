@@ -8,6 +8,12 @@ import java.util.List;
 public interface WorkspaceVerificationLedger {
     int MAX_PAYLOAD_BYTES = 16 * 1024;
 
+    /** Rechecks the active web principal and the permissions needed to attach an external result. */
+    @FunctionalInterface
+    interface Actor {
+        String requireVerificationActor(String username);
+    }
+
     record Entry(String id, String checkpoint, String actor, Instant recordedAt, String payload) {}
 
     /**

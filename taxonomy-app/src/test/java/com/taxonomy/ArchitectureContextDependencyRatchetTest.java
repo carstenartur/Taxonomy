@@ -569,6 +569,39 @@ class ArchitectureContextDependencyRatchetTest {
                 .as("the redirect helper must not reach feature services or application composition").isEmpty();
     }
 
+    @Test
+    void workbenchPublishesExternalEvidenceOnlyThroughTheDedicatedPostAndLedger() {
+        // The manifest carries the selected readable checkpoint and detached evidence receipts.
+        // Only the explicit POST records a receipt; expanding package counts alone cannot protect this distinction.
+        String workbench = "com.taxonomy.portfolio.workbench";
+        String service = workbench + ".SourceCoverageManifestService";
+        String ledger = "com.taxonomy.workspace.service.WorkspaceVerificationLedger";
+        var classes = new ClassFileImporter().withImportOption(new ImportOption.DoNotIncludeTests())
+                .importPackages(workbench);
+        Set<String> ledgerOperations = new TreeSet<>();
+        Set<String> publishers = new TreeSet<>();
+        for (var origin : classes) {
+            assertThat(origin.getDirectDependenciesFromSelf()).as("%s uses workspace ports for checkpoint access", origin.getName())
+                    .noneMatch(edge -> edge.getTargetClass().getPackageName().startsWith("com.taxonomy.workspace.storage")
+                            || edge.getTargetClass().getPackageName().startsWith("org.eclipse.jgit"));
+            for (var access : origin.getCodeUnitAccessesFromSelf()) {
+                String target = access.getTargetOwner().getName();
+                if (target.equals(ledger)) {
+                    ledgerOperations.add(access.getOriginOwner().getName() + "." + access.getOrigin().getName()
+                            + " -> " + access.getName());
+                }
+                if (target.equals(service) && access.getName().equals("recordExternalVerification")) {
+                    // Even a call through an existing class pair must not make a read or export publish evidence.
+                    assertThat(access.getOrigin().isAnnotatedWith(org.springframework.web.bind.annotation.PostMapping.class)).isTrue();
+                    publishers.add(access.getOriginOwner().getName() + "." + access.getOrigin().getName());
+                }
+            }
+        }
+        assertThat(ledgerOperations).containsExactlyInAnyOrder(service + ".externalVerifications -> list",
+                service + ".recordExternalVerification -> append");
+        assertThat(publishers).containsExactly(workbench + ".SourceCoverageManifestController.recordExternalVerification");
+    }
+
     private static String callSignature(JavaCodeUnitAccess<?> access) {
         return access.getTargetOwner().getName() + "." + access.getName() + "("
                 + String.join(",", access.getTarget().getRawParameterTypes().stream().map(JavaClass::getName).toList()) + ")";

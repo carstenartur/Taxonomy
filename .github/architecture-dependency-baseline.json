@@ -2015,7 +2015,7 @@
       "fromPackage": "com.taxonomy.portfolio.workbench",
       "toContext": "workspace",
       "toPackage": "com.taxonomy.workspace.service",
-      "classDependencyCount": 11
+      "classDependencyCount": 17
     },
     {
       "fromContext": "preferences",

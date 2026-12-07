@@ -5,6 +5,7 @@ import com.taxonomy.workspace.service.RepositoryContext;
 import com.taxonomy.workspace.service.RepositoryScope;
 import com.taxonomy.workspace.service.WorkspaceDslReadPort;
 import com.taxonomy.workspace.service.WorkspaceVerificationLedger;
+import com.taxonomy.workspace.service.WorkspaceVerificationAccess;
 import org.eclipse.jgit.errors.IncorrectObjectTypeException;
 import org.eclipse.jgit.errors.MissingObjectException;
 import org.eclipse.jgit.lib.Constants;
@@ -16,6 +17,8 @@ import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.TagBuilder;
 import org.eclipse.jgit.revwalk.RevWalk;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
@@ -32,7 +35,7 @@ import java.util.regex.Pattern;
 
 /** Private immutable Git refs pin the tested commit independently of model branch history. */
 @Component
-public final class GitWorkspaceVerificationLedger implements WorkspaceVerificationLedger {
+public class GitWorkspaceVerificationLedger implements WorkspaceVerificationLedger {
     private static final String NAMESPACE = "refs/taxonomy/verification/";
     private static final Pattern DIGEST = Pattern.compile("[0-9a-f]{64}");
     private static final int MAX_ENTRIES_PER_SUBJECT = 1024;
@@ -45,11 +48,22 @@ public final class GitWorkspaceVerificationLedger implements WorkspaceVerificati
 
     private final DslGitRepositoryFactory repositories;
 
-    public GitWorkspaceVerificationLedger(DslGitRepositoryFactory repositories) {
+    private final WorkspaceVerificationAccess access;
+    private final int entryLimit;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public GitWorkspaceVerificationLedger(DslGitRepositoryFactory repositories, WorkspaceVerificationAccess access) {
+        this(repositories, access, MAX_ENTRIES_PER_SUBJECT);
+    }
+
+    GitWorkspaceVerificationLedger(DslGitRepositoryFactory repositories, WorkspaceVerificationAccess access, int entryLimit) {
+        this.entryLimit = entryLimit;
+        this.access = Objects.requireNonNull(access);
         this.repositories = Objects.requireNonNull(repositories);
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = IOException.class)
     public Entry append(RepositoryContext context, String subject, String checkpoint, String payload) throws IOException {
         Objects.requireNonNull(context, "context");
         if (context.scope() != RepositoryScope.WORKSPACE) {
@@ -62,14 +76,20 @@ public final class GitWorkspaceVerificationLedger implements WorkspaceVerificati
         requireActor(actor);
         requirePayload(payload);
         String id = identity(branchKey, subject, commit, actor, payload);
+        // A fresh transaction acquires the same database fences on every application instance.
+        // Hold them across the refreshed quota check and the expected-absent Git ref update.
+        Runnable requireCurrentActor = access.lockForAppend(context);
         var storage = repositories.resolveRepository(context);
         var repository = storage.getGitRepository();
         synchronized (repository) {
             requireReachable(storage, context.branch(), commit);
             String refName = prefix + id;
             Ref existing = storage.readFreshRef(refName);
-            if (existing != null) return read(repository, existing, branchKey, subject);
-            if (refs(repository, prefix).size() == MAX_ENTRIES_PER_SUBJECT) {
+            if (existing != null) {
+                requireCurrentActor.run();
+                return read(repository, existing, branchKey, subject);
+            }
+            if (refs(repository, prefix).size() >= entryLimit) {
                 throw new IOException("Verification evidence ledger is full for this subject");
             }
             var entry = new Entry(id, commit, actor, Instant.now(), payload);
@@ -79,6 +99,7 @@ public final class GitWorkspaceVerificationLedger implements WorkspaceVerificati
             var update = repository.updateRef(refName, true);
             update.setExpectedOldObjectId(ObjectId.zeroId());
             update.setNewObjectId(tagId);
+            requireCurrentActor.run();
             if (update.update() == RefUpdate.Result.NEW) return entry;
 
             // An independent writer can win the expected-absent update for the same receipt.
@@ -137,9 +158,7 @@ public final class GitWorkspaceVerificationLedger implements WorkspaceVerificati
     private static List<Ref> refs(Repository repository, String prefix) throws IOException {
         synchronized (repository) {
             repository.scanForRepoChanges();
-            List<Ref> found = repository.getRefDatabase().getRefsByPrefix(prefix);
-            if (found.size() > MAX_ENTRIES_PER_SUBJECT) throw new IOException("Verification evidence ledger exceeds its subject limit");
-            return found;
+            return repository.getRefDatabase().getRefsByPrefix(prefix);
         }
     }
 

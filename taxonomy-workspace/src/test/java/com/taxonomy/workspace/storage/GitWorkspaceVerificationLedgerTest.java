@@ -3,6 +3,7 @@ package com.taxonomy.workspace.storage;
 import com.taxonomy.identity.StableIdentityHash;
 import com.taxonomy.workspace.service.RepositoryContext;
 import com.taxonomy.workspace.service.WorkspaceVerificationLedger;
+import com.taxonomy.workspace.service.WorkspaceVerificationAccess;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.RefUpdate;
 import org.junit.jupiter.api.Test;
@@ -28,10 +29,10 @@ class GitWorkspaceVerificationLedgerTest {
             var repository = factory.resolveRepository(SOURCE);
             String tested = repository.commitDsl("draft", "# tested model", "seed", "Tested checkpoint");
             String later = repository.commitDsl("draft", "# later model", "seed", "Later checkpoint");
-            var ledger = new GitWorkspaceVerificationLedger(factory);
+            var ledger = ledger(factory);
 
             var first = ledger.append(SOURCE, SUBJECT, tested.toUpperCase(Locale.ROOT), PAYLOAD);
-            var reopened = new GitWorkspaceVerificationLedger(factory);
+            var reopened = ledger(factory);
             assertThat(reopened.append(SOURCE, SUBJECT, tested, PAYLOAD)).isEqualTo(first);
             assertThat(reopened.list(SOURCE, SUBJECT)).containsExactly(first);
             assertThat(first.checkpoint()).isEqualTo(tested);
@@ -52,7 +53,7 @@ class GitWorkspaceVerificationLedgerTest {
     void isolatesSubjectsPhysicalWorkspacesAndBranchesAndUsesTheAuthenticatedActor() throws IOException {
         try (var factory = new DslGitRepositoryFactory(null)) {
             var repository = factory.resolveRepository(SOURCE);
-            var ledger = new GitWorkspaceVerificationLedger(factory);
+            var ledger = ledger(factory);
             String tested = repository.commitDsl("draft", "# tested model", "seed", "Tested checkpoint");
             repository.createBranch("variant", "draft");
             String otherCommit = repository.commitDsl("variant", "# variant model", "seed", "Other branch");
@@ -76,13 +77,13 @@ class GitWorkspaceVerificationLedgerTest {
         try (var factory = new DslGitRepositoryFactory(null)) {
             var repository = factory.resolveRepository(SOURCE);
             String commit = repository.commitDsl("draft", "# tested model", "seed", "Tested checkpoint");
-            var recorded = new GitWorkspaceVerificationLedger(factory).append(SOURCE, SUBJECT, commit, PAYLOAD);
+            var recorded = ledger(factory).append(SOURCE, SUBJECT, commit, PAYLOAD);
 
             var restored = RepositoryContext.workspace("restored-repo", "restored-workspace", "draft", "alice");
             var restoredFactory = mock(DslGitRepositoryFactory.class);
             // A full history restore exposes the same model objects and private refs under remapped application IDs.
             when(restoredFactory.resolveRepository(restored)).thenReturn(repository);
-            var restoredLedger = new GitWorkspaceVerificationLedger(restoredFactory);
+            var restoredLedger = ledger(restoredFactory);
 
             assertThat(restoredLedger.list(restored, SUBJECT)).containsExactly(recorded);
             assertThat(restoredLedger.append(restored, SUBJECT, commit, PAYLOAD)).isEqualTo(recorded);
@@ -92,7 +93,7 @@ class GitWorkspaceVerificationLedgerTest {
     @Test
     void rejectsMalformedInputAndReadOnlyScopesBeforeOpeningStorage() throws IOException {
         var factory = mock(DslGitRepositoryFactory.class);
-        var ledger = new GitWorkspaceVerificationLedger(factory);
+        var ledger = ledger(factory);
         var readOnly = RepositoryContext.centralRead("repo-1", "draft", "alice");
         String commit = "1".repeat(40);
         assertThat(ledger.list(readOnly, SUBJECT)).isEmpty();
@@ -115,11 +116,17 @@ class GitWorkspaceVerificationLedgerTest {
             var malformed = repository.getGitRepository().updateRef(prefix() + "c".repeat(64));
             malformed.setNewObjectId(ObjectId.fromString(tested));
             assertThat(malformed.update()).isEqualTo(RefUpdate.Result.NEW);
-            var ledger = new GitWorkspaceVerificationLedger(factory);
+            var ledger = ledger(factory);
 
             assertThatThrownBy(() -> ledger.list(SOURCE, SUBJECT)).isInstanceOf(IOException.class);
             assertThat(ledger.list(SOURCE, OTHER_SUBJECT)).isEmpty();
         }
+    }
+
+    private static GitWorkspaceVerificationLedger ledger(DslGitRepositoryFactory factory) {
+        var access = mock(WorkspaceVerificationAccess.class);
+        when(access.lockForAppend(org.mockito.ArgumentMatchers.any())).thenReturn(() -> {});
+        return new GitWorkspaceVerificationLedger(factory, access);
     }
 
     private static String prefix() {

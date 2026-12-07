@@ -7,6 +7,7 @@ import com.taxonomy.security.model.PrincipalUserDetails;
 import com.taxonomy.security.model.StablePrincipal;
 import com.taxonomy.security.service.PrincipalIdentityService;
 import com.taxonomy.workspace.service.WorkspaceFetchAuthority;
+import com.taxonomy.workspace.service.WorkspaceVerificationLedger;
 import com.taxonomy.workspace.service.HistoryIndexGrant;
 import com.taxonomy.workspace.service.WorkspacePublicationAuthority;
 import com.taxonomy.workspace.service.RepositoryScope;
@@ -25,7 +26,7 @@ import java.util.UUID;
 
 @Component
 @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
-public class WorkspaceFetchAuthorityAdapter implements WorkspaceFetchAuthority, WorkspacePublicationAuthority, HistoryIndexGrant {
+public class WorkspaceFetchAuthorityAdapter implements WorkspaceFetchAuthority, WorkspacePublicationAuthority, HistoryIndexGrant, WorkspaceVerificationLedger.Actor {
     private final PrincipalIdentityService identities;
 
     public WorkspaceFetchAuthorityAdapter(PrincipalIdentityService identities) { this.identities = identities; }
@@ -38,6 +39,13 @@ public class WorkspaceFetchAuthorityAdapter implements WorkspaceFetchAuthority, 
         }
         // Legacy OIDC keeps its configured workspace name. Only the verified issuer/subject identifies a new operation.
         return externalBinding(authentication);
+    }
+
+    @Override public String requireVerificationActor(String username) {
+        Grant grant = authorize(username, ApiPermission.ARCHITECTURE_WRITE);
+        var login = SecurityContextHolder.getContext().getAuthentication();
+        if (!ApiAccessPolicy.hasPermission(login, ApiPermission.ANALYSIS_READ)) throw denied();
+        return grant.principalId();
     }
 
     @Override public Grant authorize(String username, RepositoryScope scope) {
