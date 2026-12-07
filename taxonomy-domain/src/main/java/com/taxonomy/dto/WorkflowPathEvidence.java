@@ -3,6 +3,7 @@ package com.taxonomy.dto;
 import com.taxonomy.dto.ArchitectureFragmentMatch.Role;
 import com.taxonomy.dto.RequirementEvidenceRegister.Witness;
 import com.taxonomy.reformulation.Statement.SourceSpan;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -29,6 +30,10 @@ final class WorkflowPathEvidence {
     private static final Criterion SUBMISSION = new Criterion(COMMITTEE, REPORT,
             ARTICLE + REPORT + " (?:submitted|forwarded|delivered|sent) to " + APPROVER
             + "|" + ARTICLE + REPORT + " (?:an )?" + APPROVER + " (?:vorgelegt|zugestellt|übermittelt|weitergeleitet)");
+    private static final Pattern REPORT_RECEIVED = pattern(SUBMISSION.result().pattern()
+            + "|" + APPROVER + " liegt (?:genau )?(?:dieser|der) " + REPORT
+            + "(?: mit der (?:begründeten )?(?:zuschlags)?empfehlung)? vor"
+            + "|" + APPROVER + " has received (?:the|that|this) " + REPORT);
     private static final Criterion AWARD = new Criterion(APPROVER, DECISION,
             ARTICLE + DECISION + " (?:is |ist )?(?:signed|documented|recorded|unterzeichnet|dokumentiert|erteilt|bestätigt)"
             + "|(?:signed|documented|recorded) (?:contract )?award decision|(?:the )?contract (?:is )?awarded");
@@ -52,13 +57,14 @@ final class WorkflowPathEvidence {
             + "dokumentiert und unterzeichnet|unterzeichnet und dokumentiert)");
     private static final Pattern AWARD_GRANTED = pattern("\\b(?:erteilt|bewirkt|awards? (?:the |a )?contract|contract (?:is )?awarded)\\b");
     private static final Pattern GRANTED = pattern("(?:der )?zuschlag (?:ist )?erteilt|(?:the )?contract (?:is )?awarded");
-    private static final Pattern REJECTION = pattern("\\b(?:rejects|rejected|ablehnung|lehnt)\\b");
+    private static final Pattern REJECTION = pattern("\\b(?:rejects|rejected|rejection|ablehnung|lehnt\\b.+\\bab)\\b");
+    private static final Pattern NEGATED_GUARD = pattern("\\b(?:not|never|without|nicht|kein(?:e[nmrs]?)?|ohne)\\b");
 
     record Match(RequirementDuty.State state, List<Integer> witnessIndices) {
         Match { witnessIndices = List.copyOf(witnessIndices); }
     }
 
-    static Match find(Role role, List<RequirementDuty> duties, List<Witness> witnesses, int version) {
+    static Match find(ArchitectureFragmentMatch fragment, Role role, List<RequirementDuty> duties, List<Witness> witnesses, int version) {
         Criterion criterion = switch (role.id()) {
             case "reportSubmission" -> SUBMISSION;
             case "documentedAward" -> AWARD;
@@ -76,6 +82,11 @@ final class WorkflowPathEvidence {
         var conflicts = scoped.stream().filter(duty -> duty.state() == RequirementDuty.State.CONFLICT).toList();
         if (!conflicts.isEmpty()) return new Match(RequirementDuty.State.CONFLICT,
                 conflicts.stream().flatMap(duty -> duty.witnessIndices().stream()).distinct().sorted().toList());
+        // A bound procurement fragment identifies both processes and the actual report. Free-text
+        // duties alone cannot discharge a submission to a different process or for a different product.
+        if (criterion == SUBMISSION && fragment.roles().stream().anyMatch(r -> r.id().equals("evaluation"))) {
+            return checkedSubmission(fragment, role, witnesses, duties);
+        }
         var matches = scoped.stream().filter(duty ->
                 (duty.state() == RequirementDuty.State.DESIGN_SUPPORTED || duty.state() == RequirementDuty.State.CONDITIONAL)
                 && DutyInventory.provesPath(duty, duty.witnessIndices(), witnesses, version))
@@ -91,11 +102,86 @@ final class WorkflowPathEvidence {
                             .contains(receiver.group().toLowerCase(java.util.Locale.ROOT))) return false;
                     if (criterion != RETURN) return true;
                     var branch = end.branch();
+                    // A report that already exists cannot be returned by producing it again.
+                    // For CONSUMES, information travels from the product to the consuming process.
+                    if (duty.witnessIndices().stream().map(i -> witnesses.get(i).confirmedHandoff())
+                            .anyMatch(h -> "PRODUCES".equals(h.type())
+                                    || "CONSUMES".equals(h.type()) && h.transfer() == h.direction())) return false;
                     return branch != null && branch.holds() && source.contains(branch.conditionQuote())
                             && branch.conditionQuote().contains(branch.propositionQuote())
-                            && REJECTION.matcher(branch.propositionQuote()).find();
+                            && AUTHORITY_NAME.matcher(branch.conditionQuote()).find()
+                            && !NEGATED_GUARD.matcher(branch.conditionQuote()).find()
+                            && REJECTION.matcher(branch.propositionQuote()).find()
+                            && returnsSubmittedReport(fragment, duty, witnesses, duties);
                 }).toList();
         return matches.size() == 1 ? new Match(matches.getFirst().state(), matches.getFirst().witnessIndices()) : null;
+    }
+
+    private static Match checkedSubmission(ArchitectureFragmentMatch fragment, Role role, List<Witness> witnesses,
+                                           List<RequirementDuty> duties) {
+        String panel = binding(fragment, "evaluation"), report = binding(fragment, "report"), authority = binding(fragment, "award");
+        if (panel == null || report == null || authority == null || panel.equals(authority)) return null;
+        if (duties.stream().anyMatch(d -> sameClause(role.evidence(), d.span()) && d.state() == RequirementDuty.State.CONFLICT))
+            return null;
+        String source = role.evidence().exactText();
+        var starts = new ArrayList<Integer>();
+        var ends = new ArrayList<Integer>();
+        for (int i = 0; i < witnesses.size(); i++) {
+            var witness = witnesses.get(i);
+            if (witness.state() == RequirementEvidenceRegister.State.CONFLICT && source.equals(witness.quote())) return null;
+            var h = witness.confirmedHandoff();
+            if (h == null || witness.state() != RequirementEvidenceRegister.State.SUPPORTED || !source.equals(h.goalQuote())
+                    || !source.equals(witness.quote()) || !source.contains(h.objectQuote())
+                    || !SUBMISSION.object().matcher(h.objectQuote()).matches() || !SUBMISSION.actor().matcher(h.actorQuote()).matches()
+                    || !panelActor(fragment, role, h.actorQuote())) continue;
+            var step = FunctionalFlowReview.step(witness.nodeCode(), h, FunctionalFlowReview.State.CHECKED, "");
+            if (h.position() == RelationSearchModel.Handoff.Position.START && "PRODUCES".equals(h.type())
+                    && panel.equals(step.catalogueSourceId()) && report.equals(step.catalogueTargetId())
+                    && panel.equals(step.sourceId()) && report.equals(step.targetId())) starts.add(i);
+            if (h.position() == RelationSearchModel.Handoff.Position.END && "CONSUMES".equals(h.type())
+                    && authority.equals(step.catalogueSourceId()) && report.equals(step.catalogueTargetId())
+                    && report.equals(step.sourceId()) && authority.equals(step.targetId())
+                    && REPORT_RECEIVED.matcher(h.outputState().strip().replaceFirst("\\.$", "")).matches()) {
+                var receiver = AUTHORITY_NAME.matcher(h.outputState());
+                if (receiver.find() && source.toLowerCase(java.util.Locale.ROOT)
+                        .contains(receiver.group().toLowerCase(java.util.Locale.ROOT))) ends.add(i);
+            }
+        }
+        if (starts.size() != 1 || ends.size() != 1) return null;
+        var start = witnesses.get(starts.getFirst()).confirmedHandoff();
+        var end = witnesses.get(ends.getFirst()).confirmedHandoff();
+        if (!start.actorQuote().equals(end.actorQuote()) || !start.objectQuote().equals(end.objectQuote())
+                || !start.outputState().equals(end.inputState())) return null;
+        return new Match(RequirementDuty.State.DESIGN_SUPPORTED, List.of(starts.getFirst(), ends.getFirst()));
+    }
+
+    private static boolean returnsSubmittedReport(ArchitectureFragmentMatch fragment, RequirementDuty duty,
+                                                  List<Witness> witnesses, List<RequirementDuty> duties) {
+        var submission = fragment.roles().stream().filter(r -> r.id().equals("reportSubmission") && r.reviewRole() != null)
+                .findFirst().orElse(null);
+        if (submission == null) return true; // No earlier submission is specified in this fragment.
+        if (checkedSubmission(fragment, submission, witnesses, duties) == null) return false;
+        String authority = binding(fragment, "award"), report = binding(fragment, "report"), panel = binding(fragment, "evaluation");
+        var steps = duty.witnessIndices().stream().map(witnesses::get)
+                .map(w -> FunctionalFlowReview.step(w.nodeCode(), w.confirmedHandoff(), FunctionalFlowReview.State.CONDITIONAL, w.condition()))
+                .toList();
+        return authority.equals(steps.getFirst().sourceId()) && panel.equals(steps.getLast().targetId())
+                && steps.stream().anyMatch(step -> report.equals(step.targetId()) || report.equals(step.sourceId()));
+    }
+
+    private static String binding(ArchitectureFragmentMatch fragment, String role) {
+        var codes = fragment.candidates().stream().filter(b -> b.role().equals(role))
+                .map(ArchitectureFragmentMatch.Binding::code).distinct().toList();
+        return codes.size() == 1 ? codes.getFirst() : null;
+    }
+
+    private static boolean panelActor(ArchitectureFragmentMatch fragment, Role submission, String actor) {
+        if (submission.evidence().exactText().contains(actor)) return true;
+        if (!submission.evidence().exactText().matches("(?isu)^(?:es|it)\\s+.*")) return false;
+        return fragment.roles().stream().filter(r -> r.id().equals("evaluation")
+                && r.finding() == ArchitectureFragmentMatch.Finding.PRESENT).map(Role::evidence)
+                .anyMatch(span -> span.end() <= submission.evidence().start() && submission.evidence().start() - span.end() <= 1
+                        && span.exactText().contains(actor));
     }
 
     private static boolean provesDecisionEffect(String source, RequirementDuty duty, List<Witness> witnesses) {

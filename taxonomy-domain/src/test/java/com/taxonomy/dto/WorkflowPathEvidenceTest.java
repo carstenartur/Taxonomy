@@ -95,6 +95,116 @@ class WorkflowPathEvidenceTest {
                 RequirementNodeAssessment.EvidenceStatus.SUPPORTED, new Handoff.Branch(condition, true, condition)));
     }
 
+    @Test void returningAnExistingReportCannotBeProvedByProducingItOrByReversingConsumption() {
+        String source = "Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück.";
+        String guard = "Lehnt die Leitung die Empfehlung ab";
+        var states = List.of("Bericht zur Überarbeitung freigegeben", "Bericht zur Überarbeitung an das Gremium zurückgegeben");
+        for (String type : List.of("PRODUCES", "CONSUMES")) {
+            assertOpen(register(source, "returnForRevision", "Leitung", "Bericht", states,
+                    RequirementNodeAssessment.EvidenceStatus.SUPPORTED, new Handoff.Branch(guard, true, guard),
+                    type, Direction.OUTGOING));
+        }
+    }
+
+    @Test void aPronounSubmissionNeedsTheSameVerifiedReportAndTheCorrectBoundEndpoints() {
+        String antecedent = "Das Gremium bewertet die Angebote.";
+        String quote = "Es legt den Bewertungsbericht der zuständigen Leitung vor.";
+        String source = antecedent + " " + quote;
+        var panel = new Node("panel", "BP", "Evaluation", "", false);
+        var report = new Node("report", "IP", "Assessment report", "", false);
+        var authority = new Node("authority", "BP", "Award", "", false);
+        var receiving = edge(quote, "Das Gremium", "Bewertungsbericht", report, authority, Handoff.Position.END,
+                "Bericht fertig", "Der zuständigen Leitung liegt dieser Bewertungsbericht vor.", null, "CONSUMES", Direction.INCOMING);
+        var making = edge(quote, "Das Gremium", "Bewertungsbericht", panel, report, Handoff.Position.START,
+                "Angebote bewertet", "Bericht fertig", null, "PRODUCES", Direction.OUTGOING);
+        var evaluation = new SourceSpan(0, antecedent.length(), antecedent);
+        var submission = new SourceSpan(antecedent.length() + 1, source.length(), quote);
+        var roles = List.of(new ArchitectureFragmentMatch.Role("evaluation", true, ArchitectureFragmentMatch.Finding.PRESENT, evaluation),
+                new ArchitectureFragmentMatch.Role("report", true, ArchitectureFragmentMatch.Finding.PRESENT, submission),
+                new ArchitectureFragmentMatch.Role("award", true, ArchitectureFragmentMatch.Finding.PRESENT, submission),
+                new ArchitectureFragmentMatch.Role("reportSubmission", false, ArchitectureFragmentMatch.Finding.PRESENT, submission, "report"));
+        String uuid = "d0c17a51-57f5-4a7c-876f-295082714f65";
+        var fragment = new ArchitectureFragmentMatch("PROCUREMENT_AWARD", ArchitectureFragmentMatch.VERSION,
+                ArchitectureFragmentMatch.Status.SUGGESTED, roles,
+                List.of(new ArchitectureFragmentMatch.Binding("panel", uuid, "evaluation"),
+                        new ArchitectureFragmentMatch.Binding("report", uuid, "report"),
+                        new ArchitectureFragmentMatch.Binding("authority", uuid, "award")), List.of());
+        var supported = fragmentRegister(source, fragment, List.of(making, receiving));
+        assertEquals(RequirementDuty.State.DESIGN_SUPPORTED, supported.getWorkflowSteps().getFirst().modelState());
+        assertEquals(2, supported.getWorkflowSteps().getFirst().witnesses().size());
+        assertOpen(supported.select(Set.of("report", "authority")));
+        var wrongDirection = edge(quote, "Das Gremium", "Bewertungsbericht", report, authority, Handoff.Position.END,
+                "Bericht fertig", receiving.contribution().handoff().outputState(), null, "CONSUMES", Direction.OUTGOING);
+        assertOpen(fragmentRegister(source, fragment, List.of(making, wrongDirection)));
+        var changedReport = edge(quote, "Das Gremium", "Bewertungsbericht", report, authority, Handoff.Position.END,
+                "Anderer Bericht fertig", receiving.contribution().handoff().outputState(), null, "CONSUMES", Direction.INCOMING);
+        assertOpen(fragmentRegister(source, fragment, List.of(making, changedReport)));
+        var wrongReceiver = edge(quote, "Das Gremium", "Bewertungsbericht", report, authority, Handoff.Position.END,
+                "Bericht fertig", "Der Direktion liegt dieser Bewertungsbericht vor.", null, "CONSUMES", Direction.INCOMING);
+        assertOpen(fragmentRegister(source, fragment, List.of(making, wrongReceiver)));
+        assertOpen(fragmentRegister(source, fragment, List.of(receiving)));
+    }
+
+    @Test void guardedReturnOfAPreviouslySubmittedReportRequiresItsOriginalRecipientObjectAndSender() {
+        String give = "Das Gremium legt den Bericht der Leitung vor.";
+        String sendBack = "Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück.";
+        String condition = "Lehnt die Leitung die Empfehlung ab";
+        String source = give + " " + sendBack;
+        var first = new SourceSpan(0, give.length(), give);
+        var second = new SourceSpan(give.length() + 1, source.length(), sendBack);
+        String uuid = "d0c17a51-57f5-4a7c-876f-295082714f65";
+        var fragment = new ArchitectureFragmentMatch("PROCUREMENT_AWARD", ArchitectureFragmentMatch.VERSION,
+                ArchitectureFragmentMatch.Status.SUGGESTED,
+                List.of(new ArchitectureFragmentMatch.Role("evaluation", true, ArchitectureFragmentMatch.Finding.PRESENT, first),
+                        new ArchitectureFragmentMatch.Role("report", true, ArchitectureFragmentMatch.Finding.PRESENT, first),
+                        new ArchitectureFragmentMatch.Role("award", true, ArchitectureFragmentMatch.Finding.PRESENT, first),
+                        new ArchitectureFragmentMatch.Role("reportSubmission", false, ArchitectureFragmentMatch.Finding.PRESENT, first, "report"),
+                        new ArchitectureFragmentMatch.Role("returnForRevision", false, ArchitectureFragmentMatch.Finding.PRESENT, second, "evaluation")),
+                List.of(new ArchitectureFragmentMatch.Binding("P", uuid, "evaluation"), new ArchitectureFragmentMatch.Binding("R", uuid, "report"),
+                        new ArchitectureFragmentMatch.Binding("A", uuid, "award")), List.of());
+        var panel = new Node("P", "BP", "Evaluation", "", false);
+        var report = new Node("R", "IP", "Report", "", false);
+        var authority = new Node("A", "BP", "Award", "", false);
+        var branch = new Handoff.Branch(condition, true, condition);
+        var create = edge(give, "Das Gremium", "Bericht", panel, report, Handoff.Position.START,
+                "Angebote bewertet", "Bericht fertig", null, "PRODUCES", Direction.OUTGOING);
+        var receive = edge(give, "Das Gremium", "Bericht", report, authority, Handoff.Position.END,
+                "Bericht fertig", "Bericht der Leitung vorgelegt", null, "CONSUMES", Direction.INCOMING);
+        var duty = new RequirementDuty.Claim(sendBack, RequirementDuty.Kind.FUNCTION, "Leitung", "Bericht", condition, "Rückgabe belegen");
+        var claim = new RequirementNodeAssessment(sendBack, List.of(RequirementNodeAssessment.SubjectKind.PROCESS),
+                List.of(RequirementNodeAssessment.RequirementKind.FUNCTIONAL), RequirementNodeAssessment.ContributionType.PROVIDES,
+                RequirementNodeAssessment.EvidenceStatus.SUPPORTED, RequirementNodeAssessment.EvidenceBasis.EXPLICIT,
+                RequirementNodeAssessment.Necessity.REQUIRED, RequirementNodeAssessment.Scope.DELIVERY, "", "Geprüft", "", null, duty);
+        for (var carriedReport : List.of(report, new Node("other", "IP", "Other report", "", false))) {
+            var depart = edge(sendBack, "Leitung", "Bericht", authority, carriedReport, Handoff.Position.START,
+                    "Leitung hat Empfehlung abgelehnt", "Bericht auf dem Rückweg", branch, "COMMUNICATES_WITH", Direction.OUTGOING);
+            var arrive = edge(sendBack, "Leitung", "Bericht", carriedReport, panel, Handoff.Position.END,
+                    "Bericht auf dem Rückweg", "Bericht zur Überarbeitung an das Gremium zurückgegeben", branch, "CONSUMES", Direction.INCOMING);
+            var reviewed = fragmentRegister(source, fragment, List.of(create, receive, depart, arrive), Map.of("A", List.of(claim)));
+            assertEquals(RequirementDuty.State.DESIGN_SUPPORTED, reviewed.getWorkflowSteps().getFirst().modelState());
+            assertEquals(carriedReport == report ? RequirementDuty.State.CONDITIONAL : RequirementDuty.State.OPEN,
+                    reviewed.getWorkflowSteps().getLast().modelState());
+            assertEquals(RequirementDuty.State.OPEN, reviewed.select(Set.of("A", "R")).getWorkflowSteps().getLast().modelState());
+        }
+    }
+
+    private RequirementEvidenceRegister fragmentRegister(String original, ArchitectureFragmentMatch fragment, List<Edge> edges) {
+        return fragmentRegister(original, fragment, edges, Map.of());
+    }
+
+    private RequirementEvidenceRegister fragmentRegister(String original, ArchitectureFragmentMatch fragment, List<Edge> edges,
+                                                         Map<String, List<RequirementNodeAssessment>> assessments) {
+        var sources = edges.stream().map(e -> new SourceAssessment(e.contribution().source(),
+                List.of(e.contribution()), "Review", "")).toList();
+        var review = new RelationSearchReport(1, StableIdentityHash.sha256(original), "test", sources,
+                new Result(edges, List.of(), List.of(), 0, 0, 0), 2, 2, 1, List.of(), "");
+        var inventory = RequirementEvidenceRegister.freeze(original, assessments, review, "");
+        var result = new RequirementEvidenceRegister(inventory.version(), inventory.sourceSha256(), inventory.passages(),
+                inventory.witnesses(), inventory.stopReason(), inventory.duties(), List.of(), List.of(fragment));
+        result.requireSource(original);
+        return result;
+    }
+
     @Test void signatureRequirementSurvivesALineBreakInTheSource() {
         String source = "Die unterzeichnete Entscheidung\n der Leitung bewirkt den Zuschlag.";
         assertOpen(register(source, "documentedAward", "Leitung", "Entscheidung", "Zuschlag erteilt"));
@@ -144,6 +254,12 @@ class WorkflowPathEvidenceTest {
 
     private RequirementEvidenceRegister register(String source, String role, String actor, String object,
             List<String> outputs, RequirementNodeAssessment.EvidenceStatus status, Handoff.Branch branch) {
+        return register(source, role, actor, object, outputs, status, branch, "COMMUNICATES_WITH", Direction.OUTGOING);
+    }
+
+    private RequirementEvidenceRegister register(String source, String role, String actor, String object,
+            List<String> outputs, RequirementNodeAssessment.EvidenceStatus status, Handoff.Branch branch,
+            String type, Direction direction) {
         String quote = source.substring(0, source.length() - 1);
         var claim = new RequirementNodeAssessment(quote, List.of(RequirementNodeAssessment.SubjectKind.PROCESS),
                 List.of(RequirementNodeAssessment.RequirementKind.FUNCTIONAL), RequirementNodeAssessment.ContributionType.PROVIDES,
@@ -157,7 +273,7 @@ class WorkflowPathEvidenceTest {
         var edges = java.util.stream.IntStream.range(0, outputs.size()).mapToObj(index -> edge(quote, actor, object,
                 nodes.get(index), nodes.get(index + 1), index == 0 ? Handoff.Position.START
                         : index == outputs.size() - 1 ? Handoff.Position.END : Handoff.Position.INTERMEDIATE,
-                index == 0 ? "requested" : outputs.get(index - 1), outputs.get(index), branch)).toList();
+                index == 0 ? "requested" : outputs.get(index - 1), outputs.get(index), branch, type, direction)).toList();
         var sources = edges.stream().map(e -> new SourceAssessment(e.contribution().source(),
                 List.of(e.contribution()), "Transfer", "")).toList();
         var report = new RelationSearchReport(1, StableIdentityHash.sha256(source), "test", sources,
@@ -177,10 +293,10 @@ class WorkflowPathEvidenceTest {
         return result;
     }
 
-    private Edge edge(String quote, String actor, String object, Node from, Node to, Handoff.Position position, String input, String output, Handoff.Branch branch) {
-        var handoff = new Handoff(quote, actor, object, input, output, to.id(), "PRODUCES", Direction.OUTGOING, Direction.OUTGOING, position, branch);
+    private Edge edge(String quote, String actor, String object, Node from, Node to, Handoff.Position position, String input, String output, Handoff.Branch branch, String type, Direction direction) {
+        var handoff = new Handoff(quote, actor, object, input, output, to.id(), type, direction, Direction.OUTGOING, position, branch);
         var decision = new Decision(to.id(), Outcome.VERIFIED, "Transform", quote, Necessity.REQUIRED, "", "", "Checked", "")
                 .withHandoffConfirmation(true);
-        return new Edge(new Contribution(from, "Transfer", quote, branch == null ? "" : branch.conditionQuote(), handoff), to, "PRODUCES", Direction.OUTGOING, decision);
+        return new Edge(new Contribution(from, "Transfer", quote, branch == null ? "" : branch.conditionQuote(), handoff), to, type, direction, decision);
     }
 }
