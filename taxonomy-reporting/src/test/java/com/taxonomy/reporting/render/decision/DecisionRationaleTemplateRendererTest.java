@@ -173,6 +173,7 @@ class DecisionRationaleTemplateRendererTest {
                             org.openxmlformats.schemas.wordprocessingml.x2006.main.STBrType.PAGE.equals(b.getType())))));
         }
         Map<String, byte[]> entries = unzip(docx);
+        assertThat(text(entries, "word/styles.xml")).contains("Times New Roman");
 
         String contentTypes = text(entries, "[Content_Types].xml");
         assertThat(contentTypes)

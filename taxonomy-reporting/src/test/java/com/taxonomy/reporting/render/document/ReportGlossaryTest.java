@@ -80,6 +80,10 @@ class ReportGlossaryTest {
                 assertThat(xml).contains("gl_term_0_1", SOURCE);
                 assertThat(reopened.getParagraphs()).extracting(p -> p.getText())
                         .contains("Katalogbeschreibung: Beschreibung <&>.");
+                assertThat(reopened.getParagraphs()).filteredOn(p -> p.getText().equals("Glossar"))
+                        .singleElement().satisfies(p -> assertThat(p.isPageBreak()).isFalse());
+                assertThat(reopened.getParagraphs()).filteredOn(p -> p.getText().startsWith("Katalogbeschreibung:"))
+                        .singleElement().satisfies(p -> assertThat(p.getSpacingAfter()).isEqualTo(40));
                 assertTargets(xml, "\\w+:anchor=\"(gl_[a-z]+_\\d+(?:_\\d+)?)\"", "name=\"%s\"");
                 assertThat(xml).doesNotContain("anchor=\"gl_term_0\"");
                 var inventoryCell = reopened.getTables().getFirst().getRow(1).getCell(0).getParagraphs().getFirst().getCTP();

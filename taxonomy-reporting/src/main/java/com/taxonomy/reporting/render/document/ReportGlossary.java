@@ -123,24 +123,28 @@ public final class ReportGlossary {
     public void writeWord(WordDocumentWriter writer) {
         var entries = sorted();
         if (entries.isEmpty()) return;
-        writer.heading(title(), 1, null).setPageBreak(true);
+        // Continue the report without forcing a mostly empty page before the glossary.
+        writer.heading(title(), 1, null);
         for (Entry entry : entries) {
             var title = writer.paragraph(entry.title() + " · " + entry.code());
-            title.setSpacingBefore(120);
+            title.setSpacingBefore(80);
+            title.setSpacingAfter(40);
             title.setKeepNext(true);
             title.getRuns().forEach(run -> { run.setBold(true); run.setFontSize(12); });
             wordTargets.put(entry.anchor(), title);
             var fields = details(entry);
-            boolean compact = fields.values().stream().mapToInt(String::length).sum() <= 1_200;
             fields.forEach((label, value) -> {
                 var field = writer.paragraph("");
-                field.setKeepNext(compact);
+                // Keep the entry heading with its first field, but allow long entries to flow.
+                field.setKeepNext(false);
+                field.setSpacingAfter(40);
                 var key = field.createRun();
                 key.setBold(true);
                 key.setText(label + ": ");
                 WordDocumentWriter.writeLines(field.createRun(), value);
             });
             var references = writer.paragraph("");
+            references.setSpacingAfter(40);
             for (Reference ref : entry.uses()) {
                 if (!references.getCTP().getHyperlinkList().isEmpty()) references.createRun().setText(" · ");
                 wordLink(writer, references, ref.anchor(), ref.label());

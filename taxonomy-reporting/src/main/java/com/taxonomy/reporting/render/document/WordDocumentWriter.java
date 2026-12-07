@@ -14,6 +14,7 @@ import java.util.*;
 
 /** OOXML semantics shared by standalone and template-backed documents. */
 public final class WordDocumentWriter {
+    static final String DEFAULT_REPORT_FONT = "Times New Roman";
     private final XWPFDocument document;
     private final DecisionReportLabels labels;
     private final int paragraphSpacingAfter;
@@ -52,8 +53,8 @@ public final class WordDocumentWriter {
                 p.addNewOutlineLvl()
                         .setVal(BigInteger.valueOf(Integer.parseInt(id.substring(7)) - 1));
             var run = style.addNewRPr();
-            run.addNewRFonts().setAscii("Aptos");
-            run.getRFontsArray(0).setHAnsi("Aptos");
+            run.addNewRFonts().setAscii(DEFAULT_REPORT_FONT);
+            run.getRFontsArray(0).setHAnsi(DEFAULT_REPORT_FONT);
             run.addNewSz()
                     .setVal(
                             BigInteger.valueOf(
@@ -64,6 +65,38 @@ public final class WordDocumentWriter {
                                                     : id.equals("Caption") ? 18 : 26));
             if (!id.equals("Caption")) run.addNewB();
             styles.addStyle(new XWPFStyle(style));
+        }
+    }
+
+    /**
+     * Give the application-owned seed template portable body metrics. Never call this
+     * for an administrator's template: its styles remain authoritative.
+     */
+    public static void configureBundledTemplateTypography(XWPFDocument document) {
+        var styles = document.getStyles();
+        if (styles == null) return;
+        var defaults = styles.getDefaultRunStyle();
+        if (defaults != null) replaceDefaultFont(defaults.getRPr());
+        for (var style : styles.getStyles()) {
+            var definition = style.getCTStyle();
+            if (definition.isSetRPr()) replaceDefaultFont(definition.getRPr());
+        }
+        var paragraph = styles.getDefaultParagraphStyle();
+        if (paragraph != null && paragraph.getPPr().isSetSpacing()) {
+            var spacing = paragraph.getPPr().getSpacing();
+            if (spacing.isSetLine() && "276".equals(String.valueOf(spacing.getLine()))
+                    && STLineSpacingRule.AUTO.equals(spacing.getLineRule()))
+                spacing.setLine(BigInteger.valueOf(240));
+        }
+    }
+
+    private static void replaceDefaultFont(CTRPr properties) {
+        for (int i = 0; i < properties.sizeOfRFontsArray(); i++) {
+            var fonts = properties.getRFontsArray(i);
+            if ("Aptos".equals(fonts.getAscii())) fonts.setAscii(DEFAULT_REPORT_FONT);
+            if ("Aptos".equals(fonts.getHAnsi())) fonts.setHAnsi(DEFAULT_REPORT_FONT);
+            if ("Aptos".equals(fonts.getCs())) fonts.setCs(DEFAULT_REPORT_FONT);
+            if ("Aptos".equals(fonts.getEastAsia())) fonts.setEastAsia(DEFAULT_REPORT_FONT);
         }
     }
 
