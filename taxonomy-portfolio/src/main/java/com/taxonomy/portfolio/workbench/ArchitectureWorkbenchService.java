@@ -103,7 +103,7 @@ public class ArchitectureWorkbenchService {
             if (analysis != null && noRelationships) {
                 if (optional) return null;
                 if (architectureView == null || architectureView.getTotalElements() == 0 && architectureView.getTotalRelationships() == 0) {
-                    throw new MissingSnapshotArchitecture(snapshot.summary());
+                    throw new MissingSnapshotArchitecture(snapshot.summary(), context);
                 }
             }
             throw PortfolioException.conflict(

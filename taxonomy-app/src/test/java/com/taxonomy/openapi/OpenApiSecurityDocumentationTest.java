@@ -100,6 +100,16 @@ class OpenApiSecurityDocumentationTest {
         assertThat(operation.getExtensions().get("x-required-roles")).isEqualTo(java.util.List.of("ARCHITECT"));
     }
 
+    @Test
+    void externalVerificationDocumentsWriteAndAnalysisReadScopes() {
+        String path = "/api/projects/{projectId}/architecture-workbench/{snapshotId}/external-verifications";
+        var operation = document(true, new Paths().addPathItem(path, new PathItem().post(new Operation())))
+                .getPaths().get(path).getPost();
+        assertThat(operation.getSecurity().getFirst()).containsEntry("keycloak", java.util.List.of("architecture:write", "analysis:read"));
+        assertThat(operation.getExtensions().get("x-required-role-groups"))
+                .isEqualTo(java.util.List.of(java.util.List.of("ARCHITECT"), java.util.List.of("READER", "USER", "ARCHITECT", "ADMIN")));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
             "/api/projects/{projectId}/analysis-jobs/{jobId}/items/{itemId}/continue",

@@ -20,19 +20,19 @@
         return plain && (plain[1] || plain[2].trim());
     }
 
-    function exportSignal() {
-        const snapshot = document.getElementById('architectureSnapshotSource')?.__architectureSnapshot
+    function snapshotInstance() {
+        return document.getElementById('architectureSnapshotSource')?.__architectureSnapshot
             || document.body.__architectureSnapshot;
-        return snapshot?.getExportSignal();
     }
 
     let previousDownloadError;
-    function bind(buttonId, urlFactory) {
+    function bind(buttonId, urlFactory, evidenceOnly = false) {
         const button = document.getElementById(buttonId);
         if (!button) return;
         button.addEventListener('click', async function () {
-            const selected = source();
-            const signal = exportSignal();
+            const snapshot = snapshotInstance();
+            const selected = evidenceOnly ? snapshot?.getSource() : source();
+            const signal = evidenceOnly ? snapshot?.getCoverageSignal() : snapshot?.getExportSignal();
             if (button.disabled || !selected || !signal || signal.aborted) return;
             const alert = document.getElementById('architectureAlert');
             if (previousDownloadError && alert.textContent === previousDownloadError) {
@@ -74,13 +74,13 @@
         const checkpoint = document.getElementById('sourceCoverageCheckpoint');
         if (!checkpoint.reportValidity()) return null;
         return ArchitectureWorkbenchApi.sourceCoverageUrl(projectId, snapshotId, selected, checkpoint.value);
-    });
+    }, true);
     const decision = document.getElementById('downloadDecisionWord');
     if (decision) decision.addEventListener('click', function () {
         const selected=source();
         if (decision.disabled || !selected) return;
         window.TaxonomyDecisionExport.openSaved({projectId:selected.projectId, snapshotId:selected.snapshotId, language: document.documentElement.lang,
-            scope: Object.assign({}, selected), sourceSignal: exportSignal(), api: window.TaxonomyPortfolioApi});
+            scope: Object.assign({}, selected), sourceSignal: snapshotInstance()?.getExportSignal(), api: window.TaxonomyPortfolioApi});
     });
 
     bind(

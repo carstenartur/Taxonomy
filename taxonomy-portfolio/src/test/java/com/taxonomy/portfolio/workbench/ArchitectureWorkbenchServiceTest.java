@@ -347,9 +347,28 @@ class ArchitectureWorkbenchServiceTest {
                     assertThat(response.getBody().getProperties())
                             .containsEntry("code", "SNAPSHOT_ARCHITECTURE_EMPTY")
                             .containsEntry("projectId", PROJECT_ID).containsEntry("requirementId", REQUIREMENT_ID)
-                            .containsEntry("snapshotId", SNAPSHOT_ID).containsEntry("snapshotStatus", AnalysisStatus.SUCCESS);
+                            .containsEntry("snapshotId", SNAPSHOT_ID).containsEntry("snapshotStatus", AnalysisStatus.SUCCESS)
+                            .containsEntry("requirementVersionId", 99L).containsEntry("repositoryId", CONTEXT.repositoryId())
+                            .containsEntry("workspaceId", CONTEXT.workspaceId()).containsEntry("branch", CONTEXT.currentBranch());
                 })
                 .hasMessageContaining("no persisted architecture view");
+    }
+
+    @Test
+    void emptySnapshotEvidenceCoordinatesRequireTheRecordedWorkspaceAndBranch() {
+        var context = new WorkspaceContext("alice", CONTEXT.workspaceId(), "different-branch", CONTEXT.repositoryId());
+        AnalysisResult analysis = new AnalysisResult(Map.of("CP-1", 90), List.of());
+        when(persistenceService.getSnapshot(PROJECT_ID, SNAPSHOT_ID, "alice", context))
+                .thenReturn(new SnapshotDetail(summary(), analysis, null, null, null, List.of(), List.of()));
+
+        assertThatThrownBy(() -> service.load(PROJECT_ID, SNAPSHOT_ID, "alice", context))
+                .isInstanceOfSatisfying(MissingSnapshotArchitecture.class, empty -> {
+                    var response = new com.taxonomy.portfolio.controller.PortfolioExceptionHandler()
+                            .handlePortfolioException(empty,
+                                    new org.springframework.mock.web.MockHttpServletRequest("GET", "/snapshot-architecture"));
+                    assertThat(response.getBody().getProperties())
+                            .doesNotContainKeys("repositoryId", "workspaceId", "branch", "requirementVersionId");
+                });
     }
 
     @Test

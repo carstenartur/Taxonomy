@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.net.URI;
+import java.util.Objects;
 
 /**
  * RFC 9457 responses for the project portfolio API.
@@ -57,6 +58,12 @@ public class PortfolioExceptionHandler {
             problem.setProperty("requirementId", snapshot.requirementId());
             problem.setProperty("snapshotId", snapshot.id());
             problem.setProperty("snapshotStatus", snapshot.status());
+            if (empty.repositoryId() != null && snapshot.branchName() != null && snapshot.requirementVersionId() != null) {
+                problem.setProperty("repositoryId", empty.repositoryId());
+                problem.setProperty("workspaceId", Objects.toString(snapshot.workspaceId(), ""));
+                problem.setProperty("branch", snapshot.branchName());
+                problem.setProperty("requirementVersionId", snapshot.requirementVersionId());
+            }
         }
         return ResponseEntity.status(status).body(problem);
     }

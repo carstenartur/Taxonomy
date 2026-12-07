@@ -226,6 +226,9 @@ public final class ApiAccessPolicy {
         rules.add(new Rule("POST", comparison + "/select", Access.PERMISSION, ARCHITECTURE_WRITE, RESOURCE_CHECKS,
                 PathPatternParser.defaultInstance.parse(comparison + "/select"), List.of(ANALYSIS_RUN, ANALYSIS_READ, ARCHITECTURE_READ),
                 List.of(), List.of()));
+        String verification = "/api/projects/*/architecture-workbench/*/external-verifications";
+        rules.add(new Rule("POST", verification, Access.PERMISSION, ARCHITECTURE_WRITE, RESOURCE_CHECKS,
+                PathPatternParser.defaultInstance.parse(verification), List.of(ANALYSIS_READ), List.of(), List.of()));
         for (String path : List.of("/api/projects/*/requirements/*/copilot", "/api/projects/*/autopilot/run",
                 "/api/projects/*/copilot-operations/*/resume")) {
             rules.add(new Rule("POST", path, Access.PERMISSION, ARCHITECTURE_WRITE, RESOURCE_CHECKS,

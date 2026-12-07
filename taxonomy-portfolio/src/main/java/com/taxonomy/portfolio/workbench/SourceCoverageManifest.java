@@ -9,12 +9,14 @@ import java.util.List;
 /** Versioned JSON evidence contract for one saved requirement analysis. */
 public record SourceCoverageManifest(
         int schemaVersion, Scope scope, RequirementVersion requirementVersion, Snapshot snapshot,
-        Checkpoint checkpoint, List<Passage> sourcePassages, List<Decision> decisions, List<Gap> gaps) {
+        Checkpoint checkpoint, List<Passage> sourcePassages, List<Decision> decisions, List<Gap> gaps,
+        List<ExternalVerification> externalVerifications) {
 
     public SourceCoverageManifest {
         sourcePassages = List.copyOf(sourcePassages);
         decisions = List.copyOf(decisions);
         gaps = List.copyOf(gaps);
+        externalVerifications = List.copyOf(externalVerifications);
     }
 
     public record Scope(String repositoryId, String workspaceId, String branch, Long projectId, String projectKey) {}
@@ -43,6 +45,21 @@ public record SourceCoverageManifest(
     public record Decision(String mappingKey, String architectureId, ReviewStatus reviewStatus,
                            String actionStatus, String actor, Instant decidedAt) {}
 
+    public record RecordExternalVerification(String checkpoint, String modelId, VerificationOutcome outcome,
+                                             String tool, String evidenceReference) {}
+
+    public record ExternalVerification(String id, String checkpoint, String snapshotId, Long requirementVersionId,
+                                       int requirementVersionNumber, String requirementSha256, String semanticRequirementId,
+                                       String modelId, String allocationSha256, VerificationOutcome outcome, String tool,
+                                       String evidenceReference, String recordedBy, Instant recordedAt,
+                                       VerificationFreshness freshness, VerificationStaleness staleness) {}
+
+    public enum VerificationOutcome { PASSED, FAILED, INCONCLUSIVE }
+
+    public enum VerificationFreshness { CURRENT, STALE }
+
+    public enum VerificationStaleness { REQUIREMENT_VERSION_CHANGED, MODEL_ALLOCATION_MISSING, MODEL_ALLOCATION_CHANGED }
+
     public record Gap(GapState state, GapCode code, String reference, String observedValue) {}
 
     public enum GapState { MISSING, STALE }
@@ -69,6 +86,7 @@ public record SourceCoverageManifest(
         DECISION_SNAPSHOT_MISMATCH,
         DECISION_EVIDENCE_INCOMPLETE,
         SEMANTIC_ELEMENT_NOT_CHECKPOINTED,
-        RELATION_DECISION_NOT_CHECKPOINTED
+        RELATION_DECISION_NOT_CHECKPOINTED,
+        EXTERNAL_VERIFICATION_UNAVAILABLE
     }
 }

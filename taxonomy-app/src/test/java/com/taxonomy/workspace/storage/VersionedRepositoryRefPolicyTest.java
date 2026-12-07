@@ -16,6 +16,9 @@ import com.taxonomy.workspace.repository.WorkspaceProvisioningFenceImpl;
 import com.taxonomy.workspace.service.RepositoryMembershipService;
 import com.taxonomy.workspace.service.RepositoryRefPolicy;
 import com.taxonomy.workspace.service.WorkspaceActorAccess;
+import com.taxonomy.workspace.service.WorkspaceVerificationAccess;
+import com.taxonomy.workspace.service.RepositoryContext;
+import com.taxonomy.workspace.service.SystemRepositoryService;
 import com.taxonomy.workspace.signing.GitCommitSignatureService;
 import io.github.carstenartur.jgit.storage.hibernate.DefaultHibernateRepositoryFactory;
 import io.github.carstenartur.jgit.storage.hibernate.config.CoreEntities;
@@ -422,6 +425,98 @@ class VersionedRepositoryRefPolicyTest {
         jdbc.update("update app_user set enabled=false where id=1");
         assertThatThrownBy(() -> transaction.executeWithoutResult(status -> policies.removeWorkspace("project", "__shared__", "owner")))
                 .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void independentEvidenceWritersShareTheQuotaAndCanRetryAfterItFills() throws Exception {
+        var selection = RepositoryContext.workspace("project", "other", "draft", "owner");
+        String subject = "e".repeat(64);
+        String commit = git.resolveRepository(selection).commitDsl("draft", "# reviewed", "owner", "checkpoint");
+        var first = verificationLedger(git, 1);
+        try (var secondFactory = new DslGitRepositoryFactory(new DefaultHibernateRepositoryFactory(database), null,
+                GitCommitSignatureService.disabled(), database, policies);
+             var workers = Executors.newFixedThreadPool(2)) {
+            var second = verificationLedger(secondFactory, 1);
+            var ready = new CountDownLatch(2);
+            var start = new CountDownLatch(1);
+            var calls = List.of(first, second).stream().map(writer -> workers.submit(() -> {
+                login(1);
+                try {
+                    ready.countDown();
+                    await(start);
+                    return writer.append(selection, subject, commit, writer == first ? "test A" : "test B").payload();
+                } catch (IOException full) {
+                    assertThat(full).hasMessageContaining("ledger is full");
+                    return "full";
+                } finally {
+                    SecurityContextHolder.clearContext();
+                }
+            })).toList();
+            await(ready);
+            start.countDown();
+            var outcomes = List.of(calls.get(0).get(20, TimeUnit.SECONDS), calls.get(1).get(20, TimeUnit.SECONDS));
+            assertThat(outcomes).containsOnlyOnce("full");
+            var retained = first.list(selection, subject);
+            assertThat(retained).hasSize(1);
+            assertThat(outcomes).contains(retained.getFirst().payload());
+            assertThat(second.append(selection, subject, commit, retained.getFirst().payload())).isEqualTo(retained.getFirst());
+            // A historical store above the current limit remains readable and idempotent.
+            verificationLedger(secondFactory, 2).append(selection, subject, commit, "historical result");
+            assertThat(first.list(selection, subject)).hasSize(2);
+            assertThat(first.append(selection, subject, commit, "historical result").payload()).isEqualTo("historical result");
+            assertThatThrownBy(() -> first.append(selection, subject, commit, "additional result"))
+                    .isInstanceOf(IOException.class).hasMessageContaining("ledger is full");
+        }
+    }
+
+    @Test
+    void selectedEvidenceWriterRechecksRevocationAndArchiveBeforeAttaching() throws Exception {
+        var selection = RepositoryContext.workspace("project", "personal", "draft", "contributor");
+        transaction.executeWithoutResult(status -> {
+            var workspace = new UserWorkspace();
+            workspace.setWorkspaceId("personal");
+            workspace.setUsername("contributor");
+            workspace.assignOwnerPrincipal(identities.local(2).id().value());
+            workspace.setSourceRepositoryId("project");
+            workspace.setSourceBranch("main");
+            workspace.setCreatedAt(Instant.now());
+            workspaces.saveAndFlush(workspace);
+        });
+        String commit = git.resolveRepository(selection).commitDsl("draft", "# reviewed", "owner", "checkpoint");
+        String subject = "e".repeat(64);
+        var writer = verificationLedger(git, 3);
+        login(2);
+        var entry = writer.append(selection, subject, commit, "reviewed");
+        login(1);
+        transaction.executeWithoutResult(status -> {
+            var source = repositories.findByRepositoryId("project").orElseThrow();
+            memberships.removeMembership(source, "contributor", "owner");
+        });
+        login(2);
+        assertThatThrownBy(() -> writer.append(selection, subject, commit, "reviewed")).isInstanceOf(AccessDeniedException.class);
+        login(1);
+        var owner = RepositoryContext.workspace("project", "other", "draft", "owner");
+        String ownedCommit = git.resolveRepository(owner).commitDsl("draft", "# owned", "owner", "checkpoint");
+        writer.append(owner, subject, ownedCommit, "before archiving");
+        transaction.executeWithoutResult(status -> workspaces.findByWorkspaceIdForUpdate("other").orElseThrow().setArchived(true));
+        assertThatThrownBy(() -> writer.append(owner, subject, ownedCommit, "new")).isInstanceOf(AccessDeniedException.class);
+        transaction.executeWithoutResult(status -> {
+            workspaces.findByWorkspaceIdForUpdate("other").orElseThrow().setArchived(false);
+            repositories.findByRepositoryId("project").orElseThrow().setLifecycleState(RepositoryLifecycleState.ARCHIVED);
+        });
+        assertThatThrownBy(() -> writer.append(owner, subject, ownedCommit, "new")).isInstanceOf(AccessDeniedException.class);
+        assertThat(writer.list(selection, subject)).containsExactly(entry);
+    }
+
+    private GitWorkspaceVerificationLedger verificationLedger(DslGitRepositoryFactory store, int entryLimit) {
+        var entities = SharedEntityManagerCreator.createSharedEntityManager(database);
+        var access = new WorkspaceVerificationAccess(new SystemRepositoryService(repositories, entities),
+                memberships, workspaces, new WorkspaceFetchAuthorityAdapter(identities));
+        var proxy = new org.springframework.aop.framework.ProxyFactory(new GitWorkspaceVerificationLedger(store, access, entryLimit));
+        proxy.setProxyTargetClass(true);
+        proxy.addAdvice(new org.springframework.transaction.interceptor.TransactionInterceptor(
+                transaction.getTransactionManager(), new org.springframework.transaction.annotation.AnnotationTransactionAttributeSource()));
+        return (GitWorkspaceVerificationLedger) proxy.getProxy();
     }
 
     private VersionedRepositoryRefPolicy.Change change(String workspace, String branch, long revision,

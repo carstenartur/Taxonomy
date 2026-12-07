@@ -260,6 +260,11 @@
     const zoomInButton = el('zoomArchitectureIn');
     const zoomOutButton = el('zoomArchitectureOut');
     const fullscreenButton = el('fullscreenArchitecture');
+    const verificationPanel = el('externalVerificationPanel');
+    const verificationForm = el('externalVerificationForm');
+    const verificationFields = el('externalVerificationFields');
+    const verificationStatus = el('externalVerificationStatus');
+    let verificationSubmission = null;
 
     const policyTitles = Object.freeze({
         'archview.policy.title.defaultImpact': body.dataset.policyTitleDefaultImpact,
@@ -269,6 +274,7 @@
     });
 
     let projection = null;
+    let emptyEvidenceSource = null;
     let scene = null;
     let nodeById = new Map();
     let edgeById = new Map();
@@ -278,6 +284,31 @@
 
     function setStatus(message) {
         status.textContent = message;
+    }
+
+    function emptySnapshotEvidence(detail, source) {
+        if (!['SUCCESS', 'PARTIAL'].includes(detail.snapshotStatus) || typeof detail.repositoryId !== 'string'
+                || !detail.repositoryId || typeof detail.branch !== 'string' || !detail.branch
+                || typeof detail.workspaceId !== 'string' || !Number.isSafeInteger(detail.requirementVersionId)
+                || detail.requirementVersionId < 1) return null;
+        const pinned = normalizeSource({...source, repositoryId: detail.repositoryId, branch: detail.branch,
+            workspaceId: detail.workspaceId, workspaceScopeKey: detail.workspaceId || '__shared__',
+            requirementId: detail.requirementId, requirementVersionId: detail.requirementVersionId});
+        return ['repositoryId', 'branch', 'workspaceId', 'workspaceScopeKey', 'requirementVersionId'].some(function (key) {
+            return source[key] != null && String(source[key]) !== String(pinned[key]);
+        }) ? null : pinned;
+    }
+
+    function positionEvidence(showInEmptyState) {
+        const emptyHome = el('snapshotEmptyEvidence');
+        if (!emptyHome) return;
+        const coverage = el('sourceCoverageControls');
+        if (coverage) (showInEmptyState ? emptyHome : el('snapshotCoverageHome'))?.appendChild(coverage);
+        if (verificationPanel) (showInEmptyState ? emptyHome : el('snapshotVerificationHome'))?.appendChild(verificationPanel);
+        emptyHome.classList.toggle('d-none', !showInEmptyState);
+        const download = el('downloadSourceCoverage');
+        download?.classList.toggle('btn-outline-light', !showInEmptyState);
+        download?.classList.toggle('btn-outline-primary', showInEmptyState);
     }
 
     function showEmptySnapshot(error, source) {
@@ -309,6 +340,11 @@
         emptyState.classList.remove('d-none');
         body.dataset.emptySnapshot = 'true';
         setStatus(outcome);
+        emptyEvidenceSource = emptySnapshotEvidence(detail, source);
+        if (emptyEvidenceSource) {
+            positionEvidence(true);
+            updateEvidenceAvailability();
+        }
         return true;
     }
 
@@ -331,6 +367,7 @@
             zoomOutButton,
             fullscreenButton
         ].forEach(function (control) { control.disabled = true; });
+        updateEvidenceAvailability();
     }
 
     function text(value, fallback) {
@@ -763,9 +800,71 @@
         // The print adapter observes Fit readiness before cloning the source SVG.
         fitButton.disabled = !enabled;
         layerSelect.disabled = !enabled || layerSelect.options.length < 2;
-        ['downloadArchitectureSvg','downloadArchitecturePdf','downloadArchitectureCsv','downloadArchitectureExcel','downloadArchitectureWord','downloadDecisionWord','downloadArchitectureArchiMate','downloadArchitectureVisio',
-            'downloadSourceCoverage','sourceCoverageCheckpoint'].forEach(function(id) { if(el(id))el(id).disabled=!enabled; });
+        ['downloadArchitectureSvg','downloadArchitecturePdf','downloadArchitectureCsv','downloadArchitectureExcel','downloadArchitectureWord','downloadDecisionWord','downloadArchitectureArchiMate','downloadArchitectureVisio']
+            .forEach(function(id) { if(el(id))el(id).disabled=!enabled; });
+        updateEvidenceAvailability();
     }
+
+    function evidenceReady() {
+        return active && (emptyEvidenceSource !== null || projection && !fitButton.disabled);
+    }
+
+    function updateEvidenceAvailability() {
+        const ready = Boolean(evidenceReady());
+        ['downloadSourceCoverage', 'sourceCoverageCheckpoint'].forEach(function (id) { if (el(id)) el(id).disabled = !ready; });
+        if (verificationPanel) {
+            verificationPanel.hidden = !ready || !getSource().workspaceId
+                || window.TaxonomyRoleSurface?.canMutateArchitecture?.() !== true;
+        }
+    }
+
+    if (verificationPanel) document.addEventListener('taxonomy:roles-ready', updateEvidenceAvailability);
+
+    function resetVerification() {
+        if (!verificationForm) return;
+        verificationSubmission = null;
+        verificationPanel.open = false;
+        verificationForm.reset?.();
+        verificationFields.disabled = false;
+        verificationStatus.textContent = '';
+        verificationStatus.classList.remove('text-danger');
+    }
+
+    verificationForm?.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        const signal = request?.signal;
+        if (verificationSubmission || verificationPanel.hidden || !evidenceReady() || !signal || signal.aborted
+                || !verificationForm.reportValidity()) return;
+        const selected = getSource();
+        const values = new FormData(verificationForm);
+        const evidence = {
+            checkpoint: values.get('checkpoint'), modelId: values.get('modelId'), outcome: values.get('outcome'),
+            tool: values.get('tool').trim(), evidenceReference: values.get('evidenceReference').trim()
+        };
+
+        verificationSubmission = signal;
+        verificationFields.disabled = true;
+        verificationStatus.classList.remove('text-danger');
+        verificationStatus.textContent = t('workbench.verification.saving');
+        try {
+            await ArchitectureWorkbenchApi.recordExternalVerification(selected.projectId, selected.snapshotId, selected, signal, evidence);
+            if (signal.aborted || verificationSubmission !== signal) return;
+            const checkpoint = el('sourceCoverageCheckpoint');
+            if (checkpoint) checkpoint.value = evidence.checkpoint.toLowerCase();
+            verificationStatus.textContent = t('workbench.verification.saved');
+        } catch (error) {
+            if (signal.aborted || verificationSubmission !== signal || error?.code === 'ABORTED') return;
+            verificationStatus.classList.add('text-danger');
+            verificationStatus.textContent = error?.status === 403 ? t('workbench.verification.denied')
+                : error?.message || t('workbench.verification.saveFailed');
+        } finally {
+            if (verificationSubmission === signal) {
+                verificationSubmission = null;
+                verificationFields.disabled = false;
+            }
+        }
+    });
+
     function normalizeSource(source) {
         const normalized = Object.assign({}, source, {kind:'snapshot'});
         ['repositoryId','branch','projectId','snapshotId'].forEach(function(key) {
@@ -784,7 +883,8 @@
     }
     function getSource() {
         const data = projection;
-        const source = Object.assign({}, activeSource, {kind:'snapshot',element:diagramController?.getState().selectedNodeId || pendingState?.selectedNodeId || null});
+        const source = Object.assign({}, emptyEvidenceSource || activeSource,
+            {kind:'snapshot',element:diagramController?.getState().selectedNodeId || pendingState?.selectedNodeId || null});
         if (data) {
             if (data.exportProvenance?.repositoryId != null) source.repositoryId = data.exportProvenance.repositoryId;
             if (Object.prototype.hasOwnProperty.call(data,'workspaceId')) {
@@ -824,7 +924,10 @@
             return true;
         }
         remember();
+        if (emptyEvidenceSource) positionEvidence(false);
+        emptyEvidenceSource = null;
         if (el('sourceCoverageCheckpoint')) el('sourceCoverageCheckpoint').value = '';
+        resetVerification();
         active = true;
         activeSource = selectedSource;
         projectId = selectedSource.projectId;
@@ -911,10 +1014,12 @@
             request?.abort();
             diagramController?.setActive(false);
             setExportsEnabled(false);
+            resetVerification();
             if (exportOptions) exportOptions.open = false;
         },
         getSource: getSource,
-        getExportSignal: function () { return active && projection ? request.signal : null; },
+        getExportSignal: function () { return active && projection && !fitButton.disabled ? request.signal : null; },
+        getCoverageSignal: function () { return evidenceReady() ? request.signal : null; },
         getData: function () { return projection; },
         getDiagram: function () { return diagramController; },
         select: function (id) {
