@@ -235,6 +235,17 @@ Der beigefügte Editor-Ergebnisdatensatz und Screenshot stammen aus dieser letzt
 integrierten Prüfung. Die ursprünglichen nativen Referenzsnapshots wurden dabei
 nicht ersetzt.
 
+Die anschließende vollständige CI auf PR-Head `26793a32` fand drei weitere
+Probleme der Testeinbindung. Sie sind in [ci-follow-up.json](ci-follow-up.json)
+mit den fehlgeschlagenen Jobs dokumentiert: Eine HTML-Sicherheitsassertion musste
+auch gemischte Groß-/Kleinschreibung erkennen; das eigenständige Editor-Test-DOM
+benötigte einen echten `EventTarget`; der neue Browsertest fehlte noch im zentralen
+CI-Testkatalog. Die fokussierten Nachprüfungen bestanden mit 25, 24 beziehungsweise
+11 Tests. Diese Korrekturen verändern ausschließlich Tests und deren Einbindung,
+keine Produktionsklasse, Schutzschwelle oder Scannerregel. Die früheren
+fehlgeschlagenen CI-Jobs werden nicht als grün gezählt; die vollständigen Gates
+müssen auf dem korrigierten Head erneut bestehen.
+
 Alle sechs nativen Aufzeichnungen und alle drei gepaarten Evaluatorläufe waren
 technisch erfolgreich; ihre Log-Hashes und Ergebnisauszüge stehen in
 [native-verification.json](native-verification.json). Jeder Stand lieferte pro

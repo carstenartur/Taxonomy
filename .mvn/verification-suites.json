@@ -252,7 +252,8 @@
           "com.taxonomy.ArchitectureWorkspaceBrowserIT",
           "com.taxonomy.PortfolioMatrixReviewIT",
           "com.taxonomy.PortfolioRemediationLayoutIT",
-          "com.taxonomy.DocumentTemplateNavigationBrowserIT"
+          "com.taxonomy.DocumentTemplateNavigationBrowserIT",
+          "com.taxonomy.composition.architecture.ArchitectureBuildingBlockBrowserTest"
         ]
       },
       "scenario": {

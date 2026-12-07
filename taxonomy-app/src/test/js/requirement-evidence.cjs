@@ -207,12 +207,12 @@ test('diagnostic data cannot inject text, reference nonexistent steps or overrid
     }
     const data = workflowResult(), flow = data.relationSearchReport.functionalFlows[0];
     flow.connectedPath = [];
-    flow.pathDiagnostics = [{kind:'<img src=x onerror=alert(1)>',stepIndices:[0]},
-        {kind:'__proto__',stepIndices:[0]}, {kind:'UNCONFIRMED_STEPS',stepIndices:[0],text:'<script>unsafe</script>'}];
+    flow.pathDiagnostics = [{kind:'<ImG src=x onerror=alert(1)>',stepIndices:[0]},
+        {kind:'__proto__',stepIndices:[0]}, {kind:'UNCONFIRMED_STEPS',stepIndices:[0],text:'<ScRiPt>unsafe</ScRiPt>'}];
     const html = api.html(data);
     assert.match(html,/Transfers still need independent confirmation/);
     assert.match(html,/Store &lt;result&gt;/);
-    assert.doesNotMatch(html,/<img|<script>|__proto__|unsafe|Connected, model-checked path/);
+    assert.doesNotMatch(html,/<(?:img|script)\b|__proto__|unsafe|Connected, model-checked path/i);
     flow.connectedPath = [0,1];
     assert.match(api.html(data),/Connected, model-checked path: 1 → 2/);
     assert.doesNotMatch(api.html(data),/data-workflow-diagnostics/);

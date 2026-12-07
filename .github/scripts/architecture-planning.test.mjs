@@ -159,8 +159,9 @@ async function editorFixture(conflictAt, history = [], serverUndo = history[0] |
     querySelectorAll:selector => selector === '[data-architecture-lens-hover="editorLens"]' ? [ids.editorLensEnabled] : [],
     documentElement:{lang:'en'}, activeElement:null};
     ids.editorTree.ownerDocument = document;
-    document.body={querySelector:selector=>document.getElementById(selector.slice(1)),
-        querySelectorAll:selector=>selector.startsWith('#editorForm input') ? [ids.editorTitle,ids.editorRationale] : []};
+    document.body=Object.assign(new EventTarget(), {
+        querySelector:selector=>document.getElementById(selector.slice(1)),
+        querySelectorAll:selector=>selector.startsWith('#editorForm input') ? [ids.editorTitle,ids.editorRationale] : []});
     if (lifecycleOptions?.startup) {
         ids.architectureWorkingSource.querySelector = document.body.querySelector;
         ids.architectureWorkingSource.querySelectorAll = document.body.querySelectorAll;

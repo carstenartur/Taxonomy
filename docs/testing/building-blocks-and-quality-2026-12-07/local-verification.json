@@ -114,10 +114,45 @@
         "[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0",
         "[INFO] BUILD SUCCESS"
       ]
+    },
+    {
+      "suite": "Case-insensitive diagnostic HTML contract",
+      "sourceCommit": "78c401696e910580f53a7d8196b824690d9aa19e",
+      "log": "codeql-assertion-contract.log",
+      "sha256": "8ffd8d088152871af02d7891a321ad1ee657fbd755f4924b725c644534e0e413",
+      "summary": [
+        "[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.405 s -- in com.taxonomy.tooling.JavascriptContractTest",
+        "[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Standalone editor event-target contracts",
+      "sourceCommit": "3e27bdce3b1fc22c3e79c0f0a280b05ac96a67a8",
+      "log": "planning-event-target-contract.log",
+      "sha256": "9e370e9ab93e1d08de9dd0908c29d3bba132f62f8bc0a53649e86d4d099d4e7c",
+      "summary": [
+        "[INFO] Tests run: 24, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.465 s -- in com.taxonomy.tooling.JavascriptContractTest",
+        "[INFO] Tests run: 24, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Browser shard catalogue and balance contracts",
+      "sourceCommit": "4c13eb1c4015ee9bec5e319668273adf3944fd29",
+      "log": "shard-registration-green.log",
+      "sha256": "a87694f2f653d7c3faad6b6a46885d10676b366c4b7b7e56584ab9ccff94a159",
+      "summary": [
+        "[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.789 s -- in com.taxonomy.tooling.ApplicationTestShardRepositoryTest",
+        "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.830 s -- in com.taxonomy.tooling.MeasuredShardBalanceTest",
+        "[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
     }
   ],
   "initialIntegrationCommit": "fcf741f2e555f9e71c2d0369f18f535914a9626d",
   "initialIntegrationTree": "33f2a154e778ae72f28bb6e934643f95971ead76",
   "finalImplementationCommit": "3260eb07ea929f33712af5d4408cc52d717778ae",
-  "finalImplementationTreeBeforeEvidence": "d129be6ad8f107d70995987474f783615fa73545"
+  "finalImplementationTreeBeforeEvidence": "d129be6ad8f107d70995987474f783615fa73545",
+  "testIntegrationCommit": "6549b8b0b8bb3b9fc54e2cb04e8d13aed2fd46e2"
 }
