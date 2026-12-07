@@ -272,8 +272,8 @@
 
     function createTaskProgress() {
         var analyzePane = document.getElementById('tab-analyze');
-        var firstCard = analyzePane && analyzePane.querySelector('.card');
-        if (!analyzePane || !firstCard || document.getElementById('analysisTaskProgress')) {
+        var workspace = analyzePane && (analyzePane.querySelector('#analysisLiveWorkspace') || analyzePane.querySelector('.card'));
+        if (!workspace || document.getElementById('analysisTaskProgress')) {
             return;
         }
 
@@ -339,7 +339,7 @@
         }
 
         progress.append(list, guidance, next);
-        firstCard.parentElement.insertBefore(progress, firstCard);
+        workspace.parentElement.insertBefore(progress, workspace);
     }
 
     function createOperationalContext() {

@@ -1,3 +1,4 @@
+import { expect } from '@playwright/test';
 /** Shared SVG renderer acceptance using the packaged D3 dependency, with no API/provider calls. */
 import {installBrowserApiFixture} from './canonical-browser-fixture.mjs';
 import { architectureLensMarkup } from './architecture-lens-fixture.mjs';
@@ -35,6 +36,33 @@ async function fixture(touch = false, context) {
     await page.addScriptTag({ path: path.join(resources, 'static/js/shared/architecture-diagram.js') });
     return page;
 }
+test('a partially visible catalogue card retains its spoken label at either diagram edge', async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    try {
+        const page = await fixture(true, context);
+        await page.evaluate(() => {
+            document.getElementById('map').hidden = true;
+            const svg = document.getElementById('editorGraph');
+            svg.setAttribute('viewBox', '0 0 322 287');
+            svg.style.cssText = 'width:322px;height:287px;overflow:hidden';
+            window.TaxonomyArchitectureDiagram.renderNode(svg, {
+                id: 'UA-1307', label: 'Anwendungen für erste Planungsvorgaben der Führung bei Landoperationen',
+                prefix: 'impact-map', dense: true, color: '#6f2c7f', textColor: '#fff',
+                score: '5,3/100', meta: 'Ungeprüft', x: 10, y: 50, width: 206, height: 72
+            });
+        });
+        const card = page.locator('[data-node-id="UA-1307"]');
+        const name = await card.ariaSnapshot();
+        assert.match(name, /button "UA-1307 Ungeprüft Anwendungen für erste/);
+        for (const [x, y] of [[10, 50], [308, 50], [-104, 50], [308, -24], [-104, 254]]) {
+            await card.evaluate((node, [x, y]) => node.setAttribute('transform', 'translate(' + x + ',' + y + ')'), [x, y]);
+            const result = await new AxeBuilder({page}).include('#editorGraph')
+                .withRules(['label-content-name-mismatch']).analyze();
+            assert.deepEqual(result.violations, [], 'Speech commands must match visible SVG text at x=' + x);
+            assert.equal(await card.ariaSnapshot(), name, 'The spoken name stays stable across pan positions');
+        }
+    } finally { await context.close(); }
+});
 for (const forcedColors of ['none', 'active']) test(`working node names include wrapped visible words (${forcedColors})`, async () => {
     const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce' });
     try {
@@ -98,15 +126,16 @@ for (const explorer of [false, true]) for (const forcedColors of ['none', 'activ
             const audit = () => new AxeBuilder({ page }).include('#map')
                 .withRules(['label-content-name-mismatch']).analyze();
             assert.deepEqual((await audit()).violations, [], 'Every visible SVG label must be contained in the accessible name');
-            const expected = explorer ? 'CR-1005 80% Audio-based Communication Services Hop 1'
-                : 'CR-1005 80% Audio-based Communication Services Hop 1 · CR';
+            const expected = explorer ? 'CR-1005 Hop 1 Audio-based Communication Services 80%'
+                : 'CR-1005 Hop 1 · CR Audio-based Communication Services 80%';
             assert.equal(await page.getByRole('button', { name: expected, exact: true }).count(), 1);
-            assert.equal(await page.locator('.impact-map-node [aria-hidden="true"]').count(), 0);
+            await expect(page.locator('[data-node-id="CR-DE"]')).toHaveAccessibleName(/Fachgemeinschaftsspezifische Dienste/);
+            assert.equal(await page.locator('.impact-map-node text[aria-hidden="true"], .impact-map-node [aria-hidden="true"] text').count(), 0);
             const description = await page.locator('[data-node-id="CR-1005"]').getAttribute('aria-description');
             assert.match(description, explorer ? /Relevance 80%, Distance Hop 1/ : /relevance 80 percent, Hop 1/);
             if (!explorer) {
                 const responsible = page.locator('[data-node-id="SY-7"]');
-                assert.match(await responsible.getAttribute('aria-label'), /Architecture Coordination O…$/);
+                await expect(responsible).toHaveAccessibleName(/Architecture Coordination O… 60%$/);
                 assert.match(await responsible.getAttribute('aria-description'), /Operational communication service responsibilities/);
                 assert.match(await responsible.getAttribute('aria-description'), /Architecture Coordination Office/);
             }

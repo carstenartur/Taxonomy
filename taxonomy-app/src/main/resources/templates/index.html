@@ -201,13 +201,24 @@
                 <!-- Business Requirement Analysis -->
                 <div id="analysisLiveWorkspace">
                 <div id="analysisRequirementCard" class="card shadow-sm mb-3">
-                    <div class="card-header fw-semibold" th:text="#{analyze.card.title}">Business Requirement Analysis</div>
+                    <div class="card-header analysis-input-header">
+                        <span class="fw-semibold" th:text="#{analyze.card.title}">Business Requirement Analysis</span>
+                        <div id="analysisPreviewLiveControl" class="form-check form-switch mb-0"
+                             data-taxonomy-feature="analysis architecture" hidden>
+                            <input id="analysisPreviewLive" class="form-check-input" type="checkbox" role="switch"
+                                   autocomplete="off" aria-controls="analysisPreview" aria-describedby="analysisPreviewLiveHint">
+                            <label for="analysisPreviewLive" class="form-check-label" th:text="#{analysis.preview.live}">Live preview while typing</label>
+                        </div>
+                    </div>
                     <div class="card-body">
                         <label for="businessText" class="form-label" th:text="#{analyze.input.description}">
                             Business requirement or capability need:
                         </label>
                         <textarea id="businessText" class="form-control mb-3" rows="7"
                                   th:placeholder="#{analyze.placeholder}" placeholder="Example: We need a company-wide system for recording working hours.&#10;&#10;Demo without AI: Enter &quot;produktdemo&quot; and select &quot;Analyze with AI&quot;."></textarea>
+                        <button id="analysisWorkspacePreviewJump" type="button" class="visually-hidden-focusable btn btn-sm btn-outline-secondary"
+                                th:text="#{analysis.preview.jumpToView}">Show architecture</button>
+                        <div id="analysisInlinePreviewHost" hidden></div>
                         <section id="analysisIntakeChoices" class="mb-3" aria-labelledby="analysisIntakeLabel" hidden>
                             <p id="analysisIntakeLabel" class="form-text mb-1" th:text="#{analyze.intake.draft}">Analyze this text as a draft, or review it for a project.</p>
                             <div class="d-flex gap-2 flex-wrap">
@@ -245,33 +256,11 @@
                             or use <code>LLM_PROVIDER=LOCAL_ONNX</code> for offline analysis.
                         </div>
                         <div id="aiConnectionWarning" class="alert alert-warning mt-2" role="status" hidden></div>
-                        <div id="analysisPreviewLiveControl" class="form-check form-switch mt-3 mb-3"
-                             data-taxonomy-feature="analysis architecture" hidden>
-                            <input id="analysisPreviewLive" class="form-check-input" type="checkbox" role="switch"
-                                   autocomplete="off" aria-controls="analysisPreview" aria-describedby="analysisPreviewLiveHint">
-                            <label for="analysisPreviewLive" class="form-check-label" th:text="#{analysis.preview.live}">Live preview while typing</label>
-                        </div>
-                        <button id="analysisWorkspacePreviewJump" type="button" class="btn btn-sm btn-outline-secondary mb-2"
-                                th:text="#{analysis.preview.jumpToView}">Show architecture</button>
                         <details id="analysisPreview" class="mb-3" data-taxonomy-feature="analysis architecture" hidden>
                             <summary class="fw-semibold" th:text="#{analysis.preview.title}">Preview changes to the requirement</summary>
-                            <p class="small text-body-secondary mt-2 mb-2" th:text="#{analysis.preview.workspaceHint}">Provisional catalogue matches. Detailed assessment checks their relevance to this requirement.</p>
                             <p id="analysisPreviewStatus" class="small mb-2" role="status" aria-live="polite"></p>
-                            <a class="analysis-preview-input-link small" href="#businessText" th:text="#{analysis.preview.backToInput}">Back to requirement</a>
-                            <section id="analysisPreviewFragments" class="mb-2" hidden aria-live="polite"></section>
-                            <section id="analysisAdministrativeSources" class="small text-break my-3" hidden></section>
                             <div id="analysisPreviewResults" hidden>
-                                <div class="analysis-preview-question mb-2">
-                                    <label for="analysisPreviewQuestion" class="form-label mb-1" th:text="#{analysis.preview.question}">What do you want to examine?</label>
-                                    <select id="analysisPreviewQuestion" class="form-select form-select-sm" aria-describedby="analysisPreviewQuestionStatus">
-                                        <option value="overview" th:text="#{analysis.preview.question.overview}">Architecture overview</option>
-                                        <option id="analysisPreviewFragmentQuestion" value="fragments" hidden disabled th:text="#{analysis.preview.question.fragments}">Suggested fragment elements</option>
-                                        <option value="open" th:text="#{analysis.preview.question.open}">Open assessments</option>
-                                        <option value="conditions" th:text="#{analysis.preview.question.conditions}">Relationships with conditions</option>
-                                    </select>
-                                    <p id="analysisPreviewQuestionStatus" class="small text-body-secondary mt-1 mb-0" role="status" aria-live="polite"></p>
-                                </div>
-                                <div class="d-flex gap-2 flex-wrap mb-2" role="group" th:attr="aria-label=#{analysis.preview.views}">
+                                <div class="analysis-preview-views" role="group" th:attr="aria-label=#{analysis.preview.views}">
                                     <button id="analysisPreviewTreeButton" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false" aria-controls="analysisPreviewTree" th:text="#{analysis.preview.treeView}">Tree</button>
                                     <button id="analysisPreviewGraphButton" type="button" class="btn btn-sm btn-primary" aria-pressed="true" aria-controls="analysisPreviewGraph" th:text="#{analysis.preview.graphView}">Graph</button>
                                     <button id="analysisPreviewLayersButton" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false" aria-controls="analysisPreviewComponents" th:text="#{analysis.preview.layersView}">Layers</button>
@@ -282,6 +271,16 @@
                                 <p id="analysisPreviewGraphFallback" class="form-text" th:text="#{analysis.preview.graphUnavailable}" hidden>The graph is currently unavailable. Components are shown as layers.</p>
                                 <div id="analysisPreviewGraph" role="region" aria-labelledby="analysisPreviewComponentsHeading"></div>
                                 <div id="analysisPreviewComponents" class="analysis-preview-components analysis-preview-scroll" role="region" tabindex="0" aria-labelledby="analysisPreviewComponentsHeading"></div>
+                                <div class="analysis-preview-question mb-2">
+                                    <label for="analysisPreviewQuestion" class="form-label mb-1" th:text="#{analysis.preview.question}">What do you want to examine?</label>
+                                    <select id="analysisPreviewQuestion" class="form-select form-select-sm" aria-describedby="analysisPreviewQuestionStatus">
+                                        <option value="overview" th:text="#{analysis.preview.question.overview}">Architecture overview</option>
+                                        <option id="analysisPreviewFragmentQuestion" value="fragments" hidden disabled th:text="#{analysis.preview.question.fragments}">Suggested fragment elements</option>
+                                        <option value="open" th:text="#{analysis.preview.question.open}">Open assessments</option>
+                                        <option value="conditions" th:text="#{analysis.preview.question.conditions}">Relationships with conditions</option>
+                                    </select>
+                                    <p id="analysisPreviewQuestionStatus" class="small text-body-secondary mt-1 mb-0" role="status" aria-live="polite"></p>
+                                </div>
                                 <details id="analysisPreviewEvidence" class="mt-2">
                                     <summary class="fw-semibold" th:text="#{analysis.preview.evidence}">Relationships and evidence</summary>
                                 <h2 id="analysisPreviewRelationshipsHeading" class="h6 mt-3" th:text="#{analysis.preview.recordedLinks}">Recorded relationships</h2>
@@ -305,6 +304,9 @@
                                 </details>
                                 <p id="analysisPreviewSource" class="form-text text-break mt-2 mb-0"></p>
                             </div>
+                            <section id="analysisPreviewFragments" class="mb-2" hidden aria-live="polite"></section>
+                            <section id="analysisAdministrativeSources" class="small text-break my-3" hidden></section>
+                            <a class="analysis-preview-input-link small" href="#businessText" th:text="#{analysis.preview.backToInput}">Back to requirement</a>
                             <button id="analysisPreviewRetry" type="button" class="btn btn-sm btn-outline-secondary mt-2" hidden
                                     th:text="#{analysis.preview.retry}">Refresh preview</button>
                             <button id="analysisPreviewRefine" type="button" class="btn btn-sm btn-primary mt-2" hidden disabled
@@ -322,6 +324,7 @@
                                     th:text="#{analysis.preview.openArchitecture}">View assessed architecture</button>
                             <details class="mt-2 analysis-preview-help">
                                 <summary class="small" th:text="#{analysis.preview.help}">How to interpret the preview</summary>
+                                <p class="small text-body-secondary mt-2 mb-2" th:text="#{analysis.preview.workspaceHint}">Provisional catalogue matches. Detailed assessment checks their relevance to this requirement.</p>
                                 <div id="analysisPreviewLiveHint" class="form-text" th:text="#{analysis.preview.liveHint}">Space, Enter and sentence endings refresh the local preview immediately. Other edits update after a short pause.</div>
                                 <p class="form-text mb-1" th:text="#{analysis.preview.hint}">As you type, the preview ranks entries in the selected taxonomies. Scores are provisional and stay outside the saved analysis. Even explicitly excluded topics can score highly.</p>
                                 <p class="form-text mb-0" th:text="#{analysis.preview.componentHint}">Local matches rank the components. At its start, detailed analysis selects candidates for this text and reviews their contributions and relationships.</p>

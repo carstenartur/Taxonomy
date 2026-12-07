@@ -36,6 +36,9 @@
     let chosenQuestion = false, chosenPresentation = false;
     let displayedModel, displayedBasis, displayedQuestion, activeRoots = [];
     const previewHome = panel.parentElement, previewNext = panel.nextSibling, workspaceHost = byId('analysisPreviewHost');
+    const inlineHost = byId('analysisInlinePreviewHost');
+    const pairedColumns = window.matchMedia?.('(min-width: 48rem), (min-width: 36rem) and (max-height: 28rem)');
+    const shortEditor = window.matchMedia?.('(max-width: 35.99rem) and (max-height: 38rem)');
     const advanced = byId('analysisAdvancedControls');
     let workspaceActive = false, advancedWasOpen = Boolean(advanced?.open);
     const assessedLabels = new Map();
@@ -59,20 +62,27 @@
     function syncWorkspace() {
         if (!workspaceHost || !previewHome) return;
         const enabled = panel.open && !panel.hidden && page === 'analyze';
-        if (enabled === workspaceActive) return;
+        const host = enabled && (pairedColumns?.matches === false && inlineHost ? inlineHost : workspaceHost);
+        // Move the same view on a breakpoint change. Keep its selection, camera and input caret.
+        if (enabled === workspaceActive && (!enabled || panel.parentElement === host)) return;
         const focused = panel.contains(document.activeElement) ? document.activeElement : null;
+        if (enabled !== workspaceActive) {
+            if (enabled) advancedWasOpen = Boolean(advanced?.open);
+            if (advanced) advanced.open = enabled ? false : advancedWasOpen;
+        }
         workspaceActive = enabled;
         document.body.classList.toggle('analysis-live-workspace', enabled);
-        workspaceHost.hidden = !enabled;
-        if (enabled) {
-            advancedWasOpen = Boolean(advanced?.open);
-            if (advanced) advanced.open = false;
-            workspaceHost.append(panel);
-        } else {
-            previewHome.insertBefore(panel, previewNext?.parentNode === previewHome ? previewNext : null);
-            if (advanced) advanced.open = advancedWasOpen;
-        }
+        workspaceHost.hidden = host !== workspaceHost;
+        if (inlineHost) inlineHost.hidden = host !== inlineHost;
+        if (enabled) host.append(panel);
+        else previewHome.insertBefore(panel, previewNext?.parentNode === previewHome ? previewNext : null);
         focused?.focus({preventScroll:true});
+    }
+
+    function revealLiveWorkspace() {
+        if (!workspaceActive) return;
+        const start = shortEditor?.matches ? input : byId('analysisLiveWorkspace');
+        start?.scrollIntoView?.({block:'start', behavior:'instant'});
     }
 
     function projection() {
@@ -681,7 +691,9 @@
         const nodes = previewModel.nodes;
         const count = nodes.filter(node => node.score != null || node.architectureCandidate === true).length;
         retry.hidden = data.method !== 'CATALOGUE_LEXICAL';
-        status.textContent = t('method.' + methods[data.method]) + ' · ' + (count ? t('matched', count) : t('noMatches'));
+        const matches = Array.isArray(data.relationships)
+            ? t('matchSummary', count, previewModel.relationships.length) : t('matched', count);
+        status.textContent = t('method.' + methods[data.method]) + ' · ' + (count ? matches : t('noMatches'));
         localStatus = status.textContent;
         results.hidden = !count;
         results.setAttribute('aria-busy', 'false');
@@ -1043,12 +1055,13 @@
         } finally { updateImpactAction(); }
     });
     panel.querySelector?.('.analysis-preview-input-link')?.addEventListener('click', event => {
-        event.preventDefault(); input.focus(); input.scrollIntoView({block:'nearest'});
+        event.preventDefault(); input.focus({preventScroll:true}); input.scrollIntoView({block:'nearest', behavior:'instant'});
     });
     byId('analysisWorkspacePreviewJump')?.addEventListener('click', () => {
         const region = architectureMode === 'tree' ? tree : graph && !graph.hidden ? graph : components;
-        region?.scrollIntoView({block:'start'});
-        (region?.querySelector('svg') || region)?.focus({preventScroll:true});
+        const target = region?.querySelector('svg') || region;
+        target?.focus({preventScroll:true});
+        target?.scrollIntoView({block:'nearest', behavior:'instant'});
     });
     action?.addEventListener('click', beginDetail);
     autoRefine?.addEventListener('change', () => {
@@ -1079,13 +1092,24 @@
         if (event.isComposing) composing = true;
         refresh(false, !composing && committedBoundary(event));
     });
-    live?.addEventListener('change', () => { panel.open = live.checked; refresh(false, true); });
+    pairedColumns?.addEventListener?.('change', syncWorkspace);
+    shortEditor?.addEventListener?.('change', event => {
+        if (event.matches && workspaceActive && document.activeElement === input) {
+            input.scrollIntoView({block:'start', behavior:'instant'});
+        }
+    });
+    live?.addEventListener('change', () => {
+        panel.open = live.checked;
+        refresh(false, true);
+        if (live.checked) revealLiveWorkspace();
+    });
     panel.addEventListener('toggle', () => {
         syncWorkspace();
         // The checkbox already handled this state; its delayed native notification must not flush later typing.
         if (live && live.checked === panel.open) return;
         if (live) live.checked = panel.open;
         refresh(false, true);
+        if (panel.open) revealLiveWorkspace();
     });
     retry.addEventListener('click', () => refresh(true));
     document.addEventListener('taxonomy:page-activated', event => { page = event.detail.page; updateSavedLink(); refresh(); });

@@ -2106,51 +2106,91 @@
     overflow-wrap: anywhere;
 }
 
-/* One editing workspace: retain the real input and move only the preview surface. */
+/* Keep the real editor and preview together. On narrow screens the same preview
+   is mounted immediately after the input, before project actions and settings. */
+.analysis-input-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .25rem 1rem;
+}
+#analysisPreviewLiveControl:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding-inline-start: 0;
+    min-height: 2.75rem;
+}
+#analysisPreviewLiveControl .form-check-input { float: none; margin: 0; flex: none; }
+#analysisPreviewLiveControl label { display: flex; align-items: center; min-height: 2.75rem; cursor: pointer; }
 body.analysis-live-workspace #rightPanel { order: 0; width: 100%; }
 body.analysis-live-workspace #leftPanel { order: 1; width: 100%; }
-body.analysis-live-workspace #analysisLiveWorkspace {
-    display: grid;
-    grid-template-columns: minmax(18rem, 0.36fr) minmax(0, 0.64fr);
-    gap: 1rem;
-    align-items: start;
+#analysisLiveWorkspace { scroll-margin-block-start: .5rem; }
+body.analysis-live-workspace #businessText {
+    min-height: 4.5rem;
+    height: clamp(4.5rem, 12dvh, 7rem);
+    resize: vertical;
 }
-#analysisPreviewHost { min-width: 0; }
+#analysisPreviewHost, #analysisInlinePreviewHost, #analysisRequirementCard { min-width: 0; }
 #analysisPreviewHost > #analysisPreview {
-    padding: 1rem;
+    padding: .75rem 1rem;
     border: 1px solid var(--bs-border-color);
     border-radius: var(--bs-border-radius);
     background: var(--bs-body-bg);
 }
-.analysis-preview-question { max-width: 38rem; }
-.analysis-preview-input-link { display: none; }
+#analysisInlinePreviewHost { border-top: 1px solid var(--bs-border-color); }
+#analysisPreview > summary {
+    padding-block: .35rem;
+    font-size: 1.1rem;
+}
+.analysis-preview-question { margin-top: .75rem; max-width: 38rem; }
+.analysis-preview-views { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .5rem; }
+.analysis-preview-views .btn { min-height: 2.5rem; }
 #analysisWorkspacePreviewJump { display: none; }
+body.analysis-live-workspace #analysisLiveWorkspace:has(#analysisPreviewResults:not([hidden])) #analysisWorkspacePreviewJump { display: inline-block; }
+.analysis-preview-input-link { display: inline-block; padding-block: .45rem; }
 #analysisPreviewGraph .impact-map-workbench { display: flex; flex-direction: column; }
-/* The surrounding workspace already names the preview and reports its counts. */
 #analysisPreviewGraph .impact-map-workbench-header { display: none; }
-#analysisPreviewGraph .impact-map-toolbar { order: 0; }
-#analysisPreviewGraph .impact-map-canvas { order: 1; }
-#analysisPreviewGraph .impact-map-inspect { order: 2; }
-#analysisPreviewGraph .impact-map-details { order: 3; }
-#analysisPreviewGraph .impact-map-preview-legend { order: 4; padding: .5rem .8rem; font-size: .78rem; }
+#analysisPreviewGraph .impact-map-preview-legend { order: 1; padding: .5rem .8rem; font-size: .82rem; }
+#analysisPreviewGraph .impact-map-canvas {
+    min-height: 10rem;
+    height: clamp(10rem, 34dvh, 22rem);
+}
+#analysisPreviewGraph .impact-map-workbench:fullscreen .impact-map-canvas { height: 65dvh; }
 #analysisPreviewComponentsHeading {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
     overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
-body.analysis-live-workspace #analysisRequirementCard {
-    position: sticky;
-    top: 4.5rem;
-    max-height: calc(100dvh - 5.5rem);
-    overflow: auto;
+@media (min-width: 48rem), (min-width: 36rem) and (max-height: 28rem) {
+    body.analysis-live-workspace #analysisLiveWorkspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        grid-template-areas: "requirement diagram";
+        align-items: start;
+        gap: clamp(.5rem, 1.5vw, 1.5rem);
+    }
+    body.analysis-live-workspace #analysisRequirementCard {
+        grid-area: requirement;
+        position: sticky;
+        top: .5rem;
+        max-height: calc(100dvh - 1rem);
+        overflow: auto;
+    }
+    #analysisPreviewHost { grid-area: diagram; }
+    body.analysis-live-workspace #businessText { height: clamp(7rem, 26dvh, 18rem); }
+    #analysisPreviewGraph .impact-map-canvas { height: clamp(12rem, 53dvh, 38rem); }
 }
-body.analysis-live-workspace #businessText { min-height: 9rem; }
-@media (max-width: 991.98px) {
-    body.analysis-live-workspace #analysisLiveWorkspace { grid-template-columns: minmax(0, 1fr); gap: 0; }
-    body.analysis-live-workspace #analysisRequirementCard { position: static; max-height: none; overflow: visible; }
-    body.analysis-live-workspace #businessText { height: 7rem; min-height: 5rem; }
-    body.analysis-live-workspace #analysisPreviewLiveControl { margin-bottom: .5rem !important; }
-    .analysis-preview-input-link { display: inline-block; margin-bottom: .5rem; }
-    body.analysis-live-workspace #analysisWorkspacePreviewJump { display: inline-block; }
+@media (max-width: 23rem) {
+    body.analysis-live-workspace #analysisRequirementCard > .card-body { padding-inline: .5rem; }
+}
+@media (min-width: 36rem) and (max-height: 28rem) {
+    body.analysis-live-workspace #analysisLiveWorkspace { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+    body.analysis-live-workspace #analysisRequirementCard .card-header,
+    body.analysis-live-workspace #analysisRequirementCard > .card-body,
+    body.analysis-live-workspace #analysisPreviewHost > #analysisPreview { padding: .45rem .6rem; }
+    body.analysis-live-workspace #businessText { height: 6rem; min-height: 4.5rem; }
+    #analysisPreviewGraph .impact-map-canvas { min-height: 8rem; height: 44dvh; }
 }
 .analysis-preview-tree ul {
     list-style: none;
