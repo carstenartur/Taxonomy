@@ -103,6 +103,7 @@
   ],
   "independentlyReviewedCommit": "c81fb455df7245444c31883213b9ca5dec4b46d8",
   "reviewedOriginalSnapshotAndReportAgree": true,
+  "offlineVerifier": "VerifyCapture.java",
   "captureArchive": {
     "file": "native-capture.tar.xz",
     "files": 89,

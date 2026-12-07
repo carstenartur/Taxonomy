@@ -70,8 +70,10 @@ java -cp "$CLASSES:$ANALYSIS_TEST_CLASSPATH" \
 Für die zweite Fassung ist das vierte Argument `source-duty-candidates-v9`. Die acht Gegenproben lassen sich mit `CheckAwardEffect.java` wiederholen. Die drei Argumente sind historischer Snapshot, `v2/result.json` und Originalanforderung.
 
 
-Der vollständige Portfolioauftrag lässt sich offline anhand der beiden Archive prüfen. `native-capture.tar.xz` in das Verzeichnis `$CURRENT` und das ältere `../native-evidence.tar.xz` in ein eigenes Verzeichnis `$ORIGINAL` entpacken. Die folgende Prüfung liest die Dateien, vergleicht alle erneut zugestellten Anfragen und Antwortinhalte und prüft die Exporte gegen den neuen Snapshot. Sie erfordert Python 3 mit Standardbibliothek.
+Der vollständige Portfolioauftrag lässt sich offline anhand der beiden Archive prüfen. `native-capture.tar.xz` in das Verzeichnis `$CURRENT` und das ältere `../native-evidence.tar.xz` in ein eigenes Verzeichnis `$ORIGINAL` entpacken. Die folgende Prüfung liest die Dateien, vergleicht alle erneut zugestellten Anfragen und Antwortinhalte und prüft die Exporte gegen den neuen Snapshot. Sie verwendet Java 25 und Jackson aus dem oben verwendeten Test-Classpath. `--expect` vergleicht die ermittelten Fallzahlen, Snapshot-Daten und SHA-256-Prüfsummen aller zwölf Exporte mit dem archivierten Befund. Bei mehrstufigen Wiederholungen können am Ende des Aufrufs weitere entpackte Vorgängerarchive in absteigender zeitlicher Reihenfolge angegeben werden. Die Prüfung verfolgt jeden Verweis bis zur ursprünglich für die jeweilige Anfrage erstellten Antwort.
 
 ```bash
-python portfolio/verify.py "$CURRENT" "$ORIGINAL"   "$REPO/docs/testing/fragment-reuse/source-pilots/PROC-001.txt"
+java --class-path "$ANALYSIS_TEST_CLASSPATH" portfolio/VerifyCapture.java \
+  "$CURRENT" "$ORIGINAL" "$REPO/docs/testing/fragment-reuse/source-pilots/PROC-001.txt" \
+  --expect portfolio/manifest.json
 ```
