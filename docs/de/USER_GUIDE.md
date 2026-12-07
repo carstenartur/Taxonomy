@@ -1917,6 +1917,24 @@ Um eine neue Variante zu erstellen, klicken Sie auf **+ New Variant** in der Kop
 
 ![Modal zur Variantenerstellung](../images/46-variant-creation-modal.png)
 
+### Prüfbefunde im Branch-Vergleich
+
+Wählen Sie unter **Varianten** die Aktion **Vergleichen**. Wählen Sie links die
+Quelle und rechts das Ziel. Lassen Sie ein Commit-Feld leer, um den aktuellen
+HEAD des jeweiligen Branches zu verwenden. Der Vergleich zeigt die
+vollständigen IDs der beiden verwendeten Git-Commits.
+
+Unter **Alle** oder **Beziehungen** erscheint ein Prüfbefund, wenn der
+Ziel-Commit die Richtung einer Beziehung umkehrt, die im Quell-Commit eine
+gültige Anforderungsprüfung stützt. Der Befund zeigt beide
+gerichteten Beziehungen und die geprüften unveränderlichen
+Anforderungsversionen. Unter **SHA-256 der geprüften Version** steht der
+Inhaltshash. Eine umgekehrte Beziehung ergibt auch dann nur einen Befund, wenn
+mehrere geprüfte Versionen dieselbe Beziehung verwenden.
+
+Reine Formatierungsänderungen erscheinen unter **DSL-Diff anzeigen** und
+erzeugen keinen Prüfbefund.
+
 ### Varianten löschen
 
 Nicht-geschützte Varianten-Branches können mit der Schaltfläche **🗑 Delete** gelöscht werden. Vor dem Löschen erscheint ein Bestätigungsdialog. Geschützte Branches (`draft`, `accepted`, `main`) können nicht gelöscht werden — die Löschen-Schaltfläche erscheint bei diesen nicht.

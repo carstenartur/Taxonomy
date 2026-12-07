@@ -233,6 +233,37 @@ window.TaxonomyContextCompare = (function () {
         });
     }
 
+    function renderFindings(comparison) {
+        var findings = comparison.findings;
+        if (!findings?.length) return '';
+
+        function relationIdentity(relation) {
+            return escapeHtml(relation.sourceId + ' — ' + relation.relationType + ' → ' + relation.targetId);
+        }
+
+        var rows = findings.map(function (finding) {
+            if (finding.code !== 'REVIEWED_RELATION_REVERSED'
+                    || finding.sourceCommit !== comparison.left?.commitId || finding.targetCommit !== comparison.right?.commitId) {
+                throw new Error('Review finding does not match the comparison');
+            }
+            var requirements = finding.reviewedRequirements.map(function (requirement) {
+                return '<li>' + escapeHtml(t('compare.findings.requirement', requirement.requirementId, requirement.version))
+                    + '<details><summary>' + escapeHtml(t('compare.findings.contentHash')) + '</summary>'
+                    + '<code class="text-break">' + escapeHtml(requirement.contentHash) + '</code></details></li>';
+            }).join('');
+            return '<li class="border rounded p-2 mb-2" data-compare-finding="REVIEWED_RELATION_REVERSED">'
+                + '<div class="fw-semibold">' + escapeHtml(t('compare.findings.reversed')) + '</div>'
+                + '<dl class="row row-cols-1 row-cols-md-2 gx-2 mt-2 mb-1">'
+                + '<div class="col"><dt>' + escapeHtml(t('compare.findings.sourceRelation')) + '</dt><dd><code class="text-break">'
+                + relationIdentity(finding.beforeRelation) + '</code></dd></div>'
+                + '<div class="col"><dt>' + escapeHtml(t('compare.findings.targetRelation')) + '</dt><dd><code class="text-break">'
+                + relationIdentity(finding.afterRelation) + '</code></dd></div></dl>'
+                + '<ul class="mb-1">' + requirements + '</ul></li>';
+        }).join('');
+        return '<section class="mb-3" data-compare-section="relations">'
+            + '<h6>' + escapeHtml(t('compare.findings.title')) + '</h6><ul class="list-unstyled">' + rows + '</ul></section>';
+    }
+
     /**
      * Render the comparison results with visual cards and columns.
      *
@@ -251,14 +282,14 @@ window.TaxonomyContextCompare = (function () {
         var s = comparison.summary;
         if (s) {
             function contextLabel(ref, legacyBranch) {
-                return TaxonomyI18n.formatBranch((ref && ref.branch) || legacyBranch || '')
-                    + (ref && ref.commitId ? ' · ' + ref.commitId.substring(0, 7) : '');
+                return escapeHtml(TaxonomyI18n.formatBranch((ref && ref.branch) || legacyBranch || ''))
+                    + (ref?.commitId ? ' · <code class="text-break">' + escapeHtml(ref.commitId) + '</code>' : '');
             }
             var leftName = contextLabel(comparison.left, comparison.leftBranch);
             var rightName = contextLabel(comparison.right, comparison.rightBranch);
 
             html += '<div class="compare-summary-card">';
-            html += '<div class="compare-title">' + escapeHtml(leftName) + ' \u2192 ' + escapeHtml(rightName) + '</div>';
+            html += '<div class="compare-title text-break">' + leftName + ' \u2192 ' + rightName + '</div>';
             html += '<div class="mb-2 small text-muted">' + escapeHtml(t('compare.summary')) + '</div>';
             html += '<div class="compare-stats">';
 
@@ -290,6 +321,7 @@ window.TaxonomyContextCompare = (function () {
             html += '</div>'; // compare-stats
             html += '</div>'; // compare-summary-card
         }
+        html += renderFindings(comparison);
 
         // Level 2: Three-column grid for changes
         if (comparison.changes && comparison.changes.length > 0) {

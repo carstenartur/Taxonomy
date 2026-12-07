@@ -1,12 +1,20 @@
 package com.taxonomy.versioning.service;
 
+import com.taxonomy.dsl.ast.BlockAst;
+import com.taxonomy.dsl.command.ArchitectureCommand.RelationKey;
+import com.taxonomy.dsl.command.ArchitectureDslCommands.CommandProblem;
+import com.taxonomy.dsl.command.ArchitectureSemanticPatch;
 import com.taxonomy.dsl.diff.ModelDiff;
 import com.taxonomy.dsl.model.ArchitectureElement;
 import com.taxonomy.dsl.model.ArchitectureRelation;
+import com.taxonomy.dsl.requirements.RequirementRealization;
 import com.taxonomy.workspace.storage.DslGitRepository;
 import com.taxonomy.workspace.storage.DslGitRepositoryFactory;
 import com.taxonomy.dto.ContextComparison;
 import com.taxonomy.dto.ContextComparison.DiffSummary;
+import com.taxonomy.dto.ContextComparison.RelationIdentity;
+import com.taxonomy.dto.ContextComparison.ReviewedRequirementVersion;
+import com.taxonomy.dto.ContextComparison.SemanticFinding;
 import com.taxonomy.dto.ContextRef;
 import com.taxonomy.dto.SemanticChange;
 import com.taxonomy.workspace.service.WorkspaceContext;
@@ -16,7 +24,11 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Compares two architecture contexts and produces a semantic diff.
@@ -28,6 +40,8 @@ import java.util.List;
 public class ContextCompareService {
 
     private static final Logger log = LoggerFactory.getLogger(ContextCompareService.class);
+    private static final String REQUIREMENT_PREFIX = "requirement:";
+    private static final String RELATION_PREFIX = "relation:";
 
     private final DslGitRepositoryFactory repositoryFactory;
 
@@ -74,26 +88,17 @@ public class ContextCompareService {
                                              WorkspaceContext ctx) throws IOException {
         DslGitRepository repo = resolveRepository(ctx);
         String leftCommit = resolveCommit(repo, left);
-        String rightCommit = resolveCommit(repo, right);
+        String rightCommit = left.commitId() == null && right.commitId() == null && left.branch().equals(right.branch())
+                ? leftCommit : resolveCommit(repo, right);
+        ContextRef source = atCommit(left, leftCommit);
+        ContextRef target = atCommit(right, rightCommit);
 
         if (leftCommit == null || rightCommit == null) {
-            return new ContextComparison(left, right,
+            return new ContextComparison(source, target,
                     new DiffSummary(0, 0, 0, 0, 0, 0),
                     List.of(), null);
         }
-
-        ModelDiff diff = repo.diffBetween(leftCommit, rightCommit);
-        DiffSummary summary = buildDiffSummary(diff);
-        List<SemanticChange> changes = buildSemanticChanges(diff);
-
-        String rawDiff = null;
-        try {
-            rawDiff = repo.textDiff(leftCommit, rightCommit);
-        } catch (IOException e) {
-            log.warn("Could not generate raw text diff: {}", e.getMessage());
-        }
-
-        return new ContextComparison(left, right, summary, changes, rawDiff);
+        return comparePinned(repo, source, target);
     }
 
     /**
@@ -123,25 +128,91 @@ public class ContextCompareService {
     public ContextComparison compareBranches(ContextRef left, ContextRef right,
                                              WorkspaceContext ctx) throws IOException {
         DslGitRepository repo = resolveRepository(ctx);
-        ModelDiff diff = repo.diffBranches(left.branch(), right.branch());
+        String leftCommit = repo.getHeadCommit(left.branch());
+        String rightCommit = left.branch().equals(right.branch()) ? leftCommit : repo.getHeadCommit(right.branch());
+        return comparePinned(repo, atCommit(left, leftCommit), atCommit(right, rightCommit));
+    }
+
+    private ContextComparison comparePinned(DslGitRepository repo, ContextRef left, ContextRef right) throws IOException {
+        String leftCommit = left.commitId();
+        String rightCommit = right.commitId();
+        ModelDiff diff = repo.diffBetween(leftCommit, rightCommit);
         DiffSummary summary = buildDiffSummary(diff);
         List<SemanticChange> changes = buildSemanticChanges(diff);
+        List<SemanticFinding> findings = reviewedReversals(repo, leftCommit, rightCommit, diff);
 
         String rawDiff = null;
         try {
-            String leftCommit = repo.getHeadCommit(left.branch());
-            String rightCommit = repo.getHeadCommit(right.branch());
             if (leftCommit != null && rightCommit != null) {
                 rawDiff = repo.textDiff(leftCommit, rightCommit);
             }
-        } catch (Exception e) {
-            log.debug("Could not generate raw diff for branch compare: {}", e.getMessage());
+        } catch (IOException e) {
+            log.debug("Could not generate raw text diff: {}", e.getMessage());
         }
 
-        return new ContextComparison(left, right, summary, changes, rawDiff);
+        return new ContextComparison(left, right, summary, changes, rawDiff, findings);
     }
 
     // ── Internal helpers ────────────────────────────────────────────
+
+    private record Reversal(RelationIdentity before, RelationIdentity after,
+                            List<ReviewedRequirementVersion> requirements) {}
+
+    private List<SemanticFinding> reviewedReversals(DslGitRepository repo, String sourceCommit, String targetCommit,
+                                                    ModelDiff diff) throws IOException {
+        if (diff.addedRelations().isEmpty() || diff.removedRelations().isEmpty()) return List.of();
+        var added = new HashSet<RelationKey>();
+        for (ArchitectureRelation relation : diff.addedRelations()) added.add(relationKey(relation));
+        var reversals = new TreeMap<String, Reversal>();
+        for (ArchitectureRelation relation : diff.removedRelations()) {
+            var before = relationKey(relation);
+            var after = new RelationKey(before.targetId(), before.relationType(), before.sourceId());
+            if (added.contains(after)) {
+                var previous = identity(before);
+                reversals.putIfAbsent(previous.id(), new Reversal(previous, identity(after), new ArrayList<>()));
+            }
+        }
+        if (reversals.isEmpty()) return List.of();
+
+        Map<String, BlockAst> source;
+        try {
+            source = ArchitectureSemanticPatch.index(repo.getDslAtCommit(sourceCommit));
+        } catch (CommandProblem invalid) {
+            // Legacy sources may still be comparable while their canonical review dependencies are ambiguous.
+            return List.of();
+        }
+        for (String id : source.keySet()) {
+            if (!id.startsWith(REQUIREMENT_PREFIX)) continue;
+            String requirementId = id.substring(REQUIREMENT_PREFIX.length());
+            var assessment = RequirementRealization.evaluate(source, requirementId);
+            var review = assessment.reviewed();
+            if (review == null || assessment.state() == RequirementRealization.State.REVIEW_REQUIRED) continue;
+            var version = new ReviewedRequirementVersion(requirementId, review.requirementVersion(), review.contentHash());
+            for (var dependency : review.dependencies()) {
+                var reversal = reversals.get(dependency.id());
+                if (reversal != null) reversal.requirements().add(version);
+            }
+        }
+        return reversals.values().stream().filter(reversal -> !reversal.requirements().isEmpty())
+                .map(reversal -> new SemanticFinding("REVIEWED_RELATION_REVERSED", sourceCommit, targetCommit,
+                        reversal.before(), reversal.after(), reversal.requirements().stream()
+                                .sorted(Comparator.comparing(ReviewedRequirementVersion::requirementId)).toList()))
+                .toList();
+    }
+
+    private static RelationKey relationKey(ArchitectureRelation relation) {
+        return new RelationKey(relation.getSourceId(), relation.getRelationType(), relation.getTargetId());
+    }
+
+    private static RelationIdentity identity(RelationKey key) {
+        return new RelationIdentity(RELATION_PREFIX + key.id(), key.sourceId(), key.relationType(), key.targetId());
+    }
+
+    private static ContextRef atCommit(ContextRef context, String commit) {
+        return new ContextRef(context.contextId(), context.branch(), commit, context.timestamp(), context.mode(),
+                context.originContextId(), context.originBranch(), context.originCommitId(), context.openedFromSearch(),
+                context.matchedElementId(), context.dirty());
+    }
 
     DiffSummary buildDiffSummary(ModelDiff diff) {
         return new DiffSummary(

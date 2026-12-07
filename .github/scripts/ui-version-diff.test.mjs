@@ -43,6 +43,50 @@ test('relation-only change is rendered with both commit identities and before/af
   for (const expected of ['0123456', 'abcdef0', 'data-compare-section="relations"', 'accepted', 'proposed']) assert.ok(html.includes(expected), expected);
   assert.ok(!html.slice(0, html.indexOf('data-compare-section')).includes('compare.no.differences'), 'The overall summary must not claim an empty comparison');
 });
+test('one reviewed reversal shows both full commits, ordered identities and immutable requirement evidence', async () => {
+  const h = dialogHarness(); await open(h);
+  const sourceCommit = 'a'.repeat(40), targetCommit = 'b'.repeat(40), contentHash = 'c'.repeat(64);
+  const result = {
+    left: {branch:'draft', commitId:sourceCommit}, right: {branch:'review', commitId:targetCommit},
+    summary: {elementsAdded:0, elementsRemoved:0, elementsChanged:0, relationsAdded:1, relationsRemoved:1, relationsChanged:0},
+    changes: [
+      {changeType:'REMOVE', category:'RELATION', id:'existing SUPPORTS new-system', description:'Relation removed'},
+      {changeType:'ADD', category:'RELATION', id:'new-system SUPPORTS existing', description:'Relation added'}
+    ],
+    findings: [{
+      code: 'REVIEWED_RELATION_REVERSED', sourceCommit, targetCommit,
+      beforeRelation: {sourceId:'existing<&>', relationType:'SUPPORTS', targetId:'new-system'},
+      afterRelation: {sourceId:'new-system', relationType:'SUPPORTS', targetId:'existing<&>'},
+      reviewedRequirements: [{requirementId:'requirement-21', version:7, contentHash},
+        {requirementId:'requirement-26', version:2, contentHash:'d'.repeat(64)}]
+    }]
+  };
+  h.api.doCompare();
+  h.pending.shift().resolve(result);
+  await flush();
+  const html = h.elements.get('contextCompareResults').innerHTML;
+  assert.equal((html.match(/data-compare-finding="REVIEWED_RELATION_REVERSED"/g) || []).length, 1);
+  for (const value of [sourceCommit, targetCommit, 'existing&lt;&amp;&gt; — SUPPORTS → new-system',
+    'new-system — SUPPORTS → existing&lt;&amp;&gt;', 'compare.findings.requirement: requirement-21, 7',
+    'compare.findings.requirement: requirement-26, 2', contentHash]) {
+    assert.ok(html.includes(value), value);
+  }
+  assert.ok(!html.includes('existing<&>'));
+});
+test('formatting-only branch comparisons retain the raw diff without showing a review finding', () => {
+  const {api, elements} = harness();
+  const sourceCommit = 'a'.repeat(40), targetCommit = 'b'.repeat(40);
+  elements.set('results', {innerHTML:''});
+  api.renderComparison('results', {
+    left: {branch:'draft', commitId:sourceCommit}, right: {branch:'review', commitId:targetCommit},
+    summary: {elementsAdded:0, elementsRemoved:0, elementsChanged:0, relationsAdded:0, relationsRemoved:0, relationsChanged:0},
+    changes: [], findings: [], rawDslDiff: '-  title: "Record";\n+    title: "Record";'
+  });
+  const html = elements.get('results').innerHTML;
+  assert.match(html, /compare\.dsl\.diff/);
+  assert.ok(html.includes(sourceCommit) && html.includes(targetCommit));
+  assert.doesNotMatch(html, /data-compare-finding|compare\.findings/);
+});
 test('zero changes require a consistent explicitly empty response', () => {
   const diff = fixture(); diff.changedRelations = 0; diff.details.changedRelations = [];
   diff.totalChanges = 0; diff.isEmpty = true; diff.semanticChanges = [];
