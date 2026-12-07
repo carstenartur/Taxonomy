@@ -1882,9 +1882,10 @@ test('component template parsing removes mixed-case scripts and links before mou
     } finally { await finish(page); }
 });
 
-async function applicationMessages(locale) {
+async function applicationMessages(locale, extraBundles = []) {
     const messages = {};
-    const files = ['messages.properties','messages_impact_map.properties',...(locale === 'de' ? ['messages_de.properties','messages_impact_map_de.properties'] : [])];
+    const bundles = ['messages', 'messages_impact_map', ...extraBundles];
+    const files = [...bundles.map(name => name + '.properties'), ...(locale === 'de' ? bundles.map(name => name + '_de.properties') : [])];
     for (const file of files) {
         const source = await readFile(path.join(resources,'i18n',file),'utf8');
         for (const line of source.split('\n')) {
@@ -2949,13 +2950,13 @@ for (const locale of ['en','de']) for (const width of [390,781,1180]) {
             await graph.locator('.impact-map-node[data-node-id="UA-1"]').waitFor();
             await page.waitForFunction(()=>document.querySelector('#analysisPreviewGraph .impact-map-workbench')?.dataset.fitState==='complete');
             assert.equal(await graph.isVisible(),true);assert.equal(await tree.isVisible(),false);
-            assert.equal(await page.locator('#analysisPreviewHost > #analysisPreview').count(),1);
+            const host = width >= 768 ? '#analysisPreviewHost' : '#analysisInlinePreviewHost';
+            assert.equal(await page.locator(host+' > #analysisPreview').count(),1);
             assert.equal(await page.locator('#businessText').count(),1,'The editing workspace must retain one actual input');
             assert.equal(await page.locator('#analysisAdvancedControls').evaluate(el=>el.open),false);
             const editorBox=await input.boundingBox(),previewBox=await page.locator('#analysisPreview').boundingBox();
-            if(width>=992) {
+            if(width>=768) {
                 assert.ok(editorBox.x+editorBox.width<=previewBox.x,'Requirement and architecture should be adjacent');
-                assert.ok(editorBox.y<900 && previewBox.y<900,'Both should be visible without scrolling');
             } else assert.ok(previewBox.y>editorBox.y && previewBox.y-editorBox.y<700,'Mobile preview stays close to its input');
             const options = page.locator('#analysisAdvancedControls');
             const optionsSummary = options.locator(':scope > summary');
@@ -3098,5 +3099,165 @@ for (const locale of ['en','de']) for (const width of [390,781,1180]) {
                 await page.screenshot({path:path.join(directory,`live-${locale}-${width}.png`),fullPage:true});
             }
         } finally {await page.close();}
+    });
+}
+
+// Exercise the same top-level layout and onboarding controller the signed-in writer gets.
+// The local catalogue response is deterministic. Its two nodes and relationship are
+// rendered by the production preview controller and D3 diagram.
+async function liveWritingPage(viewport) {
+    const page = await browser.newPage({viewport});
+    page.setDefaultTimeout(5000);
+    page.uiErrors = [];
+    page.on('pageerror', error => page.uiErrors.push(error.message));
+    await page.route('http://writing.fixture/**', route => route.fulfill({contentType: 'text/html', body: '<html></html>'}));
+    await page.route('**/css/taxonomy-analysis-workflow.css', route => route.fulfill({
+        contentType: 'text/css', path: path.join(resources, 'static/css/taxonomy-analysis-workflow.css')}));
+    await page.goto('http://writing.fixture/?lang=de#analyze');
+    const index = await readFile(path.join(resources, 'templates/index.html'), 'utf8');
+    const chrome = await readFile(path.join(resources, 'templates/fragments/application-chrome.html'), 'utf8');
+    const header = chrome.match(/<header\b[\s\S]*?<\/header>/)[0];
+    await mountComponentTemplate(page, index.replace(/<header\b[\s\S]*?<\/header>/, header));
+    const bootstrap = process.env.BOOTSTRAP_CSS ? await readFile(process.env.BOOTSTRAP_CSS, 'utf8')
+        : execFileSync('unzip', ['-p', path.join(process.env.MAVEN_REPO_LOCAL || path.join(os.homedir(), '.m2/repository'),
+        'org/webjars/npm/bootstrap/5.3.9/bootstrap-5.3.9.jar'), 'META-INF/resources/webjars/bootstrap/5.3.9/dist/css/bootstrap.min.css'], {encoding: 'utf8'});
+    await page.addStyleTag({content: bootstrap});
+    const styleMarkup = index.split('</head>')[0] + chrome.split('</head>')[0];
+    for (const [, file] of styleMarkup.matchAll(/th:href="@\{\/css\/([^}]+)\}"/g)) {
+        await page.addStyleTag({path: path.join(resources, 'static/css', file)});
+    }
+    await page.evaluate(messages => {
+        document.documentElement.lang = 'de';
+        localStorage.setItem('taxonomy_onboarded', '1');
+        window.TaxonomyI18n = {getLocale: () => 'de', ready: () => Promise.resolve(), resolveUrl: value => value,
+            t: (key, ...args) => (messages[key] || key).replace(/\{(\d+)\}/g, (_, i) => args[i])};
+        for (const el of document.querySelectorAll('[th\\:text]')) {
+            const key = el.getAttribute('th:text').match(/^#\{([^}]+)\}$/)?.[1];
+            if (key && messages[key]) el.textContent = messages[key];
+        }
+        window.__TaxonomyAnalysisSessionContext = {S: {}, language: () => 'de'};
+        window.TaxonomyRoleSurface = {ready: Promise.resolve(), getContext: () => ({username: 'writer', analysisExecutionAllowed: true})};
+        window.TaxonomyAnalysisScope = {read: () => ({taxonomyRoots: ['BP', 'IP'], mode: 'FULL'})};
+        window.TaxonomyArchitectureWorkflow = {getScope: () => ({repositoryId: 'catalogue', workspaceId: 'draft', branch: 'main'})};
+        window.TaxonomyArchitectureWorkspace = {ready: async () => true};
+        window.TaxonomyArchitectureLifecycle = {ready: async () => ({}), selectedAnalysisModel: () => ({expectedSemanticRevision: 1})};
+        window.AnalysisApi = {preparePreview: async () => {}, preview: async () => ({
+            method: 'CATALOGUE_HYBRID', catalogueRevision: 'catalogue-1', semanticRevision: 1,
+            nodes: [{code: 'BP-1', taxonomyRoot: 'BP', nameDe: 'Bericht erstellen', score: 92, architectureCandidate: true},
+                {code: 'IP-2', taxonomyRoot: 'IP', nameDe: 'Bewertungsbericht', score: 87, architectureCandidate: true}],
+            relationships: [{sourceCode: 'BP-1', targetCode: 'IP-2', relationType: 'PRODUCES', status: 'accepted'}], associations: []
+        })};
+        document.getElementById('analysisPreview').hidden = false;
+        document.getElementById('analysisPreviewLiveControl').hidden = false;
+    }, await applicationMessages('de', ['messages_task_focus', 'messages_security', 'messages_onboarding']));
+    await loadD3(page);
+    for (const script of ['shared/application-chrome.js', 'shared/architecture-diagram.js', 'shared/taxonomy-impact-map.js',
+        'shared/taxonomy-onboarding.js', 'core/taxonomy-copilot-session-ui.js', 'core/taxonomy-preview-model.js', 'core/taxonomy-analysis-preview.js']) {
+        await page.addScriptTag({path: path.join(resources, 'static/js', script)});
+    }
+    await page.locator('#analysisTaskProgress').waitFor({state: 'attached'});
+    return page;
+}
+
+function measureWritingViewport() {
+    function bounds(element) {
+        const box = element.getBoundingClientRect();
+        let left = Math.max(0, box.left), top = Math.max(0, box.top);
+        let right = Math.min(innerWidth, box.right), bottom = Math.min(innerHeight, box.bottom);
+        for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+            const style = getComputedStyle(parent), rect = parent.getBoundingClientRect();
+            if (['hidden', 'auto', 'scroll', 'clip'].includes(style.overflowX)) {
+                left = Math.max(left, rect.left); right = Math.min(right, rect.right);
+            }
+            if (['hidden', 'auto', 'scroll', 'clip'].includes(style.overflowY)) {
+                top = Math.max(top, rect.top); bottom = Math.min(bottom, rect.bottom);
+            }
+        }
+        return {x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height),
+            visibleW: Math.max(0, Math.round(right - left)), visibleH: Math.max(0, Math.round(bottom - top))};
+    }
+    const canvas = document.querySelector('#analysisPreviewGraph .impact-map-node').closest('svg');
+    return {viewport: [innerWidth, innerHeight], scrollY, overflow: document.documentElement.scrollWidth - innerWidth,
+        input: bounds(document.getElementById('businessText')), canvas: bounds(canvas),
+        nodes: [...canvas.querySelectorAll('.impact-map-node')].map(node => ({
+            title: [...node.querySelectorAll('.impact-map-node-title')].map(line => line.textContent).join(' '),
+            ...bounds(node)
+        }))};
+}
+
+for (const viewport of [{width: 1366, height: 768}, {width: 1280, height: 720},
+    {width: 390, height: 844}, {width: 640, height: 360}]) {
+    test(`editing and live diagram share a viewport at ${viewport.width}x${viewport.height}`, async () => {
+        const page = await liveWritingPage(viewport);
+        try {
+            const input = page.locator('#businessText');
+            const live = page.locator('#analysisPreviewLive');
+            await live.focus();
+            await page.keyboard.press('Space');
+            await expect(live).toBeChecked();
+            await expect(page.locator('#analysisPreviewStatus')).toHaveText(/Anforderung/);
+            await expect(page.locator('#analysisPreviewResults')).toBeHidden();
+            await input.fill('Das Gremium erstellt den Bewertungsbericht.');
+            await page.keyboard.press('Space');
+            const graph = page.locator('#analysisPreviewGraph');
+            await graph.locator('.impact-map-node').first().waitFor();
+            await page.waitForFunction(() => document.querySelector('#analysisPreviewGraph .impact-map-workbench')?.dataset.fitState === 'complete');
+            assert.equal(await input.evaluate(el => document.activeElement === el && el.selectionStart === el.value.length), true);
+            // Native focus and graph fitting can both initiate smooth scrolling. Measure
+            // only once the editor and rendered SVG have settled in the viewport.
+            await page.waitForFunction(() => {
+                const positions = [scrollY, document.getElementById('businessText').getBoundingClientRect().top,
+                    document.querySelector('#analysisPreviewGraph svg').getBoundingClientRect().top].join(',');
+                const previous = window.lastWritingLayout;
+                window.lastWritingLayout = {positions, stableFrames: previous?.positions === positions ? previous.stableFrames + 1 : 0};
+                return window.lastWritingLayout.stableFrames >= 6;
+            });
+            const result = await page.evaluate(measureWritingViewport);
+            if (process.env.TAXONOMY_UI_OUTPUT_ROOT) {
+                const directory = path.join(process.env.TAXONOMY_UI_OUTPUT_ROOT, 'live-writing');
+                await mkdir(directory, {recursive: true});
+                const name = `${viewport.width}x${viewport.height}`;
+                await writeFile(path.join(directory, `${name}.json`), JSON.stringify(result, null, 2) + '\n');
+                await page.screenshot({path: path.join(directory, `${name}.png`)});
+            }
+            assert.equal(result.overflow, 0, 'Writing should not require horizontal page scrolling');
+            assert.ok(result.input.visibleH >= 44, 'At least two lines of the actual input remain visible');
+            assert.ok(result.canvas.visibleW >= 260 && result.canvas.visibleH >= 100,
+                `Editing must leave usable diagram space in this viewport: ${JSON.stringify(result)}`);
+            assert.ok(result.nodes.some(node => node.title && node.visibleW >= node.w - 1 && node.visibleH >= node.h - 1 && node.h > 0),
+                'At least one complete labeled graph node is visible alongside the focused input');
+            await page.keyboard.press('Tab');
+            const jump = page.locator('#analysisWorkspacePreviewJump');
+            await expect(jump).toBeFocused();
+            await page.keyboard.press('Enter');
+            await expect(graph.locator('svg')).toBeFocused();
+            const question = page.locator('#analysisPreviewQuestion');
+            await question.focus();
+            await page.keyboard.press('End');
+            await expect(question).toHaveValue('conditions');
+            await page.keyboard.press('Home');
+            await expect(question).toHaveValue('overview');
+            const back = page.locator('#analysisPreview .analysis-preview-input-link');
+            await back.focus();
+            await page.keyboard.press('Enter');
+            await expect(input).toBeFocused();
+
+            if (viewport.width === 1366) {
+                const layers = page.locator('#analysisPreviewLayersButton');
+                await layers.focus();
+                await page.keyboard.press('Enter');
+                for (const [width, host] of [[390, '#analysisInlinePreviewHost'], [1366, '#analysisPreviewHost']]) {
+                    await page.setViewportSize({width, height: viewport.height});
+                    await expect(page.locator(host + ' > #analysisPreview')).toHaveCount(1);
+                    await expect(page.locator('#analysisPreview')).toHaveCount(1);
+                    await expect(layers).toBeFocused();
+                    await expect(layers).toHaveAttribute('aria-pressed', 'true');
+                }
+            }
+            await input.fill('');
+            await expect(page.locator('#analysisPreviewResults')).toBeHidden();
+            await expect(page.locator('#analysisPreviewStatus')).toHaveText(/Anforderung/);
+            await expect(live).toBeChecked();
+        } finally { await finish(page); }
     });
 }

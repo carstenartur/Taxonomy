@@ -677,13 +677,11 @@
         status.setAttribute('role', 'status');
         status.setAttribute('aria-live', 'polite');
         toolbar.appendChild(status);
-        root.appendChild(toolbar);
 
         var inspectLabel = createElement('label', 'impact-map-inspect');
         inspectLabel.appendChild(createElement('span', '', t('impactmap.inspect')));
         var inspect = createElement('select', 'form-select impact-map-inspect-select');
         inspectLabel.appendChild(inspect);
-        root.appendChild(inspectLabel);
         var listedChoices = null;
         var inspectedId = null;
         inspect.addEventListener('change', function () {
@@ -702,7 +700,11 @@
         var details = createElement('div', 'impact-map-details is-empty');
         details.setAttribute('aria-live', 'polite');
         if (preview || explorer) details.setAttribute('tabindex', '-1');
-        root.appendChild(canvas);
+        // In the live editor the model is the primary keyboard and visual target.
+        if (preview) root.appendChild(canvas);
+        root.appendChild(toolbar);
+        root.appendChild(inspectLabel);
+        if (!preview) root.appendChild(canvas);
         root.appendChild(details);
         container.appendChild(root);
 
