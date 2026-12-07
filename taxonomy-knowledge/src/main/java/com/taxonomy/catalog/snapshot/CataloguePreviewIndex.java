@@ -38,6 +38,7 @@ public final class CataloguePreviewIndex {
     private static final int MATCHES_PER_ROOT = 12;
     private static final int MAX_CANDIDATES_PER_ROOT = 256;
     private static final int FUSION_RANK_CONSTANT = 60;
+    private static final double LIVE_MIN_WORD_COVERAGE = 30.0;
     private static final int MAX_ASSOCIATIONS = 24;
     private static final Comparator<Match> RANK = Comparator.comparingDouble(Match::score).reversed()
             .thenComparing(Match::code);
@@ -124,16 +125,50 @@ public final class CataloguePreviewIndex {
     public Result hybrid(String text, Set<String> selectedRoots, Map<String, Double> semanticScores,
                          int limitPerRoot, boolean substantiveOnly) {
         var terms = QueryTerms.from(text);
+        return hybrid(lexicalScores(terms), semanticScores, selectedRoots, terms, limitPerRoot, substantiveOnly);
+    }
+
+    private Result hybrid(Map<String, Double> lexical, Map<String, Double> semanticScores, Set<String> selectedRoots,
+                          QueryTerms terms, int limitPerRoot, boolean substantiveOnly) {
         var fused = new HashMap<String, Double>();
-        addRanks(lexicalScores(terms), selectedRoots, substantiveOnly, fused);
+        addRanks(lexical, selectedRoots, substantiveOnly, fused);
         addRanks(semanticScores, selectedRoots, substantiveOnly, fused);
         return project(fused, selectedRoots, terms, limitPerRoot, substantiveOnly);
     }
 
+    /** Pin lexical evidence to the complete requirement. Passage turns can reorder these rows,
+     * but a short sentence containing one incidental word cannot introduce a new diagram card. */
+    final class LiveQuery {
+        private final QueryTerms terms;
+        private final Map<String, Double> qualifying = new HashMap<>();
+
+        private LiveQuery(String text) {
+            terms = QueryTerms.from(text);
+            english.score(terms.english(), qualifying, false, true);
+            german.score(terms.german(), qualifying, true, true);
+        }
+
+        Result whole(Set<String> roots, int limit, java.util.Optional<Map<String, Double>> semantic) {
+            return semantic.map(scores -> hybrid(qualifying, scores, roots, terms, limit, true))
+                    .orElseGet(() -> project(qualifying, roots, terms, limit, true));
+        }
+
+        Result passage(String text, Set<String> roots, int limit) {
+            var passageTerms = QueryTerms.from(text);
+            var scores = lexicalScores(passageTerms);
+            scores.keySet().retainAll(qualifying.keySet());
+            return project(scores, roots, passageTerms, limit, true);
+        }
+    }
+
+    LiveQuery liveQuery(String text) {
+        return new LiveQuery(text);
+    }
+
     private Map<String, Double> lexicalScores(QueryTerms terms) {
         var scores = new HashMap<String, Double>();
-        english.score(terms.english(), scores, false);
-        german.score(terms.german(), scores, true);
+        english.score(terms.english(), scores, false, false);
+        german.score(terms.german(), scores, true, false);
         return scores;
     }
 
@@ -256,6 +291,7 @@ public final class CataloguePreviewIndex {
         private final Map<String, Map<String, Boolean>> postings = new HashMap<>();
         private final Map<String, Map<String, String>> titleForms = new HashMap<>();
         private final Map<String, List<Topic>> topics = new HashMap<>();
+        private final Map<String, Integer> titleSizes = new HashMap<>();
         private int documents;
 
         boolean add(String code, String name, String description, Analyzer analyzer) {
@@ -263,6 +299,7 @@ public final class CataloguePreviewIndex {
             var body = terms(analyzer, description);
             if (title.isEmpty() && body.isEmpty()) return false;
             documents++;
+            if (!title.isEmpty()) titleSizes.put(code, title.size());
             for (String term : body.keySet()) postings.computeIfAbsent(term, key -> new HashMap<>()).put(code, false);
             title.forEach((term, form) -> {
                 postings.computeIfAbsent(term, key -> new HashMap<>()).put(code, true);
@@ -328,9 +365,11 @@ public final class CataloguePreviewIndex {
             for (var code : smaller.keySet()) if (other.containsKey(code)) matches.add(code);
         }
 
-        void score(Set<String> terms, Map<String, Double> scores, boolean germanCompounds) {
+        void score(Set<String> terms, Map<String, Double> scores, boolean germanCompounds, boolean live) {
             if (documents == 0) return;
             Map<String, Double> numerator = new HashMap<>();
+            var titleHits = new HashMap<String, Integer>();
+            var supported = new HashSet<String>();
             double denominator = 0;
             for (String term : terms) {
                 var entries = postings.getOrDefault(term, Map.of());
@@ -340,13 +379,22 @@ public final class CataloguePreviewIndex {
                 double weight = 1 + Math.log((documents + 1.0) / (frequency + 1.0));
                 denominator += weight;
                 entries.forEach((code, title) -> numerator.merge(code, title ? weight : 0.65 * weight, Double::sum));
+                if (live) entries.forEach((code, title) -> {
+                    if (title) titleHits.merge(code, 1, Integer::sum);
+                });
                 // Both component terms together weigh less than a literal description hit (0.65).
                 for (String code : compounds) numerator.merge(code, 0.55 * weight, Double::sum);
                 var cues = cuesByTerm.get(term);
                 if (cues == null) continue;
                 var strongest = new HashMap<String, Double>();
                 for (var cue : cues) {
-                    if (terms.containsAll(cue.terms())) strongest.merge(cue.target(), cue.weight(), Math::max);
+                    if (terms.containsAll(cue.terms())) {
+                        strongest.merge(cue.target(), cue.weight(), Math::max);
+                        // A complete phrase or an uncommon explicit alias remains meaningful in
+                        // a long requirement. Ordinary description words do not get this exemption.
+                        if (live && (cue.terms().size() >= 2 || cue.weight() == 0.90
+                                && frequency <= Math.max(1, documents / 200))) supported.add(cue.target());
+                    }
                 }
                 strongest.forEach((code, strength) -> {
                     // Replace the contribution already awarded for this host/term; aliases and siblings never stack.
@@ -356,8 +404,17 @@ public final class CataloguePreviewIndex {
                 });
             }
             double total = denominator;
-            // Round only for display in callers. Preserve strict positive scores and deterministic ordering.
-            numerator.forEach((code, value) -> scores.merge(code, Math.min(100, 100 * value / total), Math::max));
+            numerator.forEach((code, value) -> {
+                double coverage = Math.min(100, 100 * value / total);
+                int titleMatches = titleHits.getOrDefault(code, 0);
+                // A compact direct search, a complete title or curated phrase, and a substantive
+                // share of the requirement are independent ways to ground a lexical preview card.
+                if (!live || terms.size() == 1 || supported.contains(code)
+                        || titleMatches > 0 && titleMatches == titleSizes.get(code)
+                        || coverage >= LIVE_MIN_WORD_COVERAGE) {
+                    scores.merge(code, coverage, Math::max);
+                }
+            });
         }
 
         void collect(Match hit, Set<String> matched, Set<String> queryTerms, Map<String, RootCatalogueSnapshot.Node> nodes,

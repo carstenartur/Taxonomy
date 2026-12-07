@@ -217,7 +217,7 @@
                         <textarea id="businessText" class="form-control mb-3" rows="7"
                                   th:placeholder="#{analyze.placeholder}" placeholder="Example: We need a company-wide system for recording working hours.&#10;&#10;Demo without AI: Enter &quot;produktdemo&quot; and select &quot;Analyze with AI&quot;."></textarea>
                         <button id="analysisWorkspacePreviewJump" type="button" class="visually-hidden-focusable btn btn-sm btn-outline-secondary"
-                                th:text="#{analysis.preview.jumpToView}">Show architecture</button>
+                                th:text="#{analysis.preview.jumpToView}">Go to live preview</button>
                         <div id="analysisInlinePreviewHost" hidden></div>
                         <section id="analysisIntakeChoices" class="mb-3" aria-labelledby="analysisIntakeLabel" hidden>
                             <p id="analysisIntakeLabel" class="form-text mb-1" th:text="#{analyze.intake.draft}">Analyze this text as a draft, or review it for a project.</p>
@@ -258,7 +258,13 @@
                         <div id="aiConnectionWarning" class="alert alert-warning mt-2" role="status" hidden></div>
                         <details id="analysisPreview" class="mb-3" data-taxonomy-feature="analysis architecture" hidden>
                             <summary class="fw-semibold" th:text="#{analysis.preview.title}">Preview changes to the requirement</summary>
-                            <p id="analysisPreviewStatus" class="small mb-2" role="status" aria-live="polite"></p>
+                            <p id="analysisPreviewStatus" tabindex="-1" class="small mb-2" role="status" aria-live="polite"></p>
+                            <div id="analysisPreviewEmptyActions" class="mb-2" hidden>
+                                <button id="analysisPreviewChooseSources" type="button" class="btn btn-sm btn-outline-secondary"
+                                        aria-controls="analysisAdvancedControls" th:text="#{analysis.preview.chooseSources}">Review catalogue and fragment options</button>
+                                <button id="analysisPreviewGoToAnalysis" type="button" class="btn btn-sm btn-outline-secondary"
+                                        aria-controls="analyzeBtn" th:text="#{analysis.preview.goToAnalysis}">Go to full analysis</button>
+                            </div>
                             <div id="analysisPreviewResults" hidden>
                                 <div class="analysis-preview-views" role="group" th:attr="aria-label=#{analysis.preview.views}">
                                     <button id="analysisPreviewTreeButton" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false" aria-controls="analysisPreviewTree" th:text="#{analysis.preview.treeView}">Tree</button>

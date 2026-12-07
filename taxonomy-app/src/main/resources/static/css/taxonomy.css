@@ -2148,7 +2148,9 @@ body.analysis-live-workspace #businessText {
 .analysis-preview-views { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .5rem; }
 .analysis-preview-views .btn { min-height: 2.5rem; }
 #analysisWorkspacePreviewJump { display: none; }
-body.analysis-live-workspace #analysisLiveWorkspace:has(#analysisPreviewResults:not([hidden])) #analysisWorkspacePreviewJump { display: inline-block; }
+body.analysis-live-workspace #analysisLiveWorkspace:has(#analysisPreviewResults:not([hidden]), #analysisPreviewEmptyActions:not([hidden])) #analysisWorkspacePreviewJump {
+    display: inline-block;
+}
 .analysis-preview-input-link { display: inline-block; padding-block: .45rem; }
 #analysisPreviewGraph .impact-map-workbench { display: flex; flex-direction: column; }
 #analysisPreviewGraph .impact-map-workbench-header { display: none; }

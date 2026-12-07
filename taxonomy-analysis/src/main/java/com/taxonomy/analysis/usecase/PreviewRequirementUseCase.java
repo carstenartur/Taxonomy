@@ -48,12 +48,11 @@ public class PreviewRequirementUseCase {
         var selection = admit(request);
         String text = request.businessText();
         var ranking = com.taxonomy.dto.RequirementDutyHints.scope(text).call(() -> {
-            var whole = selection.catalogue().query(text, selection.roots());
+            var retrieve = selection.catalogue().interactiveQueries(text, selection.roots());
             if (com.taxonomy.dto.CandidateRetrievalPlan.sourceSpans(text,
-                    com.taxonomy.dto.CandidateRetrievalPlan.DUTY_POLICY).size() <= 1) return whole;
+                    com.taxonomy.dto.CandidateRetrievalPlan.DUTY_POLICY).size() <= 1) return retrieve.apply(text);
             return PassageCandidateRanking.capture(text, selection.roots(), RetainedCataloguePreview.PREVIEW_PER_ROOT,
-                    query -> text.equals(query) ? whole : selection.catalogue().lexicalCandidates(query, selection.roots(),
-                            RetainedCataloguePreview.PREVIEW_PER_ROOT)).ranking();
+                    retrieve).ranking();
         });
         var binding = selection.binding();
         var fragments = request.architectureFragments() ? selection.catalogue().prepareFragments(text, binding) : null;

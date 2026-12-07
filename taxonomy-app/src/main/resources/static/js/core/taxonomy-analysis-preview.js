@@ -9,6 +9,8 @@
     if (live) live.checked = panel.open;
     const status = byId('analysisPreviewStatus');
     const results = byId('analysisPreviewResults');
+    const emptyActions = byId('analysisPreviewEmptyActions');
+    const fullAnalysisJump = byId('analysisPreviewGoToAnalysis');
     const tree = byId('analysisPreviewTree');
     const associations = byId('analysisPreviewAssociations');
     const relationships = byId('analysisPreviewRelationships');
@@ -33,7 +35,7 @@
     let previewModel, graphOwner, graphSource, graphModel, graphActive = false, architectureMode = 'graph';
     const question = byId('analysisPreviewQuestion'), questionStatus = byId('analysisPreviewQuestionStatus');
     const impactNode = byId('analysisPreviewImpactNode'), impactAction = byId('analysisPreviewImpact');
-    let chosenQuestion = false, chosenPresentation = false;
+    let chosenQuestion = false;
     let displayedModel, displayedBasis, displayedQuestion, activeRoots = [];
     const previewHome = panel.parentElement, previewNext = panel.nextSibling, workspaceHost = byId('analysisPreviewHost');
     const inlineHost = byId('analysisInlinePreviewHost');
@@ -205,10 +207,9 @@
 
     function presentArchitecture() {
         const available = Boolean(graph && window.d3 && window.TaxonomyImpactMap?.render);
-        const mode = !chosenPresentation && question?.value === 'fragments' ? 'layers' : architectureMode;
-        const showGraph = available && mode === 'graph';
+        const showGraph = available && architectureMode === 'graph';
         const visible = showGraph && !results.hidden;
-        const showTree = mode === 'tree';
+        const showTree = architectureMode === 'tree';
         if (graph) graph.hidden = !visible;
         if (components) components.hidden = showGraph || showTree;
         tree.hidden = Boolean(treeButton) && !showTree;
@@ -696,6 +697,8 @@
         status.textContent = t('method.' + methods[data.method]) + ' · ' + (count ? matches : t('noMatches'));
         localStatus = status.textContent;
         results.hidden = !count;
+        if (emptyActions) emptyActions.hidden = Boolean(count);
+        updateFullAnalysisJump();
         results.setAttribute('aria-busy', 'false');
         confirmed = count ? previewModel : null;
         assessedLabels.clear();
@@ -870,6 +873,7 @@
 
     function cancel(retain) {
         clearDetail();
+        if (emptyActions) emptyActions.hidden = true;
         generation++;
         clearTimeout(timer);
         timer = pendingRun = null;
@@ -1035,10 +1039,10 @@
     }
 
     graphButton?.addEventListener('click', () => {
-        if (!graphButton.disabled) { chosenPresentation = true; architectureMode = 'graph'; presentArchitecture(); }
+        if (!graphButton.disabled) { architectureMode = 'graph'; presentArchitecture(); }
     });
-    treeButton?.addEventListener('click', () => { chosenPresentation = true; architectureMode = 'tree'; presentArchitecture(); });
-    layersButton?.addEventListener('click', () => { chosenPresentation = true; architectureMode = 'layers'; presentArchitecture(); });
+    treeButton?.addEventListener('click', () => { architectureMode = 'tree'; presentArchitecture(); });
+    layersButton?.addEventListener('click', () => { architectureMode = 'layers'; presentArchitecture(); });
     question?.addEventListener('change', () => { chosenQuestion = true; renderProjection(); });
     byId('analysisArchitectureFragments')?.addEventListener('change', () => { chosenQuestion = false; });
     impactNode?.addEventListener('change', updateImpactAction);
@@ -1059,10 +1063,19 @@
     });
     byId('analysisWorkspacePreviewJump')?.addEventListener('click', () => {
         const region = architectureMode === 'tree' ? tree : graph && !graph.hidden ? graph : components;
-        const target = region?.querySelector('svg') || region;
+        const target = emptyActions && !emptyActions.hidden ? status : region?.querySelector('svg') || region;
         target?.focus({preventScroll:true});
         target?.scrollIntoView({block:'nearest', behavior:'instant'});
     });
+    byId('analysisPreviewChooseSources')?.addEventListener('click', () => {
+        advanced.open = true;
+        byId('analysisAdministrativeCatalogue').focus();
+    });
+    function updateFullAnalysisJump() {
+        const standard = byId('analyzeBtn');
+        if (fullAnalysisJump) fullAnalysisJump.disabled = !standard || standard.disabled || standard.hidden;
+    }
+    fullAnalysisJump?.addEventListener('click', () => byId('analyzeBtn')?.focus());
     action?.addEventListener('click', beginDetail);
     autoRefine?.addEventListener('change', () => {
         if (autoRefine.checked) actionStatus();
@@ -1078,7 +1091,8 @@
     });
     for (const id of ['providerSelect','interactiveMode','includeArchitectureView']) byId(id)?.addEventListener('change', () => refresh());
     if (action && byId('analyzeBtn') && typeof MutationObserver !== 'undefined')
-        new MutationObserver(actionStatus).observe(byId('analyzeBtn'), {attributes:true, attributeFilter:['disabled']});
+        new MutationObserver(() => { actionStatus(); updateFullAnalysisJump(); })
+            .observe(byId('analyzeBtn'), {attributes:true, attributeFilter:['disabled','hidden']});
     document.addEventListener('taxonomy:content-language-changed', () => refresh());
     document.addEventListener('taxonomy:analysis-recovery-updated', () => {
         actionStatus();

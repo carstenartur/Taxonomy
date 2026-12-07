@@ -3160,6 +3160,44 @@ async function liveWritingPage(viewport) {
     return page;
 }
 
+test('empty live preview leads from the editor to the source options and the available full analysis', async () => {
+    const page = await liveWritingPage({width: 390, height: 844});
+    try {
+        await page.evaluate(() => {
+            const preview = window.AnalysisApi.preview;
+            window.AnalysisApi.preview = payload => payload.businessText === 'Archive photos'
+                ? preview(payload) : Promise.resolve({method:'CATALOGUE_LEXICAL', catalogueRevision:'catalogue-1',
+                    semanticRevision:1, nodes:[], associations:[], relationships:[]});
+        });
+        await page.locator('#analysisPreviewLive').check();
+        const input = page.locator('#businessText');
+        const empty = page.locator('#analysisPreviewEmptyActions');
+        await input.fill('Uncatalogued activity');
+        await expect(empty).toBeVisible();
+        await input.press('Tab');
+        await expect(page.locator('#analysisWorkspacePreviewJump')).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#analysisPreviewStatus')).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#analysisPreviewChooseSources')).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#analysisAdministrativeCatalogue')).toBeFocused();
+        const full = page.locator('#analysisPreviewGoToAnalysis');
+        const standard = page.locator('#analyzeBtn');
+        await standard.evaluate(button => { button.disabled = true; });
+        await expect(full).toBeDisabled();
+        await standard.evaluate(button => { button.disabled = false; });
+        await expect(full).toBeEnabled();
+        await full.press('Enter');
+        await expect(standard).toBeFocused();
+        await input.fill('Archive photos');
+        await expect(page.locator('#analysisPreviewGraph svg')).toBeVisible();
+        await expect(empty).toBeHidden();
+        await input.fill('');
+        await expect(empty).toBeHidden();
+    } finally { await finish(page); }
+});
+
 function measureWritingViewport() {
     function bounds(element) {
         const box = element.getBoundingClientRect();
@@ -3242,6 +3280,9 @@ for (const viewport of [{width: 1366, height: 768}, {width: 1280, height: 720},
             await back.focus();
             await page.keyboard.press('Enter');
             await expect(input).toBeFocused();
+            const returned = await page.evaluate(measureWritingViewport);
+            assert.equal(returned.input.visibleH, returned.input.h, 'The return link brings the whole editor back into view');
+            assert.equal(returned.canvas.visibleH, returned.canvas.h, 'Returning to the requirement also restores its live diagram');
 
             if (viewport.width === 390 && viewport.height === 844) {
                 await page.setViewportSize({width: 390, height: 450});
@@ -3289,4 +3330,42 @@ test('opening the live summary beside a filled requirement keeps the text and gr
     } finally {
         await page.close();
     }
+});
+
+test('a suggested fragment keeps the live diagram and the editor visible while typing', async () => {
+    const page = await liveWritingPage({width: 390, height: 844});
+    try {
+        await page.evaluate(() => {
+            const readScope = window.TaxonomyAnalysisScope.read;
+            window.TaxonomyAnalysisScope.read = () => ({...readScope(),
+                architectureFragments: document.getElementById('analysisArchitectureFragments').checked});
+            const preview = window.AnalysisApi.preview;
+            window.AnalysisApi.preview = async payload => {
+                const result = await preview(payload);
+                if (payload.architectureFragments && payload.businessText.includes('Bericht')) {
+                    result.architectureFragments = [{id: 'APPLICATION_DECISION', status: 'SUGGESTED',
+                        candidates: result.nodes.map(node => ({code: node.code})),
+                        recordedRelationships: result.relationships}];
+                }
+                return result;
+            };
+        });
+        const input = page.locator('#businessText');
+        await page.locator('#analysisArchitectureFragments').check();
+        await page.locator('#analysisPreviewLive').check();
+        await input.fill('Das Gremium prüft die Anfrage.');
+        await expect(page.locator('#analysisPreviewGraph .impact-map-node')).toHaveCount(2);
+        await input.fill('Das Gremium erstellt den Bericht.');
+        await expect(page.locator('#analysisPreviewQuestion')).toHaveValue('fragments');
+        await expect(page.locator('#analysisPreviewGraphButton')).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator('#analysisPreviewGraph .impact-map-edge-group')).toHaveCount(1);
+        await expect(input).toBeFocused();
+        const visible = await page.evaluate(measureWritingViewport);
+        assert.equal(visible.input.visibleH, visible.input.h);
+        assert.equal(visible.canvas.visibleH, visible.canvas.h);
+        await page.locator('#analysisPreviewLayersButton').click();
+        await input.fill('Das Gremium ergänzt den Bericht.');
+        await expect(page.locator('#analysisPreviewLayersButton')).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator('#analysisPreviewComponents')).toBeVisible();
+    } finally { await page.close(); }
 });
