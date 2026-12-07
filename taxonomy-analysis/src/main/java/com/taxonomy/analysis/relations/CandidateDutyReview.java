@@ -36,7 +36,47 @@ final class CandidateDutyReview {
             var codes = query.codes();
             for (int i = 0; i < codes.size(); i++) ranks.merge(codes.get(i), i, Math::min);
         }
-        return eligible.stream().sorted(Comparator.comparingInt(n -> ranks.getOrDefault(n.id(), Integer.MAX_VALUE))).toList();
+        // A bounded directory must still offer the admitted counterpart of a role being reviewed.
+        // These IDs are only a priority inside the caller's existing legal routes.
+        var boundPeers = new java.util.HashSet<String>();
+        if (plan.prioritizesWorkflowReview()) {
+            var sourceCodes = sources.stream().map(Node::id).collect(java.util.stream.Collectors.toSet());
+            for (var fragment : plan.architectureFragments()) {
+                if (fragment.status() != ArchitectureFragmentMatch.Status.SUGGESTED) continue;
+                var owned = fragment.candidates().stream().filter(binding -> sourceCodes.contains(binding.code()))
+                        .map(ArchitectureFragmentMatch.Binding::role).toList();
+                if (fragment.roles().stream().anyMatch(role -> reviewsOperation(original, owned, role)))
+                    fragment.candidates().forEach(binding -> boundPeers.add(binding.code()));
+            }
+        }
+        return eligible.stream().sorted(Comparator.comparing((Node node) -> !boundPeers.contains(node.id()))
+                .thenComparingInt(node -> ranks.getOrDefault(node.id(), Integer.MAX_VALUE))).toList();
+    }
+
+    /** Preserve the source operations owned by this candidate when its full retrieval context does not fit. */
+    static Map<String, Object> workflowFocus(String original, List<Node> nodes, CandidateRetrievalPlan plan) {
+        if (plan == null || !plan.prioritizesWorkflowReview()) return Map.of();
+        var focus = new LinkedHashMap<String, Object>();
+        for (Node node : nodes) {
+            var operations = new LinkedHashMap<String, String>();
+            for (var fragment : plan.architectureFragments()) {
+                if (fragment.status() != ArchitectureFragmentMatch.Status.SUGGESTED) continue;
+                var boundRoles = fragment.candidates().stream().filter(binding -> binding.code().equals(node.id()))
+                        .map(ArchitectureFragmentMatch.Binding::role).toList();
+                for (var role : fragment.roles()) {
+                    if (reviewsOperation(original, boundRoles, role)) {
+                        operations.put(fragment.id() + "/" + role.id(), role.evidence().exactText());
+                    }
+                }
+            }
+            if (!operations.isEmpty()) focus.put(node.id(), Map.of("sourceOperationsToReview", operations));
+        }
+        return focus;
+    }
+
+    private static boolean reviewsOperation(String original, List<String> boundRoles, ArchitectureFragmentMatch.Role role) {
+        return role.reviewRole() != null && role.finding() == ArchitectureFragmentMatch.Finding.PRESENT
+                && (boundRoles.contains(role.reviewRole()) || boundRoles.contains(role.id())) && role.evidence().matches(original);
     }
 
     /** Rank offered targets using the source wording quoted by this contribution. */
@@ -151,8 +191,19 @@ final class CandidateDutyReview {
         return base.substring(0, marker) + REFERENCE_INSTRUCTIONS + "INPUT\n" + JSON.writeValueAsString(input);
     }
 
+    private static String guidance(Map<String, Object> focus) {
+        if (focus.values().stream().anyMatch(value -> value instanceof Map<?, ?> fields
+                && fields.containsKey("sourceOperationsToReview"))) {
+            return "Review each named source operation independently. For a supported handoff, preserve the unique source "
+                    + "clause, responsible actor, same object and condition. Distinguish the prerequisite state from the "
+                    + "result it permits. Trace a guarded return to its actual recipient. If no offered route accounts "
+                    + "for a step, keep it open. The role and its name are search hints only.\n";
+        }
+        return GUIDANCE;
+    }
+
     static int focusBytes(Map<String, Object> focus) {
-        return focus.isEmpty() ? 0 : (GUIDANCE + ",\"reviewFocus\":" + JSON.writeValueAsString(focus))
+        return focus.isEmpty() ? 0 : (guidance(focus) + ",\"reviewFocus\":" + JSON.writeValueAsString(focus))
                 .getBytes(StandardCharsets.UTF_8).length;
     }
 
@@ -161,7 +212,7 @@ final class CandidateDutyReview {
         int marker = base.lastIndexOf("INPUT\n");
         var input = (tools.jackson.databind.node.ObjectNode) JSON.readTree(base.substring(marker + 6));
         input.set("reviewFocus", JSON.valueToTree(focus));
-        var guided = base.substring(0, marker) + GUIDANCE + "INPUT\n" + JSON.writeValueAsString(input);
+        var guided = base.substring(0, marker) + guidance(focus) + "INPUT\n" + JSON.writeValueAsString(input);
         // Keep already admitted source batches, peers and verification work under the same wire limit.
         return RelationSearchProtocol.requestCharacters(guided) <= budget ? guided : base;
     }

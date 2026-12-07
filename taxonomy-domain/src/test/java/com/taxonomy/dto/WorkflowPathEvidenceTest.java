@@ -57,6 +57,44 @@ class WorkflowPathEvidenceTest {
                 RequirementNodeAssessment.EvidenceStatus.SUPPORTED));
     }
 
+    @Test void grantingTheContractConsumesTheRecordedDecisionOfTheAuthority() {
+        String german = "Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag.";
+        String english = "The director's recorded award decision awards the contract.";
+        assertOpen(register(german, "documentedAward", "Leitung", "Entscheidung", "Zuschlag erteilt"));
+        assertOpen(register(german, "documentedAward", "Leitung", "Entscheidung", List.of("Bericht dokumentiert", "Zuschlag erteilt"),
+                RequirementNodeAssessment.EvidenceStatus.SUPPORTED));
+        assertOpen(register(german, "documentedAward", "Leitung", "Entscheidung",
+                List.of("Entscheidung dokumentiert", "Entscheidung zurückgezogen", "Zuschlag erteilt"),
+                RequirementNodeAssessment.EvidenceStatus.SUPPORTED));
+        assertOpen(register(english, "documentedAward", "director", "award decision", "award decision recorded"));
+        var germanAward = register(german, "documentedAward", "Leitung", "Entscheidung",
+                List.of("Entscheidung dokumentiert", "Zuschlag erteilt"), RequirementNodeAssessment.EvidenceStatus.SUPPORTED);
+        assertEquals(RequirementDuty.State.DESIGN_SUPPORTED, germanAward.getWorkflowSteps().getFirst().modelState());
+        var englishAward = register(english, "documentedAward", "director", "award decision",
+                List.of("award decision recorded", "contract awarded"), RequirementNodeAssessment.EvidenceStatus.SUPPORTED);
+        assertEquals(RequirementDuty.State.DESIGN_SUPPORTED, englishAward.getWorkflowSteps().getFirst().modelState());
+        assertOpen(germanAward.select(Set.of("middle", "end")));
+    }
+
+    @Test void onlyTheConfirmedRejectionBranchCanReturnTheReportToTheNamedCommittee() {
+        String source = "Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück.";
+        String condition = "Lehnt die Leitung die Empfehlung ab";
+        var outputs = List.of("Bericht zur Überarbeitung freigegeben", "Bericht zur Überarbeitung an das Gremium zurückgegeben");
+        var supported = register(source, "returnForRevision", "Leitung", "Bericht", outputs,
+                RequirementNodeAssessment.EvidenceStatus.SUPPORTED, new Handoff.Branch(condition, true, condition));
+        var step = supported.getWorkflowSteps().getFirst();
+        assertEquals(RequirementDuty.State.CONDITIONAL, step.modelState());
+        assertEquals(2, step.witnesses().size());
+        assertOpen(supported.select(Set.of("middle", "end")));
+        assertOpen(register(source, "returnForRevision", "Leitung", "Bericht", outputs,
+                RequirementNodeAssessment.EvidenceStatus.SUPPORTED, new Handoff.Branch(condition, false, condition)));
+        assertOpen(register(source, "returnForRevision", "Leitung", "Bericht", outputs,
+                RequirementNodeAssessment.EvidenceStatus.SUPPORTED, new Handoff.Branch(condition, true, "das Gremium")));
+        assertOpen(register(source, "returnForRevision", "Leitung", "Bericht",
+                List.of("Bericht zur Überarbeitung freigegeben", "Bericht zur Überarbeitung an den Ausschuss zurückgegeben"),
+                RequirementNodeAssessment.EvidenceStatus.SUPPORTED, new Handoff.Branch(condition, true, condition)));
+    }
+
     @Test void signatureRequirementSurvivesALineBreakInTheSource() {
         String source = "Die unterzeichnete Entscheidung\n der Leitung bewirkt den Zuschlag.";
         assertOpen(register(source, "documentedAward", "Leitung", "Entscheidung", "Zuschlag erteilt"));
@@ -101,12 +139,17 @@ class WorkflowPathEvidenceTest {
 
     private RequirementEvidenceRegister register(String source, String role, String actor, String object,
             List<String> outputs, RequirementNodeAssessment.EvidenceStatus status) {
+        return register(source, role, actor, object, outputs, status, null);
+    }
+
+    private RequirementEvidenceRegister register(String source, String role, String actor, String object,
+            List<String> outputs, RequirementNodeAssessment.EvidenceStatus status, Handoff.Branch branch) {
         String quote = source.substring(0, source.length() - 1);
         var claim = new RequirementNodeAssessment(quote, List.of(RequirementNodeAssessment.SubjectKind.PROCESS),
                 List.of(RequirementNodeAssessment.RequirementKind.FUNCTIONAL), RequirementNodeAssessment.ContributionType.PROVIDES,
                 status, RequirementNodeAssessment.EvidenceBasis.EXPLICIT,
                 RequirementNodeAssessment.Necessity.REQUIRED, RequirementNodeAssessment.Scope.DELIVERY, "", "checked", "", null,
-                new RequirementDuty.Claim(quote, RequirementDuty.Kind.FUNCTION, actor, object, "", "Show the end state"));
+                new RequirementDuty.Claim(quote, RequirementDuty.Kind.FUNCTION, actor, object, branch == null ? "" : branch.conditionQuote(), "Show the end state"));
         var nodes = java.util.stream.IntStream.rangeClosed(0, outputs.size()).mapToObj(index -> {
             String id = index == 0 ? "start" : index == outputs.size() ? "end" : index == 1 ? "middle" : "step-" + index;
             return new Node(id, "r", id, "", false);
@@ -114,16 +157,16 @@ class WorkflowPathEvidenceTest {
         var edges = java.util.stream.IntStream.range(0, outputs.size()).mapToObj(index -> edge(quote, actor, object,
                 nodes.get(index), nodes.get(index + 1), index == 0 ? Handoff.Position.START
                         : index == outputs.size() - 1 ? Handoff.Position.END : Handoff.Position.INTERMEDIATE,
-                index == 0 ? "requested" : outputs.get(index - 1), outputs.get(index))).toList();
+                index == 0 ? "requested" : outputs.get(index - 1), outputs.get(index), branch)).toList();
         var sources = edges.stream().map(e -> new SourceAssessment(e.contribution().source(),
                 List.of(e.contribution()), "Transfer", "")).toList();
         var report = new RelationSearchReport(1, StableIdentityHash.sha256(source), "test", sources,
                 new Result(edges, List.of(), List.of(), 0, 0, 0), nodes.size(), nodes.size(), 1, List.of(), "");
         var inventory = RequirementEvidenceRegister.freeze(source, Map.of("start", List.of(claim)), report, "");
         assertTrue(inventory.duties().stream().anyMatch(d -> d.state() == (status == RequirementNodeAssessment.EvidenceStatus.CONFLICT
-                ? RequirementDuty.State.CONFLICT : RequirementDuty.State.DESIGN_SUPPORTED)));
+                ? RequirementDuty.State.CONFLICT : branch == null ? RequirementDuty.State.DESIGN_SUPPORTED : RequirementDuty.State.CONDITIONAL)));
         var span = new SourceSpan(0, source.length(), source);
-        var fragment = new ArchitectureFragmentMatch(Set.of("reportSubmission", "documentedAward").contains(role) ? "PROCUREMENT_AWARD" : "BACKGROUND_JOB",
+        var fragment = new ArchitectureFragmentMatch(Set.of("reportSubmission", "documentedAward", "returnForRevision").contains(role) ? "PROCUREMENT_AWARD" : "BACKGROUND_JOB",
                 ArchitectureFragmentMatch.VERSION, ArchitectureFragmentMatch.Status.SUGGESTED,
                 List.of(new ArchitectureFragmentMatch.Role("artifact", false, ArchitectureFragmentMatch.Finding.PRESENT, span),
                         new ArchitectureFragmentMatch.Role(role, false, ArchitectureFragmentMatch.Finding.PRESENT, span, "artifact")),
@@ -134,10 +177,10 @@ class WorkflowPathEvidenceTest {
         return result;
     }
 
-    private Edge edge(String quote, String actor, String object, Node from, Node to, Handoff.Position position, String input, String output) {
-        var handoff = new Handoff(quote, actor, object, input, output, to.id(), "PRODUCES", Direction.OUTGOING, Direction.OUTGOING, position);
+    private Edge edge(String quote, String actor, String object, Node from, Node to, Handoff.Position position, String input, String output, Handoff.Branch branch) {
+        var handoff = new Handoff(quote, actor, object, input, output, to.id(), "PRODUCES", Direction.OUTGOING, Direction.OUTGOING, position, branch);
         var decision = new Decision(to.id(), Outcome.VERIFIED, "Transform", quote, Necessity.REQUIRED, "", "", "Checked", "")
                 .withHandoffConfirmation(true);
-        return new Edge(new Contribution(from, "Transfer", quote, "", handoff), to, "PRODUCES", Direction.OUTGOING, decision);
+        return new Edge(new Contribution(from, "Transfer", quote, branch == null ? "" : branch.conditionQuote(), handoff), to, "PRODUCES", Direction.OUTGOING, decision);
     }
 }
