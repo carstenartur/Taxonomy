@@ -4,8 +4,10 @@ import com.taxonomy.workspace.service.RepositoryContext;
 import com.taxonomy.workspace.service.WorkspaceDslReadPort;
 import com.taxonomy.workspace.service.WorkspaceDslReadPort.CommitMetadata;
 import org.eclipse.jgit.lib.CommitBuilder;
+import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.PersonIdent;
+import org.eclipse.jgit.lib.TagBuilder;
 import org.eclipse.jgit.lib.TreeFormatter;
 import org.junit.jupiter.api.Test;
 
@@ -77,6 +79,27 @@ class DslWorkspaceHistoryReadTest {
                     .isInstanceOf(IllegalArgumentException.class);
             assertThatThrownBy(() -> read.commitMetadata("a".repeat(40))).isInstanceOf(IOException.class);
             assertThatThrownBy(() -> read.commitMetadata("review")).isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
+    void annotatedEvidenceObjectCannotStandInForTheCommitItTargets() throws Exception {
+        try (var factory = new DslGitRepositoryFactory(null)) {
+            var git = factory.resolveRepository(CONTEXT);
+            String commit = git.commitDsl("review", "# reviewed", "alice", "Reviewed model");
+            String annotation;
+            try (var inserter = git.getGitRepository().newObjectInserter()) {
+                var tag = new TagBuilder();
+                tag.setTag("verification-receipt");
+                tag.setObjectId(ObjectId.fromString(commit), Constants.OBJ_COMMIT);
+                tag.setMessage("verification evidence");
+                annotation = inserter.insert(tag).name();
+                inserter.flush();
+            }
+            var read = new DslWorkspaceReadAdapter(factory).openRead(CONTEXT);
+            assertThat(read.relationshipsTo(commit, List.of(annotation, commit))).containsExactly(UNAVAILABLE, SAME);
+            assertThatThrownBy(() -> read.relationshipsTo(annotation, List.of(commit))).isInstanceOf(IOException.class);
+            assertThatThrownBy(() -> read.commitMetadata(annotation)).isInstanceOf(IOException.class);
         }
     }
 

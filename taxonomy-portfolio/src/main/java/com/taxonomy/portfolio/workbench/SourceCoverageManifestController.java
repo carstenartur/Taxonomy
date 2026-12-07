@@ -9,6 +9,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -39,5 +41,18 @@ public class SourceCoverageManifestController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("source-coverage.json").build().toString())
                 .header("X-Content-Type-Options", "nosniff")
                 .body(manifest);
+    }
+
+    @PostMapping(value = "/api/projects/{projectId}/architecture-workbench/{snapshotId}/external-verifications",
+            consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Record an external verification result against a saved model checkpoint",
+            description = "Records a declared result, its source, and the exact requirement and model allocation at the supplied Git commit. "
+                    + "The commit must be reachable in the selected writable workspace branch.")
+    public ResponseEntity<SourceCoverageManifest.ExternalVerification> recordExternalVerification(
+            @PathVariable Long projectId, @PathVariable String snapshotId,
+            @RequestBody SourceCoverageManifest.RecordExternalVerification request) {
+        var source = workspaces.resolveUnambiguousRepositoryForRead();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(service.recordExternalVerification(projectId, snapshotId, request, source));
     }
 }

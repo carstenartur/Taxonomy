@@ -71,6 +71,10 @@ window.ArchitectureWorkbenchApi = (function () {
         load: function (projectId, snapshotId, source, signal) {
             return window.TaxonomyApiClient.getJson(base(projectId, snapshotId, null, source), sourceOptions(signal, source));
         },
+        recordExternalVerification: function (projectId, snapshotId, source, signal, evidence) {
+            const options = Object.assign(sourceOptions(signal, source), {retries: 0});
+            return window.TaxonomyApiClient.sendJson(base(projectId, snapshotId, '/external-verifications', source), evidence, 'POST', options);
+        },
         download: function (url, source, signal) {
             const options = sourceOptions(signal, source);
             // Large attachments may take longer than an interactive JSON read.

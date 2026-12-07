@@ -213,6 +213,44 @@
             <h2 id="warningsTitle" class="h6" th:text="#{workbench.ui.warnings}">Snapshot warnings</h2>
             <ul id="architectureWarnings" class="small"></ul>
         </section>
+        <details id="externalVerificationPanel" class="mt-4" hidden>
+            <summary class="fw-semibold" th:text="#{workbench.verification.title}">Record external verification</summary>
+            <form id="externalVerificationForm" class="mt-2" aria-describedby="externalVerificationHelp">
+                <p id="externalVerificationHelp" class="small" th:text="#{workbench.verification.help}">Record a completed check for this requirement version and the exact model checkpoint.</p>
+                <fieldset id="externalVerificationFields" class="d-grid gap-2">
+                    <div>
+                        <label for="externalVerificationCheckpoint" class="form-label small mb-1" th:text="#{workbench.verification.checkpoint}">Full Git commit ID</label>
+                        <input id="externalVerificationCheckpoint" class="form-control form-control-sm" name="checkpoint"
+                               required pattern="[0-9A-Fa-f]{40}" maxlength="40" spellcheck="false" autocomplete="off"/>
+                    </div>
+                    <div>
+                        <label for="externalVerificationModelId" class="form-label small mb-1" th:text="#{workbench.verification.modelId}">Semantic element ID</label>
+                        <input id="externalVerificationModelId" class="form-control form-control-sm" name="modelId"
+                               required pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,199}" maxlength="200" spellcheck="false" autocomplete="off"/>
+                    </div>
+                    <div>
+                        <label for="externalVerificationOutcome" class="form-label small mb-1" th:text="#{workbench.verification.outcome}">Outcome</label>
+                        <select id="externalVerificationOutcome" class="form-select form-select-sm" name="outcome" required>
+                            <option value="" th:text="#{workbench.verification.selectOutcome}">Select an outcome</option>
+                            <option value="PASSED" th:text="#{workbench.verification.passed}">Passed</option>
+                            <option value="FAILED" th:text="#{workbench.verification.failed}">Failed</option>
+                            <option value="INCONCLUSIVE" th:text="#{workbench.verification.inconclusive}">Inconclusive</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="externalVerificationTool" class="form-label small mb-1" th:text="#{workbench.verification.tool}">Verification tool</label>
+                        <input id="externalVerificationTool" class="form-control form-control-sm" name="tool" required maxlength="160"/>
+                    </div>
+                    <div>
+                        <label for="externalVerificationEvidence" class="form-label small mb-1" th:text="#{workbench.verification.evidence}">Report or result reference</label>
+                        <input id="externalVerificationEvidence" class="form-control form-control-sm" name="evidenceReference"
+                               required maxlength="1000" autocomplete="off"/>
+                    </div>
+                    <button class="btn btn-sm btn-outline-primary" type="submit" th:text="#{workbench.verification.record}">Record result</button>
+                </fieldset>
+            </form>
+            <p id="externalVerificationStatus" class="small mt-2 mb-0" role="status" aria-live="polite"></p>
+        </details>
     </aside>
 </div>
 </section>

@@ -17,8 +17,13 @@ import com.taxonomy.portfolio.service.PortfolioJsonCodec;
 import com.taxonomy.portfolio.service.ProjectPortfolioService;
 import com.taxonomy.portfolio.workbench.SourceCoverageManifest.*;
 import com.taxonomy.workspace.service.RepositoryContext;
+import com.taxonomy.workspace.service.RepositoryScope;
 import com.taxonomy.workspace.service.WorkspaceDslReadPort;
+import com.taxonomy.workspace.service.WorkspaceDslReadPort.CommitRelationship;
+import com.taxonomy.workspace.service.WorkspaceDslReadPort.RepositoryRead;
 import com.taxonomy.workspace.service.WorkspaceResolver;
+import com.taxonomy.workspace.service.WorkspaceVerificationLedger;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +31,8 @@ import java.io.IOException;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -43,19 +50,73 @@ public class SourceCoverageManifestService {
     private final ProjectPortfolioService projects;
     private final WorkspaceDslReadPort repositories;
     private final PortfolioJsonCodec json;
+    private final WorkspaceVerificationLedger verificationLedger;
 
     public SourceCoverageManifestService(PortfolioAnalysisPersistenceService snapshots,
                                          ProjectPortfolioService projects,
-                                         WorkspaceDslReadPort repositories, PortfolioJsonCodec json) {
+                                         WorkspaceDslReadPort repositories, PortfolioJsonCodec json,
+                                         WorkspaceVerificationLedger verificationLedger) {
         this.snapshots = snapshots;
         this.projects = projects;
         this.repositories = repositories;
         this.json = json;
+        this.verificationLedger = verificationLedger;
     }
 
     @Transactional(readOnly = true)
     public SourceCoverageManifest load(Long projectId, String snapshotId, String requestedCommit,
                                        RepositoryContext selected) {
+        var source = source(projectId, snapshotId, selected);
+        var summary = source.detail().summary();
+        var version = source.version();
+        var gaps = new ArrayList<Gap>();
+        var snapshot = snapshotEvidence(source.detail(), gaps);
+        var checkpoint = readCheckpoint(summary, requestedCommit, selected, gaps);
+        List<Passage> passages = List.of();
+        List<Decision> decisions = List.of();
+        String semanticRequirement = null;
+        if (version == null) {
+            gaps.add(new Gap(MISSING, REQUIREMENT_VERSION_UNAVAILABLE, string(summary.requirementVersionId()), null));
+        } else {
+            passages = passages(version, gaps);
+            if (checkpoint.blocks() != null) {
+                semanticRequirement = semanticRequirement(source.projectKey(), summary.requirementKey(), version, checkpoint.blocks(), gaps);
+                if (semanticRequirement != null) {
+                    decisions = decisions(snapshot, semanticRequirement, checkpoint.blocks(), gaps);
+                }
+            }
+        }
+        var requirement = source.requirement(semanticRequirement);
+        var verifications = externalVerifications(source, selected, checkpoint, requirement, gaps);
+        return new SourceCoverageManifest(1,
+                new Scope(selected.repositoryId(), summary.workspaceId(), summary.branchName(), projectId, source.projectKey()),
+                requirement, snapshot, checkpoint.evidence(), passages, decisions, gaps, verifications);
+    }
+
+    @Transactional(readOnly = true)
+    public ExternalVerification recordExternalVerification(Long projectId, String snapshotId, RecordExternalVerification request,
+                                                           RepositoryContext selected) {
+        if (selected.scope() != RepositoryScope.WORKSPACE) throw new AccessDeniedException("A writable workspace is required");
+        if (request == null || request.checkpoint() == null) throw PortfolioException.validation("An explicit checkpoint is required");
+        var source = source(projectId, snapshotId, selected);
+        var checkpoint = readCheckpoint(source.detail().summary(), request.checkpoint(), selected, new ArrayList<>());
+        if (checkpoint.blocks() == null) throw PortfolioException.notFound("The exact Git checkpoint is unavailable in the selected branch");
+        String requirementId = source.version() == null ? null : semanticRequirement(source.projectKey(),
+                source.detail().summary().requirementKey(), source.version(), checkpoint.blocks(), new ArrayList<>());
+        if (requirementId == null) throw PortfolioException.conflict("The immutable requirement version is unavailable at this checkpoint");
+        var requirement = source.requirement(requirementId);
+        var evidence = ExternalVerificationEvidence.capture(request, snapshotId, requirement, checkpoint.blocks());
+        try {
+            var entry = verificationLedger.append(selected, source.subject(), checkpoint.evidence().commitSha(), json.write(evidence));
+            return evidence.at(entry, requirement, checkpoint.blocks());
+        } catch (IllegalArgumentException moved) {
+            throw PortfolioException.conflict("The verified checkpoint is no longer reachable in the selected branch");
+        } catch (IOException unavailable) {
+            throw PortfolioException.unavailable("Could not record external verification evidence", unavailable);
+        }
+    }
+
+    private AuthorizedSnapshot source(Long projectId, String snapshotId, RepositoryContext selected) {
         var workspace = WorkspaceResolver.workspaceContext(selected);
         var detail = snapshots.getSnapshot(projectId, snapshotId, selected.username(), workspace);
         var summary = detail.summary();
@@ -64,35 +125,44 @@ public class SourceCoverageManifestService {
                 || present(summary.branchName()) && !summary.branchName().equals(selected.branch())) {
             throw PortfolioException.notFound("Analysis snapshot not found in the selected source");
         }
-
         String projectKey = projects.getProject(projectId, selected.username(), workspace).projectKey();
         var version = projects.findRequirementVersion(projectId, summary.requirementId(), summary.requirementVersionId(),
-                selected.username(), workspace).orElse(null);
-        var gaps = new ArrayList<Gap>();
-        var snapshot = snapshotEvidence(detail, gaps);
-        var checkpoint = readCheckpoint(summary, requestedCommit, selected, gaps);
-        List<Passage> passages = List.of();
-        List<Decision> decisions = List.of();
-        String semanticRequirement = null;
-        boolean versionRetained = version != null && version.id().equals(summary.requirementVersionId())
-                && version.versionNumber() == summary.requirementVersionNumber();
-        if (!versionRetained) {
-            gaps.add(new Gap(MISSING, REQUIREMENT_VERSION_UNAVAILABLE, string(summary.requirementVersionId()), null));
-        } else {
-            passages = passages(version, gaps);
-            if (checkpoint.blocks() != null) {
-                semanticRequirement = semanticRequirement(projectKey, summary.requirementKey(), version, checkpoint.blocks(), gaps);
-                if (semanticRequirement != null) {
-                    decisions = decisions(snapshot, semanticRequirement, checkpoint.blocks(), gaps);
+                        selected.username(), workspace)
+                .filter(candidate -> candidate.id().equals(summary.requirementVersionId())
+                        && candidate.versionNumber() == summary.requirementVersionNumber()).orElse(null);
+        return new AuthorizedSnapshot(detail, version, projectKey);
+    }
+
+    private List<ExternalVerification> externalVerifications(AuthorizedSnapshot source, RepositoryContext selected,
+                                                            CheckpointRead checkpoint, RequirementVersion requirement, List<Gap> gaps) {
+        if (selected.scope() != RepositoryScope.WORKSPACE || checkpoint.blocks() == null) return List.of();
+        try {
+            var entries = verificationLedger.list(selected, source.subject());
+            if (entries.isEmpty()) return List.of();
+            var origins = entries.stream().map(WorkspaceVerificationLedger.Entry::checkpoint).distinct().toList();
+            var ancestry = checkpoint.repository().relationshipsTo(checkpoint.evidence().commitSha(), origins);
+            var relationships = new HashMap<String, CommitRelationship>();
+            for (int i = 0; i < origins.size(); i++) relationships.put(origins.get(i), ancestry.get(i));
+            var result = new ArrayList<ExternalVerification>();
+            for (var entry : entries) {
+                var relationship = relationships.get(entry.checkpoint());
+                if (relationship == SAME || relationship == ANCESTOR) {
+                    try {
+                        var evidence = json.readStrictEvidence(entry.payload(), ExternalVerificationEvidence.class);
+                        if (evidence == null) throw PortfolioException.validation("Missing verification payload");
+                        result.add(evidence.at(entry, requirement, checkpoint.blocks()));
+                    } catch (PortfolioException invalid) {
+                        gaps.add(new Gap(MISSING, EXTERNAL_VERIFICATION_UNAVAILABLE, entry.id(), entry.checkpoint()));
+                    }
+                } else if (relationship == WorkspaceDslReadPort.CommitRelationship.UNAVAILABLE) {
+                    gaps.add(new Gap(MISSING, EXTERNAL_VERIFICATION_UNAVAILABLE, entry.id(), entry.checkpoint()));
                 }
             }
+            return result.stream().sorted(Comparator.comparing(ExternalVerification::recordedAt).thenComparing(ExternalVerification::id)).toList();
+        } catch (IOException unavailable) {
+            gaps.add(new Gap(MISSING, EXTERNAL_VERIFICATION_UNAVAILABLE, checkpoint.evidence().commitSha(), null));
+            return List.of();
         }
-        return new SourceCoverageManifest(1,
-                new Scope(selected.repositoryId(), summary.workspaceId(), summary.branchName(), projectId, projectKey),
-                new RequirementVersion(summary.requirementId(), summary.requirementKey(), summary.requirementVersionId(),
-                        summary.requirementVersionNumber(), versionRetained ? version.contentHash() : null, semanticRequirement),
-                snapshot,
-                checkpoint.evidence(), passages, decisions, gaps);
     }
 
     private CheckpointRead readCheckpoint(SnapshotSummary snapshot, String requested, RepositoryContext context,
@@ -122,7 +192,7 @@ public class SourceCoverageManifestService {
                     var document = repository.dslAtCommit(commit);
                     if (document.isEmpty()) return unavailable(selection, commit, MISSING, CHECKPOINT_DOCUMENT_MISSING, gaps);
                     return new CheckpointRead(new Checkpoint(selection, commit, StableIdentityHash.sha256(document.get())),
-                            ArchitectureSemanticPatch.index(document.get()));
+                            ArchitectureSemanticPatch.index(document.get()), repository);
                 }
             }
         } catch (CommandProblem ambiguous) {
@@ -136,7 +206,7 @@ public class SourceCoverageManifestService {
     private static CheckpointRead unavailable(CheckpointSelection selection, String commit, GapState state,
                                               GapCode code, List<Gap> gaps) {
         gaps.add(new Gap(state, code, commit, null));
-        return new CheckpointRead(new Checkpoint(selection, commit, null), null);
+        return new CheckpointRead(new Checkpoint(selection, commit, null), null, null);
     }
 
     private static List<Passage> passages(RequirementVersionView version, List<Gap> gaps) {
@@ -293,5 +363,15 @@ public class SourceCoverageManifestService {
 
     private static boolean present(String value) { return value != null && !value.isBlank(); }
 
-    private record CheckpointRead(Checkpoint evidence, Map<String, BlockAst> blocks) {}
+    private record AuthorizedSnapshot(SnapshotDetail detail, RequirementVersionView version, String projectKey) {
+        String subject() { return StableIdentityHash.sha256(projectKey + '\u0000' + detail.summary().requirementKey()); }
+
+        RequirementVersion requirement(String semanticId) {
+            var summary = detail.summary();
+            return new RequirementVersion(summary.requirementId(), summary.requirementKey(), summary.requirementVersionId(),
+                    summary.requirementVersionNumber(), version == null ? null : version.contentHash(), semanticId);
+        }
+    }
+
+    private record CheckpointRead(Checkpoint evidence, Map<String, BlockAst> blocks, RepositoryRead repository) {}
 }

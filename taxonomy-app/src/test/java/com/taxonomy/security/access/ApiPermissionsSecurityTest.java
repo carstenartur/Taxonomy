@@ -61,6 +61,20 @@ class ApiPermissionsSecurityTest {
     }
 
     @Test
+    void recordingExternalVerificationRequiresArchitectureWriteAndAnalysisRead() throws Exception {
+        String route = "/api/projects/p/architecture-workbench/s/external-verifications";
+        mvc.perform(post(route).with(csrf()).with(user("reader").roles("READER"))).andExpect(status().isForbidden());
+        mvc.perform(post(route).with(user("architect").roles("ARCHITECT"))).andExpect(status().isForbidden());
+        mvc.perform(post(route).with(csrf()).with(user("architect").roles("ARCHITECT"))).andExpect(status().isOk());
+        var role = new SimpleGrantedAuthority("ROLE_ARCHITECT");
+        var write = new SimpleGrantedAuthority("SCOPE_architecture:write");
+        var analysisRead = new SimpleGrantedAuthority("SCOPE_analysis:read");
+        mvc.perform(post(route).with(csrf()).with(jwt().authorities(role, write))).andExpect(status().isForbidden());
+        mvc.perform(post(route).with(csrf()).with(jwt().authorities(role, analysisRead))).andExpect(status().isForbidden());
+        mvc.perform(post(route).with(csrf()).with(jwt().authorities(role, write, analysisRead))).andExpect(status().isOk());
+    }
+
+    @Test
     void readerCanReadButCannotRunAnalysisOrCreateDrafts() throws Exception {
         mvc.perform(get("/api/projects/p").with(user("reader").roles("READER"))).andExpect(status().isOk());
         mvc.perform(post("/api/analyze").with(csrf()).with(user("reader").roles("READER")))

@@ -260,6 +260,11 @@
     const zoomInButton = el('zoomArchitectureIn');
     const zoomOutButton = el('zoomArchitectureOut');
     const fullscreenButton = el('fullscreenArchitecture');
+    const verificationPanel = el('externalVerificationPanel');
+    const verificationForm = el('externalVerificationForm');
+    const verificationFields = el('externalVerificationFields');
+    const verificationStatus = el('externalVerificationStatus');
+    let verificationSubmission = null;
 
     const policyTitles = Object.freeze({
         'archview.policy.title.defaultImpact': body.dataset.policyTitleDefaultImpact,
@@ -765,7 +770,63 @@
         layerSelect.disabled = !enabled || layerSelect.options.length < 2;
         ['downloadArchitectureSvg','downloadArchitecturePdf','downloadArchitectureCsv','downloadArchitectureExcel','downloadArchitectureWord','downloadDecisionWord','downloadArchitectureArchiMate','downloadArchitectureVisio',
             'downloadSourceCoverage','sourceCoverageCheckpoint'].forEach(function(id) { if(el(id))el(id).disabled=!enabled; });
+        updateVerificationAvailability();
     }
+
+    function updateVerificationAvailability() {
+        if (verificationPanel) {
+            verificationPanel.hidden = !active || fitButton.disabled || !projection?.workspaceId
+                || window.TaxonomyRoleSurface?.canMutateArchitecture?.() !== true;
+        }
+    }
+
+    if (verificationPanel) document.addEventListener('taxonomy:roles-ready', updateVerificationAvailability);
+
+    function resetVerification() {
+        if (!verificationForm) return;
+        verificationSubmission = null;
+        verificationPanel.open = false;
+        verificationForm.reset();
+        verificationFields.disabled = false;
+        verificationStatus.textContent = '';
+        verificationStatus.classList.remove('text-danger');
+    }
+
+    verificationForm?.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        const signal = request?.signal;
+        if (verificationSubmission || verificationPanel.hidden || !active || !projection || !signal || signal.aborted
+                || !verificationForm.reportValidity()) return;
+        const selected = getSource();
+        const values = new FormData(verificationForm);
+        const evidence = {
+            checkpoint: values.get('checkpoint'), modelId: values.get('modelId'), outcome: values.get('outcome'),
+            tool: values.get('tool').trim(), evidenceReference: values.get('evidenceReference').trim()
+        };
+
+        verificationSubmission = signal;
+        verificationFields.disabled = true;
+        verificationStatus.classList.remove('text-danger');
+        verificationStatus.textContent = t('workbench.verification.saving');
+        try {
+            await ArchitectureWorkbenchApi.recordExternalVerification(selected.projectId, selected.snapshotId, selected, signal, evidence);
+            if (signal.aborted || verificationSubmission !== signal) return;
+            const checkpoint = el('sourceCoverageCheckpoint');
+            if (checkpoint) checkpoint.value = evidence.checkpoint.toLowerCase();
+            verificationStatus.textContent = t('workbench.verification.saved');
+        } catch (error) {
+            if (signal.aborted || verificationSubmission !== signal || error?.code === 'ABORTED') return;
+            verificationStatus.classList.add('text-danger');
+            verificationStatus.textContent = error?.status === 403 ? t('workbench.verification.denied')
+                : error?.message || t('workbench.verification.saveFailed');
+        } finally {
+            if (verificationSubmission === signal) {
+                verificationSubmission = null;
+                verificationFields.disabled = false;
+            }
+        }
+    });
+
     function normalizeSource(source) {
         const normalized = Object.assign({}, source, {kind:'snapshot'});
         ['repositoryId','branch','projectId','snapshotId'].forEach(function(key) {
@@ -825,6 +886,7 @@
         }
         remember();
         if (el('sourceCoverageCheckpoint')) el('sourceCoverageCheckpoint').value = '';
+        resetVerification();
         active = true;
         activeSource = selectedSource;
         projectId = selectedSource.projectId;
@@ -911,6 +973,7 @@
             request?.abort();
             diagramController?.setActive(false);
             setExportsEnabled(false);
+            resetVerification();
             if (exportOptions) exportOptions.open = false;
         },
         getSource: getSource,
