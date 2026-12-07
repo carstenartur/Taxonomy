@@ -70,7 +70,7 @@ final class FragmentEvidenceSection {
         add(groups, labels, "projectEvidence", project);
         add(groups, labels, "projectSteps", steps.stream().filter(step -> step.fragment().equals(match.id()))
                 .map(step -> new Entry(label(labels, "role." + step.role()) + " · "
-                        + label(labels, "design." + step.modelState()) + " · “" + step.source().exactText() + "”")).toList());
+                        + label(labels, "design." + step.modelState()) + (step.operationalReviewId() == null ? "" : " · " + label(labels, "operationalReview")) + " · “" + step.source().exactText() + "”")).toList());
         add(groups, labels, "referenceKnowledge", match.references().stream().map(ref -> new Entry(
                 label(labels, "role." + ref.role()) + " · " + (german ? ref.statementDe() : ref.statementEn()),
                 java.util.stream.Stream.of(ref.title(), ref.edition(), ref.locator()).filter(s -> !s.isBlank())

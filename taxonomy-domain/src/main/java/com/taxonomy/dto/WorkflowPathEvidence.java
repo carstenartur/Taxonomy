@@ -164,6 +164,94 @@ final class WorkflowPathEvidence {
         return new Match(RequirementDuty.State.DESIGN_SUPPORTED, List.of(start.getValue(), end.getValue()));
     }
 
+    /** Two substantive operational transitions can occur inside one catalogue function or hand off an existing item.
+     * Keep the confirmed submission as prerequisite evidence and the separately reviewed proposal as the design evidence. */
+    static Match operational(ProcurementWorkflowDesign design, ArchitectureFragmentMatch fragment, Role role,
+                             List<RequirementDuty> duties, List<Witness> witnesses) {
+        if (design == null || !design.context().equals(ProcurementWorkflowDesign.scope(design.context().sourceSha256(), fragment)))
+            return null;
+        boolean award = "documentedAward".equals(role.id());
+        if (!award && !"returnForRevision".equals(role.id())) return null;
+        var finding = award ? design.review().decision() : design.review().revision();
+        if (finding.verdict() == ProcurementWorkflowDesign.Verdict.OPEN) return null;
+        // Never let a design proposal override contrary requirements evidence or an optional execution of this same return.
+        for (int i = 0; i < witnesses.size(); i++) {
+            var w = witnesses.get(i);
+            if (w.location().start() == null || w.location().end() == null
+                    || !sameClause(role.evidence(), w.location().start(), w.location().end(), w.quote())) continue;
+            boolean optionalReturn = !award && w.kind() == RequirementEvidenceRegister.Kind.VERIFIED_RELATION
+                    && "CONSUMES".equals(w.relationType()) && "OPTIONAL".equals(w.necessity())
+                    && !w.condition().isEmpty() && w.condition().equals(design.proposal().revision().conditionQuote())
+                    && ((w.nodeCode().equals(design.context().panel()) && w.counterparts().contains(design.context().report()))
+                    || (w.nodeCode().equals(design.context().report()) && w.counterparts().contains(design.context().panel())));
+            if (w.state() == RequirementEvidenceRegister.State.CONFLICT || optionalReturn)
+                return new Match(RequirementDuty.State.CONFLICT, List.of(i));
+        }
+        if (finding.verdict() == ProcurementWorkflowDesign.Verdict.CONFLICT)
+            return new Match(RequirementDuty.State.CONFLICT, List.of());
+        var submission = fragment.roles().stream().filter(r -> r.id().equals("reportSubmission")).findFirst().orElseThrow();
+        var evidence = checkedSubmission(fragment, submission, witnesses, duties);
+        if (evidence == null) return null;
+        var path = award ? design.proposal().decision() : design.proposal().revision();
+        String source = role.evidence().exactText();
+        if (!path.mandatoryWhenApplicable() || path.steps().size() != 2 || !literal(source, path.actorQuote())
+                || !APPROVER_PATTERN.matcher(path.actorQuote()).matches() || !literal(source, path.objectQuote())) return null;
+        var first = path.steps().getFirst();
+        var second = path.steps().getLast();
+        var c = design.context();
+        if (award) {
+            if (!path.recipientQuote().isEmpty() || !path.conditionQuote().isEmpty() || path.conditionHolds() != null
+                    || !AWARD.object().matcher(path.objectQuote()).matches()
+                    || !first.fromCode().equals(c.authority()) || !first.toCode().equals(c.authority())
+                    || !second.fromCode().equals(c.authority()) || !second.toCode().equals(c.authority())
+                    || first.input() != ProcurementWorkflowDesign.State.SUBMITTED_REPORT_AT_AUTHORITY
+                    || first.output() != second.input()) return null;
+            var sentence = match(DECISION_EFFECT, source);
+            if (sentence == null || !literal(sentence.group("authority"), path.actorQuote())
+                    || !literal(sentence.group("decision"), path.objectQuote())) return null;
+            var form = SIGNATURE_REQUIRED.matcher(sentence.group("form")).find()
+                    ? ProcurementWorkflowDesign.State.DECISION_SIGNED : ProcurementWorkflowDesign.State.DECISION_RECORDED;
+            var effect = CONFIRM_REQUIRED.matcher(sentence.group("effect")).find()
+                    ? ProcurementWorkflowDesign.State.AWARD_CONFIRMED : ProcurementWorkflowDesign.State.AWARD_GRANTED;
+            return first.output() == form && second.output() == effect
+                    ? new Match(RequirementDuty.State.DESIGN_SUPPORTED, evidence.witnessIndices()) : null;
+        }
+        var clause = match(RETURN_EFFECT, source);
+        if (clause == null || !RETURN.object().matcher(path.objectQuote()).matches()
+                || !literal(clause.group("object"), path.objectQuote()) || !literal(clause.group("guard"), path.actorQuote())
+                || !literal(clause.group("recipient"), path.recipientQuote()) || !PANEL_NAME.matcher(path.recipientQuote()).find()
+                || !Boolean.TRUE.equals(path.conditionHolds()) || !clause.group("guard").equals(path.conditionQuote())) return null;
+        if (!first.fromCode().equals(c.authority()) || !first.toCode().equals(c.report())
+                || !second.fromCode().equals(c.report()) || !second.toCode().equals(c.panel())
+                || first.input() != ProcurementWorkflowDesign.State.REJECTED_REPORT_AT_AUTHORITY
+                || first.output() != ProcurementWorkflowDesign.State.RETURN_DISPATCHED || first.output() != second.input()
+                || second.output() != ProcurementWorkflowDesign.State.SAME_REPORT_AT_PANEL_FOR_REVISION) return null;
+        return new Match(RequirementDuty.State.CONDITIONAL, evidence.witnessIndices());
+    }
+
+    private static final Pattern APPROVER_PATTERN = pattern(APPROVER);
+    private static final List<Pattern> DECISION_EFFECT = List.of(pattern("(?:erst |nur )?(?:die )?(?<form>dokumentierte|schriftliche|unterzeichnete) "
+            + "(?<decision>entscheidung) (?<authority>(?:der |die |dem )?(?:(?:zuständigen?|befugten?) )?" + AUTHORITY
+            + ") (?<effect>(?:erteilt|bewirkt|bestätigt) den zuschlag)[.!]?"),
+            pattern("(?<authority>" + APPROVER + ") (?<form>records|documents|signs) (?<decision>" + ARTICLE
+                    + "(?:contract )?award decision) and (?<effect>awards (?:the |a )?contract)[.!]?"));
+    private static final List<Pattern> RETURN_EFFECT = List.of(pattern("(?<guard>lehnt (?:der |die |dem )?(?:(?:zuständigen?|befugten?) )?" + AUTHORITY
+            + " (?:den bericht|die empfehlung) ab),? geht (?<object>(?:der |dieser )" + REPORT
+            + ") zur (?:überarbeitung|nachbearbeitung|neubewertung) (?:zurück )?an (?<recipient>" + COMMITTEE + ")(?: zurück)?[.!]?"),
+            pattern("(?<guard>(?:if|when) " + APPROVER + " rejects (?:the |its )?(?:recommendation|report)), "
+                    + "(?:it|" + APPROVER + ") returns (?<object>" + ARTICLE + REPORT + ") to (?<recipient>" + COMMITTEE + ") for revision[.!]?"));
+    private static java.util.regex.Matcher match(List<Pattern> patterns, String source) {
+        for (var pattern : patterns) {
+            var candidate = pattern.matcher(source);
+            if (candidate.matches()) return candidate;
+        }
+        return null;
+    }
+    private static boolean literal(String text, String quote) {
+        return !quote.isBlank() && Pattern.compile("(?U)(?<![\\p{L}\\p{N}])" + Pattern.quote(quote)
+                + "(?![\\p{L}\\p{N}])").matcher(text).find();
+    }
+
     private static boolean returnsSubmittedReport(ArchitectureFragmentMatch fragment, RequirementDuty duty,
                                                   List<Witness> witnesses, List<RequirementDuty> duties) {
         var submission = fragment.roles().stream().filter(r -> r.id().equals("reportSubmission") && r.reviewRole() != null)

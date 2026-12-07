@@ -140,6 +140,7 @@ final class PdfSnapshotEvidence {
                 case CONFLICT -> lang.text("Specified step · conflicting model evidence", "Festgelegter Schritt · widersprüchliche Modellbelege");
                 case DESIGN_SUPPORTED -> lang.text("Specified step · model evidence recorded", "Festgelegter Schritt · Modellnachweis vorhanden");
             };
+            if (step.operationalReviewId() != null) label += lang.text(" · operational design", " · fachlicher Ablaufentwurf");
             result.add(new Item(label, step.source().exactText(), true));
         }
         for (var duty : register.duties()) {

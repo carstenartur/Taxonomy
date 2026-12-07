@@ -2,6 +2,9 @@ package com.taxonomy.dto;
 
 import com.taxonomy.dto.RelationSearchModel.*;
 import com.taxonomy.identity.StableIdentityHash;
+import com.taxonomy.dto.ProcurementWorkflowDesign.*;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import com.taxonomy.reformulation.Statement.SourceSpan;
 import java.util.List;
 import java.util.Map;
@@ -246,6 +249,106 @@ class WorkflowPathEvidenceTest {
                     reviewed.getWorkflowSteps().getLast().modelState());
             assertEquals(RequirementDuty.State.OPEN, reviewed.select(Set.of("A", "R")).getWorkflowSteps().getLast().modelState());
         }
+    }
+
+    @Test void independentlyReviewedOperationalStepsRetainTheCataloguePrerequisiteAndTheirOwnIdentity() {
+        var base = operationalBase();
+        var c = ProcurementWorkflowDesign.scope(base.sourceSha256(), base.architectureFragments().getFirst());
+        var participants = List.of(new Participant("A","BP","Award","Decides award"), new Participant("R","IP","Report","Stores evaluation"),
+                new Participant("P","BP","Panel","Evaluates offers"));
+        var approved = new Finding(Verdict.SUPPORTED, "The two effects follow from the source and the responsible functions.");
+        var decision = new Path("Leitung", "Entscheidung", "", "", null, true, List.of(
+                new Transition("A", "A", State.SUBMITTED_REPORT_AT_AUTHORITY, State.DECISION_RECORDED),
+                new Transition("A", "A", State.DECISION_RECORDED, State.AWARD_GRANTED)));
+        var condition = "Lehnt die Leitung die Empfehlung ab";
+        var revision = new Path("Leitung", "Bericht", "Gremium", condition, true, true, List.of(
+                new Transition("A", "R", State.REJECTED_REPORT_AT_AUTHORITY, State.RETURN_DISPATCHED),
+                new Transition("R", "P", State.RETURN_DISPATCHED, State.SAME_REPORT_AT_PANEL_FOR_REVISION)));
+        var proposal = new Proposal(decision, revision, "Authority keeps the existing report and owns the decision.");
+        var review = new Review(approved, approved, ProcurementWorkflowDesign.proposalId(c, participants, proposal));
+        var design = new ProcurementWorkflowDesign(c, participants, proposal, review);
+        var included = operationalRegister(base, base.witnesses(), design);
+        included.requireSource(base.sourceText());
+        assertEquals(List.of(RequirementDuty.State.DESIGN_SUPPORTED, RequirementDuty.State.DESIGN_SUPPORTED,
+                RequirementDuty.State.CONDITIONAL), included.getWorkflowSteps().stream().map(RequirementEvidenceRegister.WorkflowStep::modelState).toList());
+        assertEquals(review.proposalId(), included.getWorkflowSteps().get(1).operationalReviewId());
+        assertEquals(List.of(), included.getWorkflowSteps().get(1).witnesses());
+        assertEquals(included.getWorkflowSteps().getFirst().witnesses(), included.getWorkflowSteps().get(1).prerequisiteWitnesses());
+        assertEquals(2, included.witnesses().stream().filter(w -> w.kind() == RequirementEvidenceRegister.Kind.VERIFIED_RELATION).count());
+        assertNull(included.select(Set.of("P","A")).operationalDesign());
+        assertEquals(RequirementDuty.State.OPEN, included.select(Set.of("P","A")).getWorkflowSteps().getLast().modelState());
+        assertEquals(RequirementDuty.State.OPEN, operationalRegister(base, List.of(), design).getWorkflowSteps().get(1).modelState());
+
+        var optional = new RequirementEvidenceRegister.Witness(RequirementEvidenceRegister.Kind.VERIFIED_RELATION,
+                "P", List.of("R"), "CONSUMES", Direction.OUTGOING, c.revision().exactText(),
+                new RequirementEvidenceRegister.Location(RequirementEvidenceRegister.Attribution.MULTIPLE_PASSAGES, null,
+                        c.revision().start(), c.revision().end()), RequirementEvidenceRegister.State.CONDITIONAL,
+                "OPTIONAL", null, condition, "Reception remains optional even on rejection", "", null, List.of());
+        var contradictory = new java.util.ArrayList<>(base.witnesses()); contradictory.add(optional);
+        assertEquals(RequirementDuty.State.CONFLICT, operationalRegister(base, contradictory, design).getWorkflowSteps().getLast().modelState());
+        for (var broken : List.of(new Path("Leitung","Bericht","Gremium",condition,false,true,revision.steps()),
+                new Path("Leitung","Bericht","Gremium",condition,true,false,revision.steps()),
+                new Path("Leitung","Bericht","Leitung",condition,true,true,revision.steps()),
+                new Path("Leitung","Bericht","Gremium",condition,true,true,List.of(revision.steps().getLast())),
+                new Path("Leitung","Bericht","Gremium",condition,true,true,List.of(new Transition("A","P",
+                        State.REJECTED_REPORT_AT_AUTHORITY,State.RETURN_DISPATCHED),revision.steps().getLast())))) {
+            var changed = new Proposal(decision, broken, proposal.rationale());
+            assertThrows(IllegalArgumentException.class, () -> new ProcurementWorkflowDesign(c, participants, changed, review));
+            var recomputed = new ProcurementWorkflowDesign(c, participants, changed,
+                    new Review(approved, approved, ProcurementWorkflowDesign.proposalId(c, participants, changed)));
+            assertEquals(RequirementDuty.State.OPEN, operationalRegister(base, base.witnesses(), recomputed)
+                    .getWorkflowSteps().getLast().modelState());
+        }
+        for (var broken : List.of(new Path("Leitung","Entscheidung","","",null,true,List.of(decision.steps().getLast())),
+                new Path("Leitung","Entscheidung","","",null,true,List.of(decision.steps().getFirst(),
+                        new Transition("A","A", State.DECISION_RECORDED, State.AWARD_CONFIRMED))),
+                new Path("Leitung","Entscheidung","","",null,true,List.of(decision.steps().getFirst(),
+                        new Transition("P","P",State.DECISION_RECORDED,State.AWARD_GRANTED))))) {
+            var changed = new Proposal(broken, revision, proposal.rationale());
+            var recomputed = new ProcurementWorkflowDesign(c, participants, changed, new Review(approved, approved, ProcurementWorkflowDesign.proposalId(c, participants, changed)));
+            assertEquals(RequirementDuty.State.OPEN, operationalRegister(base, base.witnesses(), recomputed).getWorkflowSteps().get(1).modelState());
+        }
+        var unverified = new ProcurementWorkflowDesign(c, participants, proposal, new Review(new Finding(Verdict.OPEN, "No corroboration"), approved, review.proposalId()));
+        assertEquals(RequirementDuty.State.OPEN, operationalRegister(base, base.witnesses(), unverified).getWorkflowSteps().get(1).modelState());
+        assertThrows(IllegalArgumentException.class, () -> included.requireSource(base.sourceText() + " Rejected."));
+    }
+
+    private RequirementEvidenceRegister operationalRegister(RequirementEvidenceRegister original, List<RequirementEvidenceRegister.Witness> witnesses,
+                                                            ProcurementWorkflowDesign design) {
+        return new RequirementEvidenceRegister(original.version(), original.sourceSha256(), original.passages(), witnesses,
+                original.stopReason(), original.duties(), List.of(), original.architectureFragments(), design);
+    }
+
+    private RequirementEvidenceRegister operationalBase() {
+        String submission = "Das Gremium legt den Bericht der Leitung vor.";
+        String decision = "Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag.";
+        String revision = "Lehnt die Leitung die Empfehlung ab, geht der Bericht zur Überarbeitung an das Gremium zurück.";
+        String source = String.join(" ", submission, decision, revision);
+        var roles = new java.util.ArrayList<ArchitectureFragmentMatch.Role>();
+        for (var entry : Map.of("evaluation", submission, "report", submission, "award", decision).entrySet()) {
+            int start = source.indexOf(entry.getValue());
+            roles.add(new ArchitectureFragmentMatch.Role(entry.getKey(), true, ArchitectureFragmentMatch.Finding.PRESENT,
+                    new SourceSpan(start, start + entry.getValue().length(), entry.getValue())));
+        }
+        var names = List.of("reportSubmission", "documentedAward", "returnForRevision");
+        var owners = List.of("report","award","evaluation");
+        var clauses = List.of(submission,decision,revision);
+        for (int i = 0; i < names.size(); i++) {
+            var text = clauses.get(i); int start = source.indexOf(text);
+            roles.add(new ArchitectureFragmentMatch.Role(names.get(i), false, ArchitectureFragmentMatch.Finding.PRESENT,
+                    new SourceSpan(start, start + text.length(), text), owners.get(i)));
+        }
+        String uuid = "d0c17a51-57f5-4a7c-876f-295082714f65";
+        var fragment = new ArchitectureFragmentMatch("PROCUREMENT_AWARD", ArchitectureFragmentMatch.VERSION,
+                ArchitectureFragmentMatch.Status.SUGGESTED, roles, List.of(new ArchitectureFragmentMatch.Binding("P",uuid,"evaluation"),
+                new ArchitectureFragmentMatch.Binding("R",uuid,"report"),new ArchitectureFragmentMatch.Binding("A",uuid,"award")), List.of());
+        var panel = new Node("P", "BP", "Evaluation", "", false);
+        var report = new Node("R", "IP", "Report", "", false);
+        var authority = new Node("A", "BP", "Award", "", false);
+        return fragmentRegister(source, fragment, List.of(edge(submission,"Das Gremium","Bericht",panel,report,Handoff.Position.START,
+                "Angebote bewertet","Bericht fertig",null,"PRODUCES",Direction.OUTGOING),
+                edge(submission,"Das Gremium","Bericht",report,authority,Handoff.Position.END,"Bericht fertig",
+                        "Bericht der Leitung vorgelegt",null,"CONSUMES",Direction.INCOMING)));
     }
 
     private RequirementEvidenceRegister fragmentRegister(String original, ArchitectureFragmentMatch fragment, List<Edge> edges) {

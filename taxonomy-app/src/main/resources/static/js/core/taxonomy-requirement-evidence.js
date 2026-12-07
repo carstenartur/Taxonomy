@@ -111,6 +111,22 @@
         OPEN:'Offen', CHECKED:'Modellgeprüft', unmapped:'Endpunkt offen',
         START:'Anfang', INTERMEDIATE:'Zwischenschritt', END:'Ende'
     });
+    Object.assign(labels.en, {
+        operationTitle:'Procurement workflow design', operationalCondition:'Supported under the stated condition', documentedAward:'Award decision', returnForRevision:'Return for revision',
+        operationReview:'Independent model review', prerequisites:'Verified report submission', witnesses:'Evidence',
+        SUBMITTED_REPORT_AT_AUTHORITY:'Authority has the submitted report', DECISION_RECORDED:'Decision recorded',
+        DECISION_SIGNED:'Decision signed', AWARD_GRANTED:'Award granted', AWARD_CONFIRMED:'Award confirmed',
+        REJECTED_REPORT_AT_AUTHORITY:'Authority rejected the recommendation', RETURN_DISPATCHED:'Existing report sent back',
+        SAME_REPORT_AT_PANEL_FOR_REVISION:'Panel received the same report for revision'
+    });
+    Object.assign(labels.de, {
+        operationTitle:'Fachlicher Ablaufentwurf zur Vergabe', operationalCondition:'Unter der angegebenen Bedingung belegt', documentedAward:'Zuschlagsentscheidung', returnForRevision:'Rückgabe zur Überarbeitung',
+        operationReview:'Unabhängige Modellprüfung', prerequisites:'Geprüfte Berichtsvorlage', witnesses:'Belege',
+        SUBMITTED_REPORT_AT_AUTHORITY:'Bericht liegt der Leitung vor', DECISION_RECORDED:'Entscheidung dokumentiert',
+        DECISION_SIGNED:'Entscheidung unterzeichnet', AWARD_GRANTED:'Zuschlag erteilt', AWARD_CONFIRMED:'Zuschlag bestätigt',
+        REJECTED_REPORT_AT_AUTHORITY:'Leitung hat die Empfehlung abgelehnt', RETURN_DISPATCHED:'Vorgelegter Bericht zurückgesandt',
+        SAME_REPORT_AT_PANEL_FOR_REVISION:'Derselbe Bericht liegt dem Gremium zur Überarbeitung vor'
+    });
     const array = value => Array.isArray(value) ? value : [];
     const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     function language(options) {
@@ -543,6 +559,47 @@
         }
         return content.length ? '<section data-functional-flows>' + heading + content.join('') + '</section>' : '';
     }
+    function operationalDesign(analysis, t) {
+        const register = analysis?.requirementEvidence;
+        const design = register?.operationalDesign, context = design?.context;
+        const report = analysis?.relationSearchReport || analysis?.architectureView?.relationSearchReport;
+        if (!context?.sourceSha256 || context.sourceSha256 !== register.sourceSha256
+                || (report && report.originalSha256 !== context.sourceSha256)
+                || analysis?.analysisScope?.mode === 'TAXONOMIES_ONLY') return '';
+        const participants = new Map(array(design.participants).map(node => [node.id, node]));
+        const roots = array(analysis?.analysisScope?.taxonomyRoots);
+        if (![context.authority, context.report, context.panel].every(id => participants.has(id)
+                && (!roots.length || roots.includes(participants.get(id).root)))) return '';
+        const original = array(register.passages).map(p => p?.span?.exactText || '').join('');
+        const witnesses = array(register.witnesses);
+        const rows = [];
+        for (const [role, key] of [['documentedAward', 'decision'], ['returnForRevision', 'revision']]) {
+            const step = array(register.workflowSteps).find(row => row.fragment === 'PROCUREMENT_AWARD' && row.role === role);
+            const span = context[key], finding = design.review?.[key], path = design.proposal?.[key];
+            if (!step || !span?.exactText || !Number.isInteger(span.start) || !Number.isInteger(span.end) || span.start < 0
+                    || span.end > original.length || original.slice(span.start, span.end) !== span.exactText
+                    || span.start !== step.source?.start || span.end !== step.source.end || span.exactText !== step.source.exactText
+                    || !finding || !path || !['DESIGN_SUPPORTED','CONDITIONAL','OPEN','CONFLICT'].includes(step.modelState)
+                    || (step.operationalReviewId && step.operationalReviewId !== design.review.proposalId)) continue;
+            const refs = array(step.prerequisiteWitnesses), direct = array(step.witnesses);
+            if (![...refs, ...direct].every(i => Number.isInteger(i) && witnesses[i])) continue;
+            const state = {DESIGN_SUPPORTED:t.dutySupported, CONDITIONAL:t.operationalCondition, OPEN:t.OPEN, CONFLICT:t.CONFLICT}[step.modelState];
+            const transitions = array(path.steps);
+            if (!transitions.every(part => participants.has(part.fromCode) && participants.has(part.toCode))) continue;
+            const items = transitions.map(part => '<li>' + escape(t[part.input] || part.input) + ' → '
+                    + escape(t[part.output] || part.output) + ' · ' + escape(part.fromCode)
+                    + (part.fromCode === part.toCode ? '' : ' → ' + escape(part.toCode)) + '</li>').join('');
+            const proof = (indices, heading) => indices.length ? '<details><summary>' + escape(heading) + '</summary><ul>'
+                + indices.map(i => '<li>' + escape(witnessText(witnesses[i], t, true)) + '</li>').join('') + '</ul></details>' : '';
+            rows.push('<details class="mb-2"><summary>' + escape(t[role]) + ' · ' + escape(state) + '</summary>'
+                + '<blockquote class="my-1">' + escape(span.exactText) + '</blockquote>'
+                + (path.conditionQuote ? '<p>' + escape(t.condition) + ' · ' + escape(path.conditionQuote) + '</p>' : '')
+                + (items ? '<ol>' + items + '</ol>' : '') + '<p>' + escape(t.operationReview) + ' · ' + escape(finding.rationale) + '</p>'
+                + proof(refs, t.prerequisites) + proof(direct, t.witnesses) + '</details>');
+        }
+        return rows.length ? '<section data-operational-design class="text-break"><h3 class="h6">' + escape(t.operationTitle)
+                + '</h3>' + rows.join('') + '</section>' : '';
+    }
     function externalHandoffs(analysis, t) {
         const register = analysis?.requirementEvidence;
         const entries = array(register?.externalHandoffs);
@@ -587,7 +644,7 @@
         const trace = options.nodeCode ? '' : outcomeEvidence(analysis, t);
         const search = options.nodeCode ? '' : workflowEvidence(analysis, t);
         let result = '<section class="requirement-evidence border rounded p-3 my-3" data-requirement-evidence>'
-            + (options.nodeCode ? '' : sourceProcess(analysis, t) + trace + (trace.includes('data-outcome-id=') && search ? '<details><summary>' + escape(t.searchDetails) + '</summary>' + search + '</details>' : search)
+            + (options.nodeCode ? '' : sourceProcess(analysis, t) + operationalDesign(analysis, t) + trace + (trace.includes('data-outcome-id=') && search ? '<details><summary>' + escape(t.searchDetails) + '</summary>' + search + '</details>' : search)
                 + externalHandoffs(analysis, t) + dutyOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live')
                 + sourceOverview(analysis?.requirementEvidence, t, options.surface === 'portfolio' ? 'portfolio' : 'live', analysis?.analysisScope))
             + '<h3 class="h6 mt-3">' + escape(t.title) + '</h3><p class="small text-body-secondary">' + escape(t.explanation) + '</p>';

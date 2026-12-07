@@ -109,7 +109,15 @@ public final class RelationSearchModel {
     public record SourceAssessment(Node node, List<Contribution> contributions, String rationale, String question,
                                    @JsonInclude(JsonInclude.Include.NON_NULL) QuestionOwner questionOwner,
                                    @JsonInclude(JsonInclude.Include.NON_NULL) Boolean flowPeersOffered,
-                                   @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ExternalHandoffEvidence> externalHandoffs) {
+                                   @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ExternalHandoffEvidence> externalHandoffs,
+                                   @JsonInclude(JsonInclude.Include.NON_NULL) ProcurementWorkflowDesign operationalDesign) {
+        public SourceAssessment(Node node, List<Contribution> contributions, String rationale, String question,
+                                QuestionOwner questionOwner, Boolean flowPeersOffered, List<ExternalHandoffEvidence> externalHandoffs) {
+            this(node, contributions, rationale, question, questionOwner, flowPeersOffered, externalHandoffs, null);
+        }
+        public SourceAssessment withOperationalDesign(ProcurementWorkflowDesign design) {
+            return new SourceAssessment(node, contributions, rationale, question, questionOwner, flowPeersOffered, externalHandoffs, design);
+        }
         public SourceAssessment(Node node, List<Contribution> contributions, String rationale, String question,
                                 QuestionOwner questionOwner, Boolean flowPeersOffered) {
             this(node, contributions, rationale, question, questionOwner, flowPeersOffered, List.of());
@@ -123,6 +131,8 @@ public final class RelationSearchModel {
         }
         public SourceAssessment {
             contributions = List.copyOf(contributions);
+            if (operationalDesign != null && !operationalDesign.context().authority().equals(node.id()))
+                throw new IllegalArgumentException("Operational design belongs to another authority");
             externalHandoffs = externalHandoffs == null ? List.of() : List.copyOf(externalHandoffs);
             if (externalHandoffs.stream().anyMatch(entry -> !entry.proposal().source().equals(node)))
                 throw new IllegalArgumentException("External handoff belongs to another source");

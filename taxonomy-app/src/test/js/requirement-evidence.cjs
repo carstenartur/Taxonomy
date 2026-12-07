@@ -499,3 +499,30 @@ test('a source-only process keeps its revision and renders typed endpoints witho
     register.sourceProcessReview.sourceSha256 = 'stale';
     assert.doesNotMatch(api.html({requirementEvidence:register}, {locale:'de'}), /data-source-process/);
 });
+
+test('the portfolio identifies an operational design separately from its prerequisite report delivery', () => {
+    const quote = 'Erst die dokumentierte Entscheidung der Leitung erteilt den Zuschlag.';
+    const clause = {start:0, end:quote.length, exactText:quote};
+    const register = {sourceSha256:'revision', passages:[{span:clause}], witnesses:[
+        {kind:'VERIFIED_RELATION', nodeCode:'P', counterparts:['R'], relationType:'PRODUCES', interpretation:'Bericht erstellt'},
+        {kind:'VERIFIED_RELATION', nodeCode:'A', counterparts:['R'], relationType:'CONSUMES', interpretation:'Bericht empfangen'}],
+    workflowSteps:[{fragment:'PROCUREMENT_AWARD',role:'documentedAward',source:clause,modelState:'DESIGN_SUPPORTED',
+        operationalReviewId:'review',witnesses:[],prerequisiteWitnesses:[0,1]}],
+    operationalDesign:{context:{sourceSha256:'revision',authority:'A',panel:'P',report:'R',decision:clause},
+        participants:[{id:'A',root:'BP'},{id:'P',root:'BP'},{id:'R',root:'IP'}],
+        proposal:{decision:{steps:[{fromCode:'A',toCode:'A',input:'SUBMITTED_REPORT_AT_AUTHORITY',output:'DECISION_RECORDED'},
+            {fromCode:'A',toCode:'A',input:'DECISION_RECORDED',output:'AWARD_GRANTED'}]}},
+        review:{proposalId:'review',decision:{rationale:'Prüfung von <Autor> und Wirkung'}}}};
+    const api = renderer();
+    const data = {requirementEvidence:register};
+    const html = api.html(data, {locale:'de',surface:'portfolio'});
+    assert.match(html,/Fachlicher Ablaufentwurf zur Vergabe/);
+    assert.match(html,/Zuschlagsentscheidung · Im Entwurf belegt/);
+    assert.match(html,/Entscheidung dokumentiert → Zuschlag erteilt/);
+    assert.match(html,/Geprüfte Berichtsvorlage[\s\S]*Bericht empfangen/);
+    assert.match(html,/Prüfung von &lt;Autor&gt; und Wirkung/);
+    assert.doesNotMatch(api.html({...data,analysisScope:{taxonomyRoots:['BP']}}),/data-operational-design/);
+    assert.doesNotMatch(api.html({...data,relationSearchReport:{originalSha256:'foreign'}}),/data-operational-design/);
+    register.workflowSteps[0].operationalReviewId = 'another-proposal';
+    assert.doesNotMatch(api.html(data),/data-operational-design/);
+});
