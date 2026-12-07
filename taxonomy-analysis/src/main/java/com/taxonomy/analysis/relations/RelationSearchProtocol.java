@@ -412,25 +412,29 @@ public final class RelationSearchProtocol {
             }
             if (nodes.size() != 3) continue;
             var participants = nodes.stream().map(ProcurementWorkflowDesign.Participant::from).toList();
+            String protocol = dutyReview.reviewsDecisionPolarity() ? ProcurementWorkflowDesign.DECISION_POLARITY_PROTOCOL : null;
             var retained = assessed.get(owner).operationalDesign();
             if (retained != null) {
-                if (retained.context().equals(scope) && retained.participants().equals(participants)) return true;
+                if (retained.context().equals(scope) && retained.participants().equals(participants)
+                        && Objects.equals(retained.review().protocol(), protocol)) return true;
                 assessed.set(owner, assessed.get(owner).withOperationalDesign(null));
             }
             var ids = nodes.stream().map(Node::id).toList();
             var data = new LinkedHashMap<String,Object>();
             data.put("original", original);
             data.put("operationalDesign", scope);
+            if (protocol != null) data.put("operationalDesignProtocol", protocol);
             data.put("participants", nodes.stream().map(node -> promptNode(node, true)).toList());
             String prefix = preamble(templates) + languageInstructions(templates);
+            if (protocol != null) prefix += ProcurementDesignProtocol.DECISION_POLARITY;
             String proposalPrompt = prefix + ProcurementDesignProtocol.PROPOSE + "INPUT\n" + JSON.writeValueAsString(data);
             if (requestCharacters(proposalPrompt) > maxPromptCharacters) return true;
-            var proposal = exchange(Step.SOURCES, ids, proposalPrompt, raw -> ProcurementDesignProtocol.proposal(read(raw)), ignored -> "");
+            var proposal = exchange(Step.SOURCES, ids, proposalPrompt, raw -> ProcurementDesignProtocol.proposal(read(raw), protocol != null), ignored -> "");
             data.put("proposedDesign", proposal);
             String reviewPrompt = prefix + ProcurementDesignProtocol.VERIFY + "INPUT\n" + JSON.writeValueAsString(data);
             if (requestCharacters(reviewPrompt) > maxPromptCharacters) return true;
             var finding = exchange(Step.SOURCES, ids, reviewPrompt, raw -> ProcurementDesignProtocol.review(read(raw)), ignored -> "");
-            var review = new ProcurementWorkflowDesign.Review(finding.decision(), finding.revision(), ProcurementWorkflowDesign.proposalId(scope, participants, proposal));
+            var review = new ProcurementWorkflowDesign.Review(finding.decision(), finding.revision(), ProcurementWorkflowDesign.proposalId(scope, participants, proposal, protocol), protocol);
             assessed.set(owner, assessed.get(owner).withOperationalDesign(new ProcurementWorkflowDesign(scope, participants, proposal, review)));
             return true;
         }

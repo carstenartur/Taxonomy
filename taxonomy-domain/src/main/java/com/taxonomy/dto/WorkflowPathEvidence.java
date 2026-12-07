@@ -3,6 +3,7 @@ package com.taxonomy.dto;
 import com.taxonomy.dto.ArchitectureFragmentMatch.Role;
 import com.taxonomy.dto.RequirementEvidenceRegister.Witness;
 import com.taxonomy.reformulation.Statement.SourceSpan;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -42,6 +43,8 @@ final class WorkflowPathEvidence {
             ARTICLE + JOB_ID + " (?:received by|delivered to) (?:the )?(?:user|caller|client)"
             + "|(?:der |die )?(?:benutzer|benutzerin|antragsteller) hat (?:die )?" + JOB_ID + " erhalten");
     private static final Pattern AUTHORITY_NAME = pattern("\\b" + AUTHORITY + "\\b");
+    private static final Pattern REPORT_NAME = pattern("\\b" + REPORT + "\\b");
+    private static final Pattern EXPLICIT_RETURN_SENDER = pattern(",\\s*(?<sender>" + APPROVER + ") returns\\b");
     private static final Pattern PANEL_NAME = pattern("\\b" + PANEL + "\\b");
     private static final Pattern USER_NAME = pattern("\\b(?:user|caller|client|benutzer|benutzerin|antragsteller)\\b");
     private static final Pattern SIGNATURE_REQUIRED = pattern("\\b(?:signs|signed|unterzeichnet(?:e[nrms]?)?)\\b");
@@ -62,8 +65,9 @@ final class WorkflowPathEvidence {
     private static final Pattern REJECTION = pattern("\\b(?:rejects|rejected|rejection|ablehnung|lehnt\\b.+\\bab)\\b");
     private static final Pattern NEGATED_GUARD = pattern("\\b(?:not|never|without|nicht|kein(?:e[nmrs]?)?|ohne)\\b");
 
-    record Match(RequirementDuty.State state, List<Integer> witnessIndices) {
-        Match { witnessIndices = List.copyOf(witnessIndices); }
+    record Match(RequirementDuty.State state, List<Integer> witnessIndices, List<Integer> prerequisites) {
+        Match(RequirementDuty.State state, List<Integer> witnesses) { this(state, witnesses, List.of()); }
+        Match { witnessIndices = List.copyOf(witnessIndices); prerequisites = List.copyOf(prerequisites); }
     }
 
     static Match find(ArchitectureFragmentMatch fragment, Role role, List<RequirementDuty> duties, List<Witness> witnesses, int version) {
@@ -96,12 +100,14 @@ final class WorkflowPathEvidence {
                     var end = witnesses.get(duty.witnessIndices().getLast()).confirmedHandoff();
                     String source = role.evidence().exactText();
                     if (!criterion.result().matcher(end.outputState()).matches()) return false;
-                    if (criterion == AWARD) return provesDecisionEffect(source, duty, witnesses);
+                    if (criterion == AWARD) return provesDecisionEffect(source, duty, witnesses, fragment.roles().stream()
+                            .anyMatch(r -> r.id().equals("returnForRevision") && r.reviewRole() != null));
                     var receiver = (criterion == SUBMISSION ? AUTHORITY_NAME : criterion == RECEIPT ? USER_NAME : PANEL_NAME)
                             .matcher(end.outputState());
                     if (!receiver.find() || !source.toLowerCase(java.util.Locale.ROOT)
                             .contains(receiver.group().toLowerCase(java.util.Locale.ROOT))) return false;
                     if (criterion != RETURN) return true;
+                    if (!returnSenderMatches(source, duty.actor())) return false;
                     var branch = end.branch();
                     // A report that already exists cannot be returned by producing it again.
                     // For CONSUMES, information travels from the product to the consuming process.
@@ -158,6 +164,7 @@ final class WorkflowPathEvidence {
         String delivered = end.getKey().step().outputState();
         var receiver = AUTHORITY_NAME.matcher(delivered);
         if (!REPORT_RECEIVED.matcher(delivered.strip().replaceFirst("\\.$", "")).matches() || !receiver.find()
+                || !consistentReportNames(List.of(source, start.getKey().object(), start.getKey().step().outputState(), delivered))
                 || !source.toLowerCase(java.util.Locale.ROOT).contains(receiver.group().toLowerCase(java.util.Locale.ROOT))) return null;
         if (!start.getKey().actor().equals(end.getKey().actor()) || !start.getKey().object().equals(end.getKey().object())
                 || !start.getKey().step().outputState().equals(end.getKey().step().inputState())) return null;
@@ -200,25 +207,28 @@ final class WorkflowPathEvidence {
         var second = path.steps().getLast();
         var c = design.context();
         if (award) {
-            if (!path.recipientQuote().isEmpty() || !path.conditionQuote().isEmpty() || path.conditionHolds() != null
-                    || !AWARD.object().matcher(path.objectQuote()).matches()
+            if (!path.recipientQuote().isEmpty() || !awardGuard(path, c.revision().exactText())
                     || !first.fromCode().equals(c.authority()) || !first.toCode().equals(c.authority())
                     || !second.fromCode().equals(c.authority()) || !second.toCode().equals(c.authority())
                     || first.input() != ProcurementWorkflowDesign.State.SUBMITTED_REPORT_AT_AUTHORITY
                     || first.output() != second.input()) return null;
             var sentence = match(DECISION_EFFECT, source);
             if (sentence == null || !literal(sentence.group("authority"), path.actorQuote())
-                    || !literal(sentence.group("decision"), path.objectQuote())) return null;
+                    || !literal(sentence.group("decision"), path.objectQuote())
+                    || !literal(path.objectQuote(), sentence.group("decisionHead"))
+                    || !(path.objectQuote().endsWith(sentence.group("decisionHead"))
+                            || sentence.group("decision").endsWith(path.objectQuote()))) return null;
             var form = SIGNATURE_REQUIRED.matcher(sentence.group("form")).find()
-                    ? ProcurementWorkflowDesign.State.DECISION_SIGNED : ProcurementWorkflowDesign.State.DECISION_RECORDED;
+                    ? ProcurementWorkflowDesign.State.DECISION_TO_AWARD_SIGNED : ProcurementWorkflowDesign.State.DECISION_TO_AWARD_RECORDED;
             var effect = CONFIRM_REQUIRED.matcher(sentence.group("effect")).find()
                     ? ProcurementWorkflowDesign.State.AWARD_CONFIRMED : ProcurementWorkflowDesign.State.AWARD_GRANTED;
             return first.output() == form && second.output() == effect
-                    ? new Match(RequirementDuty.State.DESIGN_SUPPORTED, evidence.witnessIndices()) : null;
+                    ? new Match(RequirementDuty.State.DESIGN_SUPPORTED, List.of(), evidence.witnessIndices()) : null;
         }
         var clause = match(RETURN_EFFECT, source);
         if (clause == null || !RETURN.object().matcher(path.objectQuote()).matches()
                 || !literal(clause.group("object"), path.objectQuote()) || !literal(clause.group("guard"), path.actorQuote())
+                || !returnSenderMatches(source, path.actorQuote())
                 || !literal(clause.group("recipient"), path.recipientQuote()) || !PANEL_NAME.matcher(path.recipientQuote()).find()
                 || !Boolean.TRUE.equals(path.conditionHolds()) || !clause.group("guard").equals(path.conditionQuote())) return null;
         if (!first.fromCode().equals(c.authority()) || !first.toCode().equals(c.report())
@@ -226,15 +236,57 @@ final class WorkflowPathEvidence {
                 || first.input() != ProcurementWorkflowDesign.State.REJECTED_REPORT_AT_AUTHORITY
                 || first.output() != ProcurementWorkflowDesign.State.RETURN_DISPATCHED || first.output() != second.input()
                 || second.output() != ProcurementWorkflowDesign.State.SAME_REPORT_AT_PANEL_FOR_REVISION) return null;
-        return new Match(RequirementDuty.State.CONDITIONAL, evidence.witnessIndices());
+        var receipt = checkedReturnReceipt(c, path, evidence, witnesses);
+        return receipt == null ? null : new Match(RequirementDuty.State.CONDITIONAL, List.of(receipt), evidence.witnessIndices());
+    }
+
+    /** The proposed dispatch needs separate evidence that this panel can actually receive the returned report. */
+    private static Integer checkedReturnReceipt(ProcurementWorkflowDesign.Context context, ProcurementWorkflowDesign.Path path,
+                                               Match submission, List<Witness> witnesses) {
+        var receipts = new LinkedHashMap<SubmissionTransfer, Integer>();
+        for (int i = 0; i < witnesses.size(); i++) {
+            var w = witnesses.get(i);
+            var h = w.confirmedHandoff();
+            if (h == null || w.state() != RequirementEvidenceRegister.State.CONDITIONAL || !"REQUIRED".equals(w.necessity())
+                    || w.location().start() == null || w.location().end() == null
+                    || !sameClause(context.revision(), w.location().start(), w.location().end(), w.quote())
+                    || !sameClauseText(context.revision().exactText(), h.goalQuote()) || !"CONSUMES".equals(h.type())
+                    || h.position() != RelationSearchModel.Handoff.Position.END || h.branch() == null || !h.branch().holds()
+                    || !path.conditionQuote().equals(h.branch().conditionQuote()) || !w.condition().equals(path.conditionQuote())
+                    || !h.branch().conditionQuote().contains(h.branch().propositionQuote())
+                    || !REJECTION.matcher(h.branch().propositionQuote()).find()) continue;
+            var step = FunctionalFlowReview.step(w.nodeCode(), h, FunctionalFlowReview.State.CONDITIONAL, w.condition());
+            if (!context.panel().equals(step.catalogueSourceId()) || !context.report().equals(step.catalogueTargetId())
+                    || !context.report().equals(step.sourceId()) || !context.panel().equals(step.targetId())) continue;
+            var actor = AUTHORITY_NAME.matcher(h.actorQuote());
+            var object = RETURN.object().matcher(h.objectQuote());
+            var recipient = PANEL_NAME.matcher(h.outputState());
+            if (!actor.find() || !literal(path.actorQuote(), actor.group()) || !object.matches()
+                    || !sameSubmittedReport(submission, witnesses, List.of(context.revision().exactText(),
+                            path.objectQuote(), h.objectQuote(), h.inputState(), h.outputState()))
+                    || !literal(context.revision().exactText(), h.objectQuote()) || !RETURN.result().matcher(h.outputState()).matches()
+                    || !recipient.find() || !path.recipientQuote().toLowerCase(java.util.Locale.ROOT)
+                    .contains(recipient.group().toLowerCase(java.util.Locale.ROOT))) return null;
+            receipts.putIfAbsent(new SubmissionTransfer(h.actorQuote(), h.objectQuote(), step), i);
+        }
+        return receipts.size() == 1 ? receipts.firstEntry().getValue() : null;
+    }
+
+    private static boolean awardGuard(ProcurementWorkflowDesign.Path path, String rejection) {
+        if (path.conditionQuote().isEmpty()) return path.conditionHolds() == null;
+        var clause = match(RETURN_EFFECT, rejection);
+        if (clause == null || !Boolean.FALSE.equals(path.conditionHolds()) || !clause.group("guard").equals(path.conditionQuote())) return false;
+        var decidingAuthority = AUTHORITY_NAME.matcher(path.actorQuote());
+        var rejectingAuthority = AUTHORITY_NAME.matcher(clause.group("guard"));
+        return decidingAuthority.find() && rejectingAuthority.find() && decidingAuthority.group().equalsIgnoreCase(rejectingAuthority.group());
     }
 
     private static final Pattern APPROVER_PATTERN = pattern(APPROVER);
-    private static final List<Pattern> DECISION_EFFECT = List.of(pattern("(?:erst |nur )?(?:die )?(?<form>dokumentierte|schriftliche|unterzeichnete) "
-            + "(?<decision>entscheidung) (?<authority>(?:der |die |dem )?(?:(?:zuständigen?|befugten?) )?" + AUTHORITY
-            + ") (?<effect>(?:erteilt|bewirkt|bestätigt) den zuschlag)[.!]?"),
+    private static final List<Pattern> DECISION_EFFECT = List.of(pattern("(?:erst |nur )?(?<decision>(?:die )?(?<form>dokumentierte|schriftliche|unterzeichnete) "
+            + "(?<decisionHead>entscheidung) (?<authority>(?:der |die |dem )?(?:(?:zuständigen?|befugten?) )?" + AUTHORITY
+            + ")) (?<effect>(?:erteilt|bewirkt|bestätigt) den zuschlag)[.!]?"),
             pattern("(?<authority>" + APPROVER + ") (?<form>records|documents|signs) (?<decision>" + ARTICLE
-                    + "(?:contract )?award decision) and (?<effect>awards (?:the |a )?contract)[.!]?"));
+                    + "(?:contract )?(?<decisionHead>award decision)) and (?<effect>awards (?:the |a )?contract)[.!]?"));
     private static final List<Pattern> RETURN_EFFECT = List.of(pattern("(?<guard>lehnt (?:der |die |dem )?(?:(?:zuständigen?|befugten?) )?" + AUTHORITY
             + " (?:den bericht|die empfehlung) ab),? geht (?<object>(?:der |dieser )" + REPORT
             + ") zur (?:überarbeitung|nachbearbeitung|neubewertung) (?:zurück )?an (?<recipient>" + COMMITTEE + ")(?: zurück)?[.!]?"),
@@ -248,8 +300,52 @@ final class WorkflowPathEvidence {
         return null;
     }
     private static boolean literal(String text, String quote) {
-        return !quote.isBlank() && Pattern.compile("(?U)(?<![\\p{L}\\p{N}])" + Pattern.quote(quote)
-                + "(?![\\p{L}\\p{N}])").matcher(text).find();
+        if (quote.isBlank()) return false;
+        for (int start = text.indexOf(quote); start >= 0; start = text.indexOf(quote, start + 1)) {
+            int end = start + quote.length();
+            if ((start == 0 || !letterOrNumber(text.codePointBefore(start)))
+                    && (end == text.length() || !letterOrNumber(text.codePointAt(end)))) return true;
+        }
+        return false;
+    }
+
+    private static boolean letterOrNumber(int codePoint) {
+        int type = Character.getType(codePoint);
+        return Character.isLetterOrDigit(codePoint) || type == Character.LETTER_NUMBER || type == Character.OTHER_NUMBER;
+    }
+
+    private static boolean returnSenderMatches(String source, String actorQuote) {
+        var sender = EXPLICIT_RETURN_SENDER.matcher(source);
+        if (!sender.find()) return true;
+        var namedSender = AUTHORITY_NAME.matcher(sender.group("sender"));
+        var actor = AUTHORITY_NAME.matcher(actorQuote);
+        return namedSender.find() && actor.find() && namedSender.group().equalsIgnoreCase(actor.group());
+    }
+
+    /** A generic report reference may refer back to the submitted item. Distinct explicit names require other identity evidence. */
+    private static boolean consistentReportNames(List<String> references) {
+        String specific = null;
+        for (var reference : references) {
+            var names = REPORT_NAME.matcher(reference);
+            while (names.find()) {
+                String name = names.group();
+                if (name.equalsIgnoreCase("report") || name.equalsIgnoreCase("Bericht")) continue;
+                if (specific != null && !specific.equalsIgnoreCase(name)) return false;
+                specific = name;
+            }
+        }
+        return true;
+    }
+
+    private static boolean sameSubmittedReport(Match submission, List<Witness> witnesses, List<String> returned) {
+        var references = new ArrayList<>(returned);
+        for (int index : submission.witnessIndices()) {
+            var transfer = witnesses.get(index).confirmedHandoff();
+            references.add(transfer.goalQuote());
+            references.add(transfer.objectQuote());
+            references.add(transfer.outputState());
+        }
+        return consistentReportNames(references);
     }
 
     private static boolean returnsSubmittedReport(ArchitectureFragmentMatch fragment, RequirementDuty duty,
@@ -257,12 +353,19 @@ final class WorkflowPathEvidence {
         var submission = fragment.roles().stream().filter(r -> r.id().equals("reportSubmission") && r.reviewRole() != null)
                 .findFirst().orElse(null);
         if (submission == null) return true; // No earlier submission is specified in this fragment.
-        if (checkedSubmission(fragment, submission, witnesses, duties) == null) return false;
+        var submitted = checkedSubmission(fragment, submission, witnesses, duties);
+        if (submitted == null) return false;
         String authority = binding(fragment, "award"), report = binding(fragment, "report"), panel = binding(fragment, "evaluation");
         var steps = duty.witnessIndices().stream().map(witnesses::get)
                 .map(w -> FunctionalFlowReview.step(w.nodeCode(), w.confirmedHandoff(), FunctionalFlowReview.State.CONDITIONAL, w.condition()))
                 .toList();
-        return authority.equals(steps.getFirst().sourceId()) && panel.equals(steps.getLast().targetId())
+        var returned = new ArrayList<>(List.of(duty.span().exactText(), duty.object()));
+        for (var step : steps) {
+            returned.add(step.inputState());
+            returned.add(step.outputState());
+        }
+        return sameSubmittedReport(submitted, witnesses, returned)
+                && authority.equals(steps.getFirst().sourceId()) && panel.equals(steps.getLast().targetId())
                 && steps.stream().anyMatch(step -> report.equals(step.targetId()) || report.equals(step.sourceId()));
     }
 
@@ -281,7 +384,14 @@ final class WorkflowPathEvidence {
                         && span.exactText().contains(actor));
     }
 
-    private static boolean provesDecisionEffect(String source, RequirementDuty duty, List<Witness> witnesses) {
+    private static final String POSITIVE_DECISION = ARTICLE + "(?:positive (?:zuschlags|vergabe)?entscheidung|"
+            + "entscheidung (?:für den zuschlag|zur zuschlagserteilung)|(?:affirmative|positive|favo(?:u)?rable) (?:contract )?award decision|decision to award(?: the contract)?)";
+    private static final Pattern POSITIVE_RECORD = pattern(POSITIVE_DECISION + " (?:is |ist )?" + RECORD);
+    private static final Pattern POSITIVE_SIGNATURE = pattern(POSITIVE_DECISION + " (?:is |ist )?(?:signed|unterzeichnet)");
+    private static final Pattern POSITIVE_BOTH = pattern(POSITIVE_DECISION + " (?:is |ist )?(?:" + RECORD
+            + " (?:and signed|und unterzeichnet)|(?:signed and|unterzeichnet und) " + RECORD + ")");
+
+    private static boolean provesDecisionEffect(String source, RequirementDuty duty, List<Witness> witnesses, boolean rejectionAlternative) {
         boolean needsSignature = SIGNATURE_REQUIRED.matcher(source).find();
         boolean needsRecord = RECORD_REQUIRED.matcher(source).find();
         if (!needsRecord && !needsSignature) return false;
@@ -289,19 +399,25 @@ final class WorkflowPathEvidence {
         if (grant && confirm) return false;
         String previous = "";
         for (int index : duty.witnessIndices()) {
-            String state = witnesses.get(index).confirmedHandoff().outputState();
+            var handoff = witnesses.get(index).confirmedHandoff();
+            if (rejectionAlternative && handoff.branch() != null && handoff.branch().holds()
+                    && REJECTION.matcher(handoff.branch().propositionQuote()).find()) return false;
+            String state = handoff.outputState();
             if ((GRANTED.matcher(state).matches() || CONFIRMED.matcher(state).matches())
-                    && !decisionState(previous, needsSignature, needsRecord)) return false;
+                    && !decisionState(previous, needsSignature, needsRecord, rejectionAlternative)) return false;
             previous = state;
         }
         if (grant) return GRANTED.matcher(previous).matches();
         if (confirm) return CONFIRMED.matcher(previous).matches();
-        return decisionState(previous, needsSignature, needsRecord);
+        return decisionState(previous, needsSignature, needsRecord, false);
     }
 
-    private static boolean decisionState(String state, boolean needsSignature, boolean needsRecord) {
-        if (RECORDED_AND_SIGNED.matcher(state).matches()) return true;
+    private static boolean decisionState(String state, boolean needsSignature, boolean needsRecord, boolean positiveRequired) {
+        if (POSITIVE_BOTH.matcher(state).matches()) return true;
+        if (!positiveRequired && RECORDED_AND_SIGNED.matcher(state).matches()) return true;
         if (needsSignature && needsRecord) return false;
+        boolean positive = needsSignature ? POSITIVE_SIGNATURE.matcher(state).matches() : needsRecord && POSITIVE_RECORD.matcher(state).matches();
+        if (positiveRequired || positive) return positive;
         return needsSignature ? SIGNED_DECISION.matcher(state).matches()
                 : needsRecord && RECORDED_DECISION.matcher(state).matches();
     }

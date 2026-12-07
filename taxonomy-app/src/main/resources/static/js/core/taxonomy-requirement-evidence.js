@@ -115,7 +115,8 @@
         operationTitle:'Procurement workflow design', operationalCondition:'Supported under the stated condition', documentedAward:'Award decision', returnForRevision:'Return for revision',
         operationReview:'Independent model review', prerequisites:'Verified report submission', witnesses:'Evidence',
         SUBMITTED_REPORT_AT_AUTHORITY:'Authority has the submitted report', DECISION_RECORDED:'Decision recorded',
-        DECISION_SIGNED:'Decision signed', AWARD_GRANTED:'Award granted', AWARD_CONFIRMED:'Award confirmed',
+        DECISION_TO_AWARD_RECORDED:'Decision to award recorded', DECISION_TO_AWARD_SIGNED:'Decision to award signed',
+        DECISION_TO_REJECT_RECORDED:'Rejection recorded', DECISION_TO_REJECT_SIGNED:'Rejection signed', DECISION_SIGNED:'Decision signed', AWARD_GRANTED:'Award granted', AWARD_CONFIRMED:'Award confirmed',
         REJECTED_REPORT_AT_AUTHORITY:'Authority rejected the recommendation', RETURN_DISPATCHED:'Existing report sent back',
         SAME_REPORT_AT_PANEL_FOR_REVISION:'Panel received the same report for revision'
     });
@@ -123,7 +124,8 @@
         operationTitle:'Fachlicher Ablaufentwurf zur Vergabe', operationalCondition:'Unter der angegebenen Bedingung belegt', documentedAward:'Zuschlagsentscheidung', returnForRevision:'Rückgabe zur Überarbeitung',
         operationReview:'Unabhängige Modellprüfung', prerequisites:'Geprüfte Berichtsvorlage', witnesses:'Belege',
         SUBMITTED_REPORT_AT_AUTHORITY:'Bericht liegt der Leitung vor', DECISION_RECORDED:'Entscheidung dokumentiert',
-        DECISION_SIGNED:'Entscheidung unterzeichnet', AWARD_GRANTED:'Zuschlag erteilt', AWARD_CONFIRMED:'Zuschlag bestätigt',
+        DECISION_TO_AWARD_RECORDED:'Positive Zuschlagsentscheidung dokumentiert', DECISION_TO_AWARD_SIGNED:'Positive Zuschlagsentscheidung unterzeichnet',
+        DECISION_TO_REJECT_RECORDED:'Ablehnung dokumentiert', DECISION_TO_REJECT_SIGNED:'Ablehnung unterzeichnet', DECISION_SIGNED:'Entscheidung unterzeichnet', AWARD_GRANTED:'Zuschlag erteilt', AWARD_CONFIRMED:'Zuschlag bestätigt',
         REJECTED_REPORT_AT_AUTHORITY:'Leitung hat die Empfehlung abgelehnt', RETURN_DISPATCHED:'Vorgelegter Bericht zurückgesandt',
         SAME_REPORT_AT_PANEL_FOR_REVISION:'Derselbe Bericht liegt dem Gremium zur Überarbeitung vor'
     });
@@ -593,7 +595,8 @@
                 + indices.map(i => '<li>' + escape(witnessText(witnesses[i], t, true)) + '</li>').join('') + '</ul></details>' : '';
             rows.push('<details class="mb-2"><summary>' + escape(t[role]) + ' · ' + escape(state) + '</summary>'
                 + '<blockquote class="my-1">' + escape(span.exactText) + '</blockquote>'
-                + (path.conditionQuote ? '<p>' + escape(t.condition) + ' · ' + escape(path.conditionQuote) + '</p>' : '')
+                + (path.conditionQuote ? '<p>' + escape(t.condition) + ' · ' + escape(path.conditionQuote) + (typeof path.conditionHolds === 'boolean'
+                    ? ' · ' + escape(path.conditionHolds ? t.holds : t.doesNotHold) : '') + '</p>' : '')
                 + (items ? '<ol>' + items + '</ol>' : '') + '<p>' + escape(t.operationReview) + ' · ' + escape(finding.rationale) + '</p>'
                 + proof(refs, t.prerequisites) + proof(direct, t.witnesses) + '</details>');
         }

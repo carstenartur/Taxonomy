@@ -75,6 +75,36 @@ class ProcurementDesignProtocolTest {
         assertThat(mapper.readValue(mapper.writeValueAsBytes(sources.getFirst()), SourceAssessment.class)).isEqualTo(sources.getFirst());
     }
 
+    @Test void changedDecisionSemanticsHaveTheirOwnWireSchemaAndCheckpointIdentity() {
+        var empty = new ProcurementWorkflowDesign.Path("","","","",null,false,List.of());
+        var proposed = new ProcurementWorkflowDesign.Proposal(empty,empty,"Evidence still missing");
+        var open = Map.of("verdict","OPEN","rationale","Unresolved operational details");
+        var sources = sources();
+        var requests = new ArrayList<String>();
+        var protocol = new RelationSearchProtocol(prompt -> {
+            requests.add(prompt);
+            return prompt.contains("\"proposedDesign\"") ? JSON.writeValueAsString(Map.of("decision",open,"revision",open))
+                    : JSON.writeValueAsString(proposed);
+        });
+        protocol.useDutyReview(plan(CandidateRetrievalPlan.OPERATIONAL_REVIEW_POLICY));
+        assertThat(protocol.reviewOperationalDesign(SOURCE,sources)).isTrue();
+        var historical = sources.getFirst().operationalDesign();
+        String old = JSON.writeValueAsString(historical);
+        assertThat(old).doesNotContain("\"protocol\"");
+        assertThat(JSON.readValue(old, ProcurementWorkflowDesign.class)).isEqualTo(historical);
+        var oldSchema = RelationSearchProtocol.completionOptions(requests.getFirst(),1200);
+        assertThat(oldSchema.schemaName()).isEqualTo("procurement_design_v1");
+        assertThat(JSON.writeValueAsString(oldSchema.schema())).contains("DECISION_RECORDED").doesNotContain("DECISION_TO_AWARD_RECORDED");
+        protocol.useDutyReview(plan(CandidateRetrievalPlan.DECISION_POLARITY_POLICY));
+        assertThat(protocol.reviewOperationalDesign(SOURCE,sources)).isTrue();
+        assertThat(requests).hasSize(4); // v1 reviews cannot authorize the updated exchange
+        var newSchema = RelationSearchProtocol.completionOptions(requests.get(2),1200);
+        assertThat(newSchema.schemaName()).isEqualTo("procurement_design_v2");
+        assertThat(JSON.writeValueAsString(newSchema.schema())).contains("DECISION_TO_AWARD_RECORDED","DECISION_TO_REJECT_SIGNED");
+        assertThat(RelationSearchProtocol.completionOptions(requests.getLast(),1200).schemaName()).isEqualTo("procurement_design_review_v2");
+        assertThat(sources.getFirst().operationalDesign().review().proposalId()).isNotEqualTo(historical.review().proposalId());
+    }
+
     @Test void malformedIndependentReviewCannotPublishEvenAnAlreadyParsedProposal() {
         var empty = new ProcurementWorkflowDesign.Path("","","","",null,false,List.of());
         var proposal = new ProcurementWorkflowDesign.Proposal(empty,empty,"An empty proposal due to missing evidence");

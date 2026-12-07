@@ -72,7 +72,7 @@ public class CandidateAnalysisAdmission {
                 admittedCodes, ranking.relationships()) : java.util.List.<com.taxonomy.dto.ArchitectureFragmentMatch>of();
         String sourceHash = StableIdentityHash.sha256(text);
         String policy = fragments.stream().anyMatch(f -> com.taxonomy.dto.ProcurementWorkflowDesign.scope(sourceHash, f) != null)
-                ? CandidateRetrievalPlan.OPERATIONAL_REVIEW_POLICY
+                ? CandidateRetrievalPlan.DECISION_POLARITY_POLICY
                 : fragments.isEmpty() ? CandidateRetrievalPlan.ADJACENT_TARGET_POLICY : CandidateRetrievalPlan.WORKFLOW_REVIEW_POLICY;
         var plan = new CandidateRetrievalPlan(policy, sourceHash,
                 balanced.totalPassages(), survivingCodes(balanced.whole(), admittedCodes), balanced.queries().stream()

@@ -42,11 +42,14 @@ public record CandidateCohort(String catalogueRevision, String method, List<Stri
 
     public static final String OPERATIONAL_REVIEW_POLICY = "candidate-review-v8/operational-design-v1";
 
+    public static final String DECISION_POLARITY_POLICY = "candidate-review-v9/decision-polarity-v1";
+
     public String reviewPolicy() {
         if (retrievalPlan == null) return REVIEW_POLICY;
         return reviewPolicy(retrievalPlan);
     }
     public static String reviewPolicy(CandidateRetrievalPlan plan) {
+        if (plan.reviewsDecisionPolarity()) return DECISION_POLARITY_POLICY;
         if (plan.reviewsOperationalDesign()) return OPERATIONAL_REVIEW_POLICY;
         if (plan.ranksAdjacentPassages()) return ADJACENT_TARGET_REVIEW_POLICY;
         if (plan.compactsOversizeTargets()) return COMPACT_TARGET_REVIEW_POLICY;
@@ -58,7 +61,7 @@ public record CandidateCohort(String catalogueRevision, String method, List<Stri
         return REVIEW_POLICY.equals(policy) || PASSAGE_REVIEW_POLICY.equals(policy)
                 || DUTY_REVIEW_POLICY.equals(policy) || SHARED_CONTEXT_REVIEW_POLICY.equals(policy)
                 || RANKED_TARGET_REVIEW_POLICY.equals(policy) || COMPACT_TARGET_REVIEW_POLICY.equals(policy)
-                || ADJACENT_TARGET_REVIEW_POLICY.equals(policy) || OPERATIONAL_REVIEW_POLICY.equals(policy);
+                || ADJACENT_TARGET_REVIEW_POLICY.equals(policy) || OPERATIONAL_REVIEW_POLICY.equals(policy) || DECISION_POLARITY_POLICY.equals(policy);
     }
 
     public CandidateCohort(String catalogueRevision, String method, List<String> codes) {

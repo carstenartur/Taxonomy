@@ -8,8 +8,10 @@ import java.util.Set;
 
 /** An operational design for a submitted report. These transitions are not catalogue relationships. */
 public record ProcurementWorkflowDesign(Context context, List<Participant> participants, Proposal proposal, Review review) {
+    public static final String DECISION_POLARITY_PROTOCOL = "procurement-design-v2";
     public enum State { SUBMITTED_REPORT_AT_AUTHORITY, DECISION_RECORDED, DECISION_SIGNED,
-        AWARD_GRANTED, AWARD_CONFIRMED, REJECTED_REPORT_AT_AUTHORITY, RETURN_DISPATCHED, SAME_REPORT_AT_PANEL_FOR_REVISION }
+        AWARD_GRANTED, AWARD_CONFIRMED, REJECTED_REPORT_AT_AUTHORITY, RETURN_DISPATCHED, SAME_REPORT_AT_PANEL_FOR_REVISION,
+        DECISION_TO_AWARD_RECORDED, DECISION_TO_AWARD_SIGNED, DECISION_TO_REJECT_RECORDED, DECISION_TO_REJECT_SIGNED }
     public enum Verdict { SUPPORTED, OPEN, CONFLICT }
     public record Transition(String fromCode, String toCode, State input, State output) {
         public Transition {
@@ -31,8 +33,14 @@ public record ProcurementWorkflowDesign(Context context, List<Participant> parti
     public record Finding(Verdict verdict, String rationale) {
         public Finding { Objects.requireNonNull(verdict); rationale = explanation(rationale); }
     }
-    public record Review(Finding decision, Finding revision, String proposalId) {
-        public Review { Objects.requireNonNull(decision); Objects.requireNonNull(revision); }
+    public record Review(Finding decision, Finding revision, String proposalId,
+                         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String protocol) {
+        public Review(Finding decision, Finding revision, String proposalId) { this(decision, revision, proposalId, null); }
+        public Review {
+            Objects.requireNonNull(decision); Objects.requireNonNull(revision);
+            if (protocol != null && !DECISION_POLARITY_PROTOCOL.equals(protocol))
+                throw new IllegalArgumentException("Unknown operational decision protocol");
+        }
     }
     /** The same source-local catalogue descriptions shown in both model exchanges. */
     public record Participant(String id, String root, String name, String description) {
@@ -78,7 +86,10 @@ public record ProcurementWorkflowDesign(Context context, List<Participant> parti
         participants = List.copyOf(participants);
         if (!participants.stream().map(Participant::id).toList().equals(List.of(context.authority(), context.report(), context.panel())))
             throw new IllegalArgumentException("Operational design requires its original catalogue participants");
-        if (!proposalId(context, participants, proposal).equals(review.proposalId()))
+        if (review.protocol() == null && List.of(proposal.decision(), proposal.revision()).stream()
+                .flatMap(path -> path.steps().stream()).anyMatch(step -> !legacyState(step.input()) || !legacyState(step.output())))
+            throw new IllegalArgumentException("Decision polarity was not reviewed by the legacy protocol");
+        if (!proposalId(context, participants, proposal, review.protocol()).equals(review.proposalId()))
             throw new IllegalArgumentException("Independent review belongs to a different operational proposal");
     }
     public boolean matchesAssessedParticipants(List<RelationSearchModel.SourceAssessment> sources) {
@@ -93,7 +104,18 @@ public record ProcurementWorkflowDesign(Context context, List<Participant> parti
     }
 
     public static String proposalId(Context context, List<Participant> participants, Proposal proposal) {
-        var identity = new StringBuilder("procurement-design-v1");
+        return proposalId(context, participants, proposal, null);
+    }
+
+    public static boolean legacyState(State state) {
+        return switch (state) {
+            case DECISION_TO_AWARD_RECORDED, DECISION_TO_AWARD_SIGNED, DECISION_TO_REJECT_RECORDED, DECISION_TO_REJECT_SIGNED -> false;
+            default -> true;
+        };
+    }
+
+    public static String proposalId(Context context, List<Participant> participants, Proposal proposal, String protocol) {
+        var identity = new StringBuilder(protocol == null ? "procurement-design-v1" : protocol);
         fields(identity, context.sourceSha256(), context.authority(), context.report(), context.panel());
         for (var span : List.of(context.submission(), context.decision(), context.revision()))
             fields(identity, span.start(), span.end(), span.exactText());

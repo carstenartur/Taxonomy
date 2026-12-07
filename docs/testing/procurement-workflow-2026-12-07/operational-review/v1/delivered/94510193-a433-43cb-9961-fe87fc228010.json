@@ -1,0 +1,16 @@
+{
+  "id": "chatcmpl-94510193-a433-43cb-9961-fe87fc228010",
+  "object": "chat.completion",
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "{\"decision\":{\"actorQuote\":\"der Leitung\",\"objectQuote\":\"den Zuschlag\",\"recipientQuote\":\"\",\"conditionQuote\":\"\",\"conditionHolds\":null,\"mandatoryWhenApplicable\":true,\"steps\":[{\"fromCode\":\"IP-1158\",\"input\":\"SUBMITTED_REPORT_AT_AUTHORITY\",\"output\":\"DECISION_RECORDED\",\"toCode\":\"BP-1101\"},{\"fromCode\":\"BP-1101\",\"input\":\"DECISION_RECORDED\",\"output\":\"AWARD_GRANTED\",\"toCode\":\"BP-1101\"}]},\"revision\":{\"actorQuote\":\"die Leitung\",\"objectQuote\":\"der Bericht\",\"recipientQuote\":\"das Gremium\",\"conditionQuote\":\"Lehnt die Leitung die Empfehlung ab\",\"conditionHolds\":true,\"mandatoryWhenApplicable\":true,\"steps\":[{\"fromCode\":\"BP-1101\",\"input\":\"REJECTED_REPORT_AT_AUTHORITY\",\"output\":\"RETURN_DISPATCHED\",\"toCode\":\"BP-1101\"},{\"fromCode\":\"BP-1101\",\"input\":\"RETURN_DISPATCHED\",\"output\":\"SAME_REPORT_AT_PANEL_FOR_REVISION\",\"toCode\":\"BP-1964\"}]},\"rationale\":\"Der vorgelegte Bewertungsbericht (IP-1158) liegt der Leitung bereits vor. Unter BP-1101 dokumentiert die Leitung ihre Entscheidung. Erst mit der dokumentierten Zuschlagsentscheidung erteilt sie den Zuschlag. Lehnt sie die Empfehlung ab, sendet sie denselben Bericht zurück. Der Rückweg ist abgeschlossen, sobald das Gremium (BP-1964) den Bericht zur Überarbeitung erhalten hat.\"}"
+      },
+      "index": 0
+    }
+  ],
+  "model": "assistant-path-review",
+  "created": 1796678380
+}

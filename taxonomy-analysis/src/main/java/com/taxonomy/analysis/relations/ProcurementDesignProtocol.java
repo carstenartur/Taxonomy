@@ -11,6 +11,14 @@ import tools.jackson.databind.json.JsonMapper;
 final class ProcurementDesignProtocol {
     private ProcurementDesignProtocol() {}
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    static final String DECISION_POLARITY = """
+            Distinguish a decision to award, a decision to reject, and a decision whose outcome is unspecified.
+            Any of these may be recorded or signed. A neutral record, rejection or merely absent rejection does not authorize
+            granting or confirming the award. Use the decision itself as the quoted object of recording or signing. The award
+            is a separate effect. Keep prior receipt separate from a later change of state by its custodian. For a return,
+            trace the existing submitted report and its originating committee across both dispatch and receipt.
+            Check what the catalogue functions actually support, what is proposed as a design, and what evidence is missing.
+            """;
     static final String PROPOSE = """
             Propose an operational design for the two source clauses if the original and actual catalogue functions support it.
             Catalogue codes identify the participating functions and the existing submitted report. Business states can change
@@ -35,6 +43,9 @@ final class ProcurementDesignProtocol {
     record IndependentReview(Finding decision, Finding revision) {}
     static LlmCompletionOptions options(JsonNode input, int tokens) {
         boolean reviewing = input.has("proposedDesign");
+        boolean polarity = ProcurementWorkflowDesign.DECISION_POLARITY_PROTOCOL.equals(input.path("operationalDesignProtocol").asString());
+        var states = Map.of("type", "string", "enum", Arrays.stream(State.values())
+                .filter(state -> polarity || ProcurementWorkflowDesign.legacyState(state)).map(Enum::name).toList());
         var text = Map.of("type", "string", "maxLength", 600);
         var explanation = Map.of("type", "string", "minLength", 1, "maxLength", 1200);
         var finding = object(Map.of("verdict", oneOf(Verdict.class), "rationale", explanation));
@@ -43,13 +54,13 @@ final class ProcurementDesignProtocol {
         else {
             var scope = input.path("operationalDesign");
             var codes = Map.of("type", "string", "enum", List.of(scope.path("authority").asString(), scope.path("report").asString(), scope.path("panel").asString()));
-            var step = object(Map.of("fromCode", codes, "toCode", codes, "input", oneOf(State.class), "output", oneOf(State.class)));
+            var step = object(Map.of("fromCode", codes, "toCode", codes, "input", states, "output", states));
             var path = object(Map.of("actorQuote", text, "objectQuote", text, "recipientQuote", text, "conditionQuote", text,
                     "conditionHolds", Map.of("type", List.of("boolean", "null")), "mandatoryWhenApplicable", Map.of("type", "boolean"),
                     "steps", Map.of("type", "array", "maxItems", 2, "items", step)));
             fields = Map.of("decision", path, "revision", path, "rationale", explanation);
         }
-        return new LlmCompletionOptions(reviewing ? "procurement_design_review_v1" : "procurement_design_v1", object(fields), tokens);
+        return new LlmCompletionOptions((reviewing ? "procurement_design_review" : "procurement_design") + (polarity ? "_v2" : "_v1"), object(fields), tokens);
     }
 
     private static Map<String,Object> object(Map<String,?> fields) {
@@ -60,7 +71,7 @@ final class ProcurementDesignProtocol {
     }
 
     // Check exact shape on the received JSON. Provider-side schema support is optional.
-    static Proposal proposal(JsonNode value) {
+    static Proposal proposal(JsonNode value, boolean polarity) {
         fields(value, "decision","revision","rationale"); string(value,"rationale");
         for (String name : List.of("decision","revision")) {
             var path = value.path(name);
@@ -73,7 +84,11 @@ final class ProcurementDesignProtocol {
                 for (String key : List.of("fromCode","toCode","input","output")) string(step,key);
             }
         }
-        return decode(value, Proposal.class);
+        var proposal = decode(value, Proposal.class);
+        if (!polarity && List.of(proposal.decision(), proposal.revision()).stream().flatMap(path -> path.steps().stream())
+                .anyMatch(step -> !ProcurementWorkflowDesign.legacyState(step.input()) || !ProcurementWorkflowDesign.legacyState(step.output())))
+            invalid();
+        return proposal;
     }
     static IndependentReview review(JsonNode value) {
         fields(value,"decision","revision");

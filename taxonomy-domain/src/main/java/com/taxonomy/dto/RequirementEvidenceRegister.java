@@ -289,10 +289,9 @@ public record RequirementEvidenceRegister(int version, String sourceSha256, List
                     reviewId = operationalDesign.review().proposalId();
                 }
                 var direct = duty == null ? List.<Integer>of() : duty.witnessIndices();
-                boolean needsSubmission = reviewId != null && duty.state() != RequirementDuty.State.CONFLICT;
                 steps.add(new WorkflowStep(fragment.id(), fragment.version(), role.id(), role.evidence(),
                         duty == null ? RequirementDuty.State.OPEN : duty.state(),
-                        needsSubmission ? List.of() : direct, reviewId, needsSubmission ? direct : List.of()));
+                        direct, reviewId, duty == null ? List.of() : duty.prerequisites()));
             }
         }
         return List.copyOf(steps);

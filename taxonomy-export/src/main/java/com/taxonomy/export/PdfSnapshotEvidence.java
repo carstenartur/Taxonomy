@@ -140,7 +140,15 @@ final class PdfSnapshotEvidence {
                 case CONFLICT -> lang.text("Specified step · conflicting model evidence", "Festgelegter Schritt · widersprüchliche Modellbelege");
                 case DESIGN_SUPPORTED -> lang.text("Specified step · model evidence recorded", "Festgelegter Schritt · Modellnachweis vorhanden");
             };
-            if (step.operationalReviewId() != null) label += lang.text(" · operational design", " · fachlicher Ablaufentwurf");
+            if (step.operationalReviewId() != null) {
+                label += lang.text(" · Reviewed operational design", " · Geprüfter fachlicher Ablaufentwurf");
+                if ("documentedAward".equals(step.role()) && step.modelState() == com.taxonomy.dto.RequirementDuty.State.DESIGN_SUPPORTED) {
+                    var form = register.operationalDesign().proposal().decision().steps().getFirst().output();
+                    label += form == com.taxonomy.dto.ProcurementWorkflowDesign.State.DECISION_TO_AWARD_SIGNED
+                            ? lang.text(" · Positive decision to award signed", " · Positive Zuschlagsentscheidung unterzeichnet")
+                            : lang.text(" · Positive decision to award recorded", " · Positive Zuschlagsentscheidung dokumentiert");
+                }
+            }
             result.add(new Item(label, step.source().exactText(), true));
         }
         for (var duty : register.duties()) {

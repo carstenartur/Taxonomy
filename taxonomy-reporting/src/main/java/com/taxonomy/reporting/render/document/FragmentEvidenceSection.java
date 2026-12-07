@@ -37,11 +37,18 @@ final class FragmentEvidenceSection {
         var steps = register.getWorkflowSteps();
         return register.architectureFragments().stream()
                 .sorted(java.util.Comparator.comparing(match -> match.status() != ArchitectureFragmentMatch.Status.SUGGESTED))
-                .map(match -> fragment(match, labels, german, steps)).toList();
+                .map(match -> fragment(match, labels, german, steps, register.operationalDesign())).toList();
+    }
+
+    private static String decisionForm(RequirementEvidenceRegister.WorkflowStep step, com.taxonomy.dto.ProcurementWorkflowDesign design,
+                                       ResourceBundle labels) {
+        if (design == null || !"documentedAward".equals(step.role()) || step.modelState() != com.taxonomy.dto.RequirementDuty.State.DESIGN_SUPPORTED)
+            return "";
+        return " · " + label(labels, "operation." + design.proposal().decision().steps().getFirst().output());
     }
 
     private static Fragment fragment(ArchitectureFragmentMatch match, ResourceBundle labels, boolean german,
-                                     List<RequirementEvidenceRegister.WorkflowStep> steps) {
+                                     List<RequirementEvidenceRegister.WorkflowStep> steps, com.taxonomy.dto.ProcurementWorkflowDesign design) {
         var groups = new ArrayList<Group>();
         var use = match.localImplementation();
         if (use != null) {
@@ -70,7 +77,7 @@ final class FragmentEvidenceSection {
         add(groups, labels, "projectEvidence", project);
         add(groups, labels, "projectSteps", steps.stream().filter(step -> step.fragment().equals(match.id()))
                 .map(step -> new Entry(label(labels, "role." + step.role()) + " · "
-                        + label(labels, "design." + step.modelState()) + (step.operationalReviewId() == null ? "" : " · " + label(labels, "operationalReview")) + " · “" + step.source().exactText() + "”")).toList());
+                        + label(labels, "design." + step.modelState()) + (step.operationalReviewId() == null ? "" : " · " + label(labels, "operationalReview") + decisionForm(step, design, labels)) + " · “" + step.source().exactText() + "”")).toList());
         add(groups, labels, "referenceKnowledge", match.references().stream().map(ref -> new Entry(
                 label(labels, "role." + ref.role()) + " · " + (german ? ref.statementDe() : ref.statementEn()),
                 java.util.stream.Stream.of(ref.title(), ref.edition(), ref.locator()).filter(s -> !s.isBlank())

@@ -510,15 +510,16 @@ test('the portfolio identifies an operational design separately from its prerequ
         operationalReviewId:'review',witnesses:[],prerequisiteWitnesses:[0,1]}],
     operationalDesign:{context:{sourceSha256:'revision',authority:'A',panel:'P',report:'R',decision:clause},
         participants:[{id:'A',root:'BP'},{id:'P',root:'BP'},{id:'R',root:'IP'}],
-        proposal:{decision:{steps:[{fromCode:'A',toCode:'A',input:'SUBMITTED_REPORT_AT_AUTHORITY',output:'DECISION_RECORDED'},
-            {fromCode:'A',toCode:'A',input:'DECISION_RECORDED',output:'AWARD_GRANTED'}]}},
+        proposal:{decision:{conditionQuote:'Lehnt die Leitung die Empfehlung ab',conditionHolds:false,steps:[{fromCode:'A',toCode:'A',input:'SUBMITTED_REPORT_AT_AUTHORITY',output:'DECISION_TO_AWARD_RECORDED'},
+            {fromCode:'A',toCode:'A',input:'DECISION_TO_AWARD_RECORDED',output:'AWARD_GRANTED'}]}},
         review:{proposalId:'review',decision:{rationale:'Prüfung von <Autor> und Wirkung'}}}};
     const api = renderer();
     const data = {requirementEvidence:register};
     const html = api.html(data, {locale:'de',surface:'portfolio'});
     assert.match(html,/Fachlicher Ablaufentwurf zur Vergabe/);
     assert.match(html,/Zuschlagsentscheidung · Im Entwurf belegt/);
-    assert.match(html,/Entscheidung dokumentiert → Zuschlag erteilt/);
+    assert.match(html,/Positive Zuschlagsentscheidung dokumentiert → Zuschlag erteilt/);
+    assert.match(html,/Lehnt die Leitung die Empfehlung ab · Trifft nicht zu/);
     assert.match(html,/Geprüfte Berichtsvorlage[\s\S]*Bericht empfangen/);
     assert.match(html,/Prüfung von &lt;Autor&gt; und Wirkung/);
     assert.doesNotMatch(api.html({...data,analysisScope:{taxonomyRoots:['BP']}}),/data-operational-design/);
