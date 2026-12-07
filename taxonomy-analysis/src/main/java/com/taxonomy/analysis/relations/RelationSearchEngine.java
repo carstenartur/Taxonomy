@@ -257,8 +257,9 @@ public final class RelationSearchEngine {
 
         private void prioritizeSuccessors(Edge edge) {
             if (!FunctionalHandoffPlanner.eligiblePredecessor(edge, reviewBranches)) return;
+            boolean before = edge.contribution().handoff().position() == Handoff.Position.END;
             var boundary = FunctionalHandoffPlanner.boundary(edge.contribution(), false);
-            var candidates = flowContinuations.get(boundary);
+            var candidates = before ? null : flowContinuations.get(boundary);
             boolean found = false;
             for (int index : candidates == null ? List.<Integer>of() : candidates) {
                 if (!FunctionalHandoffPlanner.compatible(edge, seeds.get(index).contribution())) continue;
@@ -268,7 +269,7 @@ public final class RelationSearchEngine {
                     promoted.set(index);
                 }
             }
-            if (found || edge.contribution().handoff().position() == Handoff.Position.END) return;
+            if (found) return;
             List<Intent> proposals;
             try {
                 proposals = searchGap.discover(edge, reservedReviewCalls());
@@ -280,11 +281,13 @@ public final class RelationSearchEngine {
                 throw new InterruptedSearchException(stopped, snapshot());
             }
             for (var proposal : proposals) {
-                if (!boundary.equals(FunctionalHandoffPlanner.boundary(proposal.contribution(), true))
+                var required = before ? FunctionalHandoffPlanner.boundary(edge.contribution(), true) : boundary;
+                if (!required.equals(FunctionalHandoffPlanner.boundary(proposal.contribution(), !before))
                         || FunctionalHandoffPlanner.directPeer(proposal) == null || seeds.contains(proposal)) continue;
                 int index = seeds.size();
                 seeds.add(proposal);
-                flowContinuations.computeIfAbsent(boundary, unused -> new ArrayList<>()).add(index);
+                flowContinuations.computeIfAbsent(FunctionalHandoffPlanner.boundary(proposal.contribution(), true),
+                        unused -> new ArrayList<>()).add(index);
                 preferred.add(index);
                 promoted.set(index);
             }

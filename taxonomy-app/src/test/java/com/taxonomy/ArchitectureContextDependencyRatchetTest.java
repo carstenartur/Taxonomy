@@ -246,6 +246,155 @@ class ArchitectureContextDependencyRatchetTest {
     }
 
     @Test
+    void buildingBlockBridgeRetainsOnlyReviewedWorkspaceReadsAndEditorCommands() throws Exception {
+        ContextPolicy policy = readAndValidateContextPolicy(
+                findRepositoryRoot().resolve(".github/architecture-contexts.json"));
+        String compositionPackage = "com.taxonomy.composition.architecture.";
+        String blockPrefix = compositionPackage + "ArchitectureBuildingBlock";
+        String editorService = "com.taxonomy.editor.ArchitectureEditorService";
+        var classes = new ClassFileImporter()
+                .withImportOption(new ImportOption.DoNotIncludeTests())
+                .importPackages("com.taxonomy.composition.architecture");
+        Set<String> pairs = new TreeSet<>(), calls = new TreeSet<>(), compositionTargets = new TreeSet<>();
+        Set<String> directPersistence = new TreeSet<>(), editorWriteOrigins = new TreeSet<>();
+        Map<String, Set<String>> localCalls = new TreeMap<>();
+        List<String> persistencePackages = List.of("jakarta.persistence.", "java.sql.", "javax.sql.",
+                "org.hibernate.", "org.springframework.data.", "org.springframework.jdbc.", "org.eclipse.jgit.");
+        for (JavaClass origin : classes) {
+            // Include the request/receipt records: their CommandPort types are part of this boundary.
+            if (!origin.getName().startsWith(blockPrefix)) continue;
+            assertThat(contextFor(origin, policy).id()).isEqualTo("app-composition");
+            for (Dependency dependency : origin.getDirectDependenciesFromSelf()) {
+                JavaClass target = dependency.getTargetClass();
+                if (persistencePackages.stream().anyMatch(target.getName()::startsWith))
+                    directPersistence.add(origin.getName() + " -> " + target.getName());
+                ContextDefinition targetContext = contextFor(target, policy);
+                if (targetContext == null || target.getName().startsWith(blockPrefix)) continue;
+                if (targetContext.id().equals("app-composition")) compositionTargets.add(target.getName());
+                else pairs.add(origin.getName().substring(compositionPackage.length()) + " -> " + target.getName());
+            }
+            // Ordinary calls and method/constructor references must obey the same contract.
+            for (var access : origin.getCodeUnitAccessesFromSelf()) {
+                if (access.getTargetOwner().getName().startsWith(blockPrefix)) {
+                    localCalls.computeIfAbsent(access.getOrigin().getFullName(), ignored -> new TreeSet<>())
+                            .add(access.getTarget().getFullName());
+                } else if (contextFor(access.getTargetOwner(), policy) != null) calls.add(callSignature(access));
+                if (access.getTargetOwner().getName().equals(editorService) && access.getName().equals("execute"))
+                    editorWriteOrigins.add(access.getOrigin().getFullName());
+            }
+            for (var access : origin.getFieldAccessesFromSelf()) {
+                if (!access.getTargetOwner().getName().startsWith(blockPrefix)
+                        && contextFor(access.getTargetOwner(), policy) != null)
+                    assertThat(access.getAccessType()).as("building blocks must not mutate retained workspace objects: %s", access)
+                            .isEqualTo(JavaFieldAccess.AccessType.GET);
+            }
+        }
+        // Authorization and retained source reads belong to workspace; all accepted changes
+        // use semantic editor commands. RevisionConflict is only an HTTP error translation.
+        assertThat(pairs).containsExactlyInAnyOrder(
+                "ArchitectureBuildingBlockController -> com.taxonomy.editor.ArchitectureCommandPort$Accepted",
+                "ArchitectureBuildingBlockController -> com.taxonomy.editor.ArchitectureCommandPort$Context",
+                "ArchitectureBuildingBlockController -> com.taxonomy.editor.persistence.EditorJournal$RevisionConflict",
+                "ArchitectureBuildingBlockController -> com.taxonomy.workspace.service.RepositoryContext",
+                "ArchitectureBuildingBlockController -> com.taxonomy.workspace.service.WorkspaceResolver",
+                "ArchitectureBuildingBlockService -> com.taxonomy.editor.ArchitectureCommandPort$Command",
+                "ArchitectureBuildingBlockService -> com.taxonomy.editor.ArchitectureCommandPort$Context",
+                "ArchitectureBuildingBlockService -> com.taxonomy.editor.ArchitectureCommandPort$Metadata",
+                "ArchitectureBuildingBlockService -> com.taxonomy.editor.ArchitectureCommandPort$SemanticCommand",
+                "ArchitectureBuildingBlockService -> com.taxonomy.editor.ArchitectureEditorService",
+                "ArchitectureBuildingBlockService -> com.taxonomy.editor.ArchitectureEditorService$Document",
+                "ArchitectureBuildingBlockService -> com.taxonomy.workspace.model.RepositoryLifecycleState",
+                "ArchitectureBuildingBlockService -> com.taxonomy.workspace.model.SystemRepository",
+                "ArchitectureBuildingBlockService -> com.taxonomy.workspace.model.UserWorkspace",
+                "ArchitectureBuildingBlockService -> com.taxonomy.workspace.model.WorkspaceProvisioningStatus",
+                "ArchitectureBuildingBlockService -> com.taxonomy.workspace.repository.UserWorkspaceRepository",
+                "ArchitectureBuildingBlockService -> com.taxonomy.workspace.service.RepositoryContext",
+                "ArchitectureBuildingBlockService -> com.taxonomy.workspace.service.RepositoryMembershipService",
+                "ArchitectureBuildingBlockService -> com.taxonomy.workspace.service.RepositoryScope",
+                "ArchitectureBuildingBlockService -> com.taxonomy.workspace.service.SystemRepositoryService",
+                "ArchitectureBuildingBlockService -> com.taxonomy.workspace.service.WorkspaceActorAccess",
+                "ArchitectureBuildingBlockService$Applied -> com.taxonomy.editor.ArchitectureCommandPort$Accepted",
+                "ArchitectureBuildingBlockService$InstallationRequest -> com.taxonomy.editor.ArchitectureCommandPort$Context",
+                "ArchitectureBuildingBlockService$InstallationRequest -> com.taxonomy.editor.ArchitectureCommandPort$Metadata",
+                "ArchitectureBuildingBlockService$PolicyRequest -> com.taxonomy.editor.ArchitectureCommandPort$Context",
+                "ArchitectureBuildingBlockService$PolicyRequest -> com.taxonomy.editor.ArchitectureCommandPort$Metadata",
+                "ArchitectureBuildingBlockService$Prepared -> com.taxonomy.editor.ArchitectureCommandPort$Command",
+                "ArchitectureBuildingBlockService$PreviewResult -> com.taxonomy.editor.ArchitectureCommandPort$Preview",
+                "ArchitectureBuildingBlockService$PublicationRequest -> com.taxonomy.editor.ArchitectureCommandPort$Context",
+                "ArchitectureBuildingBlockService$PublicationRequest -> com.taxonomy.editor.ArchitectureCommandPort$Metadata");
+        assertThat(compositionTargets).as("building blocks must not delegate writes through another composition service").isEmpty();
+        assertThat(directPersistence).as("building blocks must not bypass the semantic editor with direct persistence").isEmpty();
+        assertThat(calls).containsExactlyInAnyOrder(
+                "com.taxonomy.editor.ArchitectureCommandPort$Accepted.context()",
+                "com.taxonomy.editor.ArchitectureCommandPort$Command.<init>(com.taxonomy.editor.ArchitectureCommandPort$Context,com.taxonomy.editor.ArchitectureCommandPort$Metadata,com.taxonomy.editor.ArchitectureCommandPort$Operation)",
+                "com.taxonomy.editor.ArchitectureCommandPort$Context.actor()",
+                "com.taxonomy.editor.ArchitectureCommandPort$Context.branch()",
+                "com.taxonomy.editor.ArchitectureCommandPort$Context.commit()",
+                "com.taxonomy.editor.ArchitectureCommandPort$Context.equals(java.lang.Object)",
+                "com.taxonomy.editor.ArchitectureCommandPort$Context.of(com.taxonomy.workspace.service.RepositoryContext,java.lang.String)",
+                "com.taxonomy.editor.ArchitectureCommandPort$Context.of(com.taxonomy.workspace.service.RepositoryContext,java.lang.String,long)",
+                "com.taxonomy.editor.ArchitectureCommandPort$Context.repositoryId()",
+                "com.taxonomy.editor.ArchitectureCommandPort$Context.revision()",
+                "com.taxonomy.editor.ArchitectureCommandPort$Context.workspaceScopeKey()",
+                "com.taxonomy.editor.ArchitectureCommandPort$Context.writeMode()",
+                "com.taxonomy.editor.ArchitectureCommandPort$Metadata.causationId()",
+                "com.taxonomy.editor.ArchitectureCommandPort$Metadata.commandId()",
+                "com.taxonomy.editor.ArchitectureCommandPort$Metadata.correlationId()",
+                "com.taxonomy.editor.ArchitectureCommandPort$Metadata.rationale()",
+                "com.taxonomy.editor.ArchitectureCommandPort$SemanticCommand.<init>(com.taxonomy.dsl.command.ArchitectureCommand)",
+                "com.taxonomy.editor.ArchitectureEditorService$Document.context()",
+                "com.taxonomy.editor.ArchitectureEditorService$Document.dsl()",
+                "com.taxonomy.editor.ArchitectureEditorService.execute(com.taxonomy.workspace.service.RepositoryContext,com.taxonomy.editor.ArchitectureCommandPort$Command)",
+                "com.taxonomy.editor.ArchitectureEditorService.preview(com.taxonomy.workspace.service.RepositoryContext,com.taxonomy.editor.ArchitectureCommandPort$Command)",
+                "com.taxonomy.editor.ArchitectureEditorService.readSource(com.taxonomy.workspace.service.RepositoryContext,java.lang.String,java.lang.Long)",
+                "com.taxonomy.editor.persistence.EditorJournal$RevisionConflict.actual()",
+                "com.taxonomy.editor.persistence.EditorJournal$RevisionConflict.expected()",
+                "com.taxonomy.workspace.model.SystemRepository.getDefaultBranch()",
+                "com.taxonomy.workspace.model.SystemRepository.getDisplayName()",
+                "com.taxonomy.workspace.model.SystemRepository.getLifecycleState()",
+                "com.taxonomy.workspace.model.SystemRepository.getRepositoryId()",
+                "com.taxonomy.workspace.model.UserWorkspace.getCurrentBranch()",
+                "com.taxonomy.workspace.model.UserWorkspace.getProvisioningStatus()",
+                "com.taxonomy.workspace.model.UserWorkspace.getSourceRepositoryId()",
+                "com.taxonomy.workspace.model.UserWorkspace.isArchived()",
+                "com.taxonomy.workspace.model.UserWorkspace.isCollaborative()",
+                "com.taxonomy.workspace.model.UserWorkspace.isShared()",
+                "com.taxonomy.workspace.repository.UserWorkspaceRepository.findByWorkspaceId(java.lang.String)",
+                "com.taxonomy.workspace.service.RepositoryContext.branch()",
+                "com.taxonomy.workspace.service.RepositoryContext.centralRead(java.lang.String,java.lang.String,java.lang.String)",
+                "com.taxonomy.workspace.service.RepositoryContext.collaborative()",
+                "com.taxonomy.workspace.service.RepositoryContext.repositoryId()",
+                "com.taxonomy.workspace.service.RepositoryContext.scope()",
+                "com.taxonomy.workspace.service.RepositoryContext.username()",
+                "com.taxonomy.workspace.service.RepositoryContext.workspaceId()",
+                "com.taxonomy.workspace.service.RepositoryMembershipService.canCollaborate(com.taxonomy.workspace.model.SystemRepository,java.lang.String)",
+                "com.taxonomy.workspace.service.RepositoryMembershipService.canRead(com.taxonomy.workspace.model.SystemRepository,java.lang.String)",
+                "com.taxonomy.workspace.service.SystemRepositoryService.getRepository(java.lang.String)",
+                "com.taxonomy.workspace.service.SystemRepositoryService.listActiveRepositories()",
+                "com.taxonomy.workspace.service.WorkspaceActorAccess.owns(java.lang.String,com.taxonomy.workspace.model.UserWorkspace)",
+                "com.taxonomy.workspace.service.WorkspaceActorAccess.requireActive(java.lang.String)",
+                "com.taxonomy.workspace.service.WorkspaceActorAccess.unavailable()",
+                "com.taxonomy.workspace.service.WorkspaceResolver.resolveCurrentRepositoryContext()");
+
+        // A read/preview must not reach execute indirectly through an otherwise allowed local helper.
+        var readEntries = classes.get(blockPrefix + "Service").getMethods().stream()
+                .filter(method -> Set.of("sources", "catalogue", "inventory", "previewPublication", "previewInstallation", "previewPolicy")
+                        .contains(method.getName())).toList();
+        assertThat(readEntries).hasSize(6);
+        for (var entry : readEntries) {
+            var pending = new ArrayList<>(List.of(entry.getFullName()));
+            var visited = new HashSet<String>();
+            while (!pending.isEmpty()) {
+                String current = pending.removeLast();
+                if (!visited.add(current)) continue;
+                assertThat(editorWriteOrigins).as("read/preview entry point %s must not reach an editor write", entry.getName())
+                        .doesNotContain(current);
+                pending.addAll(localCalls.getOrDefault(current, Set.of()));
+            }
+        }
+    }
+
+    @Test
     void sourceFocusBridgeRetainsOnlyItsReviewedReadOnlyBoundaries() throws Exception {
         ContextPolicy policy = readAndValidateContextPolicy(
                 findRepositoryRoot().resolve(".github/architecture-contexts.json"));

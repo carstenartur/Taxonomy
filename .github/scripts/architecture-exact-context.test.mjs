@@ -4,6 +4,51 @@ import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import canonicalFixture from './canonical-api-fixture.cjs';
 const root=new URL('../../taxonomy-app/src/main/resources/static/js/',import.meta.url);
+test('building-block catalogue and mutations retain exact target pins and never retry writes automatically', async () => {
+    const calls = [], window = {TaxonomyApiClient:{
+        getJson:async(url,policy) => { calls.push({url,policy}); return {}; },
+        request:async(url,options,policy) => { calls.push({url,options,policy}); return {json:async()=>({})}; }
+    }};
+    vm.runInNewContext(await readFile(new URL('api/architecture-editor-api.js',root),'utf8'),{window,URLSearchParams});
+    const scope={repositoryId:'target',workspaceId:'private target',workspaceScopeKey:'private target',branch:'draft/a',revision:7};
+    await window.ArchitectureEditorApi.buildingBlockSources(scope);
+    await window.ArchitectureEditorApi.buildingBlockInstallations(scope);
+    await window.ArchitectureEditorApi.buildingBlockCatalogue(scope,{sourceRepositoryId:'source repo',sourceBranch:'main/review',sourceCommit:'a'.repeat(40)});
+    const sourceUrl=new URL(calls[2].url,'https://example.test');
+    assert.equal(sourceUrl.searchParams.get('sourceRepositoryId'),'source repo');
+    assert.equal(sourceUrl.searchParams.get('sourceBranch'),'main/review');
+    assert.equal(sourceUrl.searchParams.get('sourceCommit'),'a'.repeat(40));
+    for (const [method,path,accept] of [
+        ['previewBuildingBlockPublication','publications/preview',false],['publishBuildingBlock','publications',true],
+        ['previewBuildingBlockInstallation','installations/preview',false],['installBuildingBlock','installations',true],
+        ['previewBuildingBlockPolicy','policies/preview',false],['setBuildingBlockPolicy','policies',true]
+    ]) {
+        await window.ArchitectureEditorApi[method]({context:scope,previewFingerprint:'review'});
+        const call=calls.at(-1);
+        assert.equal(new URL(call.url,'https://example.test').pathname,'/api/architecture/editor/building-blocks/'+path);
+        assert.equal(call.options.headers['If-Match'],'"workspace-revision-7"');
+        assert.equal(call.options.method,'POST'); assert.equal(call.policy.retries,0);
+        assert.equal(Boolean(call.policy.preservePreconditionFailure),accept);
+    }
+    for (const call of calls) {
+        const url=new URL(call.url,'https://example.test');
+        assert.equal(url.searchParams.get('workspaceId'),'private target');
+        assert.equal(url.searchParams.get('repositoryId'),'target');
+        assert.equal(call.policy.pinnedWorkspaceId,'private target');
+    }
+});
+test('building-block inventory retains a historical Git commit and the explicit empty central-workspace pin',async()=>{
+    const calls=[],window={TaxonomyApiClient:{getJson:async(url,policy)=>{calls.push({url,policy});return {};}}};
+    vm.runInNewContext(await readFile(new URL('api/architecture-editor-api.js',root),'utf8'),{window,URLSearchParams});
+    const commit='a'.repeat(40),scope={repositoryId:'source',workspaceScopeKey:'__shared__',branch:'main',
+        commit,revision:0,writeMode:'READ_ONLY'};
+    await window.ArchitectureEditorApi.buildingBlockInstallations(scope);
+    const url=new URL(calls[0].url,'https://example.test');
+    assert.equal(url.searchParams.get('commit'),commit);
+    assert.equal(url.searchParams.has('revision'),false);
+    assert.equal(url.searchParams.get('workspaceId'),'');
+    assert.equal(calls[0].policy.pinnedWorkspaceId,'');
+});
 for(const basePath of ['', '/taxonomy'])for(const namedRouting of [false,true])test(`event streams retain exact workspace pins under ${basePath || '/'} (named routing ${namedRouting})`,async()=>{
     const calls=[],context=vm.createContext({URL,URLSearchParams});context.window=context;
     context.location={href:'https://example.test'+basePath+'/',origin:'https://example.test'};

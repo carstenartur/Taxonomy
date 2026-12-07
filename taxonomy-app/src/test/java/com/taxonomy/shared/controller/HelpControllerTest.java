@@ -184,6 +184,24 @@ class HelpControllerTest {
     }
 
     @Test
+    void buildingBlockGuideIsDiscoverableAndReadableInBothLanguages() throws Exception {
+        for (String language : List.of("en", "de")) {
+            mockMvc.perform(get("/help").param("lang", language).accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.filename == 'ARCHITECTURE_BUILDING_BLOCKS')].title")
+                            .value(language.equals("de") ? "Architekturbausteine" : "Architecture building blocks"))
+                    .andExpect(jsonPath("$[?(@.filename == 'ARCHITECTURE_BUILDING_BLOCKS')].audience")
+                            .value(language.equals("de") ? "Alle" : "Everyone"));
+            mockMvc.perform(get("/help/ARCHITECTURE_BUILDING_BLOCKS").param("lang", language).accept(MediaType.TEXT_HTML))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
+                    .andExpect(content().string(containsString(language.equals("de")
+                            ? "Ganze Architekturbausteine wiederverwenden"
+                            : "Reuse a complete architecture building block")));
+        }
+    }
+
+    @Test
     void tocContainsExpectedFields() throws Exception {
         mockMvc.perform(get("/help").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())

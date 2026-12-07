@@ -471,6 +471,8 @@ public final class RequirementRelationSearch {
                 }
                 for (var source : sources) for (var part : source.contributions())
                     if (part.handoff() != null && part.handoff().position() == Handoff.Position.START) leads.add(part);
+                for (var source : sources) for (var part : source.contributions())
+                    if (part.handoff() != null && part.handoff().position() == Handoff.Position.END) leads.add(part);
                 for (var lead : leads) {
                     if (protocol.gapPeer(lead) == null) continue;
                     int reserve = options.protectsBranchReview() ? gaps.initialReviewAllowance(lead, earlier) : 0;

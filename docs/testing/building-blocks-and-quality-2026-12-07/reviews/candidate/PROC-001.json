@@ -1,0 +1,34 @@
+{
+  "reviewer": "Independent assistant functional architecture review (not human; blinded arms A/B)",
+  "snapshotId": "ae334973-6314-4c6d-8d1f-30226ca683d3",
+  "snapshotSha256": "e6c74ea8adefb92a11ed66147c823ee4c7656dccd3474a203ea910f7943f059c",
+  "oracleSha256": "059afc42f70893d9cea14ad4338c2b9195e645b6413993358b462b82f85af706",
+  "usableDraft": false,
+  "usabilityRationale": "Kein vollständiges Orakelkriterium ist SUPPORTED; damit ist die kriteriumsgebundene Freigabe als brauchbarer Benchmarkentwurf nicht erfüllt. Nützliches Fragment: zwei bestätigte Zustandsübergaben verbinden die Begründung und Vorlage desselben Bewertungsberichts über BP-1964, IP-1158 und BP-1101. Dokumentierte Zuschlagsentscheidung und eigenständiger Rückgabepfad fehlen. Die örtlichen Wertgrenzen bleiben ausdrücklich offen.",
+  "criteria": [
+    {
+      "id": "PROC-AWARD",
+      "verdict": "PARTIAL",
+      "rationale": "Das Gremium erzeugt die begründete Empfehlung im Bericht; derselbe Bericht gelangt über die korrekt gerichtete CONSUMES-Beziehung zur Leitung. Der verbundene Pfad endet ausdrücklich vor dem Zuschlag. Die vorausgehende Angebotsbewertung wird als Eingangszustand vorausgesetzt; für die dokumentierte Leitungsentscheidung und ihren Zuschlagszustand gibt es keinen bestätigten Übergang. Der vollständige Vergabepfad ist daher nicht belegt.",
+      "pointers": [
+        "/analysis/relationSearchReport/functionalFlows/0",
+        "/analysis/architectureView/includedRelationships/0",
+        "/analysis/architectureView/includedRelationships/1",
+        "/analysis/requirementEvidence/workflowSteps/1",
+        "/analysis/requirementEvidence/duties/0"
+      ]
+    },
+    {
+      "id": "PROC-RETURN",
+      "verdict": "MISSING",
+      "rationale": "Die Rückgabe desselben Berichts bei Ablehnung wird in Quellenbeiträgen genannt, aber keine akzeptierte Beziehung oder bestätigte Zustandsübergabe führt von der ablehnenden Leitung zum ursprünglichen Gremium. Der Rollenprüfschritt bleibt ohne Zeugen offen; die vorhandenen Flüsse behandeln ausschließlich Berichtserstellung und erste Vorlage.",
+      "pointers": [
+        "/analysis/requirementEvidence/workflowSteps/2",
+        "/analysis/requirementEvidence/witnesses/3",
+        "/analysis/requirementEvidence/witnesses/10",
+        "/analysis/relationSearchReport/functionalFlows",
+        "/analysis/architectureView/includedRelationships"
+      ]
+    }
+  ]
+}

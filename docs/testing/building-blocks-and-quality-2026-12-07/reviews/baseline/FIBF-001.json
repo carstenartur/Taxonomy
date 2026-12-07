@@ -1,0 +1,97 @@
+{
+  "reviewer": "Independent assistant functional architecture review (not human; blinded arms A/B)",
+  "snapshotId": "155545a9-8258-433e-99a4-3ff9369bb478",
+  "snapshotSha256": "6278298a18388dd5fe0b370bc2413f9c46f7e7fa2e845ac8096f142edce83e76",
+  "oracleSha256": "d48d3f4c2788dcf5c02aa0cc354f9f39bd6a9b08f977024e40355fb1d00355d3",
+  "usableDraft": false,
+  "usabilityRationale": "Kein erforderlicher fachlicher Vollzug ist durch eine Beziehung oder Zustandsübergabe belegt. Die Architektur enthält nur eine quellenbasierte Zuordnung zur Kontenmanagementrolle, ohne Lieferantenübergabe, Rechnungsobjekte, Abgleich, Freigabe oder Sperre. Die offene Kanalwahl wird respektiert, ergibt allein jedoch keinen brauchbaren Prozessentwurf.",
+  "criteria": [
+    {
+      "id": "FIBF-EINGANG",
+      "verdict": "MISSING",
+      "rationale": "Die Lieferanteneinreichung steht nur im Originalabschnitt. Weder ein Lieferantenakteur noch eine Übergabe seiner Rechnung an die Behörde ist als Modellbeziehung oder Zustand vorhanden.",
+      "pointers": [
+        "/analysis/requirementEvidence/passages/1",
+        "/analysis/architectureView/includedElements",
+        "/analysis/architectureView/includedRelationships",
+        "/analysis/requirementEvidence/outcomeTrace/outcomes"
+      ]
+    },
+    {
+      "id": "FIBF-DREIWEGE",
+      "verdict": "MISSING",
+      "rationale": "Der Quellenbeitrag wiederholt die drei Nachweise und ihren gemeinsamen Vorgang. Es fehlen drei unterscheidbare modellierte Eingangsobjekte, deren Vorgangsidentität und ihre Beziehungen zu einer Abgleichsfunktion. Die einzige Rollenbenennung belegt den Abgleich nicht.",
+      "pointers": [
+        "/analysis/requirementEvidence/witnesses/5",
+        "/analysis/architectureView/includedElements/0",
+        "/analysis/architectureView/includedRelationships"
+      ]
+    },
+    {
+      "id": "FIBF-ERGEBNIS",
+      "verdict": "MISSING",
+      "rationale": "Erfolgreicher Abgleich und validierte Rechnung sind nur als bedingter Quellenbeitrag wiedergegeben. Kein modellierter Zustandsübergang erzeugt aus der angenommenen Rechnung die validierte Rechnung; auch eine Weitergabe an die Freigabe fehlt.",
+      "pointers": [
+        "/analysis/requirementEvidence/witnesses/4",
+        "/analysis/requirementEvidence/outcomeTrace/outcomes",
+        "/analysis/relationSearchReport/result/edges"
+      ]
+    },
+    {
+      "id": "FIBF-MITTEL",
+      "verdict": "MISSING",
+      "rationale": "Die positive Mittelrückmeldung ist textlich als Voraussetzung benannt. Die zugehörige Pflicht bleibt ohne Zeugen offen; es gibt keine Mittelrückmeldung als Eingabe und keinen prüfbaren Guard vor der Zahlungsanforderung der Finanzstelle.",
+      "pointers": [
+        "/analysis/requirementEvidence/witnesses/3",
+        "/analysis/requirementEvidence/duties/0",
+        "/analysis/relationSearchReport/result/edges"
+      ]
+    },
+    {
+      "id": "FIBF-SPERRE",
+      "verdict": "MISSING",
+      "rationale": "Die fehlende Rückmeldung wurde als Quellenbedingung erkannt, aber nicht mit einer Sperrwirkung auf eine konkrete Zahlungsanforderung verbunden. Die Pflicht bleibt offen und das Modell enthält keine Sperrbeziehung oder Zustandsübergabe.",
+      "pointers": [
+        "/analysis/requirementEvidence/sourceProcessReview/clauses/0",
+        "/analysis/requirementEvidence/witnesses/2",
+        "/analysis/requirementEvidence/duties/1",
+        "/analysis/architectureView/includedRelationships"
+      ]
+    },
+    {
+      "id": "FIBF-KANAL",
+      "verdict": "SUPPORTED",
+      "rationale": "Die Architekturfragen lassen sowohl manuellen Eingang als auch Schnittstelle ausdrücklich zu und behandeln technische Import- beziehungsweise Übertragungsdienste als noch nicht festgelegt. Die akzeptierte Architektur erzwingt keinen Kanal. Der exakte Offenheitssatz ist in zwei Originalpassagen erhalten; im separaten sourceDecisions-Feld wurde er allerdings nicht erfasst.",
+      "pointers": [
+        "/analysis/requirementEvidence/witnesses/0",
+        "/analysis/requirementEvidence/witnesses/1",
+        "/analysis/requirementEvidence/passages/8",
+        "/analysis/requirementEvidence/passages/9",
+        "/analysis/requirementEvidence/outcomeTrace/sourceDecisions",
+        "/analysis/architectureView/includedRelationships"
+      ]
+    },
+    {
+      "id": "FIBF-ZAHLUNG",
+      "verdict": "MISSING",
+      "rationale": "Es gibt weder einen funktionalen Verlauf noch akzeptierte Beziehungen: Lieferant, drei vorgangsidentische Eingaben, erfolgreicher Abgleich, positive Mittelrückmeldung und Zahlungsanforderung bilden keine prüfbare Kette. Die Quellenwiederholungen ersetzen diesen Hauptpfad nicht.",
+      "pointers": [
+        "/analysis/requirementEvidence/outcomeTrace/outcomes",
+        "/analysis/relationSearchReport/result/edges",
+        "/analysis/architectureView/includedRelationships",
+        "/analysis/requirementEvidence/duties"
+      ]
+    },
+    {
+      "id": "FIBF-OHNE-MITTEL",
+      "verdict": "MISSING",
+      "rationale": "Kein unabhängiger Ausnahmeweg verbindet eine erfolgreich validierte Rechnung bei ausstehender Mittelrückmeldung mit einer gesperrten Zahlungsanforderung derselben Rechnung. Vorhanden sind nur Quellenbedingung und offene Pflicht, ohne Objektidentität oder Sperrwirkung im Modell.",
+      "pointers": [
+        "/analysis/requirementEvidence/sourceProcessReview/clauses/0",
+        "/analysis/requirementEvidence/duties/1",
+        "/analysis/requirementEvidence/outcomeTrace/outcomes",
+        "/analysis/relationSearchReport/result/edges"
+      ]
+    }
+  ]
+}

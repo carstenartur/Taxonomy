@@ -145,3 +145,5 @@ taxonomy-app/src/test/js/saved-evidence-perspectives.cjs
 .github/scripts/graph-saved-handoff.browser.test.mjs
 .github/scripts/firefox-aria-snapshot.browser.test.mjs
 .github/scripts/playwright-browser-runtime.test.mjs
+
+.github/scripts/architecture-building-blocks.browser.test.mjs

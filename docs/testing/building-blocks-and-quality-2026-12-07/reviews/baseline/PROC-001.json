@@ -1,0 +1,33 @@
+{
+  "reviewer": "Independent assistant functional architecture review (not human; blinded arms A/B)",
+  "snapshotId": "1cfa3e6f-ed6b-4bb7-a6bd-a6bf5b5e73d7",
+  "snapshotSha256": "a53cd3b3ef4dc52d0ea08d68dd9b700cff1391a234d151e50656f93c2c57caa7",
+  "oracleSha256": "059afc42f70893d9cea14ad4338c2b9195e645b6413993358b462b82f85af706",
+  "usableDraft": false,
+  "usabilityRationale": "Kein vollständiges Orakelkriterium ist SUPPORTED; damit ist die kriteriumsgebundene Freigabe als brauchbarer Benchmarkentwurf nicht erfüllt. Nützliche Fragmente sind die bestätigte Vorlage eines vorhandenen Bewertungsberichts und die bedingte Verbrauchsbeziehung für dessen Rückgabe. Berichtserstellung, dokumentierte Zuschlagsentscheidung und vollständiger Rückgabepfad bleiben ohne durchgängigen Zustandsnachweis. Die örtlichen Wertgrenzen bleiben ausdrücklich offen.",
+  "criteria": [
+    {
+      "id": "PROC-AWARD",
+      "verdict": "PARTIAL",
+      "rationale": "Eine bestätigte CONSUMES-Übergabe erhält Gremium, Bericht und Leitung korrekt und endet bei der Vorlage ohne Zuschlagswirkung. Die PRODUCES-Kante ist fachlich zugeordnet, vermischt jedoch den bereits begründeten Bericht mit seiner Vorlage; ihre Übergabe ist nicht bestätigt und connectedPath bleibt leer. Für die dokumentierte Leitungsentscheidung fehlt der Übergang zum erteilten Zuschlag.",
+      "pointers": [
+        "/analysis/relationSearchReport/functionalFlows/0",
+        "/analysis/architectureView/includedRelationships/0/requirementEvidence/0/evidence",
+        "/analysis/architectureView/includedRelationships/1",
+        "/analysis/requirementEvidence/workflowSteps/1"
+      ]
+    },
+    {
+      "id": "PROC-RETURN",
+      "verdict": "PARTIAL",
+      "rationale": "Ein verifizierter, bedingter CONSUMES-Zeuge ordnet denselben zurückgegebenen Bericht dem Auswahlprozess des Gremiums zu und nennt die Ablehnung der Leitung als Auslöser. Das ist ein nützliches Beziehungsfragment. Es fehlt jedoch eine bestätigte Übergabe mit Ablehnungs- und Rückgabezustand; die als OPTIONAL geführte Beziehung fehlt in der Architekturansicht und bildet keinen eigenständigen Rückgabepfad.",
+      "pointers": [
+        "/analysis/requirementEvidence/witnesses/12",
+        "/analysis/relationSearchReport/result/edges/2",
+        "/analysis/requirementEvidence/workflowSteps/2",
+        "/analysis/architectureView/includedRelationships",
+        "/analysis/relationSearchReport/functionalFlows"
+      ]
+    }
+  ]
+}

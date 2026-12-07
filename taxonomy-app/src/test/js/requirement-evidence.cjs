@@ -170,6 +170,68 @@ function workflowResult() {
             overview:{passages:1,withEvidence:0,unvisited:1,unattributable:0,priorities:[],omittedIssues:0,modelVerifiedWitnesses:0}}};
 }
 
+test('workflow gaps have readable German and English labels on live and saved results', () => {
+    const api = renderer();
+    const labels = {
+        MISSING_START:['No initial transfer has been proposed.', 'Der Anfang des Ablaufs ist noch nicht beschrieben.'],
+        MISSING_END:['The final transfer is missing.', 'Der abschließende Übergabeschritt fehlt.'],
+        UNCONFIRMED_STEPS:['Transfers still need independent confirmation.', 'Übergaben sind noch nicht unabhängig bestätigt.'],
+        UNMAPPED_STEPS:['Concrete counterparts or allowed catalogue relationships are missing.', 'Konkrete Gegenstellen oder zulässige Katalogbeziehungen fehlen.'],
+        DISCONNECTED_BOUNDARY:['Transfers do not join at the same element and object state.', 'Übergaben schließen bei Element oder Objektzustand nicht aneinander an.'],
+        CONDITION_COMPATIBILITY_OPEN:['The conditions have not been shown to hold together.', 'Die gemeinsame Gültigkeit der Bedingungen ist noch nicht belegt.'],
+        CONDITION_CONFLICT:['The path requires opposite outcomes of the same decision.', 'Der Pfad setzt gegensätzliche Ausgänge derselben Entscheidung voraus.'],
+        NO_FUNCTIONAL_TRANSFER:['No functional transfer has been described.', 'Es ist keine funktionale Übergabe beschrieben.']
+    };
+    for (const [kind, translations] of Object.entries(labels)) {
+        const data = workflowResult(), flow = data.relationSearchReport.functionalFlows[0];
+        flow.connectedPath = [];
+        flow.steps[0].state = 'OPEN';
+        flow.pathDiagnostics = [{kind,stepIndices:[0,1]}];
+        for (const surface of ['live','portfolio']) for (const [i, locale] of ['en','de'].entries()) {
+            const html = api.html(data,{surface,locale});
+            assert.match(html,/data-workflow-diagnostics/);
+            assert.ok(html.includes(translations[i]), kind + ' in ' + locale);
+            assert.match(html,/#1, #2/);
+            assert.doesNotMatch(html,/Connected, model-checked path|Zusammenhängender, modellgeprüfter Pfad/);
+        }
+    }
+});
+
+test('diagnostic data cannot inject text, reference nonexistent steps or override path validation', () => {
+    const api = renderer();
+    for (const indices of [[-1],[2],[0.5],['0'],[0,0],[0,,1],[],null,'0,1']) {
+        const data = workflowResult(), flow = data.relationSearchReport.functionalFlows[0];
+        flow.connectedPath = [];
+        flow.pathDiagnostics = [{kind:'MISSING_START',stepIndices:indices}];
+        assert.doesNotMatch(api.html(data),/data-workflow-diagnostics/);
+    }
+    const data = workflowResult(), flow = data.relationSearchReport.functionalFlows[0];
+    flow.connectedPath = [];
+    flow.pathDiagnostics = [{kind:'<ImG src=x onerror=alert(1)>',stepIndices:[0]},
+        {kind:'__proto__',stepIndices:[0]}, {kind:'UNCONFIRMED_STEPS',stepIndices:[0],text:'<ScRiPt>unsafe</ScRiPt>'}];
+    const html = api.html(data);
+    assert.match(html,/Transfers still need independent confirmation/);
+    assert.match(html,/Store &lt;result&gt;/);
+    assert.doesNotMatch(html,/<(?:img|script)\b|__proto__|unsafe|Connected, model-checked path/i);
+    flow.connectedPath = [0,1];
+    assert.match(api.html(data),/Connected, model-checked path: 1 → 2/);
+    assert.doesNotMatch(api.html(data),/data-workflow-diagnostics/);
+});
+
+test('saved workflow diagnostics obey source revocation and catalogue scope', () => {
+    const api = renderer(), data = workflowResult(), report = data.relationSearchReport;
+    const flow = report.functionalFlows[0];
+    flow.connectedPath = [];
+    flow.pathDiagnostics = [{kind:'DISCONNECTED_BOUNDARY',stepIndices:[0,1]}];
+    const saved = {...data,architectureView:{relationSearchReport:report}};
+    delete saved.relationSearchReport;
+    assert.match(api.html(saved,{surface:'portfolio'}),/data-workflow-diagnostics/);
+    for (const revoked of [{...saved,relationSearchReport:null}, {...saved,analysisScope:{taxonomyRoots:['CR']}},
+        {...saved,analysisScope:{mode:'TAXONOMIES_ONLY'}},
+        {...saved,requirementEvidence:{...data.requirementEvidence,sourceSha256:'another-source'}}])
+        assert.doesNotMatch(api.html(revoked,{surface:'portfolio'}),/data-workflow-diagnostics|Store &lt;result&gt;/);
+});
+
 test('live and saved workflows show source anchors and model checks including open handoffs', () => {
     const data = workflowResult(), report = data.relationSearchReport;
     const flow = report.functionalFlows[0];

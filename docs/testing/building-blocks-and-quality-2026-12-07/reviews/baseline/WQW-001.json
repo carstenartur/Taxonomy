@@ -1,0 +1,37 @@
+{
+  "reviewer": "Independent assistant functional architecture review (not human; blinded arms A/B)",
+  "snapshotId": "abcb43f1-5b37-4198-b2ae-722c939d39e2",
+  "snapshotSha256": "d22f978fc12c8309057f7fa9d4c105a3284fb836a33df9365eec877148ad94d8",
+  "oracleSha256": "88f093dcbdc97db16d3aab18bc4ae46aeef8a3a70e1eecd1dc94aea87869183f",
+  "usableDraft": false,
+  "usabilityRationale": "Kein vollständiges Orakelkriterium ist SUPPORTED; damit ist die kriteriumsgebundene Freigabe als brauchbarer Benchmarkentwurf nicht erfüllt. Nützliches Fragment: eine akzeptierte REALIZES-Beziehung ordnet den Abruf von Bearbeitungsständen der Datenzugriffsfunktion zu. Auftragskennung, dauerhafte Annahme, Verarbeitung, Eigentümerprüfung und Wiederanlauf bleiben ohne Zustands- oder Übergabenachweis.",
+  "criteria": [
+    {
+      "id": "WQW-RESULT",
+      "verdict": "PARTIAL",
+      "rationale": "Eine verifizierte REALIZES-Beziehung weist den Abruf von Bearbeitungsständen der Datenzugriffsfunktion zu. Annahme, Hintergrundverarbeitung und dauerhafte Ergebnisse stehen dagegen nur in Quellenbeiträgen; es gibt keinen funktionalen Fluss. Dieselbe Auftragskennung ist an keiner Kette von Übergaben nachvollziehbar, und Eigentümerbindung sowie dauerhafte Annahmebestätigung besitzen keine modellierten Guards beziehungsweise Zustandsübergänge.",
+      "pointers": [
+        "/analysis/architectureView/includedRelationships/0",
+        "/analysis/requirementEvidence/witnesses/14",
+        "/analysis/requirementEvidence/workflowSteps/0",
+        "/analysis/requirementEvidence/workflowSteps/1",
+        "/analysis/requirementEvidence/workflowSteps/2",
+        "/analysis/requirementEvidence/outcomeTrace/outcomes"
+      ]
+    },
+    {
+      "id": "WQW-RESTART",
+      "verdict": "MISSING",
+      "rationale": "Die Queue ist nur quellenbasiert benannt. Es fehlt ein Wiederanlaufpfad, der den dauerhaft angenommenen Auftrag nach der Unterbrechung erneut findet, mit derselben Kennung fortsetzt und eine zweite fachliche Ergebniswirkung verhindert. Wiederanlauferhalt, Einmalwirkung und Beherrschung der Speicher-Übergabe-Lücke bleiben offene Pflichten ohne Zeugen.",
+      "pointers": [
+        "/analysis/architectureView/includedElements/2",
+        "/analysis/requirementEvidence/workflowSteps/3",
+        "/analysis/requirementEvidence/workflowSteps/4",
+        "/analysis/requirementEvidence/duties/3",
+        "/analysis/requirementEvidence/duties/4",
+        "/analysis/requirementEvidence/duties/5",
+        "/analysis/requirementEvidence/outcomeTrace/outcomes"
+      ]
+    }
+  ]
+}

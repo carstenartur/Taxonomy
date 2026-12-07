@@ -106,10 +106,12 @@ public final class ArchitectureDslCommands {
             if ("evidence".equals(block.getKind()) && block.property(SnapshotEvidence.VIEW) != null)
                 require(blocks, "view:" + block.property(SnapshotEvidence.VIEW));
             for (String member : AnalysisSnapshotAdoption.relationMembers(block)) require(blocks, "relation:" + member);
+            for (String member : ArchitectureBuildingBlocks.relationMembers(block)) require(blocks, "relation:" + member);
         }
         validateContainment(blocks);
         validatePackages(source);
         validateOrganizations(source);
+        ArchitectureBuildingBlocks.validate(source);
         try { com.taxonomy.dsl.planning.PlanningInformation.validateReferences(source); }
         catch (IllegalArgumentException invalid) { throw problem("INVALID_REFERENCE", "source", invalid.getMessage()); }
     }
@@ -138,6 +140,9 @@ public final class ArchitectureDslCommands {
         Objects.requireNonNull(source, "source");
         Map<String, BlockAst> blocks = ArchitectureSemanticPatch.index(source);
         return switch (command) {
+            case PublishBuildingBlock publication -> ArchitectureBuildingBlocks.publish(this, source, publication);
+            case AdoptBuildingBlock installation -> ArchitectureBuildingBlocks.adopt(this, source, installation);
+            case SetBuildingBlockPolicy policy -> ArchitectureBuildingBlocks.policy(this, source, policy);
             case ReviewRequirementRealization review -> com.taxonomy.dsl.requirements.RequirementRealization.record(
                     source, review.requirementId(), review.review());
             case AdoptAnalysisSnapshot adoption -> AnalysisSnapshotAdoption.apply(this, source, adoption);
@@ -171,6 +176,7 @@ public final class ArchitectureDslCommands {
             case UpsertArchitectureView view -> exchangeView(source, blocks, view);
             case DeleteArchitectureView view -> {
                 var existing = require(blocks, "view:" + view.id());
+                requireOrdinaryView(existing);
                 requireNoDependencies(view.id(), dependencies(blocks, existing));
                 yield ArchitectureSemanticPatch.replace(source, existing, null);
             }
@@ -191,6 +197,7 @@ public final class ArchitectureDslCommands {
                 && !ArchitectureBrief.ownsChange(before, after, change.id())
                 && !ownedEvidence.contains(change.id())
                 && !AnalysisSnapshotAdoption.isAdoptionView(change)
+                && !ArchitectureBuildingBlocks.ownsView(change)
                 && !com.taxonomy.dsl.requirements.RequirementRealization.reviewOnlyChange(before, after, change.id())
                 && !com.taxonomy.dsl.planning.PlanningInformation.planningOnlyChange(before, after, change.id()))) {
             throw problem("NOT_UNDOABLE", "targetOperationId", "Target contains unsupported semantic objects");
@@ -218,6 +225,7 @@ public final class ArchitectureDslCommands {
             if (changed.contains(ArchitectureSemanticPatch.key(block)) && "view".equals(block.getKind())) {
                 for (String member : block.propertyValues("include")) require(blocks, "element:" + member);
                 for (String member : AnalysisSnapshotAdoption.relationMembers(block)) require(blocks, "relation:" + member);
+                for (String member : ArchitectureBuildingBlocks.relationMembers(block)) require(blocks, "relation:" + member);
             }
             if (!"relation".equals(block.getKind())) continue;
             RelationKey key = relationKey(block);
@@ -233,6 +241,7 @@ public final class ArchitectureDslCommands {
         validateContainment(blocks);
         validatePackages(next);
         validateOrganizations(next);
+        ArchitectureBuildingBlocks.validate(next);
         if (ArchitectureBrief.presentIn(blocks)
                 && original.stream().anyMatch(change -> change.id().startsWith("source:")
                         || change.id().startsWith("sourceVersion:") || change.id().startsWith("sourceFragment:"))
@@ -560,6 +569,7 @@ public final class ArchitectureDslCommands {
         if (command.members().size() > 10000) throw problem("ITEM_LIMIT", "members", "View has too many members");
         command.members().forEach(id -> require(blocks, "element:" + id));
         BlockAst existing = blocks.get("view:" + command.id());
+        if (existing != null) requireOrdinaryView(existing);
         List<PropertyAst> values = new ArrayList<>();
         if (existing != null) {
             requireUnambiguousViewProperties(existing);
@@ -573,6 +583,11 @@ public final class ArchitectureDslCommands {
         command.members().stream().distinct().forEach(id -> values.add(new PropertyAst("include", id, null)));
         command.properties().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> values.add(new PropertyAst(e.getKey(), e.getValue(), null)));
         return ArchitectureSemanticPatch.replace(source, existing, new BlockAst("view", List.of(command.id()), values, List.of(), command.properties(), null));
+    }
+
+    private static void requireOrdinaryView(BlockAst view) {
+        if (view.property(ArchitectureBuildingBlocks.KIND) != null)
+            throw problem("READ_ONLY_PROPERTY", "view", "A building block manifest requires its publication or installation command");
     }
 
     private static String clearElementProperties(String source, Map<String, BlockAst> blocks, ClearArchitectureElementProperties command) {
@@ -788,7 +803,8 @@ public final class ArchitectureDslCommands {
                 references = "evidence".equals(candidate.getKind()) && id.equals(candidate.property(SnapshotEvidence.VIEW));
             } else if ("relation".equals(removed.getKind())) {
                 references = relationKey(removed).id().equals(candidate.property("for-relation"))
-                        || AnalysisSnapshotAdoption.relationMembers(candidate).contains(relationKey(removed).id());
+                        || AnalysisSnapshotAdoption.relationMembers(candidate).contains(relationKey(removed).id())
+                        || ArchitectureBuildingBlocks.relationMembers(candidate).contains(relationKey(removed).id());
             }
             if (references) dependencies.add(ArchitectureSemanticPatch.key(candidate));
         }

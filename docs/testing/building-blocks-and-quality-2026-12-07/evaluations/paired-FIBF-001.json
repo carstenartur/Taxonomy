@@ -1,0 +1,192 @@
+{
+  "baseline" : {
+    "oracleSha256" : "d48d3f4c2788dcf5c02aa0cc354f9f39bd6a9b08f977024e40355fb1d00355d3",
+    "submittedAnalysisSettings" : {
+      "provider" : "CUSTOM_OPENAI",
+      "analysisLanguage" : "de",
+      "maxArchitectureNodes" : 48,
+      "candidateReview" : true,
+      "model" : {
+        "scope" : {
+          "taxonomyRoots" : [ "BP", "BR", "CP", "CI", "CO", "CR", "IP", "UA" ],
+          "architectureFragments" : true,
+          "mode" : "FULL"
+        }
+      }
+    },
+    "benchmarkPaths" : {
+      "main" : "FIBF-ZAHLUNG",
+      "exception" : "FIBF-OHNE-MITTEL"
+    },
+    "firstObservedBenchmarkPaths" : {
+      "main" : null,
+      "exception" : null
+    },
+    "observations" : [ {
+      "attempt" : "1",
+      "snapshotId" : "155545a9-8258-433e-99a4-3ff9369bb478",
+      "snapshotSha256" : "6278298a18388dd5fe0b370bc2413f9c46f7e7fa2e845ac8096f142edce83e76",
+      "elapsedToObservedSnapshotMs" : 175207,
+      "technicalStatus" : "PARTIAL",
+      "model" : "assistant-path-review",
+      "provider" : "CUSTOM_OPENAI",
+      "taxonomyFingerprint" : "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+      "promptFingerprint" : "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+      "analysisScope" : {
+        "taxonomyRoots" : [ "BP", "BR", "CI", "CO", "CP", "CR", "IP", "UA" ],
+        "mode" : "FULL",
+        "architectureFragments" : true
+      },
+      "sourceSha256" : "a3914d7d6b699eb9dc08f59279c25cf589ead2080690f1954a8ea0669a2d0e56",
+      "expectedSourceDecisionRecorded" : false,
+      "jobSha256" : "805db152df7873a422656d4f9a21a02507847acd2ccca6bba126a05e4e386f2c",
+      "relationStopReason" : "",
+      "maxTotalCalls" : 64,
+      "callsPerSlice" : 16,
+      "relationCalls" : 16,
+      "relationCallsThisCycle" : 16,
+      "journalAttemptedCalls" : 18,
+      "journalCompletedCalls" : 14,
+      "functionalReview" : {
+        "reviewer" : "Independent assistant functional architecture review (not human; blinded arms A/B)",
+        "DUTY" : {
+          "CONTRADICTED" : 0,
+          "MISSING" : 5,
+          "PARTIAL" : 0,
+          "SUPPORTED" : 1,
+          "UNASSESSED" : 0
+        },
+        "PATH" : {
+          "CONTRADICTED" : 0,
+          "MISSING" : 2,
+          "PARTIAL" : 0,
+          "SUPPORTED" : 0,
+          "UNASSESSED" : 0
+        },
+        "openCriteria" : [ "FIBF-EINGANG", "FIBF-DREIWEGE", "FIBF-ERGEBNIS", "FIBF-MITTEL", "FIBF-SPERRE", "FIBF-ZAHLUNG", "FIBF-OHNE-MITTEL" ],
+        "humanCorrectionSeconds" : null,
+        "assistantCorrectionSeconds" : null,
+        "unsupportedAdditions" : null,
+        "benchmarkPathVerdicts" : {
+          "main" : "MISSING",
+          "exception" : "MISSING"
+        },
+        "requiredPathCoverage" : {
+          "supported" : 0,
+          "required" : 2,
+          "recall" : 0.0
+        }
+      },
+      "relay" : {
+        "completedRequestsContainingExactSource" : 16,
+        "deliveredRequestsContainingExactSource" : 16,
+        "otherReceiptsOverlappingWindow" : 0,
+        "sourceBoundRelayWaitMs" : 171558,
+        "attestedFreshDeliveries" : 16,
+        "unclassifiedDeliveries" : 0,
+        "sourceBoundRequestsAcrossWindowBoundary" : 0,
+        "freshModelCalls" : 16,
+        "requestsWithoutTerminalReceiptForModel" : 0
+      }
+    } ],
+    "caseId" : "FIBF-001",
+    "firstObservedSupportedPath" : null,
+    "firstObservedUsableDraft" : null,
+    "unobservedRelationBudgets" : [ 32, 64 ]
+  },
+  "candidate" : {
+    "oracleSha256" : "d48d3f4c2788dcf5c02aa0cc354f9f39bd6a9b08f977024e40355fb1d00355d3",
+    "submittedAnalysisSettings" : {
+      "provider" : "CUSTOM_OPENAI",
+      "analysisLanguage" : "de",
+      "maxArchitectureNodes" : 48,
+      "candidateReview" : true,
+      "model" : {
+        "scope" : {
+          "taxonomyRoots" : [ "BP", "BR", "CP", "CI", "CO", "CR", "IP", "UA" ],
+          "mode" : "FULL",
+          "architectureFragments" : true
+        }
+      }
+    },
+    "benchmarkPaths" : {
+      "main" : "FIBF-ZAHLUNG",
+      "exception" : "FIBF-OHNE-MITTEL"
+    },
+    "firstObservedBenchmarkPaths" : {
+      "main" : null,
+      "exception" : null
+    },
+    "observations" : [ {
+      "attempt" : "1",
+      "snapshotId" : "0050fa31-da56-4d7e-b1eb-d5f43f047d5a",
+      "snapshotSha256" : "7a76a69949eb71ee428a8c37d96fc3102b6fbda1308fb4290cf0abc82ee3cd07",
+      "elapsedToObservedSnapshotMs" : 227928,
+      "technicalStatus" : "PARTIAL",
+      "model" : "assistant-path-review",
+      "provider" : "CUSTOM_OPENAI",
+      "taxonomyFingerprint" : "ad093001cee3944e131bdb1963b8e66966530bb43da5c74c7686f0b94b472459",
+      "promptFingerprint" : "ef0c8c61c82c1c815462d0e1465a35c3f0d65f95ba53bf24a871643329b94fc7",
+      "analysisScope" : {
+        "taxonomyRoots" : [ "BP", "BR", "CI", "CO", "CP", "CR", "IP", "UA" ],
+        "mode" : "FULL",
+        "architectureFragments" : true
+      },
+      "sourceSha256" : "a3914d7d6b699eb9dc08f59279c25cf589ead2080690f1954a8ea0669a2d0e56",
+      "expectedSourceDecisionRecorded" : false,
+      "jobSha256" : "281d46cacf186078e7bcb25111d561a7fe87c345327759cb943894d723f9dd5a",
+      "relationStopReason" : "",
+      "maxTotalCalls" : 64,
+      "callsPerSlice" : 16,
+      "relationCalls" : 16,
+      "relationCallsThisCycle" : 16,
+      "journalAttemptedCalls" : 18,
+      "journalCompletedCalls" : 13,
+      "functionalReview" : {
+        "reviewer" : "Independent assistant functional architecture review (not human; blinded arms A/B)",
+        "DUTY" : {
+          "CONTRADICTED" : 0,
+          "MISSING" : 5,
+          "PARTIAL" : 0,
+          "SUPPORTED" : 1,
+          "UNASSESSED" : 0
+        },
+        "PATH" : {
+          "CONTRADICTED" : 0,
+          "MISSING" : 2,
+          "PARTIAL" : 0,
+          "SUPPORTED" : 0,
+          "UNASSESSED" : 0
+        },
+        "openCriteria" : [ "FIBF-EINGANG", "FIBF-DREIWEGE", "FIBF-ERGEBNIS", "FIBF-MITTEL", "FIBF-SPERRE", "FIBF-ZAHLUNG", "FIBF-OHNE-MITTEL" ],
+        "humanCorrectionSeconds" : null,
+        "assistantCorrectionSeconds" : null,
+        "unsupportedAdditions" : null,
+        "benchmarkPathVerdicts" : {
+          "main" : "MISSING",
+          "exception" : "MISSING"
+        },
+        "requiredPathCoverage" : {
+          "supported" : 0,
+          "required" : 2,
+          "recall" : 0.0
+        }
+      },
+      "relay" : {
+        "completedRequestsContainingExactSource" : 16,
+        "deliveredRequestsContainingExactSource" : 16,
+        "otherReceiptsOverlappingWindow" : 0,
+        "sourceBoundRelayWaitMs" : 222592,
+        "attestedFreshDeliveries" : 16,
+        "unclassifiedDeliveries" : 0,
+        "sourceBoundRequestsAcrossWindowBoundary" : 0,
+        "freshModelCalls" : 16,
+        "requestsWithoutTerminalReceiptForModel" : 0
+      }
+    } ],
+    "caseId" : "FIBF-001",
+    "firstObservedSupportedPath" : null,
+    "firstObservedUsableDraft" : null,
+    "unobservedRelationBudgets" : [ 32, 64 ]
+  }
+}

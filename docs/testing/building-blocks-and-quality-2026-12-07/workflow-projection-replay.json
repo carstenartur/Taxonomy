@@ -1,0 +1,74 @@
+{
+  "method" : "Recompute the read-only workflowSteps getter from each original saved register; no model calls or artifact edits.",
+  "compiledSourceCommit" : "7bf07909f960f4f58dd833720ec0feb304c0cf8a",
+  "workflowPathEvidenceClassSha256" : "6815caf3905917ad51fc2107097eb53ac240e744e3c2db7075239ed2e97eb2fc",
+  "cases" : [ {
+    "arm" : "baseline",
+    "caseId" : "PROC-001",
+    "snapshotId" : "1cfa3e6f-ed6b-4bb7-a6bd-a6bf5b5e73d7",
+    "snapshotSha256" : "a53cd3b3ef4dc52d0ea08d68dd9b700cff1391a234d151e50656f93c2c57caa7",
+    "sourceSha256" : "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+    "retainedWitnesses" : 157,
+    "retainedDuties" : 1,
+    "beforeSteps" : 3,
+    "afterSteps" : 3,
+    "unchanged" : true
+  }, {
+    "arm" : "baseline",
+    "caseId" : "FIBF-001",
+    "snapshotId" : "155545a9-8258-433e-99a4-3ff9369bb478",
+    "snapshotSha256" : "6278298a18388dd5fe0b370bc2413f9c46f7e7fa2e845ac8096f142edce83e76",
+    "sourceSha256" : "a3914d7d6b699eb9dc08f59279c25cf589ead2080690f1954a8ea0669a2d0e56",
+    "retainedWitnesses" : 109,
+    "retainedDuties" : 2,
+    "beforeSteps" : 0,
+    "afterSteps" : 0,
+    "unchanged" : true
+  }, {
+    "arm" : "baseline",
+    "caseId" : "WQW-001",
+    "snapshotId" : "abcb43f1-5b37-4198-b2ae-722c939d39e2",
+    "snapshotSha256" : "d22f978fc12c8309057f7fa9d4c105a3284fb836a33df9365eec877148ad94d8",
+    "sourceSha256" : "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+    "retainedWitnesses" : 673,
+    "retainedDuties" : 8,
+    "beforeSteps" : 5,
+    "afterSteps" : 5,
+    "unchanged" : true
+  }, {
+    "arm" : "candidate",
+    "caseId" : "PROC-001",
+    "snapshotId" : "ae334973-6314-4c6d-8d1f-30226ca683d3",
+    "snapshotSha256" : "e6c74ea8adefb92a11ed66147c823ee4c7656dccd3474a203ea910f7943f059c",
+    "sourceSha256" : "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+    "retainedWitnesses" : 186,
+    "retainedDuties" : 1,
+    "beforeSteps" : 3,
+    "afterSteps" : 3,
+    "unchanged" : true
+  }, {
+    "arm" : "candidate",
+    "caseId" : "FIBF-001",
+    "snapshotId" : "0050fa31-da56-4d7e-b1eb-d5f43f047d5a",
+    "snapshotSha256" : "7a76a69949eb71ee428a8c37d96fc3102b6fbda1308fb4290cf0abc82ee3cd07",
+    "sourceSha256" : "a3914d7d6b699eb9dc08f59279c25cf589ead2080690f1954a8ea0669a2d0e56",
+    "retainedWitnesses" : 82,
+    "retainedDuties" : 2,
+    "beforeSteps" : 0,
+    "afterSteps" : 0,
+    "unchanged" : true
+  }, {
+    "arm" : "candidate",
+    "caseId" : "WQW-001",
+    "snapshotId" : "65234dfc-98a9-4b98-8865-5d84a4a713d0",
+    "snapshotSha256" : "fd6644a538f86a94004dcd25f0e015adbeb6d2a393abcda0a6d94737486006cb",
+    "sourceSha256" : "356294290e8ad9b8002cd60445d9cc197fe48e1421a5061806a4cb5499da4400",
+    "retainedWitnesses" : 600,
+    "retainedDuties" : 8,
+    "beforeSteps" : 5,
+    "afterSteps" : 5,
+    "unchanged" : true
+  } ],
+  "changedCases" : 0,
+  "allWorkflowProjectionsUnchanged" : true
+}

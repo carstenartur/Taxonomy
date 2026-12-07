@@ -1,0 +1,192 @@
+{
+  "baseline" : {
+    "oracleSha256" : "059afc42f70893d9cea14ad4338c2b9195e645b6413993358b462b82f85af706",
+    "submittedAnalysisSettings" : {
+      "provider" : "CUSTOM_OPENAI",
+      "analysisLanguage" : "de",
+      "maxArchitectureNodes" : 48,
+      "candidateReview" : true,
+      "model" : {
+        "scope" : {
+          "architectureFragments" : true,
+          "taxonomyRoots" : [ "BP", "IP" ],
+          "mode" : "FULL"
+        }
+      }
+    },
+    "benchmarkPaths" : {
+      "main" : "PROC-AWARD",
+      "exception" : "PROC-RETURN"
+    },
+    "firstObservedBenchmarkPaths" : {
+      "main" : null,
+      "exception" : null
+    },
+    "observations" : [ {
+      "attempt" : "1",
+      "snapshotId" : "1cfa3e6f-ed6b-4bb7-a6bd-a6bf5b5e73d7",
+      "snapshotSha256" : "a53cd3b3ef4dc52d0ea08d68dd9b700cff1391a234d151e50656f93c2c57caa7",
+      "elapsedToObservedSnapshotMs" : 227884,
+      "technicalStatus" : "PARTIAL",
+      "model" : "assistant-path-review",
+      "provider" : "CUSTOM_OPENAI",
+      "taxonomyFingerprint" : "9c15c99343bf7d98de01b70997c457bf3f71a53746c7b8d89d23bab920256a6a",
+      "promptFingerprint" : "410ff81a29d73ee28ad33d4610fa45ee086b3cfae09f9a21d45f59374cc5f231",
+      "analysisScope" : {
+        "taxonomyRoots" : [ "BP", "IP" ],
+        "mode" : "FULL",
+        "architectureFragments" : true
+      },
+      "sourceSha256" : "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "expectedSourceDecisionRecorded" : true,
+      "jobSha256" : "e60354cf62799809d0c7ecff71f69af135b5082ef59768031170f65853550733",
+      "relationStopReason" : "",
+      "maxTotalCalls" : 64,
+      "callsPerSlice" : 16,
+      "relationCalls" : 16,
+      "relationCallsThisCycle" : 16,
+      "journalAttemptedCalls" : 18,
+      "journalCompletedCalls" : 16,
+      "functionalReview" : {
+        "reviewer" : "Independent assistant functional architecture review (not human; blinded arms A/B)",
+        "DUTY" : {
+          "CONTRADICTED" : 0,
+          "MISSING" : 0,
+          "PARTIAL" : 0,
+          "SUPPORTED" : 0,
+          "UNASSESSED" : 0
+        },
+        "PATH" : {
+          "CONTRADICTED" : 0,
+          "MISSING" : 0,
+          "PARTIAL" : 2,
+          "SUPPORTED" : 0,
+          "UNASSESSED" : 0
+        },
+        "openCriteria" : [ "PROC-AWARD", "PROC-RETURN" ],
+        "humanCorrectionSeconds" : null,
+        "assistantCorrectionSeconds" : null,
+        "unsupportedAdditions" : null,
+        "benchmarkPathVerdicts" : {
+          "main" : "PARTIAL",
+          "exception" : "PARTIAL"
+        },
+        "requiredPathCoverage" : {
+          "supported" : 0,
+          "required" : 2,
+          "recall" : 0.0
+        }
+      },
+      "relay" : {
+        "completedRequestsContainingExactSource" : 16,
+        "deliveredRequestsContainingExactSource" : 16,
+        "otherReceiptsOverlappingWindow" : 0,
+        "sourceBoundRelayWaitMs" : 221078,
+        "attestedFreshDeliveries" : 16,
+        "unclassifiedDeliveries" : 0,
+        "sourceBoundRequestsAcrossWindowBoundary" : 0,
+        "freshModelCalls" : 16,
+        "requestsWithoutTerminalReceiptForModel" : 0
+      }
+    } ],
+    "caseId" : "PROC-001",
+    "firstObservedSupportedPath" : null,
+    "firstObservedUsableDraft" : null,
+    "unobservedRelationBudgets" : [ 32, 64 ]
+  },
+  "candidate" : {
+    "oracleSha256" : "059afc42f70893d9cea14ad4338c2b9195e645b6413993358b462b82f85af706",
+    "submittedAnalysisSettings" : {
+      "provider" : "CUSTOM_OPENAI",
+      "analysisLanguage" : "de",
+      "maxArchitectureNodes" : 48,
+      "candidateReview" : true,
+      "model" : {
+        "scope" : {
+          "architectureFragments" : true,
+          "mode" : "FULL",
+          "taxonomyRoots" : [ "BP", "IP" ]
+        }
+      }
+    },
+    "benchmarkPaths" : {
+      "main" : "PROC-AWARD",
+      "exception" : "PROC-RETURN"
+    },
+    "firstObservedBenchmarkPaths" : {
+      "main" : null,
+      "exception" : null
+    },
+    "observations" : [ {
+      "attempt" : "1",
+      "snapshotId" : "ae334973-6314-4c6d-8d1f-30226ca683d3",
+      "snapshotSha256" : "e6c74ea8adefb92a11ed66147c823ee4c7656dccd3474a203ea910f7943f059c",
+      "elapsedToObservedSnapshotMs" : 274992,
+      "technicalStatus" : "PARTIAL",
+      "model" : "assistant-path-review",
+      "provider" : "CUSTOM_OPENAI",
+      "taxonomyFingerprint" : "9c15c99343bf7d98de01b70997c457bf3f71a53746c7b8d89d23bab920256a6a",
+      "promptFingerprint" : "ef0c8c61c82c1c815462d0e1465a35c3f0d65f95ba53bf24a871643329b94fc7",
+      "analysisScope" : {
+        "taxonomyRoots" : [ "BP", "IP" ],
+        "mode" : "FULL",
+        "architectureFragments" : true
+      },
+      "sourceSha256" : "d32392c33371cf478454e9e351597e802acc88352f576f506774aeaf37fefd99",
+      "expectedSourceDecisionRecorded" : true,
+      "jobSha256" : "b886e0bc0df3d6c83a0e9b4c1246f36602344e46b4f9adcbf7e4f6fa74f5f347",
+      "relationStopReason" : "",
+      "maxTotalCalls" : 64,
+      "callsPerSlice" : 16,
+      "relationCalls" : 16,
+      "relationCallsThisCycle" : 16,
+      "journalAttemptedCalls" : 18,
+      "journalCompletedCalls" : 16,
+      "functionalReview" : {
+        "reviewer" : "Independent assistant functional architecture review (not human; blinded arms A/B)",
+        "DUTY" : {
+          "CONTRADICTED" : 0,
+          "MISSING" : 0,
+          "PARTIAL" : 0,
+          "SUPPORTED" : 0,
+          "UNASSESSED" : 0
+        },
+        "PATH" : {
+          "CONTRADICTED" : 0,
+          "MISSING" : 1,
+          "PARTIAL" : 1,
+          "SUPPORTED" : 0,
+          "UNASSESSED" : 0
+        },
+        "openCriteria" : [ "PROC-AWARD", "PROC-RETURN" ],
+        "humanCorrectionSeconds" : null,
+        "assistantCorrectionSeconds" : null,
+        "unsupportedAdditions" : null,
+        "benchmarkPathVerdicts" : {
+          "main" : "PARTIAL",
+          "exception" : "MISSING"
+        },
+        "requiredPathCoverage" : {
+          "supported" : 0,
+          "required" : 2,
+          "recall" : 0.0
+        }
+      },
+      "relay" : {
+        "completedRequestsContainingExactSource" : 16,
+        "deliveredRequestsContainingExactSource" : 16,
+        "otherReceiptsOverlappingWindow" : 0,
+        "sourceBoundRelayWaitMs" : 268874,
+        "attestedFreshDeliveries" : 16,
+        "unclassifiedDeliveries" : 0,
+        "sourceBoundRequestsAcrossWindowBoundary" : 0,
+        "freshModelCalls" : 16,
+        "requestsWithoutTerminalReceiptForModel" : 0
+      }
+    } ],
+    "caseId" : "PROC-001",
+    "firstObservedSupportedPath" : null,
+    "firstObservedUsableDraft" : null,
+    "unobservedRelationBudgets" : [ 32, 64 ]
+  }
+}

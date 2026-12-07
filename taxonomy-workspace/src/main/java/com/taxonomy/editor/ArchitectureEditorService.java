@@ -1221,6 +1221,26 @@ public class ArchitectureEditorService implements ArchitectureCommandPort, Works
         parts.add(Long.toString(command.context().revision()));
         if (command.operation() instanceof SemanticCommand semantic) {
             switch (semantic.command()) {
+                case PublishBuildingBlock publication -> {
+                    var definition = publication.definition();
+                    parts.add(definition.blockId()); parts.add(definition.version());
+                    parts.add(definition.title()); parts.add(definition.description());
+                    parts.add(Integer.toString(definition.elementIds().size())); parts.addAll(definition.elementIds());
+                    parts.add(Integer.toString(definition.relations().size()));
+                    definition.relations().forEach(relation -> parts.add(relation.id()));
+                    parts.addAll(definition.interfaceElementIds().stream().sorted().toList());
+                }
+                case AdoptBuildingBlock installation -> {
+                    parts.add(installation.instanceId());
+                    buildingBlockPin(parts, installation.source());
+                    parts.add(installation.publication().digest());
+                    properties(parts, installation.interfaceBindings());
+                    buildingBlockPin(parts, installation.previousSource());
+                }
+                case SetBuildingBlockPolicy policy -> {
+                    parts.add(policy.organizationId()); parts.add(policy.repositoryId()); parts.add(policy.blockId());
+                    parts.add(policy.mode() == null ? null : policy.mode().name());
+                }
                 case ReviewRequirementRealization realization -> {
                     var review = realization.review();
                     parts.add(realization.requirementId()); parts.add(Integer.toString(review.requirementVersion()));
@@ -1308,6 +1328,12 @@ public class ArchitectureEditorService implements ArchitectureCommandPort, Works
     private static void planningFingerprint(List<String> parts, String requirement, com.taxonomy.dsl.planning.PlanningEntry entry) {
         parts.add(requirement); parts.add(entry.id()); parts.add(entry.profile()); parts.add(entry.version());
         parts.add(entry.origin()); properties(parts, entry.values());
+    }
+
+    private static void buildingBlockPin(List<String> parts, com.taxonomy.dsl.command.ArchitectureBuildingBlocks.SourcePin pin) {
+        if (pin == null) { parts.add(null); return; }
+        parts.add(pin.repositoryId()); parts.add(pin.branch()); parts.add(pin.commit());
+        parts.add(pin.blockId()); parts.add(pin.version()); parts.add(pin.digest());
     }
 
     private static void properties(List<String> parts, Map<String, String> properties) {

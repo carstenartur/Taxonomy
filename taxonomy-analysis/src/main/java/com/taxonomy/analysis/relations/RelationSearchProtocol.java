@@ -97,7 +97,8 @@ public final class RelationSearchProtocol {
             fingerprint += "/handoff-branches-v1=" + AnalysisCheckpointSession.digest(
                     FunctionalHandoffProtocol.BRANCH_EXTRACT, FunctionalHandoffProtocol.BRANCH_CHECK);
         if (templates != null && templates.searchesGaps())
-            fingerprint += "/result-side-search-v1=" + AnalysisCheckpointSession.digest(FunctionalHandoffProtocol.GAP_SEARCH);
+            fingerprint += "/result-side-search-v2=" + AnalysisCheckpointSession.digest(
+                    FunctionalHandoffProtocol.GAP_SEARCH, FunctionalHandoffProtocol.BEFORE_SEARCH);
         if (templates != null && templates.reviewsExternalHandoffs())
             fingerprint += "/external-end-design-v1=" + AnalysisCheckpointSession.digest(EXTERNAL_REVIEW_TASK);
         if (templates != null && templates.protectsBranchReview()) fingerprint += "/grounded-branch-budget-v1";
@@ -357,18 +358,19 @@ public final class RelationSearchProtocol {
         var node = lead.reviewer();
         var batch = List.of(node);
         var peers = peersFor(batch, lead.reached().endpoint().equals(node.id()) ? null : lead.reached().endpoint(), null);
-        boolean externalEnd = templates.reviewsExternalHandoffs() && lead.needed() == null && lead.reached().endpoint().equals(node.id());
+        boolean externalEnd = !lead.before() && templates.reviewsExternalHandoffs()
+                && lead.needed() == null && lead.reached().endpoint().equals(node.id());
         if (peers.isEmpty() && !externalEnd) return null;
         var values = input(original, batch, Map.of());
         values.put("branchReview", true);
-        values.put("reachedBoundary", lead.reached());
+        values.put(lead.before() ? "requiredBeforeBoundary" : "reachedBoundary", lead.reached());
         if (lead.needed() != null) values.put("neededBoundary", lead.needed());
         if (lead.branch() != null) values.put("reachedBranch", lead.branch());
         if (!lead.condition().isBlank()) values.put("reachedCondition", lead.condition());
         var prefix = preamble(templates) + languageInstructions(templates) + FUNCTIONAL_SCOPE
                 + ownershipInstructions(templates) + instruction(templates.sources(), SOURCES_TASK)
                 + FunctionalHandoffProtocol.EXTRACT + FunctionalHandoffProtocol.BRANCH_EXTRACT
-                + FunctionalHandoffProtocol.GAP_SEARCH + "INPUT\n";
+                + (lead.before() ? FunctionalHandoffProtocol.BEFORE_SEARCH : FunctionalHandoffProtocol.GAP_SEARCH) + "INPUT\n";
         for (int count = peers.size(); count > 0 || count == 0 && externalEnd; count = count == 0 ? -1 : count / 2) {
             var offered = peers.subList(0, count);
             var roots = offered.stream().map(FunctionalHandoffProtocol.Peer::root).collect(java.util.stream.Collectors.toSet());

@@ -1,0 +1,38 @@
+{
+  "reviewer": "Independent assistant functional architecture review (not human; blinded arms A/B)",
+  "snapshotId": "65234dfc-98a9-4b98-8865-5d84a4a713d0",
+  "snapshotSha256": "fd6644a538f86a94004dcd25f0e015adbeb6d2a393abcda0a6d94737486006cb",
+  "oracleSha256": "88f093dcbdc97db16d3aab18bc4ae46aeef8a3a70e1eecd1dc94aea87869183f",
+  "usableDraft": false,
+  "usabilityRationale": "Kein vollständiges Orakelkriterium ist SUPPORTED; damit ist die kriteriumsgebundene Freigabe als brauchbarer Benchmarkentwurf nicht erfüllt. Nützliches Fragment: eine akzeptierte REALIZES-Beziehung weist den auf eigene Aufträge und Ergebnisse begrenzten Zugriff der Datenzugriffsfunktion zu. Dauerhafte Annahme, durchgängige Auftragsidentität, Verarbeitung und Wiederanlauf sind weiterhin nicht als Zustands- oder Übergabepfad belegt.",
+  "criteria": [
+    {
+      "id": "WQW-RESULT",
+      "verdict": "PARTIAL",
+      "rationale": "Eine verifizierte REALIZES-Beziehung ordnet den auf eigene Aufträge und Ergebnisse beschränkten Zugriff der Datenzugriffsfunktion zu. Dieses Zuordnungsfragment enthält jedoch keinen Zugriffsvorgang mit prüfbarer Eigentümerbedingung. Die übrige Kette von dauerhaft bestätigter Annahme über unabhängige Verarbeitung bis zum abrufbaren Ergebnis fehlt: Es gibt keinen funktionalen Fluss und keine über Übergaben erhaltene Auftragskennung. Die zugehörigen Rollenprüfschritte bleiben offen.",
+      "pointers": [
+        "/analysis/architectureView/includedRelationships/0",
+        "/analysis/requirementEvidence/witnesses/14",
+        "/analysis/requirementEvidence/workflowSteps/0",
+        "/analysis/requirementEvidence/workflowSteps/1",
+        "/analysis/requirementEvidence/workflowSteps/2",
+        "/analysis/requirementEvidence/outcomeTrace/outcomes"
+      ]
+    },
+    {
+      "id": "WQW-RESTART",
+      "verdict": "MISSING",
+      "rationale": "Die Quellenbeiträge erkennen zutreffend an, dass eine Queue allein keine einmalige fachliche Ergebniswirkung garantiert. Es fehlt dennoch jeder modellierte Wiederanlauf- oder Wiederzustellungspfad: keine dauerhafte Wiederauffindung desselben Auftrags, keine fortgesetzte Bearbeitung unter derselben Kennung, keine Sperre einer zweiten Ergebniswirkung und keine konkrete Maßnahme an der Speicher-Übergabe-Grenze. Die entsprechenden Pflichten und Rollenprüfschritte haben keine Zeugen.",
+      "pointers": [
+        "/analysis/requirementEvidence/witnesses/8",
+        "/analysis/architectureView/includedElements/2",
+        "/analysis/requirementEvidence/workflowSteps/3",
+        "/analysis/requirementEvidence/workflowSteps/4",
+        "/analysis/requirementEvidence/duties/3",
+        "/analysis/requirementEvidence/duties/4",
+        "/analysis/requirementEvidence/duties/5",
+        "/analysis/requirementEvidence/outcomeTrace/outcomes"
+      ]
+    }
+  ]
+}

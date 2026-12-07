@@ -88,6 +88,76 @@
         <p id="editorChangeSetError" role="alert" tabindex="-1" class="editor-change-set-error"></p>
         <p id="editorChangeSetReceipt" role="status" tabindex="-1"></p>
     </details>
+    <details id="editorBuildingBlocksPanel" hidden>
+        <summary data-i18n="editor.blocks.title">Reusable architecture building blocks</summary>
+        <p data-i18n="editor.blocks.help">Select a published version, bind its interfaces and review every proposed change before saving.</p>
+        <button id="editorBuildingBlocksRefresh" type="button" data-i18n="editor.blocks.refresh">Refresh available sources and installed blocks</button>
+        <details id="editorBuildingBlocksPublication">
+            <summary data-i18n="editor.blocks.publish">Prepare a building-block version from this architecture</summary>
+            <p data-i18n="editor.blocks.publicationHelp">Choose the exact elements and relationships to share. Interface elements will be bound to existing elements when the block is reused. Save a checkpoint and publish it through the repository workflow to make the version available.</p>
+            <form id="editorBuildingBlocksPublishForm"><fieldset id="editorBuildingBlocksPublishFields" disabled>
+                <div class="editor-change-set-grid">
+                    <div><label for="editorBuildingBlocksBlockId" data-i18n="editor.blocks.blockId">Building-block identity</label><input id="editorBuildingBlocksBlockId" required maxlength="80" autocomplete="off" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{0,79}" /></div>
+                    <div><label for="editorBuildingBlocksVersion" data-i18n="editor.blocks.version">New immutable version</label><input id="editorBuildingBlocksVersion" required maxlength="64" autocomplete="off" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{0,63}" /></div>
+                </div>
+                <label for="editorBuildingBlocksTitle" data-i18n="editor.name">Name</label><input id="editorBuildingBlocksTitle" required maxlength="500" />
+                <label for="editorBuildingBlocksDescription" data-i18n="editor.description">Description</label><textarea id="editorBuildingBlocksDescription" rows="2" maxlength="8000"></textarea>
+                <fieldset><legend id="editorBuildingBlocksElementsLabel" data-i18n="editor.blocks.elements">Elements to include</legend><div id="editorBuildingBlocksElements" class="editor-block-choices" role="group" aria-labelledby="editorBuildingBlocksElementsLabel"></div></fieldset>
+                <fieldset><legend id="editorBuildingBlocksRelationsLabel" data-i18n="editor.blocks.relations">Relationships to include explicitly</legend><div id="editorBuildingBlocksRelations" class="editor-block-choices" role="group" aria-labelledby="editorBuildingBlocksRelationsLabel"></div></fieldset>
+                <fieldset><legend id="editorBuildingBlocksInterfacesLabel" data-i18n="editor.blocks.interfaces">Interface elements to bind at reuse</legend><div id="editorBuildingBlocksInterfaces" class="editor-block-choices" role="group" aria-labelledby="editorBuildingBlocksInterfacesLabel"></div></fieldset>
+                <label for="editorBuildingBlocksPublishRationale" data-i18n="editor.rationale">Reason</label><textarea id="editorBuildingBlocksPublishRationale" rows="2" required maxlength="1000"></textarea>
+                <button id="editorBuildingBlocksPublishPreview" type="submit" data-i18n="editor.preview">Preview change</button>
+            </fieldset></form>
+        </details>
+        <h3 data-i18n="editor.blocks.install">Reuse or update a building block</h3>
+        <label for="editorBuildingBlocksInstalled" data-i18n="editor.blocks.installed">Existing instance to update, or new instance</label><select id="editorBuildingBlocksInstalled"></select>
+        <p id="editorBuildingBlocksCurrentVersion" class="editor-context"></p>
+        <form id="editorBuildingBlocksSourceForm"><fieldset id="editorBuildingBlocksSourceFields" disabled>
+            <div class="editor-change-set-grid">
+                <div><label for="editorBuildingBlocksSourceRepository" data-i18n="editor.blocks.repository">Source repository</label><select id="editorBuildingBlocksSourceRepository" required></select></div>
+                <div><label for="editorBuildingBlocksSourceBranch" data-i18n="editor.blocks.branch">Published source branch</label><input id="editorBuildingBlocksSourceBranch" required maxlength="255" autocomplete="off" /></div>
+                <div><label for="editorBuildingBlocksSourceCommit" data-i18n="editor.blocks.commit">Exact version commit (optional)</label><input id="editorBuildingBlocksSourceCommit" maxlength="40" pattern="[a-fA-F0-9]{40}" autocomplete="off" aria-describedby="editorBuildingBlocksCommitHelp" /></div>
+            </div>
+            <p id="editorBuildingBlocksCommitHelp" data-i18n="editor.blocks.commitHelp">Leave the commit empty to inspect the latest published versions. The preview always pins the exact version retrieved.</p>
+            <button id="editorBuildingBlocksLoadCatalogue" type="submit" data-i18n="editor.blocks.load">Load published versions</button>
+        </fieldset></form>
+        <form id="editorBuildingBlocksInstallForm"><fieldset id="editorBuildingBlocksInstallFields" disabled>
+            <label for="editorBuildingBlocksBlock" data-i18n="editor.blocks.selectVersion">Published building-block version</label><select id="editorBuildingBlocksBlock" required></select>
+            <p id="editorBuildingBlocksBlockDescription"></p><p id="editorBuildingBlocksSourceIdentity" class="editor-context"></p>
+            <label for="editorBuildingBlocksInstanceId" data-i18n="editor.blocks.instance">Instance identity in this architecture</label><input id="editorBuildingBlocksInstanceId" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{0,63}" autocomplete="off" />
+            <fieldset><legend data-i18n="editor.blocks.bindings">Bind required interfaces to compatible existing elements</legend><div id="editorBuildingBlocksBindings"></div></fieldset>
+            <label for="editorBuildingBlocksInstallRationale" data-i18n="editor.rationale">Reason</label><textarea id="editorBuildingBlocksInstallRationale" rows="2" required maxlength="1000"></textarea>
+            <button id="editorBuildingBlocksInstallPreview" type="submit" data-i18n="editor.preview">Preview change</button>
+        </fieldset></form>
+        <details id="editorBuildingBlocksPolicies">
+            <summary data-i18n="editor.blocks.policies">Organization rules and required building blocks</summary>
+            <p data-i18n="editor.blocks.policyHelp">Set a rule for the selected source repository and building block. The nearest rule in the target organization's ancestor chain applies.</p>
+            <ul id="editorBuildingBlocksPolicyInventory"></ul><ul id="editorBuildingBlocksObligations" aria-live="polite"></ul>
+            <form id="editorBuildingBlocksPolicyForm"><fieldset id="editorBuildingBlocksPolicyFields" disabled>
+                <label for="editorBuildingBlocksOrganization" data-i18n="editor.blocks.organization">Rule-owning organization</label><select id="editorBuildingBlocksOrganization" required></select>
+                <label for="editorBuildingBlocksPolicyMode" data-i18n="editor.blocks.policyMode">Rule</label><select id="editorBuildingBlocksPolicyMode">
+                    <option value="PREFER" data-i18n="editor.blocks.mode.PREFER">Prefer</option>
+                    <option value="REQUIRE" data-i18n="editor.blocks.mode.REQUIRE">Require</option>
+                    <option value="EXCLUDE" data-i18n="editor.blocks.mode.EXCLUDE">Exclude</option>
+                    <option value="" data-i18n="editor.blocks.mode.inherit">Remove direct rule and use inherited rules</option>
+                </select>
+                <div id="editorBuildingBlocksPolicyRemoval" hidden>
+                    <label for="editorBuildingBlocksPolicyToRemove" data-i18n="editor.blocks.policyToRemove">Saved direct rule to remove</label><select id="editorBuildingBlocksPolicyToRemove" disabled aria-describedby="editorBuildingBlocksPolicyRemovalHelp"></select>
+                    <p id="editorBuildingBlocksPolicyRemovalHelp" data-i18n="editor.blocks.policyRemovalHelp">Select a saved rule owned directly by the target organization. Removal remains available when its source repository is unavailable. Inherited ancestor rules are not removed here.</p>
+                </div>
+                <label for="editorBuildingBlocksPolicyRationale" data-i18n="editor.rationale">Reason</label><textarea id="editorBuildingBlocksPolicyRationale" rows="2" required maxlength="1000"></textarea>
+                <button id="editorBuildingBlocksPolicyPreview" type="submit" data-i18n="editor.preview">Preview change</button>
+            </fieldset></form>
+        </details>
+        <section id="editorBuildingBlocksReview" tabindex="-1" aria-labelledby="editorBuildingBlocksReviewTitle" hidden>
+            <h3 id="editorBuildingBlocksReviewTitle" data-i18n="editor.previewTitle">Review semantic changes</h3>
+            <p id="editorBuildingBlocksReviewIdentity" class="editor-context"></p><div id="editorBuildingBlocksChanges"></div>
+            <ul id="editorBuildingBlocksConflicts" class="editor-change-set-error" aria-live="polite"></ul>
+            <div class="editor-toolbar"><button id="editorBuildingBlocksAccept" type="button" disabled data-i18n="editor.blocks.accept">Save the reviewed changes</button><button id="editorBuildingBlocksCancel" type="button" data-i18n="editor.cancel">Cancel</button></div>
+        </section>
+        <p id="editorBuildingBlocksError" role="alert" tabindex="-1" class="editor-change-set-error" hidden></p>
+        <p id="editorBuildingBlocksReceipt" role="status" tabindex="-1"></p>
+    </details>
     <details id="editorAdmbwOptions" hidden>
         <summary data-i18n="editor.admbw.title">Check ADMBw delivery at this checkpoint</summary>
         <p data-i18n="editor.admbw.help">Check C1–S1 and R7 against the public FFFmLV 2.0 profile. The report includes modeling data and the reviews needed for native delivery.</p>
@@ -461,6 +531,7 @@
 <script th:src="@{/js/architecture-admbw-coverage.js}" src="/js/architecture-admbw-coverage.js"></script>
 <script th:src="@{/js/architecture-admbw-preparation.js}" src="/js/architecture-admbw-preparation.js"></script>
 <script th:src="@{/js/architecture-change-set.js}" src="/js/architecture-change-set.js"></script>
+<script th:src="@{/js/architecture-building-blocks.js}" src="/js/architecture-building-blocks.js"></script>
 <script th:src="@{/js/architecture-editor.js}" src="/js/architecture-editor.js"></script>
 </body>
 </html>

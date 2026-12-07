@@ -1,0 +1,327 @@
+{
+  "records": [
+    {
+      "suite": "Integrated API, security and native browser",
+      "log": "building-block-final-green.log",
+      "sha256": "f57c8f41adf7765dec51ba11acd84c1a60f21212c34e41c817b8fb2ea6289423",
+      "summary": [
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 13.38 s -- in com.taxonomy.composition.architecture.ArchitectureBuildingBlockBrowserTest",
+        "[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.370 s -- in com.taxonomy.composition.architecture.ArchitectureBuildingBlockServiceTest",
+        "[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.455 s -- in com.taxonomy.composition.architecture.ArchitectureBuildingBlockSecurityTest",
+        "[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Immutable version domain regression",
+      "log": "building-block-immutable-green.log",
+      "sha256": "5e28ebdc0599426dbcfa86bd28e9f0503cb8f5c651cea5137d7967b295a9c126",
+      "summary": [
+        "[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.006 s -- in com.taxonomy.dsl.command.ArchitectureBuildingBlocksTest",
+        "[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Functional Java regressions",
+      "log": "quality-green-3.log",
+      "sha256": "5bfabac5fe4a4e83d9077a96f733b6c7873536bc6dd4eae65604c9ae9d691137",
+      "summary": [
+        "[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.200 s -- in com.taxonomy.dto.FunctionalFlowReviewTest",
+        "[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.127 s -- in com.taxonomy.analysis.relations.FunctionalMissingStartTest",
+        "[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.541 s -- in com.taxonomy.analysis.relations.FunctionalHandoffTest",
+        "[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.taxonomy.analysis.relations.AdaptiveRelationGapTest",
+        "[INFO] Tests run: 42, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Functional UI contracts",
+      "log": "quality-ui-green.log",
+      "sha256": "fae951171cdda194a095121fc9efa6b89d53a9b231446fec5257f7ce2224a116",
+      "summary": [
+        "[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.529 s -- in com.taxonomy.tooling.JavascriptContractTest",
+        "[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Building-block UI browser and UUID contract",
+      "log": "taxonomy-building-block-uuid-green.log",
+      "sha256": "6bc3e479fd4d0f5a4fa01406d468f719bff5d4b8008ff16a43bf2f7d5480b7d7",
+      "summary": [
+        "[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.138 s -- in com.taxonomy.tooling.JavascriptContractTest",
+        "[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Editor API workspace and language contracts",
+      "log": "taxonomy-building-block-policy-api-green.log",
+      "sha256": "99493dde6ea377a93ed09dce278777ec9b182b67348020dd5d7992cebb058a0d",
+      "summary": [
+        "[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.275 s -- in com.taxonomy.tooling.JavascriptContractTest",
+        "[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Domain, profile and persisted journal follow-up",
+      "log": "taxonomy-blocks-focused-green.log",
+      "sha256": "95671fee67462cf19c1e64cead0dd13891ff225c4f2954b254d0c46e1e3932dd",
+      "summary": [
+        "[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.740 s -- in com.taxonomy.dsl.command.ArchitectureBuildingBlocksTest",
+        "[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.078 s -- in com.taxonomy.dsl.admbw.AdmbwFffmlvProfileTest",
+        "[INFO] Tests run: 33, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.760 s -- in com.taxonomy.editor.BuildingBlockViewSelectionTest",
+        "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.337 s -- in com.taxonomy.editor.BuildingBlockEditorJournalTest",
+        "[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Interface contract domain and persisted journal regressions",
+      "sourceCommit": "ec2b88825c6e737387a61f02bb2b4889ca596413",
+      "log": "interface-contract-final-green.log",
+      "sha256": "915f3d5d96937721d2daf2bdb124c375bb1b2743902ed6f9158114ded81dfea6",
+      "summary": [
+        "[INFO] Tests run: 27, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.949 s -- in com.taxonomy.dsl.command.ArchitectureBuildingBlocksTest",
+        "[INFO] Tests run: 27, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.852 s -- in com.taxonomy.editor.BuildingBlockEditorJournalTest",
+        "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Policy removal recovery and exact editor context browser regressions",
+      "sourceCommit": "ea5155e8667a075a5b2e8eec7bf44fe9a15772ef",
+      "provenance": "Observed and reported by the isolated implementation reviewer; changes cherry-picked unchanged into integration.",
+      "command": "CHROMIUM_EXECUTABLE=/tmp/chromium node --test .github/scripts/architecture-building-blocks.browser.test.mjs .github/scripts/architecture-exact-context.test.mjs",
+      "tests": 33,
+      "passed": 33,
+      "failed": 0
+    },
+    {
+      "suite": "Final integrated API, security and native browser after review corrections",
+      "sourceCommit": "3260eb07ea929f33712af5d4408cc52d717778ae",
+      "log": "building-block-final-reviewed-green.log",
+      "sha256": "d031b6468ecd40130fab846a4de56699b710d2478d05846a8737021772a58a56",
+      "summary": [
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 13.37 s -- in com.taxonomy.composition.architecture.ArchitectureBuildingBlockBrowserTest",
+        "[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.863 s -- in com.taxonomy.composition.architecture.ArchitectureBuildingBlockServiceTest",
+        "[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.471 s -- in com.taxonomy.composition.architecture.ArchitectureBuildingBlockSecurityTest",
+        "[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Case-insensitive diagnostic HTML contract",
+      "sourceCommit": "78c401696e910580f53a7d8196b824690d9aa19e",
+      "log": "codeql-assertion-contract.log",
+      "sha256": "8ffd8d088152871af02d7891a321ad1ee657fbd755f4924b725c644534e0e413",
+      "summary": [
+        "[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.405 s -- in com.taxonomy.tooling.JavascriptContractTest",
+        "[INFO] Tests run: 25, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Standalone editor event-target contracts",
+      "sourceCommit": "3e27bdce3b1fc22c3e79c0f0a280b05ac96a67a8",
+      "log": "planning-event-target-contract.log",
+      "sha256": "9e370e9ab93e1d08de9dd0908c29d3bba132f62f8bc0a53649e86d4d099d4e7c",
+      "summary": [
+        "[INFO] Tests run: 24, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.465 s -- in com.taxonomy.tooling.JavascriptContractTest",
+        "[INFO] Tests run: 24, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Browser shard catalogue and balance contracts",
+      "sourceCommit": "4c13eb1c4015ee9bec5e319668273adf3944fd29",
+      "log": "shard-registration-green.log",
+      "sha256": "a87694f2f653d7c3faad6b6a46885d10676b366c4b7b7e56584ab9ccff94a159",
+      "summary": [
+        "[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.789 s -- in com.taxonomy.tooling.ApplicationTestShardRepositoryTest",
+        "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.830 s -- in com.taxonomy.tooling.MeasuredShardBalanceTest",
+        "[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Empty root parent and building-block domain regressions",
+      "sourceCommit": "3ec831b40bf819e385c8eff30318b7346d04843e",
+      "log": "policy-parent-green.log",
+      "sha256": "95a44cad43940c59dd8137174efa231a1b41638f0f737d69145dc6571a471111",
+      "summary": [
+        "[INFO] Tests run: 29, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.902 s -- in com.taxonomy.dsl.command.ArchitectureBuildingBlocksTest",
+        "[INFO] Tests run: 29, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Localized help HTTP and registration regressions",
+      "sourceCommit": "b99a8b99ae2377a1074bd8487c280be8636bb134",
+      "log": "help-building-block-green-uncached.log",
+      "sha256": "9ee448a8d9c90b87588b78d8d473936dc9aa9460610c0e332fbabf68c7c765fc",
+      "summary": [
+        "[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 34.41 s -- in com.taxonomy.shared.controller.HelpControllerTest",
+        "[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Upstream final domain including conflict and signed-decision boundaries",
+      "sourceCommit": "592e7258bbca757e5f61ae1ac9b0a8255ec7daa2",
+      "log": "pr1664-domain-final.log",
+      "sha256": "1a223c75a352ff4265743e8da413f616309075cbae81a436cd738a83187d86ae",
+      "summary": [
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.098 s -- in com.taxonomy.identity.StableIdentityHashTest",
+        "[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in com.taxonomy.reformulation.ReformulationContractTest",
+        "[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.040 s -- in com.taxonomy.reformulation.ModelValueReviewTest",
+        "[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.075 s -- in com.taxonomy.model.LinkTypeTest",
+        "[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in com.taxonomy.model.ProposalStatusTest",
+        "[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.019 s -- in com.taxonomy.model.HypothesisStatusTest",
+        "[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.taxonomy.model.WorkspaceOverlayScopeTest",
+        "[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in com.taxonomy.model.SeedTypeTest",
+        "[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.026 s -- in com.taxonomy.model.RelationTypeTest",
+        "[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in com.taxonomy.model.SourceTypeTest",
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.taxonomy.backup.ComponentSinkTest",
+        "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in com.taxonomy.backup.BackupInventoryTest",
+        "[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.039 s -- in com.taxonomy.backup.CompositeBackupDataContributorTest",
+        "[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in com.taxonomy.backup.BackupProfileTest",
+        "[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in com.taxonomy.backup.BackupCaptureScopeTest",
+        "[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.028 s -- in com.taxonomy.backup.BackupManifestTest",
+        "[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.014 s -- in com.taxonomy.backup.PrincipalMappingTest",
+        "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.022 s -- in com.taxonomy.backup.PortableGitPathsTest",
+        "[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in com.taxonomy.dto.RequirementElementViewFieldsTest",
+        "[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.taxonomy.dto.SuggestedRelationTest",
+        "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.023 s -- in com.taxonomy.dto.ExternalHandoffEvidenceTest",
+        "[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.014 s -- in com.taxonomy.dto.SavedAnalysisTest",
+        "[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in com.taxonomy.dto.SourceArtifactDtoTest",
+        "[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in com.taxonomy.dto.AnalysisEvidenceFingerprintTest",
+        "[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.044 s -- in com.taxonomy.dto.AnalysisScoreSemanticsTest",
+        "[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.taxonomy.dto.AnalysisReasonLengthTest",
+        "[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.taxonomy.dto.SourceFragmentDtoTest",
+        "[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in com.taxonomy.dto.AnalysisResultScoreCacheTest",
+        "[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.109 s -- in com.taxonomy.dto.WorkflowPathEvidenceTest",
+        "[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.014 s -- in com.taxonomy.dto.TaxonomyNodeDtoTest",
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.taxonomy.dto.RequirementAssessmentValueTest",
+        "[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.025 s -- in com.taxonomy.dto.DeferredDesignChoiceTest",
+        "[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.022 s -- in com.taxonomy.dto.RelationOriginTest",
+        "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.taxonomy.dto.AnalysisResultResponsibilityTest",
+        "[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.023 s -- in com.taxonomy.dto.NodeOriginTest",
+        "[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.taxonomy.dto.RequirementRelationshipViewFieldsTest",
+        "[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.taxonomy.dto.SourceVersionDtoTest",
+        "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.013 s -- in com.taxonomy.dto.AnalysisCoverageBudgetTest",
+        "[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.026 s -- in com.taxonomy.dto.RequirementDutyHintsTest",
+        "[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.taxonomy.dto.CatalogueSourceUuidsTest",
+        "[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.taxonomy.dto.TaxonomyRelationDtoTest",
+        "[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.taxonomy.dto.RelationHypothesisDtoTest",
+        "[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.020 s -- in com.taxonomy.dto.FunctionalFlowReviewTest",
+        "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in com.taxonomy.pipeline.PipelineConstantsTest",
+        "[INFO] Tests run: 294, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Organization preference draft and brief lifecycle browser regressions",
+      "sourceCommit": "f664baa955d611fada8803d842936aa99fe9a529",
+      "log": "brief-preference-green.log",
+      "sha256": "6405a6894520a39ddc20886a45fe77bb2d14dda93f97e692be8cac34d62ee371",
+      "summary": [
+        "ℹ tests 39",
+        "ℹ suites 0",
+        "ℹ pass 39",
+        "ℹ fail 0",
+        "ℹ cancelled 0",
+        "ℹ skipped 0",
+        "ℹ todo 0",
+        "ℹ duration_ms 15536.390911"
+      ]
+    },
+    {
+      "suite": "Final integrated API, security, native browser, help and workflow evidence",
+      "sourceCommit": "7bf07909f960f4f58dd833720ec0feb304c0cf8a",
+      "log": "building-block-complete-integration.log",
+      "sha256": "aa5b79da633a7efe22aa73d0c0fe94de28d2ba681cf7592989bdda97524aa114",
+      "summary": [
+        "[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.336 s -- in com.taxonomy.dto.WorkflowPathEvidenceTest",
+        "[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 13.64 s -- in com.taxonomy.composition.architecture.ArchitectureBuildingBlockBrowserTest",
+        "[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.508 s -- in com.taxonomy.composition.architecture.ArchitectureBuildingBlockServiceTest",
+        "[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.541 s -- in com.taxonomy.composition.architecture.ArchitectureBuildingBlockSecurityTest",
+        "[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 25.54 s -- in com.taxonomy.shared.controller.HelpControllerTest",
+        "[INFO] Tests run: 40, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Current result-side prompt policy and historical portfolio recovery",
+      "sourceCommit": "7d6d8d23a63107ee75cc884854c0266807d42bcb",
+      "log": "portfolio-result-side-policy-green.log",
+      "sha256": "1ee9fbb70aff02db6bf199a191aa715b68a5adfe14fb9a38162e829ccd08a51b",
+      "summary": [
+        "[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.823 s -- in com.taxonomy.portfolio.service.PortfolioFingerprintServiceTest",
+        "[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    },
+    {
+      "suite": "Complete reviewed context dependency ratchet and building-block write boundary",
+      "sourceCommit": "9ae9bb15d289ffd82edf8219174e87364b39d5eb",
+      "log": "block-boundary-final-green.log",
+      "sha256": "2c3c43441e595fd4a32b2e09eaf01c0af709c20e3baa328b984c7820a792ed07",
+      "summary": [
+        "[INFO] Tests run: 37, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 22.57 s -- in com.taxonomy.ArchitectureContextDependencyRatchetTest",
+        "[INFO] Tests run: 37, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] BUILD SUCCESS"
+      ]
+    }
+  ],
+  "initialIntegrationCommit": "fcf741f2e555f9e71c2d0369f18f535914a9626d",
+  "initialIntegrationTree": "33f2a154e778ae72f28bb6e934643f95971ead76",
+  "finalImplementationCommit": "7bf07909f960f4f58dd833720ec0feb304c0cf8a",
+  "finalImplementationTreeBeforeEvidence": "357af53604b4a246eaa6359c80251a097e18ba14",
+  "testIntegrationCommit": "0ebe99abcfc2ea1be6734de8478162256c15ca95",
+  "workflowProjectionReplay": {
+    "sourceCommit": "7bf07909f960f4f58dd833720ec0feb304c0cf8a",
+    "report": "workflow-projection-replay.json",
+    "sha256": "445d2ad5a08583f44cfa6289858c31d5da4bfb109518bdf89fde711148dea1ae",
+    "cases": 6,
+    "changedCases": 0
+  },
+  "demonstratedNegativeProbes": [
+    {
+      "log": "block-boundary-red.log",
+      "sha256": "ecbc469e1cba7f88e64433ffed99c9d212aa4172abdbf022b3683926f2050598",
+      "expectedFailure": "Original five dependency-count increases fail the existing global ratchet.",
+      "summary": [
+        "[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 18.40 s <<< FAILURE! -- in com.taxonomy.ArchitectureContextDependencyRatchetTest",
+        "[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0",
+        "[ERROR] BUILD FAILURE"
+      ]
+    },
+    {
+      "log": "block-boundary-mutation-red.log",
+      "sha256": "71f12195c28381f3f7665ce5330330691f9242f588583432bd8c2bad3343447a",
+      "expectedFailure": "Preview-to-apply/execute mutation fails only the new transitive boundary guard; original production source restored.",
+      "summary": [
+        "[ERROR] Tests run: 2, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 18.40 s <<< FAILURE! -- in com.taxonomy.ArchitectureContextDependencyRatchetTest",
+        "[ERROR] Tests run: 2, Failures: 1, Errors: 0, Skipped: 0",
+        "[ERROR] BUILD FAILURE"
+      ]
+    },
+    {
+      "log": "portfolio-result-side-policy-red.log",
+      "sha256": "563c0f9d3cba95426b03aa506b1093d2816ac264204ee3170891867d8a56ed8a",
+      "expectedFailure": "The original v1 expectation fails against the implemented v2 policy.",
+      "summary": [
+        "[ERROR] Tests run: 4, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.896 s <<< FAILURE! -- in com.taxonomy.portfolio.service.PortfolioFingerprintServiceTest",
+        "[ERROR] Tests run: 4, Failures: 1, Errors: 0, Skipped: 0",
+        "[ERROR] BUILD FAILURE"
+      ]
+    }
+  ]
+}

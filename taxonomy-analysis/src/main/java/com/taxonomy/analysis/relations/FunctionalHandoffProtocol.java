@@ -58,6 +58,17 @@ final class FunctionalHandoffProtocol {
             If no offered node can make this transfer, return REJECT or UNRESOLVED. Preserve all conditions.
             """;
 
+    static final String BEFORE_SEARCH = """
+            The proposed completion has no matching preceding transfer. requiredBeforeBoundary describes the exact
+            object state needed at its input, not evidence that the object already arrived. Work backwards from
+            that boundary using only the original requirement and the offered catalogue functions. Propose one
+            earlier transfer whose output reaches that exact endpoint and state with the same goalQuote, actorQuote
+            and objectQuote. Select START only if this step begins the required operation; otherwise INTERMEDIATE.
+            Preserve the original guards and object identity. A role assignment, matching label or permission alone
+            cannot deliver the object. If a concrete earlier transfer cannot be supported, REJECT or leave UNRESOLVED.
+            This is a new proposal and will require separate navigation and independent verification.
+            """;
+
     static final String CHECK = """
             For the named peer, independently examine the proposed functional handoff against the original and both
             catalogue descriptions. Check the same actor, object identity, state change, operational direction and
