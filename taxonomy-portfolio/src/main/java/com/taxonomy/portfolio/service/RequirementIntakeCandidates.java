@@ -4,6 +4,7 @@ import com.taxonomy.dsl.ast.BlockAst;
 import com.taxonomy.dsl.ast.BlockIdentity;
 import com.taxonomy.dsl.ast.DocumentAst;
 import com.taxonomy.dsl.command.ArchitectureCommand.RelationKey;
+import com.taxonomy.dsl.model.ArchitectureOrganization;
 import com.taxonomy.dsl.parser.TaxDslParser;
 import com.taxonomy.dsl.validation.DslValidator;
 import com.taxonomy.model.WorkspaceOverlayScope;
@@ -39,15 +40,26 @@ public class RequirementIntakeCandidates {
     }
 
     public record Repository(String id, String branch, String title, String description,
-                             boolean observed, String sourceCommit) {
+                             boolean observed, String sourceCommit, boolean modelInspected) {
         public Repository(String id, String branch, String title, String description) {
-            this(id, branch, title, description, false, null);
+            this(id, branch, title, description, false, null, false);
         }
-        private Repository observedAt(String commit) { return new Repository(id, branch, title, description, true, commit); }
+        private Repository observedAt(String commit) {
+            return new Repository(id, branch, title, description, true, commit, false);
+        }
+        private Repository inspected() {
+            return new Repository(id, branch, title, description, observed, sourceCommit, true);
+        }
+        private SearchedRepository searched() {
+            return new SearchedRepository(id, branch, title, sourceCommit, modelInspected);
+        }
     }
     public record Frozen(Scope scope, Long projectId, List<Candidate> candidates, List<Repository> repositories,
                          Coverage coverage, boolean providerAllowed) {
         public Frozen { candidates = List.copyOf(candidates); repositories = List.copyOf(repositories); }
+        public SearchScope searchScope() {
+            return new SearchScope(projectId, repositories.stream().map(Repository::searched).toList());
+        }
     }
 
     @Transactional(readOnly = true)
@@ -107,7 +119,7 @@ public class RequirementIntakeCandidates {
                 observed = source.observedAt(head);
                 String dsl = head == null ? null : repository.getDslAtCommit(head);
                 if (head != null && dsl == null) budget.partial = true;
-                if (dsl == null || dsl.isBlank()) continue;
+                if (dsl == null) continue;
                 if (dsl.length() > MAXIMUM_DOCUMENT_CHARACTERS) { budget.partial = true; continue; }
                 var document = new TaxDslParser().parse(dsl, "intake-central.taxdsl");
                 for (var block : document.blocksOfKind("requirement")) {
@@ -118,9 +130,10 @@ public class RequirementIntakeCandidates {
                             "ARCHITECTURE_REQUIREMENT", source.id(), null, source.branch(), null, block.property("x-project-key"),
                             null, null, Objects.toString(block.property("x-requirement-key"), identity),
                             Objects.toString(block.property("title"), identity), text, RequirementIntakeService.inputHash(text),
-                            null, null, List.of(), List.of("VIEW", "NEW"), head, block.property("x-version")));
+                            null, null, List.of(), List.of("VIEW", "NEW"), head, block.property("x-version"), identity));
                 }
                 captureArchitecture(document, observed, budget, elements, relations);
+                observed = observed.inspected();
             } catch (java.io.IOException | IllegalArgumentException unavailable) { budget.partial = true; }
             finally {
                 if (!canRead(source.id(), username)) throw PortfolioException.notFound("Architecture is unavailable");
@@ -142,26 +155,64 @@ public class RequirementIntakeCandidates {
     private static void captureArchitecture(DocumentAst document, Repository source, Budget budget,
                                             List<Candidate> elements, List<Candidate> relations) {
         Map<String, BlockAst> elementBlocks = unambiguousBlocks(document, "element", budget);
+        Map<String, String> organizationTitles = organizationTitles(document);
+        var endpoints = new HashMap<String, RelationEndpoint>();
         for (var block : elementBlocks.values()) {
             String identity = block.getHeaderTokens().getFirst();
             String title = block.property("title");
+            var organization = recordedOrganization(block, organizationTitles);
+            endpoints.put(identity, new RelationEndpoint(identity, title, organization));
             String text = join(title, block.property("description"));
             if (!text.isBlank()) budget.defer(elements,
-                    architectureObject(source, "ARCHITECTURE_ELEMENT", identity, title, text));
+                    architectureObject(source, "ARCHITECTURE_ELEMENT", identity, title, text, organization, null));
         }
         for (var block : unambiguousBlocks(document, "relation", budget).values()) {
             if (!"accepted".equals(block.property("status"))) continue;
             var tokens = block.getHeaderTokens();
-            var from = elementBlocks.get("element:" + tokens.get(0));
-            var to = elementBlocks.get("element:" + tokens.get(2));
+            var from = endpoints.get(tokens.get(0));
+            var to = endpoints.get(tokens.get(2));
             if (from == null || to == null || !DslValidator.relationTypes().contains(tokens.get(1))) {
                 budget.partial = true;
                 continue;
             }
             var key = new RelationKey(tokens.get(0), tokens.get(1), tokens.get(2));
-            String text = join(key.id(), from.property("title"), to.property("title"), block.property("provenance"));
-            budget.defer(relations, architectureObject(source, "ARCHITECTURE_RELATION", key.id(), key.id(), text));
+            String provenance = block.property("provenance");
+            String text = join(key.id(), from.title(), to.title(), provenance);
+            var relation = new DirectedRelation(from, key.relationType(), to, provenance);
+            budget.defer(relations, architectureObject(source, "ARCHITECTURE_RELATION", key.id(), key.id(), text, null, relation));
         }
+    }
+
+    private static Map<String, String> organizationTitles(DocumentAst document) {
+        Map<String, String> titles = new HashMap<>();
+        for (var block : document.blocksOfKind("organization")) {
+            var tokens = block.getHeaderTokens();
+            if (tokens.size() != 1) continue;
+            String id = tokens.getFirst();
+            String title = singleProperty(block, "title");
+            titles.put(id, !titles.containsKey(id) && ArchitectureOrganization.validTitle(title) ? title : null);
+        }
+        return titles;
+    }
+
+    private static OrganizationRef recordedOrganization(BlockAst element, Map<String, String> titles) {
+        // This is the assignment recorded by this element. Intake has no catalogue/hierarchy context to infer an owner.
+        String direct = singleProperty(element, ArchitectureOrganization.RESPONSIBLE_ID);
+        if (direct != null && !direct.isBlank() && direct.length() <= 128) return new OrganizationRef(direct, titles.get(direct));
+        if (element.propertyValues(ArchitectureOrganization.RESPONSIBLE_ID).size() > 1) return null;
+        String legacy = singleProperty(element, "x-responsible-organization");
+        if (ArchitectureOrganization.validTitle(legacy)) return new OrganizationRef(null, legacy);
+        String unit = singleProperty(element, ArchitectureOrganization.CAPTURED_UNIT);
+        String name = singleProperty(element, ArchitectureOrganization.CAPTURED_NAME);
+        String source = singleProperty(element, ArchitectureOrganization.CAPTURED_SOURCE);
+        if (unit != null && !unit.isBlank() && unit.length() <= 128 && ArchitectureOrganization.validTitle(name)
+                && source != null && !source.isBlank()) return new OrganizationRef(unit, name);
+        return null;
+    }
+
+    private static String singleProperty(BlockAst block, String property) {
+        var values = block.propertyValues(property);
+        return values.size() == 1 ? values.getFirst() : null;
     }
 
     private static Map<String, BlockAst> unambiguousBlocks(DocumentAst document, String kind, Budget budget) {
@@ -183,11 +234,12 @@ public class RequirementIntakeCandidates {
         return blocks;
     }
 
-    private static Candidate architectureObject(Repository source, String kind, String identity, String title, String text) {
+    private static Candidate architectureObject(Repository source, String kind, String identity, String title, String text,
+                                                OrganizationRef organization, DirectedRelation relation) {
         String prefix = kind.toLowerCase(Locale.ROOT).replace('_', '-');
         return new Candidate(prefix + ":" + source.id() + ":" + identity, kind, source.id(), null, source.branch(),
                 null, null, null, null, null, title, text, RequirementIntakeService.inputHash(text), null, null,
-                List.of(), List.of("VIEW"), source.sourceCommit(), null, identity);
+                List.of(), List.of("VIEW"), source.sourceCommit(), null, identity, organization, relation);
     }
 
     /** Mutable branch heads are checked outside DB transactions; response links retain their immutable commit. */

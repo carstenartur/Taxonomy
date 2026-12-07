@@ -20,7 +20,7 @@ public class RequirementIntakeController {
     }
     @PostMapping("/intake-review")
     @Operation(summary="Review requirement text against authorized existing candidates",
-            description="Reviews bounded requirement text against captured, authorized candidates and reports match coverage and provider availability. Supplied repository, workspace and branch pins must match the authenticated selected context. The review does not create or change a requirement or architecture.")
+            description="Reviews bounded requirement text against authorized candidates and reports the searched scope, admitted candidates, source provenance and provider availability. Supplied repository, workspace and branch pins must match the authenticated selected context. The review does not create or change a requirement or architecture.")
     public Response review(@RequestBody Request request,
                            @RequestParam(required = false) String repositoryId,
                            @RequestParam(required = false) String workspaceId,
