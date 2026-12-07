@@ -477,5 +477,27 @@
       "statusText": "Lokale Textsuche · Angezeigte Treffer: 60 · Erfasste Beziehungen: 0",
       "responseStatus": 200
     }
-  ]
+  ],
+  "openSummaryWithExistingRequirement": {
+    "size": "390x844",
+    "responseStatus": 200,
+    "input": {
+      "x": 33,
+      "y": 170,
+      "w": 324,
+      "h": 101,
+      "visibleW": 324,
+      "visibleH": 101
+    },
+    "svg": {
+      "x": 34,
+      "y": 425,
+      "w": 322,
+      "h": 287,
+      "visibleW": 322,
+      "visibleH": 287
+    },
+    "horizontalPageOverflow": 0,
+    "previewControllerSha256": "3b6ddda37630c8ff919420188f52a4fbccb75c68dec92b96d1eaabdb74639df5"
+  }
 }

@@ -3271,3 +3271,22 @@ for (const viewport of [{width: 1366, height: 768}, {width: 1280, height: 720},
         } finally { await finish(page); }
     });
 }
+
+test('opening the live summary beside a filled requirement keeps the text and graph visible', async () => {
+    const page = await liveWritingPage({width: 390, height: 844});
+    try {
+        const requirement = 'Das Gremium erstellt den begründeten Bewertungsbericht.';
+        const input = page.locator('#businessText');
+        await input.fill(requirement);
+        await page.locator('#analysisPreview > summary').click();
+        await expect(page.locator('#analysisPreviewLive')).toBeChecked();
+        await page.locator('#analysisPreviewGraph .impact-map-node').first().waitFor();
+        await page.waitForFunction(() => document.querySelector('#analysisPreviewGraph .impact-map-workbench')?.dataset.fitState === 'complete');
+        const view = await page.evaluate(measureWritingViewport);
+        assert.equal(view.input.visibleH, view.input.h, 'The full requirement remains above the diagram');
+        assert.equal(view.canvas.visibleH, view.canvas.h, 'The live SVG is visible after opening either preview control');
+        await expect(input).toHaveValue(requirement);
+    } finally {
+        await page.close();
+    }
+});

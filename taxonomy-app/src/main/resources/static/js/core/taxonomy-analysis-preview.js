@@ -79,6 +79,12 @@
         focused?.focus({preventScroll:true});
     }
 
+    function revealLiveWorkspace() {
+        if (!workspaceActive) return;
+        const start = shortEditor?.matches ? input : byId('analysisLiveWorkspace');
+        start?.scrollIntoView?.({block:'start', behavior:'instant'});
+    }
+
     function projection() {
         if (!previewModel) return null;
         const selected = question?.value || 'overview';
@@ -1095,10 +1101,7 @@
     live?.addEventListener('change', () => {
         panel.open = live.checked;
         refresh(false, true);
-        if (live.checked) {
-            const start = shortEditor?.matches ? input : byId('analysisLiveWorkspace');
-            start?.scrollIntoView?.({block:'start', behavior:'instant'});
-        }
+        if (live.checked) revealLiveWorkspace();
     });
     panel.addEventListener('toggle', () => {
         syncWorkspace();
@@ -1106,6 +1109,7 @@
         if (live && live.checked === panel.open) return;
         if (live) live.checked = panel.open;
         refresh(false, true);
+        if (panel.open) revealLiveWorkspace();
     });
     retry.addEventListener('click', () => refresh(true));
     document.addEventListener('taxonomy:page-activated', event => { page = event.detail.page; updateSavedLink(); refresh(); });

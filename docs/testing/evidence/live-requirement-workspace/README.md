@@ -11,6 +11,8 @@ Am 7. Dezember 2026 wurde dieselbe Anforderung auf zwei lokal gestarteten Spring
 
 Bei geringer Bildschirmhöhe beginnt die mobile Bearbeitung direkt am Textfeld. Im nativen Lauf blieben bei 320 × 568 das 270 × 72 px große Feld und das 268 × 193 px große SVG vollständig sichtbar. Bei einem auf 390 × 450 verkleinerten Fenster waren es 324 × 72 und 322 × 160 px. Beide Fälle verwenden dieselbe kommunale Anforderung. [320 × 568](after-320x568.png) · [390 × 450](after-390x450.png)
 
+Auch beim nachträglichen Öffnen der Vorschau unter einer bereits ausgefüllten Anforderung blieben auf 390 × 844 das ganze Eingabefeld und das ganze SVG sichtbar. Dieser zweite Einstieg ist durch einen eigenen Browsertest abgesichert.
+
 ## Prüfung wiederholen
 
 1. Die Anwendung mit gebündeltem Katalog und lokaler Vorschaufunktion starten, anmelden und die Analyse auf Deutsch öffnen. Den Willkommensdialog schließen.
